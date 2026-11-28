@@ -547,9 +547,9 @@
   F.retire = async function (forced, cause) {
     if (forced && G.EraEnd && G.EraEnd.over(S())) return;
     if (forced && G.Ending && G.Ending.playDeath) await G.Ending.playDeath(cause);
-    // 이야기 모드는 엔딩 전까지 후손에게 넘길 수 없다 (2026-11-23): 스스로 물러날 수 없고, 쓰러지면 이야기가 끝난다
-    if (G.Story && G.Story.noHeirs && G.Story.noHeirs()) {
-      if (!forced) { await UI.alert(G.Story.kin() + '를 찾는 여정을 끝내기 전에는 제독의 자리를 물려줄 수 없다.', '은퇴'); return; }
+    // 이야기의 주인공은 엔딩 전까지 제독의 자리를 물려줄 수 없다.
+    if (G.Story && G.Story.noHeirs()) {
+      if (!forced) { await UI.alert('이야기의 엔딩을 보기 전에는 제독의 자리를 물려줄 수 없다.', '은퇴'); return; }
       return G.Ending.show('death');
     }
     var s = S(), p = s.player;
@@ -608,6 +608,7 @@
   F.daysToAdult = function (k) { var ad = cfg().adult || 16; return Math.max(0, U.dayIndex({ y: k.born.y + ad, m: k.born.m, d: Math.min(k.born.d, U.daysInMonth(k.born.y + ad, k.born.m)) }) - U.dayIndex(S().date)); };
   F.waitText = function (k) { var n = F.daysToAdult(k), y = Math.floor(n / 365), m = Math.floor((n - y * 365) / 30.4); return (y ? y + '년' : '') + (y && m ? ' ' : '') + (m ? m + '달' : '') + (!y && !m ? '며칠' : ''); };
   F.regency = async function (k, forced) {
+    if (G.Story && G.Story.noHeirs()) return false;
     var s = S(), p = s.player, ad = cfg().adult || 16;
     if (k.unnamed) {   // 이름을 짓지 못한 갓난아기 — 집안 어른들이 이름을 지어 둔다
       var pool = F.names(k.sex).filter(function (n) { return n !== F.given(p) && !p.kids.some(function (o) { return !o.unnamed && F.given(o) === n; }); });
@@ -716,6 +717,7 @@
   };
 
   F.succeed = async function (k, forced) {
+    if (G.Story && G.Story.noHeirs()) return false;
     var s = S(), p = s.player;
     if (G.SeaNest) G.SeaNest.allHome();          // 어머니의 배에서 자라던 아이들은 집으로 (js/systems/seanest.js)
     if (G.KidCrew) G.KidCrew.beforeSucceed(k);   // 배에 탄 아들은 함대에서 내려 제독이 되고, 독립한 아들은 돌아온다 (js/systems/kidcrew.js)

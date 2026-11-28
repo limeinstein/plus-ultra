@@ -16,6 +16,10 @@
   SC.key = function (sp, idx) { var h = sp.holders[idx]; return h ? (h[7] || sp.id + ':' + h[0] + ':' + h[2]) : null; };
   SC.curKey = function (sp, date) { return SC.key(sp, G.Sponsor.holderIndex(sp, date)); };
   function holderOf(sp, key) { for (var i = sp.holders.length - 1; i >= 0; i--) if (SC.key(sp, i) === key) return { h: sp.holders[i], i: i }; return null; }
+  function retained(s, sp, name) {
+    if (!G.Story || !G.Story.isCampaign(s)) return false;
+    return !!(G.Tudor && G.Tudor.storyRetains(s, sp, name) || sp.id === 'en_king' && name === '앤 여왕' && G.Newton && G.Newton.storyPending(s));
+  }
 
   /** 새 게임·옛 저장: 지금 자리에 있는 사람들을 조용히 기억해 둔다 */
   SC.sync = function () {
@@ -113,6 +117,33 @@
     return out;
   }
 
+  function departure(sp, h, announce, next, kn, trust, doneN) {
+    var out = [];
+    if (announce) {
+      var name = h[2] === sp.title ? sp.title : sp.title + ' ' + h[2];
+      out.push({ icon: 'crown', history: true, text: name + U.jx(h[2], '이/가') + ' ' + endedPlain(sp, h) + '.' + (next ? ' ' + next + U.jx(next, '이/가') + ' 뒤를 이었다.' : '') });
+    }
+    if (kn) {
+      out.push({ icon: 'people', memory: true, text: remember(sp, h, kn, trust, doneN) });
+      out = out.concat(legacy(sp, h, trust));
+    }
+    return out;
+  }
+
+  SC.daily = function () {
+    var s = S(), out = [];
+    if (s.medici && G.Story && G.Story.isCampaign(s) && G.SPONSOR.it_medici) out = out.concat(SC.year([G.SPONSOR.it_medici]));
+    if (!s.spDepartures) return out;
+    Object.keys(s.spDepartures).forEach(function (key) {
+      var d = s.spDepartures[key], sp = G.SPONSOR[d.id], old = sp && holderOf(sp, key);
+      if (old && retained(s, sp, old.h[2])) return;
+      delete s.spDepartures[key];
+      if (old) out = out.concat(departure(sp, old.h, d.notice, null, d.kn, d.trust, d.done));
+    });
+    if (!Object.keys(s.spDepartures).length) delete s.spDepartures;
+    return out;
+  };
+
   /** 해마다 (W.newYear) — 대가 바뀐 자리를 찾아 처리한다 */
   SC.year = function (seats) {
     var s = S(), out = [], c = cfg();
@@ -141,12 +172,13 @@
         if (rel && rel.know && rel.know[prev]) rel.know[cur] = rel.know[prev];
         return;
       }
-      // 소식: 큰 나라의 군주이거나 제독이 아는 자리일 때
-      if (rel || ((sp.type === 'king' || sp.type === 'pope') && sp.pw >= 4)) {
-        var sameGen = h[4] === 'g' && nxt === sp.title;
-        var who0 = h[2] === sp.title ? sp.title : sp.title + ' ' + h[2];
-        if (!sameGen) out.push({ icon: 'crown', history: true, text: who0 + U.jx(h[2], '이/가') + ' ' + endedPlain(sp, h) + '.' + (nxt ? ' ' + nxt + U.jx(nxt, '이/가') + ' 뒤를 이었다.' : '') });
-      }
+      var announce = (rel || ((sp.type === 'king' || sp.type === 'pope') && sp.pw >= 4)) && !(h[4] === 'g' && nxt === sp.title);
+      var trust0 = rel ? rel.trust || 0 : 0, kn = rel && rel.know && rel.know[prev];
+      var doneN = kn ? Math.max(0, (rel.done || 0) - (kn.done0 || 0)) : 0;
+      if (retained(s, sp, h[2]) && (announce || kn)) {
+        (s.spDepartures || (s.spDepartures = {}))[prev] = { id: sp.id, notice: !!announce, kn: kn, trust: trust0, done: doneN };
+        if (announce && nxt) out.push({ icon: 'crown', history: true, text: sp.title + ' 자리에 ' + nxt + U.jx(nxt, '이/가') + ' 올랐다.' });
+      } else out = out.concat(departure(sp, h, announce, nxt, kn, trust0, doneN));
       // 자리가 비었는데 그 후원자와 계약 중: 보고는 집사가 받는다고 알린다 (2026-10-25 — js/systems/sponsor.js SP.caretaker)
       if (!cur && s.contract && s.contract.sponsor === sp.id) {
         var cc = G.CITY_DATA[sp.city];
@@ -155,14 +187,8 @@
       }
       if (!rel) return;
       // 자리와 쌓은 신뢰는 절반만 남는다
-      var trust0 = rel.trust || 0;
       rel.trust = Math.round(trust0 * (c.sponsorKeep != null ? c.sponsorKeep : 0.5));
       rel.anger = 0;
-      var kn = rel.know && rel.know[prev];
-      if (kn) {
-        out.push({ icon: 'people', memory: true, text: remember(sp, h, kn, trust0, Math.max(0, (rel.done || 0) - (kn.done0 || 0))) });
-        out = out.concat(legacy(sp, h, trust0));
-      }
       if (trust0 > 0) out.push({ icon: 'seal', text: (nxt || sp.title) + U.jx(nxt || sp.title, '과/와') + '의 신뢰는 새로 쌓아야 한다. (' + sp.title + ' 신뢰 ' + trust0 + ' → ' + rel.trust + ')' });
     });
     return out;

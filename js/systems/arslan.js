@@ -330,12 +330,12 @@
   var TITLES = D.titles || {};
   async function run(b, ctx) {
     var t = T(); ctx = ctx || {};
+    var fx;
+    AR.currentBeat = b.id;
+    try { fx = await play(b.lines, b.id); }
+    finally { AR.currentBeat = null; }
     t.beats[b.id] = today();
     if (b.act) t.act = Math.max(t.act || 1, b.act);
-    var fx = [];
-    AR.currentBeat = b.id;
-    try { fx = await play(b.lines, b.id); } catch (e) { console.error(e); }
-    finally { AR.currentBeat = null; }
     ctx.beat = b;
     for (var i = 0; i < fx.length; i++) await AR.apply(fx[i], ctx);     // 고른 대답의 일이 먼저
     G.State.log('「' + D.short + '」 — ' + (b.title || TITLES[b.id] || '이야기가 한 걸음 나아갔다.'));
@@ -382,6 +382,14 @@
     if (th.chain) { var nb = beatOf(th.chain); if (nb && !done(nb.id)) await run(nb, { city: c }); }
     if (th.finale) await finale();
   };
+  function pendingChain(at, c) {
+    return D.beats.find(function (b) {
+      if (!ready(b, 'chain')) return false;
+      var first = b;
+      while (first && first.at === 'chain') first = beatOf((first.after || [])[0]);
+      return !!first && first.at === at && (at !== 'city' || whereOk(first, c));
+    });
+  }
   async function startBattle(o) {
     var s = S(), t = T();
     t.battleMark = s.stats.battles || 0;
@@ -397,8 +405,8 @@
       setTimeout(pointNext, 1200);            // 도입부 도중에 이어하기: 다음 갈 곳을 다시 짚어 준다
       return false;
     }
-    if (arg.load) return false;
-    var b = (D.beats || []).filter(function (x) { return ready(x, 'city', { city: c }); })[0];
+    var b = pendingChain('city', c);
+    if (!b && !arg.load) b = D.beats.find(function (x) { return ready(x, 'city', { city: c }); });
     if (!b) return false;
     await run(b, { city: c });
     if (inCity() && G.Game.cityHud) G.Game.cityHud();
@@ -408,17 +416,20 @@
   function nextSeaBeat() {
     var t = T();
     if (!t || !t.prologue) return null;
-    var missed = D.beats.find(function (b) { return b.act === 4 && b.at === 'chain' && b.then.join && !done(b.id) && b.after.every(done); });
-    return missed || D.beats.find(function (b) { return ready(b, 'sea'); });
+    if (t.finale) {
+      // 종막을 본 구판 일지에도 추가된 합류 장면은 빠져 있을 수 있다.
+      return D.beats.find(function (b) { return b.act === 4 && b.at === 'chain' && b.then.join && !done(b.id) && b.after.every(done); });
+    }
+    return pendingChain('sea') || D.beats.find(function (b) { return ready(b, 'sea'); });
   }
   AR.seaPending = function () {
     if (G.StoryBattle) G.StoryBattle.recover('arslan');
     var t = T(), s = S(); if (!t || !t.prologue || AR._busy || !s || s.loc.mode !== 'sea') return false;
-    return !!nextSeaBeat();
+    return !!nextSeaBeat() || (!t.finale && done('f_roster'));
   };
   AR.atSea = async function () {
     if (AR._busy) return false; AR._busy = true;
-    try { var b = nextSeaBeat(); if (b) await run(b, {}); }
+    try { var b = nextSeaBeat(); if (b) await run(b, {}); else if (T() && !T().finale && done('f_roster')) await finale(); }
     catch (e) { console.error(e); } finally { AR._busy = false; }
     return true;
   };

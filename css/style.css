@@ -186,7 +186,7 @@ body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: v
 /* 한 장짜리 인물 그림을 머리·몸통·하체로 나눈 가벼운 2.5D 리그 */
 .portrait-rig-host { position: relative; overflow: visible; }
 .portrait-rig { position: absolute; inset: 0; overflow: visible; transform-origin: 50% 100%; }
-.portrait-rig .rig-layer, .portrait-rig .rig-fallback { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; user-select: none; image-rendering: auto; }
+.portrait-rig .rig-layer, .portrait-rig .rig-fallback, .dlg-actor.bust .actor-art > canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; user-select: none; image-rendering: auto; }
 .portrait-rig .rig-base { opacity: 1; }
 /* 몸이 그림 끝에 닿아 잘린 무릎상: 잘린 쪽 끝을 흐려 팔이 칼로 자른 듯 끊겨 보이지 않게 (js/data/halfedge.js) */
 .portrait-rig-half.cut-l { -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.35) 4%, #000 12%); mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.35) 4%, #000 12%); }

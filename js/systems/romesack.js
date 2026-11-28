@@ -76,7 +76,8 @@
     news('medici', met, 'castle', '【피렌체】 로마 약탈 소식에 피렌체 사람들이 들고일어나 메디치 가를 몰아내고 공화국을 되살렸다. 메디치 교황이 산탄젤로성에 갇혀 있는 사이의 일이다.');
     news('surrender', met, 'scroll', '【교황의 항복】 산탄젤로성에서 한 달을 버틴 교황 클레멘스 7세가 황제군에 항복했다. 몸값으로 금화 사십만 두카트를 내기로 하고, 성 안에 갇힌 몸이 되었다. 로마에는 페스트까지 돈다.');
     // 마키아벨리의 죽음 — 로마를 지킨 제독이 아직 『군주론』을 받지 못했으면 귀차르디니가 보낸다
-    if (!told.machDeath && t >= D.machDeath && met) {
+    var pendingMachiavelli = G.Story && G.Story.isCampaign() && b.defended && !b.prince;
+    if (!told.machDeath && t >= D.machDeath && met && !pendingMachiavelli) {
       told.machDeath = 1;
       var late = b.defended && !b.prince;
       if (late) { b.prince = 'letter'; give('il_principe'); if (G.Growth && G.Growth.event) G.Growth.event('int', 2, '마키아벨리의 『군주론』을 읽었다'); }
@@ -226,7 +227,7 @@
   }
 
   // ================================================================ ③ 마키아벨리의 분노 (1527.5.7~6.20)
-  function machOpen() { var b = st(), t = today(), c = cityNow(); return !!(b && b.defended && !b.prince && (c === FLORENCE || c === PISA || c === ROME) && t >= D.machFrom && t <= D.machTo); }
+  function machOpen() { var b = st(), c = cityNow(); return !!(b && b.defended && !b.prince && (c === FLORENCE || c === PISA || c === ROME) && G.Hist.inWindow(today(), D.machFrom, D.machTo, !b.told.machDeath)); }
   async function mach() {
     var b = st();
     await withPic('romesack_machiavelli', '마키아벨리 (1527)', function () { return play([

@@ -701,9 +701,9 @@
     return o;
   }
 
-  function portraitNode(who, size) {
+  function portraitNode(who, size, dockBottom) {
     if (!who || !who.portrait) return null;
-    return who.portrait instanceof HTMLCanvasElement ? who.portrait : G.Art.portraitCanvas(who.portrait, size, { transparent: true });
+    return who.portrait instanceof HTMLCanvasElement ? who.portrait : G.Art.portraitCanvas(who.portrait, size, { transparent: true, dockBottom: dockBottom });
   }
 
   /* 얼굴 칸이 있는 대화창(장면 그림 위의 사건 대사 · 사람이 서지 않는 화면 — .dlg .pframe)
@@ -745,7 +745,7 @@
       pf.style.cssText = 'position:absolute;left:' + f.nameInset + 'px;bottom:calc(100% + ' + bottom + 'px);width:' + width + 'px;height:' + size + 'px;margin:0;padding:0;display:flex;align-items:flex-end;justify-content:center;';
       if (face) {
         if (opts && opts.portrait && !(opts.portrait instanceof HTMLCanvasElement) && face.width < size) {
-          try { var large = G.Art.portraitCanvas(opts.portrait, Math.ceil(size), { transparent: true }); if (large) { pf.replaceChild(large, face); face = large; } } catch (e) { /* 원래 얼굴을 쓴다 */ }
+          try { var large = portraitNode(opts, Math.ceil(size), true); if (large) { pf.replaceChild(large, face); face = large; } } catch (e) { /* 원래 얼굴을 쓴다 */ }
         }
         face.style.width = face.style.height = size + 'px';
       }
@@ -1061,7 +1061,7 @@
         box.appendChild(oldName);
         if (G.Bio) G.Bio.tag(oldName, opts);
       }
-      if (opts.portrait) box.querySelector('.pframe').appendChild(portraitNode(opts, 134));
+      if (opts.portrait) box.querySelector('.pframe').appendChild(portraitNode(opts, 134, !!opts.name && !!dialogPanelFx().height));
       if (opts.portrait && G.Bio) G.Bio.tag(box.querySelector('.pframe'), opts);
       chartDialog(box); back.appendChild(box);
       return { box: box, face: !!opts.portrait, layout: function () { if (opts.portrait) fitFace(box, opts); }, destroy: function () {} };
@@ -1078,10 +1078,14 @@
         rigs.push(G.PortraitRig.mount(art, {
           portrait: tall ? null : who && who.portrait, chain: tall ? half.chain : who && who.portraitChain, profile: tall ? 'half' : 'bust', side: side === 'center' ? 'right' : side,
           state: active ? (asking ? 'react' : 'talk') : 'listen', emotion: active ? (opts.emotion || 'neutral') : 'neutral',
-          anchors: who && who.rigAnchors, alt: who && who.name, noFace: !!(who && who.rigNoFace)
+          anchors: who && who.rigAnchors, alt: who && who.name, noFace: !!(who && who.rigNoFace), dockBottom: !tall
         }));
       } else {
-        var p = portraitNode(who, 280); if (p) art.appendChild(p);
+        var p = portraitNode(who, 280, !tall);
+        if (p) {
+          if (!tall) { p.style.removeProperty('width'); p.style.removeProperty('height'); }
+          art.appendChild(p);
+        }
       }
       layer.appendChild(actor);
       var an = null;
@@ -1171,7 +1175,7 @@
         var nameWidth = panel.nameWidth ? Math.min(panel.nameWidth, b.width * 0.42) : 0, nameTop = b.top - (panel.nameLift || 20);
         var inset = panel.nameInset == null ? 24 : panel.nameInset, nameLeft = a.side === 'right' ? b.right - inset - nameWidth : a.side === 'left' ? b.left + inset : b.left + (b.width - nameWidth) / 2;
         var alignedBust = !a.tall && a.name && nameWidth && box.classList.contains('chart-dialog');
-        var actorBottom = a.tall ? foot : b.top;
+        var actorBottom = foot;
         if (alignedBust) {
           // 얼굴 칸과 이름표의 폭·중심을 맞추고 얼굴 아랫단을 이름표 윗변에 놓는다.
           aw = nameWidth; actorBottom = nameTop + panel.bustOverlap;

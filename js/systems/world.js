@@ -131,6 +131,7 @@
       var changed = G.CourtHistory.changes[U.dateNum(s.date)];
       if (changed) out = out.concat(G.Succession.year(changed));
     }
+    if (G.Succession && G.Succession.daily) out = out.concat(G.Succession.daily());
     return out;
   };
 
@@ -216,8 +217,9 @@
     });
     var age = R.age();
     // aging effects
-    if (age >= 45) { s.player.st.str = Math.max(10, s.player.st.str - U.ri(1, 3)); s.player.st.mar = Math.max(10, s.player.st.mar - U.ri(0, 2)); }
     if (age < 30) { s.player.st.str = Math.min(99, s.player.st.str + U.ri(0, 1)); }
+    if (G.Story && G.Story.noHeirs(s)) return out;
+    if (age >= 45) { s.player.st.str = Math.max(10, s.player.st.str - U.ri(1, 3)); s.player.st.mar = Math.max(10, s.player.st.mar - U.ri(0, 2)); }
     if (age >= 62 && U.chance((age - 60) * 0.04)) {
       out.push({ icon: 'skull', text: '나이가 들어 몸이 예전 같지 않다...', old: true });
       s.player.hp = Math.max(10, s.player.hp - 25);

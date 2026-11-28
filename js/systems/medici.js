@@ -14,7 +14,7 @@
        잉글랜드 왕비에게 먼저 보낸 편지 이야기(hint). 런던에서 일기토 앞에 그 말을 떠올리고, 지면 위로 편지가 온다.
      · 국왕은 이긴 뒤 그녀의 편지를 읽었다고 말한다(hint가 있으면). 피렌체에서 돈을 함께 세고, 동료가 될 때의 말이 luc/kind에 따라 달라진다.
      · 기한 반년 전 알림과 실패 소식에도 그녀의 편지가 붙는다.
-   ■ 기한: 이야기를 들은 날부터 2년. 로렌초는 1492년 4월 8일에 세상을 떠나므로 그 전이 더 빠르면 그날까지.
+   ■ 기한: 이야기를 들은 날부터 2년. 일반 항해에서는 로렌초가 세상을 떠나는 1492년 4월 8일이 더 빠르면 그날까지.
      넘기면 메디치 은행이 무너졌다는 소식으로 끝나고 악명 +50.
    ■ 저장: state.medici = { stage, start, due, got: {debtor id: 'note'|'kind'}, luc, kind, visit: {단계: 1}, hint, kingTry, end: 'done'|'fail' }.
    ■ 끼어드는 곳: 계약 보고(G.Sponsor.report를 감싼다) · 술집 메뉴(C.B.tavern.menu) · 왕궁 메뉴(C.B.palace.menu) · 하루(js/systems/world.js) · 도시 할 일(js/scenes/city.js) */
@@ -161,8 +161,21 @@
   if (G.MATES && G.MATE && !G.MATE[LUCREZIA.id]) { G.MATES.push(LUCREZIA); G.MATE[LUCREZIA.id] = LUCREZIA; }
 
   // ---------------------------------------------------------------- 상태
-  M.st = function () { var s = S(); return s && s.medici ? s.medici : null; };
+  function campaign() { return !!(G.Story && G.Story.isCampaign()); }
+  function dueFrom(date) {
+    var due = U.dateNum(U.addDays(date, Math.round(CFG.years * 365)));
+    return campaign() ? due : Math.min(due, CFG.death);
+  }
+  M.st = function () {
+    var s = S(), m = s && s.medici;
+    if (m && !m.end && m.stage >= 1 && m.due === CFG.death && m.start && campaign()) {
+      var at = m.start;
+      m.due = dueFrom({ y: Math.floor(at / 10000), m: Math.floor(at / 100) % 100, d: at % 100 });
+    }
+    return m || null;
+  };
   M.active = function () { var m = M.st(); return !!m && !m.end && m.stage >= 1; };
+  M.storyHolder = function (sp) { return sp.id === CFG.sponsor && campaign() && M.active() ? CFG.lorenzo : null; };
   function today() { return U.dateNum(S().date); }
   function lorenzoHere() {
     var sp = G.SPONSOR[CFG.sponsor]; if (!sp || !S()) return false;
@@ -192,7 +205,7 @@
     var s = S(); if (!s || !sp || sp.id !== CFG.sponsor || s.medici || !lorenzoHere()) return;
     if (G.Tutorial && G.Tutorial.active && G.Tutorial.active()) return;
     if ((SP().rel(sp.id).done || 0) < 1) return;
-    var due = Math.min(U.dateNum(U.addDays(s.date, Math.round(CFG.years * 365))), CFG.death), pc = pic('medici_crisis', '메디치 은행의 위기');
+    var due = dueFrom(s.date), pc = pic('medici_crisis', '메디치 은행의 위기');
     try {
       var who = lorenzo();
       await say(L.plea, who);
@@ -218,7 +231,7 @@
   /** 거절했던 부탁을 다시 꺼낸다 (피렌체 왕궁 메뉴) */
   async function askAgain() {
     var s = S(), m = M.st(); if (!m || m.stage !== 0 || !lorenzoHere()) return;
-    var due = Math.min(U.dateNum(U.addDays(s.date, Math.round(CFG.years * 365))), CFG.death), who = lorenzo();
+    var due = dueFrom(s.date), who = lorenzo();
     await UI.say('다시 와 주었군. 루크레치아, 이분께 빚쟁이들 이야기를 다시 해 드리거라.', who);
     await say(L.lucDebtors, luc());
     await UI.say(fill(L.lorDue, { due: fmtDue(due) }), who);
@@ -374,7 +387,7 @@
     var s = S(), out = [], m = M.st(); if (!s || !m || m.end || m.stage < 1) return out;
     var t = today();
     if (t >= m.due) {
-      var died = t >= CFG.death && m.due === CFG.death;
+      var died = !campaign() && t >= CFG.death && m.due === CFG.death;
       m.end = 'fail'; m.failed = t;
       s.player.notoriety = (s.player.notoriety || 0) + CFG.notoriety;
       var msg = fill(died ? L.deathNews : L.failNews, { noto: CFG.notoriety });

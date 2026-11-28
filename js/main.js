@@ -406,7 +406,7 @@
     for (var i = 0; i < n; i++) {
       // 수명이 다한 날에서 멈춘다. 후계를 정하기 전에 남은 날의 급료·계약 기한을 처리하지 않는다.
       if (Game.state.life && Game.state.life.end) break;
-      if (G.EraEnd && G.EraEnd.over(Game.state)) break;   // 1701년 1월 1일 — 대항해시대가 끝났다 (js/systems/eraend.js)
+      if (G.EraEnd && G.EraEnd.over(Game.state)) break;   // 시대 종료일까지 (js/systems/eraend.js)
       var m = Game.newDay(); if (m && m.length) msgs = msgs.concat(m);
     }
     return msgs;
@@ -414,7 +414,7 @@
   /** one day passes: world-level processing. returns array of notices */
   Game.newDay = function () {
     var S = Game.state; var out = [];
-    if (G.EraEnd && G.EraEnd.over(S)) return out;   // 대항해시대가 끝난 날(1701년 1월 1일)에서 세월이 멈춘다 — 끝 장면은 loop의 G.EraEnd.tick
+    if (G.EraEnd && G.EraEnd.over(S)) return out;   // 시대 종료일에서 세월이 멈춘다 — 끝 장면은 loop의 G.EraEnd.tick
     var prev = S.date;
     S.date = U.addDays(S.date, 1); S.day++;
     if (S.date.m !== prev.m) out = out.concat(G.World.newMonth());

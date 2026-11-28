@@ -6,7 +6,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
 const ROOT = path.resolve(__dirname, '..');
-const OUT = path.join(ROOT, 'artifacts/dialog-portrait-transparency-20261124');
+const OUT = process.env.OUT || path.join(ROOT, 'artifacts/dialog-portrait-transparency-20261124');
 fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -17,12 +17,12 @@ fs.mkdirSync(OUT, { recursive: true });
   });
   const errors = [], results = [], rigs = [];
   try {
-    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, reducedMotion: 'reduce' });
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 
     await page.addInitScript(() => { window.requestAnimationFrame = cb => cb.name === 'loop' ? 0 : setTimeout(() => cb(performance.now()), 16); });
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
     await page.evaluate(() => {
       const s = G.Game.state = G.State.newGame({ name: '김소영', nation: 'KR', job: 'adventurer', age: 24,
@@ -39,7 +39,52 @@ fs.mkdirSync(OUT, { recursive: true });
         for (let i = 3; i < data.length; i += 4) { if (data[i] === 0) clear++; if (data[i] > 250) solid++; }
         return { clear: clear / (data.length / 4), solid: solid / (data.length / 4), corner: data[3] };
       };
+      window.portraitGap = (canvas, name) => {
+        const { width, height } = canvas;
+        const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const rect = canvas.getBoundingClientRect(), scale = Math.min(rect.width / width, rect.height / height);
+        for (let y = height - 1; y >= 0; y--) {
+          let count = 0;
+          for (let x = 0; x < width; x++) if (pixels[(y * width + x) * 4 + 3] > 40) count++;
+          if (count >= Math.ceil(width * .04)) return name.getBoundingClientRect().top - (rect.bottom - (height - y - 1) * scale);
+        }
+        return Infinity;
+      };
     });
+    await page.evaluate(() => {
+      const s = G.Game.state;
+      s.player.look = 'soyoung';
+      s.player.portrait = G.Art.withImg(G.Art.npcSpec('soyoung', 'sailor', 'kr', 'f'), ['portraits/player/soyoung']);
+      s.loc.mode = 'sea';
+      const d = G.DISC.munmu, guard = G.TombDuel.fighter(d);
+      window.dialogPromise = G.UI.say(G.TombDuel.spec(d).meet[1], { name: guard.name, portrait: guard.portrait, lang: 3, onSceneCancel() {} });
+    });
+    await page.waitForFunction(() => {
+      const faces = [...document.querySelectorAll('.dlg-actor.bust canvas[data-img]')];
+      return faces.length === 2 && faces.every(face => face.getBoundingClientRect().height > 0);
+    }, null, { polling: 100 });
+    for (const [width, height, size] of [[1600, 900, 'normal'], [1024, 576, 'max'], [640, 360, 'normal']]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(size => G.Game.setUiSize(size), size);
+      const gaps = await page.evaluate(() => {
+        const names = document.querySelectorAll('.actor-name');
+        return [...document.querySelectorAll('.dlg-actor.bust')].map((actor, i) => {
+          const canvas = actor.querySelector('canvas'), name = names[i];
+          return { face: canvas.dataset.portraitFrame, name: name.textContent.trim(), gap: portraitGap(canvas, name) };
+        });
+      });
+      assert.deepStrictEqual(gaps.map(item => item.name), ['김소영', '감은사 승병 혜월']);
+      assert.deepStrictEqual(gaps.map(item => item.face), ['portraits/player/soyoung', 'portraits/pools/sponsors/kr/m/06']);
+      for (const item of gaps) assert(item.gap <= 1 && item.gap >= -12, JSON.stringify({ width, size, ...item }));
+      if (width === 1600) await page.screenshot({ path: path.join(OUT, 'munmu-portrait-dock.png') });
+    }
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.evaluate(() => {
+      G.Game.setUiSize('normal');
+      G.Game.state.loc.mode = 'land';
+    });
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.dialogPromise);
     for (const [id, name, key, ask] of [
       ['myeongwol', '명월', 'portraits/history/wm_myeongwol', false],
       ['hwanggyu', '황규', 'portraits/mates/sy_hwanggyu', false],
@@ -58,7 +103,7 @@ fs.mkdirSync(OUT, { recursive: true });
         await new Promise(r => setTimeout(r, 500));
         const canvas = document.querySelector('.dlg .pframe canvas');
         if (!canvas) throw Error('대화 초상 없음: ' + key);
-        return { name, key, ask, ...alphaStats(canvas) };
+        return { name, key, ask, gap: portraitGap(canvas, document.querySelector('.dlg > .name')), ...alphaStats(canvas) };
       }, { name, key, ask });
       await page.screenshot({ path: path.join(OUT, id + '.png') });
       results.push(result);
@@ -121,9 +166,10 @@ fs.mkdirSync(OUT, { recursive: true });
       }
       rigs.push(check);
     }
-    fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ results, rigs, errors }, null, 2));
+    fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})), results, rigs, errors }, null, 2));
     for (const result of results) {
       assert(result.clear > .05 && result.solid > .05 && result.corner === 0, '대화 초상 투명도: ' + JSON.stringify(result));
+      if (result.gap != null) assert(result.gap <= 1 && result.gap >= -12, '한 사람 얼굴상 아랫단: ' + JSON.stringify(result));
       if (result.opaque) {
         assert.strictEqual(result.opaque.clear, 0, '기존 일반 얼굴 칸은 배경색 유지');
         assert(result.centered.clear > .05 && result.centered.corner === 0, '가운데 정렬한 얼굴의 투명도');

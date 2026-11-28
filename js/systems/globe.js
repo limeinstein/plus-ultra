@@ -56,6 +56,7 @@
   function skill(id) { return R.skill ? R.skill(id) || 0 : 0; }
   function give(id) { var s = S(); if (R.hasItem && R.hasItem(id)) return; var ok = R.addItem ? R.addItem(id) : false; if (!ok) s.player.items.push({ id: id }); }
   function both() { return !!(row('shakespeare') && row('anne_hathaway')); }
+  function awaitAnne(b) { return !b.anne && !both() && (b.tale && b.tale !== 'no' || row('shakespeare')); }
   /** 사건으로 배에 오른 두 사람은 「역사 속 활약을 마친 해」가 지나도 떠나지 않게 (js/systems/mateleave.js MLV.past) */
   function keepYears() {
     var b = S() && S().globe; if (!b || b.joined !== 'yes') return;
@@ -70,14 +71,15 @@
     var t = today(), told = b.told, met = !!b.met, gone = b.joined === 'yes';
     function news(key, ok, icon, text) { if (!told[key] && t >= NEWS_AT[key] && ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); } }
     news('tempest', met && b.tale && b.tale !== 'no', 'book', '【템페스트】 화이트홀 궁전에서 셰익스피어의 새 연극 『템페스트』가 국왕 앞에 올랐다. 폭풍에 난파한 배, 마법사가 다스리는 섬' + (b.tale === 'monster' ? ', 그리고 섬에 사는 괴물 캘리번' : ', 그리고 무인도에서 살아남은 사람들') + ' — 제독이 술잔을 사이에 두고 들려준 이야기가 거기 있었다.');
-    news('fireNews', met, 'skull', gone
+    var pending = G.Story && G.Story.isCampaign(s) && awaitAnne(b);
+    news('fireNews', met && !pending, 'skull', gone
       ? '【글로브의 불】 어제 오후 글로브 극장이 한 시간 만에 타 버렸다. 축포의 불씨가 초가지붕에 붙었다고 한다. 죽은 사람은 없다 — 다만 극장의 주인 가운데 하나인 셰익스피어와, 시골에서 올라온 그의 아내가 보이지 않는다고 사람들이 수군거린다.'
       : '【글로브의 불】 어제 오후 『모든 것이 진실』 첫 공연 중에 글로브 극장이 한 시간 만에 타 버렸다. 축포의 불씨가 초가지붕에 붙었다. 바지에 불이 붙은 사내 하나가 맥주를 뒤집어써 불을 껐을 뿐, 다친 사람은 없다고 한다.');
-    news('rebuilt', met, 'castle', '【새 글로브】 불탄 자리에 글로브 극장이 다시 섰다. 이번에는 초가 대신 기와를 얹었다.' + (gone ? ' 개막 날 무대 위에 빈 의자 둘이 놓여 있었다고 한다.' : ''));
-    news('funeral', met, 'scroll', gone
+    news('rebuilt', met && !pending, 'castle', '【새 글로브】 불탄 자리에 글로브 극장이 다시 섰다. 이번에는 초가 대신 기와를 얹었다.' + (gone ? ' 개막 날 무대 위에 빈 의자 둘이 놓여 있었다고 한다.' : ''));
+    news('funeral', met && !pending, 'scroll', gone
       ? '【스트랫퍼드의 장례】 스트랫퍼드의 성삼위일체 교회에 「윌리엄 셰익스피어」의 무덤이 섰다. 관을 멘 사람들은 관이 이상하게 가벼웠다고 수군거렸다. 묘비에는 이렇게 새겨졌다 — 「벗이여, 여기 묻힌 흙을 파지 말라. 이 돌을 아끼는 자에게 복이, 내 뼈를 옮기는 자에게 저주가 있으리.」 …그날 제독의 배 갑판에서는 셰익스피어가 그 묘비명을 읊으며 낄낄 웃고, 앤이 그의 등을 때렸다.'
       : '【셰익스피어의 죽음】 극작가 윌리엄 셰익스피어가 고향 스트랫퍼드에서 세상을 떠났다. 묘비에는 「내 뼈를 옮기는 자에게 저주가 있으리」라고 새겨졌다. 유언장에서 아내 앤에게 남긴 것은 「두 번째로 좋은 침대」뿐이었다고 한다.');
-    if (!told.folio && t >= D.folio && met) {
+    if (!told.folio && t >= D.folio && met && !pending) {
       told.folio = 1;
       out.push({ icon: 'book', history: true, text: b.papers
         ? '【첫 전집】 셰익스피어의 동료 배우 헤밍스와 콘델이 그의 극 서른여섯 편을 한 권으로 묶어 펴냈다. 『템페스트』, 『맥베스』, 『십이야』…. 절반은 이 책이 아니었다면 영영 사라졌을 것이다. 원고는 어디서 났느냐는 물음에 둘은 「바다에서 왔다」고만 했다 — 제독이 런던에 들렀을 때 베껴 쓰라고 빌려준, 그을린 궤짝의 원고였다.'
@@ -111,7 +113,7 @@
   }
 
   // ================================================================ ② 앤이 런던에 온 날 → ③ 글로브의 불 (1613.6.1~6.29)
-  function anneOpen() { var b = st(), t = today(); return !!(b && !b.anne && atLondon() && t >= D.anneFrom && t <= D.fire && !(row('shakespeare') && row('anne_hathaway'))); }
+  function anneOpen() { var b = st(); return !!(b && !b.anne && atLondon() && !both() && G.Hist.inWindow(today(), D.anneFrom, D.fire, awaitAnne(b))); }
   async function anne() {
     var b = st(), s = S(); b.met = 1; b.anne = 1;
     var aboard = !!row('shakespeare'), t = today();

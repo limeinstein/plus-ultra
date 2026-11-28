@@ -22,8 +22,8 @@
   function today() { return U.dayIndex(S().date); }
   function inCity() { var s = S(); return G.Game.sceneName === 'city' && s && s.loc.mode === 'city'; }
   function curCity() { var s = S(); return s && s.loc.mode === 'city' ? G.CITY_DATA[s.loc.city] : null; }
-  function aboard(id) { var s = S(); return !!(s && s.mates.some(function (m) { return m.id === id; })); }
   function own(c) { return R.cityOwner ? R.cityOwner(c) : c.nation; }
+  function aboard(id) { var s = S(); return !!(s && s.mates.some(function (m) { return m.id === id; })); }
   JH.active = function () { return !!T(); };
   JH.released = function () { return true; };
 
@@ -188,7 +188,7 @@
     var w = b.where; if (w == null) return true; if (!c) return false;
     if (Array.isArray(w)) return w.indexOf(c.id) >= 0;
     if (w === 'away') return c.id !== D.home;
-    if (w === 'spain') return own(c) === '에스파냐';
+    if (w === 'spain') return G.Story.cityOf(c, '에스파냐');
     if (w === 'indian') return c.lon > 36 && c.lon < 100 && c.lat > -30 && c.lat < 27;
     var cont = G.TradeKing && G.TradeKing.continent ? G.TradeKing.continent(c) : null;
     if (w === 'asia') return cont === 'as';

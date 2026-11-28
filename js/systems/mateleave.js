@@ -68,6 +68,7 @@
   };
   function tut() { return !!(G.Tutorial && G.Tutorial.active && G.Tutorial.active()); }
   function isWife(id) { var p = S().player; return p.wife === id || !!(G.Wives && G.Wives.of && G.Wives.of(id)) || !!(G.Husbands && G.Husbands.is(id)); }   // 여성 제독의 남편도
+  function storyMate(id) { return !!(G.Story && G.Story.keepsPerson(G.MATE[id])); }
   /** 사건으로 얻은 부하인가 — 이별을 겪지 않는다 */
   MLV.eventMate = function (m) {
     var d = G.MATE[m.id], s = S(); if (!d) return false;
@@ -78,14 +79,14 @@
   };
   /** 이 부하가 이별을 겪을 수 있나 — 배수(0이면 아니다) */
   MLV.weight = function (m) {
-    var s = S(), k = K(), d = G.MATE[m.id]; if (!d || d.sib || m.devoted || isWife(m.id)) return 0;
+    var s = S(), k = K(), d = G.MATE[m.id]; if (!d || d.sib || m.devoted || isWife(m.id) || storyMate(m.id)) return 0;
     if (m.role === 'captain' || MLV.inCabin(m)) return 0;
     if (G.HeirPlan && G.HeirPlan.pledged(m)) return 0;                             // 후계를 맡기로 약속한 부하는 그날까지 떠나지 않는다 (js/systems/heirplan.js)                          // 기함의 선실에 들었거나 다른 배의 선장이면 아니다 (2026-10-29)
     if (m.leaveCd && s.day < m.leaveCd) return 0;
     if (st().pend.some(function (x) { return x.id === m.id; })) return 0;
     // 부부는 함께 떠나니(MLV.follow) — 짝이 떠나지 않기로 한 사람(후계를 위한 약속 · 후견 · 붙잡힌 사람)이거나 짝의 이별이 이미 정해졌으면 둘 다 남는다 (2026-11-01)
     var sp = MLV.spouseOf(m.id), sr = sp ? row(sp) : null;
-    if (sr && (sr.devoted || (G.HeirPlan && G.HeirPlan.pledged(sr)) || (sr.leaveCd && s.day < sr.leaveCd) || st().pend.some(function (x) { return x.id === sp; }))) return 0;
+    if (sr && (sr.devoted || storyMate(sp) || (G.HeirPlan && G.HeirPlan.pledged(sr)) || (sr.leaveCd && s.day < sr.leaveCd) || st().pend.some(function (x) { return x.id === sp; }))) return 0;
     if (MLV.years(m) < k.longYears) return 0;                                      // 40년 넘게 함께한 노장만
     var w = R().age() >= k.oldAge ? k.bothK : 1;
     if (MLV.past(d)) w *= k.pastK;
@@ -341,7 +342,7 @@
     MLV.running = s;
     var e = s.mateLeave.pend.shift();
     (async function () {
-      try { if (row(e.id)) await MLV.play(e); else { st().n = Math.max(0, st().n - 1); life().n = Math.max(0, life().n - 1); } } catch (err) { console.error(err); }   // 그새 배를 떠난 부하는 셈에서 뺀다
+      try { if (row(e.id) && !storyMate(e.id)) await MLV.play(e); else { st().n = Math.max(0, st().n - 1); life().n = Math.max(0, life().n - 1); } } catch (err) { console.error(err); }
       if (MLV.running === s) MLV.running = null;
     })();
   };

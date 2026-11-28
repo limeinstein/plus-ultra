@@ -763,8 +763,7 @@
     // 제독의 수명·생일 선물 (js/systems/lifespan.js): maxAge세 생일에 세상을 떠난다(아들이 있으면 뒤를 잇는다). warnFrom세부터 생일마다 귀띔.
     //   생일에 충성 giftLoyal 이상인 부하 가운데 가장 충성스러운 한 사람이 특기에 맞는 선물 하나(고맙다는 말에 충성 +giftLoyalUp),
     //   함께 배에 탄 아내·견습 아이도 선물 (아이와의 사이 +kidBond)
-    life: { maxAge: 80, warnFrom: 75, giftLoyal: 90, giftLoyalUp: 2, kidBond: 3,
-      storyMaxAge: 100, storyWarnAt: [80, 90] },   // 이야기 모드(엔딩 전): 뒤를 이을 수 없다 — 80·90세 생일에 알리고 100세에 이야기가 끝난다 (2026-11-23)
+    life: { maxAge: 80, warnFrom: 75, giftLoyal: 90, giftLoyalUp: 2, kidBond: 3 },   // 이야기 엔딩 전에는 수명 제한을 적용하지 않는다
     // 해적의 소굴 (js/systems/pirate_lair.js · 자료 js/data/pirate_lairs.js — 2026-11-06 사용자 요청)
     //   kills: 한 바다에서 이름난 해적을 몇 명(서로 다른 사람) 무찌르면 소굴이 드러나나 · chiefs: 소굴을 지키는 두목 수(차례로 무찌른다)
     //   near: 소굴 앞바다(배를 대는 곳에서 °) · spawn: 두목 함대가 나타나는 거리(°) · cool: 두목 함대를 놓치거나 졌을 때 다시 나올 때까지(일)

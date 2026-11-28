@@ -42,7 +42,7 @@
   HP.candidates = function () {
     return (S().mates || []).filter(function (m) { var d = G.MATE[m.id]; return d && !d.sib && !d.kin && !isWife(m.id) && yrs(m) >= K().oldYears; });
   };
-  HP.canArrange = function () { var s = S(); return !!(s && s.player && HP.heir() && (HP.candidates().length || HP.plan().ids.length)); };
+  HP.canArrange = function () { var s = S(); return !!(s && s.player && !(G.Story && G.Story.noHeirs(s)) && HP.heir() && (HP.candidates().length || HP.plan().ids.length)); };
   HP.menuSub = function () { var p = HP.plan(), n = HP.pledgedRows().length + (HP.promisedFriend() ? 1 : 0); return HP.heir().name + ' · 약속 ' + n + '/' + keep(); };
 
   // ---------------------------------------------------------------- 말
@@ -97,11 +97,10 @@
       await lines(V.open, d.id, x, k);
       await lines(V.talk, d.id, x, k);
       var full = HP.pledgedRows().length >= keep();
-      var v = await UI.ask(fill(V.ask, x), [
-        { label: fill(V.join, x), value: 'join' },
-        { label: fill(V.promise, x) + (full ? ' ' + V.promiseFull : ''), value: 'promise', dis: full },
-        { label: V.later, value: 'later' }
-      ], mateSp(d.id));
+      var canPromise = !(G.Story && G.Story.noHeirs(s)), opts = [{ label: fill(V.join, x), value: 'join' }];
+      if (canPromise) opts.push({ label: fill(V.promise, x) + (full ? ' ' + V.promiseFull : ''), value: 'promise', dis: full });
+      opts.push({ label: V.later, value: 'later' });
+      var v = await UI.ask(fill(V.ask, x), opts, mateSp(d.id));
       if (v === 'join') {
         await HP.stopPic(); await HP.pic('family-events/childfriend_join', '소꿉친구의 합류', { kind: 'join', k: k, people: [d] });
         var r = G.Legend && G.Legend.join ? G.Legend.join(d.id, c || G.CITY_DATA[s.player.home]) : null;
@@ -110,7 +109,7 @@
         await lines(V.joinSay, d.id, x, k);
         var fc = d.friendClass && G.OLD_GUARD && G.OLD_GUARD.friendClasses && G.OLD_GUARD.friendClasses[d.friendClass];
         if (fc && fc.lines) await lines(fc.lines, d.id, x, k);
-      } else if (v === 'promise' && !full) {
+      } else if (v === 'promise' && canPromise && !full) {
         k.cfriend.st = 'promised';
         await lines(V.promiseSay, d.id, x, k);
       } else {
@@ -128,6 +127,7 @@
   HP.acceptP = acceptP;
   /** 옛 부하들을 불러 후계를 부탁한다 (자택 메뉴 · 처음 한 번은 집에 들렀을 때 권한다) */
   HP.arrange = async function (c, auto) {
+    if (G.Story && G.Story.noHeirs()) return false;
     var s = S(), UI = G.UI, C = D().council, k = HP.heir(), P = HP.plan();
     if (!k) return false;
     var x = base(k);
@@ -181,7 +181,7 @@
     var k = HP.heir();
     if (k && HP.friendDue(k) && U.chance(K().friendVisit)) await HP.friendVisit(k, c);
     var P = HP.plan();
-    if (k && !P.asked && R().age && R().age() >= K().autoAge && HP.candidates().length) await HP.arrange(c, true);
+    if (k && !P.asked && !(G.Story && G.Story.noHeirs(s)) && R().age && R().age() >= K().autoAge && HP.candidates().length) await HP.arrange(c, true);
   };
 
   // ---------------------------------------------------------------- 세대 교체 (G.OldGuard.atSucceed)

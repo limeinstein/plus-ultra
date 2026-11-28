@@ -5,7 +5,7 @@ const path = require('path'), fs = require('fs');
 const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
-const PAGE = process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : process.env.PAGE ? (/^http/.test(process.env.PAGE) ? process.env.PAGE : pathToFileURL(path.resolve(process.env.PAGE)).href) : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href));
+const PAGE = process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : process.env.PAGE ? (/^http/.test(process.env.PAGE) ? process.env.PAGE : pathToFileURL(path.resolve(process.env.PAGE)).href) : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href)));
 const OUT = process.env.OUT || path.join(ROOT, 'tmp', 'colony_shots');
 fs.mkdirSync(OUT, { recursive: true });
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
@@ -20,6 +20,7 @@ async function shot(page, name) { shotN++; const f = path.join(OUT, String(shotN
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   // 열린 말·물음을 넘긴다 (fn이 있으면 물음마다 고를 값을 정한다)
   const trace=[];
+  let named=false;
   async function drain(max, pickFn, stopFn) {
     for (let i = 0; i < (max || 40); i++) {
       await page.waitForTimeout(250);
@@ -28,6 +29,13 @@ async function shot(page, name) { shotN++; const f = path.join(OUT, String(shotN
       const st = await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-back')].pop(); if (!b) return null; return { ask: !!b.querySelector('.askrow'), win: !!b.querySelector('.win'), site: !!b.querySelector('.cp-item'), nameInput: !!b.querySelector('input.nfield[type="text"]'), text: (b.innerText || '').slice(0, 160), btns: [...b.querySelectorAll('.askrow button')].map(x => x.innerText) }; });
       if (!st) { const busy = await page.evaluate(() => G.UI.busy() || (G.Scenes.city.isBusy && G.Scenes.city.isBusy())); if (!busy) return; continue; }
       trace.push(st);
+      if(st.win && st.nameInput && !named){
+        await shot(page,'name_prompt');
+        const modal=page.locator('.modal-back').last();
+        await modal.locator('input.nfield[type="text"]').fill('노바 리스보아');
+        await modal.getByRole('button',{name:'결정',exact:true}).click();
+        named=true;continue;
+      }
       if (pickFn) { const r = await pickFn(st); if (r === 'handled') continue; }
       if (st.ask) await page.evaluate(() => { const bs = [...document.querySelectorAll('.modal-back')].pop().querySelectorAll('.askrow button'); const enabled = [...bs].find(b => !b.disabled && !b.classList.contains('disabled')); if (enabled) enabled.click(); });
       else if (st.win) await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-back')].pop(); const bt = b.querySelectorAll('.foot button'); if (bt.length) bt[bt.length - 1].click(); else { const x = b.querySelector('.title .x, .x, button'); if (x) x.click(); else b.click(); } });
@@ -103,7 +111,7 @@ async function shot(page, name) { shotN++; const f = path.join(OUT, String(shotN
       G.Scenes.land.refreshBar();
     }, cid);
     await page.locator('.land-bar .btn').filter({hasText:'도시 입장'}).click();
-    let named = false, bannerShot = false;
+    let bannerShot = false;
     await drain(60, async st => {
       if (st.win && st.nameInput && !named) {
         await shot(page, 'name_prompt');

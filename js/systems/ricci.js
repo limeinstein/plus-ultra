@@ -33,6 +33,7 @@
   }
   RC.state = st;
   function today() { return U.dateNum(S().date); }
+  function metRicci(b) { return b.zq === 'clock' || b.zq === 'boat'; }
   function cityNow() { var s = S(); return s && s.loc && s.loc.mode === 'city' ? s.loc.city : null; }
   function H(id) { return G.Hist ? G.Hist.speaker(id) : { name: id, lang: 3 }; }
   function me() { var p = S().player; return { name: p.name, portrait: p.portrait, rigId: 'player' }; }
@@ -78,7 +79,8 @@
     news('peking', east, 'castle', '【북경의 리치】 마테오 리치가 열여덟 해 만에 북경에 들어가 만력제에게 자명종과 서양 거문고를 바쳤다. 황제는 그를 직접 만나지는 않았지만, 북경에 머물러도 좋다고 했다. 그는 이제 승복이 아니라 선비의 옷을 입는다.');
     news('kunyu', east, 'map', '【곤여만국전도】 북경에서 리치의 큰 세계 지도 「곤여만국전도」가 여섯 폭 병풍으로 새겨졌다. 조선과 일본의 사신들도 그 지도를 베껴 갔다고 한다.' + (b.mapGrade === 'big' ? ' 남쪽 바다의 섬들 가운데 몇은 이방인 선장이 처음 알려 준 것이라 한다.' : ''));
     news('euclidNews', met, 'book', '【기하원본】 리치가 말로 옮기고 서광계가 붓으로 적은 에우클레이데스의 『원론』 앞 여섯 권이 『기하원본』이라는 이름으로 나왔다. 「점」·「선」·「면」·「평행」이라는 말이 처음 생겼다.');
-    news('death', east, 'skull', '【리치의 죽음】 마테오 리치가 북경에서 쉰일곱으로 세상을 떠났다. 만력제는 서양 사람으로서는 처음으로 북경 성 밖에 묻힐 땅을 내렸다. 「이 사람이 쓴 책 한 권만으로도 땅을 줄 만하다」는 말이 조정에 돌았다.');
+    var pending = G.Story && G.Story.isCampaign(s) && metRicci(b) && (!b.beijing || b.owe);
+    news('death', east && !pending, 'skull', '【리치의 죽음】 마테오 리치가 북경에서 쉰일곱으로 세상을 떠났다. 만력제는 서양 사람으로서는 처음으로 북경 성 밖에 묻힐 땅을 내렸다. 「이 사람이 쓴 책 한 권만으로도 땅을 줄 만하다」는 말이 조정에 돌았다.');
     return out;
   };
 
@@ -121,7 +123,7 @@
   }
 
   // ================================================================ ② 산해여지도 (1584.6~1585)
-  function mapOpen() { var b = st(), t = today(), c = cityNow(); return !!(b && (b.zq === 'clock' || b.zq === 'boat') && !b.map && (c === MACAO || c === CANTON) && t >= D.mapFrom && t <= D.mapTo); }
+  function mapOpen() { var b = st(), c = cityNow(); return !!(b && metRicci(b) && !b.map && (c === MACAO || c === CANTON) && G.Hist.inWindow(today(), D.mapFrom, D.mapTo, !b.beijing && !b.told.death)); }
   async function map() {
     var b = st(), k = K(), ch = charts(), M = k.map || {};
     await passDays(3);
@@ -150,7 +152,7 @@
   }
 
   // ================================================================ ③ 북경의 두 사람 (1601.1.24~1610.5.10)
-  function bjOpen() { var b = st(), t = today(); return !!(b && (b.zq === 'clock' || b.zq === 'boat') && !b.beijing && cityNow() === PEKING && t >= D.bjFrom && t <= D.bjTo); }
+  function bjOpen() { var b = st(); return !!(b && metRicci(b) && !b.beijing && cityNow() === PEKING && G.Hist.inWindow(today(), D.bjFrom, D.bjTo, true)); }
   async function beijing() {
     var b = st(), s = S(), k = K(), done = today() >= D.euclid;
     b.beijing = 1;
@@ -182,7 +184,7 @@
     refresh();
   }
   /** ③에서 약속한 책 — 1607년 뒤 북경에 다시 들르면 */
-  function oweOpen() { var b = st(); return !!(b && b.owe && cityNow() === PEKING && today() >= D.euclid && today() <= 16100510); }
+  function oweOpen() { var b = st(); return !!(b && b.owe && cityNow() === PEKING && G.Hist.inWindow(today(), D.euclid, 16100510, true)); }
   async function owe() {
     var b = st(); b.owe = 0; give('rc_euclid');
     await play([['rc_ricci', '선장님! 약속한 책입니다. 『기하원본』 — 서 선생이 첫 장에 「바다의 사람에게 각을 배웠다」고 적어 넣겠다는 걸 제가 말렸습니다. 하하.']]);

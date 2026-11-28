@@ -18,6 +18,9 @@
         await C.say(guard, G.Court ? G.Court.hail(c, 'guard', ['이곳의 주인께서는 지금 계시지 않다. 돌아가라.', '너 같은 녀석이 들어올 장소가 아니다! 꺼지지 못할까!']) : U.pick(['이곳의 주인께서는 지금 계시지 않다. 돌아가라.', '너 같은 녀석이 들어올 장소가 아니다! 꺼지지 못할까!']));
         return false;
       }
+      var storyAudience = G.Tudor && G.Tudor.storyAudience(sp);
+      if (storyAudience === 'henry') { await G.Court.onEnter(sp); return true; }
+      if (storyAudience === 'pope') return true;
       var ok = await SP.audience(sp);
       if (!ok) return false;
       if (SP.caretaker(sp)) return true;   // 빈 자리: 집사가 보고만 받는다 (SP.caretaker)
@@ -46,11 +49,11 @@
       if (!sp) return [];
       var mine = k && k.sponsor === sp.id;
       if (SP.caretaker(sp)) return [{ label: '보고', icon: 'seal', sub: G.Errand.done(k) ? (k.task ? '완료' : '발견 완료') + ' · 집사가 대신 받는다' : '계약 중 · 집사가 대신 받는다', onClick: function () { return SP.report(sp); } }];
-      return [
-        { label: '모험 제안', icon: 'scroll', sub: !k && SP.angerLeft && SP.angerLeft(sp) ? '노여움 ' + SP.angerLeft(sp) + '일' : '', dim: !!k || !!(SP.angerLeft && SP.angerLeft(sp)), onClick: function () { return SP.propose(sp); } },   // 노여운 동안에는 까닭·풀리는 날·사죄의 선물 (2026-11-05)
-        { label: '보고', icon: 'seal', sub: mine ? (G.Errand.done(k) ? (k.task ? '완료' : '발견 완료') : '계약 중') : '', dim: !mine, onClick: function () { return SP.report(sp); } },
-        { label: '이야기', icon: 'people', onClick: function () { return chat(sp); } }
-      ].concat(G.Carto && G.Carto.canHear(sp) ? [G.Carto.menuItem(sp)] : []).concat(G.Princess ? G.Princess.palaceItems(sp) : []).concat(G.Colony ? G.Colony.palaceItems(sp) : []).concat(G.Court ? G.Court.palaceItems(sp) : []);   // 사라진 왕녀 · 왕명·친서·특사
+      var canPropose = SP.canProposeDiscovery(sp), items = [];
+      if (canPropose) items.push({ label: '모험 제안', icon: 'scroll', sub: !k && SP.angerLeft(sp) ? '노여움 ' + SP.angerLeft(sp) + '일' : '', dim: !!k || !!SP.angerLeft(sp), onClick: function () { return SP.propose(sp); } });
+      if (canPropose || mine) items.push({ label: '보고', icon: 'seal', sub: mine ? (G.Errand.done(k) ? (k.task ? '완료' : '발견 완료') : '계약 중') : '', dim: !mine, onClick: function () { return SP.report(sp); } });
+      items.push({ label: '이야기', icon:'people', onClick:function () { return chat(sp); } });
+      return items.concat(G.Carto && G.Carto.canHear(sp) ? [G.Carto.menuItem(sp)] : []).concat(G.Princess ? G.Princess.palaceItems(sp) : []).concat(G.Colony ? G.Colony.palaceItems(sp) : []).concat(G.Court ? G.Court.palaceItems(sp) : []);
     };
     return B;
   }
@@ -74,6 +77,13 @@
   }
   async function chat(sp) {
     var s = S(), who = SP.speaker(sp, 'listen'), rel = SP.rel(sp.id);
+    if (sp.regionalRuler) {
+      var topics = G.REGIONAL_COURTS[sp.id].talk;
+      var topic = rel.royalTopic || 0;
+      rel.royalTopic = (topic + 1) % topics.length;
+      await C.say(who, topics[topic % topics.length]);
+      return;
+    }
     var L = function (k, ctx) { return SP.line(sp, k, ctx); };
     var lines = [];
     var tasteTxt = sp.taste.map(G.tasteName).join('·');

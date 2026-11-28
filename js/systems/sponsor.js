@@ -20,10 +20,8 @@
   function yearOf(date) { return date.y + ((date.m || 1) - 1) / 12; }
   SP.yearOf = yearOf;
   SP.holder = function (sp, date) {
-    if (sp.governorOffice && G.Governors.displaced(sp, date)) return null;
-    var y = yNow(date, sp);
-    for (var i = 0; i < sp.holders.length; i++) { var h = sp.holders[i]; if (y >= h[0] && y < h[1]) return h[2]; }
-    return null;
+    var h = sp.holders[SP.holderIndex(sp, date)];
+    return h ? h[2] : null;
   };
   SP.present = function (sp) { return !!SP.holder(sp); };
   /* 자리가 빈 동안 맺어 둔 계약 (2026-10-25 버그 수정 — 브라간사 공작과 계약하고 돌아왔더니 오포르토에 저택이 없어 보고하지 못했다)
@@ -35,7 +33,7 @@
   };
   function yNow(date, sp) {
     date = date || S().date;
-    return sp.governorOffice || (sp.historicalCourt && G.CourtHistory.inPeriod(date)) ? G.CourtHistory.time(date) : yearOf(date);
+    return sp.regionalCourt || sp.governorOffice || (sp.historicalCourt && G.CourtHistory.inPeriod(date)) ? G.CourtHistory.time(date) : yearOf(date);
   }
   /** 지금 비어 있는 자리의 앞 사람(마지막으로 자리에 있던 사람)과 다음 사람 — holders 항목 그대로 (없으면 null) */
   SP.lastHolder = function (sp, date) { var y = yNow(date, sp), best = null; sp.holders.forEach(function (h) { if (h[1] <= y && (!best || h[1] > best[1])) best = h; }); return best; };
@@ -73,9 +71,17 @@
   SP.open = function (sp) { return !!sp && (SP.present(sp) || SP.caretaker(sp)); };
   /** 0-based index of the current title holder in sp.holders (-1 when vacant) */
   SP.holderIndex = function (sp, date) {
+    if (sp.regionalCourt && G.RegionalPalaces.displaced(sp, date)) return -1;
     if (sp.governorOffice && G.Governors.displaced(sp, date)) return -1;
+    var retained = !date && G.Medici && G.Medici.storyHolder(sp);
+    if (retained) { var idx = sp.holders.findIndex(function (h) { return h[2] === retained; }); if (idx >= 0) return idx; }
     var y = yNow(date, sp);
     for (var i = 0; i < sp.holders.length; i++) { var h = sp.holders[i]; if (y >= h[0] && y < h[1]) return i; }
+    var last = sp.holders[sp.holders.length - 1];
+    if (!date && last && y >= last[1] && G.Story) {
+      var s = S();
+      if (G.Story.keepsPerson(sp, s) && !(sp.song && s.song.noSponsor)) return sp.holders.length - 1;
+    }
     return -1;
   };
   SP.holderName = function (sp) { return SP.holder(sp) || sp.title; };
@@ -93,6 +99,7 @@
     var who;
     if (SP.present(sp)) {
       who = { name: SP.holderName(sp), portrait: A.sponsorSpec(sp, SP.holderIndex(sp), pose), lang: SP.langLv(sp), li: SP.langLi(sp) };
+      if (!SP.canProposeDiscovery(sp) && !who.lang) who.lang = 4;
     } else {
       who = SP.butler(sp);
       who.name = SP.stewardName(sp);
@@ -105,6 +112,14 @@
   SP.speaker = function (sp, pose) {
     var o = SP.face(sp, pose); o.layout = 'duo'; o.side = 'right'; o.partner = playerFace(); o.emotion = 'neutral';
     return o;
+  };
+  // 사건의 접견은 그때의 인물이 맡는다. 같은 궁정에서 새 군주의 접견도 진행할 수 있다.
+  SP.storySpeaker = function (sp, name) {
+    var i = sp.holders.findIndex(function (h) { return h[2] === name; });
+    if (i < 0) return SP.speaker(sp);
+    var portrait = A.sponsorSpec(sp, i);
+    return { name: name, portrait: portrait, half: G.Img.chain.matchedHalf(A.portraitKeys(portrait)),
+      lang: 3, layout: 'duo', side: 'right', partner: playerFace(), emotion: 'neutral' };
   };
   /** 같은 자리에서 제독이 하는 말 */
   SP.me = function (sp, pose) {
@@ -202,6 +217,12 @@
       return true;
     }
     if (rel.banned && U.dateNum(s.date) < rel.banned) { await UI.say('만날 수 없는 사람은 만날 수 없습니다. 돌아가 주십시오.', bt); return false; }
+    if (!SP.canProposeDiscovery(sp)) {
+      if (!rel.met && SP.langLv(sp) === 0) await UI.say('궁정 통역이 접견석 곁에서 두 분의 말을 전합니다.', {name:'궁정 통역'});
+      rel.met = (rel.met || 0) + 1;
+      if (G.Succession) { G.Succession.sync(); G.Succession.meet(sp); }
+      return true;
+    }
     if (G.Tudor && G.Tudor.knightDue && G.Tudor.knightDue(sp)) return true;   // 런던 탑의 은혜를 갚으려는 엘리자베스 1세는 말이 서툴러도·명성이 모자라도 만나 준다 (QA 2026-10-18)
     if (SP.langLv(sp) === 0) { await UI.say('……', bt); await G.Scenes.city.mate('말이 통하지 않아서 상대해 주지 않았습니다.'); return false; }
     var need = SP.fameNeed(sp);
@@ -330,7 +351,19 @@
     return hj + ' ' + why + '로 아직 노여워하고 있습니다';
   };
   SP.apologyCost = function (sp, left) { return Math.max(2000, Math.round((left == null ? SP.angerLeft(sp) : left) * 100 * Math.max(1, sp.pw || 1) / 100) * 100); };
+  // 군주의 공개 접견에서는 이야기를 나눈다. 총독과 공화정 관직은 발견 계약을 맡는다.
+  SP.canProposeDiscovery = function (sp) {
+    if (!sp) return false;
+    if (sp.regionalRuler || sp.type === 'pope') return false;
+    if (sp.governorOffice || sp.id === 'it_doge') return true;
+    if (sp.id === 'eg_sultan' && S().date.y >= 1517 && /총독|파샤/.test(SP.holder(sp) || '')) return true;
+    if (G.CourtHistory && G.CourtHistory.civilOffice(sp)) return true;
+    if (sp.id === 'it_medici' && S().date.y >= 1532) return false;
+    if (sp.id === 'savoy_duke' || sp.id === 'at_archduke') return false;
+    return sp.type !== 'king';
+  };
   SP.propose = async function (sp) {
+    if (!SP.canProposeDiscovery(sp)) return;
     var s = S(), who = SP.speaker(sp, 'listen'), rel = SP.rel(sp.id);
     var L = function (k, ctx) { return SP.line(sp, k, ctx); };
     if (s.contract) {
@@ -794,6 +827,7 @@
   };
 
   SP.negotiate = async function (sp, d, mood, circ) {
+    if (!SP.canProposeDiscovery(sp)) return;
     var s = S(), who = SP.speaker(sp), rel = SP.rel(sp.id);
     var L = function (k, ctx) { return SP.line(sp, k, ctx); }, tp = SP.temper(sp), tm = SP.temperOf(sp);
     var o = offerFor(sp, d);

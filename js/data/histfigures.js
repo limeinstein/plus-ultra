@@ -66,6 +66,10 @@
   Object.keys(F).forEach(function (id) { F[id].id = id; });
 
   var H = G.Hist = {};
+  // 역사상의 시작일은 지키고, 이미 인연을 맺은 사건의 후속 장면은 이야기 모드에서 이어 간다.
+  H.inWindow = function (today, from, to, engaged) {
+    return today >= from && (today <= to || !!(engaged && G.Story && G.Story.isCampaign()));
+  };
   /** 그 사람의 얼굴 그림 이름들 (있는 것부터) */
   H.faceKeys = function (id) {
     var f = F[id]; if (!f) return [];

@@ -938,6 +938,10 @@
   /** holder: 1-based index into sp.holders (the person holding the title at that time) */
   K.sponsor = function (sp, holder, pose) {
     var out = [], history = G.CourtHistory;
+    if (sp.regionalCourt && typeof holder === 'string' && holder.indexOf('regional/') === 0) {
+      var event = G.REGIONAL_EVENT_ART[holder.slice(9)];
+      out.push(event ? 'portraits/' + event : 'portraits/sponsors/' + holder);
+    }
     if (sp.governorOffice && typeof holder === 'string' && holder.indexOf('governors/') === 0) {
       var person = holder.slice('governors/'.length);
       if (person === 'desk') return K.npc('butler', G.CITY_DATA[sp.city]);

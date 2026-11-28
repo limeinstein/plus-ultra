@@ -415,14 +415,14 @@
   function voiceLost() { var t = T(), v = t && t.voice; return !!(v && !v.ok); }
   function voiceReady() { var t = T(), v = t && t.voice; return !!(v && !v.ok && today() >= v.back); }
   SS.voiceLost = voiceLost;
-  function isMing(c) { return !!c && c.port && (R.cityOwner ? R.cityOwner(c) : c.nation) === '명'; }
+  function isMing(c) { return !!c && c.port && G.Story.cityOf(c, '명'); }
   function whereOk(b, c) {
     var w = b.where; if (w == null) return true; if (!c) return false;
     if (Array.isArray(w)) return w.indexOf(c.id) >= 0;
     if (w === 'home') return c.id === S().player.home;
     if (w === 'ming') return isMing(c);
     if (w === 'europe') return [0, 1, 2].indexOf(c.region) >= 0;
-    if (w === 'france') return [0, 1, 2].indexOf(c.region) >= 0 && (R.cityOwner ? R.cityOwner(c) : c.nation) === '프랑스';
+    if (w === 'france') return [0, 1, 2].indexOf(c.region) >= 0 && G.Story.cityOf(c, '프랑스');
     if (w === 'americas') return c.region === 10;
     return false;
   }

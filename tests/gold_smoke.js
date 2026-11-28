@@ -6,7 +6,7 @@
 const path = require('path');
 const { pathToFileURL } = require('url');
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/npm-tools/node_modules/playwright')); }
-const BASE = pathToFileURL(path.join(__dirname, '..', process.env.PAGE || 'index.html')).href;
+const BASE = (process.env.WEB_BASE ? new URL(process.env.PAGE||'index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(__dirname, '..', process.env.PAGE || 'index.html')).href);
 let passed = 0;
 function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.log('  ✓ ' + msg); }
 
@@ -54,7 +54,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     ok(a.rival > 40, '1480~1598 경쟁자 발표가 반영됨: ' + a.rival + '건');
     ok(a.mates === 'gs_eleonore:purser,gs_marieke:interp,gs_pieter:none' && a.ship === '새벽별/fluyt', '엘리너르(경리)·마리커(통역)·피터르 · 플류트 「새벽별」');
     ok(a.said > 35 && ['어린 아드리안', '어린 엘리너르', '엘리너르 더비트', '마리커 판레이우언', '피터르 스하우턴'].every(n => a.who.includes(n)), '프롤로그 대사 ' + a.said + '줄 — ' + a.who.join('·'));
-    ok(a.face === 'portraits/player/noble_scholar' && a.half === 'characters/player_half_noble_scholar', '아드리안 얼굴·무릎상: ' + a.face + ' · ' + a.half);
+    ok(a.face === 'portraits/story-player/adrian' && a.half === 'portraits/story-player/adrian_half', '아드리안 얼굴·무릎상: ' + a.face + ' · ' + a.half);
 
     await page.evaluate(() => {
       window.SETD = (y, m) => { const s = G.Game.state; s.date = { y, m, d: 2 }; };

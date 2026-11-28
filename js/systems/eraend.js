@@ -1,6 +1,6 @@
 /* 대항해시대의 끝 (G.EraEnd) — 2026-10-31 사용자 요청
-   1701년 1월 1일이 되면 게임이 끝난다 (시간의 끝 · 어떻게 보면 Game Over).
-   · 그날이 되면 세월이 더 흐르지 않는다 (main.js Game.newDay · passDays — 1701년 1월 1일에서 멈춘다).
+   1701년 1월 1일이 되면 게임이 끝난다. 이야기 모드의 엔딩과 이미 만난 뉴턴의 서임 소식은 먼저 마친다.
+   · 시대 종료가 정해진 날에 세월이 멈춘다 (main.js Game.newDay · passDays).
    · 도시·바다·뭍에서 다른 창이 없을 때(main.js loop → EE.tick) 온 화면 나레이션을 보여 준 뒤
      「항해의 끝」 결산(G.Ending.show('era'))을 거쳐 타이틀로 돌아간다.
    · 그날을 넘긴 저장을 불러와도 곧바로 끝난다. 끝나기 한 해 전(1700년 1월 1일)과 한 달 전(12월 1일)에 소식으로 귀띔한다.
@@ -13,6 +13,10 @@
   function S() { return G.Game.state; }
   function K() { return (G.BALANCE && G.BALANCE.eraEnd) || { y: 1701, m: 1, d: 1 }; }
   EE.date = function () { var k = K(); return { y: k.y, m: k.m || 1, d: k.d || 1 }; };
+  function pendingStory(s) {
+    return !!(G.Story && (G.Story.noHeirs(s) || (G.Story.isCampaign(s) && G.Newton && G.Newton.storyPending(s))));
+  }
+  function dateText(d) { return d.y + '년 ' + d.m + '월 ' + d.d + '일'; }
 
   EE.LINES = [
     ['한때 우리의 미지는 수평선 너머에 있었다.', '용기는 그 너머로 배를 이끌었고,', '우리는 바다의 끝을 찾아 돛을 올렸다.', '그러나 발견한 것은 끝이 없는 세계였다.'],
@@ -23,17 +27,17 @@
   /** 시대가 끝났는가 (그날이 되었거나 지났다) */
   EE.over = function (s) {
     s = s || S();
-    if (!s || !s.date) return false;
+    if (!s || !s.date || pendingStory(s)) return false;
     if (s.eraEnd) return true;
     return U.dateNum(s.date) >= U.dateNum(EE.date());
   };
   /** 날마다 (main.js Game.newDay) — 그날이 되면 표시하고, 한 해 전·한 달 전에는 소식으로 */
   EE.daily = function () {
     var s = S(), out = [], e = EE.date();
-    if (!s || !s.date) return out;
+    if (!s || !s.date || pendingStory(s)) return out;
     if (!s.eraEnd && U.dateNum(s.date) >= U.dateNum(e)) {
       s.eraEnd = { at: U.dateNum(s.date) };
-      G.State.log(e.y + '년 ' + e.m + '월 ' + e.d + '일 — 대항해시대가 막을 내렸다.');
+      G.State.log(dateText(s.date) + ' — 대항해시대가 막을 내렸다.');
       return out;
     }
     var today = U.dateNum(s.date);
@@ -76,8 +80,7 @@
     ov.innerHTML = '<div class="ee-bg"' + (bg ? ' style="background-image:url(\'' + U.esc(bg) + '\')"' : '') + '></div><div class="ee-dawn"></div><div class="ee-veil"></div>' +
       '<div class="ee-date"></div><div class="ee-text"></div><div class="ee-finis"></div>' +
       '<button class="ee-skip" type="button">건너뛰기 ▸▸</button><button class="ee-next" type="button" hidden>항해의 끝</button>';
-    var e = EE.date();
-    ov.querySelector('.ee-date').textContent = e.y + '년 ' + e.m + '월 ' + e.d + '일';
+    ov.querySelector('.ee-date').textContent = dateText(S().date);
     (UI.modalRoot && UI.modalRoot() || document.getElementById('stage')).appendChild(ov);
     return ov;
   };
@@ -91,6 +94,9 @@
   /** 나레이션을 한 줄씩 — 누르면(클릭·Enter·Space) 다음 줄로, 「건너뛰기」는 끝까지 */
   EE.play = function (ov) {
     var ctl = { hurry: null, skip: false }, text = ov.querySelector('.ee-text');
+    var date = S().date, finalLines = EE.LINES[EE.LINES.length - 1].slice();
+    finalLines[0] = dateText(date) + '.';
+    if (U.dateNum(date) > U.dateNum(EE.date())) finalLines[2] = '먼 바다의 이야기를 후세에 남겼다.';
     var fast = !!(EE.fast || (G.Game.state && G.Game.state.flags && G.Game.state.flags.qaFast));
     var T = fast ? { open: 20, line: 10, hold: 10, gap: 10, dawn: 10 } : { open: 2200, line: 2600, hold: 2400, gap: 1200, dawn: 3200 };
     function poke(ev) {
@@ -112,10 +118,11 @@
         if (ctl.skip) break;
         text.innerHTML = ''; text.className = 'ee-text' + (last ? ' last' : '');
         ov.classList.toggle('lift', si >= 1);
-        for (var li = 0; li < EE.LINES[si].length; li++) {
+        var lines = last ? finalLines : EE.LINES[si];
+        for (var li = 0; li < lines.length; li++) {
           if (ctl.skip) break;
-          if (last && li === EE.LINES[si].length - 1) { ov.classList.add('dawn'); if (G.Audio && G.Audio.sfx) { try { G.Audio.sfx('discover'); } catch (e) { /* 소리 없음 */ } } await wait(T.dawn, ctl); }
-          var p = U.el('p', 'ee-line'); p.textContent = EE.LINES[si][li]; text.appendChild(p);
+          if (last && li === lines.length - 1) { ov.classList.add('dawn'); if (G.Audio && G.Audio.sfx) { try { G.Audio.sfx('discover'); } catch (e) { /* 소리 없음 */ } } await wait(T.dawn, ctl); }
+          var p = U.el('p', 'ee-line'); p.textContent = lines[li]; text.appendChild(p);
           requestAnimationFrame(function (q) { return function () { q.classList.add('in'); }; }(p));
           await wait(T.line, ctl);
         }
@@ -127,9 +134,9 @@
       if (ctl.skip) {
         ov.classList.add('dated', 'lift', 'dawn');
         text.className = 'ee-text last';
-        text.innerHTML = EE.LINES[EE.LINES.length - 1].map(function (l) { return '<p class="ee-line in">' + U.esc(l) + '</p>'; }).join('');
+        text.innerHTML = finalLines.map(function (l) { return '<p class="ee-line in">' + U.esc(l) + '</p>'; }).join('');
       }
-      ov.querySelector('.ee-finis').textContent = 'GAME OVER · ' + EE.date().y;
+      ov.querySelector('.ee-finis').textContent = 'GAME OVER · ' + date.y;
       ov.classList.add('done');
       var skip = ov.querySelector('.ee-skip'), next = ov.querySelector('.ee-next');
       skip.hidden = true; next.hidden = false;

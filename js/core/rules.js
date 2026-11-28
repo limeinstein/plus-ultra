@@ -33,7 +33,7 @@
     date = date || R.S().date;
     if (c.founded && date.y < c.founded) return false;
     if (c.until && date.y >= c.until) return false;   // 사라진 마을 (호셸라가·스타다코나, 뉴암스테르담 → 뉴욕)
-    if (c.id === 200 && (date.y > 1521 || (date.y === 1521 && date.m >= 8))) return false; // Tenochtitlan -> Mexico
+    if (c.id === 200 && date.y * 10000 + (date.m || 1) * 100 + (date.d || 1) >= 15210813) return false; // 1521년 8월 13일 함락
     return true;
   };
   R.cityOwner = function (c) {

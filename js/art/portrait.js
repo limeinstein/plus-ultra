@@ -654,7 +654,7 @@
     portraitAlpha.set(im, transparent);
     return transparent;
   }
-  function centerPortrait(ctx, w, h, key, frame, transparent) {
+  function centerPortrait(ctx, w, h, key, frame, transparent, dockBottom) {
     // 개별 구도는 원화에서 정한 영역을 바로 그린다. 도감·대화창·작은 동료 얼굴에 함께 적용한다.
     if (frame && frame.rect) {
       var source = G.Img.get(key), r = frame.rect;
@@ -662,7 +662,9 @@
         var sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
         ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
         if (!transparent) { ctx.fillStyle = G.FX.portraitFace.bg; ctx.fillRect(0, 0, w, h); }
-        ctx.drawImage(source, r[0] * sw, r[1] * sh, r[2] * sw, r[3] * sh, 0, 0, w, h);
+        // 대화용 아랫단은 원화를 읽을 수 없는 file://에서도 같은 자리를 쓴다.
+        var top = dockBottom && frame.dialogBottom != null ? r[1] + (frame.dialogBottom - 1) * r[3] : r[1];
+        ctx.drawImage(source, r[0] * sw, top * sh, r[2] * sw, r[3] * sh, 0, 0, w, h);
         return;
       }
     }
@@ -690,11 +692,29 @@
       ctx.drawImage(im, sx * iw, sy * ih, side * iw, side * ih, 0, 0, w, h);
     }
   }
+  function dockPortrait(ctx, w, h) {
+    var pixels;
+    try { pixels = ctx.getImageData(0, 0, w, h); }
+    catch (e) { return; }   // 픽셀을 읽을 수 없는 그림도 원래 위치에 표시한다.
+    // 아래쪽의 희미한 잔여 점을 건너뛰고 옷자락이 이어지는 줄을 찾는다.
+    var minWidth = Math.ceil(w * 0.04), data = pixels.data;
+    for (var y = h - 1; y >= 0; y--) {
+      var count = 0, row = y * w * 4;
+      for (var x = 0; x < w && count < minWidth; x++) if (data[row + x * 4 + 3] > 40) count++;
+      if (count < minWidth) continue;
+      var gap = h - 1 - y;
+      if (gap) {
+        ctx.clearRect(0, 0, w, gap);
+        ctx.putImageData(pixels, 0, gap, 0, 0, w, y + 1);
+      }
+      return;
+    }
+  }
   A.portraitCanvas = function (spec, size, opts) {
     size = size || 134;
     opts = opts || {};
     // 얼굴상은 어디에서 불러도 투명이 기본이다. 의도한 배경 칸만 false로 요청한다.
-    var transparent = opts.transparent !== false;
+    var transparent = opts.transparent !== false, dockBottom = transparent && opts.dockBottom;
     // 무대 전체가 CSS로 확대되므로 논리 크기 2배만 그리면 큰 화면에서 다시 흐려진다.
     // 현재 무대 배율과 화면 DPR을 반영하되 지나친 메모리 사용을 막아 4배에서 멈춘다.
     var stageScale = G.Game && G.Game.scale ? G.Game.scale : 1;
@@ -710,8 +730,11 @@
         else frame = null;
       }
       var oc = G.Img.make(chain, px, px, function () { var pc = A.canvas(px, px); A.drawPortrait(pc.getContext('2d'), px, spec, { transparent: transparent }); return pc; }, {
-        fy: 0.25, bg: transparent ? null : '#1a120c',
-        post: function (ctx, w, h, key) { centerPortrait(ctx, w, h, key, frame, transparent); }
+        fy: 0.25, bg: transparent ? null : '#1a120c', fit: dockBottom && !frame ? 'contain' : 'cover',
+        post: function (ctx, w, h, key) {
+          centerPortrait(ctx, w, h, key, frame, transparent, dockBottom);
+          if (dockBottom && !(frame && frame.dialogBottom != null)) dockPortrait(ctx, w, h);
+        }
       });
       if (frame) oc.setAttribute('data-portrait-frame', faceKey);
       oc.style.width = size + 'px'; oc.style.height = size + 'px';

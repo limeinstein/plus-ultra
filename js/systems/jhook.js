@@ -20,8 +20,8 @@
   function today() { return U.dayIndex(S().date); }
   function inCity() { var s = S(); return G.Game.sceneName === 'city' && s && s.loc.mode === 'city'; }
   function curCity() { var s = S(); return s && s.loc.mode === 'city' ? G.CITY_DATA[s.loc.city] : null; }
-  function aboard(id) { var s = S(); return !!(s && s.mates.some(function (m) { return m.id === id; })); }
   function own(c) { return R.cityOwner ? R.cityOwner(c) : c.nation; }
+  function aboard(id) { var s = S(); return !!(s && s.mates.some(function (m) { return m.id === id; })); }
   JH.active = function () { return !!T(); };
   JH.released = function () { return true; };
 
@@ -186,7 +186,7 @@
   function whereOk(b, c) {
     var w = b.where; if (w == null) return true; if (!c) return false;
     if (Array.isArray(w)) return w.indexOf(c.id) >= 0;
-    if (w === 'england') return own(c) === '잉글랜드';
+    if (w === 'england') return G.Story.cityOf(c, '잉글랜드');
     return false;
   }
   function near(id) { var s = S(), d = G.DISC[id]; return !!(d && s.loc.mode === 'sea' && G.Geo.dist(s.loc.lon, s.loc.lat, d.lon, d.lat) < Math.max(1.2, d.r || 1)); }

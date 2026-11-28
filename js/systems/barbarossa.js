@@ -20,6 +20,7 @@
   function st() { var s = S(); if (!s) return null; return s.barb || (s.barb = {}); }
   function dn(d) { return d.y * 10000 + d.m * 100 + d.d; }
   function today() { return dn(S().date); }
+  function storyCalled(b) { return !!(G.Story && G.Story.isCampaign() && (b.stage === 'call' || b.stage === 'genoa')); }
   function H(id) { return G.Hist ? G.Hist.speaker(id) : { name: id, lang: 3 }; }
   function play(lines) { return G.Hist ? G.Hist.play(lines) : Promise.resolve(); }
   var K = { trust: 40, callFrom: 15430301, callTo: 15431031, toulonFrom: 15430901, toulonTo: 15440531, genoaFrom: 15440401, genoaTo: 15440731, ransom: 3500, share: 1750, tombFrom: 15460801 };
@@ -27,7 +28,7 @@
   var TOULON = [5.5, 6.4, 42.75, 43.3];     // 툴롱 앞바다 [경도 서, 동, 위도 남, 북]
   var GENOA = 28, ISTANBUL = 112;
   function charlesSponsors() { return ['es_crown', 'de_emperor'].map(function (id) { return G.SPONSOR[id]; }).filter(Boolean); }
-  function isCharles(sp) { return !!(sp && G.Sponsor && /카를/.test(G.Sponsor.holder(sp) || '') && ['es_crown', 'de_emperor'].indexOf(sp.id) >= 0); }
+  function isCharles(sp) { return !!(sp && G.Sponsor && /^(카를 5세|카를로스 1세)(?: |$)/.test(G.Sponsor.holder(sp) || '') && ['es_crown', 'de_emperor'].indexOf(sp.id) >= 0); }
   /** 카를 5세와 신뢰 40 이상 + 귀족 작위 */
   function qualified() {
     var s = S(); if (!s || !G.Sponsor) return false;
@@ -43,21 +44,25 @@
     var s = S(), b = st(), out = []; if (!b) return out;
     hookCourt();
     var t = today();
-    if (!b.ok && t <= 15421231 && qualified()) b.ok = 1;                    // 1542년이 끝날 때까지 조건을 갖췄다
-    if (b.stage === 'call' && t >= K.genoaFrom && !b.toldGenoa) { b.toldGenoa = 1; out.push({ icon: 'cannon', history: true, text: '【바르바로사】 하이레딘 파샤가 툴롱을 떠나 티레니아해를 휩쓸고 있다. 에스파냐·나폴리 함대가 깨지고 이탈리아 해안의 마을들이 불탔다 — 그의 함대가 제노바로 향한다는 소문이다. (7월까지 제노바로)' }); }
-    if (b.stage === 'call' && t > K.genoaTo) { b.stage = 'missed'; out.push({ icon: 'scroll', text: '제노바의 일은 제독 없이 끝났다. 안드레아 도리아가 3,500두카트를 받고 투르구트 레이스를 풀어 주었고, 하이레딘의 함대는 제노바를 치지 않고 떠났다고 한다.' }); }
+    if (!b.ok && (t <= 15421231 || G.Story && G.Story.isCampaign()) && qualified()) b.ok = 1;
+    if (b.stage === 'call' && t >= K.genoaFrom && !b.toldGenoa) { b.toldGenoa = 1; out.push({ icon: 'cannon', history: true, text: '【바르바로사】 하이레딘 파샤가 툴롱을 떠나 티레니아해를 휩쓸고 있다. 에스파냐·나폴리 함대가 깨지고 이탈리아 해안의 마을들이 불탔다 — 그의 함대가 제노바로 향한다는 소문이다. ' + (storyCalled(b) ? '(제노바에서 안드레아 도리아를 만난다)' : '(7월까지 제노바로)') }); }
+    if (b.stage === 'call' && t > K.genoaTo && !storyCalled(b)) { b.stage = 'missed'; out.push({ icon: 'scroll', text: '제노바의 일은 제독 없이 끝났다. 안드레아 도리아가 3,500두카트를 받고 투르구트 레이스를 풀어 주었고, 하이레딘의 함대는 제노바를 치지 않고 떠났다고 한다.' }); }
     // 제노바의 일 도중(해전 중 끊김 등) 멈춰 'genoa'에 머물던 것 — 기한이 지나면 매듭짓는다 (크레피 화약 소식이 오도록) (QA 2026-10-23)
     if (b.stage === 'genoa' && t > K.genoaTo) {
       b.stage = 'done'; if (!b.genoa || b.genoa === 'fight') b.genoa = 'watch';
       out.push({ icon: 'scroll', text: '제노바의 일은 끝났다. 안드레아 도리아가 3,500두카트를 받고 투르구트 레이스를 풀어 주었고, 하이레딘의 함대는 제노바를 치지 않고 떠났다고 한다.' });
     }
     if (t >= 15440918 && !b.toldTruce && (b.stage === 'done' || b.stage === 'missed')) { b.toldTruce = 1; out.push({ icon: 'handshake', history: true, text: '【크레피 화약】 황제와 프랑스 왕이 화약을 맺었다. 하이레딘 파샤는 오스만 함대를 이끌고 툴롱을 떠나 코스탄티니예로 돌아갔다. 툴롱 사람들이 집으로 돌아온다.' }); }
-    if (t >= 15460704 && !b.toldDeath && (b.met || b.stage === 'done')) { b.toldDeath = 1; out.push({ icon: 'scroll', history: true, text: '【하이레딘 파샤의 죽음】 「붉은 수염」 하이레딘 파샤가 코스탄티니예의 저택에서 세상을 떠났다. 술탄의 건축가 미마르 시난이 베식타시 바닷가에 그의 무덤을 짓는다고 한다.' }); }
+    if (t >= 15460704 && !b.toldDeath && !storyCalled(b) && (b.met || b.stage === 'done')) { b.toldDeath = 1; out.push({ icon: 'scroll', history: true, text: '【하이레딘 파샤의 죽음】 「붉은 수염」 하이레딘 파샤가 코스탄티니예의 저택에서 세상을 떠났다. 술탄의 건축가 미마르 시난이 베식타시 바닷가에 그의 무덤을 짓는다고 한다.' }); }
     return out;
   };
 
   // ================================================================ ① 황제의 부름 (1543)
-  BB.callDue = function (sp) { var b = st(); return !!(b && b.ok && !b.stage && isCharles(sp) && today() >= K.callFrom && today() <= K.callTo); };
+  BB.callDue = function (sp) {
+    var b = st();
+    return !!(b && !b.stage && isCharles(sp) && today() >= K.callFrom &&
+      (b.ok && today() <= K.callTo || G.Story && G.Story.isCampaign() && qualified()));
+  };
   async function charlesCall(sp) {
     return G.Hist.withScene('barb_charles_audience', '카를 5세의 부름', function () { return charlesCallLines(sp); });
   }
@@ -88,7 +93,7 @@
   }
 
   // ================================================================ ② 툴롱의 겨울 (1543~1544)
-  function toulonOpen() { var b = st(); return !!(b && b.stage === 'call' && !b.toulon && today() >= K.toulonFrom && today() <= K.toulonTo && inBox(TOULON)); }
+  function toulonOpen() { var b = st(); return !!(b && b.stage === 'call' && !b.toulon && G.Hist.inWindow(today(), K.toulonFrom, K.toulonTo, true) && inBox(TOULON)); }
   async function toulon() {
     return G.Hist.withScene('barb_toulon_winter', '바르바로사 — 툴롱의 겨울', toulonLines);
   }
@@ -112,7 +117,7 @@
   }
 
   // ================================================================ ③ 제노바 (1544)
-  function genoaOpen() { var b = st(), s = S(); return !!(b && b.stage === 'call' && today() >= K.genoaFrom && today() <= K.genoaTo && s.loc.mode === 'city' && s.loc.city === GENOA); }
+  function genoaOpen() { var b = st(), s = S(); return !!(b && b.stage === 'call' && G.Hist.inWindow(today(), K.genoaFrom, K.genoaTo, true) && s.loc.mode === 'city' && s.loc.city === GENOA); }
   async function genoa() {
     return G.Hist.withScene('barb_genoa_ransom', '제노바 — 투르구트의 몸값', genoaLines);
   }
@@ -222,8 +227,8 @@
   BB.html = function () {
     var b = S() && S().barb; if (!b || b.stage !== 'call') return '';
     var out = [];
-    if (!b.toulon && today() <= K.toulonTo) out.push('1543년 9월~1544년 5월 툴롱 앞바다(프로방스 해안)에서 하이레딘의 함대를 살핀다 (골라서)');
-    out.push('1544년 4월~7월 제노바에서 안드레아 도리아를 돕는다');
+    if (!b.toulon && (today() <= K.toulonTo || storyCalled(b))) out.push(storyCalled(b) ? '1543년 9월부터 툴롱 앞바다에서 하이레딘의 함대를 살핀다 (선택)' : '1543년 9월~1544년 5월 툴롱 앞바다(프로방스 해안)에서 하이레딘의 함대를 살핀다 (골라서)');
+    out.push(storyCalled(b) ? '1544년 4월부터 제노바에서 안드레아 도리아를 돕는다' : '1544년 4월~7월 제노바에서 안드레아 도리아를 돕는다');
     return '<div class="sep"></div><h4 style="margin:0 0 8px">카를 5세의 청 — 바르바로사</h4><ul>' + out.map(function (x) { return '<li>' + U.esc(x) + '</li>'; }).join('') + '</ul>';
   };
   hookCourt();

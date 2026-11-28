@@ -12,7 +12,7 @@ const {chromium} = require('../tools/procedural_art/node_modules/playwright-core
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
     await page.addInitScript(()=>{localStorage.setItem('pu.lang','ko');window.requestAnimationFrame=()=>0;});
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname,'../index.html')).href),{waitUntil:'load',timeout:180000});
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname,'../index.html')).href)),{waitUntil:'load',timeout:180000});
     const report=await page.evaluate(async ()=>{
       const O=G.Governors, SP=G.Sponsor, seats=G.GOVERNOR_SEATS, C=G.Scenes.city, U=G.U;
       function check(a,b,tag){if(a!==b)throw Error(tag+' '+JSON.stringify(a)+' != '+JSON.stringify(b));}

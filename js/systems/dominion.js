@@ -45,6 +45,8 @@
   /** 그 해 그 나라의 지도자 {name(모르면 null), title, text} */
   D.leader = function (n, y) {
     var state = S(), date = y && typeof y === 'object' ? y : state && state.date && (y == null || y === state.date.y) ? state.date : { y: y || 1480, m: 1, d: 1 };
+    var regional=G.RegionalPalaces && G.RegionalPalaces.nationalLeader(n,date);
+    if(regional)return regional;
     if (G.CourtHistory && G.CourtHistory.inPeriod(date)) {
       var office = G.CourtHistory.nations[n], seat = office && G.SPONSOR[office];
       if (seat) return G.CourtHistory.leader(seat, date);
@@ -54,7 +56,7 @@
     if (y == null) { var s = S(); y = s ? s.date.y : 1480; }
     // 알현할 수 있는 군주 자리(rulers.js)가 있는 나라는 그 자리의 사람 — 왕궁·계승 소식과 이름이 같도록
     var sp = G.SPONSOR && G.SPONSOR[D.SEAT[n]];
-    if (sp && y < 1900) sp.holders.forEach(function (h) { if (!hit && h[0] <= y && y < h[1] && h[4] !== 'g') hit = h; });
+    if (sp && !sp.regionalCourt && y < 1900) sp.holders.forEach(function (h) { if (!hit && h[0] <= y && y < h[1] && h[4] !== 'g') hit = h; });
     if (!hit && l) {
       l.forEach(function (h) { if (h[0] <= y && (y < h[1] || (h[0] === h[1] && h[0] === y))) hit = h; });   // 그 해 즉위한 사람이 앞사람보다 먼저
       if (!hit) l.forEach(function (h) { if (h[1] === y) hit = h; });

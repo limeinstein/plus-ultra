@@ -75,7 +75,7 @@
       el.decoding = 'async'; el.draggable = false; el.src = src;
     }
     else if (opts.portrait instanceof HTMLCanvasElement) el = opts.portrait;
-    else if (opts.portrait && G.Art && G.Art.portraitCanvas) el = G.Art.portraitCanvas(opts.portrait, opts.size || 248, { transparent: true });
+    else if (opts.portrait && G.Art && G.Art.portraitCanvas) el = G.Art.portraitCanvas(opts.portrait, opts.size || 248, { transparent: true, dockBottom: opts.dockBottom });
     else return null;
     el.classList.add('rig-fallback');
     host.appendChild(el);
@@ -170,11 +170,15 @@
       root.classList.add('rig-single');
       var frames = G.FX && G.FX.portraitFace && G.FX.portraitFace.frames;
       var frame = so && ((G.PORTRAIT_LAYOUT && G.PORTRAIT_LAYOUT[so.key]) || (frames && frames[so.key]));
-      if (profile === 'bust' && frame && G.Art && G.Art.portraitCanvas) {
+      var art;
+      if (profile === 'bust' && so && so.key && (frame || opts.dockBottom) && G.Art && G.Art.portraitCanvas) {
         // 무릎상이 없어 두 얼굴로 대화할 때도 같은 구도. 배경은 투명하게 두어 네모 판이 뜨지 않게 한다.
-        var framed = G.Art.portraitCanvas(opts.portrait || { img: [so.key], noRole: true, noFallback: true }, opts.size || 248, { transparent: true });
-        framed.classList.add('rig-fallback'); root.appendChild(framed);
-      } else fallback(root, opts, src);
+        art = G.Art.portraitCanvas(opts.portrait || { img: [so.key], noRole: true, noFallback: true }, opts.size || 248, { transparent: true, dockBottom: opts.dockBottom });
+        art.classList.add('rig-fallback'); root.appendChild(art);
+      } else art = fallback(root, opts, src);
+      if (profile === 'bust' && art && art.tagName === 'CANVAS') {
+        art.style.removeProperty('width'); art.style.removeProperty('height');
+      }
     }
 
     var dead = false, blinkTimer = 0;

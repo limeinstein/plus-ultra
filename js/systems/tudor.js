@@ -38,12 +38,29 @@
   function SP() { return G.Sponsor; }
   function king() { return G.SPONSOR.en_king; }
   function holder() { return SP() && king() ? SP().holder(king()) : null; }
+  var HENRY = '헨리 8세', CLEMENT = '클레멘스 7세', ELIZABETH = '엘리자베스 1세';
+  function story() { return !!(G.Story && G.Story.isCampaign()); }
+  TD.storyAudience = function (sp) {
+    var t = S().tudor, div = t && t.div;
+    if (!story() || !div) return false;
+    if (sp.id === 'en_king' && div.stage === 2) return 'henry';
+    if (sp.id === 'it_pope' && div.stage === 1 && dn(S().date) <= div.due) return 'pope';
+    return false;
+  };
+  TD.storyRetains = function (s, sp, name) {
+    var t = s.tudor;
+    if (!t) return false;
+    var div = t.div && t.div.stage;
+    if (sp.id === 'it_pope') return div === 1 && name === (t.div.pope || CLEMENT);
+    if (sp.id !== 'en_king') return false;
+    return name === HENRY && (div === 1 || div === 2) || name === ELIZABETH && t.eliz && t.eliz.stage === 2 && !t.knight;
+  };
   /** 잉글랜드 왕궁의 주인과 친분이 있는가 (만난 적이 있고 신뢰 40 이상) */
   TD.friend = function () { var r = S().sponsors && S().sponsors.en_king; return !!(r && r.met && (r.trust || 0) >= K.friend); };
   /** 왕(헨리 8세·엘리자베스 1세)의 이 사건 대사는 늘 알아듣게 — 탑의 공주 때는 읽히다가 여왕이 되자 게르만어로 뒤섞이던 것 (QA 2026-10-18) */
-  function who() {
-    var o = SP().speaker(king());
-    if (elizQueen()) {
+  function who(name) {
+    var o = story() && name ? SP().storySpeaker(king(), name) : SP().speaker(king());
+    if (o.name === ELIZABETH || elizQueen() && !name) {
       var key = 'portraits/history/elizabeth_player';
       o.portrait = G.Art.withImg(G.Art.npcSpec('elizabeth', 'noble', 'ne', 'f'), [key, 'portraits/sponsors/en_king_6']);
       o.half = [key + '_half', 'portraits/sponsors/en_king_6_half'];
@@ -71,11 +88,12 @@
     return G.Hist.withScene('tudor_marriage_petition', '헨리 8세의 혼인 무효 청원', henryAskLines);
   }
   async function henryAskLines() {
-    var t = st(), s = S(), w = who();
+    var t = st(), s = S(), w = who(HENRY);
     await UI.say('…제독, 그대에게만 털어놓는 일이오. 짐과 카탈리나 왕비 사이에는 아들이 없소. 형의 아내였던 사람과 혼인한 것이 주님의 뜻을 거스른 것이 아니었나 밤마다 괴롭소.\f로마의 교황 성하께 이 혼인을 무효로 해 달라고 청할 생각이오. 그런데 황제 카를이 — 왕비의 조카 말이오 — 로마를 쥐고 흔드니, 짐의 특사가 무사히 닿을지 모르겠소.', w);
     var v = await UI.ask('헨리 8세가 특사를 로마 교황청까지 바래다 달라고 청한다.', [{ label: '특사를 태워 로마로 가겠다고 약속한다', value: 'yes' }, { label: '교회의 일에는 끼고 싶지 않다고 사양한다', value: 'no' }], w);
     if (v !== 'yes') { t.div.stage = -1; SP().addTrust(SP().rel('en_king'), -3); await UI.say('…그렇소. 하는 수 없지.', w); return; }
     t.div.stage = 1; t.div.due = U.dateNum(U.addDays(s.date, K.envoyDays));
+    if (story()) t.div.pope = SP().holder(G.SPONSOR.it_pope);
     await UI.say('고맙소! 가디너 박사를 딸려 보내겠소. 로마의 교황궁에 닿거든 그를 성하 앞에 세워 주시오. 기한은 한 해요.', w);
     await UI.say('스티븐 가디너입니다. 폐하의 「큰 문제」를 성하께 아뢰러 갑니다. 신세 지겠습니다, 제독.', envoy());
     G.State.log('헨리 8세의 특사 스티븐 가디너를 태우고 로마 교황청으로 간다 (기한 ' + U.fmtDate(U.addDays(s.date, K.envoyDays)) + ')');
@@ -85,26 +103,26 @@
     return G.Hist.withScene('tudor_rome_petition', '로마 — 교황의 답변', function () { return popeAnswerLines(pope); });
   }
   async function popeAnswerLines(pope) {
-    var t = st(), pw = SP().speaker(pope);
+    var t = st(), pw = story() ? SP().storySpeaker(pope, t.div.pope || CLEMENT) : SP().speaker(pope);
     await UI.say('교황 성하, 잉글랜드의 헨리 국왕 폐하께서 아뢰옵니다. 폐하와 카탈리나 왕비의 혼인은 처음부터 무효이니, 그것을 밝혀 주시기를 간청하십니다.', envoy());
     await UI.say('…잉글랜드 왕의 고뇌는 안다. 허나 짐의 전임자께서 특별히 허락하신 혼인을 짐이 뒤집을 수는 없다. 게다가 — 왕비는 황제의 고모다. 황제의 군대가 이 도시를 짓밟은 것이 엊그제 일이니라.\f돌아가 전하라. 교황청은 이 혼인을 무효로 할 수 없다고.', pw);
     await UI.say('…폐하께서 크게 노하실 겁니다. 제독, 어서 런던으로 돌아가십시다.', envoy());
     t.div.stage = 2;
-    G.State.log('교황 ' + SP().holderName(pope) + '이(가) 헨리 8세의 혼인 무효 청을 거절했다.');
+    G.State.log('교황 ' + pw.name + '이(가) 헨리 8세의 혼인 무효 청을 거절했다.');
   }
   async function henryBreak() {
-    var t = st(), s = S(), w = who();
+    var t = st(), s = S(), w = who(HENRY);
     await UI.say('…거절했다고? 교황이? 황제의 눈치를 보느라 짐의 영혼을 버리겠다는 것이로군!\f좋다. 잉글랜드의 교회는 잉글랜드의 왕이 다스린다. 로마의 허락 따위는 필요 없다. 짐은 카탈리나와의 혼인이 무효임을 선언하노라!', w);
     t.div.stage = 3;
-    var y = s.date.y;
-    if (G.Rel) { G.Rel.set('EN', 'PA', -100, 1553, '헨리 8세가 로마와 갈라섰다 — 잉글랜드 국교회'); G.Rel.set('EN', 'ES', -100, 1553, '카탈리나 왕비를 내친 헨리 8세에게 황제가 노했다'); }
+    var y = s.date.y, until = Math.max(1553, y + 1);
+    if (G.Rel) { G.Rel.set('EN', 'PA', -100, until, '헨리 8세가 로마와 갈라섰다 — 잉글랜드 국교회'); G.Rel.set('EN', 'ES', -100, until, '카탈리나 왕비를 내친 헨리 8세에게 황제가 노했다'); }
     s.player.gold += 6000;
     var so = G.Fame ? G.Fame.add('so', 150) : 150;
     SP().addTrust(SP().rel('en_king'), 10);
     if (s.player.nation === 'ES' && G.SPONSOR.es_crown) SP().addTrust(SP().rel('es_crown'), -10);
     await UI.alert('<div class="center"><div style="font-size:26px;font-weight:800;margin:4px 0">헨리 8세의 이혼 선언</div><div class="muted">' + y + '년 · 런던</div></div><br>' +
       '잉글랜드가 로마 교황청과 갈라섰다. 이제 잉글랜드의 교회는 왕이 다스린다.<br>' +
-      '<b class="warn-text">잉글랜드와 교황청</b>, <b class="warn-text">잉글랜드와 에스파냐</b>의 관계가 파국을 맞았다 (1553년까지).<br><br>' +
+      '<b class="warn-text">잉글랜드와 교황청</b>, <b class="warn-text">잉글랜드와 에스파냐</b>의 관계가 파국을 맞았다 (' + until + '년까지).<br><br>' +
       '왕의 사례금 금화 <b>6,000</b>닢 · 사교 명성 <b>+' + so + '</b> · 헨리 8세의 신뢰 +10' + (s.player.nation === 'ES' ? '<br><span class="muted">에스파냐 왕실은 제독이 이 일을 도운 것을 못마땅해한다 (신뢰 −10)</span>' : ''), '종교 개혁의 시작');
     G.State.log('헨리 8세가 이혼을 선언하고 로마와 갈라섰다. 잉글랜드·교황청, 잉글랜드·에스파냐의 관계가 파국을 맞았다.');
     if (G.Game.refreshHud) G.Game.refreshHud();
@@ -114,7 +132,11 @@
   function maryReign() { var s = S(), t = dn(s.date); return t >= 15530719 && t < 15581117 && /메리/.test(holder() || ''); }
   function elizQueen() { return /엘리자베스/.test(holder() || ''); }
   /** 런던 왕궁에 들면 여왕이 서임할 차례인가 — 그때는 왕궁의 첫 인사(「그대가 근래 바다에서 이름을 떨친다는 항해자인가」)를 건너뛴다 (js/city/palace.js) */
-  TD.knightDue = function (sp) { var t = st(); return !!(sp && sp.id === 'en_king' && t && elizQueen() && t.eliz.stage === 2 && !t.knight); };
+  TD.knightDue = function (sp) {
+    var t = st();
+    return !!(sp && sp.id === 'en_king' && t && t.eliz.stage === 2 && !t.knight &&
+      (elizQueen() || story() && dn(S().date) >= 15581117));
+  };
   TD.towerOpen = function () { var t = st(); return !!(t && t.eliz.stage === 0 && maryReign() && TD.friend()); };
   /** 도시의 덧붙는 건물 (런던: 런던 탑) */
   TD.buildings = function (c) { return c && c.name === '런던' && TD.towerOpen() ? [{ kind: 'tower', name: '런던 탑', icon: 'castle' }] : []; };
@@ -162,7 +184,7 @@
     try { await knightIn(); } finally { if (pc) await pc.stop(); }
   }
   async function knightIn() {
-    var t = st(), s = S(), w = who();
+    var t = st(), s = S(), w = who(ELIZABETH);
     await UI.say('…그 얼굴, 잊을 리가 있겠어요? 런던 탑의 그 밤, 하녀 옷을 입은 저를 배에 숨겨 준 제독.\f이제 나는 잉글랜드의 여왕이에요. 무릎을 꿇으세요, ' + s.player.name + '.', w);
     var tt = setTitle(1);
     if (G.Growth) G.Growth.once('en_knight', 'cha', 1, '잉글랜드 기사 서임');
@@ -285,8 +307,8 @@
     }
     // 칼레 해전: 무적함대가 칼레 앞바다에 닿았다 · 놓쳤다
     var ca = t.calais;
-    if (ca && ca.stage === 'call' && today >= CAL.from && !ca.told) { ca.told = 1; out.push({ icon: 'cannon', history: true, text: '【무적함대】 에스파냐의 무적함대가 영국 해협을 거슬러 올라 칼레 앞바다에 닻을 내렸다! 하워드 경이 화선을 준비하고 있다 — 8월 15일까지 칼레 앞바다로.' }); }
-    if (ca && ca.stage === 'call' && today > CAL.until) { ca.stage = 'missed'; t.armada = t.armada || 'calais'; out.push({ icon: 'cannon', text: '칼레 해전은 제독 없이 벌어졌다. 하워드 경의 화선에 흩어진 무적함대가 그라블린 앞바다에서 무너졌다고 한다.' }); }
+    if (ca && ca.stage === 'call' && today >= CAL.from && !ca.told) { ca.told = 1; out.push({ icon: 'cannon', history: true, text: '【무적함대】 에스파냐의 무적함대가 영국 해협을 거슬러 올라 칼레 앞바다에 닻을 내렸다! 하워드 경이 화선을 준비하고 있다' + (story() ? ' — 칼레 앞바다에서 합류한다.' : ' — 8월 15일까지 칼레 앞바다로.') }); }
+    if (ca && ca.stage === 'call' && today > CAL.until && !story()) { ca.stage = 'missed'; t.armada = t.armada || 'calais'; out.push({ icon: 'cannon', text: '칼레 해전은 제독 없이 벌어졌다. 하워드 경의 화선에 흩어진 무적함대가 그라블린 앞바다에서 무너졌다고 한다.' }); }
     if (t.armada === 'call' && s.day > t.armadaUntil) { t.armada = 'missed'; out.push({ icon: 'cannon', text: '무적함대와의 싸움은 제독 없이 끝났다. 드레이크와 하워드 경의 함대가 해협을 지켜 냈다고 한다.' }); }
     return out;
   };
@@ -328,24 +350,25 @@
   /** 런던 왕궁에서 여왕이 부를 차례인가 */
   TD.calaisDue = function (sp) {
     var t = st(), c = calais(), today = dn(S().date);
-    return !!(sp && sp.id === 'en_king' && elizQueen() && c.rep > 0 && !c.stage && !t.armada && today >= CAL.callFrom && today <= CAL.callTo);
+    return !!(sp && sp.id === 'en_king' && elizQueen() && c.rep > 0 && !c.stage && !t.armada && G.Hist.inWindow(today, CAL.callFrom, CAL.callTo, true));
   };
   function inCalais() { return inBox(CALAIS); }
-  function calaisOpen() { var c = calais(), today = dn(S().date); return c.stage === 'call' && today >= CAL.from && today <= CAL.until; }
+  function calaisOpen() { var c = calais(); return c.stage === 'call' && G.Hist.inWindow(dn(S().date), CAL.from, CAL.until, true); }
   async function calaisCall() {
     var c = calais(), w = who(), s = S();
     await UI.say((c.rep > 1 ? '그대가 내게 가져온 먼 바다의 이야기들, 잊지 않았소. ' : '그대가 내게 가져온 먼 바다의 발견, 잊지 않았소. ') + '오늘은 내가 그대에게 청할 일이 있어 불렀어요.\f' +
       '펠리페가 마침내 무적함대를 띄웠어요. 백삼십 척, 병사 이만. 파르마 공의 군대를 플랑드르에서 태워 이 섬에 올리려는 거예요.\f' +
       '저들의 총사령관은 메디나 시도니아 공작. 바다를 모르는 귀족이라지만, 레칼데와 오켄도 같은 늙은 바다 사자들이 곁에 있어요.\f' +
       '하워드 경과 드레이크는 저들이 칼레 앞바다에 닻을 내리는 날을 기다리고 있어요. 유스티누스 반 나사우의 네덜란드 배들이 플랑드르 해안을 막아 파르마 공의 바지선이 나오지 못하게 할 거예요.\f그 밤에 불붙인 배를 띄워 저들의 진을 흩뜨리고, 이튿날 그라블린 앞바다에서 끝장을 볼 거예요.', w);
-    var v = await UI.ask('엘리자베스 1세가 칼레 앞바다의 싸움에 함께해 달라고 청한다 (1588년 7월 20일 ~ 8월 15일, 도버 해협의 칼레 앞바다)', [
+    var when = story() ? '1588년 7월 20일부터' : '1588년 7월 20일 ~ 8월 15일';
+    var v = await UI.ask('엘리자베스 1세가 칼레 앞바다의 싸움에 함께해 달라고 청한다 (' + when + ', 도버 해협의 칼레 앞바다)', [
       { label: '폐하의 바다를 함께 지키겠습니다', value: 'yes' }, { label: '제 나라 배로 에스파냐와 싸울 수는 없습니다 — 사양한다', value: 'no' }], w);
     if (v !== 'yes') { c.stage = 'declined'; await UI.say('…그대의 처지도 알아요. 그래도 이 섬의 바다에서 그대를 다시 보고 싶었는데.', w); return; }
     c.stage = 'call';
     SP().addTrust(SP().rel('en_king'), 5);
-    await UI.say('고마워요, 제독. 7월 하순에서 8월 중순 사이, 칼레 앞바다로 가세요. 하워드 경의 아크 로열호가 그대를 기다릴 거예요.\f…신께서 바람을 우리 편으로 불게 하시기를.', w);
-    G.State.log('엘리자베스 1세의 청으로 칼레 앞바다에서 무적함대와 싸우기로 했다. (1588년 7월 20일 ~ 8월 15일)');
-    UI.toast('칼레 앞바다 — 1588년 7월 20일부터 8월 15일 사이 (도버 해협 동쪽)', 'cannon', 6500);
+    await UI.say('고마워요, 제독. ' + (story() ? '7월 20일이 지나 칼레 앞바다로 가세요.' : '7월 하순에서 8월 중순 사이, 칼레 앞바다로 가세요.') + ' 하워드 경의 아크 로열호가 그대를 기다릴 거예요.\f…신께서 바람을 우리 편으로 불게 하시기를.', w);
+    G.State.log('엘리자베스 1세의 청으로 칼레 앞바다에서 무적함대와 싸우기로 했다. (' + when + ')');
+    UI.toast('칼레 앞바다 — ' + (story() ? when : '1588년 7월 20일부터 8월 15일 사이') + ' (도버 해협 동쪽)', 'cannon', 6500);
   }
   var CALAIS_BATTLE = {
     id: 'calais', foe: '에스파냐', foeLabel: '무적함대 (메디나 시도니아 공작)',
@@ -422,9 +445,9 @@
       if (sp && sp.id === 'en_king' && t) {
         try {
           var h = holder() || '';
-          if (/헨리 8세/.test(h) && t.div.stage === 0 && s.date.y >= K.divY[0] && s.date.y <= K.divY[1] && TD.friend()) await henryAsk();
-          else if (/헨리 8세/.test(h) && t.div.stage === 2) await henryBreak();
-          else if (elizQueen() && t.eliz.stage === 2 && !t.knight) { await knight(); return; }
+          if (h === HENRY && t.div.stage === 0 && s.date.y >= K.divY[0] && (s.date.y <= K.divY[1] || story()) && TD.friend()) await henryAsk();
+          else if ((h === HENRY || story()) && t.div.stage === 2) { await henryBreak(); if (story()) return; }
+          else if (TD.knightDue(sp)) { await knight(); return; }
           else if (TD.calaisDue(sp)) { await calaisCall(); return; }   // 칼레 해전의 부름 (1588)   // 서임 뒤에 「그대가 포르투갈의 ○○인가」 왕명 인사가 이어지지 않게 — 왕명은 메뉴에서
         } catch (e) { console.error(e); }
       }
@@ -433,7 +456,7 @@
     var items = CT.palaceItems;
     CT.palaceItems = function (sp) {
       var out = items.apply(this, arguments) || [], t = st();
-      if (sp && sp.id === 'it_pope' && t && t.div.stage === 1) out = out.concat([{ label: '잉글랜드 국왕의 특사를 모시고 알현한다', icon: 'scroll', sub: '헨리 8세의 혼인 무효 청원', onClick: function () { return popeAnswer(sp); } }]);
+      if (sp && sp.id === 'it_pope' && t && t.div.stage === 1 && (!story() || TD.storyAudience(sp))) out = out.concat([{ label: '잉글랜드 국왕의 특사를 모시고 알현한다', icon: 'scroll', sub: '헨리 8세의 혼인 무효 청원', onClick: function () { return popeAnswer(sp); } }]);
       return out;
     };
   }
@@ -449,7 +472,7 @@
     if (t.eliz && t.eliz.stage === 2 && !t.knight) out.push('엘리자베스가 여왕이 되면 런던 왕궁으로 찾아간다');
     var rd = raidOf(t.drake);
     if (rd) out.push('드레이크의 습격 ' + t.drake.call + '/3 — ' + rd.where + '에서 드레이크와 만나 ' + rd.foeLabel + U.jx(rd.foeLabel, '을/를') + ' 친다');
-    if (t.calais && t.calais.stage === 'call') out.push('1588년 7월 20일 ~ 8월 15일, 칼레 앞바다(도버 해협 동쪽)에서 하워드 경과 함께 무적함대에 맞선다');
+    if (t.calais && t.calais.stage === 'call') out.push((story() ? '1588년 7월 20일부터' : '1588년 7월 20일 ~ 8월 15일,') + ' 칼레 앞바다(도버 해협 동쪽)에서 하워드 경과 함께 무적함대에 맞선다');
     if (t.armada === 'call') out.push('도버 해협·영국 해협에서 드레이크와 만나 무적함대 열두 척에 맞선다');
     return out.length ? '<div class="sep"></div><h4 style="margin:0 0 8px">튜더 왕실의 일</h4><ul>' + out.map(function (x) { return '<li>' + U.esc(x) + '</li>'; }).join('') + '</ul>' : '';
   };

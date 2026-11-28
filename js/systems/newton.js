@@ -33,6 +33,11 @@
     return b;
   }
   NT.state = st;
+  // 만난 뉴턴의 서임 소식이 기록되면 이 사건 때문에 시대 종료를 미룰 필요가 없다.
+  NT.storyPending = function (s) {
+    var b = s && s.newton;
+    return !!(b && b.met && !(b.told && b.told.knight));
+  };
   function cityNow() { var s = S(); return s && s.loc && s.loc.mode === 'city' ? s.loc.city : null; }
   function row() { return (S().mates || []).filter(function (x) { return x.id === ID; })[0] || null; }
   NT.hired = function () { return !!row(); };

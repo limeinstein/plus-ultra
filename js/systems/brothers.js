@@ -107,6 +107,7 @@
     if (msgs.length && G.Scenes.city && G.Scenes.city.news) await G.Scenes.city.news(msgs);
   }
   function daysTo(day) { return U.dayIndex({ y: Math.floor(day / 10000), m: Math.floor(day / 100) % 100, d: day % 100 }) - U.dayIndex(S().date); }
+  function storyBranch(b) { return !!(b.swap === 'help' && G.Story && G.Story.isCampaign()); }
 
   // ================================================================ 소식
   BR.daily = function () {
@@ -123,17 +124,18 @@
       ? '【회령】 함경도로 군사를 모으러 간 임해군이 회령에서 반란을 일으킨 아전 국경인에게 붙잡혀 왜장 가토에게 넘겨졌다. …그런데 이번에는 아무도 그가 밤마다 사람을 때렸다고 말하지 않았다.'
       : '【회령】 함경도로 군사를 모으러 간 임해군이 회령에서 백성들에게 붙잡혀 왜장 가토에게 넘겨졌다. 밤마다 사람을 때리고 재물을 빼앗았다는 원성이 높았다고 한다.');
     news('accession', met, 'crown', '【새 임금】 임금 선조가 세상을 떠나고 세자 광해군이 왕위에 올랐다. ' + (gone ? '대신들은 곧 「사라진 맏이 임해군을 찾아내 벌하라」며 들고일어났다.' : '대신들은 곧 「맏이 임해군이 군사를 모은다」며 그를 벌하라 들고일어났다.'));
-    news('kyodongNews', east, 'skull', b.imhae === 'sea'
+    var inStory = storyBranch(b);
+    news('kyodongNews', east && (!inStory || b.kyodong || b.last), 'skull', b.imhae === 'sea'
       ? '【교동도】 조정은 맏왕자 임해군이 교동도에서 죽었다고 알렸다. 그러나 교동도 섬사람들은 그런 사람을 본 적이 없다고 수군거린다. 그날 밤 임금은 바다 쪽을 향해 술잔을 부었다고 한다.'
       : b.imhae === 'fled'
       ? '【교동도】 교동도에 귀양 간 임해군이 죽었다고 조정이 알렸다. 그러나 섬사람들 사이에서는 그날 밤 배 한 척이 바다로 나갔다는 말이 돈다. 주검을 본 사람은 없다.'
       : b.imhae === 'peace'
         ? '【교동도】 교동도에 귀양 간 임해군이 죽었다. 그를 지키던 사람들은 그가 마지막 밤 내내 글을 쓰고, 아침에 단정히 앉아 있었다고 했다. 「짐승은 끝내 나오지 않았다」는 이상한 말도 남았다.'
         : '【교동도】 교동도에 귀양 간 임해군이 죽었다. 수비 장수가 조정의 뜻을 받들어 그를 해쳤다는 소문이다. 그날 밤 섬에서 짐승 같은 울음이 들렸다고 한다.');
-    news('coup', east, 'castle', b.last === 'swap'
+    news('coup', east && (!inStory || b.last), 'castle', b.last === 'swap'
       ? '【반정】 서인 무리가 궁에 불을 지르고 능양군을 새 임금으로 세웠다. 붙잡혀 강화도로 끌려가는 폐주는 이상하게도 웃고 있었다고 한다 — 「오늘 하루 왕 노릇을 잘했구나」 하고.'
       : '【반정】 서인 무리가 궁에 불을 지르고 능양군을 새 임금으로 세웠다. 임금 광해는 의관의 집에 숨었다가 붙잡혀 강화도로 끌려갔다.');
-    news('jeju', met, 'skull', b.last === 'swap'
+    news('jeju', met && (!inStory || b.last), 'skull', b.last === 'swap'
       ? '【제주】 강화와 제주를 거친 폐주 광해가 제주에서 세상을 떠났다. 열여덟 해의 귀양을 그는 한 번도 원망하지 않았다고 한다. 마지막에 그가 남긴 말은 이랬다 — 「나는 궁궐 담장 밑의 거지였소. 그분은 바다에 계시오.」'
       : '【제주】 강화와 제주를 거친 폐주 광해가 제주에서 세상을 떠났다. 예순일곱이었다. 시중드는 사람들이 「영감」이라 불러도 그는 아무 말 하지 않았다고 한다.');
     return out;
@@ -227,7 +229,7 @@
   }
 
   // ================================================================ ② 두 얼굴 (①에서 20일 뒤 ~ 1592.5.22)
-  function facesOpen() { var b = st(), s = S(), t = today(); return !!(b && b.swap === 'help' && !b.faces && atSeoul() && t <= D.swapTo && s.day - (b.swapDay || 0) >= (K().gap || 20)); }
+  function facesOpen() { var b = st(), s = S(), t = today(); return !!(b && b.swap === 'help' && !b.faces && atSeoul() && (t <= D.swapTo || storyBranch(b) && !b.last) && s.day - (b.swapDay || 0) >= (K().gap || 20)); }
   async function faces() {
     var b = st();
     await play([
@@ -273,7 +275,7 @@
 
 
   // ================================================================ ③ 세자를 세우는 날 (1592.3.1~6.8) — 맏이는 떠나고 둘째는 남는다
-  function leaveOpen() { var b = st(), t = today(); return !!(b && b.swap === 'help' && b.faces && !b.leave && atSeoul() && t >= D.leaveFrom && t <= D.leaveTo); }
+  function leaveOpen() { var b = st(); return !!(b && b.swap === 'help' && b.faces && !b.leave && atSeoul() && G.Hist.inWindow(today(), D.leaveFrom, D.leaveTo, !b.last)); }
   async function leave() {
     var b = st(), war = today() >= 15920523;
     await withPic('br_leave', '세자를 세우는 날 (1592)', function () { return play([
@@ -314,7 +316,7 @@
   }
 
   // ================================================================ ④' 임금의 밤 (1608.3.18~1609.5.31) — 임해가 떠났으면
-  function kingOpen() { var b = st(), t = today(); return !!(b && b.leave === 'yes' && !b.kyodong && atSeoul() && t >= D.kyoFrom && t <= D.kyoTo); }
+  function kingOpen() { var b = st(); return !!(b && b.leave === 'yes' && !b.kyodong && atSeoul() && G.Hist.inWindow(today(), D.kyoFrom, D.kyoTo, !b.last)); }
   async function kingNight() {
     var b = st(), aboard = !!row('br_imhae');
     await withPic('br_throne', '임금의 밤 (1608)', function () { return play([
@@ -342,7 +344,7 @@
   }
 
   // ================================================================ ④ 교동도 (1608.3.18~1609.5.31) — 임해가 궁에 남았으면
-  function kyoOpen() { var b = st(), t = today(); return !!(b && b.swap === 'help' && b.leave !== 'yes' && !b.kyodong && atSeoul() && t >= D.kyoFrom && t <= D.kyoTo); }
+  function kyoOpen() { var b = st(); return !!(b && b.swap === 'help' && b.leave !== 'yes' && !b.kyodong && atSeoul() && (!storyBranch(b) || b.leave) && G.Hist.inWindow(today(), D.kyoFrom, D.kyoTo, !b.last)); }
   async function kyodong() {
     var b = st(), s = S(), k = K();
     await withPic('br_throne', '임금의 밤 (1608)', function () { return play([
@@ -421,7 +423,7 @@
     }
     refresh();
   }
-  function letterBackOpen() { var b = st(); return !!(b && (b.imhae === 'peace' || b.imhae === 'fled') && !b.letterBack && atSeoul() && has('br_letter') && today() <= 16230411); }
+  function letterBackOpen() { var b = st(); return !!(b && (b.imhae === 'peace' || b.imhae === 'fled') && !b.letterBack && atSeoul() && has('br_letter') && (today() <= D.lastTo || storyBranch(b) && !b.last)); }
   async function letterBack() {
     var b = st(); b.letterBack = 1;
     R.removeItem('br_letter');
@@ -432,7 +434,7 @@
   }
 
   // ================================================================ ⑤ 왕자와 거지, 마지막 장 (1623.3.20~4.11)
-  function lastOpen() { var b = st(), t = today(); return !!(b && b.swap === 'help' && !b.last && atSeoul() && t >= D.lastFrom && t <= D.lastTo); }
+  function lastOpen() { var b = st(); return !!(b && b.swap === 'help' && !b.last && atSeoul() && (!storyBranch(b) || b.kyodong && !letterBackOpen()) && G.Hist.inWindow(today(), D.lastFrom, D.lastTo, true)); }
   async function last() {
     var b = st(), s = S(), aboard = !!row('br_makdong');
     var n = daysTo(D.lastTo); if (n > 0) await passDays(n);
