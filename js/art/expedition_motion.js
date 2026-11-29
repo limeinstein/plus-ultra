@@ -89,6 +89,7 @@
       heading:chosen.heading, moving:u.moving, onFoot:chosen.id==='walk'||chosen.id==='porter',
       rigid:chosen.id==='wagon'||chosen.id==='reindeer', water:u.wadeAt&&u.follow?u.wadeAt(u.follow.x,-u.follow.y):null,
       m:{t:m.kind||'person'} };
+    G.Party.drawCellShadow(ctx, u, item);
     G.Party.drawCell(ctx, u, item);
     return [item];
   };

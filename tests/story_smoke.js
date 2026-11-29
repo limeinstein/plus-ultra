@@ -8,6 +8,7 @@
    - 보통 항해(이야기 아님)에서는 흔적·동료 셋·남작이 나오지 않는다
    - 수첩 「아버지의 사진」 쪽이 그려진다. 콘솔 오류 0 */
 'use strict';
+const fs=require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
@@ -92,6 +93,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
     ok(pg.photo && pg.zoom && pg.pendant, '아버지 사진 자산 · 클릭 확대 · 팬던트 아이콘');
 
     // 보통 항해에서는 나오지 않는다
+    if(process.env.OUT){fs.mkdirSync(process.env.OUT,{recursive:true});fs.writeFileSync(path.join(process.env.OUT,'cleared-save.json'),await page.evaluate(()=>G.State.serialize()));}
     const c = await page.evaluate(() => {
       const sk = {}; G.SKILLS.forEach(x => { sk[x.id] = 0; }); const lg = G.LANGS.map(() => 0); lg[1] = 3;
       const s = G.State.newGame({ name: '시험', nation: 'PT', job: 'explorer', age: 22, birth: { m: 1, d: 1 }, st: { str: 50, int: 50, mar: 50, cha: 50 }, sk, lg, diff: 'normal' });

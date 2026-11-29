@@ -25,9 +25,7 @@
 
   RT.DETOUR = 1.4;      // 뱃길을 아직 재지 않은 항로의 어림: 두 항구 사이 곧은 거리 × 이만큼 (뭍·곶을 돌아가는 몫 — 실제 뱃길 120쌍의 가운데값 1.41)
 
-  // 경험이 없을 때의 날수 (뱃길 길이 ÷ 지금 함대의 평균 선속)
-  // 뱃길 길이(°)만 기억해 두고 날수는 그때의 선속으로 나눈다 (배를 바꾸면 날수도 바뀐다). 길이 없으면 -1.
-  // 뱃길 찾기(G.Nav.seaPath)는 무거워서, 출항 목적지 목록은 RT.roughDays(어림)를 쓰고 이것은 목적지를 고른 뒤에만 부른다.
+  // 항구를 고르면 실제 뱃길과 구간별 바람으로 확인한다. 목록에서는 재 둔 길이(°)만 재사용한다.
   var lenCache = {}, lenVer = 0;
   var spdNow = null;
   function once(fn) { Promise.resolve().then(fn); }
@@ -36,18 +34,17 @@
     return spdNow;
   }
   function dockOf(c) { return c.dock || [c.lat, c.lon]; }
-  function pathLen(p) { var L = 0; for (var i = 1; i < p.length; i++) L += Math.hypot(G.Geo.wrapLon(p[i][0] - p[i - 1][0]), p[i][1] - p[i - 1][1]); return L; }
   RT.estDays = function (a, b) {
-    var k = RT.key(a, b), L = lenCache[k];
-    if (L == null) {
-      var A = G.CITY_DATA[a], B = G.CITY_DATA[b]; if (!A || !B || !G.Nav.ready()) return null;
-      var da = dockOf(A), db = dockOf(B);
-      // 실제 항해와 같은 엄격한 뱃길을 써야 파나마 같은 지협을 가로지른 짧은 예상이 나오지 않는다.
-      var p = (G.Nav.seaPath || G.Nav.path)(da[1], da[0], db[1], db[0]);
-      L = lenCache[k] = p ? pathLen(p) : -1;
-      lenVer++;
-    }
-    return L < 0 ? null : Math.max(1, Math.ceil(L / Math.max(0.3, G.Plan ? G.Plan.avgSpeed() : 0.9)));   // 정확한 셈은 지금 선속 그대로
+    var A = G.CITY_DATA[a], B = G.CITY_DATA[b]; if (!A || !B || !G.Nav.ready()) return null;
+    var da = dockOf(A), db = dockOf(B), k = RT.key(a, b);
+    // 실제 항해와 같은 엄격한 뱃길을 써야 파나마 같은 지협을 가로지른 짧은 예상이 나오지 않는다.
+    var p = (G.Nav.seaPath || G.Nav.path)(da[1], da[0], db[1], db[0]);
+    var length = p ? G.Nav.length(p) : -1;
+    if (lenCache[k] !== length) { lenCache[k] = length; lenVer++; }
+    if (!p || !p.length) return null;
+    var date = U.addDays(S().date, G.R.portDays()), start = p[0];
+    var days = G.R.sailingDays(p, 1, start[0], start[1], date);
+    return Math.max(1, Math.ceil(days + Math.min(days, G.BALANCE.sailingEstimate.approachDays)));
   };
   /** 뱃길을 이미 재 두었는가 (그러면 RT.estDays가 가볍다) */
   RT.measured = function (a, b) { return lenCache[RT.key(a, b)] != null; };
@@ -94,7 +91,7 @@
     if (RT.linked(a, b)) { var c = chainFrom(a, v)[b]; if (c != null) return { days: c, rough: true }; }
     return { days: lineDays(a, b, v), rough: true };
   };
-  /** 그 항로의 날수: 다녀온 적이 있으면 가장 빨랐던 날수, 없으면 뱃길을 재어 셈 (처음 한 번은 무겁다) */
+  /** 그 항로의 날수: 다녀온 적이 있으면 가장 빨랐던 날수, 없으면 뱃길을 재어 셈 */
   RT.days = function (a, b) { var r = RT.get(a, b); return r && r.best ? r.best : RT.estDays(a, b); };
   RT.isLong = function (a, b) { var d = RT.days(a, b); return d != null && d >= RT.LONG_DAYS; };
   RT.need = function (a, b) { return RT.isLong(a, b) ? RT.NEED_LONG : RT.NEED; };

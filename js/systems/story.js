@@ -32,10 +32,10 @@
     s = s || S();
     return !!(s && (s.story || s.jhook || s.gold || s.arslan || s.song));
   };
-  /** 다섯 이야기의 엔딩 전에는 후계를 세울 수 없다. */
+  /** 종막까지 후계를 막는다. 바닷길 노래의 종막은 한산도 귀향이다. */
   ST.noHeirs = function (s) {
     s = s || S();
-    return !!(s && ((s.story && s.story.end !== 'done') || (s.song && s.song.end !== 'done') || (s.jhook && s.jhook.finale == null) ||
+    return !!(s && ((s.story && s.story.end !== 'done') || (s.song && s.song.finale == null) || (s.jhook && s.jhook.finale == null) ||
       (s.gold && s.gold.finale == null) || (s.arslan && s.arslan.finale == null)));
   };
   ST.keepsPerson = function (person, s) {
@@ -162,6 +162,11 @@
       if (k === 'M') return ST.mother();
       if (k === 'O') return ST.grandma();
       if (k === 'F') return ST.father();
+      if (k === 'SY') {
+        var sy = npcFace('sy_soyoung', 'native', 'kr', 'f', 'player/soyoung');
+        sy.name = G.SONG.name; sy.half = ['characters/player_half_soyoung'].concat(sy.half);
+        return sy;
+      }
       if (k === 'W') { var w = G.Family.wifeSpeaker(); w.name = w.name || G.Family.wifeName(); return w; }
       if (k === 'B') { var sp = G.SPONSOR[D.sponsor]; return G.Sponsor.speaker(sp); }   // 도시 밖(편지·회상)에서도 얼굴과 무릎상으로 선다
       if (k === 'keeper') {

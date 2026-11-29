@@ -555,6 +555,13 @@
     return usable(sc.def) ? sc.def : null;
   };
   function src(t) { var f = G.MUSIC_FILES[t]; return /^(data:|blob:|https?:)/.test(f) ? f : f.split('/').map(encodeURIComponent).join('/'); }
+  /** 대화나 공연이 직접 재생과 정지를 맡는 한 곡. 배경 음악의 곡 선택에는 넣지 않는다. */
+  AU.trackAudio = function (t) {
+    if (!G.MUSIC_FILES || !G.MUSIC_FILES[t]) return null;
+    var audio = new Audio();
+    audio.preload = 'metadata'; audio.volume = fileVol(); audio.src = src(t);
+    return audio;
+  };
   function tryPlay(el) {
     try {
       var p = el.play();

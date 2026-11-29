@@ -7,19 +7,19 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 let pw;
 try { pw = require('playwright'); } catch (_) { pw = require('../tools/procedural_art/node_modules/playwright-core'); }
-const ROOT = path.resolve(__dirname, '..'), OUT = path.join(__dirname, '_out');
+const ROOT = path.resolve(__dirname, '..'), OUT = process.env.OUT || path.join(__dirname, '_out');
 let fail = 0;
 function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail++; }
 (async function () {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     page.on('pageerror', e => errors.push(e.message));
-    page.on('console', m => { if (m.type() === 'error' && !/fonts\.|net::|Failed to load/.test(m.text())) errors.push(m.text()); });
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     // 발견 장면도 loop라는 이름의 rAF를 쓴다. 여기서는 실제 연출·보행의 박자를 유지한다.
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'load', timeout: 120000 });
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href), { waitUntil: 'load', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
 
     // ------------------------------------------------------------ 자료·단계 (화면 없이)
@@ -32,9 +32,16 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       s.date = { y: 1519, m: 6, d: 1 }; G.Names.apply();
       r.y1519 = snap();
       s.hints.moctezuma = { src: 'tavern', d: 15190601 }; s.hints.aztec = { src: 'tavern', d: 15190601 };
-      s.date = { y: 1521, m: 7, d: 31 }; r.d0731 = G.DiscMove.daily();
-      s.date = { y: 1521, m: 8, d: 1 }; r.d0801 = G.DiscMove.daily(); r.y1521 = snap();
+      // 날짜를 건너뛴 시험 자료에서 지난 경쟁자 발표와 지명 변경을 먼저 정리한다.
+      s.date = { y: 1521, m: 8, d: 11 }; G.Game.newDay(); r.beforeFall = G.DiscMove.daily();
+      s.date = { y: 1521, m: 8, d: 13 }; r.fall = G.DiscMove.daily(); r.y1521 = snap();
       r.again = G.DiscMove.daily();
+      const added = ['ds_448', 'ds_736', 'ds_915'];
+      added.forEach(id => { s.hints[id] = { src: 'tavern', d: 15200801 }; });
+      s.date = { y: 1521, m: 12, d: 31 };
+      const mexicoNews = G.Game.newDay().filter(m => /찾는 곳: 멕시코/.test(m.text));
+      r.mexicoOpened = mexicoNews.map(m => m.text);
+      r.mexico = { places: snap(), added: G.Disc.checkCity(201).filter(d => added.includes(d.id)).map(d => d.id), before: G.Disc.checkCity(200).some(d => added.includes(d.id)) };
       r.hooked = !!(G.World._discMove && G.Scenes.city._discMove && G.Disc._discMove && G.Names._discMove);
       s.date = { y: 1526, m: 9, d: 4 }; G.DiscMove.daily();
       r.chk25 = G.Disc.checkCity(25).map(d => d.id); r.chk201 = G.Disc.checkCity(201).map(d => d.id); r.chk200 = G.Disc.checkCity(200).map(d => d.id);
@@ -72,11 +79,12 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     });
     ok(A.hooked, '걸이: 세상의 하루·건물 들어가기·발견·이름 붙이기');
     ok(A.y1519.m === 200 && /테노치티틀란 궁궐 보물고/.test(A.y1519.mh) && A.y1519.t === 200 && A.y1519.a === 200, '1519: 셋 다 테노치티틀란 (' + A.y1519.mh.slice(0, 20) + '…)');
-    ok(A.d0731.length === 0, '1521.7.31: 아직 그대로');
-    ok(A.y1521.m === 25 && /브뤼셀 궁정의 보물 방/.test(A.y1521.mh) && A.y1521.t === 201 && A.y1521.ts && A.y1521.a === 201 && /산 후안 테노치티틀란/.test(A.y1521.ah), '1521.8 함락: 깃털관 → 브뤼셀, 템플로 마요르·아즈텍 사람들 → 멕시코 (거리 그림 없음)');
+    ok(A.beforeFall.length === 0, '1521.8.12: 아직 그대로');
+    ok(A.y1521.m === 25 && /브뤼셀 궁정의 보물 방/.test(A.y1521.mh) && A.y1521.t === 200 && A.y1521.a === 200, '1521.8.13 함락: 깃털관 → 브뤼셀');
     ok(A.y1521.ml === 1 || A.y1521.ml != null, '깃털관의 말 = 브뤼셀의 말 (' + A.y1521.ml + ')');
-    ok(A.d0801.length === 2 && A.d0801.every(x => /【단서가 바뀌었다】/.test(x.text)) && A.d0801.some(x => /깃털관/.test(x.text) && /찾는 곳: 브뤼셀/.test(x.text)), '단서를 쥔 둘만 소식: ' + A.d0801.map(x => x.text.slice(0, 40)).join(' / '));
+    ok(A.fall.length === 1 && /깃털관.*찾는 곳: 브뤼셀/.test(A.fall[0].text), '함락 당일에는 깃털관의 단서만 바뀐다');
     ok(A.again.length === 0, '같은 단계는 다시 알리지 않는다');
+    ok(A.mexicoOpened.length >= 3 && A.mexico.places.t === 201 && A.mexico.places.ts && A.mexico.places.a === 201 && /산 후안 테노치티틀란/.test(A.mexico.places.ah) && A.mexico.added.length === 3 && !A.mexico.before, '1522년 새해: 멕시코에서 옮긴 유적과 기존·추가 발견물을 찾는다 (' + A.mexico.added.join(', ') + ' / 소식 ' + A.mexicoOpened.length + '건)');
     ok(A.chk25.indexOf('moctezuma') >= 0 && A.chk201.indexOf('aztec') >= 0 && A.chk200.indexOf('moctezuma') < 0 && A.bld201.indexOf('templomayor') >= 0, '1526: 브뤼셀에서 깃털관 · 멕시코에서 아즈텍 사람들 · 멕시코 건물 「템플로 마요르」');
     ok(/브뤼셀에 가면/.test(A.tav), '술집의 계약 이야기: ' + A.tav.slice(0, 70) + '…');
     ok(A.afterNames.m === 25 && /브뤼셀/.test(A.afterNames.mh), '대륙 이름이 바뀌어도(Names.apply) 옮긴 단서 유지');
@@ -186,9 +194,9 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     }
     const RM = await page.evaluate(() => ({ found: G.Disc.foundByMe('septizodium'), said: window.__said.slice(), got: G.Game.state.discMove.got.septizodium }));
     ok(romeMenu.some(t => /팔라티노 기둥 벽|셉티조디움/.test(t)) && RM.said.some(t => /포폴로 광장 오벨리스크의 받침돌/.test(t)) && RM.found && RM.got === 1, '로마 1590: 메뉴의 「' + (romeMenu.find(t => /팔라티노|셉티조디움/.test(t)) || '') + '」를 누르면 터의 장면 뒤에 찾는다');
-  } catch (e) { console.error(e); fail++; }
+    {const output=process.env.OUT||path.join(ROOT,'artifacts/discmove_smoke.js');fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'browser-checks.json'),JSON.stringify({...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),report:A,errors},null,2));}
+  } catch (e) { console.error(e); fail++; } finally { await browser.close(); }
   ok(errors.length === 0, '콘솔 오류 ' + errors.length + ' ' + errors.slice(0, 3).join(' | '));
-  await browser.close();
   console.log(fail ? '실패 ' + fail : '모두 통과');
   process.exit(fail ? 1 : 0);
 })();

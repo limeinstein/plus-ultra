@@ -794,6 +794,31 @@
     return { dir: toward, spd: spd, from: from };
   };
 
+  /** 남은 뱃길을 구간별 침로와 도중에 만날 바람으로 나눈다. 결과는 올림 전의 항해 일수다. */
+  R.sailingDays = function (path, start, lon, lat, date) {
+    var k = G.BALANCE.sailingEstimate, days = 0;
+    var info = R.fleetInfo, rowing = R.rowing, ships = R.S().fleet.ships;
+    var rows = ships.map(function (sh) { return sh._row; });
+    try {
+      for (var i = start; i < path.length; i++) {
+        var point = path[i], dx = G.Geo.wrapLon(point[0] - lon), dy = point[1] - lat;
+        var length = Math.hypot(dx, dy), angle = Math.atan2(dy, dx);
+        var n = Math.ceil(length / k.sampleDegrees);
+        for (var j = 0; j < n; j++) {
+          var mid = (j + 0.5) / n, elapsed = Math.floor(days);
+          var wind = R.wind(G.Geo.wrapLon(lon + dx * mid), lat + dy * mid, U.addDays(date, elapsed), elapsed);
+          days += length / n / Math.max(k.minSpeed, R.fleetSpeed(angle, wind)) * k.routeFactor;
+        }
+        lon = point[0]; lat = point[1];
+      }
+    } finally {
+      // 어림셈은 조타와 속력 표시가 쓰는 실제 항해 상태를 건드리지 않는다.
+      R.fleetInfo = info; R.rowing = rowing;
+      ships.forEach(function (sh, i) { if (rows[i] === undefined) delete sh._row; else sh._row = rows[i]; });
+    }
+    return days;
+  };
+
   // ---------------------------------------------------------------- economy
   var DIST_MULT = [0.58, 1.0, 1.35, 1.72, 2.1, 2.45];
   var ORIGINS = null;

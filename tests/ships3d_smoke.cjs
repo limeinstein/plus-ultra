@@ -2,7 +2,7 @@
 const assert=require('assert'),fs=require('fs'),path=require('path'),{pathToFileURL}=require('url');
 let pw;try{pw=require('playwright');}catch(_){pw=require('../tools/procedural_art/node_modules/playwright-core');}const {chromium}=pw;
 const ROOT=path.resolve(__dirname,'..'),GPU=process.env.SHIP3D_GPU==='1',FAST=process.env.SHIP3D_SKIP_SEA==='1';
-const OUT=path.join(ROOT,process.env.SHIP3D_ARTIFACTS||'artifacts/fleet3d-polish2-20261031',GPU?'gpu':'software');fs.mkdirSync(OUT,{recursive:true});
+const OUT=process.env.OUT||path.join(ROOT,process.env.SHIP3D_ARTIFACTS||'artifacts/fleet3d-polish2-20261031',GPU?'gpu':'software');fs.mkdirSync(OUT,{recursive:true});
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',
     args:GPU?['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']:['--use-gl=angle','--use-angle=swiftshader','--no-sandbox','--enable-unsafe-swiftshader']});
@@ -12,7 +12,7 @@ const OUT=path.join(ROOT,process.env.SHIP3D_ARTIFACTS||'artifacts/fleet3d-polish
     await page.addInitScript(()=>{window.requestAnimationFrame=()=>0;window.__shipContexts=0;const original=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(type,...args){const result=original.call(this,type,...args);if(type==='webgl2'&&result){window.__shipGL=result;window.__shipContexts++;}return result;};});
     page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-    await page.goto(pathToFileURL(path.join(ROOT,'test_ships_3d.html')).href);assert.deepStrictEqual(errors,[]);
+    await page.goto((process.env.WEB_BASE ? new URL('test_ships_3d.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT,'test_ships_3d.html')).href));assert.deepStrictEqual(errors,[]);
     await page.waitForFunction(()=>G.Ship3D&&(G.Ship3D.stats().ready||G.Ship3D.stats().failure),null,{polling:100,timeout:60000});
     const ids=await page.evaluate(()=>G.SHIP_TYPES.map(s=>s.id));
     assert.strictEqual(ids.length,45);assert.deepStrictEqual(await page.evaluate(()=>G.ShipModels.ids.slice().sort()),ids.slice().sort());
@@ -103,7 +103,7 @@ const OUT=path.join(ROOT,process.env.SHIP3D_ARTIFACTS||'artifacts/fleet3d-polish
     await page.screenshot({path:path.join(OUT,'preview.png')});
     if(!FAST){
       // 전체 그림의 load 완료 대신 게임 코드 준비 후 아래의 필수 자료를 기다린다.
-      await page.setViewportSize({width:960,height:540});await page.goto(pathToFileURL(path.join(ROOT,'index.html')).href,{waitUntil:'domcontentloaded',timeout:90000});
+      await page.setViewportSize({width:960,height:540});await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT,'index.html')).href),{waitUntil:'domcontentloaded',timeout:90000});
       await page.waitForFunction(()=>G.Game&&G.State&&G.Img.count()>0,null,{timeout:90000,polling:100});await page.evaluate(()=>G.Game.ensureGeo());
       await page.evaluate(()=>{
         const sk={};G.SKILLS.forEach(x=>sk[x.id]=0);sk.nav=2;const s=G.State.newGame({name:'선박 미술 검사',nation:'PT',job:'explorer',age:22,birth:{m:4,d:12},st:{str:50,int:50,mar:50,cha:50},sk,lg:G.LANGS.map(()=>0),diff:'normal'});

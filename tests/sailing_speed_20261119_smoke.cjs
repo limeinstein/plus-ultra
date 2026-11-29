@@ -30,7 +30,7 @@ fs.mkdirSync(out,{recursive:true});
     // 기존 자동 플레이 도구가 실제 SEA.update와 항해 경로를 실행한다.
     G.Game.go('sea',{depart:0,fresh:true});s.loc.lon=-25;s.loc.lat=25;s.loc.heading=-Math.PI/2;
     s.fleet.food=300;s.fleet.water=300;s.fleet.fatigue=0;s.fleet.discipline=100;
-    BOT.noDivert=true;BOT.maxLegDays=100;
+    BOT.patchUI();BOT.noDivert=true;BOT.maxLegDays=100;
     const start=s.day,food=s.fleet.food,water=s.fleet.water;
     const voyage=await BOT.sailLeg([{lon:-25,lat:18,r:.2,ocean:true}]);
     return {rows,types:JSON.stringify(G.SHIP_TYPES),shipData:JSON.stringify(G.SHIP),voyage,days:s.day-start,food:food-s.fleet.food,water:water-s.fleet.water,location:{lon:s.loc.lon,lat:s.loc.lat},events:BOT.ev,errors:BOT.err};
@@ -41,8 +41,8 @@ fs.mkdirSync(out,{recursive:true});
   assert(report.after.rows.every(r=>Number.isFinite(r.v)&&r.v>0));
   if(report.before){
    assert.equal(report.after.types,report.before.types);assert.equal(report.after.shipData,report.before.shipData);assert.equal(report.after.rows.length,report.before.rows.length);
-   report.after.rows.forEach((r,i)=>assert(Math.abs(r.v/report.before.rows[i].v-1.4)<1e-10,r.id+' 속도 배수'));
-   assert(report.after.days<report.before.days,'같은 출발 조건에서 항해 일수 감소');
+   report.after.rows.forEach((r,i)=>assert(Math.abs(r.v/report.before.rows[i].v-1)<1e-10,r.id+' 속력 보존'));
+   assert.equal(report.after.days,report.before.days,'같은 출발 조건의 실제 항해 일수 보존');assert.deepEqual(report.after.location,report.before.location);assert.equal(report.after.food,report.before.food);assert.equal(report.after.water,report.before.water);
   }
   fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));console.log('통과 · '+report.after.rows.length+'개 선종·환경·바람 조건 · 실제 자동 항해 · 콘솔 오류 0');
  }finally{await browser.close();}

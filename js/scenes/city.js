@@ -407,6 +407,7 @@
       if (G.WangMoon && G.WangMoon.todo) out = out.concat(G.WangMoon.todo(c));
       if (G.Princess) out = out.concat(G.Princess.todo(c));
       if (G.Medici) out = out.concat(G.Medici.todo(c));   // 메디치 은행의 위기: 빚쟁이 · 잉글랜드 국왕 · 로렌초에게 전한다
+      if (G.StoryCrossings) out = G.StoryCrossings.todo(c).concat(out);
       if (G.Story && G.Story.todo) out = G.Story.todo(c).concat(out);   // 이야기 모드: 아버지의 흔적 — 다음 갈 곳 (맨 위에)
       if (G.SongStory && G.SongStory.active()) out = G.SongStory.todo(c).concat(out);
       if (G.JHook && G.JHook.active()) out = G.JHook.todo(c).concat(out);

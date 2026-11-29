@@ -2,7 +2,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),{pathToFileURL}=require('url');
 const {chromium}=require('../tools/procedural_art/node_modules/playwright-core');
-const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'artifacts/expedition-blender-painted-20261124');
+const ROOT=path.resolve(__dirname,'..'),OUT=process.env.OUT||path.join(ROOT,'artifacts/expedition-blender-painted-20261124');
 (async()=>{
  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--allow-file-access-from-files','--use-gl=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
  const errors=[];
@@ -10,7 +10,7 @@ const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'artifacts/expedition
  try{
   const page=await browser.newPage({viewport:{width:1200,height:960}});watch(page);
   await page.addInitScript(()=>{window.requestAnimationFrame=()=>0;});
-  await page.goto(pathToFileURL(path.join(ROOT,'test_expedition_following.html')).href,{waitUntil:'domcontentloaded'});
+  await page.goto((process.env.WEB_BASE ? new URL('test_expedition_following.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT,'test_expedition_following.html')).href),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.followDemo&&G.EXPEDITION_PAINTED,null,{polling:100});
   await page.evaluate(()=>G.ExpeditionMotion.preload('walk'));
   await page.waitForFunction(()=>Object.values(G.EXPEDITION_PAINTED.sheets).every(s=>!!G.Img.get(s.key))&&G.ExpeditionMotion.ready('walk')&&G.ExpeditionFormation.ready('foot'),null,{polling:100,timeout:60000});
@@ -45,7 +45,7 @@ const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'artifacts/expedition
   await page.locator('#stage').screenshot({path:path.join(OUT,'in-game-comparison.png')});
   // 실제 게임에서는 성별 공통 판정을 거쳐 여성 제독 의상을 선택한다.
   const game=await browser.newPage({viewport:{width:1100,height:760}});watch(game);
-  await game.goto(pathToFileURL(path.join(ROOT,'index.html')).href,{waitUntil:'domcontentloaded',timeout:90000});
+  await game.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT,'index.html')).href),{waitUntil:'domcontentloaded',timeout:90000});
   await game.waitForFunction(()=>window.G&&G.Game&&G.Game.sceneName==='title',null,{timeout:90000});
   await game.evaluate(async()=>{
    await G.Game.ensureGeo();G.Game.state=G.State.newGame({name:'여성 탐험대 점검',nation:'PT',job:'explorer',age:25,birth:{m:1,d:1},st:{str:60,int:60,mar:60,cha:60},sk:{},lg:[],diff:'normal'});

@@ -422,6 +422,7 @@
     out = out.concat(G.World.daily());
     if (G.EraEnd) out = out.concat(G.EraEnd.daily());
     if (G.Audio && G.Audio.daily) G.Audio.daily();   // 바다·뭍에서 지역이 바뀌면 음악도
+    if (G.SongStory && G.SongStory.studyDay) G.SongStory.studyDay();
     if (G.Quest) out = out.concat(G.Quest.daily());
     // 스트레스는 피로 하나로 합쳤다: 옛 저장에 남은 스트레스는 절반을 피로에 더하고 지운다
     if (S.fleet && S.fleet.stress) { S.fleet.fatigue = U.clamp((S.fleet.fatigue || 0) + S.fleet.stress * 0.5, 0, 100); delete S.fleet.stress; }

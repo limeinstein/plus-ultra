@@ -6,7 +6,7 @@
      · 사건(G.SONG.beats)은 도시에 들어설 때(js/scenes/city.js) · 바다의 하루 끝(js/scenes/sea.js) · 발견했을 때 · 공연 뒤에 조건을 보고 하나씩 일어난다.
        대사에서 '?'가 붙은 동료의 줄은 그 동료가 배에 없으면 건너뛴다 — 순서를 바꿔 와도 이야기가 이어진다.
      · 바닷길 공연(SS.concert): 어느 도시에서든 「이 도시에서 할 일」 판의 맨 위 「바닷길 공연」 — 그 도시의 거리 그림이 무대가 되고,
-       소영의 노래와 월담(거문고)·규(꽹과리·장구)·처사(아쟁)의 반주가 Web Audio로 흐른다. 관객·사례·사교 명성·선원 피로·규율,
+       소영의 노래와 월담(거문고)·규(타악·저음 현악)·처사(아쟁·기타·바이올린)의 반주가 Web Audio로 흐른다. 관객·사례·사교 명성·선원 피로·규율,
        그 고장에서 처음 공연하면 그 고장 노래를 배운다(수첩 「소영의 지도」). 목소리를 잃은 동안은 열 수 없다.
      · 조선 사람 제독(nation 'KR'): R.nationName·R.nativeLang·R.isHomeNation 을 감싸 조선·조선어로. 명나라 항구는 사또가 준 노인(路引)으로 든다.
      · song: true 가 붙은 발견물·후원자·동료는 이 모드가 아니면 나오지 않는다. */
@@ -131,12 +131,13 @@
   /** 시험·빨리 넘기기: 기다리는 연출(카드·노랫가락)을 건너뛴다 */
   function quick() { return !!(G.FX && G.FX.song && (G.FX.song.noWait || G.FX.song.fast)); }
   function sleep(ms) { return quick() ? Promise.resolve() : new Promise(function (r) { setTimeout(r, ms); }); }
-  /** 대사 사이의 연출 줄: { card, sub } 제목 카드 · { shot } 이벤트 샷 · { shotEnd } · { sing: 초, solo } 노랫가락 · { toast: [글, 아이콘] } · { give } · { join: 동료 } */
+  /** 대사 사이의 연출 줄: 제목 카드, 이벤트 샷, 노랫가락(sing), 음원(recording), 알림, 물품과 동료. */
   async function direct(ln, ctx) {
     if (ln.card) await SS.card(ln.card, ln.sub);
     if (ln.shot) await SS.shot(ln.shot, ctx);
     if (ln.shotEnd) await SS.shotEnd();
     if (ln.sing) await SS.hum(ln.sing, ln.solo);
+    if (ln.recording) await SS.recordedScene(ln.recording);
     if (ln.toast) UI.toast(ln.toast[0], ln.toast[1] || 'scroll', 4200);
     if (ln.give) proGive();
     if (ln.join) proJoin(ln.join);
@@ -272,6 +273,60 @@
   };
   SS.humEnd = function () { if (humStop) { try { humStop(); } catch (e) { /* */ } humStop = null; } };
 
+  function recording(id) { return G.SONG_RECORDINGS && G.SONG_RECORDINGS[id]; }
+  function lyricsPanel(track) {
+    return '<details class="song-recording-lyrics"><summary>가사 보기</summary><div>' +
+      track.lyrics.map(function (verse) { return '<p>' + U.esc(verse).replace(/\n/g, '<br>') + '</p>'; }).join('') + '</div></details>';
+  }
+  /** 음원 한 곡을 틀고 끝·오류·건너뛰기 때 브라우저 재생을 모두 정리한다. */
+  function playRecording(id, end, fail) {
+    var audio = G.Audio && G.Audio.trackAudio('song-' + id);
+    if (!audio) return null;
+    var stopped = false, timer = setTimeout(failed, 12000);
+    function playing() { clearTimeout(timer); }
+    function stop() {
+      if (stopped) return;
+      stopped = true; clearTimeout(timer);
+      audio.removeEventListener('playing', playing);
+      audio.removeEventListener('ended', ended);
+      audio.removeEventListener('error', failed);
+      audio.pause(); audio.removeAttribute('src'); audio.load();
+    }
+    function ended() { if (!stopped) { stop(); end(); } }
+    function failed() { if (!stopped) { stop(); fail(); } }
+    audio.addEventListener('playing', playing);
+    audio.addEventListener('ended', ended);
+    audio.addEventListener('error', failed);
+    try {
+      var started = audio.play();
+      if (started) started.catch(failed);
+    } catch (e) { Promise.resolve().then(failed); }
+    return { audio: audio, stop: stop };
+  }
+  SS.recordedScene = async function (id) {
+    var track = recording(id); if (!track || quick()) return;
+    SS.humEnd();
+    var AU = G.Audio, prev = AU && AU.want;
+    if (AU && AU.stop) AU.stop();
+    css();
+    var win = UI.window({ title: track.title, icon: 'star', width: 640, clickAny: false,
+      html: '<div class="song-recording-status" role="status">밤 부두에서 부르는 소영의 노래</div>' + lyricsPanel(track),
+      buttons: [{ label: '노래 건너뛰기', value: 'skip', cls: 'navy' }] });
+    var media;
+    function failed() {
+      win.content.querySelector('.song-recording-status').textContent = '노래를 재생하지 못했습니다. 가사를 본 뒤 이야기를 이어갈 수 있습니다.';
+      win.el.querySelector('.foot button').textContent = '이야기를 이어간다';
+    }
+    try {
+      media = playRecording(id, function () { win.close(null); }, failed);
+      if (!media) failed();
+      await win.result;
+    } finally {
+      if (media) media.stop();
+      if (AU && prev && AU.music && !AU.want) AU.music(prev, true);
+    }
+  };
+
   // ================================================================ 시작
   SS.begin = async function (skip) {   // skip: 이야기 고르기 지도에서 이미 골랐다
     await G.State.ready;
@@ -366,7 +421,7 @@
     return st;
   }
   var PRO_LOG = { wake: '여섯 해 전 갯바위에서 건진 사내를 떠올렸다.', map: '도현 아저씨의 지도를 품에 넣고 집을 나섰다.', pier: '황규가 품삯 꾸러미를 들고 따라나섰다. 새 갓을 쓴 선비를 만났다.',
-    night: '주막의 밤, 발 묶인 뱃사람들 앞에서 노래했다.', sato: '사또에게서 맹선 한 척과 노인(路引)을 받았다. 박월담이 일행이 되었다.', sail: '「물마루」호에 올랐다. 바다에 길을 내러.' };
+    night: '밤 부두에서 「바닷길」을 불렀다. 황규와 박월담이 섬 밖으로 소영의 노래를 전하기로 했다.', sato: '사또에게서 맹선 한 척과 노인(路引)을 받았다. 박월담이 일행이 되었다.', sail: '「물마루」호에 올랐다. 바다에 길을 내러.' };
   SS.prologue = async function (c) {     // 첫 장면 (이야기를 시작한 거리)
     var t = T(); if (!t || t.prologue || (t.pro || 0) > 0) return;
     await runStage(c);
@@ -501,7 +556,7 @@
     if (b.cut && CUTS[b.cut] && G.Img.has(CUTS[b.cut][0])) return b.cut;
     if (b.id === 'a7_lisbon' && G.Img.has(CUTS.lisbon[0])) return 'lisbon';
     var o = {}, sh = SHOTS[b.id] || {}, k; for (k in sh) o[k] = sh[k];
-    if (b.at === 'concert' && ctx.city) { var art = SS.concertArt(ctx.city); if (art) return { img: art, title: o.title || ctx.city.name }; }   // 공연 뒤 사건: 그 고장의 공연 원화 위에서
+    if (b.at === 'concert' && ctx.city) { var art = ctx.concertArt || SS.concertArt(ctx.city); if (art) return { img: art, title: o.title || ctx.city.name }; }   // 공연 뒤 사건: 방금 쓴 무대 원화 위에서
     if (!o.title) o.title = ctx.city ? ctx.city.name : b.at === 'sea' ? '바다 위에서' : '';
     if (b.at === 'find' && ctx.disc && !o.bg) o.bg = ['discovery-ends/' + ctx.disc, 'discoveries/' + ctx.disc];
     if (b.at === 'sea' && !o.bg && !o.place) o.bg = ['cabins/deck', 'battle/rough-sea'];
@@ -582,6 +637,7 @@
       return false;
     }
     if (arg.load) return false;
+    if (arg.arrive) studyPort(c);
     var b = (D.beats || []).filter(function (x) { return ready(x, 'city', { city: c }); })[0];
     if (!b) return false;
     await run(b, { city: c });
@@ -655,25 +711,65 @@
   }
 
   // ================================================================ 바닷길 공연
-  var PLAYERS = [['sy_woldam', '거문고'], ['sy_hwanggyu', '꽹과리·장구'], ['sy_imcheosa', '아쟁']];
-  function band() {
-    var t = T(), eu = !!(t && t.flags && t.flags.europeBand);
-    return PLAYERS.filter(function (x) { return aboard(x[0]); }).map(function (x) {
-      var inst = x[1];
-      if (eu && x[0] === 'sy_hwanggyu') inst = '꽹과리·저음 현악기';
-      if (eu && x[0] === 'sy_imcheosa') inst = '아쟁·기타';
-      return { id: x[0], inst: inst };
-    });
+  var PLAYERS = ['sy_woldam', 'sy_hwanggyu', 'sy_imcheosa'];
+  var INSTRUMENTS = {
+    geomungo: { name: '거문고', role: 'strings' }, percussion: { name: '꽹과리·북', role: 'drum' },
+    bass: { name: '저음 비올', role: 'bass', art: 'hwanggyu-bass' }, djembe: { name: '젬베', role: 'djembe', art: 'hwanggyu-djembe' },
+    ajaeng: { name: '아쟁', role: 'bow', art: 'imcheosa-ajaeng' },
+    guitar: { name: '르네상스 기타', role: 'guitar', art: 'imcheosa-guitar' }, violin: { name: '바이올린', role: 'violin', art: 'imcheosa-violin' }
+  };
+  function band(c, eventId) {
+    var t = T(), region = c && regionKey(c), europe = !!(c && region !== 'kr' && region <= 2 && t &&
+      (t.finale != null || t.flags && t.flags.europeBand));
+    var parts = {
+      sy_woldam: 'geomungo',
+      sy_hwanggyu: europe ? 'bass' : c && region === 3 && c.lon < 15 ? 'djembe' : 'percussion',
+      sy_imcheosa: europe ? (region === 2 && eventId !== 'encore' ? 'violin' : 'guitar') : 'ajaeng'
+    };
+    return PLAYERS.filter(aboard).map(function (id) { return { id: id, part: parts[id], instrument: INSTRUMENTS[parts[id]] }; });
   }
   function regionKey(c) { return c.lang === 14 || c.style === 'kr' ? 'kr' : c.region; }
   SS.regionKey = regionKey;
+  function studyProgress(c, create) {
+    var t = T(), key = regionKey(c);
+    if (!create) return t.study && t.study[key] || { visits: 0, days: 0 };
+    var study = t.study || (t.study = {});
+    return study[key] || (study[key] = { visits: 0, days: 0 });
+  }
+  function learnLocal(c, progress) {
+    var limit = G.BALANCE.songStudy, levels = S().player.lg;
+    if (c.lang == null || levels[c.lang] >= 1 || progress.visits < limit.visits && progress.days < limit.days) return;
+    levels[c.lang] = 1;
+    var text = '소영이 ' + G.LANGS[c.lang] + ' 1단계를 익혔다.';
+    G.State.log(text); UI.toast(text, 'scroll', 4400);
+  }
+  function studyPort(c) {
+    var progress = studyProgress(c, !!c.port);
+    if (c.port) progress.visits = Math.min(progress.visits + 1, G.BALANCE.songStudy.visits);
+    learnLocal(c, progress);
+  }
+  /** 항해·육상 탐험 하루를 가까운 고장에 더한다. 먼바다와 도시에서 보낸 날은 세지 않는다. */
+  SS.studyDay = function () {
+    var t = T(), s = S(), l = s && s.loc;
+    if (!t || !t.prologue || !l || l.mode !== 'sea' && l.mode !== 'land') return;
+    var limit = G.BALANCE.songStudy, best = l.mode === 'sea' ? limit.seaRange : limit.landRange, nearest = null;
+    G.CITY_DATA.forEach(function (c) {
+      if (c.lang == null || l.mode === 'sea' && !c.port) return;
+      var distance = G.Geo.dist(l.lon, l.lat, c.lon, c.lat);
+      if (distance < best && (!R.cityExists || R.cityExists(c))) { best = distance; nearest = c; }
+    });
+    if (!nearest) return;
+    var progress = studyProgress(nearest, true);
+    progress.days = Math.min(progress.days + 1, limit.days);
+    learnLocal(nearest, progress);
+  };
   // 네 사람이 함께 있을 때만 네 명의 합주 원화를 쓴다 (그림에 탈 쓴 임처사가 있어, 그가 합류하는 3막 전에 보이면 안 된다).
   // 임처사가 오기 전(1~2막)의 셋 — 소영·황규·월담 — 은 초반용 원화 images/song/concerts/<지역>_trio 가 생기면 그것을 쓴다. 없으면 무릎상 무대.
   //   <지역> = kr(조선) · 0~10(G.REGIONS 번호) — 네 명 원화와 같은 이름에 _trio 만 붙인다. manifest에 올리면 코드 수정 없이 붙는다.
   SS.concertArt = function (c) {
     if (!c || !G.Img) return null;
     var key = 'song/concerts/' + regionKey(c);
-    var full = PLAYERS.every(function (x) { return aboard(x[0]); }), variants = [];
+    var full = PLAYERS.every(aboard), variants = [];
     // 카디를 모티브로 한 기존 지역 공연과 신규 공연을 함께 순환한다. 배에 없는 연주자는 그림에도 나오지 않는다.
     if (full) {
       if (G.Img.has(key)) variants.push(key);
@@ -686,11 +782,29 @@
     if (variants.length) return variants[((T() && T().concerts) || 0) % variants.length];
     return null;
   };
+  function concertEvent(c, v) {
+    var t = T(), seen = t.concertEvents || {}, events = D.concertEvents;
+    var duo = aboard('sy_woldam') && aboard('sy_hwanggyu'), fourth = aboard('sy_imcheosa');
+    if (!duo || !events) return null;
+    var id = c.id === D.home ? (fourth ? 'fan' : 'trio') :
+      t.finale != null && fourth && c.region <= 2 && v === 'full' ? 'encore' : null;
+    return id && seen[id] == null ? { id: id, data: events[id], art: 'crossings/' + events[id].art } : null;
+  }
+  async function beginConcertEvent(event, c) {
+    try {
+      await SS.shot({ img: event.art, title: event.data.title }, { city: c });
+      await play(event.data.before, { city: c });
+    } finally { await SS.shotEnd(); }
+  }
   /** 공연을 열 수 있나 {ok, why} */
   SS.canConcert = function (c) {
     var t = T(), K = D.concert; if (!t || !t.prologue || !c) return { ok: false, why: '' };
     if (voiceLost()) return { ok: false, why: '소영의 목소리가 아직 돌아오지 않았다' };
     if (!band().length) return { ok: false, why: '반주할 동료가 배에 없다' };
+    if (c.lang != null && !(S().player.lg[c.lang] >= 1)) {
+      var p = studyProgress(c), limit = G.BALANCE.songStudy;
+      return { ok: false, why: G.LANGS[c.lang] + ' 1단계 필요 · 이 지역 항구 방문 ' + p.visits + '/' + limit.visits + '회 · 항해·탐험 ' + p.days + '/' + limit.days + '일' };
+    }
     var now = today(), last = t.venues[c.id];
     if (last != null && now - last < K.cityGap) return { ok: false, why: '이 도시에서는 ' + (K.cityGap - (now - last)) + '일 뒤에 다시 열 수 있다', soon: true };
     if (t.lastConcert != null && now - t.lastConcert < K.rest) return { ok: false, why: '목을 쉬어야 한다 — ' + (K.rest - (now - t.lastConcert)) + '일 뒤', soon: true };
@@ -701,7 +815,7 @@
     var R0 = D.concert.regions;
     out.push({ id: 'kr', label: '「' + R0.kr.song + '」 — 고향 노래', k: rk === 'kr' ? 1.35 : 1.0 });
     if (rk !== 'kr' && t.rep.indexOf(rk) >= 0 && R0[rk]) out.push({ id: String(rk), label: '「' + R0[rk].song + '」 — 이 고장 노래 (배운 노래)', k: 1.35 });
-    else if (rk !== 'kr' && R0[rk]) out.push({ id: 'learn', label: '이 고장 노래를 배우며 부른다 (처음)', k: 1.15 });
+    else if (rk !== 'kr' && R0[rk]) out.push({ id: 'learn', label: '「' + R0[rk].song + '」 — 이 고장 노래 배우기 (처음)', k: 1.15 });
     out.push(t.end ? { id: 'full', label: '「' + D.song.name + '」 — 마지막 소절까지', k: 1.5 } : { id: 'half', label: '「' + D.song.unfinished + '」 — 도현 아저씨와 만든', k: 1.12 });
     return out;
   }
@@ -742,7 +856,7 @@
     1: [0, 2, 3, 5, 7, 9, 10], 2: [0, 2, 4, 5, 7, 9, 10], 3: [0, 2, 4, 7, 9], 7: [0, 2, 3, 7, 9], 8: [0, 2, 4, 7, 9], 10: [0, 3, 5, 7, 10] };
   function rng(seed) { var a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  /** 공연 음악을 흘린다 → 멈추는 함수. o = {region, seed, sec, voice, players:[id…], eu} */
+  /** 공연 음악을 흘린다 → 멈추는 함수. o = {region, seed, sec, voice, players:[id…], instruments:{동료:악기}} */
   SS.music = function (o) {
     var AC = window.AudioContext || window.webkitAudioContext, noop = function () {};
     var st = S() && S().settings, vol = st && st.music != null ? st.music : (G.Audio && G.Audio.pref ? G.Audio.pref.music : 0.35);
@@ -772,30 +886,47 @@
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak || 0.3, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
       o1.start(t); o1.stop(t + dec + 0.05);
     }
-    function bow(t, m, d) {
+    function bow(t, m, d, brightness) {
       var o1 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-      o1.type = 'sawtooth'; o1.frequency.value = f(m); lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 2;
+      o1.type = 'sawtooth'; o1.frequency.value = f(m); lp.type = 'lowpass'; lp.frequency.value = brightness || 650; lp.Q.value = 2;
       o1.connect(lp); lp.connect(g); g.connect(out); env(g, t, 0.18, 0.13, d, 0.3);
       o1.start(t); o1.stop(t + d + 0.05);
     }
-    function hit(t, hi) {
+    function hit(t, hi, skin) {
       var src = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
-      src.buffer = noise; fl.type = hi ? 'bandpass' : 'lowpass'; fl.frequency.value = hi ? 3600 : 180; fl.Q.value = hi ? 4 : 0.8;
+      src.buffer = noise; fl.type = hi ? 'bandpass' : 'lowpass'; fl.frequency.value = hi ? (skin ? 1750 : 3600) : 180; fl.Q.value = hi ? (skin ? 1.4 : 4) : 0.8;
       src.connect(fl); fl.connect(g); g.connect(out);
       g.gain.setValueAtTime(hi ? 0.32 : 0.6, t); g.gain.exponentialRampToValueAtTime(0.0001, t + (hi ? 0.14 : 0.3));
       src.start(t); src.stop(t + 0.35);
       if (!hi) { var k = ctx.createOscillator(), kg = ctx.createGain(); k.frequency.setValueAtTime(120, t); k.frequency.exponentialRampToValueAtTime(48, t + 0.22); k.connect(kg); kg.connect(out); kg.gain.setValueAtTime(0.5, t); kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); k.start(t); k.stop(t + 0.3); }
     }
     var root = 62 + (east ? 0 : 2), bars = o.bars || Math.max(o.soft ? 2 : 4, Math.round((o.sec || 10) / (beat * 4))), intro = o.intro || 0, pos = 0, has = function (id) { return (o.players || []).indexOf(id) >= 0; };
+    var instruments = o.instruments || {}, low = instruments.sy_hwanggyu === 'bass', skin = instruments.sy_hwanggyu === 'djembe';
+    var melody = instruments.sy_imcheosa;
     var phrase = []; for (var n = 0, x = 4; n < 8; n++) { x += Math.round((r() - 0.5) * 3); x = Math.max(1, Math.min(9, x)); phrase.push({ d: x, len: r() < 0.3 ? 2 : 1 }); }
     for (var b = 0; b < bars; b++) {
       var bt = t0 + b * beat * 4;
-      // 장단 (규) — 강박에 북, 사이에 꽹과리
-      if (has('sy_hwanggyu')) for (var q = 0; q < 4; q++) { hit(bt + q * beat, false); if (q % 2 || b % 2 || b < intro) hit(bt + q * beat + beat * 0.5 * sw / 1.5, true); if (b < intro && q === 3) hit(bt + q * beat + beat * 0.75, true); }   // 길놀이 마디는 꽹과리가 촘촘하다
+      // 황규 — 낮은 현으로 강박을 받치거나, 북과 쇠 또는 젬베로 장단을 친다.
+      if (has('sy_hwanggyu')) {
+        if (low) {
+          bow(bt, root - 24 + deg(b % 2 ? 2 : 0), beat * 1.8, 420);
+          bow(bt + beat * 2, root - 24 + deg(b % 4 === 3 ? 4 : 0), beat * 1.8, 460);
+        } else for (var q = 0; q < 4; q++) {
+          hit(bt + q * beat, false, skin);
+          if (q % 2 || b % 2 || b < intro) hit(bt + q * beat + beat * 0.5 * sw / 1.5, true, skin);
+          if (b < intro && q === 3) hit(bt + q * beat + beat * 0.75, true, skin);
+        }
+      }
       // 거문고 (월담) — 마디 첫 박과 셋째 박에 낮은 술대
       if (has('sy_woldam')) { pluck(bt, root - 24 + deg(b % 2 ? 2 : 0), 1.3, 'sawtooth', 900, 0.28); pluck(bt + beat * 2, root - 12 + deg(b % 4 === 3 ? 4 : 2), 0.9, 'sawtooth', 1100, 0.18); }
-      // 아쟁 (처사) — 마디를 길게 긋는다 (유럽을 지난 뒤면 기타처럼 퉁긴다)
-      if (has('sy_imcheosa')) { if (o.eu && b % 2) { for (var gq = 0; gq < 4; gq++) pluck(bt + gq * beat, root - 12 + deg(gq % 2 ? 4 : 2), 0.5, 'triangle', 2200, 0.12); } else bow(bt, root - 12 + deg(b % 4 < 2 ? 0 : 4), beat * 3.9); }
+      // 임처사 — 기타로 고른 박을 짚고, 바이올린이나 아쟁은 다른 높이에서 활을 긋는다.
+      if (has('sy_imcheosa')) {
+        if (melody === 'guitar') for (var gq = 0; gq < 4; gq++) pluck(bt + gq * beat, root - 12 + deg(gq % 2 ? 4 : 2), 0.5, 'triangle', 2200, 0.12);
+        else if (melody === 'violin') {
+          bow(bt + beat * 0.5, root + deg(b % 4 + 2), beat * 1.4, 1650);
+          bow(bt + beat * 2.3, root + deg(b % 3 + 4), beat * 1.5, 1400);
+        } else bow(bt, root - 12 + deg(b % 4 < 2 ? 0 : 4), beat * 3.9);
+      }
       // 노래 (소영)
       if (o.voice && b >= intro) for (var k = 0; k < 4; k++) {
         var nt = phrase[(pos++) % phrase.length], vary = b >= bars / 2 && k === 3 ? 2 : 0;
@@ -829,7 +960,9 @@
   };
 
   // ---------------------------------------------------------------- 공연장 화면
-  var CSS = '.song-stage{position:relative;width:100%;height:560px;overflow:hidden;border-radius:6px;background:#0d0b14;font-family:inherit}' +
+  var CSS = '.song-recording-lyrics{margin:12px 0}.song-recording-lyrics summary{cursor:pointer;font-weight:bold}.song-recording-lyrics div{max-height:250px;overflow:auto;line-height:1.65;padding:0 10px}.song-recording-lyrics p{margin:12px 0}' +
+    '.song-stage .song-recording-lyrics{position:absolute;z-index:4;right:12px;bottom:8px;margin:0;padding:8px 12px;border-radius:6px;color:#fff6dc;background:rgba(18,13,24,.94);max-width:70%;font-size:15px}' +
+    '.song-stage{position:relative;width:100%;height:560px;overflow:hidden;border-radius:6px;background:#0d0b14;font-family:inherit}' +
     '.song-stage .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.52) saturate(.85)}' +
     '.song-stage .glow{position:absolute;left:8%;right:8%;bottom:70px;height:330px;background:radial-gradient(ellipse at 50% 100%,rgba(255,186,104,.34),rgba(255,186,104,0) 68%);pointer-events:none}' +
     '.song-stage .night{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,8,30,.55),rgba(10,8,30,.1) 40%,rgba(0,0,0,.65))}' +
@@ -877,7 +1010,25 @@
     '.song-stage.illustrated .night{background:linear-gradient(180deg,rgba(0,0,0,.36),transparent 22%,transparent 80%,rgba(0,0,0,.5))}' +
     '.song-stage.illustrated .beam,.song-stage.illustrated .lanterns,.song-stage.illustrated .mat,.song-stage.illustrated .glow,.song-stage.illustrated .cast,.song-stage.illustrated .crowd{display:none}' +
     '.song-stage.illustrated .banner{top:8px;font-size:18px}' +
-    '.song-stage.illustrated .lyric{bottom:0;left:0;right:0;padding:40px 4% 10px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.66) 55%)}';
+    '.song-stage.illustrated .lyric{bottom:0;left:0;right:0;padding:40px 4% 10px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.66) 55%)}' +
+    '.song-stage.performers-live .beam{display:none}.song-stage.performers-live .who{transform-origin:50% 87%}' +
+    '.song-stage.performers-live.surge:not(.bowing) .drum{animation:songGong .63s cubic-bezier(.33,0,.62,1) infinite}' +
+    '.song-stage.performers-live.surge:not(.bowing) .djembe{animation:songDrumHands .67s cubic-bezier(.33,0,.62,1) infinite}' +
+    '.song-stage.performers-live.surge:not(.bowing) .strings{animation:songStrike 1.26s cubic-bezier(.2,.75,.3,1) infinite}' +
+    '.song-stage.performers-live.surge:not(.bowing) .bow{animation:songBowStroke 1.85s ease-in-out infinite}' +
+    '.song-stage.performers-live.surge:not(.bowing) .bass{animation:songBassDraw 1.85s ease-in-out infinite}' +
+    '.song-stage.performers-live.surge:not(.bowing) .guitar{animation:songGuitarStrum .84s ease-in-out infinite}' +
+    '.song-stage.performers-live.surge:not(.bowing) .violin{animation:songViolinDraw 1.26s ease-in-out infinite}' +
+    '.song-stage.performers-live.surge:not(.bowing) .singer{animation:songReach 2.52s ease-in-out infinite}' +
+    '@keyframes songGong{0%,100%{transform:translate(0,0) rotate(-3deg)}25%{transform:translate(-8px,-13px) rotate(-8deg)}45%{transform:translate(4px,5px) rotate(4deg)}75%{transform:translateY(-5px)}}' +
+    '@keyframes songDrumHands{0%,100%{transform:translateY(-3px) rotate(0)}24%{transform:translate(-3px,5px) rotate(-3deg)}46%{transform:translateY(-4px)}73%{transform:translate(4px,5px) rotate(3deg)}}' +
+    '@keyframes songStrike{0%,100%{transform:rotate(-5deg)}28%{transform:rotate(3deg) translateY(-4px)}48%{transform:rotate(-8deg) translateX(7px)}62%{transform:rotate(-3deg)}}' +
+    '@keyframes songBowStroke{0%,100%{transform:rotate(2deg)}36%{transform:translateX(-9px) rotate(-6deg)}64%{transform:translateX(9px) rotate(5deg)}}' +
+    '@keyframes songBassDraw{0%,100%{transform:rotate(-3deg)}38%{transform:translate(-10px,4px) rotate(-8deg)}72%{transform:translate(7px,-3px) rotate(4deg)}}' +
+    '@keyframes songGuitarStrum{0%,100%{transform:rotate(-2deg)}27%{transform:translateY(-6px) rotate(3deg)}46%{transform:translateY(5px) rotate(-6deg)}72%{transform:rotate(1deg)}}' +
+    '@keyframes songViolinDraw{0%,100%{transform:rotate(1deg)}32%{transform:translateX(-8px) rotate(-4deg)}65%{transform:translate(5px,-4px) rotate(6deg)}}' +
+    '@keyframes songReach{0%,100%{transform:translateY(0) rotate(-3deg)}32%{transform:translate(-14px,-17px) rotate(-7deg)}60%{transform:translate(17px,-5px) rotate(4deg)}78%{transform:translate(8px,0) rotate(5deg)}}' +
+    '@media (prefers-reduced-motion:reduce){.song-stage.performers-live .who,.song-stage.performers-live.surge:not(.bowing) .who,.song-stage.performers-live .lanterns i{animation:none}}';
   CSS += '.song-card{position:absolute;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 45%,rgba(24,17,10,.88),rgba(4,3,6,.97));opacity:0;transition:opacity .4s ease;cursor:pointer}' +
     '.song-card.on{opacity:1}' +
     '.song-card-in{display:flex;flex-direction:column;align-items:center;gap:16px;color:#f3e3bd;text-align:center;transform:translateY(10px);transition:transform 1.1s ease}' +
@@ -932,7 +1083,6 @@
   SS.concert = async function (c) {
     c = c || curCity(); var t = T(), s = S(), K = D.concert;
     var chk = SS.canConcert(c); if (!chk.ok) { UI.toast('바닷길 공연 — ' + chk.why, 'heart', 3600); return false; }
-    var players = band();
     // 여는 말: 판을 벌이는 동료 한 사람 (곡을 고르기 전에 — 공연이 창 하나로 불쑥 시작하지 않게)
     var openers = (K.open || []).filter(function (x) { return aboard(x[0]); });
     if (openers.length) { var op = openers[Math.floor(Math.random() * openers.length)]; await UI.say(fmt(op[1]), mateWho(op[0])); }
@@ -940,9 +1090,15 @@
     var v = await UI.ask('오늘 밤 ' + c.name + '에서 무슨 노래를 부를까?', choices.map(function (o) { return { label: o.label, value: o.id }; }).concat([{ label: '오늘은 쉰다', value: null }]), me());
     if (v == null) return false;
     var pick = choices.filter(function (o) { return o.id === v; })[0];
+    var event = concertEvent(c, v);
+    var players = band(c, event && event.id);
+    if (event) await beginConcertEvent(event, c);
+    var artKey = event && G.Img.has(event.art) ? event.art : SS.concertArt(c);
+    var live = !!event || players.some(function (x) { return ['bass', 'djembe', 'guitar', 'violin'].indexOf(x.part) >= 0; });
     var rk = regionKey(c), rinfo = K.regions[rk] || K.regions.kr;
+    var recordingId = (v === 'learn' || v === String(rk)) && rinfo.recording, track = recording(recordingId);
     // 관객·사례
-    var musicSum = U.sum(players, function (x) { return (G.MATE[x.id].sk || {}).music || 0; }) + 3;
+    var musicSum = U.sum(players, function (x) { return (G.MATE[x.id].sk || {}).music || 0; }) + (s.player.sk.music || 0);
     var fameK = 1 + Math.min(0.8, (s.player.fame || 0) / 4000);
     var repeatK = t.venues[c.id] != null ? 0.85 : 1;
     var crowd = Math.round((K.base + K.perSize * (c.size || 1)) * (0.55 + 0.15 * players.length + 0.03 * musicSum) * fameK * pick.k * repeatK * U.rf(0.9, 1.12));
@@ -953,19 +1109,23 @@
     var natural = (INTRO + lines.length) * tp.bar + OUTRO, total = (G.FX && G.FX.song && G.FX.song.sec) || natural, kT = total / natural;
     var tIntro = INTRO * tp.bar * kT, tLine = tp.bar * kT, tSong = tIntro + lines.length * tLine;
     var leadWho = players.filter(function (x) { return x.id === 'sy_hwanggyu'; })[0] || players[0];
-    var introCap = leadWho ? G.MATE[leadWho.id].name + '의 ' + leadWho.inst.split('·')[0] + U.jx(leadWho.inst.split('·')[0], '이/가') + ' 길을 연다 — 사람들이 하나둘 모여든다' : '사람들이 하나둘 모여든다';
+    var leadInstrument = leadWho && leadWho.instrument.name.split('·')[0];
+    var introCap = leadWho ? G.MATE[leadWho.id].name + '의 ' + leadInstrument + U.jx(leadInstrument, '이/가') + ' 길을 연다 — 사람들이 하나둘 모여든다' : '사람들이 하나둘 모여든다';
     css();
     var html = '<div class="song-stage"><div class="night"></div><div class="glow"></div><div class="beam" style="left:20%"></div><div class="beam b2" style="left:56%"></div>' +
       '<div class="lanterns"></div><div class="banner">' + U.esc(c.name) + ' — 바닷길 공연</div><div class="phase"></div>' +
-      '<div class="heat"><span class="cnt">관객 <b>0</b>명</span><b class="bar"><i></i></b></div><div class="mat"></div><div class="cast"></div><div class="lyric"><div class="prev"></div><div class="cur"></div></div><canvas class="crowd" width="1100" height="170"></canvas></div>';
+      '<div class="heat"><span class="cnt">관객 <b>0</b>명</span><b class="bar"><i></i></b></div><div class="mat"></div><div class="cast"></div><div class="lyric"><div class="prev"></div><div class="cur"></div></div><canvas class="crowd" width="1100" height="170"></canvas>' +
+      (track ? lyricsPanel(track) : '') + '</div>';
     var finished = false, finishFn = null;
     var win = UI.window({ title: '바닷길 공연 — ' + c.name, icon: 'star', width: 1150, parch: false, html: html, clickAny: false,
-      buttons: [{ label: '막을 내린다', value: 'ok', cls: 'navy', onClick: function () { if (!finished) { if (finishFn) finishFn(); return false; } } }] });
+      buttons: [{ label: '공연 건너뛰기', value: 'ok', cls: 'navy', onClick: function () { if (!finished) { if (finishFn) finishFn(); return false; } } }] });
     var stage = win.content.querySelector('.song-stage'), leadBox = null;
     try {
-      var artKey = SS.concertArt(c);
-      if (artKey) { stage.classList.add('illustrated'); stage.dataset.art = artKey; }
-      var bg = G.Img.make(artKey ? [artKey] : G.Img.chain.city(c, 'night').concat(G.Img.chain.bg(c)), 1100, 560, function () { var x = document.createElement('canvas'); x.width = 1100; x.height = 560; var g = x.getContext('2d'); var gr = g.createLinearGradient(0, 0, 0, 560); gr.addColorStop(0, '#1b1640'); gr.addColorStop(1, '#3a2a2a'); g.fillStyle = gr; g.fillRect(0, 0, 1100, 560); return x; }, { fit: artKey ? 'contain' : 'cover' });
+      var stageArt = live ? null : artKey;
+      if (live) stage.classList.add('performers-live');
+      if (event) stage.dataset.concertEvent = event.id;
+      if (stageArt) { stage.classList.add('illustrated'); stage.dataset.art = stageArt; }
+      var bg = G.Img.make(stageArt ? [stageArt] : G.Img.chain.city(c, 'night').concat(G.Img.chain.bg(c)), 1100, 560, function () { var x = document.createElement('canvas'); x.width = 1100; x.height = 560; var g = x.getContext('2d'); var gr = g.createLinearGradient(0, 0, 0, 560); gr.addColorStop(0, '#1b1640'); gr.addColorStop(1, '#3a2a2a'); g.fillStyle = gr; g.fillRect(0, 0, 1100, 560); return x; }, { fit: stageArt ? 'contain' : 'cover' });
       bg.className = 'bg'; stage.insertBefore(bg, stage.firstChild);
       var ln = stage.querySelector('.lanterns'); for (var li = 0; li < 14; li++) { var lt = document.createElement('i'); lt.style.left = (3 + li * 7) + '%'; lt.style.top = (Math.sin(li / 13 * Math.PI) * 26) + 'px'; lt.style.animationDelay = (li * 0.21) + 's'; ln.appendChild(lt); }
       var cast = stage.querySelector('.cast');
@@ -974,8 +1134,14 @@
         var cv = G.Img.make(chain, w, h, function () { var x = document.createElement('canvas'); x.width = w; x.height = h; return x; }, { fit: 'contain' });
         box.appendChild(cv); var sp = document.createElement('span'); sp.textContent = label; box.appendChild(sp); return box;
       };
-      var ROLE = { sy_woldam: 'strings', sy_hwanggyu: 'drum', sy_imcheosa: 'bow' };
-      var line = players.map(function (x) { return add(G.Img.chain.mateHalf(x.id), G.MATE[x.id].name + ' · ' + x.inst, false, 176, 264, ROLE[x.id]); });
+      var line = players.map(function (x) {
+        var instrument = x.instrument, key = instrument.art && 'song/band/' + instrument.art;
+        var art = key && G.Img.has(key) ? key : '';
+        var panel = add(art ? [art] : G.Img.chain.mateHalf(x.id), G.MATE[x.id].name + ' · ' + instrument.name, false, 176, 264, instrument.role);
+        panel.dataset.instrument = x.part;
+        if (art) panel.dataset.instrumentArt = art;
+        return panel;
+      });
       leadBox = add(G.Img.chain.heroHalf(), s.player.given + ' · 소리', true, 214, 321, 'singer');
       var order = line.slice(0, 1).concat([leadBox]).concat(line.slice(1));
       order.forEach(function (x) { cast.appendChild(x); });
@@ -983,7 +1149,14 @@
     // 음악
     var AU = G.Audio, prev = AU && AU.want;
     try { if (AU && AU.stop) AU.stop(); } catch (e) { /* */ }
-    var stopMusic = SS.music({ region: rk, seed: hash(c.id + ':' + v + ':' + (t.concerts || 0)), bars: INTRO + lines.length, intro: INTRO, applause: true, voice: true, players: players.map(function (x) { return x.id; }), eu: !!t.flags.europeBand });
+    var stopMusic = function () {}, media = null;
+    function playGenerated() {
+      t0 = Date.now();
+      var instruments = {};
+      players.forEach(function (x) { instruments[x.id] = x.part; });
+      stopMusic = SS.music({ region: rk, seed: hash(c.id + ':' + v + ':' + (t.concerts || 0)), bars: INTRO + lines.length, intro: INTRO, applause: true, voice: true, players: players.map(function (x) { return x.id; }), instruments: instruments });
+      setLine(-1);
+    }
     // 무대의 시간
     var cv = stage.querySelector('canvas.crowd'), heatBar = stage.querySelector('.heat .bar i'), cnt = stage.querySelector('.heat .cnt b'), phaseEl = stage.querySelector('.phase'),
       curEl = stage.querySelector('.lyric .cur'), prevEl = stage.querySelector('.lyric .prev');
@@ -992,6 +1165,7 @@
     var PHASE = ['첫 소절', '둘째 소절', '셋째 소절', '끝 소절'];
     function setLine(i) {
       if (i === shown) return; shown = i;
+      if (live) stage.classList.toggle('surge', i >= 0);
       if (i < 0) { phaseEl.textContent = '길놀이'; prevEl.textContent = ''; curEl.textContent = introCap; curEl.className = 'cur cap'; return; }
       phaseEl.textContent = lines.length === 4 ? PHASE[i] : (i + 1) + '째 소절';
       prevEl.textContent = i > 0 ? lines[i - 1] : '';
@@ -1003,7 +1177,16 @@
     }
     function frame() {
       if (finished) return;
-      var el = (Date.now() - t0) / 1000, p = Math.min(1, el / tSong);
+      if (media) {
+        var audio = media.audio, fraction = Number.isFinite(audio.duration) && audio.duration > 0 ? Math.min(1, audio.currentTime / audio.duration) : 0;
+        if (live) stage.classList.toggle('surge', audio.currentTime > 0);
+        if (heatBar) heatBar.style.width = Math.round(100 * fraction) + '%';
+        if (cnt) cnt.textContent = U.num(Math.round(crowd * Math.min(1, 0.06 + fraction * 2)));
+        try { drawCrowd(cv, audio.currentTime, fraction, rr, Math.min(1, 0.06 + fraction * 2)); } catch (e) { /* */ }
+        phaseEl.textContent = audio.currentTime > 0 ? '공연 중' : '재생 준비';
+        return;
+      }
+      var el = (Date.now() - t0) / 1000;
       var gather = Math.min(1, el / (tSong * 0.55));               // 사람들이 모여드는 만큼
       heat = Math.min(1, Math.max(0, (el - tIntro * 0.6) / (tSong - tIntro * 0.6)) * 1.1);
       if (heatBar) heatBar.style.width = Math.round(heat * 100) + '%';
@@ -1020,9 +1203,13 @@
         if (cheers.length) bubble(cheers.shift(), 'cheer', 60, 190, 2600);
       }
       if (el >= tSong + OUTRO * kT) { finish(); return; }
-      void p;
     }
-    setLine(-1);
+    if (track && !quick()) media = playRecording(recordingId, finish, function () {
+      media = null;
+      if (!finished) playGenerated();
+    });
+    if (media) { phaseEl.textContent = '재생 준비'; curEl.textContent = track.title; }
+    else playGenerated();
     timer = setInterval(frame, 100);
     function finish() {
       if (finished) return; finished = true; clearInterval(timer);
@@ -1030,6 +1217,7 @@
       if (cnt) cnt.textContent = U.num(crowd);
       stage.classList.add('bowing', 'over');
       try { drawCrowd(cv, 0, 1, rr, 1); } catch (e) { /* */ }
+      if (media) media.stop();
       stopMusic();
       var res = document.createElement('div'); res.className = 'result';
       // 숫자와 단위를 함께 옮긴다. 따로 옮기면 인원 단위 「명」을 왕조 이름으로 읽을 수 있다.
@@ -1054,6 +1242,12 @@
     var now = today(); t.venues[c.id] = now; t.lastConcert = now; t.concerts = (t.concerts || 0) + 1; t.crowd = (t.crowd || 0) + crowd;
     if (learn) { t.rep.push(rk); UI.toast('새 노래를 배웠다 — 「' + rinfo.song + '」', 'scroll', 4200); }
     G.State.log(c.name + '에서 바닷길 공연을 열었다 — 관객 ' + U.num(crowd) + '명, 사례 ' + U.num(gold) + '닢.');
+    if (event) {
+      var seen = t.concertEvents || (t.concertEvents = {});
+      seen[event.id] = now;
+      G.State.log('「' + D.title + '」 — ' + event.data.title);
+      await play(event.data.after, { city: c });
+    }
     if (inCity() && G.Game.cityHud) { try { G.Game.cityHud(); } catch (e) { console.error(e); } }   // 「이 도시에서 할 일」을 다시 그린다
     if (G.Audio && G.Audio.sfx) G.Audio.sfx('coin');
     G.Game.refreshHud();
@@ -1063,7 +1257,7 @@
       var outs = (K.close || []); if (outs.length) await UI.say(fmt(outs[(t.concerts - 1) % outs.length]), {});
       var cand = D.concert.after.filter(function (x) { return aboard(x[0]); });
       if (cand.length) { var pickL = cand[Math.floor(Math.random() * cand.length)]; await UI.say(pickL[1], mateWho(pickL[0])); }
-    } else await run(bt, { city: c });
+    } else await run(bt, { city: c, concertArt: artKey });
     return { crowd: crowd, gold: gold, so: so, learn: learn };
   };
 

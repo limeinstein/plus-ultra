@@ -1327,7 +1327,7 @@
       phase: st.gph, dist: st.gdist, t: st.t, mount: mt, party: l.party, draft: mt.draft, region: mt.style,
       gather: st.gather, face: st.face, flag: '#1d3f7a', gait: !walkOnly && mt.id === 'horse' && (st.mk || 1) > 2.1 ? 'trot' : 'walk',
       fast: !walkOnly && (st.pxs || 0) > (G.FX.sprites.partyFastPx || 70), terr: terrNow,
-      effort: effort, grade: st.effort && st.effort.grade || 0, cover: cover, wadeAt: expeditionWade, cache: st.unit, canStand: expeditionGround,
+      effort: effort, grade: st.effort && st.effort.grade || 0, light: weather, cover: cover, wadeAt: expeditionWade, cache: st.unit, canStand: expeditionGround,
       follow: { x: l.lon, y: -l.lat, zoom: st.cam.zoom, wrap: 360, lift: G.Terrain && G.Terrain.lift,
         canStand: walkable, trail: st.trail, trailCount: tp.length - 1 } });
     var covered = !st.unitItems.length || st.unitItems.some(function (m) { return m.covered; });

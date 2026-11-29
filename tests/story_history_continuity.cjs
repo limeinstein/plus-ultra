@@ -20,7 +20,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       const raf = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = cb => cb.name === 'loop' || String(cb).includes('.frameDue(') && String(cb).includes('.scene.update(') ? 0 : raf(cb);
     });
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname, '../index.html')).href), { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname, '../index.html')).href)), { waitUntil: 'domcontentloaded', timeout: 120000 });
     try {
       await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { polling: 100, timeout: 120000 });
     } catch (error) {
@@ -78,9 +78,20 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         await G.Family.retire(false);
         check(said.some(entry => /엔딩/.test(entry.line)) && (await G.Family.succeed(null)) === false &&
           (await G.Family.regency(null)) === false && (await G.HeirPlan.arrange(null)) === false, mode + ' 후계 설정 경로 차단');
-        if (mode === 'story' || mode === 'song') s[mode].end = 'done';
+        if (mode === 'song') {
+          s.song.end = 'done';
+          s.date = { y: 1700, m: 12, d: 31 };
+          s.life.end = 150;
+          s.eraEnd = { at: 17010101 };
+          s = reload();
+          G.Game.passDays(2);
+          check(G.U.dateNum(s.date) === 17010102 && !s.life.end && !s.eraEnd && !G.EraEnd.over(s) && G.Life.maxAge() === Infinity,
+            '바닷길 노래 아틀란티스 직후 일지를 불러오면 종료 표시가 지워지고 귀향까지 항해');
+        }
+        if (mode === 'story') s[mode].end = 'done';
         else s[mode].finale = s.day;
         check(!G.Story.noHeirs(s) && G.Life.maxAge() === G.BALANCE.life.maxAge, mode + ' 종막 뒤 수명·후계 규칙 복귀');
+        if (mode === 'song') check(G.EraEnd.over(s), '바닷길 노래 종막 뒤 시대 종료일 적용');
       }
 
       let s = fresh(1705, 1, 1);
@@ -199,6 +210,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       return checks;
     });
     const output=process.env.OUT||path.join(__dirname,'../artifacts/story-history');fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'browser-checks.json'),JSON.stringify({...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),checks:results,errors},null,2));
+    {const output=process.env.OUT||path.join(__dirname,'../artifacts/story-history');fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'browser-checks.json'),JSON.stringify({...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),checks:results,errors},null,2));}
     assert.deepEqual(errors, []);
     results.forEach(result => console.log('✓ ' + result));
     console.log('콘솔 오류 0');

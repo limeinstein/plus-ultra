@@ -212,6 +212,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       } finally { G.Game.state = current; }
     });
     ok(restored, '구판 저장에서 선원·보급 복구 · 빠졌던 여섯 합류 장면을 한 번씩 재생');
+    if(process.env.OUT){fs.mkdirSync(process.env.OUT,{recursive:true});fs.writeFileSync(path.join(process.env.OUT,'cleared-save.json'),await page.evaluate(()=>G.State.serialize()));}
     const g = await page.evaluate(() => { const s = G.State.newGame({ name: '시험', nation: 'PT', job: 'explorer', age: 22, birth: { m: 1, d: 1 }, st: { str: 50, int: 50, mar: 50, cha: 50 }, sk: {}, lg: G.LANGS.map(() => 0), diff: 'normal' }); G.Game.state = s; return { active: G.Arslan.active(), ready: G.Frontier.mateReady(G.MATE.ar_firuze), refuses: G.Arslan.refuses(G.MATE.jh_smith), todo: G.Arslan.todo(G.CITY_DATA[0]).length, sea: G.Arslan.seaPending() }; });
     ok(!g.active && !g.ready && !g.refuses && !g.todo && !g.sea, '보통 항해: 아르슬란의 동료·거절·할 일은 나오지 않는다');
     const meta=await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'}));

@@ -5,9 +5,11 @@
    · 독립 전쟁을 겪지 않은 판: 사양 → 평화의 종(①') · 67년
    · rf_westphalia 창은 띄우지 않는다 · 옛 저장 · 소문 · 일지 · 콘솔 오류 0 */
 'use strict';
+const fs=require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
 const ROOT = path.resolve(__dirname, '..');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
@@ -17,8 +19,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => window.__noRaf ? 0 : setTimeout(() => raf(cb), 200); });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|Failed to load|net::|ERR_FILE/.test(m.text())) errors.push('console: ' + m.text()); });
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
+    page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Westphalia && G.Hist && G.World && G.DutchWar, null, { timeout: 120000 });
     const r = await page.evaluate(async () => {
       await G.Game.ensureGeo();
@@ -59,8 +61,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       at(s, 1648, 7, 10, 46); await go(['share']);
       out.table = { church: s.westph.church, rope: has(s, 'verden_bell_rope'), salvius: said.some(x => /^요한 아들레르 살비우스: .*1624년 1월 1일/.test(x)), halina: said.some(x => /^할리나: .*장부 마감일/.test(x)) };
       if (!s.rel) s.rel = { seen: {} };
-      const pn = daily(s, 1648, 10, 25);
-      out.peace = { news: pn.some(m => /베스트팔렌 조약/.test(m.text) && /칼뱅파/.test(m.text) && /1624년 1월 1일/.test(m.text) && /스위스/.test(m.text) && /69년 만/.test(m.text) && /독일어 찬송/.test(m.text)),
+      s.date = { y: 1648, m: 10, d: 24 };
+      const pn = G.World.daily().filter(m => /【베스트팔렌 조약】/.test(m.text));
+      out.peace = { news: pn.length === 1 && pn.some(m => /칼뱅파/.test(m.text) && /1624년 1월 1일/.test(m.text) && /스위스/.test(m.text) && /69년 만/.test(m.text) && /독일어 찬송/.test(m.text)),
         relSeen: !!(s.rel.seen && s.rel.seen.rf_westphalia), econ: (s.econ && s.econ.ev || []).some(e => e.type === 'westphaliapeace') };
       const ev = (s.econ.ev || []).find(e => e.type === 'westphaliapeace');
       out.cities = ev ? ev.cities.map(id => G.CITY_DATA[id].name) : [];
@@ -111,6 +114,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.oldSave.n === 0 && r.oldSave.told === 5, '옛 저장(1660) — 지난 소식은 띄우지 않는다');
     ok(r.rumor, '소문');
     ok(r.journal, '일지 등급');
+    {const output=process.env.OUT||path.join(ROOT,'artifacts/westphalia_smoke.js');fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'browser-checks.json'),JSON.stringify({...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),report:r,errors},null,2));}
     ok(!errors.length, '콘솔 오류 0' + (errors.length ? ' — ' + errors.join(' | ') : ''));
   } finally { await browser.close(); }
 })().catch(e => { console.error('실패:', e.message); process.exit(1); });

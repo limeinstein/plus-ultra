@@ -203,6 +203,7 @@
       ctx.moveTo(-len * 0.5 * fl, 0); ctx.lineTo(-len * 1.05 * fl, -W * 0.9); ctx.lineTo(-len * 1.05 * fl, W * 0.9); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
+    if (spec.voyageLight) { A.shipWaterShadow(ctx, 0, 0, ang, len, W, spec.voyageLight, false); return; }
     // 그림자는 물 위(화면 아래쪽)로 조금 비껴 떨어진다 — 비낌은 화면 기준, 모양은 뱃머리 쪽으로
     ctx.save(); ctx.translate(0, W * (0.34 - (ps.roll || 0) * 0.55)); ctx.rotate(-sa2);
     ctx.fillStyle = 'rgba(0,12,28,0.28)'; ctx.beginPath();
@@ -250,6 +251,7 @@
     ctx.scale(hv, hv * (1 - Math.abs(ps.roll || 0) * 0.32));
     ctx.translate(-(ps.pitch || 0) * len * 0.10, -(ps.roll || 0) * len * 0.24);
     ctx.imageSmoothingEnabled = true;
+    if (spec.voyageLight) ctx.filter = A.shipVoyageFilter(spec.voyageLight);
     if (pk.k < 1 && pk.from !== dir) { drawDirection(ctx, so, meta, pk.from, a, scale, spec, t || 0, 1); drawDirection(ctx, so, meta, dir, a, scale, spec, t || 0, pk.k * pk.k * (3 - 2 * pk.k)); }   // 앞 칸 위에 새 칸을 서서히
     else drawDirection(ctx, so, meta, dir, a, scale, spec, t || 0, 1 - blend);
     if (blend > 0.001) drawDirection(ctx, so, meta, other, a, scale, spec, t || 0, blend);

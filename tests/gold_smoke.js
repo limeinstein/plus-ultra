@@ -3,6 +3,7 @@
    - 62개 사건을 차례로 (대화창은 저절로 넘김): 1장 첫 거래 → … → 9장 빈 금고(엘리너르가 사라지고 금화를 잃는다) → 10장 구출(엘리너르 복귀 · 피터르 이탈)
      → 11장 「반 닢」 → 4장 VOC 출자·입회 → 13장 1616 덴마크 → 15장 블랙웰 함대 · 1628 두아르트 → 16장 세 대륙 → 끝 · 대단한 거래·교역왕 사건 · 콘솔 오류 0 */
 'use strict';
+const fs=require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/npm-tools/node_modules/playwright')); }
@@ -16,7 +17,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     // 원화를 기다리는 동안 실시간 항해가 시험용 날짜·위치를 움직이지 않게 한다.
-    await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => cb.name === 'loop' ? 0 : raf(cb); });
+    await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => (cb.name === 'loop'||String(cb).includes('.frameDue(')&&String(cb).includes('.scene.update(')) ? 0 : raf(cb); });
     page.on('pageerror', e => errors.push('PAGEERR ' + e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
     await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 120000 });
@@ -89,6 +90,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     ok(!/=( |$)|undefined/.test(whoNames), '말하는 사람: ' + whoNames);
     const pg = await page.evaluate(() => { const d = document.createElement('div'); G.GoldSea.page(d); return { tr: d.querySelectorAll('tr').length, worth: /순자산/.test(d.textContent) && /교역왕/.test(d.textContent) }; });
     ok(pg.tr >= 16 && pg.worth, '수첩 「황금의 바다」 ' + (pg.tr - 1) + '장 · 순자산 · 대단한 거래');
+    if(process.env.OUT){fs.mkdirSync(process.env.OUT,{recursive:true});fs.writeFileSync(path.join(process.env.OUT,'cleared-save.json'),await page.evaluate(()=>G.State.serialize()));}
     const g = await page.evaluate(() => { const s = G.State.newGame({ name: '시험', nation: 'PT', job: 'explorer', age: 22, birth: { m: 1, d: 1 }, st: { str: 50, int: 50, mar: 50, cha: 50 }, sk: {}, lg: G.LANGS.map(() => 0), diff: 'normal' }); G.Game.state = s; return { sp: G.Sponsor.present(G.SPONSOR.gs_vos), active: G.GoldSea.active(), nat: G.R.nationName('PT') }; });
     ok(!g.sp && !g.active && g.nat === '포르투갈', '보통 항해: 포스 저택·이야기는 나오지 않는다');
     ok(!errors.length, '콘솔 오류 0' + (errors.length ? '\n' + errors.slice(0, 8).join('\n') : ''));

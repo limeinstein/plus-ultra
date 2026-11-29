@@ -304,6 +304,9 @@
       spacing: 1.0,       // 줄 선 대원 사이 간격
       dust: 1.0,          // 발밑 먼지·눈보라·풀잎의 양
       maxStepHz: 2.2,     // 한 초에 넘길 최대 걸음 주기
+      lighting: { castX:.46, castY:.25, castBlur:1.4, castAlpha:.29, cloudLoss:.67,
+        contact:[9,4], mountContact:[.41,.15], contactY:1, contactAlpha:.52, waterFade:.82,
+        light:'255,227,178', shade:'20,30,46', lightAlpha:.16, shadeAlpha:.34, supersample:1.5 },
       cover: { bucket:96, footGap:3, leader:.44, follower:.62, mount:.53, camp:.45, upperAlpha:.42,
         ringAlpha:.86, leaderEdge:1.2, leaderEdgeColor:'rgba(245,220,164,.46)' },
       camp: { fireLight:32, parkScale:.96,
@@ -965,6 +968,10 @@
     reuseBudget: 2, reuseMax: 120, // 한 프레임에 새로 그리는 배는 기함 말고 이만큼까지, 나머지는 이 ms까지 먼저 그린 그림으로 (차례로 돌아가며 그린다)
     pirateSailTint: '#444b59' // 옛 선박 감상 화면의 호환값. 실제 해적선은 아래 두 도색을 쓴다.
   });
+  G.FX.voyageLighting = { sunBoost:1.15, skyFill:.80, cloudFill:.98, rimFill:.82, weatherStep:.08,
+    shadowOpacity:.36, shadowCloudLoss:.76, shadowPlaneSize:1200, shadowPoseMargin:.16, contactColor:'2,11,19', contactAlpha:.50,
+    contactWidth:.66, contactDepth:.69, contactY:.12, fallbackWidth:.60, fallbackDepth:.26,
+    fallbackCast:[.21,.13], fallbackAlpha:.26, fallbackContrast:1.10, fallbackStormBrightness:.82 };
   // 해적 두목마다 고정되는 돛 도색. 3D는 기존 돛천의 솔기·명암을 살려 물들인다.
   G.FX.pirateShips = {
     styles: ['black', 'wine'],

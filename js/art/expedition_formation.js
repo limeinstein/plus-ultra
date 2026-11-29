@@ -363,6 +363,7 @@
     });
     // 땅에서 뒤쪽인 대원부터 그려 앞뒤 가림을 맞춘다.
     items.sort(function (a, b) { return a.y - b.y || a.index - b.index; });
+    items.forEach(function (it) { G.Party.drawCellShadow(ctx, u, it); });
     items.forEach(function (it) { G.Party.drawCell(ctx, u, it); });
     return items;
   };

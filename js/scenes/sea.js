@@ -1389,13 +1389,16 @@
     var t = st.target, r = FXS().portApproach; if (!r || !t || !t.city || !st.path) return false;
     var l = S().loc; return G.Geo.dist(l.lon, l.lat, t.lon, t.lat) < r;
   }
+  function seaDrag(l) {
+    var k = (st.storm > 0 ? 0.6 : 1) * (st.slowDays > 0 ? 0.7 : 1) * (G.Rain ? G.Rain.speedK() : 1);
+    return G.Disaster ? k * G.Disaster.travelSlow(l) : k;
+  }
   function move(days, dtR) {
     var s = S(), l = s.loc, P = FXS();
     if (!st.path && !st.manual && st.dirCrs == null && !st.stopping && shipSpeed() < P.stopSpeed) return;
     st.sailT = (st.sailT || 0) + days;
     if (st.noTack > 0) st.noTack -= days;
-    var wind = curWind(), k0 = (st.storm > 0 ? 0.6 : 1) * (st.slowDays > 0 ? 0.7 : 1) * (G.Rain ? G.Rain.speedK() : 1), v = 0, m = null;   // 비: 대책에 따라 조금 느려진다 (js/systems/searain.js)
-    if (G.Disaster) k0 *= G.Disaster.travelSlow(l);
+    var wind = curWind(), k0 = seaDrag(l), v = 0, m = null;
     var h = l.heading, pathLimit = Infinity, riverGuide = !st.stopping && st.riverGuide;
     // ---------------- 목표 속력 (돛·바람이 주는 힘) — 실제 속력은 선체의 관성으로 이것을 뒤따른다
     if (st.stopping) {
@@ -2169,7 +2172,7 @@
     if (r) r.draw({ lon: st.cam.lon - qx / st.cam.zoom, lat: st.cam.lat + qy / st.cam.zoom, zoom: st.cam.zoom, time: st.t, wind: [Math.cos(st.windVis.dir) * st.windVis.spd, Math.sin(st.windVis.dir) * st.windVis.spd], cloud: wp.cloud, cloudOpacity: wp.cloudOpacity, edge: 0.75, mode: 0, dusk: 0, storm: wp.storm, quality: s.settings.res && s.settings.res < 1 ? 0.5 : 1, cssWidth: 1600, clouds: clouds });
     // 기함·동행선·주변 함대를 한 장치로 그리며 이번 화면에서 쓰는 선종을 보관한다.
     if (G.Ship3D) G.Ship3D.beginFrame();
-    try { drawOverlay(); } finally { if (G.Ship3D) G.Ship3D.endFrame(); }
+    try { drawOverlay(wp); } finally { if (G.Ship3D) G.Ship3D.endFrame(); }
     if ((st.frame2 = (st.frame2 || 0) + 1) % 6 === 0) { drawWind(); refreshButtons(); }
     if (st.lastMini < 0 || (st.t - (st.lastMiniT || 0) >= FXS().miniRefresh && st.lastMiniLoc && Math.hypot(G.Geo.wrapLon(l.lon - st.lastMiniLoc[0]), l.lat - st.lastMiniLoc[1]) >= FXS().miniMove)) drawMini();
   }
@@ -2180,17 +2183,6 @@
     for (var i = st.pathI || 0; i < st.path.length; i++) { var q = st.path[i]; d += Math.hypot(G.Geo.wrapLon(q[0] - x), q[1] - y); x = q[0]; y = q[1]; }
     return d;
   }
-  /* 걸릴 날 어림 (QA 2026-10-17): 예전에는 「지금 이 바람」의 속력만 보았다 — 아르킨→리스본처럼 무역풍을 거슬러 오르는 날에는
-     맞바람 속력으로 남은 길 전체를 나눠 실제(30~40일)의 두세 배(80일 남짓)로 어림해, 100일치를 싣고도 「식량이 떨어집니다」가 거듭 떴다.
-     이제는 ① 지금 바람 ② 바람이 고르게 바뀔 때의 보통 속력(8방향 평균, 하루에 한 번 셈) ③ 이 길에서 실제로 하루에 나아간 거리 를 함께 본다. */
-  function typicalSpeed(ang) {
-    var s = S(), key = s.day + ':' + Math.round(ang * 8 / Math.PI);
-    if (st.typV && st.typV.key === key) return st.typV.v;
-    var spd = Math.max(0.35, (st.wind && st.wind.spd) || 0.55), sum = 0;
-    for (var i = 0; i < 8; i++) sum += R.fleetSpeed(ang, { dir: i / 8 * Math.PI * 2, spd: spd });
-    st.typV = { key: key, v: sum / 8 };
-    return st.typV.v;
-  }
   /** 날마다: 이 뱃길에서 하루에 실제로 줄어든 거리 (최근 날들의 평균) */
   function trackProgress() {
     var d = pathLeft(), o = st.etaObs;
@@ -2200,31 +2192,38 @@
     if (st.paused || got < 0) return;                                  // 멈춰 선 날·되돌아간 날은 치지 않는다
     o.v = o.v == null ? got : o.v * 0.7 + got * 0.3; o.n++;
   }
-  function etaDays() {
+  function routeEta(weather) {
     var d = pathLeft(); if (d == null) return null;
-    var l = S().loc, ang = st.crs != null && !st.manual ? st.crs : l.heading;
-    var vt = typicalSpeed(ang) * 0.85, v = Math.max(R.fleetSpeed(ang, curWind()), vt);   // 지금 바람으로 마지막에 셈해 R.fleetInfo(맞바람 표시 등)를 그대로 둔다
-    if(G.Rain)v*=G.Rain.speedK();
+    if (!d) return 1;
+    var s = S(), l = s.loc, k = G.BALANCE.sailingEstimate, plan = st.etaPlan;
+    // 뱃길 바람은 하루에 한 번, 길을 다시 잡으면 새로 센다. 그날 안에는 줄어든 거리만 반영한다.
+    if (!plan || plan.path !== st.path || plan.day !== s.day) {
+      var planned = R.sailingDays(st.path, st.pathI || 0, l.lon, l.lat, s.date);
+      plan = st.etaPlan = { path: st.path, day: s.day, daysPerDegree: planned / d };
+    }
+    var days = d * plan.daysPerDegree;
     var o = st.etaObs;
-    if (o && o.path === st.path && o.n >= 2 && o.v > 0) v = (v + o.v) / 2;   // 실제로 나아간 만큼도 반영
-    return Math.max(1, Math.ceil(d / Math.max(0.15, v)));
+    if (o && o.path === st.path && o.n >= 2 && o.v > 0) {
+      days = days * (1 - k.observedWeight) + d / Math.max(k.minSpeed, o.v) * k.observedWeight;
+    }
+    if (weather) {
+      // 지금 맞은 비나 폭풍이 남은 항해 내내 이어진다고 보지 않는다.
+      var drag = U.clamp(seaDrag(l), k.minSpeed, 1);
+      days += Math.min(days, 1) * (1 / drag - 1);
+    }
+    if (st.target && st.target.city) days += Math.min(days, k.approachDays);
+    return Math.max(1, Math.ceil(days));
   }
+  function etaDays() { return routeEta(true); }
   SEA.eta = etaDays;
   /* 보급 경고 (2026-10-25 사용자 요청 — 역풍·옆바람이 오갈 때마다 부관의 창이 거듭 떠 계속 눌러야 하던 것)
-     · 어림은 「오늘 바람」을 빼고 본다: 바람이 고르게 바뀔 때의 보통 속력 + 이 길에서 실제로 나아간 만큼 (그래서 맞바람·순풍이 오가도 흔들리지 않는다)
+     · 어림은 구간별 바람과 실제 전진 거리로 본다. 잠깐 내리는 비와 폭풍은 화면의 예상에만 반영한다.
      · 부관이 말로(창) 알리는 것은 한 항해(출항~입항)에 한 번 — 목적지를 바꾸거나 바다를 눌러 길을 새로 잡아도 다시 뜨지 않는다
      · 그 뒤로는 모자라는 날이 크게(toastGap일) 더 벌어졌을 때만, toastDays일 넘게 지나서 화면 귀퉁이 알림으로 (누를 것 없음)
      · 정말 급할 때(남은 보급이 critical일 아래인데 아직 멀다) 한 번 더 창으로 — 이것도 한 항해에 한 번
      조정값 G.BALANCE.supplyWarn */
-  function warnEta() {
-    var d = pathLeft(); if (d == null) return null;
-    var l = S().loc, ang = st.crs != null && !st.manual ? st.crs : l.heading;
-    var v = typicalSpeed(ang), o = st.etaObs;
-    if (o && o.path === st.path && o.n >= 2 && o.v > 0) v = (v + o.v) / 2;   // 실제로 나아간 만큼도 반영
-    return Math.max(1, Math.ceil(d / Math.max(0.15, v)));
-  }
   function supplyWarn() {
-    var eta = warnEta(); if (eta == null) return;
+    var eta = routeEta(false); if (eta == null) return;
     var s = S(), K = (G.BALANCE && G.BALANCE.supplyWarn) || {}, crit = K.critical == null ? 7 : K.critical;
     var food = R.daysOfFood(), water = R.daysOfWater(), have = Math.min(food, water);
     var gap = Math.ceil(eta * 1.1) + 2 - have;                         // 가는 동안 지쳐 느려질 것까지 넉넉히 본다
@@ -2308,7 +2307,7 @@
   }
   /** 글이 바뀌었을 때만 고친다 (같은 글을 다시 넣으면 브라우저가 매번 새로 배치한다) */
   function setHtml(el, html) { if (el._html !== html) { el._html = html; el.innerHTML = html; } }
-  function drawOverlay() {
+  function drawOverlay(weather) {
     var cv = G.Game.canvases().overlay, ctx = cv.getContext('2d'), k = G.Game.overlayScale || 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -2395,7 +2394,7 @@
         nlook.noWake = true;
         var nqf = tsu ? G.Quake.shipFx(nx0, ny0, n.heading) : null;      // 해일: 다른 배도 물결에 들리고 밀린다 (그림만)
         if (nqf) { nx0 += nqf.dx; ny0 += nqf.dy; nlook.pose = { roll: (nlook.pose ? nlook.pose.roll : 0) + nqf.roll, pitch: (nlook.pose ? nlook.pose.pitch : 0) + nqf.pitch, heave: (nlook.pose ? nlook.pose.heave : 0) + nqf.heave }; }
-        nlook.light = weatherParams();
+        nlook.voyageLight = weather;
         if (!(G.Ship3D && G.Ship3D.draw(ctx, nx0, ny0, nsv.ang, size, nlook, st.t + j))) A.shipTop(ctx, nx0, ny0, nsv.ang, size, nlook, st.t + j);
       }
       if ((n.kind === 'pirate' && !n.awed) || n.hostile || n.exp) { ctx.font = '700 14px ' + fontFam(); ctx.textAlign = 'center'; var lbN = n.kind === 'pirate' ? G.Ships.pirateLabel(n.zone) : n.label || n.nation + ' 함대', lwN = ctx.measureText(lbN).width; ctx.fillStyle = 'rgba(20,10,6,.55)'; ctx.fillRect(p[0] - lwN / 2 - 5, p[1] - NP * 0.72 - 15, lwN + 10, 19); ctx.fillStyle = n.exp && !n.hostile ? '#ffe08a' : '#ff9a8a'; ctx.fillText(lbN, p[0], p[1] - NP * 0.72); ctx.textAlign = 'left'; }
@@ -2440,7 +2439,7 @@
       lk.noWake = true; lk.furl = st.furl || 0; lk.rig = st.rig || null; lk.sid = 'f' + si; lk.face = sv.face; lk.squash = sv.squash;
       lk.motionSpeed = sr * (si ? 0.92 : 1); lk.motionRate = 0.78 + Math.min(1.4, sr) * 0.28;
       // 동행선·호위 상선도 보강한 모형을 쓴다. 그림 장치를 못 쓰면 기존 시트.
-      lk.light = weatherParams();
+      lk.voyageLight = weather;
       if (!(G.Ship3D && G.Ship3D.draw(ctx, bx, by, ha, lenS, lk, st.t + si))) A.shipTop(ctx, bx, by, ha, lenS, lk, st.t + si);
       if (G.VoyageFX) G.VoyageFX.drawSpray(st, ctx, bx, by, ha, lenS, si);   // 속력을 낼 때 선수 물보라
     }

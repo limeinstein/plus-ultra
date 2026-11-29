@@ -122,11 +122,16 @@
     return b;
   };
   var PAGES = {};
-  PAGES.story = function (el) { if (G.Story) G.Story.page(el); };
-  PAGES.song = function (el) { if (G.SongStory) G.SongStory.page(el); };
-  PAGES.jhook = function (el) { if (G.JHook) G.JHook.page(el); };
-  PAGES.gold = function (el) { if (G.GoldSea) G.GoldSea.page(el); };
-  PAGES.arslan = function (el) { if (G.Arslan) G.Arslan.page(el); };
+  function storyPage(el, mode, system) {
+    if (!system) return;
+    system.page(el);
+    if (G.StoryCrossings) G.StoryCrossings.page(el, mode);
+  }
+  PAGES.story = function (el) { storyPage(el, 'story', G.Story); };
+  PAGES.song = function (el) { storyPage(el, 'song', G.SongStory); };
+  PAGES.jhook = function (el) { storyPage(el, 'jhook', G.JHook); };
+  PAGES.gold = function (el) { storyPage(el, 'gold', G.GoldSea); };
+  PAGES.arslan = function (el) { storyPage(el, 'arslan', G.Arslan); };
 
   function pips(v, mx) { var h = '<span class="pips">'; for (var i = 1; i <= (mx || 3); i++) h += '<i class="' + (i <= v ? 'on' : '') + '"></i>'; return h + '</span>'; }
   I.pips = pips;

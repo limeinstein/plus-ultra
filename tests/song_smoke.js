@@ -5,6 +5,7 @@
    - 바닷길 공연: 실제 무대 창·음악·관객·사례·고장 노래 배우기·같은 도시 다시 열기 막힘·목소리 잃었을 때 막힘
    - 보통 항해에서는 이 모드의 발견물·후원자가 나오지 않는다. 수첩 「소영의 지도」 쪽. 콘솔 오류 0 */
 'use strict';
+const fs=require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
@@ -33,7 +34,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
     const btns = await page.evaluate(() => G.StorySelect.list().map(m => m.id));
     ok(btns.includes('song'), '?song=1 미리 보기: 이야기 고르기 지도에 소영 — ' + btns.join(' · '));
-    await page.evaluate(() => { window.SSOPEN = G.StorySelect.open(); });
+    await page.locator('.title-menu .btn').filter({ hasText: '이야기 모드' }).click();
     await page.waitForSelector('.ss-card', { timeout: 60000 });
     const e0 = await page.evaluate(() => ({ page: document.querySelector('.ss-stage').dataset.page, arrow: !!document.querySelector('.ss-arrow'), card: Array.from(document.querySelectorAll('.ss-card')).filter(c => c.dataset.page === 'ea').map(c => c.textContent) }));
     ok(e0.page === 'world' && !e0.arrow && e0.card.join() === '김소영', '이야기 고르기: 처음엔 세계 지도 · 지역 단추 없이 소영도 보임');
@@ -44,7 +45,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     await page.evaluate(() => document.querySelector('.ss-card[data-story="photo"]').click()); await page.waitForTimeout(200);
     ok(await page.evaluate(() => document.querySelector('.ss-stage').dataset.page === 'eu'), '마테우스 초상으로 유럽에 돌아옴');
     await page.evaluate(() => document.querySelector('.ss-return').click());
-    await page.evaluate(() => window.SSOPEN);
+    await page.waitForSelector('.ss-stage', { state: 'hidden' });
 
     // 대화창은 저절로 넘긴다. 공연 창만 진짜 창으로
     await page.evaluate(() => {
@@ -55,7 +56,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       UI.alert = async () => {}; UI.fade = async (fn) => { fn && fn(); };
       UI.window = (o) => /^바닷길 공연/.test(o.title || '') ? window._win(o) : ({ result: Promise.resolve(o.buttons ? o.buttons[o.buttons.length - 1].value : null), el: document.createElement('div'), content: document.createElement('div') });
       G.Scenes.discoveryCard = async () => {}; if (G.Names) G.Names.offer = async () => {};
-      G.FX.song = { sec: 1.2, fast: true };   // fast: 제목 카드·노랫가락을 기다리지 않는다
+      G.FX.song = { sec: 4, fast: true };   // 카드·대사는 건너뛰되 브라우저에서 공연의 소절 변화를 확인한다.
     });
     await page.evaluate(async () => { await G.Game.ensureGeo(); G.SongStory.start(); G.Game.go('city', { cityId: 229, song: true }); });
     // ── 도입부: 한산도를 걸으며 한 장면씩 (거리 → 자택 → 항구 → 술집 → 한산 관아 → 항구)
@@ -82,7 +83,8 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     const h2 = await goIn('harbor');
     ok(h2.pro === 3 && !h2.cur && h2.next === 'tavern' && h2.who.includes('박월담') && h2.mates === 'sy_hwanggyu' && h2.last.cast === 2, '③ 항구: 황규의 품삯 꾸러미 · 새 갓을 쓴 선비 — ' + h2.said + '줄 → 다음은 술집');
     const h3 = await goIn('tavern');
-    ok(h3.pro === 4 && !h3.cur && h3.next === 'mansion' && h3.last.cast === 3 && /주막의 밤/.test(h3.last.title), '④ 술집: 주막의 밤(셋이 선 이벤트 샷) · 다음 날 아침 — ' + h3.said + '줄 → 다음은 한산 관아');
+    ok(h3.pro === 4 && !h3.cur && h3.next === 'mansion' && h3.last.cast === 1 && /밤 부두/.test(h3.last.title) &&
+      h3.who.includes('박월담') && h3.who.includes('황규'), '④ 술집에서 부두로: 소영의 독창 · 박월담과 황규의 약속 — ' + h3.said + '줄');
     const h4 = await goIn('mansion');
     ok(h4.pro === 5 && !h4.done && !h4.cur && h4.next === 'harbor' && h4.mates === 'sy_hwanggyu,sy_woldam' && h4.who.includes('사또 임처사'), '⑤ 한산 관아: 사또의 조건 · 박월담이 일행이 됨 — ' + h4.said + '줄 → 다음은 항구');
     const h5 = await goIn('harbor');
@@ -113,20 +115,35 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
         window.CHOOSE = choose || null;
         const can = G.SongStory.canConcert(c);
         if (!can.ok) return { blocked: can.why };
+        const phases = new Set();
+        const observer = new MutationObserver(() => {
+          const phase = document.querySelector('.song-stage .phase')?.textContent;
+          const line = document.querySelector('.song-stage .lyric .cur')?.textContent;
+          if (phase && line) phases.add(phase + '|' + line);
+        });
+        observer.observe(document.querySelector('#ui'), { subtree: true, childList: true });
         const g0 = s.player.gold, pr = G.SongStory.concert(c);
-        await new Promise(r => setTimeout(r, 400));
+        for (let tick = 0; tick < 100 && !document.querySelector('.song-stage'); tick++) await new Promise(r => setTimeout(r, 50));
+        const shot = G.SongStory._lastShot?.key;
         const stage = document.querySelector('.song-stage'), cast = stage ? stage.querySelectorAll('.who').length : 0;
-        const phase = stage ? stage.querySelector('.phase').textContent + '|' + stage.querySelector('.lyric .cur').textContent : '';
-        await new Promise(r => setTimeout(r, 1500));
+        const routine = stage?.dataset.concertEvent || '';
+        const live = !!stage?.classList.contains('performers-live');
+        for (let tick = 0; tick < 120 && !stage?.querySelector('.result'); tick++) await new Promise(r => setTimeout(r, 60));
         const res = document.querySelector('.song-stage .result'); const txt = res ? res.textContent : '';
-        const btn = Array.from(document.querySelectorAll('.win .foot button')).filter(b => /무대를 정리한다|막을 내린다/.test(b.textContent))[0]; if (btn) btn.click();
+        observer.disconnect();
+        const skip = Array.from(document.querySelectorAll('.win .foot button')).find(b => /공연 건너뛰기/.test(b.textContent));
+        if (skip) skip.click();
+        const btn = Array.from(document.querySelectorAll('.win .foot button')).find(b => /무대를 정리한다/.test(b.textContent)); if (btn) btn.click();
         const r = await pr; window.CHOOSE = null;
-        return { r, cast, txt, phase, bow: !!(stage && stage.classList.contains('bowing')), gold: s.player.gold - g0, rep: s.song.rep.slice(), todo: G.SongStory.todo(c).map(x => x.text) };
+        return { r, cast, txt, phases: [...phases], routine, live, bow: !!(stage && stage.classList.contains('bowing')),
+          gold: s.player.gold - g0, rep: s.song.rep.slice(), todo: G.SongStory.todo(c).map(x => x.text), shot };
       }, [id, choose]);
     }
     const c1 = await concertAt(229);
     ok(c1.r && c1.r.crowd > 0 && c1.gold === c1.r.gold && c1.cast === 3 && /공연장이 되었다/.test(c1.txt), '한산도 공연: 무대에 셋 · 관객 ' + c1.r.crowd + ' · 사례 ' + c1.gold + '닢');
-    ok(/^(길놀이|첫 소절|둘째 소절)\|.+/.test(c1.phase) && c1.bow, '공연의 흐름: 길놀이 → 소절 → 인사 (' + c1.phase.slice(0, 40) + ' … 인사)');
+    ok(c1.routine === 'trio' && c1.shot === 'crossings/hansan-street' && c1.live, '첫 거리 공연: 삼인 원화와 세 인물의 무대');
+    ok(c1.phases.some(phase => /^길놀이\|/.test(phase)) && c1.phases.some(phase => /소절\|♪/.test(phase)) &&
+      c1.phases.some(phase => /^인사\|/.test(phase)) && c1.bow, '공연의 흐름: 길놀이 → 소절 → 인사');
     const op = await page.evaluate(() => ({ open: SAID.filter(x => /^(황규|박월담): /.test(x)).length, close: SAID.filter(x => /^: /.test(x)).length }));
     ok(op.open >= 1 && op.close >= 1, '공연의 여는 말(동료)과 맺는 말(해설)이 있다');
     const c1b = await concertAt(229);
@@ -214,13 +231,24 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       ADV(10); await AT(0); ADV(30); await AT(229); const s = G.Game.state;
       return { ok: DONE('a11_farewell') && DONE('a12_home') && s.song.finale != null && SAID.some(x => /그다음은 네가 가서 알려 줘/.test(x)), note: SAID.length + '줄' };
     });
+    await page.evaluate(() => {
+      const s = G.Game.state;
+      [0, 14].forEach(id => { const lang = G.CITY_DATA[id].lang; s.player.lg[lang] = Math.max(1, s.player.lg[lang] || 0); });
+    });
     const c4 = await concertAt(0, 'full');
     ok(c4.r && c4.cast === 4, '끝난 뒤 「바닷길 노래」를 끝까지 — 관객 ' + c4.r.crowd);
+    ok(c4.routine === 'encore' && c4.shot === 'crossings/europe-encore' && c4.live, '유럽 앙코르: 네 사람과 객석의 마지막 소절 — ' + [c4.routine, c4.shot, c4.live].join(' · '));
     const late = await page.evaluate(async () => { ADV(40); SAID.length = 0; window.CHOOSE = null; const s = G.Game.state; s.loc.city = 14; return 1; });
     const c5 = await concertAt(14);
     const r12 = await page.evaluate(() => ({ done: DONE('r12_song'), last: G.SongStory._lastShot || {} }));
     ok(c5.r && r12.done, '공연 뒤 「아직 조금 슬퍼요. 그런데 이제는 이 노래가 좋아요.」');
     ok(r12.last.painted && /^song\/concerts\//.test(r12.last.key) && r12.last.title === '그 노래', '공연 뒤 사건 「그 노래」는 그 고장의 공연 원화 위에서 — ' + r12.last.key);
+    await page.evaluate(() => ADV(45));
+    const fan = await concertAt(229);
+    ok(fan.r && fan.cast === 4 && fan.routine === 'fan' && fan.shot === 'crossings/hansan-fan', '한산도 첫 부채 합주: 네 사람과 부러진 부채');
+    await page.evaluate(() => ADV(45));
+    const repeat = await concertAt(229);
+    ok(repeat.r && !repeat.routine, '같은 공연의 이야기 이벤트는 한 번만');
     // 공연 원화: 넷이 모이면 네 명 원화, 임처사가 오기 전의 셋은 <지역>_trio 가 있을 때만
     const art = await page.evaluate(() => {
       const s = G.Game.state, c = G.CITY_DATA[229], keep = s.mates.slice(), F = G.IMAGE_FILES, A = G.SongStory.concertArt;
@@ -253,6 +281,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     ok(pg.rows >= 9 && pg.map, '수첩 「소영의 지도」: 지도 그림 · 표시 ' + (pg.rows - 1) + '곳');
 
     // 보통 항해에서는 나오지 않는다
+    if(process.env.OUT){fs.mkdirSync(process.env.OUT,{recursive:true});fs.writeFileSync(path.join(process.env.OUT,'cleared-save.json'),await page.evaluate(()=>G.State.serialize()));}
     const g = await page.evaluate(() => {
       const s = G.State.newGame({ name: '시험', nation: 'PT', job: 'explorer', age: 22, birth: { m: 1, d: 1 }, st: { str: 50, int: 50, mar: 50, cha: 50 }, sk: {}, lg: G.LANGS.map(() => 0), diff: 'normal' });
       G.Game.state = s; const d = G.DISC.sy_todaiji;

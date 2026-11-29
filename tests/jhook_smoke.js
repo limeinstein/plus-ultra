@@ -3,6 +3,7 @@
    - 시작: 세상을 1545년 6월까지 넘김(경쟁자 발표) · 제시카(잉글랜드·여성·20세)·스미스·윌리엄·핀네스 「제비」 · 프롤로그 → 바다
    - 3막부터 16막까지 사건을 차례로 (대화창은 저절로 넘김) · 런던 수배 · 콘솔 오류 0 */
 'use strict';
+const fs=require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
@@ -91,6 +92,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     ok(!/=( |$)|undefined/.test(whoNames), '말하는 사람: ' + whoNames);
     const pg = await page.evaluate(() => { const d = document.createElement('div'); G.JHook.page(d); return d.querySelectorAll('tr').length; });
     ok(pg >= 15, '수첩 「해적여제」 쪽 ' + (pg - 1) + '막');
+    if(process.env.OUT){fs.mkdirSync(process.env.OUT,{recursive:true});fs.writeFileSync(path.join(process.env.OUT,'cleared-save.json'),await page.evaluate(()=>G.State.serialize()));}
     const g = await page.evaluate(() => { const s = G.State.newGame({ name: '시험', nation: 'PT', job: 'explorer', age: 22, birth: { m: 1, d: 1 }, st: { str: 50, int: 50, mar: 50, cha: 50 }, sk: {}, lg: G.LANGS.map(() => 0), diff: 'normal' }); G.Game.state = s; return { sp: G.Sponsor.present(G.SPONSOR.jh_killigrew), active: G.JHook.active(), lon: !!G.Scenes.city.entryCheck(G.CITY_DATA[38]) && G.Scenes.city.entryCheck(G.CITY_DATA[38]).reason === 'wanted' }; });
     ok(!g.sp && !g.active && !g.lon, '보통 항해: 킬리그루·수배는 나오지 않는다');
     ok(!errors.length, '콘솔 오류 0' + (errors.length ? '\n' + errors.slice(0, 8).join('\n') : ''));

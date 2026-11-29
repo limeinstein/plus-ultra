@@ -475,6 +475,60 @@
     ctx.restore();
   }
 
+  var litCell;
+  function lightStrength(u, c) {
+    var light = u.light || {};
+    return 1 - c.cloudLoss * Math.min(1, Math.max(light.cloud || 0, light.storm || 0));
+  }
+
+  // 발 기준으로 그림을 땅에 눕힌다. 부드러운 접촉 그림자는 발이나 바퀴에 붙어 있다.
+  P.drawCellShadow = function (ctx, u, it) {
+    var fx = FXP(), c = fx.lighting, cell = it.cell, k = it.scale;
+    if (!c || !cell || !it.im || u.camping) return;
+    var size = u.size || fx.size || 1, w = cell[2] * k, h = cell[3] * k;
+    var ox = -cell[4] * k, oy = -cell[5] * k, x = it.x, y = it.y;
+    var immersed = it.water ? it.water.immersion : 0, direct = lightStrength(u, c);
+    var reach = -oy * c.castX;
+    if (!immersed && (!u.canStand || u.canStand(x + reach, y - oy * c.castY))) {
+      ctx.save();
+      ctx.globalAlpha *= c.castAlpha * direct;
+      var device = ctx.getTransform();
+      ctx.filter = 'brightness(0) blur(' + c.castBlur * size * Math.hypot(device.a, device.b) + 'px)';
+      ctx.transform(1, 0, -c.castX, -c.castY, x, y);
+      if (it.flip) ctx.scale(-1, 1);
+      ctx.drawImage(it.im, cell[0], cell[1], cell[2], cell[3], ox, oy, w, h);
+      ctx.restore();
+    }
+    var foot = it.onFoot !== false, rx = foot ? c.contact[0] * size : w * c.mountContact[0];
+    var ry = foot ? c.contact[1] * size : h * c.mountContact[1];
+    if (!foot) x += (ox + w / 2) * (it.flip ? -1 : 1);
+    ctx.save(); ctx.translate(x, y + c.contactY * size); ctx.scale(rx, ry);
+    var shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    var alpha = c.contactAlpha * (1 - immersed * c.waterFade);
+    shade.addColorStop(0, 'rgba(' + c.shade + ',' + alpha + ')');
+    shade.addColorStop(1, 'rgba(' + c.shade + ',0)');
+    ctx.fillStyle = shade; ctx.beginPath(); ctx.arc(0, 0, 1, 0, TAU); ctx.fill(); ctx.restore();
+  };
+
+  // 투명한 바깥 여백은 보존하고, 좌우 반전 뒤에도 화면 왼쪽 위에서 빛을 받는다.
+  function shadeCell(ctx, u, it, c, w, h) {
+    var cell = it.cell, m = ctx.getTransform(), density = Math.hypot(m.a, m.b) * c.supersample;
+    var sw = Math.min(cell[2], Math.ceil(w * density)), sh = Math.min(cell[3], Math.ceil(h * density));
+    if (!litCell) { litCell = document.createElement('canvas'); litCell.width = litCell.height = 1; }
+    if (litCell.width < sw) litCell.width = sw;
+    if (litCell.height < sh) litCell.height = sh;
+    var layer = litCell.getContext('2d'), direct = lightStrength(u, c);
+    layer.globalCompositeOperation = 'source-over'; layer.clearRect(0, 0, litCell.width, litCell.height);
+    layer.imageSmoothingQuality = 'high';
+    layer.drawImage(it.im, cell[0], cell[1], cell[2], cell[3], 0, 0, sw, sh);
+    var ramp = layer.createLinearGradient(it.flip ? sw : 0, 0, it.flip ? 0 : sw, sh);
+    ramp.addColorStop(0, 'rgba(' + c.light + ',' + c.lightAlpha * direct + ')');
+    ramp.addColorStop(.42, 'rgba(' + c.shade + ',0)');
+    ramp.addColorStop(1, 'rgba(' + c.shade + ',' + c.shadeAlpha * direct + ')');
+    layer.globalCompositeOperation = 'source-atop'; layer.fillStyle = ramp; layer.fillRect(0, 0, sw, sh);
+    return [sw, sh];
+  }
+
   /** 발 위치를 중심으로 오르막에 몸을 싣고, 수레는 바퀴 축을 중심으로 기운다. */
   P.drawCell = function (ctx, u, it) {
     var cell = it.cell, im = it.im, k = it.scale;
@@ -504,6 +558,7 @@
     }
     it.lean = shear; it.pitch = pitch; it.heightScale = heightScale; it.sink = sink;
     var ox = -cell[4] * k, oy = -cell[5] * k, w = cell[2] * k, h = cell[3] * k;
+    var lit = fx.lighting && !u.camping && shadeCell(ctx, u, it, fx.lighting, w, h);
     var pad = Math.max(Math.abs(oy), Math.abs(oy + h)) * Math.abs(shear), rise = Math.max(Math.abs(ox), Math.abs(ox + w)) * Math.abs(pitch);
     var x = it.x + (it.flip ? -ox - w : ox) - pad, top = it.y + oy * heightScale + sink - rise;
     var bottom = top + h * heightScale + 2 * rise;
@@ -516,7 +571,8 @@
       target.translate(it.x, it.y + sink);
       if (effort > 0) target.transform(1, pitch, -shear, heightScale, 0, 0);
       if (it.flip) target.scale(-1, 1);
-      target.drawImage(im, cell[0], cell[1], cell[2], cell[3], ox, oy, w, h);
+      if (lit) target.drawImage(litCell, 0, 0, lit[0], lit[1], ox, oy, w, h);
+      else target.drawImage(im, cell[0], cell[1], cell[2], cell[3], ox, oy, w, h);
       target.restore();
     }
     if (u.cover) {

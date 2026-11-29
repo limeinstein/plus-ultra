@@ -28,7 +28,7 @@
   }
   function setup(){
     if(rt)return rt;if(failure||!G.Three||!G.ShipModels)return null;
-    var T=G.Three,c=cfg(),renderer;
+    var T=G.Three,c=cfg(),seaLight=G.FX.voyageLighting,renderer;
     try{
       var canvas=document.createElement('canvas'),gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true});
       if(!gl){failure='WebGL2를 사용할 수 없습니다';return null;}
@@ -41,9 +41,15 @@
       var sun=new T.DirectionalLight(0xffecd1,c.sunLight);sun.position.set(-180,300,220);sun.castShadow=c.shadows;
       sun.shadow.mapSize.set(c.shadowSize,c.shadowSize);Object.assign(sun.shadow.camera,{left:-220,right:220,top:220,bottom:-180,near:10,far:800});sun.shadow.bias=-.0005;sun.shadow.normalBias=.25;scene.add(sun);scene.add(sun.target);
       var rim=new T.DirectionalLight(0xb7d8ff,c.rimLight);rim.position.set(220,100,-180);scene.add(rim);
+      // 투명한 수면에 그림자만 남겨, 바다 셰이더의 물결 위에 배와 함께 합성한다.
+      var waterShadow=new T.Mesh(new T.PlaneGeometry(seaLight.shadowPlaneSize,seaLight.shadowPlaneSize),
+        new T.ShadowMaterial({color:'rgb('+seaLight.contactColor+')',depthWrite:false,toneMapped:false}));
+      waterShadow.material.color.convertSRGBToLinear();
+      waterShadow.rotation.x=-Math.PI/2;waterShadow.position.y=-c.waterline;
+      waterShadow.receiveShadow=true;waterShadow.renderOrder=-1;waterShadow.visible=false;scene.add(waterShadow);
       var yaw=new T.Group(),body=new T.Group();yaw.scale.y=.92/Math.cos(theta);yaw.add(body);scene.add(yaw);
-      var state=rt={renderer:renderer,scene:scene,camera:camera,yaw:yaw,body:body,sun:sun,hemi:hemi,rim:rim,type:null,
-        lost:false,buffer:c.minBuffer,frames:0,switches:0,builds:0,models:{},frame:0,inFrame:false,drawn:0,tint:new T.Color(),stats:{},span:c.span,anchor:c.anchorY};
+      var state=rt={renderer:renderer,scene:scene,camera:camera,yaw:yaw,body:body,sun:sun,hemi:hemi,rim:rim,waterShadow:waterShadow,type:null,
+        lost:false,buffer:c.minBuffer,frames:0,switches:0,builds:0,models:{},frame:0,inFrame:false,drawn:0,tint:new T.Color(),stats:{}};
       canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();state.lost=true;});
       canvas.addEventListener('webglcontextrestored',function(){state.lost=false;});return rt;
     }catch(e){failure=e.message;if(renderer)renderer.dispose();return null;}
@@ -106,6 +112,15 @@
       if(e.specular){m.specular.copy(e.specular);if(col)m.specular.set(finish.specular).convertSRGBToLinear();}
     });
   }
+  // 돛대가 높으면 수면 그림자가 선체보다 더 멀리 닿는다. 모형의 배율은 두고 그쪽에 여백을 둔다.
+  function waterView(base,rad,height,c){
+    var sun=G.FX.water.surface.sun,pad=c.boundsPadding+Math.max(rad,height)*G.FX.voyageLighting.shadowPoseMargin;
+    var dx=-sun[0]*height/sun[2],dy=-sun[1]*height*c.elevation/sun[2];
+    var left=Math.min(base.left,-rad+Math.min(0,dx)-pad),right=Math.max(base.left+base.span,rad+Math.max(0,dx)+pad);
+    var top=Math.max(base.anchor,rad*c.elevation+Math.max(0,dy)+pad);
+    var bottom=Math.min(base.anchor-base.span,-rad*c.elevation+Math.min(0,dy)-pad);
+    return {left:left,anchor:top,span:Math.max(right-left,top-bottom)};
+  }
   function select(r,id,opt){
     var variant=G.SailDesign?G.SailDesign.rigKey(id,opt):'',modelKey=id+(variant?'@'+variant:'');
     if(r.modelKey===modelKey){r.models[modelKey].seen=r.frame;return true;}if(failedTypes[id])return false;
@@ -113,8 +128,7 @@
     r.yaw.remove(r.body);r.type=null;r.modelKey=null;r.ship=r.rig=r.flag=null;
     var cached=r.models[modelKey];
     if(cached){
-      r.body=cached.body;r.yaw.add(r.body);r.ship=cached.ship;r.rig=cached.rig;r.flag=cached.flag;r.surfaces=cached.surfaces;r.span=cached.span;r.anchor=cached.anchor;r.buildMs=cached.buildMs;r.type=id;r.modelKey=modelKey;r.switches++;cached.seen=r.frame;
-      Object.assign(r.camera,{left:-r.span/2,right:r.span/2,top:r.anchor,bottom:r.anchor-r.span});r.camera.updateProjectionMatrix();
+      r.body=cached.body;r.yaw.add(r.body);r.ship=cached.ship;r.rig=cached.rig;r.flag=cached.flag;r.surfaces=cached.surfaces;r.buildMs=cached.buildMs;r.type=id;r.modelKey=modelKey;r.switches++;cached.seen=r.frame;
       if(!r.inFrame)trimModels(r,0);return true;
     }
     r.body=new T.Group();r.yaw.add(r.body);
@@ -130,10 +144,11 @@
       var bb=new T.Box3().setFromObject(r.body),rad=Math.hypot(Math.max(Math.abs(bb.min.x),Math.abs(bb.max.x)),Math.max(Math.abs(bb.min.z),Math.abs(bb.max.z)));
       if(rig.oars)rad=Math.max(rad,Math.hypot(ship.s.L*.44,ship.s.W*1.6+ship.s.H*.7));
       var anchor=Math.max(c.anchorY,bb.max.y*Math.sqrt(1-c.elevation*c.elevation)+rad*c.elevation+c.boundsPadding);
-      r.span=Math.max(c.span,rad*2+c.boundsPadding*2,anchor+rad*c.elevation+c.boundsPadding);r.anchor=anchor;
-      Object.assign(r.camera,{left:-r.span/2,right:r.span/2,top:r.anchor,bottom:r.anchor-r.span});r.camera.updateProjectionMatrix();
+      var span=Math.max(c.span,rad*2+c.boundsPadding*2,anchor+rad*c.elevation+c.boundsPadding);
+      var view={span:span,anchor:anchor,left:-span/2};
       r.ship=ship;r.rig=rig;r.flag=flag;r.surfaces=surfaceMaterials(r.body,T);r.type=id;r.switches++;r.builds++;r.buildMs=performance.now()-started;
-      r.modelKey=modelKey;r.models[modelKey]={body:r.body,ship:ship,rig:rig,flag:flag,surfaces:r.surfaces,span:r.span,anchor:r.anchor,buildMs:r.buildMs,seen:r.frame,variant:variant};
+      r.modelKey=modelKey;r.models[modelKey]={body:r.body,ship:ship,rig:rig,flag:flag,surfaces:r.surfaces,view:view,
+        waterView:waterView(view,rad,bb.max.y+c.waterline,c),buildMs:r.buildMs,seen:r.frame,variant:variant};
       if(!r.inFrame)trimModels(r,0);return true;
     }catch(e){failedTypes[id]=e.message;release(r.body);r.body.clear();r.ship=r.rig=r.flag=null;return false;}
   }
@@ -157,10 +172,17 @@
       m.color.copy(m.userData.shipBaseColor);if(!active)m.color.multiply(r.tint);
     });
     var pose=spec.pose||{};r.body.rotation.set(clamp(pose.roll||0,-.3,.3),0,clamp(pose.pitch||0,-.16,.16));r.body.position.y=clamp(pose.heave||0,-.1,.1)*c.heave;
-    var light=spec.light||{},cloud=clamp(light.cloud||0,0,1),dusk=clamp(light.dusk||0,0,1);
+    var voyage=spec.voyageLight,light=voyage||spec.light||{};
+    var cloud=voyage?G.Art.voyageOvercast(light):clamp(light.cloud||0,0,1),dusk=clamp(light.dusk||0,0,1);
     r.sun.intensity=c.sunLight*(1-cloud*.65)*(1-dusk*.7);r.hemi.intensity=c.skyLight*(1-dusk*.45);r.rim.intensity=c.rimLight*(1-cloud*.5);r.sun.color.set(dusk>.25?0xffb77b:0xffecd1);
-    if(G.WaterLight){
-      var wl=G.WaterLight(light),sun=wl.sun,warm=wl.warmth;
+    if(voyage){
+      var sea=G.FX.voyageLighting;
+      r.sun.intensity*=1+(sea.sunBoost-1)*(1-cloud);
+      r.hemi.intensity*=sea.skyFill+(sea.cloudFill-sea.skyFill)*cloud;r.rim.intensity*=sea.rimFill;
+      r.waterShadow.material.opacity=sea.shadowOpacity*(1-sea.shadowCloudLoss*cloud);
+    }
+    if(G.WaterLight||voyage){
+      var wl=G.WaterLight?G.WaterLight(light):{sun:G.FX.water.surface.sun,warmth:dusk},sun=wl.sun,warm=wl.warmth;
       // 수면의 북쪽(+y)은 선박 모형의 -z. 같은 방향에서 돛·갑판을 비춘다.
       r.sun.position.set(sun[0]*420,sun[2]*420,-sun[1]*420);
       r.sun.color.setRGB(1,.925-.20*warm,.82-.37*warm);
@@ -198,41 +220,55 @@
      144Hz 화면이면 배 한 척을 1초에 144번 3D로 그리던 것. 한 프레임에 새로 그리는 배는 기함 말고 reuseBudget척까지 — 나머지는 reuseMax ms까지 먼저 그린 그림으로,
      다음 프레임에 차례가 온다. 선종·크기·깃발·돛 빛깔이 바뀌거나 뱃머리가 돌면 바로 새로 그린다. sid가 없는 그림(해전·감상)은 예전처럼 매번 그린다. */
   var reuse={};
-  function reusable(k,spec,angle,len,pixels,c,now,r){
+  function reusable(k,spec,angle,len,pixels,c,now,r,projected,overcast){
     if(!k||k.type!==spec.type||k.color!==(spec.sailColor||null)||k.design!==(spec.sailDesign||'plain')||k.ink!==(spec.sailInk||null)||k.rig!==(G.SailDesign?G.SailDesign.rigKey(spec.type,spec):'')||k.pixels!==pixels||Math.abs(len-k.len)>len*.01||(spec.flag||null)!==k.flag||(spec.sailTint||null)!==k.tint||(spec.pirateLivery||null)!==k.livery)return false;
+    var light=spec.voyageLight,threshold=G.FX.voyageLighting.weatherStep;
+    if(k.voyage!==!!light||k.projected!==projected||light&&(Math.abs(k.overcast-overcast)>=threshold||Math.abs(k.dusk-(light.dusk||0))>=threshold))return false;
     var da=Math.abs(angle-k.angle)%PI2;if(da>Math.PI)da=PI2-da;
     var age=now-k.at,fu=Math.abs((spec.furl||0)-k.furl);
     if(age<c.reuseMs&&da<(c.reuseTurn||.02)&&fu<.04)return true;                       // 방금 그린 그림
     return r.inFrame&&r.renders>=(c.reuseBudget||2)&&spec.sid!=='f0'&&age<(c.reuseMax||120)&&da<.08&&fu<.1;   // 이 프레임 몫을 다 썼으면 조금 묵은 그림으로
   }
+  function contactShadow(ctx,x,y,angle,len,spec,s,c,projected){
+    if(spec.voyageLight){
+      G.Art.shipWaterShadow(ctx,x,y,angle,len*s.L/c.baseLen,len*s.W/c.baseLen,spec.voyageLight,projected);
+      return;
+    }
+    ctx.save();ctx.translate(x,y);ctx.rotate(-Math.atan2(Math.sin(angle)*c.elevation,Math.cos(angle)));ctx.fillStyle='rgba(0,14,28,.24)';ctx.beginPath();
+    ctx.ellipse(0,len*.035,len*(s.L/c.baseLen)*.47,len*(s.W/48)*.13,0,0,PI2);ctx.fill();ctx.restore();
+  }
   P.draw=function(ctx,x,y,angle,len,spec,t){
     var c=cfg();if(!c||!c.enabled||!spec||!P.supports(spec.type))return false;
     var r=setup();if(!r||r.lost||r.renderer.getContext().isContextLost())return false;
     var start=performance.now(),tx=ctx.getTransform(),dev=Math.hypot(tx.a,tx.b),scale=len/c.baseLen;
-    // 바로 앞에 그린 다른 선종의 폭(r.span)이 아니라 이 배의 실제 모형 폭으로 버퍼 크기를 정한다.
+    // 바로 앞에 그린 다른 선종이 아니라 이 배의 모형과 그림자 폭으로 버퍼 크기를 정한다.
     // 선종을 번갈아 그릴 때 같은 배의 해상도가 바뀌어 캔버스를 다시 할당하던 것을 막는다.
     if(!select(r,spec.type,spec))return false;
-    var modelKey=r.modelKey;
-    var naturalPixels=clamp(Math.ceil(r.models[modelKey].span*scale*dev*c.supersample/32)*32,c.minBuffer,c.maxBuffer);
+    var light=spec.voyageLight,overcast=light?G.Art.voyageOvercast(light):0;
+    var selfShadow=c.shadows&&len>=c.shadowMinLen,projected=!!light&&selfShadow;
+    var model=r.models[r.modelKey],view=projected?model.waterView:model.view;
+    var naturalPixels=clamp(Math.ceil(view.span*scale*dev*c.supersample/32)*32,c.minBuffer,c.maxBuffer);
     var key=c.reuseMs>0&&spec.sid!=null?String(spec.sid):null,k=key?reuse[key]:null,pixels=naturalPixels;
     // 파도에 따른 길이 변화가 32px 경계를 오갈 때 캐시 캔버스를 매번 다시 만들지 않는다. 처음·실제 배율 변경 때 한 단계 여유를 두며 해상도는 낮추지 않는다.
     if(key){if(!k||naturalPixels>k.pixels||naturalPixels<k.pixels-64)pixels=clamp(naturalPixels+32,c.minBuffer,c.maxBuffer);else pixels=k.pixels;}
-    if(key&&reusable(k,spec,angle,len,pixels,c,start,r)){
-      r.neededPixels=Math.max(r.neededPixels||0,pixels);if(r.models[modelKey])r.models[modelKey].seen=r.frame;   // 버퍼 줄이기·모형 정리가 이 배를 빼먹지 않게
-      ctx.save();ctx.translate(x,y);ctx.rotate(-Math.atan2(Math.sin(angle)*c.elevation,Math.cos(angle)));ctx.fillStyle='rgba(0,14,28,.24)';ctx.beginPath();
-      ctx.ellipse(0,len*.035,len*(k.L/c.baseLen)*.47,len*(k.W/48)*.13,0,0,PI2);ctx.fill();ctx.restore();
-      ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(k.cv,x-k.span*.5*scale,y-k.anchor*scale,k.span*scale,k.span*scale);ctx.restore();
+    if(key&&reusable(k,spec,angle,len,pixels,c,start,r,projected,overcast)){
+      r.neededPixels=Math.max(r.neededPixels||0,pixels);
+      contactShadow(ctx,x,y,angle,len,spec,r.ship.s,c,projected);
+      ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(k.cv,x+k.left*scale,y-k.anchor*scale,k.span*scale,k.span*scale);ctx.restore();
       k.seen=start;r.reused=(r.reused||0)+1;r.drawn++;return true;
     }
-    if(!select(r,spec.type,spec))return false;
     // 큰 배에 맞춰 확보한 버퍼를 재사용한다. 배마다 캔버스를 줄였다 늘리면 GPU가 앞선 그림을 기다리며 멈칫한다.
     // 작은 배는 필요한 영역에 같은 해상도로 그려 잘라 옮긴다(돛·망루의 픽셀 밀도는 그대로).
     if(pixels>r.buffer||(!r.inFrame&&pixels!==r.buffer)){r.renderer.setSize(pixels,pixels,false);r.buffer=pixels;}
     r.neededPixels=Math.max(r.neededPixels||0,pixels);
     r.renderer.setViewport(0,0,pixels,pixels);r.renderer.setScissor(0,0,pixels,pixels);r.renderer.setScissorTest(true);
-    r.sun.castShadow=c.shadows&&len>=c.shadowMinLen;animate(r,spec,t||0);r.yaw.rotation.y=angle;r.renderer.render(r.scene,r.camera);
-    ctx.save();ctx.translate(x,y);ctx.rotate(-Math.atan2(Math.sin(angle)*c.elevation,Math.cos(angle)));ctx.fillStyle='rgba(0,14,28,.24)';ctx.beginPath();
-    ctx.ellipse(0,len*.035,len*(r.ship.s.L/c.baseLen)*.47,len*(r.ship.s.W/48)*.13,0,0,PI2);ctx.fill();ctx.restore();
+    if(r.view!==view){
+      Object.assign(r.camera,{left:view.left,right:view.left+view.span,top:view.anchor,bottom:view.anchor-view.span});
+      r.camera.updateProjectionMatrix();r.view=view;
+    }
+    r.sun.castShadow=selfShadow;r.waterShadow.visible=projected;
+    animate(r,spec,t||0);r.yaw.rotation.y=angle;r.renderer.render(r.scene,r.camera);
+    contactShadow(ctx,x,y,angle,len,spec,r.ship.s,c,projected);
     if(key){
       if(!k){k=reuse[key]={cv:document.createElement('canvas')};
         if(Object.keys(reuse).length>24)Object.keys(reuse).forEach(function(id){if(start-(reuse[id].seen||0)>5000)delete reuse[id];});}   // 오래 안 보인 배의 그림은 버린다
@@ -240,11 +276,11 @@
       var kc=k.cv.getContext('2d');kc.clearRect(0,0,pixels,pixels);kc.drawImage(r.renderer.domElement,0,r.buffer-pixels,pixels,pixels,0,0,pixels,pixels);
       k.type=spec.type;k.pixels=pixels;k.at=k.seen=start;k.angle=angle;k.len=len;k.furl=spec.furl||0;k.flag=spec.flag||null;k.tint=spec.sailTint||null;k.livery=spec.pirateLivery||null;
       k.color=spec.sailColor||null;k.design=spec.sailDesign||'plain';k.ink=spec.sailInk||null;k.rig=G.SailDesign?G.SailDesign.rigKey(spec.type,spec):'';
-      k.L=r.ship.s.L;k.W=r.ship.s.W;k.span=r.span;k.anchor=r.anchor;
-      ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(k.cv,x-r.span*.5*scale,y-r.anchor*scale,r.span*scale,r.span*scale);ctx.restore();
-    }else{ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(r.renderer.domElement,0,r.buffer-pixels,pixels,pixels,x-r.span*.5*scale,y-r.anchor*scale,r.span*scale,r.span*scale);ctx.restore();}
+      k.voyage=!!light;k.projected=projected;k.overcast=overcast;k.dusk=light&&light.dusk||0;k.span=view.span;k.anchor=view.anchor;k.left=view.left;
+      ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(k.cv,x+view.left*scale,y-view.anchor*scale,view.span*scale,view.span*scale);ctx.restore();
+    }else{ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(r.renderer.domElement,0,r.buffer-pixels,pixels,pixels,x+view.left*scale,y-view.anchor*scale,view.span*scale,view.span*scale);ctx.restore();}
     r.renders=(r.renders||0)+1;r.frames++;r.drawn++;r.stats={type:r.type,frames:r.frames,switches:r.switches,calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles,
-      geometries:r.renderer.info.memory.geometries,textures:r.renderer.info.memory.textures,programs:r.renderer.info.programs.length,buffer:r.buffer,renderPixels:pixels,span:r.span,
+      geometries:r.renderer.info.memory.geometries,textures:r.renderer.info.memory.textures,programs:r.renderer.info.programs.length,buffer:r.buffer,renderPixels:pixels,span:view.span,
       cpuMs:performance.now()-start,buildMs:r.buildMs,heading:angle,furl:spec.furl||0,sails:r.rig.sails.length,oars:r.rig.oars};return true;
   };
   var PI2=Math.PI*2;

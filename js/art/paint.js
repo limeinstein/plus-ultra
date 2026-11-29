@@ -332,10 +332,41 @@
   };
 
   // ---------------------------------------------------------------- ship (top view, for maps)
+  A.voyageOvercast = function (light) {
+    return Math.min(1, Math.max(0, light.cloud || 0, light.storm || 0));
+  };
+  function waterShade(ctx, x, y, angle, width, depth, color, opacity) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(width, depth);
+    var shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    shade.addColorStop(0, 'rgba(' + color + ',' + opacity + ')');
+    shade.addColorStop(.55, 'rgba(' + color + ',' + opacity * .70 + ')');
+    shade.addColorStop(1, 'rgba(' + color + ',0)');
+    ctx.fillStyle = shade; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  A.shipWaterShadow = function (ctx, x, y, heading, length, beam, light, projected) {
+    var c = G.FX.voyageLighting, elevation = G.FX.ship3d.elevation;
+    var hx = Math.cos(heading), hy = -Math.sin(heading), angle = Math.atan2(hy * elevation, hx);
+    var along = Math.hypot(hx, hy * elevation), across = elevation / along;
+    if (!projected) {
+      var sun = G.FX.water.surface.sun;
+      var alpha = c.fallbackAlpha * (1 - c.shadowCloudLoss * A.voyageOvercast(light));
+      waterShade(ctx, x - sun[0] * length * c.fallbackCast[0] / sun[2], y + sun[1] * length * c.fallbackCast[1] / sun[2],
+        angle, length * along * c.fallbackWidth, beam * across + length * c.fallbackDepth, c.contactColor, alpha);
+    }
+    waterShade(ctx, x, y + beam * c.contactY, angle,
+      length * along * c.contactWidth, beam * across * c.contactDepth, c.contactColor, c.contactAlpha);
+  };
+  A.shipVoyageFilter = function (light) {
+    var c = G.FX.voyageLighting, overcast = A.voyageOvercast(light);
+    return 'contrast(' + (1 + (c.fallbackContrast - 1) * (1 - overcast)) +
+      ') brightness(' + (1 - (1 - c.fallbackStormBrightness) * overcast) + ')';
+  };
   /** draws a ship seen from above, pointing along angle (radians, 0 = east, CCW positive with y-up world) */
   A.shipTop = function (ctx, x, y, ang, len, spec, t) {
     spec = spec || {};
     t = t || 0;
+    var voyage = spec.voyageLight;
+    if (voyage) A.shipWaterShadow(ctx, x, y, ang, len, len * .34, voyage, false);
     ctx.save(); ctx.translate(x, y); ctx.rotate(-ang);
     var ps = spec.pose || {};
     if (spec.pose) { var hv = 1 + (ps.heave || 0); ctx.scale(hv, hv * (1 - Math.abs(ps.roll || 0) * 0.35)); }
@@ -346,8 +377,11 @@
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
       ctx.beginPath(); ctx.moveTo(-L * 0.5, 0); ctx.lineTo(-L * 1.05, -W * 0.9); ctx.lineTo(-L * 1.05, W * 0.9); ctx.closePath(); ctx.fill();
     }
-    ctx.fillStyle = 'rgba(0,12,28,0.30)';
-    ctx.beginPath(); ctx.ellipse(L * 0.04, W * (0.35 - (ps.roll || 0) * 0.6), L * 0.54, W * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+    if (voyage) ctx.filter = A.shipVoyageFilter(voyage);
+    else {
+      ctx.fillStyle = 'rgba(0,12,28,0.30)';
+      ctx.beginPath(); ctx.ellipse(L * 0.04, W * (0.35 - (ps.roll || 0) * 0.6), L * 0.54, W * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+    }
     // hull
     var hull = A.hex(spec.hull || '#5a3a22');
     function hullPath(k) {
