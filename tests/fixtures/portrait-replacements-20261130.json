@@ -1,0 +1,154 @@
+[
+  {
+    "key": "characters/player_half_casanova",
+    "file": "characters/player_half_casanova.png",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "6104fec2b2e948c5c22f02f7de2fb390e6ad1ab578470a21d933304e1d1590b8"
+  },
+  {
+    "key": "maid-styles/africa/13_half",
+    "file": "maid-styles/africa/13_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "87c772179df415c722419051025fe1c3d838479c480086bcd8d387bee7f1fcb7"
+  },
+  {
+    "key": "maid-styles/africa/14_half",
+    "file": "maid-styles/africa/14_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "f26076b0e0f1cc482dcd3dcf2ee77ad344e7164a3bb0903ef229309bea4cb72a"
+  },
+  {
+    "key": "maid-styles/africa/15_half",
+    "file": "maid-styles/africa/15_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "d2de28b6d8e414e6da6df37d5cb9871674e2ec04fec25bdcf699ce1c32233566"
+  },
+  {
+    "key": "maid-styles/africa/16_half",
+    "file": "maid-styles/africa/16_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "394da075965b497b0b2a20750038dd0799a1c01744c5cc5a703028a2bc1e3d63"
+  },
+  {
+    "key": "maid-styles/africa/17_half",
+    "file": "maid-styles/africa/17_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "e6fa5bd2e7758d07a031602fd37ea7d424799dc63ae06609c6d7776157615b74"
+  },
+  {
+    "key": "maid-styles/africa/18_half",
+    "file": "maid-styles/africa/18_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "f4fc70675ec3af1140faac830e6ab071ee6f44828ffd7981d4bb72e8a6707a29"
+  },
+  {
+    "key": "maid-styles/india/13_half",
+    "file": "maid-styles/india/13_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "652e860e0adb64bf68743514ed5a9f020764c7343e1e1784c789e52956de3fce"
+  },
+  {
+    "key": "maid-styles/india/14_half",
+    "file": "maid-styles/india/14_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "c29178cc38264fe5dccb8c675330deaf2f6fba532e5b063a78694aef8a47c862"
+  },
+  {
+    "key": "maid-styles/india/15_half",
+    "file": "maid-styles/india/15_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "0bc3bf9ed061ad3fd66c8a42ba6996c07676d14095bbaca66a648805fd4299e1"
+  },
+  {
+    "key": "maid-styles/india/16_half",
+    "file": "maid-styles/india/16_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "18df00dd5f3aecc25d393d40103129f2520a8556415f7e1527e717290fcb31d3"
+  },
+  {
+    "key": "maid-styles/india/17_half",
+    "file": "maid-styles/india/17_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "a99343e39ab9910bf757ec50dfe167b748ad9cd0dab6faf4c96acfb5bda4f250"
+  },
+  {
+    "key": "maid-styles/india/18_half",
+    "file": "maid-styles/india/18_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "9a2df70505d8311a4d99d2ca39bd111ff92be4ec654cea44b1163b4d14ff6e1c"
+  },
+  {
+    "key": "maid-styles/native/10_half",
+    "file": "maid-styles/native/10_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "7d7839c3f47c65db8c3782ddb11e4c129a6fc740a5e28f5ec05b7b2101a546af"
+  },
+  {
+    "key": "maid-styles/native/11_half",
+    "file": "maid-styles/native/11_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "1acdd3fb7112a5a138bc593fddac27da1fe10e90eb724dbe71c562824c7c901c"
+  },
+  {
+    "key": "maid-styles/native/12_half",
+    "file": "maid-styles/native/12_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "7d09e726a8c6fa4b729d0a6243f5c823767f85511496ce92a988fa16a8463539"
+  },
+  {
+    "key": "maid-styles/native/7_half",
+    "file": "maid-styles/native/7_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "69591b51bae1f1c15af19b74816df228571c7ac86862164b412fe1083e439f02"
+  },
+  {
+    "key": "maid-styles/native/8_half",
+    "file": "maid-styles/native/8_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "305dbfa0cbd1d8dd6cd4824282a1320e2de9f27d8a813e3703dccf30583a3a38"
+  },
+  {
+    "key": "maid-styles/native/9_half",
+    "file": "maid-styles/native/9_half.webp",
+    "width": 1024,
+    "height": 1536,
+    "frames": 1,
+    "sha256": "7fce70225428bf43eedddb072b33331949962a19b9f70227a5fb35390aae0be0"
+  }
+]
