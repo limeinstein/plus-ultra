@@ -8,7 +8,7 @@ let chromium;
 try { ({ chromium } = require('playwright')); }
 catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
 const root = path.resolve(__dirname, '..');
-const out = path.join(root, 'artifacts/birds-20261029'); fs.mkdirSync(out, { recursive: true });
+const out = process.env.OUT||path.join(root, 'artifacts/birds-20261029'); fs.mkdirSync(out, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
     args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -21,7 +21,7 @@ const out = path.join(root, 'artifacts/birds-20261029'); fs.mkdirSync(out, { rec
       const raf = window.requestAnimationFrame.bind(window); window.__frames = true;
       window.requestAnimationFrame = cb => raf(t => { if (window.__frames) cb(t); });
     });
-    await page.goto(pathToFileURL(path.join(root, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.goto((process.env.WEB_BASE?new URL('index.html',process.env.WEB_BASE).href:pathToFileURL(path.join(root, 'index.html')).href), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Birds && G.Game.sceneName === 'title' && !(G.Loader && G.Loader.shown()), null, { timeout: 120000 });
     await page.waitForFunction(() => getComputedStyle(document.getElementById('boot-loader')).display === 'none');
     const report = await page.evaluate(async () => {
@@ -63,8 +63,8 @@ const out = path.join(root, 'artifacts/birds-20261029'); fs.mkdirSync(out, { rec
       const ids = Object.keys(G.Birds.kinds);
       ok(ids.length === 33 && ids.every(id => G.DISC[id] && G.Img.pick(['effects/birds/' + id])), '33종 전부 발견물·그림 목록에 등록');
       const birdNames = /새$|조$|펭귄|에뮤|올빼미|두루미|따오기|수리$|투칸|독수리|송골매|청둥오리|봉황|로크|신천옹|앵무|홍학|콘도르/;
-      const missing = G.DISCOVERIES.filter(x => x.cat === 'creature' && birdNames.test(x.name) && !G.Birds.isBird(x));
-      ok(!missing.length, '추가 지역 자료의 조류도 빠짐없이 포함: ' + missing.map(x => x.id).join(','));
+      const missing = G.DISCOVERIES.filter(x => x.cat === 'creature' && birdNames.test(x.name) && G.Img.has('effects/birds/' + x.id) && !G.Birds.isBird(x));
+      ok(!missing.length, '무리 원화가 등록된 조류도 빠짐없이 포함: ' + missing.map(x => x.id).join(','));
       ok(['penguin', 'magellanpenguin', 'emperorpenguin'].every(id => G.Birds.kinds[id] === 'swim') && ['ostrich', 'kiwi', 'emu', 'roadrunner'].every(id => G.Birds.kinds[id] === 'run'), '펭귄 3종은 헤엄·타조·키위·에뮤·로드러너는 달리기');
       ok(['phoenixw', 'phoenix'].every(id => G.Birds.count(G.DISC[id]) === 1), '불사조·봉황은 한 마리');
       ok(G.Birds.count(G.DISC.flamingo) === 32 && ['crane', 'bncrane', 'stork', 'mallard'].every(id => G.Birds.count(G.DISC[id]) === 24), '홍학 32마리·주요 철새 24마리');

@@ -1288,7 +1288,7 @@
       var cp = G.BioHide && G.BioHide.fled ? (G.BioHide.fled(ct) || ct) : ct;   // 사나운 짐승을 피해 달아난 동물은 달아난 자리 둘레로 (js/systems/biohide.js)
       var rng = U.makeRng(U.strHash(ct.id)), zk = G.Disc.clueK(ct.id, 'zone'); var zc = toScreen(cp.lon + (rng() - 0.5) * 1.2 * zk, cp.lat + (rng() - 0.5) * 1.2 * zk);
       if (G.Disc.isPlant(ct)) {
-        if (!s.marks || !s.marks[ct.id]) G.PlantSwirl.draw(ctx, ct, zc, 1.3 * zk * st.cam.zoom, st.t, s.date, G.FX.plantSwirl.contractAlpha);
+        if (!s.marks || !s.marks[ct.id]) G.PlantSwirl.draw(ctx, ct, zc, 1.3 * zk * st.cam.zoom, st.t, G.FX.plantSwirl.contractAlpha);
       } else {
         ctx.strokeStyle = 'rgba(200,40,30,.6)'; ctx.setLineDash([8, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(zc[0], zc[1], 1.3 * zk * st.cam.zoom, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       }
@@ -1300,7 +1300,7 @@
     if (!st.marks || (st.f || 0) % 20 === 0 || st.marksVer !== G.Explore.ver) { st.marks = G.Explore.markers(l.lon, l.lat, 'land'); st.marksVer = G.Explore.ver; }
     st.marks.forEach(function (m) {
       var mp = toScreen(m.lon, m.lat);
-      if (mp[0] < -300 || mp[0] > 1900 || mp[1] < -300 || mp[1] > 1200) return;
+      if ((mp[0] < -300 || mp[0] > 1900 || mp[1] < -300 || mp[1] > 1200) && !G.Disc.isPlant(m.d)) return;
       G.Explore.drawMarker(ctx, m, mp, m.r * st.cam.zoom, st.t, ff);
     });
     if (G.Guardian) G.Guardian.draw(ctx, toScreen, st.cam.zoom, st.t, ff);   // 쫓아오는 「?」 · 가까워지면 거대한 짐승의 모습

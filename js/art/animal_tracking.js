@@ -4,6 +4,7 @@
   var A=G.AnimalTracking={}, cache={}, paths={}, filters={}, nearby=null;
   var slots={cat:0,dog:1,bear:2,split:3,hoof:4,elephant:5,rhino:6,hippo:6,bird:7,ostrich:8,web:9,hand:10,hop:11,lizard:12,frog:13,camel:14,small:15,biped:2,raptor:7};
   function cfg(){return G.FX.animalTracking;}
+  function fishCue(d){return G.FishSchool&&G.FishSchool.is(d);}
   A.profile=function(d){return d&&G.ANIMAL_TRACKING[d.id]||null;};
   A.is=function(d){return !!A.profile(d);};
   /** 바다에서는 물결을 우선한다. 바다 위를 나는 새는 깃털, 헤엄치는 펭귄은 물결이다. */
@@ -91,7 +92,10 @@
     nearby={state:state,mode:mode,at:now,lon:lon,lat:lat,rows:list};return list;
   };
   /** 흔적: 먼 끝(0) → 처음 있던 자리 → (달아났으면) 옮겨 간 자리 */
-  A.trail=function(d){
+  A.trail=function(d,boat){
+    var s=G.Game.state;
+    boat=boat||(s&&s.loc&&s.loc.mode==='sea'?s.loc:null);
+    if(boat&&fishCue(d))return G.FishSchool.trail(d,A.position(d),boat);
     var pos=A.basePos(d);if(!pos)return [];var st=TS(d.id),sh=st.shift;
     var k=d.id+':trail:'+pos.lon.toFixed(2)+':'+pos.lat.toFixed(2)+(sh?':'+sh[0].toFixed(2)+':'+sh[1].toFixed(2):'');if(paths[k])return paths[k];var c=cfg(),rng=G.U.makeRng(G.U.strHash(d.id)),angle=rng()*Math.PI*2,pts=[];
     for(var i=0;i<=c.steps;i++){
@@ -116,6 +120,7 @@
   function say(t,d){var sp=G.Scenes&&G.Scenes.mateSpeaker?G.Scenes.mateSpeaker('surveyor'):null;G.UI.toast((sp&&sp.name?sp.name+': ':'')+t.replace(/\{kind\}/g,A.kindName(d)),'paw',5200);}
   function clue(d,step){
     var trace=A.traceKind(d);
+    if(fishCue(d)){say(step===25?'제독, 앞서 가는 물고기가 또 보입니다. 저 물길을 따라가 보시지요.':step===50?'앞쪽에서도 물고기가 같은 곳으로 모여듭니다.':'제독, 여러 방향에서 온 물고기 떼가 저 앞에 모였습니다!',d);return;}
     if(trace==='feather'){say(step===25?'제독, 깃털이 하늘에서 흔들리며 내려옵니다. 이쪽으로 날아간 모양입니다.':step===50?'깃털의 빛깔을 보니 {kind} 같습니다. 흩날리는 깃털을 따라가 봅시다.':'쉿… 가까운 곳에서 날개 치는 소리가 들립니다.',d);return;}
     if(trace==='water'){say(step===25?'거품과 물결이 이어집니다. 무언가 이쪽으로 헤엄쳐 갔습니다.':step===50?'물보라 아래로 {kind}의 그림자가 스칩니다. 물결이 퍼지는 쪽을 살펴보십시오.':'제독, 바로 앞 수면이 들썩입니다. 거의 다 왔습니다!',d);return;}
     var L=CLUE[step];if(!L)return;var R=G.R,best=L[0],bv=-1;
@@ -124,7 +129,7 @@
   /** 탐험대가 발자국을 밟았는지 — 앞 lookAhead 개 안에서 가장 먼 자국까지 읽는다 */
   A.follow=function(d,lon,lat,mode){
     var s=G.Game.state;if(!s||G.Disc.foundByMe(d.id))return;
-    var st=TS(d.id),pts=A.trail(d),F=TC(),r=mode==='land'?F.stepR:F.stepRSea,hi=st.hit,seen=0;
+    var st=TS(d.id),pts=A.trail(d,mode==='sea'?{lon:lon,lat:lat}:null),F=TC(),r=mode==='land'?F.stepR:F.stepRSea,hi=st.hit,seen=0;
     // 갈 수 없는 자국(뭍길의 물 위 깃털 · 뱃길의 뭍 위 물결)은 세지 않고 건너뛴다 — 그 너머의 자국을 밟으면 함께 읽힌다
     for(var i=Math.max(0,st.hit+1);i<pts.length&&seen<F.lookAhead;i++){
       var land=G.Geo.isLand?G.Geo.isLand(pts[i].lon,pts[i].lat):true,reach=mode==='land'?land:!land;
@@ -133,7 +138,7 @@
     }
     if(hi===st.hit)return;
     var first=st.hit<0;st.hit=hi;var p=(hi+1)/pts.length;
-    if(first){var trace=A.traceKind(d,mode);G.UI.toast(trace==='feather'?'깃털이 흩날린다 — 떨어지는 깃털을 따라가 보자.':trace==='water'?'수면에 거품이 인다 — 물결과 물보라를 따라가 보자.':'발자국을 찾았다 — 자국을 따라가 보자.',trace==='water'?'anchor':trace==='feather'?'feather':'paw',4200);}
+    if(first){var trace=A.traceKind(d,mode);G.UI.toast(fishCue(d)?'수면 아래로 물고기 몇 마리가 스쳐 간다 — 떼가 모이는 바다를 살펴보자.':trace==='feather'?'깃털이 흩날린다 — 떨어지는 깃털을 따라가 보자.':trace==='water'?'수면에 거품이 인다 — 물결과 물보라를 따라가 보자.':'발자국을 찾았다 — 자국을 따라가 보자.',trace==='water'?'anchor':trace==='feather'?'feather':'paw',4200);}
     [25,50,75].forEach(function(m){if(p*100>=m&&!st.said[m]){st.said[m]=1;clue(d,m);}});
     // 거의 다 왔을 때 짐승이 놀라 한 번 달아난다 (뭍에서만 · 측량이 높을수록 덜)
     if(mode==='land'&&!st.bolt&&p>=F.boltAt){
@@ -166,22 +171,22 @@
     ctx.strokeStyle=p.palette[0];ctx.lineWidth=0.8;ctx.beginPath();ctx.moveTo(-1,13);ctx.quadraticCurveTo(1,2,1,-9);ctx.stroke();
     for(var j=0;j<3;j++){ctx.beginPath();ctx.moveTo(0,5-j*4);ctx.lineTo(4,1-j*4);ctx.stroke();}
   }
-  /** 발자국 대신 수면의 고리·흰 거품·튀어 오르는 물방울을 조합한다. */
-  function water(ctx,p,i,t){
+  /** 헤엄친 방향에 짧게 남은 물결과 터지는 포말. */
+  function water(ctx,i,t){
     var f=cfg().aquatic,phase=((t||0)/f.cycle+i*0.193)%1,spread=0.65+phase*f.spread,s=f.size;
-    ctx.globalAlpha*=1-phase*0.75;ctx.lineWidth=1.25;ctx.strokeStyle=f.mid;
-    ctx.beginPath();ctx.ellipse(0,0,s*spread,s*0.3*spread,0,0,Math.PI*2);ctx.stroke();
-    ctx.strokeStyle=f.light;ctx.beginPath();ctx.ellipse(0,2,s*0.6*spread,s*0.17*spread,0,Math.PI*0.12,Math.PI*0.9);ctx.stroke();
-    for(var b=0;b<3;b++){
-      var x=(b-1)*s*0.44+Math.sin(i+b)*2,y=Math.sin(i+b*2)*3;
-      ctx.fillStyle=f.light;ctx.beginPath();ctx.arc(x,y,1.5+(1-phase)*1.4,0,Math.PI*2);ctx.fill();
-      ctx.strokeStyle=f.dark;ctx.lineWidth=0.6;ctx.stroke();
+    ctx.globalAlpha*=1-phase*0.75;ctx.lineWidth=1.1;ctx.strokeStyle=f.mid;
+    ctx.beginPath();ctx.moveTo(s*.71,0);ctx.bezierCurveTo(s*.22,s*.23,-s*.22,s*.08,-s*spread,s*.30);
+    ctx.moveTo(s*.27,-s*.11);ctx.quadraticCurveTo(-s*.18,-s*.05,-s*.72*spread,-s*.27);ctx.stroke();
+    ctx.strokeStyle=f.light;ctx.beginPath();
+    for(var b=0;b<4;b++){
+      var x=(b-1)*s*.37+Math.sin(i+b)*2,y=Math.sin(i+b*2)*3;
+      ctx.moveTo(x-s*.11,y+.55);ctx.quadraticCurveTo(x,y-1,x+s*.10,y);
     }
+    ctx.stroke();
     if(i%3===0){
       ctx.strokeStyle=f.light;ctx.lineWidth=1.5;
       for(var k=-1;k<=1;k++){
         ctx.beginPath();ctx.moveTo(k*3,0);ctx.quadraticCurveTo(k*s*0.35,-f.rise*(1-phase),k*s*0.65,-f.rise*(1-phase)*0.5);ctx.stroke();
-        ctx.fillStyle=f.mid;ctx.beginPath();ctx.ellipse(k*s*0.65,-f.rise*(1-phase)*0.5-2,1.5,2.5,k*0.4,0,Math.PI*2);ctx.fill();
       }
     }
   }
@@ -198,7 +203,7 @@
       if(follow&&i>hit&&trace!=='water'&&trace!=='feather'){ctx.save();ctx.globalAlpha=0.22*ahead;ctx.fillStyle='#fff4d6';ctx.beginPath();ctx.ellipse(a[0],a[1],(c.followFoot||18)*0.9,(c.followFoot||18)*0.6,h,0,Math.PI*2);ctx.fill();ctx.restore();}
       ctx.globalAlpha=(follow?(i>hit?0.92:0.5):c.trackAlpha*(0.55+0.45*i/pts.length))*ahead;ctx.save();ctx.translate(a[0],a[1]);if(trace!=='feather'&&trace!=='water')ctx.rotate(h+Math.PI/2);
       if(trace==='feather')feather(ctx,p,i,t);
-      else if(trace==='water')water(ctx,p,i,t);
+      else if(trace==='water'){ctx.rotate(h);water(ctx,i,t);}
       else if(im){
         var two=/bird|ostrich|web|biped|raptor/.test(kind),hop=/hop|frog|small/.test(kind),s=follow?(c.followFoot||18):c.footSize,tw=follow?s/c.footSize:1;
         function stamp(x,y,scale,flip){ctx.save();ctx.translate(x,y);ctx.scale(flip?-1:1,1);ctx.drawImage(im,-s*scale/2,-s*scale/2,s*scale,s*scale);ctx.restore();}
@@ -217,20 +222,26 @@
     }
     // 다음에 밟을 자국: 깜빡이는 고리
     var nx=hit==null?-1:hit+1;
-    if(nx>=0&&nx<pts.length&&nx<=to){var np=toScreen(pts[nx].lon,pts[nx].lat),k=0.5+0.5*Math.sin(t*5);
+    if(trace!=='water'&&nx>=0&&nx<pts.length&&nx<=to){var np=toScreen(pts[nx].lon,pts[nx].lat),k=0.5+0.5*Math.sin(t*5);
       ctx.globalAlpha=0.35+0.45*k;ctx.strokeStyle='#fff2c8';ctx.lineWidth=2;ctx.beginPath();ctx.arc(np[0],np[1],7+k*4,0,Math.PI*2);ctx.stroke();}
     ctx.restore();
   }
   A.drawTrail=marks;
   A.draw=function(ctx,toScreen,mode,lon,lat,t){
     var c=cfg();if(c.enabled===false)return;
+    var fish=mode==='sea'?new Set():null;
     A.visible(mode,lon,lat).forEach(function(d){
       A.follow(d,lon,lat,mode);
-      A.drawOne(ctx,toScreen,d,lon,lat,t,mode);
+      if(A.drawOne(ctx,toScreen,d,lon,lat,t,mode))fish.add(d.id);
     });
+    return fish;
   };
   A.drawOne=function(ctx,toScreen,d,lon,lat,t,mode){
     var c=cfg(),pos=A.position(d);if(!pos||c.enabled===false)return;
+    if(mode==='sea'&&fishCue(d)){
+      G.FishSchool.draw(ctx,toScreen,d,pos,{lon:lon,lat:lat},t);
+      return true;
+    }
     var st=TS(d.id),pts=A.trail(d),F=TC(),q=toScreen(pos.lon,pos.lat),distance=G.Geo.dist(lon,lat,pos.lon,pos.lat);
     // 아직 못 찾았으면 먼 끝의 자국 몇 개만 · 찾았으면 읽은 자국 + 앞의 몇 개
     var to=st.hit<0?F.lookAhead:Math.min(pts.length-1,st.hit+F.lookAhead);

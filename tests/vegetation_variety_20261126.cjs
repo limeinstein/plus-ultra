@@ -56,7 +56,7 @@ const scripts = [
           if (!art.stats().pendingChunks) break;
         }
         const stats = art.stats();
-        counts[name] = {types:[...seen].sort(),parts:stats.trees,pending:stats.pendingChunks};
+        counts[name] = {types:[...seen].sort(),parts:stats.trees,cap:stats.visibleChunks*G.FX.terrainWorld.plantsPerChunk,pending:stats.pendingChunks};
       }
       const side = 256, map = G.TerrainMaterials.duneHeights(side);
       let maxHeight=0, seam=0, interior=0;
@@ -68,15 +68,15 @@ const scripts = [
         seam=Math.max(seam,x===side-1?dx:0,y===side-1?dy:0);
         interior=Math.max(interior,x<side-1?dx:0,y<side-1?dy:0);
       }
-      return {missing,counts,maxParts:G.FX.terrainWorld.maxTrees,dunes:{maxHeight,seam,interior}};
+      return {missing,counts,plantsPerChunk:G.FX.terrainWorld.plantsPerChunk,dunes:{maxHeight,seam,interior}};
     });
-    const out=path.join(root,'artifacts/world-detail-20261125/variety-mix-check.json');
+    const out=process.env.OUT?path.join(process.env.OUT,'report.json'):path.join(root,'artifacts/world-detail-20261125/variety-mix-check.json');
     fs.writeFileSync(out,JSON.stringify({...result,errors},null,2));
     const {counts,dunes} = result;
     const hasForm = (names,form) => names.some(name=>counts[name].types.some(id=>id.startsWith('tree-'+form+'-')));
     assert.deepEqual(errors,[]);
     assert.deepEqual(result.missing,[]);
-    assert(Object.values(counts).every(scene=>scene.parts<=result.maxParts&&!scene.pending));
+    assert(Object.values(counts).every(scene=>Number.isFinite(scene.cap)&&scene.parts<=scene.cap&&!scene.pending));
     for (const region of ['sahara','arabia']) assert(!counts[region].types.some(id=>id.startsWith('detail-stones')));
     assert(hasForm(['jungle'],'kapok'));
     assert(hasForm(['alps','seorak'],'beech'));

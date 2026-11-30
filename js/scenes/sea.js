@@ -75,7 +75,7 @@
     if (G.Audio) G.Audio.music('sea');
     st.lastMini = -99;
   };
-  SEA.exit = function (next) { if (G.Wanted && G.Wanted.cancelReveal) G.Wanted.cancelReveal(); if (G.Ship3D && next !== 'battle' && next !== 'sea') G.Ship3D.dispose(); if (G.Rain && next !== 'battle') G.Rain.leave(); if (G.SeaNews) G.SeaNews.on(false); if (G.Audio && G.Audio.travel) G.Audio.travel('sea', 0); if (st) { st.alive = false; delete st.crewPetFlight; st.shipWater = {}; st.fx = G.SeaFX ? G.SeaFX.create() : null; if (st.unkey) st.unkey(); } };
+  SEA.exit = function (next) { if (G.Wanted && G.Wanted.cancelReveal) G.Wanted.cancelReveal(); if (G.Ship3D && next !== 'battle' && next !== 'sea') G.Ship3D.dispose(); if (G.Rain && next !== 'battle') G.Rain.leave(); if (G.SeaNews) G.SeaNews.on(false); if (G.Audio && G.Audio.travel) G.Audio.travel('sea', 0); if (st) { st.alive = false; delete st.crewPetFlight; st.shipWater = {}; st.fx = G.SeaFX ? G.SeaFX.create() : null; if (st.vfx) { st.vfx.bursts.length = 0; st.vfx.cutFlow = 0; st.vfx.cutWait = 0; st.vfx.impact = 0; st.vfx.I = 0; } if (st.unkey) st.unkey(); } };
   function newRuntime() {
     return { cam: null, path: null, target: null, paused: false, speed: 1, dayAcc: 0, busy: 0, keys: {}, npcs: [], wake: [], storm: 0, stormDays: 0, calm: 0, t: 0, mouse: null, lastMini: -99, dayCount: 0, toastQ: [],
       vel: [0, 0], fx: G.SeaFX ? G.SeaFX.create() : null, pose: { roll: 0, pitch: 0, heave: 0 }, turnRate: 0, accel: 0 };
@@ -1321,7 +1321,9 @@
       R.cool = Math.max(0, R.cool - dt);
       if (R.vp < -RD.slam && vp0 >= -RD.slam && sr > 0.35 && !R.cool && st.fx && G.SeaFX && G.SeaFX.burst && !st.paused) {
         R.cool = RD.slamCool;
-        G.SeaFX.burst(st.fx, l.lon, l.lat, l.heading, shipGeom(), shipSpeed(), RD.slamSpray * Math.min(2, (0.6 + sr * 0.7) * (-R.vp / RD.slam) * 0.8));
+        var impact = RD.slamSpray * Math.min(2, (0.6 + sr * 0.7) * (-R.vp / RD.slam) * 0.8);
+        G.SeaFX.burst(st.fx, l.lon, l.lat, l.heading, shipGeom(), shipSpeed(), impact);
+        if (G.VoyageFX) G.VoyageFX.slam(st, impact);
         st.slams = (st.slams || 0) + 1;
       }
       // 따르는 배: 제 자리의 파도를 탄다 (자리는 기함 기준 화면 px — 세상 좌표로 바꾼다)
@@ -2312,6 +2314,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.setTransform(k, 0, 0, k, 0, 0);
     var s = S(), l = s.loc, z = st.cam.zoom;
+    var fish = G.FishSchool, fishClues = [];
     if(G.TerrainArt)G.TerrainArt.draw(ctx,st.cam,toScreen,l);
     if(G.VolcanoArt)G.VolcanoArt.map(ctx,st.cam,toScreen);
     drawCities(ctx);
@@ -2327,9 +2330,12 @@
     var ct = s.contract && G.DISC[s.contract.disc], at = G.Disc.position(ct);
     if (ct && at && ct.how !== 'trade' && !(at.lat === 0 && at.lon === 0) && G.Disc.hasHint(ct.id) && !G.Disc.foundByMe(ct.id)) {
       var rng = U.makeRng(U.strHash(ct.id)), zk = G.Disc.clueK(ct.id, 'zone'), zr = 3.2 * zk;   // 단서가 겹칠수록 원이 좁아지고 실제 자리로 모인다
-      var zc = toScreen(at.lon + (rng() - 0.5) * 3 * zk, at.lat + (rng() - 0.5) * 3 * zk);
-      if (G.Disc.isPlant(ct)) {
-        if (!s.marks || !s.marks[ct.id]) G.PlantSwirl.draw(ctx, ct, zc, zr * z, st.t, s.date, G.FX.plantSwirl.contractAlpha);
+      var zone = { lon: at.lon + (rng() - 0.5) * 3 * zk, lat: at.lat + (rng() - 0.5) * 3 * zk };
+      var zc = toScreen(zone.lon, zone.lat);
+      if (fish && fish.is(ct)) {
+        if (!s.marks || !s.marks[ct.id]) fishClues.push({ d: ct, at: zone, opacity: G.FX.fishSchool.contractAlpha });
+      } else if (G.Disc.isPlant(ct)) {
+        if (!s.marks || !s.marks[ct.id]) G.PlantSwirl.draw(ctx, ct, zc, zr * z, st.t, G.FX.plantSwirl.contractAlpha);
       } else {
         ctx.strokeStyle = 'rgba(200,40,30,.55)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
         ctx.beginPath(); ctx.arc(zc[0], zc[1], zr * z, 0, 7); ctx.stroke(); ctx.setLineDash([]);
@@ -2344,7 +2350,7 @@
       for (var i = st.pathI; i < st.path.length; i++) { var q = toScreen(st.path[i][0], st.path[i][1]); ctx.lineTo(q[0], q[1]); }
       ctx.stroke(); ctx.setLineDash([]);
       var tp = toScreen(st.target.lon, st.target.lat);
-      ctx.strokeStyle = '#ffe6b0'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(tp[0], tp[1], 9 + Math.sin(st.t * 4) * 2, 0, 7); ctx.stroke();
+      ctx.strokeStyle = '#ffe6b0'; ctx.lineWidth = 2; ctx.strokeRect(tp[0] - 5, tp[1] - 5, 10, 10);
     } else if (st.dirCrs != null) {
       var aim = st.riverCourse && !st.riverCourse.leaving ? st.riverPoint : [l.lon + Math.cos(st.dirCrs) * 2.5, l.lat + Math.sin(st.dirCrs) * 2.5];
       if (aim) {
@@ -2353,22 +2359,28 @@
         ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.stroke(); ctx.setLineDash([]);
       }
     }
-    // 항적·물보라 (배가 실제로 지나간 바다에 남는다)
-    if (st.shipWater && G.SeaFX) Object.keys(st.shipWater).forEach(function(key) {
-      var water=st.shipWater[key];G.SeaFX.draw(water.fx,ctx,toScreen,z,water.len*z);
-    });
     // 망루가 본 것 (가까울수록 원이 좁혀진다)
     if ((st.frame3 = (st.frame3 || 0) + 1) % 20 === 1 || !st.marks || st.marksVer !== G.Explore.ver) { st.marks = G.Explore.markers(l.lon, l.lat, 'sea'); st.marksVer = G.Explore.ver; }
     st.marks.forEach(function (m) {
+      if (fish && fish.is(m.d)) { fishClues.push({ d: m.d, at: m }); return; }
       var mp = toScreen(m.lon, m.lat);
-      if (mp[0] < -200 || mp[0] > 1800 || mp[1] < -200 || mp[1] > 1100) return;
+      if ((mp[0] < -200 || mp[0] > 1800 || mp[1] < -200 || mp[1] > 1100) && !G.Disc.isPlant(m.d)) return;
       G.Explore.drawMarker(ctx, m, mp, m.r * z, st.t, fontFam());
     });
     // 해일: 잔물결 → 화면을 가로지르는 큰 물결 (모든 배 그림 아래)
     var tsu = G.Quake && G.Quake.active('tsunami');
     if (tsu) G.Quake.drawSea(ctx, [toScreen(l.lon, l.lat)], { qo: st.qo, key: Math.round(st.cam.lon * st.cam.zoom / 3) + ',' + Math.round(st.cam.lat * st.cam.zoom / 3) + ',' + Math.round(st.cam.zoom),   // 뭍 판은 카메라가 3px 넘게 움직일 때만 새로
       land: function (x, y) { return G.Geo.isLand(st.cam.lon + (x - 800) / st.cam.zoom, st.cam.lat - (y - 450) / st.cam.zoom); } });
-    if (G.AnimalTracking) G.AnimalTracking.draw(ctx, toScreen, 'sea', l.lon, l.lat, st.t);
+    var nearbyFish = G.AnimalTracking && G.AnimalTracking.draw(ctx, toScreen, 'sea', l.lon, l.lat, st.t);
+    // 가까운 떼가 이미 보이면 망루와 계약 단서의 추정 위치에 같은 떼를 겹쳐 그리지 않는다.
+    fishClues.forEach(function (clue) {
+      if (G.Disc.foundByMe(clue.d.id) || (nearbyFish && nearbyFish.has(clue.d.id))) return;
+      fish.draw(ctx, toScreen, clue.d, clue.at, l, st.t, clue.opacity);
+    });
+    // 항적과 물보라는 수면 아래의 물고기 떼 위에 얹는다.
+    if (st.shipWater && G.SeaFX) Object.keys(st.shipWater).forEach(function(key) {
+      var water=st.shipWater[key];G.SeaFX.draw(water.fx,ctx,toScreen,z,water.len*z);
+    });
     if (G.SeaMonsters) G.SeaMonsters.drawSea(ctx, toScreen, z, st.t);
     // npcs
     st.npcs.forEach(function (n) {
@@ -2390,7 +2402,7 @@
         var nx0 = p[0] - Math.cos(nsv.ang) * j * 18 * nk + j * 6 * nk, ny0 = p[1] + Math.sin(nsv.ang) * j * 18 * nk + j * 8 * nk;
         var size = iceHullLength(n.lon+(nx0-p[0])/z,n.lat-(ny0-p[1])/z,nsv.ang,NP);
         if(!size)continue;
-        shipWater(ctx,'npc:'+n.id+':'+j,nty,n.lon,n.lat,nx0,ny0,nsv.ang,size*nsv.squash,n.spd||0);
+        shipWater(ctx,'npc:'+n.id+':'+j,nty,n.lon,n.lat,nx0,ny0,n.heading,nsv.ang,size,nsv.squash,n.spd||0);
         nlook.noWake = true;
         var nqf = tsu ? G.Quake.shipFx(nx0, ny0, n.heading) : null;      // 해일: 다른 배도 물결에 들리고 밀린다 (그림만)
         if (nqf) { nx0 += nqf.dx; ny0 += nqf.dy; nlook.pose = { roll: (nlook.pose ? nlook.pose.roll : 0) + nqf.roll, pitch: (nlook.pose ? nlook.pose.pitch : 0) + nqf.pitch, heave: (nlook.pose ? nlook.pose.heave : 0) + nqf.heave }; }
@@ -2407,7 +2419,6 @@
     var SP = shipViewPx(), FP = followViewPx(), gap = fleetGap();
     var sv = sideView('flag', l.heading), ha = sv.ang;      // 그림에 쓰는 뱃머리 방향 (옆모습)
     var flagshipSize = iceHullLength(l.lon,l.lat,ha,SP);
-    if(flagshipSize)selectionRing(ctx, pp, ha, flagshipSize);
     var FS = seaShips();                                   // 내 함대 + 호위하는 상선 (맨 뒤)
     var slots = followSlots(FS.length, ha), fc = Math.cos(ha), fs = Math.sin(ha);
     st.slotPos = st.slotPos || [];
@@ -2430,7 +2441,7 @@
       var lenS = si === 0 ? flagshipSize : iceHullLength(l.lon+sp0[0]/z,l.lat-sp0[1]/z,ha,FP);
       if(!lenS)continue;
       // 기함·동행선·호위 상선 각각의 실제 자리에 독립된 물길을 남긴다.
-      shipWater(ctx,'fleet:'+si,sh.type,l.lon,l.lat,bx,by,ha,lenS*sv.squash,shipSpeed(),si===0);
+      var wash = shipWater(ctx,'fleet:'+si,sh.type,l.lon,l.lat,bx,by,l.heading,ha,lenS,sv.squash,shipSpeed(),si===0);
       var lk = A.shipLook(sh.type, { sails: sh.sails, sailColor: sh.sailColor, sailShape: sh.sailShape, sailDesign: sh.sailDesign, sailInk: sh.sailInk, flag: sh.escort ? '#c9a030' : '#1d3f7a' });   // 호위하는 상선은 상선의 노란 깃발
       var ps = st.pose || {}, ph = si * 1.7, RF = si && st.rideF && st.rideF[si], RDm = G.FX.ride || {};
       if (RF) lk.pose = { roll: U.clamp(RF.roll, -RDm.maxRoll, RDm.maxRoll), pitch: U.clamp(RF.pitch, -RDm.maxPitch, RDm.maxPitch), heave: U.clamp(RF.heave, -RDm.maxHeave, RDm.maxHeave) };
@@ -2441,13 +2452,14 @@
       // 동행선·호위 상선도 보강한 모형을 쓴다. 그림 장치를 못 쓰면 기존 시트.
       lk.voyageLight = weather;
       if (!(G.Ship3D && G.Ship3D.draw(ctx, bx, by, ha, lenS, lk, st.t + si))) A.shipTop(ctx, bx, by, ha, lenS, lk, st.t + si);
-      if (G.VoyageFX) G.VoyageFX.drawSpray(st, ctx, bx, by, ha, lenS, si);   // 속력을 낼 때 선수 물보라
+      if (!si && G.VoyageFX) G.VoyageFX.drawSpray(st, ctx, bx, by, ha, lenS * sv.squash,
+        wash && wash.course != null ? wash.course : l.heading, toScreen, toWorld, z);
     }
     if (G.Disaster && G.Disaster.drawSea) G.Disaster.drawSea(ctx, toScreen, st.cam.zoom, st.t, fontFam());   // 알려진 재해의 움직이는 그림 (해일·화산 …)
     if (G.VoyageFX) G.VoyageFX.drawSky(st, ctx, pp, l.heading, SP, toScreen);      // 모항 배웅 갈매기
     if (G.CrewPets) G.CrewPets.drawFlight(st, ctx, pp, SP);   // 동물 사건이 모두 끝난 뒤 기함 위를 돌고 돌아오는 앵무새
     if (G.Disaster) G.Disaster.drawVolcanicAsh(ctx, toScreen, st.windVis ? st.windVis.dir : 0);
-    if (G.Rain) G.Rain.draw(ctx, st.t, st.windVis ? st.windVis.dir : 0, st.storm > 0, function (x, y) { var w = toWorld(x, y); return !G.Geo.isLand(w[0], w[1]); }, null, pp);
+    if (G.Rain) G.Rain.draw(ctx, st.t, st.windVis ? st.windVis.dir : 0, st.storm > 0, function (x, y) { var w = toWorld(x, y); return !G.Geo.isLand(w[0], w[1]); }, 'sea', pp);
     // hover tooltip
     if (st.mouse && !UI.busy()) {
       var hc = cityAt(st.mouse[0], st.mouse[1]) || shorePortAt(st.mouse[0], st.mouse[1]);
@@ -2463,16 +2475,17 @@
       }
     }
   }
-  function shipWater(ctx,key,type,lon,lat,x,y,h,len,speed,flag) {
+  function shipWater(ctx,key,type,lon,lat,x,y,heading,hullAngle,len,squash,speed,flag) {
     if (!G.SeaFX) return;
     var waters=st.shipWater||(st.shipWater={}),water=waters[key],z=st.cam.zoom;
     if(!water||water.type!==type)water=waters[key]={fx:flag?st.fx:G.SeaFX.create(),type:type};
     water.seen=st.t;water.len=len/z;
     var at=toWorld(x,y),profile=G.SeaFX.profile(type);
-    G.SeaFX.follow(water.fx,{x:at[0],y:at[1],baseX:lon,baseY:lat,h:h,speed:speed,time:st.t},
-      {len:water.len,wid:water.len*profile.width,ref:FXS().refSpeed,type:type});
+    G.SeaFX.follow(water.fx,{x:at[0],y:at[1],baseX:lon,baseY:lat,h:heading,hullH:hullAngle,speed:speed,time:st.t},
+      {len:water.len,wid:water.len*profile.width,ref:FXS().refSpeed,type:type,squash:squash});
     var last=water.fx.last||{};
-    G.SeaFX.drawHull(water.fx,ctx,x,y,h,len,last.sr||0,last.slip||0,last.side||1,st.t);
+    G.SeaFX.drawHull(water.fx,ctx,x,y,hullAngle,len*squash,last.sr||0,last.slip||0,last.side||1,st.t);
+    return water.fx.last;
   }
   function alongCoast(dt) {
     var l = S().loc, halfT = shipPx() / navigationZoom() * 0.5 * G.Geo.TEX_PER_DEG, d = G.Geo.sdf(l.lon, l.lat);
@@ -2547,23 +2560,6 @@
       used[pick] = 1; st.slotMem[i] = pick; out[i] = SLOTS[pick];
     }
     return out;
-  }
-  /** 기함 발밑의 고리: 조종하는 배를 알아보게, 나아갈 때는 뱃머리 앞 갈매기표로 방향을, 멈추면 천천히 숨 쉬듯 */
-  function selectionRing(ctx, p, h, L) {
-    var moving = !st.paused && shipSpeed() > 0.08, t = st.t;
-    var rx = L * 0.64, ry = L * 0.29, a = moving ? 0.42 : 0.28 + 0.16 * Math.sin(t * 2.4);
-    ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(-h);
-    ctx.strokeStyle = 'rgba(6,18,34,' + (a * 0.55).toFixed(3) + ')'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, 6.2832); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,222,150,' + a.toFixed(3) + ')'; ctx.lineWidth = 2;
-    ctx.setLineDash(moving ? [] : [10, 7]); ctx.lineDashOffset = -t * 6;
-    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
-    if (moving) {
-      var cx = rx + 8 + Math.sin(t * 5) * 1.5;
-      ctx.fillStyle = 'rgba(255,226,160,.85)'; ctx.strokeStyle = 'rgba(40,24,8,.6)'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(cx + 11, 0); ctx.lineTo(cx - 3, -8); ctx.lineTo(cx + 1, 0); ctx.lineTo(cx - 3, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    ctx.restore();
   }
   /** 도시 모형은 함대 아래에 그려 좁은 항구에서 배를 가리지 않게 한다. */
   function drawCities(ctx) {

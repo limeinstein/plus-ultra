@@ -28,6 +28,7 @@
     ruin: ['사람이 쌓은 듯한 돌무더기가 보입니다.', '무너진 성벽 같은 것이 보입니다!'],
     treasure: ['무언가 번쩍였습니다. 예사롭지 않습니다.', '오래된 표식이 새겨진 바위가 보입니다.'],
     creature: ['처음 보는 짐승의 흔적이 있습니다.', '커다란 그림자가 지나갔습니다!'],
+    fish: ['제독, 수면 아래로 물고기 몇 마리가 스쳐 갔습니다.', '같은 쪽으로 헤엄치는 물고기 떼가 보입니다.'],
     plant: ['처음 보는 나무와 풀이 무리 지어 자랍니다.', '낯선 꽃빛이 언덕을 물들이고 있습니다.'],   // 식물 (2026-10-29)
     people: ['연기가 오릅니다. 사람이 사는 것 같습니다.', '북소리 같은 것이 들립니다.'],
     trade: ['무언가 있습니다.']
@@ -62,7 +63,8 @@
       var dx = G.Geo.wrapLon(d.lon - lon), dy = d.lat - lat;
       var dir = U.dirName(Math.atan2(dy, dx));
       var far = list[i].dist < 1 ? '가까운' : list[i].dist < 2.5 ? '멀지 않은' : '먼';
-      var line = U.pick(SEEN_LINE[G.Disc.isPlant && G.Disc.isPlant(d) ? 'plant' : d.cat] || SEEN_LINE.trade);
+      var kind = G.Disc.isPlant && G.Disc.isPlant(d) ? 'plant' : G.FishSchool && G.FishSchool.is(d) ? 'fish' : d.cat;
+      var line = U.pick(SEEN_LINE[kind] || SEEN_LINE.trade);
       var extra = mode === 'sea' && d.how === 'land' ? ' 상륙해서 조사해 볼 만합니다.' : '';
       G.Disc.addHint(d.id, 'lookout');
       UI.toast((mode === 'sea' ? '망루' : '정찰대') + ' · ' + dir + '쪽 ' + far + ' 곳 — ' + line + extra, 'eye', 6000);
@@ -95,7 +97,7 @@
       낮게 들썩이게 한다. 범위가 아주 커도 화면을 덮지 않도록 퍼짐과 농도를 제한한다. */
   X.drawMarker = function (ctx, m, p, rpx, t, ff) {
     if (G.PlantSwirl && G.Disc.isPlant(m.d)) {
-      G.PlantSwirl.draw(ctx, m.d, p, rpx, t, S().date);
+      G.PlantSwirl.draw(ctx, m.d, p, rpx, t);
       return;
     }
     var spread = U.clamp(rpx, 24, 170), seed = U.strHash('dust:' + m.d.id), TAU = Math.PI * 2;

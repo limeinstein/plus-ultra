@@ -253,7 +253,12 @@
       if (g.t > 0.58) { rings.splice(j, 1); continue; }
       var a = (1 - g.t / 0.58) * 0.24 * vis;
       ctx.strokeStyle = 'rgba(178,216,230,' + a.toFixed(3) + ')';
-      ctx.beginPath(); ctx.ellipse(g.x, g.y, (1.5 + g.t * 12) * g.s, (0.7 + g.t * 4.5) * g.s, 0, 0, 7); ctx.stroke();
+      ctx.beginPath();
+      if(where==='sea') {
+        var reach=(1.5+g.t*12)*g.s;
+        ctx.moveTo(g.x-reach,g.y);ctx.quadraticCurveTo(g.x,g.y-reach*.26,g.x+reach*.72,g.y+reach*.09);
+      } else ctx.ellipse(g.x, g.y, (1.5 + g.t * 12) * g.s, (0.7 + g.t * 4.5) * g.s, 0, 0, 7);
+      ctx.stroke();
     }
     if (rings.length > 120) rings.splice(0, rings.length - 120);
     drawRainStreaks(ctx,Math.cos(windDir||0),dt);

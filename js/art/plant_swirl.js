@@ -1,24 +1,25 @@
-/* 식물 발견 단서의 투명 애니메이션 시트. 32칸을 왼쪽 위부터 읽는다. */
+/* 식물 발견 단서의 잎이 바람을 따라 수관 사이로 흩어진다. */
 (function (G) {
   'use strict';
-  var F = G.FX.plantSwirl, TAU = Math.PI * 2, sheets = new Map(), places = new WeakMap();
-  // 이름, 잎 너비, 잎 가장자리 굴곡 수와 깊이, 기본 색상
+  var F = G.FX.plantSwirl, TAU = Math.PI * 2, appearances = new Map(), places = new WeakMap();
+  var layer;
+  // 지역 이름과 잎의 기본 색조
   var regions = {
-    iberia: ['이베리아', .19, 0, 0, 89],
-    north: ['북유럽', .39, 7, .12, 98],
-    greece: ['그리스', .27, 0, 0, 111],
-    mediterranean: ['지중해', .32, 3, .22, 105],
-    africa: ['아프리카', .33, 0, 0, 92],
-    middleeast: ['중동', .24, 9, .09, 79],
-    egypt: ['이집트', .13, 0, 0, 76],
-    india: ['인도', .38, 0, 0, 122],
-    joseon: ['조선', .43, 4, .32, 102],
-    ming: ['명', .16, 0, 0, 125],
-    mongolia: ['몽골', .21, 6, .12, 66],
-    centralasia: ['중앙아시아', .26, 5, .12, 74],
-    southeast: ['동남아시아', .42, 0, 0, 136],
-    japan: ['왜', .46, 3, .48, 113],
-    america: ['아메리카', .46, 5, .24, 119]
+    iberia: ['이베리아', 89],
+    north: ['북유럽', 98],
+    greece: ['그리스', 111],
+    mediterranean: ['지중해', 105],
+    africa: ['아프리카', 92],
+    middleeast: ['중동', 79],
+    egypt: ['이집트', 76],
+    india: ['인도', 122],
+    joseon: ['조선', 102],
+    ming: ['명', 125],
+    mongolia: ['몽골', 66],
+    centralasia: ['중앙아시아', 74],
+    southeast: ['동남아시아', 136],
+    japan: ['왜', 113],
+    america: ['아메리카', 119]
   };
   // 이름, 색상 이동, 채도 이동, 밝기 이동, 너비 배율, 잎 수 배율
   var terrains = {
@@ -30,16 +31,36 @@
     tundra: ['툰드라', -18, -23, 13, .84, .71],
     jungle: ['밀림', 21, 14, -3, 1.16, 1.12]
   };
-  var seasons = {
-    spring: ['봄', 102, 56, 57, .29],
-    summer: ['여름', 122, 60, 42, .14],
-    autumn: ['가을', 30, 70, 54, .88],
-    winter: ['겨울', 43, 32, 59, .78]
-  };
   var regionKeys = ['iberia', 'north', 'mediterranean', 'africa', 'middleeast',
     'india', 'ming', 'centralasia', 'southeast', 'japan', 'america'];
   var terrainKeys = { forest: 'forest', grass: 'steppe', steppe: 'steppe', desert: 'desert',
     mountain: 'highland', snow: 'highland', tundra: 'tundra', ice: 'tundra', jungle: 'jungle', sea: 'coast' };
+  // 식생 자료의 이름을 잎 폭·톱니·색과 연결한다. 바늘잎·부채·겹잎은 윤곽도 따로 쓴다.
+  var leafForms = {
+    oak: [.35, 5, .37, 86], beech: [.35, 7, .09, 99], birch: [.36, 11, .17, 92],
+    sakura: [.42, 13, .10, 96], willow: [.14, 12, .08, 104], poplar: [.49, 9, .10, 106],
+    broadleaf: [.44, 0, 0, 116], tropical: [.38, 0, 0, 128], mangrove: [.38, 0, 0, 111],
+    bamboo: [.13, 0, 0, 104], grass: [.10, 0, 0, 81], reed: [.13, 0, 0, 77],
+    shrub: [.24, 6, .09, 90], tamarisk: [.22, 0, 0, 83, 'fern'],
+    pine: [.13, 0, 0, 93, 'needle'], fir: [.24, 0, 0, 114, 'fern'],
+    cedar: [.23, 0, 0, 101, 'needle'], palm: [.41, 0, 0, 98, 'fern'],
+    fanpalm: [.50, 0, 0, 95, 'fan'], ginkgo: [.49, 0, 0, 91, 'fan'],
+    fern: [.38, 0, 0, 110, 'fern'], kapok: [.45, 0, 0, 108, 'fern'],
+    acacia: [.26, 0, 0, 85, 'fern']
+  };
+  var aliases = {
+    corkoak: 'oak', majoroak: 'oak', gumarabic: 'acacia', stonepine: 'pine', umbrella: 'pine',
+    redpine: 'pine', snowpine: 'pine', boreal: 'pine', teak: 'broadleaf', camphor: 'tropical',
+    brazilwood: 'tropical', emergent: 'tropical', populus: 'poplar',
+    reeds: 'reed', 'reed-tall': 'reed', miscanthus: 'grass', wheat: 'grass', barley: 'grass', snowshrub: 'shrub'
+  };
+  var terrainForms = {
+    desert: ['tamarisk', 'reed'], steppe: ['grass', 'shrub'], forest: ['oak', 'beech', 'fern'],
+    coast: ['reed', 'grass'], highland: ['pine', 'shrub', 'grass'], tundra: ['shrub', 'grass'],
+    jungle: ['tropical', 'palm', 'fern']
+  };
+  var forestForms = { north: ['birch', 'pine', 'beech'], joseon: ['pine', 'oak', 'bamboo'],
+    ming: ['ginkgo', 'oak', 'bamboo'], japan: ['sakura', 'pine', 'bamboo'] };
 
   function location(d) {
     if (places.has(d)) return places.get(d);
@@ -57,12 +78,17 @@
     return place;
   }
 
-  function seasonAt(lat, month) {
-    var local = ((month || 5) - 1 + (lat < 0 ? 6 : 0)) % 12 + 1;
-    return local < 3 || local === 12 ? 'winter' : local < 6 ? 'spring' : local < 9 ? 'summer' : 'autumn';
+  function localForms(d, place) {
+    if (!place.forms && G.TerrainArt && G.TerrainArt.nearbyFoliage) {
+      var nearby = G.TerrainArt.nearbyFoliage(d.lon, d.lat, F.floraRadius);
+      if (nearby) place.forms = Array.from(new Set(nearby.map(function (form) {
+        return aliases[form] || form;
+      }).filter(function (form) { return leafForms[form]; }))).slice(0, F.floraKinds);
+    }
+    return place.forms && place.forms.length ? place.forms : undefined;
   }
 
-  function leaf(ctx, width, lobes, depth, hue, sat, light, bend) {
+  function leaf(ctx, width, lobes, depth, hue, sat, light, bend, kind) {
     function color(dl) { return 'hsl(' + hue + ',' + sat + '%,' + (light + dl) + '%)'; }
     var mid = -.05 + bend * .25;
     var grad = ctx.createLinearGradient(0, -width / 2, .16, width / 2);
@@ -70,7 +96,30 @@
     grad.addColorStop(.54, color(1)); grad.addColorStop(1, color(-18));
     ctx.fillStyle = grad;
     ctx.beginPath(); ctx.moveTo(-.48, 0);
-    if (!lobes) {
+    if (kind === 'needle') {
+      for (var i = -1; i <= 1; i++) {
+        ctx.moveTo(-.48, 0);
+        ctx.quadraticCurveTo(-.04, i * width * .65 - .022, .50 - Math.abs(i) * .09, i * width + bend);
+        ctx.quadraticCurveTo(-.05, i * width * .48 + .023, -.48, 0);
+        ctx.closePath();
+      }
+    } else if (kind === 'fan') {
+      for (var i = 0; i <= 12; i++) {
+        var u = i / 12, side = u * 2 - 1;
+        ctx.lineTo(.13 + .34 * Math.sin(u * Math.PI) - (i % 2) * depth,
+          side * width + bend);
+      }
+    } else if (kind === 'fern') {
+      for (var i = 0; i < 7; i++) {
+        var u = i / 7, x = -.38 + u * .85, spread = width * (1 - u * .81);
+        for (var side = -1; side <= 1; side += 2) {
+          ctx.moveTo(x - .07, bend * u);
+          ctx.quadraticCurveTo(x - .05, side * spread, x + .14, side * spread + bend * u);
+          ctx.quadraticCurveTo(x + .08, side * spread * .40, x + .03, bend * u);
+          ctx.closePath();
+        }
+      }
+    } else if (!lobes) {
       ctx.bezierCurveTo(-.3, -width, .22, -width * .78 + bend, .52, bend);
       ctx.bezierCurveTo(.25, width * .63 + bend, -.27, width * .76, -.48, 0);
     } else {
@@ -89,6 +138,7 @@
     ctx.strokeStyle = color(-29); ctx.stroke();
     ctx.strokeStyle = color(20); ctx.lineWidth = .028;
     ctx.beginPath(); ctx.moveTo(-.57, .025); ctx.quadraticCurveTo(mid, bend * .08, .43, bend * .9); ctx.stroke();
+    if (kind) return;
     ctx.strokeStyle = color(11); ctx.lineWidth = .014;
     ctx.beginPath();
     for (var i = 0; i < 4; i++) {
@@ -99,13 +149,11 @@
     ctx.stroke();
   }
 
-  function sheet(region, terrain, season) {
-    var key = [region, terrain, season].join('-'), cached = sheets.get(key);
-    if (cached) { sheets.delete(key); sheets.set(key, cached); return cached; }
-    var r = regions[region], b = terrains[terrain], s = seasons[season];
-    var canvas = document.createElement('canvas'), n = F.cell;
-    canvas.width = n * F.columns; canvas.height = n * F.rows;
-    var ctx = canvas.getContext('2d'), frames = F.columns * F.rows;
+  function appearance(region, terrain, forms) {
+    forms = forms || (terrain === 'forest' && forestForms[region]) || terrainForms[terrain];
+    var key = [region, terrain, forms.join(',')].join('-'), cached = appearances.get(key);
+    if (cached) { appearances.delete(key); appearances.set(key, cached); return cached; }
+    var r = regions[region], b = terrains[terrain], color = F.color;
     var count = Math.round(F.leaves * b[5]), particles = [];
     for (var i = 0; i < count; i++) {
       var q = (i * .61803398875) % 1, v = (i * .38196601125 + .43) % 1;
@@ -113,56 +161,90 @@
       foliage.width = foliage.height = 64;
       var lc = foliage.getContext('2d');
       lc.translate(32, 32); lc.scale(48, 48);
-      var hue = r[4] + (s[1] - r[4]) * s[4] + b[1] + (v - .5) * 31;
-      if (season === 'autumn') hue = Math.max(6, hue);
-      leaf(lc, r[1] * b[4] * (.76 + q * .54), r[2], r[3], hue,
-        s[2] + b[2], s[3] + b[3] + (q - .5) * 23, (v - .5) * .28);
-      particles.push({ image: foliage, angle: (i + q * .75) / count * TAU, q: q, v: v });
+      var form = forms[Math.max(0, i % (forms.length + 1) - 1)], shape = leafForms[form];
+      var hue = shape[3] + (r[1] - shape[3]) * color.regionalHue + b[1] + (v - .5) * color.hueVariation;
+      var width = Math.min(.54, shape[0] * b[4] * (.87 + q * .26));
+      leaf(lc, width, shape[1], form === 'fanpalm' ? .22 : shape[2], hue,
+        color.saturation + b[2], color.light + b[3] + (q - .5) * color.lightVariation, (v - .5) * .23, shape[4]);
+      particles.push({ image: foliage, delay: (i + v) / count, shape: q, lane: v,
+        life: F.life[0] + (F.life[1] - F.life[0]) * v });
     }
-    for (var f = 0; f < frames; f++) {
-      var phase = f / frames * TAU;
+    cached = { particles: particles };
+    appearances.set(key, cached);
+    if (appearances.size > F.cache) appearances.delete(appearances.keys().next().value);
+    return cached;
+  }
+
+  function paint(ctx, particles, x, y, size, t) {
+    var cycle = t / F.seconds, alpha = ctx.globalAlpha;
+    var heading = -Math.atan2(F.rise, F.travel);
+    particles.forEach(function (p) {
+      var age = cycle + p.delay;
+      var progress = (age - Math.floor(age)) / p.life;
+      if (progress >= 1) return;
+      // 잎마다 출발 시각과 높이가 다르고, 양끝에서는 바람에 섞이듯 나타났다 사라진다.
+      var fade = Math.min(1, progress / F.fade, (1 - progress) / F.fade);
+      var forward = progress - .5, sway = (p.shape + progress) * TAU;
+      var flutter = (p.lane + progress * 2) * TAU;
+      var leafSize = Math.min(F.leafMax, size * (F.size[0] + (F.size[1] - F.size[0]) * p.shape));
       ctx.save();
-      ctx.translate((f % F.columns + .5) * n, (Math.floor(f / F.columns) + .5) * n);
-      particles.map(function (p) {
-        var a = phase + p.angle, wave = Math.sin(phase + p.q * TAU);
-        var radius = n * (.24 + p.v * .12 + wave * .055);
-        return { p: p, a: a, x: Math.cos(a) * radius, y: Math.sin(a) * radius * .65 - wave * n * .067 };
-      }).sort(function (a, b) { return a.y - b.y; }).forEach(function (entry) {
-        var p = entry.p, a = entry.a, size = n * (.09 + p.q * .075 + .035 * Math.sin(a));
-        ctx.save();
-        ctx.translate(entry.x, entry.y);
-        ctx.rotate(a + Math.PI / 2 + .7 * Math.sin(phase * 2 + p.v * TAU));
-        ctx.scale(1, .22 + .78 * Math.cos(phase * 2 + p.q * TAU) ** 2);
-        ctx.globalAlpha = .64 + .32 * p.q;
-        ctx.drawImage(p.image, -size / 2, -size / 2, size, size);
-        ctx.restore();
-      });
+      ctx.translate(x + size * forward * F.travel,
+        y + size * ((p.lane - .5) * F.spread - forward * F.rise + Math.sin(sway) * F.sway));
+      ctx.rotate(heading + Math.sin(flutter) * F.tilt);
+      // 잎몸이 바람에 살짝 접혔다 펴진다.
+      ctx.scale(1, 1 - F.fold * Math.sin(flutter + sway) ** 2);
+      ctx.globalAlpha = alpha * F.alpha * fade * fade * (3 - 2 * fade);
+      ctx.drawImage(p.image, -leafSize / 2, -leafSize / 2, leafSize, leafSize);
       ctx.restore();
+    });
+  }
+
+  function sheet(region, terrain) {
+    var style = appearance(region, terrain);
+    if (style.sheet) return style.sheet;
+    var canvas = document.createElement('canvas'), n = F.cell;
+    canvas.width = n * F.columns; canvas.height = n * F.rows;
+    var ctx = canvas.getContext('2d'), frames = F.columns * F.rows;
+    for (var f = 0; f < frames; f++) {
+      paint(ctx, style.particles, (f % F.columns + .5) * n, (Math.floor(f / F.columns) + .5) * n,
+        n / (F.travel + F.size[1]), f / frames * F.seconds);
     }
-    sheets.set(key, canvas);
-    if (sheets.size > F.cache) sheets.delete(sheets.keys().next().value);
+    style.sheet = canvas;
     return canvas;
   }
 
   function frame(ctx, canvas, x, y, size, t) {
     var count = F.columns * F.rows, n = F.cell;
-    var f = Math.floor(t / F.seconds * count) % count;
+    var index = Math.floor(t / F.seconds * count);
+    var f = ((index % count) + count) % count;
     ctx.drawImage(canvas, f % F.columns * n, Math.floor(f / F.columns) * n, n, n,
       x - size / 2, y - size / 2, size, size);
   }
 
   G.PlantSwirl = {
-    regions: regions, terrains: terrains, seasons: seasons, sheet: sheet, frame: frame,
-    location: location, seasonAt: seasonAt,
-    draw: function (ctx, d, p, radius, t, date, alpha) {
-      if (p[0] < -F.radiusMax || p[0] > 1600 + F.radiusMax ||
-          p[1] < -F.radiusMax || p[1] > 900 + F.radiusMax) return;
-      var place = location(d), season = seasonAt(d.lat, date && date.m);
+    regions: regions, terrains: terrains, sheet: sheet, frame: frame, location: location,
+    preview: function (ctx, keys, x, y, width, t) {
+      paint(ctx, appearance(keys[0], keys[1]).particles, x, y, width / (F.travel + F.size[1]), t);
+    },
+    draw: function (ctx, d, p, radius, t, alpha) {
       var size = Math.max(F.radiusMin, Math.min(F.radiusMax, radius)) * 2;
+      var halfW = Math.ceil(size * F.travel / 2 + F.leafMax);
+      var halfH = Math.ceil(size * ((F.spread + F.rise) / 2 + F.sway) + F.leafMax);
+      if (p[0] < -halfW || p[0] > 1600 + halfW || p[1] < -halfH || p[1] > 900 + halfH) return;
+      var place = location(d);
       var offset = (G.U.strHash(d.id) >>> 0) % 100 / 100 * F.seconds;
+      var particles = appearance(place.region, place.terrain, localForms(d, place)).particles;
+      var width = halfW * 2, height = halfH * 2, x = p[0] - halfW, y = p[1] - halfH;
+      if (!layer) layer = document.createElement('canvas');
+      if (layer.width < width) layer.width = width;
+      if (layer.height < height) layer.height = height;
+      var lc = layer.getContext('2d');
+      lc.clearRect(0, 0, width, height);
+      paint(lc, particles, halfW, halfH, size, t + offset);
+      if (G.TerrainArt) G.TerrainArt.maskFoliage(lc, x, y, width, height, F.canopy);
       ctx.save();
       ctx.globalAlpha *= alpha == null ? 1 : alpha;
-      frame(ctx, sheet(place.region, place.terrain, season), p[0], p[1], size, t + offset);
+      ctx.drawImage(layer, 0, 0, width, height, x, y, width, height);
       ctx.restore();
     }
   };

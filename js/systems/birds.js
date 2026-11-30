@@ -253,7 +253,8 @@
         if (pose && pose.phase === 'dive') {
           var splash = Math.max(0, (pose.progress - 0.45) / 0.55), r = c.splashSize * splash;
           ctx.globalAlpha *= 1 - splash; ctx.strokeStyle = '#e6fbff'; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.ellipse(0, h * 0.2, r, r * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-r, h * .2); ctx.quadraticCurveTo(-r * .31, h * .2 - r * .35, r * .56, h * .2);
+          ctx.moveTo(-r * .36, h * .2 + r * .25); ctx.quadraticCurveTo(r * .29, h * .2 + r * .32, r, h * .2 + r * .10); ctx.stroke();
         }
         ctx.restore();
       });

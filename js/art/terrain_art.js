@@ -2,7 +2,7 @@
 (function(G){
   'use strict';
   var A=G.TerrainArt={},data=G.TERRAIN_ART,images=[],chunks=new Map(),crossingArt=new Map(),last=null,plate=null,scratch=null;
-  var chunkStyle=null,detailTiles=new Map();
+  var chunkStyle=null,detailTiles=new Map(),foliageView=null;
   var unitCanvas=null,plantsCanvas=null,stats={trees:0,candidates:0,buildMs:0,drawMs:0};
   var foliage=/^(?:tree-|detail-(?:grass|shrub|snowshrub|fern|broadleaf|reeds|reed-tall|miscanthus|wheat|barley|cactus)-)/;
   var soilPatterns=new WeakMap();
@@ -250,7 +250,8 @@
       var form=mixedForm(species.form,t,lon,lat,shore,coastPalm,bank,oasis,roll,style);
       var age=hash(ix+29,iy),range=age<style.youngShare?style.young:age>style.oldStart?style.old:style.mature;
       var size=(range[0]+hash(ix+121,iy)*(range[1]-range[0]))*(style.treeScale[form]||1)*(b===1?f.tropicalScale:1);
-      out.push({lon:lon,lat:lat,id:'tree-'+form+'-'+(hash(ix+77,iy)>0.5?1:0),size:size,priority:hash(ix,iy+19)});
+      out.push({lon:lon,lat:lat,id:'tree-'+form+'-'+(hash(ix+77,iy)>0.5?1:0),
+        form:species.form===form?species.id:form,size:size,priority:hash(ix,iy+19)});
     }
     var DN=Math.ceil(2/dfx.decorCell),dc=2/DN;
     for(var j=0;j<DN;j++)for(var i=0;i<DN;i++){
@@ -301,7 +302,7 @@
         var variant=Math.floor(hash(ix+92,iy)*variants),id='detail-'+kind+'-'+variant;
         if(!data.sprites[id])id='detail-'+kind+'-0';
         else if(layouts)size*=layouts[variant];
-        out.push({lon:lon,lat:lat,id:id,size:1,worldSize:size,opacity:opacity,priority:hash(ix+13,iy+19)});
+        out.push({lon:lon,lat:lat,id:id,form:kind,size:1,worldSize:size,opacity:opacity,priority:hash(ix+13,iy+19)});
       }
     }
     // 한 구역의 수목을 한 번 정해 두면 줌이나 이웃 구역의 밀도가 달라져도 같은 나무가 남는다.
@@ -315,9 +316,12 @@
       tile.plants.push(p);
       tile.left=Math.min(tile.left,p.x);tile.top=Math.min(tile.top,p.y,p.foot-p.w*.24);
       tile.right=Math.max(tile.right,p.x+p.w*1.1);tile.bottom=Math.max(tile.bottom,p.y+p.h,p.foot+p.w*.24);
-      if(foliage.test(p.id))coverCells(p.x,p.y,p.w,p.h,function(key){
-        if(!tile.grid.has(key))tile.grid.set(key,[]);tile.grid.get(key).push(p);
-      });
+      if(foliage.test(p.id)){
+        p.form=t.form;
+        coverCells(p.x,p.y,p.w,p.h,function(key){
+          if(!tile.grid.has(key))tile.grid.set(key,[]);tile.grid.get(key).push(p);
+        });
+      }
     });
     tile.plants.sort(function(a,b){return a.foot-b.foot;});
     return tile;
@@ -359,7 +363,35 @@
       }));
     }
   }
+  // 잎 단서는 지도에 배치한 나무와 풀에서 가까운 종류를 고른다.
+  A.nearbyFoliage=function(lon,lat,radius){
+    if(!last||!G.Terrain.ready)return null;
+    var z=fx().forestTileZoom,reach=radius*z,weights=new Map();
+    var left=Math.floor((lon-radius)/2),right=Math.floor((lon+radius)/2);
+    var bottom=Math.max(-41,Math.floor((lat-radius)/2)),top=Math.min(40,Math.floor((lat+radius)/2));
+    for(var cy=bottom;cy<=top;cy++)for(var cx=left;cx<=right;cx++){
+      var wrapped=((cx+90)%180+180)%180-90,tile=chunks.get(wrapped+':'+cy);
+      if(!tile)return null;
+      var x=G.Geo.wrapLon(lon-tile.lon)*z;
+      var y=(tile.lat+G.Terrain.lift(tile.lon,tile.lat)-lat-G.Terrain.lift(lon,lat))*z;
+      tile.plants.forEach(function(p){
+        if(!p.form)return;
+        var distance=Math.hypot(p.x+p.w/2-x,p.foot-y);
+        if(distance<reach)weights.set(p.form,(weights.get(p.form)||0)+(1-distance/reach)*(p.tree?2:1));
+      });
+    }
+    return Array.from(weights.keys()).sort(function(a,b){return weights.get(b)-weights.get(a);});
+  };
+  // 화면에 그린 수목 판의 투명도를 잎 단서 판에만 겹쳐, 수관에 닿는 잎을 가린다.
+  A.maskFoliage=function(ctx,x,y,w,h,opacity){
+    if(!foliageView)return;
+    var v=foliageView,s=v.scale;
+    ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=v.fade*opacity;
+    ctx.drawImage(v.canvas,(x-v.x)/s,(y-v.y)/s,w/s,h/s,0,0,w,h);
+    ctx.restore();
+  };
   A.draw=function(ctx,cam,toScreen,actor){
+    foliageView=null;
     var f=fx();if(!data||!G.Terrain.ready||!f.enabled||cam.zoom<=f.farZoom){stats.trees=0;stats.candidates=0;stats.visibleChunks=0;stats.drawMs=0;stats.pendingChunks=0;return;}
     var now=performance.now(),margin=f.forestCacheMargin,fade=clamp((cam.zoom-f.farZoom)/(f.nearZoom-f.farZoom),0,1),sx=(1800+margin*2)/cam.zoom,sy=(1100+margin*2)/cam.zoom;
     fade=fade*fade*(3-2*fade);
@@ -437,7 +469,12 @@
       var fadeActor=sc.createRadialGradient(ap[0],ap[1],25,ap[0],ap[1],95);fadeActor.addColorStop(0,'rgba(0,0,0,.78)');fadeActor.addColorStop(1,'rgba(0,0,0,0)');
       sc.globalCompositeOperation='destination-out';sc.fillStyle=fadeActor;sc.fillRect(ap[0]-95,ap[1]-95,190,190);sc.globalCompositeOperation='source-over';
       ctx.drawImage(scratch,0,0);
-    }else ctx.drawImage(plate.canvas,dx-margin*ratio,dy-margin*ratio,plate.canvas.width*ratio,plate.canvas.height*ratio);
+      foliageView={canvas:scratch,x:0,y:0,scale:1,fade:fade};
+    }else{
+      var forestX=dx-margin*ratio,forestY=dy-margin*ratio;
+      ctx.drawImage(plate.canvas,forestX,forestY,plate.canvas.width*ratio,plate.canvas.height*ratio);
+      foliageView={canvas:plate.canvas,x:forestX,y:forestY,scale:ratio,fade:fade};
+    }
     ctx.restore();stats.trees=plate.trees;stats.drawMs=performance.now()-now;
     // 건널 수 있는 도시의 다리·나루도 통행 판정에 등록된 위치를 쓴다.
     ctx.save();ctx.globalAlpha*=fade;ctx.lineCap='round';G.Hydro.routes().forEach(function(r){r.crossings.forEach(function(c){
@@ -457,5 +494,5 @@
     }
   };
   A.stats=function(){return Object.assign({},stats,{chunks:chunks.size});};
-  A.invalidate=function(){chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;};
+  A.invalidate=function(){chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;foliageView=null;};
 })(window.G=window.G||{});

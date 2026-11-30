@@ -31,6 +31,7 @@
   };
   /** 실제 소유 선박의 이동으로만 발생. 카메라·배율·대열 보간은 새 물길을 만들지 않는다. */
   FXS.follow = function (F, o, g) {
+    F.voyage = true;
     var prev = F.observed; F.profile = FXS.profile(g.type);
     if (prev && prev.time === o.time) return;
     F.observed = { x: o.baseX, y: o.baseY, time: o.time, len: g.len, h: o.h };
@@ -43,7 +44,8 @@
     F.cfg.spacing=Math.max(w.spacing,rate*w.life/(w.maxPoints*.8));
     F.emissionScale=Math.min(1,w.shipParticles/(w.life*60*rate/g.len));
     var speed = Math.max(0, o.speed), vx = dx / d * speed, vy = dy / d * speed;
-    FXS.step(F, { x0: o.x - dx, y0: o.y - dy, x: o.x, y: o.y, h: o.h, vx: vx, vy: vy,
+    FXS.step(F, { x0: o.x - dx, y0: o.y - dy, x: o.x, y: o.y, h: o.h, hullH: o.hullH,
+      course: Math.atan2(dy, dx), vx: vx, vy: vy,
       lat: -Math.sin(o.h) * vx + Math.cos(o.h) * vy, turn: Math.atan2(Math.sin(o.h-prev.h),Math.cos(o.h-prev.h)) / Math.max(.016,o.time-prev.time) }, g);
   };
 
@@ -61,18 +63,25 @@
     if (dist <= 0) return;
     var sp = Math.sqrt(o.vx * o.vx + o.vy * o.vy), sr = Math.min(1.5, sp / g.ref);
     var hx = Math.cos(o.h), hy = Math.sin(o.h), px = -hy, py = hx;
-    var L = g.len, Wd = g.wid;
+    var track = o.course == null ? o.h : o.course, cx = Math.cos(track), cy = Math.sin(track);
+    var hull = o.hullH == null ? o.h : o.hullH, bxDir = Math.cos(hull), byDir = Math.sin(hull);
+    var L = g.len, Wd = g.wid, hullLength = L * (g.squash == null ? 1 : g.squash);
     var slip = Math.min(1.2, Math.abs(o.lat) / g.ref * 2.2);          // 옆 미끄러짐 세기
     var turnK = Math.min(1.2, Math.abs(o.turn) * sr * 0.35);           // 선회 세기 (선회율 × 속력)
-    // ---------- 항적 점: 선미 자리를 일정한 거리마다
-    var sx0 = o.x0 - hx * L * 0.46, sy0 = o.y0 - hy * L * 0.46;
+    // ---------- 항적 점: 실제로 지나온 물길을 따라 선박 뒤에 남긴다.
+    var aft = L * 0.46;
+    if (o.hullH != null) {
+      // 진행 방향의 반대편에서 그려진 선체의 타원형 수선과 만나는 점.
+      aft = 0.46 / Math.hypot((cx * bxDir + cy * byDir) / hullLength, (cy * bxDir - cx * byDir) / Wd);
+    }
+    var sx0 = o.x0 - cx * aft, sy0 = o.y0 - cy * aft;
     F.rest += dist;
     var n = 0;
     while (F.rest >= Wk.spacing && n < 40) {
       F.rest -= Wk.spacing; n++;
       var f = 1 - F.rest / dist; if (f < 0) f = 0; if (f > 1) f = 1;
       var tx = sx0 + dx * f, ty = sy0 + dy * f;
-      F.trail.push({ x: tx, y: ty, px: px, py: py, s: sr, lat: o.lat / g.ref, t0: F.et, seed: rnd(), side: o.lat >= 0 ? 1 : -1, slip: slip, turn: turnK });
+      F.trail.push({ x: tx, y: ty, px: -cy, py: cx, s: sr, lat: o.lat / g.ref, t0: F.et, seed: rnd(), side: o.lat >= 0 ? 1 : -1, slip: slip, turn: turnK });
       if (F.trail.length > Wk.maxPoints) F.trail.shift();
     }
     // ---------- 입자: 이동 거리(선체 길이 단위)에 비례해 만든다
@@ -81,16 +90,19 @@
     F.acc.bow += dl * 9 * sr * sr * S.bow * profile.bow;
     while (F.acc.bow >= 1) {
       F.acc.bow -= 1;
-      var sd = rnd() < 0.5 ? -1 : 1, bx = o.x + hx * L * (0.46 + rnd() * 0.06) + px * sd * Wd * 0.18, by = o.y + hy * L * (0.46 + rnd() * 0.06) + py * sd * Wd * 0.18;
+      var sd = rnd() < 0.5 ? -1 : 1, bow = hullLength * (0.46 + rnd() * 0.06);
+      var bx = o.x + bxDir * bow - byDir * sd * Wd * 0.18, by = o.y + byDir * bow + bxDir * sd * Wd * 0.18;
       var out = (0.22 + 0.25 * rnd()) * sp, fw = (0.35 + 0.2 * rnd()) * sp;
-      spawn(F, bx, by, hx * fw + px * sd * out, hy * fw + py * sd * out, 0.12 + 0.12 * rnd(), Wd * 0.12 * S.size, Wd * (0.34 + 0.30 * sr) * S.size, 0.6 + 0.3 * Math.min(1, sr), 0);
+      if (o.course != null) fw = -fw;
+      spawn(F, bx, by, cx * fw - cy * sd * out, cy * fw + cx * sd * out, 0.12 + 0.12 * rnd(), Wd * 0.12 * S.size, Wd * (0.34 + 0.30 * sr) * S.size, 0.6 + 0.3 * Math.min(1, sr), 0);
     }
     // 선측 물살: 선체 옆에서 생겨 제자리에 남는다 → 배가 지나가면 뒤로 흐르는 것처럼
     F.acc.side += dl * 16 * sr * S.side;
     while (F.acc.side >= 1) {
       F.acc.side -= 1;
       var sd2 = rnd() < 0.5 ? -1 : 1, along = -0.30 + rnd() * 0.72;
-      var ex = o.x + hx * L * along + px * sd2 * Wd * (0.50 + 0.06 * rnd()), ey = o.y + hy * L * along + py * sd2 * Wd * (0.50 + 0.06 * rnd());
+      var sideOffset = sd2 * Wd * (0.50 + 0.06 * rnd());
+      var ex = o.x + bxDir * hullLength * along - byDir * sideOffset, ey = o.y + byDir * hullLength * along + bxDir * sideOffset;
       var ob = 0.05 * sp;
       spawn(F, ex, ey, px * sd2 * ob, py * sd2 * ob, 0.22 + 0.18 * rnd(), Wd * 0.07 * S.size, Wd * 0.16 * S.size, 0.45 + 0.25 * Math.min(1, sr), 1);
     }
@@ -112,7 +124,7 @@
       var push = (0.25 + 0.35 * rnd()) * (Math.abs(o.lat) + 0.15 * sp);
       spawn(F, qx, qy, px * sideT * push + hx * 0.12 * sp, py * sideT * push + hy * 0.12 * sp, 0.14 + 0.12 * rnd(), Wd * 0.14 * S.size, Wd * (0.35 + 0.35 * tk) * S.size, 0.5 + 0.3 * Math.min(1, tk), 3);
     }
-    F.last = { x: o.x, y: o.y, h: o.h, sr: sr, slip: slip, turnK: turnK, side: sideT };
+    F.last = { x: o.x, y: o.y, h: o.h, course: track, sr: sr, slip: slip, turnK: turnK, side: sideT };
   };
 
   /** 선수가 파도에 박힐 때 한꺼번에 튀는 물보라 (G.Waves가 앞뒤 흔들림으로 판정).
@@ -145,8 +157,68 @@
     F.flow += seconds;
   };
 
+  // 물마루 한 조각. 양 끝이 가라앉고 한쪽만 말리도록 길이 방향으로 비대칭을 준다.
+  function foamPatch(path, x, y, fx, fy, length, width, bend) {
+    var ax = fx * length, ay = fy * length, nx = -fy * width, ny = fx * width;
+    path.moveTo(x + ax * .53, y + ay * .53);
+    path.bezierCurveTo(x + ax * .22 + nx * .62, y + ay * .22 + ny * .62,
+      x - ax * .17 - nx * bend, y - ay * .17 - ny * bend, x - ax * .60 - nx * .28, y - ay * .60 - ny * .28);
+    path.quadraticCurveTo(x - ax * .28 - nx, y - ay * .28 - ny, x - ax * .03 - nx * .33, y - ay * .03 - ny * .33);
+    path.quadraticCurveTo(x + ax * .24 - nx * .57, y + ay * .24 - ny * .57, x + ax * .53, y + ay * .53);
+    path.closePath();
+  }
+
+  function drawSeaWake(F, ctx, project, zoom, length, look) {
+    var trail = F.trail, profile = F.profile, now = F.et, beam = length * profile.width, layers = [];
+    if (!trail.length && !F.parts.length) return;
+    // 항적은 지나온 물에 남는다. 짧은 물마루들이 서로 비켜 나며 퍼지고, 사이로 바다색이 비친다.
+    for (var i = 0; i < 16; i++) layers.push(new Path2D());
+    for (var j = 1; j < trail.length; j++) {
+      var q = trail[j], age = now - q.t0, seed = q.seed, strength = Math.min(1, q.s * 1.45);
+      var tier = Math.min(4, Math.round(4 * strength * FXS.fade(age, W())));
+      if (!tier) continue;
+      var p = project(q.x, q.y), x = p[0], y = p[1];
+      if (x < -length || x > 1600 + length || y < -length || y > 900 + length) continue;
+      var nx = q.px, ny = -q.py, fx = q.py, fy = q.px;
+      var width = beam * (look.width + age * look.spread) * (.45 + .55 * strength) * profile.foam;
+      var extent = Math.max(length * look.patchLength, (F.cfg && F.cfg.spacing || W().spacing) * zoom * 1.55);
+      var eddy = (seed * 3.731) % 1;
+      var wave = (eddy - .5) * width * (.57 + age * .38) + q.side * q.slip * width * .27;
+      var fold = Math.sin(q.t0 * 2.7 + seed * 30) * .58, offset = (seed - .5) * extent;
+      if (seed < .54) {
+        foamPatch(layers[tier - 1], x + nx * wave, y + ny * wave, fx, fy, extent * (1.8 + eddy), width * .96, fold);
+        foamPatch(layers[tier + 3], x - nx * wave * .66, y - ny * wave * .66, fx, fy, extent * (1.06 + eddy), width * .57, -fold);
+      }
+      var curl = (.14 + eddy * .83) * width * (seed > .47 ? -1 : 1);
+      var lean = (eddy - .5) * .36 + fold * .19;
+      foamPatch(layers[tier + 7], x + nx * curl + fx * offset, y + ny * curl + fy * offset,
+        fx - nx * lean, fy - ny * lean, extent * (.31 + seed * .83), width * (.08 + .16 * eddy), fold);
+      if (seed > .23) foamPatch(layers[tier + 11], x + nx * wave * 1.08 - fx * offset, y + ny * wave * 1.08 - fy * offset,
+        fx + nx * lean * .5, fy + ny * lean * .5, extent * (.22 + eddy * .85), width * (.09 + seed * .065), -fold);
+    }
+
+    // 포말과 선수에서 흩어진 물은 둥근 점 대신 가늘고 끊긴 결로 물길에 섞인다.
+    F.parts.forEach(function (part) {
+      var fade = Math.min(1, (part.life - part.age) / (part.life * .68)) * part.a0 * .66;
+      var tier = Math.min(4, Math.round(fade * 4));
+      if (!tier) return;
+      var p = project(part.x, part.y), size = Math.max(.8, Math.min(length * .065, part.s1 * zoom));
+      var fx = Math.cos(part.angle), fy = Math.sin(part.angle);
+      foamPatch(layers[tier + (part.k === 2 ? 3 : 7)], p[0], p[1], fx, fy, size * (.9 + part.seed * 1.45), size * .48, part.seed);
+    });
+
+    ctx.save();
+    for (var k = 0; k < layers.length; k++) {
+      var color = k >> 2, opacity = (color > 1 ? look.crestAlpha : look.washAlpha) * ((k % 4 + 1) / 4);
+      ctx.fillStyle = 'rgba(' + look.colors[color] + ',' + opacity + ')';
+      ctx.fill(layers[k]);
+    }
+    ctx.restore();
+  }
+
   /** 그리기: ctx(화면 px, 1600x900 기준), toScreen(lon,lat)->[x,y], zoom(px/세상 단위), shipPx(배 그림 길이 px) */
   FXS.draw = function (F, ctx, toScreen, zoom, shipPx) {
+    if (F.voyage && W().sea) return drawSeaWake(F, ctx, toScreen, zoom, shipPx || 38, W().sea);
     var Wk = WF(F), T = F.trail, life = Wk.life, n = T.length, profile = F.profile || FXS.profile(F.type);
     var sPx = shipPx || 38, lk = Math.sqrt(sPx / 38);              // 배 그림이 클수록 선도 조금 굵게 (길이의 제곱근)
     var Lw = sPx / zoom, halfW = Lw * 0.17, kz = Wk.kz != null ? Wk.kz : Lw / 0.345;   // 세상 좌표의 선체 길이·반폭 (배 그림이 실제보다 크면 그만큼 파문도 넓게)
@@ -278,6 +350,10 @@
   FXS.drawHull = function (F, ctx, x, y, ang, lenPx, sr, slip, side, t) {
     if (sr < 0.04) return;
     var profile = F.profile || FXS.profile(F.type), L = lenPx, Wd = lenPx * profile.width, k = Math.min(1, sr), lk = Math.sqrt(lenPx / 38);
+    if (F.voyage && W().sea) {
+      drawSeaHull(ctx, x, y, ang, L, Wd, k, slip, side, t, F.flow, profile);
+      return;
+    }
     ctx.save(); ctx.translate(x, y); ctx.rotate(-ang);
     ctx.lineCap = 'round';
     // 선수에서 얕은 각도로 갈라져 선체를 감싸는 파문. 확대해도 굵은 화살표가 되지 않게 한다.
@@ -313,4 +389,30 @@
     }
     ctx.restore();
   };
+
+  function drawSeaHull(ctx, x, y, heading, length, beam, speed, slip, slippingSide, t, phase, profile) {
+    var look = W().sea, roots = new Path2D(), foam = new Path2D(), crests = new Path2D();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-heading);
+    for (var side = -1; side <= 1; side += 2) {
+      var spread = beam * (.58 + speed * .28 + (slippingSide === side ? slip * .24 : 0));
+      // 선수가 밀어낸 물은 양현을 감싸고 선미에서 어긋난 여러 결로 갈라진다.
+      roots.moveTo(length * .49, 0);
+      roots.bezierCurveTo(length * .38, side * spread * .56, -length * .25, side * spread * .62, -length * .65, side * spread * 1.26);
+      roots.quadraticCurveTo(-length * .18, side * spread * .28, length * .49, 0);
+      roots.closePath();
+      for (var i = 0; i < 7 + profile.oars; i++) {
+        var u = (i / (7 + profile.oars) + phase * (.43 + .28 * speed) + (side > 0 ? .27 : 0)) % 1;
+        var ripple = Math.sin(i * 2.13 + t * 5.7) * .12;
+        var atX = length * (.45 - 1.02 * u), atY = side * spread * (.17 + .72 * Math.sqrt(u) + ripple);
+        var len = length * (.10 + .23 * u) * (.77 + .23 * Math.sin(i * 1.6 + phase));
+        foamPatch(foam, atX, atY, 1, -side * (.16 + u * .20), len, beam * (.15 - u * .065), ripple);
+        if (i % 2 === (side > 0 ? 1 : 0)) foamPatch(crests, atX + len * .12, atY + side * beam * .035,
+          1, -side * .26, len * .52, beam * .08, ripple);
+      }
+    }
+    ctx.fillStyle = 'rgba(' + look.colors[0] + ',' + look.washAlpha * speed + ')'; ctx.fill(roots);
+    ctx.fillStyle = 'rgba(' + look.colors[2] + ',' + look.crestAlpha * speed * .66 + ')'; ctx.fill(foam);
+    ctx.fillStyle = 'rgba(' + look.colors[3] + ',' + look.crestAlpha * speed + ')'; ctx.fill(crests);
+    ctx.restore();
+  }
 })(window.G = window.G || {});

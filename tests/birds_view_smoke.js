@@ -5,7 +5,7 @@ const { pathToFileURL } = require('url');
 let chromium;
 try { ({ chromium } = require('playwright')); }
 catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
-const root = path.resolve(__dirname, '..'), out = path.join(root, 'artifacts/nature-view-20261101');
+const root = path.resolve(__dirname, '..'), out = process.env.OUT||path.join(root, 'artifacts/nature-view-20261101');
 fs.mkdirSync(out, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -15,12 +15,12 @@ fs.mkdirSync(out, { recursive: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' }));
+    
     await page.addInitScript(() => {
       const raf = requestAnimationFrame.bind(window); window.__frames = true;
       window.requestAnimationFrame = cb => raf(t => { if (window.__frames) cb(t); });
     });
-    await page.goto(pathToFileURL(path.join(root, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.goto((process.env.WEB_BASE?new URL('index.html',process.env.WEB_BASE).href:pathToFileURL(path.join(root, 'index.html')).href), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Birds && G.Game.sceneName === 'title' && !G.Scenes.title.bootPending && !G.Loader.shown(), null, { timeout: 120000 });
     const report = await page.evaluate(async () => {
       const checks = [], ok = (v, m) => { if (!v) throw Error(m); checks.push(m); };

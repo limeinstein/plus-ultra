@@ -111,8 +111,27 @@
         sea: ['#143b3e', '#285658'], land: [235, 208, 154] },
       art: { navy: [2172, 724, 44, 174, 2084, 366], paper: [2172, 724, 0, 180, 2172, 356], panel: [1086, 1448, 0, 15, 1086, 1419] }
     },
-    plantSwirl: { cell: 128, columns: 8, rows: 4, seconds: 3.2, cache: 10,
-      leaves: 21, radiusMin: 34, radiusMax: 160, coast: 2.2, contractAlpha: 0.8 },
+    // 식물 단서의 잎이 바람을 타고 가는 폭·높이와 수관에 가려지는 정도.
+    plantSwirl: { cell: 128, columns: 8, rows: 4, seconds: 12, cache: 16,
+      leaves: 11, life: [.73, .94], fade: .16, travel: 2.04, spread: .50, rise: .19, sway: .052,
+      tilt: .42, fold: .40, size: [.11, .18], leafMax: 21, alpha: .86, canopy: .74,
+      color: { saturation: 49, light: 55, regionalHue: .33, hueVariation: 25, lightVariation: 21 },
+      floraRadius: .46, floraKinds: 4,
+      radiusMin: 34, radiusMax: 160, coast: 2.2, contractAlpha: .8 },
+    // 발견 지점으로 이어지는 앞선 물고기와, 물길 끝에서 모였다 흩어지는 떼.
+    fishSchool: { near: .75, far: 2.35, count: [5, 42], seconds: 10.8, depthAlpha: .62,
+      reach: [.94, 54, 151], edgeFade: .12,
+      guide: { range: 4.7, ahead: 2.05, behind: .31, spacing: .64, speed: .26,
+        fade: .43, curve: .28, drift: .17, turnLook: .10, size: .79, opacity: .76, reanchor: .18,
+        stagger: .71, pairChance: .43, pairGap: .16, pairSpread: .08,
+        glide: .067, glideRate: .90, sway: .048, fins: .79 },
+      gather: { branches: [[-153, 25], [-36, 151], [55, -128], [146, -29]],
+        stagger: .20, center: .30, ease: .17, arrival: .49, release: .42, coastWidth: .64 },
+      size: [.24, 11, 25], alpha: [.47, .81], tailRate: [1.15, 2.2], tailSwing: .16, finSwing: .13,
+      shore: .7, contractAlpha: .82,
+      coast: { deep: 11, center: 4.4, step: .23, rings: 3, bearings: 8, look: .67, bias: .85 },
+      colors: [['#0d344d','#315c73','#7297a5'], ['#14485c','#427785','#a2c1c3'],
+        ['#215364','#568c97','#bed7d2']] },
     animalTracking: { enabled: true, spritePixels: 96, senseRadius: 4.8, silhouetteRadius: 2.2,
       trailLength: 3.4, steps: 22, curve: 0.22, maxNearby: 8, shoreSearch: 1.5,
       pulseSeconds: 3.6, alphaMin: 0.16, alphaMax: 0.58, trackAlpha: 0.62,
@@ -290,6 +309,8 @@
       alpha: 0.72,        // V자 파문과 가운데 포말의 전체 진하기
       bubbles: 0.7,       // 가운데 물길에서 흩어지는 작은 거품 양
       maxPoints: 180, shipParticles: 100, motionSeconds: 0.32,
+      sea:{ width:.78, spread:.45, patchLength:.15, washAlpha:.57, crestAlpha:.58,
+        colors:['23,92,119','85,170,188','204,237,239','246,253,255'] },
       profiles: { // 선체 크기·형태별 물결. 선박 성능에는 영향을 주지 않는다.
         light: { width: 0.27, spread: 0.8, foam: 0.72, bow: 0.8, oars: 0 },
         slender: { width: 0.25, spread: 0.72, foam: 0.8, bow: 1.1, oars: 0 },
@@ -728,18 +749,16 @@
       size: 0.84          // 물방울은 키우되 수명·궤적으로 덩어리화를 피한다
     }
   };
-  // 항해 효과 스프라이트 (js/scenes/voyagefx.js · images/effects/ship_spray.png·departure_gull.png)
+  // 뱃머리 물보라와 모항 배웅 갈매기 (js/scenes/voyagefx.js)
   G.FX.voyage = {
     spray: true,         // 배가 속력을 낼 때 선수 양옆 물보라
     accelFrom: 0.35,     // 이 가속(°/일²)부터 보이기 시작해 (출발할 때 약 2.5, 순풍으로 돌 때 0.5~1)
     accelFull: 1.8,      // 이 가속에서 가장 세다
-    sprayScale: 0.90,    // 물보라 한 장의 너비 = 배 그림 길이 × 이 값
-    sprayFrameMs: 80,    // 한 프레임 (그림 설명: 70~90ms)
-    sprayFollow: 0.6,    // 따르는 배는 이만큼
-    sprayAlpha: 0.78,
-    burstFrom: 0.55,     // 세기가 이 값을 넘어서는 순간 한 번 크게 튄다
-    burstCool: 2.5,      // 크게 튄 뒤 쉬는 시간(초)
-    burstScale: 1.18,
+    burstFrom: 0.47,
+    burstCool: 0.82,
+    plume:{ life:.68, mist:18, droplets:48, gravity:7.4, height:1.70, drift:1.48, opacity:.94 },
+    cut:{ from:.12, gap:[.19,.083], strength:[.32,.68], mist:4, droplets:10,
+      crestRate:4.1, crestLift:.15, crestOpacity:.83 },
     sendoffMonths: 3,    // 모항 출항 배웅: 지난번 모항 출항에서 이만큼(달)이 지나야 (처음 출항 포함)
     gulls: 9,            // 배웅하는 갈매기 수
     gullFrameMs: 95,     // 날갯짓 한 프레임 (그림 설명: 85~110ms)

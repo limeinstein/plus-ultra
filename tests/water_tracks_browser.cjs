@@ -1,7 +1,7 @@
 /* 실제 항해의 모든 역할·선종, 정지/배속/카메라, 물길과 발자국의 실제 초 수명. */
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),{pathToFileURL}=require('url'),{chromium}=require('playwright');
-const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'artifacts/water-tracks-20261101');fs.mkdirSync(OUT,{recursive:true});
+const ROOT=path.resolve(__dirname,'..'),OUT=process.env.OUT||path.join(ROOT,'artifacts/water-tracks-20261101');fs.mkdirSync(OUT,{recursive:true});
 (async()=>{
  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']});
  const errors=[],report={};
@@ -9,7 +9,7 @@ const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'artifacts/water-trac
   const page=await browser.newPage({viewport:{width:1600,height:900}});page.setDefaultTimeout(120000);
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.addInitScript(()=>requestAnimationFrame=()=>0);
-  await page.goto(pathToFileURL(path.join(ROOT,'index.html')).href,{waitUntil:'domcontentloaded'});
+  await page.goto((process.env.WEB_BASE?new URL('index.html',process.env.WEB_BASE).href:pathToFileURL(path.join(ROOT,'index.html')).href),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.G&&G.Game&&G.State,null,{polling:100});await page.evaluate(()=>G.Game.ensureGeo());
   await page.evaluate(()=>{
    const sk={};G.SKILLS.forEach(x=>sk[x.id]=1);
@@ -32,7 +32,7 @@ const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'artifacts/water-trac
   report.cleanup=await page.evaluate(()=>{const B=G.Scenes.sea,st=B.runtime();st.npcs=[];B.update(0);B.update(2.5);const left=Object.keys(st.shipWater);B.exit('land');G.Escort.seaShips=__escort;return{left,released:Object.keys(st.shipWater).length===0&&!G.Ship3D.stats().ready};});assert(report.cleanup.left.every(k=>k.startsWith('fleet:')));assert(report.cleanup.released);
   // 36종 전체의 실제 3D와 독립 물길을 한 장으로 확인한다.
   const atlas=await page.evaluate(()=>{
-   const cv=document.createElement('canvas');cv.width=1560;cv.height=1800;const ctx=cv.getContext('2d'),rows=[];
+   const cv=document.createElement('canvas');cv.width=1560;cv.height=Math.ceil(G.SHIP_TYPES.length/6)*300;const ctx=cv.getContext('2d'),rows=[];
    G.SHIP_TYPES.forEach((sh,i)=>{
     const col=i%6,row=Math.floor(i/6),x=col*260,y=row*300;ctx.save();ctx.beginPath();ctx.rect(x,y,260,300);ctx.clip();ctx.fillStyle='#163d50';ctx.fillRect(x,y,260,300);
     const F=G.SeaFX.create({spacing:3,kz:1}),g={len:150,wid:150*G.SeaFX.profile(sh.id).width,ref:105,type:sh.id};
@@ -43,7 +43,7 @@ const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'artifacts/water-trac
     ctx.fillStyle='#f5e6bd';ctx.font='16px sans-serif';ctx.fillText(sh.name,x+14,y+24);ctx.fillStyle='#93cbd3';ctx.font='12px sans-serif';ctx.fillText(sh.id+' · '+(sh.oar?'노 파문':sh.cap>=550?'넓은 포말':'선측 물살'),x+14,y+45);ctx.restore();
     rows.push({id:sh.id,ok,points:F.trail.length,particles:F.parts.length});
    });G.Ship3D.dispose();return{url:cv.toDataURL(),rows};
-  });report.types=atlas.rows;assert.equal(report.types.length,36);assert(report.types.every(r=>r.ok&&r.points>0));fs.writeFileSync(path.join(OUT,'all-36-ships.png'),Buffer.from(atlas.url.split(',')[1],'base64'));
+  });report.types=atlas.rows;assert.equal(report.types.length,45);assert(report.types.every(r=>r.ok&&r.points>0));fs.writeFileSync(path.join(OUT,'all-45-ships.png'),Buffer.from(atlas.url.split(',')[1],'base64'));
   report.tracks=await page.evaluate(()=>{
    const rows=[];for(const role of ['foot','porter','horse','camel','camel2','donkey','llama','yak','wagon','oxwagon','elephant','reindeer']){
     const state={root:{x:0,y:0},trail:[[0,0],[-50,0]]},u={pts:[[0,0]],follow:{zoom:1},t:0,cache:{formation:state}};

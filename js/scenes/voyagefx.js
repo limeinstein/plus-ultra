@@ -1,32 +1,14 @@
-/* 항해 효과 스프라이트 (images/effects/)
-   · 배가 속력을 낼 때 — 선수 양옆으로 물보라(ship_spray.png, 4열×2행, 셀 256×256, 오른쪽으로 가는 배 기준)
-     가속이 셀수록 크고 진하게, 가속이 갑자기 붙는 순간엔 한 번 크게 튄다
+/* 항해 중 물보라와 모항 배웅 갈매기
+   · 배가 나아갈 때 — 뱃머리가 가른 물이 양옆으로 솟았다 선미 쪽으로 흩어진다
+     속력이 붙거나 뱃머리가 파도에 닿는 순간엔 한 번 크게 튄다
    · 모항에서 출항할 때 — 갈매기 떼가 항구에서 날아올라 함대를 배웅한다(departure_gull.png, 8프레임 날갯짓)
      지난번 모항 출항에서 3개월(G.FX.voyage.sendoffMonths)이 지났을 때만 (매번은 아니다), 처음 출항도 포함
-   조정값: G.FX.voyage (js/data/seafx.js). 그림 파일이 없으면 아무것도 그리지 않는다 (게임은 그대로). */
+   조정값: G.FX.voyage (js/data/seafx.js). */
 (function (G) {
   'use strict';
   var U = G.U;
   var VF = G.VoyageFX = {};
-  var DEF = {
-    spray: true,         // 가속 물보라를 쓰나
-    accelFrom: 0.35,     // 이 가속(°/일²)부터 물보라가 보이기 시작해
-    accelFull: 1.8,      // 이 가속에서 가장 세다
-    sprayScale: 0.95,    // 물보라 한 장의 너비 = 배 그림 길이 × 이 값 (세기에 따라 0.65~1.1배)
-    sprayFrameMs: 80,    // 한 프레임 (그림 설명: 70~90ms)
-    sprayFollow: 0.6,    // 따르는 배는 이만큼만
-    sprayAlpha: 0.9,
-    burstFrom: 0.55,     // 세기가 이 값을 넘어서는 순간 한 번 크게 튄다
-    burstCool: 2.5,      // 크게 튄 뒤 쉬는 시간(초)
-    burstScale: 1.35,    // 크게 튈 때 크기
-    sendoffMonths: 3,    // 모항 출항 배웅: 지난번 모항 출항에서 이만큼(달) 지나야
-    gulls: 9,            // 갈매기 수
-    gullFrameMs: 95,     // 날갯짓 한 프레임 (그림 설명: 85~110ms)
-    gullSize: 0.62,      // 갈매기 한 마리 = 배 그림 길이 × 이 값 (가까이 올수록 1.4배까지)
-    sendoffSec: 7.5,     // 배웅이 이어지는 시간(초)
-    title: true          // 「모항 ○○을 떠나다」 글귀
-  };
-  function C() { var v = (G.FX && G.FX.voyage) || {}, o = {}; for (var k in DEF) o[k] = v[k] != null ? v[k] : DEF[k]; return o; }
+  function C() { return G.FX.voyage; }
   function S() { return G.Game.state; }
 
   // ---------------------------------------------------------------- 그림 시트
@@ -45,13 +27,13 @@
     var x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height);
     img._sil = c; return c;
   }
-  VF.preload = function () { sheet('ship_spray'); sheet('departure_gull'); };
+  VF.preload = function () { sheet('departure_gull'); };
   function frame(ctx, img, f, dx, dy, dw, dh) {
     ctx.drawImage(img, (f % 4) * CELL, Math.floor(f / 4) * CELL, CELL, CELL, dx, dy, dw, dh);
   }
 
   // ---------------------------------------------------------------- 상태
-  function V(st) { return st.vfx || (st.vfx = { I: 0, prevI: 0, cd: 0, t: 0, bursts: [], sendoff: null }); }
+  function V(st) { return st.vfx || (st.vfx = { I: 0, cd: 0, cutFlow: 0, cutWait: 0, cutSide: 1, t: 0, bursts: [], sendoff: null }); }
   VF.state = V;
 
   /** 모항에서 출항할 때 (sea.js enter). 배웅을 시작했으면 true */
@@ -75,50 +57,136 @@
     return true;
   };
 
-  /** 매 프레임 (sea.js update) — 가속 세기와 한 번 크게 튀는 물보라, 배웅 시간 */
+  /** 파도가 뱃머리에 닿았을 때 가장 큰 충격을 같은 프레임의 물보라에 넘긴다. */
+  VF.slam = function (st, strength) {
+    var v = V(st);
+    v.impact = Math.max(v.impact || 0, strength);
+  };
+
   VF.step = function (st, dt, info) {
-    var v = V(st), cf = C(); info = info || {};
-    v.t += dt; if (v.cd > 0) v.cd -= dt;
-    var a = st.accel || 0, sp = info.speed || 0;
-    var moving = !st.paused && !info.frozen && sp > 0.03;
-    var tgt = moving && cf.spray ? U.clamp((a - cf.accelFrom) / Math.max(0.01, cf.accelFull - cf.accelFrom), 0, 1) * Math.min(1, 0.35 + sp * 2.2) : 0;
-    v.prevI = v.I;
-    v.I += (tgt - v.I) * Math.min(1, dt * (tgt > v.I ? 6 : 2.2));
-    if (v.I > cf.burstFrom && v.prevI <= cf.burstFrom && v.cd <= 0) { v.bursts.push({ t: 0, k: 0.8 + v.I * 0.4 }); v.cd = cf.burstCool; }
-    var life = 8 * cf.sprayFrameMs / 1000;
-    v.bursts.forEach(function (b) { b.t += dt; });
-    v.bursts = v.bursts.filter(function (b) { return b.t < life; });
+    var v = V(st), cf = C(), speed = info.speed || 0;
+    v.t += dt; v.cd -= dt; v.cutWait -= dt;
+    for (var i = v.bursts.length - 1; i >= 0; i--) {
+      var burst = v.bursts[i];
+      burst.age += dt;
+      if (burst.age > cf.plume.life) v.bursts.splice(i, 1);
+    }
+    var moving = cf.spray && dt > 0 && !st.paused && !info.frozen && speed > .03;
+    var target = moving ? U.clamp(((st.accel || 0) - cf.accelFrom) / (cf.accelFull - cf.accelFrom), 0, 1) * Math.min(1, .35 + speed * 2.2) : 0;
+    var prev = v.I;
+    v.I += (target - v.I) * Math.min(1, dt * (target > v.I ? 6 : 2.2));
+    var impact = Math.max(v.impact || 0, v.I > cf.burstFrom && prev <= cf.burstFrom ? .74 + v.I * .31 : 0);
+    v.impact = 0;
+    if (moving && impact && v.cd <= 0) {
+      v.cd = cf.burstCool;
+      v.bursts.push(newBurst(v.t, Math.min(1.45, impact), cf.plume));
+    }
+    var cut = cf.cut;
+    var flow = moving ? U.clamp((speed - cut.from) / (G.FX.ship.refSpeed - cut.from), 0, 1) : 0;
+    v.cutFlow = flow;
+    if (flow && v.cutWait <= 0) {
+      // 순항 중에도 양현에서 가는 물보라가 번갈아 일고, 속력이 붙을수록 촘촘해진다.
+      v.cutWait = U.lerp(cut.gap[0], cut.gap[1], flow) * (.94 + .14 * Math.sin(v.t * 19));
+      v.cutSide = -v.cutSide;
+      var strength = U.lerp(cut.strength[0], cut.strength[1], flow) * (.94 + .16 * Math.sin(v.t * 9));
+      v.bursts.push(newBurst(v.t + .013, strength, cut, v.cutSide));
+    }
     if (v.sendoff) { v.sendoff.t += dt; if (v.sendoff.t > cf.sendoffSec + 1.5) v.sendoff = null; }
   };
 
-  var LOOP = [1, 2, 3, 4, 3, 2];
-  /** 한 배의 선수 물보라 (sea.js drawOverlay — 배를 그린 뒤). idx 0 = 기함 */
-  VF.drawSpray = function (st, ctx, bx, by, h, L, idx) {
-    var v = st.vfx; if (!v || (!v.bursts.length && v.I < 0.03)) return;
-    var img = sheet('ship_spray'); if (!img) return;
-    var cf = C(), kShip = idx ? cf.sprayFollow : 1;
-    var fx = Math.cos(h), fy = -Math.sin(h), lx = -Math.sin(h), ly = -Math.cos(h);   // 화면에서 앞·왼쪽(좌현)
-    var bowX = bx + fx * L * 0.34, bowY = by + fy * L * 0.34;
-    function put(f, side, k, alpha) {
-      var w = L * cf.sprayScale * k * kShip, sc = w / CELL;
-      ctx.save();
-      ctx.translate(bowX + lx * side * L * 0.07, bowY + ly * side * L * 0.07);
-      ctx.rotate(-h);
-      if (side < 0) ctx.scale(1, -1);                 // 우현 쪽은 위아래를 뒤집어 바깥으로 튀게
-      ctx.globalAlpha = alpha;
-      frame(ctx, img, f, -150 * sc, -226 * sc, CELL * sc, CELL * sc);   // 그림의 물마루 밑동(150, 226)을 선수 옆에
-      ctx.restore();
+  function newBurst(time, strength, shape, hand) {
+    var rng = U.makeRng(Math.floor(time * 120391) + 101), pieces = [];
+    for (var i = 0; i < shape.mist + shape.droplets; i++) {
+      var mist = i < shape.mist, side = hand ? (rng() < .78 ? hand : -hand) : (i % 2 ? 1 : -1);
+      pieces.push({ side:side, delay:rng() * (mist ? .12 : .18), root:.22 + rng() * .28, lift:.57 + rng() * 1.01,
+        out:.18 + rng() * .77, back:.29 + rng() * .92, width:mist ? .064 + rng() * .14 : .024 + rng() * .048,
+        mist:mist, phase:rng() * Math.PI * 2, lean:(rng() - .5) * .25 });
     }
-    var tms = v.t * 1000;
-    if (v.I >= 0.03) {
-      var k = 0.65 + 0.45 * v.I, al = Math.min(1, v.I * 1.25) * cf.sprayAlpha * (idx ? 0.8 : 1);
-      put(LOOP[Math.floor(tms / cf.sprayFrameMs + idx * 2) % LOOP.length], 1, k, al);
-      put(LOOP[Math.floor(tms / cf.sprayFrameMs + 3 + idx * 2) % LOOP.length], -1, k * 0.94, al);
+    return { age:0, strength:strength, pieces:pieces };
+  }
+
+  var mistTiles, beadTile;
+  function sprayTile(mist, seed) {
+    var canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    var ctx = canvas.getContext('2d'), rng = U.makeRng(seed);
+    function haze(x, y, radius, color, alpha) {
+      var g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      g.addColorStop(0, 'rgba(' + color + ',' + alpha + ')');
+      g.addColorStop(.51, 'rgba(' + color + ',' + alpha * .47 + ')');
+      g.addColorStop(1, 'rgba(' + color + ',0)');
+      ctx.fillStyle = g; ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     }
+    if (mist) {
+      // 가장자리가 보이지 않는 옅은 물안개. 겹치는 봉우리 높이를 달리해 한 덩이 구름처럼 굳지 않게 한다.
+      for (var i = 0; i < 9; i++) {
+        var x = 18 + i * 3.5, y = 31 + Math.sin(i * .69 + seed) * 7 + (rng() - .5) * 11;
+        haze(x, y, 8 + rng() * 10, i % 3 ? '178,219,231' : '221,244,248', .17 + rng() * .16);
+      }
+    } else {
+      haze(32, 32, 30, '130,195,210', .44);
+      haze(29, 29, 18, '205,239,245', .83);
+      haze(22, 22, 8, '248,255,255', .86);
+    }
+    return canvas;
+  }
+  function sprayFleck(ctx, x, y, width, height, angle, opacity, mist, phase) {
+    if (!mistTiles) {
+      mistTiles = [sprayTile(true,83), sprayTile(true,127), sprayTile(true,241)];
+      beadTile = sprayTile(false,17);
+    }
+    var tile = mist ? mistTiles[Math.floor(phase * 3) % mistTiles.length] : beadTile;
+    ctx.save(); ctx.translate(x,y); ctx.rotate(angle); ctx.globalAlpha *= opacity;
+    ctx.drawImage(tile,-width * .5,-height * .5,width,height); ctx.restore();
+  }
+
+  // 뱃머리에 닿은 물은 선체 가까이에서 짧게 솟고, 떨어져 나온 방울은 아래의 물보라로 이어진다.
+  function drawBowCrest(ctx, x, y, heading, length, flow, time, cut) {
+    var fx = Math.cos(heading), fy = -Math.sin(heading);
+    for (var side = -1; side <= 1; side += 2) {
+      for (var i = 0; i < 4; i++) {
+        var u = (time * cut.crestRate + i * .29 + (side < 0 ? .41 : 0)) % 1;
+        var curl = Math.sin(Math.PI * u), along = length * (.48 - u * .24);
+        var spread = side * length * (.043 + u * .18), rise = length * cut.crestLift * curl * flow;
+        var w = length * (.066 + u * .104), opacity = cut.crestOpacity * flow * curl;
+        sprayFleck(ctx, x + fx * along - fy * spread, y + fy * along + fx * spread - rise,
+          w, w * .69, -heading - side * (.42 + u * .51), opacity, true, i + side + 1);
+      }
+    }
+  }
+
+  /** 선수가 물을 밀어 올린 자리는 바다에 남고 물방울은 중력을 받아 다시 떨어진다. */
+  VF.drawSpray = function (st, ctx, x, y, hull, length, course, project, unproject, zoom) {
+    var v = st.vfx;
+    if (!v || (!v.cutFlow && !v.bursts.length)) return;
+    var cf = C(), plume = cf.plume;
+    if (v.cutFlow) drawBowCrest(ctx, x, y, hull, length, v.cutFlow, v.t, cf.cut);
     v.bursts.forEach(function (b) {
-      var f = Math.min(7, Math.floor(b.t * 1000 / cf.sprayFrameMs));
-      put(f, 1, cf.burstScale * b.k, cf.sprayAlpha * (idx ? 0.75 : 1));
-      put(Math.max(0, f - 1), -1, cf.burstScale * b.k * 0.92, cf.sprayAlpha * (idx ? 0.75 : 1));
+      if (!b.origin) {
+        b.origin = unproject(x + Math.cos(hull) * length * .46, y - Math.sin(hull) * length * .46);
+        b.length = length / zoom;
+        b.course = course;
+      }
+      var origin = project(b.origin[0], b.origin[1]), size = b.length * zoom;
+      var fx = Math.cos(b.course), fy = -Math.sin(b.course), nx = -fy, ny = fx;
+      var fade = plume.opacity * Math.max(0, 1 - Math.pow(b.age / plume.life, 2.3));
+      if (fade > 0) {
+        b.pieces.forEach(function (p) {
+          var t = b.age - p.delay;
+          var lift = plume.height * p.lift * b.strength, rise = (lift - plume.gravity * t * .5) * t;
+          if (t <= 0 || rise <= 0) return;
+          var outwardSpeed = p.side * plume.drift * p.out + p.lean;
+          var curl = Math.sin(p.phase + t * 12) * t * .14;
+          var outward = p.side * p.root * .13 + outwardSpeed * t + curl, back = p.back * t;
+          var px = origin[0] + size * (nx * outward - fx * back);
+          var py = origin[1] + size * (ny * outward - fy * back - rise);
+          var width = size * p.width * (p.mist ? 1 + t * 2.2 : .89 + rise * 1.7);
+          var alpha = fade * Math.min(1, t * 18, rise * 13) * (p.mist ? .63 : .86);
+          var direction = Math.atan2(ny * outwardSpeed - fy * p.back - lift + plume.gravity * t,
+            nx * outwardSpeed - fx * p.back);
+          sprayFleck(ctx, px, py, width, width * (p.mist ? .66 : .77), direction, alpha, p.mist, p.phase);
+        });
+      }
     });
   };
 
