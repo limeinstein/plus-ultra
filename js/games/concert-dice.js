@@ -8,11 +8,7 @@
   const Stage = G.HarborDiceStage;
   const maxFans = K.encoreCap / K.cheerPer;
 
-  function kind(part) {
-    if (['bass', 'violin', 'ajaeng'].includes(part)) return 'bow';
-    if (['percussion', 'djembe'].includes(part)) return 'drum';
-    return 'strings';
-  }
+  const perks = { strings: '균형', bow: '득점 특화', drum: '꽝 구제 특화', wind: '득점과 구제의 절충' };
 
   function bandStrength(s, players) {
     const skilled = new Set();
@@ -37,6 +33,7 @@
 
   function choose(items) { return items[Math.floor(Math.random() * items.length)]; }
   function numberFace(model) { return choose(model.faces.filter(face => face.value)).value; }
+  function roll(model) { return choose(model.faces).value; }
   function audienceFor(score) { return Math.floor(score / K.cheerPer); }
 
   game.concertDice = { mount };
@@ -44,9 +41,10 @@
   function mount(parent, opts) {
     const state = opts.state;
     const strength = bandStrength(state, opts.players);
-    const instruments = new Map(opts.players.map(x => [x.part, x.instrument.name]));
-    const fame = G.Fame.get('so');
-    const count = K.fame.filter(level => fame >= level).length || 1;
+    const instruments = new Map(opts.players.map(x => [x.part, x.instrument]));
+    const fame = Math.max(0, G.Fame.get('so'));
+    const history = [fame, state.song?.concerts || 0, state.song?.crowd || 0];
+    const { count, batch } = K.drops.find(tier => fame >= tier.fame);
     const panel = document.createElement('div');
     panel.className = 'concert-dice';
     panel.innerHTML =
@@ -58,37 +56,76 @@
       '<div class="cd-lanterns" aria-hidden="true"></div>' +
       '<div class="cd-rail cd-left"></div><div class="cd-rail cd-right"></div>' +
       '<canvas aria-hidden="true"></canvas><div class="cd-targets"></div></div>' +
-      '<div class="cd-footer"><div class="cd-status" role="status"></div><div class="cd-audience"></div></div>';
+      '<div class="cd-footer"><div class="cd-notes"><div class="cd-status" role="status"></div><div class="cd-receipt"></div></div>' +
+      '<div class="cd-controls"><button type="button" class="cd-start cd-dialog-button"></button>' +
+      '<details class="cd-rules"><summary></summary><div class="cd-rulebook"></div></details></div></div>';
     parent.appendChild(panel);
     G.UI.attachDialogArt(panel.querySelector('.cd-footer'), 'panel');
     const scoreEl = panel.querySelector('.cd-score');
     const fansEl = panel.querySelector('.cd-fans');
     const status = panel.querySelector('.cd-status');
+    const receipt = panel.querySelector('.cd-receipt');
+    const start = panel.querySelector('.cd-start');
+    const rules = panel.querySelector('.cd-rules');
+    const rulebook = panel.querySelector('.cd-rulebook');
     const instrumentList = panel.querySelector('.cd-instruments');
+    const instrumentOptions = document.createElement('div');
+    instrumentOptions.className = 'cd-instrument-options';
+    instrumentList.append(instrumentOptions);
+    const stats = document.createElement('span');
+    stats.className = 'cd-instrument-stats';
+    instrumentList.append(stats);
     const time = panel.querySelector('.cd-time');
     const faces = [];
-    const audience = [];
     const instrumentButtons = new Map();
     let selected = opts.leadPart || instruments.keys().next().value;
     let score = K.minimum;
     let cap = K.firstCap;
     let sides = '6';
     let live = false;
-    let remaining = 0;
+    let nextDrop = 0;
     let saves = 0;
     let animation = 0;
     let last = 0;
     let bank = 0;
     const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-    for (const [part, name] of instruments) {
+    function instrumentEffects(instrument) {
+      if (!instrument) return { rate: 100, rescue: 0 };
+      const [points, rescue] = K.instruments[instrument.family];
+      return { rate: Math.round((1 + points * strength) * 100), rescue: Math.round(Math.min(K.rescueMax, rescue * strength) * 100) };
+    }
+    function ratesText(effects) {
+      return G.T('득점 ×{rate} · 꽝 구제 {rescue}%', {
+        rate: (effects.rate / 100).toFixed(2), rescue: effects.rescue
+      });
+    }
+    function rule(text, vars) {
+      appendRule(G.T(text, vars));
+    }
+    function appendRule(text) {
+      const row = document.createElement('p');
+      row.textContent = text;
+      rulebook.append(row);
+    }
+    rules.querySelector('summary').textContent = G.T('점수·규칙');
+    rule('숫자 주사위가 완전히 멈추면 눈만큼 득점합니다. 받아쳤다면 눈에 악기 배율을 곱하고 1점 단위로 올림합니다.');
+    rule('멈추기 전에는 같은 주사위를 몇 번이든 받아칠 수 있습니다. 숫자 눈은 주사위끼리 부딪치면 각각 +1, 각 주사위의 최대 눈까지만 오릅니다.');
+    rule('주사위 위 점선 숫자는 굴러가는 중입니다. 테두리가 실선이 되면 현재 눈을 읽을 수 있습니다.');
+    rule('꽝(!)이 멈추면 공연이 끝납니다. 환호 관객은 {points}점마다 1명, 꽝 하나당 한 번 {chance}% 확률로 손을 뻗습니다.', { points: K.cheerPer, chance: K.cheerSave * 100 });
+    rule('곡 종료까지 한 번에 최대 {batch}개 낙하 · 무대 위 최대 {n}개. 앵콜 기준 {encore}점 · 앵콜 포함 최대 {cap}점.',
+      { n: count, batch, encore: K.encoreAt, cap: G.U.num(K.encoreCap) });
+    rule('주사위와 악기 선택은 다음 주사위부터 적용됩니다. 받아치기 배율은 주사위당 한 번 적용됩니다.');
+    rule('해금 진행 · 사교 명성 {fame} / 공연 {shows}회 / 누적 관객 {crowd}명', { fame: G.U.num(history[0]), shows: history[1], crowd: G.U.num(history[2]) });
+    for (const [part, instrument] of instruments) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'cd-instrument';
-      button.textContent = G.T(name);
+      button.textContent = G.T(instrument.name);
+      button.title = G.T(perks[instrument.family]) + ' · ' + ratesText(instrumentEffects(instrument));
       button.addEventListener('click', () => { selected = part; refresh(); });
       instrumentButtons.set(part, button);
-      instrumentList.appendChild(button);
+      instrumentOptions.append(button);
     }
     const lanterns = panel.querySelector('.cd-lanterns');
     for (const [i, [x, drop]] of G.FX.concertDice.lanterns.entries()) {
@@ -102,7 +139,7 @@
     }
     const stage = new Stage(panel.querySelector('.cd-board canvas'), panel.querySelector('.cd-targets'),
       [panel.querySelector('.cd-left'), panel.querySelector('.cd-right')],
-      (type, power) => G.Audio.sfx(type === 'wall' ? 'concertWall' : 'concertFloor', undefined, Math.max(.18, power)),
+      (type, power) => G.Audio.sfx({ wall: 'concertWall', floor: 'concertFloor', clash: 'concertTap' }[type], undefined, Math.max(.18, power)),
       settle, boost, rescue);
 
     for (const [type, model] of Object.entries(models)) {
@@ -112,34 +149,43 @@
       canvas.setAttribute('aria-hidden', 'true');
       Stage.icon(canvas, model);
       const blanks = model.faces.filter(face => !face.value).length;
+      const max = Math.max(...model.faces.map(face => face.value));
+      const unlock = K.unlocks[type];
+      const locked = unlock && !unlock.some((level, i) => history[i] >= level);
+      const details = G.T('D{type} · 눈 1–{max} · 꽝 {blank}/{type}면', { type, max, blank: blanks });
+      const requirement = unlock ? G.T('사교 명성 {fame} · 공연 {shows}회 · 누적 관객 {crowd}명 중 하나', {
+        fame: G.U.num(unlock[0]), shows: unlock[1], crowd: G.U.num(unlock[2])
+      }) : '';
       button.type = 'button';
       button.className = 'cd-face';
-      button.title = G.T('D{type} · 꽝 {blank}/{type}면', { type, blank: blanks });
+      button.title = details + (locked ? ' · ' + requirement : '');
+      button.setAttribute('aria-label', button.title);
+      button.setAttribute('aria-disabled', Boolean(locked));
       button.dataset.sides = type;
-      button.append(canvas, 'D' + type);
-      button.onclick = () => { sides = type; refresh(); };
-      panel.querySelector('.cd-faces').appendChild(button);
-      faces.push(button);
-    }
-
-    for (const [direction, name] of [[-1, '왼쪽 객석'], [0, '가운데 객석'], [1, '오른쪽 객석']]) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'cd-throw cd-dialog-button';
-      button.dataset.throw = direction;
-      button.textContent = G.T(name);
-      G.UI.attachDialogArt(button, 'button');
+      const label = document.createElement('span');
+      label.textContent = 'D' + type;
+      const risk = document.createElement('small');
+      risk.textContent = '! ' + blanks + '/' + type;
+      button.append(canvas, label, risk);
       button.onclick = () => {
-        if (!live || remaining || score >= cap || !opts.canPlay()) return;
-        remaining = count;
-        const model = models[sides];
-        stage.launch(model, Array.from({ length: count }, () => choose(model.faces).value), direction);
-        say('붉은 !가 뜬 주사위는 바닥에 닿기 전에 받아치세요.');
+        if (locked) { say('D{type} 해금 · {requirement}', { type, requirement }); return; }
+        sides = type;
+        status.textContent = details;
         refresh();
       };
-      panel.querySelector('.cd-audience').appendChild(button);
-      audience.push(button);
+      panel.querySelector('.cd-faces').appendChild(button);
+      faces.push(button);
+      appendRule(details + (requirement ? ' / ' + requirement : ''));
     }
+
+    start.textContent = G.T('공연 시작');
+    G.UI.attachDialogArt(start, 'button');
+    start.onclick = () => {
+      start.hidden = true;
+      rules.open = false;
+      say('음악을 준비하고 있습니다.');
+      opts.onStart();
+    };
 
     function say(text, vars) { status.textContent = G.T(text, vars); }
 
@@ -153,24 +199,23 @@
       parent.style.setProperty('--cd-heat', Math.min(1, fans / maxFans));
       stage.setCrowd(fans);
       for (const button of faces) {
-        button.disabled = remaining > 0;
         button.setAttribute('aria-pressed', button.dataset.sides === sides);
       }
       for (const [part, button] of instrumentButtons) {
-        button.disabled = remaining > 0;
         button.setAttribute('aria-pressed', part === selected);
       }
-      for (const button of audience) button.disabled = !live || remaining > 0 || score >= cap;
+      const instrument = instruments.get(selected);
+      stats.textContent = instrument ? ratesText(instrumentEffects(instrument)) : '';
+      stats.title = instrument ? G.T(perks[instrument.family]) : '';
     }
 
     function boost(die) {
-      if (!live || !die || !die.target || !opts.canPlay()) return false;
-      const instrument = K.instruments[kind(selected)];
-      const rescueChance = Math.min(K.rescueMax, instrument[1] * strength);
-      const value = die.value || (Math.random() < rescueChance ? numberFace(die.model) : 0);
-      die.multiplier = 1 + instrument[0] * strength;
+      if (!live || !die?.target || stage.clock < die.nextTapAt || !opts.canPlay()) return false;
+      die.nextTapAt = stage.clock + K.tapInterval;
+      const value = die.value || (Math.random() * 100 < die.effects.rescue ? numberFace(die.model) : 0);
+      const rescued = !die.value && value;
       stage.boost(die, value);
-      G.Audio.sfx('concertTap');
+      G.Audio.sfx(rescued ? 'concertSave' : 'concertTap');
       return true;
     }
 
@@ -180,7 +225,7 @@
       if (Math.random() >= K.cheerSave) return false;
       stage.rescue(die, numberFace(die.model));
       saves++;
-      G.Audio.sfx('concertTap');
+      G.Audio.sfx('concertSave');
       say('관객이 손을 뻗어 주사위를 살렸습니다.');
       refresh();
       return true;
@@ -189,15 +234,20 @@
     function settle(die) {
       if (!live || !opts.canPlay()) return;
       if (!die.value) {
-        stage.burst(die.x, Stage.floor - die.y, '#f18970', 1, 0, -1, 'floor');
+        stage.burst('blank', die.x, Stage.floor - die.y, 1);
         opts.onBlank();
         return;
       }
       const before = audienceFor(score);
-      const earned = Math.min(cap - score, Math.ceil(die.value * (die.multiplier || 1)) * K.perFace);
+      const rate = die.boosted ? die.effects.rate : 100;
+      const earned = Math.min(cap - score, Math.ceil(die.value * rate / 100));
       score += earned;
-      remaining--;
-      if (earned) stage.label(die.x, Stage.floor - die.y - 45, '+' + G.U.num(earned), '#ffe1a0');
+      if (earned) {
+        stage.label(die.x, Stage.floor - die.y - die.radius - 45, '+' + G.U.num(earned), '#ffe1a0');
+        receipt.textContent = G.T('최근 득점 · 눈 {face} × {rate} → +{earned}점', {
+          face: die.value, rate: (rate / 100).toFixed(2), earned: G.U.num(earned)
+        });
+      }
       if (audienceFor(score) > before) {
         G.Audio.sfx('cheer');
         if (!still.matches) {
@@ -206,9 +256,9 @@
             { duration: G.FX.concertDice.cheerFlash });
         }
       }
-      if (!remaining) {
-        if (score >= cap) say('최고 점수에 닿았습니다. 곡이 끝나면 결산합니다.');
-        else say('객석을 눌러 주사위 {n}개를 던집니다. 공중에서 클릭하거나 숫자 키 1–5로 받아치세요.', { n: count });
+      if (score >= cap) {
+        stage.stop();
+        say('최고 점수에 닿았습니다. 곡이 끝나면 결산합니다.');
       }
       refresh();
     }
@@ -220,12 +270,17 @@
         stage.tick(Stage.step);
         bank -= Stage.step;
       }
-      stage.render();
+      if (live && score < cap && stage.clock >= nextDrop && opts.canPlay()) {
+        const dropped = stage.dropWave(models[sides], count, batch, instrumentEffects(instruments.get(selected)), roll);
+        if (dropped) nextDrop = stage.clock + K.dropInterval[0] + Math.random() * (K.dropInterval[1] - K.dropInterval[0]);
+      }
+      stage.render(bank / Stage.step);
       animation = live || stage.labels.length || stage.particles.length || stage.waves.length ? requestAnimationFrame(tick) : 0;
     }
 
     refresh();
-    say('음악이 시작되면 객석을 눌러 주사위를 던질 수 있습니다.');
+    say('공연을 시작하면 주사위가 한 번에 최대 {batch}개씩 떨어집니다.', { batch });
+    receipt.textContent = G.T('정착한 눈만큼 득점 · 받아치면 악기 배율 · 충돌로 눈 +1');
     return {
       get score() { return score; },
       get fans() { return stage.crowd; },
@@ -236,8 +291,9 @@
         parent.classList.add('cd-playing');
         time.value = 0;
         stage.clear();
+        nextDrop = stage.clock + K.firstDrop;
         refresh();
-        say('객석을 눌러 주사위 {n}개를 던집니다. 공중에서 클릭하거나 숫자 키 1–5로 받아치세요.', { n: count });
+        say('주사위를 클릭하거나 숫자 키 1–{n}로 받아치세요.', { n: count });
         if (!animation) {
           last = bank = 0;
           animation = requestAnimationFrame(tick);
@@ -246,20 +302,24 @@
       stop(reason) {
         live = false;
         parent.classList.remove('cd-playing');
-        remaining = 0;
+        start.hidden = true;
         stage.stop();
         if (reason === 'skip') score = K.minimum;
         if (reason === 'blank') say('꽝이 정착해 공연이 끝났습니다.');
-        if (reason === 'skip') say('공연을 건너뛰어 최저 점수로 결산합니다.');
+        if (reason === 'skip') {
+          receipt.textContent = '';
+          say('공연을 건너뛰어 최저 점수로 결산합니다.');
+        }
         if (reason === 'encore') say('객석에서 앵콜을 청합니다.');
-        if (reason === 'time') status.textContent = '';
+        if (reason === 'time') say('곡이 끝나 공연을 마쳤습니다.');
         refresh();
         stage.render();
       },
       key(event) {
         if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-            /^(INPUT|SELECT|TEXTAREA)$/.test(event.target?.tagName) || !/^[1-5]$/.test(event.key)) return false;
-        return boost(stage.dice[Number(event.key) - 1]);
+            /^(INPUT|SELECT|TEXTAREA)$/.test(event.target?.tagName) || !/^[1-9]$/.test(event.key)) return false;
+        const index = Number(event.key) - 1;
+        return index < count && boost(stage.dice.find(die => die.index === index));
       },
       dispose() {
         live = false;

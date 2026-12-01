@@ -126,7 +126,7 @@
     out.forEach(function (l) { seen[l[0]] = true; used.push(l[1]); });
     (G.DISCOVERIES || []).filter(function (d) {
       return d.cat === 'ruin' && d.how === 'city' && d.city === c.id && !seen[d.id] && !d.noStreet &&
-        (!G.Disc || !G.Disc.built || (G.Disc.inTown ? G.Disc.inTown(d) : G.Disc.built(d))) && !mirageGone(d) && I.pick(I.chain.landmark(d.id));   // 도시의 신기루는 이번 입항에 떴을 때만 (js/systems/discovery.js D.inTown)
+        (!G.Disc || !G.Disc.built || (G.Disc.inTown ? G.Disc.inTown(d) : G.Disc.built(d))) && !mirageGone(d) && I.pick(streetLandmark(d.id));   // 도시의 신기루는 이번 입항에 떴을 때만 (js/systems/discovery.js D.inTown)
     }).forEach(function (d) {
       var best = 0.5, bestGap = -1;
       for (var i = 1; i < 20; i++) {
@@ -142,13 +142,48 @@
   // ---------------------------------------------------------------- 만들기
   T.available = function (c) { return !!(I.count() && (I.pick(I.chain.bg(c)) || (I.extStyle && I.extStyle(c)))); };
 
+  // 거리 전용 그림이 있으면 지도용 조감 그림보다 먼저 쓴다.
+  function streetLandmark(id) {
+    return ['exteriors/landmarks/' + id, 'exteriors/front/faith/' + id].concat(I.chain.landmark(id));
+  }
+
+  function loadedArt(chain, ready) {
+    var hit = ready && ready[chain.join('\n')];
+    if (hit && hit.img) return hit;
+    for (var i = 0; i < chain.length; i++) {
+      var backup = ready && ready[chain[i]];
+      var img = backup && backup.img || I.get(chain[i]);
+      if (img) return { key: chain[i], img: img };
+    }
+    return null;
+  }
+
+  function preloadStreet(chains) {
+    var local = new Set();
+    chains.forEach(function (chain) {
+      var first = I.pick(chain);
+      if (!first || I.get(first) || I.bundled(first)) return;
+      var backup = chain.find(function (key) { return I.bundled(key) && I.has(key); });
+      if (backup) local.add(backup);
+    });
+    // 외부의 전용 그림이 늦을 때에도 같은 고장 기본 외관을 먼저 쓸 수 있게 한다.
+    var all = chains.concat(Array.from(local, function (key) { return [key]; }));
+    var ready = Object.create(null), jobs = Object.create(null);
+    all.forEach(function (chain) {
+      var id = chain.join('\n');
+      if (!jobs[id]) jobs[id] = I.resolve(chain).then(function (hit) { ready[id] = hit; });
+    });
+    return { ready: ready, done: Promise.all(Object.values(jobs)), wait: I.preload(all, 5000),
+      pending: function () { return Object.keys(jobs).some(function (id) { return !(id in ready); }); } };
+  }
+
   // 거리 준비와 그리기에서 같은 후보를 쓴다. 빌려 쓰는 그림도 첫 방문에 읽혀야 한다.
   function streetExterior(kind, c, arg, site) {
     var direct = I.chain.exterior(kind, c, arg);
-    if (site) direct = I.chain.landmark(site).concat(direct);
+    if (site) direct = streetLandmark(site).concat(direct);
     if (I.extStyle(c) && A.cultureOf && A.cultureOf(c) !== 'europe') {
       // 고장 양식이 있는 도시에서는 유럽 공통 외관을 건너뛴다.
-      direct = direct.filter(function (key) { return key !== 'exteriors/' + kind; });
+      direct = direct.filter(function (key) { return key !== 'exteriors/' + kind && key !== 'exteriors/front/' + kind; });
     }
     var substitute = SUBSTITUTE[kind];
     return { direct: direct, chain: substitute ? direct.concat(I.chain.exterior(substitute, c, '')) : direct };
@@ -161,9 +196,8 @@
     }).join('|');
   }
 
-  /** 도시의 거리를 준비한다. buildings: G.Scenes.city.buildings(c) */
-  T.open = function (c, buildings) {
-    var landmarks = landmarksFor(c, buildings), chains = [I.chain.bg(c), I.chain.hero()];
+  function streetChains(c, buildings, landmarks) {
+    var chains = [I.chain.bg(c), I.chain.hero()];
     if (G.StreetFolk) {
       var residents = G.StreetFolk.roster(c);
       Object.keys(residents).forEach(function (type) {
@@ -179,18 +213,22 @@
       chains.push(streetExterior(homeKind, c, homeKind === b.kind ? b.arg : '', b.site).chain);
       if (b.kind === 'home' && homeTier > 0 && (homeTier === 1 || homeTier === 3 || homeKind === 'home')) chains.push(I.chain.exterior('home', c, ''));
     });
-    landmarks.forEach(function (l) { chains.push(I.chain.landmark(l[0])); });
+    landmarks.forEach(function (l) { chains.push(streetLandmark(l[0])); });
     chains.push([groundKey(groundStyle(c).id)]);             // 지역 길바닥 그림
-    function missing() { return chains.some(function (ch) { var k = I.pick(ch); return k && !I.get(k); }); }
-    return I.preload(chains, 5000).then(function () {
-      build(c, buildings, landmarks);
-      // 기다리는 시간을 넘겨 일부 그림 없이 섰다면(아주 느린 연결), 나머지가 오는 대로 거리를 다시 세운다 — 코드로 그린 임시 건물·빈 배경이 그대로 남지 않게
-      if (missing()) {
+    return chains;
+  }
+  /** 도시의 거리를 준비한다. buildings: G.Scenes.city.buildings(c) */
+  T.open = function (c, buildings) {
+    var landmarks = landmarksFor(c, buildings), load = preloadStreet(streetChains(c, buildings, landmarks));
+    return load.wait.then(function () {
+      build(c, buildings, landmarks, load.ready);
+      // 늦게 읽힌 원화도 조립할 때까지 보존해, 그림 캐시가 비워져도 다시 세운다.
+      if (load.pending()) {
         var mine = st;
-        Promise.all(chains.map(I.resolve)).then(function () {
+        load.done.then(function () {
           if (st !== mine) return;                 // 그 사이 다른 도시로 갔다
           var keep = { hidden: st.hidden, onPick: st.onPick, hx: st.hero.x / Math.max(1, st.streetW), dir: st.hero.dir };
-          build(c, buildings, landmarks);
+          build(c, buildings, landmarks, load.ready);
           st.hidden = keep.hidden; st.onPick = keep.onPick; st.hero.dir = keep.dir;
           st.hero.x = keep.hx * st.streetW; st.cam = st.camTo = clampCam(st.hero.x - W / 2); st.dirty = true;
         });
@@ -216,17 +254,11 @@
       var homeChanged = back && G.HomeBuilding && st.homeTier !== G.HomeBuilding.tier();
       if (courtChanged || homeChanged) {
         var old = st, landmarks = landmarksFor(c, buildings);
-        var pre = courtChanged ? buildings.filter(patronBuilding).map(function (b) { return streetExterior(b.kind, c, b.arg, b.site).chain; }) : [];
-        landmarks.forEach(function (l) { pre.push(I.chain.landmark(l[0])); });
-        if (homeChanged) {
-          var nextKind = G.HomeBuilding.baseKind(G.HomeBuilding.tier(), c);
-          pre.push(streetExterior(nextKind, c, '').chain);
-          if (G.HomeBuilding.tier() === 1 || G.HomeBuilding.tier() === 3 || nextKind === 'home') pre.push(I.chain.exterior('home', c, ''));
-        }
-        I.preload(pre, 5000).then(function () {
+        var load = preloadStreet(streetChains(c, buildings, landmarks));
+        load.done.then(function () {
           if (st !== old || st.hidden) return;
           var keep = { x: old.hero.x / Math.max(1, old.streetW), dir: old.hero.dir, onPick: old.onPick, cam: old.cam / Math.max(1, old.streetW) };
-          build(c, buildings, landmarks);
+          build(c, buildings, landmarks, load.ready);
           st.onPick = keep.onPick; st.hero.dir = keep.dir;
           st.hero.x = keep.x * st.streetW; st.cam = st.camTo = clampCam(keep.cam * st.streetW); st.dirty = true;
         });
@@ -375,10 +407,10 @@
     return cv;
   }
 
-  function build(c, buildings, landmarks) {
+  function build(c, buildings, landmarks, ready) {
     finishHeroGesture();
     var rng = rngOf(c);
-    var bgKey = I.pick(I.chain.bg(c));
+    var backdrop = loadedArt(I.chain.bg(c), ready);
     var items = [];
     var order = {};
     ORDER.forEach(function (k, i) { order[k] = i; });
@@ -389,41 +421,47 @@
         var drawingKind = b.kind === 'home' && G.HomeBuilding ? G.HomeBuilding.baseKind(homeTier, c) : b.kind;
         if (b.kind === 'home' && G.FX && G.FX.homeBuilding && G.FX.homeBuilding.heights) h = G.FX.homeBuilding.heights[homeTier] || h;
         var exterior = streetExterior(drawingKind, c, drawingKind === b.kind ? b.arg : '', b.site);
-        var key = I.pick(exterior.chain);
+        var art = loadedArt(exterior.chain, ready), key = art && art.key, img = art && art.img;
         var flip = key && exterior.direct.indexOf(key) < 0 && b.kind !== 'govhall';
-        var img = key && I.get(key);
-        var landmark = b.site && key === I.chain.landmark(b.site)[0] && img;
+        var landmark = b.site && art && streetLandmark(b.site).includes(key);
         if (landmark) h = Math.round(Math.min(Math.max(h, LANDMARK_HEIGHT[b.site] || LANDMARK_MIN_H), MARK_MAXW * img.naturalHeight / img.naturalWidth));
         var cv = img ? prescale(img, h, flip) : fallback(drawingKind, c, h, rng);
         if (!cv) return;
         // 그림 아래의 빈칸을 잘라 바닥선에 붙인다 (js/data/exteriorfoot.js — tools/exterior_foot.py): 아가데스 천막처럼 아래가 비면 떠 보였다
-        var cut = img ? trimFoot(cv, key, landmark && b.site) : 1;
+        var cut = img ? trimFoot(cv, key, landmark && key.indexOf('landmarks/') === 0 && b.site) : 1;
         if (cut !== 1) cv = cut.cv;
         // 문 자리 (js/data/exteriordoors.js — tools/exterior_doors.py): 제독은 문 앞에 서서 문턱까지만 걸어 들어간다
         var dr = key && G.EXT_DOORS && G.EXT_DOORS[key], door = dr ? { cx: flip ? 1 - dr[0] : dr[0], foot: dr[1] } : { cx: 0.5, foot: 0.97 };
         if (cut !== 1) door.foot = Math.min(0.995, door.foot * cut.k);
         if (b.kind === 'home' && homeTier > 0 && (homeTier === 1 || homeTier === 3 || drawingKind === 'home')) {
-          var annexKey = I.pick(I.chain.exterior('home', c, '')), annexImg = annexKey && I.get(annexKey);
-          if (annexImg) {
-            var annex = prescale(annexImg, Math.round(h * (homeTier === 1 ? 0.66 : homeTier === 2 ? 0.60 : homeTier === 3 ? 0.73 : 0.58)), false);
-            var annexCut = trimFoot(annex, annexKey);
+          var annexArt = loadedArt(I.chain.exterior('home', c, ''), ready);
+          if (annexArt) {
+            var annex = prescale(annexArt.img, Math.round(h * (homeTier === 1 ? 0.66 : homeTier === 2 ? 0.60 : homeTier === 3 ? 0.73 : 0.58)), false);
+            var annexCut = trimFoot(annex, annexArt.key);
             if (annexCut !== 1) annex = annexCut.cv;
             var built = G.HomeBuilding.exterior(cv, annex, homeTier, door);
             cv = built.cv; door = built.door;
           }
         }
-        items.push({ kind: b.kind, arg: b.arg, site: b.site, name: b.name, icon: b.icon, cv: cv, w: cv.width, h: cv.height, x: 0, door: door });
+        items.push({ kind: b.kind, arg: b.arg, site: b.site, name: b.name, icon: b.icon, artKey: key || null, cv: cv, w: cv.width, h: cv.height, x: 0, door: door });
       });
     // 볼거리(도시 건축 발견물): 건물 줄 사이 제자리(l[1] = 거리의 몇 할쯤)에 광장 한 칸을 비우고 선다 — 앞 건물에 가리거나 하늘에 뜨지 않게
     var gs = groundStyle(c).p;
     var marks = landmarks.map(function (l) {
-      var key = I.pick(I.chain.landmark(l[0])), img = key && I.get(key);
+      var art = loadedArt(streetLandmark(l[0]), ready), img = art && art.img;
       if (!img) return null;
       var h = l[2], w0 = (img.naturalWidth || img.width) * h / (img.naturalHeight || img.height);
       if (w0 > MARK_MAXW) h = Math.round(h * MARK_MAXW / w0);
       var d = (G.DISC && G.DISC[l[0]]) || null, info = MARK_INFO[l[0]] || null;
       var cv = markCanvas(img, h);
-      return { id: l[0], d: d, info: info, name: d ? d.name + (mirageNow(d) ? ' (신기루)' : '') : info ? info.name : '', at: l[1], cv: cv, foot: footOf(cv, l[0]), base: baseOf(cv, l[0]), x: 0, y: GROUND - MARK_SET, mirage: mirageNow(d) };
+      var front = art.key.indexOf('exteriors/') === 0;
+      var mirage = mirageNow(d);
+      return {
+        id: l[0], d: d, info: info, name: d ? d.name + (mirage ? ' (신기루)' : '') : info ? info.name : '',
+        at: l[1], cv: cv, front: front, mirage: mirage,
+        foot: front ? 0 : footOf(cv, l[0]), base: front ? null : baseOf(cv, l[0]),
+        x: 0, y: front ? GROUND : GROUND - MARK_SET
+      };
     }).filter(Boolean).sort(function (a, b) { return a.at - b.at; });
     var row = items.map(function (it) { return { it: it }; });
     marks.forEach(function (m, k) {
@@ -444,14 +482,18 @@
       x += it.w + GAP + Math.round(rng() * GAP_VAR);
     });
     var streetW = Math.max(W, x - 56 + MARGIN);
-    marks.forEach(function (m) { m.terrace = terraceCanvas(m.cv.width + PLAZA * 1.4, gs); });
     var ground = groundStrip(c, rng);
-    marks.forEach(function (m) { m.pull = pullOf(m.cv, m.base, m.foot); m.plaza = plazaCanvas(m.cv, m.base, m.foot, ground, gs, m.pull); });   // 조감 그림 발치 아래 마당 (떠 보이지 않게)
+    marks.forEach(function (m) {
+      if (m.front) return;   // 정면 그림은 자체 기단으로 길에 닿는다.
+      m.pull = pullOf(m.cv, m.base, m.foot);
+      if (!m.pull) m.terrace = terraceCanvas(m.cv.width + PLAZA * 1.4, gs);
+      m.plaza = plazaCanvas(m.cv, m.base, m.foot, ground, gs, m.pull);
+    });
     st = {
       patronStreet: patronStreet(c, buildings),
       city: c, items: items, marks: marks,
       streetW: streetW, homeTier: G.HomeBuilding ? G.HomeBuilding.tier() : 0,
-      bg: bgKey ? I.get(bgKey) : cityBackdrop(c), ground: ground, groundStyle: ground._style, hidden: false,
+      bg: backdrop ? backdrop.img : cityBackdrop(c), ground: ground, groundStyle: ground._style, hidden: false,
       cam: 0, camTo: 0, hover: null, focus: null, t: 0,
       hero: { x: items.length ? items[0].x + items[0].w / 2 : W / 2, to: null, dir: 1, walking: false, dist: 0, idleT: 0, fade: 1, enterT: 0, entering: false },
       heroFrames: heroFrames(), keys: {}, near: null, onPick: null,
@@ -532,6 +574,14 @@
     if (kind === 'gate') return paintGate(c, h, rng);
     return paintStalls(c, h, rng);
   }
+  // 투명 외관에 전체 색 보정을 하면 빈 하늘까지 칠해져 사각형으로 보인다.
+  // 이미 그려진 픽셀에만 색을 얹어 건물 바깥의 알파를 유지한다.
+  function tintFallback(ctx, w, h, alpha) {
+    ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = alpha;
+    var g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#ffb070'); g.addColorStop(1, '#3c285a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.restore();
+  }
   /** 성문: 성벽 한 구간과 두 망루, 가운데 아치 */
   function paintGate(c, h, rng) {
     var stl = A.STYLE[c.style] || A.STYLE.ib;
@@ -599,8 +649,7 @@
     ctx.fillStyle = '#8a1e1e'; ctx.fillRect(w * 0.79, h * 0.2, w * 0.05, h * 0.16);
     ctx.fillStyle = '#c9a030'; ctx.fillRect(w * 0.79, h * 0.2, w * 0.05, 5);
     ctx.beginPath(); ctx.moveTo(w * 0.79, h * 0.36); ctx.lineTo(w * 0.815, h * 0.33); ctx.lineTo(w * 0.84, h * 0.36); ctx.fillStyle = '#8a1e1e'; ctx.fill();
-    A.grade(ctx, w, h, '#ffb070', 0.18);
-    A.applyGrain(ctx, w, h, 0.06);
+    tintFallback(ctx, w, h, 0.18);
     return cv;
   }
   /** 시장: 벽이 없는 천막 가판대 줄 (전용 그림이 없을 때) */
@@ -654,7 +703,7 @@
       ctx.fillRect(sx + sw * 0.62, h * 0.86, 38, 28);
       ctx.fillStyle = 'rgba(40,26,12,.45)'; ctx.fillRect(sx + sw * 0.62, h * 0.90, 38, 5);
     }
-    A.grade(ctx, w, h, '#ffb070', 0.16);
+    tintFallback(ctx, w, h, 0.16);
     return cv;
   }
 
@@ -1234,8 +1283,7 @@
       // 광장의 단과 발치 그늘 — 건물처럼 땅 위에 선다
       var ty0 = m.y - m.cv.height + (m.foot || 0) + (m.pull || 0), fy = m.y + (m.pull || 0);   // 앞으로 당긴 만큼 아래로
       if (m.plaza) ctx.drawImage(m.plaza, x - PLAZA_RAMP, ty0 + m.plaza.oy);   // 조감 그림 발치 아래 마당
-      var tx = Math.round(x + m.cv.width / 2 - m.terrace.width / 2);
-      if (!m.pull) ctx.drawImage(m.terrace, tx, m.y - 11);       // 당겨서 길 위에 선 볼거리는 단 없이
+      if (m.terrace) ctx.drawImage(m.terrace, Math.round(x + (m.cv.width - m.terrace.width) / 2), m.y - 11);
       ctx.save();
       ctx.fillStyle = 'rgba(40,26,12,.24)';
       ctx.beginPath(); ctx.ellipse(x + m.cv.width / 2, fy - 2, m.cv.width * 0.44, 10, 0, 0, 7); ctx.fill();

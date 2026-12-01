@@ -5,7 +5,9 @@
   'use strict';
   var I = {};
   G.Img = I;
-  var BASE = G.IMAGE_BASE || 'images/';   // 웹 배포는 버전이 고정된 그림 주소를 쓸 수 있다. 파일 실행은 기존 폴더를 쓴다.
+  var LOCAL_BASE = 'images/';
+  var BASE = G.IMAGE_BASE || LOCAL_BASE;   // 웹 배포는 버전이 고정된 그림 주소를 쓸 수 있다. 파일 실행은 기존 폴더를 쓴다.
+  var bundledFiles = new Set(G.IMAGE_LOCAL || []);
   var files = null, fileKeys = null, lists = new Map();
   var imgs = {}, state = {}, waiters = {};
   var failAt = {}, askedAt = {};        // 못 읽은 때 · 읽기 시작한 때 (ms)
@@ -59,6 +61,7 @@
   /** first key of the chain that has a file */
   I.pick = function (chain) { chain = [].concat(chain || []); for (var i = 0; i < chain.length; i++) if (I.has(chain[i])) return chain[i]; return null; };
   I.file = function (k) { return man()[k] || null; };
+  I.bundled = function (k) { return bundledFiles.has(I.file(k)); };
   /** 사람이 읽을 파일 이름. 한 파일짜리 판에서는 data: 주소 대신 원래 이름을 돌려준다 */
   I.path = function (k) {
     if (!k) return null;
@@ -215,7 +218,7 @@
       return f;
     }
     if (/^(blob:|https?:|file:|\/_blob\/)/.test(f)) return f;   // 아티팩트의 자산 저장소(/_blob/…)·설치형 게임의 GIF 팩(file:)에 있는 그림은 그 주소 그대로
-    return BASE + f.split('/').map(encodeURIComponent).join('/');
+    return (bundledFiles.has(f) ? LOCAL_BASE : BASE) + f.split('/').map(encodeURIComponent).join('/');
   };
   I.get = function (k) { if (state[k] !== 'ok') return null; used[k] = ++clock; return imgs[k]; };
   /* 장수와 원본 픽셀의 메모리(가로×세로×4)를 함께 제한한다. 큰 장면 판 수십 장도 수백 MB가 된다.
@@ -531,7 +534,11 @@
       if (nx) out.push('exterior-styles/' + nx + '/' + kind);
     }
     out.push('exteriors/' + kind + '_' + cul(c), 'exteriors/' + kind);
-    return out;
+    // 거리 정면 그림이 있는 건물은 같은 건물의 기존 외관보다 먼저 쓴다.
+    return out.flatMap(function (key) {
+      var front = 'exteriors/front/' + key.slice(key.indexOf('/') + 1);
+      return I.has(front) ? [front, key] : [key];
+    });
   };
   /** 제독의 생김새 이름 — 만들기 화면에서 고른 얼굴 그림 portraits/player/<이름> 의 <이름> (기본 'admiral').
       이 이름으로 반신상·걷는 그림·일기토 시트를 고른다. 이름에 맞는 그림이 없으면 기본 제독 그림.

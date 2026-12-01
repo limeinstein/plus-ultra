@@ -713,10 +713,12 @@
   // ================================================================ 바닷길 공연
   var PLAYERS = ['sy_woldam', 'sy_hwanggyu', 'sy_imcheosa'];
   var INSTRUMENTS = {
-    geomungo: { name: '거문고', role: 'strings' }, percussion: { name: '꽹과리·북', role: 'drum' },
-    bass: { name: '저음 비올', role: 'bass', art: 'hwanggyu-bass' }, djembe: { name: '젬베', role: 'djembe', art: 'hwanggyu-djembe' },
-    ajaeng: { name: '아쟁', role: 'bow', art: 'imcheosa-ajaeng' },
-    guitar: { name: '르네상스 기타', role: 'guitar', art: 'imcheosa-guitar' }, violin: { name: '바이올린', role: 'violin', art: 'imcheosa-violin' }
+    geomungo: { name: '거문고', role: 'strings', family: 'strings' }, percussion: { name: '꽹과리·북', role: 'drum', family: 'drum' },
+    bass: { name: '저음 비올', role: 'bass', family: 'bow', art: 'hwanggyu-bass' },
+    djembe: { name: '젬베', role: 'djembe', family: 'drum', art: 'hwanggyu-djembe' },
+    ajaeng: { name: '아쟁', role: 'bow', family: 'bow', art: 'imcheosa-ajaeng' },
+    guitar: { name: '르네상스 기타', role: 'guitar', family: 'strings', art: 'imcheosa-guitar' },
+    violin: { name: '바이올린', role: 'violin', family: 'bow', art: 'imcheosa-violin' }
   };
   function band(c, eventId) {
     var t = T(), region = c && regionKey(c), europe = !!(c && region !== 'kr' && region <= 2 && t &&
@@ -727,6 +729,24 @@
       sy_imcheosa: europe ? (region === 2 && eventId !== 'encore' ? 'violin' : 'guitar') : 'ajaeng'
     };
     return PLAYERS.filter(aboard).map(function (id) { return { id: id, part: parts[id], instrument: INSTRUMENTS[parts[id]] }; });
+  }
+  function musicRoomPlayers(c, main) {
+    var cabins = G.Cabins, guests = [], seen = new Set(main.map(function (x) { return x.id; }));
+    var loaner = regionKey(c) === 'kr' || c.region >= 6 && c.region <= 9 ? 'geomungo' : 'guitar';
+    cabins.rooms().forEach(function (room, i) {
+      if (room !== 'musicroom') return;
+      var m = cabins.occupant(i);
+      if (!m || seen.has(m.id) || !G.MATE[m.id] || R.mateSkill(m, 'music') < 1) return;
+      seen.add(m.id);
+      var id = cabins.musicInstrument(m).item, item = G.ITEM[id];
+      if (!item) { guests.push({ id: m.id, part: loaner, instrument: INSTRUMENTS[loaner] }); return; }
+      var shape = item.shape || '';
+      var family = /^(ajaeng|cello|crwth|doublebass|hurdygurdy|igil|kamancheh|rabab|rebec|rubab|spikefiddle|vielle|violin)$/.test(shape) ? 'bow'
+        : /drum|bell|gong|clap|cymbal|mallet|timpani|castanet|^(agogo|bianzhong|cabasa|caxixi|claves|crotales|davul|ghanta|guiro|janggu|jing|kettlepair|kendang|kos|manjira|metalbars|moktak|pyeonjong|rattle|shekere|sistrum|suzu|tabla|tamtam|tanggu|tambourine|tingsha|triangle|unra|woodblock|xylophone|yonggo)$/.test(shape) ? 'drum'
+        : /pipe|flute|horn|sax|trumpet|clarinet|organ|bassoon|tuba|^(accordion|bagpipe|bamboo|bugle|conch|cornett|crumhorn|euphonium|fife|harmonica|oboe|ocarina|piri|serpent|shawm|signalwhistle|suling|trombone)$/.test(shape) ? 'wind' : 'strings';
+      guests.push({ id: m.id, part: 'room-' + id, instrument: { name: item.name, role: family, family: family } });
+    });
+    return guests;
   }
   function regionKey(c) { return c.lang === 14 || c.style === 'kr' ? 'kr' : c.region; }
   SS.regionKey = regionKey;
@@ -864,13 +884,13 @@
     function f(m) { return 440 * Math.pow(2, (m - 69) / 12); }
     function deg(n) { var len = scale.length, oc = Math.floor(n / len); return scale[((n % len) + len) % len] + 12 * oc; }
     function env(g, t, a, peak, dur, rel) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + Math.max(a, dur - rel)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
-    function voice(t, m, d) {
+    function voice(t, m, d, peak) {
       var o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), lf = ctx.createOscillator(), lg = ctx.createGain(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
       o1.type = 'triangle'; o2.type = 'sine'; o1.frequency.value = f(m); o2.frequency.value = f(m) * 2;
       lf.frequency.value = 5.4; lg.gain.value = f(m) * 0.012; lf.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency);
       bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.6;
       var g2 = ctx.createGain(); g2.gain.value = 0.25; o2.connect(g2); g2.connect(bp); o1.connect(bp); bp.connect(g); g.connect(out);
-      env(g, t, 0.07, 0.36, d, Math.min(0.25, d * 0.4));
+      env(g, t, 0.07, peak || 0.36, d, Math.min(0.25, d * 0.4));
       [o1, o2, lf].forEach(function (x) { x.start(t); x.stop(t + d + 0.05); });
     }
     function pluck(t, m, dec, type, cut, peak) {
@@ -880,22 +900,23 @@
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak || 0.3, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
       o1.start(t); o1.stop(t + dec + 0.05);
     }
-    function bow(t, m, d, brightness) {
+    function bow(t, m, d, brightness, peak) {
       var o1 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
       o1.type = 'sawtooth'; o1.frequency.value = f(m); lp.type = 'lowpass'; lp.frequency.value = brightness || 650; lp.Q.value = 2;
-      o1.connect(lp); lp.connect(g); g.connect(out); env(g, t, 0.18, 0.13, d, 0.3);
+      o1.connect(lp); lp.connect(g); g.connect(out); env(g, t, 0.18, peak || 0.13, d, 0.3);
       o1.start(t); o1.stop(t + d + 0.05);
     }
-    function hit(t, hi, skin) {
+    function hit(t, hi, skin, peak) {
       var src = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
       src.buffer = noise; fl.type = hi ? 'bandpass' : 'lowpass'; fl.frequency.value = hi ? (skin ? 1750 : 3600) : 180; fl.Q.value = hi ? (skin ? 1.4 : 4) : 0.8;
       src.connect(fl); fl.connect(g); g.connect(out);
-      g.gain.setValueAtTime(hi ? 0.32 : 0.6, t); g.gain.exponentialRampToValueAtTime(0.0001, t + (hi ? 0.14 : 0.3));
+      g.gain.setValueAtTime(peak || (hi ? 0.32 : 0.6), t); g.gain.exponentialRampToValueAtTime(0.0001, t + (hi ? 0.14 : 0.3));
       src.start(t); src.stop(t + 0.35);
       if (!hi) { var k = ctx.createOscillator(), kg = ctx.createGain(); k.frequency.setValueAtTime(120, t); k.frequency.exponentialRampToValueAtTime(48, t + 0.22); k.connect(kg); kg.connect(out); kg.gain.setValueAtTime(0.5, t); kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); k.start(t); k.stop(t + 0.3); }
     }
     var root = 62 + (east ? 0 : 2), bars = o.bars || Math.max(o.soft ? 2 : 4, Math.round((o.sec || 10) / (beat * 4))), intro = o.intro || 0, pos = 0, has = function (id) { return (o.players || []).indexOf(id) >= 0; };
     var instruments = o.instruments || {}, low = instruments.sy_hwanggyu === 'bass', skin = instruments.sy_hwanggyu === 'djembe';
+    var guests = o.guests || [], guestGain = .10 / Math.sqrt(Math.max(1, guests.length));
     var melody = instruments.sy_imcheosa;
     var phrase = []; for (var n = 0, x = 4; n < 8; n++) { x += Math.round((r() - 0.5) * 3); x = Math.max(1, Math.min(9, x)); phrase.push({ d: x, len: r() < 0.3 ? 2 : 1 }); }
     for (var b = 0; b < bars; b++) {
@@ -921,6 +942,13 @@
           bow(bt + beat * 2.3, root + deg(b % 3 + 4), beat * 1.5, 1400);
         } else bow(bt, root - 12 + deg(b % 4 < 2 ? 0 : 4), beat * 3.9);
       }
+      guests.forEach(function (guest, i) {
+        var t = bt + beat * (1 + i % 3 * .6), m = root - 12 + deg((b + 2 * i) % 5);
+        if (guest === 'bow') bow(t, m, beat * 1.25, 800, guestGain);
+        else if (guest === 'drum') hit(t, true, true, guestGain);
+        else if (guest === 'wind') voice(t, m + 12, beat, guestGain);
+        else pluck(t, m, .55, 'triangle', 1450, guestGain);
+      });
       // 노래 (소영)
       if (o.voice && b >= intro) for (var k = 0; k < 4; k++) {
         var nt = phrase[(pos++) % phrase.length], vary = b >= bars / 2 && k === 3 ? 2 : 0;
@@ -1044,10 +1072,10 @@
     if (v == null) return false;
     var pick = choices.filter(function (o) { return o.id === v; })[0];
     var event = concertEvent(c, v);
-    var players = band(c, event && event.id);
+    var players = band(c, event && event.id), guests = musicRoomPlayers(c, players);
     if (event) await play(event.data.before, { city: c });
     var artKey = event && G.Img.has(event.art) ? event.art : SS.concertArt(c);
-    var live = !!event || players.some(function (x) { return ['bass', 'djembe', 'guitar', 'violin'].indexOf(x.part) >= 0; });
+    var live = !!event || guests.length > 0 || players.some(function (x) { return ['bass', 'djembe', 'guitar', 'violin'].indexOf(x.part) >= 0; });
     var rk = regionKey(c), rinfo = K.regions[rk] || K.regions.kr;
     var recordingId = (v === 'learn' || v === String(rk)) && rinfo.recording, track = recording(recordingId);
     // 관객·사례
@@ -1061,7 +1089,7 @@
     var lines = lyricLines(v, c, rinfo), tp = SS.tempo(rk), INTRO = 1, OUTRO = 2.6;
     var natural = (INTRO + lines.length) * tp.bar + OUTRO, total = (G.FX && G.FX.song && G.FX.song.sec) || natural, kT = total / natural;
     var tIntro = INTRO * tp.bar * kT, tLine = tp.bar * kT, tSong = tIntro + lines.length * tLine;
-    var leadWho = players.filter(function (x) { return x.id === 'sy_hwanggyu'; })[0] || players[0];
+    var leadWho = players.filter(function (x) { return x.id === 'sy_hwanggyu'; })[0] || players[0] || guests[0];
     var leadInstrument = leadWho && leadWho.instrument.name.split('·')[0];
     var introCap = leadWho ? G.MATE[leadWho.id].name + '의 ' + leadInstrument + U.jx(leadInstrument, '이/가') + ' 길을 연다 — 사람들이 하나둘 모여든다' : '사람들이 하나둘 모여든다';
     css();
@@ -1069,7 +1097,7 @@
       '<div class="phase"></div>' +
       '<div class="mat"></div><div class="cast"></div><div class="lyric"><div class="prev"></div><div class="cur"></div></div>' +
       (track ? lyricsPanel(track) : '') + '</div>';
-    var finished = false, awaitingEncore = false, encore = false, dice, running = false, shotTimer = null;
+    var finished = false, awaitingEncore = false, encore = false, dice, running = false, requested = false, shotTimer = null;
     var diceK = G.BALANCE.concertDice, diceFx = G.FX.concertDice;
     var win = UI.window({ title: '바닷길 공연 — ' + c.name, icon: 'star', width: 1150, parch: false, html: html, clickAny: false,
       onKey: function (e) { return dice && dice.key(e); },
@@ -1099,8 +1127,8 @@
     var parts = {};
     players.forEach(function (x) { parts[x.id] = x.part; });
     dice = G.Games.concertDice.mount(stage, {
-      state: s, players: players, leadPart: leadWho && leadWho.part,
-      canPlay: canPlay, onBlank: function () { finish('blank'); }
+      state: s, players: players.concat(guests), leadPart: leadWho && leadWho.part,
+      canPlay: canPlay, onStart: startPerformance, onBlank: function () { finish('blank'); }
     });
     var shot = document.createElement('figure'), shotTitle = event ? event.data.title : c.name;
     shot.className = 'cd-shot'; shot.setAttribute('aria-hidden', 'true');
@@ -1150,6 +1178,17 @@
       leadBox = add(G.Img.chain.heroHalf(), s.player.given + ' · 소리', true, 214, 321, 'singer');
       var order = line.slice(0, 1).concat([leadBox]).concat(line.slice(1));
       order.forEach(function (x) { cast.appendChild(x); });
+      var wings = ['left', 'right'].map(function (side) {
+        var wing = document.createElement('div'); wing.className = 'cd-guest-wing cd-guest-' + side;
+        return wing;
+      });
+      guests.forEach(function (x, i) {
+        var label = G.MATE[x.id].name + ' · ' + x.instrument.name;
+        var guest = add(G.Img.chain.mateHalf(x.id), label, false, 84, 126, x.instrument.role);
+        guest.dataset.guest = x.id; guest.title = label;
+        wings[i % 2].appendChild(guest);
+      });
+      wings.forEach(function (wing) { if (wing.childElementCount) cast.appendChild(wing); });
     } catch (e) { console.error(e); }
     // 음악
     var AU = G.Audio, prev = AU && AU.want;
@@ -1173,7 +1212,8 @@
     }
     function playGenerated() {
       t0 = Date.now();
-      stopMusic = SS.music({ region: rk, seed: hash(c.id + ':' + v + ':' + (t.concerts || 0)), bars: INTRO + lines.length, intro: INTRO, applause: true, voice: true, players: players.map(function (x) { return x.id; }), instruments: parts });
+      stopMusic = SS.music({ region: rk, seed: hash(c.id + ':' + v + ':' + (t.concerts || 0)), bars: INTRO + lines.length, intro: INTRO, applause: true, voice: true,
+        players: players.map(function (x) { return x.id; }), instruments: parts, guests: guests.map(function (x) { return x.instrument.family; }) });
       setLine(-1);
       startDice();
     }
@@ -1243,13 +1283,18 @@
       }
       if (el >= total) songEnded();
     }
-    if (track && !quick()) media = playRecording(recordingId, songEnded, function () {
-      media = null;
-      if (!finished) playGenerated();
-    });
-    if (media) { phaseEl.textContent = '재생 준비'; curEl.textContent = track.title; }
-    else playGenerated();
-    timer = setInterval(frame, 100);
+    function startPerformance() {
+      if (finished || requested) return;
+      requested = true;
+      if (track && !quick()) media = playRecording(recordingId, songEnded, function () {
+        media = null;
+        if (!finished) playGenerated();
+      });
+      if (media) { phaseEl.textContent = '재생 준비'; curEl.textContent = track.title; }
+      else playGenerated();
+      timer = setInterval(frame, 100);
+    }
+    phaseEl.textContent = G.T('공연 준비');
     function finish(reason) {
       if (finished) return; finished = true; awaitingEncore = false; clearInterval(timer);
       if (reason === 'time') dice.setTime(1);

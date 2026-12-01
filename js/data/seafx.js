@@ -7,8 +7,21 @@
   G.FX = {
     concertDice: {
       width: 1000, height: 515, floor: 420, left: 44, ceiling: 406,
-      step: 1 / 120, gravity: 470, restTime: .19, radius: 39,
+      dropLanes: [-1, -.7, -.36, 0, .36, .7, 1], dropSpread: 320,
+      step: 1 / 120, gravity: 608, restTime: .24, radius: 43,
+      rebound: { floor: [.71, .56, .42], stopSpeed: 84, wall: .90, wallKick: 18, wallLift: 53, ceiling: .44,
+        airDrag: .075, spinDrag: .18, tapSpeed: 405, saveSpeed: 392,
+        diceRadius: .79, diceRestitution: .67, clashSpeed: 80 },
+      flare: {
+        wall: { color: '#ffc36e', white: '#fff0bb', life: .40, sparks: 28, shake: 7.2 },
+        floor: { color: '#e2aa70', white: '#ffd28e', life: .25, sparks: 9, shake: 2.9 },
+        tap: { color: '#ffd686', white: '#fff3cb', life: .38, sparks: 19 },
+        rescue: { color: '#81f1c8', white: '#f3ffdb', life: .63, sparks: 37 },
+        clash: { color: '#8eceff', white: '#f7faff', life: .43, sparks: 24 },
+        blank: { color: '#ff836f', white: '#ffe0b2', life: .38, sparks: 18 }
+      },
       helpHeight: 35, helpLife: .44, shotAt: .5, shotSeconds: 3.8, cheerFlash: 440,
+      rollReveal: .44, rollBeat: .11, valueFlash: .38,
       lanterns: [[8, 12], [25, 7], [40, 16], [60, 16], [75, 7], [92, 12]],
       fanRise: .33, fanPulse: 5.1
     },
@@ -30,6 +43,8 @@
         compact:[.60,.48,.36,.27],compactRings:[0,2,4,6,9,13],foot:[.45,.21],margin:.08} },
     mapRuins: { width:[32,43,57], close:[43,56,69], chart:[24,30,35], zoomStart:165, zoomEnd:480,
       shoreStep:.025, shoreBands:8, shadowOpacity:.19, stonehengeClearing:[.22,.15] },
+    treasure: { ink:[70,43,28], gold:[245,187,66], paperRadius:16, mapRadius:[15,22], scale:.039, flat:.76,
+      glow:'#ffc251', glowBlur:8, digSeconds:2.1, digSize:26 },
     ruinTraces: {
       reach:[1.35,3.65], lead:.65, coastReach:1.6, cacheMove:.12, sites:3, siteGap:.24,
       area:.17, coastStep:.055, coastSteps:6, minZoom:35, fullZoom:95,

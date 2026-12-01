@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
   const lines = [
-    '거문고', '꽹과리·북', '저음 비올', '젬베', '아쟁', '르네상스 기타', '바이올린', '공연 주사위', '곡 진행률',
+    '거문고', '꽹과리·북', '저음 비올', '젬베', '아쟁', '르네상스 기타', '바이올린', '공연 주사위', '곡 진행률', '꽝',
     '왼쪽 객석', '가운데 객석', '오른쪽 객석', 'D{type} · 꽝 {blank}/{type}면',
     '공연 점수 {score} / {cap}', '환호 관객 {n}명', '{n}번 주사위 받아치기',
     '{n}번 주사위 받아치기 · 꽝 징조', '꽝 구제', '관객의 손길',
@@ -16,7 +16,7 @@
   ];
   const languages = {
     en: [
-      'Geomungo', 'Kkwaenggwari & drum', 'Bass viol', 'Djembe', 'Ajaeng', 'Renaissance guitar', 'Violin', 'Performance dice', 'Song progress',
+      'Geomungo', 'Kkwaenggwari & drum', 'Bass viol', 'Djembe', 'Ajaeng', 'Renaissance guitar', 'Violin', 'Performance dice', 'Song progress', 'Blank',
       'Left audience', 'Center audience', 'Right audience', 'D{type} · {blank}/{type} blank faces',
       'Score {score} / {cap}', 'Cheering fans: {n}', 'Tap die {n}',
       'Tap die {n} · blank warning', 'Blank saved', 'Helping hand',
@@ -28,7 +28,7 @@
       'The audience is calling for an encore.', 'Play an encore', 'End after the main show', 'Final score: {score} · Cheering fans: {n}'
     ],
     ja: [
-      'コムンゴ', 'ケンガリ・太鼓', 'バス・ヴィオール', 'ジャンベ', 'アジェン', 'ルネサンス・ギター', 'ヴァイオリン', '公演のサイコロ', '曲の進行',
+      'コムンゴ', 'ケンガリ・太鼓', 'バス・ヴィオール', 'ジャンベ', 'アジェン', 'ルネサンス・ギター', 'ヴァイオリン', '公演のサイコロ', '曲の進行', '外れ',
       '左の客席', '中央の客席', '右の客席', 'D{type}・外れ面 {blank}/{type}',
       '公演得点 {score} / {cap}', '歓声を上げる観客 {n}人', 'サイコロ {n} を打ち返す',
       'サイコロ {n} を打ち返す・外れの予兆', '外れを救済', '観客の助け',
@@ -40,7 +40,7 @@
       '客席からアンコールの声が上がりました。', 'アンコール公演', '本公演で終える', '最終得点 {score} 点・歓声を上げる観客 {n} 人'
     ],
     'zh-Hans': [
-      '玄鹤琴', '小锣和鼓', '低音维奥尔琴', '金贝鼓', '牙筝', '文艺复兴吉他', '小提琴', '演出骰子', '乐曲进度',
+      '玄鹤琴', '小锣和鼓', '低音维奥尔琴', '金贝鼓', '牙筝', '文艺复兴吉他', '小提琴', '演出骰子', '乐曲进度', '空面',
       '左侧观众', '中间观众', '右侧观众', 'D{type} · 空面 {blank}/{type}',
       '演出得分 {score} / {cap}', '欢呼的观众 {n} 人', '弹起 {n} 号骰子',
       '弹起 {n} 号骰子 · 空面预警', '化解空面', '观众援手',
@@ -52,7 +52,7 @@
       '观众在请求返场。', '返场演出', '结束本场演出', '最终得分 {score} 分 · 欢呼的观众 {n} 人'
     ],
     'zh-Hant': [
-      '玄鶴琴', '小鑼和鼓', '低音維奧爾琴', '金貝鼓', '牙箏', '文藝復興吉他', '小提琴', '演出骰子', '樂曲進度',
+      '玄鶴琴', '小鑼和鼓', '低音維奧爾琴', '金貝鼓', '牙箏', '文藝復興吉他', '小提琴', '演出骰子', '樂曲進度', '空面',
       '左側觀眾', '中間觀眾', '右側觀眾', 'D{type} · 空面 {blank}/{type}',
       '演出得分 {score} / {cap}', '歡呼的觀眾 {n} 人', '彈起 {n} 號骰子',
       '彈起 {n} 號骰子 · 空面預警', '化解空面', '觀眾援手',
@@ -64,7 +64,7 @@
       '觀眾正在要求安可。', '安可演出', '結束本場演出', '最終得分 {score} 分 · 歡呼的觀眾 {n} 人'
     ],
     vi: [
-      'Đàn geomungo', 'Chiêng kkwaenggwari và trống', 'Đàn viola da gamba trầm', 'Trống djembe', 'Đàn ajaeng', 'Ghi-ta Phục hưng', 'Đàn violin', 'Xúc xắc biểu diễn', 'Tiến độ bài hát',
+      'Đàn geomungo', 'Chiêng kkwaenggwari và trống', 'Đàn viola da gamba trầm', 'Trống djembe', 'Đàn ajaeng', 'Ghi-ta Phục hưng', 'Đàn violin', 'Xúc xắc biểu diễn', 'Tiến độ bài hát', 'Mặt trống',
       'Khán giả bên trái', 'Khán giả ở giữa', 'Khán giả bên phải', 'D{type} · Mặt trống: {blank}/{type}',
       'Điểm {score} / {cap}', 'Khán giả cổ vũ: {n}', 'Hất xúc xắc số {n}',
       'Hất xúc xắc số {n} · sắp ra mặt trống', 'Đã cứu mặt trống', 'Khán giả giúp sức',
@@ -76,7 +76,7 @@
       'Khán giả yêu cầu diễn thêm.', 'Diễn thêm', 'Kết thúc sau phần chính', 'Điểm cuối: {score} · Khán giả cổ vũ: {n}'
     ],
     es: [
-      'Geomungo', 'Kkwaenggwari y tambor', 'Viola da gamba baja', 'Yembé', 'Ajaeng', 'Guitarra renacentista', 'Violín', 'Dados de la actuación', 'Progreso de la canción',
+      'Geomungo', 'Kkwaenggwari y tambor', 'Viola da gamba baja', 'Yembé', 'Ajaeng', 'Guitarra renacentista', 'Violín', 'Dados de la actuación', 'Progreso de la canción', 'Vacío',
       'Público a la izquierda', 'Público en el centro', 'Público a la derecha', 'D{type} · {blank}/{type} caras vacías',
       'Puntos {score} / {cap}', 'Público que aclama: {n}', 'Golpear el dado {n}',
       'Golpear el dado {n} · aviso de cara vacía', 'Cara vacía salvada', 'Una mano del público',
@@ -88,7 +88,7 @@
       'El público pide un bis.', 'Tocar un bis', 'Acabar tras la actuación principal', 'Puntuación final: {score} · Público que aclama: {n}'
     ],
     pt: [
-      'Geomungo', 'Kkwaenggwari e tambor', 'Viola da gamba grave', 'Djembê', 'Ajaeng', 'Guitarra renascentista', 'Violino', 'Dados da atuação', 'Progresso da canção',
+      'Geomungo', 'Kkwaenggwari e tambor', 'Viola da gamba grave', 'Djembê', 'Ajaeng', 'Guitarra renascentista', 'Violino', 'Dados da atuação', 'Progresso da canção', 'Vazio',
       'Público à esquerda', 'Público ao centro', 'Público à direita', 'D{type} · {blank}/{type} faces vazias',
       'Pontos {score} / {cap}', 'Público a aclamar: {n}', 'Tocar no dado {n}',
       'Tocar no dado {n} · aviso de face vazia', 'Face vazia salva', 'Uma mão do público',
@@ -100,7 +100,7 @@
       'O público pede um bis.', 'Tocar um bis', 'Terminar após a atuação principal', 'Pontuação final: {score} · Público a aclamar: {n}'
     ],
     de: [
-      'Geomungo', 'Kkwaenggwari und Trommel', 'Bassgambe', 'Djembe', 'Ajaeng', 'Renaissancegitarre', 'Violine', 'Auftrittswürfel', 'Liedfortschritt',
+      'Geomungo', 'Kkwaenggwari und Trommel', 'Bassgambe', 'Djembe', 'Ajaeng', 'Renaissancegitarre', 'Violine', 'Auftrittswürfel', 'Liedfortschritt', 'Leer',
       'Publikum links', 'Publikum in der Mitte', 'Publikum rechts', 'D{type} · {blank}/{type} leere Seiten',
       'Punkte {score} / {cap}', 'Jubelnde Zuschauer: {n}', 'Würfel {n} anstoßen',
       'Würfel {n} anstoßen · Warnung vor leerer Seite', 'Leere Seite gerettet', 'Eine helfende Hand',
@@ -112,7 +112,7 @@
       'Das Publikum ruft nach einer Zugabe.', 'Zugabe spielen', 'Nach dem Hauptauftritt aufhören', 'Endstand: {score} · Jubelnde Zuschauer: {n}'
     ],
     fr: [
-      'Geomungo', 'Kkwaenggwari et tambour', 'Basse de viole', 'Djembé', 'Ajaeng', 'Guitare de la Renaissance', 'Violon', 'Dés du spectacle', 'Progression du morceau',
+      'Geomungo', 'Kkwaenggwari et tambour', 'Basse de viole', 'Djembé', 'Ajaeng', 'Guitare de la Renaissance', 'Violon', 'Dés du spectacle', 'Progression du morceau', 'Vide',
       'Public à gauche', 'Public au centre', 'Public à droite', 'D{type} · {blank}/{type} faces vides',
       'Score {score} / {cap}', 'Spectateurs en liesse : {n}', 'Relancer le dé {n}',
       'Relancer le dé {n} · risque de face vide', 'Face vide sauvée', 'Un coup de main',
@@ -128,4 +128,37 @@
     const text = Object.fromEntries(lines.map((ko, i) => [ko, phrases[i]]));
     G.I18N.add(language, { text });
   }
+  G.I18N.add('en', { text: {
+    '공연 시작': 'Start show',
+    '공연 준비': 'Get ready',
+    '음악을 준비하고 있습니다.': 'Preparing the music.',
+    '점수·규칙': 'Scoring & rules',
+    '균형': 'Balanced',
+    '득점 특화': 'High scoring',
+    '꽝 구제 특화': 'High rescue chance',
+    '득점과 구제의 절충': 'Scoring and rescue',
+    '득점 ×{rate} · 꽝 구제 {rescue}%': 'Score ×{rate} · Rescue {rescue}%',
+    'D{type} · 눈 1–{max} · 꽝 {blank}/{type}면': 'D{type} · 1–{max} · {blank}/{type} blank faces',
+    '사교 명성 {fame} · 공연 {shows}회 · 누적 관객 {crowd}명 중 하나': 'Any one of: {fame} social fame, {shows} shows, or {crowd} total attendees',
+    'D{type} 해금 · {requirement}': 'Unlock D{type} · {requirement}',
+    '해금 진행 · 사교 명성 {fame} / 공연 {shows}회 / 누적 관객 {crowd}명': 'Unlock progress · {fame} social fame / {shows} shows / {crowd} total attendees',
+    '숫자 주사위가 완전히 멈추면 눈만큼 득점합니다. 받아쳤다면 눈에 악기 배율을 곱하고 1점 단위로 올림합니다.':
+      'A die scores its face value when it comes to rest. If tapped, multiply the face by the instrument bonus and round up to the next whole point.',
+    '멈추기 전에는 같은 주사위를 몇 번이든 받아칠 수 있습니다. 숫자 눈은 주사위끼리 부딪치면 각각 +1, 각 주사위의 최대 눈까지만 오릅니다.':
+      'Tap the same die as often as you like until it settles. When dice collide, numbered faces each gain 1 up to their maximum.',
+    '주사위 위 점선 숫자는 굴러가는 중입니다. 테두리가 실선이 되면 현재 눈을 읽을 수 있습니다.':
+      'A dashed badge shows a die rolling. A solid border shows the current result.',
+    '꽝(!)이 멈추면 공연이 끝납니다. 환호 관객은 {points}점마다 1명, 꽝 하나당 한 번 {chance}% 확률로 손을 뻗습니다.':
+      'The show ends when a blank (!) settles. One fan cheers per {points} points and the crowd has one {chance}% rescue chance per blank.',
+    '곡 종료까지 한 번에 최대 {batch}개 낙하 · 무대 위 최대 {n}개. 앵콜 기준 {encore}점 · 앵콜 포함 최대 {cap}점.':
+      'Up to {batch} dice per drop and {n} on stage until the song ends. Earn {encore} to unlock the encore and up to {cap} in total.',
+    '주사위와 악기 선택은 다음 주사위부터 적용됩니다. 받아치기 배율은 주사위당 한 번 적용됩니다.':
+      'Dice and instrument selections apply on the next drop. Each die gains the instrument bonus once.',
+    '최근 득점 · 눈 {face} × {rate} → +{earned}점': 'Last score · {face} × {rate} → +{earned} points',
+    '공연을 시작하면 주사위가 한 번에 최대 {batch}개씩 떨어집니다.': 'Start the show to drop up to {batch} dice at a time.',
+    '정착한 눈만큼 득점 · 받아치면 악기 배율 · 충돌로 눈 +1': 'Score the settled face · Tap for an instrument bonus · Collisions add 1',
+    '주사위를 클릭하거나 숫자 키 1–{n}로 받아치세요.': 'Click a die or press its number key (1–{n}) to tap it.',
+    '{n}번 주사위 받아치기 · 눈 {face}': 'Tap die {n} · face {face}',
+    '곡이 끝나 공연을 마쳤습니다.': 'The song ended and the show is over.'
+  } });
 })(window.G = window.G || {});

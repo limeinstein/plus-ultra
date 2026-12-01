@@ -9,14 +9,14 @@
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
-const GAME = pathToFileURL(path.join(__dirname, '..', process.env.PAGE || 'index.html')).href;
+const GAME = (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(__dirname, '..', process.env.PAGE || 'index.html')).href);
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_|net::/.test(m.text())) errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
     await page.goto(GAME, {waitUntil:'domcontentloaded', timeout:120000});
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
@@ -71,12 +71,20 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.keyboard.press('Escape');
     await Promise.race([mineP, page.waitForTimeout(2000)]);
 
-    // 보물: 유예 중에 파내면 절반
+    // 보물: 유예 중에 상륙해 야영에서 파내면 절반
+    await page.evaluate(() => {
+      const q = G.TreasureHunt.list()[0];
+      G.UI.modalRoot().replaceChildren();
+      G.Game.go('land', { landing: { lon: q.tlon, lat: q.tlat, shipLon: q.tlon, shipLat: q.tlat } });
+    });
+    await page.waitForFunction(() => G.Game.sceneName === 'land' && G.Scenes.land.runtime()?.alive && !G.Scenes.land.runtime().busy && !G.UI.busy());
     const t = await page.evaluate(async () => {
       const s = G.Game.state, TH = G.TreasureHunt, q = TH.list()[0], g0 = s.player.gold;
-      const say = G.UI.say, al = G.UI.alert; G.UI.say = async () => {}; G.UI.alert = async () => {};
-      try { await TH._dig(q, { name: '측량사' }); } finally { G.UI.say = say; G.UI.alert = al; }
-      return { pay: q.pay, got: s.player.gold - g0, gone: TH.list().indexOf(q) < 0 };
+      const say = G.UI.say, al = G.UI.alert, ask = G.UI.ask;
+      G.UI.say = async () => {}; G.UI.alert = async () => {};
+      G.UI.ask = async (_text, choices) => choices.find(c => c.value === 'dig:' + q.key)?.value;
+      try { await G.Scenes.land.camp(); } finally { G.UI.say = say; G.UI.alert = al; G.UI.ask = ask; }
+      return { pay: q.pay, got: s.player.gold - g0 + (s.loc.spent || 0), gone: TH.list().indexOf(q) < 0 };
     });
     ok(t.got === Math.round(t.pay * 0.5) && t.gone, '보물 지도: 유예 중에 파내면 금화 절반 (' + t.got + '/' + t.pay + ')');
 

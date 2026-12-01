@@ -39,6 +39,13 @@ DESC = '탐험과 발견의 시대(1480~1860)를 무대로 한 모험·교역·�
 TELEMETRY_ENDPOINT = 'https://plus-ultra-telemetry.luminary121284.chatgpt.site/api/event'
 
 
+def bundle_street_image(key):
+    """외부 그림 주소를 쓰는 웹판에도 거리 건물과 기본 배경을 함께 싣는다."""
+    return key == 'backgrounds/190' or key.startswith((
+        'exteriors/', 'exterior-styles/', 'bg-styles/', 'street-ground/',
+    ))
+
+
 def find_esbuild():
     exe = shutil.which('esbuild')
     if exe:
@@ -185,11 +192,13 @@ def main():
     try:
         # images: 바뀐 것만 복사 (예전에는 dist/web을 지우고 1GB를 통째로 다시 복사했다)
         n_copied = 0
+        bundled_images = set()
         for k, rel in sorted(found.items()):
-            # Pages의 1GB 한도: 원화는 저장소의 커밋 고정 주소를 사용한다.
-            # 시작 화면은 스크립트보다 먼저 뜨므로 불러오기 그림 한 장은 함께 둔다.
-            if IMAGE_BASE and rel != 'effects/loading-world.anim.webp':
-                continue
+            # 시작 그림과 거리 기본 그림은 외부 서버가 느려도 웹판 자체에서 읽는다.
+            if IMAGE_BASE:
+                if rel != 'effects/loading-world.anim.webp' and not bundle_street_image(k):
+                    continue
+                bundled_images.add(rel)
             dst = os.path.join(OUT, 'images', rel)
             keep.add(os.path.normpath(dst))
             if copy_if_changed(os.path.join(pages.ROOT, 'images', rel), dst):
@@ -199,6 +208,7 @@ def main():
         mjs, _ = pages.manifest_js(found, embed=False)
         if IMAGE_BASE:
             mjs += 'G.IMAGE_BASE = ' + json.dumps(IMAGE_BASE) + ';\n'
+            mjs += 'G.IMAGE_LOCAL = ' + json.dumps(sorted(bundled_images), ensure_ascii=False) + ';\n'
         keep.add(os.path.normpath(os.path.join(OUT, 'images/manifest.js')))
         emit('images/manifest.js', mjs)
         manifest_rel = 'images/manifest.js?v=' + pages.short_hash(mjs)

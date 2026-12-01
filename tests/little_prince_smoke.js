@@ -20,11 +20,11 @@ const SHOTS = process.env.SHOT_DIR || '';
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
-    if (message.type() === 'error' && !/fonts\.(googleapis|gstatic)|Failed to load resource/.test(message.text())) errors.push(message.text());
+    if (message.type() === 'error') errors.push(message.text());
   });
   async function shot(name) { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name), timeout: 150000 }); } }
   try {
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href));
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.LittlePrince && !G.Scenes.title.bootPending, null, { timeout: 120000 });
 
     // 사막 곁의 도시에서 뭍으로
@@ -99,17 +99,23 @@ const SHOTS = process.env.SHOT_DIR || '';
         log: s.log.slice(-3).map(x => x.t) };
     });
 
-    // 우물가: 가까우면 방향을 일러 주고, 서면 판다
+    // 우물가: 방향을 알려 주고, 야영에서 선택해야 판다
     const dig = await page.evaluate(async () => {
       const s = G.Game.state, p = s.lprince, l = s.loc, g0 = s.player.gold;
       const toasts = []; const t0 = G.UI.toast; G.UI.toast = (t) => { toasts.push(t); };
       l.lon = p.tlon + 1.0; l.lat = p.tlat;
       const r1 = await G.LittlePrince.onLand(l.lon, l.lat, {});
-      l.lon = p.tlon + 0.1; l.lat = p.tlat + 0.05; window.__seen = [];
-      const r2 = await G.LittlePrince.onLand(l.lon, l.lat, {});
+      l.lon = p.tlon; l.lat = p.tlat; window.__seen = [];
+      G.LittlePrince.onLand(l.lon, l.lat);
+      const arrived = p.phase === 'map' && s.player.gold === g0;
       G.UI.toast = t0;
-      const r3 = await G.LittlePrince.onLand(l.lon, l.lat, {});
-      return { desc: G.MATE.little_prince.desc.slice(0, 50), g: G.MATE.little_prince.g, revealed: !!p.revealed, r1, r2, r3, toasts, gain: s.player.gold - g0, phase: p.phase, seen: window.__seen.slice(), pics: window.__pics.slice(), info: G.LittlePrince.html(), log: s.log.slice(-3).map(x => x.t).join(' / ') };
+      const ask = G.UI.ask, spent0 = l.spent || 0;
+      try {
+        G.UI.ask = async (t, opts, who) => opts.some(o => o.value === 'dig:lprince') ? 'dig:lprince' : ask(t, opts, who);
+        await G.Scenes.land.camp();
+      } finally { G.UI.ask = ask; }
+      const r3 = G.TreasureHunt.campSites(l.lon, l.lat).some(site => site.story);
+      return { desc: G.MATE.little_prince.desc.slice(0, 50), g: G.MATE.little_prince.g, revealed: !!p.revealed, r1, arrived, r3, toasts, gain: s.player.gold - g0 + (l.spent || 0) - spent0, phase: p.phase, seen: window.__seen.slice(), pics: window.__pics.slice(), info: G.LittlePrince.html(), log: s.log.slice(-3).map(x => x.t).join(' / ') };
     });
     // 저장/불러오기
     const rt = await page.evaluate(() => { const S2 = G.State.deserialize(G.State.serialize()); return { phase: S2.lprince.phase, mate: S2.mates.some(m => m.id === 'little_prince'), revealed: !!S2.lprince.revealed }; });
@@ -139,7 +145,7 @@ const SHOTS = process.env.SHOT_DIR || '';
     assert(/모래 언덕 셋/.test(mapNote));
     assert(met.log.some(t => /별에서 온 소년이 따라왔다/.test(t)));
     assert.strictEqual(dig.r1, false); assert(dig.toasts.some(t => /쪽/.test(t) && /별에서 온 소년/.test(t)), '가까우면 소년이 방향을 일러 준다: ' + dig.toasts.join(' / '));
-    assert.strictEqual(dig.r2, true); assert.strictEqual(dig.gain, 100000, '금화 10만 닢'); assert.strictEqual(dig.phase, 'done');
+    assert(dig.arrived, '우물가에 서기만 하면 보물을 얻지 않는다'); assert.strictEqual(dig.gain, 100000, '금화 10만 닢'); assert.strictEqual(dig.phase, 'done');
     assert.strictEqual(dig.r3, false, '한 번만'); assert.strictEqual(dig.info, '');
     assert(dig.seen.some(x => /ALERT .*100,000/.test(x)));
     assert(/금화 100,000닢/.test(dig.log) && /소년으로 다니던 소녀였다/.test(dig.log));

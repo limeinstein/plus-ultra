@@ -38,6 +38,7 @@
 
   // ---------------------------------------------------------------- helpers
   function pathOf(key, kind) {
+    if (I.bundled(key)) return I.src(key);
     const f = I.path(key);
     return I.base() + (f || key + (kind === 'png' ? '.png' : '.jpg'));
   }
@@ -557,8 +558,8 @@
   (I.EXTSTYLES || []).forEach(([es, elab]) => {
     const city = CITY.find(c => c && I.extStyle && I.extStyle(c) === es) || CITY[0];
     I.INTERIORS.forEach(([kind, label]) => {
-      const key = 'exterior-styles/' + es + '/' + kind;
-      if (!I.has(key)) return;
+      const key = I.pick(['exteriors/front/' + es + '/' + kind, 'exterior-styles/' + es + '/' + kind]);
+      if (!key) return;
       add(tExt, {
         group: es, name: label, sub: elab, meta: es + ' · ' + (city ? city.name + ' 등' : ''),
         key: key, kind: 'webp', chain: [key], ar: '4 / 3', fit: 'contain',

@@ -14,6 +14,27 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# 정면 그림의 돌계단 위 문턱을 직접 맞춘다.
+DOOR_OVERRIDES = {
+    'exteriors/front/court1580/kr_clinic': [0.5, 0.848],
+    'exteriors/front/court1580/kr_east': [0.5, 0.812],
+    'exteriors/front/court1580/kr_interpret': [0.5, 0.837],
+    'exteriors/front/court1580/kr_market': [0.5, 0.865],
+    'exteriors/front/court1580/kr_office': [0.5, 0.842],
+    'exteriors/front/court1580/kr_residence': [0.5, 0.847],
+    'exteriors/front/court1580/kr_school': [0.5, 0.854],
+    'exteriors/front/court1580/kr_temp': [0.5, 0.837],
+    'exteriors/front/court1580/kr_throne': [0.5, 0.818],
+    'exteriors/front/faith/jeronimos': [0.782, 0.961],
+    'exteriors/front/faith/jongmyo': [0.5, 0.824],
+    'exteriors/front/faith/krinn': [0.5, 0.757],
+    'exteriors/front/faith/krlibrary': [0.5, 0.849],
+    'exteriors/front/faith/krschool': [0.5, 0.895],
+    'exteriors/front/faith/krtemple': [0.5, 0.827],
+    'exteriors/front/korea/church': [0.5, 0.819],
+    'exteriors/landmarks/ds_716': [0.5, 0.804],
+}
+
 def door(path):
     im = Image.open(path).convert('RGBA'); W, H = im.size
     a = np.asarray(im).astype(float); al = a[:, :, 3] > 128
@@ -52,9 +73,10 @@ def main():
         d = door(p)
         if key.split('/')[-1].split('@')[0] == 'gate': d[0] = 0.5   # 성문: 문이 뚫려 하늘이 보여 어둡지 않다 — 가운데
         out[key] = d
+    out.update(DOOR_OVERRIDES)
     js = ('/* 거리 건물 그림의 문 자리 — tools/exterior_doors.py 가 만든다 (손으로 고치면 다시 만들 때 사라진다)\n'
           '   [cx 문 가운데 (그림 너비의 몇 할), foot 문턱 (그림 높이의 몇 할)] — js/scenes/town.js */\n'
-          'window.G = window.G || {};\nG.EXT_DOORS = ' + json.dumps(out, separators=(',', ':')) + ';\n')
+          'window.G = window.G || {};\nG.EXT_DOORS = ' + json.dumps(out, sort_keys=True, separators=(',', ':')) + ';\n')
     (ROOT / 'js/data/exteriordoors.js').write_text(js, encoding='utf-8')
     print(len(out), 'buildings')
 

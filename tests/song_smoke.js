@@ -56,7 +56,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       UI.alert = async () => {}; UI.fade = async (fn) => { fn && fn(); };
       UI.window = (o) => /^바닷길 공연/.test(o.title || '') ? window._win(o) : ({ result: Promise.resolve(o.buttons ? o.buttons[o.buttons.length - 1].value : null), el: document.createElement('div'), content: document.createElement('div') });
       G.Scenes.discoveryCard = async () => {}; if (G.Names) G.Names.offer = async () => {};
-      G.FX.song = { sec: 4, fast: true };   // 카드·대사는 건너뛰되 브라우저에서 공연의 소절 변화를 확인한다.
+      G.FX.song = { sec: 8, fast: true };   // 카드·대사는 건너뛰되 브라우저에서 공연의 소절 변화를 확인한다.
     });
     await page.evaluate(async () => { await G.Game.ensureGeo(); G.SongStory.start(); G.Game.go('city', { cityId: 229, song: true }); });
     // ── 도입부: 한산도를 걸으며 한 장면씩 (거리 → 자택 → 항구 → 술집 → 한산 관아 → 항구)
@@ -128,7 +128,11 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
         const shotBeforeMusic = stage?.dataset.concertShot;
         const routine = stage?.dataset.concertEvent || '';
         const live = !!stage?.classList.contains('performers-live');
-        for (let tick = 0; tick < 120 && !stage?.querySelector('.result'); tick++) await new Promise(r => setTimeout(r, 60));
+        const drop = G.HarborDiceStage.prototype.drop;
+        G.HarborDiceStage.prototype.drop = function (model, value, ...args) { return drop.call(this, model, 1, ...args); };
+        stage?.querySelector('.cd-start:not([hidden])')?.click();
+        for (let tick = 0; tick < 250 && !stage?.querySelector('.result'); tick++) await new Promise(r => setTimeout(r, 60));
+        G.HarborDiceStage.prototype.drop = drop;
         const shot = stage?.dataset.concertShot;
         const res = document.querySelector('.song-stage .result'); const txt = res ? res.textContent : '';
         observer.disconnect();

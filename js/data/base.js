@@ -806,6 +806,7 @@
     //   days일 동안 날마다 배마다 최대 내구 × (perDay + perSkill × 조선 특기). 인원이 최저 승원 수보다 적으면 그 비율만큼 덜 고친다(crewFloor 아래로는 안 줄임).
     //   자재는 바다 위 수리와 같이 내구 1마다 matPerHp통. 하루마다 피로 +fatigue
     landRepair: { days: 2, perDay: 0.07, perSkill: 0.04, crewFloor: 0.3, fatigue: 3 },
+    treasureHunt: { digDays: 1 },  // 보물 지도: 야영지에서 땅을 파는 데 드는 날
     // 같은 곳 맴돌며 야영하기 (js/systems/castaway.js): radius도 안을 한 야영지로 친다. 야영 사이가 gapDays일보다 벌어지면 처음부터.
     //   wilsonDays일 안에 wilsonCamps번 야영하면 「윌슨」 사건(한 번), 한 야영지에서 journalDays일 넘게 journalCamps번 넘게 야영하면 「표류기」(한 번).
     //   윌슨을 데리고 있으면 야영의 쉬기에서 피로가 wilsonRest 더 풀린다. 표류기를 지니면 야영 경비가 journalCost만큼 줄고 사냥·물 긷기가 journalFind배
@@ -846,10 +847,14 @@
     portDays: { easy: 1, normal: 3, original: 10 },
     songStudy: { visits: 3, days: 90, seaRange: 12, landRange: 20 },   // 바닷길 노래: 입항 횟수와 항해·육상 탐험 일수, 가장 가까운 고장까지의 각거리
     concertDice: {
-      fame: [0, 300, 1000, 2500, 5000], perFace: 20, minimum: 0, firstCap: 1000, encoreCap: 2000, encoreAt: 500,
+      drops: [{ fame: 2500, count: 8, batch: 5 }, { fame: 1000, count: 7, batch: 4 },
+        { fame: 300, count: 6, batch: 4 }, { fame: 0, count: 5, batch: 3 }],
+      unlocks: { 8: [300, 2, 500], 12: [1000, 5, 2000], 20: [2500, 10, 5000] },
+      firstDrop: .10, dropInterval: [1.14, 1.68], tapInterval: .16,
+      minimum: 0, firstCap: 1500, encoreCap: 3000, encoreAt: 50,
       cheerPer: 100, cheerSave: .10,
       skilled: .07, room: .09, ensemble: [0, 0, .12, .20, .29, .39, .48, .56, .64],
-      rescueMax: .95, instruments: { strings: [.25, .55], bow: [.40, .36], drum: [.12, .72] }
+      rescueMax: .95, instruments: { strings: [.25, .55], bow: [.40, .36], drum: [.12, .72], wind: [.30, .48] }
     },
     // 도크 (js/systems/dock.js): 모항 home척 · 다른 항구 other척까지. 모항이 아닌 도크에 keepDays일 넘게 두면 폐기. warn = 남은 날이 이만큼일 때 일러 줌
     dock: { home: 10, other: 3, keepDays: 730, warn: [90, 30] },

@@ -1,9 +1,9 @@
 /* 조합 의뢰 「보물 찾기」 (G.TreasureHunt) — 조합에서 보물 지도를 받아, 지도에 그려진 섬·해안을 찾아가
-   상륙해서 X 표시된 곳을 파면 보물(금화 1만~5만 닢)이 나온다. 보물 지도는 한 번에 maxMaps장까지만 가질 수 있다.
-   · 지도: 그 자리를 크게 확대한 중세 해도(포르톨라노) 풍 — 양피지, 잉크 해안선과 물가 빗금, 나침반 장미와 방위선, 산·숲 그림, 붉은 X.
+   상륙해서 X 표시된 곳에 야영하고 땅을 파면 보물(금화 1만~5만 닢)이 나온다. 보물 지도는 한 번에 maxMaps장까지만 가질 수 있다.
+   · 지도: 그 자리를 크게 확대한 중세 해도(포르톨라노) 풍 — 양피지, 잉크 해안선과 물가 빗금, 나침반 장미와 방위선, 산·숲 그림, 거친 흙색 X.
      경위도는 적혀 있지 않다. 조합장이 「○○에서 ○쪽, 뱃길로 ○일쯤」이라고 일러 준다.
    · 받을 때 지도값(사례의 4%)을 낸다. 기한 안에 찾지 못하면 다른 조합 의뢰처럼 명성이 깎인다.
-   · 바다에서 가까이(1.2° 안) 가면 항해사가, 상륙해서 1.5° 안이면 날마다 측량사가 방향을 일러 주고, 0.35° 안에 들면 판다.
+   · 가까이 가면 방향을 일러 준다. 뭍에서 X는 거리에 따라 흙색에서 금빛으로 바뀐다.
    조정값: G.BALANCE.treasureHunt (아래 DEF). 의뢰 상태는 state.quests (js/systems/quest.js — 이 파일이 kind 'treasure'를 더한다). */
 (function (G) {
   'use strict';
@@ -25,7 +25,7 @@
     mapSpan: 6.5           // 지도에 담는 가로 폭(°, 경도 — 위도에 따라 늘린다)
   };
   function B() { var b = G.BALANCE && G.BALANCE.treasureHunt, o = {}; for (var k in DEF) o[k] = b && b[k] != null ? b[k] : DEF[k]; return o; }
-  TH.KIND = { name: '보물 찾기', icon: 'chest', desc: '조합이 손에 넣은 보물 지도를 받아, 지도에 그려진 섬·해안을 찾아가 상륙해서 X 표시된 곳을 판다.' };
+  TH.KIND = { name: '보물 찾기', icon: 'chest', desc: '보물 지도에 그려진 섬이나 해안에 상륙해, X 표시 근처에서 야영하고 땅을 판다.' };
 
   // ---------------------------------------------------------------- 보물 자리 고르기
   /** 섬이나 해안가: 뭍이지만 바다가 0.1~0.35° 안에 있고, 도시와는 떨어진 곳. 둘레에 뭍이 적은 곳(섬)을 더 반긴다 */
@@ -213,10 +213,36 @@
   // ---------------------------------------------------------------- 중세 해도 풍 보물 지도 (Canvas)
   var mapCache = {};
   function rngOf(seed) { return U.makeRng(seed >>> 0); }
+  // 눌러 그은 가운데는 굵게, 끝과 가장자리는 드문드문 닳은 잉크처럼 보이게 한다.
+  function drawX(ctx, x, y, radius, flat, seed, gold) {
+    var fx = G.FX.treasure, rng = rngOf(seed ^ 0x4a7b138d);
+    var color = fx.ink.map(function (v, i) { return Math.round(v + (fx.gold[i] - v) * gold); });
+    var tilt = (rng() - 0.5) * .26;
+    ctx.save(); ctx.translate(x, y); ctx.scale(radius, radius * flat); ctx.rotate(tilt);
+    ctx.fillStyle = 'rgb(' + color.join(',') + ')';
+    ctx.shadowColor = fx.glow; ctx.shadowBlur = fx.glowBlur * gold * gold;
+    for (var arm = 0; arm < 2; arm++) {
+      ctx.save(); ctx.rotate(arm ? -Math.PI * .27 : Math.PI * .24);
+      var edges = [[], []], start = -.96 - rng() * .22, end = .95 + rng() * .26;
+      for (var i = 0; i <= 10; i++) {
+        var t = i / 10, px = start + (end - start) * t;
+        var w = Math.sin(Math.PI * t) * (.13 + rng() * .095) + .015, py = (rng() - .5) * .12;
+        edges[0].push([px, py - w]); edges[1].unshift([px, py + w * (.65 + rng() * .45)]);
+      }
+      ctx.beginPath(); edges[0].concat(edges[1]).forEach(function (p) { ctx.lineTo(p[0], p[1]); }); ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0; ctx.globalAlpha *= .48;
+      for (var k = 0; k < 8; k++) {
+        var xx = start + rng() * (end - start), yy = (rng() < .5 ? -1 : 1) * (.17 + rng() * .15);
+        ctx.fillRect(xx, yy, .05 + rng() * .12, .025 + rng() * .025);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   /** 보물 지도 캔버스 (w×h). 그 자리를 크게 확대해, 경위도 없이 해안선·섬·산과 X만 */
   TH.mapCanvas = function (q, w, h) {
     w = w || 720; h = h || 480;
-    var key = q.key + ':' + w + 'x' + h;
+    var key = [q.key, q.seed, q.tlon, q.tlat, w, h].join(':');
     if (mapCache[key]) return mapCache[key];
     var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     var g = cv.getContext('2d'), rng = rngOf(q.seed || U.strHash(q.key)), b = B();
@@ -303,13 +329,12 @@
     g.fillStyle = '#e9d6a8'; g.strokeStyle = 'rgba(60,40,25,.9)'; g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill(); g.stroke();
     g.fillStyle = 'rgba(60,40,25,.9)'; g.font = '700 13px "Cinzel", serif'; g.textAlign = 'center'; g.fillText('N', 0, -40);   // 위가 북쪽
     g.restore();
-    // X 표시 (붉은 잉크)와 점선 발자국
+    // 해안에서 이어지는 점선과 흙빛 X
     var X = toPx(q.tlon, q.tlat);
-    g.strokeStyle = 'rgba(165,28,22,.95)'; g.lineWidth = 4; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(X[0] - 11, X[1] - 11); g.lineTo(X[0] + 11, X[1] + 11); g.moveTo(X[0] + 11, X[1] - 11); g.lineTo(X[0] - 11, X[1] + 11); g.stroke();
     var shore = null;
     for (var rr = 4; rr < 120 && !shore; rr += 4) for (k = 0; k < 16; k++) { var q2 = [X[0] + Math.cos(k / 16 * 6.283) * rr, X[1] + Math.sin(k / 16 * 6.283) * rr], l2 = toLL(q2[0], q2[1]); if (G.Geo.sdf(l2[0], l2[1]) < -0.5) { shore = q2; break; } }
-    if (shore) { g.setLineDash([3, 6]); g.lineWidth = 2; g.strokeStyle = 'rgba(165,28,22,.7)'; g.beginPath(); g.moveTo(shore[0], shore[1]); g.lineTo(X[0], X[1]); g.stroke(); g.setLineDash([]); }
+    if (shore) { g.setLineDash([3, 6]); g.lineWidth = 2; g.strokeStyle = 'rgba(94,57,32,.7)'; g.beginPath(); g.moveTo(shore[0], shore[1]); g.lineTo(X[0], X[1]); g.stroke(); g.setLineDash([]); }
+    drawX(g, X[0], X[1], G.FX.treasure.paperRadius * Math.min(w / 720, h / 480), 1, q.seed || U.strHash(q.key), 0);
     // 제목 띠와 라틴어 한 줄 (옛 지도처럼)
     g.fillStyle = 'rgba(236,222,186,.88)'; g.strokeStyle = 'rgba(80,50,25,.7)'; g.lineWidth = 1.5;   // 두루마리 띠
     g.beginPath(); g.moveTo(16, 14); g.lineTo(212, 14); g.quadraticCurveTo(222, 40, 212, 66); g.lineTo(16, 66); g.quadraticCurveTo(26, 40, 16, 14); g.fill(); g.stroke();
@@ -333,7 +358,7 @@
     var win = UI.window({ title: '보물 지도 — ' + U.esc(q.city) + ' 조합', icon: 'chest', width: 780, clickAny: true,
       html: '<div class="tmap-wrap"></div><div class="tmap-note">' + clueHtml(q) +
         '사례: 보물을 파내면 금화 약 <b>' + U.num(q.pay) + '</b>닢 · 명성 +' + G.Fame.mul(G.Fame.questCat('treasure'), q.fame) + (left != null ? ' · 남은 기한 ' + (left < 0 ? '지남' : left + '일') : ' · 기한 ' + q.limit + '일') +
-        '<br><span class="muted">어디인지는 조합도 모른다. 항구 술집에서 정보를 물으면 가끔 이 지도의 증거를 듣는다 — 모인 증거를 부하들과 살펴 측량 실력만큼 자리를 좁힌다(대륙 → 나라 → 항구 근처 → 위도·경도). 가까이 가면 항해사가 해안선을 알아보고, 상륙해 X 자리에 서면 땅을 판다.</span></div>',
+        '<br><span class="muted">어디인지는 조합도 모른다. 술집에서 들은 증거를 부하들과 살피면 자리를 좁힐 수 있다. 상륙해서 X가 금빛으로 드러나는 곳에서 야영한 뒤 「땅을 판다」를 고른다.</span></div>',
       buttons: mine ? [{ label: '부하들과 지도를 살핀다', value: 'deduce' }, { label: '지도를 접는다', value: 1, cls: 'navy' }] : [{ label: '지도를 접는다', value: 1, cls: 'navy' }] });
     var cv = TH.mapCanvas(q, 720, 480); cv.className = 'tmap-cv';
     win.content.querySelector('.tmap-wrap').appendChild(cv);
@@ -366,34 +391,86 @@
       UI.toast(sp.name + ': 제독, 저 해안선이 보물 지도와 꼭 닮았습니다! ' + dirWord(G.Geo.wrapLon ? G.Geo.wrapLon(q.tlon - lon) : q.tlon - lon, q.tlat - lat) + '쪽 해안에 배를 대고 상륙해 보시지요.', 'chest', 8000);
     });
   };
-  /** 뭍: 날마다 (js/scenes/land.js runDay). 가까우면 방향을 일러 주고, X 자리에 서면 판다 */
-  TH.onLand = async function (lon, lat, hooks) {
+  function nearbySites(lon, lat) {
     var b = B();
-    for (var i = 0; i < TH.list().length; i++) {
-      var q = TH.list()[i], d = G.Geo.dist(lon, lat, q.tlon, q.tlat);
-      if (d > b.landHintR) continue;
+    var sites = TH.list().map(function (q) { return { map: q, radius: b.digR, reach: b.landHintR }; });
+    var well = G.LittlePrince && G.LittlePrince.treasureSite();
+    if (well) sites.push(well);
+    return sites.filter(function (site) {
+      site.distance = G.Geo.dist(lon, lat, site.map.tlon, site.map.tlat);
+      return site.distance <= site.reach;
+    });
+  }
+  TH.campSites = function (lon, lat) {
+    return nearbySites(lon, lat).filter(function (site) { return site.distance <= site.radius; });
+  };
+  TH.drawSites = function (ctx, toScreen, lon, lat, zoom) {
+    var fx = G.FX.treasure, radius = U.clamp(zoom * fx.scale, fx.mapRadius[0], fx.mapRadius[1]);
+    nearbySites(lon, lat).forEach(function (site) {
+      var q = site.map, p = toScreen(q.tlon, q.tlat);
+      if (p[0] < -radius || p[0] > 1600 + radius || p[1] < -radius || p[1] > 900 + radius) return;
+      var gold = 1 - U.smooth(site.radius * .6, site.reach, site.distance);
+      drawX(ctx, p[0], p[1], radius, fx.flat, q.seed || U.strHash(q.key), gold);
+    });
+  };
+  TH.drawDig = function (ctx, point, progress) {
+    var px = G.FX.treasure.digSize;
+    var cut = [[-1,.08],[-.84,-.29],[-.55,-.27],[-.39,-.52],[.17,-.44],[.35,-.53],[.85,-.23],[1,.06],[.67,.34],[.33,.29],[-.02,.43],[-.7,.29]];
+    ctx.save(); ctx.translate(point[0], point[1]); ctx.scale(px, px);
+    ctx.scale(.58 + .42 * progress, .58 + .42 * progress);
+    ctx.fillStyle = '#664531';
+    ctx.beginPath(); cut.forEach(function (p) { ctx.lineTo(p[0], p[1]); }); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#321f18'; ctx.beginPath();
+    cut.forEach(function (p) { ctx.lineTo(p[0] * .75, p[1] * .66); }); ctx.closePath(); ctx.fill();
+    var step = progress * 3;
+    for (var i = 0; i < 2; i++) {
+      var beat = (step + i * .47) % 1, side = i ? 1 : -1;
+      var sink = Math.sin(beat * Math.PI), x = side * (.55 - sink * .21), y = -.5 + sink * .67;
+      ctx.save(); ctx.translate(x,y); ctx.rotate(side * (.66 + sink * .25));
+      ctx.strokeStyle = '#9c7245'; ctx.lineWidth = .065;
+      ctx.beginPath(); ctx.moveTo(0,-.85); ctx.lineTo(0,-.06); ctx.stroke();
+      ctx.fillStyle = '#8c9693'; ctx.beginPath(); ctx.moveTo(-.12,-.19); ctx.lineTo(.12,-.19);
+      ctx.lineTo(.09,.06); ctx.lineTo(0,.16); ctx.lineTo(-.09,.06); ctx.closePath(); ctx.fill(); ctx.restore();
+      var fly = U.clamp((beat - .48) / .47, 0, 1);
+      ctx.fillStyle = '#b88959'; ctx.globalAlpha = fly ? 1 - fly : 0;
+      for (var j = 0; j < 5; j++) ctx.fillRect(side * (.18 + fly * (.43 + j * .14)), -.08 - Math.sin(fly * Math.PI) * (.22 + j * .087), .04 + (j % 2) * .025, .045);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  };
+  /** 뭍: 가까워지면 방향과 야영 방법을 알려 준다. 이동만으로는 보물을 파지 않는다. */
+  TH.onLand = function (lon, lat) {
+    nearbySites(lon, lat).forEach(function (site) {
+      if (site.story) return;
+      var q = site.map, d = site.distance;
       var sv = G.Scenes.mateSpeaker ? G.Scenes.mateSpeaker('surveyor') : { name: '측량사' };
-      if (d > b.digR) {
+      if (d > site.radius) {
         var dw = dirWord(G.Geo.wrapLon ? G.Geo.wrapLon(q.tlon - lon) : q.tlon - lon, q.tlat - lat), far = d < 0.7 ? '바로 코앞' : d < 1.1 ? '반나절 거리' : '하루 남짓 거리';
         if (q.lastHint !== dw + far) { q.lastHint = dw + far; UI.toast(sv.name + ': 지도의 X는 여기서 ' + dw + '쪽, ' + far + '입니다.', 'chest', 5200); }
-        continue;
+      } else if (q.lastHint !== 'dig') {
+        q.lastHint = 'dig';
+        UI.toast(sv.name + ': 지도의 X 자리입니다. 여기서 야영한 뒤 땅을 파 보시지요.', 'tent', 5200);
       }
-      if (hooks && hooks.stop) hooks.stop();
-      await dig(q, sv);
-      return;
-    }
+    });
   };
-  async function dig(q, sv) {
-    var s = S();
-    await UI.say('제독, 지도에 X로 그려진 바로 그 자리입니다! 저 바위와 나무가 지도 그대로군요.\f선원들에게 삽을 들려 파 보겠습니다.', sv);
-    var cv = TH.mapCanvas(q, 720, 480);
-    void cv;
+  TH.finishCampDig = async function (site) {
+    var s = S(), l = s.loc, scene = G.Scenes.land, camp = scene.runtime();
+    if (G.Game.scene !== scene || l.mode !== 'land' || !camp || !camp.camping || !camp.digging || camp.digging.site !== site || l.party <= 0) return false;
+    var active = TH.campSites(l.lon, l.lat).find(function (x) { return x.map.key === site.map.key && x.story === site.story; });
+    if (!active) return false;
+    if (active.story) return G.LittlePrince.finishCampDig();
+    await dig(active.map);
+    return true;
+  };
+  async function dig(q) {
+    var s = S(), quests = G.Quest.list(), i = quests.indexOf(q);
+    if (i < 0) return;
+    quests.splice(i, 1);
     var gold = q.late ? Math.round(q.pay * 0.5) : q.pay;   // 기한을 넘겨 유예 기간에 찾았다: 조합 몫을 떼고 절반 (js/systems/quest.js)
     var rng = U.makeRng(q.seed + 7), finds = ['녹슨 쇠 상자', '밀랍으로 봉한 궤짝', '썩은 돛천에 싸인 항아리', '쇠사슬로 묶인 함'];
     var box = finds[Math.floor(rng() * finds.length)];
     s.player.gold += gold;
     var gotFame = G.Fame.add(G.Fame.questCat ? G.Fame.questCat('treasure') : 'ad', q.late ? Math.round(q.fame * 0.5) : q.fame);
-    var i = G.Quest.list().indexOf(q); if (i >= 0) G.Quest.list().splice(i, 1);
     if (!s.questDone) s.questDone = {};
     s.questDone[q.key] = 'done';
     s.stats.quests = (s.stats.quests || 0) + 1;
@@ -404,7 +481,6 @@
     G.State.log(q.city + ' 조합의 보물 지도대로 보물을 찾았다 — 금화 ' + U.num(gold) + '닢.');
     if (G.Game.refreshHud) G.Game.refreshHud();
   }
-  TH._dig = dig;
 
   // 조합 의뢰 모듈이 먼저 읽힌 뒤 감싼다. 바다의 망루 살피기(하루 한 번)에 보물 자리 알아보기를 얹는다.
   function hookExplore() {

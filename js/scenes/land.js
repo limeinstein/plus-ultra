@@ -624,8 +624,8 @@
       // 세계수의 엘프: 북방의 숲에서 우연히 마주치고, 이긴 엘프는 30일 뒤 따라가겠다며 다시 나타난다 (js/systems/creatures.js G.Elves)
       if (G.Elves) await G.Elves.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });
       if (G.Tale) await G.Tale.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 옛이야기의 아가씨들: 프랑스 숲의 신데렐라·백설공주 (js/systems/fairytales.js)
-      if (G.TreasureHunt) await G.TreasureHunt.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 조합의 보물 지도: X 자리에 서면 판다 (js/systems/treasurehunt.js)
-      if (G.LittlePrince) await G.LittlePrince.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 별에서 온 소년의 지도: 사막 속 숨은 우물 (js/systems/littleprince.js)
+      if (G.TreasureHunt) G.TreasureHunt.onLand(l.lon, l.lat);   // 조합의 보물 지도: 가까운 곳에서 길만 일러 준다
+      if (G.LittlePrince) G.LittlePrince.onLand(l.lon, l.lat);   // 별에서 온 소년의 지도: 사막 속 숨은 우물
       if (G.Mowgli) await G.Mowgli.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 정글북: 델리 근처 숲의 바나나 도둑과 모글리 (js/systems/junglebook.js)
       if (G.Newton) await G.Newton.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 뉴턴과 사과: 링컨셔 울즈소프의 과수원 (js/systems/newton.js)
       if (G.Beauty) await G.Beauty.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 미녀와 야수: 장미를 지니고 보르네오 밀림을 걸으면 짐승 가면의 사내 (js/systems/beautybeast.js)
@@ -916,6 +916,7 @@
   }
   async function camp() {
     var s = S(), l = s.loc, f = s.fleet, campState = st;
+    if (!campState || !campState.alive || campState.busy || UI.busy() || l.mode !== 'land' || l.party <= 0) return;
     if (!dryCampGround(l.lon, l.lat)) { UI.toast(CAMP_DRY_MESSAGE, 'tent'); return; }
     st.busy++;
     st.camping = true;
@@ -927,16 +928,32 @@
       var LR = landRepairCfg(), hurt = f.ships.filter(function (sh) { return sh.hp < sh.maxHp - 0.5; });
       var repTag = far ? ' — 배가 보이는 곳에서만' : !hurt.length ? ' — 상한 배가 없다' : (f.mat || 0) < 1 ? ' — 자재가 없다' : ' · 자재 ' + Math.floor(f.mat) + '통';
       var cwNote = G.Castaway ? G.Castaway.note() : '';
-      var v = await UI.ask('야영지를 차렸다. 무엇을 할까?' + (cwNote ? '\n(' + cwNote + ')' : ''), [
+      var hunt = G.TreasureHunt, sites = hunt ? hunt.campSites(l.lon, l.lat) : [];
+      var digDays = G.BALANCE.treasureHunt.digDays;
+      var choices = sites.map(function (site) {
+        return { label: '땅을 판다 (' + digDays + '일)' + (sites.length > 1 ? ' · ' + site.map.title : ''), value: 'dig:' + site.map.key };
+      });
+      var v = await UI.ask('야영지를 차렸다. 무엇을 할까?' + (cwNote ? '\n(' + cwNote + ')' : ''), choices.concat([
         { label: '쉰다 (3일)', value: 'rest' },
         { label: '배를 고친다 (' + LR.days + '일)' + repTag, value: 'repair', dis: far || !hurt.length || (f.mat || 0) < 1 },
         { label: '사냥한다 (1일)' + farTag, value: 'hunt', dis: far },
         { label: '물을 긷는다 (1일)' + farTag, value: 'water', dis: far },
         { label: '정찰한다 (2일)', value: 'scout' },
         { label: '약초를 캔다 (1일)', value: 'herb' },
-        { label: '그만둔다', value: null }], G.Scenes.mateSpeaker('first'));
+        { label: '그만둔다', value: null }]), G.Scenes.mateSpeaker('first'));
+      if (S() !== s || st !== campState || G.Game.scene !== L || !campState.alive) return;
+      var site = sites.find(function (x) { return v === 'dig:' + x.map.key; });
       if ((v === 'hunt' || v === 'water') && far) { UI.toast('배가 보이지 않는 곳이라 식량·물을 배로 나를 수 없다. 배 가까이(' + (((G.BALANCE || {}).landPack || {}).near || 1.2) + '° 안)로 가자.', 'anchor', 4600); v = null; }
-      if (v === 'rest') {
+      if (site) {
+        campState.digging = { site: site, start: performance.now() };
+        spendDays(digDays);
+        refreshHud();
+        await new Promise(function (resolve) { setTimeout(resolve, G.FX.treasure.digSeconds * 1000); });
+        if (S() !== s || st !== campState || G.Game.scene !== L || !campState.alive) return;
+        var foundTreasure = dryCampGround(l.lon, l.lat) && await hunt.finishCampDig(site);
+        if (!foundTreasure) UI.toast('이 자리에서 파낼 수 있는 보물이 없다.', 'chest');
+        campState.digging = null;
+      } else if (v === 'rest') {
         var wb = G.Castaway ? G.Castaway.restBonus() : 0;   // 윌슨과 함께 쉬면 더 풀린다
         spendDays(3,true); f.fatigue = Math.max(0, f.fatigue - 25 - wb - R.skill('ops') * 5 - (R.skillRead('cook') + R.skillRead('music')) * ((((G.BALANCE || {}).crewCare || {}).restBonus) || 3));
         UI.toast(wb ? '푹 쉬었다. 대원들이 윌슨을 둘러싸고 수다를 떨며 피로를 풀었다.' : '푹 쉬었다. 피로가 풀렸다.', 'tent');
@@ -1001,8 +1018,11 @@
       // 같은 곳을 맴돌며 야영하면 윌슨·표류기 (js/systems/castaway.js)
       if (v && G.Castaway && G.Game.scene === L && S().loc.mode === 'land') { await G.Castaway.afterCamp(); refreshHud(); }
     } catch (e) { console.error(e); }
-    campState.camping = false;
-    campState.busy = Math.max(0, campState.busy - 1);
+    finally {
+      campState.digging = null;
+      campState.camping = false;
+      campState.busy = Math.max(0, campState.busy - 1);
+    }
   }
   function landRepairCfg() { var k = (G.BALANCE && G.BALANCE.landRepair) || {}; return { days: k.days || 2, perDay: k.perDay == null ? 0.07 : k.perDay, perSkill: k.perSkill == null ? 0.04 : k.perSkill, crewFloor: k.crewFloor == null ? 0.3 : k.crewFloor, fatigue: k.fatigue == null ? 3 : k.fatigue }; }
   /** 야영지에서 배를 고친다: 배가 보이는 물가에 대원들이 내려가 자재로 판자를 갈고 틈을 메운다.
@@ -1367,6 +1387,13 @@
         canStand: walkable, trail: st.trail, trailCount: tp.length - 1 } });
     var covered = !st.unitItems.length || st.unitItems.some(function (m) { return m.covered; });
     G.Party.ring(ctx, pp[0], pp[1], l.heading, mvg && !st.camping, st.t, psz, covered);
+    if (G.TreasureHunt) G.TreasureHunt.drawSites(ctx, toScreen, l.lon, l.lat, st.cam.zoom);
+    if (st.digging && G.TreasureHunt) {
+      var digProgress = U.clamp((performance.now() - st.digging.start) / (G.FX.treasure.digSeconds * 1000), 0, 1);
+      var shift = G.FX.treasure.digSize * 1.7, soilY = pp[1] + G.FX.treasure.digSize * .6;
+      var pit = [shift, -shift].map(function (dx) { return [pp[0] + dx, soilY]; }).find(function (p) { return campGround(p[0], p[1]); });
+      G.TreasureHunt.drawDig(ctx, pit || [pp[0], pp[1]], digProgress);
+    }
     // 도시 이름은 탐험대 위에 (가려지지 않게)
     knownInland().forEach(function (c) {
       var mark = st.cityMarks[c.id], label = mark && mark.label;
@@ -1384,7 +1411,7 @@
       var su2 = M.suit(mt2.id, tK), how = mt2.id === 'walk' ? '도보' : M.get(mt2.id).name + ' ' + mt2.n + (mt2.id === 'porter' ? '패' : mt2.id === 'wagon' || mt2.id === 'reindeer' ? '대' : '필');
       var effTxt = mt2.id === 'walk' ? '' : ' — 걸음 ×' + M.speed(mt2, tK, l.party).toFixed(1) + ' · 피로 ×' + M.fatigue(mt2, tK, l.party).toFixed(2) + (M.cover(mt2, l.party) < 1 ? ' (짐승이 모자라 효과가 ' + Math.round(M.cover(mt2, l.party) * 100) + '%)' : '') + ' · 이 땅 <span class="suit ' + su2.cls + '">' + su2.mark + '</span>';
       var walkStatus = st.dir ? U.dirName(Math.atan2(st.dir[1], st.dir[0])) + '쪽으로 걷는 중' + (st.pointerWalk ? ' (마우스를 따라감)' : '') + ' · Space 정지' : st.path ? '클릭한 곳으로 이동 중 — 도착하면 정지' : followOn() ? '마우스 따라가기 켬 — 가려는 쪽 땅을 누르면 따라 걷습니다' : '땅을 누르면 그곳까지 걷습니다 · 방향키로도 걷습니다';
-      var activity = st.camping ? '<b>야영 중</b>' : (st.paused ? '<b>⏸ 정지</b> · ' : '') + walkStatus;
+      var activity = st.digging ? '<b>보물 발굴 중</b>' : st.camping ? '<b>야영 중</b>' : (st.paused ? '<b>⏸ 정지</b> · ' : '') + walkStatus;
       var weatherTag=G.Rain?G.Rain.tag('land'):'';
       var windTag=G.Disaster?G.Disaster.travelTag(l):'';
       if(windTag)weatherTag=windTag+(weatherTag?' · '+weatherTag:'');

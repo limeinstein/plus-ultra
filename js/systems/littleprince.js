@@ -9,7 +9,7 @@
           ② 배를 채운 소년이 「우물까지 가는 지도」를 부탁 — 그가 내려온 곳에서 걸어서 며칠, 모래 언덕 셋 사이에 숨은 우물.
             제독이 경위도만 빼곡한 지도를 그리면 알아보지 못하고, 언덕과 별을 그림으로 그리면 좋아한다 (몇 번이든 다시 그릴 수 있다).
           ③ 지도를 받아 든 소년은 이 탐험이 재미있다며 따라나선다 — 동료가 된다 (G.Legend.join).
-          ④ 지도의 X(사막 속 숨은 우물 — 야영한 곳에서 뭍으로 이어진 사막 2.5~6°)에 서면 우물가를 판다: 금화 10만 닢 (G.BALANCE.littlePrince.reward)
+          ④ 지도의 X(사막 속 숨은 우물 — 야영한 곳에서 뭍으로 이어진 사막 2.5~6°)에서 야영하고 우물가를 판다: 금화 10만 닢 (G.BALANCE.littlePrince.reward)
             1.6° 안에 들면 날마다 방향을 일러 준다 (소년이 함께 있으면 소년이, 아니면 측량사가).
    · 수첩 「계약·의뢰」에 「별에서 온 소년의 지도」(js/ui/info.js — TreasureHunt.html 곁)
    · 저장: s.lprince = { phase: 'met'(지나쳐 보냄)|'map'(지도를 받음)|'done', met: 만난 횟수, tlon, tlat, seed, at: 날번호 } */
@@ -201,7 +201,7 @@
     var s = S(), l = s.loc, here = l && l.mode === 'land' && l.lon != null;
     var where = here ? '지금 자리에서 ' + dirWord(G.Geo.wrapLon(p.tlon - l.lon), p.tlat - l.lat) + '쪽, 약 ' + walkDays(G.Geo.dist(l.lon, l.lat, p.tlon, p.tlat)) + '밤 거리' : '만난 야영지에서 ' + (p.dir || '') + '쪽, 걸어서 ' + (p.days || '') + '밤쯤';
     var win = UI.window({ title: '별에서 온 소년의 지도', icon: 'chest', width: 780, clickAny: true,
-      html: '<div class="tmap-wrap"></div><div class="tmap-note">' + (p.phase === 'done' ? '<b>우물가의 보물을 찾았다.</b>' : '<b>모래 언덕 셋 사이의 숨은 우물</b> — ' + where + '<br><span class="muted">우물가를 파면 옛 낙타 상인들이 묻어 둔 궤짝이 나온다고 한다 (금화 약 ' + U.num(K().reward) + '닢). 가까이 가면 날마다 방향을 일러 준다.</span>') + '</div>',
+      html: '<div class="tmap-wrap"></div><div class="tmap-note">' + (p.phase === 'done' ? '<b>우물가의 보물을 찾았다.</b>' : '<b>모래 언덕 셋 사이의 숨은 우물</b> — ' + where + '<br><span class="muted">우물가에서 야영하고 땅을 파면 옛 낙타 상인들이 묻어 둔 궤짝이 나온다고 한다 (금화 약 ' + U.num(K().reward) + '닢).</span>') + '</div>',
       buttons: [{ label: '지도를 접는다', value: 1, cls: 'navy' }] });
     var cv = LP.mapCanvas(720, 480); cv.className = 'tmap-cv';
     win.content.querySelector('.tmap-wrap').appendChild(cv);
@@ -215,8 +215,14 @@
   };
 
   // ---------------------------------------------------------------- ④ 우물가의 보물
-  /** 뭍: 날마다 (js/scenes/land.js runDay). 가까우면 방향을 일러 주고, 우물가에 서면 판다 */
-  LP.onLand = async function (lon, lat, hooks) {
+  LP.treasureSite = function () {
+    var p = S() && S().lprince;
+    if (!p || p.phase !== 'map' || p.tlon == null || p.tlat == null) return null;
+    var q = mapQ(), k = K(); q.title = '사막에 숨은 우물';
+    return { map: q, radius: k.digR, reach: k.hintR, story: true };
+  };
+  /** 뭍: 날마다 우물 방향을 일러 준다. 보물은 야영 메뉴를 통해 파낸다. */
+  LP.onLand = function (lon, lat) {
     var s = S(), p = st(); if (!s || p.phase !== 'map' || p.tlon == null) return false;
     var d = G.Geo.dist(lon, lat, p.tlon, p.tlat), k = K();
     if (d > k.hintR) return false;
@@ -226,8 +232,16 @@
       if (p.lastHint !== dw + far) { p.lastHint = dw + far; UI.toast(sp.name + ': ' + (with_ ? '저기 봐! 언덕이 지도랑 닮았어. 우물은 ' + dw + '쪽, ' + far + '야!' : '별에서 온 소년의 지도에 그린 언덕이 보입니다. 우물은 ' + dw + '쪽, ' + far + '입니다.'), 'chest', 5200); }
       return false;
     }
-    if (hooks && hooks.stop) hooks.stop();
-    await dig(with_);
+    if (p.lastHint !== 'dig') {
+      p.lastHint = 'dig';
+      UI.toast(sp.name + ': 우물가에 도착했습니다. 여기서 야영하고 땅을 파 봅시다.', 'tent', 5200);
+    }
+    return false;
+  };
+  LP.finishCampDig = async function () {
+    var site = LP.treasureSite(), scene = G.Scenes.land, camp = scene.runtime(), l = S().loc;
+    if (!site || G.Game.scene !== scene || !camp || !camp.camping || !camp.digging || !camp.digging.site.story || G.Geo.dist(l.lon, l.lat, site.map.tlon, site.map.tlat) > site.radius) return false;
+    await dig(!!row());
     return true;
   };
   async function dig(with_) {

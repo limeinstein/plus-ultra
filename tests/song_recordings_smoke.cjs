@@ -92,6 +92,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     });
     await page.locator('.song-stage .song-recording-lyrics summary').click();
     assert.match(await page.locator('.song-stage .song-recording-lyrics').innerText(), /Meu coração/);
+    await page.locator('.song-stage .cd-start').click();
     await page.waitForFunction(() => activeSong.id === 'song-iberia' && activeSong.audio.currentTime > 0.15, null, { polling: 100 });
     await page.getByRole('button', { name: '공연 건너뛰기', exact: true }).click();
     await page.locator('.song-stage .result').waitFor();
