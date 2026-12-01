@@ -1,4 +1,4 @@
-/* 식물 발견 단서의 잎이 바람을 따라 수관 사이로 흩어진다. */
+/* 식물 발견 단서의 잎과 꽃잎이 바람을 따라 수관 사이로 흩어진다. */
 (function (G) {
   'use strict';
   var F = G.FX.plantSwirl, TAU = Math.PI * 2, appearances = new Map(), places = new WeakMap();
@@ -149,36 +149,66 @@
     ctx.stroke();
   }
 
-  function appearance(region, terrain, forms) {
-    forms = forms || (terrain === 'forest' && forestForms[region]) || terrainForms[terrain];
-    var key = [region, terrain, forms.join(',')].join('-'), cached = appearances.get(key);
+  function petal(ctx, shape, q, v) {
+    var hue = shape[0], saturation = shape[1], light = shape[2] + (q - .5) * 9;
+    var width = shape[3] * (.87 + q * .24), tip = shape[4], notch = shape[5];
+    var bend = (v - .5) * .17;
+    function color(delta) { return 'hsl(' + hue + ',' + saturation + '%,' + (light + delta) + '%)'; }
+    var shade = ctx.createLinearGradient(-.37, .06, tip, -.26);
+    shade.addColorStop(0, color(-24));
+    shade.addColorStop(.37, color(-6));
+    shade.addColorStop(1, color(10));
+    ctx.fillStyle = shade;
+    ctx.beginPath(); ctx.moveTo(-.47, 0);
+    ctx.bezierCurveTo(-.31, -.11, -.12, -width * .93, .19, -width);
+    ctx.bezierCurveTo(tip, -width * .98, tip + .04, -width * .58, tip, bend - width * .26);
+    ctx.quadraticCurveTo(tip - notch * .20, bend - width * .12, tip - notch, bend);
+    ctx.quadraticCurveTo(tip - notch * .20, bend + width * .13, tip, bend + width * .28);
+    ctx.bezierCurveTo(tip + .01, width * .65, .27, width * 1.05, .06, width * .89);
+    ctx.bezierCurveTo(-.17, width * .74, -.32, .15, -.47, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = color(-23); ctx.lineWidth = .019; ctx.stroke();
+    // 꽃잎 밑동에서 번지는 그늘과 가장자리에 비치는 빛.
+    ctx.beginPath(); ctx.moveTo(-.35, .008); ctx.quadraticCurveTo(-.11, -width * .22, .18, bend - width * .46);
+    ctx.strokeStyle = color(-9); ctx.lineWidth = .034; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(.10, -width * .75); ctx.quadraticCurveTo(.27, -width * .90, tip - .03, bend - width * .38);
+    ctx.strokeStyle = color(12); ctx.lineWidth = .029; ctx.stroke();
+  }
+
+  function appearance(region, terrain, forms, flower) {
+    if (!flower) forms = forms || (terrain === 'forest' && forestForms[region]) || terrainForms[terrain];
+    var key = flower ? 'petal:' + flower : [region, terrain, forms.join(',')].join('-');
+    var cached = appearances.get(key);
     if (cached) { appearances.delete(key); appearances.set(key, cached); return cached; }
     var r = regions[region], b = terrains[terrain], color = F.color;
-    var count = Math.round(F.leaves * b[5]), particles = [];
+    var count = flower ? F.petals.count : Math.round(F.leaves * b[5]), particles = [];
     for (var i = 0; i < count; i++) {
       var q = (i * .61803398875) % 1, v = (i * .38196601125 + .43) % 1;
       var foliage = document.createElement('canvas');
       foliage.width = foliage.height = 64;
       var lc = foliage.getContext('2d');
       lc.translate(32, 32); lc.scale(48, 48);
-      var form = forms[Math.max(0, i % (forms.length + 1) - 1)], shape = leafForms[form];
-      var hue = shape[3] + (r[1] - shape[3]) * color.regionalHue + b[1] + (v - .5) * color.hueVariation;
-      var width = Math.min(.54, shape[0] * b[4] * (.87 + q * .26));
-      leaf(lc, width, shape[1], form === 'fanpalm' ? .22 : shape[2], hue,
-        color.saturation + b[2], color.light + b[3] + (q - .5) * color.lightVariation, (v - .5) * .23, shape[4]);
+      if (flower) petal(lc, F.petals.styles[flower], q, v);
+      else {
+        var form = forms[Math.max(0, i % (forms.length + 1) - 1)], shape = leafForms[form];
+        var hue = shape[3] + (r[1] - shape[3]) * color.regionalHue + b[1] + (v - .5) * color.hueVariation;
+        var width = Math.min(.54, shape[0] * b[4] * (.87 + q * .26));
+        leaf(lc, width, shape[1], form === 'fanpalm' ? .22 : shape[2], hue,
+          color.saturation + b[2], color.light + b[3] + (q - .5) * color.lightVariation, (v - .5) * .23, shape[4]);
+      }
       particles.push({ image: foliage, delay: (i + v) / count, shape: q, lane: v,
         life: F.life[0] + (F.life[1] - F.life[0]) * v });
     }
-    cached = { particles: particles };
+    cached = { particles: particles, motion: flower ? F.petals : F };
     appearances.set(key, cached);
     if (appearances.size > F.cache) appearances.delete(appearances.keys().next().value);
     return cached;
   }
 
-  function paint(ctx, particles, x, y, size, t) {
-    var cycle = t / F.seconds, alpha = ctx.globalAlpha;
-    var heading = -Math.atan2(F.rise, F.travel);
-    particles.forEach(function (p) {
+  function paint(ctx, style, x, y, size, t) {
+    var cycle = t / F.seconds, alpha = ctx.globalAlpha, motion = style.motion;
+    var heading = -Math.atan2(motion.rise, F.travel);
+    style.particles.forEach(function (p) {
       var age = cycle + p.delay;
       var progress = (age - Math.floor(age)) / p.life;
       if (progress >= 1) return;
@@ -186,14 +216,14 @@
       var fade = Math.min(1, progress / F.fade, (1 - progress) / F.fade);
       var forward = progress - .5, sway = (p.shape + progress) * TAU;
       var flutter = (p.lane + progress * 2) * TAU;
-      var leafSize = Math.min(F.leafMax, size * (F.size[0] + (F.size[1] - F.size[0]) * p.shape));
+      var leafSize = Math.min(F.leafMax, size * (motion.size[0] + (motion.size[1] - motion.size[0]) * p.shape));
       ctx.save();
       ctx.translate(x + size * forward * F.travel,
-        y + size * ((p.lane - .5) * F.spread - forward * F.rise + Math.sin(sway) * F.sway));
-      ctx.rotate(heading + Math.sin(flutter) * F.tilt);
+        y + size * ((p.lane - .5) * F.spread - forward * motion.rise + Math.sin(sway) * motion.sway));
+      ctx.rotate(heading + Math.sin(flutter) * motion.tilt);
       // 잎몸이 바람에 살짝 접혔다 펴진다.
-      ctx.scale(1, 1 - F.fold * Math.sin(flutter + sway) ** 2);
-      ctx.globalAlpha = alpha * F.alpha * fade * fade * (3 - 2 * fade);
+      ctx.scale(1, 1 - motion.fold * Math.sin(flutter + sway) ** 2);
+      ctx.globalAlpha = alpha * motion.alpha * fade * fade * (3 - 2 * fade);
       ctx.drawImage(p.image, -leafSize / 2, -leafSize / 2, leafSize, leafSize);
       ctx.restore();
     });
@@ -206,7 +236,7 @@
     canvas.width = n * F.columns; canvas.height = n * F.rows;
     var ctx = canvas.getContext('2d'), frames = F.columns * F.rows;
     for (var f = 0; f < frames; f++) {
-      paint(ctx, style.particles, (f % F.columns + .5) * n, (Math.floor(f / F.columns) + .5) * n,
+      paint(ctx, style, (f % F.columns + .5) * n, (Math.floor(f / F.columns) + .5) * n,
         n / (F.travel + F.size[1]), f / frames * F.seconds);
     }
     style.sheet = canvas;
@@ -224,23 +254,25 @@
   G.PlantSwirl = {
     regions: regions, terrains: terrains, sheet: sheet, frame: frame, location: location,
     preview: function (ctx, keys, x, y, width, t) {
-      paint(ctx, appearance(keys[0], keys[1]).particles, x, y, width / (F.travel + F.size[1]), t);
+      paint(ctx, appearance(keys[0], keys[1]), x, y, width / (F.travel + F.size[1]), t);
     },
     draw: function (ctx, d, p, radius, t, alpha) {
       var size = Math.max(F.radiusMin, Math.min(F.radiusMax, radius)) * 2;
+      var flower = F.petals.styles[d.id] ? d.id : d.flower ? 'generic' : '';
+      var motion = flower ? F.petals : F;
       var halfW = Math.ceil(size * F.travel / 2 + F.leafMax);
-      var halfH = Math.ceil(size * ((F.spread + F.rise) / 2 + F.sway) + F.leafMax);
+      var halfH = Math.ceil(size * ((F.spread + Math.abs(motion.rise)) / 2 + motion.sway) + F.leafMax);
       if (p[0] < -halfW || p[0] > 1600 + halfW || p[1] < -halfH || p[1] > 900 + halfH) return;
       var place = location(d);
       var offset = (G.U.strHash(d.id) >>> 0) % 100 / 100 * F.seconds;
-      var particles = appearance(place.region, place.terrain, localForms(d, place)).particles;
+      var style = appearance(place.region, place.terrain, flower ? null : localForms(d, place), flower);
       var width = halfW * 2, height = halfH * 2, x = p[0] - halfW, y = p[1] - halfH;
       if (!layer) layer = document.createElement('canvas');
       if (layer.width < width) layer.width = width;
       if (layer.height < height) layer.height = height;
       var lc = layer.getContext('2d');
       lc.clearRect(0, 0, width, height);
-      paint(lc, particles, halfW, halfH, size, t + offset);
+      paint(lc, style, halfW, halfH, size, t + offset);
       if (G.TerrainArt) G.TerrainArt.maskFoliage(lc, x, y, width, height, F.canopy);
       ctx.save();
       ctx.globalAlpha *= alpha == null ? 1 : alpha;

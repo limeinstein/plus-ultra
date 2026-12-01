@@ -4,7 +4,7 @@
   var U = G.U, UI = G.UI, R = G.R, A = G.Art, C = G.Scenes.city;
   function S() { return G.Game.state; }
   function roleName(m) { return R.roleName(m); }
-  var T = { title: '술집', icon: 'mug', paint: 'tavern', exitLabel: '술집을 나온다' };
+  var T = { title: function(c){return G.FaithVenues.name('tavern',c,null,'술집');}, icon: 'mug', paint: 'tavern' };
   C.B.tavern = T;
   G.MAX_MATES = Infinity;   // 부하는 몇 명이든 들일 수 있다 (급료가 버거우면 경리·부관이 말린다 — G.Cabins.wageWarning). 옛 코드가 보던 값이라 남겨 둔다
 

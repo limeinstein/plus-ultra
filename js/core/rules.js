@@ -57,12 +57,14 @@
   };
   /** 가족이 사는 도시 — 총독 관저로 모셨으면 그 개척 도시, 아니면 고향 (js/systems/colony.js) */
   R.seat = function () { var S = R.S(); return G.Colony ? G.Colony.seat() : S.player.home; };
-  R.churchName = function (c) {
+  R.churchName = function (c, arg) {
+    var local=G.FaithVenues && G.FaithVenues.place('church',c,arg);
+    if(local)return local.name;
     if (c.places && c.places.church) return c.places.church;   // 이름 있는 곳 (경주 불국사 등)
     if (c.flags && c.flags.indexOf('T') >= 0 && c.rel !== 'I') return '사당';   // 아프리카 부족 마을: 조상과 정령을 모시는 사당
     return c.rel === 'I' ? '모스크' : c.rel === 'H' || c.rel === 'B' || c.rel === 'J' ? '사원' : c.rel === 'K' ? '사당' : c.rel === 'N' ? '신전' : '교회';
   };
-  R.libraryName = function (c) { return (c.places && c.places.library) || '도서관'; };
+  R.libraryName = function (c) { return (c.places && c.places.library) || (G.FaithVenues && G.FaithVenues.name('library',c,null,'도서관')) || '도서관'; };
   /** 이름을 가진 왕궁 (한양 경복궁·창덕궁, 경주 반월성처럼 후원자 자료에 place가 있는 곳)이면 왕궁마다 따로 세운다 */
   R.namedPalaces = function (c) { return G.SPONSORS.some(function (s) { return s.city === c.id && s.bld === 'palace' && s.place; }); };
   /** 후원자가 사는 건물을 여는 인자: 저택은 후원자 id, 왕궁은 이름 있는 왕궁일 때만 id */

@@ -371,6 +371,7 @@
     if (d.id === G.BALANCE.monsoonCrew.gate && G.MonsoonCrew) G.MonsoonCrew.rememberDiscovery();
     if (d.id === G.BALANCE.africanCrew.gate && G.AfricanCrew) G.AfricanCrew.rememberDiscovery();
     st.found = U.dateNum(s.date); st.me = true; st.evidence = true;
+    if (how === 'city' && d.how === 'land' && s.loc && s.loc.mode === 'city' && G.Animals && G.Animals.townAt(d, s.loc.city)) st.petTown = s.loc.city;
     if (G.SteppeCrew) G.SteppeCrew.rememberDiscovery(d.id); // 해당 지역의 첫 직접 발견일을 즉시 보존한다.
     if (d.clue && d.clue !== d.name) setTimeout(function () { UI.toast('단서 「' + d.clue + '」의 정체 — ' + d.name, 'scroll', 5200); }, 400);   // 이제부터는 발견물 이름으로 (js/data/cluenames.js)
     if (mir) st.mirage = 1;
@@ -402,6 +403,7 @@
       if (loot > 0) s.player.gold += loot;
     }
     G.State.log(d.name + U.j(d.name, '을/를').slice(d.name.length) + (mir ? ' 신기루로 보았다. 아직 세상에 없는 것이 잠시 떠올랐다가 흩어졌다. (발견으로 기록)' : ' 발견했다.'));
+    if (how === 'city' && G.AnimalEncounter) await G.AnimalEncounter.welcomeCity(d);
     if (G.Audio) G.Audio.sfx('discover');
     // 유적은 복원 GIF가 빛나며 돌고, 「○○ 발견」과 함께 제독·부하의 대화가 이어진다 (그림·세공 솜씨만큼 자세히)
     var revealed = !!(G.Scenes.hasReveal && G.Scenes.hasReveal(d));
@@ -610,6 +612,7 @@
     var s = S();
     return G.DISCOVERIES.filter(function (d) {
       var st = s.disc[d.id]; if (!st || !st.me || !st.left || !st.left.length) return false;
+      if (st.petTown != null) return how === 'city' && st.petTown === cityId;
       if (how === 'city') return d.how === 'city' && d.city === cityId;
       if (d.how === 'city' || d.how === 'trade' || d.lon == null) return false;
       var near = how === 'sea' ? (d.how === 'sea' || d.how === 'special') : d.how === 'land';
@@ -910,10 +913,10 @@
   };
   D.checkCity = function (cityId) {
     return G.DISCOVERIES.filter(function (d) {
-      if (d.how !== 'city' || d.city !== cityId || D.foundByMe(d.id) || !D.needMet(d)) return false;
+      if (!(G.Animals ? G.Animals.townAt(d, cityId) : d.how === 'city' && d.city === cityId) || D.foundByMe(d.id) || !D.needMet(d) || !D.opened(d)) return false;
       if (D.isBuilding(d)) return false;                        // 건물은 눌러서 (D.cityBuildings)
       if (d.by && D.artistAround(d)) return false;              // 작가가 살아 있으면 그 사람을 만나서 (D.checkPerson)
-      if (d.needHint && !S().hints[d.id]) return false;        // 동물: 이야기를 듣고 나서야 거리에서 알아본다
+      if ((d.needHint || d.how !== 'city') && !S().hints[d.id]) return false;        // 동물: 이야기를 듣고 나서야 거리에서 알아본다
       if (!D.built(d)) { if (G.Mirage && D.mirageRoll(cityId)) G.Mirage.see(d); return false; }   // 신기루 — 입항할 때 cityChance 확률로
       return true;
     });
@@ -921,7 +924,7 @@
   /** 이 도시에서 찾을 수 있는 발견물의 장면 판을 미리 받는다 (입항하기 전에 — 도시에 들어서는 동안 받아진다) */
   D.prefetchCity = function (cityId) {
     if (!G.Reel) return;
-    G.DISCOVERIES.forEach(function (d) { if (d.how === 'city' && d.city === cityId && !D.foundByMe(d.id) && D.built(d)) G.Reel.prefetch(d); });
+    G.DISCOVERIES.forEach(function (d) { if ((G.Animals ? G.Animals.townAt(d, cityId) : d.how === 'city' && d.city === cityId) && !D.foundByMe(d.id) && D.built(d)) G.Reel.prefetch(d); });
   };
   D.checkTrade = function (goodId, city) {
     return G.DISCOVERIES.filter(function (d) { return d.how === 'trade' && d.good === goodId && d.regions.indexOf(city.region) >= 0 && !D.foundByMe(d.id); });

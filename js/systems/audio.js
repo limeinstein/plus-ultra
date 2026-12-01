@@ -254,6 +254,9 @@
       case 'duelParry': case 'duelRing':
         tone(2780, t, 0.5, 'sine', 0.07); tone(3720, t, 0.43, 'sine', 0.035); break;
       case 'click': tone(880, t, 0.06, 'square', 0.05); break;
+      case 'concertWall': knock(t, .28 * level, true); knock(t + .016, .14 * level); break;
+      case 'concertFloor': knock(t, .19 * level); noise(t + .012, .06, .08 * level, 950, 1.1, null, 'bandpass'); break;
+      case 'concertTap': knock(t, .10, true); tone(523, t + .022, .15, 'triangle', .072); break;
       case 'wake':
         noise(t, 0.95, 0.11, 1150, 0.7, null, 'bandpass'); noise(t + 0.06, 0.75, 0.08, 320, 0.5);
         [0.14, 0.34, 0.57].forEach(function (d, i) { sweep(260 + i * 35, 95, t + d, 0.18, 'sine', 0.018); });

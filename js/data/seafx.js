@@ -5,6 +5,13 @@
 (function (G) {
   'use strict';
   G.FX = {
+    concertDice: {
+      width: 1000, height: 515, floor: 420, left: 44, ceiling: 406,
+      step: 1 / 120, gravity: 470, restTime: .19, radius: 39,
+      helpHeight: 35, helpLife: .44, shotAt: .5, shotSeconds: 3.8, cheerFlash: 440,
+      lanterns: [[8, 12], [25, 7], [40, 16], [60, 16], [75, 7], [92, 12]],
+      fanRise: .33, fanPulse: 5.1
+    },
     // 항해·탐험의 시가지와 부두는 3배 시점에서 한 번 배치한 뒤 지면과 함께 확대한다.
     cityModels: { referenceZoom:330, width:[0,100,130,192], chart:[0,47,64,91],
       search:132, shoreSearch:68, plansPerFrame:3, prepareMs:3,
@@ -23,6 +30,36 @@
         compact:[.60,.48,.36,.27],compactRings:[0,2,4,6,9,13],foot:[.45,.21],margin:.08} },
     mapRuins: { width:[32,43,57], close:[43,56,69], chart:[24,30,35], zoomStart:165, zoomEnd:480,
       shoreStep:.025, shoreBands:8, shadowOpacity:.19, stonehengeClearing:[.22,.15] },
+    ruinTraces: {
+      reach:[1.35,3.65], lead:.65, coastReach:1.6, cacheMove:.12, sites:3, siteGap:.24,
+      area:.17, coastStep:.055, coastSteps:6, minZoom:35, fullZoom:95,
+      pieceWorld:.129, piecePx:[8,53], screenPad:112, opacity:.92, underwater:.63, mirage:.58,
+      dust:{opacity:.105, pieces:2, motes:4, seconds:7.4, rise:.38, drift:.53},
+      shadow:{ tile:[160,96], density:64, cache:96, opacity:.39, blur:.028, contact:.24,
+        underwater:{ projection:.63, opacity:.57, blur:.055, color:'#204245' } },
+      // 볕을 받는 윗면, 벽면, 그늘진 돌, 틈, 섞여 남은 색.
+      stone:{
+        ashlar:['#ccc1a6','#9e8e74','#756956','#514638','#b6a282'],
+        classical:['#dfd8c4','#b7ad96','#897e68','#625844','#d3c5ac'],
+        megalith:['#b1b2a1','#8c8d7d','#626554','#505242','#a2a688'],
+        nile:['#e0c185','#ba9a63','#927544','#70552f','#b28653'],
+        dryStone:['#b09d80','#8f7b61','#665945','#4d4134','#a88864'],
+        persian:['#cbbb9b','#9e8b6c','#76654e','#544538','#b48d60'],
+        glazed:['#96a292','#657974','#3e5656','#35433a','#487eb0'],
+        adobe:['#cca27c','#a67553','#82563a','#63412e','#6e9899'],
+        india:['#d5b491','#aa7d5d','#7d553d','#604130','#ba8872'],
+        khmer:['#b8a587','#8c7f65','#69644e','#4a483b','#879269'],
+        southeast:['#bca085','#a1785d','#764f3a','#543b2f','#aa6243'],
+        china:['#b9b3a1','#8c897d','#636358','#50463a','#986a52'],
+        korea:['#bbc0b5','#979e92','#656e66','#47524d','#68797a'],
+        japan:['#bab7af','#95948a','#6c6a61','#504e46','#6b7577'],
+        maya:['#c4bda0','#a59e80','#7c765b','#575841','#999878'],
+        andes:['#b7b1a1','#99968b','#777368','#55534a','#888779'],
+        basalt:['#989b92','#747b73','#535d57','#3c453e','#8d957a'],
+        iron:['#acada6','#737b7b','#505456','#373f42','#9d6250'],
+        submerged:['#7eaaa4','#577d7d','#345f65','#294c52','#70928a']
+      }
+    },
     natureLandmark: { worldWidth:[.12,.165,.215], chart:[24,30,35],
       shadowOpacity:.16, bankMargin:.18, sampleStep:.023, markerMin:12, worldMarkerMin:3, fitWidth:.33,
       widths:[.96,.72,.54,.42,.33,.26,.20,.15,.10,.07,.04], local:[.08,.17,.28],
@@ -111,11 +148,22 @@
         sea: ['#143b3e', '#285658'], land: [235, 208, 154] },
       art: { navy: [2172, 724, 44, 174, 2084, 366], paper: [2172, 724, 0, 180, 2172, 356], panel: [1086, 1448, 0, 15, 1086, 1419] }
     },
-    // 식물 단서의 잎이 바람을 타고 가는 폭·높이와 수관에 가려지는 정도.
+    // 식물 단서의 잎과 꽃잎이 바람을 타고 가는 폭·높이.
     plantSwirl: { cell: 128, columns: 8, rows: 4, seconds: 12, cache: 16,
       leaves: 11, life: [.73, .94], fade: .16, travel: 2.04, spread: .50, rise: .19, sway: .052,
       tilt: .42, fold: .40, size: [.11, .18], leafMax: 21, alpha: .86, canopy: .74,
       color: { saturation: 49, light: 55, regionalHue: .33, hueVariation: 25, lightVariation: 21 },
+      petals: { count: 15, size: [.09, .17], rise: -.22, sway: .08, tilt: .67, fold: .59, alpha: .94,
+        // 꽃잎의 색상·채도·밝기, 폭과 길이, 끝의 파임.
+        styles: {
+          generic: [342, 63, 82, .39, .48, .05], sakura: [343, 66, 85, .37, .48, .13],
+          maehwa: [352, 59, 86, .42, .45, 0], almond: [7, 38, 92, .37, .45, 0],
+          azalea: [326, 71, 72, .33, .49, .04], rose: [344, 70, 75, .44, .45, .04],
+          whiterose: [45, 35, 93, .44, .45, .03], bluerose: [225, 70, 77, .44, .45, .04],
+          orchid: [285, 54, 80, .38, .53, .07], chrysanthemum: [43, 81, 76, .18, .50, 0],
+          tulip: [354, 76, 70, .30, .57, 0], lotus: [334, 63, 84, .28, .55, 0],
+          rafflesia: [8, 67, 63, .49, .43, .04]
+        } },
       floraRadius: .46, floraKinds: 4,
       radiusMin: 34, radiusMax: 160, coast: 2.2, contractAlpha: .8 },
     // 발견 지점으로 이어지는 앞선 물고기와, 물길 끝에서 모였다 흩어지는 떼.
@@ -141,6 +189,140 @@
       aquatic: { size: 15, cycle: 2.8, spread: 1.8, rise: 12,
         dark: '#417e92', mid: '#85c6d6', light: '#f0fbef' }
     }, // 새는 떨어지는 깃털, 물속 동물은 거품·물결·물보라로 추적한다.
+    animalEncounter: {
+      visibleGroups: 2, leadPx: 235, leadRange: [.45, 1.65], restartDistance: .28,
+      coverSearch: 76, coverWidth: 22, mapSize: [38, 90], largePixels: 252,
+      solitary: { seconds: 4.6, linger: 1.25, advance: .31 },
+      predatorSprint: { lead: 1.42, start: .29, end: .98, linger: .74, advance: .14, duration: 1.40, fade: .27,
+        coat: .94, reveal: .24, profileWidth: .84, shadow: .42, pixels: 160 },
+      pack: { seconds: 5.4, members: 4, spread: 52, stagger: .31, enter: 1.12 },
+      herd: { seconds: 5.2, members: 5, spread: 54, stagger: .19, flee: 1.94 },
+      mirage: { seconds: 5.9, flicker: .14, slices: 10, offset: 8 },
+      pet: { seconds: 5.05, welcome: 2.55, size: 94, reach: 151, near: 48, streetDepth: 26, familiarRadius: 2.2 },
+      observed: { seconds: 5.7, near: .32, far: .93, seaSpan: 2.5, seaLeadPx: [520, 290], seaLanePx: 45,
+        seaZoomStep: .015, shoreFade: 5, pathSamples: 12,
+        groups: { ds_517: 8, ds_518: 6, ds_812: 4 } },
+      charge: { seconds: 1.12, reach: 225, members: 3, spread: 41, size: 95, finish: 22 },
+      extinct: ['mammoth', 'smilodon', 'trex', 'brachio', 'stego', 'trike', 'ds_500'],
+      scale: { trex: 3.15, brachio: 3.55, stego: 2.55, trike: 2.75, mammoth: 2.45, smilodon: 1.28,
+        reddragon: 3.35, blackdragon: 3.15, dragon: 3.45, mokele: 2.42, nessie: 2.28, yelbegen: 2.9,
+        ostrich: 1.05, emu: .94, kiwi: .44, roadrunner: .62, penguin: .61, kangaroo: 1.05, ds_500: 1.75 },
+      groundBirds: ['ostrich', 'emu', 'kiwi', 'roadrunner', 'penguin', 'magellanpenguin', 'emperorpenguin', 'ds_191', 'ds_500'],
+      groundBirdFlock: { ostrich: 3, emu: 3, kiwi: 1, roadrunner: 1, penguin: 5, ds_191: 2 },
+      plumage: { peacock: 'peafowl', paradise: 'plume', turkey: 'turkey', mallard: 'duck' },
+      sexes: { ostrich: 'runner', moose: 'antlers', muskdeer: 'antlers', chiru: 'horns', saiga: 'horns',
+        asianelephant: 'tusks', elephant: 'tusks', gorilla: 'primate', mandrill: 'primate', kangaroo: 'marsupial',
+        reindeer: 'winterAntlers', argali: 'horns', nubianibex: 'horns', bighorn: 'horns',
+        peacock: 'plumage', paradise: 'plumage', turkey: 'plumage', mallard: 'plumage' },
+      footprints: { life: 7, near: 105, far: 335, keep: 172, size: [3, 19], opacity: .55 },
+      lionPride: [
+        { role: 'male', sex: 'male', size: 1.17, lane: 0, distance: .46 },
+        { role: 'lioness', sex: 'female', size: .96, lane: -1, distance: .59, filter: 'saturate(1.21) brightness(.85)' },
+        { role: 'lioness', sex: 'female', size: .91, lane: 1.23, distance: .62, filter: 'saturate(1.02) brightness(.89)' },
+        { role: 'maleCub', sex: 'male', size: .55, lane: -.48, distance: .76, filter: 'saturate(1.19) brightness(.88)' },
+        { role: 'femaleCub', sex: 'female', size: .50, lane: .57, distance: .83, filter: 'saturate(.93) brightness(.95)' }
+      ],
+      packIds: ['lion', 'hyena', 'coyote', 'floridawolf', 'hudsonwolf', 'arcticwolf', 'graywolf', 'himalwolf', 'dingo'],
+      pets: { dog: ['pomeranian', 'yorkie', 'golden', 'bostonterrier'], cat: ['cat'], bird: [], monkey: [] },
+      leftFacing: ['shiba', 'pug', 'corgi', 'shihtzu', 'dachshund', 'papillon', 'russianblue',
+        'persian', 'angora', 'koreancat', 'vancat', 'manul', 'shire', 'friesian', 'buffalo', 'redhare',
+        'hyena', 'brownbear', 'giraffe', 'elephant', 'zebra', 'rhino', 'chimp', 'gorilla', 'cheetah',
+        'lemur', 'redpanda', 'cloudleopard', 'peacock', 'turkey', 'himalwolf', 'phoenixw', 'chimera',
+        'gumiho', 'hyeonmu', 'tapir', 'yak', 'bactrian', 'przewalski', 'saiga', 'reindeer', 'argali',
+        'chiru', 'kulan', 'muskdeer', 'bncrane', 'oryx', 'dromedary', 'nubianibex', 'sacredibis',
+        'leopard', 'baboon', 'wildebeest', 'okapi', 'asianelephant', 'snowmonkey', 'bison', 'beaver',
+        'jaguar', 'toucan', 'capybara', 'redfox', 'lynx', 'wombat', 'emu']
+    },
+    animalStride: {
+      frames: 12, cacheSpecies: 16, columns: [-.5, -.38, -.28, -.18, -.065, .065, .19, .30, .40, .5], footBlend: .117,
+      walk: { hz: 1.66, contact: .62, reach: .081, swing: .051, phases: [0, .72, .5, .22] },
+      gallop: { hz: 2.83, contact: .31, reach: .153, swing: .128, phases: [.45, .91, .35, .81], arch: .044, stretch: .16 },
+      sprint: {
+        species: ['cheetah', 'leopard', 'amurleopard', 'snowleopard', 'cloudleopard', 'jaguar', 'puma'],
+        hz: 2.55, contact: .21, reach: .232, swing: .198, phases: [-.07, -.51, -.14, -.58],
+        stretch: .32, arch: .085, head: [.035, .057], hips: .049,
+        tail: { rise: .13, reach: .10, lag: .16, follow: .66 },
+        knee: .046, split: .35, frames: 20, air: [[.35, .16, .045], [.79, .28, .061]],
+        paws: {
+          cheetah: [-.277, .055, -.078, .383], leopard: [-.222, .162, -.019, .333],
+          amurleopard: [-.239, .082, -.050, .308], snowleopard: [-.154, .135, -.107, .302],
+          cloudleopard: [-.271, .097, -.120, .380], jaguar: [-.267, .115, -.073, .316],
+          puma: [-.270, .083, -.068, .341]
+        }
+      },
+      lope: { hz: 2.61, contact: .42, reach: .128, swing: .09, phases: [0, .38, .24, .63], arch: .027, stretch: .075 },
+      trot: { hz: 2.22, contact: .50, reach: .107, swing: .076, phases: [0, .5, .5, 0], arch: .012, stretch: .037 },
+      bird: { hz: 3.05, contact: .39, reach: .152, swing: .106 },
+      waddle: { hz: 2.78, contact: .64, reach: .072, swing: .041 },
+      hop: { hz: 1.86, air: .69, long: .185 },
+      wings: { flapHz: 8.3, shape: .036 },
+      tail: { dog: { hz: 2.85, shape: .024 }, cat: { hz: .92, shape: .027 }, wild: { shape: .012 } },
+      mouth: { dogHz: 2.85 },
+      paws: { shiba: [-.24, .155, -.16, .27], siamese: [-.265, .14, -.17, .27], puma: [-.27, .14, -.16, .27],
+        koreancat: [-.265, .08, -.15, .23], pug: [-.24, .14, -.16, .25], corgi: [-.27, .10, -.16, .23],
+        dachshund: [-.23, .12, -.15, .26], leopard: [-.27, .14, -.16, .27],
+        cheetah: [-.25, .14, -.13, .25], amurleopard: [-.28, .13, -.16, .26],
+        snowleopard: [-.26, .13, -.14, .26], cloudleopard: [-.24, .14, -.13, .26], jaguar: [-.27, .14, -.15, .27],
+        ostrich: [.016, .17], roadrunner: [.02, .19], penguin: [-.08, .075] },
+      antlerLine: { moose: .69, muskdeer: .80, saiga: .73, chiru: .72, argali: .76, nubianibex: .70, bighorn: .80 },
+      face: { shiba: [.382, .71], pug: [.356, .57], corgi: [.349, .65], dachshund: [.382, .56],
+        golden: [.381, .69], shihtzu: [.315, .62], papillon: [.345, .67] }
+    },
+    animalMotion: {
+      // 주기(Hz), 디딤 비율, 보폭, 발을 드는 높이, 뒷발/앞발 순서, 몸통 들림.
+      steps: {
+        weight: [.95, .76, .086, .041, [0, .72, .5, .22], .007],
+        heavyTrot: [1.7, .57, .119, .055, [0, .48, .52, .03], .012],
+        horse: [2.18, .31, .205, .135, [0, .58, .13, .70], .037],
+        horseWalk: [1.36, .64, .126, .065, [0, .72, .50, .23], .012],
+        camel: [1.51, .59, .145, .079, [0, .91, .5, .40], .013],
+        giraffe: [1.34, .39, .196, .103, [.13, .71, .28, .85], .021],
+        bound: [2.48, .34, .161, .112, [.08, .58, .19, .69], .05],
+        bear: [1.42, .68, .115, .053, [0, .70, .48, .23], .014],
+        bearRun: [2.17, .43, .142, .096, [.09, .63, .29, .81], .027],
+        knuckle: [1.50, .65, .129, .056, [.10, .60, .63, .11], .017],
+        primate: [2.00, .56, .124, .071, [0, .52, .57, .08], .023],
+        lowWalk: [1.72, .67, .103, .045, [0, .49, .52, .02], .009],
+        tortoise: [.72, .78, .076, .038, [0, .49, .52, .01], .004],
+        sloth: [.62, .84, .09, .046, [0, .49, .58, .11], .005],
+        crawl: [2.7, .64, .078, .035, [0, .53, .51, .04], .004],
+        scuttle: [3.3, .55, .067, .053, [0, .49, .51, .02, .04, .54], .006],
+        wade: [1.45, .61, .112, .091, [0, .5], .008],
+        dodo: [1.65, .66, .104, .065, [0, .5], .012],
+        inch: [1.34, .66, .074, .033, [0, .50, .68, .21], .008],
+        ostrich: [2.37, .41, .190, .134, [0, .5], .019],
+        road: [3.56, .42, .148, .091, [0, .5], .010],
+        kiwi: [2.18, .64, .094, .063, [0, .5], .012]
+      },
+      // 주기, 진폭, 높이, 크기. 높이는 화면상 단서의 위치를 땅/물에서 띄우는 양.
+      air: {
+        soar: [2.6, .045, 63, 1.08], glide: [3.0, .069, 45, .98],
+        flap: [3.7, .077, 39, .94], dart: [7.0, .081, 32, .75],
+        hover: [17, .082, 28, .49], bat: [5.9, .111, 38, .79],
+        butterfly: [8.5, .14, 23, .62], buzz: [13, .080, 22, .49]
+      },
+      water: {
+        fish: [3.1, .085, .35], ribbon: [2.0, .112, .18], fluke: [1.23, .139, .63],
+        flipper: [1.76, .115, .48], paddle: [2.25, .063, .20], seal: [1.65, .108, .48],
+        jet: [1.32, .153, .55], octopus: [1.03, .132, .54], jelly: [.87, .19, .60],
+        ray: [1.45, .148, .41], waterWalk: [1.73, .071, .24], float: [.68, .055, .08],
+        anchored: [.53, .02, .30], seahorse: [5.6, .061, .34], drift: [1.22, .065, .54]
+      },
+      // 물고기 떼에서 쓰는 몸통/꼬리와 가슴지느러미의 상대 진폭 및 꼬리 젓는 빈도.
+      school: {
+        bill: [1.08, .58, 1.14], wing: [.96, .75, 1.19], round: [.39, 1.54, 1.13],
+        reef: [.72, 1.27, 1.18], ribbon: [1.33, .72, .83], ray: [.18, 2.10, .49],
+        sun: [.23, 1.83, .67], leaf: [.25, 1.48, 1.21], shoal: [1, 1, 1]
+      },
+      frog: [.94, .56, .104], canopy: [1.36, .135, 41],
+      snake: [1.41, .071],
+      // 수면 아래의 깊이와 생물 본체의 지도상 크기.
+      sea: { size: 67, depth: 14, tint: '#226b8a', tintStrength: .57, podSpacing: .21,
+        pods: { ds_202: 3, ds_803: 5, ds_806: 4 }, scale: { humpback: 2.08, whale: 2.12, narwhal: 1.36, f_giantsquid: 1.46,
+        dolphin: .93, boto: .84, jellyfish: .72, lobster: .59, shiri: .52, piranha: .57,
+        ds_201: 1.41, ds_202: 1.49, ds_204: 1.57, ds_501: .56, ds_504: .75, ds_506: 1.27, ds_511: .64,
+        ds_512: .67, ds_801: 2.63, ds_802: 2.20, ds_805: .54, ds_807: .67, ds_808: .77, ds_809: .54 } }
+    },
 
     revealTalk: { head: 2, quote: 70 }, // 발견 때 첫마디 문장 수와 인용 한 문장의 최대 글자 수.
     olympianApostles: { meetDelay: 750, shotPosition: '50% 0%' }, // 성문 밖 등장 지연·세로 여백을 줄여도 관과 얼굴을 보존하는 그림 기준점.

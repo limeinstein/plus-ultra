@@ -528,6 +528,7 @@
     scurvyGrow: 0.03, scurvyDeath: 0.007,
     limeDays: 60,   // 자동 배급한 라임의 예방 기간 (배급 당일 포함)
     crewPetAntics: { chance: 0.02 },   // 두 동물의 장난: 해당 조합을 데리고 있으면 하루 한 번 2%
+    petTowns: { parrot: [215, 214, 216], budgie: [317], lemur: [103], gibbon: [162], tarsier: [171], snowmonkey: [297, 193] },
     crewPetRecovery: { fatigue: 80, chance: 0.10, recoverFatigue: 20, lowDiscipline: 30, recoverDiscipline: 80,
       pets: [
         { id: 'shiba', item: 'r_shiba_baby', name: '시바견', group: 'dog' },
@@ -844,6 +845,12 @@
     // 성문으로 걸어 들어올 때와 출항할 때(출항 준비) 흐른다. js/scenes/city.js C.arrival · js/city/harbor.js H.depart (R.portDays)
     portDays: { easy: 1, normal: 3, original: 10 },
     songStudy: { visits: 3, days: 90, seaRange: 12, landRange: 20 },   // 바닷길 노래: 입항 횟수와 항해·육상 탐험 일수, 가장 가까운 고장까지의 각거리
+    concertDice: {
+      fame: [0, 300, 1000, 2500, 5000], perFace: 20, minimum: 0, firstCap: 1000, encoreCap: 2000, encoreAt: 500,
+      cheerPer: 100, cheerSave: .10,
+      skilled: .07, room: .09, ensemble: [0, 0, .12, .20, .29, .39, .48, .56, .64],
+      rescueMax: .95, instruments: { strings: [.25, .55], bow: [.40, .36], drum: [.12, .72] }
+    },
     // 도크 (js/systems/dock.js): 모항 home척 · 다른 항구 other척까지. 모항이 아닌 도크에 keepDays일 넘게 두면 폐기. warn = 남은 날이 이만큼일 때 일러 줌
     dock: { home: 10, other: 3, keepDays: 730, warn: [90, 30] },
     sneak: { base: { holy: 0.1, islam: 0.4, closed: 0.25, treaty: 0.35, wanted: 0.3 },

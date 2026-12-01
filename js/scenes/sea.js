@@ -2315,6 +2315,7 @@
     ctx.setTransform(k, 0, 0, k, 0, 0);
     var s = S(), l = s.loc, z = st.cam.zoom;
     var fish = G.FishSchool, fishClues = [];
+    if (G.RuinTraces) G.RuinTraces.draw(ctx, toScreen, 'sea', l.lon, l.lat, z, st.t, weather);
     if(G.TerrainArt)G.TerrainArt.draw(ctx,st.cam,toScreen,l);
     if(G.VolcanoArt)G.VolcanoArt.map(ctx,st.cam,toScreen);
     drawCities(ctx);

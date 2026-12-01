@@ -96,6 +96,8 @@
       추정 범위를 선으로 두르지 않고, 발견물 갈래의 빛깔을 머금은 옅은 먼지가
       낮게 들썩이게 한다. 범위가 아주 커도 화면을 덮지 않도록 퍼짐과 농도를 제한한다. */
   X.drawMarker = function (ctx, m, p, rpx, t, ff) {
+    var ruin = G.RuinTraces && G.RuinTraces.is(m.d);
+    if (ruin && S() && G.Disc.foundByMe(m.d.id)) return;
     if (G.PlantSwirl && G.Disc.isPlant(m.d)) {
       G.PlantSwirl.draw(ctx, m.d, p, rpx, t);
       return;
@@ -105,7 +107,7 @@
     ctx.translate(p[0], p[1]);
 
     // 큰 보풀 같은 구름. 각 조각의 자리와 속도는 발견물마다 고정되어 화면이 지글거리지 않는다.
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; !ruin && i < 12; i++) {
       var n = Math.sin(seed * 0.00013 + i * 91.731) * 43758.5453, q = n - Math.floor(n);
       var n2 = Math.sin(seed * 0.00019 + i * 47.117 + 2.3) * 24634.6345, q2 = n2 - Math.floor(n2);
       var ang = q * TAU, ring = Math.sqrt(q2) * spread * 0.78;
@@ -120,7 +122,7 @@
     }
 
     // 드문 먼지 알갱이가 천천히 떠올라 구름이 숨 쉬는 듯 보이게 한다.
-    for (var j = 0; j < 9; j++) {
+    for (var j = 0; !ruin && j < 9; j++) {
       var h = Math.sin(seed * 0.00017 + j * 73.513 + 1.7) * 19341.173, u = h - Math.floor(h);
       var h2 = Math.sin(seed * 0.00023 + j * 29.417 + 5.1) * 31857.219, v = h2 - Math.floor(h2);
       var life = (t * (0.055 + (j % 4) * 0.012) + u) % 1;
@@ -131,7 +133,7 @@
     }
 
     // 클릭할 자리는 잃지 않되, 표식 자체도 먼지 속에 묻히도록 작고 부드럽게 남긴다.
-    var bob = Math.sin(t * 1.35 + seed * 0.001) * 1.8;
+    var bob = ruin ? 0 : Math.sin(t * 1.35 + seed * 0.001) * 1.8;
     var core = ctx.createRadialGradient(0, bob, 1, 0, bob, 18);
     core.addColorStop(0, 'rgba(20,14,8,.62)'); core.addColorStop(0.58, 'rgba(20,14,8,.34)'); core.addColorStop(1, 'rgba(20,14,8,0)');
     ctx.globalAlpha = 1; ctx.fillStyle = core; ctx.beginPath(); ctx.arc(0, bob, 18, 0, TAU); ctx.fill();
@@ -157,7 +159,11 @@
   /** 화면의 (x,y) 가까이 있는 표식 */
   X.markerAt = function (list, toScreen, x, y) {
     var best = null, bd = 22 * 22;
-    list.forEach(function (m) { var p = toScreen(m.lon, m.lat), dd = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y); if (dd < bd) { bd = dd; best = m; } });
+    list.forEach(function (m) {
+      if (G.RuinTraces && G.RuinTraces.is(m.d) && S() && G.Disc.foundByMe(m.d.id)) return;
+      var p = toScreen(m.lon, m.lat), dd = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y);
+      if (dd < bd) { bd = dd; best = m; }
+    });
     return best;
   };
 

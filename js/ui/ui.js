@@ -777,6 +777,7 @@
     if (kind === 'panel') im.onload = function () { if (im.naturalWidth > 2) host.classList.add('chart-art-ready'); };
     im.src = G.Img.src(key); wrap.appendChild(im); host.insertBefore(wrap, host.firstChild);
   }
+  UI.attachDialogArt = dialogArt;
   function chartName(el) {
     if (!el || el.classList.contains('chart-name') || !dialogPanelFx().height) return;
     var text = el.textContent; el.textContent = ''; el.classList.add('chart-name');

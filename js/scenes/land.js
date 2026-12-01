@@ -80,7 +80,7 @@
   function cleanMount(m) { return m && m.id && m.id !== 'walk' && m.n > 0 ? { id: m.id, n: m.n, draft: m.draft || 'horse', style: m.style || null } : { id: 'walk', n: 0 }; }
   function MT() { var l = S().loc; return l.mount || (l.mount = { id: 'walk', n: 0 }); }
   L.mount = MT;
-  L.exit = function () { if(G.Rain)G.Rain.leave(); if (G.Audio && G.Audio.travel) { G.Audio.travel('walk', 0); G.Audio.travel('run', 0); G.Audio.travel('horse', 0); G.Audio.travel('wagon', 0); } if (st) { st.alive = false; if (st.unkey) st.unkey(); } };
+  L.exit = function () { if(G.Rain)G.Rain.leave(); if (G.Audio && G.Audio.travel) { G.Audio.travel('walk', 0); G.Audio.travel('run', 0); G.Audio.travel('horse', 0); G.Audio.travel('wagon', 0); } if (st) { st.alive = false; finishCharge(false); if (st.unkey) st.unkey(); } };
 
   // ---------------------------------------------------------------- UI
   var el = {};
@@ -470,6 +470,7 @@
     if (idle && st.rframe % 3 !== 0 && !quake) return;              // 대화 중에는 20fps (땅이 흔들리는 동안은 매 장면)
     if (st.paused && !idle && st.rframe % 2 !== 0 && !quake) return; // 멈춰 있을 때는 30fps
     render();
+    if (st.wildlifeCharge && st.t >= st.wildlifeCharge.until) finishCharge(true);
   };
   /* 걸음 리듬: 간 거리(화면 px)를 걸음 폭으로 나눠 걸음 주기를 돌린다 — 빨리 가면 걸음도 빨라지지만 FX.party.maxStepHz를 넘지 않는다.
      멈추면 대원들이 모이고(gather), 짐승은 풀을 뜯는다. 발밑에서는 지형마다 먼지·눈·풀잎이 인다 */
@@ -663,6 +664,10 @@
     if (now - busyAt > BUSY_STUCK * 1000) { console.warn('[육상 탐험] 창 없이 ' + BUSY_STUCK + '초 넘게 멈춰 있어 풀었다 (busy ' + st.busy + ')'); st.busy = 0; busyAt = 0; refreshBar(); }
   }
   function landLine(d) {
+    var pet = G.AnimalEncounter && G.AnimalEncounter.petGroup(d);
+    if (pet) return pet === 'bird' ? '제독, 저 새가 우리 가까이 내려앉습니다. 사람을 익숙하게 보는 모양입니다.' :
+      pet === 'monkey' ? '제독, 앞을 지나가던 원숭이가 멈춰 서서 우리를 살핍니다.' :
+      '제독, 저 녀석이 사람을 알아보고 다가오네요. 잠깐 멈춰 볼까요?';
     if (d.cat === 'nature') return '제독, 저 경치를 보십시오! 이런 곳이 있었다니...';
     var pk = G.Disc.plantKind ? G.Disc.plantKind(d) : null;   // 식물: 「이상한 생물이 있습니다! 조심하십시오!」가 아니라 (2026-10-29)
     if (pk) return ({ tree: '제독, 저 앞에 처음 보는 나무가 서 있습니다! 가까이 가 보시지요.', fruit: '제독, 저기 처음 보는 열매가 열린 나무가 있습니다! 가까이 가 보시지요.',
@@ -803,10 +808,36 @@
     var pack = ['wagon', 'donkey', 'llama', 'yak', 'porter', 'camel', 'elephant'].indexOf(mt.id) >= 0 && mt.n > 0;
     return pack && U.sum(s.fleet.ships, function (sh) { return sh.guns.n; }) >= 4;
   }
+  function wildlifeView() {
+    return { toScreen: toScreen, toWorld: toWorld, zoom: st.cam.zoom,
+      cache: st.wildlifeCues || (st.wildlifeCues = Object.create(null)), cover: true, time: st.t,
+      stamps: st.wildlifeStamps || (st.wildlifeStamps = { rows: [], feet: Object.create(null) }) };
+  }
+  function finishCharge(playing) {
+    var charge = st.wildlifeCharge;
+    if (!charge) return;
+    st.wildlifeCharge = null;
+    st.busy = Math.max(0, st.busy - 1);
+    charge.resolve(playing);
+  }
+  L.beastCharge = function (ids, source) {
+    if (!G.AnimalEncounter || !st || !st.alive || G.Game.scene !== L || !ids.length) return Promise.resolve(true);
+    if (st.wildlifeCharge) return st.wildlifeCharge.done;
+    var l = S().loc, charge = G.AnimalEncounter.prepareCharge(wildlifeView(), [l.lon, l.lat], source, ids, st.t);
+    if (!charge) return Promise.resolve(true);
+    st.busy++; st.wildlifeCharge = charge;
+    charge.done = new Promise(function (resolve) { charge.resolve = resolve; });
+    return charge.done;
+  };
   /** 육상전 (부대전 — js/games/landwar.js). o: {kind: native|bandit|beast|garrison, guns, leader: 적 우두머리 이름, hold: 퇴각 판 차례 수, flee: false면 피할 수 없다, winText} */
   async function landBattle(enemyName, n, beasts, o) {
     var s = S(), l = s.loc; o = o || {};
     var kind = o.kind || (beasts ? 'beast' : /원주민/.test(enemyName) ? 'native' : 'bandit');
+    if (kind === 'beast') {
+      var guard = o.giant && G.Guardian && G.Guardian.chaser();
+      var ids = o.giant ? [o.giant.sheet.replace(/^cb_/, '')] : G.EventFx ? G.EventFx.beastsHere().slice().reverse() : [];
+      if (!(await L.beastCharge(ids, guard && guard.approach))) return 'retreat';
+    }
     var terr = l.lon != null ? G.Geo.terrain(l.lon, l.lat) : 'grass';
     if (terr === 'sea') terr = 'grass';
     var r = await G.Games.landWar({ enemy: { name: enemyName, kind: kind, n: n, leader: o.leader, beast: o.beast, leaderLook: o.leaderLook, noSpecial: o.noSpecial, giant: o.giant }, party: l.party, terr: terr, guns: o.guns != null ? o.guns : packGuns(), hold: o.hold, flee: o.flee, halt: o.halt, conquest: o.conquest });   // conquest: 점령전은 지휘관 저격만으로 끝나지 않는다
@@ -1251,6 +1282,7 @@
     var cv = G.Game.canvases().overlay, ctx = cv.getContext('2d'), k = G.Game.overlayScale || 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(k, 0, 0, k, 0, 0);
     var ff = fontFam();
+    if (G.RuinTraces) G.RuinTraces.draw(ctx, toScreen, 'land', l.lon, l.lat, st.cam.zoom, st.t, weather);
     var soilTrail=G.TerrainArt&&G.TerrainArt.drawSoilTrail(ctx,st.trail,st.cam,toScreen,st.t);
     var cover = G.TerrainArt && G.TerrainArt.draw(ctx, st.cam, toScreen, l);
     if(G.VolcanoArt)G.VolcanoArt.map(ctx,st.cam,toScreen);
@@ -1258,7 +1290,10 @@
     var bp = toScreen(l.base.lon, l.base.lat);
     if (G.LandSea) G.LandSea.draw(ctx, toScreen, st.cam.zoom, st.t, ff);   // 바다를 오가는 배들 (내 배보다 아래)
     if (l.base.type === 'ship') { var bsh = S().fleet.ships[0], blk = bsh ? A.shipLook(bsh.type, { sails: bsh.sails, flag: '#1d3f7a' }) : { sails: ['sq', 'lat'], hull: '#5a3a22', cross: true }; blk.furl = 1; A.shipTop(ctx, bp[0], bp[1], 0.5, G.Scenes.sea.shipPx ? G.Scenes.sea.shipPx() * 0.85 : 80, blk, st.t); }
-    if (G.AnimalTracking) G.AnimalTracking.draw(ctx, toScreen, 'land', l.lon, l.lat, st.t);
+    var wildlife = wildlifeView();
+    if (G.AnimalEncounter) G.AnimalEncounter.drawFootprints(ctx, wildlife, l.lon, l.lat);
+    if (G.AnimalTracking) G.AnimalTracking.draw(ctx, toScreen, 'land', l.lon, l.lat, st.t, wildlife);
+    if (st.wildlifeCharge) G.AnimalEncounter.drawCharge(ctx, wildlife, st.wildlifeCharge, st.t);
     // 직접 발견한 도시 밖 유적·자연 경관의 발치를 지도 지면에 맞춘다.
     if (G.DiscoveryIcon) G.DiscoveryIcon.visible().forEach(function (d) {
       var layout=G.DiscoveryIcon.screen(d,toScreen,1.15,st.cam.zoom,0,[0,0,1600,900]);
@@ -1303,7 +1338,7 @@
       if ((mp[0] < -300 || mp[0] > 1900 || mp[1] < -300 || mp[1] > 1200) && !G.Disc.isPlant(m.d)) return;
       G.Explore.drawMarker(ctx, m, mp, m.r * st.cam.zoom, st.t, ff);
     });
-    if (G.Guardian) G.Guardian.draw(ctx, toScreen, st.cam.zoom, st.t, ff);   // 쫓아오는 「?」 · 가까워지면 거대한 짐승의 모습
+    if (G.Guardian && !st.wildlifeCharge) G.Guardian.draw(ctx, toScreen, st.cam.zoom, st.t, ff);   // 쫓아오는 「?」 · 가까워지면 거대한 짐승의 모습
     // 지나온 길도 발자국과 같이 사라진다. 편대가 따라갈 경로 기록은 지우지 않는다.
     ctx.lineWidth = 2; ctx.setLineDash([3, 6]);
     var lastP = null, lastSoil = false;

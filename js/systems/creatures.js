@@ -260,7 +260,14 @@
     await shots.show('meet');
     UI.toast(t.title + ' — ' + t.name, t.icon || 'skull', 5200);
     await play(t.meet, mon);
-    var c = await challenge(fighter(t.name, t.duel, t.sprite), t.name + U.jx(t.name, '이/가') + ' 앞을 막는다. 어떻게 할까?', place, '물러선다 (' + k.retryDays + '일 뒤에 다시)', async function () { await play(t.dare, mon); await shots.stop(); });
+    var c = await challenge(fighter(t.name, t.duel, t.sprite), t.name + U.jx(t.name, '이/가') + ' 앞을 막는다. 어떻게 할까?', place, '물러선다 (' + k.retryDays + '일 뒤에 다시)', async function () {
+      await play(t.dare, mon);
+      await shots.stop();
+      if (how === 'land' && G.AnimalTracking && G.AnimalTracking.is(d) && G.Scenes.land.beastCharge) {
+        var pos = G.AnimalTracking.position(d);
+        await G.Scenes.land.beastCharge([d.id], [pos.lon, pos.lat]);
+      }
+    });
     if (c.res === 'win') {
       await play(t.win, mon);
       G.Fame.add('bt', k.winFame);
@@ -328,7 +335,7 @@
       if (G.Audio && G.Audio.beast) G.Audio.beast(G.GUARDIANS[id][0]);
     }
     var dx = G.Geo.wrapLon(l.lon - C.lon), dy = l.lat - C.lat, dist = Math.hypot(dx, dy), stp = k.speed * days;
-    if (dist <= k.catchR + stp) { C.lon = l.lon; C.lat = l.lat; return true; }
+    if (dist <= k.catchR + stp) { C.approach = [C.lon, C.lat]; C.lon = l.lon; C.lat = l.lat; return true; }
     C.lon = G.Geo.wrapLon(C.lon + dx / dist * stp); C.lat += dy / dist * stp;
     if (!C.near && dist < k.nearR) {
       C.near = true; var g = GD.spec(C.disc);

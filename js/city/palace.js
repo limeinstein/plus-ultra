@@ -7,12 +7,13 @@
   function palaceSponsor(c) { return G.SPONSORS.filter(function (s) { return s.city === c.id && s.bld === 'palace' && SP.present(s); })[0] || G.SPONSORS.filter(function (s) { return s.city === c.id && s.bld === 'palace' && SP.caretaker(s); })[0] || null; }   // 주인이 없어도 계약 중인 왕궁은 시종장이 맞는다 (SP.caretaker)
   function make(kind) {
     var B = { paint: kind, icon: kind === 'palace' ? 'crown' : 'mansion' };
-    B.title = function (c, arg) { return kind === 'palace' ? R.palaceName(c, arg && G.SPONSOR[arg]) : C.mansionName(G.SPONSOR[arg]); };
+    B.title = function (c, arg) { return kind === 'palace' ? R.palaceName(c, arg && G.SPONSOR[arg]) : arg ? C.mansionName(G.SPONSOR[arg]) : '저택'; };
     B.variant = function (c, arg) { return arg || ''; };
     B.exitLabel = kind === 'palace' ? '물러난다' : '밖으로 나온다';
     B.sp = function (c, arg) { if (kind !== 'palace') return G.SPONSOR[arg]; var own = arg && G.SPONSOR[arg]; return own ? (SP.open(own) ? own : null) : palaceSponsor(c); };
     B.enter = async function (c, arg) {
       var sp = B.sp(c, arg);
+      if (kind === 'mansion' && !sp && C.current() && C.current().site) return true;
       if (!sp) {
         var guard = { name: '위병', portrait: G.Art.withImg(G.Art.npcSpec('pg' + c.id, 'soldier', G.Img.folkStyle(c)), G.Img.chain.npc('guard', c)), lang: C.langLv(c), li: c.lang };
         await C.say(guard, G.Court ? G.Court.hail(c, 'guard', ['이곳의 주인께서는 지금 계시지 않다. 돌아가라.', '너 같은 녀석이 들어올 장소가 아니다! 꺼지지 못할까!']) : U.pick(['이곳의 주인께서는 지금 계시지 않다. 돌아가라.', '너 같은 녀석이 들어올 장소가 아니다! 꺼지지 못할까!']));
@@ -46,6 +47,8 @@
     B.sub = function (c, arg) { var sp = B.sp(c, arg); if (!sp) return ''; if (SP.caretaker(sp)) { var stw = SP.stewardName(sp); return sp.title + ' — 자리가 비어 ' + stw + U.jx(stw, '이/가') + ' 맡고 있다'; } var tm = SP.rel(sp.id).met ? SP.temperOf(sp) : null; return SP.holderName(sp) + ' · ' + sp.title + ' (세력 ' + G.POWER_NAME[sp.pw] + (tm ? ' · 성품 ' + tm.name : '') + ')'; };
     B.menu = function (c, arg) {
       var sp = B.sp(c, arg), s = S(), k = s.contract;
+      var d = kind === 'mansion' && !sp && C.current() && G.DISC[C.current().site];
+      if (d) return [{ label: '저택과 정원을 둘러본다', icon: 'rose', onClick: function () { return C.mate(d.desc); } }];
       if (!sp) return [];
       var mine = k && k.sponsor === sp.id;
       if (SP.caretaker(sp)) return [{ label: '보고', icon: 'seal', sub: G.Errand.done(k) ? (k.task ? '완료' : '발견 완료') + ' · 집사가 대신 받는다' : '계약 중 · 집사가 대신 받는다', onClick: function () { return SP.report(sp); } }];

@@ -514,7 +514,8 @@
   };
   /** building seen from the street: this very building, then the city, the culture, and the common one */
   K.exterior = function (kind, c, variant) {
-    var out = [];
+    var site = G.FaithVenues && G.FaithVenues.art('exteriors',kind,c,variant);
+    var out = site ? [site] : [];
     if (variant) out.push('exteriors/' + kind + '@' + variant);
     var venue = G.CourtHistory && G.CourtHistory.venue && G.CourtHistory.venue(kind, c, variant);
     if (venue && venue.profile) out.push('exteriors/' + (venue.folder || 'court1580') + '/' + venue.profile);
@@ -679,7 +680,8 @@
     return out;
   };
   K.interior = function (kind, c, variant) {
-    var out = [];
+    var site = G.FaithVenues && G.FaithVenues.art('interiors',kind,c,variant);
+    var out = site ? [site] : [];
     if (variant) out.push('interiors/' + kind + '@' + variant);
     var venue = G.CourtHistory && G.CourtHistory.venue && G.CourtHistory.venue(kind, c, variant);
     if (venue && venue.profile) out.push('interiors/' + (venue.folder || 'court1580') + '/' + venue.profile);
@@ -713,6 +715,8 @@
   I.FOLK_STYLE = { 90: 'af', 99: 'af', 139: 'st', 208: 'az', 209: 'az', 211: 'an', 212: 'an', 213: 'an' };
   I.folkStyle = function (c) { return !c ? 'ib' : I.FOLK_STYLE[c.id] || c.style; };
   K.npc = function (id, c) {
+    var local=G.FaithVenues && G.FaithVenues.speaker(id,c,G.FaithVenues.currentArg(c));
+    if(local)return [local.art];
     if (!c) return ['portraits/npc/' + id];
     var seed = 'npc' + c.id, role = NPC_ROLE_PORTRAIT[id], rolePic = role ? ['portraits/npc-roles/' + I.folkStyle(c) + '/' + role] : [];
     var cc = npcCul(c), own = ['portraits/npc/' + id + '@' + c.id].concat(variants('portraits/npc/' + id + '_' + cc, seed));

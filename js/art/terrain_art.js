@@ -2,7 +2,7 @@
 (function(G){
   'use strict';
   var A=G.TerrainArt={},data=G.TERRAIN_ART,images=[],chunks=new Map(),crossingArt=new Map(),last=null,plate=null,scratch=null;
-  var chunkStyle=null,detailTiles=new Map(),foliageView=null;
+  var chunkStyle=null,detailTiles=new Map(),foliageView=null,wildlifeView=null;
   var unitCanvas=null,plantsCanvas=null,stats={trees:0,candidates:0,buildMs:0,drawMs:0};
   var foliage=/^(?:tree-|detail-(?:grass|shrub|snowshrub|fern|broadleaf|reeds|reed-tall|miscanthus|wheat|barley|cactus)-)/;
   var soilPatterns=new WeakMap();
@@ -390,8 +390,42 @@
     ctx.drawImage(v.canvas,(x-v.x)/s,(y-v.y)/s,w/s,h/s,0,0,w,h);
     ctx.restore();
   };
+  // 동물보다 앞에 있는 수목과 바위의 실제 윤곽으로 동물 그림을 가린다.
+  function wildlifeProps(x,y,w,h,visit){
+    var v=wildlifeView;if(!v)return;
+    v.rocks.forEach(function(p){if(p.x<x+w&&p.x+p.w>x&&p.y<y+h&&p.y+p.h>y)visit(p);});
+    v.tiles.forEach(function(view){
+      var s=view.scale*v.ratio,ox=view.x*v.ratio+v.dx,oy=view.y*v.ratio+v.dy,tile=view.tile;
+      var left=(x-ox)/s,top=(y-oy)/s,right=left+w/s,bottom=top+h/s;
+      if(right<tile.left||left>tile.right||bottom<tile.top||top>tile.bottom)return;
+      tile.plants.forEach(function(p){
+        if(p.x>=right||p.x+p.w<=left||p.y>=bottom||p.y+p.h<=top)return;
+        if(p.tree||/^detail-(?:stone|granite|sandstone|basalt|limestone|snowridge|boulder|rock)/.test(p.id))
+          visit({id:p.id,x:ox+p.x*s,y:oy+p.y*s,w:p.w*s,h:p.h*s,foot:oy+p.foot*s,opacity:p.opacity});
+      });
+    });
+  }
+  A.wildlifeCover=function(x,y,radius,minWidth){
+    var best=null,dist=radius;
+    wildlifeProps(x-radius,y-radius,radius*2,radius*2,function(p){
+      if(p.w<minWidth||p.h<minWidth*.72)return;
+      var d=Math.hypot(p.x+p.w/2-x,p.foot-y);
+      if(d<dist){best=p;dist=d;}
+    });
+    return best;
+  };
+  A.maskWildlife=function(ctx,x,y,pivot,size){
+    if(!wildlifeView)return;
+    ctx.save();ctx.globalCompositeOperation='destination-out';
+    wildlifeProps(x-size*.72,y-size*1.3,size*1.44,size*1.43,function(p){
+      if(p.foot<y+1)return;
+      ctx.globalAlpha=wildlifeView.fade*p.opacity;
+      A.sprite(ctx,p.id,p.x-x+pivot[0],p.y-y+pivot[1],p.w,p.h);
+    });
+    ctx.restore();
+  };
   A.draw=function(ctx,cam,toScreen,actor){
-    foliageView=null;
+    foliageView=null;wildlifeView=null;
     var f=fx();if(!data||!G.Terrain.ready||!f.enabled||cam.zoom<=f.farZoom){stats.trees=0;stats.candidates=0;stats.visibleChunks=0;stats.drawMs=0;stats.pendingChunks=0;return;}
     var now=performance.now(),margin=f.forestCacheMargin,fade=clamp((cam.zoom-f.farZoom)/(f.nearZoom-f.farZoom),0,1),sx=(1800+margin*2)/cam.zoom,sy=(1100+margin*2)/cam.zoom;
     fade=fade*fade*(3-2*fade);
@@ -456,12 +490,16 @@
     }
     if(plate.key===cacheKey&&!last.pending.length)plate.complete=true;
     var expedition=actor&&actor.mode==='land',ap=actor&&!expedition&&toScreen(actor.lon,actor.lat);
+    if(expedition)wildlifeView={rocks:[],tiles:plate.tiles,dx:dx,dy:dy,ratio:ratio,fade:fade};
     ctx.save();ctx.globalAlpha=fade;
     plate.formations.forEach(function(r){
       if(r.discovery&&G.VolcanoArt&&G.VolcanoArt.landmark(r.discovery,cam.zoom))return;
       if(r.discovery&&G.DiscoveryIcon&&G.DiscoveryIcon.replacesFormation(r.discovery))return;
       var p=toScreen(r.lon,r.lat),id=A.formationId(r),w=Math.min(r.width*cam.zoom,G.FX.terrainBiomes.detailMaxPx),m=A.metrics(id,w);
-      A.sprite(ctx,id,p[0]-w/2,p[1]-m.height*.93,w,m.height);
+      if(!m)return;
+      var x=p[0]-w/2,y=p[1]-m.height*.93;
+      A.sprite(ctx,id,x,y,w,m.height);
+      if(wildlifeView)wildlifeView.rocks.push({id:id,x:x,y:y,w:w,h:m.height,foot:p[1],opacity:1});
     });
     if(ap){
       if(!scratch){scratch=document.createElement('canvas');scratch.width=1600;scratch.height=900;}
@@ -494,5 +532,5 @@
     }
   };
   A.stats=function(){return Object.assign({},stats,{chunks:chunks.size});};
-  A.invalidate=function(){chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;foliageView=null;};
+  A.invalidate=function(){chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;foliageView=null;wildlifeView=null;};
 })(window.G=window.G||{});

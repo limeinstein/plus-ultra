@@ -118,8 +118,11 @@
     return new Promise(function (res) { setTimeout(res, VANISH_MS + 120); });
   };
   /** 전용 그림이 있는 도시 건축 발견물을, 이미 놓인 수동 볼거리와 덜 겹치는 자리에 더한다. */
-  function landmarksFor(c) {
-    var out = (LANDMARKS[c.id] || []).slice(), seen = {}, used = [0, 1];
+  function landmarksFor(c, buildings) {
+    var entrances = G.FaithVenues.list(c).map(function (p) { return p.discovery || p.monument; });
+    buildings.forEach(function (b) { if (b.site) entrances.push(b.site); });
+    var out = (LANDMARKS[c.id] || []).filter(function (l) { return !entrances.includes(l[0]); }), seen = {}, used = [0, 1];
+    entrances.forEach(function (id) { if (id) seen[id] = true; });
     out.forEach(function (l) { seen[l[0]] = true; used.push(l[1]); });
     (G.DISCOVERIES || []).filter(function (d) {
       return d.cat === 'ruin' && d.how === 'city' && d.city === c.id && !seen[d.id] && !d.noStreet &&
@@ -140,8 +143,9 @@
   T.available = function (c) { return !!(I.count() && (I.pick(I.chain.bg(c)) || (I.extStyle && I.extStyle(c)))); };
 
   // 거리 준비와 그리기에서 같은 후보를 쓴다. 빌려 쓰는 그림도 첫 방문에 읽혀야 한다.
-  function streetExterior(kind, c, arg) {
+  function streetExterior(kind, c, arg, site) {
     var direct = I.chain.exterior(kind, c, arg);
+    if (site) direct = I.chain.landmark(site).concat(direct);
     if (I.extStyle(c) && A.cultureOf && A.cultureOf(c) !== 'europe') {
       // 고장 양식이 있는 도시에서는 유럽 공통 외관을 건너뛴다.
       direct = direct.filter(function (key) { return key !== 'exteriors/' + kind; });
@@ -150,16 +154,16 @@
     return { direct: direct, chain: substitute ? direct.concat(I.chain.exterior(substitute, c, '')) : direct };
   }
 
-  function patronBuilding(b) { return b.kind === 'palace' || b.kind === 'mansion'; }
+  function patronBuilding(b) { return b.site || b.kind === 'palace' || b.kind === 'mansion' || b.kind === 'church'; }
   function patronStreet(c, buildings) {
     return buildings.filter(patronBuilding).map(function (b) {
-      return [b.kind, b.arg, b.name, I.pick(streetExterior(b.kind, c, b.arg).chain)].join(':');
+      return [b.kind, b.arg, b.site, b.name, I.pick(streetExterior(b.kind, c, b.arg, b.site).chain)].join(':');
     }).join('|');
   }
 
   /** 도시의 거리를 준비한다. buildings: G.Scenes.city.buildings(c) */
   T.open = function (c, buildings) {
-    var landmarks = landmarksFor(c), chains = [I.chain.bg(c), I.chain.hero()];
+    var landmarks = landmarksFor(c, buildings), chains = [I.chain.bg(c), I.chain.hero()];
     if (G.StreetFolk) {
       var residents = G.StreetFolk.roster(c);
       Object.keys(residents).forEach(function (type) {
@@ -172,7 +176,7 @@
     buildings.forEach(function (b) {
       var homeTier = b.kind === 'home' && G.HomeBuilding ? G.HomeBuilding.tier() : 0;
       var homeKind = b.kind === 'home' && G.HomeBuilding ? G.HomeBuilding.baseKind(homeTier, c) : b.kind;
-      chains.push(streetExterior(homeKind, c, homeKind === b.kind ? b.arg : '').chain);
+      chains.push(streetExterior(homeKind, c, homeKind === b.kind ? b.arg : '', b.site).chain);
       if (b.kind === 'home' && homeTier > 0 && (homeTier === 1 || homeTier === 3 || homeKind === 'home')) chains.push(I.chain.exterior('home', c, ''));
     });
     landmarks.forEach(function (l) { chains.push(I.chain.landmark(l[0])); });
@@ -197,6 +201,7 @@
   T.close = function () { finishHeroGesture(); if (G.Audio && G.Audio.travel) { G.Audio.travel('townstep', 0); G.Audio.travel('run', 0); } st = null; };
   T.active = function () { return !!st; };
   T.runtime = function () { return st; };   // 시험용
+  T.welcomeAnchor = function () { return st && !st.hidden ? [st.hero.x - st.cam, GROUND + 34, st.hero.dir] : null; };
   T.city = function () { return st && st.city; };
   T.hidden = function (v) {
     if (st && v != null) {
@@ -210,7 +215,9 @@
       var courtChanged = back && st.patronStreet !== patronStreet(c, buildings);
       var homeChanged = back && G.HomeBuilding && st.homeTier !== G.HomeBuilding.tier();
       if (courtChanged || homeChanged) {
-        var old = st, pre = courtChanged ? buildings.filter(patronBuilding).map(function (b) { return streetExterior(b.kind, c, b.arg).chain; }) : [];
+        var old = st, landmarks = landmarksFor(c, buildings);
+        var pre = courtChanged ? buildings.filter(patronBuilding).map(function (b) { return streetExterior(b.kind, c, b.arg, b.site).chain; }) : [];
+        landmarks.forEach(function (l) { pre.push(I.chain.landmark(l[0])); });
         if (homeChanged) {
           var nextKind = G.HomeBuilding.baseKind(G.HomeBuilding.tier(), c);
           pre.push(streetExterior(nextKind, c, '').chain);
@@ -219,7 +226,7 @@
         I.preload(pre, 5000).then(function () {
           if (st !== old || st.hidden) return;
           var keep = { x: old.hero.x / Math.max(1, old.streetW), dir: old.hero.dir, onPick: old.onPick, cam: old.cam / Math.max(1, old.streetW) };
-          build(c, buildings, landmarksFor(c));
+          build(c, buildings, landmarks);
           st.onPick = keep.onPick; st.hero.dir = keep.dir;
           st.hero.x = keep.x * st.streetW; st.cam = st.camTo = clampCam(keep.cam * st.streetW); st.dirty = true;
         });
@@ -254,8 +261,8 @@
   /** 거리 건물 그림 아래의 빈칸(그림 높이의 몇 할)을 잘라 낸다 — 표(G.EXT_FOOT)를 먼저, 없으면 픽셀을 읽어서(못 읽으면 그대로).
       빈칸이 TRIM_MIN(3%)보다 작으면 그대로 1을 돌려준다. 자르면 {cv, k: 옛 높이/새 높이} */
   var TRIM_MIN = 0.03, TRIM_KEEP = 0.008;
-  function trimFoot(cv, key) {
-    var h = cv.height, p = G.EXT_FOOT ? (key && G.EXT_FOOT[key]) || 0 : null;   // 표에 없는 그림은 빈칸이 거의 없는 것
+  function trimFoot(cv, key, site) {
+    var h = cv.height, p = site ? footOf(cv, site) / h : G.EXT_FOOT ? (key && G.EXT_FOOT[key]) || 0 : null;
     if (p == null) {
       try {
         var w = cv.width, data = cv.getContext('2d').getImageData(0, 0, w, h).data, need = Math.max(2, w * 0.04 / 2), y;
@@ -381,14 +388,16 @@
         var homeTier = b.kind === 'home' && G.HomeBuilding ? G.HomeBuilding.tier() : 0;
         var drawingKind = b.kind === 'home' && G.HomeBuilding ? G.HomeBuilding.baseKind(homeTier, c) : b.kind;
         if (b.kind === 'home' && G.FX && G.FX.homeBuilding && G.FX.homeBuilding.heights) h = G.FX.homeBuilding.heights[homeTier] || h;
-        var exterior = streetExterior(drawingKind, c, drawingKind === b.kind ? b.arg : '');
+        var exterior = streetExterior(drawingKind, c, drawingKind === b.kind ? b.arg : '', b.site);
         var key = I.pick(exterior.chain);
         var flip = key && exterior.direct.indexOf(key) < 0 && b.kind !== 'govhall';
         var img = key && I.get(key);
+        var landmark = b.site && key === I.chain.landmark(b.site)[0] && img;
+        if (landmark) h = Math.round(Math.min(Math.max(h, LANDMARK_HEIGHT[b.site] || LANDMARK_MIN_H), MARK_MAXW * img.naturalHeight / img.naturalWidth));
         var cv = img ? prescale(img, h, flip) : fallback(drawingKind, c, h, rng);
         if (!cv) return;
         // 그림 아래의 빈칸을 잘라 바닥선에 붙인다 (js/data/exteriorfoot.js — tools/exterior_foot.py): 아가데스 천막처럼 아래가 비면 떠 보였다
-        var cut = img ? trimFoot(cv, key) : 1;
+        var cut = img ? trimFoot(cv, key, landmark && b.site) : 1;
         if (cut !== 1) cv = cut.cv;
         // 문 자리 (js/data/exteriordoors.js — tools/exterior_doors.py): 제독은 문 앞에 서서 문턱까지만 걸어 들어간다
         var dr = key && G.EXT_DOORS && G.EXT_DOORS[key], door = dr ? { cx: flip ? 1 - dr[0] : dr[0], foot: dr[1] } : { cx: 0.5, foot: 0.97 };
@@ -403,7 +412,7 @@
             cv = built.cv; door = built.door;
           }
         }
-        items.push({ kind: b.kind, arg: b.arg, name: b.name, icon: b.icon, cv: cv, w: cv.width, h: cv.height, x: 0, door: door });
+        items.push({ kind: b.kind, arg: b.arg, site: b.site, name: b.name, icon: b.icon, cv: cv, w: cv.width, h: cv.height, x: 0, door: door });
       });
     // 볼거리(도시 건축 발견물): 건물 줄 사이 제자리(l[1] = 거리의 몇 할쯤)에 광장 한 칸을 비우고 선다 — 앞 건물에 가리거나 하늘에 뜨지 않게
     var gs = groundStyle(c).p;
@@ -440,7 +449,8 @@
     marks.forEach(function (m) { m.pull = pullOf(m.cv, m.base, m.foot); m.plaza = plazaCanvas(m.cv, m.base, m.foot, ground, gs, m.pull); });   // 조감 그림 발치 아래 마당 (떠 보이지 않게)
     st = {
       patronStreet: patronStreet(c, buildings),
-      city: c, items: items, marks: marks, streetW: streetW, homeTier: G.HomeBuilding ? G.HomeBuilding.tier() : 0,
+      city: c, items: items, marks: marks,
+      streetW: streetW, homeTier: G.HomeBuilding ? G.HomeBuilding.tier() : 0,
       bg: bgKey ? I.get(bgKey) : cityBackdrop(c), ground: ground, groundStyle: ground._style, hidden: false,
       cam: 0, camTo: 0, hover: null, focus: null, t: 0,
       hero: { x: items.length ? items[0].x + items[0].w / 2 : W / 2, to: null, dir: 1, walking: false, dist: 0, idleT: 0, fade: 1, enterT: 0, entering: false },
@@ -841,8 +851,8 @@
   }
 
   // ---------------------------------------------------------------- 카메라·진행
-  T.focusOn = function (kind, arg) {
-    var it = T.item(kind, arg);
+  T.focusOn = function (kind, arg, site) {
+    var it = T.item(kind, arg, site);
     if (!it) return Promise.resolve(null);
     st.focus = it;
     st.camTo = clampCam(it.x + it.w / 2 - W / 2);
@@ -880,11 +890,11 @@
   T.lookAt = function (kind, arg) { var it = T.item(kind, arg); if (!it) return null; st.camTo = clampCam(it.x + it.w / 2 - W / 2); st.dirty = true; return it; };
   /** 새로 선 건물을 금빛으로 반짝인다 (ms 동안) */
   T.highlight = function (kinds, ms) { if (!st) return; st.fresh = { kinds: kinds || [], until: performance.now() + (ms || 6000), t0: performance.now() }; st.dirty = true; };
-  T.item = function (kind, arg) {
+  T.item = function (kind, arg, site) {
     if (!st) return null;
     for (var i = 0; i < st.items.length; i++) {
       var it = st.items[i];
-      if (it.kind === kind && (arg == null || it.arg === arg)) return it;
+      if (it.kind === kind && (arg == null || it.arg === arg) && (!site || it.site === site)) return it;
     }
     return null;
   };

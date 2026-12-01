@@ -9,14 +9,15 @@
   };
   var shapes = {
     f_swordfish: 'bill', f_marlin: 'bill', f_flying: 'wing', f_oarfish: 'ribbon',
-    f_sunfish: 'round', f_puffer: 'round', f_seadragon: 'ribbon'
+    f_sunfish: 'sun', f_puffer: 'round', f_seadragon: 'leaf'
   };
   // 몸통 너비, 가슴지느러미 길이, 꼬리 펼침, 꼬리 갈라짐, 주둥이 길이.
   var forms = {
     shoal: [.18, .26, .23, .17, 0], bill: [.12, .22, .29, .22, .23],
     round: [.27, .28, .13, .08, 0], wing: [.15, .43, .26, .17, 0],
     ribbon: [.10, .20, .15, .07, 0], reef: [.24, .28, .24, .13, 0],
-    ray: [.23, .61, .08, 0, 0]
+    ray: [.23, .61, .08, 0, 0], sun: [.31, .38, .10, 0, 0],
+    leaf: [.12, .16, .077, 0, .09]
   };
 
   function isFish(d) {
@@ -40,7 +41,9 @@
         rate: U.lerp(F.tailRate[0], F.tailRate[1], rng()), depth: rng()
       });
     }
-    cached = { angle: angle, offset: offset, swimmers: swimmers, form: forms[coastalFish[d.id] || shapes[d.id] || 'shoal'] };
+    var shape = coastalFish[d.id] || shapes[d.id] || 'shoal';
+    cached = { angle: angle, offset: offset, swimmers: swimmers, form: forms[shape],
+      shape: shape, stroke: G.FX.animalMotion.school[shape] };
     schools.set(d, cached);
     return cached;
   }
@@ -145,13 +148,53 @@
     return routeFrom(school(d), at, boat).marks;
   }
 
-  function fish(ctx, form, palette, phase, finScale) {
+  function fish(ctx, data, palette, phase, finScale) {
+    var form = data.form, stroke = data.stroke;
     var width = form[0], fins = form[1] * finScale, fork = form[2], notch = form[3];
     // 머리 쪽은 거의 고정되고 몸 뒤쪽으로 갈수록 좌우 움직임이 커진다.
-    var hip = Math.sin(phase) * F.tailSwing * .48;
-    var tail = Math.sin(phase - .86) * F.tailSwing;
+    var hip = Math.sin(phase) * F.tailSwing * .48 * stroke[0];
+    var tail = Math.sin(phase - .86) * F.tailSwing * stroke[0];
     var fan = 1 - .26 * Math.sin(phase - .86) ** 2;
     ctx.fillStyle = palette[0];
+    if (data.shape === 'ribbon') {
+      // 산갈치는 긴 등지느러미를 따라 물결이 흘러가며 가느다란 몸이 따라 움직인다.
+      var points = [];
+      for (var i = 0; i <= 10; i++) {
+        var u = i / 10, x = .40 - u * 1.34, y = Math.sin(phase - u * 8) * F.tailSwing * u;
+        var w = width * Math.sin(Math.PI * Math.pow(u, .52)) * (1 - u * .64);
+        points.push([x, y, w]);
+      }
+      ctx.beginPath();
+      points.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1] - p[2]); else ctx.moveTo(p[0], p[1]); });
+      points.slice().reverse().forEach(function (p) { ctx.lineTo(p[0], p[1] + p[2]); });
+      ctx.fill();
+      ctx.beginPath(); ctx.strokeStyle = palette[1]; ctx.lineWidth = .031;
+      points.slice(1, -1).forEach(function (p, i) {
+        var fin = p[1] - p[2] - (.034 + .019 * Math.sin(phase - i * .88));
+        if (i) ctx.lineTo(p[0], fin); else ctx.moveTo(p[0], fin);
+      });
+      ctx.stroke();
+      return;
+    }
+    if (data.shape === 'ray') {
+      var down = Math.sin(phase) * F.finSwing * stroke[1];
+      ctx.beginPath(); ctx.moveTo(-.17, 0);
+      ctx.quadraticCurveTo(-.58, tail, -.88, tail - .012); ctx.lineTo(-.78, tail + .026);
+      ctx.quadraticCurveTo(-.46, tail + .045, -.17, .05); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(.39, 0);
+      for (var wing = -1; wing <= 1; wing += 2) {
+        var tip = wing * fins * (1 + down * 2.4);
+        if (wing < 0) {
+          ctx.bezierCurveTo(.30, tip * .24, .14 + down, tip * .89, -.17 + down, tip);
+          ctx.quadraticCurveTo(-.22 - down, tip * .37, -.32, 0);
+        } else {
+          ctx.quadraticCurveTo(-.22 - down, tip * .37, -.17 + down, tip);
+          ctx.bezierCurveTo(.14 + down, tip * .89, .30, tip * .24, .39, 0);
+        }
+      }
+      ctx.fill();
+      return;
+    }
     ctx.beginPath();
     ctx.moveTo(-.31, hip);
     ctx.quadraticCurveTo(-.48, tail * .56 - fork * .25, -.67, tail - fork * fan);
@@ -161,7 +204,7 @@
     ctx.fill();
 
     // 가슴지느러미는 꼬리보다 늦게 젓고, 물고기가 기우는 동안 한쪽이 짧아 보인다.
-    var paddle = Math.sin(phase * .62 + .8) * F.finSwing;
+    var paddle = Math.sin(phase * .62 + .8) * F.finSwing * stroke[1];
     ctx.fillStyle = palette[1];
     for (var side = -1; side <= 1; side += 2) {
       var tip = side * fins * (1 + side * paddle * 2);
@@ -196,13 +239,13 @@
     var margin = F.shore + length / (2 * zoom) * (4096 / 360);
     var water = 1 - U.smooth(-margin * 3, -margin, G.Geo.sdf(lon, lat));
     if (water <= 0 || G.Geo.seaIce(lon, lat)) return;
-    var phase = time * s.rate * TAU + s.phase;
+    var phase = time * s.rate * data.stroke[2] * TAU + s.phase;
     ctx.save();
     ctx.translate(p[0], p[1]);
-    ctx.rotate(angle + Math.sin(phase) * .085);
+    ctx.rotate(angle + Math.sin(phase) * .085 * data.stroke[0]);
     ctx.scale(length, length * (.83 + .17 * Math.cos(phase - .4)));
     ctx.globalAlpha = alpha * water * U.lerp(F.depthAlpha, 1, s.depth);
-    fish(ctx, data.form, F.colors[Math.floor(s.depth * F.colors.length)], phase, finScale == null ? 1 : finScale);
+    fish(ctx, data, F.colors[Math.floor(s.depth * F.colors.length)], phase, finScale == null ? 1 : finScale);
     ctx.restore();
   }
 

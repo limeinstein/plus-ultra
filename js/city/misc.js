@@ -487,7 +487,8 @@
 
   // ================================================================ 교회 / 모스크 / 사원
   var CH = { icon: 'church', paint: 'church' };
-  CH.title = function (c) { return R.churchName(c); };
+  CH.title = function (c, arg) { return R.churchName(c,arg); };
+  CH.variant = function(c,arg){return arg || '';};
   CH.exitLabel = '밖으로 나온다';
   C.B.church = CH;
   function tribal(c) { return !!(c.flags && c.flags.indexOf('T') >= 0); }   // 아프리카 부족 마을의 사당 (js/data/tribes.js)
@@ -496,12 +497,20 @@
     var t = c.rel === 'I' ? '이맘' : c.rel === 'C' || c.rel === 'O' ? (g === 'f' ? '수녀' : '신부') : tribal(c) ? '제사장' : '승려';
     return C.npc('priest', t);
   }
-  CH.enter = async function (c) {
+  CH.enter = async function (c,arg) {
+    var site=G.FaithVenues.place('church',c,arg);
+    if(site){
+      var d=site.discovery && G.DISC[site.discovery];
+      if(d && d.city===c.id && G.Disc.isBuilding(d) && G.Disc.inTown(d) && !G.Disc.foundByMe(d.id))await G.Disc.find(d,'city');
+      var greetings={B:'먼 길 오셨습니다. 편히 앉아 쉬어 가십시오.',I:'평화가 함께하기를. 여행자여, 이곳에서 잠시 쉬어 가시오.',Y:'샬롬. 여행길은 평안하셨습니까? 이쪽에 자리하시지요.',H:'오신 것을 환영하오. 신전에 들어서기 전에 신을 벗어 주시오.',C:'주님의 평화가 함께하기를. 오늘은 무엇을 도와드릴까요?',O:'평안히 오셨습니까? 기도하실 자리를 안내해 드리겠습니다.',K:'예를 갖추어 들어오십시오. 오늘 의례에 관해 알고 싶은 것이 있습니까?',N:'손님이시여, 이곳의 예에 따라 안으로 드시오.'};
+      await C.say(priest(c),greetings[G.FaithVenues.faith(site)]);
+      C.current().prayed=false;return;
+    }
     var s = S(), christian = c.rel === 'C' || c.rel === 'O';
     await C.say(priest(c), christian ? C.hail(c, 'church', ['어서 오시오, 길 잃은 어린 양이여.', '신의 가호가 함께하기를.']) : c.rel === 'I' ? C.hail(c, 'church', ['평화가 함께하기를. 이방인이여, 무슨 일이오?', '알라의 집에 오신 것을 환영하오.']) : tribal(c) ? U.pick(['조상들의 혼이 지켜보는 곳이오. 먼 데서 온 손님이여, 무슨 일로 왔소?', '이 사당에서는 모두 신발을 벗고 목소리를 낮추오. 정령께 무엇을 빌러 왔소?']) : U.pick(['먼 곳에서 온 손님이군요. 편히 쉬었다 가시오.', '모든 생명에 자비가 있기를.']));
     C.current().prayed = false;
   };
-  CH.sub = function (c) { return C.relName(c); };
+  CH.sub = function (c,arg) { var p=G.FaithVenues.place('church',c,arg);return p?G.FaithVenues.religion(p):C.relName(c); };
   CH.menu = function (c) {
     return [
       { label: '기부', icon: 'coin', onClick: function () { return CH.donate(c); } },
@@ -535,7 +544,7 @@
     if (!(await UI.confirm('치료비로 금화 ' + U.num(cost) + '닢을 헌금하겠습니까?', '헌금한다', '그만둔다'))) return;
     if (p.gold < cost) { UI.toast('소지금이 모자랍니다.', 'coin'); return; }
     p.gold -= cost; p.hp = 100; s.fleet.sick = 0;
-    await C.say(priest(c), '신의 은총으로 병이 나았소. 몸조심하시오.');
+    await C.say(priest(c), '이제 한결 나아졌소. 여행 중에도 몸조심하시오.');
   };
 
   // ================================================================ 도서관 (library)
@@ -620,23 +629,25 @@
   };
 
   // ================================================================ 조합 (guild: training)
-  var GU = { title: '조합', icon: 'seal', paint: 'guild', exitLabel: '조합을 나온다' };
+  var GU = { title: function(c){return G.FaithVenues.name('guild',c,null,'조합');}, icon: 'seal', paint: 'guild' };
   C.B.guild = GU;
   function master(c) { return C.npc('guildmaster', '조합장'); }
-  GU.enter = async function (c) { await C.say(master(c), C.hail(c, 'guild', ['제독, 조합에 무슨 일이십니까? 훌륭한 선원이 되고 싶다면 여기서 수행하고 가게.'])); };
+  GU.enter = async function (c) { await C.say(master(c), G.FaithVenues.place('guild',c)?'책을 펴고 앉으시게. 글을 배우러 왔는가, 아니면 맡을 일을 찾는가?':C.hail(c, 'guild', ['제독, 조합에 무슨 일이십니까? 훌륭한 선원이 되고 싶다면 여기서 수행하고 가게.'])); };
   GU.sub = function (c) {
     var n = G.Quest.offers(c).length, r = G.Quest.readyAt(c).length;
     return r ? '끝낸 의뢰 ' + r + '건을 보고할 수 있다' : n ? '의뢰 ' + n + '건이 붙어 있다' : '특기 수행과 어학';
   };
   GU.menu = function (c) {
     var off = G.Quest.offers(c), ready = G.Quest.readyAt(c), mine = G.Quest.list();
-    return [
+    var items = [
       { label: '의뢰를 살펴본다', icon: 'scroll', sub: off.length ? off.length + '건' : '없다', dim: !off.length, onClick: function () { return GU.board(c); } },
       { label: '의뢰를 보고한다', icon: 'seal', sub: ready.length ? ready.length + '건' : '', dim: !ready.length, onClick: function () { return GU.report(c); } },
       { label: '맡은 의뢰', icon: 'book', sub: mine.length ? mine.length + '/' + G.Quest.MAX : '없다', dim: !mine.length, onClick: function () { return GU.mine(c); } },
       { label: '특기 수행', icon: 'sword', onClick: function () { return GU.train(c); } },
       { label: '어학 공부', icon: 'book', onClick: function () { return GU.lang(c); } }
     ];
+    if(G.FaithVenues.place('guild',c))items.unshift({label:'훈장과 서책 열람',icon:'book',onClick:function(){return LB.shelf(c,'서당');}});
+    return items;
   };
 
   // ---------------------------------------------------------------- 의뢰 게시판
@@ -649,7 +660,7 @@
     for (;;) {
       var off = G.Quest.offers(c);
       if (!off.length) { await C.say(master(c), '지금은 맡길 만한 일이 없네. 며칠 뒤에 다시 들러 보게.'); return; }
-      var i = await UI.choose('조합 게시판', off.map(function (q) {
+      var i = await UI.choose(G.FaithVenues.name('guild',c,null,'조합')+' 게시판', off.map(function (q) {
         return { value: q, icon: G.Quest.KINDS[q.kind].icon,
           label: qLine(q),
           right: U.num(q.pay) + '닢 · ' + q.limit + '일' };

@@ -49,6 +49,21 @@
     var img = G.Img.get(key); if (!img) G.Img.want(key);
     return img;
   }
+  // 걷는 새는 발견 단서에서도 발 디딤과 물속 날갯짓이 그려진 원화를 쓴다.
+  B.drawGroundMotion = function (ctx, d, t, motion, sex) {
+    var shore = motion !== 'swim' && B.kinds[d.id] === 'swim';
+    var img = image(d.id + (shore ? '_shore' : ''));
+    if (!img) return false;
+    var c = G.FX.animalMotion, name = G.AnimalMotion.kind(d, motion), steps = c.steps[name];
+    var hz = steps ? steps[0] : shore ? G.FX.animalStride.waddle.hz : c.water[name] && c.water[name][0];
+    var frame = motion === 'idle' ? 0 : Math.floor(t * hz * (shore ? 4 : 8)) % (shore ? 4 : 8);
+    var w = img.width / 4, h = img.height / 2, y = (motion === 'swim' ? -.5 : -.86) * h / w;
+    ctx.save();
+    if (sex === 'female' && d.id === 'ostrich') ctx.filter = 'brightness(1.32) sepia(.74) saturate(.68)';
+    ctx.drawImage(img, frame % 4 * w, Math.floor(frame / 4) * h, w, h, -.5, y, 1, h / w);
+    ctx.restore();
+    return true;
+  };
   function surface(lon, lat, land) { return G.Geo.isLand(lon, lat) === land; }
   function surfacePoint(lon, lat, land, limit, step) {
     if (surface(lon, lat, land)) return [lon, lat];

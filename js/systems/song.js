@@ -790,12 +790,6 @@
       t.finale != null && fourth && c.region <= 2 && v === 'full' ? 'encore' : null;
     return id && seen[id] == null ? { id: id, data: events[id], art: 'crossings/' + events[id].art } : null;
   }
-  async function beginConcertEvent(event, c) {
-    try {
-      await SS.shot({ img: event.art, title: event.data.title }, { city: c });
-      await play(event.data.before, { city: c });
-    } finally { await SS.shotEnd(); }
-  }
   /** 공연을 열 수 있나 {ok, why} */
   SS.canConcert = function (c) {
     var t = T(), K = D.concert; if (!t || !t.prologue || !c) return { ok: false, why: '' };
@@ -969,10 +963,6 @@
     '.song-stage .beam{position:absolute;top:-40px;width:240px;height:620px;background:linear-gradient(180deg,rgba(255,236,170,.2),rgba(255,236,170,0));filter:blur(5px);clip-path:polygon(45% 0,55% 0,100% 100%,0 100%);mix-blend-mode:screen;transform-origin:50% 0;animation:songBeam 4.6s ease-in-out infinite alternate}' +
     '.song-stage .beam.b2{animation-duration:5.4s;animation-direction:alternate-reverse}' +
     '@keyframes songBeam{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}' +
-    '.song-stage .lanterns{position:absolute;left:0;right:0;top:4px;height:50px}' +
-    '.song-stage .lanterns i{position:absolute;width:16px;height:22px;border-radius:45%;background:radial-gradient(circle at 50% 40%,#ffe3a0,#e0602c 70%);box-shadow:0 0 18px 6px rgba(255,160,70,.45);animation:songSway 2.8s ease-in-out infinite alternate}' +
-    '@keyframes songSway{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(3px) rotate(4deg)}}' +
-    '.song-stage .banner{position:absolute;left:50%;top:46px;transform:translateX(-50%);padding:6px 22px;border:2px solid #c9a35a;background:rgba(40,20,10,.75);color:#f6e2b0;font-size:22px;letter-spacing:2px;white-space:nowrap;border-radius:4px}' +
     '.song-stage .mat{position:absolute;left:20%;right:20%;bottom:100px;height:64px;border-radius:50%;background:radial-gradient(ellipse at 50% 45%,rgba(150,112,62,.9),rgba(92,64,32,.7) 55%,rgba(0,0,0,0) 72%)}' +
     '.song-stage .cast{position:absolute;left:0;right:0;bottom:126px;display:flex;justify-content:center;align-items:flex-end;gap:0}' +
     '.song-stage .who.drum{animation:songDrum .78s ease-in-out infinite alternate}.song-stage .who.strings{animation:songLean 2.6s ease-in-out infinite alternate}.song-stage .who.bow{animation:songLean 3.4s ease-in-out infinite alternate-reverse}.song-stage .who.singer{animation:songSing 2.1s ease-in-out infinite alternate;z-index:2}' +
@@ -987,7 +977,6 @@
     '.song-stage .who.lead canvas{filter:drop-shadow(0 0 22px rgba(255,236,190,.7))}' +
     '.song-stage .who span{margin-top:-4px;padding:1px 9px;background:rgba(20,12,6,.8);color:#f1dfb4;font-size:13px;border-radius:9px;white-space:nowrap}' +
     '@keyframes songBob{from{transform:translateY(0)}to{transform:translateY(-5px)}}' +
-    '.song-stage canvas.crowd{position:absolute;left:0;bottom:0;width:100%;height:170px}' +
     '.song-stage .note{position:absolute;color:#ffe7a8;font-size:26px;text-shadow:0 0 8px #f90;pointer-events:none;animation:songNote 3.2s linear forwards}' +
     '@keyframes songNote{from{opacity:0;transform:translateY(0)}15%{opacity:1}to{opacity:0;transform:translateY(-260px) rotate(20deg)}}' +
     '.song-stage .cheer{position:absolute;padding:4px 12px;background:rgba(250,240,215,.94);color:#3a2610;border-radius:14px;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.4);animation:songCheer 2.8s ease-out forwards;white-space:nowrap}' +
@@ -997,20 +986,10 @@
     '.song-stage .lyric .cur{font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.song-stage .lyric .cur.in{animation:songLine .8s ease-out both}.song-stage .lyric .cur.cap{font-size:17px;color:#e6d3a2}' +
     '@keyframes songLine{from{opacity:0;transform:translateY(10px);letter-spacing:.22em}to{opacity:1;transform:none;letter-spacing:.03em}}' +
-    '.song-stage .heat{position:absolute;right:18px;top:16px;width:200px;color:#f3dfb2;font-size:14px;text-align:right;text-shadow:0 1px 4px #000}' +
-    '.song-stage .heat .cnt b{font-size:20px;color:#ffe9b5}' +
-    '.song-stage .heat .bar{display:block;height:8px;margin-top:4px;background:rgba(255,255,255,.18);border-radius:5px;overflow:hidden}' +
-    '.song-stage .heat .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f6c453,#e8572e);transition:width .4s}' +
     '.song-stage .cheer.mine{background:rgba(255,238,196,.98);border:1px solid #b98a3a;font-weight:700;z-index:3}' +
     '.song-stage .result{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);min-width:460px;padding:18px 26px;background:rgba(244,232,204,.97);color:#2b1d0d;border:2px solid #9b7a3c;border-radius:8px;font-size:17px;line-height:1.65;box-shadow:0 8px 28px rgba(0,0,0,.6);z-index:6;animation:songPop .5s ease-out both}' +
     '@keyframes songPop{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}' +
     '.song-stage .result h4{margin:0 0 6px;font-size:21px}' +
-    '.song-stage.illustrated .bg{filter:none;animation:songKen 24s ease-out forwards}' +
-    '@keyframes songKen{from{transform:scale(1)}to{transform:scale(1.07)}}' +
-    '.song-stage.illustrated .night{background:linear-gradient(180deg,rgba(0,0,0,.36),transparent 22%,transparent 80%,rgba(0,0,0,.5))}' +
-    '.song-stage.illustrated .beam,.song-stage.illustrated .lanterns,.song-stage.illustrated .mat,.song-stage.illustrated .glow,.song-stage.illustrated .cast,.song-stage.illustrated .crowd{display:none}' +
-    '.song-stage.illustrated .banner{top:8px;font-size:18px}' +
-    '.song-stage.illustrated .lyric{bottom:0;left:0;right:0;padding:40px 4% 10px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.66) 55%)}' +
     '.song-stage.performers-live .beam{display:none}.song-stage.performers-live .who{transform-origin:50% 87%}' +
     '.song-stage.performers-live.surge:not(.bowing) .drum{animation:songGong .63s cubic-bezier(.33,0,.62,1) infinite}' +
     '.song-stage.performers-live.surge:not(.bowing) .djembe{animation:songDrumHands .67s cubic-bezier(.33,0,.62,1) infinite}' +
@@ -1028,7 +1007,7 @@
     '@keyframes songGuitarStrum{0%,100%{transform:rotate(-2deg)}27%{transform:translateY(-6px) rotate(3deg)}46%{transform:translateY(5px) rotate(-6deg)}72%{transform:rotate(1deg)}}' +
     '@keyframes songViolinDraw{0%,100%{transform:rotate(1deg)}32%{transform:translateX(-8px) rotate(-4deg)}65%{transform:translate(5px,-4px) rotate(6deg)}}' +
     '@keyframes songReach{0%,100%{transform:translateY(0) rotate(-3deg)}32%{transform:translate(-14px,-17px) rotate(-7deg)}60%{transform:translate(17px,-5px) rotate(4deg)}78%{transform:translate(8px,0) rotate(5deg)}}' +
-    '@media (prefers-reduced-motion:reduce){.song-stage.performers-live .who,.song-stage.performers-live.surge:not(.bowing) .who,.song-stage.performers-live .lanterns i{animation:none}}';
+    '@media (prefers-reduced-motion:reduce){.song-stage.performers-live .who,.song-stage.performers-live.surge:not(.bowing) .who{animation:none}}';
   CSS += '.song-card{position:absolute;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 45%,rgba(24,17,10,.88),rgba(4,3,6,.97));opacity:0;transition:opacity .4s ease;cursor:pointer}' +
     '.song-card.on{opacity:1}' +
     '.song-card-in{display:flex;flex-direction:column;align-items:center;gap:16px;color:#f3e3bd;text-align:center;transform:translateY(10px);transition:transform 1.1s ease}' +
@@ -1038,32 +1017,6 @@
     '.song-card-in i{display:block;width:300px;height:1px;background:linear-gradient(90deg,transparent,#c9a35a,transparent)}';
   var cssOn = false;
   function css() { if (cssOn) return; cssOn = true; var el = document.createElement('style'); el.id = 'song-css'; el.textContent = CSS; document.head.appendChild(el); }
-  function drawCrowd(cv, t, heat, rr, gather) {
-    var ctx = cv.getContext('2d'), w = cv.width, h = cv.height; ctx.clearRect(0, 0, w, h);
-    if (gather == null) gather = 1;
-    for (var row = 0; row < 3; row++) {
-      var n = 26 + row * 6, y0 = h - 6 - (2 - row) * 0, base = h - row * 26;
-      for (var i = 0; i < n; i++) {
-        if (rr[(row * 31 + i * 3) % rr.length] > 0.12 + gather * 0.9) continue;      // 아직 오지 않은 사람 — 공연이 흐를수록 자리가 찬다
-        var x = (i + 0.5 + (row % 2) * 0.5) / n * w, ph = rr[(row * 40 + i) % rr.length] * 6.28;
-        var bob = Math.sin(t * (2.2 + heat * 3) + ph) * (2 + heat * 7);
-        var col = 'rgb(' + (34 - row * 9) + ',' + (28 - row * 7) + ',' + (44 - row * 10) + ')';
-        var hy = base - 54 + bob + row * 8;
-        ctx.fillStyle = 'rgba(255,196,120,' + (0.18 + heat * 0.3) * (1 - row * 0.3) + ')';   // 무대 불빛을 받은 머리 윤곽
-        ctx.beginPath(); ctx.arc(x, hy - 1.5, 12 - row, 0, 7); ctx.fill();
-        ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(x, hy, 11 - row, 0, 7); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(x, hy + 34, 17 - row, 26, 0, 0, 7); ctx.fill();
-        if (heat > 0.35 && rr[(i * 7 + row) % rr.length] < heat * 0.6) {   // 손을 든다
-          var arm = Math.sin(t * 4 + ph) * 0.4;
-          ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(x + 8, hy + 18); ctx.lineTo(x + 14 + arm * 10, hy - 14 - heat * 8); ctx.stroke();
-          ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + 14 + arm * 10, hy - 16 - heat * 8, 4, 0, 7); ctx.fill();
-        }
-      }
-      void y0;
-    }
-  }
   /** 그 고장의 빠르기 — 한 박·한 마디의 길이(초) */
   SS.tempo = function (region) {
     var east = region === 'kr' || region === 6 || region === 9;
@@ -1092,7 +1045,7 @@
     var pick = choices.filter(function (o) { return o.id === v; })[0];
     var event = concertEvent(c, v);
     var players = band(c, event && event.id);
-    if (event) await beginConcertEvent(event, c);
+    if (event) await play(event.data.before, { city: c });
     var artKey = event && G.Img.has(event.art) ? event.art : SS.concertArt(c);
     var live = !!event || players.some(function (x) { return ['bass', 'djembe', 'guitar', 'violin'].indexOf(x.part) >= 0; });
     var rk = regionKey(c), rinfo = K.regions[rk] || K.regions.kr;
@@ -1113,21 +1066,73 @@
     var introCap = leadWho ? G.MATE[leadWho.id].name + '의 ' + leadInstrument + U.jx(leadInstrument, '이/가') + ' 길을 연다 — 사람들이 하나둘 모여든다' : '사람들이 하나둘 모여든다';
     css();
     var html = '<div class="song-stage"><div class="night"></div><div class="glow"></div><div class="beam" style="left:20%"></div><div class="beam b2" style="left:56%"></div>' +
-      '<div class="lanterns"></div><div class="banner">' + U.esc(c.name) + ' — 바닷길 공연</div><div class="phase"></div>' +
-      '<div class="heat"><span class="cnt">관객 <b>0</b>명</span><b class="bar"><i></i></b></div><div class="mat"></div><div class="cast"></div><div class="lyric"><div class="prev"></div><div class="cur"></div></div><canvas class="crowd" width="1100" height="170"></canvas>' +
+      '<div class="phase"></div>' +
+      '<div class="mat"></div><div class="cast"></div><div class="lyric"><div class="prev"></div><div class="cur"></div></div>' +
       (track ? lyricsPanel(track) : '') + '</div>';
-    var finished = false, finishFn = null;
+    var finished = false, awaitingEncore = false, encore = false, dice, running = false, shotTimer = null;
+    var diceK = G.BALANCE.concertDice, diceFx = G.FX.concertDice;
     var win = UI.window({ title: '바닷길 공연 — ' + c.name, icon: 'star', width: 1150, parch: false, html: html, clickAny: false,
-      buttons: [{ label: '공연 건너뛰기', value: 'ok', cls: 'navy', onClick: function () { if (!finished) { if (finishFn) finishFn(); return false; } } }] });
+      onKey: function (e) { return dice && dice.key(e); },
+      buttons: [
+        { label: '공연 건너뛰기', value: 'ok', cls: 'navy', onClick: function () {
+          if (!finished) { finish(awaitingEncore ? 'time' : 'skip'); return false; }
+        } },
+        { label: G.T('앵콜 공연'), value: 'encore', onClick: function () {
+          if (awaitingEncore) startEncore();
+          return false;
+        } }
+      ] });
     var stage = win.content.querySelector('.song-stage'), leadBox = null;
+    win.el.classList.add('concert-dice-win');
+    win.back.classList.add('concert-back');
+    stage.classList.add('dice-concert');
+    var titlePlate = win.el.querySelector('.title > span:not(.x)');
+    titlePlate.classList.add('cd-title-plate');
+    UI.attachDialogArt(titlePlate, 'nameplate');
+    var buttons = win.el.querySelectorAll('.foot button'), finishButton = buttons[0], encoreButton = buttons[1];
+    buttons.forEach(function (button) { button.classList.add('cd-dialog-button'); UI.attachDialogArt(button, 'button'); });
+    function labelButton(button, text) {
+      var last = button.lastChild;
+      if (last && last.nodeType === Node.TEXT_NODE) last.nodeValue = G.T(text);
+    }
+    encoreButton.hidden = encoreButton.disabled = true;
+    var parts = {};
+    players.forEach(function (x) { parts[x.id] = x.part; });
+    dice = G.Games.concertDice.mount(stage, {
+      state: s, players: players, leadPart: leadWho && leadWho.part,
+      canPlay: canPlay, onBlank: function () { finish('blank'); }
+    });
+    var shot = document.createElement('figure'), shotTitle = event ? event.data.title : c.name;
+    shot.className = 'cd-shot'; shot.setAttribute('aria-hidden', 'true');
+    var shotCaption = document.createElement('figcaption'); shotCaption.textContent = shotTitle;
+    UI.attachDialogArt(shotCaption, 'nameplate');
+    shot.appendChild(shotCaption); stage.appendChild(shot);
+    if (artKey) {
+      var shotImg = document.createElement('img'); shotImg.alt = ''; shotImg.src = G.Img.src(artKey);
+      shot.prepend(shotImg);
+    } else if (G.EventShot) {
+      var castForShot = [{ half: G.Img.chain.heroHalf(), x: .50, lead: true }].concat(players.map(function (x, i) {
+        return { half: G.Img.chain.mateHalf(x.id), x: [.23, .75, .87][i] };
+      }));
+      G.EventShot.compose({ bg: shotBg({ bg: 'night' }, c), cast: castForShot, light: 'night', sparkle: false }).then(function (cv) {
+        if (cv && stage.isConnected) shot.prepend(cv);
+      }, function () { /* 배경을 읽지 못하면 무대에서 공연을 이어 간다. */ });
+    }
+    function showShot(hold) {
+      if (stage.dataset.concertShot || !shot.querySelector(':scope > img, :scope > canvas')) return;
+      stage.dataset.concertShot = artKey || 'stage/' + c.id;
+      SS._shots = (SS._shots || 0) + 1;
+      SS._lastShot = { key: stage.dataset.concertShot, title: shotTitle, painted: !!artKey, cast: artKey ? 0 : players.length + 1 };
+      shot.classList.add('on'); stage.classList.add('dice-shot');
+      if (!hold) shotTimer = setTimeout(function () {
+        shot.classList.remove('on'); stage.classList.remove('dice-shot');
+      }, diceFx.shotSeconds * 1000);
+    }
     try {
-      var stageArt = live ? null : artKey;
       if (live) stage.classList.add('performers-live');
       if (event) stage.dataset.concertEvent = event.id;
-      if (stageArt) { stage.classList.add('illustrated'); stage.dataset.art = stageArt; }
-      var bg = G.Img.make(stageArt ? [stageArt] : G.Img.chain.city(c, 'night').concat(G.Img.chain.bg(c)), 1100, 560, function () { var x = document.createElement('canvas'); x.width = 1100; x.height = 560; var g = x.getContext('2d'); var gr = g.createLinearGradient(0, 0, 0, 560); gr.addColorStop(0, '#1b1640'); gr.addColorStop(1, '#3a2a2a'); g.fillStyle = gr; g.fillRect(0, 0, 1100, 560); return x; }, { fit: stageArt ? 'contain' : 'cover' });
+      var bg = G.Img.make(G.Img.chain.city(c, 'night').concat(G.Img.chain.bg(c)), 1100, 560, function () { var x = document.createElement('canvas'); x.width = 1100; x.height = 560; var g = x.getContext('2d'); var gr = g.createLinearGradient(0, 0, 0, 560); gr.addColorStop(0, '#1b1640'); gr.addColorStop(1, '#3a2a2a'); g.fillStyle = gr; g.fillRect(0, 0, 1100, 560); return x; }, { fit: 'cover' });
       bg.className = 'bg'; stage.insertBefore(bg, stage.firstChild);
-      var ln = stage.querySelector('.lanterns'); for (var li = 0; li < 14; li++) { var lt = document.createElement('i'); lt.style.left = (3 + li * 7) + '%'; lt.style.top = (Math.sin(li / 13 * Math.PI) * 26) + 'px'; lt.style.animationDelay = (li * 0.21) + 's'; ln.appendChild(lt); }
       var cast = stage.querySelector('.cast');
       var add = function (chain, label, lead, w, h, role) {
         var box = document.createElement('div'); box.className = 'who' + (lead ? ' lead' : '') + (role ? ' ' + role : '');
@@ -1150,18 +1155,55 @@
     var AU = G.Audio, prev = AU && AU.want;
     try { if (AU && AU.stop) AU.stop(); } catch (e) { /* */ }
     var stopMusic = function () {}, media = null;
+    function startDice() {
+      if (running) return;
+      running = true;
+      dice.begin(encore ? diceK.encoreCap : diceK.firstCap);
+    }
+    function canPlay() {
+      if (!running || finished || awaitingEncore) return false;
+      if (media) return media.audio.currentTime > 0 && !media.audio.ended && media.audio.currentTime < media.audio.duration;
+      return (Date.now() - t0) / 1000 < total;
+    }
+    function stopTrack() {
+      running = false;
+      if (media) { media.stop(); media = null; }
+      stopMusic();
+      stopMusic = function () {};
+    }
     function playGenerated() {
       t0 = Date.now();
-      var instruments = {};
-      players.forEach(function (x) { instruments[x.id] = x.part; });
-      stopMusic = SS.music({ region: rk, seed: hash(c.id + ':' + v + ':' + (t.concerts || 0)), bars: INTRO + lines.length, intro: INTRO, applause: true, voice: true, players: players.map(function (x) { return x.id; }), instruments: instruments });
+      stopMusic = SS.music({ region: rk, seed: hash(c.id + ':' + v + ':' + (t.concerts || 0)), bars: INTRO + lines.length, intro: INTRO, applause: true, voice: true, players: players.map(function (x) { return x.id; }), instruments: parts });
       setLine(-1);
+      startDice();
+    }
+    function startEncore() {
+      awaitingEncore = false; encore = true; encoreButton.hidden = encoreButton.disabled = true;
+      labelButton(finishButton, '공연 건너뛰기');
+      stage.classList.remove('bowing', 'over');
+      shot.classList.remove('on');
+      stage.classList.remove('dice-shot');
+      bowed = false; shown = -2;
+      playGenerated();
+    }
+    function songEnded() {
+      if (finished || awaitingEncore) return;
+      stopTrack();
+      if (!encore && dice.score >= diceK.encoreAt) {
+        awaitingEncore = true;
+        dice.setTime(1);
+        dice.stop('encore');
+        stage.classList.add('bowing');
+        phaseEl.textContent = G.T('앵콜 공연');
+        labelButton(finishButton, '본공연으로 마친다');
+        encoreButton.hidden = encoreButton.disabled = false;
+      } else finish('time');
     }
     // 무대의 시간
-    var cv = stage.querySelector('canvas.crowd'), heatBar = stage.querySelector('.heat .bar i'), cnt = stage.querySelector('.heat .cnt b'), phaseEl = stage.querySelector('.phase'),
+    var phaseEl = stage.querySelector('.phase'),
       curEl = stage.querySelector('.lyric .cur'), prevEl = stage.querySelector('.lyric .prev');
-    var t0 = Date.now(), rr = []; for (var q = 0; q < 97; q++) rr.push(Math.random());
-    var heat = 0, timer = null, cheers = rinfo.cheer.slice(), shown = -2, cheered = {}, bowed = false;
+    var t0 = Date.now();
+    var timer = null, cheers = rinfo.cheer.slice(), shown = -2, cheered = {}, bowed = false;
     var PHASE = ['첫 소절', '둘째 소절', '셋째 소절', '끝 소절'];
     function setLine(i) {
       if (i === shown) return; shown = i;
@@ -1176,22 +1218,19 @@
       setTimeout(function () { if (ch.parentNode) ch.parentNode.removeChild(ch); }, ms || 3000);
     }
     function frame() {
-      if (finished) return;
+      if (finished || awaitingEncore) return;
       if (media) {
         var audio = media.audio, fraction = Number.isFinite(audio.duration) && audio.duration > 0 ? Math.min(1, audio.currentTime / audio.duration) : 0;
+        if (fraction > 0) startDice();
+        dice.setTime(fraction);
+        if (fraction >= diceFx.shotAt) showShot(false);
         if (live) stage.classList.toggle('surge', audio.currentTime > 0);
-        if (heatBar) heatBar.style.width = Math.round(100 * fraction) + '%';
-        if (cnt) cnt.textContent = U.num(Math.round(crowd * Math.min(1, 0.06 + fraction * 2)));
-        try { drawCrowd(cv, audio.currentTime, fraction, rr, Math.min(1, 0.06 + fraction * 2)); } catch (e) { /* */ }
         phaseEl.textContent = audio.currentTime > 0 ? '공연 중' : '재생 준비';
         return;
       }
       var el = (Date.now() - t0) / 1000;
-      var gather = Math.min(1, el / (tSong * 0.55));               // 사람들이 모여드는 만큼
-      heat = Math.min(1, Math.max(0, (el - tIntro * 0.6) / (tSong - tIntro * 0.6)) * 1.1);
-      if (heatBar) heatBar.style.width = Math.round(heat * 100) + '%';
-      if (cnt) cnt.textContent = U.num(Math.round(crowd * (0.06 + 0.94 * gather * gather)));
-      try { drawCrowd(cv, el, heat, rr, gather); } catch (e) { /* */ }
+      dice.setTime(el / total);
+      if (el / total >= diceFx.shotAt) showShot(false);
       var li = el < tIntro ? -1 : Math.min(lines.length - 1, Math.floor((el - tIntro) / tLine));
       if (el < tSong) setLine(li);
       if (li >= 1 && !cheered[li] && cheers.length && el - tIntro - li * tLine > tLine * 0.35) { cheered[li] = 1; bubble(cheers.shift(), 'cheer', 8 + Math.random() * 62, 170 + Math.random() * 30, 3000); }   // 둘째 소절부터 추임새
@@ -1202,37 +1241,43 @@
         bubble(fmt(K.thanks || '고맙습니다!'), 'cheer mine', 34, 412, 2600 * Math.max(0.4, kT));
         if (cheers.length) bubble(cheers.shift(), 'cheer', 60, 190, 2600);
       }
-      if (el >= tSong + OUTRO * kT) { finish(); return; }
+      if (el >= total) songEnded();
     }
-    if (track && !quick()) media = playRecording(recordingId, finish, function () {
+    if (track && !quick()) media = playRecording(recordingId, songEnded, function () {
       media = null;
       if (!finished) playGenerated();
     });
     if (media) { phaseEl.textContent = '재생 준비'; curEl.textContent = track.title; }
     else playGenerated();
     timer = setInterval(frame, 100);
-    function finish() {
-      if (finished) return; finished = true; clearInterval(timer);
-      if (heatBar) heatBar.style.width = '100%';
-      if (cnt) cnt.textContent = U.num(crowd);
+    function finish(reason) {
+      if (finished) return; finished = true; awaitingEncore = false; clearInterval(timer);
+      if (reason === 'time') dice.setTime(1);
+      dice.stop(reason); stopTrack();
+      encoreButton.hidden = encoreButton.disabled = true;
+      if (event && reason === 'blank') showShot(true);
       stage.classList.add('bowing', 'over');
-      try { drawCrowd(cv, 0, 1, rr, 1); } catch (e) { /* */ }
-      if (media) media.stop();
-      stopMusic();
       var res = document.createElement('div'); res.className = 'result';
       // 숫자와 단위를 함께 옮긴다. 따로 옮기면 인원 단위 「명」을 왕조 이름으로 읽을 수 있다.
       res.innerHTML = G.T('<h4>{city|이/가} 공연장이 되었다</h4>관객 <b>{crowd}</b>명 · 사례 금화 <b>{gold}</b>닢 · 사교 명성 <b>+{fame}</b><br>선원 피로 −{fatigue} · 규율 +{discipline}', {
         city: U.esc(c.name), crowd: U.num(crowd), gold: U.num(gold), fame: so, fatigue: K.fatigue, discipline: K.discipline
       }) +
-        (learn ? '<br><b>새 노래를 배웠다 — 「' + U.esc(rinfo.song) + '」</b>' : '');
+        (learn ? '<br><b>새 노래를 배웠다 — 「' + U.esc(rinfo.song) + '」</b>' : '') +
+        '<br><strong>' + G.T('최종 공연 점수 {score}점 · 환호 관객 {n}명', { score: U.num(dice.score), n: dice.fans }) + '</strong>';
+      UI.attachDialogArt(res, 'panel');
       stage.appendChild(res);
-      var b = win.el.querySelector('.foot button'); if (b) b.textContent = '무대를 정리한다';
+      labelButton(finishButton, '무대를 정리한다');
     }
-    finishFn = finish;
-    if (!(G.FX && G.FX.song && G.FX.song.noWait)) await new Promise(function (r) { var iv = setInterval(function () { if (finished) { clearInterval(iv); r(); } }, 100); win.result.then(function () { clearInterval(iv); r(); }); });
-    else finish();
-    await win.result;
-    if (!finished) finish();
+    if (G.FX.song && G.FX.song.noWait) finish('time');
+    try {
+      await win.result;
+      if (!finished) finish(awaitingEncore ? 'time' : 'skip');
+    } finally {
+      clearTimeout(shotTimer);
+      clearInterval(timer);
+      stopTrack();
+      dice.dispose();
+    }
     try { if (AU && prev && AU.music) AU.music(prev, true); } catch (e) { /* */ }
     // 결과를 치른다
     s.player.gold += gold;
@@ -1258,7 +1303,7 @@
       var cand = D.concert.after.filter(function (x) { return aboard(x[0]); });
       if (cand.length) { var pickL = cand[Math.floor(Math.random() * cand.length)]; await UI.say(pickL[1], mateWho(pickL[0])); }
     } else await run(bt, { city: c, concertArt: artKey });
-    return { crowd: crowd, gold: gold, so: so, learn: learn };
+    return { crowd: crowd, gold: gold, so: so, learn: learn, score: dice.score, cheering: dice.fans };
   };
 
   // ================================================================ 수첩 「소영의 지도」

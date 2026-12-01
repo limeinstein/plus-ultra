@@ -124,11 +124,12 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
         observer.observe(document.querySelector('#ui'), { subtree: true, childList: true });
         const g0 = s.player.gold, pr = G.SongStory.concert(c);
         for (let tick = 0; tick < 100 && !document.querySelector('.song-stage'); tick++) await new Promise(r => setTimeout(r, 50));
-        const shot = G.SongStory._lastShot?.key;
         const stage = document.querySelector('.song-stage'), cast = stage ? stage.querySelectorAll('.who').length : 0;
+        const shotBeforeMusic = stage?.dataset.concertShot;
         const routine = stage?.dataset.concertEvent || '';
         const live = !!stage?.classList.contains('performers-live');
         for (let tick = 0; tick < 120 && !stage?.querySelector('.result'); tick++) await new Promise(r => setTimeout(r, 60));
+        const shot = stage?.dataset.concertShot;
         const res = document.querySelector('.song-stage .result'); const txt = res ? res.textContent : '';
         observer.disconnect();
         const skip = Array.from(document.querySelectorAll('.win .foot button')).find(b => /공연 건너뛰기/.test(b.textContent));
@@ -136,12 +137,12 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
         const btn = Array.from(document.querySelectorAll('.win .foot button')).find(b => /무대를 정리한다/.test(b.textContent)); if (btn) btn.click();
         const r = await pr; window.CHOOSE = null;
         return { r, cast, txt, phases: [...phases], routine, live, bow: !!(stage && stage.classList.contains('bowing')),
-          gold: s.player.gold - g0, rep: s.song.rep.slice(), todo: G.SongStory.todo(c).map(x => x.text), shot };
+          gold: s.player.gold - g0, rep: s.song.rep.slice(), todo: G.SongStory.todo(c).map(x => x.text), shot, shotBeforeMusic };
       }, [id, choose]);
     }
     const c1 = await concertAt(229);
     ok(c1.r && c1.r.crowd > 0 && c1.gold === c1.r.gold && c1.cast === 3 && /공연장이 되었다/.test(c1.txt), '한산도 공연: 무대에 셋 · 관객 ' + c1.r.crowd + ' · 사례 ' + c1.gold + '닢');
-    ok(c1.routine === 'trio' && c1.shot === 'crossings/hansan-street' && c1.live, '첫 거리 공연: 삼인 원화와 세 인물의 무대');
+    ok(c1.routine === 'trio' && !c1.shotBeforeMusic && c1.shot === 'crossings/hansan-street' && c1.live, '첫 거리 공연: 공연 중에 나오는 삼인 원화와 세 인물의 무대');
     ok(c1.phases.some(phase => /^길놀이\|/.test(phase)) && c1.phases.some(phase => /소절\|♪/.test(phase)) &&
       c1.phases.some(phase => /^인사\|/.test(phase)) && c1.bow, '공연의 흐름: 길놀이 → 소절 → 인사');
     const op = await page.evaluate(() => ({ open: SAID.filter(x => /^(황규|박월담): /.test(x)).length, close: SAID.filter(x => /^: /.test(x)).length }));

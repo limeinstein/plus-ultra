@@ -20,6 +20,41 @@ const images = months.map(month => {
 s.date = date;
 ok(images.every(image => image === images[0]), '날짜에 관계없이 같은 잎');
 
+const marker = document.createElement('canvas');
+marker.width = 420;
+marker.height = 200;
+const petals = marker.getContext('2d');
+function drawPetalMarker(id, time) {
+  petals.clearRect(0, 0, marker.width, marker.height);
+  G.Explore.drawMarker(petals, { d: G.DISC[id] }, [210, 100], 78, time, 'serif');
+  return petals.getImageData(0, 0, marker.width, marker.height).data;
+}
+function colorShare(id, accepts) {
+  const pixels = drawPetalMarker(id, 2.3);
+  let visible = 0, match = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] < 80) continue;
+    visible++;
+    if (accepts(pixels[i], pixels[i + 1], pixels[i + 2])) match++;
+  }
+  ok(visible > 180, id + ' 단서의 실제 픽셀');
+  return match / visible;
+}
+ok(colorShare('sakura', (r, g, b) => r > g + 17 && r > b + 6) > .70, '벚나무에는 연분홍 꽃잎');
+ok(colorShare('almond', (r, g, b) => r > 222 && g > 188 && b > 182) > .53, '아몬드에는 옅은 흰 꽃잎');
+ok(colorShare('bluerose', (r, g, b) => b > r + 18 && b > g + 12) > .70, '파란 장미에는 푸른 꽃잎');
+ok(colorShare('redpine', (r, g, b) => g > r + 6 && g > b + 16) > .70, '소나무 단서에는 초록 잎');
+drawPetalMarker('sakura', 2.3);
+const cherry = marker.toDataURL();
+drawPetalMarker('sakura', 4.0);
+ok(marker.toDataURL() !== cherry, '꽃잎이 바람을 타고 움직임');
+for (const month of months) {
+  s.date = { ...date, m: month, d: 1 };
+  drawPetalMarker('sakura', 2.3);
+  ok(marker.toDataURL() === cherry, '계절에 관계없이 같은 꽃잎');
+}
+s.date = date;
+
 const draw=P.draw,calls=[];P.draw=function(ctx,plant,point,r,t,alpha){calls.push({id:plant.id,alpha});return draw.apply(P,arguments);};
 const plants = G.DISCOVERIES.filter(d => G.Disc.isPlant(d));
 for (const plant of plants) G.Explore.drawMarker(x, { d: plant }, [F.cell / 2, F.cell / 2], F.radiusMin, 0, 'serif');
@@ -27,5 +62,5 @@ ok(calls.length === plants.length && calls.every(call => call.alpha === undefine
 const drewContract = () => calls.some(call => call.id === d.id && call.alpha === F.contractAlpha);
 calls.length=0;s.contract={disc:d.id,due:G.U.dateNum(s.date)+100};G.Disc.addHint(d.id,'contract:release-check');await G.Game.go('land',{from:0});for(let i=0;i<6;i++)G.Scenes.land.update(0);ok(drewContract(),'뭍 계약 표시 '+JSON.stringify({id:d.id,hint:G.Disc.hasHint(d.id),mark:s.marks?.[d.id],contract:G.Game.state.contract,calls}));calls.length=0;await G.Game.go('sea',{depart:0});for(let i=0;i<6;i++)G.Scenes.sea.update(0);ok(drewContract(),'해상 계약 표시');const sea=G.Scenes.sea.runtime();sea.cam.lon=d.lon;sea.cam.lat=d.lat;sea.cam.zoom=80;sea.cam.zoomT=0;await new Promise(r=>setTimeout(r,40));G.Scenes.sea.update(0);P.draw=draw;
 return{sheets,plants:plants.length,regions:Object.keys(P.regions).length,terrains:Object.keys(P.terrains).length,months,samples};});
-for(const sample of report.samples)fs.writeFileSync(path.join(out,sample.terrain+'.png'),Buffer.from(sample.image.split(',')[1],'base64'));delete report.samples;await p.screenshot({path:path.join(out,'sea-contract.png')});assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...await p.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),...report,errors},null,2));console.log(JSON.stringify({...report,errors}));
+for(const sample of report.samples)fs.writeFileSync(path.join(out,sample.terrain+'.png'),Buffer.from(sample.image.split(',')[1],'base64'));delete report.samples;await p.screenshot({path:path.join(out,'sea-contract.png')});assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...report,errors},null,2));console.log(JSON.stringify({...report,errors}));
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

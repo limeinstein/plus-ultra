@@ -18,6 +18,7 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
    function buttons(sp){return C.B[sp.bld].menu(G.CITY_DATA[sp.city],sp.id);}
    const people=new Set(),buildings=new Set();let terms=0,advisers=0;
    for(const [id,def] of Object.entries(offices)){
+    if(G.EURASIAN_COURTS && G.EURASIAN_COURTS[id])continue;
     const sp=G.SPONSOR[id];eq(G.SPONSORS.filter(p=>p.id===id).length,1,id);
     for(const row of def.reigns){
      set(row[0]);eq(SP.holder(sp),row[3],id+' 재위 첫날');const person=id+'_'+row[2];people.add(person);terms++;
@@ -62,7 +63,7 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
    s.contract={sponsor:'az_king',disc:'herculespillars'};eq(G.SPONSOR.az_king.city,201,'옛 왕궁의 연락처');eq(SP.caretaker(G.SPONSOR.az_king),true,'함락 뒤 기존 계약');s.contract=null;
    set(15110824);eq(SP.present(G.SPONSOR.my_malacca),false,'말라카 함락');eq(C.buildings(G.CITY_DATA[160]).some(b=>b.kind==='palace'),false,'폐쇄된 왕궁');
    eq(people.size,162,'군주 초상 쌍');eq(advisers,64,'후견인 초상 쌍');eq(buildings.size,25,'왕궁 미술 쌍');
-   return {courts:Object.keys(offices).length,terms,rulers:people.size,advisers,palaces:buildings.size};
+   return {courts:Object.keys(offices).filter(id=>!(G.EURASIAN_COURTS && G.EURASIAN_COURTS[id])).length,terms,rulers:people.size,advisers,palaces:buildings.size};
   });
   const report={...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),report:result,errors};const output=process.env.OUT||path.join(__dirname,'../artifacts/regional-palaces');fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'browser-checks.json'),JSON.stringify(report,null,2));assert.deepEqual(errors,[]);console.log(result);
  }finally{await browser.close();}

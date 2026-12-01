@@ -23,6 +23,16 @@
   town(346,'페누콘다',77.595,14.083,153,0,[[1480,'비자야나가르 제국'],[1652,'비자푸르 술탄국']]);
   town(347,'찬드라기리',79.320,13.583,153,0,[[1480,'비자야나가르 제국'],[1646,'골콘다 술탄국']]);
   town(348,'벨로르',79.130,12.920,153,0,[[1480,'비자야나가르 제국'],[1647,'비자푸르 술탄국'],[1678,'마라타 왕국']]);
+  town(349,'부하라',64.411,39.777,132,0,[[1480,'티무르 왕조'],[1500,'부하라 칸국']]);
+  town(350,'야르칸드',77.242,38.415,137,0,[[1480,'모굴리스탄'],[1514,'야르칸드 칸국'],[1680,'준가르 칸국']]);
+  town(351,'튀르키스탄',68.271,43.297,133,0,[[1480,'티무르 왕조'],[1500,'부하라 칸국'],[1598,'카자흐 칸국']]);
+  town(352,'에밀강 본영',83.63,46.58,311,1634,[[1634,'준가르 칸국']]);
+  town(353,'코다',65.55,62.46,142,0,[[1480,'코다 공국'],[1643,'러시아 차르국']]);
+  town(354,'레',77.581,34.166,139,0,[[1480,'라다크 왕국']]);
+  town(355,'보드가야',84.991,24.696,145,0,[[1480,'자운푸르 술탄국'],[1495,'델리 술탄국'],[1529,'무굴 제국'],[1540,'수르 왕조'],[1574,'무굴 제국']]);
+  G.CITY_DATA[353].rel='N';
+  G.CITY_DATA[354].rel=G.CITY_DATA[355].rel='B';
+  G.CITY_DATA[355].style='in';
 
   function stamp(n) { return n < 10000 ? n * 10000 + 101 : n < 1000000 ? n * 100 + 1 : n; }
   function gameTime(n) {
@@ -71,9 +81,10 @@
     var former = king.holders || [];
     var migrated = {};
     king.title=d.title; king.regionalCourt=id; king.regionalRuler=true;
+    if(d.honor)king.honor=d.honor;
     if (id === 'powhatan_chief') king.honor='대추장님';
     king.holders=d.reigns.map(function(r){
-      var key=identityKey(id,r), sex=r[3].indexOf('여왕')>=0 ? 'f' : 'm';
+      var key=identityKey(id,r), sex=r[4] || (r[3].indexOf('여왕')>=0 ? 'f' : 'm');
       var h=[gameTime(r[0]),gameTime(r[1]),r[3],'regional/'+key,id==='in_zamorin'?'g':'x',sex];
       var old=former.find(function(p){ return p[0]<h[1] && h[0]<p[1] && p[2].replace(/\s/g,'')===h[2].replace(/\s/g,''); });
       if(old){var tag=id+':'+old[0]+':'+old[2];if(!migrated[tag]){h[7]=tag;migrated[tag]=true;}}
@@ -93,7 +104,8 @@
       var key=id+'_court'+(i+1);
       var sp={id:key,type:a[0],title:a[1],place:a[2],bld:'mansion',regionalCourt:id,lang:ref.lang,rel:ref.rel,
         pw:2,wealth:a[0]==='merchant'?4:3,taste:a[0]==='merchant'?['trade','geo','treasure']:a[0]==='scholar'?['art','ruin','people']:['geo','art','people']};
-      sp.holders=open.map(function(w){
+      if(d.localVenues)sp.localVenue=d.localVenues[a[0]==='merchant'?1:0];
+      sp.holders=(a[4] || open).map(function(w){
         watch(w[0],sp);watch(w[1],sp);
         return [gameTime(w[0]),gameTime(w[1]),a[1],'regional/'+key,'g',a[3]];
       });
@@ -137,5 +149,8 @@
     var historical=G.Dominion && G.Dominion.ownerAt(city,Math.floor(day/10000),Math.floor(day/100)%100);
     return !!historical && holding.owner!==historical;
   };
-  Object.keys(courts).forEach(register);
+  Object.keys(courts).forEach(function(id){
+    if(courts[id].nation)nationalSeats[courts[id].nation]=id;
+    register(id);
+  });
 })(window.G = window.G || {});

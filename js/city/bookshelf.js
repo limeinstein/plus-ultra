@@ -380,7 +380,7 @@
     return '<div class="bk real" data-i="' + idx + '" style="width:' + it.w + 'px;height:' + it.h + 'px"><i class="lab"></i><i class="rib"></i></div>';
   }
   function posIn(e, root) { var x = 0, y = 0; while (e && e !== root) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return [x, y]; }
-  LB.shelf = async function (c) {
+  LB.shelf = async function (c, place) {
     var jv = G.LogBooks ? G.LogBooks.forLibrary(c) : [];   // 모항이면 제독의 항해일지(40년마다 한 권)가 맨 앞에 (2026-10-24)
     var books = jv.concat(LB.shelfBooks(c));
     if (!books.length) { await C.say(C.npc('librarian', '사서'), '안됐습니다만, 읽으실 만한 책이 없습니다.'); return; }
@@ -436,7 +436,7 @@
       hover = -1; refresh();
     }
     // reals는 줄 순서(위 칸 왼쪽부터)로 쌓였고 data-i도 같은 순서다 — 방향키 ←→는 이 순서를 따른다
-    api = UI.window({ title: c.name + ' 도서관 — 서가', icon: 'book', width: 1240, parch: false, html: '', onKey: function (e) {
+    api = UI.window({ title: c.name + ' ' + (place || '도서관') + ' — 서가', icon: 'book', width: 1240, parch: false, html: '', onKey: function (e) {
       if (busy) return false;
       if (G.Keys.is(e, 'left')) { move(-1, 0); return true; }
       if (G.Keys.is(e, 'right')) { move(1, 0); return true; }

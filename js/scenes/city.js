@@ -37,12 +37,15 @@
       if (t === 'dusk') { ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(40,20,40,.18)'; ctx.fillRect(0, 0, w, h); }
     };
   }
-  C.interiorKeys = function (kind, c, variant) { return G.Img.chain.interior(kind, c, variant); };
-  C.interior = function (kind, c, variant) {
+  C.interiorKeys = function (kind, c, variant, site) {
+    var keys = G.Img.chain.interior(kind, c, variant);
+    return site ? ['interiors/landmarks/' + site].concat(keys) : keys;
+  };
+  C.interior = function (kind, c, variant, site) {
     var homeTier = kind === 'home' && G.HomeBuilding ? G.HomeBuilding.tier() : 0;
     var drawingKind = kind === 'home' && G.HomeBuilding ? G.HomeBuilding.roomKind(homeTier) : kind;
     var drawingVariant = drawingKind === kind ? variant : '';
-    var keys = C.interiorKeys(drawingKind, c, drawingVariant);
+    var keys = C.interiorKeys(drawingKind, c, drawingVariant, site);
     var k = kind + ':' + c.id + ':' + (variant || '') + ':' + homeTier + ':' + (G.Img.pick(keys) || '');
     if (intCache[k]) return intCache[k];
     var cv = G.Img.make(keys, 1600, 900, function () { return A.interior(drawingKind, c, drawingVariant); });
@@ -65,7 +68,8 @@
   /** a townsperson speaker for this city */
   C.npc = function (id, title) {
     var c = C.city();
-    return { name: title, rigId: 'npc:' + c.id + ':' + id, portrait: A.townSpec(id, c), half: G.Img.chain.npcHalf(id, c),
+    var local=G.FaithVenues.speaker(id,c,G.FaithVenues.currentArg(c));
+    return { name: local ? local.title : title, rigId: 'npc:' + c.id + ':' + (local ? local.id : id), portrait: A.townSpec(id, c), half: G.Img.chain.npcHalf(id, c),
       layout: 'duo', side: 'right', partner: playerSpeaker(), emotion: 'neutral', lang: C.langLv(c), li: C.langLi(c) };
   };
   C.say = function (who, text) { return UI.say(text, who); };
@@ -88,6 +92,41 @@
   C.mateAsk = function (text, choices, role) { var sp = G.Scenes.mateSpeaker(role || 'first'); return UI.ask(text, choices, sp); };
 
   // ---------------------------------------------------------------- buildings
+  // 도시 발견물과 실제 출입구를 한 자리로 쓴다. 궁궐 이름이 지정돼 있으면 그 전각의 주인만 연결한다.
+  var landmarks = {
+    alhambra: { kind: 'palace' },
+    forbidden: { kind: 'palace' },
+    topkapi: { kind: 'palace' },
+    kremlin: { kind: 'palace' },
+    louvre: { kind: 'palace' },
+    edinburgh: { kind: 'palace' },
+    zimbabwe: { kind: 'palace' },
+    redfort: { kind: 'palace' },
+    potala: { kind: 'palace', palace: '포탈라 백궁' },
+    ds_716: { kind: 'palace', name: '창덕궁', palace: '창덕궁' },
+    greatlib: { kind: 'library' },
+    wisdom: { kind: 'library', name: '바그다드 지혜의 집' },
+    ds_720: { kind: 'mansion', name: '졸정원 저택' },
+    ds_700: { kind: 'gate', name: '홀슈텐 성문' }
+  };
+  var landmarkRoles = { palace: '왕궁', library: '도서관', mansion: '저택', gate: '성문' };
+  function bindLandmarks(c, buildings) {
+    Object.keys(landmarks).forEach(function (id) {
+      var d = G.DISC[id], place = landmarks[id], D = G.Disc;
+      if (!D.isBuilding(d) || d.city !== c.id || d.noStreet || !D.built(d) || D.mirageNow(d)) return;
+      var b = buildings.find(function (row) {
+        return row.kind === place.kind && !row.site && (!place.palace || row.name === place.palace);
+      });
+      if (place.kind === 'mansion') {
+        b = { kind: place.kind, icon: 'mansion' };
+        buildings.push(b);
+      }
+      if (!b) return;
+      b.site = id;
+      b.name = place.name || d.name;
+    });
+    return buildings;
+  }
   C.buildings = function (c) {
     if (c.outpost) return [{ kind: 'harbor', name: '항구', icon: 'anchor' }, { kind: 'gate', name: '성문', icon: 'gate' }];   // 사람이 살지 않는 섬(독도): 배를 대는 곳과 섬 위로 오르는 성문(육로 탐험)만 (성문 2026-10-31 사용자 요청)
     if (c.colony != null && G.Colony) return G.Colony.buildings(c);   // 제독이 세운 개척 도시: 단계마다 건물이 는다
@@ -95,11 +134,15 @@
     if (f.harbor) out.push({ kind: 'harbor', name: '항구', icon: 'anchor' });
     out.push({ kind: 'trade', name: '교역소', icon: 'scales' });
     if (f.shipyard) out.push({ kind: 'shipyard', name: '조선소', icon: 'hammer' });
-    out.push({ kind: 'tavern', name: '술집', icon: 'mug' });
+    out.push({ kind: 'tavern', name: G.FaithVenues.name('tavern',c,null,'술집'), icon: 'mug' });
     if (!G.CUISINE || !G.CUISINE.hasRestaurant || G.CUISINE.hasRestaurant(c)) out.push({ kind: 'restaurant', name: '식당', icon: 'bread' });   // 식당은 중도시 이상·이름난 음식이 있는 도시에만 (js/data/cuisine_place.js)
     out.push({ kind: 'inn', name: '여관', icon: 'bed' });
     if (f.market) out.push({ kind: 'market', name: '시장', icon: 'sack' });
-    if (f.church) out.push({ kind: 'church', name: R.churchName(c), icon: c.rel === 'I' ? 'mosque' : c.rel === 'C' || c.rel === 'O' ? 'church' : 'temple' });
+    if (f.church) {
+      var places=G.FaithVenues.list(c);
+      if(!places.length || places.every(function(p){return p.role==='rabbi';}))out.push({kind:'church',arg:'localchurch',name:R.churchName(c,'localchurch'),icon:c.rel==='I'?'mosque':c.rel==='C'||c.rel==='O'?'church':'temple'});
+      places.forEach(function(p){out.push({kind:'church',arg:p.id,name:p.name,icon:G.FaithVenues.icon(p)});});
+    }
     if (f.library) out.push({ kind: 'library', name: R.libraryName(c), icon: 'book' });
     if (f.palace) {
       // 이름 있는 왕궁은 지금 주인이 있는 곳마다 따로 (한양: 국왕의 경복궁, 세자의 창덕궁)
@@ -111,7 +154,7 @@
       var sp = G.SPONSOR[sid]; if (!G.Sponsor || !G.Sponsor.open(sp)) return;   // 자리가 비었어도 계약 중이면 집사가 맞는다 (2026-10-25)
       out.push({ kind: 'mansion', arg: sid, name: C.mansionName(sp), icon: 'mansion' });
     });
-    if (f.guild) out.push({ kind: 'guild', name: '조합', icon: 'seal' });
+    if (f.guild) out.push({ kind: 'guild', name: G.FaithVenues.name('guild',c,null,'조합'), icon: 'seal' });
     if (G.Company) G.Company.buildings(c).forEach(function (x) { out.push(x); });   // 특허 회사: 본부·상관·거래소 (js/systems/company.js)
     if (G.Tudor && G.Tudor.buildings) G.Tudor.buildings(c).forEach(function (x) { out.push(x); });   // 런던 탑 (메리 1세 시절 — js/systems/tudor.js)
     if (G.Court && G.Court.buildingsAt) G.Court.buildingsAt(c.id).forEach(function (x) {
@@ -120,7 +163,7 @@
     });   // 유럽 궁정의 왕명으로 세운 박물관·미술관·동물원 (js/city/museum.js)
     out.push({ kind: 'gate', name: '성문', icon: 'gate' });
     if (c.id === (R.seat ? R.seat() : s.player.home)) out.push({ kind: 'home', name: c.colony != null ? '총독 관저' : '자택', icon: 'house' });   // 작위에 따라 모양이 바뀌어도 이름은 「자택」(사용자 요청 2026-10-24) · 가족이 개척 도시의 총독 관저로 옮겼으면 고향 집은 비어 있다
-    return out;
+    return bindLandmarks(c, out);
   };
 
   C.mansionName = function (sp) {
@@ -348,8 +391,10 @@
       '<div class="meta">' + G.LANGS[c.lang] + ' ' + langPips(C.langLv(c)) + (m.ev ? ' · <span style="color:#f0c080">시세: ' + m.ev + '</span>' : '') + (G.Econ && G.Econ.cityNote(c) ? ' · <span style="color:#f0c080" title="세상의 시장 사건 — 교역소 「시세」에서 자세히">' + U.esc(G.Econ.cityNote(c)) + '</span>' : '') + '</div>' +
       (G.Fest && G.Fest.active(c) ? '<div class="meta" style="color:#ffd27a">' + G.icon('star') + ' ' + U.esc(G.Fest.banner(c)) + '</div>' : '');
     UI.add(ban);
-    var items = C.buildings(c).map(function (b) {
-      return { label: b.name, icon: b.icon, onClick: function () { C.visit(b.kind, b.arg); } };
+    var buildings = C.buildings(c);
+    var items = buildings.map(function (b) {
+      var role = landmarkRoles[b.kind];
+      return { label: b.name, icon: b.icon, sub: b.site && !b.name.includes(role) ? role : '', onClick: function () { C.visit(b.kind, b.arg); } };
     });
     if (G.Governors && G.Governors.canFound(c)) items.push({
       label: c.colony != null ? '총독부 대리 임명' : '총독부 설립', icon:'crown',
@@ -357,6 +402,8 @@
     });
     // 도시 안 건물 발견물: 그 건물을 눌러야 찾는다 (거리의 볼거리를 눌러도 같다)
     if (G.Disc.cityBuildings) G.Disc.cityBuildings(c.id).forEach(function (d) {
+      if (buildings.some(function (b) { return b.site === d.id; })) return;
+      if(G.FaithVenues.list(c).some(function(p){return (p.discovery || p.monument)===d.id;}))return;
       items.push({ label: d.name, icon: 'star', onClick: function () { C.lookAt(d.id); } });
     });
     UI.cmdMenu(c.name, '', items, { town: true, shortcuts: true });
@@ -478,10 +525,12 @@
     if (busy || UI.busy()) return;
     var B = C.B[kind]; if (!B) { UI.toast('준비 중입니다.', 'info'); return; }
     var c = C.city();
+    var venue = landmarkRoles[kind] && C.buildings(c).find(function (b) { return b.site && b.kind === kind && b.arg === (arg == null ? undefined : arg); });
+    var site = venue && venue.site;
     busy = true;
-    cur = { kind: kind, arg: arg, B: B, t: ++token };
+    cur = { kind: kind, arg: arg, site: site, name: venue && venue.name, B: B, t: ++token };
     UI.clearScreen();
-    if (G.Town.active() && !G.Town.hidden()) { await G.Town.focusOn(kind, arg); G.Town.hidden(true); }
+    if (G.Town.active() && !G.Town.hidden()) { await G.Town.focusOn(kind, arg, site); G.Town.hidden(true); }
     if (G.Audio) G.Audio.sfx('door');
     // 거리에서 실제 건물 문을 열 때마다 하루가 흐른다. 입장 연출 뒤, 그 건물의 사건/메뉴보다 먼저 날짜를 갱신한다.
     var dayMsgs = G.Game.passDays(1);
@@ -492,13 +541,16 @@
     if (G.Img.count()) {
       var homeTier = ikind === 'home' && G.HomeBuilding ? G.HomeBuilding.tier() : 0;
       var drawingKind = ikind === 'home' && G.HomeBuilding ? G.HomeBuilding.roomKind(homeTier) : ikind;
-      var pre = [C.interiorKeys(drawingKind, c, drawingKind === ikind ? ivar : '')];
+      var pre = [C.interiorKeys(drawingKind, c, drawingKind === ikind ? ivar : '', site)];
       if (B.preload) { var ex = B.preload(c, arg); if (ex) pre = pre.concat(ex); }
       await G.Img.preload(pre, 1500);
     }
-    G.Game.setScene(C.interior(ikind, c, ivar));
+    G.Game.setScene(C.interior(ikind, c, ivar, site));
     plaque(B, c, arg);
     if (G.Audio && G.Audio.setPlace) G.Audio.setPlace(kind);     // 건물의 곡: 주점·왕궁 — 겹쳐 쌓이지 않는다
+    if (site && !G.Disc.foundByMe(site)) {
+      try { await G.Disc.find(G.DISC[site], 'city'); } catch (e) { console.error(e); }
+    }
     if (kind !== 'gate') { try { await C.findInside(c, kind); } catch (e) { console.error(e); } }
     if (G.Osa) { try { await G.Osa.enter(c, kind); } catch (e) { console.error(e); } }   // 모항에서 소꿉친구의 특기 장면 (요리→항구, 의학→여관 …)
     var ok = true;
@@ -525,6 +577,12 @@
     if (busy || UI.busy()) return;
     var d = G.DISC[id], c = C.city();
     if (!d || !c) return;
+    if (d.city === c.id) {
+      var venue = C.buildings(c).find(function (b) { return b.site === id; });
+      if (venue) return C.visit(venue.kind, venue.arg);
+      var worship = G.FaithVenues.list(c).find(function (p) { return p.discovery === id; });
+      if (worship && !G.Disc.mirageNow(d)) return C.visit('church', worship.id);
+    }
     if (G.Disc.foundByMe(id)) { UI.toast('「' + d.name + '」 — 이미 찾은 곳이다.', 'star'); return; }
     if (!G.Disc.isBuilding(d) || d.city !== c.id || !(G.Disc.inTown ? G.Disc.inTown(d) : G.Disc.built(d))) return;   // 신기루는 이번 입항에 떴을 때만
     busy = true;
@@ -554,9 +612,12 @@
     busy = false;
     G.Game.refreshHud();
   };
+  function buildingTitle(B, c, arg) {
+    return cur && cur.name || (typeof B.title === 'function' ? B.title(c, arg) : B.title);
+  }
   function plaque(B, c, arg) {
     var old = U.$('.bld-plaque'); if (old) old.remove();
-    var name = typeof B.title === 'function' ? B.title(c, arg) : B.title;
+    var name = buildingTitle(B, c, arg);
     var p = U.el('div', 'city-banner wood brass-frame bld-plaque', '<div class="nm">' + name + '</div><div class="meta">' + c.name + '</div>');
     UI.add(p);
   }
@@ -568,8 +629,8 @@
     var items = B.menu(c, arg).filter(Boolean).map(function (it) {
       return { label: it.label, icon: it.icon, sub: it.sub, dim: it.dim, onClick: function () { C.run(it.onClick); } };
     });
-    items.push({ label: B.exitLabel || U.j(typeof B.title === 'function' ? B.title(c, arg) : B.title, '을/를') + ' 나온다', icon: 'boot', exit: true, onClick: function () { C.run(function () { return C.leave(); }); } });
-    var title = typeof B.title === 'function' ? B.title(c, arg) : B.title;
+    var title = buildingTitle(B, c, arg);
+    items.push({ label: B.exitLabel || U.j(title, '을/를') + ' 나온다', icon: 'boot', exit: true, onClick: function () { C.run(function () { return C.leave(); }); } });
     UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true });
     if (B.panel) { var pn = B.panel(c, arg); if (pn) UI.add(pn); }
     // 어느 건물에서든 구석의 책 아이콘으로 수첩을 열고, 닫으면 이 메뉴로 돌아온다.
