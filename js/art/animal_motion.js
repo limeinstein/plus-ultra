@@ -15,7 +15,7 @@
     soar: 'albatross frigatebird condor', glide: 'eagle baldeagle falcon snowyowl roc hornbill',
     dart: 'toucan vinousbird parrot budgie', hover: 'hummingbird', bat: 'flyingfox',
     ribbon: 'electriceel f_oarfish sea-serpent jormungandr dragon sea-dragon bakunawa nessie',
-    fluke: 'humpback whale dolphin boto narwhal', flipper: 'sealion dugong manatee penguin magellanpenguin emperorpenguin',
+    fluke: 'humpback whale dolphin boto narwhal', flipper: 'sealion dugong manatee penguin magellanpenguin emperorpenguin antpeople',
     seal: 'baikalseal walrus', paddle: 'mallard platypus seaotter', jet: 'f_giantsquid kraken',
     octopus: 'giant-octopus', jelly: 'jellyfish', ray: 'manta', waterWalk: 'lobster hermitcrab'
   };

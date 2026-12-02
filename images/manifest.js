@@ -140,6 +140,7 @@ G.IMAGE_FILES = {
   "animal-tracking/animals-7": "animal-tracking/animals-7.png",
   "animal-tracking/animals-8": "animal-tracking/animals-8.png",
   "animal-tracking/animals-9": "animal-tracking/animals-9.png",
+  "animal-tracking/antarctic-icebird": "animal-tracking/antarctic-icebird.webp",
   "animal-tracking/field-motion-1": "animal-tracking/field-motion-1.webp",
   "animal-tracking/field-motion-2": "animal-tracking/field-motion-2.webp",
   "animal-tracking/field-motion-3": "animal-tracking/field-motion-3.webp",

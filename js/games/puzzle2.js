@@ -26,9 +26,10 @@
     '.vessel .lbl{font-size:17px;font-weight:700}.vessel .amt{font-size:22px;font-weight:800;color:#1f4f7a}',
     /* 미궁 */
     '.maze-wrap{display:flex;gap:18px;justify-content:center;align-items:flex-start}',
-    '.maze{display:grid;grid-template-columns:repeat(8,52px);grid-template-rows:repeat(8,52px);background:#1b130c;border:4px solid #3a2616;user-select:none}',
+    '.maze{display:grid;grid-template-columns:repeat(8,52px);grid-template-rows:repeat(8,52px);background:radial-gradient(ellipse at 28% 20%,#574d48 0%,transparent 58%),radial-gradient(ellipse at 75% 74%,#514947 0%,#211d20 72%);border:4px solid #3a2616;user-select:none}',
     '.maze .rm{position:relative;box-sizing:border-box;background:#120c07;border:3px solid transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:24px}',
     '.maze .rm.seen{background:#c9b28a}.maze .rm.near{background:#8d7a5a}.maze .rm.trail{background:#d9c49a}',
+    '.maze .rm.fog{background:transparent;cursor:default}',
     '.maze .rm.wn{border-top-color:#3a2616}.maze .rm.we{border-right-color:#3a2616}.maze .rm.ws{border-bottom-color:#3a2616}.maze .rm.ww{border-left-color:#3a2616}',
     '.maze .rm.me::after{content:"";width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff3c0,#e38b1c 60%,#8a3a08);box-shadow:0 0 14px 6px rgba(255,180,60,.6)}',
     '.maze-side{width:210px;font-size:16px;line-height:1.6}.maze-side .torch{font-size:30px;font-weight:800;color:#b8551a}',
@@ -143,7 +144,7 @@
   };
 
   // ================================================================ 미궁 64 (8×8 방)
-  // ★1 밝은 지도 · ★2 미방문 방도 벽·통로가 어둡게 보인다 · ★3 같은 지도에서 열쇠를 찾아야 출구가 열린다
+  // 모든 난이도에서 현재 방의 상하좌우와 지나온 방이 보인다. ★3은 열쇠가 있어야 출구가 열린다.
   var DIRS = [[0, -1, 1, 'n'], [1, 0, 2, 'e'], [0, 1, 4, 's'], [-1, 0, 8, 'w']];   // dx dy 비트 이름
   function opp(bit) { return bit === 1 ? 4 : bit === 4 ? 1 : bit === 2 ? 8 : 2; }
   function makeMaze(N, rng) {
@@ -182,14 +183,14 @@
       if (key == null) key = Math.floor(N * N / 2);
       limit = Math.ceil((dS[key] + dE[key]) * 1.7) + 14;
     } else limit = lv === 1 ? shortest + 14 : Math.ceil(shortest * 2.2) + 12;
-    var px = sx, py = sy, steps = 0, got = lv !== 3, done = false, seen = {}, trail = {};
-    seen[py * N + px] = 1; trail[py * N + px] = 1;
+    var px = sx, py = sy, steps = 0, got = lv !== 3, done = false, visited = {};
+    visited[py * N + px] = true;
     var intro = d.id === 'knossos' || d.id === 'minotaur'
       ? '어두운 돌 복도 깊은 곳에서 황소의 울음 같은 소리가 들린다. 「예순네 개의 방을 지나 빛이 드는 문으로 나가라.」'
       : '입구의 석판: 「예순네 개의 방이 서로 얽혀 있다. 횃불이 다 타기 전에 빛이 드는 문으로 나가라.」';
     return new Promise(function (resolve) {
       var win = UI.window({ title: T('미궁 64', lv), icon: 'gate', width: 900, closable: false, html:
-        '<div class="pz-intro">' + intro + '<br><span class="muted">방향키(또는 W·A·S·D)로 움직이거나 옆방을 누르십시오. 어두운 방의 벽과 통로도 살펴 길을 고르십시오. 한 칸 움직일 때마다 횃불이 한 걸음씩 탑니다.' +
+        '<div class="pz-intro">' + intro + '<br><span class="muted">방향키(또는 W·A·S·D)로 움직이거나 옆방을 누르십시오. 지금 있는 방과 상하좌우, 지나온 방만 보입니다. 한 칸 움직일 때마다 횃불이 한 걸음씩 탑니다.' +
         (lv === 3 ? ' 출구는 열쇠가 있어야 열립니다.' : '') + '</span></div>' +
         '<div class="maze-wrap"><div class="maze"></div><div class="maze-side"></div></div><div class="pz-stat"></div>',
         buttons: [{ label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { resolve(false); } }],
@@ -199,24 +200,27 @@
         } });
       var box = win.content.querySelector('.maze'), side = win.content.querySelector('.maze-side'), stat = win.content.querySelector('.pz-stat');
       if (G.MinigameArt) G.MinigameArt.mount(win.content, 'maze');
-      function visible(k) {
-        // 모든 방의 벽과 통로를 읽고 길을 고른다. 횃불과 지나온 길만 밝게 표시한다.
-        return lv === 1 || seen[k] ? 'seen' : 'near';
-      }
       function draw() {
         var h = '';
         for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
-          var k = y * N + x, v = visible(k), o = open[k], cls = 'rm';
-          if (v) { cls += ' ' + v; if (!(o & 1)) cls += ' wn'; if (!(o & 2)) cls += ' we'; if (!(o & 4)) cls += ' ws'; if (!(o & 8)) cls += ' ww'; if (trail[k] && lv > 1) cls += ' trail'; }
-          if (x === px && y === py) cls += ' me';
+          var k = y * N + x, distance = Math.abs(x - px) + Math.abs(y - py);
+          if (distance > 1 && !visited[k]) {
+            h += '<div class="rm fog" aria-hidden="true"></div>';
+            continue;
+          }
+          var o = open[k], cls = 'rm ' + (distance === 0 ? 'seen me' : visited[k] ? 'trail' : 'near');
+          if (!(o & 1)) cls += ' wn';
+          if (!(o & 2)) cls += ' we';
+          if (!(o & 4)) cls += ' ws';
+          if (!(o & 8)) cls += ' ww';
           var mark = '';
           if (x === ex && y === ey) mark = G.MinigameArt ? G.MinigameArt.sprite('door', 'maze-mark' + (got ? '' : ' locked'), got ? '출구' : '잠긴 출구') : got ? '🚪' : '🔒';
-          if (key === k && !got && (v || lv === 1)) mark = G.MinigameArt ? G.MinigameArt.sprite('key', 'maze-mark', '열쇠') : '🗝️';
+          if (key === k && !got) mark = G.MinigameArt ? G.MinigameArt.sprite('key', 'maze-mark', '열쇠') : '🗝️';
           if (x === sx && y === sy && !(x === px && y === py)) mark = mark || '·';
           h += '<div class="' + cls + '" data-k="' + k + '">' + (x === px && y === py ? (G.MinigameArt ? G.MinigameArt.sprite('torch', 'maze-mark mg-torch', '현재 위치') : '') : mark) + '</div>';
         }
         box.innerHTML = h;
-        U.$$('.rm', box).forEach(function (e) {
+        U.$$('.rm[data-k]', box).forEach(function (e) {
           e.onclick = function () { var k = +e.dataset.k, x = k % N, y = (k / N) | 0; for (var i = 0; i < 4; i++) if (px + DIRS[i][0] === x && py + DIRS[i][1] === y) { move(i); return; } };
         });
         var left = limit - steps;
@@ -230,7 +234,7 @@
         if (done) return;
         var dd = DIRS[i], k = py * N + px;
         if (!(open[k] & dd[2])) { stat.innerHTML = '벽이다. 다른 길을 찾아보자.'; return; }
-        px += dd[0]; py += dd[1]; steps++; k = py * N + px; seen[k] = 1; trail[k] = 1; stat.innerHTML = '';
+        px += dd[0]; py += dd[1]; steps++; k = py * N + px; visited[k] = true; stat.innerHTML = '';
         sfx('click');
         if (key === k && !got) { got = true; stat.innerHTML = '<span class="good-text">녹슨 열쇠를 주웠다!</span>'; }
         draw();

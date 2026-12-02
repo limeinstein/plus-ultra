@@ -3111,6 +3111,17 @@
     ],
     "slot": 13,
     "sheet": 3
+  },
+  "antpeople": {
+    "kind": "web",
+    "habitat": "sea",
+    "palette": [
+      "#303941",
+      "#78818a",
+      "#f4e5c6"
+    ],
+    "natural": true,
+    "key": "animal-tracking/antarctic-icebird"
   }
 };
 })(window.G=window.G||{});

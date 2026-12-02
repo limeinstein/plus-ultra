@@ -508,19 +508,21 @@
     for (var i = 0; i < c.members; i++) {
       var elapsed = age - i * c.stagger, alpha = fade(elapsed, 0, c.slide, c.fade);
       if (!alpha) continue;
-      var rank = Math.floor(i / 3), lane = (i % 3 - 1) * c.lane;
-      var stop = Math.min(c.stop + rank * c.spacing, length * .54);
-      var progress = ease(elapsed / c.slide), along = (length - stop) * progress;
-      var side = lane * (1 - .42 * progress) + (rank ? c.lane * .34 : 0);
+      var rank = Math.floor(i / c.columns), lane = (i % c.columns - (c.columns - 1) / 2) * c.lane;
+      var stop = Math.min(c.stop + rank * c.spacing, length * c.maxStopFraction);
+      var first = rank ? 0 : Math.min(c.spacing, length * c.firstFraction);
+      var progress = ease(elapsed / c.slide), along = first + (length - stop - first) * progress;
+      var side = lane * (1 - c.converge * progress) + (rank ? c.lane * c.rearOffset : 0);
       var x = a[0] + ux * along - uy * side, y = a[1] + uy * along + ux * side;
       var point = mix(start, boat, along / length);
       var ice = G.Geo.isLand(point[0], point[1]) || G.Geo.seaIce(point[0], point[1]);
-      var size = c.size * (rank ? .9 : 1);
+      var size = c.size * (rank ? c.rearSize : 1);
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(heading);
       ctx.globalAlpha *= alpha;
       ctx.strokeStyle = ice ? c.snow : c.wake;
+      ctx.lineWidth = c.trailWidth;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-size * .25, size * .12);
@@ -536,9 +538,9 @@
   }
   E.drawSea = function (ctx, toScreen, d, pos, lon, lat, t) {
     var here = [lon, lat], goal = [pos.lon, pos.lat], c = cfg().observed, owner = G.Game.state;
-    var zoom = seaZoom(toScreen, here);
     if (owner !== seaOwner) { seaCues = {}; seaOwner = owner; }
     if (d.id === 'antpeople') { drawIcebirdFlock(ctx, toScreen, d, pos, here, t); return; }
+    var zoom = seaZoom(toScreen, here);
     var row = seaCues[d.id], age = row ? t - row.born : 0;
     if (!row || age < 0 || age >= c.seconds || dist(row.goal, goal) > .01 || dist(here, row.here) > c.seaSpan * .6) {
       row = seaCues[d.id] = { born: t, here: here, goal: goal, zoom: zoom, plan: seaPlan(d, here, goal, zoom) };

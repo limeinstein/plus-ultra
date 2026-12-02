@@ -260,7 +260,7 @@
     A.visible(mode,lon,lat).forEach(function(d){
       if(A.is(d))A.follow(d,lon,lat,mode);
       var kind=E&&E.mode(d), animate=kind&&groups++<G.FX.animalEncounter.visibleGroups;
-      var showSea=fish&&!fishCue(d)&&!G.AnimalMotion.originalFlight(d)&&swimmers++<G.FX.animalEncounter.visibleGroups;
+      var showSea=fish&&!fishCue(d)&&!G.AnimalMotion.originalFlight(d)&&(d.id==='antpeople'||swimmers++<G.FX.animalEncounter.visibleGroups);
       if(A.drawOne(ctx,toScreen,d,lon,lat,t,mode,view,kind,animate,showSea))fish.add(d.id);
     });
     return fish;

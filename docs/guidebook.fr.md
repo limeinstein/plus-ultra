@@ -350,7 +350,7 @@ Faites défiler la fenêtre pour voir la suite :
 | 4 | Missions royales | Lors d’une convocation : choisir une de 3 missions royales (2 ans de délai). Réussite : titre de noblesse supérieur |
 | 5 | Lettres patentes | Titre de noblesse local requis : lettre de marque (attaques pirates −80 %) ou exemption fiscale |
 
-- Votre souverain vous confie une première mission royale à 35 000 de renommée totale. Chaque rang suivant exige 25 000 points de plus.
+- Votre souverain vous confie une première mission royale à 35 000 de renommée totale. Les six premiers rangs sont espacés de 25 000 points. Le septième exige 200 000 points et le huitième 300 000.
 - **Présenter la carte** (mécènes royaux ou savants) : or et renommée d’exploration selon les nouveaux relevés depuis le dernier rapport. Les rois donnent davantage d’or, les savants davantage de renommée et, pour une grande carte, un indice maritime. Mécène amateur de géographie : +20 %.
 - Les passages répétés précisent la carte : ① contours → ② fleuves → ③ montagnes → ④ terrains. Valeur d’une case : 1 ; 2,5 ; 4,5 ; 7,5. Davantage de détails rapportent davantage.
 - Un cartographe (arpentage ★, dessin ☆), les vigies du navire amiral et les guetteurs des autres navires doués en arpentage ajoutent davantage de détails à chaque passage (vitesse de cartographie jusqu’à +150 %).

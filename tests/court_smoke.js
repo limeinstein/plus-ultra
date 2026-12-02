@@ -14,7 +14,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href));
+    const game = process.env.WEB_BASE ? new URL('index.html', process.env.WEB_BASE).href
+      : pathToFileURL(path.join(ROOT, 'index.html')).href;
+    await page.goto(game, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
     const r = await page.evaluate(async () => {
       const out = {}, UI = G.UI, CT = G.Court, F = G.Fame;
@@ -104,12 +106,34 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         if (kind === 'zoo') out.zoo = JSON.stringify(s.court.zoo) + Object.keys(s.court.zooUsed).length;
       }
 
-      // ---- 사다리 끝까지: 피달구 → 공작
+      // ---- 사다리 끝까지: 피달구 → 대공
       s = fresh('PT'); s.player.gold = 5000000; want = 'tribute';
       const ladder = [];
       // 왕명은 무작위 셋 — 비용 지불이 나올 때까지 새로 굴린다
       const rollFor = (sp, kind) => { const days = CT.waitDays(CT.realmOf(sp)); s.day += days; s.date = G.U.addDays(s.date, days); for (let k = 0; k < 300; k++) { s.court && (s.court.offers = {}); s.seed = 3000 + k; if (CT.offers(sp).some(x => x.kind === kind)) return true; } return false; };
-      for (let i = 0; i < 9; i++) { F.add('ex', CT.fameNeed(i) - s.player.fame); rollFor(king, 'tribute'); await CT.audience(king); const tt = CT.title(realm); ladder.push(tt ? tt.ko + '(' + tt.native + ')' : '-'); }
+      const thresholds = [35000, 60000, 85000, 110000, 135000, 160000, 200000, 300000];
+      out.gates = [];
+      out.renewedCalls = [];
+      for (const [rank, threshold] of thresholds.entries()) {
+        F.add('ex', threshold - 1 - s.player.fame);
+        rollFor(king, 'tribute');
+        if (rank >= 6) {
+          s.court.pacingVersion = 2;
+          s.court.called = { PT: rank + 1, ES: 2 };
+        }
+        const locked = !CT.pending(king);
+        F.add('ex', 1);
+        out.gates.push(CT.fameNeed(rank) === threshold && locked && CT.pending(king));
+        if (rank >= 6) {
+          const called = CT.daily().some(m => /부르신다/.test(m.text));
+          out.renewedCalls.push(called && s.court.called.ES === 2 && !CT.daily().some(m => /부르신다/.test(m.text)));
+        }
+        await CT.audience(king);
+        const tt = CT.title(realm);
+        ladder.push(tt ? tt.ko + '(' + tt.native + ')' : '-');
+      }
+      rollFor(king, 'tribute');
+      await CT.audience(king);
       out.ladder = ladder.join(' → '); out.top = CT.pending(king);
       out.hudTitle = CT.best().ko;
 
@@ -172,7 +196,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     Object.keys(r.kinds).forEach(k => ok(r.kinds[k] === 'ok', '왕명 「' + k + '」 받기 → 해내기 → 작위 (' + r.kinds[k] + ')'));
     ok(r.lawful && r.captureOther === 0, '나포: 그 나라 배만 세고, 악명은 오르지 않는다');
     ok(/^pirate:\d:\d:true$/.test(r.rescueNpc || ''), '구출: 소굴 앞바다에 해적단이 나타난다 (' + r.rescueNpc + ')');
-    ok(/피달구\(Fidalgo\) → 영주\(Senhor\) → 남작\(Barão\) → 자작\(Visconde\) → 백작\(Conde\) → 후작\(Marquês\) → 공작\(Duque\) → 대공\(Grão-Duque\) → 대공/.test(r.ladder) && !r.top, '포르투갈 사다리: ' + r.ladder);
+    ok(r.gates.length === 8 && r.gates.every(Boolean), '여덟 왕명의 명성 경계, 공작 200,000·대공 300,000');
+    ok(r.renewedCalls.length === 2 && r.renewedCalls.every(Boolean), '옛 저장의 상위 두 왕명은 새 기준에서 한 번씩 다시 알린다');
+    ok(/피달구\(Fidalgo\) → 영주\(Senhor\) → 남작\(Barão\) → 자작\(Visconde\) → 백작\(Conde\) → 후작\(Marquês\) → 공작\(Duque\) → 대공\(Grão-Duque\)$/.test(r.ladder) && !r.top && r.hudTitle === '대공', '포르투갈 사다리: ' + r.ladder);
     ok(r.hrePending && /제국 기사 → 제국 남작 → 제국 백작 → 제국 백작/.test(r.hre), '신성로마제국 명예 작위: ' + r.hre);
     ok(/리스본=대공 전하/.test(r.adr) && /이스탄불=대공 전하/.test(r.adr) && /비엔나=백작 각하/.test(r.adr) && /한양=$/.test(r.adr), '부르는 말: ' + r.adr);
     ok(r.paid === 10800 && !r.lawful0 && r.lawful1 && !r.lawfulOther && !r.lawfulPirate, '특허장: 대공은 40% 싸게(3,600 + 7,200닢), 사략허가장은 정한 나라의 배만 (' + r.paid + ')');

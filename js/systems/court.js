@@ -1,6 +1,6 @@
 /* 궁정 — 국왕의 부름, 왕명(작은 임무), 작위 (자료: js/data/court.js, 조정값: G.BALANCE.court)
    ■ 흐름
-     · 통합 명성이 첫 왕명 기준(firstFame)과 이후 단계 간격(step)을 넘을 때 제 나라 국왕이 제독을 부른다. 수도에서는 전령이 찾아온다.
+     · 통합 명성이 다음 작위의 기준(rankFame)에 도달하면 제 나라 국왕이 제독을 부른다. 수도에서는 전령이 찾아온다.
      · 왕궁에서 알현하면 국왕이 납품·헌납과 탐험·전투·외교 왕명을 내놓는다. 하나를 골라 해내고 돌아와 아뢰면 작위가 한 칸 오른다.
        제 나라: 피달구/이달고 → 영주 → 남작 → 자작 → 백작 → 후작 → 공작 → 대공 (각 승급 사이 준비 기간 필요)
      · 다른 나라 군주를 알현해도 같은 일이 벌어진다 — 그 나라의 명예 작위(제국 기사 → 제국 남작 → 제국 백작 …)를 받는다.
@@ -37,8 +37,13 @@
     if (!c.pacingVersion || c.pacingVersion < 2) {
       // 이전 명성 단계에서 이미 본 전갈이 새 단계의 부름을 막지 않게 한다.
       c.called = {}; c.herald = {}; c.seen = {};
-      c.pacingVersion = 2;
+    } else if (c.pacingVersion === 2) {
+      // 기준이 달라진 7단계부터는 새 명성에 도달했을 때 다시 알린다.
+      [c.called, c.herald, c.seen].forEach(function (notices) {
+        Object.keys(notices).forEach(function (id) { if (notices[id] >= 7) delete notices[id]; });
+      });
     }
+    if (!c.pacingVersion || c.pacingVersion < 3) c.pacingVersion = 3;
     Object.keys(c.titles).forEach(function (k) {
       var rank = c.titles[k], p = c.promotions[k];
       if (rank > 0 && (!p || p.rank !== rank)) { c.promotions[k] = { day: s.day, rank: rank }; c.lastAward = s.day; }
@@ -101,8 +106,12 @@
     return nm + (withNative && t.native ? ' (' + t.native + ')' : '');
   };
   /** 현재 작위가 rank일 때 다음 왕명에 필요한 통합 명성 */
-  CT.fameNeed = function (rank) { return B().firstFame + rank * B().step; };
-  CT.level = function () { return Math.max(0, 1 + Math.floor(((S().player.fame || 0) - CT.fameNeed(0)) / B().step)); };
+  CT.fameNeed = function (rank) { return B().rankFame[rank]; };
+  CT.level = function () {
+    var fame = S().player.fame || 0, needs = B().rankFame;
+    var rank = needs.findIndex(function (need) { return fame < need; });
+    return rank < 0 ? needs.length : rank;
+  };
   CT.waitDays = function (realm) {
     var c = st(), day = S().day, p = c.promotions[realm.id], until = c.wait[realm.id] || 0;
     if (p) until = Math.max(until, p.day + stepValue(CB().intervals, Math.max(0, p.rank - 1)));

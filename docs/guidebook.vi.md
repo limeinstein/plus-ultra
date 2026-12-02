@@ -350,7 +350,7 @@ Cuộn cửa sổ xuống để xem thêm:
 | 4 | Vương lệnh | Khi quốc vương triệu kiến: nhận một trong 3 vương lệnh (hạn 2 năm) — thành công thì tước vị lên một bậc |
 | 5 | Đặc quyền | Cần tước vị của nước đó — Thư cho phép tàu tư nhân (hải tặc tấn công ít hơn 80%) · Miễn thuế |
 
-- Quốc vương giao nhiệm vụ đầu tiên khi tổng danh tiếng đạt 35.000. Mỗi bậc tước vị tiếp theo cần thêm 25.000 danh tiếng.
+- Quốc vương giao nhiệm vụ đầu tiên khi tổng danh tiếng đạt 35.000. Sáu bậc đầu cách nhau 25.000 điểm. Bậc thứ bảy cần 200.000 và bậc thứ tám cần 300.000.
 - **Báo cáo hải đồ** (chỉ nhà bảo trợ là vua và học giả): nhận vàng và danh tiếng thám hiểm theo phần hải đồ mới vẽ thêm kể từ lần báo cáo trước. Vua trả nhiều vàng hơn; học giả cho nhiều danh tiếng hơn, và với hải đồ lớn sẽ cho một manh mối về vùng biển đó. Nhà bảo trợ am hiểu địa lý cho thêm +20%.
   - Hải đồ chi tiết dần mỗi lần đi qua cùng một nơi — ① đường viền → ② sông → ③ núi → ④ địa hình. Mỗi ô trị giá ① 1 · ② 2,5 · ③ 4,5 · ④ 7,5, nên càng chi tiết càng được nhiều.
   - Có phòng bản đồ (Trắc địa★, Vẽ☆), đài quan sát của kỳ hạm, và thuộc hạ giỏi Trắc địa ở đài quan sát của các tàu khác thì một lần đi qua sẽ vẽ được chi tiết hơn (tốc độ vẽ bản đồ, tối đa +150%).
