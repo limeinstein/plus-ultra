@@ -1,0 +1,13 @@
+{
+  "disc": "ds_539",
+  "name": "바실리스크의 비늘",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 바실리스크의 비늘. one polished dark olive basilisk scale with a glassy green sheen. From the discovery: 바실리스크 우물. Context: 빈의 오래된 빵집 골목 우물. 눈길만으로 사람을 죽이는 뱀 왕 바실리스크가 우물에 살아 물에서 악취가 났다. 빵집 견습생이 거울을 내려 바실리스크가 제 모습을 보고 돌이 되게 했다는 이야기. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-559820a2-daa9-426f-b047-92c8a1fe8294.png",
+  "target": "images/relics/r_ds_539_proof.png",
+  "sha256": "14fa5ec7a67fe2aea7ba439c7390d965703445891f5951eb1e8329c3903fa278",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

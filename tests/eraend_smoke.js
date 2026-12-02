@@ -6,7 +6,8 @@
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
 const ROOT = path.resolve(__dirname, '..');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
@@ -16,12 +17,14 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href))), { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href)), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
     const r = await page.evaluate(async () => {
       const sleep = ms => new Promise(r => setTimeout(r, ms));
       G.UI.fade = async fn => { fn && fn(); };
       const out = {};
+      const closingValue = (win, label) => [...win.querySelectorAll('.kv > div')]
+        .find(el => el.textContent.trim() === label)?.nextElementSibling?.textContent.trim() || '';
       const start = () => {
         G.State.newGame({ name: '시험', nation: 'PT', job: 'explorer', age: 30, birth: { m: 1, d: 1 }, st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
         const s = G.Game.state; s.flags.prologue = true; s.contract = null;
@@ -40,6 +43,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       s.date = { y: 1700, m: 11, d: 30 }; out.m1 = G.Game.newDay().map(m => m.text).join(' / ');
       // 2) 1700년 12월 31일 리스본 — 닷새 묵는다
       s.date = { y: 1700, m: 12, d: 31 };
+      s.achv = { tradeking: { d: 16850423 }, pirateking: { d: 16911008 } };
+      s = G.Game.state = G.State.deserialize(G.State.serialize());
       G.Game.go('city', { cityId: lis.id }); await sleep(300); await clear();
       out.busyBefore = G.UI.busy();
       G.Game.passDays(5);
@@ -62,7 +67,14 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       let fin = '';
       for (let i = 0; i < 200 && G.Game.sceneName !== 'title'; i++) {
         const w = [...document.querySelectorAll('.modal-back')].pop();
-        if (w) { const t = w.innerText.replace(/\s+/g, ' '); if (/FINIS/.test(t)) { fin = t; const b = [...w.querySelectorAll('button')].find(x => /타이틀로/.test(x.textContent)); if (b) b.click(); } }
+        if (w) {
+          const t = w.innerText.replace(/\s+/g, ' ');
+          if (/FINIS/.test(t)) {
+            fin = t;
+            out.tradeKing = closingValue(w, '교역왕'); out.pirateKing = closingValue(w, '해적왕');
+            const b = [...w.querySelectorAll('button')].find(x => /타이틀로/.test(x.textContent)); if (b) b.click();
+          }
+        }
         await sleep(30);
       }
       out.fin = fin.slice(0, 160); out.scene = G.Game.sceneName; out.gone = !document.querySelector('.era-end');
@@ -76,7 +88,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       let sawDeath = false, fin4 = '';
       for (let i = 0; i < 300 && G.Game.sceneName !== 'title'; i++) {
         const w = [...document.querySelectorAll('.modal-back')].pop();
-        if (w) { const t = w.innerText.replace(/\s+/g, ' '); if (/눈을 감았다/.test(t)) sawDeath = true; if (/FINIS/.test(t)) fin4 = t; const b = [...w.querySelectorAll('button')].find(x => /타이틀로/.test(x.textContent)) || w.querySelector('.foot button'); if (b) b.click(); }
+        if (w) { const t = w.innerText.replace(/\s+/g, ' '); if (/눈을 감았다/.test(t)) sawDeath = true; if (/FINIS/.test(t)) { fin4 = t; out.noTradeKing = !t.includes('교역왕'); } const b = [...w.querySelectorAll('button')].find(x => /타이틀로/.test(x.textContent)) || w.querySelector('.foot button'); if (b) b.click(); }
         await sleep(30);
       }
       out.sawDeath = sawDeath; out.fin4 = fin4.slice(0, 80); out.scene4 = G.Game.sceneName;
@@ -100,6 +112,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.afterPoke >= 2, '누르면 다음 줄로 (' + r.afterPoke + '줄)');
     ok(/1701년 1월 1일\. 우리의 마지막 항해가 끝났다\. 새로운 세기의 첫 번째 여명이 밝아오고 있었다\./.test(r.lastLines) && r.dawn && /GAME OVER/.test(r.finis), '건너뛰면 새 세기 마지막 세 줄 · 여명 · GAME OVER');
     ok(/대항해시대가 막을 내리다/.test(r.fin) && /1701년 1월 1일/.test(r.fin) && r.scene === 'title' && r.gone, '「항해의 끝」 결산(대항해시대가 막을 내리다 · 1701년 1월 1일) → 타이틀');
+    ok(r.tradeKing === '1685년 4월 23일' && r.pirateKing === '1691년 10월 8일', '결산에 저장에서 읽은 교역왕·해적왕 달성일 표시');
+    ok(r.noTradeKing, '교역왕 달성 기록이 없는 판의 결산에는 교역왕 행을 생략한다');
     ok(r.lifeEnd && r.flag4 && !r.sawDeath && /대항해시대가 막을 내리다/.test(r.fin4) && r.scene4 === 'title', '같은 날 80세가 되어도 시대의 끝이 먼저 (눈을 감는 창 없이)');
     ok(r.late && r.date5 === 17120303 && r.fin5 && r.scene5 === 'title', '1712년 저장을 바다에서 불러와도 끝난다');
     ok(!errors.length, '콘솔 오류 0 ' + errors.join(' | '));

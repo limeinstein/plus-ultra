@@ -282,6 +282,7 @@
   I.itemInfo = function (it) {
     var d = G.ITEM[it.id] || {}, rl = G.RELIC && G.RELIC[it.id], kind = d.kind || it.kind || (rl && rl.kind) || '';
     var stat = kind === 'weapon' ? '공격 ' + d.atk : kind === 'armor' ? '방어 ' + d.def : kind === 'gift' && d.gv ? '호감 ' + d.gv : kind === 'mgift' && d.gv ? '남자 선물 ' + d.gv : '';
+    if (d.navTool && G.ITEM[d.navTool]) stat += (stat ? ' · ' : '') + '항해 도구: ' + G.ITEM[d.navTool].name;
     var ist = R.itemStatText ? R.itemStatText(it.id) : ''; if (ist) stat = stat ? stat + ' · ' + ist : ist;   // 책 → 지력, 악기·장신구·놀이 도구 → 매력
     var tags = (R.isProof(it) ? ' <span class="tag warn-text">「' + U.esc(G.DISC[it.disc] ? G.DISC[it.disc].name : '') + '」 증거</span>' : rl ? ' <span class="tag">유물</span>' : '') + (it.read ? ' <span class="tag">읽음</span>' : '') + (G.FigFx && G.FIGUREHEAD[it.id] ? G.FigFx.tag(G.FIGUREHEAD[it.id]) : '') + (function () { var b = R.buysOf ? R.buysOf(it) : {}, ks = Object.keys(b).filter(function (k) { return G.CITY_DATA[k]; }); if (!ks.length && it.from != null && G.CITY_DATA[it.from]) return ' <small class="muted">' + G.CITY_DATA[it.from].name + '에서 삼</small>'; return ks.length ? ' <small class="muted">' + ks.map(function (k) { return G.CITY_DATA[k].name; }).join('·') + '에서 삼' + (ks.length === 1 ? ' · ' + U.num(b[ks[0]]) + '닢' : '') + '</small>' : ''; })();
     var ob = rl && rl.real && rl.real.obj;

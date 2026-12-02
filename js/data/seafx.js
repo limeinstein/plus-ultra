@@ -45,6 +45,10 @@
       shoreStep:.025, shoreBands:8, shadowOpacity:.19, stonehengeClearing:[.22,.15] },
     treasure: { ink:[70,43,28], gold:[245,187,66], paperRadius:16, mapRadius:[15,22], scale:.039, flat:.76,
       glow:'#ffc251', glowBlur:8, digSeconds:2.1, digSize:26 },
+    peopleTraces: { reach:[1.35,2.6], lead:1.1, settle:.62, zoom:[55,135], height:[18,48], humanWorld:.126,
+      runners:3, dancers:4, runSeconds:4.7, strideSeconds:.54, danceSeconds:1.36, runLength:.69,
+      clearingRadius:.10, nearbyForest:.43, canopyRadius:.085, bank:1, treeMaskMin:24, danceCover:.72,
+      opacity:.9, ink:'#171d18', farInk:'#272c23', ground:'#221b13' },
     ruinTraces: {
       reach:[1.35,3.65], lead:.65, coastReach:1.6, cacheMove:.12, sites:3, siteGap:.24,
       area:.17, coastStep:.055, coastSteps:6, minZoom:35, fullZoom:95,
@@ -142,6 +146,7 @@
       compactWidth: 338, compactCompass: 152, compactRow: 32, compactFont: 16, compactWindBottom: 130,
       zoomWidth: 250, compactZoomWidth: 220, zoomTop: 68, compactZoomTop: 58,
       plaqueWidths: { direction: 138, strength: 184, relation: 158, cloud: 184, monsoon: 184, rain: 154, rowing: 166 },
+      bearing: { font: '700 20px Georgia,serif', x: 0, y: 57, color: '#f9e5ad' }, // 나침반 역할 도구가 있으면 정확한 방위각
       // 선택한 5안의 원본을 수정하지 않고 CSS에서 각 장식 창만 보여 준다.
       art: { width: 1672, height: 941, key: 'ui/sea-instruments/original05',
         paper: [1452, 729, 205, 44], navy: [1378, 186, 144, 48], paperFill: [1543, 593, 20, 16], navyFill: [1340, 619, 24, 18],
@@ -213,10 +218,13 @@
       pack: { seconds: 5.4, members: 4, spread: 52, stagger: .31, enter: 1.12 },
       herd: { seconds: 5.2, members: 5, spread: 54, stagger: .19, flee: 1.94 },
       mirage: { seconds: 5.9, flicker: .14, slices: 10, offset: 8 },
-      pet: { seconds: 5.05, welcome: 2.55, size: 94, reach: 151, near: 48, streetDepth: 26, familiarRadius: 2.2 },
+      pet: { seconds: 5.05, welcome: 2.55, size: 94, reach: 151, near: 48, streetDepth: 26 },
       observed: { seconds: 5.7, near: .32, far: .93, seaSpan: 2.5, seaLeadPx: [520, 290], seaLanePx: 45,
         seaZoomStep: .015, shoreFade: 5, pathSamples: 12,
         groups: { ds_517: 8, ds_518: 6, ds_812: 4 } },
+      icebirdFlock: { members: 6, cycle: 6.2, slide: 3.25, stagger: .24, fade: .46, reappear: .8,
+        size: 53, lane: 36, spacing: 31, stop: 79, minRun: 54, tilt: 1.26, flatten: .76, trail: 22,
+        snow: '#f5fbff', wake: '#bde9f6' },
       charge: { seconds: 1.12, reach: 225, members: 3, spread: 41, size: 95, finish: 22 },
       extinct: ['mammoth', 'smilodon', 'trex', 'brachio', 'stego', 'trike', 'ds_500'],
       scale: { trex: 3.15, brachio: 3.55, stego: 2.55, trike: 2.75, mammoth: 2.45, smilodon: 1.28,

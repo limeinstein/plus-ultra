@@ -175,7 +175,7 @@
         ctx.fillStyle = 'rgba(30,20,12,.82)'; ctx.fillRect(x, y - 10, tw, 20); ctx.fillStyle = '#f2e7cc'; ctx.fillText(d.name, x + 5, y + 1);
       });
       // ? 표식에 마우스를 올렸으면 어떤 발견물의 단서인지
-      if (hoverMark && G.Explore && G.Explore.markerTip) {
+      if (hoverMark && !G.Disc.foundByMe(hoverMark.m.d.id) && G.Explore && G.Explore.markerTip) {
         var hm = drawnMarks.filter(function (q) { return q.m.d === hoverMark.m.d; })[0] || hoverMark;
         var tt = G.Explore.markerTip(hm.m), sub = '누르면 단서를 봅니다', tw2 = Math.max(ctx.measureText(tt).width, ctx.measureText(sub).width) + 14, tx = hm.x + 14, ty = hm.y - 32;
         if (tx + tw2 > W) tx = hm.x - 14 - tw2; if (ty < 2) ty = hm.y + 14;
@@ -217,11 +217,16 @@
     }
     function markAt(x, y) {
       var best = null, bd = 16 * 16;
-      drawnMarks.forEach(function (q) { var d = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y); if (d < bd) { bd = d; best = q; } });
+      drawnMarks.forEach(function (q) {
+        if (G.Disc.foundByMe(q.m.d.id)) return;
+        var d = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y);
+        if (d < bd) { bd = d; best = q; }
+      });
       return best;
     }
     /** ? 표식을 눌렀을 때: 단서 이름·갈래·어디서 들었나·단서 글 · 「수첩 단서에서 보기」 */
     function showMark(q) {
+      if (G.Disc.foundByMe(q.m.d.id)) return;
       var o = G.Explore.markerInfo(q.m), dw = here ? U.dirName(Math.atan2(q.m.lat - here.lat, G.Geo.wrapLon(q.m.lon - here.lon))) : '';
       sel = null; seaSel = null;
       var act = opts.markAction ? opts.markAction(q.m) : null;
@@ -232,7 +237,7 @@
       info.hidden = false;
       info.querySelector('.ci-x').onclick = function () { info.hidden = true; draw(); };
       var hb = info.querySelector('[data-a="hint"]'); if (hb) hb.onclick = function () { if (opts.onHint) opts.onHint(o.id); else if (I.showHint) I.showHint(o.id); };
-      var gb = info.querySelector('[data-a="go"]'); if (gb) gb.onclick = function () { act.fn(q.m); };
+      var gb = info.querySelector('[data-a="go"]'); if (gb) gb.onclick = function () { if (!G.Disc.foundByMe(o.id)) act.fn(q.m); };
       draw();
     }
     function landmarkAt(x, y) {

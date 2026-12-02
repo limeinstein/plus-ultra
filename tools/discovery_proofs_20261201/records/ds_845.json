@@ -1,0 +1,13 @@
+{
+  "disc": "ds_845",
+  "name": "로렐라이의 금빛 빗",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 로렐라이의 금빛 빗. one small antique gold comb with a wavy river-pattern crest. From the discovery: 로렐라이 바위. Context: 라인 강이 좁게 굽는 곳의 높은 바위 절벽. 금발 처녀가 바위 꼭대기에 앉아 금빗으로 머리를 빗으며 노래하면 뱃사공이 넋을 잃고 바위에 부딪쳐 가라앉았다. 강물이 가장 깊고 물살이 사나운 곳. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-3167e2e4-d078-42d5-b0bb-2cfbddb139b4.png",
+  "target": "images/relics/r_ds_845_proof.png",
+  "sha256": "38be4fb63835cc44b5fd3a9799dc41054d8f419ea912d5a2428e49b9bb8a17ac",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

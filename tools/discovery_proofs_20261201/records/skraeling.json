@@ -1,0 +1,13 @@
+{
+  "disc": "skraeling",
+  "name": "빈랜드 사람들의 자작나무 통",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 빈랜드 사람들의 자작나무 통. an indigenous northeastern American folded birch-bark container sewn with roots. From the discovery: 빈랜드의 사람들. Context: 바이킹이 빈랜드에서 만났다는 원주민. 이 바닷가 사람들은 몸과 연장을 붉은 흙으로 칠해, 바깥 뱃사람들이 「붉은 사람들」이라 불렀다. 자작나무 껍질 배를 타고 물개와 연어를 잡고, 잔치 때면 둥글게 서서 발을 구르며 손뼉에 맞춰 노래한다. 활과 창을 잘 다룬다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-ee5cedc1-fa96-4fd7-92f4-bbb94c7cb047.png",
+  "target": "images/relics/r_skraeling_proof.png",
+  "sha256": "2d0b6e77b61e6f0eb789a432b2eba5f04cc976160d7855d081d9a8b687e7d4ae",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

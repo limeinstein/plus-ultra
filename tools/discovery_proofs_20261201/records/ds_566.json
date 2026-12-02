@@ -1,0 +1,13 @@
+{
+  "disc": "ds_566",
+  "name": "코사크의 가죽 물통",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 코사크의 가죽 물통. a small Cossack stitched leather waterskin with a wooden stopper. From the discovery: 코사크 마을. Context: 드니프로 강 섬. 자유민 기병 코사크들이 머리 한 가닥만 남기고 깎은 채 말을 탄다. 우두머리는 다 같이 모여 뽑는다. 쭈그려 앉아 다리를 차는 춤. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-32c7c899-64b3-42aa-b3d7-01ec89708181.png",
+  "target": "images/relics/r_ds_566_proof.png",
+  "sha256": "22458fda2cda990879492a5520115abba21a88457726bbfa96becde584e561c9",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

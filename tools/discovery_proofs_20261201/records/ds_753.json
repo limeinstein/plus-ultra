@@ -1,0 +1,13 @@
+{
+  "disc": "ds_753",
+  "name": "『천일야화』",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 『천일야화』. Item description and defining details: 왕비를 믿지 못해 날마다 새 신부를 죽이는 왕. 셰에라자드가 자청해 시집가서 밤마다 이야기를 하다 가장 재미있는 대목에서 멈춘다. 천 하루 밤이 지나자 왕이 마음을 바꾼다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-417b14e6-c584-4949-83fc-7accabd28408.png",
+  "target": "images/relics/r_ds_753_proof.png",
+  "sha256": "dcebf02395a43bd0d9c17c0cf895d2526a4d97a022548774bca21c17eee519b4",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

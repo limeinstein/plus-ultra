@@ -148,7 +148,7 @@
     return sp.title + ' 가의 집사';
   };
   SP.butler = function (sp) { var c = G.CITY_DATA[sp.city]; return { name: '집사', portrait: A.withImg(A.npcSpec('butler_' + sp.id, 'keeper', G.Img.folkStyle(c)), G.Img.chain.npc('butler', c)), lang: SP.langLv(sp), li: SP.langLi(sp) }; };
-  SP.fameNeed = function (sp) { return G.POWER_FAME[sp.pw] || 0; };
+  SP.fameNeed = function (sp) { return G.BALANCE.sponsorAudienceFame[sp.pw] || 0; };
   // ---------------------------------------------------------------- 말투 (js/data/sponsorvoice.js) · 성품
   function femRe() { return G.SPONSOR_FEMALE || /이사벨|엘리자베스|여왕|왕비|왕대비|공작부인|여제|수녀/; }
   SP.female = function (sp) {
@@ -226,9 +226,11 @@
     if (G.Tudor && G.Tudor.knightDue && G.Tudor.knightDue(sp)) return true;   // 런던 탑의 은혜를 갚으려는 엘리자베스 1세는 말이 서툴러도·명성이 모자라도 만나 준다 (QA 2026-10-18)
     if (SP.langLv(sp) === 0) { await UI.say('……', bt); await G.Scenes.city.mate('말이 통하지 않아서 상대해 주지 않았습니다.'); return false; }
     var need = SP.fameNeed(sp);
-    if (s.player.fame < need) {
+    var ownContract = s.contract && s.contract.sponsor === sp.id;
+    // 명성이 내려가거나 기준이 올라도 이미 맺은 모험 계약은 보고할 수 있다.
+    if (s.player.fame < need && !(ownContract && !s.contract.small)) {
       // 명성이 모자라 만나지 못해도, 작은 일거리는 집사를 통해 맡고 보고할 수 있다
-      if (s.contract && s.contract.sponsor === sp.id && s.contract.small && G.Errand) {
+      if (ownContract && s.contract.small && G.Errand) {
         await UI.say('주인께서 맡기신 일 말씀이시군요. 제가 대신 받아 전해 드리지요.', bt);
         await G.Errand.report(sp, bt);
         return false;

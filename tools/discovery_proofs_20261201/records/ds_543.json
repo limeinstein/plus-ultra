@@ -1,0 +1,13 @@
+{
+  "disc": "ds_543",
+  "name": "브란 성의 은 십자가",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 브란 성의 은 십자가. one small worn medieval silver cross pendant with a deep red stone. From the discovery: 브란 성. Context: 왈라키아와 트란실바니아 경계 산 위 성. 적을 말뚝에 꿴 블라드 공의 이야기가 얽혀 있다. 밤이면 박쥐가 날고 늑대가 운다. 피를 마시는 귀족 이야기가 마을에 돈다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-5bf0996b-5544-4af7-98bb-7bf49f90a0bd.png",
+  "target": "images/relics/r_ds_543_proof.png",
+  "sha256": "c8ffffb8edf211c631870ceda6215a17f692ef317570066103ef3ac1c7c684a2",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

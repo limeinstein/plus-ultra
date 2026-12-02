@@ -87,14 +87,13 @@
   };
   A.visible=function(mode,lon,lat){
     var c=cfg(),now=performance.now(),state=G.Game.state;
-    function familiar(d){return mode==='land'&&G.AnimalEncounter&&G.AnimalEncounter.petGroup(d)&&!(state.disc[d.id]||{}).mirage;}
-    function visibleRecord(d){return !G.Disc.foundByMe(d.id)||familiar(d);}
-    if(nearby&&nearby.state===state&&nearby.mode===mode&&now-nearby.at<250&&G.Geo.dist(lon,lat,nearby.lon,nearby.lat)<0.1)return nearby.rows.filter(visibleRecord);
+    function undiscovered(d){return !G.Disc.foundByMe(d.id);}
+    if(nearby&&nearby.state===state&&nearby.mode===mode&&now-nearby.at<250&&G.Geo.dist(lon,lat,nearby.lon,nearby.lat)<0.1)return nearby.rows.filter(undiscovered);
     var list=G.DISCOVERIES.filter(function(d){
       if(!A.profile(d)||(mode==='land'?d.how!=='land':d.how!=='sea'&&d.how!=='special'))return false;
-      if(!visibleRecord(d)||!G.Disc.built(d)||!G.Disc.opened(d)||!G.Disc.needMet(d))return false;
+      if(!undiscovered(d)||!G.Disc.built(d)||!G.Disc.opened(d)||!G.Disc.needMet(d))return false;
       if(G.SeaMonsters&&G.SeaMonsters.is(d.id))return false; // 실제 이동하는 괴물은 기존 출몰 좌표·그림을 쓴다.
-      var radius=G.Disc.foundByMe(d.id)?G.FX.animalEncounter.pet.familiarRadius:c.senseRadius+(A.is(d)&&TS(d.id).shift?TC().boltDist:0);
+      var radius=c.senseRadius+(A.is(d)&&TS(d.id).shift?TC().boltDist:0);
       var pos=A.position(d);return G.Geo.dist(lon,lat,pos.lon,pos.lat)<radius;
     });
     function byDistance(a,b){var ap=A.position(a),bp=A.position(b);return G.Geo.dist(lon,lat,ap.lon,ap.lat)-G.Geo.dist(lon,lat,bp.lon,bp.lat);}
@@ -267,7 +266,8 @@
     return fish;
   };
   A.drawOne=function(ctx,toScreen,d,lon,lat,t,mode,view,kind,animate,showSea){
-    var c=cfg(),pos=A.position(d);if(!pos||c.enabled===false)return;
+    var c=cfg();if(c.enabled===false||G.Disc.foundByMe(d.id))return;
+    var pos=A.position(d);if(!pos)return;
     if(!A.is(d)){
       if(!A.profile(d)||!G.AnimalEncounter)return;
       if(animate)G.AnimalEncounter.draw(ctx,view,d,pos,lon,lat,t,kind);
@@ -277,10 +277,6 @@
     if(mode==='sea'&&fishCue(d)){
       G.FishSchool.draw(ctx,toScreen,d,pos,{lon:lon,lat:lat},t);
       return true;
-    }
-    if(kind&&G.Disc.foundByMe(d.id)){
-      if(animate)G.AnimalEncounter.draw(ctx,view,d,pos,lon,lat,t,kind);
-      return;
     }
     var st=TS(d.id),pts=A.trail(d),F=TC(),q=toScreen(pos.lon,pos.lat),distance=G.Geo.dist(lon,lat,pos.lon,pos.lat);
     // 아직 못 찾았으면 먼 끝의 자국 몇 개만 · 찾았으면 읽은 자국 + 앞의 몇 개

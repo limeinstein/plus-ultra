@@ -1,0 +1,13 @@
+{
+  "disc": "ds_269",
+  "name": "류큐의 산신",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 류큐의 산신. a Ryukyuan sanshin three-string long-necked lute with snakeskin-covered rounded soundbox. From the discovery: 류큐 사람들. Context: 중국과 일본 사이 섬나라. 붉은 기와 궁궐 슈리성. 무기를 버리고 장사로 사는 나라. 중국, 일본, 동남아의 물건이 다 모인다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-9fef11b6-a01e-4231-aed7-ca232de84de4.png",
+  "target": "images/relics/r_ds_269_proof.png",
+  "sha256": "36ccc8a20863b07b91c87a7f2b140b618138b010e2a2ab99b6b9efdd676249dd",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

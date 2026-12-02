@@ -1,0 +1,14 @@
+{
+  "disc": "ds_452",
+  "name": "비트루비우스 인간 보관첩",
+  "prompt": "ONE closed Renaissance parchment portfolio containing Leonardo's Vitruvian proportions drawing. A folded cream protective paper folder tied with fine brown cord. Its visible outer flap bears only a faint geometric circle with a centered square and a few compass construction lines. The actual drawing is protected inside the CLOSED folder. No visible human figure, no opened pages, no anatomical illustrations. Refined two-dimensional hand-painted gouache inventory illustration with realistic materials and gentle warm light. Isolate the complete object on a genuinely transparent background with generous 12 percent clear padding. No room, no table, no people, no hands, no inset panels, no labels, no low-poly facets or 3D render, no watermark.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-250ea23a-cacc-4106-8b48-51cc7f8accdd.png",
+  "revision": "개별 형태·재질·투명 배경 점검 후 수정",
+  "target": "images/relics/r_ds_452_proof.png",
+  "sha256": "928cb3f5de23be4d20c85bd7a3448f9c7cd7b852f23f634605c354fa5b355fe3",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

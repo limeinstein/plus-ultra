@@ -1,0 +1,13 @@
+{
+  "disc": "ds_835",
+  "name": "페가수스의 흰 깃털",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 페가수스의 흰 깃털. one long pristine white wing feather with a warm ivory quill. From the discovery: 페가수스. Context: 그리스 전설의 날개 달린 흰 말. 영웅이 메두사의 목을 베자 그 피에서 태어났다. 발굽으로 땅을 차자 시인들의 샘이 솟았다. 마지막엔 하늘로 올라가 별자리가 되었다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-067acb96-9578-4708-98f5-9c3516fa7439.png",
+  "target": "images/relics/r_ds_835_proof.png",
+  "sha256": "ba06c6209fe65d8c112e40bd5020611a28bee656dcb66a35a4e3ac440b4b47d4",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

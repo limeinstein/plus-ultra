@@ -215,6 +215,15 @@
 
   // ---------------------------------------------------------------- items
   R.hasItem = function (id) { return R.S().player.items.some(function (it) { return it.id === id; }); };
+  /** 같은 항해 도구 역할을 하는 발견 증거품. 직접 발표해 보유한 유물만 쓸 수 있다.
+      hasItem은 물건 자체를 주고받는 사건에서도 쓰므로 ID 비교 규칙을 그대로 둔다. */
+  R.hasTool = function (role) {
+    var s = R.S(), items = s && s.player && s.player.items || [];
+    return items.some(function (it) {
+      var d = G.ITEM[it.id];
+      return (it.id === role || d && d.navTool === role) && !R.isProof(it);
+    });
+  };
   /** 배에 데리고 있는 고양이. 발견 기록·자택 보관함의 고양이는 제외한다. */
   R.ratGuard = function () {
     var ids = G.BALANCE.ratGuards;

@@ -1,5 +1,5 @@
 /* 민족 발견물에서 나서는 동료 (js/systems/folkjoin.js) — node tests/folkjoin_smoke.js
-   · 자료: 민족 발견물 50종(남극인 빼고)마다 남녀 이름 넷씩 · 얼굴(그 고장 양식, 남녀 모두 완성 초상 한 쌍) · 갈래 · 말
+   · 자료: 민족 발견물마다 남녀 이름 넷씩 · 얼굴(그 고장 양식, 남녀 모두 완성 초상 한 쌍) · 갈래 · 말
    · 확률 0이면 아무 일 없다 · 한 민족에 한 번만 굴린다
    · 실제 발견(D.find)에서 나서면 → 받아들이면 동료(그 민족 말 능숙 · 그 고장 얼굴) · 저장·불러오기 뒤에도 얼굴 그대로
    · 거절하면 명부에서 내린다 · 콘솔 오류 0 */
@@ -49,7 +49,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       // ① 자료
       const ppl = G.DISCOVERIES.filter(d => d.cat === 'people');
       out.nPeople = ppl.length; out.nData = Object.keys(G.FOLK_JOIN).length;
-      out.noData = ppl.filter(d => !G.FOLK_JOIN[d.id]).map(d => d.id);
+      out.noData = ppl.filter(d => !FJ.can(d)).map(d => d.id);
       out.badData = Object.keys(G.FOLK_JOIN).filter(id => { const P = G.FOLK_JOIN[id]; return !G.DISC[id] || P.m.length < 4 || P.f.length < 4 || !P.types.every(t => G.WANDER_TYPES[t]) || !P.lang.every(l => G.LANGS[l]); });
       out.noFace = []; Object.keys(G.FOLK_JOIN).forEach(id => ['m', 'f'].forEach(g => { if (!FJ.faces(G.FOLK_JOIN[id].style, g).length) out.noFace.push(id + ':' + g); }));
       out.who = ['khoikhoi', 'folk_zulu', 'vampire', 'aztec'].map(id => FJ.who(G.DISC[id]));
@@ -86,7 +86,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       return out;
     });
     console.log(JSON.stringify(r, null, 1));
-    ok(r.noData.length === 1 && r.noData[0] === 'antpeople' && r.nData === r.nPeople - 1, '민족 발견물 ' + r.nPeople + '종 가운데 남극인만 빼고 자료가 있다');
+    ok(r.noData.length === 1 && r.noData[0] === 'antpeople' && r.nData === r.nPeople - 1,
+      '민족 발견물 ' + r.nPeople + '종 가운데 전승 속 남극인을 뺀 모든 발견에 채용 자료가 있다');
     ok(!r.badData.length, '이름(남녀 넷씩)·갈래·말이 모두 맞다 ' + r.badData.join(','));
     ok(!r.noFace.length, '모든 민족의 남녀 얼굴(그 고장 양식 완성 초상) ' + r.noFace.join(','));
     ok(r.who.join('|') === '코이코이 사람|줄루 사람|트란실바니아 사람|아즈텍 사람', '부르는 말: ' + r.who.join(' · '));

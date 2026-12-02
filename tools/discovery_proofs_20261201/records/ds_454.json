@@ -1,0 +1,13 @@
+{
+  "disc": "ds_454",
+  "name": "아스트롤라베",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 아스트롤라베. From the discovery: 아스트롤라베. Context: 톨레도 아랍 장인의 공방. 놋쇠 원판 여러 장이 겹친 둥근 기구. 별 높이를 재면 시간과 위도를 알 수 있다. '별을 잡는 것'이라는 뜻. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-6de17ccb-f365-46ab-9aa3-66bccb26e83d.png",
+  "target": "images/relics/r_ds_454_proof.png",
+  "sha256": "e9a71cd269f6eb125bf952e26836196d62b0821c5ad4371a9e5666655fb605c2",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

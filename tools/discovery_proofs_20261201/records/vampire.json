@@ -1,0 +1,13 @@
+{
+  "disc": "vampire",
+  "name": "트란실바니아의 수호 목걸이",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 트란실바니아의 수호 목걸이. a rustic carved wooden cross on a dark cord, a folk protective charm. From the discovery: 트란실바니아의 밤 풍속. Context: 트란실바니아의 밤을 배회한다는 흡혈귀. 성 주인의 무서운 소문이 끊이지 않는다. 그러나 산골 마을의 밤은 무섭기만 하지 않다 — 바이올린이 빠르게 몰아치면 젊은이들이 손을 잡고 원을 그리는 「호라」를 추고, 막대를 든 사내들이 높이 뛰며 나쁜 기운을 쫓는 「칼루샤리」 춤을 춘다. 옥수수 죽에 치즈를 얹어 먹고, 마늘을 문간에 걸어 밤손님을 막는다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-540fee53-2071-4b47-b4cf-6961817d4776.png",
+  "target": "images/relics/r_vampire_proof.png",
+  "sha256": "10a23c0e592acd9d3078363388631fa058c0227292be4ffd9e1a031f6864e766",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

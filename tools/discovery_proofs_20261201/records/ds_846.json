@@ -1,0 +1,11 @@
+{
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-469a5876-5eb2-4d33-b764-c300f26a3d99.png",
+  "prompt": "One small antique medieval silver signet ring for a game inventory, a complete round silver band with an oval bezel engraved with two intertwined stylized fish tails and wave patterns, a tiny blue glass inset. Only the jewelry object, no human figure or face. Refined hand-painted 2D gouache, finely engraved aged silver, warm subtle reflected light. Three-quarter view centered with transparent padding. True transparent alpha background. No paper, scene, table, pedestal, labels, polygon art or 3D render.",
+  "target": "images/relics/r_ds_846_proof.png",
+  "sha256": "5bdd844a1c5e9ecbe516f3a929f318aeba5f6106adf99ad95e004ca40f738442",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

@@ -1,0 +1,13 @@
+{
+  "disc": "ds_828",
+  "name": "상서로운 기린의 비늘",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 상서로운 기린의 비늘. one pale jade green mythical qilin scale with delicate gold ridges. From the discovery: 기린 (상서로운 짐승). Context: 동아시아 전설의 어진 짐승. 사슴 몸, 소 꼬리, 말발굽, 이마에 살로 된 뿔 하나. 풀도 밟지 않고 벌레도 해치지 않는다. 성인이 날 때 나타난다. 정화 함대가 아프리카 기린을 데려오자 명나라 사람들이 이 짐승이라 믿었다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-16a1045c-174b-4129-8853-4d894f5e6844.png",
+  "target": "images/relics/r_ds_828_proof.png",
+  "sha256": "f30796b26f01e9464917f48ac689f224d5531d9af26a49c9597ec90cb593da21",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

@@ -1,0 +1,11 @@
+{
+  "source": "C:/Users/User/.codex/generated_images/01a21562-057f-7c23-b900-a81c4535e31e/exec-428489f8-acae-4d8e-818b-2cf1c5bc6d0e.png",
+  "prompt": "One living Arctic fox cub, fluffy white fur, short rounded ears, black eyes and nose, full body sitting, isolated transparent cutout, hand-painted 2D gouache. No book, paper, poster, diagram or scene.",
+  "target": "images/relics/r_ds_777_proof.png",
+  "sha256": "50b7a33a6049eb5170b8336356474dd6ebc625fab424bedabe4b220c66328970",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

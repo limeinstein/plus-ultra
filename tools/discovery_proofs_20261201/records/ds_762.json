@@ -1,0 +1,14 @@
+{
+  "disc": "ds_762",
+  "name": "『동의보감』",
+  "prompt": "Create one historical game inventory PNG. A compact stack of five CLOSED Joseon Korean woodblock-printed Donguibogam medical book volumes. Traditional side-stitched cream mulberry-paper covers, thin dark thread binding, small vertical title slips with non-legible tiny Hanja marks. Exterior closed bindings only, no inner pages or diagrams. Refined two-dimensional hand-painted gouache illustration with realistic materials and subtle brush texture. Center the whole item within a square image with 12 percent genuinely transparent padding. Warm soft light and a faint local contact shadow only. No people, no hands, no room, no display table, no low-poly or 3D render, no panels, no labels, no logo or watermark.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-1e5f7faa-30c3-4d52-a01c-dadeb5a46a43.png",
+  "retry": "물건 외형만 명확하게 제한한 수정본",
+  "target": "images/relics/r_ds_762_proof.png",
+  "sha256": "4ecc6177062278a535afef7da2e9e731f3658749916fbb02b07675247f54c851",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

@@ -8,7 +8,8 @@ const spec=JSON.parse(fs.readFileSync(path.join(ROOT,'tools/trade_achievement_sh
 (async()=>{
  assert.equal(spec.scenes.length,6);assert.equal(new Set(spec.scenes.map(r=>r.key)).size,6);
  for(const row of spec.scenes)assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT,row.file))).digest('hex'),row.sha256,row.id+' 원화 무결성');
- const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXE||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--allow-file-access-from-files','--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+ const angle=process.platform==='win32'?'--use-angle=swiftshader':'--use-gl=swiftshader';
+ const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXE||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--allow-file-access-from-files',angle,'--enable-unsafe-swiftshader']});
  const errors=[],failures=[];
  try{
   fs.mkdirSync(OUT,{recursive:true});
@@ -22,7 +23,7 @@ const spec=JSON.parse(fs.readFileSync(path.join(ROOT,'tools/trade_achievement_sh
    const special={montcrew:'legend-events/montcrew_oath',happily:'legend-events/happily_after_all'};
    const missing=G.ACHIEVEMENTS.filter(a=>!G.Img.has(((G.ACHV_EVENTS||{})[a.id]||{}).pic||special[a.id]||'achievement-events/'+a.id)).map(a=>a.id);
    if(missing.length)throw Error('전체 업적 그림 누락 '+missing.join(','));
-   for(const r of rows){const a=G.Achieve.get(r.id),e=G.ACHV_EVENTS[r.id];if(!a||e.pic!==r.key||e.picTitle!==r.name)throw Error(r.id+' 전용 장면 연결');const im=await G.Img.load(r.key);if(!im||im.naturalWidth!==1881||im.naturalHeight!==836)throw Error(r.id+' 그림 해독·규격');}
+   for(const r of rows){const a=G.Achieve.get(r.id),e=G.ACHV_EVENTS[r.id];if(!a||e.pic!==r.key||e.picTitle!==a.name)throw Error(r.id+' 전용 장면 연결');const im=await G.Img.load(r.key);if(!im||im.naturalWidth!==1881||im.naturalHeight!==836)throw Error(r.id+' 그림 해독·규격');}
    G.Game.state=G.State.newGame({name:'교역 업적샷 확인',nation:'PT',job:'trader',age:35,birth:{m:1,d:1},st:{str:60,int:60,mar:60,cha:60},sk:{},lg:G.LANGS.map(()=>3),diff:'normal'});
    Object.assign(G.Game.state.settings,{res:.35,sound:0,music:0,autosave:false});G.UI.clearScreen();
    return {total:G.ACHIEVEMENTS.length,missing};

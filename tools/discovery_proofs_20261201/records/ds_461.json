@@ -1,0 +1,14 @@
+{
+  "disc": "ds_461",
+  "name": "잔타르 만타르의 각도 측정판",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 잔타르 만타르의 각도 측정판. one portable flat brass astronomical quadrant with a graduated arc and plumb line, a hand-held counterpart of a large observatory instrument, not an observatory building. From the discovery: 잔타르 만타르. Context: 인도 자이푸르 궁전 옆. 거대한 돌 계단과 반원과 그릇 모양 건축물들이 늘어서 있다. 건물 자체가 해시계와 별 재는 기구. 그림자가 1분마다 손바닥 하나씩 움직인다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-2f1e0b94-c161-40bf-87d2-bacabd1f50a4.png",
+  "revision": "항해 도구 추가·물건 형태 점검",
+  "target": "images/relics/r_ds_461_proof.png",
+  "sha256": "549c97f7fafce7d00785736d76f0458efa1f36f670e72d3474b0260ac1a3bfba",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

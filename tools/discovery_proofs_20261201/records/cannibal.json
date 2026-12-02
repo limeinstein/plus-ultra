@@ -1,0 +1,13 @@
+{
+  "disc": "cannibal",
+  "name": "토바 바탁의 하사피",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 토바 바탁의 하사피. a carved wooden Batak hasapi two-string boat-shaped lute. From the discovery: 토바 바탁 사람들. Context: 수마트라 산속 토바 호숫가의 바탁 사람들. 바깥에는 사람을 먹는다는 무서운 소문만 돌았지만, 실은 엄한 관습법을 지키는 사람들이다. 잔치가 열리면 음높이대로 늘어놓은 북을 치는 「곤당」 장단에 맞춰, 어깨에 천을 두른 사람들이 손바닥을 천천히 펴며 「토르토르」 춤을 춘다. 두 줄 류트가 노래를 받치고, 물고기를 산초 비슷한 안달리만 열매로 얼얼하게 조려 먹는다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-45a9ca23-f582-45b7-b5fa-f9b7f3a0267a.png",
+  "target": "images/relics/r_cannibal_proof.png",
+  "sha256": "608be9edafd7f362fdbf16ca001f5e5db14554e61d39da54cb9cb83285c92e2a",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

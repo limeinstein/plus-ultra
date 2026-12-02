@@ -1,0 +1,13 @@
+{
+  "disc": "ds_774",
+  "name": "『우신예찬』",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 『우신예찬』. From the discovery: 『우신예찬』. Context: 네덜란드 학자 에라스뮈스가 친구 토머스 모어의 집에서 일주일 만에 쓴 책. 어리석음의 여신이 직접 나와 자기를 칭찬하며 왕, 학자, 성직자의 어리석음을 비웃는다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-4ce75fbb-a912-4bce-a422-91e88618f91c.png",
+  "target": "images/relics/r_ds_774_proof.png",
+  "sha256": "6963f05f170be5bfdb5a6b335dc209a10296dc7b7b06c00535bfe58677e01d47",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

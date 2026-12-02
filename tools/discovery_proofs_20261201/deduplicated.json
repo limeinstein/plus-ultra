@@ -1,0 +1,22 @@
+[
+  {
+    "file": "images/relics/r_ds_893_proof.png",
+    "owner": "images/relics/r_ds_577_proof.png",
+    "sha256": "344aed573c22a15a3129e999f264594509e350a3a3d09a413783947a9c53e82e"
+  },
+  {
+    "file": "images/relics/r_ds_894_proof.png",
+    "owner": "images/relics/r_ds_577_proof.png",
+    "sha256": "344aed573c22a15a3129e999f264594509e350a3a3d09a413783947a9c53e82e"
+  },
+  {
+    "file": "images/relics/r_ds_878_proof.png",
+    "owner": "images/relics/r_ds_597_proof.png",
+    "sha256": "d20eacaefabd3ae8974a8b4920efa8879ec94aec67c2ece67bc767f0d2f22160"
+  },
+  {
+    "file": "images/relics/r_t_rice_proof.png",
+    "owner": "images/relics/r_ds_876_proof.png",
+    "sha256": "b4731935405e606f58fc68f53c326c670d5c4b5e4ed77f378a306402b947d4cd"
+  }
+]

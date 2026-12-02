@@ -1,0 +1,13 @@
+{
+  "disc": "ds_533",
+  "name": "수렴동의 돌 원숭이 부적",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 수렴동의 돌 원숭이 부적. a palm-sized weathered stone monkey charm on a red cord. From the discovery: 화과산 수렴동. Context: 명나라 동쪽 바닷가 산. 『서유기』 손오공이 바위에서 태어나 원숭이 왕이 된 곳이라 한다. 폭포 뒤 물 커튼 동굴. 원숭이들이 산다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-118069ed-df96-44e5-8ec5-a0f82e85ac4e.png",
+  "target": "images/relics/r_ds_533_proof.png",
+  "sha256": "27de96b4ec750ff68ee8ee89908ce922e74d02285cb637ed7dc8e49def4d7211",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

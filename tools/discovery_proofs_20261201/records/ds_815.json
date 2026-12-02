@@ -1,0 +1,13 @@
+{
+  "disc": "ds_815",
+  "name": "전갈 표본",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 전갈 표본. one small preserved desert scorpion with eight walking legs, two large pincers and a complete curved segmented tail. From the discovery: 전갈. Context: 사막 바위 밑. 집게 둘과 독침 꼬리. 밤에 자외선 빛을 받으면 몸이 푸르게 빛난다. 어미가 새끼 수십 마리를 등에 업고 다닌다. 사막 사람들은 신발을 털고 신는다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-962814b7-834e-4d2f-b6d8-a8e781a94edd.png",
+  "target": "images/relics/r_ds_815_proof.png",
+  "sha256": "3de13a2c74447ac0752e28c331d5f6b2fee8488066605865b3c2c64254e9e09d",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

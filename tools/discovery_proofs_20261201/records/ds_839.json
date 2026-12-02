@@ -1,0 +1,13 @@
+{
+  "disc": "ds_839",
+  "name": "하르피이아의 검은 깃털",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 하르피이아의 검은 깃털. one curved dark grey-black flight feather with a strong quill. From the discovery: 하르피이아. Context: 그리스 전설의 새 여인들. 여자 얼굴에 독수리 몸과 발톱. 폭풍처럼 날아와 식탁 음식을 낚아채고 더럽힌다. 장님 왕 피네우스가 이들에게 밥을 빼앗기고 있었는데, 아르고호 영웅들이 쫓아 주었다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-f8332135-faea-4a30-b2fa-0f3f8a68dd3e.png",
+  "target": "images/relics/r_ds_839_proof.png",
+  "sha256": "04019be530fda6dc308870000d9ecf0365e14a7cff1d1d963c3bb34c4d0007a3",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

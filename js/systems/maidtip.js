@@ -8,7 +8,7 @@
      - 철새: 지금 어느 도시 술집·여관에 있는지 (가까운 순, 호감이 높을수록 여러 명). 소식을 들으면 59일 체류, 같은 소식을 다시 들어도 남은 날만 안내한다.
    · 사례금: 종류마다 기본값 × 도시 크기 × 호감(낮을수록 비쌈) × 만난 횟수(자주 만날수록 쌈). 호감이 높을수록 기한이 넉넉하고 상선대 짐이 많다.
    · 같은 여급에게는 하루에 한 번만 묻는다. 묻고 나면 호감이 조금 오른다.
-   · 알려 준 척수 그대로 나타난다 (해적 구성·이름난 선장이 척수를 바꾸지 않는다 — js/systems/corsairs.js·seacaptains.js 가 npc.tip 을 본다).
+   · 소문의 기본 척수에 이름난 해적이 흡수한 잔당의 배를 더해 안내하고, 같은 수의 배가 나타난다.
      나타난 배를 만나기 전에 입항·불러오기로 바다에서 사라지면, 기한 안에 그 앞바다에 다시 가면 또 나타난다 (2026-10-23 QA).
      한 번 마주치면(싸움·도망·통행료·사정 어느 쪽이든) 끝 — sea.js encounter 가 MT.met 을 부른다 (2026-10-31: 예전엔 부르는 곳이 없어 싸울 때마다 다시 솟았다).
    · 저장: s.maidTips = [{id, kind, nation, lon, lat, port, from, to, n, rich, by, city, spawned, met}] · s.maids[여급].tipDay
@@ -80,7 +80,7 @@
     return G.Geo.isSea(s0[0], s0[1], 0.5) ? s0 : null;
   }
   function pickSpot(kind, c) {
-    var s = S(), ports;
+    var ports;
     if (kind === 'navy') ports = candPorts(c, function (p, y) { var o = R.cityOwner(p); return o && o !== '원주민' && G.Ships.navyNation(G.Ships.zone(p.lon, p.lat), y); });
     else ports = candPorts(c);
     if (!ports.length) return null;
@@ -96,6 +96,30 @@
     }
     return null;
   }
+  function pickNamedSpot(c) {
+    if (!G.Wanted || !G.Scenes.sea || !G.Scenes.sea.pirateChance) return null;
+    var here = G.Ships.zone(c.lon, c.lat), options = [], targets = {};
+    function add(p) {
+      var spot = offshore(p, c);
+      if (!spot) return;
+      var weight = G.Scenes.sea.pirateChance(spot[0], spot[1]);
+      if (!(weight > 0)) return;
+      var zone = G.Ships.zone(spot[0], spot[1]);
+      if (!targets[zone]) {
+        var fresh = G.Wanted.rumorPick(zone, true);
+        targets[zone] = { cap: fresh || G.Wanted.rumorPick(zone), fresh: !!fresh };
+      }
+      var t = targets[zone];
+      if (!t.cap) return;
+      var rank = (t.fresh ? 2 : 0) + (zone === here ? 1 : 0);   // 같은 해역의 미격파 해적이 첫째, 다른 해역의 새 단서가 그다음
+      options.push({ p: p, lon: spot[0], lat: spot[1], cap: t.cap, rank: rank, weight: weight });
+    }
+    candPorts(c).forEach(add);
+    if (c.port && !options.some(function (o) { return o.rank === 3; })) add(c);
+    if (!options.length) return null;
+    options.sort(function (a, b) { return b.rank - a.rank || b.weight - a.weight; });
+    return U.pick(options.filter(function (o) { return o.rank === options[0].rank; }).slice(0, 5));
+  }
   function nationFor(kind, p, spot) {
     var y = S().date.y, zone = G.Ships.zone(spot.lon, spot.lat);
     if (kind === 'pirate') return null;
@@ -105,12 +129,8 @@
 
   /** 배의 소식을 하나 만든다 → tip (못 만들면 null) */
   MT.make = function (kind, c, m, st, opt) {
-    var s = S(), k = K(), sp = pickSpot(kind === 'named' ? 'pirate' : kind, c); if (!sp) return null;
-    var cap = null;
-    if (kind === 'named') {   // 그 앞바다의 바다에서 지금 활약하는 이름난 해적 하나 (소굴을 찾는 데 아직 세지 않은 사람을 먼저)
-      cap = G.Wanted && G.Wanted.rumorPick ? G.Wanted.rumorPick(G.Ships.zone(sp.lon, sp.lat)) : null;
-      if (!cap) return null;
-    }
+    var s = S(), k = K(), sp = kind === 'named' ? pickNamedSpot(c) : pickSpot(kind, c); if (!sp) return null;
+    var cap = sp.cap;
     var aff = st.aff || 0, go = daysTo(c, sp);
     var tip = {
       id: 't' + s.day + '_' + Math.floor(Math.random() * 1e6).toString(36), kind: kind, nation: nationFor(kind, sp.p, sp),
@@ -124,11 +144,25 @@
     list().push(tip);
     return tip;
   };
+  function namedShips(tip) {
+    var sea = G.Game.sceneName === 'sea' && G.Scenes.sea.runtime();
+    var fleet = sea && sea.npcs.find(function (n) { return n.tip === tip.id; });
+    return fleet ? fleet.n : tip.n + (G.Wanted ? G.Wanted.reinforcementShips(tip.cap) : 0);
+  }
+  function otherLair(tip, c) {
+    var zone = G.Ships.zone(tip.lon, tip.lat);
+    if (!c || zone === G.Ships.zone(c.lon, c.lat)) return '';
+    var name = G.Ships.ZONE_NAME[zone], lair = G.Lair && G.Lair.data(zone);
+    return name ? name + ' 해적 소굴' + (lair && G.Lair.revealed(zone) ? ' (' + lair.place + ')' : '') : '';
+  }
   /** 소식 한 줄 */
   MT.text = function (tip) {
     var c = city(tip.city), p = city(tip.port), s = S(), left = Math.max(0, tip.to - s.day);
     var where = p.name + ' 앞바다 (' + (c ? c.name + '에서 ' + dirName(c, tip) + ' 약 ' + daysTo(c, tip) + '일' : '') + ')';
-    if (tip.kind === 'named') { var pc = G.Wanted && G.Wanted.pirate ? G.Wanted.pirate(tip.cap) : null; return (pc && G.Captains.crew ? G.Captains.crew(pc) : tip.capName) + ' ' + tip.n + '척 — ' + where + ' · ' + left + '일 안'; }
+    if (tip.kind === 'named') {
+      var pc = G.Wanted && G.Wanted.pirate ? G.Wanted.pirate(tip.cap) : null, lair = otherLair(tip, c);
+      return (pc && G.Captains.crew ? G.Captains.crew(pc) : tip.capName) + ' ' + namedShips(tip) + '척 — ' + where + ' · ' + left + '일 안' + (lair ? ' · ' + lair : '');
+    }
     var who = tip.kind === 'merchant' ? (tip.nation ? tip.nation + ' ' : '') + '상선대 ' + tip.n + '척' : tip.kind === 'navy' ? (tip.nation || '어느 나라') + ' 군함 ' + tip.n + '척' : (G.Ships ? G.Ships.pirateLabel(G.Ships.zone(tip.lon, tip.lat)) : '해적') + ' ' + tip.n + '척';
     return who + ' — ' + where + ' · ' + left + '일 안';
   };
@@ -138,7 +172,9 @@
     var c = city(tip.city), p = city(tip.port), left = Math.max(0, tip.to - S().day), sea = p.name + ' 앞바다', head;
     if (tip.kind === 'named') {
       var pc = G.Wanted && G.Wanted.pirate ? G.Wanted.pirate(tip.cap) : null, crew = pc && G.Captains.crew ? G.Captains.crew(pc) : tip.capName;
-      head = crew + U.jx(crew, '이/가') + ' 배 ' + tip.n + '척을 이끌고 ' + sea + '에 나타났다고 합니다.';
+      var lair = otherLair(tip, c);
+      head = crew + U.jx(crew, '이/가') + ' 배 ' + namedShips(tip) + '척을 이끌고 ' + sea + '에 나타났다고 합니다.';
+      if (lair) head += ' 그 앞바다는 ' + lair + ' 쪽입니다.';
     } else if (tip.kind === 'pirate') head = (G.Ships ? G.Ships.pirateLabel(G.Ships.zone(tip.lon, tip.lat)) : '해적') + ' 무리가 배 ' + tip.n + '척으로 ' + sea + '에 숨어서 지나가는 배를 노리고 있다고 합니다.';
     else if (tip.kind === 'merchant') head = (tip.nation ? tip.nation + ' ' : '') + '상선대 ' + tip.n + '척이 짐을 가득 싣고 ' + sea + '를 지나간다고 합니다.';
     else head = (tip.nation || '어느 나라') + ' 군함 ' + tip.n + '척이 ' + sea + '를 지키고 있다고 합니다.';
@@ -159,13 +195,16 @@
     s.maidTips = L.filter(function (t) { return t.met == null && s.day <= t.to + 30; });   // 만났거나 오래된 소식은 치운다
     var tip = MT.active(npcs || []).filter(function (t) { return G.Geo.dist(l.lon, l.lat, t.lon, t.lat) <= k.near; })[0];
     if (!tip) return null;
-    if (tip.cap && (npcs || []).some(function (n) { return n.cap && n.cap.id === tip.cap; })) {
-      var existing = npcs.filter(function (n) { return n.cap && n.cap.id === tip.cap; })[0];
+    var zone = G.Ships.zone(tip.lon, tip.lat), y = s.date.y;
+    var existing = tip.cap && (npcs || []).find(function (n) { return n.cap && n.cap.id === tip.cap; });
+    if (existing) {
+      if (existing.zone !== zone) return null;   // 여러 해역을 다니는 해적도 소문에 적힌 쪽에서 만난다
+      if (G.Wanted) G.Wanted.empower(existing);
+      fitCount(existing, namedShips(tip), existing.K, y);
       existing.tip = tip.id; existing.wantedRumor = true; existing.roamLon = tip.lon; existing.roamLat = tip.lat;
       tip.spawned = s.day; return null;
     }
     tip.spawned = s.day;
-    var zone = G.Ships.zone(tip.lon, tip.lat), y = s.date.y;
     var K0 = tip.kind === 'pirate' || tip.kind === 'named' ? (G.Scenes.sea.pirateK ? G.Scenes.sea.pirateK() : 1) : Math.min(1, s.player.fame / ((G.BALANCE && G.BALANCE.pirateFame) || 4000));
     var Kx = tip.kind === 'merchant' ? Math.min(1.6, K0 * 0.6 + 0.3 * tip.rich) : tip.kind === 'navy' ? Math.max(0.5, K0) : K0;
     var lon = tip.lon, lat = tip.lat;
@@ -180,9 +219,10 @@
     npc.ships = G.Ships.enemyTypes(kind0, zone, tip.nation, tip.n, Kx, y);
     if (G.SeaFolk) G.SeaFolk.decorate(npc, npcs || []);
     if (tip.cap && G.Captains && G.Captains.forceNamed && !G.Captains.forceNamed(npc, tip.cap)) { tip.met = s.day; return null; }   // 그새 사로잡혔거나 은퇴한 해적 — 소문은 헛걸음
-    if (tip.cap && G.Corsair && G.Corsair.named) { try { G.Corsair.named(npc); if (G.SeaFolk.label) npc.label = G.SeaFolk.label(npc); if (G.Wanted && G.Wanted.empower) G.Wanted.empower(npc); } catch (e) { console.error(e); } }   // 이름난 해적다운 함대·전술 (corsairs.js)
+    if (tip.cap && G.Corsair && G.Corsair.named) { try { G.Corsair.named(npc); if (G.SeaFolk.label) npc.label = G.SeaFolk.label(npc); } catch (e) { console.error(e); } }   // 이름난 해적다운 함대·전술 (corsairs.js)
+    fitCount(npc, tip.n, Kx, y);   // 기본 척수를 맞춘 뒤 흡수한 배를 더한다
+    if (tip.cap && G.Wanted) G.Wanted.empower(npc);
     if (tip.kind === 'named') { npc.wantedRumor = true; npc.roamLon = lon; npc.roamLat = lat; }
-    fitCount(npc, tip.n, Kx, y);   // 알려 준 척수 그대로
     if (tip.nation && tip.kind !== 'pirate') { npc.nation = tip.nation; if (G.SeaFolk.label) npc.label = G.SeaFolk.label(npc); }
     var mn = tip.who || (G.MAID && G.MAID[tip.by] ? G.MAID[tip.by].name : '여급');
     UI.toast(mn + U.jx(mn, '이/가') + ' 말한 ' + (npc.label || KIND[tip.kind].label) + U.jx(npc.label || '배', '이/가') + ' 수평선에 보인다!', kind0 === 'pirate' ? 'skull' : 'ship', 5200);

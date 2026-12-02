@@ -22,8 +22,8 @@
   // 지역의 결에 따라 조금 더 자주 (같은 수일 때 먼저 고른다)
   var THEME = { 4: ['sphinx', 'grail'], 2: ['maze', 'sphinx'], 1: ['grail', 'maze'], 0: ['grail', 'balance'], 6: ['cube', 'hanoi'], 9: ['cube', 'balance'], 10: ['maze', 'cube'], 5: ['balance', 'hanoi'], 8: ['hanoi', 'cube'], 3: ['balance', 'maze'], 7: ['hanoi', 'grail'] };
 
-  /** 장치로 잠길 수 있는 발견물 (뭍으로 찾아가는 보물·유적) */
-  function eligible(d) { return d && d.how === 'land' && (d.cat === 'treasure' || d.cat === 'ruin'); }
+  /** 뭍으로 찾아가는 유적·보물과 별도로 장치를 지정한 발견물 */
+  function eligible(d) { return d && d.how === 'land' && (GM.PUZZLE_FIX[d.id] || d.cat === 'treasure' || d.cat === 'ruin'); }
   function locked(d) {
     if (!eligible(d)) return false;
     if (GM.PUZZLE_FIX[d.id]) return true;

@@ -371,6 +371,7 @@
     if (d.id === G.BALANCE.monsoonCrew.gate && G.MonsoonCrew) G.MonsoonCrew.rememberDiscovery();
     if (d.id === G.BALANCE.africanCrew.gate && G.AfricanCrew) G.AfricanCrew.rememberDiscovery();
     st.found = U.dateNum(s.date); st.me = true; st.evidence = true;
+    if (G.Explore) G.Explore.ver++;   // 발견과 동시에 항해·육상 지도 단서를 갱신한다.
     if (how === 'city' && d.how === 'land' && s.loc && s.loc.mode === 'city' && G.Animals && G.Animals.townAt(d, s.loc.city)) st.petTown = s.loc.city;
     if (G.SteppeCrew) G.SteppeCrew.rememberDiscovery(d.id); // 해당 지역의 첫 직접 발견일을 즉시 보존한다.
     if (d.clue && d.clue !== d.name) setTimeout(function () { UI.toast('단서 「' + d.clue + '」의 정체 — ' + d.name, 'scroll', 5200); }, 400);   // 이제부터는 발견물 이름으로 (js/data/cluenames.js)
@@ -389,10 +390,12 @@
     if (hp.k <= 0.9) setTimeout(function () { UI.toast((hName || '고향') + '에서는 이미 널리 알려진 것이라 — 명성 ×' + hp.k.toFixed(2), 'scroll', 4800); }, 1700);
     else if (hp.k >= 1.1) setTimeout(function () { UI.toast((hName || '고향') + ' 사람들은 들어 본 적 없는 먼 문명의 것 — 명성 ×' + hp.k.toFixed(2), 'star', 4800); }, 1700);
     if (G.Birds) G.Birds.record(d, foundFame);
-    // 증거품: 이름 붙은 증거(해도·지도)는 소지품으로 챙긴다 — 보고·발표할 때 건넨다 (잃으면 믿어 주지 않는다)
+    if (G.DiscoveryProofs) G.DiscoveryProofs.markFound(d.id, st);
+    // 증거품: 해도·현장 기록은 소지품으로 챙긴다 — 보고·발표할 때 건넨다 (잃으면 믿어 주지 않는다)
     if (d.evidence && !s.player.items.some(function (it) { return it.kind === 'evidence' && it.disc === d.id; })) {
       s.player.items.push({ id: 'evidence', kind: 'evidence', evidence: true, name: d.evidence, disc: d.id,
-        desc: '「' + d.name + '」의 발견을 증명한다. 후원자에게 보고하거나 항구에서 발표할 때 건넨다.' });
+        proofRecord:d.proofKind === 'record',
+        desc: d.proofDesc || ('「' + d.name + '」의 발견을 증명한다. 후원자에게 보고하거나 항구에서 발표할 때 건넨다.') });
     }
     // 발견 유물: 그 자리에서 보물·장신구·무기·서적·선수상 같은 것을 손에 넣는다 — 발견의 증거가 된다
     var rel = tomb.stolen ? [] : D.relicsOf(d.id).filter(function (r) { return !mir || r.mirageOk; }), got = [];   // mirageOk: 신기루로 본 공룡이라도 땅속의 화석은 손에 넣는다 (js/data/discrelics.js)   // 신기루에서는 손에 넣을 것이 없다   // 도굴꾼이 부장품을 들고 달아났으면 손에 넣을 것이 없다
@@ -548,7 +551,8 @@
   /** 이 증거품이 보고·발표 뒤 어디로 가는가 */
   D.proofFate = function (it, mode) {
     var rl = G.RELIC && G.RELIC[it.id];
-    if (mode === 'announce') return it.evidence ? '발표하면 왕실 해도소에 넘긴다' : '발표해도 제독이 갖는다 (팔거나 쓸 수 있다)';
+    var d = G.DISC && G.DISC[it.disc];
+    if (mode === 'announce') return it.evidence ? (it.proofRecord || d && d.proofKind === 'record' ? '발표하면 왕실 기록 보관소에 넘긴다' : '발표하면 왕실 해도소에 넘긴다') : '발표해도 제독이 갖는다 (팔거나 쓸 수 있다)';
     if (it.evidence) return '보고하면 후원자에게 넘긴다';
     return rl && (rl.kind === 'book' || rl.lead) ? '보고하면 후원자에게 넘긴다 — 서적·이어지는 물건은 돌려받기도 한다' : '보고하면 후원자에게 넘긴다';
   };

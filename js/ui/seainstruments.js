@@ -52,7 +52,14 @@
     ctx.beginPath(); ctx.moveTo(-39, 0); ctx.lineTo(66, 0); ctx.stroke();
     ctx.strokeStyle = '#fff8dc'; ctx.beginPath(); ctx.moveTo(9, -8); ctx.lineTo(58, -1.8); ctx.stroke(); ctx.restore();
     var hub = ctx.createRadialGradient(-2, -3, 0, 0, 0, 9); hub.addColorStop(0, '#ffedb6'); hub.addColorStop(1, '#aa7a32');
-    ctx.fillStyle = hub; ctx.strokeStyle = '#6d4e25'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = hub; ctx.strokeStyle = '#6d4e25'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    var bearing = G.FX.seaInstruments.bearing;
+    if (bearing && G.R && G.R.hasTool('compass')) {
+      var degrees = ((90 - heading * 180 / Math.PI) % 360 + 360) % 360;
+      ctx.font = bearing.font; ctx.fillStyle = bearing.color;
+      ctx.fillText((Math.round(degrees) % 360) + '°', bearing.x, bearing.y);
+    }
+    ctx.restore();
   };
   I.fit = function () {
     var screen = G.UI.screen(), wb = screen && screen.querySelector('.wind-medallions'), zb = screen && screen.querySelector('.zoom-medallions');

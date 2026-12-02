@@ -5,7 +5,7 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
 const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'artifacts/sea-instruments-medallions-20261124');
 fs.mkdirSync(OUT,{recursive:true});
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.BROWSER_EXE||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--allow-file-access-from-files','--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+ const browser=await chromium.launch({executablePath:process.env.BROWSER_EXE||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--allow-file-access-from-files','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const errors=[],report={layouts:[],zoom:[]};let page;
  try{
   page=await browser.newPage({viewport:{width:1600,height:900}});
@@ -19,7 +19,7 @@ fs.mkdirSync(OUT,{recursive:true});
   await page.evaluate(async()=>{
    await G.Game.ensureGeo();G.Nav.init();
    const s=G.Game.state=G.State.newGame({name:'선장',nation:'PT',job:'explorer',age:24,birth:{m:1,d:1},st:{str:60,int:60,mar:60,cha:60},sk:{},lg:[],diff:'normal'});
-   s.settings.res=.35;s.flags.prologue=true;G.State.save=()=>{};G.SEA_RISK.pirate=0;G.SEA_RISK.storm=0;
+   s.settings.res=.35;window.dispatchEvent(new Event('resize'));s.flags.prologue=true;G.State.save=()=>{};G.SEA_RISK.pirate=0;G.SEA_RISK.storm=0;
    G.Game.go('sea',{depart:0});const r=G.Scenes.sea.runtime();r.paused=true;r.manual=true;r.path=null;r.target=null;r.vel=[0,0];
    s.loc.lon=-11;s.loc.lat=38;s.loc.heading=Math.PI;r.cam.lon=-11;r.cam.lat=38;r.wind={dir:0,spd:.6};r.windVis={dir:0,spd:.6};if(r.vfx)r.vfx.sendoff=null;
    window.__instrumentTick=(n=24,dt=.0001)=>{for(let i=0;i<n;i++){r.dayAcc=0;G.Scenes.sea.update(dt);}};
@@ -38,11 +38,12 @@ fs.mkdirSync(OUT,{recursive:true});
    assert.ok(Math.abs(value-expected)<.001,action+': '+value);report.zoom.push({action,target:value});
    await page.evaluate(()=>window.__instrumentTick(24,.1));
   }
-  await target('in',137.5);await target('reset',110);await target('out',88);await target('ship',330);
+  const zoom=await page.evaluate(()=>G.FX.ship.zoom);
+  await target('in',zoom.start*1.25);await target('reset',zoom.start);await target('out',zoom.start*.8);await target('ship',330);
   assert.equal(await page.locator('.zoom-medallions output').innerText(),'3.0×');
-  await target('reset',110);assert.equal(await page.locator('.zoom-medallions output').innerText(),'1.0×');
+  await target('reset',zoom.start);assert.equal(await page.locator('.zoom-medallions output').innerText(),(zoom.start/zoom.reference).toFixed(1)+'×');
   await page.locator('[data-zoom-action="in"]').focus();await page.keyboard.press('Enter');
-  assert.equal(await page.evaluate(()=>G.Scenes.sea.runtime().cam.zoomT),137.5);
+  assert.equal(await page.evaluate(()=>G.Scenes.sea.runtime().cam.zoomT),zoom.start*1.25);
   assert.equal(await page.evaluate(()=>G.Game.sceneName),'sea');assert.equal(await page.evaluate(()=>G.UI.busy()),false);
   await page.evaluate(()=>{const r=G.Scenes.sea.runtime();r.cam.zoom=110;r.cam.zoomT=0;});
   await page.locator('[data-zoom-action="reset"]').focus();await page.keyboard.press('ArrowLeft');

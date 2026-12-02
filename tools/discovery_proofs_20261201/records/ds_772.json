@@ -1,0 +1,13 @@
+{
+  "disc": "ds_772",
+  "name": "블루 코란",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 블루 코란. From the discovery: 블루 코란. Context: 쪽빛으로 물들인 양피지에 금으로 쿠픽 글자를 쓴 코란. 북아프리카 카이라완 혹은 안달루시아에서 만들었다. 쪽빛 종이에 금 글씨가 밤하늘의 별처럼 빛난다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-3faaab48-00d7-4fc1-8f8d-7d974da4cf72.png",
+  "target": "images/relics/r_ds_772_proof.png",
+  "sha256": "cd56ea8d8c0edff926d41ebe71652347d3def09e0efabb6f54dfe89f25a6fe20",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

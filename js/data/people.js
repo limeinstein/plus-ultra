@@ -149,7 +149,7 @@
   G.SPONSOR = {}; G.SPONSORS.forEach(function (s) { G.SPONSOR[s.id] = s; });
   G.SPONSOR_TYPE = { king: '국왕', pope: '교황', gov: '총독', noble: '귀족', priest: '성직자', official: '관리', scholar: '학자', merchant: '상인' };
   G.POWER_NAME = ['', 'E', 'D', 'C', 'B', 'A'];
-  G.POWER_FAME = [0, 0, 500, 1800, 4400, 8600];
+  G.POWER_FAME = [0, 0, 500, 1800, 4400, 8600];   // 아직 찾지 못한 발견을 제안할 때 쓰는 난이도별 기준
 
   // ------------------------------------------------------------------ companions
   // sk: skills ; lg: languages ; fame: required fame ; wage: monthly ; y: [from,to] ; reg: regions where found ; g: gender

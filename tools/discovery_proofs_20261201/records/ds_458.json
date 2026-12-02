@@ -1,0 +1,14 @@
+{
+  "disc": "ds_458",
+  "name": "측우기",
+  "prompt": "ONE Korean Joseon cheugugi rain gauge: a restrained PLAIN smooth bronze open-top cylindrical rain collector on a small plain square stone base, with one slim graduated measuring rod beside it. Functional austere scientific instrument. No handles, no dragon or flower relief, no decorative bands, no vase shape. Refined two-dimensional hand-painted gouache inventory illustration with realistic materials and gentle warm light. Isolate the complete object on a genuinely transparent background with generous 12 percent clear padding. No room, no table, no people, no hands, no inset panels, no labels, no low-poly facets or 3D render, no watermark.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-dc248aeb-8c3b-4131-bf65-cce45d1a2153.png",
+  "revision": "개별 형태·재질·투명 배경 점검 후 수정",
+  "target": "images/relics/r_ds_458_proof.png",
+  "sha256": "832ef77dc44818d6fe17753cdb3e9ad422ea8bd59b4c9c2c6f39d81931e4e19b",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

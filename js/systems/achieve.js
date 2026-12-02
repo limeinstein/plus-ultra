@@ -264,7 +264,11 @@
       if (best) rows = rows.concat(best.rows);
     }
     var have = 0, need = 0, ok = true;
-    rows.forEach(function (x) { have += Math.min(x.count, x.n); need += x.n; if (x.count < x.n || (x.collection && !x.n)) ok = false; });
+    rows.forEach(function (x) {
+      if (x.detail) return;   // 합계 행에 이미 포함된 개별 진행 표시
+      have += Math.min(x.count, x.n); need += x.n;
+      if (x.count < x.n || (x.collection && !x.n)) ok = false;
+    });
     return { have: have, need: need, done: ok && rows.length > 0, rows: rows };
   };
 
@@ -614,6 +618,7 @@
       as.forEach(function (a) {
         var p = AC.progress(a, my), done = st[a.id];
         var pct = Math.round(100 * p.have / Math.max(1, p.need));
+        var sep = p.rows.some(function (r) { return r.detail; }) ? ' ' : ' <span class="muted">+</span> ';
         h += '<div class="hint-item achv-row' + (done ? ' done' : '') + '"><div class="flex"><span class="nm">' + (done ? '★ ' : '') + U.esc(a.name) + '</span>' +
           (a.title ? '<span class="tag">' + U.esc(a.title) + '</span>' : '') +
           '<span class="right muted" style="font-size:14px">' + (done ? U.fmtDate({ y: Math.floor(done.d / 10000), m: Math.floor(done.d / 100) % 100, d: done.d % 100 }) + ' 달성' : U.num(p.have) + ' / ' + U.num(p.need)) + '</span></div>' +
@@ -624,7 +629,7 @@
             if (r.crew) return r.ids.map(function (id) { return '<span class="ach-i' + (r.got.indexOf(id) >= 0 ? ' ok' : '') + '">' + U.esc(mateName(id)) + '</span>'; }).join(' ');
             if (r.ids) return (r.n < r.ids.length ? '<span class="muted">' + r.n + '가지:</span> ' : '') + r.ids.map(itemHtml).join(' ');
             return '<span class="ach-i' + (r.count >= r.n ? ' ok' : '') + '">' + U.esc(r.label) + ' ' + U.num(Math.min(r.count, r.n)) + '/' + U.num(r.n) + (r.money ? '닢' : '') + '</span>';
-          }).join(' <span class="muted">+</span> ') + '</div></div>';
+          }).join(sep) + '</div></div>';
       });
     });
     el.innerHTML = h + '</div>';

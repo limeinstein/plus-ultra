@@ -1,0 +1,13 @@
+{
+  "disc": "ds_832",
+  "name": "마카라의 청동 문고리",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 마카라의 청동 문고리. one small South Asian bronze door ring held by a stylized makara head. From the discovery: 마카라. Context: 인도와 동남아시아 사원 문에 새겨진 바다 괴물. 악어 몸, 코끼리 코, 물고기 꼬리. 입에서 덩굴과 보석과 물을 뿜는다. 강의 여신 강가가 타고 다닌다. 문지방을 지킨다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-e462b7b5-9e41-4f52-bce9-06ce85e0130c.png",
+  "target": "images/relics/r_ds_832_proof.png",
+  "sha256": "baab70e06faff970c60eb4137b0a1cba99a6e2b3b0e9e2ddec2ece1ad192bb43",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

@@ -843,20 +843,35 @@
     if (l.mode === 'land') return '탐험 길에서 생을 마치다';
     return '바다 위에서 생을 마치다';
   }
+  function endingAwardRow(label, award) {
+    if (!award) return '';
+    var day = award.d;
+    var achieved = day ? U.fmtDate({ y: Math.floor(day / 10000), m: Math.floor(day / 100) % 100, d: day % 100 }) : '달성';
+    return '<div>' + label + '</div><div><b>' + achieved + '</b></div>';
+  }
   E.show = async function (reason, cause) {
     var s = S(), p = s.player;
     var ev = reason === 'death' || reason === 'era' ? E.scene(reason, cause) : null;
     var art = ev && G.Img && G.Img.has(ev.img) ? '<figure class="ending-event" style="margin:0 0 16px"><img style="display:block;width:100%;aspect-ratio:9/4;object-fit:cover;border-radius:5px" src="' + U.esc(G.Img.src(ev.img)) + '" alt="' + U.esc(ev.title) + '"><figcaption class="center muted">' + U.esc(ev.title) + '</figcaption></figure>' : '';
     var list = G.Disc.forVoyage(), found = list.filter(function (d) { return G.Disc.foundByMe(d.id); });
     var title = R.fameTitle(p.fame);
+    var awards = reason === 'era' ? s.achv || {} : {};
+    var pirateSummary = '';
+    if (reason === 'era' && G.Lair) {
+      var held = G.Lair.heldCount();
+      if (held || awards.pirateking) pirateSummary = '<div>해적의 소굴</div><div>' + held + ' / ' + G.Lair.list().length + '</div>';
+      pirateSummary += endingAwardRow('해적왕', awards.pirateking);
+    }
     var html = art + '<div class="center" style="font-family:var(--latin);letter-spacing:.4em;color:#7a5c33;font-size:20px">' + (ev ? 'GAME OVER · FINIS' : 'FINIS') + '</div>' +
       '<div class="center" style="font-size:34px;font-weight:800;margin:10px 0">' + U.esc(p.name) + '</div>' +
       '<div class="center muted" style="font-size:18px">' + (reason === 'era' ? '대항해시대가 막을 내리다' : reason === 'death' ? deathPlace(s) : '은퇴하여 여생을 보내다') + ' · ' + U.fmtDate(s.date) + '</div>' +
       '<div class="sep brass"></div><div class="kv" style="grid-template-columns:200px 1fr;font-size:19px">' +
       '<div>칭호</div><div><b>' + title + '</b></div><div>명성</div><div>' + U.num(p.fame) + '</div>' +
+      pirateSummary +
       '<div>발견</div><div>' + found.length + ' / ' + list.length + '</div>' +
       '<div>해도 작성</div><div>' + (G.State.chartPercent() * 100).toFixed(1) + '%</div>' +
       '<div>교역</div><div>' + U.num(s.stats.trades) + '회 · 이익 ' + U.num(s.stats.profit) + '닢</div>' +
+      endingAwardRow('교역왕', awards.tradeking) +
       '<div>해전</div><div>' + s.stats.battles + '회 · 승리 ' + s.stats.wins + '</div>' +
       '<div>항해 거리</div><div>' + U.num(Math.round(s.stats.distance * 111)) + ' km</div>' +
       '<div>재산</div><div>' + U.num(p.gold + p.bank) + '닢</div></div>' +

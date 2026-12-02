@@ -1,0 +1,13 @@
+{
+  "disc": "ds_833",
+  "name": "락샤사 문양 목패",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 락샤사 문양 목패. one small painted wooden plaque with a theatrical rakshasa mask motif. From the discovery: 락샤사. Context: 『라마야나』의 악마 왕 라바나가 다스린 섬 랑카. 머리 열 개 팔 스무 개. 라마 왕자의 아내 시타를 납치해 섬으로 데려갔다. 원숭이 장군 하누만이 바다를 뛰어넘어 시타를 찾았다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-dbbb2aca-56c4-4246-93ab-c39554c1a77d.png",
+  "target": "images/relics/r_ds_833_proof.png",
+  "sha256": "2cf9af77115e41631cae3b4f9bb90dc540e5ac11a515963956b0e91012bf4723",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

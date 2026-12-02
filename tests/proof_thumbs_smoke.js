@@ -21,7 +21,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const D = G.Disc, R = G.R;
       // 해도 증거품 + 유물이 둘 다 있는 발견 · 증거가 없는 발견
       const both = G.DISCOVERIES.find(d => d.evidence && D.relicsOf(d.id).length);
-      const none = G.DISCOVERIES.find(d => !d.evidence && !D.relicsOf(d.id).length);
+      // 모든 실제 발견물에 증거를 채웠어도, 증거가 없는 행의 표시 규칙은 별도 시험 항목으로 검사한다.
+      const none = Object.assign({}, G.DISCOVERIES[0], {id:'qa_no_proof', name:'증거 없는 시험 항목'});
+      delete none.evidence;
+      G.DISCOVERIES.push(none); G.DISC[none.id] = none;
       [both, none].forEach(d => { s.disc[d.id] = Object.assign(s.disc[d.id] || {}, { me: true, found: 15200301 }); });
       s.player.items.push({ id: 'evidence', kind: 'evidence', evidence: true, name: both.evidence, disc: both.id });
       const rl = D.relicsOf(both.id)[0]; R.addItem(rl.id, { disc: both.id });

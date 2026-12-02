@@ -1,0 +1,13 @@
+{
+  "disc": "ds_859",
+  "name": "네네츠의 순록 가죽 장갑",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 네네츠의 순록 가죽 장갑. a pair of Nenets reindeer-fur mittens with simple dark leather edging. From the discovery: 네네츠. Context: 북극해 가까운 툰드라. 해마다 천 리 넘게 순록 떼를 몰고 이동한다. 썰매에 집을 싣고 다닌다. 얼어붙은 강을 건너는 날은 온 가족이 숨을 죽인다. 순록 피를 마시고 생선을 얼린 채 먹는다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-df795ad7-cb9c-46d1-83bd-2d28b9fd6d6e.png",
+  "target": "images/relics/r_ds_859_proof.png",
+  "sha256": "e0ebb313faf96ee57eb403721030e281bd82979baad957ba631991bd6b818bd5",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

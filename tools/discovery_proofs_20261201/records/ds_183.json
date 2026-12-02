@@ -1,0 +1,11 @@
+{
+  "source": "C:/Users/User/.codex/generated_images/01a21562-057f-7c23-b900-a81c4535e31e/exec-46911f85-06b7-4519-929d-fdd8913451b2.png",
+  "prompt": "Single living baby orangutan, full body, transparent cutout, hand-painted gouache; no book, scroll or poster.",
+  "target": "images/relics/r_ds_183_proof.png",
+  "sha256": "729a9b26468accbaa18417b39b457a135b608319ca57c1ce99a769f7f1f47b1c",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

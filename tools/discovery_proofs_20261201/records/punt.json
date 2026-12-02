@@ -1,0 +1,13 @@
+{
+  "disc": "punt",
+  "name": "푼트의 향료 봉헌함",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 푼트의 향료 봉헌함. a small ancient northeast African lidded wooden incense box with aromatic resin lumps. From the discovery: 푼트 — 신의 땅. Context: 이집트 여왕 하트셉수트가 배를 보내 유향 나무와 금, 흑단을 가져왔다는 「신의 땅」. 소말리아 바닷가 기둥 위 오두막 마을 사람들은 지금도 유향 나무에 칼집을 내 진을 모은다. 저녁이면 손뼉과 발 구름으로 장단을 맞추며 뛰어오르는 춤판이 벌어지고, 낙타를 몰며 부르는 노래가 바닷가를 따라 이어진다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-48ab2fb2-05ba-4638-8edc-ad27d377b06b.png",
+  "target": "images/relics/r_punt_proof.png",
+  "sha256": "dff6fc31cd1689fe5407680d9cb0f28131cd54a3a3949252fcc0585a23aa0d19",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

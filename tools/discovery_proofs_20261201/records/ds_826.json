@@ -1,0 +1,13 @@
+{
+  "disc": "ds_826",
+  "name": "삼족오 금박 문양판",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 삼족오 금박 문양판. one round dark bronze plaque with a gold inlaid three-legged crow silhouette. From the discovery: 삼족오. Context: 고구려 고분 벽화와 해 속에 그려진 세 발 까마귀. 해에 사는 신령한 새. 하늘의 해가 열 개였을 때 활 잘 쏘는 영웅이 아홉을 떨어뜨리자 그 속에서 까마귀가 떨어졌다는 이야기. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-07941e20-5e2f-437f-811e-673ec3556618.png",
+  "target": "images/relics/r_ds_826_proof.png",
+  "sha256": "cc34d4a618bd5ed6f0b9303807288c99c33cc75d1a205b38ef9d2a59cb8a58bd",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

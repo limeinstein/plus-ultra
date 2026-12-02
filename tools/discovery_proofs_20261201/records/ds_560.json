@@ -1,0 +1,13 @@
+{
+  "disc": "ds_560",
+  "name": "스와힐리의 유리 구슬 목걸이",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 스와힐리의 유리 구슬 목걸이. a Swahili trade necklace of small blue amber and red glass beads on natural cord. From the discovery: 스와힐리 상인. Context: 동아프리카 해안 몸바사. 산호석 집과 다우 배. 아랍·인도·아프리카 말이 섞인 스와힐리 말을 쓴다. 상인들은 계절풍을 따라 아라비아와 인도와 중국까지 장사했다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-cfd2612c-5807-4c99-9568-fc16ed1e7e2e.png",
+  "target": "images/relics/r_ds_560_proof.png",
+  "sha256": "4e5a2c74c71c3a4240eae8260e65f793b23b810ec44e39a5b0b15204dcd80be9",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

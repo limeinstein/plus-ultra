@@ -1,0 +1,13 @@
+{
+  "disc": "ds_552",
+  "name": "이가 닌자의 수리검",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 이가 닌자의 수리검. a small dark forged iron four-point throwing star with a central hole. From the discovery: 이가 닌자 마을. Context: 이가 산골. 겉보기엔 평범한 농가인데 벽이 돌아가고, 바닥에 숨은 구멍이 있고, 천장에 숨을 곳이 있다. 첩보와 잠입을 하던 사람들의 마을. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-224f3367-a5a1-4971-bf7f-159f94bae78c.png",
+  "target": "images/relics/r_ds_552_proof.png",
+  "sha256": "87fefc6ad0751c77a3501251d6df6a1eb4deb8ace7ead279b5c1e1b1698f40b8",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

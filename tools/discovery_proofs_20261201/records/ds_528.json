@@ -1,0 +1,13 @@
+{
+  "disc": "ds_528",
+  "name": "불가사리의 쇠 비늘",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 불가사리의 쇠 비늘. one thick mythical bulgasari iron scale with worn ridges. From the discovery: 불가사리. Context: 고려 말 송도 이야기. 한 스님이 밥알로 빚은 작은 짐승이 쇠를 먹고 커져 바늘, 솥, 칼, 대포까지 다 먹었다. 죽일 수 없어 '불가살이'라 했다. 불에 녹였다는 이야기도 있다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-2e905bd5-84fa-4ca3-b825-a3e018cd3ca8.png",
+  "target": "images/relics/r_ds_528_proof.png",
+  "sha256": "f4bbe82d72507719228a392220e02fe071ed1bc503014b4768c91c36b7d14364",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

@@ -1,0 +1,13 @@
+{
+  "disc": "ds_788",
+  "name": "퍼핀 새끼",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 퍼핀 새끼. one downy juvenile Atlantic puffin, dark grey and white plumage, a small muted bill, not a bright adult bill. From the discovery: 퍼핀. Context: 북대서양 절벽 섬. 주황색 줄무늬 부리, 슬픈 눈 화장을 한 작은 바닷새. 부리에 작은 물고기를 열 마리 넘게 가로로 물고 날아온다. 풀밭 굴을 파고 새끼를 키운다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-f97e7393-4516-407c-9656-de2647d57131.png",
+  "target": "images/relics/r_ds_788_proof.png",
+  "sha256": "a36af0a3302c0631b2fa1306a46505ae4fb1df994a9dcaa9e40c5f65b75e95c0",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

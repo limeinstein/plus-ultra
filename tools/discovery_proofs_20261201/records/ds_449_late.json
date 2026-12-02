@@ -1,0 +1,11 @@
+{
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-43b9c3dd-8b37-4bc1-895c-9f1d16c7dbb6.png",
+  "prompt": "Use case: historical-scene. One Topkapi emerald dagger of 1747, museum inventory artifact, isolated on true transparent alpha. A short elegant gently curved polished steel dagger with a richly engraved gold hilt, three large oval green emeralds set along the grip, a gold pommel with a small clock detail. Adjacent ornate matching gold scabbard with small green gems. Actual historical Ottoman craft, recognizable complete dagger and its sheath only. Refined hand-painted gouache/tempera 2D illustration, detailed metal and green stone, soft warm light. Centered whole objects with transparent padding. No people, hands, violence, scene, paper, frame, labels, text, 3D render or polygon style.",
+  "target": "images/relics/r_ds_449_proof.png",
+  "sha256": "c5567d16366aaf6bef7978ce1b8c57b2e4a3d9268bc2e815e05cec7002ee79b5",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

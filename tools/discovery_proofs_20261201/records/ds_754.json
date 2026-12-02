@@ -1,0 +1,13 @@
+{
+  "disc": "ds_754",
+  "name": "『신곡』",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 『신곡』. From the discovery: 『신곡』. Context: 피렌체 시인 단테가 귀양살이 중에 쓴 긴 시. 시인 베르길리우스의 안내로 지옥과 연옥을 지나 첫사랑 베아트리체를 만나 천국에 오른다. 라틴어가 아니라 이탈리아 말로 썼다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-522453d5-ebb1-4581-8d0b-8923dd7ba958.png",
+  "target": "images/relics/r_ds_754_proof.png",
+  "sha256": "5b519725ad416026352ed3df5576e629c2094602c80780a8a529de5c54a8ade6",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

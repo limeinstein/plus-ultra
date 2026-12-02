@@ -1,0 +1,13 @@
+{
+  "disc": "ds_545",
+  "name": "웬디고 숲의 뼈 부적",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 웬디고 숲의 뼈 부적. one small weathered carved antler charm tied with dark leather cord. From the discovery: 웬디고 숲. Context: 북아메리카 북쪽 겨울 숲. 원주민들은 굶주림 끝에 사람을 먹은 자가 웬디고라는 얼음 괴물이 된다고 믿는다. 먹을수록 더 배고파지는 괴물. 겨울마다 그 이야기를 한다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-a675b13c-d3f8-4f61-b872-08c85aec782f.png",
+  "target": "images/relics/r_ds_545_proof.png",
+  "sha256": "63a99ff785afbcd910acda7ed21b0da4494c8c5887ea9e31eb750928046b9ea1",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

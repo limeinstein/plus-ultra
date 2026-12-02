@@ -11,7 +11,7 @@
        못 들으면 그냥 뱃사람들의 허풍. 들은 소문은 여급의 귀띔과 같은 장부(s.maidTips, kind 'named')에 적혀 수첩 「할 일」에 보인다.
      · 술집 여급: 「사례하고 소식을 묻는다」에 「이름난 해적의 소문」(사례금 maid) — 여급의 귀띔답게 기한이 넉넉하다.
      · 그 앞바다에 기한 안에 들어가면 그 해적의 함대가 정말 나타난다 (js/systems/maidtip.js MT.spawn → G.Captains.forceNamed).
-       소굴을 찾는 데 아직 세지 않은 해적을 먼저 알려 준다 (js/systems/pirate_lair.js — 같은 해적을 또 무찔러도 세지 않으므로).
+       소문을 들은 해역에서 소굴 단서로 아직 세지 않은 해적을 먼저 알려 준다.
    ■ 해적 깃발 (아이템 kind 'flag' — js/data/pirate_roster.js)
      · 해적단마다 깃발 하나. 그 해적단의 이름난 해적을 처음 무찌르면 그 해적단의 깃발을 손에 넣는다. 소굴을 손에 넣으면 소굴 해적단의 깃발.
        소지품이 가득하면 자택 보관함으로 간다. 수첩 「해적의 소굴」 아래에 모은 깃발 수.
@@ -115,6 +115,7 @@
   //   저장: s.wanted.abs = {흡수한 해적: [흡수된 해적…]}, s.wanted.gone = {흡수된 해적: 흡수한 해적}
   function AB() { return K().absorb || { max: 2, ships: 1, crew: 0.08, gun: 0.1, boss: 4, bounty: 0.5 }; }
   W.absorbed = function (id) { var w = st(); return (w && w.abs[id]) || []; };
+  W.reinforcementShips = function (id) { return W.absorbed(id).length * AB().ships; };
   W.gone = function (id) { var w = st(); return !!(w && w.gone[id]); };
   W.absorb = function (npc, lines) {
     var w = st(), c = npc && npc.cap, p = c && W.pirate(c.id); if (!w || !p || w.gone[p.id]) return null;
@@ -137,7 +138,8 @@
     W.arm(n);   // 명검을 찬 해적 (흡수로 강해지면 그 몫도 아래에서 더한다)
     var ab = W.absorbed(n.cap.id); if (!ab.length) return n;
     var a = AB(), k = ab.length, sh = n.ships || (n.ships = []);
-    var extra = sh[1] || sh[0]; if (extra) for (var i = 0; i < k * a.ships; i++) sh.push(sh[0] && i === 0 && k >= 2 ? sh[0] : extra);
+    var extra = sh[1] || sh[0], more = extra ? W.reinforcementShips(n.cap.id) : 0;
+    for (var i = 0; i < more; i++) sh.push(i === 0 && k >= 2 ? sh[0] : extra);
     n.n = sh.length;
     n.K = Math.min(1, (n.K || 0.5) + 0.1 * k);
     n.crewK = Math.min(1, (n.crewK || 0.75) + a.crew * k);
@@ -146,7 +148,7 @@
     var names = ab.map(function (id) { var q = W.pirate(id); return q ? q.name : id; });
     n.absorbedNames = names; n.empowered = true;
     if (n.label) n.label += ' · 잔당 ' + k;
-    n.tacticNote = (n.tacticNote ? n.tacticNote + ' ' : '') + names.join('·') + '의 잔당까지 거느려 배가 ' + (k * a.ships) + '척 늘고 선원도 독이 올랐다!';
+    n.tacticNote = (n.tacticNote ? n.tacticNote + ' ' : '') + names.join('·') + '의 잔당까지 거느려 배가 ' + more + '척 늘고 선원도 독이 올랐다!';
     return n;
   };
   function zoneOf(c) { return G.Ships && c ? G.Ships.zone(c.lon, c.lat) : null; }
@@ -159,11 +161,13 @@
     return G.Captains.namedFree(zone).slice().sort(function (a, b) { return W.bounty(b) - W.bounty(a) || a.y[0] - b.y[0]; }).slice(0, K().posters);
   };
   /** 소문으로 알려 줄 해적 하나: 소굴을 찾는 데 아직 세지 않았고 현상금을 받지 않은 사람을 먼저 */
-  W.rumorPick = function (zone) {
+  W.rumorPick = function (zone, freshOnly) {
     var w = st(), list = G.Captains && G.Captains.namedFree ? G.Captains.namedFree(zone) : [];
     if (!list.length) return null;
-    var kills = lairKills(zone), fresh = list.filter(function (c) { return kills.indexOf(c.id) < 0 && !(w && (w.paid[c.id] != null || w.due[c.id])); });
-    return U.pick(fresh.length ? fresh : list);
+    var kills = lairKills(zone), uncounted = list.filter(function (c) { return kills.indexOf(c.id) < 0; });
+    if (!uncounted.length) return freshOnly ? null : U.pick(list);
+    var fresh = uncounted.filter(function (c) { return !(w && (w.paid[c.id] != null || w.due[c.id])); });
+    return U.pick(fresh.length ? fresh : uncounted);
   };
   W.due = function () { var w = st(); if (!w) return 0; return Object.keys(w.due).reduce(function (n, id) { return n + (w.due[id] || 0); }, 0); };
   W.flagCount = function () { var w = st(); return w ? Object.keys(w.flags).length : 0; };

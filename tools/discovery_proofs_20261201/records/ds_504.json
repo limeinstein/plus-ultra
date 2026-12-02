@@ -1,0 +1,13 @@
+{
+  "disc": "ds_504",
+  "name": "대왕조개 새끼",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 대왕조개 새끼. one small giant clam with a fluted cream shell and a blue green mantle. From the discovery: 대왕조개. Context: 산호초 얕은 바다. 사람이 들어갈 만한 거대한 조개가 입을 벌리고 있다. 입술 살이 파랑·초록·보랏빛으로 빛난다. 백 년을 산다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-9eff22ed-a92c-4c9e-9e6b-ca3222cc3ecf.png",
+  "target": "images/relics/r_ds_504_proof.png",
+  "sha256": "df9bcbc02f4f631c3867f52dc2f2cd680b0df8a2619a211f0c1088549775971b",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

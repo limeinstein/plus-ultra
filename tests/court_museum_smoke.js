@@ -18,9 +18,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   const browser = await chromium.launch(opt);
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   const errors = [];
-  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/net::|Failed to load/.test(m.text())) errors.push(m.text().slice(0, 300)); });
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
   try {
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
     const r = await page.evaluate(async () => {
       await G.Game.ensureGeo();
@@ -31,7 +31,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const sk = {}; G.SKILLS.forEach(x => { sk[x.id] = 2; });
       const s = G.State.newGame({ name: '시험 제독', nation: 'PT', job: 'explorer', age: 22, birth: { m: 4, d: 12 }, st: { str: 60, int: 60, mar: 60, cha: 70 }, sk, lg: G.LANGS.map(() => 3), diff: 'normal' });
       G.Game.state = s; s.date = { y: 1510, m: 5, d: 1 }; s.player.home = 0;
-      G.Fame.add('ex', 10500);
+      G.Fame.add('ex', CT.fameNeed(0) + 500);
       const king = G.SPONSOR.pt_king;
       // 1) 무작위 셋
       const seen = {}; let threeOk = true, museum = null;
@@ -67,7 +67,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.bld = G.Scenes.city.buildings(G.CITY_DATA[0]).filter(b => b.kind === 'museum' || b.kind === 'zoo').map(b => b.kind + ':' + b.name);
       out.thanks = said.some(x => /박물관을 짓고/.test(x)) && said.some(x => /왕립 박물관이 섰습니다/.test(x));
       // 3) 동물원 건설 — 다음 작위
-      G.Fame.add('ex', 10000); want = 'zoo';
+      G.Fame.add('ex', CT.fameNeed(1) - s.player.fame); want = 'zoo';
+      s.day += CT.waitDays(CT.realmOf(king));
       let zs = null; for (let i = 0; i < 300 && !zs; i++) { s.court.offers = {}; s.seed = 900 + i; if (CT.offers(king).some(x => x.kind === 'zoo')) zs = s.seed; }
       G.DISCOVERIES.filter(d => d.cat === 'creature' && d.how !== 'city' && !(G.Court.isPlant && G.Court.isPlant(d))).slice(0, 5).forEach(d => { s.disc[d.id] = { me: true, found: 15100601 }; });
       await CT.audience(king); out.zooTaken = CT.task() && CT.task().kind;
@@ -86,7 +87,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.zooTaken === 'zoo' && r.zooAt === 5 && r.bld2.join() === 'museum,zoo', '동물원 건설을 마치면 왕립 동물원도 (동물 ' + r.zooAt + '종)');
 
     // 화면: 리스본 거리 → 박물관 전시실 → 동물원
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
     const shown = await page.evaluate(async () => {
       await G.Game.ensureGeo();

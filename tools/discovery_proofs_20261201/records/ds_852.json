@@ -1,0 +1,13 @@
+{
+  "disc": "ds_852",
+  "name": "카리브의 갈대 바구니",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 카리브의 갈대 바구니. a Caribbean indigenous woven reed basket with a close-fitting lid. From the discovery: 카리브족. Context: 소앤틸리스 섬들. 통나무 카누로 섬과 섬을 오가며 싸우던 바다 전사들. 「카리브」라는 바다 이름이 이 사람들에게서 나왔다. 스페인이 몇 번 쳐들어갔지만 산 섬들을 끝내 다 정복하지 못했다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-95339a2c-ddcc-48fe-9ead-392e1b215b4d.png",
+  "target": "images/relics/r_ds_852_proof.png",
+  "sha256": "ad22134af043407fcc444803e273e0f6e8e72550f4204cf31cda16bc9184edbe",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

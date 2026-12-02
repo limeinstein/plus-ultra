@@ -1,0 +1,13 @@
+{
+  "disc": "ds_873",
+  "name": "제주 해녀의 망사리",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 제주 해녀의 망사리. a traditional Jeju haenyeo net catch bag suspended from a dried gourd float, a few abalone shells inside. From the discovery: 제주 해녀. Context: 탐라 섬 바닷가. 여자들이 테왁 하나에 몸을 맡기고 맨몸으로 깊이 잠수해 전복과 소라를 딴다. 물 위로 올라오며 내는 긴 휘파람 숨 「숨비소리」. 섬 살림은 해녀들 손에 있다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-191a6dde-b518-4291-b473-5639151f6557.png",
+  "target": "images/relics/r_ds_873_proof.png",
+  "sha256": "3371e398a9e1e4ff054545a6721b7c5dafd2ea7151c275b93216bceae56a3f46",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

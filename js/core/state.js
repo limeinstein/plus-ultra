@@ -363,11 +363,13 @@
   };
   ST.deserialize = function (json) {
     var S = ST.migrateAlias(JSON.parse(json));
+    if (G.DiscoveryProofs) G.DiscoveryProofs.migrate(S);
     if (S.life && G.Story && G.Story.noHeirs(S)) delete S.life.end;
     if (S.eraEnd && G.EraEnd && !G.EraEnd.over(S)) delete S.eraEnd;
     if (S.arslan && G.Arslan) G.Arslan.restoreSave(S);
     if (G.VoyagePlans) G.VoyagePlans.migrate(S);   // 옛 일지에서 지워졌던 경쟁자 발표 단서를 재조사 정보로 복구한다.
     if (G.TradeGoods) G.TradeGoods.migrate(S);     // 나뉜 교역품 (도자기 → 중국 도자기·유럽 도기 …)
+    if (G.TradeKing) G.TradeKing.migrate(S);       // 매각 도시를 기준으로 옛 교역 기록을 새 권역에 옮긴다.
     if (G.R && G.R.mergeItemList && S.player && S.player.items) G.R.mergeItemList(S.player.items);   // 같은 물건은 한 칸 (2026-10-20)
     if (G.R && G.R.mergeItemList) (S.mates || []).forEach(function (m) { if (Array.isArray(m.items)) G.R.mergeItemList(m.items); });
     if (G.R && G.R.refundShipOverprice) { try { G.R.refundShipOverprice(S); } catch (e) { console.warn(e); } }   // 0.306~0.309의 비싼 배값 차액 (0.310, 한 번)

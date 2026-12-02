@@ -50,11 +50,11 @@
   var ITEMS = [
     { id: 'sky_derev', name: '『천구의 회전에 관하여』 초판', kind: 'treasure', price: 15000, rare: true, reg: [],
       desc: '1543년 뉘른베르크 페트레이우스 인쇄소에서 찍은 코페르니쿠스의 책. 해가 한가운데 있고 땅이 그 둘레를 돈다고 썼다. 제독이 원고를 실어 날랐고, 첫 책 가운데 하나를 받았다.' },
-    { id: 'sky_kcompass', name: '케플러의 편차 나침반', kind: 'tool', price: 5000, rare: true, reg: [],
+    { id: 'sky_kcompass', name: '케플러의 편차 나침반', kind: 'tool', navTool: 'compass', price: 5000, rare: true, reg: [],
       desc: '바늘 둘레에 바다마다 북극성에서 비켜 가는 각도를 새긴 놋쇠 고리를 덧댄 나침반. 제독이 네 바다에서 잰 값을 케플러가 손수 새겼다. 「바늘은 땅이 큰 자석이라는 것을 안다」.' },
     { id: 'sky_rudolph', name: '루돌프 표', kind: 'treasure', price: 6000, rare: true, reg: [],
       desc: '1627년 울름에서 찍은 케플러의 행성 표. 티코 브라헤의 관측과 케플러의 법칙으로 별과 행성의 자리를 셈해 두어, 뱃사람들이 바다에서 자리를 셈하는 데 쓴다. 케플러가 보낸 한 권.' },
-    { id: 'sky_gscope', name: '갈릴레이의 망원경', kind: 'tool', price: 9000, rare: true, reg: [],
+    { id: 'sky_gscope', name: '갈릴레이의 망원경', kind: 'tool', navTool: 'telescope', price: 9000, rare: true, reg: [],
       desc: '갈릴레이가 손수 렌즈를 갈아 만든 스무 배 망원경. 가죽을 씌운 나무 통 끝에 「갈릴레오가 제독에게」라고 새겨져 있다. 보통 망원경보다 수평선 너머를 더 멀리 본다.' },
     { id: 'sky_twosci', name: '『새로운 두 과학』', kind: 'treasure', price: 8000, rare: true, reg: [],
       desc: '1638년 레이던 엘제비르 인쇄소에서 찍은 갈릴레이의 마지막 책. 물체가 떨어지는 법칙과 재료의 힘을 다룬다. 이탈리아에서는 찍을 수 없어 제독이 원고를 몰래 실어 날랐다.' }

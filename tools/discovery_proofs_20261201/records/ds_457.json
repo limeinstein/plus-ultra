@@ -1,0 +1,14 @@
+{
+  "disc": "ds_457",
+  "name": "앙부일구",
+  "prompt": "ONE Korean Joseon angbuilgu hemispherical sundial: an unmistakably deep concave bronze HALF-SPHERE BOWL with its open circular rim horizontal and facing upward, on a short low stand with small feet. Fine curved hour and seasonal grid lines are engraved INSIDE the concave bowl, with one thin pointed rod gnomon. A bowl, not a flat clock disk. No clock hands, no western zodiac animals, no tall pedestal. Refined two-dimensional hand-painted gouache inventory illustration with realistic materials and gentle warm light. Isolate the complete object on a genuinely transparent background with generous 12 percent clear padding. No room, no table, no people, no hands, no inset panels, no labels, no low-poly facets or 3D render, no watermark.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-fd9ada0c-42a6-4867-9a7f-e5203a85498e.png",
+  "revision": "개별 형태·재질·투명 배경 점검 후 수정",
+  "target": "images/relics/r_ds_457_proof.png",
+  "sha256": "8f848c1d396e3d839c4dcea18dfe7e045e749cbe7dc60093268743f2ddb24f26",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

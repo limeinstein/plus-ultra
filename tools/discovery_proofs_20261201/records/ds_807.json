@@ -1,0 +1,13 @@
+{
+  "disc": "ds_807",
+  "name": "유리뱀장어 치어",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 유리뱀장어 치어. a small corked glass seawater jar holding several slender translucent glass eels. From the discovery: 뱀장어. Context: 유럽 강과 호수. 아무도 뱀장어 알을 본 적이 없다. 아리스토텔레스는 진흙에서 저절로 생긴다고 했다. 어른 뱀장어는 가을이면 강을 내려가 바다로 사라진다. 어디로 가는지 아무도 모른다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-d524bccb-a039-454a-991d-1c7b6e7efd12.png",
+  "target": "images/relics/r_ds_807_proof.png",
+  "sha256": "e84cfd9e1989441091bcc68f0f3e03b8755019d5e2bddfdddb10c9ad41e0e376",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

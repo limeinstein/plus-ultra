@@ -347,7 +347,7 @@ Desplaza la ventana hacia abajo:
 | 4 | Órdenes reales | Convocatoria real: una de 3 órdenes, plazo de 2 años. Cumplir eleva un grado nobiliario |
 | 5 | Carta de privilegio | Requiere título de ese país: patente de corso (ataques piratas −80%) o exención fiscal |
 
-- Tu monarca te convoca cada 10,000 de fama total adicional.
+- Tu monarca te ofrece la primera misión real al alcanzar 35,000 de fama total. Cada rango posterior exige 25,000 puntos más.
 - **Informe cartográfico** (reyes y sabios): paga oro y fama por lo nuevo desde el último informe. Los reyes pagan más oro; los sabios, más fama y una pista de ese mar por mapas grandes. Mecenas geógrafo: +20%.
 - Revisitar detalla la carta: ① contorno → ② ríos → ③ montañas → ④ terreno. Valor por casilla: 1 · 2.5 · 4.5 · 7.5; más detalle, más recompensa.
 - La sala cartográfica (Cartografía★, Pintura☆), la cofa de la capitana y vigías de otros barcos con Cartografía completan más detalle por pasada (velocidad cartográfica, hasta +150%).

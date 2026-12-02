@@ -414,12 +414,12 @@
     });
     return best;
   };
-  A.maskWildlife=function(ctx,x,y,pivot,size){
+  A.maskWildlife=function(ctx,x,y,pivot,size,strength){
     if(!wildlifeView)return;
     ctx.save();ctx.globalCompositeOperation='destination-out';
     wildlifeProps(x-size*.72,y-size*1.3,size*1.44,size*1.43,function(p){
       if(p.foot<y+1)return;
-      ctx.globalAlpha=wildlifeView.fade*p.opacity;
+      ctx.globalAlpha=wildlifeView.fade*p.opacity*(strength==null?1:strength);
       A.sprite(ctx,p.id,p.x-x+pivot[0],p.y-y+pivot[1],p.w,p.h);
     });
     ctx.restore();

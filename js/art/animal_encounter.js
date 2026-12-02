@@ -181,14 +181,14 @@
       var repeats = before && dist(before.pos, pos) * view.zoom < width * (kind === 'serpent' ? .34 : .80);
       land.feet[id] = { step: step, motion: opt.motion, t: view.time, pos: repeats ? before.pos : pos };
       if (repeats) return;
-      land.rows.push({ pos: pos, t: view.time, angle: angle.heading, width: width, kind: kind,
+      land.rows.push({ pos: pos, t: view.time, angle: angle.heading, width: width, kind: kind, disc: opt.native ? null : d.id,
         prev: kind === 'serpent' && before && view.time - before.t < .21 && dist(pos, before.pos) * view.zoom < width * 4 ? before.pos : null });
       if (land.rows.length > c.keep) land.rows.splice(0, land.rows.length - c.keep);
     };
   }
   E.drawFootprints = function (ctx, view, lon, lat) {
     var st = view.stamps, c = cfg().footprints, player = view.toScreen(lon, lat);
-    st.rows = st.rows.filter(function (m) { return view.time - m.t < c.life; });
+    st.rows = st.rows.filter(function (m) { return view.time - m.t < c.life && (!m.disc || !G.Disc.foundByMe(m.disc)); });
     st.rows.forEach(function (m) {
       var p = screen(view, m.pos), age = (view.time - m.t) / c.life;
       var alpha = (1 - ease(age)) * E.printWeight(Math.hypot(p[0] - player[0], p[1] - player[1])) * c.opacity;
@@ -489,10 +489,56 @@
     }
     return plan;
   }
+  // 얼음새는 해안에서 줄을 나눠 배 쪽으로 배를 깔고 미끄러진다.
+  function drawIcebirdFlock(ctx, toScreen, d, pos, boat, t) {
+    var c = cfg().icebirdFlock, row = seaCues[d.id];
+    if (!row || t < row.seen || t - row.seen > c.reappear) {
+      var shore = G.Birds && G.Birds.groundPath(pos, 'run', 0);
+      row = seaCues[d.id] = { born: t, origin: shore && shore[0] || [pos.lon, pos.lat] };
+    }
+    row.seen = t;
+    var sprite = G.AnimalTracking.sprite(d, false);
+    if (!sprite) return;
+    var age = (t - row.born) % c.cycle, v = delta(boat, row.origin);
+    var start = mix(boat, row.origin, seaFraming(v, seaZoom(toScreen, boat)));
+    var a = toScreen(start[0], start[1]), b = toScreen(boat[0], boat[1]);
+    var dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy);
+    if (length < c.minRun) return;
+    var ux = dx / length, uy = dy / length, heading = Math.atan2(dy, dx);
+    for (var i = 0; i < c.members; i++) {
+      var elapsed = age - i * c.stagger, alpha = fade(elapsed, 0, c.slide, c.fade);
+      if (!alpha) continue;
+      var rank = Math.floor(i / 3), lane = (i % 3 - 1) * c.lane;
+      var stop = Math.min(c.stop + rank * c.spacing, length * .54);
+      var progress = ease(elapsed / c.slide), along = (length - stop) * progress;
+      var side = lane * (1 - .42 * progress) + (rank ? c.lane * .34 : 0);
+      var x = a[0] + ux * along - uy * side, y = a[1] + uy * along + ux * side;
+      var point = mix(start, boat, along / length);
+      var ice = G.Geo.isLand(point[0], point[1]) || G.Geo.seaIce(point[0], point[1]);
+      var size = c.size * (rank ? .9 : 1);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(heading);
+      ctx.globalAlpha *= alpha;
+      ctx.strokeStyle = ice ? c.snow : c.wake;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-size * .25, size * .12);
+      ctx.quadraticCurveTo(-size * .5, size * .21, -size * .5 - c.trail, size * .32);
+      ctx.moveTo(-size * .25, -size * .12);
+      ctx.quadraticCurveTo(-size * .5, -size * .19, -size * .5 - c.trail, -size * .28);
+      ctx.stroke();
+      ctx.scale(1, ux < 0 ? -c.flatten : c.flatten);
+      ctx.rotate(c.tilt);
+      ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+  }
   E.drawSea = function (ctx, toScreen, d, pos, lon, lat, t) {
     var here = [lon, lat], goal = [pos.lon, pos.lat], c = cfg().observed, owner = G.Game.state;
     var zoom = seaZoom(toScreen, here);
     if (owner !== seaOwner) { seaCues = {}; seaOwner = owner; }
+    if (d.id === 'antpeople') { drawIcebirdFlock(ctx, toScreen, d, pos, here, t); return; }
     var row = seaCues[d.id], age = row ? t - row.born : 0;
     if (!row || age < 0 || age >= c.seconds || dist(row.goal, goal) > .01 || dist(here, row.here) > c.seaSpan * .6) {
       row = seaCues[d.id] = { born: t, here: here, goal: goal, zoom: zoom, plan: seaPlan(d, here, goal, zoom) };

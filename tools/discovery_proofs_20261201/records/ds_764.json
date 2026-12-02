@@ -1,0 +1,13 @@
+{
+  "disc": "ds_764",
+  "name": "『천공개물』",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 『천공개물』. From the discovery: 『천공개물』. Context: 명나라 말 송응성이 쓴 기술 백과사전. 벼농사, 소금 굽기, 도자기, 쇠 녹이기, 종이 뜨기, 배 만들기, 화약까지 그림으로 설명했다. 「하늘이 만든 것을 사람이 열어 쓴다」는 뜻. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-4859e0ab-7fed-4d6a-9aed-c95db3fe7870.png",
+  "target": "images/relics/r_ds_764_proof.png",
+  "sha256": "97540b50f0733119131a112986d659345fa10b9a890f366151de4d560ca6c1be",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

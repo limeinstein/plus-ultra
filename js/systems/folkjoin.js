@@ -18,6 +18,8 @@
     skraeling: '베오투크 사람', nestorian: '경교 신자', padaung: '카얀 사람', aborigine: '아넘랜드 사람' };
   /** 그 민족을 부르는 말 (「코이코이 사람」) */
   FJ.who = function (d) {
+    var profile = G.FOLK_JOIN && G.FOLK_JOIN[d.id];
+    if (profile && profile.who) return profile.who;
     if (WHO[d.id]) return WHO[d.id];
     // 아직 못 찾은 것은 단서 이름이 붙어 있다 — 본디 이름으로 (js/data/cluenames.js)
     return String(d.realName || d.name).split(' — ')[0].replace(/\s*\(.*\)\s*/, ' ').replace(/사람들$/, '사람').replace(/\s+/g, ' ').trim();

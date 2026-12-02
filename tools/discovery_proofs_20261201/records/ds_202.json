@@ -1,0 +1,13 @@
+{
+  "disc": "ds_202",
+  "name": "범고래 새끼",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 범고래 새끼. a small orca calf, natural black and white markings, wet skin, full body gently curved. From the discovery: 범고래. Context: 북쪽 바다. 검고 흰 무늬의 큰 고래 떼가 함께 사냥한다. 큰 파도를 일으켜 얼음 위 물범을 떨어뜨린다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-b72b425f-5630-4efe-a15b-304f8b76c510.png",
+  "target": "images/relics/r_ds_202_proof.png",
+  "sha256": "f91b10925a43f8d5db1156efd252991b96bb0ad9b4d6d0824edb3a9af3815228",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

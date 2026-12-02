@@ -1,0 +1,13 @@
+{
+  "disc": "ds_802",
+  "name": "향유고래 새끼",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 향유고래 새끼. one sperm whale calf with an unmistakably large blunt rectangular head and wrinkled grey wet skin. From the discovery: 향유고래. Context: 깊은 바다. 네모난 커다란 머리의 고래. 몇천 길 깊이로 잠수해 대왕오징어와 싸운다. 머리 속 기름이 등불 기름 중 최고라 고래잡이들이 쫓는다. 몸에 오징어 빨판 자국이 남아 있다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-5d6b73f6-ad28-4adf-8364-5adde1ea545d.png",
+  "target": "images/relics/r_ds_802_proof.png",
+  "sha256": "857ddd0d895ff686a1aa4f403157ffb4e50bc001856fd1f403b5f0eab7c60061",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

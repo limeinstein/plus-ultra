@@ -1,0 +1,13 @@
+{
+  "disc": "ds_571",
+  "name": "퀘추아의 퀘나",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 퀘추아의 퀘나. one Andean quena wooden end-blown flute with six finger holes. From the discovery: 퀘추아 장터. Context: 안데스 고원 마을 장터. 둥근 모자에 알록달록 판초를 입은 여인들이 감자 수십 가지, 옥수수, 알파카 털실을 판다. 돈 대신 물건끼리 바꾸기도 한다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-a33442ff-f8da-4061-983e-40d23db74529.png",
+  "target": "images/relics/r_ds_571_proof.png",
+  "sha256": "7b2f05e5897b4f0c6782d282a215e3d415495c7463bbf99daf8730225a5f44cb",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

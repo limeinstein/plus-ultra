@@ -1,0 +1,13 @@
+{
+  "disc": "ds_466",
+  "name": "곤여만국전도",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 곤여만국전도. From the discovery: 곤여만국전도. Context: 북경. 예수회 선교사 마테오 리치가 명나라 학자들과 함께 한문으로 만든 세계 지도. 중국이 한가운데 오도록 그렸다. 바다 건너 대륙들이 처음 중국 사람 눈에 들어왔다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-1b6b25d8-8582-4667-8b78-1ae36db3bce3.png",
+  "target": "images/relics/r_ds_466_proof.png",
+  "sha256": "27171ce703d179371e5d3f9b02bb6ee3a25a5efe2a7094921f5aa178e4094915",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

@@ -399,7 +399,16 @@
     discVoice: { w: [0.3, 0.4, 0.3] },   // 발견·독서에서 말하는 동료 1·2·3명의 선택 가중치
     marriageAchievements: { years: 3, youngMin: 20, youngMax: 29, elderMin: 70 },
     voyageAchievements: { familyDays: 90, circDays: 80, minCompanions: 1 },   // 가족만 탄 실제 항해 3개월(90일) · 세계일주 귀환 80일 이내
-    tradeDeals: { min: 1000000, fame: 600, kingFame: 3000, kingGold: 200000 },   // 대단한 거래(대륙마다 한 번의 매각 이익 min 이상)·교역왕 — js/systems/tradeking.js
+    tradeDeals: {
+      min: 777777, kingNeed: 4, fame: 600, kingFame: 3000, kingGold: 200000,
+      areas: [
+        { id: 'eu', name: '유럽', title: '유럽의 큰손' },
+        { id: 'as', name: '북방 유라시아', title: '북방 유라시아의 큰손', scope: '러시아·중앙아시아·몽골·조선·중국·일본' },
+        { id: 'oc', name: '인도·태평양', title: '인도·태평양의 큰손', scope: '홍해·아라비아·페르시아만·인도·동남아시아·오세아니아·폴리네시아' },
+        { id: 'am', name: '아메리카', title: '신대륙의 큰손' },
+        { id: 'af', name: '아프리카', title: '아프리카의 큰손' }
+      ]
+    },   // 교역권별 단일 매각 이익과 교역왕에 필요한 권역 수 — js/systems/tradeking.js
     fameAchievements: {
       totalGold: [300, 600, 1200, 2000, 3000, 4000, 6000, 8000, 10000],
       branchSteps: [20000, 150000, 650000], branchGold: [300, 1000, 2500],
@@ -631,6 +640,7 @@
     starve: [0.03, 0.07],
     // 모든 것을 잃고 고향에서 다시 시작할 때 받는 배 (잃은 기함이 더 싼 배였으면 그 배)
     restartShip: 'caravel',
+    sponsorAudienceFame: [0, 0, 500, 1800, 8600, 30000],  // 세력 E~A 일반 후원자 접견
     // 후원자 신뢰의 상한 (sponsor.js, errand.js)
     trustMax: 100,
     // 후원자의 관심사 (sponsor.js): 관심사에 맞는 이야기는 선금 ×advance, 성공 보수·보고 사례 ×reward 로 후하게 쳐 준다.

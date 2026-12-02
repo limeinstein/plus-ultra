@@ -1,0 +1,14 @@
+{
+  "disc": "ds_201",
+  "name": "스텔러바다소 새끼",
+  "prompt": "One LIVING juvenile Steller's sea cow, full body with dark wrinkled grey-brown wet hide and broad rounded muzzle. A small animal cutout, not a drawing of an animal on a page. Two-dimensional hand-painted gouache game inventory illustration, realistic anatomy and natural materials, gentle warm light, centered with 12 percent fully transparent padding. No paper, no scroll, no book, no labels, no mounting, no environment, no panels, no people or hands, no low-poly facets, no 3D render, no watermark.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-fe309350-9260-46e0-adc3-64ff471a9090.png",
+  "revision": "항해 도구 추가·물건 형태 점검",
+  "target": "images/relics/r_ds_201_proof.png",
+  "sha256": "b9d9cdd362a5ee4ff3a2f1e2f4ba30a507adb9c37b41b6538f9a7498b98e6c0a",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

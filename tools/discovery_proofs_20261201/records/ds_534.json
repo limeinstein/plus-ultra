@@ -1,0 +1,13 @@
+{
+  "disc": "ds_534",
+  "name": "갓파의 물그릇 조각",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 갓파의 물그릇 조각. one small green glazed ritual bowl with a chipped rim and wet sheen. From the discovery: 갓파 늪. Context: 일본 강가 늪. 머리 위 접시에 물이 담긴 물속 요괴 갓파가 산다고 한다. 오이를 좋아하고 씨름을 좋아한다. 인사하면 따라 고개를 숙여 접시 물이 쏟아져 힘을 잃는다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-4de1b23e-13f7-4ef4-bd2d-8e03306fe684.png",
+  "target": "images/relics/r_ds_534_proof.png",
+  "sha256": "afa655a5006cf05984ba8e2c9ceaba300b56a862452ae070f3b03ed40e53e1ec",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

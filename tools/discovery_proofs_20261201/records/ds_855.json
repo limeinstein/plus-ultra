@@ -1,0 +1,13 @@
+{
+  "disc": "ds_855",
+  "name": "콰키우틀의 나무 가면",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 콰키우틀의 나무 가면. a Kwakwakawak carved cedar ceremonial face mask, restrained red black and natural wood paint. From the discovery: 콰키우틀. Context: 북아메리카 북서 해안 삼나무 숲 마을. 집 앞에 가문 짐승을 깎은 토템 기둥이 선다. 가문 큰 잔치 「포틀래치」에서 주인은 재산을 다 나눠 주고 부숴 명예를 얻는다. 가면 춤 겨울 의식. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-7cf9ab4b-4ab6-4e0f-bfd7-2f3fb8faf19e.png",
+  "target": "images/relics/r_ds_855_proof.png",
+  "sha256": "f3cc5ca6020a84e5b7607c50cda4fcb8de8cae4290cedd9a98001adda722f855",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

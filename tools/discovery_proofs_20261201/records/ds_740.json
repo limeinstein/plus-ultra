@@ -1,0 +1,13 @@
+{
+  "disc": "ds_740",
+  "name": "가야 철 갑옷",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 가야 철 갑옷. From the discovery: 가야 철 갑옷. Context: 김해 가야 무덤에서 나온 철판 갑옷과 투구, 말 갑옷. 철판 수십 장을 가죽끈과 못으로 엮었다. 가야는 쇠의 나라였다. 덩이쇠를 돈처럼 썼고 바다 건너 왜에 쇠를 팔았다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-d784acb0-f9c2-4f1f-8c9d-dc7e6993335d.png",
+  "target": "images/relics/r_ds_740_proof.png",
+  "sha256": "b584a39bfb008d3f8b89ad5d5473a6fa248b7e686ac3595cc1da702bb66a7bba",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

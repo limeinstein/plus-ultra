@@ -1,0 +1,13 @@
+{
+  "disc": "ds_862",
+  "name": "아르메니아 상인의 저울추",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 아르메니아 상인의 저울추. a compact set of old Armenian merchant brass balance weights in a small wooden box. From the discovery: 아르메니아 상인. Context: 페르시아 이스파한 「새 줄파」 마을. 나라를 잃은 아르메니아 상인들이 비단길과 바닷길을 따라 인도, 티베트, 암스테르담, 마닐라까지 장사망을 짰다. 가는 곳마다 작은 교회를 세웠다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-aafd2250-b446-480b-9d39-ea40184028ea.png",
+  "target": "images/relics/r_ds_862_proof.png",
+  "sha256": "77bd70b902ae4b709ecf390b88f896fc2c4959be324bda5574d3dada29c66dc4",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

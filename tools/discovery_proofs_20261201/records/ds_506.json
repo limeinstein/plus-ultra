@@ -1,0 +1,13 @@
+{
+  "disc": "ds_506",
+  "name": "백상아리 이빨",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 백상아리 이빨. one naturally shed triangular great white shark tooth with a serrated ivory crown and dark root. From the discovery: 백상아리. Context: 남아프리카 앞바다. 물범 섬 주변. 거대한 상어가 아래에서 솟구쳐 물범을 물고 공중으로 튀어 오른다. 등지느러미가 물살을 가른다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-e522fec6-a403-42f6-bf3f-922934cf4a96.png",
+  "target": "images/relics/r_ds_506_proof.png",
+  "sha256": "f4bcf70b77b39e8b8218150eb91b3f1eedd37dd0340388eed109ef57cffe411a",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

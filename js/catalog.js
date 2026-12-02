@@ -213,6 +213,7 @@
   G.SPONSORS.forEach(sp => {
     const c = CITY[sp.city];
     const spec0 = A.sponsorSpec(sp, 0);
+    const hasAudienceFame = !sp.regionalRuler && sp.type !== 'pope' && (sp.type !== 'king' || sp.id === 'it_doge');
     add(tPeople, {
       group: 'sponsor', portrait: true, name: sp.title, sub: '후원자 · ' + c.name + ' · ' + G.SPONSOR_TYPE[sp.type],
       meta: (hs => hs.slice(0, 6).map(h => KO ? h[2] : TR(h[2])).join(' → ') + (hs.length > 6 ? (!ENGLISH ? ' → … (' + hs.length + '대)' : ' → … (' + hs.length + ' holders)') : ''))(sp.holders.filter(h => h[4] !== 'g')), key: 'portraits/sponsors/' + sp.id, kind: 'png', chain: A.portraitKeys(spec0), ar: '1 / 1', half: I.chain.matchedHalf(A.portraitKeys(spec0)),
@@ -224,7 +225,8 @@
         }).filter(Boolean)),
         facts: [
           ['사는 곳', c.name + ' · ' + (sp.place || (sp.bld === 'palace' ? palaceName(c) : '저택'))], ['신분', G.SPONSOR_TYPE[sp.type]],
-          ['세력', G.POWER_NAME[sp.pw] + ' (만나려면 명성 ' + num(G.POWER_FAME[sp.pw]) + ')'], ['재력', '★'.repeat(sp.wealth)],
+          ['세력', G.POWER_NAME[sp.pw]], ['재력', '★'.repeat(sp.wealth)],
+          hasAudienceFame ? ['후원 접견 명성', num(G.BALANCE.sponsorAudienceFame[sp.pw] || 0)] : null,
           ['좋아하는 발견', sp.taste.map(G.tasteName).join(', ')], ['말', G.LANGS[sp.lang]],
           sp.nation ? ['나라', NATION[sp.nation]] : null
         ],

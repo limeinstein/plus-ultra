@@ -1,0 +1,13 @@
+{
+  "disc": "ds_755",
+  "name": "『데카메론』",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 『데카메론』. From the discovery: 『데카메론』. Context: 흑사병이 피렌체를 덮친 해, 젊은 남녀 열 명이 시골 별장으로 피해 열흘 동안 하루 열 편씩 이야기를 한다. 사랑, 꾀, 장사, 바보짓 이야기 백 편. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-74ff16ef-dd8a-4800-a271-a07cabf71293.png",
+  "target": "images/relics/r_ds_755_proof.png",
+  "sha256": "60a0cc37a8bba52b7c764ecb758831ef3d3bbb6db7054b0710b0a43542bc4762",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

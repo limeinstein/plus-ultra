@@ -1,0 +1,13 @@
+{
+  "disc": "ds_775",
+  "name": "『군주론』",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 『군주론』. From the discovery: 『군주론』. Context: 피렌체에서 쫓겨난 관리 마키아벨리가 시골 집에서 쓴 작은 책. 군주는 사랑받기보다 두려움받는 편이 안전하다. 여우의 꾀와 사자의 힘을 함께 가져야 한다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-6af0606c-8a5f-480d-b824-cac09696a629.png",
+  "target": "images/relics/r_ds_775_proof.png",
+  "sha256": "db2c003dbf0a45f0fc2daa3bf95dd5e4626a1fb88e4d7a3a7dff67c28b838e76",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

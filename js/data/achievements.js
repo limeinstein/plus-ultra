@@ -274,13 +274,13 @@
   a('해적', 'pirateking', '해적왕', '일곱 바다의 해적 소굴을 모두 손에 넣었다 — 지중해·대서양·북해·카리브·인도양·동남아시아·동아시아.',
     { custom: 'lairs' }, 1500, 150000, '해적왕');
   // ------------------------------------------------------------------ 대단한 거래 · 교역왕 (2026-11-10) — js/systems/tradeking.js
-  // 대륙마다: 그 대륙의 교역소에서 한 번 판 거래의 이익이 tradeDeals.min 이상. 교역왕: 그 시대에 교역소가 있는 모든 대륙에서 (오세아니아는 1788년 시드니부터)
-  var TD = G.BALANCE.tradeDeals || { min: 1000000, fame: 600, kingFame: 3000, kingGold: 200000 }, TDm = TD.min.toLocaleString('ko-KR');
-  [['eu', '유럽', '유럽의 큰손'], ['af', '아프리카', '아프리카의 큰손'], ['as', '아시아', '아시아의 큰손'], ['am', '아메리카', '신대륙의 큰손'], ['oc', '오세아니아', '남쪽 대륙의 큰손']].forEach(function (w) {
-    a('교역', 'bigdeal_' + w[0], w[1] + '의 대단한 거래', w[1] + ' 교역소에서 한 번의 매각으로 금화 ' + TDm + '닢 이상의 이익을 냈다. 여러 번 나눠 판 이익은 더하지 않는다.',
-      { custom: 'bigdeal_' + w[0], fameCat: 'tr' }, TD.fame, 0, w[2]);
+  var TD = G.BALANCE.tradeDeals, TDm = TD.min.toLocaleString('ko-KR');
+  TD.areas.forEach(function (w) {
+    var id = 'bigdeal_' + w.id;
+    a('교역', id, w.name + '의 대단한 거래', w.name + ' 교역소에서 한 번의 매각으로 금화 ' + TDm + '닢 이상의 이익을 냈다. 여러 번 나눠 판 이익은 더하지 않는다.' + (w.scope ? ' 범위는 ' + w.scope + '다.' : ''),
+      { custom: id, fameCat: 'tr' }, TD.fame, 0, w.title);
   });
-  a('교역', 'tradeking', '교역왕', '그 시대에 교역소가 있는 모든 대륙에서 대단한 거래를 이루었다 — 유럽·아프리카·아시아·아메리카 (시드니가 생긴 1788년부터는 오세아니아까지).',
+  a('교역', 'tradeking', '교역왕', TD.areas.length + '개 교역권 중 ' + TD.kingNeed + '곳에서 대단한 거래를 이루었다. 각 교역권에서 한 번의 매각으로 ' + TDm + '닢 이상의 이익을 냈다.',
     { custom: 'tradeking', fameCat: 'tr' }, TD.kingFame, TD.kingGold, '교역왕');
   // 시장 수집 — 한 번 얻은 종류는 매각·사용·보관 뒤에도 기록에 남는다.
   var MC = G.BALANCE.marketCollections;

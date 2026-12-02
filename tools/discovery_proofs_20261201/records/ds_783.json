@@ -1,0 +1,14 @@
+{
+  "disc": "ds_783",
+  "name": "아이아이 새끼",
+  "prompt": "One LIVING juvenile aye-aye, full body with dark fluffy fur, large natural ears and a very thin elongated middle finger. A small animal cutout, not a drawing of an animal on a page. Two-dimensional hand-painted gouache game inventory illustration, realistic anatomy and natural materials, gentle warm light, centered with 12 percent fully transparent padding. No paper, no scroll, no book, no labels, no mounting, no environment, no panels, no people or hands, no low-poly facets, no 3D render, no watermark.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-504bb91a-a930-4ea9-b7c2-a3cc72869338.png",
+  "revision": "항해 도구 추가·물건 형태 점검",
+  "target": "images/relics/r_ds_783_proof.png",
+  "sha256": "d9e9a01665f855079e6347a5fbb608218cbafb98ece1093868f215d5363d32ba",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

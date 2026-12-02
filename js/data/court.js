@@ -12,7 +12,8 @@
   'use strict';
   G.BALANCE = G.BALANCE || {};
   G.BALANCE.court = G.BALANCE.court || {
-    step: 10000,         // 통합 명성이 이만큼 오를 때마다 군주가 한 번 부른다 (작위 한 칸 = 왕명 하나)
+    firstFame: 35000,    // 첫 왕명에 필요한 통합 명성
+    step: 25000,         // 작위가 한 칸 오를 때마다 더 필요한 통합 명성
     choices: 3,          // 한 번의 알현에서 내놓는 왕명 수 — 모든 왕명 가운데 무작위로 (2026-10-16 예전에는 탐험·교역·전투·사교에서 하나씩 넷)
     years: 2,            // 왕명의 기한(해)
     again: 180,          // 왕명을 내려놓거나 기한을 넘긴 뒤 다시 부르기까지(일)
@@ -45,7 +46,7 @@
     papers: { marqueFee: 6000, marqueYears: 2, bounty: 500, bountyFame: 10, marqueSpawn: 0.12, pirateCut: 0.8, exemptFee: 12000, exemptYears: 1, duty: 0.08, rankCut: 0.05 }
   };
 
-  // 제 나라 귀족 사다리 (아래 → 위) — 사용자 지정: 피달구/이달고 → 영주 → 남작 → 자작 → 백작 → 후작 → 공작 → 대공 (2026-10-19, 명성 80,000)
+  // 제 나라 귀족 사다리 (아래 → 위) — 피달구/이달고 → 영주 → 남작 → 자작 → 백작 → 후작 → 공작 → 대공
   var PT = [
     ['피달구', 'Fidalgo', 'Fidalga', 1, '나리'], ['영주', 'Senhor', 'Senhora', 2, '나리'], ['남작', 'Barão', 'Baronesa', 3, '각하'], ['자작', 'Visconde', 'Viscondessa', 4, '각하'],
     ['백작', 'Conde', 'Condessa', 5, '각하'], ['후작', 'Marquês', 'Marquesa', 6, '각하'], ['공작', 'Duque', 'Duquesa', 7, '각하'],

@@ -1,0 +1,13 @@
+{
+  "disc": "ds_518",
+  "name": "잎꾼개미 애벌레",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 잎꾼개미 애벌레. a fresh green leaf segment carrying several small cream ant larvae, no adult animal substitutions. From the discovery: 잎꾼개미. Context: 열대 숲 바닥. 개미들이 자기 몸보다 큰 잎 조각을 머리에 이고 줄지어 행진한다. 잎을 먹는 게 아니라 땅속에서 잎으로 버섯을 키워 먹는다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-1a07ff32-6c7a-48dd-996d-d76b474a8120.png",
+  "target": "images/relics/r_ds_518_proof.png",
+  "sha256": "412ff8b57d64c18d10f3c4cb69fea5e61ffa0acb3a22ebbf0763784f75fa81f6",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

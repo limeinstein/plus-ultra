@@ -1,0 +1,13 @@
+{
+  "disc": "ds_847",
+  "name": "타라스크의 등껍질 조각",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 타라스크의 등껍질 조각. one thick olive-brown shell fragment with blunt mythic tarasque spikes. From the discovery: 타라스크. Context: 프로방스 론 강가 타라스콩 마을. 거북 등딱지에 사자 머리, 발 여섯의 용이 마을을 괴롭혔다. 기사들이 칼로 못 이긴 괴물을 성녀 마르타가 노래와 성수로 길들여 허리띠로 묶어 마을로 데려왔다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-02c5052f-e08b-4b05-acab-86200780a138.png",
+  "target": "images/relics/r_ds_847_proof.png",
+  "sha256": "0c2747aa9acabb52e9f1955492195820edeb4b5aa991056ce84db1253a25aaea",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

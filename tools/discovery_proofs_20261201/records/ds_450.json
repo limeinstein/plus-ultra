@@ -1,0 +1,14 @@
+{
+  "disc": "ds_450",
+  "name": "오를로프 다이아몬드",
+  "prompt": "Remove the entire rectangular grey background and grey haze around this diamond. Keep ONLY the diamond itself, preserving its original rose-cut shape, every facet, material and color. Genuine transparent RGBA background all around the gemstone, no background rectangle or artificial matte.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-af180077-fb67-4568-9db0-e0fc29e405a0.png",
+  "revision": "개별 형태·재질·투명 배경 점검 후 수정",
+  "target": "images/relics/r_ds_450_proof.png",
+  "sha256": "574671800e219e6f9a547fda5e4553263c9a1fa4f7c28af48b0c21a7152954bd",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

@@ -117,7 +117,7 @@
     if (G.KidCrew) out = out.concat(G.KidCrew.daily());     // 어른이 된 자식 항해사 — 배운 것 옮겨 적기 · 견습이 어른이 되면 정식 항해사 (js/systems/kidcrew.js)
     if (G.HomeLife) out = out.concat(G.HomeLife.daily());   // 먼 바다에서 추억의 물건을 꺼내 본다
     if (G.Escort) out = out.concat(G.Escort.daily());       // 상선 호위의 기한
-    if (G.Court) out = out.concat(G.Court.daily());         // 국왕의 부름(명성 10,000마다)·왕명의 기한
+    if (G.Court) out = out.concat(G.Court.daily());         // 국왕의 부름·왕명의 기한
     if (G.Romance) out = out.concat(G.Romance.daily());   // 부하들 사이의 썸 (js/systems/romance.js)
     if (G.Princess) out = out.concat(G.Princess.daily());
     if (G.Glory) out = out.concat(G.Glory.daily());         // 명예혁명과 권리장전 — 기한 · 소식 · 권리장전의 날(면세증·교역 증서) (js/systems/glory.js)

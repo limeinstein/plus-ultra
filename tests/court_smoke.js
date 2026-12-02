@@ -1,4 +1,4 @@
-/* 궁정: 명성의 네 갈래, 국왕의 부름(명성 10,000마다), 왕명 열 가지, 작위(제 나라 8칸 — 대공까지·다른 나라 명예 작위), 공손한 인사.
+/* 궁정: 명성의 네 갈래, 국왕의 부름, 왕명 열 가지, 작위(제 나라 8칸 — 대공까지·다른 나라 명예 작위), 공손한 인사.
    대화창은 시험에서 대신 답한다(UI.say·ask·choose·confirm·alert를 바꿔 끼움).
    node tests/court_smoke.js   (BROWSER_EXE=크롬 경로) */
 'use strict';
@@ -46,8 +46,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       // ---- 부름
       s = fresh('PT');
       const king = G.SPONSOR.pt_king;
+      s.court = { pacingVersion: 1, called: { PT: 1 } };  // 옛 저장에서 이미 들은 첫 전갈
+      F.add('ex', 34999);
       out.before = CT.pending(king);
-      F.add('ex', 10500);
+      F.add('ex', 1);
       out.pending = CT.pending(king);
       const news = CT.daily(); out.news = news.length && news[0].text; out.news2 = CT.daily().length;
       const offers = CT.offers(king);
@@ -59,7 +61,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.kinds = {};
       const realm = CT.realmOf(king);
       for (const kind of kinds) {
-        s = fresh('PT'); F.add('ex', 10500 + 10000 * 3); s.court = { titles: { PT: 3 }, pacingVersion: 1, promotions: { PT: { rank: 3, day: -G.BALANCE.commerce.court.intervals[2] } } };   // 자작에서 백작으로
+        s = fresh('PT'); F.add('ex', CT.fameNeed(3) + 500); s.court = { titles: { PT: 3 }, pacingVersion: 1, promotions: { PT: { rank: 3, day: -G.BALANCE.commerce.court.intervals[2] } } };   // 남작에서 자작으로
         s.player.gold = 500000;
         // 그 종류가 나올 때까지 제안을 새로 굴린다
         let o = null;
@@ -107,7 +109,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const ladder = [];
       // 왕명은 무작위 셋 — 비용 지불이 나올 때까지 새로 굴린다
       const rollFor = (sp, kind) => { const days = CT.waitDays(CT.realmOf(sp)); s.day += days; s.date = G.U.addDays(s.date, days); for (let k = 0; k < 300; k++) { s.court && (s.court.offers = {}); s.seed = 3000 + k; if (CT.offers(sp).some(x => x.kind === kind)) return true; } return false; };
-      for (let i = 0; i < 9; i++) { F.add('ex', 10000); rollFor(king, 'tribute'); await CT.audience(king); const tt = CT.title(realm); ladder.push(tt ? tt.ko + '(' + tt.native + ')' : '-'); }
+      for (let i = 0; i < 9; i++) { F.add('ex', CT.fameNeed(i) - s.player.fame); rollFor(king, 'tribute'); await CT.audience(king); const tt = CT.title(realm); ladder.push(tt ? tt.ko + '(' + tt.native + ')' : '-'); }
       out.ladder = ladder.join(' → '); out.top = CT.pending(king);
       out.hudTitle = CT.best().ko;
 
@@ -145,16 +147,16 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.hail = CT.hail(G.CITY_DATA[0], 'tavern', ['어서 오게!']); out.hailPlain = CT.hail(G.CITY_DATA[190], 'tavern', ['어서 오게!']);
       out.taskHtml = CT.taskHtml().length; out.titlesHtml = CT.titlesHtml().length; out.fameHtml = F.html().length;
       // 뒤를 이은 자녀도 작위를 물려받는다 (작위는 s.court에 있다)
-      const es = fresh('ES'); G.Fame.add('ex', 20000); es.player.gold = 900000; want = 'tribute';
+      const es = fresh('ES'); F.add('ex', CT.fameNeed(1)); es.player.gold = 900000; want = 'tribute';
       const esKing = G.SPONSOR.es_crown; s = es; rollFor(esKing, 'tribute'); await CT.audience(esKing); rollFor(esKing, 'tribute'); await CT.audience(esKing);
       out.es = CT.titles().map(t => CT.fullName(t, true)).join(' / ');
       // 내려놓기
-      const q = fresh('PT'); F.add('ex', 10500); want = 'pirates';
+      const q = fresh('PT'), startingFame = CT.fameNeed(0) + 500; F.add('ex', startingFame); want = 'pirates';
       for (let i = 0; i < 60; i++) { q.court && (q.court.offers = {}); q.seed = 500 + i; if (CT.offers(king).some(x => x.kind === 'pirates')) break; }
       await CT.audience(king); const had = !!CT.task(); askPick = (text, opts) => 'quit'; await CT.audience(king);
-      out.quit = had && !CT.task() && !CT.pending(king) && q.player.fame < 10500;
+      out.quit = had && !CT.task() && !CT.pending(king) && q.player.fame < startingFame;
       // 기한 넘김
-      const lt = fresh('PT'); F.add('ex', 10500); want = 'pirates'; askPick = null;
+      const lt = fresh('PT'); F.add('ex', startingFame); want = 'pirates'; askPick = null;
       for (let i = 0; i < 60; i++) { lt.court && (lt.court.offers = {}); lt.seed = 700 + i; if (CT.offers(king).some(x => x.kind === 'pirates')) break; }
       await CT.audience(king); lt.date = { y: 1483, m: 1, d: 1 }; const ln = CT.daily();
       out.late = !CT.task() && ln.some(m => /기한이 지났다/.test(m.text));
@@ -165,7 +167,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.sum === 1350 && r.drift === 340, '네 갈래의 합 = 통합 명성, 교역·전투·사교는 3배 (' + r.by + '), 바로 더한 몫은 탐험으로');
     ok(r.lose === '1240:150', '감점은 3배 없이 그 갈래부터 (' + r.lose + ')');
     ok(r.oldSum === 5000, '옛 저장: 기록으로 어림해 나눈 합이 그대로');
-    ok(!r.before && r.pending && /부르신다/.test(r.news) && r.news2 === 0, '명성 10,000에서 국왕이 한 번 부른다');
+    ok(!r.before && r.pending && /부르신다/.test(r.news) && r.news2 === 0, '명성 35,000에서 국왕이 한 번 부른다');
     ok(r.cats, '왕명은 모든 왕명 가운데 무작위로 셋 (' + r.offers + ')');
     Object.keys(r.kinds).forEach(k => ok(r.kinds[k] === 'ok', '왕명 「' + k + '」 받기 → 해내기 → 작위 (' + r.kinds[k] + ')'));
     ok(r.lawful && r.captureOther === 0, '나포: 그 나라 배만 세고, 악명은 오르지 않는다');

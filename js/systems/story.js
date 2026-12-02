@@ -115,6 +115,7 @@
         if (!o.need) delete o.need;
         if (G.discClueInstall) G.discClueInstall(o);   // 단서 이름 (js/data/cluenames.js)
         o.idx = G.DISCOVERIES.length; G.DISCOVERIES.push(o); G.DISC[o.id] = o;
+        if (G.DiscoveryProofs) G.DiscoveryProofs.install(o);
         prev = o.id;
       });
     }

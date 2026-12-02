@@ -1,0 +1,13 @@
+{
+  "disc": "ds_501",
+  "name": "해마 치어",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 해마 치어. a small corked glass specimen jar with clear seawater and two tiny juvenile seahorses. From the discovery: 해마. Context: 따뜻한 바다 잘피 숲. 말 머리를 한 작은 물고기가 꼬리로 풀을 감고 서 있다. 수컷이 배 주머니에 알을 품어 새끼를 낳는다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-f9830fd2-5d4a-492f-9d3a-b911ccdf5532.png",
+  "target": "images/relics/r_ds_501_proof.png",
+  "sha256": "238db0360abe771dbac04cc459afb818111bb4bd44c4828ee9787e44859a7f91",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

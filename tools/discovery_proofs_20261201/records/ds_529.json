@@ -1,0 +1,13 @@
+{
+  "disc": "ds_529",
+  "name": "가릉빈가의 깃털",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 가릉빈가의 깃털. one long delicate iridescent kinnara feather, not the creature. From the discovery: 가릉빈가. Context: 신라 절터 기와와 사리함 무늬. 사람 얼굴에 새 몸을 하고 악기를 연주하는 극락의 새. 그 노래가 너무 아름다워 듣는 이가 근심을 잊는다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-34432dfe-a2ed-456d-a76f-7bfce2798570.png",
+  "target": "images/relics/r_ds_529_proof.png",
+  "sha256": "98a6176a462faff7db5bdbda9bb31160e21b1ebeafd69099d3222cdc00d86418",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

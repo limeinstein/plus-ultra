@@ -1,0 +1,11 @@
+{
+  "source": "C:/Users/User/.codex/generated_images/01a21562-057f-7c23-b900-a81c4535e31e/exec-f815b462-3416-47b5-bcf8-4117dfc83cd3.png",
+  "prompt": "One Mercator terrestrial globe, spherical historic globe on brass meridian ring and wooden tripod. Hand-painted 2D gouache, isolated transparent cutout; no flat map, paper or scene.",
+  "target": "images/relics/r_ds_453_proof.png",
+  "sha256": "a6d0441eb283c2076081719fd90e659a263e8f49f96e8314770f9cfee310c354",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

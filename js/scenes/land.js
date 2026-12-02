@@ -1313,6 +1313,7 @@
     var wildlife = wildlifeView();
     if (G.AnimalEncounter) G.AnimalEncounter.drawFootprints(ctx, wildlife, l.lon, l.lat);
     if (G.AnimalTracking) G.AnimalTracking.draw(ctx, toScreen, 'land', l.lon, l.lat, st.t, wildlife);
+    if (G.PeopleTraces) G.PeopleTraces.draw(ctx, toScreen, l.lon, l.lat, st.cam.zoom, st.t, !!cover);
     if (st.wildlifeCharge) G.AnimalEncounter.drawCharge(ctx, wildlife, st.wildlifeCharge, st.t);
     // 직접 발견한 도시 밖 유적·자연 경관의 발치를 지도 지면에 맞춘다.
     if (G.DiscoveryIcon) G.DiscoveryIcon.visible().forEach(function (d) {

@@ -1,0 +1,13 @@
+{
+  "disc": "ds_743",
+  "name": "술레이만 투그라",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 술레이만 투그라. From the discovery: 술레이만 투그라. Context: 오스만 황제 술레이만의 서명 문양. 황제 이름과 칭호를 금색·파랑 글자로 엮어 큰 고리 셋과 긴 꼬리로 만들었다. 칙령마다 맨 위에 그렸다. 이 문양이 없는 문서는 가짜였다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-674b90e8-56c9-4b98-ad13-c7cd9070284b.png",
+  "target": "images/relics/r_ds_743_proof.png",
+  "sha256": "05d850e311578b1b40544dc28661a292101122490ae493eec912f4fe5b228236",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

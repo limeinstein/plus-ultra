@@ -1,0 +1,13 @@
+{
+  "disc": "blemmyes",
+  "name": "와라오의 야자 바구니",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 와라오의 야자 바구니. a Warao moriche palm-fiber woven basket. From the discovery: 와라오 사람들. Context: 가슴에 얼굴이 있다는 기아나 오지의 전설. 소문을 따라 오리노코 강어귀로 가면, 물 위에 기둥집을 짓고 사는 와라오 사람들이 큰 조롱박 딸랑이를 흔들며 머리를 어깨 사이로 깊이 숙이고 노래하는 모습을 볼 수 있다 — 어쩌면 그것이 소문의 시작일지도 모른다. 이들은 모리체 야자 속살 가루로 빵을 굽고, 통배를 몰아 물길을 오간다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-3fa8f5b0-c718-42ae-9744-a8c64391bf29.png",
+  "target": "images/relics/r_blemmyes_proof.png",
+  "sha256": "a3f744fb735fbfc3423349ffeefbede364fd1fe56ec6260a179bef551c2f7903",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

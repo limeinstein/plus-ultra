@@ -1,8 +1,8 @@
 /* 궁정 — 국왕의 부름, 왕명(작은 임무), 작위 (자료: js/data/court.js, 조정값: G.BALANCE.court)
    ■ 흐름
-     · 통합 명성이 10,000 오를 때마다(step) 제 나라 국왕이 제독을 부른다 — 소식으로 알리고, 수도에 들어서면 전령이 찾아온다.
+     · 통합 명성이 첫 왕명 기준(firstFame)과 이후 단계 간격(step)을 넘을 때 제 나라 국왕이 제독을 부른다. 수도에서는 전령이 찾아온다.
      · 왕궁에서 알현하면 국왕이 납품·헌납과 탐험·전투·외교 왕명을 내놓는다. 하나를 골라 해내고 돌아와 아뢰면 작위가 한 칸 오른다.
-       제 나라: 피달구/이달고 → 영주 → 남작 → 자작 → 백작 → 후작 → 공작 → 대공 (명성 10,000마다 한 칸의 자격, 각 승급 사이 준비 기간 필요 — 「대공 전하」)
+       제 나라: 피달구/이달고 → 영주 → 남작 → 자작 → 백작 → 후작 → 공작 → 대공 (각 승급 사이 준비 기간 필요)
      · 다른 나라 군주를 알현해도 같은 일이 벌어진다 — 그 나라의 명예 작위(제국 기사 → 제국 남작 → 제국 백작 …)를 받는다.
      · 왕명은 한 번에 하나만 맡는다. 기한(years)을 넘기거나 내려놓으면 신뢰·명성이 깎이고 again일 뒤에 다시 부른다.
    ■ 왕명: 지리상의 발견·보물 발견·동물원 건설 / 교역품 납품·비용 지불 / 적국 선박 나포·왕녀 구출·해적 토벌 / 외교 문서·외교 특사
@@ -33,7 +33,11 @@
     fixTitles(c);
     if (!c.pacingVersion) {
       Object.keys(c.titles).forEach(function (k) { if (c.titles[k] > 0 && !c.promotions[k]) c.promotions[k] = { day: s.day, rank: c.titles[k] }; });
-      c.pacingVersion = 1;
+    }
+    if (!c.pacingVersion || c.pacingVersion < 2) {
+      // 이전 명성 단계에서 이미 본 전갈이 새 단계의 부름을 막지 않게 한다.
+      c.called = {}; c.herald = {}; c.seen = {};
+      c.pacingVersion = 2;
     }
     Object.keys(c.titles).forEach(function (k) {
       var rank = c.titles[k], p = c.promotions[k];
@@ -96,8 +100,9 @@
     var nm = t.ko.indexOf(t.realm.name) >= 0 ? t.ko : t.realm.name + ' ' + t.ko;
     return nm + (withNative && t.native ? ' (' + t.native + ')' : '');
   };
-  /** 통합 명성의 단계 (10,000마다 1) */
-  CT.level = function () { return Math.floor((S().player.fame || 0) / B().step); };
+  /** 현재 작위가 rank일 때 다음 왕명에 필요한 통합 명성 */
+  CT.fameNeed = function (rank) { return B().firstFame + rank * B().step; };
+  CT.level = function () { return Math.max(0, 1 + Math.floor(((S().player.fame || 0) - CT.fameNeed(0)) / B().step)); };
   CT.waitDays = function (realm) {
     var c = st(), day = S().day, p = c.promotions[realm.id], until = c.wait[realm.id] || 0;
     if (p) until = Math.max(until, p.day + stepValue(CB().intervals, Math.max(0, p.rank - 1)));
@@ -109,7 +114,7 @@
   /** 이 군주가 지금 왕명을 내릴 수 있는가 (알현하면 일이 벌어진다) */
   CT.pending = function (sp) {
     var realm = CT.realmOf(sp); if (!realm || !SP().present(sp)) return false;
-    var c = st(), rank = CT.rank(realm);
+    var rank = CT.rank(realm);
     if (rank >= CT.ladder(realm).length) return false;
     if (CT.waitDays(realm) > 0) return false;
     return CT.level() > rank;
@@ -448,7 +453,7 @@
     if (!CT.pending(sp)) {
       if (n >= lad.length) await UI.say(home ? me + ', 그대는 이미 이 나라에서 오를 수 있는 가장 높은 자리에 있소. 이제 그 이름에 걸맞게 살아가시오.' : '그대에게는 이미 이 나라가 이방인에게 내릴 수 있는 가장 큰 영예를 내렸소.', who);
       else if (CT.waitDays(realm) > 0) await UI.say('새 일을 맡기기까지 준비할 시간이 필요하오. 그동안 항로와 사업을 돌보시오.\n(다음 왕명까지 ' + CT.waitDays(realm) + '일)', who);
-      else await UI.say((n ? '그대의 공은 잘 알고 있소. ' : '') + '허나 더 큰 일을 맡기기에는 아직 이르구려. 그대의 이름이 더 널리 알려지거든 다시 이야기합시다.\n(통합 명성 ' + U.num((n + 1) * B().step) + '이 되면 왕명을 받을 수 있습니다 — 지금 ' + U.num(s.player.fame) + ')', who);
+      else await UI.say((n ? '그대의 공은 잘 알고 있소. ' : '') + '허나 더 큰 일을 맡기기에는 아직 이르구려. 그대의 이름이 더 널리 알려지거든 다시 이야기합시다.\n(통합 명성 ' + U.num(CT.fameNeed(n)) + '이 되면 왕명을 받을 수 있습니다 — 지금 ' + U.num(s.player.fame) + ')', who);
       return;
     }
     var next = titleObj(realm, n + 1);
@@ -750,7 +755,7 @@
       SP().holderName(sp) + '의 명에 따라 선포합니다. ' + me + U.jx(me, '은/는') + ' 오늘부터 ' + CT.fullName(tt, true) + '의 지위와 예우를 받습니다.',
       SP().holderName(sp) + '의 교지입니다. ' + me + U.jx(me, '을/를') + ' ' + CT.fullName(tt, true) + U.jx(CT.fullName(tt, true), '으로/로') + ' 삼았음을 널리 알립니다.'), courtier);
     G.State.log(SP().holderName(sp) + '에게서 ' + CT.fullName(tt, true) + '의 작위를 받았다. (' + kindOf(t).name + ' — 하사금 ' + U.num(gold) + '닢, ' + G.Fame.NAME[t.cat] + ' 명성 +' + fame + ')');
-    var more = n < CT.ladder(realm).length ? '<br><span class="muted">다음 작위: ' + U.esc(CT.ladder(realm)[n][0]) + ' — 통합 명성 ' + U.num((n + 1) * B().step) + '부터 · 다음 왕명까지 ' + CT.waitDays(realm) + '일</span>' : '<br><span class="muted">이 나라에서 받을 수 있는 가장 높은 작위입니다.</span>';
+    var more = n < CT.ladder(realm).length ? '<br><span class="muted">다음 작위: ' + U.esc(CT.ladder(realm)[n][0]) + ' — 통합 명성 ' + U.num(CT.fameNeed(n)) + '부터 · 다음 왕명까지 ' + CT.waitDays(realm) + '일</span>' : '<br><span class="muted">이 나라에서 받을 수 있는 가장 높은 작위입니다.</span>';
     await UI.alert('<div class="center"><div style="font-size:17px" class="muted">' + U.esc(realm.name) + (home ? '' : ' · 명예 작위') + '</div>' +
       '<div style="font-size:34px;font-weight:800;margin:6px 0">' + U.esc(tt.ko) + '</div><div style="font-size:20px;font-style:italic">' + U.esc(tt.native) + '</div></div><br>' +
       (gold ? '하사금 금화 <b>' + U.num(gold) + '</b>닢 · ' : '') + G.Fame.NAME[t.cat] + ' 명성 <b>+' + fame + '</b> · 신뢰 +' + B().trust + (late ? '<br><span class="muted">기한을 넘겨 보상이 줄었다</span>' : '') +
@@ -1111,7 +1116,7 @@
   // ================================================================ 수첩
   /** 제독 쪽: 가진 작위 */
   CT.titlesHtml = function () {
-    var ts = CT.titles(); if (!ts.length) return '<span class="muted">없음 — 통합 명성 ' + U.num(B().step) + '부터 국왕이 부른다</span>';
+    var ts = CT.titles(); if (!ts.length) return '<span class="muted">없음 — 통합 명성 ' + U.num(CT.fameNeed(0)) + '부터 국왕이 부른다</span>';
     return ts.map(function (t) { return '<span class="tag" title="' + U.esc(t.realm.name) + (t.home ? '' : ' · 명예 작위') + '">' + U.esc(CT.fullName(t, true)) + '</span>'; }).join(' ');
   };
   /** 계약·의뢰 쪽: 맡은 왕명 */
@@ -1128,7 +1133,7 @@
     } else {
       var hs = homeSponsor(), msg = '맡은 왕명이 없습니다. ';
       if (hs && CT.pending(hs)) msg = '<span class="good-text">' + SP().holderName(hs) + ' ' + SP().honor(hs) + '께서 부르십니다 — ' + G.CITY_DATA[hs.city].name + ' 왕궁에서 알현하십시오.</span> ';
-      else if (hs) { var r = CT.realmOf(hs), n = CT.rank(r); if (n < CT.ladder(r).length) msg += '통합 명성 ' + U.num((n + 1) * B().step) + '부터' + (CT.waitDays(r) ? ' · 다음 왕명까지 ' + CT.waitDays(r) + '일' : '') + '. '; }
+      else if (hs) { var r = CT.realmOf(hs), n = CT.rank(r); if (n < CT.ladder(r).length) msg += '통합 명성 ' + U.num(CT.fameNeed(n)) + '부터' + (CT.waitDays(r) ? ' · 다음 왕명까지 ' + CT.waitDays(r) + '일' : '') + '. '; }
       html += '<div class="muted">' + msg + '다른 나라의 군주를 알현해도 명예 작위가 걸린 왕명을 받을 수 있습니다.</div>';
     }
     var ph = CT.papersHtml();

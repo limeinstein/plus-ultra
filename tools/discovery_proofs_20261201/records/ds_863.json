@@ -1,0 +1,13 @@
+{
+  "disc": "ds_863",
+  "name": "세파르디의 은 향료함",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 세파르디의 은 향료함. a small Sephardic silver besamim spice container with delicate pierced geometric ornament. From the discovery: 세파르디 유대인. Context: 스페인에서 쫓겨난 유대인들이 오스만 땅 살로니카와 이스탄불, 암스테르담으로 흩어졌다. 집 열쇠를 대대로 물려주며 언젠가 돌아갈 날을 기다렸다. 옛 스페인 말 「라디노」로 노래한다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-1aa62190-8c6a-460c-91d9-8193188a3d03.png",
+  "target": "images/relics/r_ds_863_proof.png",
+  "sha256": "404557d55801f2a1e375542777fe53a14e7d5163dde48b1da626f578a689c529",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

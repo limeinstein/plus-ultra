@@ -1,0 +1,13 @@
+{
+  "disc": "ds_844",
+  "name": "켈피의 젖은 고삐",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 켈피의 젖은 고삐. one looped old dark leather horse bridle with wet sheen and simple iron rings. From the discovery: 켈피. Context: 스코틀랜드 호수와 강 전설의 물 말. 물가에 아름다운 검은 말로 나타나 사람이 올라타면 몸에 달라붙어 떨어지지 않고 물속으로 끌고 들어간다. 갈기에 물풀이 엉켜 있다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-d7f4bd5d-7727-4864-bdd1-d6a707fc4678.png",
+  "target": "images/relics/r_ds_844_proof.png",
+  "sha256": "e1332fd27de603c6141d9213200d631c5b5a186c6806579f96e728b5e4993a31",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

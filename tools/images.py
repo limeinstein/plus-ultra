@@ -98,6 +98,13 @@ if os.path.isfile(discovery_asset_overrides):
         PREFERRED_FILES.update(json.load(discovery_asset_file))
 
 # 혼인 업적의 도감도 실제 달성 사건과 같은 그림을 쓴다 (2026-11-10).
+# 발견 증거품의 동일 PNG는 하나만 두고 각 아이템 이름에서 함께 가리킨다.
+discovery_proof_overrides = os.path.join(TOOLS, 'discovery_proofs_20261201', 'asset-overrides.json')
+if os.path.isfile(discovery_proof_overrides):
+    with open(discovery_proof_overrides, encoding='utf-8') as discovery_proof_file:
+        PREFERRED_FILES.update(json.load(discovery_proof_file))
+
+# 혼인 업적의 도감도 실제 달성 사건과 같은 그림을 쓴다 (2026-11-10).
 PREFERRED_FILES['achievement-events/happily'] = 'legend-events/happily_after_all.webp'
 
 # 옛이야기의 기본 원화 위에 각 이야기의 새 초상과 장면을 연결한다.
@@ -593,7 +600,7 @@ def write_manifest(found):
 
 
 def is_valid(key, keys):
-    if key.startswith(('arslan/cuts/', 'portraits/npc/ar_', 'portraits/mates/ar_')):
+    if key.startswith(('arslan/cuts/', 'crossings/', 'portraits/npc/ar_', 'portraits/mates/ar_', 'song/band/')):
         return True
     family_age = re.match(r'^portraits/family/(?:[a-z0-9_]+/)?(?:son|daughter)_age(?:5|10|15|20|40)(?:_v[1-5])?(?:_half)?$', key)
     return key in keys or family_age or key.startswith(('map-cities/', 'map-ruins/', 'map-ruin-additions/', 'map-nature/', 'map-settlements/', 'portraits/story-player/', 'gold/cuts/', 'jhook/cuts/', 'portraits/player/', 'portraits/player-aged/', 'portraits/player-elderly/', 'portraits/player-ages-20261123/', 'portraits/courtiers/', 'portraits/building-managers/', 'portraits/gardeners/', 'interiors/royal-gardens/', 'landmarks/', 'map-discoveries/', 'characters/',
@@ -608,6 +615,8 @@ def report(found, dups, keys):
               ('경쟁자', 'portraits/rivals/'), ('제독(주인공)', 'portraits/player/'), ('제독(40세 중년)', 'portraits/player-aged/'), ('제독(70세 노년)', 'portraits/player-elderly/'), ('자녀', 'portraits/family/'),
               ('발견물', 'discoveries/'), ('발견물 분류 공통', 'discovery-cats/'), ('일반 소지품', 'items/'), ('교역품', 'goods/'), ('유물', 'relics/'), ('유적 GIF 마지막 장면', 'discovery-ends/'), ('발견 장면 판', 'discovery-sheets/'), ('배', 'ships/'), ('항해 배', 'ships-nav/'), ('기함 선실', 'cabins/'),
               ('항해 효과', 'effects/'), ('결과 연출', 'outcomes/'), ('이야기 사진', 'story/'), ('명작', 'masterworks/'), ('육상전 배경', 'landwar/backgrounds/'), ('일기토 그림', 'duel/'), ('거리 길바닥', 'street-ground/'), ('거리 보행 NPC', 'street-folk/'), ('보행 원본', 'npc-walk/'), ('미니게임', 'minigames/'), ('가이드북 그림', 'guide/')]
+    groups.append(('교차 이야기·공연 컷신', 'crossings/'))
+    groups.append(('바닷길 공연 연주자', 'song/band/'))
     groups.append(('해적 수배서', 'wanted/'))
     print('그림 %d개 → images/manifest.js' % len(found))
     for label, pre in groups:

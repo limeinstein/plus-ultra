@@ -1,5 +1,5 @@
 /* 왕실 정원 (2026-10-21) — js/city/garden.js · js/systems/court.js (isPlant·plantItem·gardenPlants·왕명 garden)
-   · 식물: 나무·꽃·풀 발견물 11종(불로초 포함)은 식물, 짐승은 아니다 · 씨앗·묘목·분재 유물은 식물 유물, 거미 표본·모자반은 아니다
+   · 식물: 나무·꽃·풀 발견물 31종(불로초 포함)은 식물, 짐승은 아니다 · 씨앗·묘목·분재 유물은 식물 유물, 거미 표본·모자반은 아니다
    · 식물은 동물원(왕명·기증)에도 박물관(왕명·기증)에도 들어가지 않는다
    · 옛 저장: 동물원에 들어가 있던 식물·박물관에 걸린 씨앗은 그 나라의 왕실 정원으로 옮겨진다
    · 왕궁 메뉴에 「왕실 정원」 · 왕명 「왕실 정원 가꾸기」(탐험 명성) — 왕좌에서 아뢰면 「정원사에게 넘기시오」
@@ -19,8 +19,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL|ERR_FILE_NOT_FOUND|ERR_NAME|net::/.test(m.text())) errors.push(m.text()); });
-  await page.route('https://plus-ultra-telemetry.luminary121284.chatgpt.site/api/**', route => route.fulfill({ status: 202, contentType: 'application/json', body: '{"accepted":true}' }));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
     const target = process.env.PAGE && /^https?:\/\//.test(process.env.PAGE) ? process.env.PAGE : pathToFileURL(path.join(ROOT, process.env.PAGE || 'index.html')).href;
     await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 120000 });
@@ -77,7 +76,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       G.State.save = () => {};
 
       // ---- 왕명 「왕실 정원 가꾸기」
-      s = fresh(); F.add('ex', 4 * G.BALANCE.court.step + 500);
+      s = fresh(); F.add('ex', CT.fameNeed(3) + 500);
       // 세 번째 작위를 오래전 받은 제독: 이전 저장 보정이 새 승진으로 간주해 대기 기간을 붙이지 않게 한다.
       s.court = { titles: { PT: 3 }, promotions: { PT: { rank: 3, day: -1000 } } };
       const king = G.SPONSOR.pt_king, realm = CT.realmOf(king);
@@ -112,7 +111,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       return out;
     });
     console.log('   식물 ' + r.plants.length + '종: ' + r.plants.join(', '));
-    ok(r.plants.length === 11 && r.plants.indexOf('bullocho') >= 0 && r.animalNot && r.newPlants === 84 && r.amerPlants === 10, '나무·꽃·풀 11종(불로초 포함)·새 식물 84종·아메리카 1630 식물 10종은 식물, 호랑이·기린·거미는 아니다');
+    ok(r.plants.length === 31 && r.plants.indexOf('bullocho') >= 0 && r.animalNot && r.newPlants === 84 && r.amerPlants === 10, '나무·꽃·풀 31종(불로초 포함)·새 식물 84종·아메리카 1630 식물 10종은 식물, 호랑이·기린·거미는 아니다');
     ok(r.seedOk && r.seedNot, '씨앗·묘목·분재(세쿼이아·빵나무·연꽃·푸른 양귀비·황산 소나무)는 식물 유물 — 거미 표본·모자반·고무공·파피루스는 아니다');
     ok(r.zoo === 'giraffe,tiger' && r.museum.indexOf('lotus') < 0 && r.museum !== '' && /rubber/.test(r.gardenHave) && /lotus/.test(r.gardenHave), '동물원에는 짐승만, 박물관에는 씨앗이 빠지고, 정원에 바칠 것: ' + r.gardenHave);
     console.log('   옛 저장: ' + JSON.stringify(r.mig) + ' · 동물원 전시 ' + r.zooShow);

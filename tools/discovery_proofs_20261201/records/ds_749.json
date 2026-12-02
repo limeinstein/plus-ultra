@@ -1,0 +1,11 @@
+{
+  "source": "C:/Users/User/.codex/generated_images/01a21562-057f-7c23-b900-a81c4535e31e/exec-b789c787-acc4-4ccd-9b75-2e8e4b33ab12.png",
+  "prompt": "Transparent inventory cutout of the Mildenhall silver serving dish; small bearded Oceanus medallion and vine, shell and wave engraving. Hand-painted silver patina, whole dish, no people, scene, table, labels or polygon style.",
+  "target": "images/relics/r_ds_749_proof.png",
+  "sha256": "3b9832a78fa76aa17a09e82828be48f037086378b3d23c7edd1a1632dec0380b",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

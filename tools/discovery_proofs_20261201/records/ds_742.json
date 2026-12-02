@@ -1,0 +1,14 @@
+{
+  "disc": "ds_742",
+  "name": "샤자한 옥잔",
+  "prompt": "ONE Mughal Shah Jahan white-jade cup. A small shallow leaf-shaped bowl of UNPAINTED translucent pale cream jade, delicately carved ram-head handle and lotus-leaf foot. The entire cup is carved from hardstone with soft natural polish. No colored paint, no flowers painted on the surface, no palace illustration, no gold rim, no porcelain. Refined two-dimensional hand-painted gouache inventory illustration with realistic materials and gentle warm light. Isolate the complete object on a genuinely transparent background with generous 12 percent clear padding. No room, no table, no people, no hands, no inset panels, no labels, no low-poly facets or 3D render, no watermark.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-6ed4bf37-9a15-4635-a242-2b231861d01b.png",
+  "revision": "개별 형태·재질·투명 배경 점검 후 수정",
+  "target": "images/relics/r_ds_742_proof.png",
+  "sha256": "78fde5181becf5950c483a83b43c6c3015f2d7b1e83d4e96c2a12a739728caed",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

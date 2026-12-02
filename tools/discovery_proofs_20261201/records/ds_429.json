@@ -1,0 +1,14 @@
+{
+  "disc": "ds_429",
+  "name": "우르의 깃발",
+  "prompt": "ONE single Standard of Ur archaeological artifact: a hollow trapezoidal wooden box in a gentle three-quarter view. Its ONE broad visible face has three horizontal registers of tiny shell-inlay processional figures and animals against deep blue lapis lazuli and red stone mosaic. A narrow sloping end of the same box is visible. Exactly one continuous box, not stacked panels, not a diptych, not a banner. Refined two-dimensional hand-painted gouache inventory illustration with realistic materials and gentle warm light. Isolate the complete object on a genuinely transparent background with generous 12 percent clear padding. No room, no table, no people, no hands, no inset panels, no labels, no low-poly facets or 3D render, no watermark.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-e1b21298-aef9-4d87-ab09-40a0a5c4f480.png",
+  "revision": "개별 형태·재질·투명 배경 점검 후 수정",
+  "target": "images/relics/r_ds_429_proof.png",
+  "sha256": "52cba67255357f5731fae9c4c835779c0c807166530c96aef8188703f0db22f8",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

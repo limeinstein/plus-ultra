@@ -1,0 +1,14 @@
+{
+  "disc": "ds_274",
+  "name": "아마존 여전사들의 활",
+  "prompt": "One simple historical hardwood longbow with a natural fiber bowstring. Just the intact bow, diagonally centered, without arrows, people, targets, action or scene. Two-dimensional hand-painted gouache game inventory illustration, realistic anatomy and natural materials, gentle warm light, centered with 12 percent fully transparent padding. No paper, no scroll, no book, no labels, no mounting, no environment, no panels, no people or hands, no low-poly facets, no 3D render, no watermark.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-a1f751e1-4efb-43db-b8c0-c8ca041f818c.png",
+  "revision": "항해 도구 추가·물건 형태 점검",
+  "target": "images/relics/r_ds_274_proof.png",
+  "sha256": "0f5e96fb744502eb46db95e68655bac3fc801c7fa73723c650f5ee59c7e62233",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

@@ -1,0 +1,13 @@
+{
+  "disc": "ds_803",
+  "name": "참돌고래 새끼",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 참돌고래 새끼. one common dolphin calf with a natural dark back and cream hourglass side pattern, full wet body. From the discovery: 참돌고래 떼. Context: 지중해와 대서양. 수백 마리 돌고래가 뱃머리 물결을 타고 뛰어오른다. 배와 나란히 달리며 논다. 뱃사람들은 돌고래가 따라오면 행운이 온다고 믿는다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-ff0340ea-11c7-4e09-86fc-bbc7a0022baa.png",
+  "target": "images/relics/r_ds_803_proof.png",
+  "sha256": "5fb03483ec1df66a4704608213d84400aff920bc7ecf8bac670141d00672c884",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

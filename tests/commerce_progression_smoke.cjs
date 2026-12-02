@@ -87,7 +87,7 @@ fs.mkdirSync(OUT, {recursive:true});
         UI.choose=async(_,opts)=>{const x=opts.find(x=>x.value&&x.value.kind==='letter');return x?x.value:null;};
         const dipCash=s.player.gold;await CT.audience(king);ok(CT.task().kind==='letter'&&s.player.gold===dipCash-letter.funds,'외교 준비금 한 번 결제');
         await CT.audience(king);ok(s.player.gold===dipCash-letter.funds,'진행 중 왕명 재알현 이중 결제 방지');
-        s=fresh();s.player.fame=20000;s.player.fameBy={ex:20000,tr:0,bt:0,so:0};
+        s=fresh();s.player.fame=CT.fameNeed(0);s.player.fameBy={ex:s.player.fame,tr:0,bt:0,so:0};
         UI.choose=async(_,opts)=>{const x=opts.find(x=>x.value&&x.value.kind==='supply');return x?x.value:null;};await CT.audience(king);
         const task=CT.task(),total=task.qty;ok(total>20,'첫 납품 규모');
         s.fleet.cargo[task.good]={q:15,cost:10,from:10,d:s.day};ok(CT.deliverSupply(task,15)===15&&!CT.progress(task).done,'소형선 분할 납품');

@@ -1,0 +1,13 @@
+{
+  "disc": "ds_487",
+  "name": "금강앵무 새끼",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 금강앵무 새끼. one juvenile scarlet macaw with natural red yellow and blue feathers, realistic modest eyes. From the discovery: 금강앵무. Context: 아마존 강가 붉은 진흙 절벽. 빨강·파랑·노랑의 큰 앵무 수백 마리가 아침마다 몰려와 진흙을 핥는다. 소리가 시끄럽다. 사람 말을 흉내 낸다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-ee2c475b-4174-41bb-a0d1-a45a65f727b2.png",
+  "target": "images/relics/r_ds_487_proof.png",
+  "sha256": "9cbdb5b87757848fe59ab59ad18bb151d08f1c9e8d5b2c7e5f182d0d72a6fa0a",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

@@ -1,0 +1,13 @@
+{
+  "disc": "ds_565",
+  "name": "바스크 고래잡이의 작살촉",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 바스크 고래잡이의 작살촉. a worn Basque hand-forged iron whaling harpoon head with short rope lashing, no blood. From the discovery: 바스크 고래잡이. Context: 비스케이 만 바스크 해안 마을. 산 위 망대에서 고래 물줄기를 보면 연기를 피운다. 작은 보트들이 일제히 나가 작살을 던진다. 고래를 쫓아 대서양 건너 뉴펀들랜드까지 갔다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-af5256a6-80f6-471e-b505-4848fad35893.png",
+  "target": "images/relics/r_ds_565_proof.png",
+  "sha256": "89d6a44b010ae4145c8f68121ce881c80528af050a5a1ce9fff6341754012798",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

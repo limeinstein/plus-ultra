@@ -1,0 +1,14 @@
+{
+  "disc": "ds_767",
+  "name": "『의학정전』",
+  "prompt": "Create one historical game inventory PNG. ONE CLOSED medieval Arabic medical encyclopedia, Avicenna's Canon of Medicine: warm dark brown leather binding with an overlapping envelope flap, a modest gold geometric medallion on the cover, cream page edges. Exterior book binding only; all pages closed, no diagrams or illustrations inside. Refined two-dimensional hand-painted gouache illustration with realistic materials and subtle brush texture. Center the whole item within a square image with 12 percent genuinely transparent padding. Warm soft light and a faint local contact shadow only. No people, no hands, no room, no display table, no low-poly or 3D render, no panels, no labels, no logo or watermark.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-e0b8fe87-c250-4b11-a523-ed2931c16d95.png",
+  "retry": "물건 외형만 명확하게 제한한 수정본",
+  "target": "images/relics/r_ds_767_proof.png",
+  "sha256": "0b16792c83a023b40b630f71e0ccfee9b65b0928f6cdca838684ce73e7d4a99d",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

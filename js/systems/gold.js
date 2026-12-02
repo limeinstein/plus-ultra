@@ -4,11 +4,11 @@
        엘리너르·마리커·피터르, 플류트 「새벽별」로 암스테르담에서 프롤로그(1584년의 창가 · 1598년의 빚). 끝나면 바다에서 시작. 저장 s.gold = { act, beats, flags, … }.
      · 사건(G.GOLD.beats) 62개 — 16장의 큰 줄기 사이사이에 시간을 보내는 작은 이야기(i_*)가 끼어 있어 기다리는 동안에도 할 일이 있다.
        조건: where(도시 번호 · 'away' 고향 밖 · 'eu' 'af' 'as'/'asia' 'am' 대륙 · 'spain' 에스파냐 땅 · 'indian' 인도양) · after · gap · date · box · near · battles
-             · deal(그 대륙의 「대단한 거래」를 이뤘나 — js/systems/tradeking.js) · king(교역왕 업적).
+             · deal(그 교역권의 「대단한 거래」를 이뤘나 — js/systems/tradeking.js) · king(교역왕 업적).
        then: join · leave(동료가 떠난다) · ship · items · title · fame · gold · loseGold(금화의 비율을 잃는다) · crew · discipline · notoriety · hints · flag
              · company(연합 동인도 회사에 출자하고 사원이 된다 — G.Company) · sponsor · battle · chain · finale.
      · 네덜란드 사람 제독(nation 'NL'): R.nationName·R.nativeLang·R.isHomeNation 을 감싼다.
-     · 수첩 「황금의 바다」: 사건 진행 · 순자산(금화·은행·배·주식)과 「세계에서 가장 부유한 사람」 목표(G.GOLD.worthGoal) · 대단한 거래 네 대륙.
+     · 수첩 「황금의 바다」: 사건 진행 · 순자산(금화·은행·배·주식)과 「세계에서 가장 부유한 사람」 목표(G.GOLD.worthGoal) · 교역권별 대단한 거래.
      · gold: true 가 붙은 동료·후원자(야코프 포스)는 이 모드가 아니면 나오지 않는다. */
 (function (G) {
   'use strict';
@@ -191,8 +191,8 @@
     if (w === 'spain') return G.Story.cityOf(c, '에스파냐');
     if (w === 'indian') return c.lon > 36 && c.lon < 100 && c.lat > -30 && c.lat < 27;
     var cont = G.TradeKing && G.TradeKing.continent ? G.TradeKing.continent(c) : null;
-    if (w === 'asia') return cont === 'as';
-    if (w === 'eu' || w === 'af' || w === 'as' || w === 'am') return cont === w;
+    if (w === 'asia') return (cont === 'as' && c.region !== 1) || (cont === 'oc' && c.region !== 10 && c.lat >= -10);   // 이야기의 아시아 항로
+    if (G.TradeKing && G.TradeKing.CONTS.some(function (o) { return o.id === w; })) return cont === w;
     return false;
   }
   function near(id) { var s = S(), d = G.DISC[id]; return !!(d && s.loc.mode === 'sea' && G.Geo.dist(s.loc.lon, s.loc.lat, d.lon, d.lat) < Math.max(1.2, d.r || 1)); }
@@ -207,7 +207,7 @@
     if (b.near && !near(b.near)) return false;
     if (b.battles && !G.StoryBattle.won('gold', b)) return false;
     if (b.then && b.then.finale && JH.worth() < D.worthGoal) return false;
-    if (b.deal && !(s.bigDeal && s.bigDeal[b.deal])) return false;
+    if (b.deal && !(G.TradeKing && G.TradeKing.qualified(b.deal))) return false;
     if (b.king && !(G.Achieve && G.Achieve.done && G.Achieve.done('tradeking'))) return false;
     return true;
   }
@@ -349,7 +349,12 @@
     }).join('');
     var mates = ['gs_eleonore', 'gs_marieke', 'gs_bram', 'gs_lucas', 'gs_yusuf', 'gs_jin', 'gs_kwame', 'gs_pieter'].map(function (id) { var m = G.MATE[id]; return m ? '<span class="tag' + (aboard(id) ? ' good-text' : '') + '" style="margin:2px">' + U.esc(m.name) + (aboard(id) ? '' : ' …') + '</span>' : ''; }).join('');
     var w = JH.worth(), goal = D.worthGoal || 3000000, pct = Math.max(0, Math.min(100, Math.round(w / goal * 100)));
-    var deals = [['eu', '유럽'], ['af', '아프리카'], ['as', '아시아'], ['am', '아메리카']].map(function (k) { var ok = S().bigDeal && S().bigDeal[k[0]]; return '<span class="tag' + (ok ? ' good-text' : '') + '" style="margin:2px">' + k[1] + (ok ? ' ✓' : '') + '</span>'; }).join('');
+    var td = G.BALANCE.tradeDeals, tk = G.TradeKing, dealCount = 0;
+    var deals = td.areas.map(function (area) {
+      var ok = tk && tk.qualified(area.id);
+      if (ok) dealCount++;
+      return '<span class="tag' + (ok ? ' good-text' : '') + '" style="margin:2px"' + (area.scope ? ' title="' + U.esc(area.scope) + '"' : '') + '>' + U.esc(area.name) + (ok ? ' ✓' : '') + '</span>';
+    }).join('');
     var g = JH.guide(), d = JH.dealGuide();
     el.innerHTML = '<div class="grid2" style="grid-template-columns:300px 1fr;gap:24px"><div><div class="gs-face"></div>' +
       '<h4 style="margin:10px 0 4px">' + U.esc(D.title) + '</h4><div class="muted" style="font-size:14px;line-height:1.6">' + U.esc(D.synopsis) + '</div>' +
@@ -357,7 +362,7 @@
       '<div class="sep"></div><b>함께 가는 사람</b><div>' + mates + '</div></div><div>' +
       '<div style="margin-bottom:8px"><b>순자산</b> 금화 ' + U.num(w) + '닢 <span class="muted">/ 세계에서 가장 부유한 사람 ' + U.num(goal) + '닢</span>' +
       '<div style="height:10px;background:#d8c7a0;border:1px solid #9b7a3c;border-radius:5px;margin-top:4px;overflow:hidden"><div style="width:' + pct + '%;height:100%;background:linear-gradient(90deg,#c9a035,#e8c860)"></div></div></div>' +
-      '<div style="margin-bottom:10px"><b>대단한 거래</b> ' + deals + ' <span class="muted">— 한 번의 매각으로 이익 백만 닢 · 네 대륙이면 교역왕</span></div>' +
+      '<div style="margin-bottom:10px"><b>대단한 거래</b> ' + deals + ' <span class="muted">— 한 번의 매각 이익 ' + U.num(td.min) + '닢 이상 · ' + td.areas.length + '개 교역권 중 ' + td.kingNeed + '곳 달성 시 교역왕 (' + Math.min(dealCount, td.kingNeed) + ' / ' + td.kingNeed + ')</span></div>' +
       (g ? '<div style="margin-bottom:6px"><b>지금 할 일</b> — ' + g + '</div>' : '') + (d ? '<div style="margin-bottom:10px" class="muted">' + d + '</div>' : '') +
       '<table class="tbl"><tr><th></th><th>사건</th><th></th></tr>' + rows + '</table></div></div>';
     try { var box = el.querySelector('.gs-face'), cv = G.Img.make(G.Img.chain.heroHalf(), 300, 380, function () { var x = document.createElement('canvas'); x.width = 300; x.height = 380; return x; }, { fit: 'contain' }); box.appendChild(cv); } catch (e) { console.error(e); }

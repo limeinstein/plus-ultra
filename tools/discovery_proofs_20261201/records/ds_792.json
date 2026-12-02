@@ -1,0 +1,13 @@
+{
+  "disc": "ds_792",
+  "name": "수리부엉이 새끼",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 수리부엉이 새끼. one fluffy Eurasian eagle-owl chick with grey down and small developing ear tufts. From the discovery: 수리부엉이. Context: 밤 숲과 바위 절벽. 귀처럼 솟은 깃털, 주황색 큰 눈. 소리 없이 날아 사냥한다. 고개를 뒤로 거의 한 바퀴 돌린다. 밤의 왕이라 불린다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-2ab967e4-880f-4dcb-a426-4735c5020cd8.png",
+  "target": "images/relics/r_ds_792_proof.png",
+  "sha256": "ca1cb46ca227b2708e3a849fee1688b81ab49d974c4663aaf4d8c1fd8dab3be8",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

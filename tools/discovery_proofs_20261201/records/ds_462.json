@@ -1,0 +1,14 @@
+{
+  "disc": "ds_462",
+  "name": "프라하 천문시계의 성도판",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 프라하 천문시계의 성도판. one portable round brass astronomical dial with an intricate blue and gold zodiac ring and fine pointer, no clock tower or building. From the discovery: 프라하 천문시계. Context: 프라하 구시청 벽. 해와 달과 별자리를 보여 주는 커다란 시계판. 정각마다 해골이 줄을 당기고 열두 사도 인형이 창문으로 지나간다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-55664563-0c4a-4267-88c6-d6b47c2f3857.png",
+  "revision": "항해 도구 추가·물건 형태 점검",
+  "target": "images/relics/r_ds_462_proof.png",
+  "sha256": "ca9c1684204bc418f622125d65a14cf1ecefcb2c62e5e357b711aec40f1a7779",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

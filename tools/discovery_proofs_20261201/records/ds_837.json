@@ -1,0 +1,13 @@
+{
+  "disc": "ds_837",
+  "name": "메두사 문양 청동 거울",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 메두사 문양 청동 거울. one antique round bronze hand mirror with a restrained gorgon face relief on its back. From the discovery: 메두사 동굴. Context: 그리스 서쪽 끝 섬 동굴. 머리카락이 뱀인 고르곤 메두사. 눈을 마주치면 돌이 된다. 영웅이 방패에 비친 모습을 보며 목을 베었다. 원래 아름다운 여인이었는데 신의 저주로 괴물이 되었다는 이야기. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-d8f1b9bb-3b7b-43c4-b209-3044f96c3a77.png",
+  "target": "images/relics/r_ds_837_proof.png",
+  "sha256": "ae9635ec52a08638413e282dbaa51cc24e3083774898c84a2b28e5437a71bb12",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

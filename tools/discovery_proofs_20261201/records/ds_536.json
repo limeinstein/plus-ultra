@@ -1,0 +1,13 @@
+{
+  "disc": "ds_536",
+  "name": "오로치의 붉은 비늘",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 오로치의 붉은 비늘. one large dark crimson serpent scale with faint gold ridges. From the discovery: 야마타노오로치 강. Context: 이즈모 히이 강 상류. 머리 여덟, 꼬리 여덟 달린 큰 뱀이 해마다 딸 하나씩 잡아먹었다. 스사노오가 독한 술 여덟 통을 놓아 뱀을 취하게 한 뒤 베었다. 꼬리에서 쿠사나기 칼이 나왔다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-0fbf813d-81cf-487e-8b29-b322fff32a56.png",
+  "target": "images/relics/r_ds_536_proof.png",
+  "sha256": "a22517ff08987b35c5f88b4457a04cfdabb97bccdb6fbb9513a7e8b132cd70d0",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

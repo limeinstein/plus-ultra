@@ -1,0 +1,13 @@
+{
+  "disc": "ds_540",
+  "name": "세이렌의 은빗",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 세이렌의 은빗. one antique silver comb with a scallop-shell handle and long fine teeth. From the discovery: 세이렌 바위. Context: 이탈리아 남쪽 바다 작은 바위섬들. 반은 여자 반은 새인 세이렌이 노래로 뱃사람을 홀려 바위에 부딪치게 했다. 오디세우스는 돛대에 몸을 묶고 선원들 귀를 밀랍으로 막았다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-aad69988-b2d8-4c3e-9b5e-a9b1edd70b71.png",
+  "target": "images/relics/r_ds_540_proof.png",
+  "sha256": "f29af320515d57b24d7667469ec54629757e207a33158592de4112dd3efba2ff",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

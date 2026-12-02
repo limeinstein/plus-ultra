@@ -1,0 +1,13 @@
+{
+  "disc": "ds_530",
+  "name": "이무기의 푸른 비늘",
+  "prompt": "Use case: historical-scene. Asset type: ONE historical exploration game inventory item PNG, genuine transparent RGBA background. Subject: 이무기의 푸른 비늘. one large blue-green curved imugi scale with pearly ridges. From the discovery: 이무기 연못. Context: 조선 산속 깊은 연못. 천 년을 기다리면 용이 될 수 있는 큰 뱀 이무기가 산다는 곳. 여의주를 얻지 못하면 영원히 용이 못 된다. 비 오는 날 물이 소용돌이친다. Depict ONLY the actual portable item itself, not the act of discovering it, not people holding it. A refined TWO-DIMENSIONAL hand-painted gouache/tempera museum object illustration, realistic detailed craft materials, clear recognizable silhouette, warm soft light. If this is a manuscript, show the appropriate historical binding or open scroll with characteristic period diagrams and tiny non-legible ink marks. If a painting, faithfully show its complete subject as a flat artwork, fully framed or on its proper scroll, not a gallery scene. Keep all components intact and centered on square 1024x1024 with 10 percent transparent padding. No low-poly facets, no polygon art, no 3D render, no tabletop or room, no people, no hands, no environment, no panel grid, no labels, no logo, no watermark, no modern elements.",
+  "source": "C:\\Users\\User\\.codex\\generated_images\\01a21562-057f-7c23-b900-a81c4535e31e\\exec-a522f993-0429-415c-9e59-567ebb434769.png",
+  "target": "images/relics/r_ds_530_proof.png",
+  "sha256": "67a1dc12114c63ca14e24edb64765602500d41ba7096185d2d15194c09322101",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}

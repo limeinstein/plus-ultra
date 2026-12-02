@@ -12,7 +12,7 @@
   // ================================================================ 탐지 범위 (°)
   /** 바다에서 망루가 수평선 너머를 살피는 거리 */
   /** 망원경이 늘려 주는 거리: 보통 망원경 v · 갈릴레이의 망원경(js/systems/skylore.js) v × G.BALANCE.sky.scopeK */
-  function scope(v) { if (R.hasItem('sky_gscope')) return v * ((G.BALANCE.sky && G.BALANCE.sky.scopeK) || 1.5); return R.hasItem('telescope') ? v : 0; }
+  function scope(v) { if (R.hasItem('sky_gscope')) return v * ((G.BALANCE.sky && G.BALANCE.sky.scopeK) || 1.5); return R.hasTool('telescope') ? v : 0; }
   X.seaRange = function () { return 3.0 + R.skill('survey') * 0.9 + scope(1.4); };
   /** 배에서 해안 가까운 육상 발견물을 알아보는 거리 */
   X.coastRange = function () { return 0.9 + R.skill('survey') * 0.25 + scope(0.5); };
@@ -33,7 +33,7 @@
     people: ['연기가 오릅니다. 사람이 사는 것 같습니다.', '북소리 같은 것이 들립니다.'],
     trade: ['무언가 있습니다.']
   };
-  X.ver = 0;        // 표식이 늘 때마다 올라간다 (장면이 표식을 다시 계산하도록)
+  X.ver = 0;        // 표식이 바뀔 때 올라간다 (장면이 표식을 다시 계산하도록)
 
   /** 새로 알아챈 발견물을 돌려준다. mode: 'sea' | 'land' */
   X.sense = function (mode, lon, lat, boost) {
@@ -96,8 +96,8 @@
       추정 범위를 선으로 두르지 않고, 발견물 갈래의 빛깔을 머금은 옅은 먼지가
       낮게 들썩이게 한다. 범위가 아주 커도 화면을 덮지 않도록 퍼짐과 농도를 제한한다. */
   X.drawMarker = function (ctx, m, p, rpx, t, ff) {
+    if (S() && G.Disc.foundByMe(m.d.id)) return;
     var ruin = G.RuinTraces && G.RuinTraces.is(m.d);
-    if (ruin && S() && G.Disc.foundByMe(m.d.id)) return;
     if (G.PlantSwirl && G.Disc.isPlant(m.d)) {
       G.PlantSwirl.draw(ctx, m.d, p, rpx, t);
       return;
@@ -160,7 +160,7 @@
   X.markerAt = function (list, toScreen, x, y) {
     var best = null, bd = 22 * 22;
     list.forEach(function (m) {
-      if (G.RuinTraces && G.RuinTraces.is(m.d) && S() && G.Disc.foundByMe(m.d.id)) return;
+      if (S() && G.Disc.foundByMe(m.d.id)) return;
       var p = toScreen(m.lon, m.lat), dd = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y);
       if (dd < bd) { bd = dd; best = m; }
     });

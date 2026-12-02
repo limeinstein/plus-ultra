@@ -1,0 +1,11 @@
+{
+  "source": "C:/Users/User/.codex/generated_images/01a21562-057f-7c23-b900-a81c4535e31e/exec-83ece723-9ec2-47d2-ba56-e3edfa80d7eb.png",
+  "prompt": "One living blue whale calf, streamlined blue-gray body, broad rounded rostrum, small low dorsal fin far back, horizontal flukes, complete animal. Hand-painted 2D gouache, transparent cutout; no water, paper, diagram or poster.",
+  "target": "images/relics/r_ds_801_proof.png",
+  "sha256": "39b0e0510878dc5845c8fb0faca174f699b94d814341460a0a53bf8aea67d051",
+  "size": [
+    512,
+    512
+  ],
+  "generator": "built-in image_gen"
+}
