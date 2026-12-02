@@ -536,7 +536,9 @@
     if (!f || !f.ships) return 0;
     f.ships.forEach(function (s) { var fig = R.figure(s); if (fig && fig[key]) vs.push(fig[key]); });
     vs.sort(function (a, b) { return b - a; });
-    return vs.reduce(function (sum, x, i) { return sum + (i ? x * k : x); }, 0);
+    var sum = vs.reduce(function (sum, x, i) { return sum + (i ? x * k : x); }, 0);
+    if (sum > 0 && s && f === s.fleet && G.Cabins && G.Cabins.figBuff) sum *= G.Cabins.figBuff();   // 기함 음악실의 밴드(5명)가 선수상의 덕을 키운다 (js/systems/cabins.js)
+    return sum;
   };
 
   /** sail efficiency for relative wind angle a (0 = wind from astern, PI = head wind) */
@@ -600,7 +602,7 @@
     s.sails.forEach(function (k) { thrust += sailEff(k, rel); });
     thrust /= Math.max(1, t.sails.length);
     if (s.rig) thrust *= R.rigK(s.sails, s.rig, rel);   // 삭구 개량 (조선소)
-    var base = t.spd * (1 + s.spdMod) * (1 + Math.max(R.figure(s) && R.figure(s).spd || 0, G.FigFx ? G.FigFx.wakeSpd() : 0));   // 전설 「끌어 주는 꼬리」는 함대 모든 배에 (js/systems/figfx.js)
+    var base = t.spd * (1 + s.spdMod) * (1 + Math.max(R.figure(s) && R.figure(s).spd || 0, G.FigFx ? G.FigFx.wakeSpd() : 0) * (G.Cabins && G.Cabins.figBuff ? G.Cabins.figBuff(s) : 1));   // 전설 「끌어 주는 꼬리」는 함대 모든 배에 (js/systems/figfx.js)
     var w = 0.35 + 0.8 * wind.spd;
     var hpF = 0.6 + 0.4 * s.hp / s.maxHp;
     var v = base * thrust * w * hpF * (wind.calm ? 0.25 : 1);
@@ -979,12 +981,16 @@
     if (G.SkillCombos) p *= G.SkillCombos.factor('buyPrice');
     return Math.max(1, Math.round(p));
   };
-  /** price the city pays when you sell */
-  R.sellPrice = function (c, goodId) {
+  /** 도시의 매입가. 제독 함대 밖에서 파는 거래는 cabinEffects: false로 계산한다. */
+  R.sellPrice = function (c, goodId, opts) {
     var g = G.GOOD[goodId], m = R.market(c.id), st = mg(m, goodId);
     var base = R.isRelay(c, goodId) ? g.p * R.relayMult(c, goodId, 'sell') : R.sells(c, goodId) ? g.p * 0.55 : g.p * R.regionalMult(goodId, c.region);
     var p = base * R.satFactor(st.sat) * eventMult(m, g) * R.drift(c.id, g.cat) * R.investSellMult(c.id) * R.priceLevel(c, 'goods');   // 물가: 파는 도시의 물가
-    if (G.Fad) { var fm = G.Fad.mult(c, goodId); p *= fm; if (fm > 1 && G.Cabins && G.Cabins.fadBoost) p *= G.Cabins.fadBoost(c, fm); }   // 유행: 그 나라·지역에서 값이 몇 배 (js/systems/fad.js) · 기함 음악실의 앙상블이 유행을 키운다 (js/systems/cabins.js)
+    if (G.Fad) {
+      var fm = G.Fad.mult(c, goodId);
+      p *= fm;
+      if ((!opts || opts.cabinEffects !== false) && fm > 1 && G.Cabins && G.Cabins.fadBoost) p *= G.Cabins.fadBoost(c, fm);   // 기함 음악실의 앙상블이 유행을 키운다
+    }
     if (G.Era) p *= G.Era.mult(c, goodId);      // 시대 수요 (js/systems/era.js)
     if (G.Econ) p *= G.Econ.mult(c, goodId, 'sell');   // 세상의 시장 사건 (js/systems/economy.js)
     if (G.TradeFleet) p *= G.TradeFleet.mult(c, goodId, 'sell');   // 교역 항로의 상선대 (js/systems/tradefleets.js)

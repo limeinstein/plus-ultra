@@ -24,12 +24,28 @@ PREVIEW_ENDS = ROOT / "images" / "discovery-ends-cinematic"
 # 전체 9.82초. 기존 발견 연출의 G.FX.reveal.gifMs와 맞춰 다른 GIF와 함께 써도 된다.
 DURATIONS = [700, 600, 600, 700, 800, 700, 500, 600,
              600, 500, 500, 500, 500, 600, 600, 820]
+END_SIZE = (W * 2, H * 2)
 
 
-def storyboard_cells(path: Path) -> list[Image.Image]:
-    source = Image.open(path).convert("RGB")
-    if source.width < 1024 or source.height < 768:
-        raise ValueError(f"원화가 너무 작음: {path} ({source.width}×{source.height})")
+def wide_storyboard(size: tuple[int, int]) -> bool:
+    width, height = size
+    return width >= END_SIZE[0] * 4 and width * H == height * W and width % 4 == height % 4 == 0
+
+
+def storyboard_cells(path: Path, *, source_resolution: bool = False) -> list[Image.Image]:
+    with Image.open(path) as source:
+        width, height = source.size
+        if width < 1024 or height < 768:
+            raise ValueError(f"원화가 너무 작음: {path} ({width}×{height})")
+        if wide_storyboard(source.size):
+            # 와이드 정규판은 칸이 이미 화면 비율과 같으므로 가장자리까지 살린다.
+            cw, ch = width // 4, height // 4
+            rgb = source.convert("RGB")
+            cells = [rgb.crop((x * cw, y * ch, (x + 1) * cw, (y + 1) * ch))
+                     for y in range(4) for x in range(4)]
+            if source_resolution:
+                return cells
+            return [cell.resize((W, H), Image.Resampling.LANCZOS) for cell in cells]
     return [fit_whole(cell) for cell in storyboard_layout.cells(path)]
 
 
@@ -45,11 +61,12 @@ def master_path(did: str) -> Path:
     return MASTER / f"{did}.png"
 
 
-def build_one(did: str, out_dir: Path, ends_dir: Path) -> Path:
-    source = master_path(did)
+def build_one(did: str, out_dir: Path, ends_dir: Path, *, source: Path | None = None) -> Path:
+    source = source or master_path(did)
     if not source.exists():
         raise FileNotFoundError(f"시네마틱 원화 없음: {source}")
-    frames = storyboard_cells(source)
+    master_frames = storyboard_cells(source, source_resolution=True)
+    frames = [frame.resize((W, H), Image.Resampling.LANCZOS) for frame in master_frames]
     if not 12<=len(frames)<=24:
         raise AssertionError("시네마틱 원화의 실제 칸 수를 확인하세요")
     frame_ms=DURATIONS if len(frames)==16 else storyboard_layout.durations(len(frames))
@@ -57,12 +74,18 @@ def build_one(did: str, out_dir: Path, ends_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     ends_dir.mkdir(parents=True, exist_ok=True)
     destination = out_dir / f"{did}.gif"
-    palette = frames[-1].convert("P", palette=Image.Palette.ADAPTIVE, colors=128)
-    quantized = [frame.quantize(palette=palette, dither=Image.Dither.FLOYDSTEINBERG)
-                 for frame in frames]
+    if master_frames[-1].size == (W, H):
+        palette = frames[-1].convert("P", palette=Image.Palette.ADAPTIVE, colors=128)
+        quantized = [frame.quantize(palette=palette, dither=Image.Dither.FLOYDSTEINBERG)
+                     for frame in frames]
+        end = frames[-1]
+    else:
+        # 밤하늘과 스테인드글라스의 색을 마지막 낮 장면의 팔레트로 제한하지 않는다.
+        quantized = [frame.quantize(colors=256) for frame in frames]
+        end = master_frames[-1].resize(END_SIZE, Image.Resampling.LANCZOS)
     quantized[0].save(destination, save_all=True, append_images=quantized[1:],
                       duration=frame_ms, loop=0, disposal=1, optimize=True)
-    frames[-1].save(ends_dir / f"{did}.jpg", quality=92, optimize=True)
+    end.save(ends_dir / f"{did}.jpg", quality=92, optimize=True)
     return destination
 
 

@@ -56,6 +56,7 @@
     return [
       x && !x.gov ? { label: '총독에 오른다', icon: 'crown', onClick: function () { return CO.becomeGov(c); } } : null,
       { label: '개척 현황', icon: 'scroll', onClick: function () { return status(c); } },
+      x && x.gov && G.Squads ? G.Squads.menuItem(c) : null,   // 상선대 (js/systems/squads.js)
       x && x.gov && fam && !here ? { label: '가족을 총독 관저로 모신다', icon: 'house', onClick: function () { return moveIn(c); } } : null,
       x && x.gov && here ? { label: '총독 관저로 간다', icon: 'house', sub: '가족이 기다린다', onClick: async function () { await C.leave(); setTimeout(function () { C.visit('home'); }, 60); } } : null,
       x && x.gov && here ? { label: '가족을 고향 집으로 보낸다', icon: 'boot', onClick: function () { return moveOut(c); } } : null

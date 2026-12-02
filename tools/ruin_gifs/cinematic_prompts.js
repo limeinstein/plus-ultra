@@ -7,13 +7,11 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const DATA_FILES = [
-  'js/data/wonders.js',
-  'js/data/eastdisc.js',
-  'js/data/moredisc.js',
-  'js/data/chaindisc.js',
-  'js/data/discoveries.js'
-];
+
+// 게임 자료에서는 유적에 함께 들어가지만 축조 장면의 대상이 아닌 발견물.
+const OTHER_SUBJECTS = new Set([
+  'brendan', 'mu', 'santamaria', 'antikythera', 'yonaguni', 'shamanrock', 'laasgeel', 'gwiongwion', 'ramsund'
+]);
 
 /* 7~10칸은 건물마다 실제 동선을 쓴다. 특히 실내가 없는 유적에 공통
    "문턱을 넘어 내부" 지시를 섞으면 생성기가 허구의 방을 만들기 쉽다. */
@@ -111,7 +109,18 @@ const DEFAULT_EXPLORATION = [
   '10칸: 카메라가 출입구 쪽으로 돌아 밖으로 나간다. 실내의 어둠에서 바깥 낮빛으로 자연스럽게 노출이 변한다.'
 ];
 
-const OPEN_AIR_IDS = new Set(['colossus', 'haamonga', 'nanmadol', 'tula', 'zimbabwe']);
+const OPEN_AIR_IDS = new Set([
+  'colossus', 'haamonga', 'nanmadol', 'tula', 'zimbabwe', 'carnac', 'stonehenge', 'nazca', 'greatwall',
+  'goldengate', 'ponte25abril', 'forthbridge', 'bosphorusbridge', 'akashibridge', 'corinthcanal', 'suezcanal',
+  'poompuhar', 'dwarka', 'baiae', 'pavlopetri', 'atlityam', 'unakoti', 'munmu'
+]);
+
+const OPEN_AIR_EXPLORATION = [
+  '7칸: 카메라가 실제 접근로를 따라 대상의 관찰 지점에 다가간다. 사람 눈높이이며 위치와 크기가 자연스럽게 이어진다.',
+  '8칸: 열린 통로, 다리 위, 선돌 사이, 기단 또는 유적에서 확인되는 야외 공간을 높이와 폭이 읽히게 답사한다.',
+  '9칸: 같은 장소에서 시선을 돌려 다른 방향의 재료, 지형, 관찰 가능한 구조를 살핀다.',
+  '10칸: 같은 접근로를 되짚어 넓은 바깥 시야로 돌아온다. 열린 유적 위로 하늘이나 수면이 이어진다.'
+];
 
 /* 이름만으로 다른 지역 양식이나 통속적 복원이 나오기 쉬운 항목은 정체성을
    명시한다. 이 문장은 이후 원화를 다시 만들 때도 같은 고증을 보존한다. */
@@ -122,25 +131,28 @@ const SUBJECT_GUIDANCE = {
 };
 
 function loadRuins() {
-  const context = { window: { G: {} } };
+  const context = { G: {}, document: {}, setTimeout() {} };
+  context.window = context;
   vm.createContext(context);
-  DATA_FILES.forEach(function (relative) {
+  const index = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const [, relative] of index.matchAll(/<script src="([^"]+)"/g)) {
+    if (relative !== 'js/core/util.js' && !relative.startsWith('js/data/')) continue;
     const file = path.join(ROOT, relative);
     vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
-  });
+  }
   return context.window.G.DISCOVERIES.filter(function (discovery) {
-    return discovery.cat === 'ruin';
+    return (discovery.cat === 'ruin' && !OTHER_SUBJECTS.has(discovery.id)) || discovery.id === 'ds_558';
   });
 }
 
 function promptFor(discovery) {
   const place = discovery.name;
   const historicalContext = [discovery.desc, discovery.hint].filter(Boolean).join(' ');
-  const uncertain = discovery.legend
+  const uncertain = discovery.legend || discovery.real?.legend
     ? '전설·위치 불확실 요소는 확정 사실처럼 보이지 말고, 알려진 시대 자료에 근거한 절제된 추정 복원으로 표현한다.'
     : '건축 양식, 재료, 복식, 도구와 주변 지형은 해당 장소와 건립 시대에 맞게 고증한다.';
-  const exploration = EXPLORATION_BEATS[discovery.id] || DEFAULT_EXPLORATION;
   const openAir = OPEN_AIR_IDS.has(discovery.id);
+  const exploration = EXPLORATION_BEATS[discovery.id] || (openAir ? OPEN_AIR_EXPLORATION : DEFAULT_EXPLORATION);
   const routeSummary = openAir ? '야외 현장 답사' : '입장·내부 답사';
   const explorationLight = openAir
     ? '열린 야외 유적의 자연광과 그늘'
@@ -153,30 +165,31 @@ function promptFor(discovery) {
     '',
     `사실적인 나무 제도 테이블 위에 펼쳐진 큰 건축 도면 위에 직접 전시된, 건설 중인 ${place}의 고대 문명 매우 정교한 미니어처 디오라마. 장면에는 ${place}의 상징적인 역사 건축물이 등장하며, 다양한 건설 단계의 부분적으로 완성된 기념물, 사원, 탑, 성벽, 궁전, 거리 또는 의례 구조물이 포함된다. 작은 장인, 건축가, 기술자, 노동자들이 역사적으로 정확한 도구, 비계, 경사로, 크레인, 수레, 석재 블록, 목재 골조, 건설 플랫폼을 사용하여 장면 전체에서 자연스럽게 상호작용한다.`,
     '미니어처 지형은 아래에 인쇄된 공학 도면과 매끄럽게 어우러지며, 모래, 돌, 흙, 대리석, 초목 또는 사막의 사실적인 질감을 눈에 보이는 건축 평면도, 입면 스케치, 치수, 주석, 단면도와 결합한다. 작업 공간 주변에는 제도 기구, 컴퍼스, 말린 양피지 도면, 책, 자, 황동 추, 양초, 지도, 조각 도구, 역사적 참고 자료가 있어 작업장 분위기를 강화한다.',
-    '가까운 창문에서 들어오는 따뜻한 자연광의 부드러운 영화적 조명, 얕은 피사계 심도, 초사실적 질감, 수공예 박물관 품질의 스케일 모델 미학, 정교한 미니어처 디테일, 사진처럼 사실적인 재질, 분위기 있는 리얼리즘, 에디토리얼 건축 사진 스타일, 깔끔한 구성, 몰입감 있는 세계관 구축. 각 칸 안에서는 건물의 높이와 전체 실루엣을 살리는 세로 중심 구도, 극도로 높은 디테일, 사실적인 그림자, 진정성 있는 역사적 분위기.',
+    '노트르담 대성당 발견 장면과 같은 사실적인 회화풍이다. 작업대에 드는 따뜻한 창빛과 건축 재료의 질감을 살린다. 1~5칸은 같은 작업대, 창, 도구, 축척, 카메라 방향을 고정하고 공사 상태만 차례로 바꾼다. 각 컷의 좌우 끝까지 장소와 배경을 그린다.',
     '',
     `Historical subject: ${historicalContext}`,
     ...(subjectGuidance ? [subjectGuidance] : []),
     `Historical accuracy: ${uncertain}`,
+    '잠긴 도시·항구는 확인되는 옛 구조를 따라 수면과 수중 시점을 표현한다. 한 화면에 들지 않는 성벽·운하·도시 유적은 설명을 대표하는 같은 구간을 모든 외부 컷에 사용한다.',
     '',
     'Storyboard: 정확히 같은 건물과 장소가 이어지는 4열×4행, 총 16칸. 읽는 순서는 왼쪽에서 오른쪽, 위에서 아래.',
     '1칸: 따뜻한 낮빛의 나무 제도 테이블, 큰 청사진 전체, 공사 터를 표시한 작은 지형과 첫 기초 작업.',
     '2칸: 같은 청사진 위에서 기초와 하부 구조를 쌓는 미니어처 공사. 작은 인부와 시대에 맞는 장비가 실제 작업 중이다.',
     '3칸: 같은 위치와 축척에서 골조·기둥·벽체가 절반가량 올라온 미니어처 공사.',
     '4칸: 지붕·탑·외장과 장식을 마무리하는 거의 완성된 미니어처. 비계 일부가 남아 있다.',
-    '5칸: 비계가 걷힌 완성 미니어처를 도면 위에서 영웅적으로 보여 준다. 다음 칸의 실물과 실루엣·시점이 정확히 이어지는 매치 컷.',
-    '6칸: 장난감이 아닌 실제 역사 공간으로 전환. 원래 지형과 도시 또는 풍경 속에 완공 당시의 실물 크기 건물이 같은 시점으로 서 있다.',
+    '5칸: 비계가 걷힌 완성 미니어처를 같은 도면 위에서 보여 준다. 다음 컷의 실물과 화면 내 크기·위치, 실루엣과 카메라 각도를 맞춘다.',
+    '6칸: 실제 역사 공간으로 전환한다. 같은 건물을 같은 방향에서 바라보고 도시·숲·광장 등 실제 주변 환경으로 화면 좌우를 채운다.',
     ...exploration,
     '11칸: 건물 전체가 보이는 거리의 정면 0도. 맑은 낮, 360도 회전의 시작.',
     '12칸: 같은 거리·높이·초점거리의 약 60도 외관. 낮에서 노을로 물드는 늦은 오후.',
     '13칸: 약 120도 외관. 선명한 노을의 금빛과 긴 그림자.',
     '14칸: 약 180도 뒤쪽 외관. 달빛과 별이 있는 깊은 밤, 건물 형태는 분명히 읽힌다.',
     '15칸: 약 240도 외관. 밤이 걷히는 푸른 새벽, 지평선이 밝아진다.',
-    '16칸: 약 300도 외관. 해가 떠오르고 다시 밝은 낮으로 이어진다. 반복 재생 시 11칸 정면으로 이어져 공간적으로 완전한 360도를 이룬다.',
+    '16칸: 약 300도 외관. 해가 떠오르고 다시 밝은 낮으로 이어진다. 전체 건물과 기단이 보이는 마지막 정지 장면이다.',
     '',
-    'Interior exception: 실제로 들어갈 수 있는 실내가 없는 거석, 지상화, 조각상, 다리, 성벽, 야외 제단, 무덤 봉분 또는 개방 유적은 허구의 방·천장·복도를 만들지 않는다. 해당 유적에 적힌 7~10칸 야외 동선을 그대로 지키고, 열린 입구·통로·중앙 의례 공간·관찰 가능한 구조 사이를 사람 눈높이로 답사한 뒤 다시 바깥으로 나온다.',
-    'Continuity: 16칸 모두 건물의 비례, 재료, 장식, 주변 지형과 출입구 위치가 동일해야 한다. 미니어처 공정은 누적되어야 하며 이전 단계가 사라지거나 건물 디자인이 바뀌면 안 된다. 6칸부터는 미니어처나 제도 테이블이 보이지 않는 실제 실물 공간이다.',
-    'Composition/framing: 원화 전체 2048×1536, 정확한 4열×4행의 같은 크기 칸. 칸마다 주요 건물과 지붕·첨탑이 잘리지 않으며 576×256 게임 화면으로 옮겨도 중심 대상이 남는다.',
+    'Interior exception: 실제로 들어갈 수 있는 실내가 없는 거석, 지상화, 조각상, 다리, 성벽, 야외 제단, 무덤 봉분 또는 개방 유적의 7~10칸은 실제 야외 동선으로 그린다. 열린 입구·통로·중앙 공간·기단 등 확인되는 구조를 사람 눈높이로 답사한다. 허구의 방·천장·복도를 만들지 않는다.',
+    'Continuity: 16칸 모두 건물의 비례, 재료, 장식, 주변 지형과 출입구 위치를 이어 간다. 실내에서는 들어온 문과 계단을 되짚어 나온다. 11~16칸은 한 방향으로 돌며 먼 거리에서 건물 전체를 보여 준다. 6칸부터는 건물과 시대 풍경을 실물 크기로 그린다.',
+    'Composition/framing: 원화 전체 4608×2048, 4열×4행. 각 컷은 1152×512·9:4. 실제 장소를 끝까지 그려 전체 화면을 채우고 외관의 지붕·탑·기단을 살린다. 빈 띠, 거울 복제, 가로 늘리기를 쓰지 않는다.',
     `Lighting/mood: 제도실의 따뜻한 낮 → 실제 장소의 낮 → ${explorationLight} → 외부 낮 → 노을 → 밤 → 동틀 무렵 → 낮.`,
     'Style/medium: 초사실적 사진, 영화적 건축 다큐멘터리, 박물관 품질의 미니어처와 실물 공간을 명확히 구분.',
     'Constraints: 정확히 16칸, 같은 대상의 연속 장면, 역사적으로 타당한 완공 당시 모습, 자연스러운 카메라 이동, 해부학적으로 자연스러운 인물, 글자·숫자·설명표·테두리·칸 사이 여백·로고·워터마크 없음.',
@@ -185,10 +198,11 @@ function promptFor(discovery) {
 }
 
 function parseArgs(argv) {
-  const result = { only: null, out: null };
+  const result = { only: null, out: null, strips: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--only') result.only = (argv[++i] || '').split(',').filter(Boolean);
     else if (argv[i] === '--out') result.out = argv[++i];
+    else if (argv[i] === '--strips') result.strips = true;
     else throw new Error('알 수 없는 인수: ' + argv[i]);
   }
   return result;
@@ -204,16 +218,28 @@ function main() {
     if (missing.length) throw new Error('없는 유적 발견물 ID: ' + missing.join(', '));
   }
   const payload = rows.map(function (discovery) {
+    const prompt = promptFor(discovery);
     return {
       id: discovery.id,
       name: discovery.name,
       source: `tools/ruin_gifs/v3/master/${discovery.id}.png`,
-      prompt: promptFor(discovery)
+      prompt: args.strips ? stripPrompts(prompt) : prompt
     };
   });
   const json = JSON.stringify(payload, null, 2) + '\n';
   if (args.out) fs.writeFileSync(path.resolve(args.out), json, 'utf8');
   else process.stdout.write(json);
+}
+
+function stripPrompts(prompt) {
+  const lines = prompt.split('\n');
+  const scenes = lines.filter(line => /^\d+칸:/.test(line));
+  const shared = lines.filter(line => !/^\d+칸:|^Asset type:|^Storyboard:|^Composition\/framing:|^Constraints:/.test(line));
+  return Array.from({ length: 4 }, (_, group) => [
+    ...shared,
+    `출력은 9:16 세로 원화 한 장이다. 아래 네 장면을 순서대로 한 열에 쌓는다. 각 장면은 9:4·1152×512를 목표로 하며 화면 전체 폭을 채운다. 정확히 25%, 50%, 75%에서 행을 나누고 칸막이·테두리·문자는 두지 않는다.`,
+    ...scenes.slice(group * 4, group * 4 + 4)
+  ].join('\n'));
 }
 
 if (require.main === module) main();

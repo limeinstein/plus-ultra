@@ -93,11 +93,16 @@
 .song-stage.dice-concert .lyric { bottom: calc(var(--cd-footer) + 4px); padding: 0; z-index: 4; }
 .song-stage.dice-concert .lyric .cur { font-size: 17px; }
 .song-stage.dice-concert .lyric .prev { font-size: 12px; height: auto; }
-.song-stage.dice-concert .song-recording-lyrics {
-  z-index: 5; bottom: calc(var(--cd-footer) + 7px); right: 13px; max-width: 47%;
-  border: 1px solid #9f784a; background: #181a2bf2; color: var(--cd-light);
+/* 싱어롱 자막 (js/ui/singalong.js): 예전 한 줄 가사 자리(무대 바닥, 아래 안내판 바로 위)에 바탕 없이 글자만 — 누름은 주사위로 그대로 지나간다 */
+.song-stage.dice-concert .song-singalong {
+  z-index: 4; bottom: calc(var(--cd-footer) + 3px); width: min(820px, 74%); padding: 0 18px; background: none;
 }
-.song-stage.dice-concert .song-recording-lyrics div { max-height: 150px; }
+.song-stage.dice-concert .song-singalong .sa-title { display: none; }
+.song-stage.dice-concert .song-singalong .sa-head { height: 12px; }
+.song-stage.dice-concert .song-singalong .sa-cur { font-size: 24px; }
+.song-stage.dice-concert .song-singalong .sa-next { font-size: 15px; }
+.song-stage.dice-concert .song-singalong .sa-bar { margin-top: 4px; width: 46%; }
+.song-stage.dice-concert.over .song-singalong, .song-stage.dice-concert.bowing .song-singalong { opacity: 0; }
 .song-stage.dice-concert .result {
   isolation: isolate; bottom: calc(var(--cd-footer) + 30px); width: min(840px, 91%); min-width: 0;
   padding: 24px 100px; text-align: center; color: #332015;

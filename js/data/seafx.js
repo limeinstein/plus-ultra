@@ -5,6 +5,13 @@
 (function (G) {
   'use strict';
   G.FX = {
+    singAlong: {          // 싱어롱 자막 (js/ui/singalong.js) — 초 단위
+      lead: 0.12,         // 줄이 바뀌는 것을 소리보다 이만큼 먼저 보여 준다
+      hold: 1.2,          // 줄을 다 부른 뒤 이만큼은 그 줄을 그대로 둔다
+      breakMin: 5,        // 줄 사이가 이보다 길면 「♪ 간주 ♪」
+      count: 3,           // 다음 줄까지 이만큼 남으면 ●●● 로 센다
+      tail: 2.5           // 마지막 줄 뒤 이만큼 지나면 ♪ 만 남긴다
+    },
     concertDice: {
       width: 1000, height: 515, floor: 420, left: 44, ceiling: 406,
       dropLanes: [-1, -.7, -.36, 0, .36, .7, 1], dropSpread: 320,

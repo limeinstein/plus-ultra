@@ -69,7 +69,7 @@
     var s = S(); if (!s) return null;
     return s.capRoster || (s.capRoster = { y: null, seq: 0, gen: {}, prom: {}, out: {}, seen: {} });
   }
-  function hired(id) { var s = S(); return s.mates.some(function (m) { return m.id === id; }) || s.player.wife === id || !!(G.Wives && G.Wives.of && G.Wives.of(id)); }
+  function hired(id) { var s = S(); return s.mates.some(function (m) { return m.id === id; }) || s.player.wife === id || !!(G.Wives && G.Wives.of && G.Wives.of(id)) || !!(G.Squads && G.Squads.has(id)); }   // 상선대·해적단에 나가 있는 부하도 (js/systems/squads.js)
   /** 항해사와 같은 사람(바르바로사 등)이 지금 바다에 나올 수 있나: 고용되지 않았고, 다른 함대를 맡지 않았고 */
   function mateFree(id) { var r = st(); return !!G.MATE[id] && !hired(id) && !(r && r.prom[id]); }
   function active(c, y) { var r = st(); return y >= c.y[0] && y <= c.y[1] && !(r && r.out[c.id]) && (!c.mate || mateFree(c.mate)) && !(G.Wanted && G.Wanted.gone && G.Wanted.gone(c.id)); }   // 다른 해적에게 흡수된 해적은 나오지 않는다 (js/systems/pirate_wanted.js)

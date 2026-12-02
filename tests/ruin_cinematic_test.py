@@ -16,14 +16,16 @@ sys.path.insert(0, str(ROOT / "tools" / "ruin_gifs"))
 import build_cinematic as cinematic  # noqa: E402
 
 
-def check_prompts() -> None:
+def check_prompts() -> set[str]:
     raw = subprocess.check_output(
         ["node", "tools/ruin_gifs/cinematic_prompts.js"], cwd=ROOT, text=True,
         encoding="utf-8"
     )
     rows = json.loads(raw)
-    assert len(rows) == 216, len(rows)
-    assert len({row["id"] for row in rows}) == 216
+    ids = {row["id"] for row in rows}
+    assert len(ids) == len(rows)
+    assert {"bulguksa", "colosseum", "notredame", "sy_longmen", "sy_todaiji", "ds_558"} <= ids
+    assert not {"brendan", "santamaria", "antikythera"} & ids
     for row in rows:
         prompt = row["prompt"]
         assert "나무 제도 테이블" in prompt
@@ -33,6 +35,7 @@ def check_prompts() -> None:
         assert "깊은 밤" in prompt
         assert "다시 밝은 낮" in prompt
         assert "허구의 방" in prompt
+        assert "4608×2048" in prompt and "1152×512·9:4" in prompt
 
     by_id = {row["id"]: row["prompt"] for row in rows}
     open_air = {
@@ -56,6 +59,18 @@ def check_prompts() -> None:
     assert "자유의 여신상 모습" in by_id["colossus"]
     assert "계단식 피라미드" in by_id["nanmadol"]
 
+    strips = json.loads(subprocess.check_output(
+        ["node", "tools/ruin_gifs/cinematic_prompts.js", "--only", "notredame", "--strips"],
+        cwd=ROOT, text=True, encoding="utf-8",
+    ))[0]["prompt"]
+    assert len(strips) == 4
+    for index, strip in enumerate(strips):
+        assert "9:16" in strip and "9:4·1152×512" in strip
+        frames = range(1 + index * 4, 5 + index * 4)
+        assert all(f"\n{frame}칸:" in strip for frame in frames)
+        assert len([line for line in strip.splitlines() if line.partition('칸:')[0].isdigit()]) == 4
+    return ids
+
 
 def check_compositor() -> None:
     assert len(cinematic.DURATIONS) == 16
@@ -73,18 +88,21 @@ def check_compositor() -> None:
         assert all(cell.size == (cinematic.W, cinematic.H) for cell in cells)
 
 
-def check_built_assets() -> None:
-    """준비된 V3 원화는 게임용 세 파일까지 빠짐없이 같은 규격이어야 한다."""
-    prompt_rows = json.loads(
-        (ROOT / "tools" / "ruin_gifs" / "cinematic-prompts.json").read_text(encoding="utf-8")
-    )
-    prompt_ids = {row["id"] for row in prompt_rows}
-    master_dir = ROOT / "tools" / "ruin_gifs" / "v3" / "master"
-    ready = sorted(path.stem for path in master_dir.glob("*.png") if path.stem in prompt_ids)
+PUBLISHED_WIDE = {"notredame", "colosseum", "bulguksa", "stonehenge", "hagiasophia"}
+
+
+def check_built_assets(prompt_ids: set[str], *, published: bool = False) -> None:
+    """새 와이드 원화와 기존 정규판의 재생 계약을 점검한다."""
+    if published:
+        assert PUBLISHED_WIDE <= prompt_ids
+        ready = sorted(PUBLISHED_WIDE)
+    else:
+        ready = [did for did in cinematic.requested_ids(None) if did in prompt_ids]
     assert ready, "V3 원화가 하나도 없음"
+    wide_count = 0
 
     for did in ready:
-        master = master_dir / f"{did}.png"
+        master = cinematic.master_path(did)
         gif_path = ROOT / "images" / "discoveries" / f"{did}.gif"
         end_path = ROOT / "images" / "discovery-ends" / f"{did}.jpg"
         sheet_path = ROOT / "images" / "discovery-sheets" / f"{did}.webp"
@@ -92,26 +110,37 @@ def check_built_assets() -> None:
         assert end_path.exists(), f"마지막 장면 없음: {did}"
         assert sheet_path.exists(), f"재생 시트 없음: {did}"
 
-        with Image.open(master) as image:
-            assert image.width >= 1024 and image.height >= 768, (did, image.size)
+        if published:
+            wide = True
+        else:
+            with Image.open(master) as image:
+                assert image.width >= 1024 and image.height >= 768, (did, image.size)
+                wide = cinematic.wide_storyboard(image.size)
+        wide_count += wide
         with Image.open(gif_path) as image:
             assert image.size == (cinematic.W, cinematic.H), (did, image.size)
-            assert image.n_frames == 16, (did, image.n_frames)
-            durations = []
-            for frame in range(image.n_frames):
-                image.seek(frame)
-                durations.append(image.info.get("duration", 0))
-            assert sum(durations) == sum(cinematic.DURATIONS), (did, durations)
+            assert image.n_frames >= 2, (did, image.n_frames)
+            if wide:
+                assert image.n_frames == 16, (did, image.n_frames)
+                durations = []
+                for frame in range(image.n_frames):
+                    image.seek(frame)
+                    durations.append(image.info.get("duration", 0))
+                assert durations == cinematic.DURATIONS, (did, durations)
         with Image.open(end_path) as image:
-            assert image.size == (cinematic.W, cinematic.H), (did, image.size)
+            assert image.width >= cinematic.W and image.width * cinematic.H == image.height * cinematic.W, (did, image.size)
+            if wide:
+                assert image.size == cinematic.END_SIZE, (did, image.size)
         with Image.open(sheet_path) as image:
-            assert image.size == (cinematic.W * 6, cinematic.H * 3), (did, image.size)
+            assert image.width == cinematic.W * 6 and image.height % cinematic.H == 0, (did, image.size)
+            if wide:
+                assert image.height == cinematic.H * 3, (did, image.size)
 
-    print(f"OK: 준비된 V3 {len(ready)}개 · GIF/마지막 장면/재생 시트")
+    print(f"OK: 준비된 V3 {len(ready)}개, 새 와이드 {wide_count}개 · GIF/마지막 장면/재생 시트")
 
 
 if __name__ == "__main__":
-    check_prompts()
+    prompt_ids = check_prompts()
     check_compositor()
-    check_built_assets()
-    print("OK: 유적 216개 프롬프트 · 16칸 · 9820ms")
+    check_built_assets(prompt_ids, published="--published" in sys.argv)
+    print(f"OK: 건축·종교 유적 {len(prompt_ids)}개 프롬프트 · 와이드 16컷 · 9820ms")

@@ -38,6 +38,7 @@
     if (G.Barb) out = out.concat(G.Barb.daily());        // 하이레딘 바르바로사의 습격 (js/systems/barbarossa.js)
     if (G.Dock) out = out.concat(G.Dock.daily());         // 도크: 모항이 아닌 항구에 2년 넘게 맡긴 배는 폐기 (js/systems/dock.js)
     if (G.Strand) out = out.concat(G.Strand.daily());     // 남겨 둔 함대: 남은 날 알림 · 기한이 지나면 폐기 (js/systems/strandfleet.js)
+    if (G.Squads) out = out.concat(G.Squads.daily());     // 총독부·해적 본부의 상선대: 항구에 닿아 사고판다 (js/systems/squads.js)
     if (G.IncaFall) out = out.concat(G.IncaFall.daily());
     if (G.Medici) out = out.concat(G.Medici.daily());     // 메디치 은행의 위기 — 기한·로렌초의 죽음 (js/systems/medici.js)
     if (G.Macao) out = out.concat(G.Macao.daily());       // 마카오 — 상천도·관갑·마테오 리치 (js/systems/macao.js)
@@ -172,6 +173,7 @@
       if (!s.flags.wageUnpaid) { s.flags.wageUnpaid = 1; out.push({ icon: 'coin', text: '소지금이 바닥나 급료를 치르지 못했다! 급료가 밀리는 동안 동료들의 충성이 달마다 떨어지고, 선원들 사이에 불평이 번진다.' }); }
     } else if (s.flags.wageUnpaid) delete s.flags.wageUnpaid;
     if (G.Cabins && !laidUp) out = out.concat(G.Cabins.monthly(paid));
+    if (G.Squads) out = out.concat(G.Squads.newMonth());   // 상선대·해적단: 해적단의 한 달 · 임금 · 본부 금고 (js/systems/squads.js)
     // 항해사들이 이웃 도시로 옮기거나 머문다
     if (G.MateMove) G.MateMove.month();
     // bank interest

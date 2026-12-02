@@ -125,7 +125,7 @@
   };
   /** 부하를 선실 i에 둔다 (i가 null이면 방에서 뺀다). 그 방에 있던 사람은 방을 비운다 */
   CB.place = function (m, i) {
-    var s = S(), rooms = CB.rooms();
+    var s = S(), rooms = CB.rooms(); buffMemo = null;
     if (i == null) { if (m.role === 'purser' && m.roomType === 'account') m.role = 'none'; delete m.room; delete m.roomType; return; }
     var type = rooms[i]; if (!type || CB.noStaff(type)) return;   // 빈 선실에는 거주할 수 있고, 창고에는 사람을 두지 않는다
     var sh = CB.flagship(); if (sh.cabinEmpty) delete sh.cabinEmpty[i];
@@ -142,7 +142,7 @@
   };
   /** 선실 i를 type으로 고친다 (값은 치르지 않는다 — 조선소 화면이 치른다) */
   CB.remodel = function (i, type) {
-    var rooms = CB.rooms(); if (i <= 0 || i >= rooms.length || !G.CABIN[type] || G.CABIN[type].fixed) return false;
+    var rooms = CB.rooms(); buffMemo = null; if (i <= 0 || i >= rooms.length || !G.CABIN[type] || G.CABIN[type].fixed) return false;
     var m = CB.occupant(i);
     var sh = CB.flagship(); if (rooms[i] !== type && sh.cabinEmpty) delete sh.cabinEmpty[i];
     rooms[i] = type;
@@ -320,7 +320,9 @@
   CB.fx = function (type, key) {
     var v = ((B().fx || {})[key]) || 0; if (!v) return 0;
     var hot = (type === 'galley' || type === 'mess') && CB.kitchenLink() ? 1 + num0((B().kitchen || {}).fx, 0.25) : 1;   // 요리실과 식당이 붙어 있으면 (아래)
-    return v * CB.power(type) * hot;
+    var pw = CB.power(type); if (!pw) return 0;
+    var amp = type === 'musicroom' ? 1 : CB.ensembleBuff().mult;   // 음악실 앙상블(듀엣부터)이 다른 방의 효과를 키운다 (아래)
+    return v * pw * hot * amp;
   };
   function num0(v, d) { return v == null ? d : v; }
 
@@ -357,21 +359,38 @@
   CB.kitchenLink = function () { return !!CB.kitchenPair(); };
 
   // 음악실 앙상블: 사람이 있는 음악실이 맞닿아 있으면 함께 연주한다 — 음악 특기(1단계 이상)를 가진 사람이 2명부터.
-  //   2 듀엣 · 3 트리오 · 4 콰트로 · 5~6 밴드 · 7~ 그룹 (G.BALANCE.cabins.ensemble.names)
+  //   2 듀엣 · 3 트리오 · 4 콰트로 · 5 밴드 · 6~ 그룹 (G.BALANCE.cabins.ensemble.names)
   //   음악 단계(mus)와 웅변 단계(spk)를 충성 효율로 더하고, 사람이 많을수록 어울림(syn = 1 + size × (사람 − 2))이 붙는다.
   //   · 항해 중 하루 피로 −fat × (mus + spk/2) × syn · 하루 규율 +disc × (mus/2 + spk) × syn (합계 fatMax·discMax까지)
   //   · 입항한 도시의 유행: 파는 값에 붙는 유행의 몫(배수 − 1)을 fad × (mus + spk) × syn 만큼 키운다 (fadMax까지) — js/core/rules.js R.sellPrice
   //     (이 교역소에서 산 몫은 산 값보다 비싸게 팔 수 없으니 그 자리에서 되파는 장사는 막혀 있다)
+  //   · 앙상블의 버프 (2026-12-02 사용자 요청): 음악실 하나는 그대로, 듀엣부터는 다른 방들의 효과를 키운다 —
+  //     듀엣 ×1.2 · 트리오 ×1.5 · 콰트로 ×2.0 · 밴드(5명) ×2.7, 밴드는 선수상의 덕도 ×1.5. 6명부터는 버프가 없다 (G.BALANCE.cabins.ensemble.buff·figBuff)
+  //     음악실 자신(하루 피로)과 앙상블 자신의 효과(피로·규율·유행)는 버프하지 않는다. 앙상블이 여럿이면 가장 큰 버프 하나만.
+  //   · 「바닷길 노래」(김소영 이야기)의 제독 소영은 선장실에 있어도 음악실 1인분으로 함께 연주한다 — 음악 특기자가 있는 음악실 덩어리 가운데
+  //     버프가 가장 커지는 곳에 든다 (목소리를 잃은 동안은 빠진다). 앙상블의 admiral = true, n에 소영이 들어 있다.
   function EK() { return B().ensemble || {}; }
   CB.ensembleName = function (n) {
-    var names = EK().names || [[2, '듀엣'], [3, '트리오'], [4, '콰트로'], [5, '밴드'], [7, '그룹']], nm = '';
+    var names = EK().names || [[2, '듀엣'], [3, '트리오'], [4, '콰트로'], [5, '밴드'], [6, '그룹']], nm = '';
     names.forEach(function (x) { if (n >= x[0]) nm = x[1]; });
     return nm;
   };
   /** 앙상블들 [{rooms, members, n, name, mus, spk, syn, fat, disc, fad}] — 2명이 안 되는 덩어리는 빠진다 */
+  /** 사람 수에 따른 버프 {mult: 다른 방 효과 배율, fig: 선수상 덕 배율} — 표에 없는 수(1명, 6명부터)는 1 */
+  CB.ensembleBuffOf = function (n) {
+    var K = EK(), b = K.buff || { 2: 1.2, 3: 1.5, 4: 2.0, 5: 2.7 }, f = K.figBuff || { 5: 1.5 };
+    return { mult: b[n] || 1, fig: f[n] || 1 };
+  };
+  /** 선장실에서 음악실 1인분으로 함께하는 제독 (「바닷길 노래」의 소영) — {mus, spk, name} 또는 null */
+  CB.admiralPlayer = function () {
+    var s = S(); if (!s || !s.song || !s.player) return null;
+    if (G.SongStory && G.SongStory.voiceLost && G.SongStory.voiceLost()) return null;   // 목소리를 잃은 동안은 노래하지 못한다
+    var sk = s.player.sk || {}, mv = sk.music || 0; if (mv < 1) return null;
+    return { mus: mv, spk: sk.speech || 0, name: s.player.given || s.player.name || '제독' };
+  };
   CB.ensembles = function () {
     var s = S(); if (!s || !s.fleet || !s.fleet.ships.length) return [];
-    var K = EK(), min = num0(K.min, 2), out = [];
+    var K = EK(), min = num0(K.min, 2), out = [], grps = [];
     CB.roomGroups('musicroom').forEach(function (grp) {
       var members = [], mus = 0, spk = 0;
       grp.forEach(function (i) {
@@ -380,12 +399,51 @@
         var e = CB.eff(m);
         members.push(m); mus += mv * e; spk += R().mateSkill(m, 'speech') * e;
       });
-      if (members.length < min) return;
-      var n = members.length, syn = 1 + num0(K.size, 0.15) * (n - 2);
-      out.push({ rooms: grp, members: members, n: n, name: CB.ensembleName(n), mus: mus, spk: spk, syn: syn,
+      if (members.length) grps.push({ rooms: grp, members: members, mus: mus, spk: spk, admiral: false });
+    });
+    // 소영: 버프가 가장 커지는 덩어리에 든다 (같으면 사람이 많은 쪽)
+    var ad = CB.admiralPlayer();
+    if (ad && grps.length) {
+      var pick = null;
+      grps.forEach(function (g) {
+        var b = CB.ensembleBuffOf(g.members.length + 1), sc = b.mult * 10 + b.fig + g.members.length * 0.001;
+        if (!pick || sc > pick.sc) pick = { g: g, sc: sc };
+      });
+      pick.g.admiral = true; pick.g.admiralName = ad.name; pick.g.mus += ad.mus; pick.g.spk += ad.spk;
+    }
+    grps.forEach(function (g) {
+      var n = g.members.length + (g.admiral ? 1 : 0); if (n < min) return;
+      var syn = 1 + num0(K.size, 0.15) * (n - 2), mus = g.mus, spk = g.spk, bf = CB.ensembleBuffOf(n);
+      out.push({ rooms: g.rooms, members: g.members, admiral: g.admiral, admiralName: g.admiralName, n: n, name: CB.ensembleName(n), mus: mus, spk: spk, syn: syn,
+        buff: bf.mult, figBuff: bf.fig,
         fat: num0(K.fat, 0.05) * (mus + spk / 2) * syn, disc: num0(K.disc, 0.03) * (mus / 2 + spk) * syn, fad: num0(K.fad, 0.03) * (mus + spk) * syn });
     });
     return out;
+  };
+  /** 앙상블에서 연주하는 사람들의 이름 (소영은 「소영(선장실)」) */
+  CB.ensembleNames = function (e) {
+    var l = e.members.map(function (m) { return G.MATE[m.id].name; });
+    if (e.admiral) l.push((e.admiralName || '제독') + '(선장실)');
+    return l;
+  };
+  /** 지금 걸린 앙상블 버프 {mult, fig, ens} — 앙상블이 여럿이면 가장 큰 것 하나. 배 속력·선수상처럼 자주 읽는 곳을 위해 잠깐 기억해 둔다 */
+  var buffMemo = null;
+  CB.ensembleBuffClear = function () { buffMemo = null; };
+  CB.ensembleBuff = function (fresh) {
+    var now = Date.now(), s = S();
+    if (!fresh && buffMemo && buffMemo.st === s && now - buffMemo.t < 250) return buffMemo.v;
+    var v = { mult: 1, fig: 1, ens: null };
+    try {
+      CB.ensembles().forEach(function (e) { if (e.buff > v.mult || (e.buff === v.mult && e.figBuff > v.fig)) v = { mult: e.buff, fig: e.figBuff, ens: e }; });
+    } catch (err) { v = { mult: 1, fig: 1, ens: null }; }
+    buffMemo = { t: now, st: s, v: v };
+    return v;
+  };
+  /** 선수상의 덕에 곱할 값 (밴드면 1.5). sh를 주면 그 배가 우리 함대일 때만 */
+  CB.figBuff = function (sh) {
+    var s = S(); if (!s || !s.fleet) return 1;
+    if (sh && s.fleet.ships.indexOf(sh) < 0) return 1;
+    return CB.ensembleBuff().fig;
   };
   /** 앙상블 효과의 합 {fat, disc, fad, list} (상한을 친 뒤) */
   CB.ensembleFx = function () {
@@ -461,10 +519,12 @@
     Object.keys(cargo).forEach(function (id) { var g = G.GOOD[id], q = cargo[id] && cargo[id].q; if (!g || !(q > 0)) return;
       if (g.cat === 'spice' && (!spice || q > cargo[spice].q)) spice = id; else if (g.cat === 'food' && (!food || q > cargo[food].q)) food = id; });
     var flavor = 1 + (spice ? (K.spice == null ? 0.25 : K.spice) : 0) + (food ? (K.food == null ? 0.1 : K.food) : 0);
+    var amp = CB.ensembleBuff().mult;   // 음악실 앙상블의 버프
     return { cook: ck.m, name: G.MATE[ck.m.id].name, lv: ck.lv, zone: zone, zoneName: ZONE_NAME[zone] || zone, dish: dish, mess: mess, hot: hot, mult: mult, home: home,
       spice: spice, food: food, flavor: flavor, flavorText: [spice, food].filter(Boolean).map(function (id) { return G.GOOD[id].name; }).join('·'),
-      fat: ((K.fat0 == null ? 0.1 : K.fat0) + (K.fatTier == null ? 0.08 : K.fatTier) * tier) * mult * eff * flavor,
-      disc: ((K.disc0 == null ? 0.04 : K.disc0) + (K.discTier == null ? 0.04 : K.discTier) * tier) * mult * eff * flavor * (home ? (K.home || 1.25) : 1) };
+      amp: amp,
+      fat: ((K.fat0 == null ? 0.1 : K.fat0) + (K.fatTier == null ? 0.08 : K.fatTier) * tier) * mult * eff * flavor * amp,
+      disc: ((K.disc0 == null ? 0.04 : K.disc0) + (K.discTier == null ? 0.04 : K.discTier) * tier) * mult * eff * flavor * (home ? (K.home || 1.25) : 1) * amp };
   };
   /** 차림이 바뀔 때 풍미에 쓴 향신료·식자재를 1통씩 덜어 낸다 */
   CB.galleyUse = function (gm) {

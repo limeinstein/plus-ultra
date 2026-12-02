@@ -1,4 +1,4 @@
-/* 공연 언어 조건, 첨부 음원과 원문 가사, 건너뛴 뒤의 항해 진행을 확인한다. */
+/* 공연 언어 조건, 첨부 음원과 싱어롱 자막(재생 위치에 맞춰 지금 줄이 밝아짐), 건너뛴 뒤의 항해 진행을 확인한다. */
 'use strict';
 const fs=require('fs');
 const assert = require('node:assert/strict');
@@ -90,10 +90,23 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       s.loc.mode = 'city'; s.loc.city = 0;
       window.concertResult = G.SongStory.concert(G.CITY_DATA[0]);
     });
-    await page.locator('.song-stage .song-recording-lyrics summary').click();
-    assert.match(await page.locator('.song-stage .song-recording-lyrics').innerText(), /Meu coração/);
+    assert.equal(await page.locator('.song-stage .song-recording-lyrics').count(), 0);   // 옆 가사 창 대신 싱어롱 자막
     await page.locator('.song-stage .cd-start').click();
     await page.waitForFunction(() => activeSong.id === 'song-iberia' && activeSong.audio.currentTime > 0.15, null, { polling: 100 });
+    await page.locator('.song-stage.has-singalong .song-singalong.on').waitFor();
+    // 재생 위치를 후렴의 「Meu coração」 줄로 옮기면 그 줄이 지금 줄로 밝아지고, 다음 줄이 아래에 뜬다
+    const singAlong = await page.evaluate(async () => {
+      const track = G.SONG_RECORDINGS.iberia, lines = G.SingAlong.lines(track, activeSong.audio.duration);
+      const at = lines.find(line => /Meu coração/.test(line.text));
+      activeSong.audio.currentTime = at.t0 + (at.t1 - at.t0) / 2;
+      const until = Date.now() + 5000, el = document.querySelector('.song-stage .song-singalong');
+      while (!/Meu coração/.test(el.querySelector('.sa-cur').textContent)) { if (Date.now() > until) break; await new Promise(r => setTimeout(r, 50)); }
+      const fill = +getComputedStyle(el.querySelector('.sa-cur b')).getPropertyValue('--p');
+      return { lines: lines.length, cur: el.querySelector('.sa-cur').textContent, next: el.querySelector('.sa-next').textContent, filling: fill > 0.2 && fill < 0.9, oldLyricHidden: getComputedStyle(document.querySelector('.song-stage .lyric')).display === 'none' };
+    });
+    assert.match(singAlong.cur, /Meu coração/);
+    assert.match(singAlong.next, /내가 꿈꾼 먼 빛을 향해/);
+    assert.ok(singAlong.filling && singAlong.oldLyricHidden && singAlong.lines >= 28, JSON.stringify(singAlong));
     await page.getByRole('button', { name: '공연 건너뛰기', exact: true }).click();
     await page.locator('.song-stage .result').waitFor();
     await page.getByRole('button', { name: '무대를 정리한다', exact: true }).click();
@@ -106,14 +119,14 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     await page.evaluate(() => {
       window.introResult = G.SongStory.play([{ recording: 'night' }]).then(() => { window.introContinued = true; });
     });
-    await page.locator('.song-recording-lyrics summary').click();
-    assert.match(await page.locator('.song-recording-lyrics').innerText(), /내 목소리 먼저 보내리/);
     await page.waitForFunction(() => activeSong.id === 'song-night' && activeSong.audio.currentTime > 0.15, null, { polling: 100 });
+    await page.evaluate(() => { const at = G.SingAlong.lines(G.SONG_RECORDINGS.night).find(line => /내 목소리 먼저 보내리/.test(line.text)); activeSong.audio.currentTime = at.t0 + 0.5; });
+    await page.waitForFunction(() => /내 목소리 먼저 보내리/.test(document.querySelector('.song-singalong.boxed.on .sa-cur')?.textContent || ''), null, { polling: 100, timeout: 5000 });
     await page.getByRole('button', { name: '노래 건너뛰기', exact: true }).click();
     await page.waitForFunction(() => introContinued && activeSong.audio.paused && !activeSong.audio.getAttribute('src'), null, { polling: 100 });
     const output=process.env.OUT||path.join(__dirname,'../artifacts/song_recordings_smoke.cjs');fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'browser-checks.json'),JSON.stringify({...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),study,tracks,concert,intro:'건너뛰기 뒤 이야기를 계속함',errors},null,2));
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ study, tracks, concert, intro: '건너뛰기 뒤 이야기를 계속함', errors }, null, 2));
+    console.log(JSON.stringify({ study, tracks, concert, singAlong, intro: '건너뛰기 뒤 이야기를 계속함', errors }, null, 2));
   } finally {
     await browser.close();
   }

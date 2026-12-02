@@ -254,7 +254,7 @@
   /** 맞닿은 방 꼬리표: 음악실 앙상블(듀엣·트리오·…) · 요리실+식당 「따끈한 밥상」 (js/systems/cabins.js) */
   function linkTag(c, i) {
     var cb = CB();
-    if (c.id === 'musicroom' && cb.ensembleAt) { var e = cb.ensembleAt(i); if (e) return '<span class="cb-link" title="' + U.esc('맞닿은 음악실의 ' + e.n + '명이 함께 연주한다: ' + e.members.map(function (m) { return G.MATE[m.id].name; }).join('·')) + '">' + e.name + '</span>'; }
+    if (c.id === 'musicroom' && cb.ensembleAt) { var e = cb.ensembleAt(i); if (e) return '<span class="cb-link" title="' + U.esc('맞닿은 음악실의 ' + e.n + '명이 함께 연주한다: ' + cb.ensembleNames(e).join('·') + (e.buff > 1 ? ' — 다른 방의 효과 ×' + e.buff + (e.figBuff > 1 ? ' · 선수상 ×' + e.figBuff : '') : ' — 6명부터는 버프가 없다')) + '">' + e.name + (e.buff > 1 ? ' ×' + e.buff : '') + '</span>'; }
     if ((c.id === 'galley' || c.id === 'mess') && cb.kitchenPair) { var k = cb.kitchenPair(); if (k && (k.galley === i || k.mess === i)) return '<span class="cb-link" title="요리실과 식당이 맞닿아 갓 지은 끼니가 식기 전에 나간다">따끈한 밥상</span>'; }
     return '';
   }
@@ -462,8 +462,12 @@
       { k: 'fat', ic: 'bed', label: '하루 피로', v: fat, text: fat ? '−' + num(fat) : '', rooms: '요리실·식당·조타실·음악실·앙상블' },
       { k: 'dis', ic: 'flag', label: '하루 규율', v: dis, text: dis ? '+' + num(dis) : '', rooms: '예배실·오락실·갑판·식당·앙상블' },
       { k: 'ens', ic: 'note', label: '음악실 앙상블', v: ens.list.length ? ens.fat + ens.disc + ens.fad : 0, text: ens.list.map(function (e) { return e.name; }).join(' · '),
-        rooms: ens.list.map(function (e) { return e.name + ' ' + e.n + '명 (' + e.members.map(function (m) { return G.MATE[m.id].name; }).join('·') + ') — 음악 ' + num(e.mus) + ' · 웅변 ' + num(e.spk) + ' · 어울림 ×' + num(e.syn); }).join(' / ') +
+        rooms: ens.list.map(function (e) { return e.name + ' ' + e.n + '명 (' + cb.ensembleNames(e).join('·') + ') — 음악 ' + num(e.mus) + ' · 웅변 ' + num(e.spk) + ' · 어울림 ×' + num(e.syn); }).join(' / ') +
           ' — 하루 피로 −' + num(ens.fat) + ' · 규율 +' + num(ens.disc) + ' · 입항한 도시의 유행 +' + pct(ens.fad) + '% (맞닿은 음악실에 음악 특기자 2명부터)' },
+      (function () { var eb = cb.ensembleBuff ? cb.ensembleBuff() : { mult: 1, fig: 1, ens: null };
+        return { k: 'ensb', ic: 'note', label: '앙상블 버프 (다른 방의 효과)', v: eb.mult > 1 ? eb.mult - 1 : 0,
+          rooms: '음악실 앙상블 — 듀엣 ×1.2 · 트리오 ×1.5 · 콰트로 ×2.0 · 밴드(5명) ×2.7, 밴드는 선수상의 덕도 ×1.5 · 6명부터는 버프 없음 · 음악실 하나는 그대로' + (eb.ens ? ' — 지금 ' + eb.ens.name + ' ' + eb.ens.n + '명' : ''),
+          fmt: function () { return '×' + eb.mult + (eb.fig > 1 ? ' · 선수상 ×' + eb.fig : ''); } }; })(),
       { k: 'fadb', ic: 'scales', label: '유행 효과 (입항한 도시)', v: ens.fad, rooms: '음악실 앙상블 — 유행하는 물건을 팔 때 유행으로 오른 몫이 커진다', fmt: function (v) { return '+' + pct(v) + '%'; } },
       { k: 'hot', ic: 'bread', label: '따끈한 밥상', v: cb.kitchenLink && cb.kitchenLink() ? 1 : 0, rooms: '요리실과 식당이 맞닿아 있다 — 두 방의 피로·규율·별미 효과 ×' + num(1 + (KB.fx == null ? 0.25 : KB.fx)) + ' · 요리실 차림 +' + num(KB.meal == null ? 0.25 : KB.meal), fmt: function () { return '요리실·식당 ×' + num(1 + (KB.fx == null ? 0.25 : KB.fx)); } },
       { k: 'meal', ic: 'bread', label: '요리실의 차림', v: gm ? gm.fat + gm.disc : 0, text: gm ? '「' + gm.dish.name + '」' : '',

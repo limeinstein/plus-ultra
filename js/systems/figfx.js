@@ -106,12 +106,14 @@
     var out = [], RR = R();
     FX.ORDER.forEach(function (k) {
       if (k === 'spd') {
-        var s = S(), sp = s.fleet.ships.map(function (sh) { var f = RR.figure(sh); return { n: sh.name, v: Math.max(f && f.spd || 0, FX.wakeSpd()) }; });
+        var s = S(), sp = s.fleet.ships.map(function (sh) { var f = RR.figure(sh); return { n: sh.name, v: Math.max(f && f.spd || 0, FX.wakeSpd()) * (G.Cabins && G.Cabins.figBuff ? G.Cabins.figBuff(sh) : 1) }; });
         if (sp.some(function (x) { return x.v; })) out.push({ text: '속력 (단 배만) — ' + sp.map(function (x) { return x.n + '호 ' + (x.v ? '+' + pct(x.v) + '%' : '그대로'); }).join(' · ') });
         return;
       }
       var v = RR.fleetBonus(k); if (v) out.push({ text: FX.keyText(k, v) });
     });
+    var fb = G.Cabins && G.Cabins.ensembleBuff ? G.Cabins.ensembleBuff() : null;   // 기함 음악실의 밴드 (js/systems/cabins.js)
+    if (fb && fb.fig > 1 && out.length) out.push({ text: '음악실의 ' + fb.ens.name + '가 연주한다 — 위 선수상의 덕 ×' + fb.fig + ' (반영됨)' });
     var seen = {};
     figs().forEach(function (f) { (f.sp || []).forEach(function (k) { if (seen[k] || !FX.SP[k]) return; seen[k] = 1; out.push({ sp: true, k: k, text: '「' + FX.SP[k].name + '」 ' + (k === 'curse' && FX.holy() ? '— 성스러운 선수상이 막고 있다' : FX.SP[k].text) }); }); });
     return out;

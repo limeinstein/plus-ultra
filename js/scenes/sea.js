@@ -804,7 +804,8 @@
   function pirateChance(lon, lat) {
     var s = S();
     return pirateRate(lon, lat) * (s.settings.diff === 'easy' ? 0.6 : 1) * (G.Escort ? G.Escort.pirateK() : 1) * (G.Court && G.Court.pirateK ? G.Court.pirateK() : 1) *
-      (G.PirateAct ? G.PirateAct.kAt(lon, lat) : 1);   // 지리상 발견과 보고가 쌓인 바다부터 해적이 점점 늘어난다 (js/systems/pirate_activity.js)
+      (G.PirateAct ? G.PirateAct.kAt(lon, lat) : 1) *   // 지리상 발견과 보고가 쌓인 바다부터 해적이 점점 늘어난다 (js/systems/pirate_activity.js)
+      (G.Squads ? G.Squads.pirateK(lon, lat) : 1);      // 우리 해적단이 도는 바다에서는 해적이 덜 덤빈다 (js/systems/squads.js)
   }
   SEA.pirateChance = pirateChance;
   SEA.spawnNpcsForTest = function () { spawnNpcs(); };   // 시험용 (tests/privateer_smoke.js)
@@ -825,6 +826,8 @@
     // 여급의 귀띔: 그 앞바다에 들어서면 일러 준 상선대·군함대·해적이 나타난다 (js/systems/maidtip.js)
     // 특허 회사의 임무: 밀수선·경쟁사 무장 상선 · 귀환 선단을 노리는 습격대 · 경쟁사의 큰 화물선 (js/systems/company.js)
     if (G.Company) { var coN = G.Company.spawn(st.npcs); if (coN) { st.npcs.push(coN); if (G.ShipSprite) G.ShipSprite.want(coN.ships, true); return; } }
+    // 총독부·해적 본부의 상선대·해적단: 가까이 오면 바다에 보인다 (js/systems/squads.js)
+    if (G.Squads) { var sqN = G.Squads.spawn(st.npcs); if (sqN) { st.npcs.push(sqN); if (G.ShipSprite) G.ShipSprite.want(sqN.ships, true); return; } }
 
     if (st.npcs.length >= 4) return;
     var ports = knownCities().filter(function (c) { return c.port && G.Geo.dist(l.lon, l.lat, c.lon, c.lat) < 12; }).length;
@@ -886,7 +889,7 @@
       if (n.wantedRumor && !n.wantedSeen) {
         if (G.Geo.dist(n.lon, n.lat, n.roamLon, n.roamLat) > G.FX.wantedReveal.roam) n.heading = Math.atan2(n.roamLat - n.lat, G.Geo.wrapLon(n.roamLon - n.lon));
       } else if (n.hostile && d < (n.hunt || n.chaser ? 8 : 4.5) && !n.fled) n.heading = Math.atan2(l.lat - n.lat, G.Geo.wrapLon(l.lon - n.lon));
-      else if ((n.kind === 'merchant' || n.awed) && d < 1.2) { n.heading = Math.atan2(n.lat - l.lat, G.Geo.wrapLon(n.lon - l.lon)); if (n.awed && !n.awedTold) { n.awedTold = true; UI.toast(G.Ships.pirateLabel(n.zone) + '의 배가 ' + s.fleet.ships[0].name + '호의 거대한 모습을 보고 달아난다.', 'ship', 3600); } }
+      else if ((n.kind === 'merchant' || n.awed) && d < 1.2 && !n.squad) { n.heading = Math.atan2(n.lat - l.lat, G.Geo.wrapLon(n.lon - l.lon)); if (n.awed && !n.awedTold) { n.awedTold = true; UI.toast(G.Ships.pirateLabel(n.zone) + '의 배가 ' + s.fleet.ships[0].name + '호의 거대한 모습을 보고 달아난다.', 'ship', 3600); } }
       var sp = (isQuarry(n) ? Math.min(n.spd, quarryV()) : n.spd) * days;
       var nl = n.lon + Math.cos(n.heading) * sp, nt = n.lat + Math.sin(n.heading) * sp;
       if (sailWater(nl, nt, 0.5)) { n.lon = nl; n.lat = nt; } else n.heading += U.rf(1, 2.5);
@@ -1012,6 +1015,10 @@
   async function hail(n) {
     var s = S(), f = s.fleet, wasSailing = !st.paused;
     st.busy++; st.paused = true; refreshBar();
+    if (n.squad && G.Squads) {   // 우리 상선대·해적단 (js/systems/squads.js) — 공격할 수 없다
+      try { await G.Squads.hail(n); } catch (e) { console.error(e); }
+      n.cooldown = 10; st.busy = Math.max(0, st.busy - 1); goOnAfter(wasSailing); return;
+    }
     var capStyle = A.fleetStyle(n.zone || G.Ships.zone(n.lon, n.lat), n.nation);
     var capSpec = A.npcSpec('hail' + n.id, 'captain', capStyle);
     A.withImg(capSpec, [A.rolePortraitKey(capSpec), 'portraits/npc/captain_' + A.imageCulture(capStyle)]);
@@ -2410,7 +2417,7 @@
         nlook.voyageLight = weather;
         if (!(G.Ship3D && G.Ship3D.draw(ctx, nx0, ny0, nsv.ang, size, nlook, st.t + j))) A.shipTop(ctx, nx0, ny0, nsv.ang, size, nlook, st.t + j);
       }
-      if ((n.kind === 'pirate' && !n.awed) || n.hostile || n.exp) { ctx.font = '700 14px ' + fontFam(); ctx.textAlign = 'center'; var lbN = n.kind === 'pirate' ? G.Ships.pirateLabel(n.zone) : n.label || n.nation + ' 함대', lwN = ctx.measureText(lbN).width; ctx.fillStyle = 'rgba(20,10,6,.55)'; ctx.fillRect(p[0] - lwN / 2 - 5, p[1] - NP * 0.72 - 15, lwN + 10, 19); ctx.fillStyle = n.exp && !n.hostile ? '#ffe08a' : '#ff9a8a'; ctx.fillText(lbN, p[0], p[1] - NP * 0.72); ctx.textAlign = 'left'; }
+      if ((n.kind === 'pirate' && !n.awed) || n.hostile || n.exp || n.squad) { ctx.font = '700 14px ' + fontFam(); ctx.textAlign = 'center'; var lbN = n.squad ? n.label : n.kind === 'pirate' ? G.Ships.pirateLabel(n.zone) : n.label || n.nation + ' 함대', lwN = ctx.measureText(lbN).width; ctx.fillStyle = 'rgba(20,10,6,.55)'; ctx.fillRect(p[0] - lwN / 2 - 5, p[1] - NP * 0.72 - 15, lwN + 10, 19); ctx.fillStyle = n.squad ? '#a8f0a0' : n.exp && !n.hostile ? '#ffe08a' : '#ff9a8a'; ctx.fillText(lbN, p[0], p[1] - NP * 0.72); ctx.textAlign = 'left'; }
     });
     // player fleet
     var pp = toScreen(l.lon, l.lat);
@@ -2470,7 +2477,7 @@
         if (hd) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, hd.name + ' · 발견한 ' + (hd.cat === 'ruin' ? '유적' : '자연 경관') + ' — 클릭하면 가까이 향합니다');
         else {
           var hn = npcAt(st.mouse[0], st.mouse[1]);
-          if (hn) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, (hn.kind === 'pirate' ? G.Ships.pirateLabel(hn.zone) : hn.label || (hn.nation || '') + ' ' + NPC_KIND[hn.kind].name) + ' ' + hn.n + '척' + (hn.ships ? ' (' + hn.ships.map(function (id) { return G.SHIP[id].name; }).join('·') + ')' : '') + (hn.awed ? ' — 우리 배를 보고 달아난다' : hn.hostile ? '' : ' — 클릭하면 신호를 보냅니다'));
+          if (hn) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, (hn.squad ? hn.label : hn.kind === 'pirate' ? G.Ships.pirateLabel(hn.zone) : hn.label || (hn.nation || '') + ' ' + NPC_KIND[hn.kind].name) + ' ' + hn.n + '척' + (hn.ships ? ' (' + hn.ships.map(function (id) { return G.SHIP[id].name; }).join('·') + ')' : '') + (hn.awed ? ' — 우리 배를 보고 달아난다' : hn.hostile ? '' : ' — 클릭하면 신호를 보냅니다'));
           else { var hm = G.Explore.markerAt(st.marks || [], toScreen, st.mouse[0], st.mouse[1]); if (hm) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, (G.Explore.markerTip ? G.Explore.markerTip(hm) : '망루가 본 것 (' + G.DISC_CATS[hm.d.cat] + ') · 약 ' + hm.dist.toFixed(1) + '°') + ' — 클릭하면 향합니다'); }
         }
       }

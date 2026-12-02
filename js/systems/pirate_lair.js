@@ -208,6 +208,7 @@
         { label: '부인을 데려온다', icon: 'heart', sub: can.length ? can.length + '명' : '모실 부인이 없다', dim: !can.length, onClick: function () { return bring(c); } },
         { label: '금고', icon: 'chest', sub: U.num(s.player.bank) + '닢', onClick: function () { return G.Scenes.city.B.home.bank(c); } },
         { label: '보관함', icon: 'chest', sub: '맡긴 물건 ' + R.storage().length + '점', onClick: function () { return G.Scenes.city.B.home.storage(c); } },
+        G.Squads ? G.Squads.menuItem(c) : null,   // 상선대·해적단 (js/systems/squads.js)
         { label: '항해 일지 기록 (저장)', icon: 'save', onClick: function () { return G.Info.saveMenu(); } },
         here.length ? { label: '이 섬의 부인들', icon: 'people', sub: here.map(function (w) { return G.Wives.name(w); }).join('·'), dim: true, onClick: function () { UI.toast('부인들은 거리의 「해적 본부 — 이름」 집에서 만날 수 있습니다.', 'house', 4000); } } : null
       ];
