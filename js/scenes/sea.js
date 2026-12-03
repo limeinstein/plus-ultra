@@ -86,7 +86,7 @@
     st.vel = [0, 0]; st.path = null; st.target = null; st.dirCrs = null; st.manual = false; st.direct = false; st.pilot = false;
     st.keys = {}; st.arrows = {}; st.arrowSteer = false; st.pointerSteer = false; st.stopping = false; st.braking = false; st.cruise = false; st.thr = 0;
     st.tackTheta = 0; st.tackSide = 0; st.prog = null; st.pendingPort = null; st.turnRate = 0;
-    st.riverCourse = null;
+    st.riverCourse = null; st.navigationBlocked = false;
   }
   /** 배가 뭍에 걸렸으면 곁의 물로 옮기고, 뱃머리가 뭍을 보고 있으면 가장 트인 물 쪽으로 돌린다.
       heading만 볼 때(always=false)는 배가 뭍 위에 있을 때만 움직인다. 옮겼거나 돌렸으면 true */
@@ -389,7 +389,7 @@
       }
       st.keys[kk] = true; st.path = null; st.target = null; st.dirCrs = null; st.tackTheta = 0; st.tackSide = 0;
       if (kk === 'down') { st.cruise = false; st.braking = true; }          // 한 번 눌러도 돛을 거둬 멈출 때까지 세운다
-      else if (kk === 'up') { st.braking = false; st.stopping = false; if (st.paused) { st.paused = false; refreshBar(); } }
+      else if (kk === 'up') { st.navigationBlocked = false; st.braking = false; st.stopping = false; if (st.paused) { st.paused = false; refreshBar(); } }
       return true;
     }
     // 숫자판 1~9 = 여덟 방향 침로(5는 정지)
@@ -440,10 +440,13 @@
   SEA.monsoonWarn = monsoonWarn;
   /** 자동항해 중 손으로 몰면(방향키·숫자판·바다 누르기·곧장 침로) 자동항해가 풀린다.
       이번 항해에는 다시 못 쓰고, 다음 항구에 들어간 뒤 그 항구와 이어진 항로에서 다시 쓴다 (G.Routes.autoOff) */
-  function leaveAuto() {
-    if (!st || !st.autoOn) return;
+  function endAuto() {
     st.autoOn = false;
     if (st.speedBeforeAuto != null) { st.speed = st.speedBeforeAuto; st.speedBeforeAuto = null; buildSpeed(); }   // 자동항해 전 배속으로 돌린다
+  }
+  function leaveAuto() {
+    if (!st || !st.autoOn) return;
+    endAuto();
     var v = S().voyage; if (v) v.autoOff = true;
     UI.toast('자동항해를 풀고 손으로 배를 몹니다. 자동항해는 다음 항구에 들어가면 그 항구와 이어진 항로에서 다시 쓸 수 있습니다.', 'sail', 5200);
   }
@@ -456,9 +459,9 @@
     monsoonWarn(lon, lat);
     var path = (G.Nav.seaPath || G.Nav.path)(s.loc.lon, s.loc.lat, lon, lat);
     if (!path) {
-      if (G.Hydro && G.Hydro.lastReason) { UI.toast(G.Hydro.lastReason,'anchor',4500); return; }
-      if (auto) { UI.toast('그곳까지 가는 바닷길을 찾을 수 없습니다.', 'map'); return; }
-      setCourse(lon, lat, city); return;                        // 이어진 바닷길이 없을 때만 곧장 침로
+      if (G.Hydro && G.Hydro.lastReason) { stopBlockedCourse(G.Hydro.lastReason); return false; }
+      if (auto) { stopBlockedCourse('그곳까지 가는 바닷길을 찾을 수 없습니다.'); return false; }
+      setCourse(lon, lat, city); return true;                   // 수로 제한이 없는 바다에서만 곧장 침로
     }
     // make path longitudes relative to the ship
     st.path = path; st.pathI = 1; st.target = { lon: path[path.length - 1][0], lat: path[path.length - 1][1], city: city }; st.pointerSteer = false; st.followArmed = false; st.pointerWant = null;
@@ -472,6 +475,7 @@
     freshCourse(null);
     st.stopping = false; st.prog = null;     // Space로 돛을 거두던 중이었어도 다시 돛을 편다 (예전에는 멈추는 중에 항구를 누르면 길만 잡고 그대로 섰다)
     if (st.paused) { st.paused = false; refreshBar(); }
+    return true;
   }
   SEA.setTarget = setTarget;
   /** 침로: 목적지 쪽으로 곧장 간다 (뭍을 돌아가는 뱃길은 찾지 않는다) */
@@ -519,7 +523,7 @@
     refreshBar(); refreshButtons();
   }
   SEA.takeCourse = takeCourse;
-  function freshCourse(crs) { st.arrowSteer = false; st.braking = false; st.dirCrs = null; st.crs = crs; st.dW = Infinity; st.xt = 0; st.tackSide = 0; st.tackTheta = 0; st.noTack = 0; st.cruise = false; st.thr = 0; st.riverCourse = null; }
+  function freshCourse(crs) { st.arrowSteer = false; st.braking = false; st.dirCrs = null; st.crs = crs; st.dW = Infinity; st.xt = 0; st.tackSide = 0; st.tackTheta = 0; st.noTack = 0; st.cruise = false; st.thr = 0; st.riverCourse = null; st.riverRetry = false; st.navigationBlocked = false; }
   /** 멈춘다: 나아가던 힘도 없앤다 (항로·침로는 남겨 둬 다시 출발할 수 있다) */
   /** 멈춘다: 돛을 거두고 남은 관성으로 미끄러지다 선다 (거의 서 있으면 곧바로). 항로·침로는 남겨 둔다 */
   function halt() {
@@ -529,7 +533,14 @@
     refreshBar(); refreshButtons();
   }
   /** 다시 나아간다: 수동 조타 중이었으면 순항(↑를 누르고 있지 않아도 돛을 편 채로 간다) */
-  function resume() { if (st.manual) { st.cruise = true; st.braking = false; } st.stopping = false; st.paused = false; refreshBar(); }
+  function resume() {
+    if (st.navigationBlocked) {
+      UI.toast('다른 목적지를 고르거나 방향키로 새 침로를 잡으십시오.', 'anchor');
+      return;
+    }
+    if (st.manual) { st.cruise = true; st.braking = false; }
+    st.stopping = false; st.paused = false; refreshBar();
+  }
   function FXS() { return (G.FX && G.FX.ship) || { accel: 0.32, decel: 0.55, lateral: 0.2, maxDrift: 0.42, stopSpeed: 0.03, arriveSlow: 0.3, heave: 1, pitch: 1, roll: 1, camLead: 0.22, refSpeed: 1.1 }; }
   function shipSpeed() { return st.vel ? Math.hypot(st.vel[0], st.vel[1]) : 0; }
   SEA.shipSpeed = shipSpeed;
@@ -569,7 +580,7 @@
     var d = c.dock || [c.lat, c.lon];
     if (!c.port) { UI.toast(c.name + U.j(c.name, '은/는').slice(c.name.length) + ' 내륙 도시입니다. 가까운 해안에 상륙해 육로로 가야 합니다.', 'castle'); setTarget(d[1], d[0], null); return; }
     var RT = G.Routes, o = RT.origin(), off = RT.autoOff();
-    setTarget(d[1], d[0], c);
+    if (!setTarget(d[1], d[0], c)) return;
     var nm = o != null && o !== c.id ? RT.label(o, c.id) : null;   // 아래 두 갈래가 함께 쓴다 (예전엔 direct 갈래에서만 정해져 pilot 안내가 빠졌다)
     if (st.direct) {
       UI.toast(c.name + ' 쪽으로 곧장 침로를 잡습니다. 이어진 바닷길을 찾지 못했습니다 — 뭍에 막히면 바다를 눌러 돌아갈 길을 잡으십시오.', 'map', 5200);
@@ -1097,6 +1108,7 @@
         if (st.paused) break;   // 마지막 길목에서 입항을 예약했으면 이전 관성으로 한 걸음 더 가지 않는다
         st.turnRate = st.turnRate * 0.7 + (U.angDiff(h0, l.heading) / Math.max(subD, 1e-4)) * 0.3;   // 선회율 (rad/일)
         move(subD, subT);
+        if (st.navigationBlocked) break;
         if (G.Disaster && s.loc === l && G.Disaster.travelStep(subD, chartLon, chartLat, l.lon !== chartLon || l.lat !== chartLat)) refreshHud();
         if (l.lon !== chartLon || l.lat !== chartLat) G.State.surveyChart(l.lon, l.lat, surveyRadius);
         updateNpcs(subD);
@@ -1106,7 +1118,7 @@
       }
       if (dayDue) runDay();
       if (!st.busy && (st.frame = (st.frame || 0) + 1) % 10 === 0) checkEncounters();
-    } else if (!frozen && st.paused && !st.pendingPort) {
+    } else if (!frozen && st.paused && !st.pendingPort && !st.navigationBlocked) {
       // 멈춰 있어도 바다의 시간은 흐른다 (닻을 내리고 기다리는 것): 날이 가고 식량·물이 줄고, 다른 배들은 제 갈 길을 가며 다가오기도 한다.
       // 배속 단추와 상관없이 G.FX.waitSpeed(기본 ×1)로 천천히 흐른다 (멈춰서 생각하는 동안 식량이 빨리 줄지 않게). 0이면 예전처럼 시간이 멈춘다
       var wsp = G.FX && G.FX.waitSpeed != null ? G.FX.waitSpeed : 1;
@@ -1194,6 +1206,22 @@
     st.stopping = false; st.paused = true; st.vel = [0, 0]; st.lastStep = 0;
     refreshBar(); UI.toast(text, 'anchor');
   }
+  function stopBlockedCourse(text) {
+    endAuto();
+    clearHelm(); disarmFollow();
+    st.navigationBlocked = true; st.paused = true; st.lastStep = 0;
+    refreshBar();
+    UI.toast(text + ' 다른 목적지를 고르거나 방향키로 새 침로를 잡으십시오.', 'anchor', 6000);
+  }
+  function retryRiverPath(l) {
+    var target = st.target;
+    if (!target || !st.path || st.riverRetry) return false;
+    st.riverRetry = true;
+    var path = (G.Nav.pathTight || G.Nav.path)(l.lon, l.lat, target.lon, target.lat);
+    if (!path || path.length < 2) return false;
+    st.path = path; st.pathI = 1; st.vel = [0, 0]; st.lastStep = 0; st.xt = 0; st.prog = null;
+    return true;
+  }
   function chooseRiverCourse(river, input) {
     var dot = Math.cos(input) * river.flow[0] + Math.sin(input) * river.flow[1];
     return { route: river.route, direction: dot < 0 ? 1 : -1 };
@@ -1278,7 +1306,8 @@
       if (river) {
         point = wp;
         // 코앞의 굽이 다음 쪽을 미리 바라본다. 현재 길목 반경 안에서만 모서리를 둥글게 돈다.
-        if (next && d < rad * 2) {
+        // 다음 구간이 막혀 길목을 건너뛰지 못했다면, 굽이 너머 대신 길목까지 간다.
+        if (next && d >= rad && d < rad * 2) {
           var sx = G.Geo.wrapLon(next[0] - wp[0]), sy = next[1] - wp[1], span = Math.hypot(sx, sy);
           if (span > 0) {
             var k = Math.min(1, (rad * 2 - d) * 0.25 / span), ahead = [G.Geo.wrapLon(wp[0] + sx * k), wp[1] + sy * k];
@@ -1494,19 +1523,24 @@
     var md = Math.atan2(vel[1], vel[0]);
     var dist = sp * days;
     st.lastStep = dist;
-    if (dist <= 0) return;
+    if (dist <= 0) { watch(days, m ? m.vmg * k0 : 0); return; }
     if (riverGuide) {
       var cx = Math.cos(st.crs), cy = Math.sin(st.crs), gx = l.lon + cx * dist, gy = l.lat + cy * dist, from = [l.lon, l.lat];
       var channel = st.riverCourse && st.riverCourse.route;
       // 강둑에 닿으면 옆으로 미는 대신 아직 배가 지날 수 있는 만큼만 앞으로 나아간다.
       while (!G.Hydro.clear(from, [gx, gy], riverGuide, null, channel)) {
         dist *= 0.5;
-        if (dist < 0.0001) { stopInRiver('이 함대가 더 지나갈 수 있는 수로가 없습니다.'); return; }
+        if (dist < 0.0001) {
+          if (!retryRiverPath(l)) stopBlockedCourse('이 함대가 더 지나갈 수 있는 수로가 없습니다.');
+          return;
+        }
         gx = l.lon + cx * dist; gy = l.lat + cy * dist;
       }
       st.lastStep = dist; st.lat = 0; st.fwd = dist / days;
       vel[0] = cx * st.fwd; vel[1] = cy * st.fwd;
-      step(gx, gy, dist); st.prog = null;
+      step(gx, gy, dist);
+      if (dist < P.stopSpeed * days) watch(days, m ? m.vmg * k0 : 0);
+      else st.prog = null;
       return;
     }
     var nx = l.lon + Math.cos(md) * dist, ny = l.lat + Math.sin(md) * dist;
@@ -1569,8 +1603,7 @@
             return;
           }
         }
-        st.path = null; st.dirCrs = null; st.manual = false; st.paused = true; refreshBar();
-        UI.toast(ice?'얼음에 막혀 더 나아갈 수 없습니다.':'육지에 막혀 더 나아갈 수 없습니다.', 'anchor');
+        stopBlockedCourse(ice ? '얼음에 막혀 더 나아갈 수 없습니다.' : '육지에 막혀 더 나아갈 수 없습니다.');
         return;
       }
     }
@@ -1616,6 +1649,10 @@
     if (!stalled) { p.n = 0; return; }
     p.n++;
     var tg = st.target, l = S().loc;
+    if (st.riverSection) {
+      if (!retryRiverPath(l)) stopBlockedCourse('수로에서 배가 나아가지 못해 멈췄습니다.');
+      return;
+    }
     if (tg.city && dockDist(tg.city) < 0.6) { arrived(); return; }
     if (p.n <= 2) {
       var deep = deepWater(l.lon, l.lat) || G.Nav.nearestSea(l.lon, l.lat, 4);
@@ -1623,8 +1660,7 @@
       var np = (G.Nav.pathTight || G.Nav.path)(l.lon, l.lat, tg.lon, tg.lat);
       if (np && np.length > 1) { var keepN = p.n; st.path = np; st.pathI = 1; st.repath = 0; st.xt = 0; st.tackSide = -(st.tackSide || 1); st.noTack = 1; st.prog = { path: np, left: pathLeft(), exp: 0, t: 0, n: keepN }; return; }
     }
-    st.path = null; st.dirCrs = null; st.paused = true; st.vel = [0, 0]; st.prog = null; refreshBar();
-    UI.toast('뱃길이 막혀 배를 세웠습니다. ' + (tg.city ? U.j(tg.city.name, '을/를') + ' 다시 누르면 뱃길을 새로 찾습니다.' : '목적지를 다시 잡아 주십시오.'), 'map', 6000);
+    stopBlockedCourse('뱃길이 막혀 배를 세웠습니다.');
   }
   /** 물보라·항적용 기함 크기 (세상 좌표 °): 화면의 배 그림 크기 ÷ 확대 */
   function shipGeom() { var z = st.cam ? st.cam.zoom : FXS().zoom.start, L = shipViewPx() / z; return { len: L, wid: L * 0.34, ref: FXS().refSpeed, zoom: z }; }

@@ -17,8 +17,8 @@
   F.known = function (id) { return knownYear(id) != null; };
 
   // ---------------------------------------------------------------- 단계 상태 (하루·발견 수가 바뀔 때만 다시 센다)
-  var cache = null, cacheKey = '';
-  function key() { var s = S(); return s.day + ':' + s.stats.found + ':' + Object.keys(s.disc).length; }
+  var cache = null, cacheState = null, cacheKey = '';
+  function key(s) { return s.day + ':' + s.date.y + ':' + s.stats.found + ':' + Object.keys(s.disc).length; }
   function compute() {
     var s = S(), y = s.date.y, out = {};
     G.FRONTIERS.forEach(function (f) {
@@ -55,9 +55,13 @@
     });
     return out;
   }
-  F.all = function () { var k = key(); if (!cache || cacheKey !== k) { cache = compute(); cacheKey = k; } return cache; };
+  F.all = function () {
+    var s = S(), k = key(s);
+    if (!cache || cacheState !== s || cacheKey !== k) { cache = compute(); cacheState = s; cacheKey = k; }
+    return cache;
+  };
   F.state = function (fid) { return F.all()[fid]; };
-  F.invalidate = function () { cache = null; };
+  F.invalidate = function () { cache = null; cacheState = null; };
   F.of = function (d) { var m = d && G.DISC_FRONT[d.id]; return m ? G.FRONTIER[m.f] : null; };
 
   /** 이 발견물의 단서를 지금 들을 수 있는가 */

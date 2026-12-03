@@ -18,7 +18,10 @@
   D.cap = function (c) { return D.isHome(c) ? num(B().home, 10) : num(B().other, 3); };
   D.keepDays = function () { return num(B().keepDays, 730); };
   D.list = function (c) { var s = S(), k = cid(c); if (!s.moored) s.moored = {}; return s.moored[k] || (s.moored[k] = []); };
-  D.free = function (c) { return Math.max(0, D.cap(c) - D.list(c).length); };
+  D.free = function (c) {
+    var s = S(), ships = s && s.moored && s.moored[cid(c)];
+    return Math.max(0, D.cap(c) - (ships ? ships.length : 0));
+  };
   D.full = function (c) { return D.free(c) <= 0; };
   /** 모항이 아닌 도크에서 폐기까지 남은 날 (모항이면 null) */
   D.left = function (c, sh) {
@@ -26,13 +29,15 @@
     var s = S(), d0 = sh.dockDay != null ? sh.dockDay : s.day;
     return Math.max(0, d0 + D.keepDays() - s.day);
   };
-  /** 도크에 넣는다. 가득 찼으면 false */
-  D.put = function (c, sh) {
-    if (D.full(c)) return false;
-    sh.dockDay = S().day; sh.dockWarn = {};
-    D.list(c).push(sh);
+  /** 모든 배를 맡길 자리가 있어야 도크에 넣는다. */
+  D.putAll = function (c, ships) {
+    if (ships.length > D.free(c)) return false;
+    if (!ships.length) return true;
+    var dock = D.list(c), day = S().day;
+    ships.forEach(function (sh) { sh.dockDay = day; sh.dockWarn = {}; dock.push(sh); });
     return true;
   };
+  D.put = function (c, sh) { return D.putAll(c, [sh]); };
   /** 도크에서 꺼낸다 (i번째) */
   D.take = function (c, i) {
     var sh = D.list(c).splice(i, 1)[0];

@@ -31,8 +31,14 @@
   /** 지금 그 발견물의 단계 (0 = 처음 자리) — 이미 찾았으면 찾은 때의 단계 */
   DM.stage = function (id) {
     var L = M()[id], b = st(); if (!L || !b) return 0;
-    if (found(id)) return b.got[id] || 0;
-    var t = U.dateNum(S().date), k = 0;
+    var s = S(), mine = found(id), t = U.dateNum(s.date);
+    if (mine) {
+      if (b.got[id] != null) return b.got[id];
+      // 단계 기록이 없는 옛 일지는 실제 발견 날짜로 찾은 자리를 되살린다.
+      t = s.disc[id].found;
+      if (typeof t !== 'number') return 0;
+    }
+    var k = 0;
     for (var i = 0; i < L.length; i++) if (t >= L[i].from) k = i + 1;
     return k;
   };
@@ -137,7 +143,12 @@
     var W = G.World; if (!W || W._discMove) return;
     W._discMove = true;
     var od = W.daily;
-    W.daily = function () { var out = od.apply(this, arguments) || []; try { out = out.concat(DM.daily()); } catch (e) { console.error(e); } return out; };
+    W.daily = function () {
+      // 오늘의 단서·업적을 계산하기 전에 발견 장소를 오늘 날짜에 맞춘다.
+      var moved = [];
+      try { moved = DM.daily(); } catch (e) { console.error(e); }
+      return (od.apply(this, arguments) || []).concat(moved);
+    };
   })();
   // 찾으면 그 단계를 적어 둔다 — 찾은 자리에 그대로 둔다
   (function hookFind() {

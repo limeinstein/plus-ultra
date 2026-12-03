@@ -1225,7 +1225,12 @@
     var s = S(), l = s.loc, b = l.base;
     if (!atBase()) {
       var v = await UI.ask('출발 지점까지 걸어서 돌아갑니다.', [{ label: '돌아간다', value: 1 }, { label: '그만둔다', value: 0 }], G.Scenes.mateSpeaker('first'));
-      if (v) { routeTo(b.type === 'ship' ? (nearestLand(b.lon, b.lat) || [b.lon, b.lat]) : landPoint(b.lon, b.lat)); st.paused = false; refreshBar(); }   // 출발한 성문: 도시 자리가 물 위여도(말라카·브레멘) 성문 앞 뭍까지 걷는다
+      if (v && S().loc === l && G.Game.scene === L) {
+        // 다른 길을 걷던 중에도 출발지 복귀가 새 이동 명령이 된다.
+        st.keys = {}; st.goCity = null; disarmFollow();
+        var point = b.type === 'ship' ? (nearestLand(b.lon, b.lat) || [b.lon, b.lat]) : landPoint(b.lon, b.lat);
+        L.routeTo(point[0], point[1]);
+      }
       return;
     }
     await returnToBase(false);

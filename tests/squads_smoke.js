@@ -175,9 +175,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const fame0 = s.player.fameBy ? s.player.fameBy.tr || 0 : 0, purse0 = q.purse, wage = SQ.wage(q);
       const best = SQ.bestGood(lis.id, alex.id);
       const sat0 = JSON.stringify(G.R.market(alex.id));
-      const random = Math.random;
+      const random = Math.random, rng = G.U.rng;
       Math.random = G.U.makeRng(368);
-      try { G.Game.passDays(400); } finally { Math.random = random; }
+      G.U.rng = G.U.makeRng(368);
+      try { G.Game.passDays(400); } finally { Math.random = random; G.U.rng = rng; }
       return { days, risk, best, trips: q.trips || 0, profit: q.profit || 0, vault: SQ.vault(q.base), fame: (s.player.fameBy.tr || 0) - fame0, fameGiven: q.fameGiven || 0,
         wagesPaid: q.wagesPaid || 0, wage, purse: q.purse, purse0, log: (q.log || []).slice(0, 4).map(e => e.t), at: SQ.statusText(q), marketMoved: JSON.stringify(G.R.market(alex.id)) !== sat0, html: G.Squads.html().length };
     });
@@ -206,9 +207,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const after = G.Scenes.sea.pirateChance(lon, lat), mRisk1 = SQ.legRisk(SQ.list()[0], SQ.list()[0].route.a, SQ.list()[0].route.b, 20);
       const far = G.Scenes.sea.pirateChance(-70, 15), farK = SQ.pirateK(-70, 15);
       const bt0 = s.player.fameBy.bt || 0, v0 = SQ.vault(c.id);
-      const random = Math.random;
+      const random = Math.random, rng = G.U.rng;
       Math.random = G.U.makeRng(369);
-      try { G.Game.passDays(150); } finally { Math.random = random; }
+      G.U.rng = G.U.makeRng(369);
+      try { G.Game.passDays(150); } finally { Math.random = random; G.U.rng = rng; }
       return { zone: q.zone, before, after, mRisk0, mRisk1, farK, raids: q.raids || 0, profit: q.profit || 0, bt: (s.player.fameBy.bt || 0) - bt0, fameGiven: q.fameGiven || 0, vault: SQ.vault(c.id) - v0, win: SQ.winP(q), log: (q.log || []).slice(0, 2).map(e => e.t) };
     });
     if (r.fail) throw new Error('해적단을 꾸리지 못했다: ' + r.fail);
@@ -284,6 +286,89 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.res.toFleet.length + r.res.toDock.length === 3 && r.fleet === r.res.toFleet.length, '배 3척 → 함대 ' + r.res.toFleet.length + '척 · 도크 ' + r.res.toDock.length + '척');
     ok(r.vault >= r.purse, '적립금(과 실은 짐 값)이 본부 금고로 — ' + r.vault + '닢');
 
+    // ---------------------------------------------------------------- 편성·해산 시 선원 보존과 도크 한도
+    r = await page.evaluate(async () => {
+      const { Game, State, Squads: SQ, Dock, R, UI } = G;
+      const original = Game.state, restoreUI = { choose: UI.choose, number: UI.number, window: UI.window, alert: UI.alert, confirm: UI.confirm };
+      const out = {};
+      try {
+        let s = Game.state = State.deserialize(State.serialize());
+        const c = G.CITY_DATA[s.loc.city];
+        s.squads = { seq: 0, list: [], vault: {} }; // 대기 선원 기록이 없는 옛 저장
+        s.moored[c.id] = [];
+        const ship = i => R.newShip('caravel', '시험 카라벨 ' + i);
+        s.fleet.ships = [0, 1, 2, 3].map(ship);
+        s.fleet.crew = 200;
+        s.fleet.food = s.fleet.water = 10;
+        s.player.gold = 1000000;
+        const chosen = s.fleet.ships.slice(1), mates = s.mates.slice(-3), pre = SQ.check(c, 'merchant', chosen, mates);
+        const old = SQ.waitingCrew(c.id) === 0;
+        const q = SQ.form(c, 'merchant', chosen, mates);
+        out.formed = old && pre.ok && pre.crewLeft === 50 && pre.crewFromFleet === 36 && pre.crewToWaiting === 114 &&
+          !pre.crewFromWaiting && !pre.crewHired && s.fleet.crew === 50 && q.crew === 36 && SQ.waitingCrew(c.id) === 114;
+        out.replay = SQ.form(c, 'merchant', chosen, mates) === null;
+        s = Game.state = State.deserialize(State.serialize());
+        const saved = SQ.get(q.id);
+        out.saved = saved.crew === 36 && SQ.waitingCrew(c.id) === 114;
+        const returned = SQ.disband(saved);
+        out.returned = returned.crewToFleet === 36 && returned.crewToWaiting === 0 && s.fleet.ships.length === 4 && s.fleet.crew === 86;
+        let opened = false, limit;
+        UI.choose = async (title, opts) => {
+          if (opened) return null;
+          opened = true;
+          return opts.some(o => o.value === 'board' && !o.disabled && /114명/.test(o.right)) ? 'board' : null;
+        };
+        UI.number = async o => { limit = o.max; return o.max; };
+        await SQ.manage(c);
+        out.boarded = limit === 114 && s.fleet.crew === 200 && SQ.waitingCrew(c.id) === 0;
+
+        const pirate = SQ.form(c, 'pirate', s.fleet.ships.slice(1), s.mates.filter(m => mates.some(mm => mm.id === m.id)));
+        s.fleet.ships.push(...[4, 5, 6, 7].map(ship));
+        s.fleet.crew = R.crewMax();
+        for (let i = 0; i < 3; i++) Dock.put(c, ship(8 + i));
+        pirate.crew = 31; // 이미 잃은 선원은 해산으로 돌아오지 않는다.
+        pirate.at.cargo = { q: 2, q0: 4, cost: 1000 };
+        const moneyBefore = SQ.vault(c.id), waitingBefore = SQ.waitingCrew(c.id), crewBefore = s.fleet.crew;
+        const purse = pirate.purse, assigned = pirate.mates.map(m => m.id);
+        const before = State.serialize();
+        out.blocked = SQ.disband(pirate) === null && State.serialize() === before;
+        let notified = false, confirmed = false, tried = false;
+        UI.window = () => ({ result: Promise.resolve(tried ? null : (tried = true, 'disband')) });
+        UI.alert = async html => { notified = /3척분 모자랍니다/.test(html) && /본부 도크 빈자리 0척/.test(html); };
+        UI.confirm = async () => { confirmed = true; return true; };
+        await SQ.detail(c, pirate);
+        out.warned = notified && !confirmed && State.serialize() === before;
+
+        Dock.take(c, 2);
+        out.partlyBlocked = SQ.disband(pirate) === null && Dock.list(c).length === 2 && SQ.get(pirate.id) === pirate;
+        Dock.take(c, 1); Dock.take(c, 0);
+        const docked = SQ.disband(pirate);
+        out.docked = docked.toFleet.length === 0 && docked.toDock.length === 3 && Dock.full(c) && Dock.list(c).every(sh => sh.dockDay === s.day);
+        out.restored = s.fleet.crew === crewBefore && docked.crewToWaiting === 31 && SQ.waitingCrew(c.id) === waitingBefore + 31 &&
+          SQ.vault(c.id) === moneyBefore + purse + 500 && !SQ.get(pirate.id) && assigned.every(id => s.mates.some(m => m.id === id)) &&
+          SQ.disband(pirate) === null;
+
+        const fromDock = Dock.list(c).slice(), backMates = s.mates.filter(m => assigned.includes(m.id));
+        const again = SQ.check(c, 'merchant', fromDock, backMates);
+        const merchant = SQ.form(c, 'merchant', fromDock, backMates);
+        out.reused = again.crewFromWaiting === 36 && again.crewHired === 0 && merchant.crew === 36 &&
+          s.fleet.crew === crewBefore && SQ.waitingCrew(c.id) === waitingBefore + 31 - 36 && Dock.list(c).length === 0;
+        s.fleet.ships.pop();
+        s.fleet.crew = R.crewMax();
+        const split = SQ.disband(merchant);
+        out.split = split.toFleet.length === 1 && split.toDock.length === 2 && split.crewToFleet === 36 && split.crewToWaiting === 0;
+        return out;
+      } finally {
+        Game.state = original;
+        Object.assign(UI, restoreUI);
+      }
+    });
+    ok(r.formed && r.replay && r.saved, '200명 편성 → 제독 함대 50명 · 상선대 36명 · 본부 대기 114명. 저장과 중복 편성 확인');
+    ok(r.returned && r.boarded, '상선대 해산으로 36명 복귀, 본부 메뉴에서 114명을 다시 태워 200명 복원');
+    ok(r.blocked && r.warned && r.partlyBlocked, '함대와 본부 도크에 배 3척을 둘 수 없으면 부족한 자리를 안내하고 상태를 보존한다');
+    ok(r.docked && r.restored, '도크 3자리를 비우자 해산 성공. 배 3척·생존 선원 31명·부하·적립금과 짐 값 반환');
+    ok(r.reused && r.split, '본부 대기 선원을 새 편성에 우선 배치하고 해산 시 배를 함대 1척·도크 2척으로 나눈다');
+
     // ---------------------------------------------------------------- ⑨ 실제 창
     await page.evaluate(() => { Object.assign(G.UI, window.__ui); const s = G.Game.state; s.player.gold = 400000; s.fleet.food = 10; s.fleet.water = 10; });
     // 해적 본부에 들어가 본다
@@ -311,6 +396,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     });
     if (SHOT) await page.screenshot({ path: path.join(SHOT, 'squads_form.png') });
     ok(form.ships >= 3 && form.disabled0 && form.disabled1 && !form.disabled2, '꾸리기 창: 배 ' + form.ships + '척·부하 ' + form.mates + '명 가운데 고른다 — 배 3·부하 3을 고르면 「꾸린다」가 켜진다');
+    ok(/제독 함대에 \d+명 남음/.test(form.sum) && /상선대에 \d+명/.test(form.sum) && /본부에 내려 대기 \d+명/.test(form.sum), '편성 창에서 함대·상선대·본부의 선원 배치를 확인할 수 있다');
     console.log('      ' + form.sum.replace(/\n/g, ' / '));
     await page.evaluate(() => { const w = [...document.querySelectorAll('.modal-back')].pop(); [...w.querySelectorAll('.foot .btn')].find(b => /꾸린다/.test(b.innerText)).click(); });
     // 부관 확인창 또는 첫 항로 창이 나타날 때까지 기다린다.

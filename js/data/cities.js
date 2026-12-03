@@ -162,7 +162,7 @@
 {"id":159,"name":"페구","lat":17.358,"lon":96.46,"port":1,"region":8,"lang":12,"rel":"B","size":2,"style":"se","nation":"한타와디 왕국","founded":0,"goods":["gems","rice","timber"],"flags":"","dock":[17.183,96.987]},
 {"id":160,"name":"말라카","lat":2.241,"lon":102.261,"port":1,"region":8,"lang":12,"rel":"I","size":3,"style":"se","nation":"말라카 술탄국","founded":0,"goods":["tin","pepper","clove","sandalwood","nutmeg"],"flags":"P","dock":[2.065,102.261]},
 {"id":161,"name":"리골","lat":8.394,"lon":99.976,"port":1,"region":8,"lang":12,"rel":"B","size":1,"style":"se","nation":"아유타야 왕국","founded":0,"goods":["tin","rice","pepper"],"flags":"","dock":[8.657,100.063]},
-{"id":162,"name":"아유타야","lat":14.458,"lon":100.679,"port":1,"region":8,"lang":12,"rel":"B","size":3,"style":"se","nation":"아유타야 왕국","founded":0,"goods":["rice","dye","hides","ivory"],"flags":"PE","dock":[14.458,100.503]},
+{"id":162,"name":"아유타야","lat":14.458,"lon":100.679,"port":1,"region":8,"lang":12,"rel":"B","size":3,"style":"se","nation":"아유타야 왕국","founded":0,"goods":["rice","dye","hides","ivory"],"flags":"PE","dock":[14.29748,100.48848]},
 {"id":163,"name":"프놈펜","lat":11.558,"lon":104.897,"port":0,"region":8,"lang":12,"rel":"B","size":1,"style":"se","nation":"크메르","founded":0,"goods":["rice","ivory","tortoise"],"flags":""},
 {"id":164,"name":"유에","lat":16.479,"lon":107.622,"port":1,"region":8,"lang":12,"rel":"B","size":1,"style":"cn","nation":"대월","founded":0,"goods":["silkraw","rice","cinnamon"],"flags":"","dock":[16.655,107.798]},
 {"id":165,"name":"교도","lat":20.962,"lon":106.304,"port":1,"region":8,"lang":13,"rel":"K","size":2,"style":"cn","nation":"대월","founded":0,"goods":["silkraw","silk","porcelain"],"flags":"P","dock":[20.435,106.743]},

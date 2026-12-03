@@ -159,7 +159,11 @@
     return !!r.c[cityId];
   };
   /** 도시 거리·메뉴에 이 건물 발견물이 서 있는가 — 신기루는 그 입항에 떴을 때만 */
-  D.inTown = function (d) { return D.built(d) && (!D.cityMirage(d) || D.mirageRoll(d.city)); };
+  function discoveryCityExists(cityId) {
+    var city = G.CITY_DATA[cityId];
+    return !!(city && R.cityExists(city));
+  }
+  D.inTown = function (d) { return !!d && discoveryCityExists(d.city) && D.built(d) && (!D.cityMirage(d) || D.mirageRoll(d.city)); };
   D.built = function (d) {
     if (d && d.goneY && S().date.y >= d.goneY && !D.foundByMe(d.id)) return false;   // 허물어져 사라졌다 — 그 전에 찾지 못하면 찾을 수 없다 (셉티조디움 1588 · 콘스탄티누스 욕장 1605 — js/data/heritage1030disc.js)
     if (d && D.cityMirage(d) && S().date.y < (MC().cityFrom || 1486)) return false;   // 도시의 신기루는 1485년까지 나오지 않는다 (소문·단서도)
@@ -778,7 +782,7 @@
       }
       if (left > 0 && left <= 8 && s.hints[d.id] && !mine && !s.flags['warn_' + d.id]) {
         s.flags['warn_' + d.id] = 1;
-        out.push({ icon: 'hourglass', history: true, text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」' + U.jx(d.name, '을/를') + ' 찾아 곧 떠난다고 한다. 그가 먼저 발표하면 그 발견은 영영 그의 것이 된다. 남은 때는 ' + U.howLong(left * 30) + '이다.' });
+        out.push({ icon: 'hourglass', history: true, text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」' + U.jx(d.name, '을/를') + ' 찾아 곧 떠난다고 한다. 그가 먼저 발표하면 첫 발표의 공은 그에게 돌아간다. 제독도 뒤에 다시 조사해 발견을 보고할 수 있다. 남은 때는 ' + U.howLong(left * 30) + '이다.' });
       }
       // 찾아 두고 아직 알리지 않았다: 경쟁자가 발표하기 전에 알리라고 일러 준다
       if (left > 0 && left <= 8 && mine && !s.flags['warnf_' + d.id]) {
@@ -916,6 +920,7 @@
     return G.DISCOVERIES.filter(function (d) { return D.isBuilding(d) && d.city === cityId && !D.foundByMe(d.id) && D.inTown(d); });
   };
   D.checkCity = function (cityId) {
+    if (!discoveryCityExists(cityId)) return [];
     return G.DISCOVERIES.filter(function (d) {
       if (!(G.Animals ? G.Animals.townAt(d, cityId) : d.how === 'city' && d.city === cityId) || D.foundByMe(d.id) || !D.needMet(d) || !D.opened(d)) return false;
       if (D.isBuilding(d)) return false;                        // 건물은 눌러서 (D.cityBuildings)
@@ -927,7 +932,7 @@
   };
   /** 이 도시에서 찾을 수 있는 발견물의 장면 판을 미리 받는다 (입항하기 전에 — 도시에 들어서는 동안 받아진다) */
   D.prefetchCity = function (cityId) {
-    if (!G.Reel) return;
+    if (!G.Reel || !discoveryCityExists(cityId)) return;
     G.DISCOVERIES.forEach(function (d) { if ((G.Animals ? G.Animals.townAt(d, cityId) : d.how === 'city' && d.city === cityId) && !D.foundByMe(d.id) && D.built(d)) G.Reel.prefetch(d); });
   };
   D.checkTrade = function (goodId, city) {

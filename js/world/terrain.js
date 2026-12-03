@@ -279,6 +279,7 @@
     profile=profile||H.fleetProfile();var qa=H.at(a[0],a[1]),qb=H.at(b[0],b[1]),ra=qa&&qa.route&&H.isWater(qa,a[0],a[1])?qa.route:lakeRoute(a),rb=qb&&qb.route&&H.isWater(qb,b[0],b[1])?qb.route:lakeRoute(b);
     var waterA=qa&&!qa.strait&&H.isWater(qa,a[0],a[1]),waterB=qb&&!qb.strait&&H.isWater(qb,b[0],b[1]),la=T.isLake(a[0],a[1]),lb=T.isLake(b[0],b[1]);
     H.lastReason=null;
+    var noWaterway='이 함대가 통과할 수 있는 이어진 수로가 없습니다.';
     if(!(waterA||waterB||la||lb))return undefined;
     if((waterA||la)&&!H.canSail(a[0],a[1],profile)||(waterB||lb)&&!H.canSail(b[0],b[1],profile)){
       H.lastReason='이 함대는 강의 폭·수심·선회 여유 또는 결빙 조건 때문에 들어갈 수 없습니다.';return null;
@@ -294,12 +295,12 @@
       var junction=Math.min(common-1,pa.index,pb.index);out=[a,pa.point];for(var j=pa.index;j>=junction;j--)out.push(ra.full[j]);for(var j=junction+1;j<=pb.index;j++)out.push(rb.full[j]);out.push(pb.point,b);
     }else{
       var start=pa?ra.full[0]:a,end=pb?rb.full[0]:b,sea=base(start[0],start[1],end[0],end[1]);
-      if(!sea)return null;
+      if(!sea){H.lastReason=noWaterway;return null;}
       out=pa?[a].concat(tail(pa)):[];out=out.concat(sea);if(pb)out=out.concat(head(pb),[b]);
     }
     var clean=[];
     out.forEach(function(p){if(!clean.length||G.Geo.dist(p[0],p[1],clean[clean.length-1][0],clean[clean.length-1][1])>.0001)clean.push(p);});
-    for(var i=1;i<clean.length;i++)if(!H.clear(clean[i-1],clean[i],profile)){H.lastReason='이 함대가 통과할 수 있는 이어진 수로가 없습니다.';return null;}
+    for(var i=1;i<clean.length;i++)if(!H.clear(clean[i-1],clean[i],profile)){H.lastReason=noWaterway;return null;}
     return clean;
   };
   // 화면보다 넓은 판에 수로 거리장을 굽는다. CPU 통행과 같은 선분·폭을 쓰며, 바다는 원래 해안선을 쓴다.

@@ -6,7 +6,7 @@
 
    ■ 본부: 총독에 오른 개척 도시의 「총독부」(상선대) · 손에 넣은 해적 섬의 「해적 본부」(상선대·해적단). 본부마다 perBase(3)개까지.
    ■ 꾸리기: 기함을 뺀 함대의 배·그 항구 도크의 배 가운데 minShips(3)~maxShips(5)척, 배 수 ~ 배 수 × matesPerShip(2)명의 부하.
-     선원은 배마다 최소 인원 × crewK만큼 저절로 모은다(함대에서 남는 선원이 먼저 옮겨 간다).
+     선원은 배마다 최소 인원 × crewK만큼 모은다. 함대에서 내리는 선원과 본부 대기 선원이 먼저 옮겨 가고, 남는 선원은 본부에서 기다린다.
      임금(부하 급료 + 선원 급료) × 12 × wageYears(10)를 소지금(모자라면 은행 예금)에서 함대 적립금(purse)으로 넣어야 한다.
    ■ 상선대(merchant): 출발 항구 A에서 교역품을 사서 B에 팔고, B에서 산 물건을 A에 판다 (교역품은 정하거나 「알아서 — 가장 남는 물건」).
      한 구간 날수 = 실제 뱃길 길이 ÷ (dayDeg × 가장 느린 배의 선속 × 항해술) + 항구에서 portDays. 사고팔 때 시장의 재고·포화가 실제로 움직인다.
@@ -17,8 +17,8 @@
      번 돈은 적립금으로 들어오고, 적립금이 「임금 10년치 + 한 번 실을 밑천」을 넘는 몫은 본부 금고(s.squads.vault[본부])로 옮긴다 → 본부에서 꺼낸다.
    ■ 명성: 교역 이익(이익 ÷ 2,500 — 교역소와 같은 셈)·해적질(이긴 습격마다 raidFame)의 fameShare(10%)가 제독에게 쌓인다 (갈래: 교역·전투).
    ■ 바다: 제독이 seaNear° 안에 오면 우리 상선대·해적단이 바다에 보인다(초록 이름표) — 신호를 보내면 선장이 형편을 알린다. 공격할 수 없다.
-   ■ 해산: 배는 함대(빈자리)나 본부 도크로, 부하는 제독에게 돌아오고, 적립금·실은 짐 값은 본부 금고로.
-   저장: s.squads = { seq, list: [함대…], vault: {본부 도시: 금화} } — 없으면 만든다 (옛 저장 그대로). 조정값 G.BALANCE.squads */
+   ■ 해산: 모든 배를 함대나 본부 도크에 둘 수 있어야 한다. 선원은 함대와 본부 대기로, 부하는 제독에게, 적립금·실은 짐 값은 본부 금고로.
+   저장: s.squads = { seq, list: [함대…], vault: {본부 도시: 금화}, crewWaiting: {본부 도시: 대기 선원 수} }. 조정값 G.BALANCE.squads */
 (function (G) {
   'use strict';
   var U = G.U, UI = G.UI, R = G.R;
@@ -87,6 +87,21 @@
   SQ.get = function (id) { return SQ.list().filter(function (q) { return q.id === id; })[0] || null; };
   SQ.vault = function (baseId) { var x = st(); return x ? Math.floor(x.vault[baseId] || 0) : 0; };
   function addVault(baseId, v) { var x = st(); x.vault[baseId] = Math.max(0, (x.vault[baseId] || 0) + v); }
+  SQ.waitingCrew = function (baseId) {
+    var s = S(), waiting = s && s.squads && s.squads.crewWaiting;
+    return (waiting && waiting[baseId]) || 0;
+  };
+  function addWaitingCrew(baseId, delta) {
+    if (!delta) return;
+    var x = st(), n = SQ.waitingCrew(baseId) + delta;
+    if (n > 0) (x.crewWaiting || (x.crewWaiting = {}))[baseId] = n;
+    else if (x.crewWaiting) delete x.crewWaiting[baseId];
+  }
+  function fleetAt(baseId) {
+    var loc = S().loc;
+    return loc && loc.mode === 'city' && loc.city === baseId && loc.via !== 'land';
+  }
+  function crewRoom() { return Math.max(0, R.crewMax() - S().fleet.crew); }
   /** 이 부하가 어느 함대에 나가 있는가 (술집·바다에 따로 나타나지 않게) */
   SQ.has = function (mateId) { return SQ.list().some(function (q) { return q.mates.some(function (m) { return m.id === mateId; }); }); };
   SQ.squadOf = function (mateId) { return SQ.list().filter(function (q) { return q.mates.some(function (m) { return m.id === mateId; }); })[0] || null; };
@@ -428,15 +443,24 @@
   /** 꾸릴 수 있는 배: 기함을 뺀 함대의 배(빌린 배 제외) + 이 항구 도크의 배 */
   SQ.shipPool = function (c) {
     var s = S(), out = [];
-    s.fleet.ships.forEach(function (sh, i) { if (i > 0 && !sh.loan) out.push({ sh: sh, from: 'fleet' }); });
+    if (fleetAt(c.id)) s.fleet.ships.forEach(function (sh, i) { if (i > 0 && !sh.loan) out.push({ sh: sh, from: 'fleet' }); });
     (G.Dock ? G.Dock.list(c) : []).forEach(function (sh) { if (!sh.loan) out.push({ sh: sh, from: 'dock' }); });
     return out;
   };
   SQ.matePool = function () { return S().mates.filter(function (m) { return m && G.MATE[m.id]; }); };
-  /** 고른 배·부하로 꾸릴 수 있는가: {ok, why, wage, need, crew} */
+  /** 고른 배·부하로 꾸릴 수 있는지와 선원 배치를 미리 계산한다. */
   SQ.check = function (c, kind, ships, mates) {
     var s = S(), b = SQ.base(c), Kk = K();
     var crew = SQ.crewNeed(ships), wage = SQ.wageOf(mates, crew), need = wage * 12 * Kk.wageYears, why = null;
+    var uniqueShips = new Set(ships);
+    var fromFleet = s.fleet.ships.slice(1).filter(function (sh) { return uniqueShips.has(sh); });
+    var crewLeft = s.fleet.crew;
+    if (c && fleetAt(c.id) && fromFleet.length) {
+      var maxLeft = R.crewMax() - U.sum(fromFleet, function (sh) { return sh.crewMax; });
+      crewLeft = Math.min(crewLeft, maxLeft);
+    }
+    var off = s.fleet.crew - crewLeft, crewFromFleet = Math.min(off, crew);
+    var crewFromWaiting = c ? Math.min(SQ.waitingCrew(c.id), crew - crewFromFleet) : 0;
     if (!b) why = '이곳은 본부가 아니다';
     else if (b.kinds.indexOf(kind) < 0) why = b.name + '에서는 ' + SQ.KIND[kind] + U.jx(SQ.KIND[kind], '을/를') + ' 꾸릴 수 없다';
     else if (SQ.list(c.id).length >= Kk.perBase) why = '한 본부에는 ' + Kk.perBase + '개까지만 꾸릴 수 있다';
@@ -446,11 +470,14 @@
     else if (mates.length > ships.length * Kk.matesPerShip) why = '부하는 배 한 척에 ' + Kk.matesPerShip + '명까지 (' + ships.length * Kk.matesPerShip + '명)';
     else if (s.player.gold + Math.max(0, s.player.bank || 0) < need) why = '임금 ' + Kk.wageYears + '년치 금화 ' + U.num(need) + '닢이 모자란다 (소지금·예금 ' + U.num(s.player.gold + Math.max(0, s.player.bank || 0)) + '닢)';
     else {
-      var fromFleet = ships.filter(function (sh) { return s.fleet.ships.indexOf(sh) > 0; });
+      var pool = SQ.shipPool(c).map(function (o) { return o.sh; }), matePool = SQ.matePool();
       var left = R.fleetCap() - U.sum(fromFleet, R.shipCargoCap);
-      if (fromFleet.length && R.used() > left) why = '함대의 짐이 많아 배를 뺄 수 없다 (짐 ' + U.num(R.used()) + '통 · 남는 배 적재 ' + U.num(left) + '통)';
+      if (uniqueShips.size !== ships.length || ships.some(function (sh) { return pool.indexOf(sh) < 0; })) why = '고른 배를 다시 확인하십시오';
+      else if (new Set(mates.map(function (m) { return m.id; })).size !== mates.length || mates.some(function (m) { return matePool.indexOf(m) < 0; })) why = '고른 부하를 다시 확인하십시오';
+      else if (fromFleet.length && R.used() > left) why = '함대의 짐이 많아 배를 뺄 수 없다 (짐 ' + U.num(R.used()) + '통 · 남는 배 적재 ' + U.num(left) + '통)';
     }
-    return { ok: !why, why: why, wage: wage, need: need, crew: crew };
+    return { ok: !why, why: why, wage: wage, need: need, crew: crew, crewLeft: crewLeft, crewFromFleet: crewFromFleet,
+      crewFromWaiting: crewFromWaiting, crewToWaiting: off - crewFromFleet, crewHired: crew - crewFromFleet - crewFromWaiting };
   };
   /** 꾸린다 (UI 없이 — 시험·창이 함께 쓴다). 성공하면 함대 */
   SQ.form = function (c, kind, ships, mates, name) {
@@ -465,8 +492,8 @@
       var i = s.fleet.ships.indexOf(sh); if (i > 0) s.fleet.ships.splice(i, 1);
       var j = dock.indexOf(sh); if (j >= 0) G.Dock.take(c, j);
     });
-    // 선원: 함대에 넘치는 선원이 먼저 옮겨 간다
-    var mx = R.crewMax(), moved = Math.max(0, s.fleet.crew - mx); s.fleet.crew -= moved;
+    s.fleet.crew = chk.crewLeft;
+    addWaitingCrew(c.id, chk.crewToWaiting - chk.crewFromWaiting);
     // 부하: 제독 곁을 떠난다
     var ms = mates.map(function (m) {
       var i = s.mates.indexOf(m); if (i >= 0) s.mates.splice(i, 1);
@@ -478,12 +505,12 @@
     R.tidyCaptains(); if (G.CrewAuto) G.CrewAuto.refresh();
     var b = SQ.base(c);
     var q = { id: 'sq' + (++x.seq), base: c.id, kind: kind, name: name || nameFor(c, kind), made: dn(), madeDay: s.day,
-      ships: ships, mates: ms, crew: Math.max(chk.crew, 0), purse: chk.need, capital: 0, zone: b.zone,
+      ships: ships.slice(), mates: ms, crew: chk.crew, movedCrew: chk.crewFromFleet, purse: chk.need, capital: 0, zone: b.zone,
       at: { mode: kind === 'pirate' ? 'cruise' : 'port', city: c.id, since: s.day }, route: null, log: [] };
-    q.movedCrew = moved;
     assign(q);
     x.list.push(q);
-    log(q, c.name + '에서 ' + q.name + U.jx(q.name, '을/를') + ' 꾸렸다 — 배 ' + ships.length + '척 · 부하 ' + ms.length + '명 · 선원 ' + q.crew + '명.', true);
+    log(q, c.name + '에서 ' + q.name + U.jx(q.name, '을/를') + ' 꾸렸다 — 배 ' + ships.length + '척 · 부하 ' + ms.length + '명 · 선원 ' + q.crew + '명.' +
+      (chk.crewToWaiting ? ' 선원 ' + chk.crewToWaiting + '명은 본부에 남았다.' : ''), true);
     if (G.Game.cityHud) try { G.Game.cityHud(); } catch (e) { /* 도시가 아니면 없다 */ }
     return q;
   };
@@ -494,26 +521,39 @@
     log(q, '항로: ' + cityName(a) + ' ⇄ ' + cityName(b) + ' (' + (q.route.ga === 'auto' ? '알아서' : goodName(q.route.ga)) + ' / ' + (!q.route.gb ? '빈 배' : q.route.gb === 'auto' ? '알아서' : goodName(q.route.gb)) + ')');
     return true;
   };
-  /** 해산: 배는 함대 빈자리 → 본부 도크, 부하는 제독에게, 적립금·짐 값은 본부 금고로 */
+  function disbandPlan(q) {
+    var s = S(), squads = s && s.squads, i = squads && squads.list ? squads.list.indexOf(q) : -1;
+    if (i < 0) return { why: '이미 해산했거나 확인할 수 없는 함대입니다.' };
+    var here = fleetAt(q.base), fleetSlots = here ? Math.max(0, G.MAX_SHIPS - s.fleet.ships.length) : 0;
+    var dockSlots = G.Dock.free(q.base), missing = q.ships.length - fleetSlots - dockSlots;
+    if (missing > 0) return { why: '배를 둘 자리가 ' + missing + '척분 모자랍니다. 해산할 배 ' + q.ships.length +
+      '척 · 함대 빈자리 ' + fleetSlots + '척 · 본부 도크 빈자리 ' + dockSlots + '척. 함대나 도크에 자리를 만든 뒤 다시 해산하십시오.' };
+    var fleet = q.ships.slice(0, fleetSlots), dock = q.ships.slice(fleetSlots);
+    var crew = Math.max(0, q.crew || 0);
+    var room = here ? Math.max(0, R.crewMax() + U.sum(fleet, function (sh) { return sh.crewMax; }) - s.fleet.crew) : 0;
+    var crewToFleet = Math.min(crew, room);
+    return { index: i, fleet: fleet, dock: dock, crewToFleet: crewToFleet, crewToWaiting: crew - crewToFleet };
+  }
+  /** 배·선원·부하·금고는 모든 배의 자리가 있을 때 함께 옮긴다. */
   SQ.disband = function (q) {
-    var s = S(), x = st(), i = x.list.indexOf(q); if (i < 0) return null;
-    var res = { toFleet: [], toDock: [], mates: [], money: 0 };
+    var plan = disbandPlan(q); if (plan.why || !G.Dock.putAll(q.base, plan.dock)) return null;
+    var s = S(), x = s.squads;
+    var res = { toFleet: plan.fleet.map(function (sh) { return sh.name; }), toDock: plan.dock.map(function (sh) { return sh.name; }),
+      crewToFleet: plan.crewToFleet, crewToWaiting: plan.crewToWaiting, mates: [], money: Math.max(0, Math.floor(q.purse)) };
     var cg = q.at && q.at.cargo; if (cg && cg.q) { res.money += Math.round(cg.cost * cg.q / Math.max(1, cg.q0 || cg.q)); }
-    res.money += Math.max(0, Math.floor(q.purse));
     addVault(q.base, res.money);
-    var max = G.MAX_SHIPS || 5, dock = G.Dock ? G.Dock.list(q.base) : [];
-    q.ships.forEach(function (sh) {
-      if (s.fleet.ships.length < max && s.loc && s.loc.city === q.base) { s.fleet.ships.push(sh); res.toFleet.push(sh.name); }
-      else { sh.dockDay = s.day; sh.dockWarn = {}; dock.push(sh); res.toDock.push(sh.name); }
-    });
+    plan.fleet.forEach(function (sh) { s.fleet.ships.push(sh); });
+    s.fleet.crew += res.crewToFleet;
+    addWaitingCrew(q.base, res.crewToWaiting);
     q.mates.forEach(function (m) {
       if (s.mates.some(function (y) { return y.id === m.id; })) return;
       var back = Object.assign({}, m); back.role = 'none'; delete back.ship;
       s.mates.push(back); res.mates.push(mateName(m));
     });
-    x.list.splice(i, 1);
+    x.list.splice(plan.index, 1);
     R.tidyCaptains(); if (G.CrewAuto) G.CrewAuto.refresh();
-    G.State.log(q.name + U.jx(q.name, '을/를') + ' 해산했다.');
+    G.State.log(q.name + U.jx(q.name, '을/를') + ' 해산했다. 선원 ' + res.crewToFleet + '명은 함대로 돌아갔고 ' + res.crewToWaiting + '명은 본부에 남았다.');
+    if (s.loc && s.loc.mode === 'city' && G.Game.cityHud) G.Game.cityHud();
     return res;
   };
 
@@ -593,6 +633,12 @@
       var s = S(), list = SQ.list(c.id), v = SQ.vault(c.id);
       var opts = list.map(function (q) { return { label: U.esc(q.name), right: statusText(q), icon: q.kind === 'pirate' ? 'skull' : 'ship', value: 'q:' + q.id }; });
       if (list.length < K().perBase) b.kinds.forEach(function (k) { opts.push({ label: '새 ' + SQ.KIND[k] + U.jx(SQ.KIND[k], '을/를') + ' 꾸린다', icon: 'flag', value: 'new:' + k, right: '배 ' + K().minShips + '~' + K().maxShips + '척 · 임금 ' + K().wageYears + '년치' }); });
+      var waiting = SQ.waitingCrew(c.id);
+      if (waiting) {
+        var here = fleetAt(c.id), room = here ? crewRoom() : 0;
+        opts.push({ label: '대기 선원을 태운다', icon: 'people', value: 'board', disabled: !room,
+          right: '대기 ' + waiting + '명 · ' + (here ? '함대 빈자리 ' + room + '명' : '먼저 함대를 이 항구로 데려오십시오') });
+      }
       opts.push({ label: '본부 금고에서 꺼낸다', icon: 'coin', value: 'take', right: U.num(v) + '닢', disabled: v <= 0 });
       opts.push({ label: '본부 금고에 넣는다', icon: 'chest', value: 'put', right: '소지금 ' + U.num(s.player.gold) + '닢', disabled: s.player.gold <= 0 });
       var k = await UI.choose(c.name + ' ' + b.name + ' — ' + (b.kinds.length > 1 ? '상선대·해적단' : '상선대'), opts, { width: 820,
@@ -602,10 +648,27 @@
       if (k == null) return;
       if (k === 'take') await takeVault(c);
       else if (k === 'put') await putVault(c);
+      else if (k === 'board') await boardWaiting(c);
       else if (k.indexOf('new:') === 0) await formWin(c, k.slice(4));
       else if (k.indexOf('q:') === 0) await detail(c, SQ.get(k.slice(2)));
     }
   };
+  async function boardWaiting(c) {
+    if (!fleetAt(c.id)) return;
+    var s = S(), waiting = SQ.waitingCrew(c.id), room = crewRoom(), max = Math.min(waiting, room);
+    if (!max) return;
+    var n = await UI.number({ title: '대기 선원을 태운다', text: '본부 대기 ' + waiting + '명 · 함대 빈자리 ' + room + '명', min: 0, max: max, value: max, unit: '명' });
+    if (!n || s !== S() || !fleetAt(c.id)) return;
+    if (n > Math.min(SQ.waitingCrew(c.id), crewRoom())) {
+      await UI.alert('대기 선원 수나 함대 빈자리가 달라졌습니다. 다시 확인하십시오.', '대기 선원');
+      return;
+    }
+    s.fleet.crew += n;
+    addWaitingCrew(c.id, -n);
+    if (G.CrewAuto) G.CrewAuto.refresh();
+    if (G.Game.cityHud) G.Game.cityHud();
+    UI.toast('본부에서 기다리던 선원 ' + n + '명이 함대에 올랐다.', 'people');
+  }
   async function takeVault(c) {
     var v = SQ.vault(c.id); if (v <= 0) return;
     var n = await UI.number({ title: '본부 금고에서 꺼낸다', text: '금고 ' + U.num(v) + '닢 · 소지금 ' + U.num(S().player.gold) + '닢', min: 0, max: v, value: v, unit: '닢' });
@@ -648,6 +711,9 @@
       var ss = pickedShips(), mm = pickedMates(), chk = SQ.check(c, kind, ss, mm);
       sum.innerHTML = '배 <b>' + ss.length + '</b>척 · 부하 <b>' + mm.length + '</b>명 · 선원 ' + chk.crew + '명 · 한 달 임금 <b>' + U.num(chk.wage) + '</b>닢 → ' + Kk.wageYears + '년치 적립금 <b>' + U.num(chk.need) + '</b>닢' +
         ' <span class="muted">(소지금 ' + U.num(s.player.gold) + ' · 예금 ' + U.num(Math.max(0, s.player.bank || 0)) + ')</span><br>' +
+        '선원 배치 · 제독 함대에 ' + chk.crewLeft + '명 남음 · ' + SQ.KIND[kind] + '에 ' + chk.crew + '명' +
+        ' (제독 함대에서 ' + chk.crewFromFleet + '명 · 본부 대기에서 ' + chk.crewFromWaiting + '명 · 새로 고용 ' + chk.crewHired + '명)' +
+        ' · 본부에 내려 대기 ' + chk.crewToWaiting + '명<br>' +
         (chk.ok ? '<span style="color:#2a6a2a">꾸릴 수 있습니다.</span>' : '<span class="warn-text">' + U.esc(chk.why) + '</span>');
       if (win.okBtn) { win.okBtn.disabled = !chk.ok; win.okBtn.classList.toggle('disabled', !chk.ok); }
     }
@@ -660,7 +726,7 @@
       if (!chk.ok) { await UI.alert(U.esc(chk.why), SQ.KIND[kind] + ' 꾸리기'); return; }
       if (mm.some(function (m) { return m.role === 'first'; }) && !(await UI.confirm('부관도 함대와 함께 떠납니다. 그래도 꾸리겠습니까?', '꾸린다', '그만둔다'))) return;
       var q = SQ.form(c, kind, ss, mm);
-      if (!q) return;
+      if (!q) { await UI.alert(U.esc(SQ.check(c, kind, ss, mm).why), SQ.KIND[kind] + ' 꾸리기'); return; }
       UI.toast(q.name + U.jx(q.name, '을/를') + ' 꾸렸다! 적립금 ' + U.num(q.purse) + '닢', 'flag', 5200);
       if (kind === 'merchant') await routeWin(q);
       else await UI.say('두목, ' + (G.Ships.ZONE_NAME[q.zone] || '이 바다') + '는 이제 우리 바다요. 상선을 털고 근해 교역과 보호비를 걷겠소. 두목 나라의 배와 두목의 상선대는 건드리는 놈이 없게 지키겠소.', { name: mateName(q.mates[0]), portrait: G.Scenes.mateSpec(q.mates[0].id) });
@@ -726,9 +792,15 @@
       } else if (v === 'name') {
         var nm = await UI.prompt('함대 이름', q.name, 24); if (nm && String(nm).trim()) q.name = String(nm).trim();
       } else if (v === 'disband') {
-        if (!(await UI.confirm(q.name + U.jx(q.name, '을/를') + ' 해산하겠습니까?<br><small>배는 함대의 빈자리(최대 5척)나 ' + U.esc(c.name) + ' 도크로, 부하들은 제독 곁으로 돌아옵니다. 적립금과 실은 짐 값은 본부 금고로 옮깁니다.</small>', '해산한다', '그만둔다', '해산'))) continue;
+        var plan = disbandPlan(q);
+        if (plan.why) { await UI.alert(U.esc(plan.why), '해산'); continue; }
+        if (!(await UI.confirm(U.esc(q.name) + U.jx(q.name, '을/를') + ' 해산하겠습니까?<br><small>배는 함대에 ' + plan.fleet.length + '척, 본부 도크에 ' + plan.dock.length + '척을 둡니다.<br>' +
+          '선원은 함대에 ' + plan.crewToFleet + '명이 타고, ' + plan.crewToWaiting + '명은 본부에서 기다립니다.<br>' +
+          '부하들은 제독 곁으로 돌아오고, 적립금과 실은 짐 값은 본부 금고로 옮깁니다.</small>', '해산한다', '그만둔다', '해산'))) continue;
         var r = SQ.disband(q);
-        if (r) await UI.alert(U.esc(q.name) + U.jx(q.name, '을/를') + ' 해산했다.<br>' + (r.toFleet.length ? '함대로: ' + r.toFleet.map(U.esc).join('·') + '호<br>' : '') + (r.toDock.length ? '도크로: ' + r.toDock.map(U.esc).join('·') + '호<br>' : '') + (r.mates.length ? '돌아온 부하: ' + r.mates.map(U.esc).join('·') + '<br>' : '') + '본부 금고로: 금화 ' + U.num(r.money) + '닢', '해산');
+        if (!r) { await UI.alert(U.esc(disbandPlan(q).why || '배를 둘 자리를 다시 확인하십시오.'), '해산'); continue; }
+        await UI.alert(U.esc(q.name) + U.jx(q.name, '을/를') + ' 해산했다.<br>' + (r.toFleet.length ? '함대로: ' + r.toFleet.map(U.esc).join('·') + '호<br>' : '') + (r.toDock.length ? '도크로: ' + r.toDock.map(U.esc).join('·') + '호<br>' : '') + (r.mates.length ? '돌아온 부하: ' + r.mates.map(U.esc).join('·') + '<br>' : '') +
+          '선원은 함대로 ' + r.crewToFleet + '명 · 본부 대기 ' + r.crewToWaiting + '명<br>본부 금고로: 금화 ' + U.num(r.money) + '닢', '해산');
         return;
       }
     }
