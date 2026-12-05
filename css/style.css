@@ -835,12 +835,154 @@ table.tbl tr:has(+ tr.sub) td { border-bottom: none; padding-bottom: 2px; }
 .bshelf-head .lg .bk.jv, .bshelf-head .lg .bk.tome { box-shadow: none; }
 .bplate .pk.jv { background: #23345e; box-shadow: 0 0 0 1px #c9a352 inset; } .bplate .pk.tome { background: #6a4a22; }
 .btag.jv { border-color: #c9a352; }
-/* 도서관에서 읽은 책의 필사본 (2026-10-26) — 손으로 베낀 종이 묶음: 바랜 양피지 빛 책등에 끈 두 줄 */
-.bk.copy { background: linear-gradient(90deg, rgba(0,0,0,.42), rgba(255,255,255,.14) 35%, rgba(0,0,0,.16) 78%, rgba(0,0,0,.46)), #8a7449; }
-.bk.copy::before, .bk.copy::after { border-color: rgba(60,38,18,.55) !important; }
-.bk.copy .lab { border-color: rgba(60,38,18,.5); }
+
+/* 도서관의 가죽 제본. 원래 상태색마다 바탕과 금박의 명암을 달리한다. */
+.shelfwin .bk {
+  --leather: var(--c, #493322);
+  --foil: #c7a265;
+  --foil-hi: #f8d999;
+  --foil-shadow: #5d3c1f;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.68' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23808080' filter='url(%23n)' d='M0 0h84v84H0z' opacity='.54'/%3E%3C/svg%3E");
+  --medallion: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 36' fill='none' stroke='white' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 5c2.4 4.9 5.6 9.1 11 13-5.4 3.9-8.6 8.1-11 13-2.4-4.9-5.6-9.1-11-13 5.4-3.9 8.6-8.1 11-13Z'/%3E%3Cpath d='M14 10c-5 5.5-5 10.5 0 16 5-5.5 5-10.5 0-16Zm0 8c-3.5-4.2-8 1.9-4.2 3.5m4.2-3.5c3.5-4.2 8 1.9 4.2 3.5M14 2v1m0 30v1M1 18h1m24 0h1'/%3E%3C/svg%3E");
+  background:
+    var(--spine-light, linear-gradient(90deg, #0008, #fff2 18%, transparent 52%, #0007 91%, #000b)),
+    linear-gradient(180deg, #ffffff24, transparent 8%, transparent 88%, #0007),
+    var(--surface, var(--grain)), var(--leather);
+  background-blend-mode: normal, normal, soft-light, normal;
+  border-radius: 18% 16% 12% 11% / 3% 3% 2% 2%;
+  box-shadow: inset 1px 0 #fff3, inset -1px 0 #000a, inset 0 2px #fff2, inset 0 -2px #0007, 1px 2px 4px #000a;
+}
+.shelfwin .bk.read { --leather: #272622; --foil: #c1a370; }
+.shelfwin .bk.jv { --leather: #233c69; --foil: #d6b77c; }
+.shelfwin .bk.open {
+  --leather: #eab94f; --foil: #754719; --foil-hi: #fff4bd; --foil-shadow: #582f11;
+  --spine-light: linear-gradient(90deg, #64330bbf, #9d5b1470 10%, #fff7cabc 25%, #ffdb7670 42%, transparent 55%, #7d480bb0 89%, #452207d9);
+}
+.shelfwin .bk.lock { --leather: #82291f; --foil: #d8aa74; }
+.shelfwin .bk.copy { --leather: #946b42; --foil: #c7a275; }
+.shelfwin .bk.tome { --leather: var(--c, #36553b); --foil: #bba06a; }
+.shelfwin .bk.fill { opacity: .92; filter: none; --foil: #a58150; --foil-hi: #cda970; }
+.shelfwin .bk.fill:nth-child(3n) { opacity: .78; }
+.shelfwin .bk.real::before, .shelfwin .bk.real::after,
+.shelfwin .bk.fill.band::before, .shelfwin .bk.fill.band::after {
+  left: 2%; right: 2%; height: var(--band-height, 6px); border: 0; border-radius: 14% / 35%;
+  background: var(--band, linear-gradient(180deg, #0008, var(--foil) 17%, var(--foil-hi) 29%, #0007 43%, #0009 68%, var(--foil) 78%, #0008));
+  box-shadow: 0 2px 2px #0006;
+}
+.shelfwin .bk.real::before, .shelfwin .bk.fill.band::before { top: var(--top-band, 14%); }
+.shelfwin .bk.real::after, .shelfwin .bk.fill.band::after { bottom: var(--bottom-band, 12%); }
+.shelfwin .bk.fill.band::before, .shelfwin .bk.fill.band::after { opacity: .66; }
+.shelfwin .bk.real .lab {
+  left: var(--label-side, 13%); right: var(--label-side, 13%); top: var(--label-top, 27%); height: var(--label-height, 46%);
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--label-line, var(--foil)); border-radius: var(--label-radius, 5px 5px 4px 4px);
+  background: var(--label-surface, linear-gradient(90deg, #0006, #0001 42%, #0004));
+  box-shadow: var(--label-shadow, inset 0 0 0 2px #0003, inset 0 0 0 3px color-mix(in srgb, var(--foil) 45%, transparent));
+}
+.shelfwin .bk.real .lab::before {
+  content: ''; width: var(--stamp-width, 83%); height: var(--stamp-height, 69%);
+  background: var(--stamp-ink, linear-gradient(130deg, var(--foil-shadow), var(--foil) 27%, var(--foil-hi) 48%, var(--foil) 65%, var(--foil-shadow)));
+  mask: var(--medallion) center / contain no-repeat;
+}
+.studywin .bk.jv .lab { flex-direction: column; gap: 2px; }
+.studywin .bk.jv .lab::before { height: 42%; }
+.studywin .bk.jv .lab em {
+  color: var(--volume-ink, var(--foil-hi)); font-size: 11px; letter-spacing: 0; writing-mode: horizontal-tb; white-space: nowrap;
+}
+/* 왕실 금박에 항해 지도·손제본·마블지·황동 징을 섞어 꽂는다. */
+.shelfwin .bk[data-binding='atlas'] {
+  --label-line: color-mix(in srgb, var(--foil) 70%, transparent);
+  --label-shadow: none;
+  --band-height: 4px;
+  --top-band: 11%;
+  --bottom-band: 11%;
+  --band: linear-gradient(180deg, var(--foil) 0 1px, #0004 1px calc(100% - 1px), var(--foil) calc(100% - 1px));
+  --label-side: 9%;
+  --label-top: 22%;
+  --label-height: 57%;
+  --label-radius: 2px;
+  --label-surface: repeating-linear-gradient(0deg, #0002 0 1px, transparent 1px 8px),
+    repeating-linear-gradient(90deg, #0002 0 1px, transparent 1px 6px);
+  --stamp-width: 92%;
+  --stamp-height: 86%;
+  --medallion: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 64' fill='none' stroke='white' stroke-width='1.15' stroke-linejoin='round'%3E%3Ccircle cx='16' cy='32' r='11'/%3E%3Ccircle cx='16' cy='32' r='9' stroke-dasharray='1 2'/%3E%3Cpath d='M16 14l2.8 14.8L30 32l-11.2 3.2L16 50l-2.8-14.8L2 32l11.2-3.2L16 14Zm-8 10 16 16M8 40l16-16M10 5h12m-10 4h8M10 59h12m-10-4h8'/%3E%3Cpath fill='white' d='m16 14 2.8 14.8L16 32zm0 18-2.8 3.2L16 50z'/%3E%3C/svg%3E");
+}
+
+.shelfwin .bk[data-binding='scriptorium'] {
+  --label-line: #54371e; --label-shadow: inset 0 0 0 2px #f3d5a43b, 0 1px 2px #0009;
+  --stamp-ink: #6b472a; --volume-ink: #432b1a;
+  --band-height: 8px;
+  --top-band: 17%;
+  --bottom-band: 20%;
+  --band: repeating-linear-gradient(114deg, #0003 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #3b2a19, #91683d 30%, #d2ac73 40%, #5d4126 70%, #24190e);
+  --label-side: 13%;
+  --label-top: 34%;
+  --label-height: 28%;
+  --label-radius: 2px 1px 3px 1px;
+  --label-surface: linear-gradient(105deg, #9b7649, #e6c895 27%, #cbab76 76%, #ae8958);
+  --stamp-width: 72%;
+  --stamp-height: 63%;
+  --medallion: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 30' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M5 6h22M5 24h22M16 19c-5-5 0-10 0-10s5 5 0 10Zm0 .5c-4 .3-7-2-7-5 3 0 5 2 7 5Zm0 0c4 .3 7-2 7-5-3 0-5 2-7 5Z'/%3E%3C/svg%3E");
+}
+
+.shelfwin .bk[data-binding='marble'] {
+  --label-shadow: inset 0 0 0 2px #090501, inset 0 0 0 3px #997143, 0 2px 4px #0009;
+  --band-height: 5px;
+  --top-band: 20%;
+  --bottom-band: 17%;
+  --band: linear-gradient(180deg, #21170f, var(--foil) 26% 45%, #281708 51% 66%, var(--foil) 72% 85%, #24160d);
+  --label-side: 13%;
+  --label-top: 33%;
+  --label-height: 32%;
+  --label-radius: 50%;
+  --label-surface: linear-gradient(90deg, #21150c, #4b3624 44%, #281a11);
+  --stamp-width: 82%;
+  --stamp-height: 73%;
+  --medallion: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 32' fill='none' stroke='white' stroke-width='1.1'%3E%3Cpath d='M14 4c5 0 4 7 0 11-4-4-5-11 0-11Zm12 12c0 5-7 4-11 0 4-4 11-5 11 0ZM14 28c-5 0-4-7 0-11 4 4 5 11 0 11ZM2 16c0-5 7-4 11 0-4 4-11 5-11 0Z'/%3E%3Ccircle cx='14' cy='16' r='3'/%3E%3C/svg%3E");
+  --surface: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 146'%3E%3Cdefs%3E%3Cfilter id='m' x='-40%25' y='-35%25' width='180%25' height='170%25'%3E%3CfeTurbulence baseFrequency='.044 .078' numOctaves='2' seed='28' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='28' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/defs%3E%3Cg filter='url(%23m)' fill='none' stroke='%23f6dfbc' stroke-width='1.5'%3E%3Cpath d='M-18 0Q55 33-4 61T30 138l24 28M-12-3Q62 29 3 61t34 75l20 21M-4-6Q72 30 12 63t34 71l20 20M2-9Q77 28 20 66t34 67l20 19M-32 14Q40 41-20 66T17 151'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+.shelfwin .bk.open[data-binding='marble'] { --foil: #c8a465; }
+
+.shelfwin .bk[data-binding='clasp'] {
+  --label-line: #795328; --label-shadow: inset 0 1px 1px #fff3, 0 2px 4px #000a;
+  --stamp-ink: linear-gradient(145deg, #553415, #744621 58%, #33200f); --volume-ink: #432b1a;
+  --band-height: 10px;
+  --top-band: 8%;
+  --bottom-band: 8%;
+  --band: radial-gradient(circle, #2e1e10 0 1px, #efc783 1.5px 2px, transparent 2.5px) center / 9px 9px repeat-x,
+    linear-gradient(180deg, #3e2a18, #e7be79 19%, #955b34 49%, #684523 79%, #322015);
+  --label-side: 12%;
+  --label-top: 32%;
+  --label-height: 36%;
+  --label-radius: 4px 4px 42% 42%;
+  --label-surface: linear-gradient(140deg, #b58a4e, #f4d391 28%, #b5803a 55%, #7d5129);
+  --stamp-width: 69%;
+  --stamp-height: 75%;
+  --medallion: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 34' fill='none' stroke='white' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h20v12c0 6-4 10-10 14C8 26 4 22 4 16V4Zm5 8h10m-5-4v15m-5-7c0 4 1 6 5 7 4-1 5-3 5-7M7 17l2-2 2 2m6 0 2-2 2 2'/%3E%3Ccircle cx='14' cy='9' r='2'/%3E%3C/svg%3E");
+}
+.shelfwin .bk.open.real {
+  box-shadow: inset 1px 0 #fff8, inset -1px 0 #0006, inset 0 2px #fff7, 0 0 10px 1px #ffbe327d, 0 0 20px 2px #e88b1e32;
+  animation-name: shelf-book-glow;
+}
+@keyframes shelf-book-glow {
+  50% { box-shadow: inset 1px 0 #fffa, inset -1px 0 #0006, inset 0 2px #fffa, 0 0 15px 3px #ffcd55a1, 0 0 24px 3px #f49e244f; }
+}
+.shelfwin .bk.real.again .rib { z-index: 1; background: linear-gradient(90deg, #611a21, #a4393c 50%, #671821); }
+.shelfwin .bstack { opacity: .84; filter: none; }
+.shelfwin .bstack i {
+  border-radius: 4px 2px 2px 4px;
+  background:
+    linear-gradient(180deg, var(--c) 0 13%, transparent 16% 84%, var(--c) 88%) right / 22% 100% no-repeat,
+    repeating-linear-gradient(0deg, #9a7645 0 1px, #d1b486 1px 3px) right / 22% 100% no-repeat,
+    linear-gradient(90deg, transparent 9%, #bd975f 10% 11%, transparent 12% 16%, #8f6d41 17% 18%, transparent 19% 63%, #af8a54 64% 65%, transparent 66%),
+    linear-gradient(180deg, #fff3, transparent 42%, #0009), var(--c);
+  box-shadow: inset 0 1px #fff2, inset 0 -2px #0009, 1px 2px 3px #0008;
+}
+
 .bshelf-head .lg .bk.copy { box-shadow: none; }
-.bplate .pk.copy { background: #8a7449; box-shadow: 0 0 0 1px rgba(60,38,18,.6) inset; }
+.bplate .pk.copy { background: #946b42; box-shadow: 0 0 0 1px rgba(60,38,18,.6) inset; }
+.studywin .bplate .pk.tome { background: #36553b; }
 .studywin .bempty { min-height: 116px; display: flex; align-items: flex-end; padding: 0 8px 10px; color: var(--cream-dim); font-size: 15px; }
 .lbkwin .lbk-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; font-size: 18px; flex-wrap: wrap; }
 .lbkwin .lbk-head b { font-size: 22px; }

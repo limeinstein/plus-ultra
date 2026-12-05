@@ -348,7 +348,16 @@
   };
 
   // ---------------------------------------------------------------- 서가 화면
-  var FILL = ['#5a4332', '#4b3a2a', '#3f4a3a', '#4a3a44', '#53463a', '#3d4652', '#5b4a2e', '#46302a'];
+  var FILL = ['#70462f', '#35563b', '#875536', '#496044', '#593725', '#2c4935', '#684b31', '#4b3c31'];
+  var BINDINGS = ['royal', 'atlas', 'scriptorium', 'marble', 'clasp'];
+  function binding(i) { return BINDINGS[i % BINDINGS.length]; }
+
+  /** 도서관과 자택 서고가 같은 책등을 쓰고, 책마다 제본 모양을 차례로 섞는다. */
+  LB.bookSpine = function (cls, i, w, h, label, color) {
+    return '<div class="bk real ' + cls + '" data-i="' + i + '" data-binding="' + binding(i) +
+      '" style="width:' + w + 'px;height:' + h + 'px' + (color ? ';--c:' + color : '') + '">' +
+      '<i class="lab">' + (label ? '<em>' + U.esc(label) + '</em>' : '') + '</i><i class="rib"></i></div>';
+  };
   /** 책장 세 칸에 책등을 늘어놓는다 (도시마다 늘 같은 모양) */
   function layout(c, books) {
     var rng = U.makeRng(U.strHash('shelf:' + c.id)), ROWS = 3, W = 1120, GAP = 2;
@@ -374,11 +383,11 @@
   function spineHtml(it, idx) {
     if (it.stack) {
       var h = '';
-      for (var i = 0; i < it.stack; i++) h += '<i style="width:' + (86 + (i * 7) % 16) + 'px;background:' + FILL[(idx + i * 3) % FILL.length] + '"></i>';
+      for (var i = 0; i < it.stack; i++) h += '<i style="width:' + (86 + (i * 7) % 16) + 'px;--c:' + FILL[(idx + i * 3) % FILL.length] + '"></i>';
       return '<div class="bstack">' + h + '</div>';
     }
     if (!it.b) return '<div class="bk fill' + (it.band ? ' band' : '') + '" style="width:' + it.w + 'px;height:' + it.h + 'px;--c:' + it.c + '"></div>';
-    return '<div class="bk real" data-i="' + idx + '" style="width:' + it.w + 'px;height:' + it.h + 'px"><i class="lab"></i><i class="rib"></i></div>';
+    return LB.bookSpine('', idx, it.w, it.h);
   }
   function posIn(e, root) { var x = 0, y = 0; while (e && e !== root) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return [x, y]; }
   LB.shelf = async function (c, place) {

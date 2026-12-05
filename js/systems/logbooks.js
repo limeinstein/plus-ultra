@@ -203,10 +203,7 @@
     return U.esc(b.author || '지은이 모름') + ' · ' + U.esc((G.LANGS && G.LANGS[b.lang]) || '') + (n ? ' · 이 책에서 얻은 단서 ' + n.hints.length + '곳' + (n.found.length ? ' · 찾은 곳 ' + n.found.length + '곳' : '') : '');
   }
 
-  var SPINE = ['#5b3a1e', '#3e4a2c', '#4a2f3c', '#2f4250', '#6a4a22', '#47322a', '#3a3f5a', '#58402a'];
-  function spine(cls, i, w, h, lab, col) {
-    return '<div class="bk real ' + cls + '" data-i="' + i + '" style="width:' + w + 'px;height:' + h + 'px' + (col ? ';--c:' + col : '') + '"><i class="lab">' + (lab ? '<em>' + U.esc(lab) + '</em>' : '') + '</i></div>';
-  }
+  var SPINE = ['#36553b', '#71462c', '#4b633f', '#855939'];
   /** 자택의 서고 */
   LBK.open = async function (c, place) {
     var UI = G.UI;
@@ -278,6 +275,7 @@
   }
   function studyWin(c, place) {
     var UI = G.UI, vols = LBK.volumes(), books = LBK.study().slice(), cps = LBK.copyBooks(), reals = [], PER = 24;
+    var spine = LIB().bookSpine;
     // 칸: 맨 위 항해일지 → 도서관에서 읽은 책의 필사본 → 발견물에서 얻은 책 (칸마다 24권)
     var rows = [vols.map(function (v) { return { jv: v }; })];
     for (var j = 0; j < cps.length; j += PER) rows.push(cps.slice(j, j + PER).map(function (b) { return { cp: b }; }));
@@ -293,7 +291,7 @@
         var n = reals.length; reals.push(x);
         if (x.jv) html += spine('jv' + (x.jv.open ? ' writing' : ''), n, 46, 140, x.jv.no + '부');
         else if (x.cp) html += spine('copy', n, 32 + Math.floor(rng() * 10), 118 + Math.floor(rng() * 24), '');
-        else html += spine('tome', n, 30 + Math.floor(rng() * 12), 108 + Math.floor(rng() * 28), '', SPINE[Math.floor(rng() * SPINE.length)]);
+        else html += spine('tome', n, 30 + Math.floor(rng() * 12), 108 + Math.floor(rng() * 28), '', SPINE[(n - vols.length - cps.length) % SPINE.length]);
       });
       html += '</div><div class="bplank"></div></div>';
     });
