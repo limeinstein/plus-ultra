@@ -647,19 +647,24 @@
   };
   /** the admiral walking along the street (drawn only when the file exists) */
   K.hero = function () { return ['characters/player']; };
+  /** 이야기 제독의 동작 그림은 저장된 일반 생김새와 별도로 고른다. */
+  I.heroMotionLook = function () {
+    var s = G.Game && G.Game.state;
+    return s && s.arslan && s.player && !(s.player.generation > 1) ? 'arslan' : I.heroLook();
+  };
   /** 걷는 그림 여러 장 (기본 제독 characters/walk_1 …, 다른 생김새는 characters/<이름>/walk_1 …) */
   K.heroWalk = function () {
-    var id = I.heroLook(), l = id === 'admiral' ? [] : I.list('characters/' + id + '/walk_');
+    var id = I.heroMotionLook(), l = id === 'admiral' ? [] : I.list('characters/' + id + '/walk_');
     return l.length ? l : I.list('characters/walk_');
   };
   /** 뛰는 그림 여러 장 (characters/<이름>/run_1 …, 기본 제독은 characters/run_1 …) — 없으면 거리에서 먼 길도 걷는 그림으로 간다 */
   K.heroRun = function () {
-    var id = I.heroLook();
+    var id = I.heroMotionLook();
     return I.list(id === 'admiral' ? 'characters/run_' : 'characters/' + id + '/run_');
   };
   /** 제독 동작 아틀라스. walk·run·back은 7×7, idle은 구경·인사·스트레칭을 담은 6×6. */
   K.heroMotion = function (kind) {
-    var id = I.heroLook();
+    var id = I.heroMotionLook();
     return ['characters/' + id + '/motion/' + kind];
   };
   /** 대화·수첩 무릎상. 얼굴과 같은 기준으로 40세 중년·70세 노년을 고른다. */
@@ -673,7 +678,7 @@
     return stage === 'middle' ? [middle, young] : [young];
   };
   /** 일기토에서 제독의 전투원 시트 (duel/fighters/<이름>, 없으면 main_admiral) */
-  K.heroDuel = function () { var id = I.heroLook(); return (id === 'admiral' ? [] : ['duel/fighters/' + id]).concat(['duel/fighters/main_admiral']); };
+  K.heroDuel = function () { var id = I.heroMotionLook(); return (id === 'admiral' ? [] : ['duel/fighters/' + id]).concat(['duel/fighters/main_admiral']); };
   /** a landmark that only stands there to be looked at */
   K.landmark = function (id) { return ['landmarks/' + id]; };
   K.city = function (c, time) {

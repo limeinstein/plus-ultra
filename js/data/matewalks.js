@@ -1,7 +1,10 @@
-/* 공주·이야기 인물·마녀 보행 — tools/package_fairy_witch_walks_20261107.py */
+/* 공주·이야기 인물·마녀 보행 */
 (function (G) {
   'use strict';
   G.MATE_WALKS = {
+  "ar_firuze": { "key": "characters/mates/ar_firuze/walk", "frames": 8 },
+  "ar_gulizar": { "key": "characters/mates/ar_gulizar/walk", "frames": 8 },
+  "ar_aylin": { "key": "characters/mates/ar_aylin/walk", "frames": 8 },
   "cinderella": {
     "id": "cinderella",
     "name": "신데렐라",

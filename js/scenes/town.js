@@ -558,7 +558,7 @@
     return im ? [im] : [];
   }
   function heroMotionAtlases() {
-    var out = {}, hm = G.HERO_MOTION && G.HERO_MOTION[I.heroLook()], skip = (hm && hm.skip) || [];
+    var out = {}, hm = heroMotionConfig(), skip = hm.skip || [];
     ['walk', 'run', 'back', 'idle', 'stride_walk', 'stride_run'].forEach(function (kind) {
       // 얼굴과 다른 사람(모자·옷이 다른 그림)으로 그려진 동작은 쓰지 않는다 — 그 생김새의 예전 걷는 그림으로 (js/data/heromotion.js skip)
       if (skip.indexOf(kind) >= 0) { out[kind] = null; return; }
@@ -1447,7 +1447,7 @@
     x = U.clamp(x, 0, 1);
     return x * x * (3 - 2 * x);
   }
-  function heroMotionConfig() { return (G.HERO_MOTION || {})[I.heroLook ? I.heroLook() : ''] || {}; }
+  function heroMotionConfig() { return (G.HERO_MOTION || {})[I.heroMotionLook()] || {}; }
   function heroGaitFx(kind) { return G.FX.heroGait[kind]; }
   /** 장면 시간 대신 실제로 이동한 거리로만 보행 자세를 넘긴다. */
   function advanceHeroGait(hero, distance, dt) {
@@ -1520,7 +1520,7 @@
       lift: kind === 'run' ? up * fx.rise : 0 };
   }
   /** 서 있을 때 보여 줄 걷기 칸 — 두 발을 모은 칸 (js/data/heromotion.js · tools/player_motion_cycles.py). 예전엔 첫 칸이라 다리를 벌린 채 섰다 */
-  function heroIdleFrame() { var m = G.HERO_MOTION && G.HERO_MOTION[I.heroLook ? I.heroLook() : '']; return (m && m.idle) || 0; }
+  function heroIdleFrame() { return heroMotionConfig().idle || 0; }
   function startHeroGesture(kind, target) {
     var hero = st.hero, fx = G.FX.townHeroGestures;
     var action = hero.gesture = { kind: kind, row: ['look', 'greet', 'stretch'].indexOf(kind),
