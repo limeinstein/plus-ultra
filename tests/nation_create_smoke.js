@@ -1,14 +1,14 @@
 /* 제독의 국적 여섯 (tests/nation_create_smoke.js) — node tests/nation_create_smoke.js   2026-11-24
    ① 제독 만들기: 국적 단추 여섯(에스파냐·포르투갈·잉글랜드·네덜란드·오스만·조선) → 그 나라의 이름·모국어, 성별을 바꾸면 그 나라의 여성 이름
    ② 새 게임: 고향·첫 배·첫 부관·아는 고장·나라 이름·모국어·자국 판정이 나라마다 (G.NATIONS — js/data/base.js)
-   ③ 규칙: 제 나라 궁정의 작위 사다리(잉글랜드·오스만·조선) · 외교의 나라 열쇠 · 이슬람 항구(오스만 제독은 이교도가 아니다) · 제 나라 회사 · 아이 이름 · 점령지의 깃발
+   ③ 규칙: 자국 승급(잉글랜드·네덜란드·오스만·조선) · 외교의 나라 열쇠 · 이슬람 항구 · 제 나라 회사 · 아이 이름 · 점령지의 깃발
    ④ 예전 그대로: byNation 없이 부른 새 게임(이야기 모드·튜토리얼·다른 시험)은 리스본/세빌리아 · 이야기 모드의 주인공은 새 규칙을 타지 않는다 */
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
 let playwright;
 try { playwright = require('playwright'); }
-catch (error) { playwright = require('../tools/procedural_art/node_modules/playwright-core'); }
+catch (error) { playwright = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural_art/node_modules/playwright-core'); }
 const { chromium } = playwright;
 const ROOT = path.resolve(__dirname, '..');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
@@ -19,8 +19,14 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
-    await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.addInitScript(() => {
+      const raf = requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = cb => cb.name === 'loop' ? 0 : raf(cb);
+      localStorage.setItem('pu.lang', 'ko');
+    });
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000, polling: 100 });
 
     // ---------------------------------------------------------------- ① ② 만들기 화면 → 새 게임
     console.log('① ② 제독 만들기 → 새 게임');
@@ -76,7 +82,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     // ---------------------------------------------------------------- ③ ④ 규칙
     console.log('③ ④ 규칙');
     const r = await page.evaluate(async () => {
-      const out = {}, R = G.R, C = G.Scenes.city;
+      const out = {}, R = G.R, C = G.Scenes.city, CT = G.Court;
       const city = n => G.CITY_DATA.find(c => c && c.name === n);
       function fresh(nat, extra) {
         const N = G.NATIONS[nat], sk = {}, lg = G.LANGS.map(() => 0); G.SKILLS.forEach(x => { sk[x.id] = 0; }); lg[N.lang] = 3;
@@ -101,6 +107,69 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.nl1480 = R.isHomeNation(city('암스테르담')) + '|' + R.isHomeNation(city('앤트워프')) + '|' + R.isHomeNation(city('런던'));
       s.date = { y: 1560, m: 1, d: 1 }; out.nl1560 = R.cityOwner(city('암스테르담')) + ':' + R.isHomeNation(city('암스테르담')) + '|' + R.isHomeNation(city('세빌리아'));
       s.date = { y: 1600, m: 1, d: 1 }; out.nl1600 = R.cityOwner(city('암스테르담')) + ':' + R.isHomeNation(city('암스테르담'));
+      const amsterdam = city('암스테르담'), council = G.SPONSOR.local_amsterdam_council, nl = G.COURT.realms.NL;
+      const dutch = out.dutch = {};
+      dutch.open = [1480, 1560, 1578, 1600, 1655, 1700].every(y => {
+        s.date = { y, m: 1, d: 1 };
+        return CT.homeSponsor() === council && C.buildings(amsterdam).some(b => b.kind === 'mansion' && b.arg === council.id);
+      });
+      s = fresh('NL');
+      const menu = () => C.B.mansion.menu(amsterdam, council.id);
+      const offer = () => menu().find(item => item.label === '시의회 의뢰');
+      s.player.gold = nl.ranks.reduce((gold, _, rank) => gold + CT.tributeCost(nl, rank), 0);
+      s.settings.autosave = false;
+      const said = [];
+      let choice = 'supply';
+      C.say = G.UI.say = async (a, b) => { said.push(typeof a === 'string' ? a : b); };
+      G.UI.alert = async text => { said.push(text); };
+      G.UI.choose = async (_, items) => {
+        const selected = items.find(item => item.value.kind === choice)?.value;
+        if (selected?.kind === 'tribute' && selected.amount > s.player.gold) throw new Error('헌납금이 모자랍니다.');
+        return selected;
+      };
+      G.UI.ask = async text => { throw new Error(text); };
+      const setFame = value => { s.player.fame = value; G.Fame.sync(); };
+      setFame(CT.fameNeed(0) - 1);
+      dutch.before = offer()?.dim && !CT.pending(council) && CT.titlesHtml().includes('암스테르담 시의회');
+      setFame(CT.fameNeed(0));
+      dutch.call = CT.daily().some(item => item.text.includes(council.place)) && CT.taskHtml().includes(council.place);
+      await CT.arrival(amsterdam);
+      dutch.herald = said.some(text => text.includes(council.place) && !text.includes('왕궁'));
+      dutch.menu = menu().some(item => item.label === '모험 제안') && !menu().some(item => item.label === '왕명');
+      dutch.visit = !offer()?.dim && await C.B.mansion.enter(amsterdam, council.id);
+      const delivery = CT.task();
+      dutch.mission = delivery?.sp === council.id && delivery.kind === 'supply' && CT.taskHtml().includes('항해 부관');
+      const notebook = tab => {
+        G.Info.open(tab);
+        const book = document.querySelector('.notebook-win[data-tab="' + tab + '"]');
+        const words = book?.textContent || '';
+        book?.querySelector('.x')?.click();
+        return words;
+      };
+      dutch.notes = notebook('contract').includes('시의회 의뢰');
+      if (delivery) {
+        s.fleet.cargo[delivery.good] = { q: delivery.qty, p: 1 };
+        await offer().onClick();
+      }
+      dutch.first = CT.title(nl)?.ko === '항해 부관' && !CT.task() && notebook('admiral').includes('항해 부관');
+      dutch.cooldown = CT.waitDays(nl) > 0 && !CT.pending(council);
+      choice = 'tribute';
+      for (let rank = 1; rank < nl.ranks.length; rank++) {
+        const wait = CT.waitDays(nl);
+        s.day += wait;
+        s.date = G.U.addDays(s.date, wait);
+        setFame(CT.fameNeed(rank));
+        await offer().onClick();
+      }
+      dutch.top = CT.rank(nl) === 8 && CT.title(nl)?.ko === '함대 총제독' && !CT.pending(council);
+      G.Game.state = G.State.deserialize(G.State.serialize());
+      dutch.saved = CT.rank(nl) === 8 && CT.homeSponsor() === council;
+      s = fresh('NL');
+      s.court = { titles: { PT: 1 } };
+      G.Game.state = G.State.deserialize(G.State.serialize());
+      dutch.legacy = CT.rank(nl) === 0 && CT.titles().some(t => t.realm.id === 'PT' && !t.home);
+      s = fresh('PT');
+      dutch.foreign = CT.realmOf(council) === null && !offer() && menu().some(item => item.label === '모험 제안');
       // ④ 예전 호출(byNation 없음)
       s = G.Game.state = G.State.newGame({ name: '시험', nation: 'PT', job: 'explorer', age: 22, birth: { m: 4, d: 12 }, st: { str: 55, int: 60, mar: 55, cha: 55 }, sk: {}, lg: [], diff: 'normal' });
       out.oldPT = G.CITY_DATA[s.player.home].name + '|' + s.mates[0].id + '|' + s.fleet.ships[0].name;
@@ -113,8 +182,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       return out;
     });
     ok(r.ES.realm === 'ES' && r.PT.realm === 'PT' && r.PT.ladder.indexOf('피달구>') === 0, '포르투갈·에스파냐의 작위 사다리는 그대로: ' + r.PT.ladder);
-    ok(r.EN.realm === 'EN' && r.OT.realm === 'OT' && r.KR.realm === 'KR' && r.NL.realm === '', '제 나라 궁정 — 잉글랜드 ' + r.EN.top + ' · 오스만 ' + r.OT.top + ' · 조선 ' + r.KR.top + ' (네덜란드는 없음)');
-    ok([r.EN, r.OT, r.KR].every(o => o.ladder.split('>').length === 8), '사다리 여덟 칸: ' + r.EN.ladder + ' / ' + r.OT.ladder + ' / ' + r.KR.ladder);
+    ok(['EN', 'NL', 'OT', 'KR'].every(k => r[k].realm === k && r[k].ladder.split('>').length === 8), '잉글랜드·네덜란드·오스만·조선 자국 승급 여덟 단계');
+    for (const [key, passed] of Object.entries(r.dutch)) ok(passed, '네덜란드 시의회 의뢰와 승급 — ' + key);
     ok(r.ES.rel === 'ES' && r.PT.rel === 'PT' && r.EN.rel === 'EN' && r.NL.rel === 'NL' && r.OT.rel === 'OT' && r.KR.rel === 'null', '외교의 나라 열쇠: ES·PT·EN·NL·OT, 조선은 유럽 외교 밖');
     ok(r.OT.faith === 'I' && r.OT.alex === 'ok' && r.OT.mecca === 'ok', '오스만 제독은 이슬람 항구·성지에 그냥 들어간다');
     ok(r.PT.alex === 'islam' && r.PT.mecca === 'holy' && r.KR.alex === 'islam' && r.EN.mecca === 'holy', '다른 나라 제독은 예전처럼 막힌다: ' + r.PT.alex + '·' + r.PT.mecca);

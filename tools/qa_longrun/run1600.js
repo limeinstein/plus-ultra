@@ -1,7 +1,7 @@
 /* 1600→1700 시험 판 (2026-11-01) — run.js에서 갈라짐. START=저장.json(없으면 1480 새 게임) · ROUTE=europe|africa_india|east_asia|americas|world · SEED=난수 씨앗
    · 1600 저장 만들기: ENDY=1600 ERAEND=0 node tools/qa_longrun/run1600.js → OUT/save_1600.json
    · 그 저장에서: START=OUT/save_1600.json ROUTE=east_asia SEED=303 PASS=400 OUT=… node tools/qa_longrun/run1600.js
-   · 한 번에 40°(약 120일)가 넘는 곳은 가는 길의 중간 항구에 들른다 · 1700년 1월 1일 대항해시대의 끝(G.EraEnd)까지 확인 · OUT/events.json = 일지·소식·창·말 기록(evlog.js)
+   · 긴 항로는 중간 항구를 거친다 · ENDY년 1월 1일 도달과 실제 시대 종료일의 엔딩을 따로 확인한다 · OUT/events.json = 일지·소식·창·말 기록
    원래 머리말: 1700년 장기 QA (2026-10-31) — node tools/qa_longrun/run.js  (ROOT=게임 폴더, OUT=결과 폴더, LEGS=최대 항해 수, PASS=항해마다 흐르는 날, ENDY=끝 해)
    새 게임(1480, 포르투갈 탐험가)으로 항해·탐험·세월을 실제 장면 코드로 돌리며 대를 잇고, ENDY에 아들 없이 은퇴 → 「항해의 끝」 → 타이틀.
    그 뒤 같은 상태에서 수명(80세)이 다해 죽는 끝도 확인한다. 결과: OUT/log.jsonl(한 줄 = 항해·탐험·스냅숏), errors.json, ui.json, save_<해>.json
@@ -179,21 +179,32 @@ const SON_AGE = process.env.START ? { 1: 30, 2: 30, 3: 30, 4: 30, 5: 30, 6: 30, 
       }
       if (snap.bad && snap.bad.length) out({ t: 'bad', bad: snap.bad });
     }
+    const check = await page.evaluate((y) => {
+      const s = G.Game.state, target = y * 10000 + 101;
+      const actual = G.U.dateNum(s.date);
+      return { target, actual, reached: actual >= target, exact: actual === target, eraDate: G.U.dateNum(G.EraEnd.date()) };
+    }, ENDY);
+    out({ t: 'checkpoint', ...check });
+    if (!check.reached) process.exitCode = 1;
     fs.writeFileSync(path.join(OUT, 'save_end.json'), await page.evaluate(() => QA.export()));
-    if (process.env.ERAEND !== '0') {
+    if (process.env.ERAEND !== '0' && check.reached) {
       const ee = await page.evaluate(async () => {
         const o = { date0: QA.date(), scene0: G.Game.sceneName };
-        G.EraEnd.fast = true; QA.eraWatch = true;
+        G.EraEnd.fast = true;
+        const eraDate = G.EraEnd.date();
+        const days = Math.max(0, G.U.dayIndex(eraDate) - G.U.dayIndex(G.Game.state.date));
         let seen = false, fin = '';
         const ob = new MutationObserver(() => { if (document.querySelector('.era-end')) seen = true; if (/대항해시대가 막을 내리다/.test(document.body.innerText)) fin = (document.querySelector('.win') || document.body).innerText.replace(/\s+/g, ' ').slice(0, 200); });
         ob.observe(document.body, { childList: true, subtree: true });
-        const r = await QA.pass(40);
+        const r = await QA.pass(days);
         for (let i = 0; i < 200 && G.Game.sceneName !== 'title'; i++) { QA.aux(); await QA.clear(10); await QA.sleep(30); }
         ob.disconnect();
-        o.pass = r; o.seenOverlay = seen; o.fin = fin; o.scene = G.Game.sceneName; o.dateEnd = QA.date(); o.over = G.EraEnd.over(G.Game.state);
+        o.expected = G.U.dateNum(eraDate); o.era = QA.eraFired(); o.pass = r; o.seenOverlay = seen; o.fin = fin; o.scene = G.Game.sceneName;
         return o;
       });
       out({ t: 'era-end', ...ee });
+      const endingDay = ee.era && +ee.era.date.split('.').map((bit, i) => i ? bit.padStart(2, '0') : bit).join('');
+      if (!ee.seenOverlay || ee.scene !== 'title' || endingDay !== ee.expected) process.exitCode = 1;
     }
     fs.writeFileSync(path.join(OUT, 'events.json'), JSON.stringify(await page.evaluate(() => QA.evDump()), null, 0));
     const fin = await page.evaluate(() => ({ prompts: QA.prompts, picks: QA.picks, stuckUI: QA.stuckUI, fights: QA.fights, notes: QA.notes }));

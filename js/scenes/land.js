@@ -628,6 +628,7 @@
       if (G.LittlePrince) G.LittlePrince.onLand(l.lon, l.lat);   // 별에서 온 소년의 지도: 사막 속 숨은 우물
       if (G.Mowgli) await G.Mowgli.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 정글북: 델리 근처 숲의 바나나 도둑과 모글리 (js/systems/junglebook.js)
       if (G.Newton) await G.Newton.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 뉴턴과 사과: 링컨셔 울즈소프의 과수원 (js/systems/newton.js)
+      if (G.Santa) await G.Santa.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); }, refresh: refreshHud });   // 산타클로스 마을: 성탄 전야의 썰매 여행 (js/systems/santa.js)
       if (G.Beauty) await G.Beauty.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 미녀와 야수: 장미를 지니고 보르네오 밀림을 걸으면 짐승 가면의 사내 (js/systems/beautybeast.js)
       if (G.Afr17) await G.Afr17.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 쿠바 왕국: 카사이 너머 샤암 왕의 궁정과 직녀 카샤 (js/systems/africa17.js)
       if (G.Imjin) await G.Imjin.onLand(l.lon, l.lat, { battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 임진왜란: 동래 성문 밖·탄금대·곽재우·행주산성 (js/systems/imjin.js)
@@ -1356,7 +1357,7 @@
     }
     // 흙먼지는 탐험대와 재해 안내 밑에 그린다.
     if (G.Quake && st.qo) G.Quake.drawLand(ctx, toScreen, toWorld, st.cam.zoom);
-    if (G.Disaster) G.Disaster.drawLand(ctx, toScreen, st.cam.zoom, st.t, ff);
+    if (G.Disaster) G.Disaster.drawLand(ctx, toScreen, st.cam.zoom, st.t, ff, st.cityMarks);
     // 정찰대가 알아챈 것
     if (!st.marks || (st.f || 0) % 20 === 0 || st.marksVer !== G.Explore.ver) { st.marks = G.Explore.markers(l.lon, l.lat, 'land'); st.marksVer = G.Explore.ver; }
     st.marks.forEach(function (m) {

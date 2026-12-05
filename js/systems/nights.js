@@ -102,11 +102,11 @@
   function hurtShips(k) { S().fleet.ships.forEach(function (sh) { sh.hp = Math.max(1, Math.round(sh.hp - sh.maxHp * k)); }); }
   function loseCrew(k) { var s = S(), n = Math.min(Math.max(0, s.fleet.crew - 1), Math.round(s.fleet.crew * k)); if (n > 0) { s.fleet.crew -= n; if (R.syncCrew) R.syncCrew(); } return n; }
   function joinMate(id, msg) {
-    var nm = G.Legend && G.Legend.join ? G.Legend.join(id, G.CITY_DATA[cityNow()] || null) : null;
-    if (!nm && !row(id)) { nm = { id: id, role: 'none', joined: today(), loyal: 85 }; S().mates.push(nm); }
-    if (nm) nm.loyal = Math.max(nm.loyal || 0, 85);
+    var nm = row(id) || G.Legend.join(id, G.CITY_DATA[cityNow()] || null);
+    if (!nm) return null;
+    nm.loyal = Math.max(nm.loyal || 0, 85);
     if (G.Achieve && G.Achieve.afterHire) { try { G.Achieve.afterHire(id); } catch (e) { console.error(e); } }
-    log(msg); UI.toast(msg, 'heart', 5600);
+    log(msg); UI.toast(msg, 'heart', 5600); return nm;
   }
 
   // ================================================================ ① 신드바드의 모험
@@ -227,8 +227,10 @@
     await play([['sinbad', '세렌디브의 왕은 이제 없지만, 산과 골짜기는 그대로구려. 내 이야기는 거짓이 아니었소 — 그대가 증인이오.'],
       ['sinbad', '…그런데 말이오, 제독. 바스라로 돌아가 이야기만 하며 늙느니, 그대 배에서 여덟째 항해를 하고 싶소. 나를 뱃사람으로 써 주겠소?']]);
     var j = await UI.ask('뱃사람 신드바드', [{ label: '함께 가자 — 동료로 맞는다', value: 'join' }, { label: '세렌디브에서 작별한다', value: 'bye' }], who('sinbad'));
-    if (j === 'join') { joinMate('sinbad', '뱃사람 신드바드가 동료가 되었다 (항해술 3)'); b.step = 5; b.joined = true; await play([['sinbad', '하하! 여덟째 항해의 시작이오. 이번엔 배를 잃지 않게 해 주시오.']]); }
-    else { b.step = 5; b.joined = false; await play([['sinbad', '그것도 좋지. 세렌디브에서 차나 마시며 아홉째 이야기를 기다리리다.']]); log('신드바드는 세렌디브에 남았다.'); }
+    b.step = 5;
+    b.joined = j === 'join' && !!joinMate('sinbad', '뱃사람 신드바드가 동료가 되었다 (항해술 3)');
+    if (b.joined) await play([['sinbad', '하하! 여덟째 항해의 시작이오. 이번엔 배를 잃지 않게 해 주시오.']]);
+    else { await play([['sinbad', '그것도 좋지. 세렌디브에서 차나 마시며 아홉째 이야기를 기다리리다.']]); log('신드바드는 세렌디브에 남았다.'); }
     refresh(); return true;
   };
 
@@ -287,7 +289,7 @@
     var b = st().ebony, k = K().ebony, c = cityNow();
     if (!G.MATE.qamar || gone('qamar')) return null;
     if (b.step === 0 && !row('qamar') && c === k.shiraz && cool(b) && fameNow() >= k.minFame && scheOK()) { if (fixer() && charmer()) return 'ebShiraz'; if (!b.hinted) return 'ebHint'; }
-    if (b.step === 1 && row('qamar') && c === k.isfahan && cool(b)) return 'ebIsfahan';
+    if (b.step === 1 && (row('qamar') || (G.Arslan && G.Arslan.refuses(G.MATE.qamar))) && c === k.isfahan && cool(b)) return 'ebIsfahan';
     return null;
   }
   /** 고칠 사람이나 왕자의 마음을 열 사람이 없으면 — 한 번 귀띔 */
@@ -319,8 +321,9 @@
     } else { b.cool = 0; await play([['qamar', '…그렇군. 마음이 바뀌면 다시 와 주시오. 나는 이 정원에서 기다리겠소.']]); refresh(); return true; }
     b.how = v; b.step = 1; giveItem('an_ebony_key');
     await play([['qamar', '날개 소리다! 고맙소! 이 은 열쇠의 짝을 가져가시오. 그리고… 나를 그대 배에 태워 주시오. 이스파한까지 함께 가 주시오. 흑단 말만으로는 공주를 지키는 성주의 병사들을 당해 낼 수 없소.']]);
-    joinMate('qamar', '페르시아 왕자 카마르 알 아크마르가 동료가 되었다 — 공주를 구하러 이스파한으로');
-    log('시라즈에서 ' + fxName + U.jx(fxName, '이/가') + ' 흑단 말을 고쳤다. 왕자 카마르와 함께 이스파한으로 사나의 공주를 구하러 간다.');
+    var aboard = joinMate('qamar', '페르시아 왕자 카마르 알 아크마르가 동료가 되었다 — 공주를 구하러 이스파한으로');
+    if (!aboard) await play([['qamar', '그럼 흑단 말을 타고 가겠소. 이스파한 성문 앞에서 만납시다.']]);
+    log('시라즈에서 ' + fxName + U.jx(fxName, '이/가') + ' 흑단 말을 고쳤다. ' + (aboard ? '왕자 카마르와 함께 이스파한으로 사나의 공주를 구하러 간다.' : '왕자 카마르와 이스파한에서 만나기로 했다.'));
     refresh(); return true;
   };
   N.ebIsfahan = async function () {
@@ -357,8 +360,8 @@
       ['nadira', '(하늘에서 흐트러진 머리를 걷어 올리며, 또렷한 목소리로) 미친 척하느라 목이 다 쉬었어요. 바다의 제독님, 고마워요. 이건 제 어머니의 진주예요 — 받아 주세요.'],
       ['qamar', '이제 사나의 왕께 그대를 데려다드리겠소. 아버님께서 얼마나 걱정하셨을지—'],
       ['nadira', '(왕자의 말을 끊으며) 싫어요. 사나로 돌아가면 아버지는 저를 또 궁 깊숙이 가두실 거예요. 이번엔 「다시는 납치되지 않게」라면서요. 현자의 궁, 성주의 궁, 아버지의 궁 — 궁은 이제 지긋지긋해요.'],
-      ['nadira', '아버지께는 편지를 쓰겠어요. 저는 제독님의 배로 가겠어요. 바다엔 담장이 없잖아요. …카마르, 당신도 그 배에 남을 거죠?'],
-      ['qamar', '(얼떨떨하게 웃으며) …공주가 그렇다면 나도 그렇소. 제독, 손님이 하나 더 늘었구려.']
+      ['nadira', '아버지께는 편지를 쓰겠어요. 저는 제독님의 배로 가겠어요. 바다엔 담장이 없잖아요.' + (row('qamar') ? ' …카마르, 당신도 그 배에 남을 거죠?' : ' 카마르, 다음 항구에서 다시 만나요.')],
+      ['qamar', row('qamar') ? '(얼떨떨하게 웃으며) …공주가 그렇다면 나도 그렇소. 제독, 손님이 하나 더 늘었구려.' : '그러지요. 나는 흑단 말과 함께 가겠소.']
     ]); });
     giveItem('an_sanaa_pearls'); b.step = 2; b.how2 = v; b.done = today(); var so = fame('so', 250);
     log('이스파한에서 사나의 공주 나디라 알 사나니를 구했다. 왕자 카마르가 흑단 말에 공주를 태워 날아올랐다. 진주 목걸이 (사교 명성 +' + so + ')');

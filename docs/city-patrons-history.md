@@ -1,0 +1,17 @@
+# 열네 도시의 시대별 후견인
+
+1480년부터 1700년 말까지 도시마다 행정·교역·학문을 맡는 후견인 세 명을 만날 수 있다. 거리의 접견처마다 고정된 자리가 있고, 담당자는 제도나 정권의 변화에 맞춰 교체된다. 맡아 둔 계약은 그 자리에서 이어서 보고한다. 기존 군주와 후원자도 각자의 일정에 따라 만날 수 있다.
+
+실제 관청·상단·장서 기관을 바탕으로 게임 안에서 모험을 후원할 담당자를 설정했다. 실명이 없는 담당자는 시대의 일을 보여 주기 위한 인물이다. 연도는 등장 판정에 쓰는 게임 기준이며, 그림은 기존의 지역별 얼굴상과 무릎상 한 쌍을 빌려 쓴다. [후견인과 등장 연도](../js/data/citypatrons.js)
+
+- **이스탄불**의 제국 조선소와 법학계는 오스만 해군 지휘 관청과 법률 답변서 기록을 참고했다. 에뷔수드 에펜디는 1545년부터 1574년까지 법학 후견인으로 나온다. [오스만 해군 지휘 관청](https://islamansiklopedisi.org.tr/kapudan-pasa) · [오스만 문서보관소의 법률 답변서](https://www.devletarsivleri.gov.tr/varliklar/dosyalar/eskisiteden/yayinlar/osmanli-arsivi-yayinlari/Osmanli_arsivinde_seyhulislam_fetvalari.pdf) · [에뷔수드 에펜디](https://islamansiklopedisi.org.tr/ebussuud-efendi)
+- **암스테르담**은 시 참사회와 상인 길드의 기록을 참고했다. 발트해 곡물 상업에서 1602년 동인도 회사의 지부가 생기는 흐름을 상단 담당자에 반영했다. [하위헌스 연구소의 암스테르담 문서집](https://www.huygens.knaw.nl/en/resources/bronnen-tot-de-geschiedenis-van-het-bedrijfsleven-en-gildewezen-van-amsterdam-2/) · [네덜란드 국립기록보관소 동인도 회사 자료](https://www.nationaalarchief.nl/onderzoeken/zoekhulpen/voc-1602-1800)
+- **파리**는 센강 교역과 상인 판관을 반영했다. 클로드 르 펠티에는 실제로 1668년부터 1676년까지 상인대표를 맡았다. [카르나발레 박물관 인물 기록](https://parismuseescollections.paris.fr/fr/musee-carnavalet/oeuvres/claude-le-peletier-1630-1711-prevot-des-marchands-de-1668-a-1676) · [파리 기록보관소 상사재판소 자료](https://archives.paris.fr/recherches/presentation-des-fonds/archives-judiciaires/juridiction-consulaire-de-paris)
+- **카이로**와 **알렉산드리아**는 1517년을 사이에 후견인의 관할이 바뀐다. 카이로는 대상로·시장·알아즈하르를, 알렉산드리아는 세관·상인 숙소·계약 서재를 둔다. [메트로폴리탄 미술관 이집트 연표](https://www.metmuseum.org/de/toah/ht/08/afe) · [카이로 시장 연구](https://belleten.gov.tr/tam-metin/301/eng) · [오스만 알렉산드리아 문서](https://www.aqiri.org/assets/library/ottoman-cairo-documents.pdf#page=146)
+- **제노바**는 산 조르조 공채와 은행의 예금 거래, 1528년 공화정 개편을 반영했다. [제노바 국립기록보관소](https://archiviodistatogenova.cultura.gov.it/?id=429) · [산 조르조 금융사](https://academic.oup.com/reference/62416/reference-article-abstract/555948809)
+- **북경**은 명·청의 관할 변화를, **항주**는 절강의 수운과 비단 공방을 중심으로 구성했다. [고궁박물원](https://intl.dpm.org.cn/about_us/126.html) · [유네스코 항주 공예 도시 자료](https://www.unesco.org/en/creative-cities/hangzhou)
+- **사카이**는 회합중의 자치, 1586년 도요토미 치하의 도시 개편, 1600년 봉행소 설치를 반영했다. [사카이시 연혁](https://www.sakai-tcb.or.jp/en/about-sakai/history/) · [사카이시 상인과 다도 인물](https://www.city.sakai.lg.jp/foreign-language/english/visitors/about/historicfigures/other.html)
+- **베네치아**는 아르세날레와 리알토, 1507년에 설치된 통상 오인위원회를 참고했다. [베네치아 국립기록보관소 안내서](https://archiviodistatovenezia.it/wp-content/uploads/2025/05/Venezia_Guida_Generale.pdf#page=124)
+- **로마**는 바티칸 도서관과 1622년에 설치된 포교성을 바탕으로 장서 담당자를 정했다. [바티칸 도서관 연혁](https://www.vaticanlibrary.va/en/the-library/history-of-BAV.html) · [바티칸 포교성 연혁](https://press.vatican.va/roman_curia/congregations/cevang/documents/rc_con_cevang_20100524_profile_it.html)
+- **런던**은 길드홀과 상단, 왕립학회 설립과 잉글랜드 은행의 첫 총재 존 휴블런을 반영했다. [런던 시정 기록](https://www.thelondonarchives.org/your-research/research-guides/city-of-london-corporation-administrative-records) · [왕립학회 연혁](https://royalsociety.org/about-us/who-we-are/history/) · [잉글랜드 은행 총재 명단](https://www.bankofengland.co.uk/about/people/governors)
+- **한양**은 조선 관청·시전·교서관에, **평양**은 평안감영·대동강 나루·경서 보관에 바탕을 뒀다. 임진왜란을 전후로 군량 조달과 고을 복구를 담당하는 사람이 나온다. [조선왕조실록 평양부 지리지](https://sillok.history.go.kr/id/kda_40010001) · [평양부 관아 연구](https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART002800062) · [평양전투](https://encykorea.aks.ac.kr/Article/E0060006)

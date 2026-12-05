@@ -262,7 +262,7 @@
     if (female && A.rolePortraitGender('noble', sp.style || c.style) === 'f') chain = chain.concat(['portraits/npc-roles/' + (sp.style || c.style) + '/noble']);
     return A.withImg(spec, chain);
   };
-  /** 그 대(代) 사람의 초상 그림 번호: holders의 네 번째 값(숫자·다른 후원자 그림 이름, 0 = 공통 그림), 없으면 순번 */
+  /** 그 대(代) 사람의 초상: holders의 네 번째 값(숫자·후원자 그림 이름·초상 키, 0 = 공통 그림), 없으면 순번 */
   A.sponsorPic = function (sp, holder) {
     var h = sp.holders[holder];
     if (!h) return 0;

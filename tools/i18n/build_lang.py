@@ -21,6 +21,7 @@ hk = os.path.join(HERE, 'en', 'help.ko.html'); hl = os.path.join(SRC, 'help.html
 if os.path.exists(hl): TEXT[open(hk, encoding='utf-8').read()] = open(hl, encoding='utf-8').read().strip()
 for f in sorted(glob.glob(os.path.join(SRC, '*.tsv'))):
     base = os.path.basename(f)
+    if base == '_fix.tsv': continue  # 번체 변환 보정표는 게임 번역 사전에 넣지 않는다.
     for line in open(f, encoding='utf-8').read().split('\n'):
         if not line.strip() or '\t' not in line or line.startswith('#\t'): continue
         if base.startswith('person_'):

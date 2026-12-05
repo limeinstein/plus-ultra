@@ -26,8 +26,8 @@
     gap: 45              // 같은 아이는 며칠에 한 번
   };
   G.SEA_NEST = {
-    roomName: { sick: '진료실', mess: '식당', chapel: '예배실', store: '창고', captain: '함장실' },
-    rooms: ['sick', 'mess', 'chapel', 'store'],   // 아기 방(요람)을 두는 곳의 차례 — 없으면 함장실
+    roomName: { sick: '진료실', mess: '식당', chapel: '예배실', captain: '함장실' },
+    rooms: ['sick', 'mess', 'chapel'],   // 아기 방(요람)을 두는 곳의 차례 — 없으면 함장실
     band: { baby: '아기', small: '꼬마', child: '어린이' },
     // ---------------------------------------------------------------- 해산 뒤
     askTitle: '아기를 어떻게 키울까',

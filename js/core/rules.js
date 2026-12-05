@@ -15,15 +15,16 @@
   };
   // 제독의 행운(s.player.luck, 기본 50): 50을 넘는 만큼 바다의 나쁜 일을 피할 가능성이 오른다 (99면 +0.098 — 여신상 하나쯤). 마녀의 저주(js/systems/coven.js)·가족 사건이 올린다
   R.playerLuck = function () { var p = R.S() && R.S().player, l = p && p.luck != null ? p.luck : 50; return Math.max(0, l - 50) / 500; };
-  R.mateBaseWage = function (id) {
-    var d = G.MATE[id], s = R.S(), m = s && (s.mates || []).filter(function (x) { return x.id === id; })[0];
+  // 별동 함대에 배치될 동료는 그 기록을 넘긴다. 제독 함대의 마녀 모임 혜택은 함께 탈 때만 받는다.
+  R.mateBaseWage = function (id, assigned) {
+    var d = G.MATE[id], s = R.S(), m = assigned || (s && (s.mates || []).filter(function (x) { return x.id === id; })[0]);
     if (!d) return 0;
     if (m && m.devoted) return G.BALANCE.mateDismiss.devotionWage;
-    var base = G.Coven && G.Coven.freeWage(id) ? 0 : (d.wage || 0);
+    var base = !assigned && G.Coven && G.Coven.freeWage(id) ? 0 : (d.wage || 0);
     return G.MateDismiss && s ? G.MateDismiss.wage(id, base) : base;
   };
-  R.mateWage = function (id) {
-    var w = R.mateBaseWage(id) * ((G.BALANCE.commerce || {}).mateWageK || 1), S = R.S(), home = S && S.player && G.CITY_DATA[R.seat ? R.seat() : S.player.home];
+  R.mateWage = function (id, assigned) {
+    var w = R.mateBaseWage(id, assigned) * ((G.BALANCE.commerce || {}).mateWageK || 1), S = R.S(), home = S && S.player && G.CITY_DATA[R.seat ? R.seat() : S.player.home];
     return home && w > 0 ? Math.round(w * R.priceLevel(home, 'wage')) : w;   // 물가: 본거지의 품삯 (js/data/pricelevel.js)
   };
 
@@ -181,8 +182,8 @@
   /* 제독의 나라 — 자료는 G.NATIONS (js/data/base.js). 2026-11-24 국적 여섯(에스파냐·포르투갈·잉글랜드·네덜란드·오스만·조선) */
   R.nationName = function (n) { var N = G.NATIONS && G.NATIONS[n]; return N ? N.name : n; };
   R.nativeLang = function (n) { var N = G.NATIONS && G.NATIONS[n]; return N ? N.lang : 0; };
-  R.isHomeNation = function (c) {
-    var S = R.S(); var own = R.cityOwner(c);
+  R.isHomeNation = function (c, owner) {
+    var S = R.S(); var own = owner != null ? owner : R.cityOwner(c);
     var N = G.NATIONS && G.NATIONS[S.player.nation];
     if (N) return N.lands.indexOf(own) >= 0 || (!!N.cities && !!c && N.cities.indexOf(c.id) >= 0);
     return own === '카스티야' || own === '아라곤' || own === '에스파냐';
@@ -432,7 +433,10 @@
     };
   };
   R.gunLoad = function (s) { return s.guns.n * (G.CANNON[s.guns.type] ? G.CANNON[s.guns.type].load : 1); };
-  R.shipCargoCap = function (s) { return Math.max(0, Math.floor(s.cap + (G.Cabins && G.Cabins.storeBonus ? G.Cabins.storeBonus(s) : 0) - R.gunLoad(s))); };   // 기함의 창고는 짐칸(부피)만 늘린다 — 무게 한도는 s.cap 그대로 (js/systems/cargo.js)
+  R.shipCargoCap = function (s, store) {
+    if (store == null) store = G.Cabins && G.Cabins.storeBonus ? G.Cabins.storeBonus(s) : 0;
+    return Math.max(0, Math.floor(s.cap + store - R.gunLoad(s)));   // 창고는 짐칸(부피)을 늘린다. 무게 한도는 s.cap.
+  };
   R.fleetCap = function () { return U.sum(R.S().fleet.ships, R.shipCargoCap); };
   /* 교역품의 산 곳: cg.lots = { 도시ID: { q, cost } } — 'x'는 산 곳 모름(나포·노획·만든 것·옛 저장)
      짐은 여러 곳에서 줄어들므로(폭풍·해적·보급·의뢰·상함…) 볼 때마다 cg.q에 맞춘다: 모자라면 'x'에 더하고, 남으면 고르게 덜어 낸다.
@@ -531,13 +535,13 @@
   };
   R.figure = function (s) { return s.fig ? G.FIGUREHEAD[s.fig] : null; };
   /** 선수상의 덕: 함대에서 가장 센 것 하나는 그대로, 나머지 배의 것은 G.BALANCE.figRest만큼만 더한다 (여러 척에 같은 상을 달아도 한없이 쌓이지 않게) */
-  R.fleetBonus = function (key, fleet) {
+  R.fleetBonus = function (key, fleet, ship) {
     var s = R.S(), f = fleet || (s && s.fleet), vs = [], k = (G.BALANCE && G.BALANCE.figRest != null) ? G.BALANCE.figRest : 1;
     if (!f || !f.ships) return 0;
     f.ships.forEach(function (s) { var fig = R.figure(s); if (fig && fig[key]) vs.push(fig[key]); });
     vs.sort(function (a, b) { return b - a; });
     var sum = vs.reduce(function (sum, x, i) { return sum + (i ? x * k : x); }, 0);
-    if (sum > 0 && s && f === s.fleet && G.Cabins && G.Cabins.figBuff) sum *= G.Cabins.figBuff();   // 기함 음악실의 밴드(5명)가 선수상의 덕을 키운다 (js/systems/cabins.js)
+    if (sum > 0 && s && f === s.fleet && G.Cabins && G.Cabins.figBuff) sum *= G.Cabins.figBuff(ship);   // 밴드의 선수상 배율은 플레이어 함대에만 적용한다
     return sum;
   };
 

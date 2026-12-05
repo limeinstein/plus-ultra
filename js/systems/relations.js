@@ -40,9 +40,10 @@
   RL.cityPower = function (c) { return c ? RL.power(R.cityOwner(c)) : null; };
 
   // ================================================================ 관계
-  function base(a, b, y) {
+  function dateKey(n) { return n < 10000 ? n * 10000 + 101 : n; }
+  function base(a, b, day) {
     var w = D().pairs[a + '|' + b] || D().pairs[b + '|' + a];
-    if (w) for (var i = 0; i < w.length; i++) if (y >= w[i][0] && y < w[i][1]) return { v: w[i][2], why: w[i][3] || '' };
+    if (w) for (var i = 0; i < w.length; i++) if (day >= dateKey(w[i][0]) && day < dateKey(w[i][1])) return { v: w[i][2], why: w[i][3] || '' };
     var C = D().christian;
     if ((a === 'OT' && C.indexOf(b) >= 0) || (b === 'OT' && C.indexOf(a) >= 0)) return { v: -35, why: '십자가와 초승달' };
     return { v: 0, why: '' };
@@ -51,8 +52,8 @@
   RL.get = function (a, b) {
     if (!a || !b) return null;
     if (a === b) return { v: 100, why: '같은 나라', tier: 'ally' };
-    var s = S(), y = s ? s.date.y : 1480, r = s ? st() : null, m = r && r.mod[key(a, b)];
-    var x = base(a, b, y);
+    var s = S(), r = s ? st() : null, m = r && r.mod[key(a, b)];
+    var x = base(a, b, s ? today() : 14800101);
     if (m && (!m.until || today() < m.until)) x = { v: m.v, why: m.why || x.why, event: true };
     x.tier = RL.tier(x.v);
     return x;
@@ -70,6 +71,29 @@
   RL.atWarWithMe = function (nation) { var k = RL.power(nation), me = RL.mine(); return !!(k && me && k !== me && RL.atWar(me, k)); };
 
   // ================================================================ 교역
+  function foreignRelation(c, me, owner) {
+    var k = RL.power(owner);
+    return k && me && k !== me && !R.isHomeNation(c, owner) ? RL.get(me, k) : null;
+  }
+  RL.isAlliedPort = function (c) {
+    if (!c || !c.port || !R.cityExists(c)) return false;
+    var x = foreignRelation(c, RL.mine(), R.cityOwner(c));
+    return !!(x && x.tier === 'ally');
+  };
+  var portCountCache;
+  RL.portProgress = function () {
+    var s = S(), r = st(), me = RL.mine(), allies = RL.powers().filter(function (k) { return me && k !== me && RL.get(me, k).tier === 'ally'; });
+    var conquests = s.conquests || {}, owners = s.owners || {};
+    var key0 = [me, allies.join(','), s.date.y, s.date.m, s.date.y === 1521 && s.date.m === 8 && s.date.d >= 13,
+      G.CITY_DATA.length, Object.keys(conquests).map(function (k) { return k + ':' + conquests[k].owner; }).join(','), Object.keys(owners).map(function (k) { return k + ':' + owners[k]; }).join(',')].join('|');
+    if (!portCountCache || portCountCache.state !== s || portCountCache.key !== key0) {
+      var count = allies.length ? G.CITY_DATA.filter(RL.isAlliedPort).length : 0;
+      portCountCache = { state: s, key: key0, count: count };
+    }
+    var p = r.ports || (r.ports = { best: 0, date: null });
+    if (portCountCache.count > p.best) { p.best = portCountCache.count; p.date = today(); }
+    return { count: portCountCache.count, best: p.best, date: p.date };
+  };
   /** 이 도시의 교역소가 제독의 나라에 문을 닫았나 */
   RL.embargo = function (c) { var k = RL.cityPower(c), me = RL.mine(); return !!(k && me && k !== me && RL.atWar(me, k)); };
 
@@ -102,14 +126,16 @@
   };
   /** 교역소 값의 배수: kind 'buy' | 'sell' */
   RL.priceK = function (c, kind) {
-    var k = RL.cityPower(c), me = RL.mine(); if (!k || !me || k === me) return 1;
-    var t = RL.get(me, k).tier, T = B().trade, d = t === 'ally' ? T.ally : t === 'friend' ? T.friend : t === 'cold' || t === 'war' ? T.cold : 0;
+    if (!c) return 1;
+    var x = foreignRelation(c, RL.mine(), R.cityOwner(c)); if (!x) return 1;
+    var t = x.tier, T = B().trade, d = t === 'ally' ? T.ally : t === 'friend' ? T.friend : t === 'cold' || t === 'war' ? T.cold : 0;
     return kind === 'buy' ? 1 - d : 1 + d;
   };
   /** 교역소 안내 줄 (없으면 '') */
   RL.tradeNote = function (c) {
-    var k = RL.cityPower(c), me = RL.mine(); if (!k || !me || k === me) return '';
-    var x = RL.get(me, k), nm = RL.name(k), my = RL.name(me), T = B().trade;
+    if (!c) return '';
+    var owner = R.cityOwner(c), k = RL.power(owner), me = RL.mine(), x = foreignRelation(c, me, owner); if (!x) return '';
+    var nm = RL.name(k), my = RL.name(me), T = B().trade;
     if (x.tier === 'war') return '<div class="warn-text" style="margin-top:6px">' + my + U.jx(my, '과/와') + ' ' + nm + U.jx(nm, '은/는') + ' 전쟁 중 — 교역소가 문을 닫았습니다.</div>';
     if (x.tier === 'cold') return '<div class="warn-text" style="margin-top:6px">' + nm + U.jx(nm, '과/와') + '의 사이가 냉랭해 ' + Math.round(-T.cold * 100) + '% 손해를 보고 거래합니다.' + (x.why ? ' (' + U.esc(x.why) + ')' : '') + '</div>';
     if (x.tier === 'friend' || x.tier === 'ally') return '<div class="good-text" style="margin-top:6px">' + nm + U.jx(nm, '과/와') + ' ' + RL.TIER[x.tier] + ' 관계 — 교역이 활발해 ' + Math.round((x.tier === 'ally' ? T.ally : T.friend) * 100) + '% 싸게 사고 비싸게 팝니다.' + (x.why ? ' (' + U.esc(x.why) + ')' : '') + '</div>';
@@ -387,6 +413,10 @@
     var COL = { ally: '#3f7f4a', friend: '#7aa35f', neutral: '#b9ab86', cold: '#c58a4a', war: '#a83a2e' };
     var h = '<div class="flex" style="margin-bottom:8px"><b style="font-size:18px">' + y + '년 유럽 정세</b><span class="right muted" style="font-size:14px">' +
       Object.keys(RL.TIER).map(function (k) { return '<span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:' + COL[k] + ';vertical-align:-1px;margin:0 3px 0 10px"></span>' + RL.TIER[k]; }).join('') + '</span></div>';
+    var ports = RL.portProgress(), need = B().alliedPorts;
+    h += '<div><b>동맹항 ' + ports.count + '곳</b> · 역대 최고 ' + ports.best + '곳 · 업적 기준 ' + need + '곳' +
+      (ports.date ? ' · 최고 기록일 ' + Math.floor(ports.date / 10000) + '.' + Math.floor(ports.date / 100) % 100 + '.' + ports.date % 100 : '') +
+      '</div><div class="muted">자국과 정식 동맹을 맺은 외국의 현존 항구를 셉니다. 항구에 출자하거나 통행 허가를 받으면 그 항구에서만 혜택을 받습니다.</div>';
     // 제독의 나라와의 관계
     h += '<div class="rel-mine"><b>' + RL.name(me) + '</b>에서 본 나라들 — ' + ps.filter(function (k) { return k !== me; }).map(function (k) {
       var x = RL.get(me, k); return '<span class="rel-tag" style="background:' + COL[x.tier] + '" title="' + U.esc(x.why || '') + '">' + RL.name(k) + ' ' + RL.TIER[x.tier] + '</span>';

@@ -5,14 +5,15 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--no-sandbox', '--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
   try {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
     await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname, '../index.html')).href));
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname, '../index.html')).href), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Scenes.sea, null, { timeout: 120000 });
     const result = await page.evaluate(async () => {
       await G.Game.ensureGeo();
@@ -22,6 +23,8 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       G.UI.say = async () => {}; G.UI.ask = async () => null; G.UI.confirm = async () => false; G.UI.alert = async () => {};
       const notices = []; G.UI.toast = text => notices.push(String(text));
       G.Game.go('sea', { depart: 0 });
+      SEA.takeCourse(Math.PI);
+      SEA.update(1 / 30);
       // 무작위 다른 사건은 끄고 쥐 발생 확률만 100%로 만들어 피해를 비교한다.
       G.U.chance = p => p === 1; B.rat = 1;
       G.Game.newDay = () => { s.day++; return []; };

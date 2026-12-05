@@ -12,24 +12,23 @@
     lieDays: 60,            // 해산 전 산실(진료실)에 드는 날수 — 두 달
     momMax: 50,             // 이 나이까지 아이가 생긴다
     faW: [0.2, 0.45],       // 타고난 능력에서 아버지 쪽 비중 (나머지는 어머니인 제독 — 남성 제독의 아이는 G.BALANCE.family.inherit.faW 0.3~0.7)
-    rooms: ['sick', 'mess', 'chapel'],   // 산실로 쓰는 방의 차례: 진료실 → 식당 → 예배실. 없으면 방 하나를 헐어 창고로
+    rooms: ['sick', 'mess', 'chapel'],   // 산실로 쓰는 방의 차례. 없으면 거주용 선실이나 함장실.
     // 해산 뒤 제독의 체력이 깎이는 양 = base + 자리 − 곁을 지킨 사람의 의학 단계 × nurse (min 아래로는 내려가지 않는다)
-    hp: { base: 30, sick: -10, mess: 0, chapel: 0, store: 5, captain: 10, nurse: 5, min: 5 },
+    hp: { base: 30, sick: -10, mess: 0, chapel: 0, hold: 5, captain: 10, nurse: 5, min: 5 },
     fatigue: 10             // 해산을 지켜본 함대의 피로가 풀리는 양 (경사)
   };
   G.MOTHER = {
-    roomName: { sick: '진료실', mess: '식당', chapel: '예배실', store: '창고', captain: '함장실' },
+    roomName: { sick: '진료실', mess: '식당', chapel: '예배실', hold: '빈 선실', captain: '함장실' },
     told: '요즘 속이 메슥거리고 몸이 무겁다. — 아기가 생겼다. (아버지 {dad} · {m}달쯤 뒤)',
     toldLog: '아기가 생겼다 (아버지 {dad}).',
     lieTitle: '해산 준비',
     lie: '해산이 두 달 앞으로 다가왔다. 제독은 {room}{room|으로/로} 자리를 옮겨 해산을 준비한다.',
-    lieMade: '기함에 진료실도 식당도 예배실도 없어, {old}{old|을/를} 헐어 창고로 바꾸고 그곳에 산실을 차렸다.',
-    lieStore: '기함에 진료실도 식당도 예배실도 없어, 창고 한쪽에 산실을 차렸다.',
+    lieMade: '기함에 진료실도 식당도 예배실도 없어, {old}{old|을/를} 비워 산실을 차렸다.',
     lieCaptain: '기함에 고칠 방이 없어 함장실에 그대로 산실을 차렸다.',
     lieDeputy: '함장실은 {deputy}{deputy|이/가} 맡는다.',
     lieNurse: '{nurse}{nurse|이/가} 곁을 지킨다.',
     lieAlone: '곁을 지킬 의사도 여성 항해사도 없다.',
-    askRoom: '해산을 준비할 방이 없다 — 어느 방을 헐어 창고로 바꿀까',
+    askRoom: '해산을 준비할 방이 없다. 어느 선실을 비울까?',
     lieLog: '해산을 준비하러 {room}{room|으로/로} 옮겼다. 함장실은 {deputy}에게 맡겼다.',
     deputySay: ['함장실은 내게 맡기시오. 그대는 몸만 생각하시오.', '키와 일지는 내가 보겠소. 아이와 그대가 먼저요.'],
     nurseSayF: ['제독님, 이제부터는 제 말을 들으셔야 해요. 누워 계세요.', '걱정 마세요. 제가 밤낮으로 곁에 있을게요.'],

@@ -31,6 +31,9 @@
     if (s.eraEnd) return true;
     return U.dateNum(s.date) >= U.dateNum(EE.date());
   };
+  EE.daysLeft = function (s) {
+    return pendingStory(s) ? Infinity : EE.over(s) ? 0 : U.dayIndex(EE.date()) - U.dayIndex(s.date);
+  };
   /** 날마다 (main.js Game.newDay) — 그날이 되면 표시하고, 한 해 전·한 달 전에는 소식으로 */
   EE.daily = function () {
     var s = S(), out = [], e = EE.date();
@@ -54,7 +57,7 @@
     if (['city', 'sea', 'land'].indexOf(g.sceneName) < 0) return false;
     var rt = g.scene && g.scene.runtime ? g.scene.runtime() : null;
     if (rt && rt.busy) return false;
-    if (g.sceneName === 'city' && G.Scenes.city.busy && G.Scenes.city.busy()) return false;
+    if (g.sceneName === 'city' && G.Scenes.city.isBusy && G.Scenes.city.isBusy()) return false;
     return true;
   }
   /** 화면 틈에 (main.js loop — 다른 tick보다 먼저) */
@@ -80,7 +83,7 @@
     ov.innerHTML = '<div class="ee-bg"' + (bg ? ' style="background-image:url(\'' + U.esc(bg) + '\')"' : '') + '></div><div class="ee-dawn"></div><div class="ee-veil"></div>' +
       '<div class="ee-date"></div><div class="ee-text"></div><div class="ee-finis"></div>' +
       '<button class="ee-skip" type="button">건너뛰기 ▸▸</button><button class="ee-next" type="button" hidden>항해의 끝</button>';
-    ov.querySelector('.ee-date').textContent = dateText(S().date);
+    ov.querySelector('.ee-date').textContent = U.fmtDate(S().date);
     (UI.modalRoot && UI.modalRoot() || document.getElementById('stage')).appendChild(ov);
     return ov;
   };
@@ -95,7 +98,7 @@
   EE.play = function (ov) {
     var ctl = { hurry: null, skip: false }, text = ov.querySelector('.ee-text');
     var date = S().date, finalLines = EE.LINES[EE.LINES.length - 1].slice();
-    finalLines[0] = dateText(date) + '.';
+    finalLines[0] = U.fmtDate(date) + '.';
     if (U.dateNum(date) > U.dateNum(EE.date())) finalLines[2] = '먼 바다의 이야기를 후세에 남겼다.';
     var fast = !!(EE.fast || (G.Game.state && G.Game.state.flags && G.Game.state.flags.qaFast));
     var T = fast ? { open: 20, line: 10, hold: 10, gap: 10, dawn: 10 } : { open: 2200, line: 2600, hold: 2400, gap: 1200, dawn: 3200 };

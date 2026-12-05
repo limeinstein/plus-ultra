@@ -15,11 +15,14 @@
     concertDice: {
       width: 1000, height: 515, floor: 420, left: 44, ceiling: 406,
       dropLanes: [-1, -.7, -.36, 0, .36, .7, 1], dropSpread: 320,
-      step: 1 / 120, gravity: 608, restTime: .24, radius: 43,
+      step: 1 / 120, gravity: 608, restTime: .24, radius: 43, viewTilt: .48,
       rebound: { floor: [.71, .56, .42], stopSpeed: 84, wall: .90, wallKick: 18, wallLift: 53, ceiling: .44,
         airDrag: .075, spinDrag: .18, tapSpeed: 405, saveSpeed: 392,
         diceRadius: .79, diceRestitution: .67, clashSpeed: 80 },
+      instrument: { drumShake: 11, drumShakeMs: 360, windClearance: 1.5, windLift: 1.12,
+        stringRebound: .90, stringMinBounce: 245 },
       flare: {
+        wind: { color: '#a7dfff', white: '#f2fcff', life: .64, sparks: 16 },
         wall: { color: '#ffc36e', white: '#fff0bb', life: .40, sparks: 28, shake: 7.2 },
         floor: { color: '#e2aa70', white: '#ffd28e', life: .25, sparks: 9, shake: 2.9 },
         tap: { color: '#ffd686', white: '#fff3cb', life: .38, sparks: 19 },
@@ -28,7 +31,7 @@
         blank: { color: '#ff836f', white: '#ffe0b2', life: .38, sparks: 18 }
       },
       helpHeight: 35, helpLife: .44, shotAt: .5, shotSeconds: 3.8, cheerFlash: 440,
-      rollReveal: .44, rollBeat: .11, valueFlash: .38,
+      valueFlash: .38,
       lanterns: [[8, 12], [25, 7], [40, 16], [60, 16], [75, 7], [92, 12]],
       fanRise: .33, fanPulse: 5.1
     },

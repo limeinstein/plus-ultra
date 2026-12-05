@@ -254,7 +254,7 @@
 {"id":251,"name":"퀘벡","lat":47.08,"lon":-71.13,"port":1,"region":10,"lang":2,"rel":"C","size":2,"style":"ne","nation":"프랑스","founded":1608,"goods":["fur","timber","fish"],"flags":"","dock":[47.052,-71.113]},
 {"id":252,"name":"산타페","lat":35.69,"lon":-105.94,"port":0,"region":10,"lang":0,"rel":"C","size":1,"style":"co","nation":"카스티야","founded":1610,"goods":["hides","maize","wool"],"flags":""},
 {"id":253,"name":"플리머스","lat":41.96,"lon":-70.67,"port":1,"region":10,"lang":3,"rel":"C","size":1,"style":"ne","nation":"잉글랜드","founded":1620,"goods":["fish","fur","timber"],"flags":"","dock":[42.085,-70.558]},
-{"id":254,"name":"뉴암스테르담","lat":40.7,"lon":-74.01,"port":1,"region":10,"lang":3,"rel":"C","size":1,"style":"ne","nation":"네덜란드","founded":1625,"goods":["fur","timber","tobacco"],"flags":"","dock":[40.435,-73.823],"until":1664},
+{"id":254,"name":"뉴암스테르담","lat":40.7,"lon":-74.01,"port":1,"region":10,"lang":3,"rel":"C","size":1,"style":"ne","nation":"네덜란드","founded":1625,"goods":["fur","timber","tobacco"],"flags":"","dock":[40.435,-73.823],"until":1664,"successor":255},
 {"id":255,"name":"뉴욕","lat":40.71,"lon":-74,"port":1,"region":10,"lang":3,"rel":"C","size":2,"style":"ne","nation":"잉글랜드","founded":1664,"goods":["fur","wheat","timber"],"flags":"","dock":[40.461,-73.78]},
 {"id":256,"name":"보스턴","lat":42.36,"lon":-71.06,"port":1,"region":10,"lang":3,"rel":"C","size":2,"style":"ne","nation":"잉글랜드","founded":1630,"goods":["fish","timber","fur"],"flags":"","dock":[42.417,-70.872]},
 {"id":257,"name":"트루아리비에르","lat":46.53,"lon":-72.62,"port":1,"region":10,"lang":2,"rel":"C","size":1,"style":"ne","nation":"프랑스","founded":1634,"goods":["fur","timber"],"flags":"","dock":[46.43,-72.523]},

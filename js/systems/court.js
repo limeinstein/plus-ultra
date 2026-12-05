@@ -25,6 +25,7 @@
   function CB() { return G.BALANCE.commerce.court; }
   function stepValue(a, n) { return a[Math.min(n, a.length - 1)]; }
   function SP() { return G.Sponsor; }
+  function taskLabel(realm) { return realm && realm.civic ? '시의회 의뢰' : '왕명'; }
   function st() {
     var s = S(); if (!s.court) s.court = {};
     var c = s.court;
@@ -68,7 +69,9 @@
   // ================================================================ 나라·작위
   CT.realmOf = function (sp) {
     if (G.CourtHistory && G.CourtHistory.civilOffice(sp)) return null;
-    var k = sp && G.COURT.bySponsor[sp.id]; return k ? G.COURT.realms[k] : null; };
+    var realm = sp && G.COURT.realms[G.COURT.bySponsor[sp.id]];
+    return realm && (!realm.civic || CT.isHome(realm)) ? realm : null;
+  };
   /** 작위를 선포하는 군주별 전속 신하. 얼굴과 무릎상은 반드시 같은 생성 그림을 쓴다. */
   CT.courtier = function (sp) {
     var row = sp && G.COURT.courtiers && G.COURT.courtiers[sp.id];
@@ -77,13 +80,13 @@
     var portrait = G.Art.withImg(G.Art.npcSpec('courtier:' + sp.id, 'official', style, 'm'), [key]);
     return { name: row.name, title: sp.title + '의 신하', portrait: portrait, portraitChain: [key], half: [key + '_half'], lang: SP().langLv(sp), li: SP().langLi(sp) };
   };
-  /** 제 나라의 궁정인가: 포르투갈·에스파냐(realm.nation) · 만든 제독의 잉글랜드·오스만·조선(realm.home — 이야기 모드의 주인공은 빼고, G.R.myNation) */
+  /** 제 나라의 궁정이나 시의회인가: 포르투갈·에스파냐(realm.nation) · 그 밖의 만든 제독(realm.home — 이야기 모드의 주인공은 빼고, G.R.myNation) */
   CT.isHome = function (realm) {
     var n = S().player.nation; if (!realm) return false;
     return (!!realm.nation && realm.nation === n) || (!!realm.home && realm.home === n && !!(G.R.myNation && G.R.myNation()));
   };
   /** 이 후원자가 제 나라의 군주인가 (js/systems/sponsor.js — 제 나라 후원자는 처음부터 조금 더 믿어 준다) */
-  CT.homeRuler = function (sp) { var r = CT.realmOf(sp); return !!r && CT.isHome(r); };
+  CT.homeRuler = function (sp) { var r = CT.realmOf(sp); return !!r && !r.civic && CT.isHome(r); };
   CT.ladder = function (realm) { return CT.isHome(realm) ? realm.ranks : realm.honor; };
   /** 이 나라에서 받은 작위의 칸 (0 = 없음) */
   CT.rank = function (realm) { return st().titles[realm.id] || 0; };
@@ -231,7 +234,7 @@
     Object.keys(G.COURT.bySponsor).forEach(function (id) {
       var o = G.SPONSOR[id]; if (!o || o.id === sp.id || !SP().present(o)) return;
       var r = CT.realmOf(o), c = G.CITY_DATA[o.city];
-      if (r === mine || !R.cityExists(c)) return;
+      if (!r || r.civic || r === mine || !R.cityExists(c)) return;
       out.push({ sp: o, realm: r, d: G.Geo.dist(here.lon, here.lat, c.lon, c.lat) });
     });
     return out.sort(function (a, b) { return a.d - b.d; });
@@ -315,6 +318,7 @@
 
   /** 왕명 하나를 만든다 (만들 수 없으면 null). n = 지금 작위의 칸 */
   function make(kind, sp, realm, n, rng) {
+    if (realm.civic && ['supply', 'tribute', 'geo', 'treasure', 'pirates'].indexOf(kind) < 0) return null;
     var b = B(), K = G.COURT.kinds[kind], home = CT.isHome(realm), s = S();
     var t = { kind: kind, cat: K.cat, fame: b.fame[0] + b.fame[1] * (n + 1), gold: b.gold[0] + b.gold[1] * (n + 1) };
     function pick(a) { return a[Math.floor(rng() * a.length)]; }
@@ -324,12 +328,12 @@
       t.cats = ['geo', 'nature']; t.n = lin(b.geoN, n);
       if (discCands(t.cats).length < t.n + 1) return null;
       t.title = '아직 알려지지 않은 땅과 바다, 자연의 경이를 ' + t.n + '곳 찾아낸다';
-      t.desc = '왕명을 받은 뒤 새로 찾은 지리·자연 발견물 ' + t.n + '건. 찾기만 하면 된다(보고는 따로 해도 좋다).';
+      t.desc = taskLabel(realm) + U.jx(taskLabel(realm), '을/를') + ' 받은 뒤 새로 찾은 지리·자연 발견물 ' + t.n + '건. 찾기만 하면 된다(보고는 따로 해도 좋다).';
     } else if (kind === 'treasure') {
       t.cats = ['treasure']; t.n = n >= 4 ? 2 : 1;
       if (discCands(t.cats).length < t.n + 1) return null;
       t.title = '세상에 묻힌 보물을 ' + t.n + '점 찾아낸다';
-      t.desc = '왕명을 받은 뒤 새로 찾은 보물 발견물 ' + t.n + '건.';
+      t.desc = taskLabel(realm) + U.jx(taskLabel(realm), '을/를') + ' 받은 뒤 새로 찾은 보물 발견물 ' + t.n + '건.';
     } else if (kind === 'zoo') {
       if (st().zoo[realm.id]) return null;
       t.n = b.zooN + Math.min(CB().exhibitMax, Math.floor(n / CB().exhibitStep));
@@ -361,11 +365,11 @@
       var g = pick(gl), good = G.GOOD[g.id];
       t.good = g.id; t.qty = stepValue(CB().supply, n); t.from = g.city; t.got = 0;
       t.gold = Math.round(good.p * t.qty * b.supplyPay / 100) * 100;
-      t.title = good.name + ' ' + t.qty + '통을 궁정에 바친다';
+      t.title = good.name + ' ' + t.qty + '통을 ' + (realm.civic ? '시의회' : '궁정') + '에 바친다';
       t.desc = good.name + ' ' + t.qty + '통을 배에 싣고 와 아뢴다. 여러 번 나누어 납품해도 된다. ' + G.CITY_DATA[g.city].name + ' 쪽에서 난다고 한다. 값은 넉넉히 쳐 준다.';
     } else if (kind === 'tribute') {
       t.amount = CT.tributeCost(realm, n);
-      t.why = pick(COST_WHY[realm.kind] || COST_WHY.eu);
+      t.why = realm.civic ? '항구 방비에 쓸 비용' : pick(COST_WHY[realm.kind] || COST_WHY.eu);
       t.gold = 0; t.fame = Math.round(t.fame * 0.5);
       t.title = t.why + ' 금화 ' + U.num(t.amount) + '닢을 바친다';
       t.desc = '그 자리에서 금화 ' + U.num(t.amount) + '닢을 낸다. 가장 빠르지만 하사금이 없고 명성도 절반이다.';
@@ -456,18 +460,21 @@
   CT.audience = async function (sp, auto) {
     var realm = CT.realmOf(sp); if (!realm) return;
     var c = st(), s = S(), t = c.task, who = SP().speaker(sp), n = CT.rank(realm), lad = CT.ladder(realm), home = CT.isHome(realm), me = s.player.name;
+    var label = taskLabel(realm), receive = label + U.jx(label, '을/를');
     c.seen[realm.id] = CT.level();
     if (t && t.sp === sp.id) return CT.report(sp);
     if (t) { await UI.say('그대는 지금 ' + G.SPONSOR[t.sp].title + '의 일을 맡고 있다 들었소. 한 번에 두 군주를 섬길 수는 없는 법이오. 그 일부터 마치고 오시오.', who); return; }
     if (!CT.pending(sp)) {
       if (n >= lad.length) await UI.say(home ? me + ', 그대는 이미 이 나라에서 오를 수 있는 가장 높은 자리에 있소. 이제 그 이름에 걸맞게 살아가시오.' : '그대에게는 이미 이 나라가 이방인에게 내릴 수 있는 가장 큰 영예를 내렸소.', who);
-      else if (CT.waitDays(realm) > 0) await UI.say('새 일을 맡기기까지 준비할 시간이 필요하오. 그동안 항로와 사업을 돌보시오.\n(다음 왕명까지 ' + CT.waitDays(realm) + '일)', who);
-      else await UI.say((n ? '그대의 공은 잘 알고 있소. ' : '') + '허나 더 큰 일을 맡기기에는 아직 이르구려. 그대의 이름이 더 널리 알려지거든 다시 이야기합시다.\n(통합 명성 ' + U.num(CT.fameNeed(n)) + '이 되면 왕명을 받을 수 있습니다 — 지금 ' + U.num(s.player.fame) + ')', who);
+      else if (CT.waitDays(realm) > 0) await UI.say('새 일을 맡기기까지 준비할 시간이 필요하오. 그동안 항로와 사업을 돌보시오.\n(다음 ' + label + '까지 ' + CT.waitDays(realm) + '일)', who);
+      else await UI.say((n ? '그대의 공은 잘 알고 있소. ' : '') + '허나 더 큰 일을 맡기기에는 아직 이르구려. 그대의 이름이 더 널리 알려지거든 다시 이야기합시다.\n(통합 명성 ' + U.num(CT.fameNeed(n)) + '이 되면 ' + receive + ' 받을 수 있습니다 — 지금 ' + U.num(s.player.fame) + ')', who);
       return;
     }
     var next = titleObj(realm, n + 1);
     // 부름의 말
-    if (home) {
+    if (realm.civic) {
+      await UI.say(me + ', 암스테르담 시의회에서 그대에게 맡길 일이 있소. 그 일을 해내면 그대에게 ' + next.ko + '(' + next.native + ')의 직함을 드리겠소.', who);
+    } else if (home) {
       await UI.say(n === 0
         ? me + ', 그대의 이름이 이 궁정에까지 들려오고 있소. 바다에서 세운 공이 그만하면, 나라가 그대를 귀족의 반열에 올려도 좋겠지.\f다만 작위는 그냥 내리는 것이 아니오. 내가 맡기는 일 하나를 해내시오. 그러면 그대를 ' + next.ko + '(' + next.native + ')에 봉하겠소.'
         : me + ', 잘 왔소. 그대의 명성이 또 한 번 온 나라에 퍼졌더구려. 이번 일을 해내면 그대를 ' + next.ko + '(' + next.native + ')에 올리겠소.', who);
@@ -480,25 +487,25 @@
     for (;;) {
       var list = CT.offers(sp);
       if (!list.length) { await UI.say('…지금은 그대에게 맡길 만한 일이 없구려. 달이 바뀌거든 다시 오시오.', who); return; }
-      var pickd = await UI.choose('왕명 — ' + SP().holderName(sp), list.map(function (o) {
+      var pickd = await UI.choose(label + ' — ' + SP().holderName(sp), list.map(function (o) {
         var K = kindOf(o);
         return { value: o, icon: K.icon, label: '<b>' + U.esc(o.title) + '</b><br><small class="muted">' + K.name + ' · ' + G.Fame.NAME[o.cat] + ' 명성 +' + G.Fame.mul(o.cat, o.fame) + '</small>',
           right: o.gold ? U.num(o.gold) + '닢' : '—' };
-      }), { width: 860, icon: 'crown', text: '하나를 골라 해내고 돌아와 아뢰면 <b>' + U.esc(CT.fullName(next, true)) + '</b>의 작위를 받습니다. 왕명은 한 번에 하나만 맡을 수 있고, 기한은 ' + CT.taskYears(realm) + '년입니다.' });
+      }), { width: 860, icon: 'crown', text: '하나를 골라 해내고 돌아와 아뢰면 <b>' + U.esc(CT.fullName(next, true)) + '</b>' + (realm.civic ? ' 직함을' : '의 작위를') + ' 받습니다. ' + label + U.jx(label, '은/는') + ' 한 번에 하나만 맡을 수 있고, 기한은 ' + CT.taskYears(realm) + '년입니다.' });
       if (!pickd) { if (!auto) await UI.say('마음이 정해지거든 다시 오시오.', who); return; }
       var K = kindOf(pickd);
       if (pickd.kind === 'tribute') {
-        var okPay = await UI.confirm('<b>' + U.esc(pickd.title) + '</b><br><br>' + U.esc(pickd.desc) + '<br><br>지금 가진 금화 ' + U.num(s.player.gold) + '닢', '바친다', '그만둔다', '왕명 — ' + K.name);
+        var okPay = await UI.confirm('<b>' + U.esc(pickd.title) + '</b><br><br>' + U.esc(pickd.desc) + '<br><br>지금 가진 금화 ' + U.num(s.player.gold) + '닢', '바친다', '그만둔다', label + ' — ' + K.name);
         if (!okPay) continue;
         if (s.player.gold < pickd.amount) { UI.toast('금화가 모자랍니다.', 'coin'); continue; }
         s.player.gold -= pickd.amount; G.Game.refreshHud();
         pickd.sp = sp.id; pickd.realm = realm.id;
         delete c.offers[realm.id];
-        await UI.say(line(realm, '나라가 어려울 때 곳간을 여는 사람이야말로 참된 귀족이오. 고맙소.', '그대의 손은 넉넉하구려. 그 마음을 잊지 않겠소.', '그대의 정성을 잘 받았소.'), who);
+        await UI.say(realm.civic ? '그대가 내어 준 금화는 항구를 지키는 데 쓰겠소. 고맙소.' : line(realm, '나라가 어려울 때 곳간을 여는 사람이야말로 참된 귀족이오. 고맙소.', '그대의 손은 넉넉하구려. 그 마음을 잊지 않겠소.', '그대의 정성을 잘 받았소.'), who);
         await finish(sp, realm, pickd);
         return;
       }
-      var ok = await UI.confirm('<b>' + U.esc(pickd.title) + '</b><br><br>' + U.esc(pickd.desc) + '<br><br>하사금 금화 ' + U.num(pickd.gold) + '닢 · ' + G.Fame.NAME[pickd.cat] + ' 명성 +' + G.Fame.mul(pickd.cat, pickd.fame) + ' · 기한 ' + CT.taskYears(realm) + '년<br>해내면 <b>' + U.esc(CT.fullName(next, true)) + '</b>', '맡는다', '다른 왕명을 본다', '왕명 — ' + K.name);
+      var ok = await UI.confirm('<b>' + U.esc(pickd.title) + '</b><br><br>' + U.esc(pickd.desc) + '<br><br>하사금 금화 ' + U.num(pickd.gold) + '닢 · ' + G.Fame.NAME[pickd.cat] + ' 명성 +' + G.Fame.mul(pickd.cat, pickd.fame) + ' · 기한 ' + CT.taskYears(realm) + '년<br>해내면 <b>' + U.esc(CT.fullName(next, true)) + '</b>', '맡는다', '다른 ' + receive + ' 본다', label + ' — ' + K.name);
       if (!ok) continue;
       if (pickd.funds) {
         if (s.player.gold < pickd.funds) { UI.toast('사절단 준비금 ' + U.num(pickd.funds) + '닢이 필요합니다.', 'coin'); continue; }
@@ -506,18 +513,18 @@
       }
       accept(sp, realm, pickd);
       await UI.say(acceptLine(pickd, realm), who);
-      UI.toast('왕명을 받았다 — ' + pickd.title, 'crown', 5000);
+      UI.toast(receive + ' 받았다 — ' + pickd.title, 'crown', 5000);
       return;
     }
   };
   function acceptLine(t, realm) {
     if (t.kind === 'geo') return '세상의 끝이 어디인지, 그대의 눈으로 보고 와서 내게 들려주시오.';
-    if (t.kind === 'treasure') return '옛사람들이 감춘 것을 찾아내시오. 그 이야기만으로도 궁정이 떠들썩해질 것이오.';
+    if (t.kind === 'treasure') return '옛사람들이 감춘 것을 찾아내시오. 그 이야기만으로도 ' + (realm.civic ? '시의회가' : '궁정이') + ' 떠들썩해질 것이오.';
     if (t.kind === 'zoo') return '코끼리며 기린이며, 책에서만 보던 짐승들을 내 백성에게 보여 주고 싶소. 그대가 그 길을 열어 주시오.';
     if (t.kind === 'garden') return '내 정원에는 이 땅의 꽃밖에 없소. 바다 건너 먼 땅의 나무와 꽃을 심어, 계절마다 세상을 거니는 기분을 맛보고 싶구려. 가져오거든 정원사에게 넘기시오.';
     if (t.kind === 'museum') return '먼 나라의 보물과 이름난 화가의 그림을 백성들도 볼 수 있게 하고 싶소. 그대가 모은 것 가운데 귀한 것을 나누어 주시오.';
     if (t.kind === 'gallery') return '이름난 화가와 조각가의 솜씨를 한자리에 모아 백성에게 보여 주고 싶소. 그대의 명작을 나누어 주시오.';
-    if (t.kind === 'supply') return G.GOOD[t.good].name + U.jx(G.GOOD[t.good].name, '은/는') + ' 궁정에서 늘 모자라는 물건이오. 값은 섭섭지 않게 치르겠소.';
+    if (t.kind === 'supply') return G.GOOD[t.good].name + U.jx(G.GOOD[t.good].name, '은/는') + (realm.civic ? ' 항구에서' : ' 궁정에서') + ' 늘 모자라는 물건이오. 값은 섭섭지 않게 치르겠소.';
     if (t.kind === 'capture') return t.nation + '의 깃발을 단 배를 보거든 사정 두지 마시오. 이것은 해적질이 아니라 나라의 싸움이오.';
     if (t.kind === 'rescue') return '…' + t.who + U.jx(t.who, '은/는') + ' 내게 둘도 없는 아이요. 부디 무사히 데려와 주시오. 그대만 믿겠소.';
     if (t.kind === 'pirates') return '해적 때문에 상인들의 원성이 높소. 그대의 대포 소리로 바다를 조용하게 해 주시오.';
@@ -527,6 +534,7 @@
   function accept(sp, realm, o) {
     var c = st(), s = S(), t = U.clone(o);
     t.sp = sp.id; t.realm = realm.id; t.taken = today(); t.day0 = s.day;
+    t.issuedAt = sp.city; t.issuedBy = SP().holderName(sp);
     t.due = U.dateNum(U.addDays(s.date, Math.round(CT.taskYears(realm) * 365)));
     c.task = t; delete c.offers[realm.id];
     // 발견 왕명: 실마리를 하나 쥐여 준다
@@ -534,7 +542,8 @@
       var cand = discCands(t.cats).filter(function (d) { return !s.hints[d.id] && G.Disc.clueOk(d, 'sponsor'); });   // 궁정의 이야기 — 사료 갈래는 도서관에서
       if (cand.length) { var d = cand[Math.floor(U.rand() * cand.length)]; if (G.Disc.addHint(d.id, 'sponsor:' + sp.id)) UI.toast('단서를 얻었다: 「' + d.name + '」', 'scroll', 4200); }
     }
-    G.State.log(SP().holderName(sp) + '의 왕명을 받았다 — ' + t.title + ' (기한 ' + U.fmtDate(CT.dueDate(t)) + ')');
+    var label = taskLabel(realm);
+    G.State.log(SP().holderName(sp) + '의 ' + label + U.jx(label, '을/를') + ' 받았다 — ' + t.title + ' (기한 ' + U.fmtDate(CT.dueDate(t)) + ')');
     return t;
   }
   /** 실제 보유량만 받는다. 납품분은 매입 원산지 장부에서도 제거한다. */
@@ -544,12 +553,13 @@
     var n = Math.max(0, Math.min(Math.floor(qty), cg.q, t.qty - (t.got || 0))); if (!n) return 0;
     R.takeCargoLots(cg, -1, n, 0); cg.q -= n; t.got = (t.got || 0) + n;
     if (cg.q <= 0) delete cargo[t.good]; if (G.Cargo && G.Cargo.touch) G.Cargo.touch();
-    G.State.log('왕실에 ' + G.GOOD[t.good].name + ' ' + n + '통 납품 (' + t.got + '/' + t.qty + ').'); G.Game.refreshHud(); return n;
+    G.State.log((G.COURT.realms[t.realm].civic ? '시의회에 ' : '왕실에 ') + G.GOOD[t.good].name + ' ' + n + '통 납품 (' + t.got + '/' + t.qty + ').'); G.Game.refreshHud(); return n;
   };
   /** 맡은 왕명을 그 군주에게 아뢴다 */
   CT.report = async function (sp) {
     var c = st(), s = S(), t = c.task, realm = CT.realmOf(sp), who = SP().speaker(sp);
-    if (!t || t.sp !== sp.id) return;
+    if (!realm || !t || t.sp !== sp.id) return;
+    var label = taskLabel(realm), drop = label + U.jx(label, '을/를');
     if (CT.waitDays(realm) > 0) { await UI.say('지난 서임 뒤의 준비 기간이 아직 끝나지 않았소. ' + CT.waitDays(realm) + '일 뒤 다시 아뢰시오.', who); return; }
     if (t.kind === 'supply') {
       var held = s.fleet.cargo[t.good], left = Math.max(0, t.qty - (t.got || 0)), canGive = Math.min(left, held ? held.q : 0);
@@ -562,9 +572,9 @@
     if (!p.done) {
       var v = await UI.ask('맡긴 일은 어찌 되었소?\n(' + t.title + ' — ' + p.text + ' · 남은 ' + Math.max(0, CT.remain(t)) + '일)' + (t.kind === 'garden' ? '\n식물은 이 왕궁 안 「왕실 정원」에서 정원사에게 넘기시오.' : ''), [
         { label: '아직 하는 중이라고 아뢴다', value: 0 },
-        { label: '왕명을 내려놓는다 (신뢰 −' + B().failTrust + ' · 명성 −' + B().failFame + ')', value: 'quit' }], who);
+        { label: drop + ' 내려놓는다 (신뢰 −' + B().failTrust + ' · 명성 −' + B().failFame + ')', value: 'quit' }], who);
       if (v === 'quit') {
-        if (!(await UI.confirm('왕명을 내려놓겠습니까? 신뢰와 명성이 깎이고, ' + B().again + '일 동안은 다시 부르지 않습니다.', '내려놓는다', '그만둔다'))) return;
+        if (!(await UI.confirm(drop + ' 내려놓겠습니까? 신뢰와 명성이 깎이고, ' + B().again + '일 동안은 다시 부르지 않습니다.', '내려놓는다', '그만둔다'))) return;
         fail(t, 'quit');
         await UI.say('…그렇소? 그대를 너무 크게 보았나 보구려. 물러가시오.', who);
       } else await UI.say('서두르되 그르치지는 마시오. 좋은 소식을 기다리겠소.', who);
@@ -593,6 +603,7 @@
       : t.kind === 'pirates' ? '상인들이 그대 이름을 부르며 잔을 든다더구려. 잘해 주었소.'
       : t.kind === 'letter' ? '답서로구려. …흠, 좋소. 그대가 길을 잘 닦아 주었소.'
       : t.kind === 'envoy' ? (t.grade === 2 ? '이런 조건을 받아 오다니! 내 신하들 가운데도 그대만 한 사람이 없소.' : '조약을 맺고 왔구려. 수고했소. 두 나라 사이가 한결 편안해지겠소.')
+      : realm.civic ? '그대가 보고 온 것을 시의회 기록에 남기겠소. 훌륭하오.'
       : '그대가 본 것을 들으니 내가 다스리는 땅이 얼마나 작은지 알겠소. 훌륭하오.';
     var pcR = t.kind === 'rescue' && G.EventShot ? await G.EventShot.princess('court_rescue', { realm: realm, name: t.who, city: G.CITY_DATA[sp.city] }) : null;   // 이벤트 샷: 돌아온 왕녀
     var guest = t.kind === 'rescue' && G.RoyalCourtship && G.RoyalCourtship.rescued(realm, t.who);
@@ -754,7 +765,7 @@
     delete c.called[realm.id]; delete c.herald[realm.id];
     G.Game.refreshHud();
     if (G.Audio) G.Audio.sfx('discover');
-    await UI.say(line(realm,
+    await UI.say(realm.civic ? '시의회에서 그대의 공을 인정했소. 오늘부로 그대를 ' + tt.ko + U.jx(tt.ko, '으로/로') + ' 임명하오. 이 임명장을 받으시오.' : line(realm,
       '무릎을 꿇으시오, ' + me + '.\f…이 칼이 그대의 어깨에 닿는 순간부터, 그대는 ' + (home ? '' : '이 나라의 ') + tt.ko + '이오. 일어나시오, ' + (tt.call || tt.ko) + '.',
       '가까이 오시오, ' + me + '.\f이 예복과 칼을 받으시오. 오늘부터 그대는 ' + tt.ko + '이오. 내 땅 어디서든 그 이름으로 대접받을 것이오.',
       '가까이 오시오, ' + me + '.\f이 교지를 받으시오. 오늘부터 그대는 ' + tt.ko + '이오.'), who);
@@ -763,8 +774,10 @@
       SP().holderName(sp) + '의 이름으로 선포합니다. ' + me + U.jx(me, '은/는') + ' 이제 ' + CT.fullName(tt, true) + '이며, 이 교서가 그 권리와 의무를 증명할 것입니다.',
       SP().holderName(sp) + '의 명에 따라 선포합니다. ' + me + U.jx(me, '은/는') + ' 오늘부터 ' + CT.fullName(tt, true) + '의 지위와 예우를 받습니다.',
       SP().holderName(sp) + '의 교지입니다. ' + me + U.jx(me, '을/를') + ' ' + CT.fullName(tt, true) + U.jx(CT.fullName(tt, true), '으로/로') + ' 삼았음을 널리 알립니다.'), courtier);
-    G.State.log(SP().holderName(sp) + '에게서 ' + CT.fullName(tt, true) + '의 작위를 받았다. (' + kindOf(t).name + ' — 하사금 ' + U.num(gold) + '닢, ' + G.Fame.NAME[t.cat] + ' 명성 +' + fame + ')');
-    var more = n < CT.ladder(realm).length ? '<br><span class="muted">다음 작위: ' + U.esc(CT.ladder(realm)[n][0]) + ' — 통합 명성 ' + U.num(CT.fameNeed(n)) + '부터 · 다음 왕명까지 ' + CT.waitDays(realm) + '일</span>' : '<br><span class="muted">이 나라에서 받을 수 있는 가장 높은 작위입니다.</span>';
+    var awarded = CT.fullName(tt, true) + (realm.civic ? ' 직함을' : '의 작위를');
+    G.State.log(SP().holderName(sp) + '에게서 ' + awarded + ' 받았다. (' + kindOf(t).name + ' — 하사금 ' + U.num(gold) + '닢, ' + G.Fame.NAME[t.cat] + ' 명성 +' + fame + ')');
+    var rankLabel = realm.civic ? '직함' : '작위';
+    var more = n < CT.ladder(realm).length ? '<br><span class="muted">다음 ' + rankLabel + ': ' + U.esc(CT.ladder(realm)[n][0]) + ' — 통합 명성 ' + U.num(CT.fameNeed(n)) + '부터 · 다음 ' + taskLabel(realm) + '까지 ' + CT.waitDays(realm) + '일</span>' : '<br><span class="muted">이 나라에서 받을 수 있는 가장 높은 ' + rankLabel + '입니다.</span>';
     await UI.alert('<div class="center"><div style="font-size:17px" class="muted">' + U.esc(realm.name) + (home ? '' : ' · 명예 작위') + '</div>' +
       '<div style="font-size:34px;font-weight:800;margin:6px 0">' + U.esc(tt.ko) + '</div><div style="font-size:20px;font-style:italic">' + U.esc(tt.native) + '</div></div><br>' +
       (gold ? '하사금 금화 <b>' + U.num(gold) + '</b>닢 · ' : '') + G.Fame.NAME[t.cat] + ' 명성 <b>+' + fame + '</b> · 신뢰 +' + B().trust + (late ? '<br><span class="muted">기한을 넘겨 보상이 줄었다</span>' : '') +
@@ -774,7 +787,7 @@
       (t.kind === 'gallery' ? '<br>' + G.CITY_DATA[sp.city].name + '에 왕립 미술관이 섰습니다. 도시에 들르면 바친 명작을 볼 수 있습니다.' : '') +
       (t.kind === 'garden' ? '<br>' + G.CITY_DATA[sp.city].name + ' 왕궁의 왕실 정원에 바친 식물이 자랍니다. 왕궁에 들르면 「왕실 정원」에서 볼 수 있습니다.' : '') +
       (t.exSo ? '<br>제독이 바친 ' + t.exN + (t.kind === 'zoo' || t.kind === 'garden' ? '종' : '점') + U.jx(t.exN + (t.kind === 'zoo' || t.kind === 'garden' ? '종' : '점'), '이/가') + (t.kind === 'garden' ? ' 정원에 심어져' : ' 전시되어') + ' 사교 명성 <b>+' + t.exSo + '</b>' : '') + more, '서임');
-    UI.toast(CT.fullName(tt, true) + '의 작위를 받았다!', 'crown', 6500);
+    UI.toast(awarded + ' 받았다!', 'crown', 6500);
     G.Game.refreshHud();
     if (s.settings.autosave !== false && G.State.save) G.State.save(0);
   }
@@ -804,7 +817,8 @@
     G.Fame.add(t.cat, -B().failFame);
     c.wait[t.realm] = s.day + B().again;
     c.task = null;
-    G.State.log(SP().holderName(sp) + '의 왕명을 ' + (why === 'late' ? '기한 안에 해내지 못했다' : '내려놓았다') + ' — ' + t.title);
+    var label = taskLabel(G.COURT.realms[t.realm]);
+    G.State.log(SP().holderName(sp) + '의 ' + label + U.jx(label, '을/를') + ' ' + (why === 'late' ? '기한 안에 해내지 못했다' : '내려놓았다') + ' — ' + t.title);
     G.Game.refreshHud();
   }
 
@@ -873,11 +887,12 @@
     var m = CT.missionAt(sp);
     if (m) out.push({ label: m.kind === 'letter' ? '친서를 올린다' : '특사로서 교섭한다', icon: m.kind === 'letter' ? 'scroll' : 'handshake', sub: G.SPONSOR[m.sp].title + '의 왕명', onClick: function () { return CT.mission(sp); } });
     if (realm) {
-      var sub = '', dim = false;
+      var sub = '', dim = false, label = taskLabel(realm);
       if (t && t.sp === sp.id) sub = CT.progress(t).done ? '아뢸 수 있다' : '수행 중';
       else if (CT.pending(sp) && !t) sub = CT.isHome(realm) ? '부르심' : '명예 작위';
-      else { var tt = CT.title(realm), wait = CT.rank(realm) < CT.ladder(realm).length ? CT.waitDays(realm) : 0; sub = wait ? '다음 왕명까지 ' + wait + '일' : tt ? tt.ko : ''; dim = true; }
-      out.push({ label: '왕명', icon: 'crown', sub: sub, dim: dim, onClick: function () { return CT.audience(sp); } });
+      else { var tt = CT.title(realm), wait = CT.rank(realm) < CT.ladder(realm).length ? CT.waitDays(realm) : 0; sub = wait ? '다음 ' + label + '까지 ' + wait + '일' : tt ? tt.ko : ''; dim = true; }
+      out.push({ label: label, icon: 'crown', sub: sub, dim: dim, onClick: function () { return CT.audience(sp); } });
+      if (realm.civic) return out;
       if (G.Garden) out.push(G.Garden.menuItem(sp, realm));   // 왕궁 안의 왕실 정원 — 식물을 바치는 곳 (js/city/garden.js)
       var visit = G.RoyalCourtship && G.RoyalCourtship.palaceItem(sp, realm);
       if (visit) out.push(visit);
@@ -900,28 +915,51 @@
     var sp = homeSponsor(); if (!sp || sp.city !== c.id) return;
     var cs = st(), realm = CT.realmOf(sp), lv = CT.level();
     var t = cs.task;
-    if (t && t.sp === sp.id && CT.progress(t).done) { UI.toast(SP().holderName(sp) + '에게 왕명을 마쳤다고 아뢸 수 있습니다.', 'crown', 5000); return; }
+    if (t && t.sp === sp.id && CT.progress(t).done) { UI.toast(SP().holderName(sp) + (realm && realm.civic ? '에게 의뢰 완료를 보고할 수 있습니다.' : '에게 왕명을 마쳤다고 아뢸 수 있습니다.'), 'crown', 5000); return; }
     if (t || !CT.pending(sp) || cs.herald[realm.id] === lv) return;
     cs.herald[realm.id] = lv; cs.called[realm.id] = lv;
-    var C = G.Scenes.city, who = C.npc('herald', '왕실 전령');
-    await C.say(who, S().player.name + ' 제독이십니까? 한참을 찾았습니다!\f' + SP().holderName(sp) + ' ' + SP().honor(sp) + '께서 제독을 부르십니다. 왕궁으로 드시어 알현하라는 분부입니다.');
+    var C = G.Scenes.city, who = C.npc('herald', realm.civic ? '시의회 전령' : '왕실 전령');
+    var call = realm.civic ? '시의회에서 맡길 일이 있습니다. ' + sp.place + '로 와 주십시오.' : SP().holderName(sp) + ' ' + SP().honor(sp) + '께서 제독을 부르십니다. 왕궁으로 드시어 알현하라는 분부입니다.';
+    await C.say(who, S().player.name + ' 제독이십니까? 한참을 찾았습니다!\f' + call);
   };
   /** 날마다: 부름의 소식, 왕명의 기한 */
+  function transferCourt(t, field, realm, out) {
+    var old = G.SPONSOR[t[field]], cities = G.CITY_DATA;
+    function open(sp) { return sp && CT.realmOf(sp) && cities[sp.city] && R.cityExists(cities[sp.city]) && SP().present(sp); }
+    if (open(old)) return true;
+    var next = realm && realm.sponsors.map(function (id) { return G.SPONSOR[id]; }).find(open);
+    if (!next) return false;
+    t[field] = next.id;
+    var msg = '왕명 「' + t.title + '」의 ' + (field === 'sp' ? '보고처' : '방문처') + '가 ' + U.j(cities[next.city].name, '으로/로') + ' 옮겨졌다. 새 담당자는 ' + SP().holderName(next) + '이다.';
+    out.push({ icon: 'crown', text: msg }); G.State.log(msg);
+    return true;
+  }
   CT.daily = function () {
     var s = S(), out = [], c = st(), t = c.task;
     papersDaily(out);
+    if (t) {
+      var issuer = G.SPONSOR[t.sp], destination = G.SPONSOR[t.to];
+      if (t.issuedAt == null && issuer) t.issuedAt = issuer.city;
+      if (!t.issuedBy && issuer) t.issuedBy = SP().holderName(issuer);
+      var fromOpen = transferCourt(t, 'sp', G.COURT.realms[t.realm], out);
+      var destOpen = (t.kind !== 'letter' && t.kind !== 'envoy') || t.stage ||
+        transferCourt(t, 'to', destination && G.COURT.realms[G.COURT.bySponsor[destination.id]], out);
+      if (!fromOpen || !destOpen) {
+        var closed = (!fromOpen ? '왕명을 내린 궁정' : '찾아갈 궁정') + '을 이을 곳이 없어 왕명이 거두어졌다 — ' + t.title;
+        c.task = t = null; out.push({ icon: 'crown', text: closed }); G.State.log(closed);
+      }
+    }
     if (t && today() > t.due && !CT.progress(t).done && !t.lateTold) {
       t.lateTold = true;
       var spT = G.SPONSOR[t.sp];
-      out.push({ icon: 'hourglass', text: SP().holderName(spT) + '의 왕명 기한이 지났다 — ' + t.title + '. 군주의 신뢰가 떨어졌다.' });
+      var realmT = G.COURT.realms[t.realm];
+      out.push({ icon: 'hourglass', text: SP().holderName(spT) + '의 ' + taskLabel(realmT) + ' 기한이 지났다 — ' + t.title + (realmT && realmT.civic ? '. 시의회의 신뢰가 떨어졌다.' : '. 군주의 신뢰가 떨어졌다.') });
       fail(t, 'late');
     }
     // 왕명을 내린 궁정·찾아갈 궁정·칠 나라가 사라졌으면 왕명을 거둔다 (벌은 없다)
     t = c.task;
     if (t) {
-      var gone = !SP().present(G.SPONSOR[t.sp]) ? '왕명을 내린 궁정이 비어'
-        : (t.kind === 'letter' || t.kind === 'envoy') && !t.stage && !SP().present(G.SPONSOR[t.to]) ? '찾아갈 궁정이 비어'
-        : t.kind === 'capture' && t.got < t.n && s.date.d === 1 && !G.CITY_DATA.some(function (x) { return x.port && R.cityExists(x) && R.cityOwner(x) === t.nation; }) ? t.nation + U.jx(t.nation, '이/가') + ' 바다에서 사라져' : '';
+      var gone = t.kind === 'capture' && t.got < t.n && s.date.d === 1 && !G.CITY_DATA.some(function (x) { return x && x.port && R.cityExists(x) && R.cityOwner(x) === t.nation; }) ? t.nation + U.jx(t.nation, '이/가') + ' 바다에서 사라져' : '';
       if (gone) {
         c.task = null;
         out.push({ icon: 'crown', text: gone + ' 왕명이 거두어졌다 — ' + t.title });
@@ -933,7 +971,8 @@
       var realm = CT.realmOf(sp), lv = CT.level();
       if (c.called[realm.id] !== lv) {
         c.called[realm.id] = lv;
-        var msg = SP().holderName(sp) + ' ' + SP().honor(sp) + '께서 제독을 부르신다 — ' + G.CITY_DATA[sp.city].name + ' 왕궁으로 알현하러 오라는 전갈이다. (통합 명성 ' + U.num(s.player.fame) + ')';
+        var place = G.CITY_DATA[sp.city].name + ' ' + (realm.civic ? sp.place : '왕궁');
+        var msg = (realm.civic ? place + '에 찾아오라는 전갈이 왔다.' : SP().holderName(sp) + ' ' + SP().honor(sp) + '께서 제독을 부르신다 — ' + place + '으로 알현하러 오라는 전갈이다.') + ' (통합 명성 ' + U.num(s.player.fame) + ')';
         out.push({ icon: 'crown', text: msg, history: true });
         G.State.log(msg);
       }
@@ -1118,31 +1157,37 @@
       if (lines) lines.push('왕명 — ' + t.nation + ' 배 ' + t.got + '/' + t.n + '척' + (t.got >= t.n ? ' <b>다 해냈다. 돌아가 아뢰자.</b>' : ''));
     } else if (t.kind === 'pirates' && npc.kind === 'pirate' && beaten && t.got < t.n) {
       t.got = Math.min(t.n, t.got + beaten);
-      if (lines) lines.push('왕명 — 해적선 ' + t.got + '/' + t.n + '척' + (t.got >= t.n ? ' <b>다 해냈다. 돌아가 아뢰자.</b>' : ''));
+      if (lines) lines.push(taskLabel(G.COURT.realms[t.realm]) + ' — 해적선 ' + t.got + '/' + t.n + '척' + (t.got >= t.n ? ' <b>다 해냈다. 돌아가 아뢰자.</b>' : ''));
     }
   };
 
   // ================================================================ 수첩
   /** 제독 쪽: 가진 작위 */
   CT.titlesHtml = function () {
-    var ts = CT.titles(); if (!ts.length) return '<span class="muted">없음 — 통합 명성 ' + U.num(CT.fameNeed(0)) + '부터 국왕이 부른다</span>';
+    var ts = CT.titles(), realm = G.COURT.realms[S().player.nation];
+    if (!ts.length) return '<span class="muted">없음 — 통합 명성 ' + U.num(CT.fameNeed(0)) + '부터 ' + (realm && realm.civic && CT.isHome(realm) ? '암스테르담 시의회의 의뢰를 받을 수 있다' : '국왕이 부른다') + '</span>';
     return ts.map(function (t) { return '<span class="tag" title="' + U.esc(t.realm.name) + (t.home ? '' : ' · 명예 작위') + '">' + U.esc(CT.fullName(t, true)) + '</span>'; }).join(' ');
   };
   /** 계약·의뢰 쪽: 맡은 왕명 */
   CT.taskHtml = function () {
-    var c = st(), t = c.task, html = '<div class="sep"></div><h4 style="margin:0 0 8px">왕명</h4>';
+    var c = st(), t = c.task, hs = t ? null : homeSponsor();
+    var realm = t ? G.COURT.realms[t.realm] : CT.realmOf(hs), label = taskLabel(realm);
+    var html = '<div class="sep"></div><h4 style="margin:0 0 8px">' + label + '</h4>';
     if (t) {
-      var sp = G.SPONSOR[t.sp], p = CT.progress(t), left = CT.remain(t), realm = G.COURT.realms[t.realm], next = titleObj(realm, CT.rank(realm) + 1);
-      html += '<div class="kv"><div>군주</div><div>' + SP().holderName(sp) + ' (' + sp.title + ', ' + G.CITY_DATA[sp.city].name + ')</div>' +
-        '<div>왕명</div><div><b>' + U.esc(t.title) + '</b> <span class="tag">' + kindOf(t).name + '</span></div>' +
+      var sp = G.SPONSOR[t.sp], p = CT.progress(t), left = CT.remain(t), next = titleObj(realm, CT.rank(realm) + 1);
+      html += '<div class="kv"><div>현재 보고처</div><div>' + SP().holderName(sp) + ' (' + sp.title + ', ' + G.CITY_DATA[sp.city].name + ')</div>' +
+        (t.issuedAt != null && G.CITY_DATA[t.issuedAt] ? '<div>' + label + U.jx(label, '을/를') + ' 받은 곳</div><div>' + U.esc(G.CITY_DATA[t.issuedAt].name) + (t.issuedBy ? ' · ' + U.esc(t.issuedBy) : '') + '</div>' : '') +
+        '<div>' + label + '</div><div><b>' + U.esc(t.title) + '</b> <span class="tag">' + kindOf(t).name + '</span></div>' +
         '<div>상태</div><div>' + (p.done ? '<span class="good-text">' + U.esc(p.text) + ' — 돌아가 아뢰십시오</span>' : U.esc(p.text)) + '</div>' +
         '<div>기한</div><div>' + U.fmtDate(CT.dueDate(t)) + (left < 0 ? ' <span class="warn-text">(지남)</span>' : ' (남은 ' + left + '일)') + '</div>' +
         '<div>보상</div><div>' + (next ? '<b>' + U.esc(CT.fullName(next, true)) + '</b> · ' : '') + (t.gold ? '금화 ' + U.num(t.gold) + '닢 · ' : '') + G.Fame.NAME[t.cat] + ' 명성 +' + G.Fame.mul(t.cat, t.fame) + '</div></div>' +
         '<div class="hint-item" style="margin-top:10px"><div class="tx">' + U.esc(t.desc) + '</div></div>';
     } else {
-      var hs = homeSponsor(), msg = '맡은 왕명이 없습니다. ';
-      if (hs && CT.pending(hs)) msg = '<span class="good-text">' + SP().holderName(hs) + ' ' + SP().honor(hs) + '께서 부르십니다 — ' + G.CITY_DATA[hs.city].name + ' 왕궁에서 알현하십시오.</span> ';
-      else if (hs) { var r = CT.realmOf(hs), n = CT.rank(r); if (n < CT.ladder(r).length) msg += '통합 명성 ' + U.num(CT.fameNeed(n)) + '부터' + (CT.waitDays(r) ? ' · 다음 왕명까지 ' + CT.waitDays(r) + '일' : '') + '. '; }
+      var msg = '맡은 ' + label + U.jx(label, '이/가') + ' 없습니다. ';
+      if (realm && CT.pending(hs)) {
+        var city = G.CITY_DATA[hs.city].name;
+        msg = '<span class="good-text">' + (realm.civic ? city + ' ' + hs.place + '에서 의뢰를 받을 수 있습니다.' : SP().holderName(hs) + ' ' + SP().honor(hs) + '께서 부르십니다 — ' + city + ' 왕궁에서 알현하십시오.') + '</span> ';
+      } else if (realm) { var n = CT.rank(realm); if (n < CT.ladder(realm).length) msg += '통합 명성 ' + U.num(CT.fameNeed(n)) + '부터' + (CT.waitDays(realm) ? ' · 다음 ' + label + '까지 ' + CT.waitDays(realm) + '일' : '') + '. '; }
       html += '<div class="muted">' + msg + '다른 나라의 군주를 알현해도 명예 작위가 걸린 왕명을 받을 수 있습니다.</div>';
     }
     var ph = CT.papersHtml();

@@ -578,7 +578,7 @@
       matK: { navy: 1.6 }, join: { merchant: 0.3, pirate: 0.5, navy: 0.2 }, crewLeft: [0.15, 0.4] },
     // 기함의 선실 (js/systems/cabins.js). 고칠 수 있는 선실 수 = (정원 + 내구) ÷ slotDiv, slotMin~slotMax. 방의 힘 = (1 + 특기 단계) × 충성 효율, 같은 방을 여럿 두면 더해지되 cap까지.
     //   fx: 방의 힘 1마다의 효과 — musicroom 하루 피로 · staff 계략 성공률 · staffDmg 계략 피해 · lookout 발견 거리(°) · chart 해도 넓이(°) · galley/mess/helm 하루 피로 · messD/chapel/rec/deck 하루 규율 · sick 괴혈병 번짐 감소 비율
-    //       rig 속력 비율(최대 rigMax) · repair 하루 기함 수리(내구) · pen 하루 식량(통) · gun 포격 · marine 백병전 비율 · haggle 값 깎기 성공률 · wage 급료 감소 비율 · feast/songs 사건 가중
+    //       rig 속력 비율(최대 rigMax) · repair 함대의 배마다 하루 수리(내구) · pen 하루 식량(통) · gun 포격 · marine 백병전 비율 · haggle 값 깎기 성공률 · wage 급료 감소 비율 · feast/songs 사건 가중
     //   langDays: 한배에서 지낸 날이 이만큼이면 말 1·2·3단계 (3달·9달·2년), farRate: 방이 멀 때 하루에 쌓이는 몫, cols: 선실 한 줄의 칸 수
     // 요리실의 차림 (js/systems/cabins.js CB.galleyMeal): 바다에서 날마다 피로 −(fat0 + fatTier×음식 등급), 규율 +(disc0 + discTier×음식 등급) × 식당 배수 × 요리사의 충성 효율
     //   식당 배수 = 1 + (기함에 식당이 있으면 messHas) + 식당의 힘 × messPow · 제독 고향의 음식이면 규율 × home
@@ -606,11 +606,13 @@
       storeOther: { per: 0.03, daysK: 0.5 },
       // 요리실과 식당이 위·아래·왼쪽·오른쪽으로 맞닿으면 「따끈한 밥상」 (2026-11-02): 두 방의 피로·규율·별미 효과 × (1 + fx) · 요리실 차림 배율 + meal
       kitchen: { fx: 0.25, meal: 0.25 },
+      // 입항한 항구의 흥정·후원 자금 교섭. 음악실 효과에 따라 아래 최대 보너스까지 적용한다.
+      musicDeals: { fullAt: 5, haggleP: 0.10, haggleD: 0.05, sponsorP: 0.12, advance: 0.20 },
       // 음악실 앙상블 (2026-11-02): 맞닿은 음악실의 음악 특기자 min명부터. names = [사람 수, 이름] (그 수 이상이면 그 이름)
       //   mus = 음악 단계 합, spk = 웅변 단계 합 (충성 효율을 곱함), syn = 1 + size × (사람 − 2)
       //   하루 피로 −fat × (mus + spk/2) × syn (모두 합쳐 fatMax까지) · 하루 규율 +disc × (mus/2 + spk) × syn (discMax까지)
-      //   입항한 도시에서 유행하는 물건을 팔 때 유행의 몫(배수 − 1)을 +fad × (mus + spk) × syn 만큼 (fadMax까지 — 0.75면 1.6배 유행이 2.05배)
-      ensemble: { min: 2, names: [[2, '듀엣'], [3, '트리오'], [4, '콰트로'], [5, '밴드'], [6, '그룹']], buff: { 2: 1.2, 3: 1.5, 4: 2.0, 5: 2.7 }, figBuff: { 5: 1.5 }, size: 0.15, fat: 0.05, disc: 0.03, fad: 0.03, fatMax: 1.2, discMax: 0.8, fadMax: 0.75 } },   // 2026-10-16 음악실: 하루 피로 · 참모실: 육상전 계략(기습·함정·저격·작렬탄) 성공률 · 계략 피해 비율 · ensemble.buff 앙상블 사람 수별 다른 방 효과 배율 · figBuff 밴드의 선수상 덕 배율 (6명부터 버프 없음, 2026-12-02)
+      //   입항한 도시에서 팔 때 유행의 몫(배수 − 1)을 +fad × (mus + spk) × syn 만큼 키운다. 피로·규율·유행의 기본값에 상한을 적용한 뒤 buff를 곱한다.
+      ensemble: { min: 2, names: [[2, '듀엣'], [3, '트리오'], [4, '콰트로'], [5, '밴드'], [6, '그룹']], buff: { 2: 1.2, 3: 1.5, 4: 2.0, 5: 2.7 }, figBuff: { 5: 1.5 }, size: 0.15, fat: 0.05, disc: 0.03, fad: 0.03, fatMax: 1.2, discMax: 0.8, fadMax: 0.75 } },   // buff는 모든 선실 효과의 배율 · figBuff는 밴드의 선수상 배율
     // 화실·조각실 (js/systems/studio.js, 명작 표 js/data/masterworks.js). 방의 힘(1 + 그림·세공 단계)만큼 날마다 일이 쌓여 need가 차면 미술품·조각품 qty[단계]통을 짐칸에 싣는다.
     //   실존 화가·조각가는 따로 mwNeed만큼 쌓이면(힘 4면 90일) 명작 하나 — 값 = value[0] + 그 사람의 지명도 × value[1] (조각은 × sculptK), 사교 명성 = fame[0] + 지명도 × fame[1]
     //   예술가마다 그림·조각을 세 점씩 (js/data/masterworks.js). generic: 표에 없는 실존 화가가 남기는 명작 수
@@ -806,7 +808,7 @@
     // 알림(갈색 쪽지 — js/ui/ui.js UI.toast): 보이는 시간 = baseMs + 글자 수×perChar (minMs~maxMs) · 같은 말 다시 띄우지 않는 시간 · 「지난 소식」에 남기는 수
     // 민족 발견물에서 나서는 동료 (js/systems/folkjoin.js): 민족 발견마다 chance로 · 품삯은 철새 셈의 payK배
     folkJoin: { chance: 0.03, payK: 0.8 },
-    notice: { baseMs: 900, perChar: 28, minMs: 1400, maxMs: 4000, dismissMs: 180, repeatMs: 60000, bigRepeatMs: 10000, picQuietMs: 5000, keep: 40, recordKeep: 200 },
+    notice: { baseMs: 900, perChar: 28, minMs: 1400, maxMs: 4000, bigMinMs: 5000, bigMaxMs: 8000, dismissMs: 180, repeatMs: 60000, bigRepeatMs: 10000, picQuietMs: 5000, keep: 40, recordKeep: 200 },
     // 거리 조작 안내는 게임 시작 후 석 달 안에만 보인다. 이후에는 설정의 키 설명을 쓴다.
     townControlsMonths: 3,
     // 대항해시대의 끝 (js/systems/eraend.js): 이날이 되면 세월이 멈추고 나레이션과 「항해의 끝」 결산으로 게임이 끝난다
@@ -861,8 +863,10 @@
         { fame: 300, count: 6, batch: 4 }, { fame: 0, count: 5, batch: 3 }],
       unlocks: { 8: [300, 2, 500], 12: [1000, 5, 2000], 20: [2500, 10, 5000] },
       firstDrop: .10, dropInterval: [1.14, 1.68], tapInterval: .16,
+      instrumentCooldown: 3, stringDuration: 2,
       minimum: 0, firstCap: 1500, encoreCap: 3000, encoreAt: 50,
       cheerPer: 100, cheerSave: .10,
+      blankChance: { 4: 1 / 4, 6: 2 / 6, 8: 3 / 8, 12: 5 / 12, 20: 9 / 20 },
       skilled: .07, room: .09, ensemble: [0, 0, .12, .20, .29, .39, .48, .56, .64],
       rescueMax: .95, instruments: { strings: [.25, .55], bow: [.40, .36], drum: [.12, .72], wind: [.30, .48] }
     },

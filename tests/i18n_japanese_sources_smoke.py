@@ -75,8 +75,9 @@ spec.loader.exec_module(guide)
 ko, images_ko = guide.build(ROOT / 'docs/guidebook.md')
 ja, images_ja = guide.build(ROOT / 'docs/guidebook.ja.md')
 assert len(ja) == 11 and sum(len(c['secs']) for c in ja) == 70
-assert [len(c['secs']) for c in ja] == [len(c['secs']) for c in ko]
-assert [c['id'] for c in ja] == [c['id'] for c in ko]
+assert [len(c['secs']) for c in ja] == [len(c['secs']) for c in ko[:len(ja)]]
+assert [c['id'] for c in ja] == [c['id'] for c in ko[:len(ja)]]
+assert [c['title'] for c in ko[len(ja):]] == ['제독의 무역회사']
 assert images_ja == images_ko and len(images_ja) == 38
 for original, translated in zip(ko, ja):
     assert re.findall(r'data-gk="([^"]+)"', original['html']) == re.findall(r'data-gk="([^"]+)"', translated['html'])

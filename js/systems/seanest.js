@@ -6,7 +6,7 @@
      · 자택 메뉴 「배에서 키울 아이」(js/city/misc.js): 집에 있는 아이를 태우거나, 배의 아이를 집에 맡긴다.
      · 다른 항구에서는 수첩 「배 위의 아이들」에서 상선 편에 고향으로 보낼 수 있다(sendGold).
    ■ 배에서 자라면
-     · 아기 방(요람)은 기함의 진료실 → 식당 → 예배실 → 창고, 없으면 함장실 (방을 헐지는 않는다 — 이름만).
+     · 아기 방(요람)은 기함의 진료실 → 식당 → 예배실, 없으면 함장실.
      · 돌보는 사람: 아이의 아버지(남편)가 배에 있으면 그 사람 → 다른 남편 → 의학이 높은 부하 → 여성 부하.
      · 날마다(바다): 두 살 밑의 아기는 밤에 울어 함대 피로가 조금 쌓인다(돌보는 사람이 있으면 절반).
      · 달마다(js/systems/family.js F.newMonth → SN.month): 사이 +bondMonth(떨어져 지내 서먹해지는 일이 없다) · 함께 바다에 나간 달(k.sea — 대물림의 견습 몫에 들어간다)
@@ -71,7 +71,7 @@
   /** 아기 방(요람)을 둔 곳 — {kind, name} */
   SN.nursery = function () {
     var rooms = CB() && CB().rooms ? CB().rooms() : [], L = D(), kind = 'captain';
-    (L.rooms || ['sick', 'mess', 'chapel', 'store']).some(function (t) { if (rooms.indexOf(t) > 0) { kind = t; return true; } return false; });
+    (L.rooms || ['sick', 'mess', 'chapel']).some(function (t) { if (rooms.indexOf(t) > 0 && !CB().noStaff(t)) { kind = t; return true; } return false; });
     return { kind: kind, name: (L.roomName || {})[kind] || kind };
   };
   /** 아이를 함께 돌보는 사람의 부하 ID (아버지 → 다른 남편 → 의학 → 여성 부하) */

@@ -35,9 +35,9 @@
   function weatherKind(r) { return r.kind === 'snow' ? 'snow' : 'rain'; }
   function seaOrder(r) { return r.order === 'rest' || r.order === 'catch' && weatherKind(r) === 'rain' ? r.order : 'work'; }
   RN.ORDERS = {
-    work: { name: '갑판 작업 계속', short: '작업 계속', icon: 'sail', desc: '속력은 그대로 — 젖은 채 일하니 피로가 쌓인다 (폭우면 앞이 안 보여 조금 느려진다)' },
-    rest: { name: '교대로 선실에서 쉬게 한다', short: '교대 휴식', icon: 'bed', desc: '비 오는 날을 쉬는 날로 — 피로가 풀리고 기강이 오른다, 대신 일손이 줄어 느려진다' },
-    catch: { name: '돛천을 펴 빗물을 받는다', short: '빗물 받기', icon: 'drop', desc: '물통을 채운다 — 젖은 갑판에서 일하니 피로가 조금 더 쌓인다' }
+    work: { name: '갑판 작업 계속', short: '작업 계속', icon: 'sail', desc: '평소대로 갑판에서 일한다. 폭우에는 시야가 나빠진다.' },
+    rest: { name: '교대로 선실에서 쉬게 한다', short: '교대 휴식', icon: 'bed', desc: '교대로 쉬니 갑판의 일손이 줄어든다.' },
+    catch: { name: '돛천을 펴 빗물을 받는다', short: '빗물 받기', icon: 'drop', desc: '갑판에서 돛천을 펴 물통을 채운다.' }
   };
   RN.level = function (where) { var r = record(where); return r ? r.lv : 0; };
   RN.active = function (where) { return RN.level(where) > 0; };

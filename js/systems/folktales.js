@@ -74,9 +74,9 @@
   }
   function joinMate(id, msg) {
     if (row(id) || gone(id) || !G.MATE[id]) return;
-    var nm = G.Legend && G.Legend.join ? G.Legend.join(id, G.CITY_DATA[cityNow()] || null) : null;
-    if (!nm && !row(id)) { nm = { id: id, role: 'none', joined: today(), loyal: 85 }; S().mates.push(nm); }
-    if (nm) nm.loyal = Math.max(nm.loyal || 0, 85);
+    var nm = G.Legend.join(id, G.CITY_DATA[cityNow()] || null);
+    if (!nm) return;
+    nm.loyal = Math.max(nm.loyal || 0, 85);
     if (G.Achieve && G.Achieve.afterHire) { try { G.Achieve.afterHire(id); } catch (e) { console.error(e); } }
     log(msg); UI.toast(msg, 'heart', 5600);
   }
@@ -151,13 +151,14 @@
       ['robin', '나는 이 숲을 떠날 수 없소. 소작인들이 나를 기다리니까. 하지만 이 둘은… 넓은 세상을 봐야 하오. 그대 배에 내 조수와 캐시를 맡기겠소.'],
       ['bathood', '(놀라서) 스승님! 나는 셔우드를 떠나기 싫— (캐시가 다시 귀를 잡아당긴다) …아야! 알았어요, 알았어. 바다도 숲만큼 넓다니까요.'],
       ['cathy', '선장님, 저는 화살도 만들고 셈도 해요. 이 늑대 귀 바보가 사고를 치면 제가 잡아당길게요.']]);
-    var j = await UI.ask('로빈 후드의 부탁', [{ label: '배트 후드와 캐시를 맡는다', value: 'join' }, { label: '셔우드에 남게 한다', value: 'no' }], who('robin'));
+    var onlyCathy = G.Arslan && G.Arslan.refuses(G.MATE.bat_hood);
+    var j = await UI.ask('로빈 후드의 부탁', [{ label: onlyCathy ? '캐시를 맡는다' : '배트 후드와 캐시를 맡는다', value: 'join' }, { label: '셔우드에 남게 한다', value: 'no' }], who('robin'));
     if (j === 'join') {
       b.step = 2; b.done = today();
       joinMate('bat_hood', '로빈 후드의 조수 배트 후드가 동료가 되었다 (사격술 3)');
       joinMate('cathy', '화살 장인의 딸 캐시가 동료가 되었다');
-      await play([['robin', '(활을 들어 인사하며) 이 녀석을 사람 만들어 주시오, 선장. 셔우드는 언제나 그대의 숲이오.']]);
-      log('셔우드 숲에서 로빈 후드가 조수 배트 후드와 캐시를 제독에게 맡겼다.' + (r === 'rob' ? ' (주교의 회계 담당을 함께 털었다 — 금화 +' + num(k.rob) + ')' : r === 'toll' ? ' (「밥값」으로 금화 +' + num(k.toll) + ')' : ''));
+      await play([['robin', onlyCathy ? '캐시를 잘 부탁하오. 배트는 나와 셔우드에 남겠소.' : '(활을 들어 인사하며) 이 녀석을 사람 만들어 주시오, 선장. 셔우드는 언제나 그대의 숲이오.']]);
+      log((onlyCathy ? '셔우드 숲에서 로빈 후드가 캐시를 제독에게 맡겼다.' : '셔우드 숲에서 로빈 후드가 조수 배트 후드와 캐시를 제독에게 맡겼다.') + (r === 'rob' ? ' (주교의 회계 담당을 함께 털었다 — 금화 +' + num(k.rob) + ')' : r === 'toll' ? ' (「밥값」으로 금화 +' + num(k.toll) + ')' : ''));
     } else { later(b); b.step = 1; await play([['robin', '그래, 아직은 숲이 이 둘의 집이지. 언젠가 다시 요크에 오거든 셔우드에 들르시오.']]); log('셔우드 숲에서 로빈 후드와 배트 후드, 캐시와 작별했다.'); }
     refresh(); return true;
   };
@@ -166,7 +167,8 @@
     var b = st().robin;
     await play([[null, '요크의 술집 구석, 검은 늑대 귀 모자를 쓴 젊은이와 화살통을 멘 아가씨가 손을 흔든다. 젊은이의 망토 끝이 찢어져 있다.'],
       ['bathood', '선장! 장관의 병사들이 셔우드를 이 잡듯 뒤지고 있어요. 스승님이 이번엔 꼭 선장을 따라가라고… 우리 둘, 태워 줄 거죠?']]);
-    var j = await UI.ask('배트 후드와 캐시', [{ label: '둘 다 맞는다 — 함께 가자', value: 'join' }, { label: '아직은 아니다', value: 'no' }], who('bathood'));
+    var onlyCathy = G.Arslan && G.Arslan.refuses(G.MATE.bat_hood);
+    var j = await UI.ask('배트 후드와 캐시', [{ label: onlyCathy ? '캐시를 맞는다' : '둘 다 맞는다 — 함께 가자', value: 'join' }, { label: '아직은 아니다', value: 'no' }], who('bathood'));
     if (j === 'join') { b.step = 2; b.done = today(); joinMate('bat_hood', '로빈 후드의 조수 배트 후드가 동료가 되었다 (사격술 3)'); joinMate('cathy', '화살 장인의 딸 캐시가 동료가 되었다'); }
     else later(b);
     refresh(); return true;

@@ -93,14 +93,23 @@
 .song-stage.dice-concert .lyric { bottom: calc(var(--cd-footer) + 4px); padding: 0; z-index: 4; }
 .song-stage.dice-concert .lyric .cur { font-size: 17px; }
 .song-stage.dice-concert .lyric .prev { font-size: 12px; height: auto; }
-/* 싱어롱 자막 (js/ui/singalong.js): 예전 한 줄 가사 자리(무대 바닥, 아래 안내판 바로 위)에 바탕 없이 글자만 — 누름은 주사위로 그대로 지나간다 */
+/* 싱어롱 자막: 무대 아래 남색 띠만 옅게 깔고, 사건 그림이 뜨면 한 번 더 투명하게 한다. */
 .song-stage.dice-concert .song-singalong {
-  z-index: 4; bottom: calc(var(--cd-footer) + 3px); width: min(820px, 74%); padding: 0 18px; background: none;
+  --cd-caption-opacity: .28;
+  --sa-pending: #fff6dc;
+  z-index: 4; isolation: isolate; bottom: calc(var(--cd-footer) + 3px);
+  width: min(820px, 74%); padding: 0 18px; background: none;
+}
+.song-stage.dice-concert.dice-shot .song-singalong { --cd-caption-opacity: .12; }
+.song-stage.dice-concert .song-singalong::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--cd-navy) 14% 86%, transparent);
+  opacity: var(--cd-caption-opacity); transition: opacity .32s;
 }
 .song-stage.dice-concert .song-singalong .sa-title { display: none; }
 .song-stage.dice-concert .song-singalong .sa-head { height: 12px; }
 .song-stage.dice-concert .song-singalong .sa-cur { font-size: 24px; }
-.song-stage.dice-concert .song-singalong .sa-next { font-size: 15px; }
+.song-stage.dice-concert .song-singalong .sa-next { font-size: 15px; color: #eee1c5; }
 .song-stage.dice-concert .song-singalong .sa-bar { margin-top: 4px; width: 46%; }
 .song-stage.dice-concert.over .song-singalong, .song-stage.dice-concert.bowing .song-singalong { opacity: 0; }
 .song-stage.dice-concert .result {
@@ -345,7 +354,8 @@
   .concert-dice .cd-start { min-height: 30px; min-width: 0; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cd-shot, .cd-air::before, .song-stage.dice-concert .glow { transition: none; }
+  .cd-shot, .cd-air::before, .song-stage.dice-concert .glow,
+  .song-stage.dice-concert .song-singalong::before { transition: none; }
   .cd-playing .cd-air i { display: none; }
   .cd-hanger, .cd-flame { animation: none; }
 }

@@ -27,6 +27,14 @@
     if (G.SeaMonsters) await G.SeaMonsters.tell(c, sp, false);
   };
   H.sub = function () { return S().loc.via === 'land' ? '함대는 다른 곳에 있습니다' : '부관이 출항 준비를 돕습니다'; };
+  function monthlyWages(crew) { return G.Cabins.wages() + G.World.crewWage(crew); }
+  function wageText(w) { return '한 달 ' + U.num(w) + '닢 · 1년 ' + U.num(12 * w) + '닢'; }
+  H.wagePlan = function () {
+    var s = S(), w = monthlyWages(), mo = w ? Math.floor(s.player.gold / w) : 0;
+    return UI.alert('현재 함대의 동료·선원 급료는 ' + wageText(w) + '입니다.<br>' +
+      (w ? '소지금으로 ' + U.num(mo) + '달치를 낼 수 있습니다. ' : '') +
+      '급료는 달이 바뀔 때 지급하며 정박 중에도 나갑니다. 도크에서 배를 고르면 맡긴 뒤의 급료를 비교할 수 있습니다.', '급료 계획');
+  };
   H.menu = function (c) {
     var s = S(), unrep = G.Disc.unreported().length;
     var colonyItems = G.Colony ? G.Colony.harborItems(c) : [];
@@ -42,6 +50,7 @@
       { label: '보급', icon: 'bread', sub: R.daysOfFood() >= 999 ? '' : R.daysOfFood() + '·' + R.daysOfWater() + '일 · 자재 ' + Math.floor(S().fleet.mat || 0), onClick: function () { return H.supply(c); } },
       { label: '함대편성', icon: 'ship', sub: s.fleet.ships.length + '척' + (moored(c).length ? ' +' + moored(c).length : ''), onClick: function () { return H.fleet(c); } },
       { label: '도크', icon: 'anchor', sub: G.Dock.note(c) + (G.Dock.isHome(c) ? ' · 모항' : ''), onClick: function () { return H.dock(c); } },   // 모항 10척 · 다른 항구 3척(2년 뒤 폐기) — js/systems/dock.js
+      { label: '급료 계획', icon: 'coin', sub: wageText(monthlyWages()), onClick: H.wagePlan },
       G.VoyagePlans ? { label: '탐험·교역 계획', icon: 'map', sub: '사건 예고·기한·재조사', onClick: function () { return G.VoyagePlans.open(); } } : null,
       town,
       G.SeaMonsters ? { label: '해상 괴물 소식', icon: 'skull', sub: G.SeaMonsters.news(c).length + '건', onClick: function () { return G.SeaMonsters.tell(c, G.Scenes.mateSpeaker('first'), true); } } : null,
@@ -65,7 +74,7 @@
     var k = await UI.choose('도크에 맡길 배 (' + D.note(c) + (D.isHome(c) ? ' · 모항' : ' · ' + Math.round(D.keepDays() / 365) + '년 뒤 폐기') + ')', ships.map(function (sh, i) {
       var o = overs[i];
       return { label: U.esc(sh.name) + '호', right: G.SHIP[sh.type].name + ' · 적재 ' + U.num(R.shipCargoCap(sh)) + '통 · 내구 ' + Math.round(sh.hp) + '/' + sh.maxHp + (o > 0 ? ' · <span class="warn-text">짐 ' + U.num(o) + '통 넘침</span>' : ''), value: i, icon: 'ship',
-        desc: o > 0 ? '이 배를 빼면 남은 배들의 짐칸이 ' + U.num(o) + '통 모자랍니다.' : '' };
+        desc: o > 0 ? '이 배를 빼면 남은 배들의 짐칸이 ' + U.num(o) + '통 모자랍니다.' : '맡긴 뒤 급료 ' + wageText(monthlyWages(Math.min(s.fleet.crew, R.crewMax() - sh.crewMax))) };
     }), { width: 760, text: '<span style="font-size:16px">' + D.capWhy(c) + ' (' + D.note(c) + ', 빈자리 ' + D.free(c) + '척)<br>실은 짐 ' + U.num(R.used()) + '/' + U.num(R.fleetCap()) + '통 — ' + loadText() + '</span>' });
     if (k == null) return false;
     var rs = ships[k];
@@ -154,6 +163,7 @@
     if (days < 2) { await C.mate('이것만으로는 보급 물자가 모자랍니다!'); return; }
     if (R.skill('nav') === 0) await C.mate('제독, 우리 함대에는 항해술을 아는 사람이 없습니다. 항해가 더뎌질 테니 좋은 항해사를 구하십시오.');
     var txt = days >= 40 ? '준비 만반입니다. 언제라도 출항할 수 있습니다! 출항하겠습니까?' : days + '일 정도 항해할 수 있다고 생각합니다. 출항하겠습니까?';
+    if (s.player.gold < monthlyWages()) txt += '\n소지금이 다음 급료 ' + U.num(monthlyWages()) + '닢보다 적습니다.';
     var nAuto = autoCount(c), autoTo = null;   // 묻기 전에는 갈 수 있는 곳이 있는지만 센다 (날수는 자동항해를 고른 뒤에)
     var go = await C.mateAsk(txt, [{ label: '출항한다', value: true },
       { label: nAuto ? '자동항해로 출항한다 (목적지를 고른다)' : '자동항해로 출항한다 — 이 항구에서 익힌 항로가 없다', value: 'auto', icon: 'anchor', dis: !nAuto },
@@ -167,18 +177,23 @@
     if (s.player.wife && c.id === (R.seat ? R.seat() : s.player.home)) await UI.say(s.player.wifeAboard   // 아내가 배에 함께 탔다면 배웅이 아니라 함께 떠나는 말 (2026-10-21)
       ? U.pick(['자, 가요! 집은 이웃 아주머니께 부탁해 뒀어요.', '이번엔 어디까지 데려가 줄 거예요? 저도 해도 볼 줄 알아요.', '바다 냄새가 벌써 좋네요. 출항해요, 당신.'])
       : U.pick(['부디, 무사히 돌아 오세요.', '꼭 돌아오세요.', '엉뚱한 짓은 하지 말아요. 기다리고 있을 테니.']), G.Family ? G.Family.wifeSpeaker() : {});
-    s.flags.departed = true;
-    if (G.CrewAuto) G.CrewAuto.refresh();   // 기함의 빈 방이나 다른 배 자리에 능력에 맞게 (js/systems/crewauto.js)
-    if (c.id === s.player.home) s.circ = { cum: 0, from: c.id };
+    if (S() !== s || G.Game.timeStopped()) return;
     // 출항 준비에 난이도의 1·3·10일 (R.portDays — 입항 때가 아니라 출항 때. 2026-11-11 피드백)
     var pdays = R.portDays();
     if (pdays > 0) {
       // 아직 항구에 머무는 준비 기간: 날짜만 넘긴다. 바다의 runDay(식량·물 소비)는 호출하지 않는다.
-      var dmsg = G.Game.passDays(pdays); G.Game.refreshHud();
-      UI.toast('출항 준비에 ' + pdays + '일이 걸렸다.', 'calendar', 2600);
+      var before = s.day, dmsg = G.Game.passDays(pdays); G.Game.refreshHud();
+      if (s.day > before) UI.toast('출항 준비로 ' + (s.day - before) + '일이 지났다.', 'calendar', 2600);
       dmsg.forEach(function (m) { if (m && m.text) UI.toast(m.text, m.icon || 'calendar', m.history ? 5200 : 3400); });
     }
-    await UI.fade(function () { G.Game.go('sea', autoTo != null ? { depart: c.id, autoTo: autoTo } : { depart: c.id }); });
+    if (G.Game.timeStopped()) return;
+    await UI.fade(function () {
+      if (S() !== s || G.Game.timeStopped()) return;
+      s.flags.departed = true;
+      if (G.CrewAuto) G.CrewAuto.refresh();
+      if (c.id === s.player.home) s.circ = { cum: 0, from: c.id };
+      G.Game.go('sea', autoTo != null ? { depart: c.id, autoTo: autoTo } : { depart: c.id });
+    });
   };
   function autoIds(c) {
     if (!G.Routes) return [];
@@ -656,24 +671,21 @@
     var s = S();
     if (s.fleet.ships.length < 2) { UI.toast('기함을 바꿀 배가 없습니다.', 'info'); return false; }
     var i = await pickShip('기함으로 할 배', s.fleet.ships.slice(1)); if (i == null) return false;
-    var sh = s.fleet.ships.splice(i + 1, 1)[0];
+    var sh = s.fleet.ships[i + 1];
     // 선실 칸 수를 미리 보여 준다 (2026-11-05 피드백: 갤리온으로 바꿨더니 선실이 2칸 모자랐다)
     var oldFlag = s.fleet.ships[0], CBx = G.Cabins, cabTxt = '';
     if (CBx && CBx.slots) {
       var nNew = CBx.slots(sh), nOld = CBx.slots(oldFlag), st = CBx.storeCount ? CBx.storeCount(sh) : 0;
       cabTxt = '<br><small>선실 ' + nOld + '칸 → <b>' + nNew + '칸</b>' + (st ? ' (그 가운데 창고 ' + st + '칸)' : '') + (nNew < nOld ? ' <span class="warn-text">— ' + (nOld - nNew) + '칸 줄어 방이 모자라는 부하는 대기로 갑니다</span>' : '') + '</small>';
     }
-    if (!(await UI.confirm('기함을 ' + sh.name + '호로 변경하겠습니다. 좋습니까?' + cabTxt))) { s.fleet.ships.splice(i + 1, 0, sh); return false; }
-    // 창고 셈이 바뀌어(기함은 4칸까지·종선은 모든 칸) 짐칸이 모자라면 바꾸지 않는다
-    s.fleet.ships.splice(i + 1, 0, sh);
+    if (!(await UI.confirm('기함을 ' + sh.name + '호로 변경하겠습니다. 좋습니까?' + cabTxt))) return false;
+    // 기함과 종선의 창고 규칙이 달라진 뒤 짐을 다 실을 수 있는지 확인한다.
     var capBefore = R.fleetCap();
-    s.fleet.ships.splice(i + 1, 1);
-    s.fleet.ships.unshift(sh);
-    var capAfter = R.fleetCap();
-    s.fleet.ships.shift();
-    if (capAfter < capBefore && R.used() > capAfter) { s.fleet.ships.splice(i + 1, 0, sh); UI.toast('기함을 바꾸면 창고 셈이 달라져 짐칸이 ' + U.num(capBefore - capAfter) + '통 줄어듭니다. 짐을 ' + U.num(Math.ceil(R.used() - capAfter)) + '통 덜어 낸 뒤 바꾸십시오.', 'sack', 6000); return false; }
+    var capAfter = CBx ? CBx.capacityAfterFlagship(sh) : capBefore;
+    if (capAfter < capBefore && R.used() > capAfter) { UI.toast('기함을 바꾸면 창고 셈이 달라져 짐칸이 ' + U.num(capBefore - capAfter) + '통 줄어듭니다. 짐을 ' + U.num(Math.ceil(R.used() - capAfter)) + '통 덜어 낸 뒤 바꾸십시오.', 'sack', 6000); return false; }
     // 새 기함을 맡던 선장은 옛 기함으로 옮겨 간다
     s.mates.forEach(function (m) { if (m.role === 'captain' && m.ship === sh.uid) m.ship = oldFlag.uid; });
+    s.fleet.ships.splice(i + 1, 1);
     s.fleet.ships.unshift(sh);
     if (G.Cabins) G.Cabins.rooms();   // 부하들이 새 기함의 같은 방으로 옮겨 간다 (맞는 방이 없으면 다시 배치해야 한다)
     if (G.R.tidyCaptains) G.R.tidyCaptains();

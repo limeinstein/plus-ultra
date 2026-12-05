@@ -119,7 +119,7 @@
   /** 잔 x가 참된 잔일 때 참인 글귀 수 (시험에서 답이 하나뿐인지 본다) */
   RJ.truths = function (x) { var A = x !== 'silver', B = x === 'silver', C = !A, D = x !== 'lead'; return [A, B, C, D].filter(Boolean).length; };
   async function part2() {
-    var b = st(), s = S(); b.met = 1; b.p2 = today();
+    var b = st(); b.met = 1; b.p2 = today();
     await withPic('rj_potion', '잠의 약', function () { return play([
       [null, cityName() + '의 부두. 흙먼지를 뒤집어쓴 청년이 말에서 굴러떨어지듯 내려 제독에게 달려온다.'],
       ['balthasar', '선장님! 로미오 도련님의 하인 발타자르입니다. 큰일 났습니다! 줄리엣 아가씨가… 쓰러지셨습니다!'],
@@ -161,17 +161,20 @@
       ['juliet', '(제독을 바라보며) 선장님. 저희를 바다로 데려가 주세요. 이름도 집안도 없는 두 사람이지만, 칼과 셈과 붓과 기도라면 쓸모가 있을 거예요.'],
       ['romeo', '제 칼은 이제 원수가 아니라 선장님의 배를 지키는 데 쓰겠습니다.']
     ]); });
-    // 동료로 — 둘이 함께
-    ['romeo', 'juliet'].forEach(function (id) {
+    // 입단을 거절한 사람은 동료 명단에 넣지 않는다.
+    G.ROMEO_MATES.forEach(function (id) {
       if (row(id)) return;
-      var nm = G.Legend && G.Legend.join ? G.Legend.join(id, G.CITY_DATA[cityNow()]) : null;
-      if (!nm) { nm = { id: id, role: 'none', joined: today(), loyal: 80 }; s.mates.push(nm); }
-      var r0 = row(id); if (r0 && !solved && id === 'juliet') G.R.setLoyal(r0, Math.max(40, (r0.loyal || 80) - 15));
+      var nm = G.Legend.join(id, G.CITY_DATA[cityNow()]);
+      if (nm && !solved && id === 'juliet') R.setLoyal(nm, Math.max(40, (nm.loyal || 80) - 15));
     });
-    b.joined = 1;
+    var aboard = G.ROMEO_MATES.filter(row);
+    b.joined = aboard.length === 2 ? 1 : 0;
+    var subject = b.joined ? '로미오와 줄리엣이' : aboard.length ? U.j(G.MATE[aboard[0]].name, '이/가') : '';
     var so = fame('so', solved ? K().fame : Math.round(K().fame / 2));
-    log('베로나의 캐풀렛가 무덤에서 잠든 줄리엣을 깨웠다. ' + (solved ? '로미오와 함께 성배 문제를 풀어 납 잔에 해독제를 담았다.' : '성배 문제를 풀지 못해 로렌스 수사가 마지막에 납 잔을 골랐다.') + ' 죽은 것으로 알려진 로미오와 줄리엣이 배에 올랐다. (사교 명성 +' + so + ')');
-    UI.toast('로미오와 줄리엣이 동료가 되었다' + (item !== false ? ' · 기념품 「로렌스 수사의 납 잔」' : ''), 'heart', 6000);
+    log('베로나의 캐풀렛가 무덤에서 잠든 줄리엣을 깨웠다. ' + (solved ? '로미오와 함께 성배 문제를 풀어 납 잔에 해독제를 담았다.' : '성배 문제를 풀지 못해 로렌스 수사가 마지막에 납 잔을 골랐다.') +
+      (subject ? ' 죽은 것으로 알려진 ' + subject + ' 배에 올랐다.' : '') + ' (사교 명성 +' + so + ')');
+    var notice = [subject && subject + ' 동료가 되었다', item !== false && '기념품 「로렌스 수사의 납 잔」'].filter(Boolean).join(' · ');
+    if (notice) UI.toast(notice, 'heart', 6000);
     refresh();
   }
 

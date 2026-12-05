@@ -268,7 +268,7 @@
     var zone = zoneOf(c), list = W.posters(zone);
     if (!list.length) { await G.Scenes.city.say(owner(), '요즘 ' + zoneName(zone) + '에는 이름난 해적 소식이 없습니다. 벽보 자리가 비었지요.'); return; }
     var due = W.due();
-    var html = '<div class="wp-intro">' + U.esc(zoneName(zone)) + '의 현상수배서 · 전단지를 누르면 자세히 봅니다.' +
+    var html = '<div class="wp-intro">' + U.esc(zoneName(zone)) + '의 현상수배서 · 전단지를 누르면 자세히 봅니다.<br>' + U.esc(G.Lair ? G.Lair.progressNote(zone) : '') +
       (due ? ' <b>받을 현상금 ' + U.num(due) + '닢</b>' : '') + '</div><div class="wp-board"><span class="wp-board-art" aria-hidden="true"></span><div class="wp-board-title">현상수배 게시판</div><div class="wp-grid" data-count="' + list.length + '">' + list.map(function (p, i) { return posterHtml(p, i, zone); }).join('') + '</div></div>';
     var pick = null;
     var observer;

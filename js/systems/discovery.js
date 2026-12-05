@@ -693,18 +693,47 @@
     min: 0.34,     // 뭍·바다 발견물끼리 이만큼(도)은 떨어져 있게
     city: 0.2,     // 도시와도 이만큼
     maxMove: 0.6,  // 처음 자리에서 이보다 멀리 옮기지 않는다
-    rounds: 40     // 되풀이 횟수 (겹친 무리가 풀릴 때까지)
+    rounds: 40,    // 되풀이 횟수 (겹친 무리가 풀릴 때까지)
+    shoreStep: 0.025, shoreMax: 0.9, shoreMargin: 0.12,
+    townMax: 0.25, townSpacing: 0.003
   };
+  /** 원래 위치가 잘못된 지형에 놓였을 때만 주변에서 같은 종류의 지형을 찾는다. */
+  function shorePoint(lon, lat, land, accepts) {
+    var Geo = G.Geo, p = D.SPREAD, scale = Math.max(0.1, Math.cos(lat * Math.PI / 180));
+    for (var r = p.shoreStep; r <= p.shoreMax + 1e-9; r += p.shoreStep) {
+      for (var i = 0; i < 32; i++) {
+        var a = i * Math.PI / 16, x = Geo.wrapLon(lon + r * Math.cos(a) / scale), y = lat + r * Math.sin(a);
+        if (Math.abs(y) < 90 && (land ? 1 : -1) * Geo.sdf(x, y) >= p.shoreMargin && (!accepts || accepts(x, y))) return [x, y];
+      }
+    }
+    return null;
+  }
   D.spread = function () {
     if (D._spread || !G.Geo || !G.Geo.ready) return D._spread || 0;
     var P = D.SPREAD, Geo = G.Geo, wrap = Geo.wrapLon || function (v) { return v; };
-    var L = G.DISCOVERIES.filter(function (d) { return (d.how === 'land' || d.how === 'sea') && isFinite(d.lat) && isFinite(d.lon); });
-    L.forEach(function (d) { d.lat0 = d.lat; d.lon0 = d.lon; d._land = Geo.isLand(d.lon, d.lat); });
+    var L = G.DISCOVERIES.filter(function (d) { return (d.how === 'land' || d.how === 'sea') && Number.isFinite(d.lat) && Number.isFinite(d.lon); });
+    var centers = {}, townPoints = [];
+    G.DISCOVERIES.forEach(function (d) {
+      if (!Number.isFinite(d.lon) || !Number.isFinite(d.lat) || ['land', 'sea', 'city'].indexOf(d.how) < 0) return;
+      d.lat0 = d.lat; d.lon0 = d.lon;
+      var land = d.how !== 'sea';
+      var town = d.how === 'city' && (G.CITY_DATA || [])[d.city], pt;
+      function free(x, y) { return !townPoints.some(function (p) { return Geo.dist(x, y, p[0], p[1]) < P.townSpacing; }); }
+      if (town && (!Geo.isLand(d.lon, d.lat) || Geo.dist(town.lon, town.lat, d.lon, d.lat) > P.townMax || !free(d.lon, d.lat))) {
+        pt = shorePoint(town.lon, town.lat, true, free);
+      } else if (Geo.isLand(d.lon, d.lat) !== land) pt = shorePoint(d.lon, d.lat, land);
+      if (pt) { d.lon = pt[0]; d.lat = pt[1]; }
+      if (town) {
+        townPoints.push([d.lon, d.lat]);
+      }
+      centers[d.id] = [d.lon, d.lat];
+    });
     // 유적·자연은 이름난 자리라 덜 움직이고, 보물·동물·사람은 더 움직인다
     function mob(d) { return d.cat === 'ruin' || d.cat === 'nature' || d.cat === 'geo' ? 0.35 : 1; }
     function fits(d, lon, lat) {
-      if (Geo.dist(lon, lat, d.lon0, d.lat0) > P.maxMove || lat > 85 || lat < -85) return false;
-      return d._land ? Geo.isLand(lon, lat) : !Geo.isLand(lon, lat);
+      var center = centers[d.id];
+      if (Geo.dist(lon, lat, center[0], center[1]) > P.maxMove || lat > 85 || lat < -85) return false;
+      return Geo.isLand(lon, lat) === (d.how === 'land');
     }
     function push(d, ang, dist) {   // 막히면 조금씩 옆으로 꺾어 본다
       for (var t = 0; t < 9; t++) {
@@ -718,7 +747,7 @@
       var dx = wrap(b.lon - a.lon), dy = b.lat - a.lat;
       return dx * dx + dy * dy > 1e-8 ? Math.atan2(dy, dx) : (Math.abs(U.strHash(a.id + '|' + b.id)) % 360) * Math.PI / 180;
     }
-    var cities = (G.CITY_DATA || []).filter(function (c) { return isFinite(c.lon) && isFinite(c.lat); });
+    var cities = (G.CITY_DATA || []).filter(function (c) { return c && Number.isFinite(c.lon) && Number.isFinite(c.lat); });
     for (var r = 0; r < P.rounds; r++) {
       var any = false;
       for (var i = 0; i < L.length; i++) {
@@ -801,9 +830,11 @@
         if (!st.found) st.found = U.dateNum(s.date);
         var at = G.SeaFolk && G.SeaFolk.rivalCity ? G.SeaFolk.rivalCity(d.rival[2]) : null, wh = at ? at.name + '에서 ' : '';   // 머무는 도시가 있는 경쟁자는 그곳에서 발표
         var nn = G.Names ? G.Names.onRival(d) : null, oldName = G.Names && G.DISC[d.id].aka ? G.DISC[d.id].aka : d.name;
-        if (st.me) out.push({ icon: 'flag', text: d.rival[2] + U.j(d.rival[2], '이/가').slice(d.rival[2].length) + ' ' + wh + '「' + oldName + '」의 발견을 발표했다. 제독이 먼저 찾아 두고도 알리지 않은 사이의 일이다 — 이제 알려도 명성도 사례금도 절반만 받는다.' + (nn ? ' ' + nn : '') });
-        else out.push({ icon: 'flag', text: d.rival[2] + U.j(d.rival[2], '이/가').slice(d.rival[2].length) + ' ' + wh + '「' + oldName + '」의 발견을 발표했다. 첫 발표의 영예는 그의 것이지만, 발표 기록을 따라 직접 탐험할 수 있다. 단서를 수첩에 남겼다.' + (nn ? ' ' + nn : '') });
-        G.State.log(d.rival[2] + ': 「' + d.name + '」 발견 발표' + (st.me ? ' (먼저 찾아 두었지만 알리지 않았다 — 늦은 발표는 명성 절반)' : ''));
+        var announcement = d.rival[2] + U.jx(d.rival[2], '이/가') + ' ' + wh + '「' + oldName + '」의 발견을 발표했다. ';
+        var followUp = st.me ? '제독이 먼저 찾아 두고도 알리지 않았다. 이제 보고하면 명성과 사례금을 절반만 받는다.' :
+          '발표 기록을 따라 직접 탐험하고 보고할 수 있다. 단서를 수첩에 남겼다.';
+        out.push({ icon: 'laurel', rivalAnnouncement: true, text: announcement + followUp + (nn ? ' ' + nn : '') });
+        G.State.log(announcement + followUp);
       }
     });
     return out;
@@ -883,7 +914,8 @@
     if (!G.AnimalTracking && G.Geo.dist(lon, lat, 43.3, -11.7) < 1.5 && U.chance(0.05)) sp('coelacanth');
     var winter = s.date.m >= 10 || s.date.m <= 3;
     if (lat > 62 && winter && U.chance(0.03)) sp('aurora');
-    if (G.Geo.dist(lon, lat, -170, -5) < 2.5 && s.hints.mu) sp('mu');
+    var mu = G.DISC.mu, mp = D.position(mu);
+    if (mp && G.Geo.dist(lon, lat, mp.lon, mp.lat) < mu.r && D.hasHint('mu')) sp('mu');
     return oneToday(hits.filter(function (x, i) { return x && hits.indexOf(x) === i; }), lon, lat);
   };
   /** on land expedition */
@@ -919,11 +951,12 @@
   D.cityBuildings = function (cityId) {
     return G.DISCOVERIES.filter(function (d) { return D.isBuilding(d) && d.city === cityId && !D.foundByMe(d.id) && D.inTown(d); });
   };
-  D.checkCity = function (cityId) {
+  D.checkCity = function (cityId, kind) {
     if (!discoveryCityExists(cityId)) return [];
     return G.DISCOVERIES.filter(function (d) {
       if (!(G.Animals ? G.Animals.townAt(d, cityId) : d.how === 'city' && d.city === cityId) || D.foundByMe(d.id) || !D.needMet(d) || !D.opened(d)) return false;
       if (D.isBuilding(d)) return false;                        // 건물은 눌러서 (D.cityBuildings)
+      if (kind && d.cityInside && d.cityInside.indexOf(kind) < 0) return false;
       if (d.by && D.artistAround(d)) return false;              // 작가가 살아 있으면 그 사람을 만나서 (D.checkPerson)
       if ((d.needHint || d.how !== 'city') && !S().hints[d.id]) return false;        // 동물: 이야기를 듣고 나서야 거리에서 알아본다
       if (!D.built(d)) { if (G.Mirage && D.mirageRoll(cityId)) G.Mirage.see(d); return false; }   // 신기루 — 입항할 때 cityChance 확률로

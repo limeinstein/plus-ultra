@@ -3,6 +3,7 @@
      name: 나라 이름, sponsors: 그 궁정의 군주(후원자 id), nation: 'PT'|'ES'(제 나라 제독에게는 ranks, 남의 나라 제독에게는 honor),
      lands: 그 나라가 다스리는 도시의 주인 이름(R.cityOwner) — 그 땅에서는 그 나라 작위로 부른다,
      ranks: 제 나라 귀족의 사다리(아래 → 위), honor: 다른 나라 사람에게 내리는 명예 작위(아래 → 위),
+     civic: 시의회가 자국 제독에게 해군 직함을 수여하는 경우,
      foes: 싸우는 나라(R.cityOwner·바다의 배 나라 이름) — [이름, 시작 해, 끝 해], dens: 왕녀가 붙잡혀 가는 해적 소굴(도시 번호),
      ladies: 왕녀 이름, kind: 'eu' 유럽 | 'is' 이슬람 | 'as' 아시아 (말투)
    }
@@ -56,12 +57,19 @@
     ['백작', 'Conde', 'Condesa', 5, '각하'], ['후작', 'Marqués', 'Marquesa', 6, '각하'], ['공작', 'Duque', 'Duquesa', 7, '각하'],
     ['대공', 'Gran Duque', 'Gran Duquesa', 8, '전하']
   ];
-  /* 제독 만들기에서 고른 나라의 귀족 사다리 (2026-11-24 국적 여섯 — 잉글랜드·오스만·조선. 네덜란드는 군주의 궁정이 없어 제 나라 사다리가 없다)
+  /* 제독 만들기에서 고른 나라의 승급 사다리.
      realm.home: 그 나라 사람으로 만든 제독(R.myNation)에게 ranks를 준다 — 이야기 모드의 주인공은 예전처럼 명예 작위(honor) */
   var EN = [
     ['에스콰이어', 'Esquire', 'Gentlewoman', 1, '나리'], ['기사', 'Knight', 'Dame', 2, '경'], ['남작', 'Baron', 'Baroness', 3, '각하'], ['자작', 'Viscount', 'Viscountess', 4, '각하'],
     ['백작', 'Earl', 'Countess', 5, '각하'], ['후작', 'Marquess', 'Marchioness', 6, '각하'], ['공작', 'Duke', 'Duchess', 7, '각하'],
     ['대공', 'Grand Duke', 'Grand Duchess', 8, '전하']
+  ];
+  // 네덜란드 공화국의 해군 직함을 게임의 여덟 단계에 맞춰 배열했다.
+  var NL = [
+    ['항해 부관', 'Luitenant', 'Luitenant', 1, '나리'], ['부함장', 'Kapitein-luitenant', 'Kapitein-luitenant', 2, '나리'],
+    ['함장', 'Kapitein', 'Kapitein', 3, '각하'], ['전대장', 'Commandeur', 'Commandeur', 4, '각하'],
+    ['소제독', 'Schout-bij-nacht', 'Schout-bij-nacht', 5, '각하'], ['부제독', 'Viceadmiraal', 'Viceadmiraal', 6, '각하'],
+    ['제독', 'Luitenant-admiraal', 'Luitenant-admiraal', 7, '각하'], ['함대 총제독', 'Luitenant-admiraal-generaal', 'Luitenant-admiraal-generaal', 8, '각하']
   ];
   var OT = [
     ['아아', 'Ağa', 'Hatun', 1, '나리'], ['레이스', 'Reis', 'Hatun', 2, '나리'], ['베이', 'Bey', 'Hanım', 3, '나리'], ['산자크베이', 'Sancakbeyi', 'Hanımefendi', 4, '각하'],
@@ -89,6 +97,8 @@
     EN: { name: '잉글랜드', sponsors: ['en_king'], home: 'EN', kind: 'eu', lands: ['잉글랜드', '영국'], ranks: EN,
       honor: [['기사', 'Knight Bachelor', 'Dame', 1, '경'], ['남작', 'Baron', 'Baroness', 3, '각하'], ['가터 기사', 'Knight of the Garter', 'Lady of the Garter', 5, '경']],
       foes: [['프랑스', 0, 1560], ['카스티야', 1585, 1604], ['스코틀랜드', 0, 1560]], dens: BARBARY, ladies: ['요크의 엘리자베스 왕녀', '튜더의 메리 왕녀', '튜더의 마거릿 왕녀'] },
+    NL: { name: '네덜란드', sponsors: ['local_amsterdam_council'], home: 'NL', kind: 'eu', civic: true,
+      lands: ['네덜란드'], ranks: NL, honor: [], ladies: [] },
     HRE: { name: '신성로마제국', sponsors: ['de_emperor'], kind: 'eu', lands: ['오스트리아', '신성로마제국', '부르고뉴'],
       honor: [['제국 기사', 'Reichsritter', 'Reichsritterin', 1, '나리'], ['제국 남작', 'Reichsfreiherr', 'Reichsfreifrau', 3, '각하'], ['제국 백작', 'Reichsgraf · Imperial Count', 'Reichsgräfin · Imperial Countess', 5, '각하']],
       foes: [['오스만 제국', 0, 9999], ['프랑스', 1494, 1559], ['베네치아', 1508, 1516]], dens: BARBARY, ladies: ['합스부르크의 마르가레테 대공녀', '합스부르크의 엘레오노레 대공녀', '합스부르크의 이사벨 대공녀', '합스부르크의 마리아 대공녀'] },

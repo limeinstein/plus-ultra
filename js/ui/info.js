@@ -464,6 +464,7 @@
     if (G.Court) html += G.Court.taskHtml();
     if (G.VoyagePlans) html += G.VoyagePlans.summaryHtml();
     if (G.Squads) html += G.Squads.html();   // 총독부·해적 본부의 상선대·해적단 (js/systems/squads.js)
+    if (G.Firm) html += G.Firm.html();       // 제독의 무역회사 — 동맹항·교역로·경쟁사 (js/systems/firm.js)
     if (G.Lair) html += G.Lair.html();   // 해적의 소굴: 바다마다 무찌른 이름난 해적·찾은 소굴·손에 넣은 섬 (js/systems/pirate_lair.js)
     if (G.Escort) html += G.Escort.html();     // 상선 호위
     if (G.TreasureHunt) html += G.TreasureHunt.html();   // 조합의 보물 지도 — 「지도를 펼친다」
@@ -580,7 +581,7 @@
     var fs = Math.max(9, Math.round(w / 110));
     ctx.font = fs + 'px ' + getComputedStyle(document.body).fontFamily;
     s.known.forEach(function (id) {
-      var c = G.CITY_DATA[id]; if (!R.cityExists(c)) return;
+      var c = G.CITY_DATA[id]; if (!c || !R.cityExists(c)) return;
       var p = px(c.lon, c.lat); if (p[0] < 0 || p[0] > w || p[1] < 0 || p[1] > h) return;
       var visited = s.visited && s.visited[id];
       ctx.fillStyle = visited ? '#7a1e1e' : '#3a2a1a';

@@ -255,7 +255,8 @@
     return { got: got, more: more, later: later, known: known, missed: r.all.length - r.part.length, talk: lv0(b) ? r.talk : [], hidden: r.hidden || 0 };
   }
   function metaLine(b) {
-    var lb = R.langBest(b.lang), bits = [langNm(b) + ' ' + C.langPips(lb.lv) + (lb.who ? ' (' + lb.who + ')' : '')];
+    var lb = R.langBest(b.lang), lang = b.originalLang ? b.originalLang + ' · ' + langNm(b) : langNm(b);
+    var bits = [lang + ' ' + C.langPips(lb.lv) + (lb.who ? ' (' + lb.who + ')' : '')];
     bits.push(b.y > 1480 ? b.y + '년 무렵' + (G.bookEarly && G.bookEarly(b) && S().date.y < b.y ? ' (초고 필사본)' : '') : '옛 책');
     if (b.sk) bits.push(G.SKILL_BY_ID[b.sk].name + ' ' + (b.lv || 1));
     return bits.join(' · ');

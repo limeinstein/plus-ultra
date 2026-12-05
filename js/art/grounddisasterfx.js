@@ -648,7 +648,7 @@
       flyingLava(ctx,p,r,age,seed,heat,c);
     }
   }
-  A.draw = function (ctx,e,toScreen,zoom,t,ff) {
+  A.draw = function (ctx,e,toScreen,zoom,t,ff,placeLabel) {
     var GD=G.GroundDisaster;
     if(!GD.open(e))return;
     var p=toScreen(e.lon,e.lat), extent=e.field.extent*zoom+160;
@@ -663,7 +663,9 @@
     var label=GD.label(e), y=Math.max(100,Math.min(quakeTop,
       p[1]-(e.kind==='fire'||e.kind==='volcano'?e.field.width*zoom*2.8:39)));
     ctx.font='700 14px '+(ff||'serif');ctx.textAlign='center';
-    var w=ctx.measureText(label).width+16;ctx.fillStyle='rgba(37,30,25,.83)';ctx.fillRect(p[0]-w/2,y-12,w,22);
+    var w=ctx.measureText(label).width+16;
+    if(placeLabel)y=placeLabel(p[0],y,w);
+    ctx.fillStyle='rgba(37,30,25,.83)';ctx.fillRect(p[0]-w/2,y-12,w,22);
     ctx.lineWidth=1;ctx.strokeStyle=F().route;ctx.strokeRect(p[0]-w/2,y-12,w,22);
     ctx.fillStyle=F().label;ctx.fillText(label,p[0],y+3);ctx.restore();
   };

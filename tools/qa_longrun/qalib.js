@@ -282,10 +282,12 @@
       await Q.settle(180000);
       s = S();
       if (!s) break;
+      if (G.EraEnd && G.EraEnd.over(s)) { ends.push('시대 종료일 도달'); break; }
       if (did === 0) {   // 수명이 다한 날에서 멈췄다 — 그림 루프가 하듯 Life.tick이 돌 때까지
         for (var i = 0; i < 200 && s.life && s.life.end; i++) { Q.aux(); await Q.clear(40); await sleep(30); }
         await Q.settle(240000); s = S();
         if (s && s.life && s.life.end) { Q.notes.push(Q.date() + ' 수명이 다했는데 넘어가지 않음 (scene ' + G.Game.sceneName + ')'); break; }
+        if (s && s.day === before) { Q.notes.push(Q.date() + ' 날짜가 흐르지 않음'); break; }
       }
       if (s && s.player && s.player.name !== name0) { ends.push('대 이음: ' + name0 + ' → ' + s.player.name + ' (' + Q.date() + ')'); name0 = s.player.name; }
     }

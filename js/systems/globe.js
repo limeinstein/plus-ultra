@@ -201,17 +201,24 @@
       ['W', '「온 세상이 무대요, 모든 남녀는 배우일 뿐」 — 내가 쓴 말이지만, 나는 늘 육지의 무대만 알았소. 선장, 바다는 가장 큰 무대 아니오? 우리 둘을 그 무대에 태워 주겠소? 나는 이야기를 짓고, 앤은 거기에 가락을 붙이겠소. 갑판이 우리의 극장이오.'],
       ['A', '저는 빵도 굽고 약초도 달여요. 선원들이 굶거나 앓을 일은 없을 거예요.', 'happy']
     ]); });
-    var v4 = await UI.ask('「그날 둘은 사라졌다」 — 셰익스피어와 앤을 배에 태우겠는가?', [{ label: '태운다 — 「바다가 당신들의 무대요」', value: 'yes', icon: 'heart' }, { label: '스트랫퍼드로 돌아가시오', value: 'no' }], me());
+    var onlyAnne = G.Arslan && G.Arslan.refuses(G.MATE.shakespeare);
+    var v4 = await UI.ask('「그날 둘은 사라졌다」 — 셰익스피어와 앤을 배에 태우겠는가?', [{ label: onlyAnne ? '앤을 태운다 — 윌은 스트랫퍼드로' : '태운다 — 「바다가 당신들의 무대요」', value: 'yes', icon: 'heart' }, { label: '스트랫퍼드로 돌아가시오', value: 'no' }], me());
     b.joined = v4 === 'yes' ? 'yes' : 'no';
     if (b.joined === 'yes') {
       var c = G.CITY_DATA[LONDON];
       if (!row('shakespeare') && G.Legend && G.Legend.join) { var w = G.Legend.join('shakespeare', c); if (w) w.loyal = 90; }
       if (G.Legend && G.Legend.join) { var a = G.Legend.join('anne_hathaway', c); if (a) a.loyal = 90; }
-      keepYears();
       var so = G.Fame.add('so', 200);
-      await play([[null, '새벽, 썰물을 타고 배가 템스 강을 빠져나갔다. 선미에 선 두 사람은 런던을 한 번도 돌아보지 않았다. 대신 셰익스피어가 낮게 읊었다 — 「우리는 꿈과 같은 재료로 만들어졌으니….」']]);
-      G.State.log('글로브 극장이 불탄 날, 셰익스피어와 아내 앤 해서웨이를 불길에서 구했다. 둘은 세상에서 사라지기로 하고 배에 올랐다 — 이제 바다에서 이야기를 노래한다. (사교 명성 +' + so + ')');
-      UI.toast('셰익스피어 · 앤 해서웨이 — 둘이 함께 배에 있으면 바다에서 이야기를 노래한다', 'heart', 6000);
+      if (both()) {
+        keepYears();
+        await play([[null, '새벽, 썰물을 타고 배가 템스 강을 빠져나갔다. 선미에 선 두 사람은 런던을 한 번도 돌아보지 않았다. 대신 셰익스피어가 낮게 읊었다 — 「우리는 꿈과 같은 재료로 만들어졌으니….」']]);
+        G.State.log('글로브 극장이 불탄 날, 셰익스피어와 아내 앤 해서웨이를 불길에서 구했다. 둘은 세상에서 사라지기로 하고 배에 올랐다 — 이제 바다에서 이야기를 노래한다. (사교 명성 +' + so + ')');
+        UI.toast('셰익스피어 · 앤 해서웨이 — 둘이 함께 배에 있으면 바다에서 이야기를 노래한다', 'heart', 6000);
+      } else if (row('anne_hathaway')) {
+        b.joined = 'anne';
+        await play([['W', '나는 스트랫퍼드로 돌아가겠소. 앤, 다음에 템스로 오면 바다 이야기를 들려주오.']]);
+        G.State.log('글로브 극장 화재에서 두 사람을 구했다. 셰익스피어는 스트랫퍼드로 돌아갔고 앤 해서웨이는 배에 올랐다. (사교 명성 +' + so + ')');
+      } else b.joined = 'no';
       if (G.Audio) G.Audio.sfx('cheer');
     } else {
       await play([['A', '그럼 우리는 스트랫퍼드로 가요. 윌은 이제 펜 대신 사과나무를 돌볼 거예요. …고마워요, 선장님.']]);

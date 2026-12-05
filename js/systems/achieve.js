@@ -160,14 +160,20 @@
     (p.items || []).concat(p.storage || []).forEach(function (it) { if (it && collectionItem(it.id) && ev[it.id] == null) ev[it.id] = U.dateNum(s.date); });
     return ev;
   };
+  var itemPools = {}, itemSource, itemCount, itemIndex;
   AC.itemCollectionPool = function (type) {
-    return (G.ITEMS || []).filter(function (it) {
+    var source = G.ITEMS || [];
+    if (itemSource !== source || itemCount !== source.length || itemIndex !== G.ITEM) {
+      itemSource = source; itemCount = source.length; itemIndex = G.ITEM; itemPools = Object.create(null);
+    }
+    if (!itemPools[type]) itemPools[type] = source.filter(function (it) {
       if (!collectionItem(it.id)) return false;
       if (type === 'all') return true;
       if (type === 'medicine') return it.kind === 'medicine';
       if (type === 'legend') return !!it.legendary;
       return it.marketCollection === 'jewels_20261116';
     }).map(function (it) { return it.id; });
+    return itemPools[type].slice();
   };
   /** 실제 획득이 성공했을 때만 부른다. 업적샷은 시장 거래 뒤·다음 항구에서 기존 대기열로 재생한다. */
   AC.onItem = function (id) {
@@ -197,11 +203,16 @@
   AC.get = function (id) { return (G.ACHIEVEMENTS || []).filter(function (a) { return a.id === id; })[0] || null; };   // 지난 대에 이룬 다른 성별의 업적도 찾는다
   AC.done = function (id) { return !!store()[id]; };
   /** 현재 자료에서 종류별 목록을 만든다. 경쟁자의 발견·시대·단서 유무로 분모를 줄이지 않는다. */
+  var discPools = {}, discIndex, discCount, discKinds;
   AC.collectionPool = function (type) {
     var kind = (G.DISC_COLLECTIONS || []).filter(function (x) { return x.id === type; })[0];
     if (!kind) return [];
-    var s = S();
-    return Object.keys(G.DISC || {}).filter(function (id) { var d = G.DISC[id]; return d && d.id === id && (!d.tale || !!(s && s.story)) && kind.has(d); });
+    var s = S(), story = !!(s && s.story), count = (G.DISCOVERIES || []).length, key = type + ':' + story;
+    if (discIndex !== G.DISC || discCount !== count || discKinds !== G.DISC_COLLECTIONS) {
+      discIndex = G.DISC; discCount = count; discKinds = G.DISC_COLLECTIONS; discPools = Object.create(null);
+    }
+    if (!discPools[key]) discPools[key] = Object.keys(G.DISC || {}).filter(function (id) { var d = G.DISC[id]; return d && d.id === id && (!d.tale || story) && kind.has(d); });
+    return discPools[key].slice();
   };
   AC.chainDone = function (ch) { return ch.ids.every(found); };
   AC.chainsDone = function () { return (G.CHAINS || []).filter(AC.chainDone); };
@@ -250,7 +261,10 @@
       else if (a.voyageRule === 'circ') rows.push({ label: '출항일이 기록된 ' + vk.circDays + '일 이내 세계일주·모항 귀환', count: v.circDays > 0 && v.circDays <= vk.circDays ? 1 : 0, n: 1 });
     }
     if (a.chains) rows.push({ label: '끝까지 푼 사슬', count: AC.chainsDone().length, n: a.chains });
-    if (a.custom) rows = rows.concat(AC.rules[a.custom] ? AC.rules[a.custom]() : [{ label: a.desc, count: 0, n: 1 }]);   // 다른 파일이 셈을 맡는 업적 (해적왕 — pirate_lair.js · Dream Come True — fairy_home.js)
+    if (a.custom === 'alliedports' && G.Rel) {
+      var ports = G.Rel.portProgress(), threshold = G.BALANCE.relations.alliedPorts;
+      rows.push({ label: '동시에 동맹인 외국 항구의 최고 기록 (현재 ' + ports.count + '곳)', count: ports.best, n: threshold });
+    } else if (a.custom) rows = rows.concat(AC.rules[a.custom] ? AC.rules[a.custom]() : [{ label: a.desc, count: 0, n: 1 }]);
     if (a.everyReg) (G.REGIONS || []).forEach(function (rn, r) {
       rows.push({ label: rn, count: my.filter(function (d) { return d.reg === r; }).length, n: a.everyReg, small: true });
     });
@@ -526,6 +540,9 @@
     var d = G.DISC[id], s = S();
     if (!d) return '';
     if (found(id)) return '<span class="ch-s ok" title="' + U.esc(d.name) + '">✔ ' + U.esc(d.name) + '</span>';
+    var missing = (d.need || []).filter(function (x) { return !found(x); });
+    if (d.need && d.need.length > 1 && missing.length && (missing.length < d.need.length || s.hints[id]))
+      return '<span class="ch-s lock">' + U.esc(d.name) + ' (먼저 발견할 곳 ' + missing.map(function (x) { return U.esc(name(x)); }).join(' · ') + ')</span>';
     if (s.hints[id]) return '<span class="ch-s hint" title="단서가 있다">✎ ' + U.esc(d.name) + '</span>';
     if (G.Disc.needMet(d)) return '<span class="ch-s open">' + U.esc(d.name) + '</span>';
     return '<span class="ch-s lock" title="앞 고리를 찾아야 열린다">？？？</span>';
@@ -621,14 +638,14 @@
         var sep = p.rows.some(function (r) { return r.detail; }) ? ' ' : ' <span class="muted">+</span> ';
         h += '<div class="hint-item achv-row' + (done ? ' done' : '') + '"><div class="flex"><span class="nm">' + (done ? '★ ' : '') + U.esc(a.name) + '</span>' +
           (a.title ? '<span class="tag">' + U.esc(a.title) + '</span>' : '') +
-          '<span class="right muted" style="font-size:14px">' + (done ? U.fmtDate({ y: Math.floor(done.d / 10000), m: Math.floor(done.d / 100) % 100, d: done.d % 100 }) + ' 달성' : U.num(p.have) + ' / ' + U.num(p.need)) + '</span></div>' +
+          '<span class="right muted" style="font-size:14px">' + (done ? (a.id.indexOf('bigdeal_') === 0 ? '최초 업적 달성일 · ' : '') + U.fmtDate({ y: Math.floor(done.d / 10000), m: Math.floor(done.d / 100) % 100, d: done.d % 100 }) + (a.id.indexOf('bigdeal_') === 0 ? '' : ' 달성') : U.num(p.have) + ' / ' + U.num(p.need)) + '</span></div>' +
           '<div class="tx">' + U.esc(a.desc) + ' <span class="muted">— ' + rewardText(a) + '</span></div>' +
           '<div class="achv-bar"><i style="width:' + pct + '%"></i></div>' +
           '<div class="achv-items">' + p.rows.map(function (r) {
             if (r.itemCollection) return r.ids.map(function (id) { var d = G.ITEM[id]; return '<span class="ach-i' + (r.got.indexOf(id) >= 0 ? ' ok' : '') + '">' + U.esc(d.name) + '</span>'; }).join(' ');
             if (r.crew) return r.ids.map(function (id) { return '<span class="ach-i' + (r.got.indexOf(id) >= 0 ? ' ok' : '') + '">' + U.esc(mateName(id)) + '</span>'; }).join(' ');
             if (r.ids) return (r.n < r.ids.length ? '<span class="muted">' + r.n + '가지:</span> ' : '') + r.ids.map(itemHtml).join(' ');
-            return '<span class="ach-i' + (r.count >= r.n ? ' ok' : '') + '">' + U.esc(r.label) + ' ' + U.num(Math.min(r.count, r.n)) + '/' + U.num(r.n) + (r.money ? '닢' : '') + '</span>';
+            return '<span class="ach-i' + (r.count >= r.n ? ' ok' : '') + '">' + U.esc(r.label) + ' ' + U.num(r.uncapped ? r.count : Math.min(r.count, r.n)) + '/' + U.num(r.n) + (r.money ? '닢' : '') + '</span>';
           }).join(sep) + '</div></div>';
       });
     });

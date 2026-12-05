@@ -3,6 +3,7 @@
   'use strict';
   var H=G.Hydro={}, T=G.Terrain={}, segments=[], grid=Object.create(null), detail=null, patches=null, original=null;
   var routes=G.WATERWAYS||[], byId=Object.create(null), degrees=Math.PI/180;
+  H.riverName=function(name){return name==='Loire'?'루아르강':name;};
   function rules(){return G.BALANCE.waterways;}
   function wrap(x){return G.Geo.wrapLon(x);}
   function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
@@ -188,18 +189,32 @@
     for(var i=0;i<list.length;i++){var b=list[i].box;if(lon>=b[0]-.1&&lon<=b[2]+.1&&lat>=b[1]-.1&&lat<=b[3]+.1)return list[i];}
     return {name:'호수'};
   }
-  H.canSail=function(lon,lat,profile,ctx,channel){
+  var noWaterway='이 함대가 통과할 수 있는 이어진 수로가 없습니다.';
+  H.sailBlock=function(lon,lat,profile,ctx,channel){
     var q=H.at(lon,lat),lake=T.isLake(lon,lat);
-    if(channel&&!H.isWater(q&&q.route===channel?q:H.at(lon,lat,channel),lon,lat))return false;
-    if(lake&&!(q&&q.route&&H.isWater(q,lon,lat))){var l=lakeInfo(lon,lat);if(!l||!l.route||H.season(null,lon,lat,ctx).frozen)return false;}
-    if(q&&H.isWater(q,lon,lat)){
-      if(q.strait)return true;
-      var r=q.route;if(!r)return lake?!!lakeInfo(lon,lat).route:original.isSea(lon,lat,.2);if(!r.connected)return false;
-      var se=H.season(q,lon,lat,ctx);if(se.frozen)return false;
-      var p=profile||H.fleetProfile();return q.depth>=p.draft&&q.width>=p.beam*rules().shipWidthSafety&&q.turn>=p.turn;
+    var outside='이어진 물길을 벗어나 배가 지나갈 수 없습니다.';
+    var frozen='수로가 얼어 배가 지나갈 수 없습니다.';
+    if(channel){q=q&&q.route===channel?q:H.at(lon,lat,channel);if(!H.isWater(q,lon,lat))return outside;}
+    if(lake&&!(q&&q.route&&H.isWater(q,lon,lat))){
+      var l=lakeInfo(lon,lat);if(!l||!l.route)return noWaterway;
+      if(H.season(null,lon,lat,ctx).frozen)return frozen;
     }
-    if(lake)return !!lakeInfo(lon,lat).route;
-    return original.isSea(lon,lat,.2);
+    if(q&&H.isWater(q,lon,lat)){
+      if(q.strait)return null;
+      if(q.route){
+        if(!q.route.connected)return noWaterway;
+        if(H.season(q,lon,lat,ctx).frozen)return frozen;
+        var p=profile||H.fleetProfile();
+        if(q.depth<p.draft)return '이 함대가 지나가기에는 수로의 수심이 얕습니다.';
+        if(q.width<p.beam*rules().shipWidthSafety)return '이 함대가 지나가기에는 수로의 폭이 좁습니다.';
+        if(q.turn<p.turn)return '이 함대가 뱃머리를 돌릴 선회 공간이 모자랍니다.';
+        return null;
+      }
+    }
+    return lake||original.isSea(lon,lat,.2)?null:outside;
+  };
+  H.canSail=function(lon,lat,profile,ctx,channel){
+    return !H.sailBlock(lon,lat,profile,ctx,channel);
   };
   H.crossingOpen=function(c,ctx){var d=date(ctx),y=d.y||state()&&state().date.y||1480,city=c.city||{};return G.R&&G.R.cityExists?G.R.cityExists(city,{y:y,m:d.m,d:d.d}):!city.founded||city.founded<=y;};
   H.crossing=function(lon,lat,q,ctx){
@@ -262,10 +277,16 @@
       break;
     }
   };
-  H.clear=function(a,b,profile,ctx,channel){
+  H.segmentBlock=function(a,b,profile,ctx,channel){
     var dx=wrap(b[0]-a[0]),dy=b[1]-a[1],n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.012));
-    for(var i=0;i<=n;i++)if(!H.canSail(a[0]+dx*i/n,a[1]+dy*i/n,profile,ctx,channel))return false;
-    return true;
+    for(var i=0;i<=n;i++){
+      var reason=H.sailBlock(a[0]+dx*i/n,a[1]+dy*i/n,profile,ctx,channel);
+      if(reason)return reason;
+    }
+    return null;
+  };
+  H.clear=function(a,b,profile,ctx,channel){
+    return !H.segmentBlock(a,b,profile,ctx,channel);
   };
   function projectRoute(r,p){
     var best=null,bd=1e9;
@@ -279,11 +300,9 @@
     profile=profile||H.fleetProfile();var qa=H.at(a[0],a[1]),qb=H.at(b[0],b[1]),ra=qa&&qa.route&&H.isWater(qa,a[0],a[1])?qa.route:lakeRoute(a),rb=qb&&qb.route&&H.isWater(qb,b[0],b[1])?qb.route:lakeRoute(b);
     var waterA=qa&&!qa.strait&&H.isWater(qa,a[0],a[1]),waterB=qb&&!qb.strait&&H.isWater(qb,b[0],b[1]),la=T.isLake(a[0],a[1]),lb=T.isLake(b[0],b[1]);
     H.lastReason=null;
-    var noWaterway='이 함대가 통과할 수 있는 이어진 수로가 없습니다.';
     if(!(waterA||waterB||la||lb))return undefined;
-    if((waterA||la)&&!H.canSail(a[0],a[1],profile)||(waterB||lb)&&!H.canSail(b[0],b[1],profile)){
-      H.lastReason='이 함대는 강의 폭·수심·선회 여유 또는 결빙 조건 때문에 들어갈 수 없습니다.';return null;
-    }
+    H.lastReason=((waterA||la)&&H.sailBlock(a[0],a[1],profile))||((waterB||lb)&&H.sailBlock(b[0],b[1],profile))||null;
+    if(H.lastReason)return null;
     var pa=ra?projectRoute(ra,a):null,pb=rb?projectRoute(rb,b):null,out=[];
     if(pa&&pb&&ra===rb){
       var forward=pa.index+pa.t<=pb.index+pb.t;out=[a,pa.point];
@@ -300,7 +319,10 @@
     }
     var clean=[];
     out.forEach(function(p){if(!clean.length||G.Geo.dist(p[0],p[1],clean[clean.length-1][0],clean[clean.length-1][1])>.0001)clean.push(p);});
-    for(var i=1;i<clean.length;i++)if(!H.clear(clean[i-1],clean[i],profile)){H.lastReason=noWaterway;return null;}
+    for(var i=1;i<clean.length;i++){
+      H.lastReason=H.segmentBlock(clean[i-1],clean[i],profile);
+      if(H.lastReason)return null;
+    }
     return clean;
   };
   // 화면보다 넓은 판에 수로 거리장을 굽는다. CPU 통행과 같은 선분·폭을 쓰며, 바다는 원래 해안선을 쓴다.
@@ -360,7 +382,7 @@
     original.isSea=function(lon,lat,margin){return original.sdf(lon,lat)<-(margin||.25)&&!geo.seaIce(lon,lat);};
     geo.baseSdf=original.sdf;geo.baseSdfRaw=original.sdfRaw;geo.baseIsSea=original.isSea;
     // 운하는 제작 단계에서 제외한다. 가는 강도 표시와 도보 판정에 공용한다.
-    D.rivers.forEach(function(row){var r={name:row[0]||'개울',rank:row[1],half:clamp(.031-row[1]*.002,.012,.028),pts:row[2]};for(var j=1;j<row[2].length;j++)add(row[2][j-1],row[2][j],r,j-1,false);});
+    D.rivers.forEach(function(row){var r={name:H.riverName(row[0])||'개울',rank:row[1],half:clamp(.031-row[1]*.002,.012,.028),pts:row[2]};for(var j=1;j<row[2].length;j++)add(row[2][j-1],row[2][j],r,j-1,false);});
     routes.forEach(function(r){byId[r.id]=r;r.crossings=[];r.full=r.pts;});
     routes.forEach(function(r){
       if(r.parent){var p=byId[r.parent],q=projectRoute(p,r.pts[0]);r.full=p.full.slice(0,q.index+1).concat([q.point],r.pts);r.connected=!!p.connected;}

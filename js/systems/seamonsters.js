@@ -78,7 +78,7 @@
   M.newsText = function (c, e) {
     var angle = Math.atan2(e.lat - c.lat, G.Geo.wrapLon(e.lon - c.lon));
     return '이 항구의 ' + U.dirName(angle) + '쪽 바다에서 「' + name(e.id) + '」 목격 소식이 들린다. ' +
-      (data(e.id).attack === 'charge' ? '엄청난 속도로 배를 들이받는다고 한다.' : '사방으로 물덩이와 포탄을 뿜어 배를 부순다고 한다.') + ' 물속에 숨으면 공격이 닿지 않으니 조심해야 한다.';
+      data(e.id).rumor + ' 물속에 숨으면 공격이 닿지 않는다.';
   };
   M.tell = async function (c, who, all) {
     var s = S(), news = M.news(c), fresh = news.filter(function (e) { return !(e.reports || {})[c.id]; });

@@ -3,7 +3,7 @@
   'use strict';
   var U = G.U, UI = G.UI, R = G.R, A = G.Art, C = G.Scenes.city;
   function S() { return G.Game.state; }
-  var Y = { title: '조선소', icon: 'hammer', paint: 'shipyard' };
+  var Y = { title: function (c) { return c && c.lair ? '선박 수리소' : '조선소'; }, icon: 'hammer', paint: 'shipyard' };
   C.B.shipyard = Y;
   function keeper() { return C.npc('shipwright', '조선소 목수'); }
 
@@ -88,14 +88,16 @@
   };
   function hpWith(t, wid) { return Math.round(t.hp * (G.TIMBER[wid] ? G.TIMBER[wid].hp : 1)); }
 
-  Y.enter = async function (c) { await C.say(keeper(), C.hail(c, 'shipyard', ['어서 오게. 배가 필요한가?', '우리 조선소의 배는 튼튼하기로 소문났지.', '수리할 배가 있으면 맡겨 주게.'])); };
-  Y.sub = function () { return '배를 사고팔고 고칩니다'; };
+  Y.enter = async function (c) { await C.say(keeper(), c.lair ? '수리할 배를 보여 주십시오. 여기서 고쳐 다시 바다에 띄울 수 있습니다.' : C.hail(c, 'shipyard', ['어서 오게. 배가 필요한가?', '우리 조선소의 배는 튼튼하기로 소문났지.', '수리할 배가 있으면 맡겨 주게.'])); };
+  Y.sub = function (c) { return c && c.lair ? '손상된 배를 고칩니다' : '배를 사고팔고 고칩니다'; };
   Y.menu = function (c) {
     var dmg = S().fleet.ships.some(function (s) { return s.hp < s.maxHp; });
+    var repair = { label: '수리', icon: 'tools', sub: dmg ? '손상 있음' : '', onClick: function () { return Y.repair(c); } };
+    if (c.lair) return [repair];
     return [
       { label: '구입', icon: 'ship', onClick: function () { return Y.buy(c); } },
       { label: '매각', icon: 'coin', onClick: function () { return Y.sell(c); } },
-      { label: '수리', icon: 'tools', sub: dmg ? '손상 있음' : '', onClick: function () { return Y.repair(c); } },
+      repair,
       { label: '개조', icon: 'gear', onClick: function () { return Y.refit(c); } },
       { label: '기함 변경', icon: 'flag', sub: '기함 ' + U.esc(S().fleet.ships[0] ? S().fleet.ships[0].name : '') + '호', dim: S().fleet.ships.length < 2, onClick: function () { return C.B.harbor.changeFlag(); } },   // 항구 「함대편성」의 기함 변경과 같다 (2026-10-31)
       { label: '기술 투자', icon: 'coin', sub: '조선 기술 ' + SH().tech(c) + '등급', onClick: function () { return Y.invest(c); } }

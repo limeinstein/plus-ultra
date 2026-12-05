@@ -31,6 +31,7 @@
   function inCity(id) { var s = S(); return scene() === 'city' && s.loc.mode === 'city' && (id == null || s.loc.city === id); }
   function mate(id) { var s = S(); return s.mates.filter(function (m) { return m.id === id; })[0] || null; }
   TU.active = function () { return !!T(); };
+  TU.completedSave = function (t) { return !!(t && ((t.step === IDX.inn && t.f && t.f.saved) || t.step === LAST)); };
   TU.step = function () { var st = step(); return st ? st.id : null; };
   /** 튜토리얼 중에는 뭍의 우연한 만남을 재운다 (land.js) */
   TU.quiet = function () { return !!T(); };
@@ -183,8 +184,7 @@
   function ui() { return document.getElementById('ui'); }
   function render() {
     var t = T(), root = ui(); if (!root) return;
-    var toasts = root.querySelector('.toasts');
-    if (!t || scene() === 'title') { if (box) { box.remove(); box = null; shown = ''; } if (toasts) toasts.style.top = ''; root.classList.remove('tut-on'); return; }
+    if (!t || scene() === 'title') { if (box) { box.remove(); box = null; shown = ''; } root.classList.remove('tut-on'); return; }
     var st = step(), s = S();
     var goal = st.goal || '';
     if (st.id === 'library' && !C().current()) goal = '거리에서 <b>도서관</b>으로 들어가 「열람」을 고른다';
@@ -212,7 +212,6 @@
         (goal ? '<div class="tb-g">' + G.icon('check') + '<span>' + G.T(goal) + '</span></div>' : '');   // G.T: 굵은 글(<b>)이 섞인 줄을 통째로 옮긴다 — 조각으로 옮기면 말 차례가 틀어진다
     }
     root.classList.add('tut-on');
-    if (toasts) toasts.style.top = (toasts.getAttribute('data-zone') || 'top') === 'top' ? (box.offsetTop + box.offsetHeight + 8) + 'px' : '';   // 알림이 아래·왼쪽 아래 자리일 때는 건드리지 않는다 (js/ui/ui.js 알림 자리)
   }
   var GLOW_SEL = '.cmd, .choice, .btn, .hire-row, tr.click, .todo .tr';
   function labelOf(el) {
@@ -486,7 +485,11 @@
       var ss = seaSt(); if (!ss) return;
       if (t.f.straitDue) { t.f.straitDue = 0; await play(st.strait); goOn(); return; }
       if (t.f.won) return;
-      if (s.stats.wins > (t.f.wins0 || 0)) { t.f.won = 1; dropPirate(); await play(st.won); return; }
+      if (s.stats.wins > (t.f.wins0 || 0)) {
+        t.f.won = 1; dropPirate(); await play(st.won);
+        if (T() === t && s.fleet.crew < R.crewMin()) await play(st.shortCrew);
+        return;
+      }
       if (ss.target && ss.target.city) ss.target.city = null;       // 싸움 전에는 입항하지 않는다 (앞바다에서 멈춘다)
       var pn = ss.npcs.filter(function (n) { return n.tut; })[0];
       if (pn) {
@@ -746,6 +749,16 @@
         var p = orig.call(this, slot);
         if (mine) p.then(function (r) { if (!r || !r.ok) t.f.saved = 0; });
         return p;
+      };
+    });
+    // 브라우저 저장에 실패해 파일로 내려받은 경우도 마지막 일지로 친다.
+    wrap(G.State, 'exportNow', function (orig) {
+      return function () {
+        var t = T(), last = t && at('inn') && !t.f.saved;
+        if (last) t.f.saved = 1;
+        var name = orig.call(this);
+        if (last && !name) t.f.saved = 0;
+        return name;
       };
     });
     // 바다의 고비는 장면이 한 걸음 갈 때마다 살핀다

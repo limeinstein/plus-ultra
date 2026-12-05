@@ -13,6 +13,7 @@
   const REST_TIME = fx.restTime;
   const RADIUS = fx.radius;
   const bounce = fx.rebound;
+  const instrumentFx = fx.instrument;
   // 등불 앞에서 모자 챙, 두건, 머리카락과 소매의 모양이 서로 다른 윤곽을 만든다.
   const fanHeads = [
     'M-11 14 -12 3 Q-18 1-20-1 L-14-6 -10-17 Q-1-20 12-16 L16-6 22-2 Q21 2 13 4 L11 14 7 18-6 18Z',
@@ -52,6 +53,7 @@
   const dot = (a, b) => a.reduce((sum, n, i) => sum + n * b[i], 0);
   const cross = ([a, b, c], [x, y, z]) => [b * z - c * y, c * x - a * z, a * y - b * x];
   const axisAngle = (axis, angle) => [...axis.map(n => n * Math.sin(angle / 2)), Math.cos(angle / 2)];
+  const viewTilt = axisAngle([1, 0, 0], fx.viewTilt);
   const around = ([a, b, c, d], [x, y, z, w]) => [
     d * x + a * w + b * z - c * y,
     d * y - a * z + b * w + c * x,
@@ -73,6 +75,33 @@
     const twist = cross(qs, v).map(n => n * 2);
     const offset = cross(qs, twist);
     return v.map((n, i) => n + q[3] * twist[i] + offset[i]);
+  }
+
+  function randomPose() {
+    const split = Math.random();
+    const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI * 2;
+    const lower = Math.sqrt(1 - split), upper = Math.sqrt(split);
+    return [lower * Math.sin(a), lower * Math.cos(a), upper * Math.sin(b), upper * Math.cos(b)];
+  }
+
+  function facingFace(model, q, direction) {
+    const local = rotate([-q[0], -q[1], -q[2], q[3]], direction);
+    let best = -Infinity, result;
+    for (const face of model.faces) {
+      const alignment = dot(local, face.normal);
+      if (alignment > best) { best = alignment; result = face; }
+    }
+    return result;
+  }
+
+  function faceNumber(face, bonuses) {
+    return face.value + (bonuses?.get(face) || 0);
+  }
+
+  function faceValue(die, q) {
+    // 사면체에서는 바닥 면의 맞은편 꼭짓점이 위로 드러난다.
+    const direction = die.model.faces.length === 4 ? [0, -1, 0] : [0, 1, 0];
+    return faceNumber(facingFace(die.model, q, direction), die.bonuses);
   }
 
   function faceUp(normal) {
@@ -104,7 +133,7 @@
     ctx.closePath();
   }
 
-  function drawDie(ctx, model, q, x, y, radius, detailed) {
+  function drawDie(ctx, model, q, x, y, radius, detailed, danger, bonuses) {
     const vertices = model.vertices.map(v => rotate(q, v));
     const lit = model.faces.map(face => ({ face, normal: rotate(q, face.normal) }))
       .filter(item => item.normal[2] > .001)
@@ -113,7 +142,7 @@
       const points = face.ids.map(id => [x + vertices[id][0] * radius, y - vertices[id][1] * radius]);
       const mid = points.reduce(([sx, sy], p) => [sx + p[0] / points.length, sy + p[1] / points.length], [0, 0]);
       const light = .61 + .55 * Math.max(0, dot(normal, [-.36, .60, .71]));
-      const color = face.value ? model.color : '#be453f';
+      const color = danger ? '#be453f' : model.color;
       polygon(ctx, points);
       if (detailed) {
         const polish = ctx.createLinearGradient(mid[0] - radius * .45, mid[1] - radius * .48,
@@ -140,25 +169,36 @@
       polygon(ctx, nearEdge);
       ctx.save();
       ctx.clip();
-      ctx.translate(...mid);
-      ctx.rotate(Math.atan2(up[0], up[1]));
-      ctx.scale(Math.sqrt(normal[2]), 1);
-      ctx.font = '900 ' + (radius * typeScale) + 'px "Malgun Gothic", sans-serif';
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fff3cd';
-      ctx.strokeStyle = face.value ? '#211828' : '#4a1119';
+      ctx.strokeStyle = danger ? '#4a1119' : '#211828';
       ctx.lineWidth = face.ids.length === 3 ? 2 : 2.8;
-      ctx.strokeText(face.value || '×', 0, .5);
-      ctx.fillText(face.value || '×', 0, .5);
+      if (model.faces.length === 4) {
+        ctx.font = '900 ' + (radius * .29) + 'px "Malgun Gothic", sans-serif';
+        for (const [i, [px, py]] of points.entries()) {
+          const corner = model.faces.find(side => !side.ids.includes(face.ids[i]));
+          const value = faceNumber(corner, bonuses);
+          const tx = mix(mid[0], px, .57), ty = mix(mid[1], py, .57);
+          ctx.strokeText(value, tx, ty);
+          ctx.fillText(value, tx, ty);
+        }
+      } else {
+        ctx.translate(...mid);
+        ctx.rotate(Math.atan2(up[0], up[1]));
+        ctx.scale(Math.sqrt(normal[2]), 1);
+        ctx.font = '900 ' + (radius * typeScale) + 'px "Malgun Gothic", sans-serif';
+        const value = faceNumber(face, bonuses);
+        ctx.strokeText(value, 0, .5);
+        ctx.fillText(value, 0, .5);
+      }
       ctx.restore();
     }
   }
 
   function icon(canvas, model) {
     const ctx = canvas.getContext('2d');
-    const face = model.faces.find(face => face.value);
-    const rotation = around(axisAngle(unit([1, 1, 0]), .47), frontPose(face));
+    const rotation = around(axisAngle(unit([1, 1, 0]), .47), frontPose(model.faces[0]));
     drawDie(ctx, model, rotation, canvas.width / 2, canvas.height / 2, canvas.width * .45, false);
   }
 
@@ -173,7 +213,6 @@
       this.onBoost = onBoost;
       this.nearFloor = nearFloor;
       this.motion = matchMedia('(prefers-reduced-motion: reduce)');
-      this.blank = G.T('꽝');
       this.crowd = 0;
       this.births = [];
       this.clock = 0;
@@ -195,6 +234,8 @@
 
     clear() {
       this.targets.replaceChildren();
+      this.boardShake?.cancel();
+      this.rubberUntil = 0;
       this.dice = [];
       this.contacts = new Set();
       this.particles = [];
@@ -207,7 +248,7 @@
       this.render();
     }
 
-    dropWave(model, count, batch, effects, roll) {
+    dropWave(model, count, batch, effects, blankChance) {
       const used = new Set(this.dice.filter(die => !die.settled && !die.cancelled).map(die => die.index));
       const size = Math.min(batch, count - used.size, fx.dropLanes.length);
       if (size <= 0) return 0;
@@ -216,22 +257,22 @@
       for (let index = 0; index < count && dropped < size; index++) {
         if (used.has(index)) continue;
         const [lane] = lanes.splice(Math.floor(Math.random() * lanes.length), 1);
-        this.drop(model, roll(model), index, lane, effects);
+        this.drop(model, index, lane, effects, Math.random() < blankChance);
         dropped++;
       }
       return dropped;
     }
 
-    drop(model, value, index, lane, effects) {
+    drop(model, index, lane, effects, danger) {
       const beat = Math.sin(this.clock * 2.9 + index * 2.4);
       const swing = Math.abs(lane) === 1 ? -lane : Math.sign(lane) || (beat < 0 ? -.48 : .48);
       const die = {
-        model, index, value, effects, maxFace: Math.max(...model.faces.map(face => face.value)),
-        born: this.clock, revealAt: value ? this.clock + fx.rollReveal : this.clock, changeAt: -Infinity,
+        model, index, effects, danger: danger && this.clock >= this.rubberUntil,
+        bonuses: new Map(), born: this.clock, changeAt: -Infinity,
         radius: RADIUS, x: W / 2 + lane * fx.dropSpread + beat * 12, y: 306 + beat * 20,
         vx: swing * (407 + index * 12 + beat * 32), vy: 28 + beat * 25,
         spin: [3.8 + index * .44, 4.7 * swing, -4.1 * swing],
-        q: axisAngle(unit([.4 + index * .2, .8, .3]), 1.3 + index * .73 + beat * .35),
+        q: randomPose(),
         nextTapAt: 0, bounces: 0, boosted: false, rest: 0, settled: false, trail: [], trailClock: 0
       };
       const previous = this.dice.findIndex(d => d.index === index);
@@ -258,28 +299,70 @@
 
     describeTarget(die) {
       if (!die.target) return;
-      die.target.style.zIndex = die.value ? '1' : '2';
-      die.target.setAttribute('aria-label', G.T(die.value ? '{n}번 주사위 받아치기 · 눈 {face}' : '{n}번 주사위 받아치기 · 꽝 징조', {
-        n: die.index + 1, face: die.value
-      }));
+      const value = die.danger ? 0 : faceValue(die, die.q);
+      if (die.targetValue === value) return;
+      die.targetValue = value;
+      die.target.style.zIndex = die.danger ? '2' : '1';
+      const label = die.danger ? '{n}번 주사위 받아치기 · 0점 꽝' : '{n}번 주사위 받아치기 · 눈 {face}';
+      die.target.setAttribute('aria-label', G.T(label, { n: die.index + 1, face: value }));
     }
 
-    showValue(die, value, color) {
-      const changed = die.value !== value || this.clock < die.revealAt;
-      die.value = value;
-      die.revealAt = this.clock;
-      if (!changed) return;
+    boost(die, saved) {
+      if (saved) die.danger = false;
       die.changeAt = this.clock;
-      die.changeColor = color;
+      die.changeColor = saved ? '#81f1c8' : '#ffe7a6';
       this.describeTarget(die);
-    }
-
-    boost(die, nextValue) {
-      const saved = !die.value && nextValue;
-      this.showValue(die, nextValue, saved ? '#81f1c8' : '#ffe7a6');
       die.boosted = true;
       this.relaunch(die, saved ? 'rescue' : 'tap', bounce.tapSpeed);
       this.actionLabel(die, saved ? G.T('꽝 구제') : '♪', saved ? '#b2f7df' : '#ffdfa0');
+    }
+
+    playInstrument(family, duration) {
+      const active = this.dice.filter(die => die.target);
+      if (family === 'drum') this.shakeBoard(active);
+      if (family === 'wind') this.liftDice(active);
+      if (family === 'strings') this.makeDiceBounce(active, duration);
+    }
+
+    shakeBoard(dice) {
+      for (const die of dice) {
+        for (const face of die.model.faces) {
+          die.bonuses.set(face, (die.bonuses.get(face) || 0) + 1);
+        }
+        this.describeTarget(die);
+        this.actionLabel(die, '+1', '#ffe1a0');
+      }
+      this.burst('floor', W / 2, FLOOR, 1);
+      this.onHit('floor', 1, W / 2);
+      if (this.motion.matches) return;
+      this.boardShake?.cancel();
+      const span = instrumentFx.drumShake;
+      this.boardShake = this.canvas.parentElement.animate(
+        [0, -span, span, -span * .6, span * .3, 0].map(x => ({ transform: `translateX(${x}px)` })),
+        { duration: instrumentFx.drumShakeMs });
+    }
+
+    liftDice(dice) {
+      for (const die of dice) {
+        die.rest = 0;
+        die.bounces = 0;
+        die.windborne = true;
+        const aim = FLOOR + die.radius * instrumentFx.windClearance;
+        const lift = Math.sqrt(2 * GRAVITY * Math.max(0, aim - die.y)) * instrumentFx.windLift;
+        die.vy = Math.max(die.vy, lift);
+        this.burst('wind', die.x, FLOOR, 1);
+      }
+    }
+
+    makeDiceBounce(dice, duration) {
+      this.rubberUntil = this.clock + duration;
+      for (const die of dice) {
+        const saved = die.danger;
+        die.danger = false;
+        this.describeTarget(die);
+        if (saved) this.actionLabel(die, G.T('꽝 구제'), '#b2f7df');
+        if (die.rest) this.relaunch(die, 'tap', instrumentFx.stringMinBounce);
+      }
     }
 
     relaunch(die, type, speed) {
@@ -287,7 +370,8 @@
       die.rest = 0;
       const apex = Math.max(die.y + 14, CEILING - die.radius - 12);
       const inward = die.x < W / 2 ? 1 : -1;
-      die.vy = clamp(Math.sqrt(2 * GRAVITY * (apex - die.y)), 115, speed);
+      const launch = clamp(Math.sqrt(2 * GRAVITY * (apex - die.y)), 115, speed);
+      die.vy = die.windborne ? Math.max(die.vy, launch) : launch;
       die.vx = die.x < 155 || die.x > W - 155 ? inward * 244 : die.vx * .58 + inward * 70;
       die.spin = [die.spin[0] * .55 + 5.3, die.spin[1] * .56 + inward * 3.3, die.spin[2] * .68 + inward * 5.3];
       die.spring = { axis: 'floor', until: this.clock + .16, span: .16, strength: .16 };
@@ -304,14 +388,17 @@
       this.crowd = count;
     }
 
-    rescue(die, value) {
+    rescue(die) {
       let helper = 0;
       for (let i = 1; i < this.crowd; i++) {
         if (Math.abs(this.crowdX(i) - die.x) < Math.abs(this.crowdX(helper) - die.x)) helper = i;
       }
       const y = FLOOR - die.y;
       this.hands.push({ helper, x: die.x, y, life: fx.helpLife });
-      this.showValue(die, value, '#81f1c8');
+      die.danger = false;
+      die.changeAt = this.clock;
+      die.changeColor = '#81f1c8';
+      this.describeTarget(die);
       this.relaunch(die, 'rescue', bounce.saveSpeed);
       this.actionLabel(die, G.T('관객의 손길'), '#b2f7df');
     }
@@ -323,6 +410,8 @@
     }
 
     stop() {
+      this.boardShake?.cancel();
+      this.rubberUntil = 0;
       for (const die of this.dice) {
         if (die.settled) continue;
         this.removeTarget(die);
@@ -335,7 +424,8 @@
       const reduced = this.motion.matches;
       const count = reduced ? 3 : Math.round(sparks * (.52 + power * .48));
       const angle = Math.atan2(ny, nx);
-      const spread = type === 'wall' || type === 'rescue' ? Math.PI * .99 : Math.PI * .81;
+      const wind = type === 'wind';
+      const spread = Math.PI * (wind ? .23 : type === 'wall' || type === 'rescue' ? .99 : .81);
       // 불꽃의 난수는 주사위 눈과 관객 구제 확률에 섞이지 않게 따로 만든다.
       let seed = (Math.round(this.clock * 120) * 1664525 ^ Math.round(x * 71 + y * 113)) || 1;
       const mote = () => {
@@ -346,12 +436,12 @@
       };
       for (let i = 0; i < count; i++) {
         const direction = angle + (mote() - .5) * spread;
-        const velocity = (56 + mote() * 282) * (.46 + power * .69);
+        const velocity = (56 + mote() * 282) * (wind ? 2 : .46 + power * .69);
         const life = span * (.40 + mote() * .72);
         const glint = !reduced && i % 5 === 0;
         this.particles.push({ x, y, color: glint || i % 3 === 0 ? white : color,
           vx: Math.cos(direction) * velocity, vy: Math.sin(direction) * velocity,
-          gravity: type === 'rescue' ? 236 : 406, life, duration: life, glint, size: .85 + mote() * 2.7 });
+          gravity: wind ? 0 : type === 'rescue' ? 236 : 406, life, duration: life, glint, size: .85 + mote() * 2.7 });
       }
       this.waves.push({ x, y, nx, color, white, life: span, span, power, type });
     }
@@ -407,6 +497,7 @@
           LEFT - Math.min(...vertices.map(v => v[0])), RIGHT - Math.max(...vertices.map(v => v[0])));
         if (t === 1) {
           die.settled = true;
+          die.value = die.danger ? 0 : faceValue(die, die.q);
           this.removeTarget(die);
           this.onRest(die);
         }
@@ -419,7 +510,10 @@
       const spin = length(die.spin);
       if (spin > .001) die.q = unit(around(axisAngle(die.spin.map(n => n / spin), spin * dt), die.q));
       die.spin = die.spin.map(n => n * Math.exp(-bounce.spinDrag * dt));
-      const vertices = die.model.vertices.map(v => rotate(die.q, v).map(n => n * die.radius));
+      const rubber = this.clock < this.rubberUntil;
+      const r = die.radius;
+      const vertices = rubber ? [[0, -r, 0], [0, r, 0], [-r, 0, 0], [r, 0, 0]] :
+        die.model.vertices.map(v => rotate(die.q, v).map(n => n * r));
       const low = vertices.reduce((a, b) => a[1] < b[1] ? a : b);
       const top = Math.max(...vertices.map(v => v[1]));
       const left = vertices.reduce((a, b) => a[0] < b[0] ? a : b);
@@ -438,7 +532,8 @@
             die.spin[2] * -.34 + wall * 8.3];
         }
       }
-      if (die.y + top > CEILING) {
+      if (die.windborne && die.vy < 0 && die.y + top <= CEILING) die.windborne = false;
+      if (!die.windborne && die.y + top > CEILING) {
         die.y = CEILING - top;
         if (die.vy > 0) die.vy *= -bounce.ceiling;
       }
@@ -450,18 +545,18 @@
           const speed = -die.vy;
           this.strike(die, 'floor', die.x + low[0], FLOOR, speed, 0);
           die.bounces++;
-          if (die.bounces > bounce.floor.length || (die.bounces >= 2 && speed < bounce.stopSpeed)) {
+          if (!rubber && (die.bounces > bounce.floor.length || (die.bounces >= 2 && speed < bounce.stopSpeed))) {
             die.rest = dt;
             die.from = die.q;
-            const rolled = die.model.faces.filter(face => face.value === die.value);
-            const nearest = rolled.reduce((a, b) => rotate(die.q, a.normal)[2] > rotate(die.q, b.normal)[2] ? a : b);
-            die.to = around(axisAngle([1, 0, 0], -.27), frontPose(nearest));
+            const floorFace = facingFace(die.model, die.q, [0, -1, 0]);
+            die.to = unit(around(rotationBetween(unit(rotate(die.q, floorFace.normal)), [0, -1, 0]), die.q));
             die.restX = die.x;
             die.restEndX = this.landingSpot(die);
             die.restDuration = REST_TIME + Math.min(.24, Math.abs(die.restEndX - die.x) * .0018);
             return;
           }
-          die.vy = speed * bounce.floor[die.bounces - 1];
+          die.vy = rubber ? Math.max(speed * instrumentFx.stringRebound, instrumentFx.stringMinBounce) :
+            speed * bounce.floor[die.bounces - 1];
           die.vx *= die.bounces === 1 ? .86 : .75;
           die.spin = [die.spin[0] * .67 + low[2] * .082, die.spin[1] * .71,
             die.spin[2] * .48 - low[0] * .090 + die.vx / die.radius * .26];
@@ -489,13 +584,14 @@
       // 이미 바닥에서 구르는 주사위 위에 다른 주사위가 계속 걸리는 일을 막는다.
       const present = this.dice.filter(die => !die.rest && !die.cancelled);
       const touching = new Set();
+      const bodySize = this.clock < this.rubberUntil ? 1 : bounce.diceRadius;
       for (let i = 0; i < present.length; i++) {
         const a = present[i];
         for (let j = i + 1; j < present.length; j++) {
           const b = present[j];
           const dx = b.x - a.x, dy = b.y - a.y;
           const distance = Math.hypot(dx, dy);
-          const contact = (a.radius + b.radius) * bounce.diceRadius;
+          const contact = (a.radius + b.radius) * bodySize;
           if (distance >= contact) continue;
           const pair = Math.min(a.index, b.index) + ':' + Math.max(a.index, b.index);
           touching.add(pair);
@@ -506,21 +602,26 @@
           const correction = (contact - distance) / 2;
           this.pushDie(a, -nx, -ny, impulse, correction);
           this.pushDie(b, nx, ny, impulse, correction);
-          if (-speed >= bounce.clashSpeed && !this.contacts.has(pair)) this.clash(a, b, -speed);
+          if (speed < 0 && !this.contacts.has(pair)) this.clash(a, b, -speed, nx, ny);
         }
       }
       this.contacts = touching;
     }
 
-    clash(a, b, speed) {
+    clash(a, b, speed, nx, ny) {
+      this.addFacePoint(a, [nx, ny, 0]);
+      this.addFacePoint(b, [-nx, -ny, 0]);
+      if (speed < bounce.clashSpeed) return;
       const x = (a.x + b.x) / 2, y = FLOOR - (a.y + b.y) / 2;
       this.burst('clash', x, y, clamp(speed / 440, .45, 1));
       this.onHit('clash', clamp(speed / 520, .18, .55), x);
-      for (const die of [a, b]) {
-        if (!die.value || die.value >= die.maxFace) continue;
-        this.showValue(die, die.value + 1, '#8eceff');
-        this.actionLabel(die, '+1', '#bae7ff');
-      }
+    }
+
+    addFacePoint(die, direction) {
+      const face = facingFace(die.model, die.q, direction);
+      const before = faceNumber(face, die.bonuses);
+      die.bonuses.set(face, (die.bonuses.get(face) || 0) + 1);
+      this.actionLabel(die, before + ' → ' + (before + 1), '#bae7ff');
     }
 
     pushDie(die, nx, ny, impulse, correction) {
@@ -535,6 +636,7 @@
       this.clock += dt;
       for (const die of this.dice) this.tickDie(die, dt);
       this.collideDice();
+      for (const die of this.dice) this.describeTarget(die);
       this.shake *= Math.exp(-dt * 17);
       this.shakeTime += dt;
       for (const p of this.particles) {
@@ -566,11 +668,11 @@
       const visible = this.dice.filter(die => !die.cancelled).map(die => {
         const past = die.previous || die;
         return { die, x: mix(past.x, die.x, alpha), y: mix(past.y, die.y, alpha),
-          q: alpha === 1 || past.q === die.q ? die.q : interpolatePose(past.q, die.q, alpha) };
+          q: die.settled || alpha === 1 || past.q === die.q ? die.q : interpolatePose(past.q, die.q, alpha) };
       });
       for (const view of visible) this.drawShadow(view);
       // 붉은 징조가 있는 주사위는 겹쳐도 위에 그린다.
-      visible.sort((a, b) => Number(!a.die.value) - Number(!b.die.value));
+      visible.sort((a, b) => Number(a.die.danger) - Number(b.die.danger));
       for (const view of visible) this.drawMovingDie(view, shiftX, shiftY);
       for (const p of this.particles) {
         ctx.globalAlpha = p.life / p.duration;
@@ -616,6 +718,20 @@
       const rescue = type === 'rescue';
       const radius = (wall ? 91 : floor ? 53 : rescue ? 134 : 92) * (.68 + power * .32);
       ctx.save();
+      if (type === 'wind') {
+        ctx.globalAlpha = (1 - t) * .72;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.4;
+        for (const offset of [-28, 0, 28]) {
+          const start = x + offset, rise = (65 + 240 * t) * (offset ? .78 : 1);
+          ctx.beginPath();
+          ctx.moveTo(start, y);
+          ctx.bezierCurveTo(start - offset, y - rise * .28, start + offset, y - rise * .66, start, y - rise);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
       if (!reduced) {
         const glowRadius = radius * (.33 + t * .72);
         const glow = ctx.createRadialGradient(x, y, 0, x, y, glowRadius);
@@ -774,7 +890,7 @@
         for (let i = 0; i < count - 1; i++) {
           const amount = (i + 1) / count;
           ctx.globalAlpha = amount ** 2 * (flare ? .81 : .40);
-          ctx.strokeStyle = flare ? (i > count - 4 ? flare.white : flare.color) : die.value ? die.model.color : '#f27464';
+          ctx.strokeStyle = flare ? (i > count - 4 ? flare.white : flare.color) : die.danger ? '#f27464' : die.model.color;
           ctx.lineWidth = 1.5 + amount * (flare ? 15 : 8);
           ctx.lineCap = 'round';
           ctx.beginPath();
@@ -805,7 +921,8 @@
         ctx.scale(1 + stretch, 1 - stretch * .44);
         ctx.rotate(-tilt);
       }
-      drawDie(ctx, die.model, q, 0, 0, die.radius, true);
+      if (!die.settled && this.clock < this.rubberUntil) this.drawRubberBall(die, q);
+      else drawDie(ctx, die.model, around(viewTilt, q), 0, 0, die.radius, true, die.danger, die.bonuses);
       ctx.restore();
       if (die.target) {
         const target = die.target;
@@ -816,17 +933,34 @@
       }
     }
 
+    drawRubberBall(die, q) {
+      const ctx = this.ctx, r = die.radius;
+      const surface = ctx.createRadialGradient(-r * .32, -r * .43, r * .06, 0, 0, r);
+      surface.addColorStop(0, '#f9fff7');
+      surface.addColorStop(.38, tint(die.model.color, 1.3));
+      surface.addColorStop(1, tint(die.model.color, .43));
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.strokeStyle = '#d0ffed';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.font = `900 ${r * .68}px "Malgun Gothic", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#17222a';
+      ctx.fillText(faceValue(die, q), 0, 1);
+    }
+
     placeBadge(view, occupied) {
       const ctx = this.ctx;
       const { die, x } = view;
       const y = FLOOR - view.y;
-      const danger = !die.value;
-      const rolling = !danger && !this.motion.matches && this.clock < die.revealAt;
-      const beat = Math.floor((this.clock - die.born) / fx.rollBeat);
-      const face = rolling ? (die.value + beat + die.index) % die.maxFace + 1 : die.value;
-      const text = danger ? '! ' + this.blank : String(face);
+      const danger = die.danger;
+      const rolling = !danger && !die.settled;
+      const text = String(danger ? 0 : die.value ?? faceValue(die, view.q ?? die.q));
       const changed = clamp(1 - (this.clock - die.changeAt) / fx.valueFlash, 0, 1);
-      const reveal = rolling || danger || die.changeColor ? 0 : clamp(1 - (this.clock - die.revealAt) / fx.valueFlash, 0, 1);
       const key = die.target ? '#' + (die.index + 1) : '';
       const font = '900 ' + (danger ? 23 : 29) + 'px "Malgun Gothic", sans-serif';
       ctx.font = font;
@@ -844,7 +978,7 @@
           Math.abs(b.y - screenY) < 36)) break;
       }
       return { x: screenX, y: screenY, dieX: x, dieY: y, width, key, font, text, danger, rolling,
-        flash: Math.max(changed, reveal), flashColor: die.changeColor || '#ffe7a6' };
+        flash: changed, flashColor: die.changeColor || '#ffe7a6' };
     }
 
     drawBadge(badge) {

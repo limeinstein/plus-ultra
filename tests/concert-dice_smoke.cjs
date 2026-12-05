@@ -22,7 +22,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       window.requestAnimationFrame = fn => fn.name === 'loop' ? 0 : realFrame(fn);
     });
     await page.goto((process.env.WEB_BASE ? new URL('index.html', process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname, '../index.html')).href), { waitUntil: 'domcontentloaded', timeout: 120000 });
-    await page.waitForFunction(() => G?.Game?.sceneName === 'title', null, { timeout: 120000 });
+    await page.waitForFunction(() => G?.Game?.sceneName === 'title', null, { polling: 100, timeout: 120000 });
 
     await page.evaluate(() => {
       G.UI.say = async () => {};
@@ -48,12 +48,11 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         diceQA[type]++;
         return impact.call(this, type, ...args);
       };
-      proto.drop = function (model, value, index, lane, effects) {
+      proto.drop = function (model, index, lane, effects) {
         diceQA.stage = this;
         diceQA.drops++;
-        const valueForTest = diceQA.mode === 'blank' ? 0 : diceQA.mode === 'small' ? 1 : Math.max(...model.faces.map(face => face.value));
-        const die = drop.call(this, model, valueForTest, index, lane, effects);
-        if (diceQA.mode === 'blank') diceQA.mode = 'small';
+        const die = drop.call(this, model, index, lane, effects, diceQA.mode === 'blank');
+        if (diceQA.mode === 'blank') diceQA.mode = 'number';
         if (!this.qaWrapped) {
           this.qaWrapped = true;
           const onRest = this.onRest;
@@ -63,7 +62,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
             onRest(die);
             if (die.crowdChecked && die.value) diceQA.rescuedSettled++;
             const delta = Number(panel.dataset.score) - before;
-            if (delta) diceQA.earnings.push({ delta, value: die.value, boosted: die.boosted });
+            if (delta) diceQA.earnings.push({ delta, value: die.value, boosted: die.boosted, receipt: panel.querySelector('.cd-receipt').textContent });
           };
           const nearFloor = this.nearFloor;
           this.nearFloor = die => {
@@ -84,9 +83,10 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       window.settleTo = target => {
         const { stage } = diceQA, die = stage.dice[0];
         const panel = document.querySelector('.concert-dice');
-        const maxRolls = Math.ceil((target - Number(panel.dataset.score)) / die.maxFace);
+        const value = die.model.faces.length;
+        const maxRolls = Math.ceil((target - Number(panel.dataset.score)) / value);
         // 상한을 검사할 때는 정상 숫자 정착을 여러 번 통과시켜 긴 곡을 실제로 기다리지 않는다.
-        for (let i = 0; i < maxRolls; i++) stage.onRest({ ...die, value: die.maxFace, boosted: false });
+        for (let i = 0; i < maxRolls; i++) stage.onRest({ ...die, value, boosted: false });
       };
       window.openDice = (id, fame, sec, fullBand = false) => {
         const s = G.SongStory.start(), c = G.CITY_DATA[id];
@@ -120,6 +120,11 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     const finish = page.getByRole('button', { name: '무대를 정리한다', exact: true });
     const skip = page.getByRole('button', { name: '공연 건너뛰기', exact: true });
     await stage.waitFor();
+    const fullNumberRanges = await page.evaluate(() => Object.entries(G.HarborDiceMeshes).every(([sides, mesh]) => {
+      const numbers = mesh.faces.map(face => face.value).sort((a, b) => a - b);
+      return numbers.length === Number(sides) && numbers.every((value, i) => value === i + 1);
+    }));
+    assert.ok(fullNumberRanges);
     assert.deepEqual(await instruments.allTextContents(), ['거문고', '꽹과리·북']);
     assert.equal(await instruments.filter({ hasText: '꽹과리·북' }).getAttribute('aria-pressed'), 'true');
     assert.equal(await stage.locator('.cd-lamp .cd-flame').count(), 6);
@@ -137,8 +142,9 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     assert.deepEqual(await page.evaluate(() => diceQA.stage.qaFirstWave), { dropped: 5, sameBeat: true, spread: 5 });
     await page.waitForFunction(() => diceQA.wall > 0);
     await page.waitForFunction(() => diceQA.earnings.length > 0);
-    assert.deepEqual(await page.evaluate(() => diceQA.earnings[0]), { delta: 11, value: 11, boosted: false });
-    assert.match(await stage.locator('.cd-receipt').innerText(), /눈 11 × 1\.00 → \+11점/);
+    const firstScore = await page.evaluate(() => diceQA.earnings[0]);
+    assert.ok(firstScore.value >= 1 && firstScore.delta === firstScore.value && !firstScore.boosted);
+    assert.ok(firstScore.receipt.includes(`눈 ${firstScore.value} × 1.00 → +${firstScore.delta}점`));
     await page.waitForFunction(() => Number(document.querySelector('.concert-dice').dataset.score) >= 100);
     assert.ok(await page.evaluate(() => diceQA.floor >= 3), '큰 반동 뒤에 작은 반동이 이어진다.');
     assert.ok(Number(await concert.getAttribute('data-cheering')) >= 1);
@@ -148,11 +154,11 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     await page.waitForFunction(() => document.querySelector('.song-stage').dataset.concertShot);
     assert.ok((await stage.getAttribute('data-concert-shot')).startsWith('song/concerts/'));
     await page.evaluate(() => { diceQA.mode = 'blank'; });
-    await page.waitForSelector('.die-target[aria-label*="꽝 징조"]');
+    await page.waitForSelector('.die-target[aria-label*="0점 꽝"]');
     assert.equal(await page.evaluate(() => {
-      const die = diceQA.stage.dice.find(d => !d.value);
+      const die = diceQA.stage.dice.find(d => d.danger);
       return diceQA.stage.placeBadge({ die, x: die.x, y: die.y }, []).text;
-    }), '! 꽝');
+    }), '0');
     await page.waitForFunction(() => diceQA.stage.hands.length > 0);
     assert.equal(await concert.getAttribute('data-saves'), '1');
     assert.equal(await page.evaluate(() => diceQA.rolls), 1);
@@ -234,17 +240,19 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     await page.waitForSelector('.die-target');
     assert.deepEqual(await page.evaluate(() => diceQA.stage.qaFirstWave), { dropped: 3, sameBeat: true, spread: 3 });
     assert.ok(await page.evaluate(() => {
-      const { stage } = diceQA, die = stage.dice[0], clock = stage.clock;
-      const read = () => stage.placeBadge({ die, x: die.x, y: die.y }, []);
-      stage.clock = die.born + .01;
-      const first = read();
-      stage.clock = die.born + .18;
-      const second = read();
-      stage.clock = die.revealAt + .01;
-      const revealed = read();
-      stage.clock = clock;
-      return first.rolling && first.text !== second.text && !revealed.rolling && revealed.text === String(die.value);
-    }), '낙하 직후에는 윗면 숫자가 바뀌고, 표시된 눈이 정해진다.');
+      const { stage } = diceQA;
+      const die = { ...stage.dice[0], model: G.HarborDiceMeshes[6], target: document.createElement('button'),
+        bonuses: new Map(), targetValue: null };
+      const read = q => {
+        die.q = q;
+        stage.describeTarget(die);
+        return { ...stage.placeBadge({ die, x: die.x, y: die.y }, []), label: die.target.getAttribute('aria-label') };
+      };
+      const first = read([0, 0, 0, 1]);
+      const second = read([1, 0, 0, 0]);
+      return first.rolling && first.text === '1' && first.label.endsWith('눈 1') &&
+        second.rolling && second.text === '6' && second.label.endsWith('눈 6');
+    }), '정착하기 전에 회전 방향을 바꾸면 위쪽 눈도 바뀐다.');
     await page.keyboard.press('1');
     await page.waitForFunction(() => diceQA.stage.dice[0].boosted);
     const firstTap = await page.evaluate(() => diceQA.stage.dice[0].nextTapAt);
@@ -252,19 +260,31 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     await page.keyboard.press('1');
     assert.ok(await page.evaluate(tap => diceQA.stage.dice[0].nextTapAt > tap && diceQA.stage.dice[0].target, firstTap));
     assert.ok(await page.evaluate(() => {
-      const { stage } = diceQA, die = stage.dice[0];
-      const mate = stage.dice.find(d => d !== die) || stage.drop(die.model, 1, 1, 0, die.effects);
-      Object.assign(die, { x: 350, y: 210, vx: 180, vy: 0, value: 1, rest: 0 });
-      Object.assign(mate, { x: 412, y: 210, vx: -180, vy: 0, value: mate.maxFace, rest: 0 });
-      const allDice = stage.dice;
+      const { stage } = diceQA, model = G.HarborDiceMeshes[6];
+      const make = (index, x, vx) => ({ model, index, x, vx, y: 210, vy: 0, radius: 43, spin: [0, 0, 0],
+        q: [0, 0, 0, 1], bonuses: new Map(), changeAt: -Infinity });
+      const die = make(0, 350, 180), mate = make(1, 412, -180);
+      const allDice = stage.dice, contacts = stage.contacts;
       stage.dice = [die, mate];
-      stage.contacts.clear();
-      stage.collideDice();
-      stage.collideDice();
-      stage.dice = allDice;
-      const badge = stage.placeBadge({ die, x: die.x, y: die.y }, []);
-      return die.value === 2 && mate.value === mate.maxFace && badge.text === '2' && badge.flash > 0 && stage.waves.some(wave => wave.type === 'clash');
-    }), '실제 충돌에서 한 번만 +1, 최대 눈은 그대로.');
+      stage.contacts = new Set();
+      try {
+        stage.collideDice();
+        Object.assign(die, { x: 350, vx: 180 });
+        Object.assign(mate, { x: 412, vx: -180 });
+        stage.collideDice();
+        const read = (die, q) => stage.placeBadge({ die, q, x: die.x, y: die.y }, []).text;
+        const tilt = Math.SQRT1_2;
+        return die.bonuses.size === 1 && mate.bonuses.size === 1 &&
+          die.bonuses.get(model.faces.find(face => face.value === 5)) === 1 &&
+          mate.bonuses.get(model.faces.find(face => face.value === 2)) === 1 &&
+          read(die, die.q) === '1' && read(mate, mate.q) === '1' &&
+          read(die, [0, 0, tilt, tilt]) === '6' && read(mate, [0, 0, -tilt, tilt]) === '3' &&
+          stage.waves.some(wave => wave.type === 'clash');
+      } finally {
+        stage.dice = allDice;
+        stage.contacts = contacts;
+      }
+    }), '충돌 한 번에 맞닿은 면만 +1, 다른 윗면은 그대로.');
     await page.evaluate(() => { diceQA.earnings.length = 0; });
     assert.equal(await page.evaluate(() => {
       const { stage } = diceQA;

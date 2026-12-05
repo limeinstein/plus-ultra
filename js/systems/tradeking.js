@@ -30,6 +30,15 @@
     return 'as';                                                                 // 러시아·중앙아시아·몽골·한중일
   };
   TK.name = function (k) { var x = TK.CONTS.filter(function (o) { return o.id === k; })[0]; return x ? x.name : k; };
+  TK.saleNote = function (c, profit) {
+    var k = TK.continent(c);
+    if (!k) return '';
+    var where = '교역왕 집계 권역 · ' + TK.name(k);
+    if (c.outpost) return where + ' · 개척 거점의 매각은 교역왕에 반영되지 않습니다.';
+    if (profit == null) return where + ' · 한 번의 매각에서 이익 ' + G.U.num(K.min) + '닢 이상 필요';
+    return where + ' · ' + (profit >= K.min ? '이번 매각은 대단한 거래 기준을 충족합니다.' :
+      '대단한 거래 기준까지 ' + G.U.num(K.min - profit) + '닢 부족합니다.');
+  };
   /** 옛 권역의 최고 거래를 실제 매각 도시로 옮긴다. 같은 권역으로 합쳐진 업적은 가장 먼저 얻은 날짜를 쓴다. */
   TK.migrate = function (s) {
     if (s.tradeDealRegions) return s.bigDeal || (s.bigDeal = {});
@@ -82,8 +91,10 @@
     AC.rules = AC.rules || {};
     TK.CONTS.forEach(function (o) {
       AC.rules[TK.achId(o.id)] = function () {
-        var b = store()[o.id], where = b && G.CITY_DATA[b.c] ? ' (' + G.CITY_DATA[b.c].name + ')' : '';
-        return [{ label: o.name + ' 교역소 · 한 번에 낸 가장 큰 이익' + where, count: Math.floor(TK.best(o.id)), n: K.min, money: true }];
+        var b = store()[o.id], where = b && G.CITY_DATA[b.c] ? G.CITY_DATA[b.c].name : '';
+        var when = b && b.d ? G.U.fmtDate({ y: Math.floor(b.d / 10000), m: Math.floor(b.d / 100) % 100, d: b.d % 100 }) : '';
+        var record = [where, when].filter(Boolean).join(' · ');
+        return [{ label: '한 번의 매각 최고 이익' + (record ? ' (' + record + ')' : ''), count: Math.floor(TK.best(o.id)), n: K.min, money: true, uncapped: true }];
       };
     });
     AC.rules.tradeking = function () {

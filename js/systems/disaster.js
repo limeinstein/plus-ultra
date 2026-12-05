@@ -663,11 +663,12 @@
     ctx.fillStyle = fx.warning;ctx.textAlign = 'center';ctx.fillText(label, x, ly + 5);
     ctx.restore();
   }
-  D.drawLand = function (ctx, toScreen, zoom, t, ff) {
+  D.drawLand = function (ctx, toScreen, zoom, t, ff, cityMarks) {
     var T = st(); if (!T) return;
-    var used = [];
+    var used = Object.values(cityMarks || {}).map(function (m) { var r = m.label; return [r[0] + r[2] / 2, r[1] + r[3] / 2, r[2]]; });
+    function placeLabel(x, y, w) { return labelY(used, x, y, w); }
     T.act.forEach(function (e) {
-      if(ground(e.kind)){if(cfg().on!==false&&G.GroundDisasterFx)G.GroundDisasterFx.draw(ctx,e,toScreen,zoom,t,ff);return;}
+      if(ground(e.kind)){if(cfg().on!==false&&G.GroundDisasterFx)G.GroundDisasterFx.draw(ctx,e,toScreen,zoom,t,ff,placeLabel);return;}
       if (e.parent || !e.known) return;
       if (e.wind) { drawMoving(ctx, e, toScreen, zoom, t, ff, used); return; }
       var p = toScreen(e.lon, e.lat), rr = e.r * zoom;

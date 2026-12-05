@@ -273,6 +273,8 @@
   // ------------------------------------------------------------------ 해적 (2026-11-06) — js/systems/pirate_lair.js · js/data/pirate_lairs.js
   a('해적', 'pirateking', '해적왕', '일곱 바다의 해적 소굴을 모두 손에 넣었다 — 지중해·대서양·북해·카리브·인도양·동남아시아·동아시아.',
     { custom: 'lairs' }, 1500, 150000, '해적왕');
+  a('교역', 'alliedports', '동맹항 30곳', '같은 날 자국과 동맹을 맺은 외국 세력의 항구를 30곳 이상 확보한다. 항구 투자와 통행 허가는 각 항구의 별도 기록이다.',
+    { custom: 'alliedports' }, 0, 0);
   // ------------------------------------------------------------------ 대단한 거래 · 교역왕 (2026-11-10) — js/systems/tradeking.js
   var TD = G.BALANCE.tradeDeals, TDm = TD.min.toLocaleString('ko-KR');
   TD.areas.forEach(function (w) {

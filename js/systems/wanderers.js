@@ -190,7 +190,9 @@
   // ---------------------------------------------------------------- 해마다
   function busy(id) {
     var s = S();
-    return s.mates.some(function (m) { return m.id === id; }) || s.player.wife === id || (G.MateMove && G.MateMove.rumorStayLeft(id) > 0);
+    return s.mates.some(function (m) { return m.id === id; }) || s.player.wife === id ||
+      (G.Firm && G.Firm.isBoss(id)) || (G.Squads && G.Squads.has(id)) ||
+      (G.MateMove && G.MateMove.rumorStayLeft(id) > 0);
   }
   WD.newYear = function () {
     var s = S(), c = cfg(), out = [];

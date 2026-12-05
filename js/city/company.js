@@ -130,12 +130,15 @@
     var X = CO(), co = G.COMPANY[arg]; if (!co) return [];
     var member = X.isMember(co), nx = member ? X.next() : null, m = X.mission(), held = X.monoHeld(co);
     var msub = m ? (X.reportHere(c, m) ? '보고할 수 있다' : '맡은 일 있음') : X.rival(co) ? '맡길 수 없다' : X.offers(c, co).length + '건';
-    return [
+    var items = [
       { label: '사원 명부', icon: 'book', sub: member ? X.rankName(co, X.rank(co)) + (nx && nx.ok ? ' · 승진 심사' : '') : X.rival(co) ? '다른 회사 사람' : '입회 안내', onClick: function () { return roster(c, co); } },
       { label: '회사 임무', icon: 'scroll', sub: msub, onClick: function () { return missions(c, co, clerk(co)); } },
       { label: '독점품 납품', icon: 'sack', sub: member ? (held.length ? held.map(function (id) { return G.GOOD[id].name; }).join('·') : '짐칸에 없다') : '회원만', dim: !member || !held.length, onClick: function () { return deliver(c, co); } },
       { label: '주식 창구', icon: 'chart', sub: num(X.px(co)) + '닢 ' + pct(X.change(co)), onClick: function () { return desk(c, co); } }
     ];
+    var squads = G.Squads && G.Squads.menuItem(c, co.id);
+    if (squads) items.push(squads);
+    return items;
   };
   function ladderHtml(co) {
     var X = CO(), b = X.state(), k = G.BALANCE.company, r0 = X.rank(co), sh = b.shares[co.id] || 0;
@@ -160,7 +163,7 @@
       if (v === 'up') {
         var r = X.promote();
         if (r) {
-          await UI.say(r.rank >= 4 ? '이사회가 한목소리로 정했습니다. 오늘부터 ' + r.name + ' 각하이십니다. 바다 건너 회사의 땅을 이제 각하께서 다스리십니다. 소인도 앞으로 각하를 모시겠습니다.' : r.rank === 3 ? '이사회에 자리를 마련해 두었습니다, ' + r.name + '님. 이제 회사의 배당과 항로를 함께 정해 주십시오.' : '그대에게 회사의 배와 깃발을 맡기오. 선단을 이끌고, 경쟁사의 배를 노려도 좋소.', who);
+          await UI.say(r.rank >= 4 ? '이사회가 한목소리로 정했습니다. 오늘부터 ' + r.name + ' 각하이십니다. 바다 건너 회사의 땅을 이제 각하께서 다스리십니다. 소인도 앞으로 각하를 모시겠습니다.' : r.rank === 3 ? '이사회에 자리를 마련해 두었습니다, ' + r.name + '님. 회사의 배당과 항로를 함께 정해 주십시오. 본부의 「개인 상선대」에서 직접 상선대도 꾸리실 수 있습니다.' : '그대에게 회사의 배와 깃발을 맡기오. 선단을 이끌고, 경쟁사의 배를 노려도 좋소.', who);
           UI.toast(co.short + ' ' + r.name + U.jx(r.name, '이/가') + ' 되었다!', 'crown', 5600);
           if (G.Audio) G.Audio.sfx('cheer');
         }

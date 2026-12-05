@@ -73,7 +73,7 @@
   // ---------------------------------------------------------------- 도시 → 사건 (날마다 다시 만든다)
   var IDX = null, IDX_KEY = '';
   function index() {
-    var T = st(); if (!T) return {};
+    var s = S(), T = s && s.econ; if (!T) return {};
     var key = day() + ':' + T.seq + ':' + T.ev.length;
     if (IDX && IDX_KEY === key && IDX_STATE === T) return IDX;
     IDX = {}; IDX_KEY = key; IDX_STATE = T;
@@ -113,8 +113,13 @@
     return U.sum(E.activeAt(c.id), function (e) { return dOf(e, g, c) > 1 && ramp(e) > 0 ? E.needLeft(e, c, g) : 0; });
   };
   /** 매각 창의 어림셈(되돌리기)용: 이 도시의 채운 양을 적어 두고 되돌린다 */
-  E.snap = function (c) { return E.at(c.id).map(function (e) { return [e, e.fill && e.fill[c.id] ? JSON.stringify(e.fill[c.id]) : null]; }); };
-  E.restore = function (c, sn) { (sn || []).forEach(function (x) { var e = x[0]; if (!e.fill) e.fill = {}; if (x[1]) e.fill[c.id] = JSON.parse(x[1]); else delete e.fill[c.id]; }); };
+  E.snap = function (c) { return E.at(c.id).map(function (e) { return [e, !!e.fill, e.fill && e.fill[c.id] ? U.clone(e.fill[c.id]) : null]; }); };
+  E.restore = function (c, sn) { (sn || []).forEach(function (x) {
+    var e = x[0];
+    if (!x[1]) delete e.fill;
+    else if (x[2]) e.fill[c.id] = x[2];
+    else delete e.fill[c.id];
+  }); };
 
   // ---------------------------------------------------------------- 사건 일으키기
   function okNeed(D, c) {

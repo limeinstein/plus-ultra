@@ -521,21 +521,39 @@
   C.langPips = langPips;
 
   // ---------------------------------------------------------------- building framework
+  function deadlineEntry(c, kind, arg, B) {
+    var s = S(), date = U.dateNum(s.date), sp = B.sp && (kind === 'palace' || kind === 'mansion') ? B.sp(c, arg) : null;
+    var order = G.Court && G.Court.task(), contract = s.contract, orders = [];
+    if (order && order.due === date) orders.push({ title: order.title, here: !!(sp && (sp.id === order.sp || (sp.id === order.to && !order.stage))) });
+    if (contract && contract.due === date) orders.push({ title: '후원자 계약', here: !!(sp && sp.id === contract.sponsor) });
+    if (G.Quest) {
+      var ready = kind === 'guild' ? G.Quest.readyAt(c) : [];
+      G.Quest.list().filter(function (q) { return q.due === date || q.lateUntil === date; }).forEach(function (q) {
+        orders.push({ title: q.title, here: ready.indexOf(q) >= 0 });
+      });
+    }
+    return { here: orders.some(function (q) { return q.here; }), names: orders.map(function (q) { return q.title; }) };
+  }
   C.visit = async function (kind, arg) {
     if (busy || UI.busy()) return;
+    if (G.Game.timeStopped()) return;
     var B = C.B[kind]; if (!B) { UI.toast('준비 중입니다.', 'info'); return; }
     var c = C.city();
     var venue = landmarkRoles[kind] && C.buildings(c).find(function (b) { return b.site && b.kind === kind && b.arg === (arg == null ? undefined : arg); });
     var site = venue && venue.site;
     busy = true;
+    var due = deadlineEntry(c, kind, arg, B);
+    if (!due.here && due.names.length && !(await UI.confirm('오늘이 마지막 날인 일이 있습니다.<br>' + due.names.map(U.esc).join('<br>') + '<br>이 건물에 들어가면 하루가 지납니다.', '들어간다', '돌아간다'))) { busy = false; return; }
     cur = { kind: kind, arg: arg, site: site, name: venue && venue.name, B: B, t: ++token };
     UI.clearScreen();
     if (G.Town.active() && !G.Town.hidden()) { await G.Town.focusOn(kind, arg, site); G.Town.hidden(true); }
     if (G.Audio) G.Audio.sfx('door');
     // 거리에서 실제 건물 문을 열 때마다 하루가 흐른다. 입장 연출 뒤, 그 건물의 사건/메뉴보다 먼저 날짜를 갱신한다.
-    var dayMsgs = G.Game.passDays(1);
+    // 마감일에 접수처 문을 열면 당일 보고할 수 있다.
+    var dayMsgs = due.here ? [] : G.Game.passDays(1);
     G.Game.refreshHud();
     dayMsgs.forEach(function (m) { if (m && m.text) UI.toast(m.text, m.icon || 'calendar', m.history ? 5200 : 3400, m.history ? { record: 'history', img: m.img, date: m.recordDate } : null); });
+    if (G.Game.timeStopped()) { busy = false; C.main(); return; }
     if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();   // 기한을 넘긴·거둬들인 조합 의뢰 (js/systems/quest.js)
     var ikind = (typeof B.paint === 'function' ? B.paint(c, arg) : B.paint) || kind, ivar = B.variant ? B.variant(c, arg) : '';
     if (G.Img.count()) {
@@ -566,7 +584,7 @@
   C.findInside = async function (c, kind) {
     // 함대에 있는 그 시대 작가(항해사)의 작품: 같이 다니는 동안 보여 준다
     var S0 = S(); var TV = C.B.tavern; if (G.Disc.checkPerson && TV && TV.artWorks) for (var k = 0; k < S0.mates.length; k++) { var md = G.MATE[S0.mates[k].id]; if (md && G.Disc.checkPerson(md.id).length) await TV.artWorks(md); }
-    var ds = G.Disc.checkCity(c.id);
+    var ds = G.Disc.checkCity(c.id, kind);
     for (var i = 0; i < ds.length; i++) {
       if (!(G.Scenes.hasReveal && G.Scenes.hasReveal(ds[i]))) await C.mate(U.pick(['제독, 이것 좀 보십시오! ', '제독, 저쪽을 보십시오! ']) + '소문으로만 듣던 ' + U.eul(ds[i].name).replace(ds[i].name, '「' + ds[i].name + '」') + ' 이 눈으로 보게 되다니...');
       await G.Disc.find(ds[i], 'city');

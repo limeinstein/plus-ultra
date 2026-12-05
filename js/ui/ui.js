@@ -452,7 +452,7 @@
     var k = G.FX.noticeLayout, gap = k.gap, h = root.clientHeight, w = Math.min(k.width, root.clientWidth - k.left - gap);
     var rr = root.getBoundingClientRect(), scale = rr.width / root.clientWidth || 1;
     var spans = [], start = gap, end = h - gap;
-    [].forEach.call(root.querySelectorAll('.hud, .status-strip, .minimap, .windbox, .sailbar, .sea-zoom, .dlg'), function (el) {
+    [].forEach.call(root.querySelectorAll('.hud, .status-strip, .minimap, .windbox, .sailbar, .sea-zoom, .dlg, .battlepanel, .tutbox'), function (el) {
       var r = el.getBoundingClientRect();
       if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return;
       var left = (r.left - rr.left) / scale, right = (r.right - rr.left) / scale;
@@ -484,10 +484,11 @@
     b.textContent = unseen > 99 ? '99+' : unseen ? String(unseen) : '';
     b.parentNode.classList.toggle('has', unseen > 0);
   }
-  function lifeMs(text, ms) {
+  function lifeMs(text, ms, tier) {
     var k = NK(), n = String(text).replace(/<[^>]+>/g, '').length;
-    var auto = Math.min(k.maxMs || 4000, Math.max(k.minMs || 1400, (k.baseMs || 900) + n * (k.perChar || 28)));
-    return Math.min(k.maxMs || 4000, Math.max(auto, ms || 0));
+    var max = tier === 'big' ? k.bigMaxMs : k.maxMs;
+    var min = tier === 'big' ? k.bigMinMs : k.minMs;
+    return Math.min(max || 4000, Math.max(min || 1400, (k.baseMs || 900) + n * (k.perChar || 28), ms || 0));
   }
   function showToast(text, icon, ms, tier) {
     setZone();
@@ -505,7 +506,7 @@
     while (toastEl.children.length > maxT) { var old = [].filter.call(toastEl.children, function (x) { return !x.classList.contains('t-big'); })[0] || toastEl.firstChild; toastEl.removeChild(old); }
     setZone();
     if (toastEl.scrollHeight > toastEl.clientHeight) toastEl.scrollTop = toastEl.scrollHeight;   // 공간이 작아도 새 소식부터 읽을 수 있게
-    setTimeout(close, lifeMs(text, ms));
+    setTimeout(close, lifeMs(text, ms, tier));
   }
   /* 장면 그림(가족·전설 사건의 액자 그림 · 자택 장면 — #ui.homeart-on)이 떠 있는 동안에도 알림을 띄우지 않는다.
      그림 왼쪽 위와 제독 얼굴을 가리던 것 (2026-11-06 연출 QA #A). 대화·그림이 시작될 때 이미 떠 있던 알림도 접어 두었다가(foldNotices)

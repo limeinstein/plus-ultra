@@ -1,0 +1,125 @@
+/* 아르슬란의 후견인별 모험 제안과 이사벨 1세 계약 보고를 파일판에서 확인한다. */
+'use strict';
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural_art/node_modules/playwright-core');
+
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.BROWSER_EXE,
+    args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.addInitScript(() => {
+      const raf = requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = cb => cb.name === 'loop' ? 0 : raf(cb);
+      localStorage.setItem('pu.lang', 'ko');
+    });
+    await page.goto(pathToFileURL(path.join(__dirname, '..', 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.waitForFunction(() => window.G?.Game?.sceneName === 'title', null, { polling: 100, timeout: 60000 })
+      .catch(error => { throw new Error([error.message, ...errors].join('\n')); });
+    const result = await page.evaluate(async () => {
+      const check = (condition, message) => { if (!condition) throw new Error(message); };
+      const queen = G.SPONSOR.es_crown, city = G.CITY_DATA[queen.city];
+      const buildings = G.Scenes.city.B;
+      const menu = sp => buildings[sp.bld].menu(G.CITY_DATA[sp.city], sp.id);
+      const item = label => menu(queen).find(entry => entry.label === label);
+      const heard = [];
+      G.UI.say = async text => { heard.push(text); };
+      G.UI.toast = () => {};
+      G.UI.alert = async () => {};
+      G.Scenes.city.say = async () => {};
+      G.Scenes.city.mate = async text => { heard.push(text); };
+      G.Outcome.show = async () => {};
+      G.Pitch.on = () => false;
+      G.Fest.begin = async () => {};
+      G.Names.onReport = async () => {};
+
+      await G.Game.ensureGeo();
+      let s = await G.Arslan.start();
+      s.loc = { mode: 'city', city: city.id, lon: city.lon, lat: city.lat };
+      check(G.Sponsor.langLv(queen) === 0 && s.player.fame === 0, '아르슬란의 시작 언어와 명성');
+      check(await buildings.palace.enter(city, queen.id), '공개 접견 입장');
+      check(heard.some(text => text.includes('궁정 통역')) && G.Sponsor.face(queen).lang > 0, '궁정 통역');
+      check(item('왕명') && item('모험 제안') && !item('모험 제안').dim, '왕명과 모험 제안이 함께 표시된다');
+      for (const id of ['pt_king', 'it_pope', 'in_zamorin']) {
+        check(await G.Sponsor.audience(G.SPONSOR[id]), id + ' 공개 접견 입장');
+      }
+      check(!(await G.Sponsor.audience(G.SPONSOR.es_medinaceli)) && heard.some(text => text.includes('말이 통하지')),
+        '일반 후견인의 접견 언어 조건');
+      s = G.Game.state = G.State.deserialize(G.State.serialize());
+      check(s.arslan && item('모험 제안') && !item('모험 제안').dim, '아르슬란 일지를 불러온 뒤 모험 제안');
+
+      const discovery = G.DISCOVERIES.find(d => d.cat === 'geo' && d.pw <= 1 && !s.disc[d.id]?.rival && d.lon != null);
+      check(discovery, '모험 제안용 지리 발견');
+      s.hints[discovery.id] = { n: 1 };
+      s.player.fame = G.Court.fameNeed(0);
+      check(!item('왕명').dim && !item('모험 제안').dim, '명예 작위에 응할 수 있을 때도 모험 제안을 할 수 있다');
+      G.UI.choose = async (title, options) => {
+        const choice = options.find(option => option.label === discovery.name);
+        check(title === '제안 선택' && choice, '단서가 모험 제안 목록에 나온다');
+        return choice.value;
+      };
+      G.UI.ask = async (title, options) => options.some(option => option.value === 'ok') ? 'ok' : null;
+      const gold = s.player.gold;
+      await item('모험 제안').onClick();
+      check(s.contract?.sponsor === queen.id && s.contract.disc === discovery.id && s.player.gold > gold, '계약과 선금');
+      check(item('모험 제안').dim && !item('보고').dim, '계약 중 메뉴');
+
+      s.disc[discovery.id] = { me: true, found: true, day: s.day, grade: 'chart' };
+      await item('보고').onClick();
+      check(!s.contract && s.disc[discovery.id].reported === queen.id, '보고 정산');
+
+      const found = G.DISCOVERIES.find(d => d !== discovery && d.cat === 'geo' && d.pw <= queen.pw && !s.disc[d.id]?.rival && d.lon != null);
+      check(found, '이미 찾아 둔 지리 발견');
+      s.disc[found.id] = { me: true, found: true, day: s.day, grade: 'chart' };
+      G.UI.choose = async (title, options) => {
+        const choice = options.find(option => option.label.startsWith(found.name + ' <span'));
+        check(title === '제안 선택' && choice, '이미 찾은 발견이 모험 제안 목록에 나온다');
+        return choice.value;
+      };
+      await item('모험 제안').onClick();
+      check(!s.contract && s.disc[found.id].reported === queen.id, '계약 없이 찾아 둔 발견 보고');
+
+      s.date = { y: 1494, m: 4, d: 6 };
+      const vacant = G.SPONSOR.pt_braganza;
+      check(!G.Sponsor.present(vacant) && !G.Sponsor.canProposeDiscovery(vacant), '빈 후견인 자리');
+      s.contract = { sponsor: vacant.id, disc: discovery.id };
+      check(menu(vacant).length === 1 && menu(vacant)[0].label === '보고', '빈 자리에서는 집사가 기존 계약을 받는다');
+      s.contract = null;
+
+      s.date = { y: 1505, m: 1, d: 1 };
+      check(G.Sponsor.holder(queen) !== '이사벨 1세' && item('모험 제안'), '다음 군주의 공개 접견');
+      const checked = new Set();
+      for (const year of [1494, 1505, 1550, 1600, 1650, 1700]) {
+        s.date = { y: year, m: 4, d: 6 };
+        for (const sp of G.SPONSORS) {
+          if (!G.Sponsor.present(sp) || !G.R.cityExists(G.CITY_DATA[sp.city])) continue;
+          check(menu(sp).some(entry => entry.label === '모험 제안' && !entry.dim), year + '년 ' + sp.title + ' 모험 제안');
+          checked.add(sp.id);
+        }
+      }
+      for (const id of ['es_crown', 'pt_king', 'it_pope', 'in_zamorin', 'savoy_duke', 'es_medinaceli', 'local_amsterdam_merchants']) {
+        check(checked.has(id), id + ' 자리 확인');
+      }
+
+      s.date = { y: 1494, m: 4, d: 6 };
+      delete s.arslan;
+      for (const id of ['es_crown', 'pt_king', 'it_pope', 'in_zamorin']) {
+        check(!menu(G.SPONSOR[id]).some(entry => entry.label === '모험 제안'), id + ' 일반 항해의 공개 접견');
+      }
+      check(menu(G.SPONSOR.es_medinaceli).some(entry => entry.label === '모험 제안'), '일반 항해의 귀족 후견인');
+      return { seats: checked.size, discoveries: [discovery.name, found.name] };
+    });
+    assert.deepEqual(errors, []);
+    console.log('아르슬란 모험 제안 장소 ' + result.seats + '곳, 이사벨 1세 보고: ' + result.discoveries.join(' / '));
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

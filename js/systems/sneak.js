@@ -133,6 +133,7 @@
       text = blk.reason === 'holy'
         ? '멈추시오! 이교도가 성도의 문을…\f…잠깐, 그 칙서에는 ' + ruler + '의 옥새와 「' + nm + '」라는 이름이 적혀 있군.\f' + ruler + '께서 몸소 귀족으로 세우신 분을 막을 수는 없소. ' + adr + ', 들어가시오 — 다만 이곳은 성스러운 땅이니 경건히 머무르시오.'
         : isl ? '이교도의 ' + (c.port ? '배' : '무리') + '로군, 멈춰라! …\f…그 인장은, ' + ruler + '께서 내리신 「' + nm + '」의 표지가 아닌가?\f이교도라 해도 ' + ruler + '의 귀족을 문 앞에 세워 둘 수는 없지. 실례했소, ' + adr + '. 들어가시오.'
+          : realm.civic ? '멈춰라! …아, 시의회의 임명장이군요. ' + adr + ', 들어가십시오.'
           : '여기는 ' + realm.name + '령이다, 멈춰라! …아, ' + adr + U().jx(adr, '이셨/셨') + '습니까!\f' + realm.name + ' 국왕 폐하의 귀족을 막을 수는 없지요. 조약은 상선들 일입니다. 어서 드십시오.';
     } else {
       var from = G.SPONSOR[envoy.sp], fromRealm = CT.realmOf(from), fn = fromRealm ? fromRealm.name : from.title, to = G.SPONSOR[envoy.to];

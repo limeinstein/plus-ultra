@@ -23,17 +23,17 @@
     { id: 'sick', main: ['med'], sub: ['sci'], name: '진료실', icon: 'cross', skills: ['med', 'sci'], cost: 1500, days: 3, desc: '아픈 선원을 누이고 돌본다.', fx: '괴혈병이 느리게 번진다' },
     { id: 'rec', main: ['music'], sub: [], name: '오락실', icon: 'dice', skills: ['music'], cost: 900, days: 2, desc: '노래와 놀이로 시름을 잊는 방.', fx: '규율이 덜 떨어지고, 뱃노래가 자주 울린다' },
     { id: 'rig', main: ['nav'], sub: ['ops'], name: '조범실', icon: 'sail', skills: ['nav', 'ops'], cost: 1600, days: 3, desc: '돛과 밧줄을 맡은 사람들의 자리.', fx: '함대가 빨라진다 — 방마다 (1 + 항해술·운용술 단계) × 1.56%, 여러 칸이면 더해진다 (16칸을 3단계 항해사로 채우면 최대 속력 2배)' },
-    { id: 'repair', main: ['ship'], sub: [], name: '선박 수리실', icon: 'hammer', skills: ['ship'], cost: 1500, days: 3, desc: '목수의 연장과 자재를 둔다.', fx: '바다 위에서 기함을 더 빨리 고친다 (자재가 있어야 한다)' },
+    { id: 'repair', main: ['ship'], sub: [], name: '선박 수리실', icon: 'hammer', skills: ['ship'], cost: 1500, days: 3, desc: '목수의 연장과 자재를 둔다.', fx: '바다 위에서 함대의 배를 각각 더 빨리 고친다 (자재가 있어야 한다)' },
     { id: 'pen', main: ['sci'], sub: [], name: '사육실', icon: 'horse', skills: ['sci'], cost: 1100, days: 2, desc: '닭·염소를 길러 달걀과 젖을 얻는다.', fx: '날마다 식량이 조금 생긴다' },
-    { id: 'gun', main: ['gun'], sub: [], name: '포격실', icon: 'cannon', skills: ['gun'], cost: 1800, days: 3, desc: '포수들이 화약과 포탄을 다룬다.', fx: '기함의 포격이 세진다' },
-    { id: 'marine', main: ['sword'], sub: ['shoot'], name: '해병 대기실', icon: 'sword', skills: ['sword', 'shoot'], cost: 1600, days: 3, desc: '백병전에 나설 사람들이 기다린다.', fx: '기함의 백병전이 세진다' },
+    { id: 'gun', main: ['gun'], sub: [], name: '포격실', icon: 'cannon', skills: ['gun'], cost: 1800, days: 3, desc: '포수들이 화약과 포탄을 다룬다.', fx: '함대의 포격이 세지고 장전이 빨라진다' },
+    { id: 'marine', main: ['sword'], sub: ['shoot'], name: '해병 대기실', icon: 'sword', skills: ['sword', 'shoot'], cost: 1600, days: 3, desc: '백병전에 나설 사람들이 기다린다.', fx: '함대의 백병전이 세진다' },
     // 2026-10-16 화실·음악실·참모실·조각실 (art는 파일 누락 때만 쓰는 안전용 대체 그림)
     { id: 'studio', main: ['art'], sub: [], name: '화실', icon: 'palette', skills: ['art'], cost: 1300, days: 2, art: 'chart', desc: '이젤과 물감을 둔 밝은 방. 그림에 밝은 사람이 바다를 그린다.', fx: '미술품을 그려 짐칸에 싣는다 · 이름난 화가는 명작을 남긴다(사교 명성)' },
     { id: 'sculpt', main: ['craft'], sub: [], name: '조각실', icon: 'bust', skills: ['craft'], cost: 1500, days: 3, art: 'repair', desc: '돌과 나무, 정과 끌을 둔 방. 세공에 밝은 사람이 깎고 빚는다.', fx: '조각품을 깎아 짐칸에 싣는다 · 이름난 조각가는 명작을 남긴다(사교 명성)' },
-    { id: 'musicroom', main: ['music'], sub: [], name: '음악실', icon: 'note', skills: ['music'], cost: 1000, days: 2, art: 'rec', desc: '음악에 밝은 사람이 날마다 가락을 들려준다. 담당자가 악기를 소지하면 효과가 1.5배, 브루노의 바이올린·인어공주의 나각은 3배가 된다. 여러 악기는 중첩하지 않는다. 음악실끼리 위·아래·왼쪽·오른쪽으로 맞닿으면 음악에 밝은 사람들이 함께 연주한다 — 2명 듀엣 · 3명 트리오 · 4명 콰트로 · 5명 밴드 · 6명부터 그룹. 앙상블은 다른 방들의 효과를 키운다 — 듀엣 ×1.2 · 트리오 ×1.5 · 콰트로 ×2.0 · 밴드 ×2.7(선수상의 덕도 ×1.5), 6명부터는 버프가 없다.', fx: '날마다 쌓이는 피로가 준다 · 맞닿은 음악실에 2명부터 앙상블 — 음악·웅변 단계만큼 항해 중 피로·규율을 돌보고, 입항한 도시의 유행을 키우며, 다른 방들의 효과를 ×1.2~2.7 (밴드는 선수상도 ×1.5)' },
+    { id: 'musicroom', main: ['music'], sub: [], name: '음악실', icon: 'note', skills: ['music'], cost: 1000, days: 2, art: 'rec', desc: '음악에 밝은 사람이 날마다 가락을 들려준다. 담당자가 악기를 소지하면 효과가 1.5배, 브루노의 바이올린·인어공주의 나각은 3배가 된다. 여러 악기 중 가장 높은 배율만 쓴다. 맞닿은 음악실에서 함께 연주하면 창고를 뺀 선실 효과가 커진다. 듀엣 ×1.2 · 트리오 ×1.5 · 콰트로 ×2.0 · 밴드 ×2.7(선수상 ×1.5) · 6명 이상 그룹 ×1.', fx: '항해 피로 감소 · 입항한 항구의 교역소·시장 흥정과 후원 선금 교섭 강화 · 앙상블의 규율·유행 효과' },
     { id: 'staff', main: ['ops'], sub: ['hist', 'survey'], name: '참모실', icon: 'strategy', skills: ['ops', 'hist', 'survey'], cost: 1400, days: 2, art: 'captain', desc: '지도와 병법서를 펼친 작전 회의실. 운용·역사·측량에 밝은 참모가 앉는다.', fx: '육상전의 계략(기습·함정·저격·작렬탄)이 잘 통하고 더 세진다' },
     // 2026-10-21 창고: 사람을 두지 않는 방(noStaff). 기함 짐칸이 는다 — art는 파일 누락 때만 쓰는 안전용 대체 그림
-    { id: 'store', name: '창고', icon: 'chest', noStaff: true, cost: 1200, days: 2, art: 'repair', desc: '칸막이를 걷어 내고 선반과 고정 끈을 단 짐칸. 사람이 머물지 않는다.', fx: '기함 짐칸이 배 적재량의 5%씩 는다 (4칸까지) · 기함이 아닌 배는 조선소 「개조」에서 선실마다 3%씩 (모든 칸) · 무게 한도는 그대로라 가벼운 짐에 좋다' },
+    { id: 'store', name: '창고', icon: 'chest', noStaff: true, cost: 1200, days: 2, art: 'repair', desc: '칸막이를 걷어 내고 선반과 고정 끈을 단 화물 전용 짐칸.', fx: '기함은 배 적재량의 5%씩(4칸까지) · 종선은 3%씩(모든 칸) · 배마다 설치한 창고의 기본 용량을 합산' },
     { id: 'interp', name: '통역실', icon: 'scroll', skills: [], lang: true, cost: 700, days: 1, desc: '여러 나라 말을 아는 사람의 방. 이 방에 있는 사람의 말도 통역으로 쓰인다. 부하편성에서 통역으로 임명한 사람을 두면 통역관이 되어, 제독과 다른 부하들이 아는 말까지 모아 통역하고 말을 남보다 빨리 배운다.', fx: '이 방 사람의 말이 통역에 쓰인다 · 통역으로 임명한 사람이면 일행의 말을 모두 모아 통역하고 말을 빨리 배운다' }
   ];
   G.CABIN = {};

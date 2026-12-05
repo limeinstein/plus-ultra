@@ -254,7 +254,7 @@
   /** 맞닿은 방 꼬리표: 음악실 앙상블(듀엣·트리오·…) · 요리실+식당 「따끈한 밥상」 (js/systems/cabins.js) */
   function linkTag(c, i) {
     var cb = CB();
-    if (c.id === 'musicroom' && cb.ensembleAt) { var e = cb.ensembleAt(i); if (e) return '<span class="cb-link" title="' + U.esc('맞닿은 음악실의 ' + e.n + '명이 함께 연주한다: ' + cb.ensembleNames(e).join('·') + (e.buff > 1 ? ' — 다른 방의 효과 ×' + e.buff + (e.figBuff > 1 ? ' · 선수상 ×' + e.figBuff : '') : ' — 6명부터는 버프가 없다')) + '">' + e.name + (e.buff > 1 ? ' ×' + e.buff : '') + '</span>'; }
+    if (c.id === 'musicroom' && cb.ensembleAt) { var e = cb.ensembleAt(i); if (e) return '<span class="cb-link" title="' + U.esc('맞닿은 음악실의 ' + e.n + '명이 함께 연주한다: ' + cb.ensembleNames(e).join('·') + (e.buff > 1 ? ' — 선실 효과 ×' + e.buff + ' (창고 제외)' + (e.figBuff > 1 ? ' · 선수상 ×' + e.figBuff : '') : ' — 6명부터는 배율 ×1')) + '">' + e.name + (e.buff > 1 ? ' ×' + e.buff : '') + '</span>'; }
     if ((c.id === 'galley' || c.id === 'mess') && cb.kitchenPair) { var k = cb.kitchenPair(); if (k && (k.galley === i || k.mess === i)) return '<span class="cb-link" title="요리실과 식당이 맞닿아 갓 지은 끼니가 식기 전에 나간다">따끈한 밥상</span>'; }
     return '';
   }
@@ -357,18 +357,16 @@
   async function remodel(i, c0) {
     var s = S(), rooms = CB().rooms(), now = rooms[i];
     var opts = G.CABINS.filter(function (c) { return !c.fixed; }).map(function (c) {
-      var plus = c.id === 'store' ? (function () { var t = G.SHIP[CB().flagship().type], k = (G.BALANCE.cabins && G.BALANCE.cabins.store) || {}, sr = CB().storeRooms(); return sr.n >= (k.max != null ? k.max : 4) ? ' <small class="warn-text">이미 ' + sr.n + '칸 — 더는 늘지 않는다</small>' : ' <small class="muted">짐칸 +' + Math.floor(t.cap * (k.per != null ? k.per : 0.05)) + '통</small>'; })() : '';
+      var dCap = c.id === 'store' && now !== 'store' ? CB().capacityForRoom(i, 'store') - R0().fleetCap() : 0;
+      var plus = dCap ? ' <small class="muted">함대 짐칸 ' + (dCap > 0 ? '+' : '') + U.num(dCap) + '통</small>' : '';
       return { label: c.name + plus, right: c.id === now ? '지금 이 방' : c.cost ? U.num(c.cost) + '닢 · ' + c.days + '일' : '비운다', value: c.id, icon: c.icon, disabled: c.id === now, desc: c.desc + (CB().skillLabel(c) ? ' — 보는 특기: ' + CB().skillLabel(c).replace(/<[^>]+>/g, '') : '') + (c.fx ? ' — ' + c.fx : '') };
     });
     var v = await UI.choose('선실 고치기', opts, { width: 640, icon: 'hammer', text: '소지금 ' + U.num(s.player.gold) + '닢. 방마다 맞는 특기를 가진 부하를 두어야 힘을 냅니다.' });
     if (v == null) return;
     var c = G.CABIN[v];
     if (c.cost > s.player.gold) { UI.toast('돈이 모자랍니다. (' + U.num(c.cost) + '닢)', 'coin'); return; }
-    if (now === 'store' && v !== 'store') {   // 창고를 없애면 짐칸이 준다 — 넘치는 짐이 있으면 먼저 덜어 내야 한다
-      var sh0 = CB().flagship(), before = CB().storeBonus(sh0); rooms[i] = v; var after = CB().storeBonus(sh0); rooms[i] = now;
-      var over = R0().used() - (R0().fleetCap() - (before - after));
-      if (over > 0) { UI.toast('창고에 실린 짐이 넘칩니다. 짐칸을 ' + U.num(over) + '통 비운 뒤에 고칠 수 있습니다.', 'chest', 5200); return; }
-    }
+    var capacity = CB().capacityForRoom(i, v), over = R0().used() - capacity;
+    if (capacity < R0().fleetCap() && over > 0) { UI.toast('창고에 실린 짐이 넘칩니다. 짐칸을 ' + U.num(over) + '통 비운 뒤에 고칠 수 있습니다.', 'chest', 5200); return; }
     if (c.cost && !await UI.confirm(G.CABIN[now].name + U.j(G.CABIN[now].name, '을/를').slice(G.CABIN[now].name.length) + ' ' + c.name + U.j(c.name, '으로/로').slice(c.name.length) + ' 고치겠습니까? (금화 ' + U.num(c.cost) + '닢 · ' + c.days + '일)', '고친다', '그만둔다')) return;
     s.player.gold -= c.cost;
     CB().remodel(i, v);
@@ -465,7 +463,7 @@
         rooms: ens.list.map(function (e) { return e.name + ' ' + e.n + '명 (' + cb.ensembleNames(e).join('·') + ') — 음악 ' + num(e.mus) + ' · 웅변 ' + num(e.spk) + ' · 어울림 ×' + num(e.syn); }).join(' / ') +
           ' — 하루 피로 −' + num(ens.fat) + ' · 규율 +' + num(ens.disc) + ' · 입항한 도시의 유행 +' + pct(ens.fad) + '% (맞닿은 음악실에 음악 특기자 2명부터)' },
       (function () { var eb = cb.ensembleBuff ? cb.ensembleBuff() : { mult: 1, fig: 1, ens: null };
-        return { k: 'ensb', ic: 'note', label: '앙상블 버프 (다른 방의 효과)', v: eb.mult > 1 ? eb.mult - 1 : 0,
+        return { k: 'ensb', ic: 'note', label: '앙상블 (창고를 뺀 선실 효과)', v: eb.mult > 1 ? eb.mult - 1 : 0,
           rooms: '음악실 앙상블 — 듀엣 ×1.2 · 트리오 ×1.5 · 콰트로 ×2.0 · 밴드(5명) ×2.7, 밴드는 선수상의 덕도 ×1.5 · 6명부터는 버프 없음 · 음악실 하나는 그대로' + (eb.ens ? ' — 지금 ' + eb.ens.name + ' ' + eb.ens.n + '명' : ''),
           fmt: function () { return '×' + eb.mult + (eb.fig > 1 ? ' · 선수상 ×' + eb.fig : ''); } }; })(),
       { k: 'fadb', ic: 'scales', label: '유행 효과 (입항한 도시)', v: ens.fad, rooms: '음악실 앙상블 — 유행하는 물건을 팔 때 유행으로 오른 몫이 커진다', fmt: function (v) { return '+' + pct(v) + '%'; } },
@@ -473,20 +471,23 @@
       { k: 'meal', ic: 'bread', label: '요리실의 차림', v: gm ? gm.fat + gm.disc : 0, text: gm ? '「' + gm.dish.name + '」' : '',
         rooms: gm ? gm.zoneName + ' 음식 · 요리사 ' + gm.name + ' (요리 ' + gm.lv + ') · 7일마다 바뀜 · 하루 피로 −' + num(gm.fat) + ' · 규율 +' + num(gm.disc) + (gm.mess ? ' · 식당 ×' + num(gm.mult) : ' · 식당이 있으면 더 좋아진다') + (gm.home ? ' · 고향의 맛' : '') + (gm.flavorText ? ' · 풍미 ×' + num(gm.flavor) + ' (' + gm.flavorText + ' — 차림이 바뀔 때 1통씩)' : ' · 짐칸에 후추 같은 향신료나 식자재가 있으면 풍미가 더해진다') + ' · 요리 단계가 높을수록 값비싼 음식' : '요리실' },
       { k: 'spd', ic: 'sail', label: '함대 속도', v: Math.min(B.rigMax || 1, F('rig', 'rig')), rooms: '조범실', fmt: function (v) { return '+' + pct(v) + '%'; } },
-      { k: 'gun', ic: 'cannon', label: '기함 포 장전', v: F('gun', 'gun') * 0.5, rooms: '포격실', fmt: function (v) { return '+' + pct(v) + '% 빠르게'; } },
-      { k: 'mar', ic: 'sword', label: '기함 백병전', v: F('marine', 'marine'), rooms: '해병 대기실', fmt: function (v) { return '+' + pct(v) + '%'; } },
+      { k: 'gun', ic: 'cannon', label: '함대 포 장전', v: F('gun', 'gun') * 0.5, rooms: '포격실', fmt: function (v) { return '+' + pct(v) + '% 빠르게'; } },
+      { k: 'mar', ic: 'sword', label: '함대 백병전', v: F('marine', 'marine'), rooms: '해병 대기실', fmt: function (v) { return '+' + pct(v) + '%'; } },
       { k: 'hag', ic: 'coin', label: '값 깎기 성공', v: F('account', 'haggle'), rooms: '회계실', fmt: function (v) { return '+' + pct(v) + '%p'; } },
+      (function () { var m = cb.musicDeals();
+        return { k: 'musicDeals', ic: 'note', label: '음악실 흥정·자금 교섭', v: m.p, rooms: '기함이 입항한 항구에서 교역소·시장 흥정과 후원 선금 교섭에 적용',
+          fmt: function () { return '흥정 성공 +' + pct(m.p) + '%p · 깎는 폭 +' + pct(m.d) + '%p · 자금 교섭 성공 +' + pct(m.sponsor) + '%p · 선금 배율 +' + pct(m.advance) + '%p'; } }; })(),
       { k: 'wage', ic: 'coin', label: '급료', v: Math.min(0.5, F('account', 'wage')), rooms: '회계실', fmt: function (v) { return '−' + pct(v) + '%'; } },
       { k: 'look', ic: 'telescope', label: '발견물 알아보는 거리', v: F('lookout', 'lookout'), rooms: '파수대', fmt: function (v) { return '+' + num(v) + '°'; } },
       { k: 'chart', ic: 'chart', label: '해도에 밝히는 넓이', v: F('chart', 'chart'), rooms: '지도 제작실', fmt: function (v) { return '+' + num(v) + '°'; } },
       { k: 'sick', ic: 'cross', label: '괴혈병 번짐', v: Math.min(0.6, F('sick', 'sick')), rooms: '진료실', fmt: function (v) { return '−' + pct(v) + '%'; } },
-      { k: 'rep', ic: 'hammer', label: '바다 위 기함 수리', v: F('repair', 'repair'), rooms: '선박 수리실', fmt: function (v) { return '내구 +' + num(v) + '/일'; } },
+      { k: 'rep', ic: 'hammer', label: '바다 위 함대 수리', v: F('repair', 'repair'), rooms: '선박 수리실 · 배마다 적용', fmt: function (v) { return '내구 +' + num(v) + '/일'; } },
       { k: 'pen', ic: 'bread', label: '식량', v: F('pen', 'pen'), rooms: '사육실', fmt: function (v) { return '+' + num(v) + '/일'; } },
       { k: 'stf', ic: 'strategy', label: '육상전 계략', v: F('staff', 'staff'), rooms: '참모실', fmt: function (v) { return '성공 +' + pct(v) + '%p · 피해 +' + pct(F('staff', 'staffDmg')) + '%'; } },
-      { k: 'adj', ic: 'people', label: '불만 다독이기 (충성 ' + ((G.BALANCE.mates || {}).settle || 70) + ' 아래 부하)', v: cb.power('adjutant'), rooms: '부관실 — 급료를 치른 달마다', fmt: function () { return '충성 +' + (((G.BALANCE.mates || {}).adjutantLoyal == null ? 1 : G.BALANCE.mates.adjutantLoyal)) + '/달'; } },
+      { k: 'adj', ic: 'people', label: '불만 다독이기 (충성 ' + ((G.BALANCE.mates || {}).settle || 70) + ' 아래 부하)', v: cb.adjutantLoyal(), rooms: '부관실 — 급료를 치른 달마다', fmt: function (v) { return '충성 +' + num(v) + '/달'; } },
       { k: 'art', ic: 'palette', label: '화실·조각실의 힘', v: cb.power('studio') + cb.power('sculpt'), rooms: '화실·조각실', fmt: function (v) { return '힘 ' + num(v); } },
-      (function () { var sb = cb.storeBonus ? cb.storeBonus() : 0, sr = cb.storeRooms ? cb.storeRooms() : { n: 0, used: 0 };
-        return { k: 'store', ic: 'chest', label: '기함 짐칸', v: sb, rooms: '창고 ' + sr.n + '칸' + (sr.n > sr.used ? ' (' + sr.used + '칸까지만 센다)' : '') + ' · 무게 한도는 그대로 — 가벼운 짐에 좋다', fmt: function (v) { return '+' + U.num(v) + '통'; } }; })()
+      (function () { var sb = U.sum(S().fleet.ships, function (sh) { return cb.storeBonus(sh); }), sr = cb.storeRooms();
+        return { k: 'store', ic: 'chest', label: '함대 짐칸', v: sb, rooms: '기함 창고 ' + sr.n + '칸' + (sr.n > sr.used ? ' (' + sr.used + '칸까지만 센다)' : '') + ' · 각 배의 창고를 합산 · 사람 배치와 앙상블 배율 없음', fmt: function (v) { return '+' + U.num(v) + '통'; } }; })()
     ];
     fx.forEach(function (o) { if (!o.text) o.text = o.v > 0 ? o.fmt(o.v) : ''; });
     return { sk: sk, fx: fx };

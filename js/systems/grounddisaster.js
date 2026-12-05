@@ -193,7 +193,7 @@
     var f=e.field;
     if(f.age<f.warning)return e.name+' 접근 주의';
     if(fireOut(e))return '산불이 잦아드는 중';
-    if(e.kind==='flood')return (f.river==='개울'?'강':f.river)+' 범람';
+    if(e.kind==='flood')return (f.river==='개울'?'강':G.Hydro.riverName(f.river))+' 범람';
     if(e.kind==='quake')return '지진 균열';
     if(e.kind==='volcano')return e.name+' · 용암';
     return e.name;

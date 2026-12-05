@@ -114,24 +114,31 @@
       await UI.say('…세상에. 이 더위에 장미가. 물을 끌어다 땅을 식힌 거예요? 이런 건 어느 식물지에도 없었어요.', sp('amy'));
       await UI.say('어머니가 심었고, 나는 물만 끌어왔소. 어머니는 바다 건너 어느 왕의 사랑을 받았지만 왕비는 아니었소. 왕가가 무너지자 이복형들은 왕의 피가 섞인 나를 지우려 했지. 그래서 이 섬까지 왔고, 이 가면을 썼소. 짐승보다 사람을 쫓기 위해서요.', sp('landon'));
       await UI.say('그런데 이제 그것도 끝이오. 지난달 브루나이 항구에 형들이 보낸 자들이 나타났소. 이 정원도 곧 찾아낼 거요.', sp('landon'));
-      await UI.say('…그럼 둘 다 우리 배에 타지 않겠소? 바다는 넓고, 배 위에서는 아무도 가면을 묻지 않소. 장미를 살릴 서늘한 땅도, 책이 쌓인 항구도 많지.', me());
-      await UI.say('정말요? 아버지가 남긴 책 상자도 실을 수 있다면요. 장부라면 제가 봐 드릴게요 — 꽃집 장부보다는 덜 슬프겠죠.\f…그런데 저 사람도 같이 가요?', sp('amy'));
-      await UI.say('(팔짱을 끼며) 저 아가씨가 또 짐승한테 쫓기면 누가 구하겠소. 그리고 그대의 배에는 밧줄 당길 팔이 모자라 보이오. 물레바퀴를 만든 손이니 쓸모는 있을 거요.', sp('landon'));
-      await UI.say('흥, 누가 구해 달랬나요. …뭐, 배는 넓으니까요.', sp('amy'));
+      var refuseLandon = G.Arslan && G.Arslan.refuses(G.MATE.landon);
+      await UI.say(refuseLandon ? '벨라지오, 책과 함께 우리 배에 타겠소? 랜던은 장미를 옮길 곳을 함께 찾아봅시다.' : '…그럼 둘 다 우리 배에 타지 않겠소? 바다는 넓고, 배 위에서는 아무도 가면을 묻지 않소. 장미를 살릴 서늘한 땅도, 책이 쌓인 항구도 많지.', me());
+      await UI.say('정말요? 아버지가 남긴 책 상자도 실을 수 있다면요. 장부라면 제가 봐 드릴게요 — 꽃집 장부보다는 덜 슬프겠죠.' + (refuseLandon ? '' : '\f…그런데 저 사람도 같이 가요?'), sp('amy'));
+      await UI.say(refuseLandon ? '그럼 장미부터 옮겨야겠군. 아가씨, 책 상자 드는 건 도와주겠소.' : '(팔짱을 끼며) 저 아가씨가 또 짐승한테 쫓기면 누가 구하겠소. 그리고 그대의 배에는 밧줄 당길 팔이 모자라 보이오. 물레바퀴를 만든 손이니 쓸모는 있을 거요.', sp('landon'));
+      await UI.say(refuseLandon ? '고마워요. 장미가 새 땅에 뿌리를 내리면 소식 주세요.' : '흥, 누가 구해 달랬나요. …뭐, 배는 넓으니까요.', sp('amy'));
       if (pc) { await pc.stop(); pc = null; }
       // 동료가 된다
       var c = G.CITY_DATA[k.city];
-      ['landon', 'amy'].forEach(function (id) {
-        var nm = G.Legend && G.Legend.join ? G.Legend.join(id, c) : null;
-        if (!nm) { nm = { id: id, role: 'none', joined: today(), loyal: k.loyal || 80 }; s.mates.push(nm); }
+      var joined = ['landon', 'amy'].filter(function (id) {
+        var nm = G.Legend.join(id, c);
+        if (!nm) return false;
         nm.loyal = Math.max(nm.loyal || 0, k.loyal || 80);
+        return true;
       });
       var got = R.addItem ? R.addItem('beast_mask') !== false : false;
       o.done = s.day; o.how = 'won';
       var so = G.Fame ? G.Fame.add('so', 60) : 0;
-      G.State.log('보르네오 밀림에서 짐승 가면을 쓴 몰락한 왕가의 사생아 랜던 아이작을 도와, 짐승 떼에 쫓기던 브루나이의 꽃집 아가씨 에이미 벨라지오를 구했다. 두 사람이 동료가 되었다 — 아직은 티격태격하는 사이다. (사교 명성 +' + so + ')');
-      UI.toast('랜던 아이작(과학·운용술 3)과 에이미 벨라지오(회계·역사학·신학 3)가 동료가 되었다' + (got ? ' · ' + G.ITEM.beast_mask.name : ''), 'heart', 5600);
-      if (G.Achieve && G.Achieve.afterHire) { try { await G.Achieve.afterHire('landon'); await G.Achieve.afterHire('amy'); } catch (e) { console.error(e); } }
+      var names = joined.map(function (id) { return G.MATE[id].name; }).join(' · ');
+      var both = joined.length === 2;
+      var result = both ? '두 사람이 동료가 되었다 — 아직은 티격태격하는 사이다.' : names ? U.j(names, '이/가') + ' 동료가 되었다.' : '';
+      G.State.log('보르네오 밀림에서 짐승 가면을 쓴 몰락한 왕가의 사생아 랜던 아이작을 도와, 짐승 떼에 쫓기던 브루나이의 꽃집 아가씨 에이미 벨라지오를 구했다.' + (result ? ' ' + result : '') + ' (사교 명성 +' + so + ')');
+      var hires = both ? '랜던 아이작(과학·운용술 3)과 에이미 벨라지오(회계·역사학·신학 3)가 동료가 되었다' : names && U.j(names, '이/가') + ' 동료가 되었다';
+      var notice = [hires, got && G.ITEM.beast_mask.name].filter(Boolean).join(' · ');
+      if (notice) UI.toast(notice, 'heart', 5600);
+      if (G.Achieve && G.Achieve.afterHire) { try { for (var i = 0; i < joined.length; i++) await G.Achieve.afterHire(joined[i]); } catch (e) { console.error(e); } }
       if (G.Game.refreshHud) G.Game.refreshHud();
       return true;
     } finally { if (pc) await pc.stop(); }

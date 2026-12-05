@@ -33,9 +33,26 @@
     t.v = 2; return t;
   }
   function T() { var s = S(); return s && s.arslan ? mend(s.arslan) : null; }
+  function restorePairedCrew(s) {
+    // 동반 영입 결과가 승선 제한과 어긋나는 옛 일지를 바로잡는다.
+    var refused = ['romeo', 'gyeonwoo', 'landon', 'bat_hood', 'qamar', 'shakespeare', 'br_imhae'].filter(function (id) { return isMale(G.MATE[id]); });
+    function keep(m) { return refused.indexOf(m.id) < 0; }
+    if (s.mates) s.mates = s.mates.filter(keep);
+    ((s.squads && s.squads.list) || []).forEach(function (q) {
+      if (q.mates) q.mates = q.mates.filter(keep);
+    });
+    if (s.romeo && refused.indexOf('romeo') >= 0) s.romeo.joined = 0;
+    if (s.gw && s.gw.end === 'crew' && refused.indexOf('gyeonwoo') >= 0) s.gw.end = 'jiknyeo';
+    if (s.globe && s.globe.joined === 'yes' && refused.indexOf('shakespeare') >= 0) s.globe.joined = 'anne';
+    if (s.brothers && refused.indexOf('br_imhae') >= 0) {
+      if (s.brothers.seolhwa === 'imhae') s.brothers.seolhwa = 'ship';
+      if (s.brothers.leave === 'yes' && !s.brothers.kyodong) s.brothers.leave = 'no';
+    }
+  }
   // 구판에서는 동료 명단이 선원 수를 덮어써 보급량도 저장할 때 null이 될 수 있었다.
   AR.restoreSave = function (s) {
     var t = mend(s.arslan), f = s.fleet;
+    restorePairedCrew(s);
     if (!Number.isFinite(f.crew)) {
       var crew = D.startingCrew;
       D.beats.forEach(function (b) { if (t.beats[b.id] != null && b.then.crew) crew += b.then.crew; });

@@ -37,7 +37,7 @@
       s.fleet.daysOut = 0;
       s.fleet.scurvy = Math.min(s.fleet.scurvy || 0, 10);     // 항구에서 신선한 먹을거리를 싣고 나간다
       s.sailNo = (s.sailNo || 0) + 1;                       // 출항 횟수 — 항해사에게 들을 이야기가 다시 생긴다 (js/city/tavern.js T.mateInfo)
-      s.voyage = { from: c.id, found0: s.stats.found, known0: s.known.length, marks0: Object.keys(s.marks || {}).length, wins0: s.stats.wins, gold0: s.player.gold };
+      s.voyage = { from: c.id, found0: s.stats.found, known0: s.known.length, marks0: Object.keys(s.marks || {}).length, wins0: s.stats.wins, gold0: s.player.gold, underway: false };
       s.flags.fromEurope = c.region <= 3 && c.lon < 20;
       if (c.region === 10) s.flags.fromEurope = false;
       st.lastPort = c.id;
@@ -754,10 +754,10 @@
     if (st.busy) return;
     st.busy++;
     var s = S();
-    var win = UI.window({ title: '해도', icon: 'map', width: 1180, html: '<div class="chartwrap"></div><div class="muted" style="font-size:15px;margin-top:6px">휠·＋/－로 확대, 끌어서 이동. 도시를 누르면 요약과 「이 항구로 간다」, 바다를 누르면 「이곳으로 간다」가 나옵니다.</div>', buttons: [{ label: '닫기', value: null }] });
+    var win = UI.window({ title: '해도', icon: 'map', width: 1180, html: '<div class="chartwrap"></div><div class="muted" style="font-size:15px;margin-top:6px">휠·＋/－로 확대, 끌어서 이동. 항구를 누르면 「바닷길 따라」 또는 「자동항해」, 바다를 누르면 「이곳으로 간다」가 나옵니다.</div>', buttons: [{ label: '닫기', value: null }] });
     var RT = G.Routes;
     G.ChartView.mount(win.content.querySelector('.chartwrap'), {
-      w: 1120, h: 560, span: 90,
+      w: 1120, h: 560, span: 90, actionsTop: true,
       actions: function (c) {
         if (!c.port) return [];
         var o = RT.origin(), open = RT.isOpen(o, c.id);
@@ -978,6 +978,14 @@
     if (n.princess && G.Princess) text = G.Princess.encounterText(n) || text;   // 사라진 왕녀   // 왕명: 왕녀를 붙잡아 간 해적단
     if (n.cap && G.Captains) text = G.Captains.encounterText(n, text, byMe) || text;   // 이름난 해적의 해적단 (seacaptains.js)
     if (n.co && G.Company) text = G.Company.encounterText(n) || text;   // 특허 회사의 임무와 얽힌 배
+    if (n.kind === 'pirate') {
+      var zone = G.Ships.zone(s.loc.lon, s.loc.lat), mine = s.fleet.ships.length;
+      var wounded = s.fleet.ships.filter(function (sh) { return sh.hp * 2 < sh.maxHp; }).length;
+      text += '\n적 ' + n.n + '척 · 우리 ' + mine + '척' + (wounded ? ' (내구 절반 미만 ' + wounded + '척)' : '') +
+        (n.empowered ? ' · 해적 잔당이 합류해 선원과 포격도 강해졌습니다.' : '') +
+        (n.n > mine || wounded ? ' 전투 전에 빠져나갈 방법을 살피십시오.' : '') +
+        (n.cap && !n.lairChief && G.Lair ? '\n소굴 진척 해역 · ' + G.Lair.zoneName(zone) : '');
+    }
     // 회피는 전투의 실패가 아니라 따로 고르는 운영 선택이다 — 가능성을 미리 보여 준다
     var fleeP = U.clamp(0.35 + (R.fleetSpeed(S().loc.heading, curWind()) - n.spd) * 0.5 + R.skill('nav') * 0.08, 0.1, 0.9);
     var opts = [{ label: '싸운다', value: 'fight' }, { label: '도망친다 (약 ' + Math.round(fleeP * 100) + '%)', value: 'flee' }];
@@ -987,7 +995,7 @@
       if (canPlead()) opts.push({ label: '사정한다 (털어 갈 것이 없다)', value: 'plead' });
     }
     if (!byMe && n.hunt && G.Hostile) opts.push({ label: '배상금을 낸다 (금화 ' + U.num(G.Hostile.fee(n.nation)) + '닢 · 적대 −' + G.BALANCE.hostility.payCut + ')', value: 'repay' });
-    if (byMe) opts.push({ label: '그냥 둔다', value: null });
+    if (byMe) opts.push({ label: '교전하지 않고 지나간다', value: null });
     var v = await UI.ask(text, opts, G.Scenes.mateSpeaker('first'));
     st.busy = Math.max(0, st.busy - 1);
     if (!v) { n.cooldown = 3; goOnAfter(wasSailing); return; }
@@ -1100,7 +1108,7 @@
         nsub = Math.max(nsub, Math.ceil(daysDt * maxSpeed / FXS().pathStep));
         subD = daysDt / nsub; subT = dt / nsub;
       }
-      var dayDue = false, surveyRadius = chartR();
+      var dayRations = null, surveyRadius = chartR();
       for (var k = 0; k < nsub && !st.busy && !st.paused; k++) {
         var h0 = l.heading;
         var chartLon = l.lon, chartLat = l.lat;
@@ -1113,27 +1121,25 @@
         if (l.lon !== chartLon || l.lat !== chartLat) G.State.surveyChart(l.lon, l.lat, surveyRadius);
         updateNpcs(subD);
         if (st.chase) { chaseStep(); if (st.busy) break; }
-        st.dayAcc += subD;
-        if (st.dayAcc >= 1 && !dayDue) { st.dayAcc -= 1; dayDue = true; }   // 하루가 지났다 — 이 장면의 남은 걸음을 마저 간 뒤에 처리 (걸음을 잃지 않게)
+        dayRations = advanceSeaClock(subD, dayRations);
       }
-      if (dayDue) runDay();
+      if (dayRations != null) runDay(dayRations);
       if (!st.busy && (st.frame = (st.frame || 0) + 1) % 10 === 0) checkEncounters();
     } else if (!frozen && st.paused && !st.pendingPort && !st.navigationBlocked) {
-      // 멈춰 있어도 바다의 시간은 흐른다 (닻을 내리고 기다리는 것): 날이 가고 식량·물이 줄고, 다른 배들은 제 갈 길을 가며 다가오기도 한다.
+      // 멈춰 있어도 날짜는 흐르고 다른 배는 움직인다. 배급은 첫 이동으로 시작한 뒤부터 정박 중에도 나간다.
       // 배속 단추와 상관없이 G.FX.waitSpeed(기본 ×1)로 천천히 흐른다 (멈춰서 생각하는 동안 식량이 빨리 줄지 않게). 0이면 예전처럼 시간이 멈춘다
       var wsp = G.FX && G.FX.waitSpeed != null ? G.FX.waitSpeed : 1;
       st.afk = !!(G.Game.afk && G.Game.afk(G.FX && G.FX.afkSec != null ? G.FX.afkSec : 90));   // 자리를 비웠으면 멈춘 바다의 시간도 멈춘다 (베타 피드백 #87)
       if (st.afk) wsp = 0;
       var wDays = dt * wsp / DAY_SEC;
       if (wDays > 0) {
-        var wn = Math.max(1, Math.ceil(wDays / 0.08)), wD = wDays / wn, wDue = false;
+        var wn = Math.max(1, Math.ceil(wDays / 0.08)), wD = wDays / wn, waitRations = null;
         for (var wk = 0; wk < wn && !st.busy && st.paused; wk++) {
           if (G.Disaster && G.Disaster.travelStep(wD, l.lon, l.lat, false)) refreshHud();
           updateNpcs(wD);
-          st.dayAcc += wD;
-          if (st.dayAcc >= 1 && !wDue) { st.dayAcc -= 1; wDue = true; }
+          waitRations = advanceSeaClock(wD, waitRations);
         }
-        if (wDue) runDay();
+        if (waitRations != null) runDay(waitRations);
         if (!st.busy && (st.frame = (st.frame || 0) + 1) % 10 === 0) checkEncounters();
       }
     }
@@ -1528,10 +1534,11 @@
       var cx = Math.cos(st.crs), cy = Math.sin(st.crs), gx = l.lon + cx * dist, gy = l.lat + cy * dist, from = [l.lon, l.lat];
       var channel = st.riverCourse && st.riverCourse.route;
       // 강둑에 닿으면 옆으로 미는 대신 아직 배가 지날 수 있는 만큼만 앞으로 나아간다.
-      while (!G.Hydro.clear(from, [gx, gy], riverGuide, null, channel)) {
+      var block;
+      while ((block = G.Hydro.segmentBlock(from, [gx, gy], riverGuide, null, channel))) {
         dist *= 0.5;
         if (dist < 0.0001) {
-          if (!retryRiverPath(l)) stopBlockedCourse('이 함대가 더 지나갈 수 있는 수로가 없습니다.');
+          if (!retryRiverPath(l)) stopBlockedCourse(block);
           return;
         }
         gx = l.lon + cx * dist; gy = l.lat + cy * dist;
@@ -1709,8 +1716,13 @@
   }
   function step(nx, ny, dist) {
     var s = S(), l = s.loc;
-    var dLon = G.Geo.wrapLon(nx - l.lon);
-    l.lon = G.Geo.wrapLon(nx); l.lat = U.clamp(ny, -80, 84);
+    var dLon = G.Geo.wrapLon(nx - l.lon), lat = U.clamp(ny, -80, 84);
+    if (!underway(s) && (dLon || lat !== l.lat)) {
+      s.voyage.underway = true;
+      // 첫날 배급에서 배를 움직이기 전에 흘려보낸 시간을 뺀다.
+      st.rationDelay = st.dayAcc;
+    }
+    l.lon = G.Geo.wrapLon(nx); l.lat = lat;
     s.stats.distance += dist;
     G.Disc.trackCirc(dLon);
     if (st.path && st.path.length) {
@@ -1722,8 +1734,19 @@
   }
 
   // ================================================================ daily processing
-  async function runDay() {
+  function underway(s) { return !s.voyage || s.voyage.underway !== false; }   // 옛 일지는 항해 중으로 이어 간다.
+  function advanceSeaClock(days, rations) {
+    st.dayAcc += days;
+    if (st.dayAcc < 1 || rations != null) return rations;
+    st.dayAcc -= 1;   // 이 장면의 남은 걸음을 마저 간 뒤 하루를 처리한다.
+    if (!underway(S())) return 0;
+    var share = 1 - (st.rationDelay || 0);
+    st.rationDelay = 0;
+    return share;
+  }
+  async function runDay(rationShare) {
     var s = S(), f = s.fleet, l = s.loc;
+    if (rationShare == null) rationShare = underway(s) ? 1 : 0;
     st.busy++;
     try {
       var msgs = G.Game.newDay();
@@ -1733,19 +1756,20 @@
       // wind of the day
       st.wind = R.wind(l.lon, l.lat, s.date, st.dayCount);
       if (st.calm > 0) st.calm--;
-      // supplies
-      var use = R.dailyUse();
-      // 식량·물이 모자라면 싣고 가는 교역품(곡식·어육·고기 / 맥주·포도주)을 먹고 마신다
-      if (f.food < use) { var ef = R.eatCargo('food', use - f.food); if (ef) { f.food += ef; if (!st.ateCargo) { st.ateCargo = true; msgs.push({ icon: 'bread', text: '식량이 떨어져 싣고 가던 교역품을 먹기 시작했다.' }); } } }
-      if (f.water < use) { var ew = R.eatCargo('water', use - f.water); if (ew) { f.water += ew; if (!st.drankCargo) { st.drankCargo = true; msgs.push({ icon: 'drop', text: '물이 떨어져 싣고 가던 맥주·포도주를 마시기 시작했다.' }); } } }
-      f.food = Math.max(0, f.food - use); f.water = Math.max(0, f.water - use);
-      if (f.food <= 0 || f.water <= 0) {
-        var SV = (G.BALANCE && G.BALANCE.starve) || [0.03, 0.07];
-        var dx = f.crew * U.rf(SV[0], SV[1]), dead = Math.floor(dx) + (U.chance(dx % 1) ? 1 : 0);   // 작은 배라고 날마다 꼭 한 명씩 쓰러지지는 않는다 (괴혈병과 같은 셈)
-        f.crew = Math.max(0, f.crew - dead); f.fatigue = Math.min(100, f.fatigue + 4); f.discipline = Math.max(0, f.discipline - 4);
-        if (f.crew <= 0) st.deathCause = G.Ending ? G.Ending.cause('death') : 'starvation';
-        if (dead) msgs.push({ icon: 'skull', text: (f.food <= 0 ? '식량' : '물') + '이 떨어져 선원 ' + dead + '명이 쓰러졌다!' });
-        else if (U.chance(0.34)) msgs.push({ icon: 'skull', text: (f.food <= 0 ? '식량' : '물') + '이 떨어졌다. 선원들이 쓰러지기 직전이다!' });
+      if (rationShare > 0) {
+        var use = R.dailyUse() * rationShare;
+        // 식량·물이 모자라면 싣고 가는 교역품(곡식·어육·고기 / 맥주·포도주)을 먹고 마신다
+        if (f.food < use) { var ef = R.eatCargo('food', use - f.food); if (ef) { f.food += ef; if (!st.ateCargo) { st.ateCargo = true; msgs.push({ icon: 'bread', text: '식량이 떨어져 싣고 가던 교역품을 먹기 시작했다.' }); } } }
+        if (f.water < use) { var ew = R.eatCargo('water', use - f.water); if (ew) { f.water += ew; if (!st.drankCargo) { st.drankCargo = true; msgs.push({ icon: 'drop', text: '물이 떨어져 싣고 가던 맥주·포도주를 마시기 시작했다.' }); } } }
+        f.food = Math.max(0, f.food - use); f.water = Math.max(0, f.water - use);
+        if (f.food <= 0 || f.water <= 0) {
+          var SV = (G.BALANCE && G.BALANCE.starve) || [0.03, 0.07];
+          var dx = f.crew * U.rf(SV[0], SV[1]), dead = Math.floor(dx) + (U.chance(dx % 1) ? 1 : 0);   // 작은 배라고 날마다 꼭 한 명씩 쓰러지지는 않는다 (괴혈병과 같은 셈)
+          f.crew = Math.max(0, f.crew - dead); f.fatigue = Math.min(100, f.fatigue + 4); f.discipline = Math.max(0, f.discipline - 4);
+          if (f.crew <= 0) st.deathCause = G.Ending ? G.Ending.cause('death') : 'starvation';
+          if (dead) msgs.push({ icon: 'skull', text: (f.food <= 0 ? '식량' : '물') + '이 떨어져 선원 ' + dead + '명이 쓰러졌다!' });
+          else if (U.chance(0.34)) msgs.push({ icon: 'skull', text: (f.food <= 0 ? '식량' : '물') + '이 떨어졌다. 선원들이 쓰러지기 직전이다!' });
+        }
       }
       // fatigue & discipline
       var BAL = G.BALANCE || {};
@@ -1797,7 +1821,7 @@
       }
       // rats
       var ratL = BAL.ratLoss || [0.1, 0.25];
-      if (f.food > 10 && U.chance(BAL.rat != null ? BAL.rat : 0.015)) {
+      if (rationShare > 0 && f.food > 10 && U.chance(BAL.rat != null ? BAL.rat : 0.015)) {
         var guard = R.ratGuard();
         if (guard) {
           if (!st.ratGuardWarned) { st.ratGuardWarned = true; msgs.push({ icon: 'sack', text: R.itemName(guard) + U.jx(R.itemName(guard), '이/가') + ' 쥐를 잡아 식량을 지켰다.' }); }
@@ -1824,9 +1848,16 @@
         if (fix <= 0) return;
         sh.hp += fix; f.mat = Math.max(0, (f.mat || 0) - fix * mph);
       });
-      // 선박 수리실: 목수들이 기함을 따로 더 고친다 (자재가 든다)
-      var fs0 = f.ships[0], rp0 = CBN ? CBN.fx('repair', 'repair') : 0;
-      if (rp0 > 0 && fs0 && fs0.hp < fs0.maxHp) { wanted = true; var fx0 = Math.min(rp0, fs0.maxHp - fs0.hp, (f.mat || 0) / mph); if (fx0 > 0) { fs0.hp += fx0; f.mat = Math.max(0, (f.mat || 0) - fx0 * mph); } }
+      // 선박 수리실: 함대의 모든 배를 따로 더 고친다.
+      var roomRepair = CBN ? CBN.fx('repair', 'repair') : 0;
+      if (roomRepair > 0) f.ships.forEach(function (sh) {
+        if (sh.hp >= sh.maxHp) return;
+        wanted = true;
+        var fix = Math.min(roomRepair, sh.maxHp - sh.hp, (f.mat || 0) / mph);
+        if (fix <= 0) return;
+        sh.hp += fix;
+        f.mat = Math.max(0, (f.mat || 0) - fix * mph);
+      });
       // 사육실: 닭·염소가 달걀과 젖을 낸다
       if (CBN) f.food += CBN.fx('pen', 'pen');
       if (wanted && (f.mat || 0) < 0.05 && !st.noMatWarned) { st.noMatWarned = true; msgs.push({ icon: 'sack', text: '자재가 떨어져 바다 위에서 배를 고칠 수 없다. 항구에서 자재를 실어야 한다.' }); }

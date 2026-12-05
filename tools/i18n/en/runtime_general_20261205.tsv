@@ -1,0 +1,167 @@
+수면 아래로 물고기 몇 마리가 스쳐 간다 — 떼가 모이는 바다를 살펴보자.	A few fish flash by beneath the surface. Look for the waters where they're gathering.
+제독, 앞서 가는 물고기가 또 보입니다. 저 물길을 따라가 보시지요.	Admiral, there are more fish up ahead. Let's follow them.
+앞쪽에서도 물고기가 같은 곳으로 모여듭니다.	The fish up ahead are all gathering in the same spot.
+제독, 여러 방향에서 온 물고기 떼가 저 앞에 모였습니다!	Admiral, schools from every direction are gathering up ahead!
+이 도시의 말과 제독 일행이 하는 수준 — 제독 본인 @ · 일행 @ (@(이|가) 통역 — 황동색 점)	Local language proficiency — Admiral: @ · Party: @ (@ interprets, brass dot)
+이 도시의 말과 제독 일행이 하는 수준 — 제독 본인 @ · 일행 @ (부관·통역 덕 — 황동색 점)	Local language proficiency — Admiral: @ · Party: @ (assisted by the first mate or interpreter, brass dot)
+교역왕 집계 권역	King of Trade trade region
+개척 거점의 매각은 교역왕에 반영되지 않습니다.	Sales at outposts do not count toward King of Trade.
+이번 매각은 대단한 거래 기준을 충족합니다.	This sale qualifies as a Grand Trade.
+대단한 거래 기준까지 #닢 부족합니다.	You need # more gold in profit for a Grand Trade.
+이 항구는 @ 대신 포르투갈어가 통한다 (@)	Portuguese is spoken in place of @ at this port (@).
+항해 배속 ×#	Sailing speed ×#
+기록함 — 증거와 역사 기록 열기	Archive — open evidence and historical records
+기록함	Archive
+따라가기	Follow
+현재 지도 배율	Current map zoom
+선원 규율 — 낮아지면 불만과 반란의 위험이 커집니다.	Crew discipline — low discipline increases discontent and the risk of mutiny.
+뱃머리	Bow
+시야	Visibility
+바람과 뱃머리 방향	Wind and heading
+항해 배속	Sailing speed
+마을 정보 메뉴	Village information menu
+교역왕 집계 권역 · @ · 한 번의 매각에서 이익 #닢 이상 필요	King of Trade trade region · @ · At least # gold profit in one sale
+현재 시세와 평균 매입가를 비교한 값	Current market price compared with your average purchase price
+시세 이익률	Market profit margin
+항해 명령	Sailing orders
+해도와 수로를 준비하는 중…	Preparing charts and waterways…
+비나 눈이 올 때 쓸 수 있습니다 — 단축키 R	Available in rain or snow — shortcut R
+시의회 의뢰	Council Commission
+시의회 전령	Council Herald
+시의회	City Council
+시의회 의뢰 — @	Council Commission — @
+@, 암스테르담 시의회에서 그대에게 맡길 일이 있소. 그 일을 해내면 그대에게 @(@)의 직함을 드리겠소.	@, the Amsterdam City Council has work for you. See it through and we'll appoint you @ (@).
+/시의회에서 맡길 일이 있습니다\. (.+?)(?:으로|로) 와 주십시오\./	The Council has work for you. Please come to the ⟦$1⟧.
+/멈춰라! …아, 시의회의 임명장이군요\. (.+?), 들어가십시오\./	Halt! …Ah, a Council commission. Please enter, ⟦$1⟧.
+직함을 받습니다. 시의회 의뢰는 한 번에 하나만 맡을 수 있고, 기한은 #년입니다.	You may take one Council commission at a time. The deadline is # years.
+(다음 시의회 의뢰까지 #일)	(# days until the next Council commission)
+항구 방비에 쓸 비용	Funds for harbor defenses
+암스테르담 시의회의 의뢰를 받을 수 있다	Commissions from the Amsterdam City Council are available
+없음 — 통합 명성 #부터 암스테르담 시의회의 의뢰를 받을 수 있다	None yet. Council commissions unlock at # total fame.
+@에 찾아오라는 전갈이 왔다. (통합 명성 #)	Word has come asking you to visit @. (# total fame)
+@에서 의뢰를 받을 수 있습니다.	You can accept a commission at @.
+@에게 의뢰 완료를 보고할 수 있습니다.	You can report completion to @.
+@의 시의회 의뢰 기한이 지났다 — @. 시의회의 신뢰가 떨어졌다.	Your commission from @ is overdue — @. The Council's trust decreased.
+그대가 내어 준 금화는 항구를 지키는 데 쓰겠소. 고맙소.	We'll use your gold to defend the harbor. You have our thanks.
+그대가 보고 온 것을 시의회 기록에 남기겠소. 훌륭하오.	We'll put what you saw on the Council's record. Well done.
+옛사람들이 감춘 것을 찾아내시오. 그 이야기만으로도 시의회가 떠들썩해질 것이오.	Find what the ancients hid. The tale alone will have the whole Council talking.
+@(은|는) 항구에서 늘 모자라는 물건이오. 값은 섭섭지 않게 치르겠소.	The harbor is always short of @. You'll get a fair price.
+@ #통을 시의회에 바친다	Deliver {2} barrels of {1} to the Council
+시의회에 @ #통 납품 (#/#).	Delivered {2} barrels of {1} to the Council ({3}/{4}).
+시의회에서 그대의 공을 인정했소. 오늘부로 그대를 @(으로|로) 임명하오. 이 임명장을 받으시오.	The Council recognizes your service. From this day, you're appointed @. Please take these papers.
+현재 보고처	Current reporting office
+시의회 의뢰를 받은 곳	Commission issued at
+왕명을 받은 곳	Royal commission issued at
+시의회 의뢰를 받았다 — @	Council commission accepted — @
+맡은 시의회 의뢰가 없습니다.	No Council commission in progress.
+다른 시의회 의뢰를 본다	View another Council commission
+이 나라에서 받을 수 있는 가장 높은 직함입니다.	You've attained this country's highest rank.
+다음 직함: @ — 통합 명성 #부터 · 다음 시의회 의뢰까지 #일	Next rank: @ · Total fame required: # · Next commission in # days
+시의회 의뢰를 받은 뒤 새로 찾은 지리·자연 발견물 #건. 찾기만 하면 된다(보고는 따로 해도 좋다).	Make # new geographical or natural discoveries after accepting the Council commission. You can file the discovery reports separately.
+시의회 의뢰를 받은 뒤 새로 찾은 보물 발견물 #건.	Find # new treasures after accepting the Council commission.
+왕명 「@」의 보고처가 @(으로|로) 옮겨졌다. 새 담당자는 @이다.	The reporting office for “@” has moved to @. Report to @.
+왕명 「@」의 방문처가 @(으로|로) 옮겨졌다. 새 담당자는 @이다.	The destination for “@” has moved to @. Your new contact is @.
+왕명을 내린 궁정을 이을 곳이 없어 왕명이 거두어졌다 — @	Royal commission withdrawn because no court could take over from the issuing court — @
+찾아갈 궁정을 이을 곳이 없어 왕명이 거두어졌다 — @	Royal commission withdrawn because no court could take over from the receiving court — @
+급료 계획	Wage Plan
+이번 매각 이익	Profit on this sale
+한 번의 매각 최고 이익	Best single-sale profit
+한 번의 매각 최고 이익 (@)	Best single-sale profit (@)
+@의 대단한 거래	Grand Trade in @
+선박 수리소	Ship Repair Yard
+소굴 단서는 이 해역에서 서로 다른 이름난 해적을 무찔러 모읍니다 (#/#명). 현상금은 별도로 정산합니다.	Defeat different named pirates in these waters to find the lair (#/#). Bounties are paid separately.
+제독, 소굴 어귀를 해적선들이 막고 있습니다. 두목들의 함대를 먼저 꺾어야 들어갈 수 있습니다. 다음 상대는 @입니다. 다음 함대가 나올 때까지 #일 남았습니다.	Admiral, pirate ships are blocking the entrance. We need to defeat the chiefs' fleets first. @ is next. Their fleet will arrive in # days.
+제독, 소굴 어귀를 해적선들이 막고 있습니다. 두목들의 함대를 먼저 꺾어야 들어갈 수 있습니다. 다음 상대는 @입니다. 앞바다에서 놈들의 함대를 찾으십시오.	Admiral, pirate ships are blocking the entrance. We need to defeat the chiefs' fleets first. @ is next. Look for their fleet offshore.
+@ — 두목 #/# · 다음 출현까지 #일	@ — Chiefs defeated: #/# · Next fleet in # days
+@ — 두목 #/#	@ — Chiefs defeated: #/#
+서로 다른 해적 #/#	Different pirates defeated: #/#
+#/# — 모두 손에 넣으면 「해적왕」	#/# — Capture them all to become Pirate King
+#년 유럽 정세	European Affairs in #
+동맹항 #곳	Allied ports: #
+역대 최고 #곳	All-time best: #
+업적 기준 #곳	Achievement target: #
+최고 기록일 #	Best record set on #
+자국과 정식 동맹을 맺은 외국의 현존 항구를 셉니다. 항구에 출자하거나 통행 허가를 받으면 그 항구에서만 혜택을 받습니다.	Counts active ports belonging to foreign powers formally allied with your nation. Investments and entry permits grant benefits at that port alone.
+우리의 마지막 항해가 끝났다.	Our last voyage had come to an end.
+새로운 세기의 첫 번째 여명이 밝아오고 있었다.	The first light of a new century was breaking.
+먼 바다의 이야기를 후세에 남겼다.	We left our tales of distant seas to those who came after us.
+@ — 대항해시대가 막을 내렸다.	@ — The Age of Sail came to an end.
+건너뛰기 ▸▸	Skip ▸▸
+한 달 #닢 · 1년 #닢	# gold per month · # per year
+현재 함대의 동료·선원 급료는 한 달 #닢 · 1년 #닢입니다.	Your fleet's officers and crew cost # gold per month, or # per year.
+소지금으로 #달치를 낼 수 있습니다.	Your cash covers # months of wages.
+급료는 달이 바뀔 때 지급하며 정박 중에도 나갑니다. 도크에서 배를 고르면 맡긴 뒤의 급료를 비교할 수 있습니다.	Wages are due at the start of each month, even in port. Select a ship in the dock to compare wages after laying it up.
+소지금으로 #달치를 낼 수 있습니다. 급료는 달이 바뀔 때 지급하며 정박 중에도 나갑니다. 도크에서 배를 고르면 맡긴 뒤의 급료를 비교할 수 있습니다.	Your cash covers # months of wages. Wages are due at the start of each month, even in port. Select a ship in the dock to compare wages after laying it up.
+맡긴 뒤 급료 한 달 #닢 · 1년 #닢	Wages after laying up this ship: # gold per month · # per year
+소지금이 다음 급료 #닢보다 적습니다.	You have less than the # gold due at the next payday.
+첫 통 #닢 · 마지막 통 #닢	First barrel: # gold · Last barrel: # gold
+고른 짐 #가지	# cargo types selected
+일괄 매각 — @	Bulk Sale — @
+일괄 구입 — @	Bulk Purchase — @
+달성한 교역권	Trade regions completed
+손에 넣음	Captured
+궁정 통역	Court Interpreter
+궁정 통역이 접견석 곁에서 두 분의 말을 전합니다.	The court interpreter relays your words from beside the audience seats.
+하나를 골라 해내고 돌아와 아뢰면	Choose a commission, then complete it and report back to earn the rank of
+직함을 받았다!	Rank awarded!
+@ 직함을 받았다!	Rank awarded: @!
+@에게서 @ 직함을 받았다. (@ — 하사금 #닢, @ 명성 +#)	Received the rank of {2} from {1}. ({3} — Reward: {4} gold, {5} fame +{6})
+네덜란드 항해 부관 (Luitenant)	Dutch Naval Lieutenant (Luitenant)
+네덜란드 부함장 (Kapitein-luitenant)	Dutch Lieutenant Captain (Kapitein-luitenant)
+네덜란드 함장 (Kapitein)	Dutch Captain (Kapitein)
+네덜란드 전대장 (Commandeur)	Dutch Commodore (Commandeur)
+네덜란드 소제독 (Schout-bij-nacht)	Dutch Rear Admiral (Schout-bij-nacht)
+네덜란드 부제독 (Viceadmiraal)	Dutch Vice Admiral (Viceadmiraal)
+네덜란드 제독 (Luitenant-admiraal)	Dutch Admiral (Luitenant-admiraal)
+네덜란드 함대 총제독 (Luitenant-admiraal-generaal)	Dutch Lieutenant Admiral General (Luitenant-admiraal-generaal)
+아테네 (도서관이나 종교 시설)	Athens (library or place of worship)
+카디스 남동쪽 해안 (뭍 탐험)	Coast southeast of Cádiz (land expedition)
+아소르스 해저 고원 남동쪽 바다 (바다)	Waters southeast of the Azores Undersea Plateau (at sea)
+아소르스 해저 고원 남동쪽 바다	Waters southeast of the Azores Undersea Plateau
+(크노소스 → 아크로티리 → 『티마이오스』, 지브롤터 → 가디르 → 아소르스 해저 고원 → 아틀란티스)	(Knossos → Akrotiri → Timaeus, Gibraltar → Gadir → Azores Undersea Plateau → Atlantis)
+폰페이의 난마돌과 뉴칼레도니아의 라피타 토기를 찾은 뒤, 난마돌 동쪽 코스라에에 상륙해 성벽을 탐색한다.	After finding Nan Madol on Pohnpei and the Lapita pottery in New Caledonia, land on Kosrae east of Nan Madol and look for the walls.
+라피타 토기와 난마돌의 돌기둥이 같은 뱃길을 가리킨다. 난마돌 동쪽 코스라에에 상륙해 성벽을 찾아보자.	The Lapita pottery and Nan Madol's stone pillars point to the same sea route. Land on Kosrae, east of Nan Madol, and look for the walls.
+간디아에서 북쪽으로 올라가 테라 섬 남쪽 해안에서 상륙한다. 해안 바로 안쪽에서 뭍을 탐색하면 재에 묻힌 도시가 나온다.	Sail north from Candia and land on the southern coast of Thera. Search just inland for the city buried in ash.
+간디아 북쪽의 테라 섬 남쪽 해안에 배를 댈 수 있다. 상륙해 해안 바로 안쪽에서 크노소스와 닮은 벽화를 찾아보자.	You can land on the southern coast of Thera, north of Candia. Look just inland for wall paintings like the ones at Knossos.
+아크로티리를 발견한 뒤 아테네에 들어가 도서관이나 종교 시설의 서고를 찾아간다. 가디르로 이어가려면 바다에서 지브롤터 해협도 발견해야 한다.	After discovering Akrotiri, visit a library or religious archive in Athens. To continue to Gadir, also discover the Strait of Gibraltar at sea.
+아테네의 도서관이나 종교 시설에 가면 플라톤의 옛 사본을 볼 수 있다. 사본을 구한 뒤에는 지브롤터 해협의 발견 기록도 필요하다.	An old manuscript of Plato can be seen at a library or place of worship in Athens. You will also need the discovery record for the Strait of Gibraltar.
+『티마이오스』 사본과 지브롤터 해협을 모두 찾은 뒤, 카디스 남동쪽 해안에 상륙해 뭍을 탐색한다.	After finding both the Timaeus manuscript and the Strait of Gibraltar, land southeast of Cádiz and search inland.
+사본과 해협의 기록이 카디스 남동쪽 바닷가를 가리킨다. 항구에 입항했다면 성문으로 나가 남동쪽으로, 바다에 있다면 신전 터 주변의 해안으로 상륙해 찾자.	The manuscript and strait records point to the coast southeast of Cádiz. From town, leave by the gate and head southeast. From sea, land near the temple site.
+가디르를 찾은 뒤 아소르스 제도 가까운 바다에서 측심연으로 수심을 잰다. 섬에 상륙할 필요는 없다.	After finding Gadir, take depth soundings at sea near the Azores. You can stay aboard.
+신전 기둥의 길을 따라 아소르스 제도에 이르면 섬 둘레 바다를 탐색하자. 측심연이 갑자기 얕은 바닥에 닿는 곳이다.	Follow the route on the temple pillars to the Azores, then search the surrounding waters. The sounding lead will strike bottom sooner than expected.
+쿠페의 항로를 발견하면 무 제국의 단서를 얻는다. 단서를 얻은 뒤 항로의 북서쪽, 남위 5도·서경 170도 부근의 바다를 탐색한다.	Discover Kupe's Voyage to unlock a clue to the Empire of Mu. Then search northwest of the route near 5° S, 170° W.
+쿠페의 항로에서 북서쪽으로 가면 너울이 꺾이는 바다가 있다. 무 제국의 단서를 수첩에 적었으니, 남위 5도·서경 170도 부근에서 바다를 탐색하자.	Northwest of Kupe's route, there's a place where the swell changes. A clue to the Empire of Mu is in the notebook. Search at sea near 5° S, 170° W.
+결제 전에 「한꺼번에 넘기니 더 쳐 달라」고 흥정할 수 있습니다 — 회계 # · 남은 흥정 #번 (한 번에 약 #%). 거절당해도 그때까지 깎은 값은 그대로입니다.	Ask for a better price on the whole sale before settling. Accounting: # · Haggles left: # (about #% each). If the offer is refused, you keep the price already agreed.
+결제 전에 「한꺼번에 넘기니 더 쳐 달라」고 흥정할 수 있습니다 — 회계 # · 경리 @ · 남은 흥정 #번 (한 번에 약 #%). 거절당해도 그때까지 깎은 값은 그대로입니다.	Ask for a better price on the whole sale before settling. Accounting: {1} · Purser: {2} · Haggles left: {3} (about {4}% each). If the offer is refused, you keep the price already agreed.
+흥정한다 (#차)	Haggle (round #)
+암스테르담 시 참사회 접견실에서 의뢰를 받을 수 있습니다.	You can accept a commission at the Amsterdam City Council Chamber.
+다른 나라의 군주를 알현해도 명예 작위가 걸린 왕명을 받을 수 있습니다.	You can also seek audiences with foreign rulers for royal commissions that grant honorary titles.
+해적의 소굴	Pirate Lairs
+모은 해적 깃발 #/# — 식당의 현상수배 벽보 · 여급과 식당 손님의 해적 소문	Pirate flags collected: #/#. Check the tavern's wanted posters and ask the barmaid or patrons for rumors.
+현재는 최대 #박까지 묵을 수 있습니다.	You can stay for up to # nights right now.
+@ 해적 소굴	Pirate lair at @
+@의 해적 소굴	Pirate lair at @
+@ 소굴의 두목.	Chief of the lair at @.
+@ 소굴의 간부.	Officer of the lair at @.
+@의 함대가 무너졌다. 하지만 @ 소굴의 깃대에는 아직 @의 깃발이 펄럭인다.	{1}'s fleet has fallen. But {3}'s flag still flies over the lair at {2}.
+제독, 남은 두목은 @입니다. 소굴 앞바다에 머물면 곧 나올 겁니다.	Admiral, @ is the last chief. Stay in the waters off the lair and their fleet will come out soon.
+제독, @의 자리를 해도에 적어 두었습니다. 두목 둘을 차례로 꺾으면 섬이 우리 것이 됩니다.	Admiral, I've marked @ on the chart. Defeat both chiefs in turn and the island is ours.
+그곳엔 @(과|와) @(이|가) 버티고 있소. 소굴 앞바다에 들어서는 순간 두목들의 배가 몰려나올 거요.	@ and @ hold the lair. Their ships will come out as soon as you enter those waters.
+@의 해적들이 하나둘 무기를 내려놓았다. 부두에 늘어선 사내들이 새 우두머리에게 모자를 벗는다.	The pirates of @ put down their weapons one by one. The men along the docks take off their hats to their new chief.
+제독, @(은|는) 이제 우리 섬입니다! 해적 본부는 자택처럼 쓰시면 됩니다 — 쉬어 가실 수도, 금고와 보관함을 쓰실 수도 있습니다. 다른 부인들을 모셔 와 지내게 하실 수도 있고요.	Admiral, @ is ours! You can use the pirate headquarters as a home. Rest there, use the safe and storeroom, or have your other wives move in.
+@에서 @ 격파 — 소굴 단서 #/#명.	Defeated {2} in {1} — lair clues: {3}/{4} named pirates.
+@의 해적 소굴 「@」의 자리를 알아냈다.	Discovered the lair of the {1} pirates at {2}.
+@ 소굴 진척 #/#명 · 이 해적은 이미 기록되어 있다.	{1} lair clues: {2}/{3} named pirates. This pirate was already recorded.
+@의 이름난 해적을 #/#명 무찔렀다 — 더 무찌르면 누군가 해적의 소굴을 털어놓을 것이다.	Defeated {2}/{3} named pirates in {1}. Defeat more and one will reveal their lair.
+-#닢	-# gold
+−#닢	−# gold
+@ #통을 배에 싣고 와 아뢴다. 여러 번 나누어 납품해도 된다. @ 쪽에서 난다고 한다. 값은 넉넉히 쳐 준다.	Bring {2} barrels of {1} and report back. You may deliver in installments. Word is you can find it near {3}. The Council pays well.
+@ #통을 납품합니다. 누적 #/#통. 하사금은 전량 납품 후 받습니다.	Deliver {2} barrels of {1}. Total upon delivery: {3}/{4}. You will be paid once the full shipment is delivered.
+하사금 금화	Reward
+이제 유럽과 이슬람의 도시에서는 사람들이 제독을 「@」(이라|라) 부르며 예를 갖춥니다.	In European and Islamic cities, people will now address you as “@” and show you the respect due to your rank.
+맡은 시의회 의뢰가 없습니다. 통합 명성 #부터 · 다음 시의회 의뢰까지 #일. 다른 나라의 군주를 알현해도 명예 작위가 걸린 왕명을 받을 수 있습니다.	No Council commission in progress. Total fame required: # · Next commission in # days. You can also seek audiences with foreign rulers for royal commissions that grant honorary titles.
+맡은 시의회 의뢰가 없습니다. 통합 명성 #부터. 다른 나라의 군주를 알현해도 명예 작위가 걸린 왕명을 받을 수 있습니다.	No Council commission in progress. Total fame required: #. You can also seek audiences with foreign rulers for royal commissions that grant honorary titles.
+@ · @ (세력 @ · 성품 @)	{1} · {2} (Influence: {3} · Temperament: {4})
+@ · @ (세력 @)	{1} · {2} (Influence: {3})
+하사금 금화 #닢 · @ 명성 +# · 기한 #년	Reward: # gold · @ fame +# · Deadline: # years
+해내면	On completion:

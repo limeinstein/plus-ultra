@@ -40,6 +40,19 @@
     if (sh.cabinEmpty) Object.keys(sh.cabinEmpty).forEach(function (i) { if (sh.cabinEmpty[i] !== sh.cabins[i]) delete sh.cabinEmpty[i]; });
     return sh.cabins;
   }
+  /** 새 기함에서 부하들이 옮겨 갈 자리. 기존 배치는 바꾸지 않는다. */
+  function flagshipSeats(sh, rooms, mates) {
+    var taken = {}, seats = new Map();
+    mates.forEach(function (m) {
+      if (m.room == null) return;
+      var want = m.roomType, seat = rooms.findIndex(function (type, i) {
+        return type === want && !taken[i] && !(sh.cabinEmpty && sh.cabinEmpty[i] === type);
+      });
+      if (seat >= 0 && !CB.noStaff(want)) { taken[seat] = true; seats.set(m, seat); }
+      else seats.set(m, null);
+    });
+    return seats;
+  }
   /** 기함의 선실 목록 (없으면 만든다). 기함이 바뀌었으면 부하들을 같은 종류의 방으로 옮긴다 */
   CB.rooms = function () {
     var s = S(), sh = CB.flagship(); if (!sh) return [];
@@ -47,13 +60,11 @@
     if (f.cabinUid !== sh.uid) {
       var first = f.cabinUid == null;
       f.cabinUid = sh.uid;
-      var taken = {}, lost = [];
-      s.mates.forEach(function (m) {
-        if (m.room == null) return;
-        var want = m.roomType, i = -1;
-        for (var k = 0; k < rooms.length; k++) if (rooms[k] === want && !taken[k] && !(sh.cabinEmpty && sh.cabinEmpty[k] === rooms[k])) { i = k; break; }
-        if (i >= 0 && !CB.noStaff(want)) { m.room = i; taken[i] = 1; }
-        else { delete m.room; delete m.roomType; if (m.role === 'purser' && want === 'account') m.role = 'none'; lost.push(m); }
+      var lost = [];
+      CB.ensembleBuffClear();
+      flagshipSeats(sh, rooms, s.mates).forEach(function (i, m) {
+        if (i != null) m.room = i;
+        else { if (m.role === 'purser' && m.roomType === 'account') m.role = 'none'; delete m.room; delete m.roomType; lost.push(m); }
       });
       if (!first && lost.length && G.UI) G.UI.toast('기함이 바뀌어 ' + lost.map(function (m) { return G.MATE[m.id].name; }).join('·') + '의 방이 없어졌다 — 선실에서 다시 배치하십시오.', 'people', 6500);
     }
@@ -71,25 +82,59 @@
   };
   /** 사람을 두지 않는 방인가 (창고) */
   CB.noStaff = function (type) { var c = G.CABIN[type]; return !!(c && c.noStaff); };
+  /** 옛 저장의 잘못된 창고 배치를 비운다. */
+  CB.restoreStoreOccupants = function (s) {
+    var f = s.fleet, sh = f && f.ships && f.ships[0];
+    var rooms = sh && (f.cabinUid == null || f.cabinUid === sh.uid) && sh.cabins;
+    (s.mates || []).forEach(function (m) {
+      if (m.roomType === 'store' || (rooms && m.room != null && rooms[m.room] === 'store')) {
+        delete m.room;
+        delete m.roomType;
+      }
+    });
+  };
   /** 창고가 늘려 주는 짐칸(통) (G.BALANCE.cabins.store · storeOther)
       · 기함: 창고 한 칸마다 배 본래 적재량 × per, max칸까지
       · 기함이 아닌 배 (2026-11-05 피드백 — 대항해시대4처럼): 선실을 창고로 고친 만큼 한 칸마다 적재량 × storeOther.per, 칸 수 제한 없음 */
+  function storeBonus(sh, n, flagship) {
+    var t = G.SHIP[sh.type]; if (!t) return 0;
+    var k = (flagship ? B().store : B().storeOther) || {};
+    var per = num0(k.per, flagship ? 0.05 : 0.03), max = flagship ? num0(k.max, 4) : CB.slots(sh);
+    return Math.floor(t.cap * per * U.clamp(n, 0, max));
+  }
   CB.storeBonus = function (sh) {
     var s = S(), f = s && s.fleet; if (!f || !f.ships.length) return 0;
-    sh = sh || f.ships[0]; if (!sh || !sh.cabins) return 0;
-    var t = G.SHIP[sh.type]; if (!t) return 0;
-    var n = CB.storeCount(sh);
-    if (sh === f.ships[0]) { var k = B().store || {}; return Math.floor(t.cap * (k.per != null ? k.per : 0.05) * Math.min(n, k.max != null ? k.max : 4)); }
-    return CB.otherStoreBonus(sh, n);
+    sh = sh || f.ships[0];
+    return storeBonus(sh, CB.storeCount(sh), sh === f.ships[0]);
   };
   /** 기함이 아닌 배에서 창고 n칸이 늘려 주는 짐칸(통) */
   CB.otherStoreBonus = function (sh, n) {
-    var t = sh && G.SHIP[sh.type]; if (!t) return 0;
-    var k = B().storeOther || {};
-    return Math.floor(t.cap * (k.per != null ? k.per : 0.03) * Math.max(0, Math.min(n, CB.slots(sh))));
+    return sh && n ? storeBonus(sh, n, false) : 0;
   };
+  function storeCount(sh, rooms) {
+    var n = 0, max = Math.min(rooms.length, CB.slots(sh) + 1);
+    for (var i = 1; i < max; i++) if (rooms[i] === 'store') n++;
+    return n;
+  }
   /** 이 배의 창고 칸 수 */
-  CB.storeCount = function (sh) { if (!sh || !sh.cabins) return 0; var n = 0, m = CB.slots(sh) + 1; for (var i = 1; i < sh.cabins.length && i < m; i++) if (sh.cabins[i] === 'store') n++; return n; };
+  CB.storeCount = function (sh) { return sh && sh.cabins ? storeCount(sh, sh.cabins) : 0; };
+  function plannedCapacity(ships, rooms) {
+    return U.sum(ships, function (sh) {
+      var flagship = sh === ships[0], n = flagship && rooms ? storeCount(sh, rooms) : CB.storeCount(sh);
+      return R().shipCargoCap(sh, storeBonus(sh, n, flagship));
+    });
+  }
+  /** 방 하나를 고친 뒤의 짐칸 */
+  CB.capacityForRoom = function (i, type) {
+    var rooms = CB.rooms().slice();
+    rooms[i] = type;
+    return plannedCapacity(S().fleet.ships, rooms);
+  };
+  /** 기함을 바꾼 뒤 함대의 짐칸 */
+  CB.capacityAfterFlagship = function (sh) {
+    var s = S(), ships = [sh].concat(s.fleet.ships.filter(function (x) { return x !== sh; }));
+    return plannedCapacity(ships);
+  };
   /** 기함이 아닌 배에서 부하가 머물 수 있는 선실 수 (창고로 고친 칸은 빠진다) */
   CB.berths = function (sh) { return Math.max(0, CB.slots(sh) - CB.storeCount(sh)); };
   /** 기함이 아닌 배의 선실을 창고 n칸으로 맞춘다 (값·날짜는 조선소가 치른다). 늘릴 때는 뒤쪽 칸부터, 줄일 때는 창고를 빈 선실로 */
@@ -103,7 +148,10 @@
   /** 창고 칸 수 (센 것 / 있는 것) */
   CB.storeRooms = function () { var sh = CB.flagship(), k = B().store || {}, n = sh && sh.cabins ? sh.cabins.filter(function (x) { return x === 'store'; }).length : 0; return { n: n, used: Math.min(n, k.max != null ? k.max : 4) }; };
   /** 이 선실에 있는 부하 (없으면 null) */
-  CB.occupant = function (i) { var s = S(); return s.mates.filter(function (m) { return m.room === i; })[0] || null; };
+  CB.occupant = function (i) {
+    var sh = CB.flagship();
+    return sh && sh.cabins && CB.noStaff(sh.cabins[i]) ? null : S().mates.find(function (m) { return m.room === i; }) || null;
+  };
   /** 고정 자리(부관실·조타실·파수대)에 있는 부하 */
   CB.roleMate = function (role) { var s = S(); return s.mates.filter(function (m) { return m.role === role; })[0] || null; };
   /** 손으로 비워 둔 선실인가. 직접 사람을 앉히거나 「자동 배치」를 누를 때까지 비워 둔다. */
@@ -120,7 +168,7 @@
     if (m.role === 'crew' && G.CrewAuto) return G.CrewAuto.placeName(m);   // 다른 배의 조타수·갑판·파수꾼·선실
     if (FIXED_ROLE[m.role]) return G.CABIN[FIXED_ROLE[m.role]].name;
     var rooms = CB.rooms();
-    if (m.room != null && rooms[m.room]) return G.CABIN[rooms[m.room]].name + (m.role === 'interp' ? ' · 통역' : '');
+    if (m.room != null && rooms[m.room] && !CB.noStaff(rooms[m.room])) return G.CABIN[rooms[m.room]].name + (m.role === 'interp' ? ' · 통역' : '');
     return m.role === 'interp' ? '통역 (방 없음)' : m.role === 'purser' ? '경리 (방 없음)' : '대기';
   };
   /** 부하를 선실 i에 둔다 (i가 null이면 방에서 뺀다). 그 방에 있던 사람은 방을 비운다 */
@@ -161,10 +209,6 @@
       if (types[i] !== rooms[i]) { p.changes.push(i); p.cost += c.cost || 0; p.days += c.days || 0; }
     }
     p.rooms = types.slice();
-    var before = sh.cabins, capacityBefore = R().fleetCap();
-    try { sh.cabins = p.rooms; p.capacity = R().fleetCap(); }
-    finally { sh.cabins = before; }
-    p.over = Math.max(0, R().used() - p.capacity);
     var taken = {}, accountTaken = s.mates.some(function (m) { return m.role === 'purser' && m.room == null; });
     s.mates.forEach(function (m) {
       if (m.room == null || !rooms[m.room] || FIXED_ROLE[m.role] || m.role === 'captain' || m.role === 'crew') return;
@@ -189,7 +233,9 @@
       for (var k = 0; k < p.rooms.length; k++) if (seat(a, k)) break;
       if (a.to == null) p.idle++;
     });
-    if (p.over > 0 && p.capacity < capacityBefore) p.error = '완성 뒤 짐칸이 부족합니다. 짐을 ' + U.num(p.over) + '통 비운 뒤 고치십시오.';
+    p.capacity = plannedCapacity(s.fleet.ships, p.rooms);
+    p.over = Math.max(0, R().used() - p.capacity);
+    if (p.over > 0 && p.capacity < R().fleetCap()) p.error = '완성 뒤 짐칸이 부족합니다. 짐을 ' + U.num(p.over) + '통 비운 뒤 고치십시오.';
     else if (p.cost > s.player.gold) p.error = '돈이 모자랍니다.';
     p.ok = !p.error;
     return p;
@@ -208,6 +254,7 @@
       delete m.room; delete m.roomType;
       if (a.to != null) { m.room = a.to; m.roomType = p.rooms[a.to]; if (m.roomType === 'account') m.role = 'purser'; }
     });
+    CB.ensembleBuffClear();
     return p;
   };
 
@@ -301,13 +348,13 @@
     return best;
   };
   function roomPower(c, m, plain) {
-    if (!m || !G.MATE[m.id] || c.id === 'hold') return 0;   // 빈 선실은 거주용이며 직무 효과는 없다
+    if (!m || !G.MATE[m.id] || c.noStaff || c.id === 'hold') return 0;   // 창고와 거주용 빈 선실은 직무 효과가 없다
     return (1 + CB.roomLevel(c, m)) * CB.eff(m) * (!plain && c.id === 'musicroom' ? CB.musicInstrument(m).mult : 1);
   }
   /** 방 하나의 힘: 비었거나 거주용 빈 선실이면 0, 직무 선실에 사람이 있으면 (1 + 특기 단계) × 충성 효율 */
-  CB.powerAt = function (i) { var rooms = CB.rooms(), c = G.CABIN[rooms[i]]; return c ? roomPower(c, CB.occupant(i)) : 0; };
+  CB.powerAt = function (i) { var rooms = CB.rooms(), c = G.CABIN[rooms[i]], pw = c ? roomPower(c, CB.occupant(i)) : 0; return pw ? pw * CB.ensembleBuff().mult : 0; };
   /** 이 종류 방의 힘을 모두 더한 값 (상한 G.BALANCE.cabins.cap). 고정 자리는 그 역할을 맡은 사람으로 센다 */
-  CB.power = function (type) {
+  function basePower(type) {
     var s = S(); if (!s || !s.fleet || !s.fleet.ships.length) return 0;
     var c = G.CABIN[type]; if (!c) return 0;
     var sum = 0, weighted = 0;
@@ -315,14 +362,13 @@
     else { var rooms = CB.rooms(); for (var i = 0; i < rooms.length; i++) if (rooms[i] === type) { var m = CB.occupant(i); sum += roomPower(c, m, true); if (type === 'musicroom') weighted += roomPower(c, m); } }
     var caps = B().caps || {};
     return Math.min(caps[type] || B().cap || 8, sum) * (type === 'musicroom' && sum ? weighted / sum : 1);
-  };
+  }
+  CB.power = function (type) { var pw = basePower(type); return pw ? pw * CB.ensembleBuff().mult : 0; };
   /** 효과 값: G.BALANCE.cabins.fx[key] × 그 방의 힘 */
   CB.fx = function (type, key) {
     var v = ((B().fx || {})[key]) || 0; if (!v) return 0;
     var hot = (type === 'galley' || type === 'mess') && CB.kitchenLink() ? 1 + num0((B().kitchen || {}).fx, 0.25) : 1;   // 요리실과 식당이 붙어 있으면 (아래)
-    var pw = CB.power(type); if (!pw) return 0;
-    var amp = type === 'musicroom' ? 1 : CB.ensembleBuff().mult;   // 음악실 앙상블(듀엣부터)이 다른 방의 효과를 키운다 (아래)
-    return v * pw * hot * amp;
+    return v * CB.power(type) * hot;
   };
   function num0(v, d) { return v == null ? d : v; }
 
@@ -364,9 +410,9 @@
   //   · 항해 중 하루 피로 −fat × (mus + spk/2) × syn · 하루 규율 +disc × (mus/2 + spk) × syn (합계 fatMax·discMax까지)
   //   · 입항한 도시의 유행: 파는 값에 붙는 유행의 몫(배수 − 1)을 fad × (mus + spk) × syn 만큼 키운다 (fadMax까지) — js/core/rules.js R.sellPrice
   //     (이 교역소에서 산 몫은 산 값보다 비싸게 팔 수 없으니 그 자리에서 되파는 장사는 막혀 있다)
-  //   · 앙상블의 버프 (2026-12-02 사용자 요청): 음악실 하나는 그대로, 듀엣부터는 다른 방들의 효과를 키운다 —
+  //   · 음악실 하나는 기본값으로 일한다. 듀엣부터는 창고를 뺀 선실 효과를 키운다 —
   //     듀엣 ×1.2 · 트리오 ×1.5 · 콰트로 ×2.0 · 밴드(5명) ×2.7, 밴드는 선수상의 덕도 ×1.5. 6명부터는 버프가 없다 (G.BALANCE.cabins.ensemble.buff·figBuff)
-  //     음악실 자신(하루 피로)과 앙상블 자신의 효과(피로·규율·유행)는 버프하지 않는다. 앙상블이 여럿이면 가장 큰 버프 하나만.
+  //     앙상블이 여럿이면 가장 큰 배율 하나를 기본 효과에 한 번 곱한다.
   //   · 「바닷길 노래」(김소영 이야기)의 제독 소영은 선장실에 있어도 음악실 1인분으로 함께 연주한다 — 음악 특기자가 있는 음악실 덩어리 가운데
   //     버프가 가장 커지는 곳에 든다 (목소리를 잃은 동안은 빠진다). 앙상블의 admiral = true, n에 소영이 들어 있다.
   function EK() { return B().ensemble || {}; }
@@ -376,7 +422,7 @@
     return nm;
   };
   /** 앙상블들 [{rooms, members, n, name, mus, spk, syn, fat, disc, fad}] — 2명이 안 되는 덩어리는 빠진다 */
-  /** 사람 수에 따른 버프 {mult: 다른 방 효과 배율, fig: 선수상 덕 배율} — 표에 없는 수(1명, 6명부터)는 1 */
+  /** 사람 수에 따른 버프 {mult: 선실 효과 배율, fig: 선수상 덕 배율} — 표에 없는 수(1명, 6명부터)는 1 */
   CB.ensembleBuffOf = function (n) {
     var K = EK(), b = K.buff || { 2: 1.2, 3: 1.5, 4: 2.0, 5: 2.7 }, f = K.figBuff || { 5: 1.5 };
     return { mult: b[n] || 1, fig: f[n] || 1 };
@@ -429,14 +475,19 @@
   /** 지금 걸린 앙상블 버프 {mult, fig, ens} — 앙상블이 여럿이면 가장 큰 것 하나. 배 속력·선수상처럼 자주 읽는 곳을 위해 잠깐 기억해 둔다 */
   var buffMemo = null;
   CB.ensembleBuffClear = function () { buffMemo = null; };
-  CB.ensembleBuff = function (fresh) {
-    var now = Date.now(), s = S();
-    if (!fresh && buffMemo && buffMemo.st === s && now - buffMemo.t < 250) return buffMemo.v;
+  function strongestEnsemble(list) {
     var v = { mult: 1, fig: 1, ens: null };
+    list.forEach(function (e) { if (e.buff > v.mult || (e.buff === v.mult && e.figBuff > v.fig)) v = { mult: e.buff, fig: e.figBuff, ens: e }; });
+    return v;
+  }
+  CB.ensembleBuff = function (fresh) {
+    var now = Date.now(), s = S(), day = s && s.day;
+    if (!fresh && buffMemo && buffMemo.st === s && buffMemo.day === day && now - buffMemo.t < 250) return buffMemo.v;
+    var v;
     try {
-      CB.ensembles().forEach(function (e) { if (e.buff > v.mult || (e.buff === v.mult && e.figBuff > v.fig)) v = { mult: e.buff, fig: e.figBuff, ens: e }; });
+      v = strongestEnsemble(CB.ensembles());
     } catch (err) { v = { mult: 1, fig: 1, ens: null }; }
-    buffMemo = { t: now, st: s, v: v };
+    buffMemo = { t: now, st: s, day: day, v: v };
     return v;
   };
   /** 선수상의 덕에 곱할 값 (밴드면 1.5). sh를 주면 그 배가 우리 함대일 때만 */
@@ -445,11 +496,14 @@
     if (sh && s.fleet.ships.indexOf(sh) < 0) return 1;
     return CB.ensembleBuff().fig;
   };
-  /** 앙상블 효과의 합 {fat, disc, fad, list} (상한을 친 뒤) */
+  /** 앙상블 효과의 합 {fat, disc, fad, list}. 기본 효과에 상한을 적용하고 선실 배율을 곱한다. */
   CB.ensembleFx = function () {
     var K = EK(), list = CB.ensembles(), o = { fat: 0, disc: 0, fad: 0, list: list };
     list.forEach(function (e) { o.fat += e.fat; o.disc += e.disc; o.fad += e.fad; });
-    o.fat = Math.min(num0(K.fatMax, 1.2), o.fat); o.disc = Math.min(num0(K.discMax, 0.8), o.disc); o.fad = Math.min(num0(K.fadMax, 0.75), o.fad);
+    var amp = strongestEnsemble(list).mult;
+    o.fat = Math.min(num0(K.fatMax, 1.2), o.fat) * amp;
+    o.disc = Math.min(num0(K.discMax, 0.8), o.disc) * amp;
+    o.fad = Math.min(num0(K.fadMax, 0.75), o.fad) * amp;
     return o;
   };
   /** 선실 i가 속한 앙상블 (없으면 null) */
@@ -459,6 +513,14 @@
     var s = S(); if (!(fm > 1) || !s || !s.loc || s.loc.city !== c.id || s.loc.via === 'land') return 1;
     var amp = CB.ensembleFx().fad; if (!amp) return 1;
     return (1 + (fm - 1) * (1 + amp)) / fm;
+  };
+  /** 기함이 들어온 항구의 흥정과 선금 교섭에 보태는 효과 */
+  CB.musicDeals = function (c) {
+    var s = S(), loc = s && s.loc, k = B().musicDeals;
+    var power = k && loc && loc.mode === 'city' && loc.via !== 'land' && (!c || c.id === loc.city) ? CB.fx('musicroom', 'musicroom') : 0;
+    var strength = power > 0 && k.fullAt > 0 ? Math.min(1, power / k.fullAt) : 0;
+    return { p: strength * (k && k.haggleP || 0), d: strength * (k && k.haggleD || 0),
+      sponsor: strength * (k && k.sponsorP || 0), advance: strength * (k && k.advance || 0) };
   };
 
   // ---------------------------------------------------------------- 요리실의 차림 (2026-10-19)
@@ -511,7 +573,7 @@
     var s = S(), wk = Math.floor((s.day || 0) / 7), dish = pool[Math.abs(wk + U.strHash(ck.m.id)) % pool.length];
     var K = B().galleyMeal || {}, rooms = CB.rooms(), mess = rooms.indexOf('mess') >= 0;
     var hot = CB.kitchenLink();   // 요리실과 식당이 맞닿아 있다 — 「따끈한 밥상」
-    var mult = 1 + (mess ? (K.messHas == null ? 0.3 : K.messHas) : 0) + CB.power('mess') * (K.messPow == null ? 0.1 : K.messPow) + (hot ? num0((B().kitchen || {}).meal, 0.25) : 0);
+    var mult = 1 + (mess ? (K.messHas == null ? 0.3 : K.messHas) : 0) + basePower('mess') * (K.messPow == null ? 0.1 : K.messPow) + (hot ? num0((B().kitchen || {}).meal, 0.25) : 0);
     var homeC = s.player && G.CITY_DATA[s.player.home], home = !!(homeC && G.CUISINE.zone && G.CUISINE.zone(homeC) === zone);
     var tier = dish === borrowed ? Math.min(dish.tier || 1, poolTop) : (dish.tier || 1), eff = CB.eff(ck.m) * (1 + Math.max(0, lv - 1) * (K.skill == null ? 0.1 : K.skill));   // 충성 효율 × 솜씨
     // 풍미: 짐칸의 향신료·식자재 (가장 많이 실은 것을 쓴다)
@@ -639,20 +701,22 @@
       m.skw = {특기: 그 날을 쌓은 방 종류, 여러 방이면 '*'} — 방을 옮겼으면 「선실에서 … (지금 파수대)」로 알린다 (QA 33) */
   CB.grow = function () {
     var s = S(), out = []; if (!s || !s.mates) return out;
+    var amp = CB.ensembleBuff().mult;
     s.mates.forEach(function (m) {
       var d = G.MATE[m.id]; if (!d) return;
       var type = CB.roomOf(m);
-      CB.growSkills(type).forEach(function (gs) { growOne(m, d, type, gs.sk, gs.rate, out); });   // 주 특기와 보조 특기 모두
+      CB.growSkills(type).forEach(function (gs) { growOne(m, d, type, gs.sk, gs.rate, amp, out); });   // 주 특기와 보조 특기 모두
     });
+    if (out.length) CB.ensembleBuffClear();
     return out;
   };
-  function growOne(m, d, type, sk, rate, out) {
+  function growOne(m, d, type, sk, rate, amp, out) {
     {
       m.skd = m.skd || {}; m.skw = m.skw || {};
       var prev = m.skd[sk] || 0;
       if (m.skw[sk] == null) m.skw[sk] = prev > 0 ? '*' : type;   // 옛 저장: 어느 방에서 쌓았는지 모르면 여러 방으로 친다
       else if (m.skw[sk] !== type) m.skw[sk] = '*';
-      m.skd[sk] = Math.round((prev + rate) * 1e6) / 1e6;
+      m.skd[sk] = Math.round((prev + rate * amp) * 1e6) / 1e6;
       var g = growLevel(m.skd[sk]); m.skg = m.skg || {};
       if (g <= (m.skg[sk] || 0)) return;
       var before = CB.rawSkill(m, sk);
@@ -679,7 +743,7 @@
     var aboard = s.mates.filter(function (m) { return G.MATE[m.id] && m.role !== 'captain' && m.role !== 'crew'; });
     var away = s.mates.filter(function (m) { return G.MATE[m.id] && (m.role === 'captain' || m.role === 'crew'); });   // 다른 배의 선장·선원 — 제독의 말만 익힌다
     var myNative = R().nativeLang ? R().nativeLang(p.nation) : 0;
-    var chief = CB.chiefInterp(), iRate = B().interpRate || 2;
+    var chief = CB.chiefInterp(), iRate = (B().interpRate || 2) * CB.ensembleBuff().mult;
     function learn(who, name, gain, get, set, cap, how) {
       Object.keys(gain).forEach(function (k) {
         var li = +k, cur = get(li); if (cur >= Math.min(3, cap && cap[k] != null ? cap[k] : 3)) return;   // cap: 가르쳐 준 사람의 단계까지만 (통역관이 물어 배우는 말)
@@ -737,10 +801,13 @@
   };
   /** 경고를 말할 사람: 경리, 없으면 부관, 없으면 갑판장 */
   CB.warnSpeaker = function () { var SC = G.Scenes; return SC.mateSpeaker ? SC.mateSpeaker(R().purser() ? 'purser' : 'first') : {}; };
+  CB.adjutantLoyal = function () {
+    return basePower('adjutant') > 0 ? num0(BM().adjutantLoyal, 1) * CB.ensembleBuff().mult : 0;
+  };
   /** 달마다: 할 일 없는 부하는 충성이 떨어지고, 부관이 있으면 조금 오른다. 충성이 바닥나면 떠나겠다고 나선다. 알림을 돌려준다 */
   CB.monthly = function (paid) {
     var s = S(), b = BM(), out = [];
-    var adj = CB.power('adjutant') > 0 ? (b.adjutantLoyal == null ? 1 : b.adjutantLoyal) : 0;
+    var adj = CB.adjutantLoyal();
     var moved = G.CrewAuto ? G.CrewAuto.refresh() : [], got = G.CrewAuto && G.CrewAuto.notice(moved);   // 충성을 셈하기 전에 자리 없는 부하를 빈 자리에 (js/systems/crewauto.js)
     if (got) out.push({ icon: 'people', text: got });
     CB.tidy();

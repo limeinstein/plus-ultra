@@ -405,6 +405,7 @@
     G.Game.showLayers(true, true, false);
     G.Game.ensureRenderer();
     st = { cx: 0, cy: 0, npc: npc, t: 0, ships: [], fx: [], balls: [], paused: false, over: false, mode: 'follow', sel: null, busy: 0, log: [], fled: 0, center: npc.center ? { lon: npc.center.lon, lat: npc.center.lat } : { lon: s.loc.lon, lat: s.loc.lat }, seaArt: null, spare: 0 };   // npc.center: 그 자리가 아닌 물 위에서 (호수의 큰 싸움)
+    if (!arg.battle && npc.kind === 'pirate' && npc.cap && !npc.lairChief) npc.fightZone = G.Ships.zone(st.center.lon, st.center.lat);
     if (arg.battle) {
       restoreBattle(arg.battle); npc = st.npc;
       ARENA = st.arena || 1800;
@@ -1225,7 +1226,7 @@
   function boardRange(b) { return has(b, 'grapple') ? 80 : 55; }
   function think(b, dt) {
     if (b.monster && G.SeaMonsters) {
-      G.SeaMonsters.step(b, dt, st, { arena: ARENA, resolveTerrain: resolveTerrain, armor: function (o) { return armorK(o) * (o.side === 'me' ? Math.max(0.5, 1 - R.fleetBonus('monster')) : 1); }, hullBreak: hullBreak, log: log,
+      G.SeaMonsters.step(b, dt, st, { arena: ARENA, resolveTerrain: resolveTerrain, armor: function (o) { return armorK(o) * (o.side === 'me' ? Math.max(0.5, 1 - R.fleetBonus('monster', null, o.src)) : 1); }, hullBreak: hullBreak, log: log,
         effect: function (action) { waterFx(action === 'rush' ? 'wake' : action, b); if (action !== 'wake') attackFeel(b, action); },
         hit: function (o, damage, from) { o.hitT = IMP().shipFlash; dmgNumber(o, damage, 0); hitBurst(o.x, o.y, o.x - from.x, o.y - from.y, damage); waterFx('ram', o, from.heading); tremor(o, G.FX.waterSplash.tremor.ram); jolt(o, o.x - from.x, o.y - from.y, IMP().knock); shake(IMP().shakeClash); } });
       return;
@@ -1483,8 +1484,8 @@
       }
     }
   }
-  /** 기함의 선실(포격실·해병 대기실)이 보태는 힘 — 사람을 배치한 방만 (G.BALANCE.cabins.fx) */
-  function cabinK(b, type) { return b.side === 'me' && G.Cabins && b.src === G.Cabins.flagship() ? G.Cabins.fx(type, type) : 0; }
+  /** 포격실·해병 대기실의 힘은 플레이어 함대의 배마다 보탠다. */
+  function cabinK(b, type) { return b.side === 'me' && G.Cabins && S().fleet.ships.indexOf(b.src) >= 0 ? G.Cabins.fx(type, type) : 0; }
   function gunRange(b) { var c = G.CANNON[b.guns.type] || G.CANNON.saker; return 90 + c.range * 55; }
   /** 실제 발사 판정과 사거리 안내가 함께 쓰는 포별 범위. 약한 근접·추격포도 같은 재장전을 쓴다. */
   function gunZones(b, side) {
@@ -1554,7 +1555,7 @@
     var dragon = b.type === 'geobukseon' && side === 2, DF = G.FX.dragonFire;
     var shots = Math.max(1, Math.round(b.guns.n / 2 * (part || 1)));
     var acc = c.acc * (1 + gunSk * 0.1) * (1.15 - 0.5 * d / rng);
-    if (b.side === 'me') { var bonus = R.fleetBonus('battle'); acc *= 1 + bonus; if (R.hasItem('shells')) acc *= 1.05; }
+    if (b.side === 'me') { var bonus = R.fleetBonus('battle', null, b.src); acc *= 1 + bonus; if (R.hasItem('shells')) acc *= 1.05; }
     else if (G.FigFx) acc *= G.FigFx.enemyAccK();   // 전설 「떨리는 포수」 (js/systems/figfx.js)
     var careerBaseAcc = acc;
     if (b.side === 'me' && G.SkillCombos) acc *= G.SkillCombos.factor('cannonAccuracy');
@@ -1593,7 +1594,7 @@
         st.balls.splice(i, 1);
         if (k.hit && targetable(k.target)) {
           var t = k.target;
-          var dmg = k.dmg * (1 - (k.target.side === 'me' ? R.fleetBonus('hp') : 0)) * 1.1 * armorK(t) * (k.radial && t.side === 'me' ? Math.max(0.5, 1 - R.fleetBonus('monster')) : 1);
+          var dmg = k.dmg * (1 - (t.side === 'me' ? R.fleetBonus('hp', null, t.src) : 0)) * 1.1 * armorK(t) * (k.radial && t.side === 'me' ? Math.max(0.5, 1 - R.fleetBonus('monster', null, t.src)) : 1);
           // 수호 유물(성 게오르기우스의 방패 — js/data/relics.js ward 'fire'): 용머리 배의 불길·불 뿜는 괴물의 불덩이가 우리 배에 닿지 않는다
           var wardF = t.side === 'me' && (k.dragonFire || k.element === 'fire') && G.Ward ? G.Ward.item('fire') : null;
           if (wardF) { dmg = 0; if (!st.wardFireSaid) { st.wardFireSaid = 1; log('불길이 ' + wardF.name + ' 앞에서 갈라진다 — 우리 배에 불이 붙지 않는다!'); } }

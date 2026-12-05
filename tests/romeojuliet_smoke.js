@@ -3,7 +3,7 @@
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require(process.env.LOGH_PLAYWRIGHT || 'playwright');
 const ROOT = path.resolve(__dirname, '..');
 let fail = 0;
 function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail++; }
@@ -13,7 +13,8 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    page.on('console', m => { if (m.type() === 'error' && !/fonts\.|net::|Failed to load/.test(m.text())) errors.push(m.text()); });
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
     await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
     const r = await page.evaluate(async () => {
@@ -60,6 +61,34 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       out.news = news.map(t => (t.match(/【([^】]+)】/) || [])[1]); out.laugh = news.some(t => /한참을 웃었다/.test(t)); out.tyb = news.some(t => /티볼트가 살아났다/.test(t));
       // 옛 저장(1600): 지난 소식은 몰아서 없음
       s = fresh(1600, 1, 1, 29); RJ.daily(); s.romeo.met = 1; out.old = RJ.daily().length;
+      // 아르슬란의 입단 거절을 베로나 사건과 동료 수첩에서도 지킨다.
+      s = fresh(1494, 5, 1, 29, { med: 2 });
+      s.arslan = { v: 2, act: 2, beats: {}, flags: {}, prologue: 1 };
+      s.romeo = { p1: G.U.dayIndex(s.date) - G.BALANCE.romeo.gap, told: {} };
+      picks = ['lead'];
+      await RJ.check();
+      function roster() {
+        const el = document.createElement('div');
+        G.MateBook.mount(el);
+        return Array.from(el.querySelectorAll('tbody [data-mate]'), tr => tr.dataset.mate);
+      }
+      out.arslan = {
+        mates: roster(), pending: RJ.pending(), joined: s.romeo.joined,
+        refusal: toasts.some(t => /남자는 안 믿는 주의라.*로미오의 입단을 거절/.test(t)),
+        notice: toasts.some(t => /줄리엣이 동료가 되었다/.test(t)) && !toasts.some(t => /로미오와 줄리엣이 동료가 되었다/.test(t)),
+        log: s.log.some(x => /줄리엣이 배에 올랐다/.test(x.t)) && !s.log.some(x => /로미오와 줄리엣이 배에 올랐다/.test(x.t)),
+        item: s.player.items.some(x => x.id === 'lead_grail')
+      };
+      const raw = JSON.parse(G.State.serialize());
+      raw.romeo.joined = 1;
+      raw.mates.unshift({ id: 'romeo', role: 'none', room: 0, loyal: 80 });
+      raw.squads = { list: [{ mates: [{ id: 'romeo' }, { id: 'ar_firuze' }] }] };
+      G.Game.state = G.State.deserialize(JSON.stringify(raw));
+      out.repaired = { mates: roster(), squad: G.Game.state.squads.list[0].mates.map(m => m.id),
+        joined: G.Game.state.romeo.joined, p2: G.Game.state.romeo.p2, pending: RJ.pending() };
+      delete raw.arslan;
+      G.Game.state = G.State.deserialize(JSON.stringify(raw));
+      out.normalSave = { mates: roster().sort(), joined: G.Game.state.romeo.joined };
       return out;
     });
     console.log('   ' + JSON.stringify(r));
@@ -74,6 +103,11 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     ok(r.friar.grail === 'friar' && r.friar.tries === 3 && r.friar.both && r.friar.loyal < 80, '세 번 다 틀려도 로렌스 수사가 마지막에 — 둘은 동료가 되지만 줄리엣이 지쳤다');
     ok(r.news.includes('반델로의 이야기') && r.news.includes('로메우스와 줄리엣') && r.news.includes('셰익스피어의 비극') && r.laugh && r.tyb, '소식: 반델로 · 브룩 · 셰익스피어 — 「배에서 둘이 한참을 웃었다」');
     ok(r.old === 0, '옛 저장은 지난 소식을 몰아서 알리지 않는다');
+    ok(r.arslan.mates.join() === 'juliet' && r.arslan.refusal && r.arslan.notice && r.arslan.log && r.arslan.item &&
+      !r.arslan.pending && !r.arslan.joined, '아르슬란: 로미오의 입단을 거절하고 줄리엣만 동료로 맞는다');
+    ok(r.repaired.mates.join() === 'juliet' && r.repaired.squad.join() === 'ar_firuze' && !r.repaired.joined &&
+      r.repaired.p2 && !r.repaired.pending, '옛 아르슬란 일지: 동료 수첩과 별도 선단에서 로미오를 빼고 사건 진행을 보존한다');
+    ok(r.normalSave.mates.join() === 'juliet,romeo' && r.normalSave.joined === 1, '일반 일지에서 두 동료가 그대로 보인다');
     ok(!errors.length, '콘솔 오류 0 ' + errors.slice(0, 3).join(' | '));
     console.log(fail ? '\n실패 ' + fail : '\n통과');
     process.exitCode = fail ? 1 : 0;

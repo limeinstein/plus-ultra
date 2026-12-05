@@ -292,11 +292,23 @@
       ['GH', '(오래 말이 없다가, 쥐었던 주먹을 천천히 편다) …가시오, 형님. 설화도. 나는 남겠소. 남는 것이 내 몫이오. 거지였던 하루를 기억하는 왕이 하나쯤은 있어야지.'],
       ['IM', '(제독을 돌아보며) 선장. 그대의 배에 사람 둘 자리가 있소? 이름 없는 사내 하나와 의녀 하나.']
     ]); });
+    var onlySeolhwa = G.Arslan && G.Arslan.refuses(G.MATE.br_imhae);
     var v = await UI.ask('임해군과 설화를 배에 태우겠는가?', [
-      { label: '태운다 — 「바다에는 왕자도 맏이도 없소」', value: 'yes', icon: 'ship' },
+      { label: onlySeolhwa ? '설화를 태우고 임해군은 궁에 남긴다' : '태운다 — 「바다에는 왕자도 맏이도 없소」', value: 'yes', icon: 'ship' },
       { label: '「그대는 이 나라의 맏이요. 떠날 수 없소」', value: 'no' }], me());
     b.leave = v;
     if (v === 'yes') {
+      if (onlySeolhwa) {
+        b.leave = 'no';
+        join('br_imhae', 88);
+        if (join('br_seolhwa', 88)) {
+          b.seolhwa = 'ship';
+          await play([['SH', '궁에는 더 머물기 어려워요. 선장님 배에서 아픈 분들을 돌보겠습니다.']]);
+          log('1592년 세자를 세우는 날 — 임해군은 궁에 남고 의녀 설화는 배에 올랐다.');
+        }
+        refresh();
+        return;
+      }
       await play([
         b.potion !== 'break' ? ['IM', '(품에서 마지막 약병을 꺼내 회랑 돌바닥에 내던진다) 이제 이건 필요 없소. 짐승을 재우는 건 약이 아니었소.'] : null,
         [null, '그날 밤, 마포 나루. 갓도 쓰지 않은 사내와 약 보따리를 멘 의녀가 제독의 배에 오른다. 한양의 불빛이 멀어진다.'],
@@ -397,14 +409,15 @@
     }
     b.imhae = ending; b.kyodong = 1;
     if (ending === 'fled') {
+      var imhae = join('br_imhae', 85);
+      if (b.heart === 'i' && join('br_seolhwa', 85)) b.seolhwa = imhae ? 'imhae' : 'ship';
       await withPic('br_sea', '새벽의 갯벌', function () { return play([
         [null, '동이 트기 전, 갯벌 끝에서 제독의 배가 썰물을 타고 나간다. 임해군이 상투를 풀어 바닷물에 던졌다.'],
-        ['IM', '이름을 버리겠소. 왕자도, 맏이도, 짐승도. 그대의 배에서 — 사람으로 살겠소.'],
-        b.heart === 'i' ? ['SH', '(배에 오르며) 혼자 보내지 않을 거예요. 침 자국을 기억하는 사람이 하나는 곁에 있어야죠.'] : ['SH', '(갯벌에 서서) …잘 가세요, 나리. 사람으로요.']
+        ['IM', imhae ? '이름을 버리겠소. 왕자도, 맏이도, 짐승도. 그대의 배에서 — 사람으로 살겠소.' : '이름을 버리겠소. 아무도 나를 모르는 뭍에서 — 사람으로 살겠소.'],
+        imhae && b.seolhwa === 'imhae' ? ['SH', '(배에 오르며) 혼자 보내지 않을 거예요. 침 자국을 기억하는 사람이 하나는 곁에 있어야죠.'] : ['SH', '(갯벌에 서서) …잘 가세요, 나리. 사람으로요.']
       ]); });
-      if (b.heart === 'i') b.seolhwa = 'imhae';
-      join('br_imhae', 85); if (b.seolhwa === 'imhae') join('br_seolhwa', 85);
-      log('교동도에서 귀양 간 임해군을 바다로 빼냈다. 그는 이름을 버리고 「임해」라는 이름 없는 사내로 제독의 배에 올랐다.' + (b.seolhwa === 'imhae' ? ' 의녀 설화가 그와 함께 배에 올랐다.' : ''));
+      log('교동도에서 귀양 간 임해군을 구했다. ' + (imhae ? '그는 이름을 버리고 제독의 배에 올랐다.' : '그는 뭍에서 이름을 숨기고 살기로 했다.') +
+        (b.seolhwa === 'imhae' || b.seolhwa === 'ship' ? ' 의녀 설화가 배에 올랐다.' : ''));
     } else if (ending === 'peace') {
       await play([[null, '이튿날 아침. 군사들이 초가에 들어섰을 때, 임해군은 의관을 갖추고 단정히 앉아 있었다. 설화가 그의 손을 잡고 있었다. 짐승은 끝내 나오지 않았다.']]);
       log('교동도에서 임해군에게 임금의 편지를 전했다. 그는 밤새 답을 쓰고 사람으로 죽었다. 편지 뒷장의 답을 맡았다.');
@@ -414,7 +427,7 @@
       log('교동도 — 임해군을 구하지 못했다. 그날 밤 섬에서 짐승 같은 울음이 들렸다.');
     }
     var kf = fame('so', 'kyodong');
-    if (b.seolhwa !== 'imhae') {
+    if (b.seolhwa !== 'imhae' && b.seolhwa !== 'ship') {
       var j = await UI.ask('설화가 묻는다 — 「궁에는 더 있을 수 없어요. 선장님 배에 의원 자리가 있나요?」', [
         { label: '배에 태운다', value: 'yes', icon: 'heart' },
         { label: '「혜민서의 사람들이 그대를 기다리오」', value: 'no' }], me());

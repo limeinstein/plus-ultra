@@ -3,7 +3,7 @@
        제독이 momMax(50)세를 넘으면 생기지 않는다 · 아이 수는 예전 규칙 그대로(어머니마다 5 · 아들 5 · 딸 2 — wives.js W.sexesOpen) · 해산 뒤 gapDays는 쉰다.
        아버지는 남편 가운데 한 사람(pr.dad). tellDays 뒤에 알아차린다.
    ■ 해산 두 달 전(lieDays)부터 제독은 함장실을 남편 한 사람에게 맡기고 산실로 내려간다 (화면 틈에 — main.js loop → M.tick):
-       기함의 진료실 → 식당 → 예배실 → (있으면) 창고. 하나도 없으면 방 하나를 헐어 창고로 바꾼다 (빈 선실부터 — 쓰는 방뿐이면 고르게 한다).
+       기함의 진료실 → 식당 → 예배실 → 빈 선실. 쓸 수 있는 방이 모두 차 있으면 어느 선실을 비울지 고른다.
        고칠 방조차 없는 배면 함장실에 그대로.
        곁을 지키는 사람: 그 방의 의사 → 의학이 가장 높은 부하 → 여성 항해사 (산실에 제독과 둘).
    ■ 해산: 아이는 아버지의 성을 잇는다 (성을 알 수 없는 아버지면 제독의 성). 이름은 그 자리에서 짓는다.
@@ -122,18 +122,30 @@
     var fem = ms.filter(function (m) { return G.MATE[m.id].g === 'f'; }).sort(function (a, b) { return (b.loyal || 0) - (a.loyal || 0); });
     return fem.length ? fem[0].id : null;
   }
-  /** 산실을 정한다. demolish = 헐 방의 번호(고른 것) — 없으면 스스로 고른다. {kind, room, deputy, nurse, made, old} */
+  function preparedRoom(rooms) {
+    return (K().rooms || ['sick', 'mess', 'chapel']).find(function (t) { return rooms.indexOf(t) > 0 && !CB().noStaff(t); });
+  }
+  /** 옛 저장의 창고 산실이나 개조로 창고가 된 방은 다른 거주 공간으로 옮긴다. */
+  function safeLie(lie) {
+    var rooms = CB() ? CB().rooms() : [];
+    if (lie.kind !== 'store' && !(CB() && CB().noStaff(rooms[lie.room]))) return lie;
+    var kind = preparedRoom(rooms) || (rooms.indexOf('hold') > 0 ? 'hold' : 'captain');
+    return Object.assign({}, lie, { kind: kind, room: kind === 'captain' ? null : rooms.indexOf(kind), made: false, old: null });
+  }
+  /** 산실을 정한다. 필요한 경우 거주용 선실을 마련한다. */
   M.pickRoom = function (demolish) {
-    var p = P(), pr = p.pregSelf || {}, k = K(), rooms = CB() ? CB().rooms() : [], i = -1, kind = null, made = false, old = null;
-    (k.rooms || ['sick', 'mess', 'chapel']).some(function (t) { var j = rooms.indexOf(t); if (j > 0) { i = j; kind = t; return true; } return false; });
+    var p = P(), pr = p.pregSelf || {}, rooms = CB() ? CB().rooms() : [], i = -1, kind = null, made = false, old = null;
+    kind = preparedRoom(rooms);
+    if (kind) i = rooms.indexOf(kind);
     if (i < 0) {
-      var st = rooms.indexOf('store');
-      if (st > 0) { i = st; kind = 'store'; }
+      var c = M.demolishable();
+      var j = demolish != null && c.indexOf(demolish) >= 0 ? demolish : c[0];
+      if (j == null) { i = null; kind = 'captain'; }
       else {
-        var c = M.demolishable();
-        var j = demolish != null && c.indexOf(demolish) >= 0 ? demolish : c[0];
-        if (j != null) { old = G.CABIN[rooms[j]] ? G.CABIN[rooms[j]].name : rooms[j]; CB().remodel(j, 'store'); i = j; kind = 'store'; made = true; }
-        else { i = null; kind = 'captain'; }
+        i = j; kind = 'hold'; made = rooms[j] !== 'hold';
+        var occupant = CB().occupant(j);
+        if (made) { old = G.CABIN[rooms[j]].name; CB().remodel(j, 'hold'); }
+        if (occupant) CB().vacate(occupant);
       }
     }
     var deputy = bestDeputy(pr.dad), nurse = bestNurse(i, kind, deputy);
@@ -142,14 +154,14 @@
   /** 헐 수 있는 방 — 비어 있는 빈 선실 → 사람이 든 빈 선실 → 그 밖의 방(사람 없는 것 먼저). 갑판(0)은 뺀다 */
   M.demolishable = function () {
     var rooms = CB() ? CB().rooms() : [], out = [];
-    for (var i = 1; i < rooms.length; i++) { var c = G.CABIN[rooms[i]]; if (c && !c.fixed) out.push(i); }
+    for (var i = 1; i < rooms.length; i++) { var c = G.CABIN[rooms[i]]; if (c && !c.fixed && !c.noStaff) out.push(i); }
     function rank(i) { var hold = rooms[i] === 'hold', occ = !!CB().occupant(i); return (hold ? 0 : 2) + (occ ? 1 : 0); }
     return out.sort(function (a, b) { return rank(a) - rank(b) || a - b; });
   };
-  /** 헐 방을 물어야 하나 — 산실로 쓸 방도 창고도 빈 선실도 없을 때 */
+  /** 쓸 수 있는 빈 선실이 없으면 어떤 방을 비울지 묻는다. */
   function mustAsk() {
-    var rooms = CB() ? CB().rooms() : [], k = K();
-    if ((k.rooms || []).some(function (t) { return rooms.indexOf(t) > 0; }) || rooms.indexOf('store') > 0) return false;
+    var rooms = CB() ? CB().rooms() : [];
+    if (preparedRoom(rooms)) return false;
     var c = M.demolishable();
     return c.length > 1 && rooms[c[0]] !== 'hold';
   }
@@ -162,7 +174,7 @@
     }
     var lie = pr.lie = M.pickRoom(pickI), o = { room: roomName(lie.kind), old: lie.old || '', deputy: nm(lie.deputy) || '부관', nurse: nm(lie.nurse) };
     var t = fill(L.lie, o);
-    if (lie.made) t += '<br>' + fill(L.lieMade, o); else if (lie.kind === 'store') t += '<br>' + L.lieStore; else if (lie.kind === 'captain') t = L.lieCaptain;
+    if (lie.made) t += '<br>' + fill(L.lieMade, o); else if (lie.kind === 'captain') t = L.lieCaptain;
     if (lie.deputy) t += '<br>' + fill(L.lieDeputy, o);
     t += '<br>' + (lie.nurse ? fill(L.lieNurse, o) : L.lieAlone);
     await UI.alert(t, L.lieTitle);
@@ -189,7 +201,7 @@
     return kid.name;
   }
   M.birth = async function (todo) {
-    var s = S(), p = P(), k = K(), L = D(), lie = todo.lie || { kind: 'captain' }, dad = todo.dad;
+    var s = S(), p = P(), k = K(), L = D(), lie = safeLie(todo.lie || { kind: 'captain' }), dad = todo.dad;
     var kids = p.kids.filter(function (x) { return todo.birth.indexOf(kidKey(x)) >= 0; }); if (!kids.length) return;
     var pic = G.FamEv ? G.FamEv.showPic({ img: 'family-events/19_birth_newborn_hands', title: '어머니의 품에 안긴 첫 항해', noStand: true }) : null;
     try {
@@ -253,7 +265,7 @@
   M.info = function () {
     var p = P(), s = S(), pr = p && p.pregSelf, L = D(); if (!pr || !pr.told) return '';
     var t = fill(L.info, { m: Math.max(1, Math.round((pr.due - s.day) / 30)) });
-    if (pr.lie) t += fill(L.infoLie, { room: roomName(pr.lie.kind), deputy: nm(pr.lie.deputy) || '부관' });
+    if (pr.lie) t += fill(L.infoLie, { room: roomName(safeLie(pr.lie).kind), deputy: nm(pr.lie.deputy) || '부관' });
     return ' <small class="muted">(' + t + ')</small>';
   };
 })(window.G = window.G || {});

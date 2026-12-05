@@ -7,7 +7,7 @@
   function S() { return G.Game.state; }
 
   /** 선원 급료 한 달 (G.BALANCE.crewWage.per × 선원 수) */
-  W.crewWage = function () { var s = S(), k = (G.BALANCE.crewWage || {}).per || 0; return s && s.fleet ? Math.round((s.fleet.crew || 0) * k) : 0; };
+  W.crewWage = function (crew) { var s = S(), k = (G.BALANCE.crewWage || {}).per || 0; return s && s.fleet ? Math.round((crew == null ? s.fleet.crew || 0 : crew) * k) : 0; };
 
   W.daily = function () {
     var s = S(), out = [];
@@ -29,10 +29,11 @@
     if (G.Names) out = out.concat(G.Names.daily());
     if (G.TradeFleet) out = out.concat(G.TradeFleet.daily());   // 교역 항로의 상선대: 열림·늘어남 (js/systems/tradefleets.js)       // 아메리고 베스푸치의 보고와 대륙 이름
     if (G.Frontier) out = out.concat(G.Frontier.tick());
-    if (G.Achieve) out = out.concat(G.Achieve.daily());   // 옛 저장: 이미 이룬 업적·이미 열린 사슬의 단서
     if (G.Cabins) out = out.concat(G.Cabins.daily());
     if (G.Studio) out = out.concat(G.Studio.daily());
     if (G.Rel) out = out.concat(G.Rel.daily());          // 유럽 나라들 사이의 관계와 역사 사건 (js/systems/relations.js)
+    if (G.Rel) G.Rel.portProgress();                    // 업적을 이룬 뒤에도 동맹항 최고 기록은 갱신한다
+    if (G.Achieve) out = out.concat(G.Achieve.daily());   // 옛 저장: 이미 이룬 업적·이미 열린 사슬의 단서
     if (G.Leo) out = out.concat(G.Leo.daily());          // 레오나르도의 발명품 (js/systems/leonardo.js)
     if (G.Tudor) out = out.concat(G.Tudor.daily());
     if (G.Barb) out = out.concat(G.Barb.daily());        // 하이레딘 바르바로사의 습격 (js/systems/barbarossa.js)

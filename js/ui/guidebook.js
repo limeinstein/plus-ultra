@@ -35,7 +35,12 @@
 
   /** 지금 말의 가이드북 — 영어 등은 G.GUIDEBOOK_I18N[말] (docs/guidebook.<말>.md), 없으면 한국어 (2026-11-12) */
   function lang() { return G.I18N && G.I18N.lang || 'ko'; }
-  GB.book = function () { var L = lang(); return (L !== 'ko' && G.GUIDEBOOK_I18N && G.GUIDEBOOK_I18N[L]) || G.GUIDEBOOK; };
+  GB.book = function () {
+    var L = lang(), main = G.GUIDEBOOK;
+    var translated = L !== 'ko' && G.GUIDEBOOK_I18N && G.GUIDEBOOK_I18N[L];
+    if (!translated || translated.chapters.length >= main.chapters.length) return translated || main;
+    return { title: translated.title, chapters: translated.chapters.concat(main.chapters.slice(translated.chapters.length)) };
+  };
   /** 칭호 안내는 규칙과 같은 이름·문턱으로 만든다. */
   function fameTitles() {
     var B = G.BALANCE, en = lang() !== 'ko', nm = function (x) { return en && G.N ? G.N(x) : x; };

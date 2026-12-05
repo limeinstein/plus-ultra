@@ -99,7 +99,7 @@
     var who;
     if (SP.present(sp)) {
       who = { name: SP.holderName(sp), portrait: A.sponsorSpec(sp, SP.holderIndex(sp), pose), lang: SP.langLv(sp), li: SP.langLi(sp) };
-      if (!SP.canProposeDiscovery(sp) && !who.lang) who.lang = 4;
+      if (!needsSponsorAudience(sp) && !who.lang) who.lang = 4;
     } else {
       who = SP.butler(sp);
       who.name = SP.stewardName(sp);
@@ -217,7 +217,7 @@
       return true;
     }
     if (rel.banned && U.dateNum(s.date) < rel.banned) { await UI.say('만날 수 없는 사람은 만날 수 없습니다. 돌아가 주십시오.', bt); return false; }
-    if (!SP.canProposeDiscovery(sp)) {
+    if (!needsSponsorAudience(sp)) {
       if (!rel.met && SP.langLv(sp) === 0) await UI.say('궁정 통역이 접견석 곁에서 두 분의 말을 전합니다.', {name:'궁정 통역'});
       rel.met = (rel.met || 0) + 1;
       if (G.Succession) { G.Succession.sync(); G.Succession.meet(sp); }
@@ -303,8 +303,10 @@
       { label: sk ? '웅변으로 설득한다 (웅변 ' + sk + ' · 약 ' + Math.round(p * 100) + '%)' : '설득한다 (웅변 특기가 없다)', value: 'go', dis: !sk },
       { label: '그만둔다', value: 'no' }], SP.me(sp));
     if (v !== 'go') return null;
-    await UI.say(U.pick(['그 일이 왜 중요한지 들어 주십시오. 이것을 아는 나라가 다음 바다를 쥡니다.', '아무도 눈여겨보지 않는 지금이 기회입니다. 남보다 먼저 손에 넣는 사람이 이름을 남깁니다.',
-      '관심 밖의 이야기라는 것을 압니다. 하지만 이 일이 끝나면 ' + SP.honor(sp) + '께서 아끼시는 것들과도 이어질 겁니다.']), SP.me(sp));
+    var st = S().disc[d.id];
+    var pitch = st && st.rival ? (G.Disc.foundByMe(d.id) ? '먼저 발표한 사람이 있지만, 제가 현장을 직접 살피고 증거를 가져왔습니다.' : '먼저 발표한 사람이 있으니 그 기록을 따라가 현장을 직접 살피겠습니다.') :
+      U.pick(['그 일이 왜 중요한지 들어 주십시오. 이것을 아는 나라가 다음 바다를 쥡니다.', '관심 밖의 이야기라는 것을 압니다. 하지만 이 일이 끝나면 ' + SP.honor(sp) + '께서 아끼시는 것들과도 이어질 겁니다.']);
+    await UI.say(pitch, SP.me(sp));
     // 결과 연출 (js/ui/outcome.js): 설득해 냈으면 승리, 못 했으면 좌절하는 제독
     var won = U.chance(p); if (G.Growth) G.Growth.persuade(won, won ? '설득 경험 — ' + SP.holderName(sp) : null);
     if (won) { if (G.Outcome) await G.Outcome.show('win', { sub: SP.holderName(sp) + U.jx(SP.holderName(sp), '을/를') + ' 설득했다' }); await UI.say(SP.line(sp, 'persOk'), who); return true; }
@@ -353,9 +355,8 @@
     return hj + ' ' + why + '로 아직 노여워하고 있습니다';
   };
   SP.apologyCost = function (sp, left) { return Math.max(2000, Math.round((left == null ? SP.angerLeft(sp) : left) * 100 * Math.max(1, sp.pw || 1) / 100) * 100); };
-  // 군주의 공개 접견에서는 이야기를 나눈다. 총독과 공화정 관직은 발견 계약을 맡는다.
-  SP.canProposeDiscovery = function (sp) {
-    if (!sp) return false;
+  // 군주의 공개 접견에는 일반 후원자 접견의 명성·언어 조건을 적용하지 않는다.
+  function needsSponsorAudience(sp) {
     if (sp.regionalRuler || sp.type === 'pope') return false;
     if (sp.governorOffice || sp.id === 'it_doge') return true;
     if (sp.id === 'eg_sultan' && S().date.y >= 1517 && /총독|파샤/.test(SP.holder(sp) || '')) return true;
@@ -363,6 +364,12 @@
     if (sp.id === 'it_medici' && S().date.y >= 1532) return false;
     if (sp.id === 'savoy_duke' || sp.id === 'at_archduke') return false;
     return sp.type !== 'king';
+  }
+  SP.canProposeDiscovery = function (sp) {
+    if (!sp) return false;
+    var s = S();
+    // 아르슬란은 현재 자리를 맡은 후견인이라면 공개 접견에서도 모험을 제안할 수 있다.
+    return s && s.arslan ? SP.present(sp) : needsSponsorAudience(sp);
   };
   SP.propose = async function (sp) {
     if (!SP.canProposeDiscovery(sp)) return;
@@ -418,7 +425,7 @@
         if (x.errand) return { label: '작은 일거리를 청한다', right: '해도·조달·소문 확인', value: i, icon: 'seal', desc: '큰 모험 대신 후원자가 맡기는 쉬운 일 — 이름과 신뢰를 쌓는다' };
         if (x.batch) return { label: '찾아 둔 발견을 한꺼번에 보고한다 <span class="tag">' + x.n + '건</span>', right: '일괄 보고', value: i, icon: 'scroll', desc: '값진 것부터 차례로 보고 — 올해 이 후원자에게 두 번째부터는 사례금이 줄어든다 (한 건씩 보고할 때와 같은 셈)' };
         var gr = x.found && G.Disc.gradeOf ? G.Disc.gradeOf(x.d) : null;
-        return { label: (x.circ ? '세계일주' : x.d.name) + (x.found ? ' <span class="tag">발견 완료</span>' : '') + (gr ? ' <span class="tag">증거 · ' + gr.name + '</span>' : '') + (x.fake ? ' <span class="tag">모조품으로 보고</span>' : '') + (x.dbl ? ' <span class="tag">이중 계약</span>' : '') + (x.found && G.Disc.isLate(x.d.id) ? ' <span class="tag">늦은 보고 · 명성·사례금 절반</span>' : '') + (x.found && G.Disc.proofThumbs ? G.Disc.proofThumbs(x.d.id, 'report') : ''), right: G.DISC_CATS[x.d.cat] + (G.tasteHit(sp.taste, x.d) ? ' ★' : ''), value: i, icon: x.found ? 'star' : 'scroll', desc: G.Disc.hintText(x.d), cat: x.circ ? '' : x.d.cat };   // cat: 갈래 단추로 거른다 (2026-10-29)
+        return { label: (x.circ ? '세계일주' : x.d.name) + (x.found ? ' <span class="tag">발견 완료</span>' : '') + (gr ? ' <span class="tag">증거 · ' + gr.name + '</span>' : '') + (x.fake ? ' <span class="tag">모조품으로 보고</span>' : '') + (x.dbl ? ' <span class="tag">이중 계약</span>' : '') + (x.found ? rivalReportTag(x.d) : '') + (x.found && G.Disc.proofThumbs ? G.Disc.proofThumbs(x.d.id, 'report') : ''), right: G.DISC_CATS[x.d.cat] + (G.tasteHit(sp.taste, x.d) ? ' ★' : ''), value: i, icon: x.found ? 'star' : 'scroll', desc: G.Disc.hintText(x.d), cat: x.circ ? '' : x.d.cat };   // cat: 갈래 단추로 거른다 (2026-10-29)
       }), { width: 720, text: SP.holderName(sp) + ' ' + SP.honor(sp) + '의 취향: <b>' + tasteTxt + '</b> <span class="muted">— ★ 취향에 맞으면 선금·사례를 후하게, 취향 밖이면 웅변으로 설득해 볼 수 있다</span>' + (tm ? ' · 성품: <b>' + tm.name + '</b> <span class="muted">— ' + tm.desc + '</span>' : ''),
         catName: function (k) { return G.DISC_CATS[k] || k; }, catOrder: Object.keys(G.DISC_CATS), catState: G.DiscPick ? G.DiscPick.state : null });
       if (pick == null) { await UI.say(L('pickCancel'), who); return; }
@@ -484,6 +491,19 @@
   };
 
   /** already-found discovery brought to a sponsor */
+  function rivalReportNote(d) {
+    var st = S().disc[d.id];
+    if (G.Disc.isLate(d.id)) return '경쟁자가 먼저 발표 · 명성·사례금 절반';
+    return st && st.rival ? '경쟁자가 먼저 발표 · 발견 명성 감소' : '';
+  }
+  function rivalReportTag(d) {
+    var note = rivalReportNote(d);
+    return note ? ' <span class="tag">' + note + '</span>' : '';
+  }
+  function rivalReportResult(d) {
+    var note = rivalReportNote(d);
+    return note ? '<br><span class="muted">' + note + '</span>' : '';
+  }
   /** 계약 없이 찾은 발견을 보고할 때의 사례금·명성 (증거 제출·모조품·부하들의 거듦 전) — lateN: 올해 이 후원자에게 몇 번째 보고인가(0부터) */
   function lateCalc(sp, d, k, gk, lateN) {
     var s = S(), st = s.disc[d.id] || {}, found = G.Disc.foundByMe(d.id), o = offerFor(sp, d), pay = Math.round(o.reward * 0.7 * k * gk / 100) * 100;
@@ -516,7 +536,7 @@
     var pr = ev === 'fake' ? { noProof: false, given: [], back: [], bonus: 0 } : SP.submitProof(sp, d), bothUp = 0;
     if (pr.noProof) { pay = Math.round(pay * SP.noProofK(sp) / 100) * 100; fame = Math.round(fame * 0.8); }
     if (ev === 'both') { G.Fakes.give(d.id, -1); pay = Math.round(pay * ((G.BALANCE.fakes && G.BALANCE.fakes.bothK) || 1.3) / 100) * 100; bothUp = (G.BALANCE.fakes && G.BALANCE.fakes.bothTrust) || 10; }
-    var lateHead = SP.proofLine(pr, d, true, sp) + (G.Disc.isLate(d.id) ? L('lateRival', { rival: st.rival }) : L('lateGood') + (U.chance(0.55) ? SP.catLine(sp, d) + ' ' : ''));
+    var lateHead = SP.proofLine(pr, d, true, sp) + (G.Disc.isLate(d.id) ? L('lateRival', { rival: st.rival }) : st.rival ? st.rival + '의 발표 뒤에 직접 조사한 기록이군요. 증거를 보겠습니다. ' : L('lateGood') + (U.chance(0.55) ? SP.catLine(sp, d) + ' ' : ''));
     if (batch) {   // 일괄 보고: 말·창 없이 기록만
       st = s.disc[d.id] || st; st.reported = sp.id; s.disc[d.id] = st; if (G.VoyagePlans) G.VoyagePlans.first(d); if (G.Tudor && G.Tudor.onReport) G.Tudor.onReport(sp, d);
       s.player.gold += pay; var fGot = G.Fame.add('ex', fame); SP.addTrust(rel, 6 + pr.bonus + (tp === 'generous' ? 3 : 0)); rel.done = (rel.done || 0) + 1; rel.promise = 0;
@@ -539,7 +559,7 @@
     SP.proofToast(pr);
     if (found) SP.stirJealousy(sp, d);
     G.State.log(SP.holderName(sp) + '에게 「' + d.name + '」의 발견을 보고했다. (금화 ' + pay + ', 명성 +' + fame + (gr ? ', 증거 ' + gr.name : '') + ')');
-    await UI.alert('금화 ' + U.num(pay) + '닢과 명성 ' + fame + U.jx(String(fame), '을/를') + ' 얻었다!' + (gr && gr.k !== 1 ? '<br><span class="muted">증거 등급 「' + gr.name + '」 — 사례·명성 ×' + gr.k + '</span>' : '') + (G.Disc.isLate(d.id) ? '<br><span class="muted">경쟁자가 먼저 발표한 뒤의 늦은 보고라 명성·사례금은 절반</span>' : ''), '보고');
+    await UI.alert('금화 ' + U.num(pay) + '닢과 명성 ' + fame + U.jx(String(fame), '을/를') + ' 얻었다!' + (gr && gr.k !== 1 ? '<br><span class="muted">증거 등급 「' + gr.name + '」 — 사례·명성 ×' + gr.k + '</span>' : '') + rivalReportResult(d), '보고');
     if (G.Names && found) await G.Names.onReport(d);
     if (G.Fest && found && !G.Disc.isLate(d.id)) await G.Fest.begin(sp.city, d);
     G.Game.refreshHud();
@@ -568,7 +588,7 @@
       var e = x.est;
       var q = x.d.name + ' ' + (G.DISC_CATS[x.d.cat] || '') + ' ' + (G.regionLabelAt ? G.regionLabelAt(x.d.reg, x.d.lon, x.d.lat) : '');   // 찾기 칸: 이름·갈래·지역
       return '<tr data-ck data-q="' + U.esc(q) + '"' + (G.DiscPick ? G.DiscPick.attrs(x.d, { val: x.ok ? e.pay : 0 }) : '') + (x.ok ? '' : ' class="muted"') + '><td>' + (x.ok ? '<input type="checkbox" data-i="' + i + '" checked>' : '') + '</td><td><b>' + U.esc(x.d.name) + '</b> <small class="muted">' + U.esc((G.DISC_CATS && G.DISC_CATS[x.d.cat]) || '') + '</small>' +
-        (G.Disc.isLate(x.d.id) ? ' <span class="tag">경쟁자가 먼저</span>' : '') + (x.gr ? ' <span class="tag">증거 · ' + U.esc(x.gr.name) + '</span>' : '') + (G.Disc.proofThumbs ? G.Disc.proofThumbs(x.d.id, 'report') : '') + '</td>' +   // 넘길 증거품 그림 (2026-11-11 피드백)
+        rivalReportTag(x.d) + (x.gr ? ' <span class="tag">증거 · ' + U.esc(x.gr.name) + '</span>' : '') + (G.Disc.proofThumbs ? G.Disc.proofThumbs(x.d.id, 'report') : '') + '</td>' +   // 넘길 증거품 그림 (2026-11-11 피드백)
         (x.ok ? '<td class="num">' + U.num(e.pay) + '닢' + (e.cut ? ' <small class="muted">(깎임)</small>' : '') + '</td><td class="num">+' + U.num(e.fame) + '</td>' : '<td colspan="2" class="muted">관심 밖 — 따로 설득해 보고</td>') + '</tr>';
     }).join('');
     var tot = function (sel) { var p = 0, f = 0; ok.forEach(function (x) { if (sel.indexOf(x) >= 0) { p += x.est.pay; f += x.est.fame; } }); return [p, f]; };
@@ -604,7 +624,7 @@
     }
     if (!res.length) return false;
     await UI.say(SP.line(sp, 'lateGood') + ' ' + res.length + '건이나 되는군요. 사례로 금화 ' + U.num(gold) + '닢을 드리지요.', who);
-    var tbl = res.map(function (r) { return '<tr><td>' + U.esc(r.d.name) + (r.late ? ' <span class="tag">늦은 보고</span>' : '') + (r.noProof ? ' <span class="tag">증거 없음</span>' : '') + '</td><td class="num">' + U.num(r.pay) + '닢' + (r.cut ? ' <small class="muted">(깎임)</small>' : '') + '</td><td class="num">+' + U.num(r.fame) + '</td></tr>'; }).join('');
+    var tbl = res.map(function (r) { return '<tr><td>' + U.esc(r.d.name) + rivalReportTag(r.d) + (r.noProof ? ' <span class="tag">증거 없음</span>' : '') + '</td><td class="num">' + U.num(r.pay) + '닢' + (r.cut ? ' <small class="muted">(깎임)</small>' : '') + '</td><td class="num">+' + U.num(r.fame) + '</td></tr>'; }).join('');
     var proofs = res.map(function (r) { return r.proof; }).filter(Boolean);
     proofs.forEach(function (pr) { SP.proofToast(pr); });
     await UI.window({ title: '일괄 보고 — ' + res.length + '건', icon: 'scroll', width: 760, html: '<table class="tbl"><tr><th>발견</th><th class="num">사례금</th><th class="num">명성</th></tr>' + tbl + '</table><div style="margin-top:10px;font-size:18px">금화 <b>' + U.num(gold) + '</b>닢과 명성 <b>+' + U.num(fame) + '</b>' + U.jx(String(fame), '을/를') + ' 얻었다!</div>', buttons: [{ label: '확인', value: 1 }] }).result;
@@ -804,16 +824,18 @@
       (purser ? (K.purser == null ? 0.10 : K.purser) + purser.acct * (K.purserAcct == null ? 0.05 : K.purserAcct) : 0);
     if ((tp === 'hasty' && what === 'time') || (tp === 'greedy' && what === 'money')) p -= 0.15;
     if (tp === 'generous') p += 0.12;
+    if (what === 'money' && G.Cabins) p += G.Cabins.musicDeals(G.CITY_DATA[sp.city]).sponsor;
     return U.clamp(p, 0.05, 0.95);
   };
 
   /** 성공한 조건 교섭의 결과. 원본은 건드리지 않고 개선된 조건과 적용 수치를 돌려준다. */
-  SP.improveTerms = function (offer, what, purser, speech) {
+  SP.improveTerms = function (offer, what, purser, speech, sp) {
     var K = (G.BALANCE && G.BALANCE.sponsorNego) || {}, o = { advance: offer.advance, reward: offer.reward, years: offer.years };
     speech = speech == null ? R.skill('speech') : Math.max(0, speech);
     if (what === 'money') {
       var moneyK = purser ? 1.35 + purser.acct * 0.05 : 1.4;
       moneyK += speech * (K.moneySpeech == null ? 0.04 : K.moneySpeech);
+      if (sp && G.Cabins) moneyK += G.Cabins.musicDeals(G.CITY_DATA[sp.city]).advance;
       o.advance = Math.round(o.advance * moneyK / 100) * 100;
       // 말솜씨가 2단계 이상이면 선금을 더 받고도 기한 단축을 막아 낸다.
       if (!purser && speech < (K.noCutSpeech == null ? 2 : K.noCutSpeech)) o.years = Math.max(1, o.years - 1);
@@ -863,7 +885,7 @@
         return;
       }
       if (G.Outcome) await G.Outcome.show('win', { title: '교섭 성공!', sub: w === 'money' ? '자금을 더 받아 냈다' : '기한을 늘려 받았다' });
-      var better = SP.improveTerms(o, w, pu, speech); o.advance = better.advance; o.years = better.years;
+      var better = SP.improveTerms(o, w, pu, speech, sp); o.advance = better.advance; o.years = better.years;
       if (w === 'money' && pu) await UI.say(L('moneyPurser', { adv: U.num(o.advance), yrs: o.years }), who);
       else if (w === 'money' && speech >= 2) await UI.say('자네 말에 일리가 있군. 선금을 ' + U.num(o.advance) + '닢으로 올리고, 기한도 ' + o.years + '년 그대로 두겠네.', who);
       else if (w === 'money') await UI.say(L('moneyUp', { yrs: o.years }), who);
@@ -1008,7 +1030,7 @@
     if (found && !k.circ) SP.stirJealousy(sp, d);
     G.State.log(SP.holderName(sp) + '에게 「' + (k.circ ? '세계일주' : d.name) + '」' + U.jx(k.circ ? '세계일주' : d.name, '을/를') + ' 보고했다. (사례금 ' + reward + '닢, 명성 +' + fame + (gr ? ', 증거 ' + gr.name : '') + ')');
     s.contract = null;
-    await UI.alert('사례금 금화 ' + U.num(reward) + '닢과 명성 ' + fame + U.jx(String(fame), '을/를') + ' 얻었다!' + (gr && gr.k !== 1 ? '<br><span class="muted">증거 등급 「' + gr.name + '」 — 사례·명성 ×' + gr.k + '</span>' : '') + (G.Disc.isLate(d.id) ? '<br><span class="muted">경쟁자가 먼저 발표한 뒤의 늦은 보고라 명성·사례금은 절반</span>' : '') + '<br><span class="muted">' + R.fameTitle(s.player.fame) + '</span>', '보고 완료');
+    await UI.alert('사례금 금화 ' + U.num(reward) + '닢과 명성 ' + fame + U.jx(String(fame), '을/를') + ' 얻었다!' + (gr && gr.k !== 1 ? '<br><span class="muted">증거 등급 「' + gr.name + '」 — 사례·명성 ×' + gr.k + '</span>' : '') + rivalReportResult(d) + '<br><span class="muted">' + R.fameTitle(s.player.fame) + '</span>', '보고 완료');
     if (G.Names && !k.circ && found) await G.Names.onReport(d);
     G.Game.refreshHud();
     await SP.shareWithMates(reward);

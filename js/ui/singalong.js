@@ -1,7 +1,7 @@
 /* 싱어롱 자막 — 공연 음원(G.SONG_RECORDINGS)의 재생 시각에 맞춰 지금 부르는 줄을 밝힌다.
    · 줄 시각은 곡마다 cues: [[시작초, 끝초], …] (가사의 줄과 같은 차례, 부르지 않는 줄은 null). 없으면 글자 수로 어림한다.
    · 지금 줄은 크게, 부른 만큼 금빛으로 차오른다. 아래에는 다음 줄, 간주에는 「♪ 간주 ♪」와 다음 줄까지 남은 박(●●●).
-   · 공연 무대(.song-stage)에서는 바닥의 예전 한 줄 가사 자리에 글자만(css/concert-dice.css), 창 안에서는 boxed 로 상자처럼 놓인다.
+   · 공연 무대(.song-stage)에서는 바닥에 반투명 자막 띠(css/concert-dice.css), 창 안에서는 boxed 로 상자처럼 놓인다.
    · 누름은 받지 않는다(pointer-events: none) — 주사위 놀이를 막지 않게.
    조정값: G.FX.singAlong */
 (function (G) {
@@ -50,7 +50,7 @@
     '.song-singalong .sa-prev{font-size:14px;color:rgba(255,246,220,.42)}' +
     '.song-singalong .sa-cur{font-size:26px;font-weight:700;letter-spacing:.02em;filter:drop-shadow(0 2px 3px rgba(0,0,0,.95)) drop-shadow(0 0 10px rgba(0,0,0,.6))}' +
     '.song-singalong .sa-cur b{--p:0;font-weight:inherit;color:transparent;-webkit-background-clip:text;background-clip:text;' +
-      'background-image:linear-gradient(90deg,#ffd166,#ffe7a3 calc(var(--p) * 100%),rgba(255,246,220,.6) calc(var(--p) * 100%))}' +
+      'background-image:linear-gradient(90deg,#ffd166,#ffe7a3 calc(var(--p) * 100%),var(--sa-pending,rgba(255,246,220,.6)) calc(var(--p) * 100%))}' +
     '.song-singalong .sa-cur.rest b{color:#e6d3a2;background:none;font-size:20px;letter-spacing:.3em}' +
     '.song-singalong .sa-cur.in{animation:saIn .32s ease-out both}' +
     '.song-singalong .sa-next{font-size:16px;color:rgba(255,246,220,.66);filter:drop-shadow(0 1px 2px #000)}' +

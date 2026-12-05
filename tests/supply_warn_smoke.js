@@ -23,6 +23,7 @@ const r=await p.evaluate(async([DEST,FOOD,DAYS,FLIP,CLICK])=>{await G.Game.ensur
  const SEA=G.Scenes.sea, st=SEA.runtime(), R=G.R;
  s.fleet.food=FOOD*R.dailyUse(); s.fleet.water=FOOD*R.dailyUse();
  SEA.goCity(DEST); st.paused=false;
+ s.voyage.underway = true;   // 아래에서 날짜와 이동을 따로 돌리는 항해 시험이다.
  const w0=R.wind; R.wind=function(lon,lat,date,dc){ const w=w0.apply(this,arguments); const crs=st.crs!=null?st.crs:s.loc.heading; const head=Math.floor(dc/FLIP)%2===0; return {dir: head? crs : crs+Math.PI, spd: Math.max(0.55,w.spd)}; };
  const move=()=>{ if(!st.path) return; let v=R.fleetSpeed(st.crs!=null?st.crs:s.loc.heading, st.wind||{dir:0,spd:.5}); let i=st.pathI||0;
    while(v>0 && i<st.path.length){ const q=st.path[i], dx=G.Geo.wrapLon(q[0]-s.loc.lon), dy=q[1]-s.loc.lat, d=Math.hypot(dx,dy);

@@ -341,11 +341,11 @@
   var ATL_WHERE = {
     knossos: '크레타 섬, 간디아 가까운 안쪽 (뭍 탐험)',
     akrotiri: '크레타 북쪽 반달 모양 화산섬(테라) 남쪽 기슭 (뭍 탐험)',
-    timaeus: '아테네 (뭍 탐험)',
+    timaeus: '아테네 (도서관이나 종교 시설)',
     gibraltar: '지브롤터 해협 (바다)',
-    gadir: '카디스 앞바다 작은 섬 (뭍 탐험)',
+    gadir: '카디스 남동쪽 해안 (뭍 탐험)',
     azoresridge: '아소르스 제도 둘레 바다 (바다)',
-    atlantis: '아소르스 남서쪽 바다 (바다)'
+    atlantis: '아소르스 해저 고원 남동쪽 바다 (바다)'
   };
   ST.ATL_PATH = ATL_PATH;
   /** 지금 찾으러 갈 수 있는 아틀란티스 사슬의 고리들 (앞 고리를 다 찾은 것) */
@@ -385,7 +385,7 @@
         t.letter = U.dateNum(s.date);
         s.player.items.push({ id: 'watch', kind: 'keepsake', name: ST.kin() + '의 시계', desc: '바늘이 멈춘 작은 시계. 편지에는 아틀란티스에 가져오면 다시 돌지도 모른다고 적혀 있다.', tale: true });
         ST.atlHints();
-        if (G.Disc.foundByMe(D.endDisc)) UI.toast(ST.kin() + '의 편지와 멈춘 시계를 얻었다. 전에 찾은 아틀란티스(아소르스 남서쪽 바다)로 다시 가 보자.', 'scroll', 6500);
+        if (G.Disc.foundByMe(D.endDisc)) UI.toast(ST.kin() + '의 편지와 멈춘 시계를 얻었다. 전에 찾은 아틀란티스(아소르스 해저 고원 남동쪽 바다)로 다시 가 보자.', 'scroll', 6500);
         else UI.toast(ST.kin() + '의 편지와 멈춘 시계를 얻었다. 아틀란티스의 실마리를 따라가자 — 다음 갈 곳은 「지금 할 일」에.', 'scroll', 5200);
       }
       G.State.log('「' + d.name + '」 — ' + ST.kin() + '의 흔적을 찾았다. (' + d.year + '년의 자취)');

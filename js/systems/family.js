@@ -872,6 +872,8 @@
       '<div>해도 작성</div><div>' + (G.State.chartPercent() * 100).toFixed(1) + '%</div>' +
       '<div>교역</div><div>' + U.num(s.stats.trades) + '회 · 이익 ' + U.num(s.stats.profit) + '닢</div>' +
       endingAwardRow('교역왕', awards.tradeking) +
+      (reason === 'era' && s.rel && s.rel.ports && s.rel.ports.best ? '<div>동맹항 최고 기록</div><div>' + U.num(s.rel.ports.best) + '곳</div>' : '') +
+      endingAwardRow('동맹항 30곳', awards.alliedports) +
       '<div>해전</div><div>' + s.stats.battles + '회 · 승리 ' + s.stats.wins + '</div>' +
       '<div>항해 거리</div><div>' + U.num(Math.round(s.stats.distance * 111)) + ' km</div>' +
       '<div>재산</div><div>' + U.num(p.gold + p.bank) + '닢</div></div>' +

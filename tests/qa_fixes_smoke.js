@@ -21,6 +21,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.evaluate(async () => {
       await G.Game.ensureGeo();
       G.State.newGame({ name: '시험', nation: 'PT', job: 'explorer', age: 30, birth: { m: 1, d: 1 }, st: { str: 60, int: 62, mar: 58, cha: 64 }, sk: {}, lg: [], diff: 'normal' });
+      G.Game.state.settings.res = 0.35;
     });
 
     // ---- 1 질문의 셈
@@ -72,7 +73,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       if (G.SEA_RISK) { G.SEA_RISK.pirate = 0; G.SEA_RISK.storm = 0; } G.Disc.find = async () => {}; G.Explore.report = async () => {}; G.Explore.milestones = async () => {};   // 시간이 흐르는 동안 끼어드는 일은 끈다
       G.Game.go('sea', { depart: 0 }); await new Promise(r => setTimeout(r, 1500));
       const SEA = G.Scenes.sea, st = SEA.runtime();
-      st.paused = true; st.path = null; st.npcs = [{ id: 'm1', kind: 'merchant', lon: s.loc.lon - 1, lat: s.loc.lat, heading: Math.PI / 2, n: 1, K: 0, spd: 1, life: 60, hostile: false, zone: G.Ships.zone(s.loc.lon, s.loc.lat), ships: [] }];
+      SEA.takeCourse(Math.PI);
+      for (let i = 0; i < 20 && !s.voyage.underway; i++) SEA.update(1 / 30);
+      st.paused = true; st.path = null; st.npcs = [{ id: 'm1', kind: 'merchant', lon: s.loc.lon - 1, lat: s.loc.lat, heading: Math.PI / 2, n: 1, K: 0, spd: 1, life: 60, hostile: false, zone: G.Ships.zone(s.loc.lon, s.loc.lat), ships: [s.fleet.ships[0].type] }];
       const d0 = s.day, f0 = s.fleet.food, p0 = [s.loc.lon, s.loc.lat], n0 = st.npcs[0] ? [st.npcs[0].lon, st.npcs[0].lat] : null;
       G.Game.lastInput = Date.now();   // 방금 손을 댄 것으로 (자리를 비우면 멈춘다 — 아래 afk 검사)
       for (let i = 0; i < 60; i++) { SEA.update(0.1); await new Promise(r => setTimeout(r, 0)); }

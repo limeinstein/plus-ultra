@@ -258,6 +258,7 @@
     if (n.stage === 'back' && c.id === n.from) {
       var q = n.q || 0, rev = 0, l2 = q, ch2 = Math.max(1, Math.ceil(q / 10));
       while (l2 > 0) { var k2 = Math.min(ch2, l2); rev += R.sellPrice(c, n.good) * k2; R.onSell(c, n.good, k2); l2 -= k2; }
+      if (G.Firm) G.Firm.onSale(c, n.good, q, 'escort');
       var profit = Math.max(0, rev - n.cost), fee = E.fee(n), part = Math.round(profit * n.share), late = E.late(n);
       var pay = Math.max(fee, part); if (late) pay = Math.round(pay * B.late);
       var key = !q ? 'homeEmpty' : late ? 'homeLate' : part < fee ? 'homeThin' : 'home';

@@ -4,12 +4,14 @@
      상선대: 대양을 오가며 교역 — 교역품과 두 도시를 정한다. 해적단: 근해에서 상선을 털고, 같은 편과 제독 나라의 배·상선대를 지킨다 — 근해 교역과 보호비로 꾸려 간다.
      임금은 때마다 알아서 치르고, 번 돈은 본부 금고에 쌓여 제독이 꺼내 간다. 벌어 온 돈·해적질의 명성은 10%씩 제독에게 쌓인다.」
 
-   ■ 본부: 총독에 오른 개척 도시의 「총독부」(상선대) · 손에 넣은 해적 섬의 「해적 본부」(상선대·해적단). 본부마다 perBase(3)개까지.
+   ■ 본부: 개척 도시의 총독부 · 손에 넣은 해적 본부 · 이사 이상인 회사의 본부. 본부마다 perBase(3)개까지.
+     회사에서 꾸린 상선대도 제독의 소유이며, 회사별로 쌓인 돈과 대기 선원을 따로 기록한다.
    ■ 꾸리기: 기함을 뺀 함대의 배·그 항구 도크의 배 가운데 minShips(3)~maxShips(5)척, 배 수 ~ 배 수 × matesPerShip(2)명의 부하.
      선원은 배마다 최소 인원 × crewK만큼 모은다. 함대에서 내리는 선원과 본부 대기 선원이 먼저 옮겨 가고, 남는 선원은 본부에서 기다린다.
      임금(부하 급료 + 선원 급료) × 12 × wageYears(10)를 소지금(모자라면 은행 예금)에서 함대 적립금(purse)으로 넣어야 한다.
    ■ 상선대(merchant): 출발 항구 A에서 교역품을 사서 B에 팔고, B에서 산 물건을 A에 판다 (교역품은 정하거나 「알아서 — 가장 남는 물건」).
      한 구간 날수 = 실제 뱃길 길이 ÷ (dayDeg × 가장 느린 배의 선속 × 항해술) + 항구에서 portDays. 사고팔 때 시장의 재고·포화가 실제로 움직인다.
+     항로 지정·출항·도착 때 입항과 교역이 허용되는지 확인한다. 항구에 못 들어가면 짐을 싣고 가까운 항구로 피항한다.
      구간마다 해적을 만날 수 있다 — 그 바다 해적률·포·검술·포술로 가늠하고, 우리 해적단이 도는 바다는 guard배로 줄어든다.
    ■ 해적단(pirate): 본부의 바다(G.Ships.zone)에서 달마다 상선을 털고(제독 나라의 배는 털지 않는다) 근해 교역·보호비를 걷는다.
      그 바다에서 제독 함대가 해적을 만날 확률 × protect, 그 바다를 지나는 우리 상선대의 습격 확률 × guard.
@@ -18,7 +20,8 @@
    ■ 명성: 교역 이익(이익 ÷ 2,500 — 교역소와 같은 셈)·해적질(이긴 습격마다 raidFame)의 fameShare(10%)가 제독에게 쌓인다 (갈래: 교역·전투).
    ■ 바다: 제독이 seaNear° 안에 오면 우리 상선대·해적단이 바다에 보인다(초록 이름표) — 신호를 보내면 선장이 형편을 알린다. 공격할 수 없다.
    ■ 해산: 모든 배를 함대나 본부 도크에 둘 수 있어야 한다. 선원은 함대와 본부 대기로, 부하는 제독에게, 적립금·실은 짐 값은 본부 금고로.
-   저장: s.squads = { seq, list: [함대…], vault: {본부 도시: 금화}, crewWaiting: {본부 도시: 대기 선원 수} }. 조정값 G.BALANCE.squads */
+   저장: s.squads = { seq, list: [함대…], vault: {본부: 금화}, crewWaiting: {본부: 대기 선원 수} }.
+     본부 장부의 열쇠는 도시 번호 또는 'company:' + 회사 id. 회사 상선대에는 company를 기록한다. 조정값 G.BALANCE.squads */
 (function (G) {
   'use strict';
   var U = G.U, UI = G.UI, R = G.R;
@@ -60,7 +63,14 @@
     },
     loyalUnpaid: 20, loyalPaid: 1, loyalCap: 85,
     seaNear: 6,                // 이만큼(°) 안이면 바다에 보인다
-    logKeep: 10
+    logKeep: 10,
+    // 자립 (2026-12-04 사용자 요청 「해적질 중 나포한 배도 합류 · 자체적으로 돈을 모아 배를 구매하고 개조」)
+    capP: 0.08,                // 이긴 습격마다 상선 한 척을 끌고 올 확률 (배는 부하 수·maxShips까지 · 자리가 없으면 더 나은 배로 갈아탄다)
+    buyK: 1.15,                // 적립금·본부 금고로 배를 살 때 값 배수 (조선소 값 × buyK)
+    keepWage: 12,              // 배를 사고 고칠 때 적립금에 남겨 두는 임금 (달)
+    refitEvery: 6,             // 배를 늘리거나 고치는 간격 (달)
+    gunAdd: 2,                 // 해적단 개조: 대포를 몇 문씩 더 싣나
+    hullK: 0.1, hullCost: 0.25, hullMax: 2   // 상선대 개조: 선체 보강 (최대 내구 +10% · 배값의 25% · 한 배에 두 번까지)
   };
   function K() { return G.BALANCE.squads; }
   function S() { return G.Game && G.Game.state; }
@@ -76,26 +86,46 @@
 
   // ================================================================ 본부
   /** 이 도시가 본부인가: {type:'gov'|'lair', kinds:[…], zone, name} 또는 null */
-  SQ.base = function (c) {
+  SQ.base = function (c, companyId) {
     if (!c) return null;
+    if (companyId) {
+      var co = G.COMPANY && G.COMPANY[companyId];
+      if (!co || co.hq !== c.id || !c.port || !R.cityExists(c) || !G.Company.active(co)) return null;
+      var canForm = G.Company.rank(co) >= 3;
+      if (!canForm && !SQ.list(c.id, companyId).length && !SQ.vault(c.id, companyId) && !SQ.waitingCrew(c.id, companyId)) return null;
+      return { type: 'company', kinds: ['merchant'], zone: null, name: co.hqName, canForm: canForm };
+    }
     if (c.lair && G.Lair && G.Lair.held(c.lair)) return { type: 'lair', kinds: ['merchant', 'pirate'], zone: c.lair, name: '해적 본부' };
     var x = G.Colony && G.Colony.of(c);
     if (x && x.gov) return { type: 'gov', kinds: ['merchant'], zone: G.Ships ? G.Ships.zone(c.lon, c.lat) : null, name: '총독부' };
     return null;
   };
-  SQ.list = function (baseId) { var x = st(); if (!x) return []; return baseId == null ? x.list : x.list.filter(function (q) { return q.base === baseId; }); };
-  SQ.get = function (id) { return SQ.list().filter(function (q) { return q.id === id; })[0] || null; };
-  SQ.vault = function (baseId) { var x = st(); return x ? Math.floor(x.vault[baseId] || 0) : 0; };
-  function addVault(baseId, v) { var x = st(); x.vault[baseId] = Math.max(0, (x.vault[baseId] || 0) + v); }
-  SQ.waitingCrew = function (baseId) {
-    var s = S(), waiting = s && s.squads && s.squads.crewWaiting;
-    return (waiting && waiting[baseId]) || 0;
+  function baseKey(baseId, companyId) { return companyId ? 'company:' + companyId : baseId; }
+  function baseName(baseId, companyId) {
+    var co = companyId && G.COMPANY[companyId];
+    return co ? co.hqName : cityName(baseId);
+  }
+  SQ.list = function (baseId, companyId) {
+    var x = st(); if (!x) return [];
+    var key = baseKey(baseId, companyId);
+    return baseId == null ? x.list : x.list.filter(function (q) { return baseKey(q.base, q.company) === key; });
   };
-  function addWaitingCrew(baseId, delta) {
+  SQ.get = function (id) { return SQ.list().filter(function (q) { return q.id === id; })[0] || null; };
+  SQ.vault = function (baseId, companyId) { var x = st(); return x ? Math.floor(x.vault[baseKey(baseId, companyId)] || 0) : 0; };
+  function addVault(baseId, v, companyId) {
+    var x = st(), key = baseKey(baseId, companyId);
+    x.vault[key] = Math.max(0, (x.vault[key] || 0) + v);
+  }
+  SQ.addVault = addVault;   // 무역회사의 상관 수익·본부 사수 (js/systems/firm.js)
+  SQ.waitingCrew = function (baseId, companyId) {
+    var s = S(), waiting = s && s.squads && s.squads.crewWaiting;
+    return (waiting && waiting[baseKey(baseId, companyId)]) || 0;
+  };
+  function addWaitingCrew(baseId, delta, companyId) {
     if (!delta) return;
-    var x = st(), n = SQ.waitingCrew(baseId) + delta;
-    if (n > 0) (x.crewWaiting || (x.crewWaiting = {}))[baseId] = n;
-    else if (x.crewWaiting) delete x.crewWaiting[baseId];
+    var x = st(), key = baseKey(baseId, companyId), n = SQ.waitingCrew(baseId, companyId) + delta;
+    if (n > 0) (x.crewWaiting || (x.crewWaiting = {}))[key] = n;
+    else if (x.crewWaiting) delete x.crewWaiting[key];
   }
   function fleetAt(baseId) {
     var loc = S().loc;
@@ -113,9 +143,15 @@
   function crewPer() { return (G.BALANCE.crewWage || {}).per || 0; }
   SQ.crewNeed = function (ships) { return Math.round(U.sum(ships, function (sh) { return sh.crewMin || (G.SHIP[sh.type] ? G.SHIP[sh.type].crew[0] : 8); }) * K().crewK); };
   /** 한 달 임금: 부하 급료 + 선원 급료 */
-  SQ.wageOf = function (mates, crew) { return Math.round(U.sum(mates, function (m) { return R.mateWage(m.id); }) + (crew || 0) * crewPer()); };
+  function mateWage(m) { return R.mateWage(m.id, m); }
+  SQ.wageOf = function (mates, crew) { return Math.round(U.sum(mates, mateWage) + (crew || 0) * crewPer()); };
   SQ.wage = function (q) { return SQ.wageOf(q.mates, q.crew); };
   SQ.reserve = function (q) { return SQ.wage(q) * 12 * K().wageYears; };
+  function wageCover(q, wage) {
+    if (!wage) return '지급할 임금 없음';
+    var months = Math.max(0, Math.floor(q.purse / wage));
+    return months ? '적립금으로 ' + months + '달 치' : '적립금 한 달 치 미만';
+  }
   /** 함대가 일을 할 수 있는가 — 안 되면 까닭 */
   SQ.problem = function (q) {
     if (q.ships.length < K().minShips) return '배가 ' + q.ships.length + '척뿐 (' + K().minShips + '척 이상)';
@@ -181,7 +217,7 @@
   function sweep(q) {
     var keep = SQ.reserve(q) + (q.kind === 'merchant' ? (q.capital || 0) : 0);
     var over = Math.floor(q.purse - keep);
-    if (over > 0) { q.purse -= over; addVault(q.base, over); q.toVault = (q.toVault || 0) + over; q.monthVault = (q.monthVault || 0) + over; }
+    if (over > 0) { q.purse -= over; addVault(q.base, over, q.company); q.toVault = (q.toVault || 0) + over; q.monthVault = (q.monthVault || 0) + over; }
   }
   /** 상한 내구를 고친다 (항구·본부에서) */
   function repair(q) {
@@ -221,6 +257,8 @@
       if (free) { m.ship = free.uid; byShip[free.uid]++; }
     });
   }
+  SQ.reassign = assign;
+  SQ.loseShip = loseShip;   // 경쟁사의 해적단에 배를 잃는다 (js/systems/firm.js)   // 부하가 빠진 뒤 배마다 선장을 다시 앉힌다 (js/systems/firmui.js)
   SQ.captainOf = function (q, sh) { var m = q.mates.filter(function (x) { return x.ship === sh.uid; })[0]; return m ? mateName(m) : '갑판장'; };
 
   // ================================================================ 상선대: 사고팔기
@@ -290,6 +328,41 @@
     q.purse += got;
     return got;
   }
+  function portProblem(id) {
+    var c = G.CITY_DATA[id];
+    if (!c || !c.port) return cityName(id) + '에는 이용할 항구가 없다';
+    if (!R.cityExists(c)) return c.name + ' 항구는 지금 열려 있지 않다';
+    if (c.lair && !(G.Lair && G.Lair.held(c.lair))) return c.name + ' 항구를 이용할 수 없다';
+    var city = G.Scenes.city, refusal = city && city.entryCheck && city.entryCheck(c);
+    return refusal ? c.name + ' 입항 제한 (' + refusal.text + ')' : null;
+  }
+  function tradeBlock(c) {
+    if (c.outpost || (c.colony != null && !R.facilities(c).trade)) return c.name + '에는 교역소가 없다';
+    return G.Rel && G.Rel.embargo(c) ? c.name + ' 교역 금지' : null;
+  }
+  function tradeProblem(id) { return portProblem(id) || tradeBlock(R.city(id)); }
+  function routeProblem(a, b) {
+    if (a == null || b == null || a === b) return '서로 다른 두 항구를 골라야 한다';
+    return tradeProblem(a) || tradeProblem(b);
+  }
+  function replacement(id) {
+    var c = G.CITY_DATA[id];
+    return c && !R.cityExists(c) && c.successor != null && !tradeProblem(c.successor) ? c.successor : id;
+  }
+  function routeReplacement(q) {
+    var r = q.route; if (!r) return null;
+    var a = replacement(r.a), b = replacement(r.b);
+    if ((a === r.a && b === r.b) || routeProblem(a, b)) return null;
+    return { a: a, b: b, city: a !== r.a ? a : b };
+  }
+  function routeNotice(q, why) {
+    var alt = routeReplacement(q);
+    return why + (alt ? ' · ' + cityName(alt.city) + U.jx(cityName(alt.city), '으로/로') + ' 항로 변경 가능' : '');
+  }
+  function reportPort(q, text) {
+    log(q, text, true);
+    q.alerts = (q.alerts || []).concat([{ icon: 'anchor', text: q.name + ' — ' + text }]);
+  }
   /** 다음 행선지와 실을 물건 */
   function nextLeg(q, here) {
     var r = q.route; if (!r) return null;
@@ -309,14 +382,69 @@
     if (zs.some(guarded)) r *= K().guard;
     return Math.min(K().riskMax, r);
   };
+  function startLeg(q, from, to, cargo, diverting) {
+    var day = S().day;
+    q.at = { mode: 'sail', from: from, to: to, d0: day, eta: day + SQ.legDays(q, from, to), cargo: cargo };
+    if (diverting) q.at.diverting = true;
+  }
   function depart(q, here) {
-    var nx = nextLeg(q, here); if (!nx) return;
-    var cg = nx.g ? buy(q, here, nx.to, nx.g) : null;
-    var days = SQ.legDays(q, here, nx.to);
-    q.at = { mode: 'sail', from: here, to: nx.to, d0: S().day, eta: S().day + days, cargo: cg };
+    var why = routeProblem(q.route.a, q.route.b);
+    if (why) {
+      if (q.routeBlocked !== why) reportPort(q, '출항 대기 — ' + routeNotice(q, why));
+      q.routeBlocked = why;
+      return;
+    }
+    delete q.routeBlocked;
+    var nx = nextLeg(q, here), cg = q.at.cargo;
+    if (cg && cg.q) {
+      var target = replacement(q.at.cargoTo);
+      if (target === q.route.a || target === q.route.b) {
+        if (target === here) { finishVisit(q, q.at.from, here, cg); return; }
+        nx.to = target;
+      } else if (here !== q.route.a && here !== q.route.b && cg.from === q.route.a) {
+        nx.to = q.route.b;
+      }
+    } else {
+      cg = nx.g ? buy(q, here, nx.to, nx.g) : null;
+    }
+    startLeg(q, here, nx.to, cg, false);
+  }
+  function shelter(q, near, why) {
+    var at = q.at, origin = G.CITY_DATA[near] || G.CITY_DATA[q.base];
+    var cargoTo = at.mode === 'sail' && !at.diverting ? at.to : at.cargoTo;
+    var dock = origin && dockOf(origin), distances = [];
+    if (dock) G.CITY_DATA.forEach(function (c) {
+      if (!c || c.id === origin.id || !c.port || !R.cityExists(c)) return;
+      var d = dockOf(c);
+      distances.push({ id: c.id, d: G.Geo.dist(dock[1], dock[0], d[1], d[0]) });
+    });
+    distances.sort(function (a, b) { return a.d - b.d; });
+    var navReady = G.Nav && G.Nav.ready && G.Nav.ready();
+    var safe = distances.find(function (o) { return !portProblem(o.id) && (!navReady || legPath(origin.id, o.id)); });
+    if (!safe) {
+      if (at.mode !== 'hold' || at.why !== why) reportPort(q, '피항할 항구를 찾는 중 — ' + routeNotice(q, why));
+      q.at = { mode: 'hold', near: near, cargo: at.cargo, cargoTo: cargoTo, why: why };
+      return;
+    }
+    startLeg(q, origin.id, safe.id, at.cargo, true);
+    q.at.cargoTo = cargoTo;
+    reportPort(q, cityName(safe.id) + U.jx(cityName(safe.id), '으로/로') + ' 피항한다 — ' + routeNotice(q, why));
   }
   function arrive(q) {
-    var at = q.at, s = S(), to = at.to, cg = at.cargo, days = Math.max(1, at.eta - at.d0);
+    var at = q.at, why = portProblem(at.to);
+    if (why) { shelter(q, at.to, why); return; }
+    if (at.diverting) {
+      q.at = { mode: 'port', city: at.to, since: S().day, cargo: at.cargo, cargoTo: at.cargoTo, sheltered: true };
+      log(q, cityName(at.to) + '에 피항했다.' + (at.cargo && at.cargo.q ? ' 화물은 배에 싣고 있다.' : ''), true);
+      return;
+    }
+    var trade = tradeBlock(R.city(at.to));
+    if (trade) {
+      q.at = { mode: 'port', city: at.to, from: at.from, since: S().day, cargo: at.cargo, cargoTo: at.to };
+      reportPort(q, '화물을 싣고 대기한다 — ' + trade);
+      return;
+    }
+    var to = at.to, cg = at.cargo, days = Math.max(1, at.eta - at.d0);
     var risk = SQ.legRisk(q, at.from, to, days), hit = U.chance(risk), lostTxt = '';
     if (hit) {
       q.raided = (q.raided || 0) + 1;
@@ -324,28 +452,47 @@
         var lq = Math.round(cg.q * U.rf(K().loseCargo[0], K().loseCargo[1])); cg.q -= lq;
         lostTxt = '해적에게 ' + goodName(cg.g) + ' ' + U.num(lq) + '통을 빼앗겼다';
         if (U.chance(K().sinkP)) { var sh = loseShip(q); if (sh) lostTxt += ' — ' + sh.name + '호가 가라앉았다'; }
+        if (G.Firm) try { G.Firm.onRaid(q, at.from, to); } catch (e) { console.error(e); }   // 무역회사: 교역로 단골 왕복을 잃는다
         damage(q, 2);
         log(q, cityName(at.from) + '→' + cityName(to) + ' 뱃길에서 ' + lostTxt + '.', true);
         q.alerts = (q.alerts || []).concat([{ icon: 'skull', text: q.name + ': ' + lostTxt + '.' }]);
       } else { damage(q, 1); log(q, cityName(at.from) + '→' + cityName(to) + ' 뱃길에서 해적을 물리쳤다.'); }
     }
+    finishVisit(q, at.from, to, cg);
+  }
+  function finishVisit(q, from, to, cg) {
     var got = cg ? sell(q, to, cg) : 0, rep = repair(q), hire = refillCrew(q);
     var profit = cg ? got - cg.cost : 0;
+    // 제독의 무역회사: 영향력 · 교역로 단골(★) · 단골 덤 (js/systems/firm.js)
+    var firmExtra = 0;
+    try {
+      if (G.Firm && !q.company) {
+        if (cg) G.Firm.onSale(G.CITY_DATA[to], cg.g, cg.q, 'squad');
+        firmExtra = G.Firm.onSquadVisit(q, from, to, profit);
+      }
+    } catch (e) { console.error(e); }
+    if (firmExtra > 0) { q.purse += firmExtra; got += firmExtra; profit += firmExtra; }
     q.trips = (q.trips || 0) + 1;
     q.profit = (q.profit || 0) + profit - rep - hire;
     q.monthProfit = (q.monthProfit || 0) + profit - rep - hire;
     if (profit > 0) fame(q, 'tr', profit / K().tradeFameDiv);
-    if (cg && cg.q) log(q, cityName(to) + '에 닿아 ' + goodName(cg.g) + ' ' + U.num(cg.q) + '통을 금화 ' + U.num(got) + '닢에 팔았다 (' + (profit >= 0 ? '이익 ' : '손해 ') + U.num(Math.abs(profit)) + '닢).');
+    if (cg && cg.q) log(q, cityName(to) + '에 닿아 ' + goodName(cg.g) + ' ' + U.num(cg.q) + '통을 금화 ' + U.num(got) + '닢에 팔았다 (' + (profit >= 0 ? '이익 ' : '손해 ') + U.num(Math.abs(profit)) + '닢' + (firmExtra > 0 ? ' · 단골 덤 ' + U.num(firmExtra) + '닢 포함' : '') + ').');
     else log(q, cityName(to) + '에 닿았다.');
     if (!q.firstTrip && cg && cg.q) { q.firstTrip = dn(); q.alerts = (q.alerts || []).concat([{ icon: 'coin', text: q.name + '이 첫 장사를 마쳤다 — ' + cityName(to) + '에서 ' + goodName(cg.g) + U.jx(goodName(cg.g), '을/를') + ' 팔아 ' + (profit >= 0 ? '이익 ' : '손해 ') + U.num(Math.abs(profit)) + '닢.' }]); }
     sweep(q);
-    q.at = { mode: 'port', city: to, since: s.day };
+    q.at = { mode: 'port', city: to, since: S().day };
   }
   function tickMerchant(q) {
     var s = S(), at = q.at || (q.at = { mode: 'port', city: q.base, since: s.day });
-    if (SQ.problem(q)) { if (at.mode === 'sail' && s.day >= at.eta) arrive(q); return; }   // 일을 멈추어도 바다에 있던 배는 항구까지는 간다
     if (at.mode === 'sail') { if (s.day >= at.eta) arrive(q); return; }
-    if (s.day >= (at.since || 0) + K().portDays) depart(q, at.city);
+    var here = at.mode === 'hold' ? at.near : at.city, why = portProblem(here);
+    if (why) { shelter(q, here, why); return; }
+    if (at.mode === 'hold') {
+      q.at = { mode: 'port', city: here, since: s.day, cargo: at.cargo, cargoTo: at.cargoTo, sheltered: true };
+      log(q, cityName(here) + '에 입항했다.', true);
+      return;
+    }
+    if (!SQ.problem(q) && s.day >= (at.since || 0) + K().portDays) depart(q, here);
   }
 
   // ================================================================ 해적단: 달마다
@@ -361,10 +508,13 @@
   SQ.winP = winP;
   function monthPirate(q) {
     if (SQ.problem(q)) return;
-    var P = K().pirate, n = q.ships.length, raids = Math.max(0, Math.round(n * U.rf(P.raids[0], P.raids[1]))), wins = 0, loot = 0, lost = [];
+    var P = K().pirate, n = q.ships.length, raids = Math.max(0, Math.round(n * U.rf(P.raids[0], P.raids[1]))), wins = 0, loot = 0, lost = [], caps = [];
     var mine = playerNation();
     for (var i = 0; i < raids && q.ships.length >= 1; i++) {
-      if (U.chance(winP(q))) { wins++; loot += Math.round(U.rf(P.loot[0], P.loot[1]) * eraK()); }
+      if (U.chance(winP(q))) {
+        wins++; loot += Math.round(U.rf(P.loot[0], P.loot[1]) * eraK());
+        if (U.chance(K().capP)) { var cap = capture(q); if (cap) caps.push(cap); }   // 털어 온 상선이 함대에 들어오거나, 더 나은 배로 갈아탄다
+      }
       else {
         damage(q, 1); q.crew = Math.max(0, q.crew - U.ri(P.crewLoss[0], P.crewLoss[1]));
         if (U.chance(P.sinkP)) { var sh = loseShip(q); if (sh) lost.push(sh.name); }
@@ -377,19 +527,106 @@
     if (wins) fame(q, 'bt', wins * P.raidFame);
     log(q, (G.Ships.ZONE_NAME[q.zone] || '근해') + '에서 상선 ' + wins + '척을 털고' + (raids > wins ? ' (' + (raids - wins) + '번은 놓침)' : '') + ' 근해 교역·보호비를 걷었다 — 금화 ' + U.num(loot + coast) + '닢' + (mine ? ' (' + mine + ' 배는 건드리지 않았다)' : '') + '.');
     if (lost.length) { log(q, lost.join('·') + '호를 잃었다.', true); q.alerts = (q.alerts || []).concat([{ icon: 'skull', text: q.name + ': 습격에서 ' + lost.join('·') + '호를 잃었다.' }]); }
+    if (caps.length) { log(q, '털어 온 ' + caps.join('·') + U.jx(caps[caps.length - 1], '을/를') + ' 함대에 넣었다 (배 ' + q.ships.length + '척).', true); }
     sweep(q);
   }
 
+  // ================================================================ 자립: 나포한 배 · 적립금으로 배를 사고 고친다 (달마다)
+  /** 이 함대가 거느릴 수 있는 배 — 부하 수만큼, maxShips까지 */
+  function shipCap(q) { return Math.min(K().maxShips, q.mates.length); }
+  SQ.shipCap = shipCap;
+  function capture(q) {
+    var y = S().date.y, type = (G.Ships.enemyTypes('merchant', q.zone || G.Ships.zone(G.CITY_DATA[q.base].lon, G.CITY_DATA[q.base].lat), null, 1, 0.2, y) || [])[0];
+    if (!type || !G.SHIP[type]) return null;
+    var sh = R.newShip(type); sh.hp = Math.max(1, Math.round(sh.maxHp * 0.5));
+    if (q.ships.length >= shipCap(q)) {
+      // 자리가 없으면 가장 값싼 배보다 2할 넘게 나은 배일 때만 갈아탄다 (옛 배는 팔아 적립금으로)
+      var worst = q.ships.slice().sort(function (a, b) { return G.SHIP[a.type].price - G.SHIP[b.type].price; })[0];
+      if (!worst || G.SHIP[type].price < G.SHIP[worst.type].price * 1.2) return null;
+      q.ships.splice(q.ships.indexOf(worst), 1);
+      q.purse += Math.round(G.SHIP[worst.type].price * 0.4);
+      q.mates.forEach(function (m) { if (m.ship === worst.uid) delete m.ship; });
+    }
+    q.ships.push(sh); assign(q); refillCrew(q);
+    q.captured = (q.captured || 0) + 1;
+    return G.SHIP[type].name + ' ' + sh.name + '호';
+  }
+  /** 배를 사고 고칠 수 있는 돈: 적립금에서 임금 keepWage달치를 남긴 몫 + 본부 금고 */
+  /** 배를 사고 고칠 돈 — 급할 때(배가 셋 아래)는 적립금 중 임금 1년치를 넘는 몫까지, 늘리거나 고칠 때는 번 돈(본부 금고)만 */
+  function spare(q, urgent) {
+    var v = SQ.vault(q.base, q.company);
+    return urgent ? Math.max(0, Math.floor(q.purse - SQ.wage(q) * K().keepWage)) + v : v;
+  }
+  function spend(q, cost, urgent) {
+    var v = Math.max(0, SQ.vault(q.base, q.company)), a = Math.min(cost, v);
+    if (a > 0) addVault(q.base, -a, q.company);
+    if (cost - a > 0 && urgent) q.purse -= cost - a;
+    q.capex = (q.capex || 0) + cost;
+    if (G.Firm && !q.company && G.Firm.bookAdd) G.Firm.bookAdd('ships', -cost);
+  }
+  function buyType(q) {
+    var n = {}; q.ships.forEach(function (sh) { n[sh.type] = (n[sh.type] || 0) + 1; });
+    var best = Object.keys(n).sort(function (a, b) { return n[b] - n[a] || G.SHIP[a].price - G.SHIP[b].price; })[0];
+    if (best && G.SHIP[best]) return best;
+    var c = G.CITY_DATA[q.base], z = q.zone || (c && G.Ships.zone(c.lon, c.lat));
+    return (G.Ships.enemyTypes('merchant', z, null, 1, 0, S().date.y) || ['caravel'])[0];
+  }
+  SQ.maintain = function (q) {
+    var Kk = K(), out = null, mon = S().date.y * 12 + S().date.m;
+    if (q.mates.length < Kk.minShips) return null;   // 부하가 모자라면 배를 사도 움직이지 못한다
+    var type = buyType(q), price = Math.round(G.SHIP[type].price * Kk.buyK);
+    // 1. 모자란 배를 채운다 (곧바로 — 배가 셋 아래면 함대가 멈추므로)
+    if (q.ships.length < Kk.minShips) {
+      if (spare(q, true) >= price) {
+        spend(q, price, true);
+        var sh = R.newShip(type); q.ships.push(sh); assign(q); refillCrew(q);
+        out = '적립금으로 ' + G.SHIP[type].name + ' ' + sh.name + '호를 사들여 배 ' + q.ships.length + '척을 채웠다 (금화 ' + U.num(price) + '닢).';
+        log(q, out, true);
+        q.alerts = (q.alerts || []).concat([{ icon: 'ship', text: q.name + ': ' + out }]);
+        q.refitM = mon;
+      } else if (q.poorTold !== q.ships.length) {
+        q.poorTold = q.ships.length;
+        q.alerts = (q.alerts || []).concat([{ icon: 'coin', text: q.name + ': 배가 ' + q.ships.length + '척뿐이다 — 적립금과 본부 금고를 합쳐도 ' + G.SHIP[type].name + ' 값(' + U.num(price) + '닢)이 모자라 쉬고 있다.' }]);
+      }
+      return out;
+    }
+    delete q.poorTold;
+    if (q.refitM != null && mon - q.refitM < Kk.refitEvery) return null;
+    var money = spare(q);
+    // 2. 넉넉하면 배를 늘린다 (부하 수까지)
+    if (q.ships.length < shipCap(q) && money >= price * 3) {
+      spend(q, price);
+      var nw = R.newShip(type); q.ships.push(nw); assign(q); refillCrew(q);
+      out = '남는 돈으로 ' + G.SHIP[type].name + ' ' + nw.name + '호를 더 들였다 (배 ' + q.ships.length + '척).';
+      log(q, out, true); q.refitM = mon; return out;
+    }
+    // 3. 개조: 해적단은 대포를, 상선대는 선체를
+    if (q.kind === 'pirate') {
+      var g = q.ships.filter(function (s0) { return s0.guns && s0.guns.n < s0.ports; }).sort(function (a, b) { return a.guns.n - b.guns.n; })[0];
+      if (g) {
+        var add = Math.min(Kk.gunAdd, g.ports - g.guns.n), gc = Math.round(add * ((G.CANNON[g.guns.type] || {}).price || 400));
+        if (money >= gc * 3) { spend(q, gc); g.guns.n += add; out = g.name + '호에 대포 ' + add + '문을 더 실었다 (' + g.guns.n + '문).'; log(q, out); q.refitM = mon; }
+      }
+    } else {
+      var hsh = q.ships.filter(function (s0) { return (s0.hullUp || 0) < Kk.hullMax; }).sort(function (a, b) { return a.maxHp / G.SHIP[a.type].hp - b.maxHp / G.SHIP[b.type].hp; })[0];
+      if (hsh) {
+        var hc = Math.round(G.SHIP[hsh.type].price * Kk.hullCost);
+        if (money >= hc * 3) { spend(q, hc); var up = Math.max(1, Math.round(hsh.maxHp * Kk.hullK)); hsh.maxHp += up; hsh.hp = Math.min(hsh.maxHp, hsh.hp + up); hsh.hullUp = (hsh.hullUp || 0) + 1; out = hsh.name + '호의 선체를 보강했다 (내구 +' + up + ').'; log(q, out); q.refitM = mon; }
+      }
+    }
+    return out;
+  };
+
   // ================================================================ 임금 · 충성 (달마다)
-  function payWages(q, out) {
-    var w = SQ.wage(q); if (w <= 0) return;
+  function payWages(q, out, w) {
+    if (w <= 0) return;
     var paid = true;
     if (q.purse >= w) q.purse -= w;
     else {
       var need = w - q.purse; q.purse = 0;   // 수리·선원 값으로 적립금이 모자랐으면 그 몫까지
-      var v = SQ.vault(q.base);
-      if (v >= need) addVault(q.base, -need);
-      else { addVault(q.base, -v); paid = false; }
+      var v = SQ.vault(q.base, q.company);
+      if (v >= need) addVault(q.base, -need, q.company);
+      else { addVault(q.base, -v, q.company); paid = false; }
     }
     q.wagesPaid = (q.wagesPaid || 0) + (paid ? w : 0);
     var leave = [];
@@ -400,7 +637,7 @@
       if (m.loyal <= 0) leave.push(m);
     });
     if (!paid) {
-      if (!q.unpaid) out.push({ icon: 'coin', text: q.name + ': 적립금과 ' + cityName(q.base) + ' 금고가 바닥나 임금을 치르지 못했다! 부하들의 충성이 떨어진다.' });
+      if (!q.unpaid) out.push({ icon: 'coin', text: q.name + ': 적립금과 ' + baseName(q.base, q.company) + ' 금고가 바닥나 임금을 치르지 못했다! 부하들의 충성이 떨어진다.' });
       q.unpaid = (q.unpaid || 0) + 1;
     } else q.unpaid = 0;
     leave.forEach(function (m) {
@@ -423,22 +660,38 @@
     var x = st(), out = []; if (!x || !x.list.length) return out;
     var sum = {};
     x.list.forEach(function (q) {
-      try { if (q.kind === 'pirate') monthPirate(q); payWages(q, out); sweep(q); } catch (e) { console.error(e); }
+      try {
+        if (q.kind === 'pirate') monthPirate(q);
+        var w = SQ.wage(q);
+        payWages(q, out, w);
+        SQ.maintain(q);   // 나포·구입으로 배를 채우고, 남는 돈으로 늘리고 고친다
+        sweep(q);
+        if (q.lastWage != null && q.lastWage !== w) {
+          out.push({ icon: 'coin', text: q.name + '의 이번 달 임금 ' + U.num(w) + '닢 · ' + wageCover(q, w) });
+        }
+        q.lastWage = w;
+      } catch (e) { console.error(e); }
       if (q.alerts && q.alerts.length) { out = out.concat(q.alerts); q.alerts = []; }
       var p = SQ.problem(q);
       if (p && q.told !== p) { q.told = p; out.push({ icon: 'anchor', text: q.name + U.jx(q.name, '은/는') + ' ' + cityName(q.base) + '에 닻을 내리고 쉬고 있다 — ' + p + '.' }); }
       if (!p) q.told = null;
-      if (q.monthVault) { sum[q.base] = (sum[q.base] || 0) + q.monthVault; q.monthVault = 0; }
+      if (q.monthVault) {
+        var key = baseKey(q.base, q.company), row = sum[key] || (sum[key] = { base: q.base, company: q.company, gold: 0 });
+        row.gold += q.monthVault; q.monthVault = 0;
+      }
       q.lastMonth = q.monthProfit || 0; q.monthProfit = 0;
     });
-    Object.keys(sum).forEach(function (b) { out.push({ icon: 'coin', text: '상선대·해적단이 지난달 ' + cityName(+b) + ' 금고에 금화 ' + U.num(sum[b]) + '닢을 쌓았다. (금고 ' + U.num(SQ.vault(+b)) + '닢)' }); });
+    Object.keys(sum).forEach(function (key) {
+      var row = sum[key];
+      out.push({ icon: 'coin', text: '상선대·해적단이 지난달 ' + baseName(row.base, row.company) + ' 금고에 금화 ' + U.num(row.gold) + '닢을 쌓았다. (금고 ' + U.num(SQ.vault(row.base, row.company)) + '닢)' });
+    });
     return out;
   };
 
   // ================================================================ 꾸리기
-  function nameFor(c, kind) {
-    var n = SQ.list(c.id).filter(function (q) { return q.kind === kind; }).length + 1, nums = ['제1', '제2', '제3', '제4', '제5'];
-    return c.name + ' ' + (nums[n - 1] || n + '번째') + ' ' + SQ.KIND[kind];
+  function nameFor(c, kind, companyId) {
+    var n = SQ.list(c.id, companyId).filter(function (q) { return q.kind === kind; }).length + 1, nums = ['제1', '제2', '제3', '제4', '제5'];
+    return baseName(c.id, companyId) + ' ' + (nums[n - 1] || n + '번째') + ' ' + SQ.KIND[kind];
   }
   /** 꾸릴 수 있는 배: 기함을 뺀 함대의 배(빌린 배 제외) + 이 항구 도크의 배 */
   SQ.shipPool = function (c) {
@@ -449,8 +702,8 @@
   };
   SQ.matePool = function () { return S().mates.filter(function (m) { return m && G.MATE[m.id]; }); };
   /** 고른 배·부하로 꾸릴 수 있는지와 선원 배치를 미리 계산한다. */
-  SQ.check = function (c, kind, ships, mates) {
-    var s = S(), b = SQ.base(c), Kk = K();
+  SQ.check = function (c, kind, ships, mates, companyId) {
+    var s = S(), b = SQ.base(c, companyId), Kk = K();
     var crew = SQ.crewNeed(ships), wage = SQ.wageOf(mates, crew), need = wage * 12 * Kk.wageYears, why = null;
     var uniqueShips = new Set(ships);
     var fromFleet = s.fleet.ships.slice(1).filter(function (sh) { return uniqueShips.has(sh); });
@@ -460,10 +713,12 @@
       crewLeft = Math.min(crewLeft, maxLeft);
     }
     var off = s.fleet.crew - crewLeft, crewFromFleet = Math.min(off, crew);
-    var crewFromWaiting = c ? Math.min(SQ.waitingCrew(c.id), crew - crewFromFleet) : 0;
-    if (!b) why = '이곳은 본부가 아니다';
+    var crewFromWaiting = c ? Math.min(SQ.waitingCrew(c.id, companyId), crew - crewFromFleet) : 0;
+    if (companyId && (!b || !b.canForm)) why = '자신이 이사 이상인 회사의 본부에서 꾸릴 수 있다';
+    else if (companyId && (!s.loc || s.loc.mode !== 'city' || s.loc.city !== c.id)) why = '회사 본부가 있는 항구에서 꾸릴 수 있다';
+    else if (!b) why = '이곳은 본부가 아니다';
     else if (b.kinds.indexOf(kind) < 0) why = b.name + '에서는 ' + SQ.KIND[kind] + U.jx(SQ.KIND[kind], '을/를') + ' 꾸릴 수 없다';
-    else if (SQ.list(c.id).length >= Kk.perBase) why = '한 본부에는 ' + Kk.perBase + '개까지만 꾸릴 수 있다';
+    else if (SQ.list(c.id, companyId).length >= Kk.perBase) why = '한 본부에는 ' + Kk.perBase + '개까지만 꾸릴 수 있다';
     else if (ships.length < Kk.minShips) why = '배가 ' + Kk.minShips + '척 이상 있어야 한다';
     else if (ships.length > Kk.maxShips) why = '배는 ' + Kk.maxShips + '척까지';
     else if (mates.length < ships.length) why = '배 수만큼(' + ships.length + '명) 부하가 있어야 한다';
@@ -480,8 +735,8 @@
       crewFromWaiting: crewFromWaiting, crewToWaiting: off - crewFromFleet, crewHired: crew - crewFromFleet - crewFromWaiting };
   };
   /** 꾸린다 (UI 없이 — 시험·창이 함께 쓴다). 성공하면 함대 */
-  SQ.form = function (c, kind, ships, mates, name) {
-    var s = S(), chk = SQ.check(c, kind, ships, mates); if (!chk.ok) return null;
+  SQ.form = function (c, kind, ships, mates, name, companyId) {
+    var s = S(), chk = SQ.check(c, kind, ships, mates, companyId); if (!chk.ok) return null;
     var x = st();
     // 돈: 소지금 먼저, 모자라면 예금
     var pay = chk.need, g = Math.min(s.player.gold, pay); s.player.gold -= g; pay -= g;
@@ -493,7 +748,7 @@
       var j = dock.indexOf(sh); if (j >= 0) G.Dock.take(c, j);
     });
     s.fleet.crew = chk.crewLeft;
-    addWaitingCrew(c.id, chk.crewToWaiting - chk.crewFromWaiting);
+    addWaitingCrew(c.id, chk.crewToWaiting - chk.crewFromWaiting, companyId);
     // 부하: 제독 곁을 떠난다
     var ms = mates.map(function (m) {
       var i = s.mates.indexOf(m); if (i >= 0) s.mates.splice(i, 1);
@@ -502,11 +757,13 @@
       copy.loyal = m.loyal == null ? 70 : m.loyal;
       return copy;
     });
+    if (G.Cabins) G.Cabins.ensembleBuffClear();
     R.tidyCaptains(); if (G.CrewAuto) G.CrewAuto.refresh();
-    var b = SQ.base(c);
-    var q = { id: 'sq' + (++x.seq), base: c.id, kind: kind, name: name || nameFor(c, kind), made: dn(), madeDay: s.day,
-      ships: ships.slice(), mates: ms, crew: chk.crew, movedCrew: chk.crewFromFleet, purse: chk.need, capital: 0, zone: b.zone,
+    var b = SQ.base(c, companyId);
+    var q = { id: 'sq' + (++x.seq), base: c.id, kind: kind, name: name || nameFor(c, kind, companyId), made: dn(), madeDay: s.day,
+      ships: ships.slice(), mates: ms, crew: chk.crew, movedCrew: chk.crewFromFleet, purse: chk.need, lastWage: chk.wage, capital: 0, zone: b.zone,
       at: { mode: kind === 'pirate' ? 'cruise' : 'port', city: c.id, since: s.day }, route: null, log: [] };
+    if (companyId) q.company = companyId;
     assign(q);
     x.list.push(q);
     log(q, c.name + '에서 ' + q.name + U.jx(q.name, '을/를') + ' 꾸렸다 — 배 ' + ships.length + '척 · 부하 ' + ms.length + '명 · 선원 ' + q.crew + '명.' +
@@ -515,9 +772,21 @@
     return q;
   };
   /** 상선대 항로를 정한다 */
+  /** 항로를 열 수 없는 까닭 (없으면 null) — 회사 서기가 새 항로를 고를 때 (js/systems/firm.js) */
+  SQ.routeProblem = routeProblem;
+  SQ.portProblem = tradeProblem;
+  /** 한 왕복으로 남길 어림 (두 항구에서 가장 남는 물건을 짐칸 가득 — 시장은 움직이지 않는다) */
+  SQ.roundTrip = function (q, a, b) {
+    var budget = null;
+    var ga = SQ.bestGood(a, b, q, budget), gb = SQ.bestGood(b, a, q, budget);
+    var pa = ga ? SQ.plan(q, a, b, ga, budget) : null, pb = gb ? SQ.plan(q, b, a, gb, budget) : null;
+    var days = 2 * (SQ.legDays(q, a, b) + K().portDays);
+    return { profit: (pa ? pa.profit : 0) + (pb ? pb.profit : 0), days: days, ga: ga, gb: gb };
+  };
   SQ.setRoute = function (q, a, b, ga, gb) {
-    if (!q || q.kind !== 'merchant' || a == null || b == null || a === b) return false;
+    if (!q || q.kind !== 'merchant' || routeProblem(a, b)) return false;
     q.route = { a: a, b: b, ga: ga || 'auto', gb: gb === undefined ? 'auto' : gb };
+    delete q.routeBlocked;
     log(q, '항로: ' + cityName(a) + ' ⇄ ' + cityName(b) + ' (' + (q.route.ga === 'auto' ? '알아서' : goodName(q.route.ga)) + ' / ' + (!q.route.gb ? '빈 배' : q.route.gb === 'auto' ? '알아서' : goodName(q.route.gb)) + ')');
     return true;
   };
@@ -541,16 +810,17 @@
     var res = { toFleet: plan.fleet.map(function (sh) { return sh.name; }), toDock: plan.dock.map(function (sh) { return sh.name; }),
       crewToFleet: plan.crewToFleet, crewToWaiting: plan.crewToWaiting, mates: [], money: Math.max(0, Math.floor(q.purse)) };
     var cg = q.at && q.at.cargo; if (cg && cg.q) { res.money += Math.round(cg.cost * cg.q / Math.max(1, cg.q0 || cg.q)); }
-    addVault(q.base, res.money);
+    addVault(q.base, res.money, q.company);
     plan.fleet.forEach(function (sh) { s.fleet.ships.push(sh); });
     s.fleet.crew += res.crewToFleet;
-    addWaitingCrew(q.base, res.crewToWaiting);
+    addWaitingCrew(q.base, res.crewToWaiting, q.company);
     q.mates.forEach(function (m) {
       if (s.mates.some(function (y) { return y.id === m.id; })) return;
       var back = Object.assign({}, m); back.role = 'none'; delete back.ship;
       s.mates.push(back); res.mates.push(mateName(m));
     });
     x.list.splice(plan.index, 1);
+    if (G.Firm) G.Firm.onSquadDisband(q);
     R.tidyCaptains(); if (G.CrewAuto) G.CrewAuto.refresh();
     G.State.log(q.name + U.jx(q.name, '을/를') + ' 해산했다. 선원 ' + res.crewToFleet + '명은 함대로 돌아갔고 ' + res.crewToWaiting + '명은 본부에 남았다.');
     if (s.loc && s.loc.mode === 'city' && G.Game.cityHud) G.Game.cityHud();
@@ -602,6 +872,7 @@
     var m = q.mates[0], who = m ? { name: mateName(m) + ' (' + q.name + ')', portrait: G.Scenes.mateSpec ? G.Scenes.mateSpec(m.id) : null, half: G.Img.chain.mateHalf ? G.Img.chain.mateHalf(m.id) : null } : { name: q.name + ' 갑판장' };
     var at = q.at || {}, t;
     if (q.kind === 'pirate') t = '두목! ' + (G.Ships.ZONE_NAME[q.zone] || '이 바다') + U.jx(G.Ships.ZONE_NAME[q.zone] || '이 바다', '은/는') + ' 우리 깃발 아래 있소. 지난달에 ' + U.num(q.lastMonth || 0) + '닢을 남겼고, 두목 나라의 배는 손대지 않았소. 이 바다의 해적들도 두목 함대에는 덤비지 않을 거요.';
+    else if (at.mode === 'sail' && at.diverting) t = '제독! ' + cityName(at.to) + U.jx(cityName(at.to), '으로/로') + ' 피항하는 중이오.' + (at.cargo && at.cargo.q ? ' 짐은 배에 싣고 있소.' : '');
     else if (at.mode === 'sail') t = '제독! ' + cityName(at.from) + '에서 ' + cityName(at.to) + U.jx(cityName(at.to), '으로/로') + ' 가는 길이오.' + (at.cargo ? ' ' + goodName(at.cargo.g) + ' ' + U.num(at.cargo.q) + '통을 실었소.' : ' 빈 배요.') + ' ' + Math.max(0, at.eta - S().day) + '일이면 닿소. 지금까지 남긴 돈은 ' + U.num(q.profit || 0) + '닢이오.';
     else t = '제독, ' + q.name + '이오. 바람이 좋소!';
     await UI.say(t, who);
@@ -610,10 +881,17 @@
 
   // ================================================================ 창: 본부 메뉴 「상선대·해적단」
   function statusText(q) {
+    var at = q.at || {}, cargo = at.cargo && at.cargo.q ? ' · ' + goodName(at.cargo.g) + ' ' + U.num(at.cargo.q) + '통 보관' : '';
+    if (q.kind === 'merchant') {
+      if (at.mode === 'hold') return '피항할 항구를 찾는 중 — ' + routeNotice(q, at.why) + cargo;
+      if (at.mode === 'sail' && at.diverting) return cityName(at.to) + '에 피항하는 중 (' + Math.max(0, at.eta - S().day) + '일 남음)' + cargo;
+      var why = q.route && routeProblem(q.route.a, q.route.b);
+      if (at.mode === 'port' && why) return cityName(at.city) + '에서 출항 대기 — ' + routeNotice(q, why) + cargo;
+    }
     var p = SQ.problem(q); if (p) return '멈춤 — ' + p;
-    var at = q.at || {};
     if (q.kind === 'pirate') return (G.Ships.ZONE_NAME[q.zone] || '근해') + '를 돌며 상선을 노린다';
     if (at.mode === 'sail') return cityName(at.from) + ' → ' + cityName(at.to) + ' (' + Math.max(0, at.eta - S().day) + '일 남음)' + (at.cargo ? ' · ' + goodName(at.cargo.g) + ' ' + U.num(at.cargo.q) + '통' : ' · 빈 배');
+    if (at.sheltered) return cityName(at.city) + '에 피항 중' + cargo;
     return cityName(at.city) + '에서 짐을 부리는 중';
   }
   SQ.statusText = statusText;
@@ -622,18 +900,19 @@
     return cityName(r.a) + ' ⇄ ' + cityName(r.b) + ' · 가는 짐 ' + (r.ga === 'auto' ? '알아서' : goodName(r.ga)) + ' · 오는 짐 ' + (!r.gb ? '빈 배' : r.gb === 'auto' ? '알아서' : goodName(r.gb));
   }
   /** 본부 메뉴 항목 */
-  SQ.menuItem = function (c) {
-    var b = SQ.base(c); if (!b) return null;
-    var n = SQ.list(c.id).length;
-    return { label: b.kinds.length > 1 ? '상선대·해적단' : '상선대', icon: 'ship', sub: n + '/' + K().perBase + ' · 금고 ' + U.num(SQ.vault(c.id)) + '닢', onClick: function () { return SQ.manage(c); } };
+  function menuLabel(b) { return b.type === 'company' ? '개인 상선대' : b.kinds.length > 1 ? '상선대·해적단' : '상선대'; }
+  SQ.menuItem = function (c, companyId) {
+    var b = SQ.base(c, companyId); if (!b) return null;
+    var n = SQ.list(c.id, companyId).length;
+    return { label: menuLabel(b), icon: 'ship', sub: n + '/' + K().perBase + ' · 금고 ' + U.num(SQ.vault(c.id, companyId)) + '닢', onClick: function () { return SQ.manage(c, companyId); } };
   };
-  SQ.manage = async function (c) {
+  SQ.manage = async function (c, companyId) {
     for (;;) {
-      var b = SQ.base(c); if (!b) return;
-      var s = S(), list = SQ.list(c.id), v = SQ.vault(c.id);
+      var b = SQ.base(c, companyId); if (!b) return;
+      var s = S(), list = SQ.list(c.id, companyId), v = SQ.vault(c.id, companyId);
       var opts = list.map(function (q) { return { label: U.esc(q.name), right: statusText(q), icon: q.kind === 'pirate' ? 'skull' : 'ship', value: 'q:' + q.id }; });
-      if (list.length < K().perBase) b.kinds.forEach(function (k) { opts.push({ label: '새 ' + SQ.KIND[k] + U.jx(SQ.KIND[k], '을/를') + ' 꾸린다', icon: 'flag', value: 'new:' + k, right: '배 ' + K().minShips + '~' + K().maxShips + '척 · 임금 ' + K().wageYears + '년치' }); });
-      var waiting = SQ.waitingCrew(c.id);
+      if (b.canForm !== false && list.length < K().perBase) b.kinds.forEach(function (k) { opts.push({ label: '새 ' + SQ.KIND[k] + U.jx(SQ.KIND[k], '을/를') + ' 꾸린다', icon: 'flag', value: 'new:' + k, right: '배 ' + K().minShips + '~' + K().maxShips + '척 · 임금 ' + K().wageYears + '년치' }); });
+      var waiting = SQ.waitingCrew(c.id, companyId);
       if (waiting) {
         var here = fleetAt(c.id), room = here ? crewRoom() : 0;
         opts.push({ label: '대기 선원을 태운다', icon: 'people', value: 'board', disabled: !room,
@@ -641,52 +920,53 @@
       }
       opts.push({ label: '본부 금고에서 꺼낸다', icon: 'coin', value: 'take', right: U.num(v) + '닢', disabled: v <= 0 });
       opts.push({ label: '본부 금고에 넣는다', icon: 'chest', value: 'put', right: '소지금 ' + U.num(s.player.gold) + '닢', disabled: s.player.gold <= 0 });
-      var k = await UI.choose(c.name + ' ' + b.name + ' — ' + (b.kinds.length > 1 ? '상선대·해적단' : '상선대'), opts, { width: 820,
-        text: '<span style="font-size:16px">본부 금고 <b>' + U.num(v) + '닢</b> — 상선대·해적단이 벌어 온 돈이 쌓인다. 임금은 함대마다 적립금에서 달마다 저절로 치른다.<br>' +
+      var k = await UI.choose(c.name + ' ' + b.name + ' — ' + menuLabel(b), opts, { width: 820,
+        text: '<span style="font-size:16px">본부 금고 <b>' + U.num(v) + '닢</b> — ' + (b.type === 'company' ? '이 본부에 둔 개인 상선대의 수익이 쌓인다.' : '상선대·해적단이 벌어 온 돈이 쌓인다.') + ' 임금은 함대마다 적립금에서 달마다 저절로 치른다.<br>' +
+          (b.canForm === false ? '<span class="muted">이사 이상이 되면 이 본부에서 새 상선대를 꾸릴 수 있다.</span><br>' : '') +
           '<small class="muted">한 본부에 ' + K().perBase + '개까지 · 배 ' + K().minShips + '~' + K().maxShips + '척 · 배 한 척에 부하 1~' + K().matesPerShip + '명 · 꾸릴 때 임금 ' + K().wageYears + '년치를 적립금으로 넣는다. 벌어 온 돈·해적질 명성의 ' + Math.round(K().fameShare * 100) + '%가 제독에게 쌓인다.' +
           (b.kinds.indexOf('pirate') >= 0 ? ' 해적단은 이 바다의 상선을 털고(제독 나라의 배는 건드리지 않는다) 제독의 배와 상선대를 지킨다.' : '') + '</small></span>' });
       if (k == null) return;
-      if (k === 'take') await takeVault(c);
-      else if (k === 'put') await putVault(c);
-      else if (k === 'board') await boardWaiting(c);
-      else if (k.indexOf('new:') === 0) await formWin(c, k.slice(4));
-      else if (k.indexOf('q:') === 0) await detail(c, SQ.get(k.slice(2)));
+      if (k === 'take') await takeVault(c, companyId);
+      else if (k === 'put') await putVault(c, companyId);
+      else if (k === 'board') await boardWaiting(c, companyId);
+      else if (k.indexOf('new:') === 0) await formWin(c, k.slice(4), companyId);
+      else if (k.indexOf('q:') === 0) await detail(c, list.find(function (q) { return 'q:' + q.id === k; }));
     }
   };
-  async function boardWaiting(c) {
+  async function boardWaiting(c, companyId) {
     if (!fleetAt(c.id)) return;
-    var s = S(), waiting = SQ.waitingCrew(c.id), room = crewRoom(), max = Math.min(waiting, room);
+    var s = S(), waiting = SQ.waitingCrew(c.id, companyId), room = crewRoom(), max = Math.min(waiting, room);
     if (!max) return;
     var n = await UI.number({ title: '대기 선원을 태운다', text: '본부 대기 ' + waiting + '명 · 함대 빈자리 ' + room + '명', min: 0, max: max, value: max, unit: '명' });
     if (!n || s !== S() || !fleetAt(c.id)) return;
-    if (n > Math.min(SQ.waitingCrew(c.id), crewRoom())) {
+    if (n > Math.min(SQ.waitingCrew(c.id, companyId), crewRoom())) {
       await UI.alert('대기 선원 수나 함대 빈자리가 달라졌습니다. 다시 확인하십시오.', '대기 선원');
       return;
     }
     s.fleet.crew += n;
-    addWaitingCrew(c.id, -n);
+    addWaitingCrew(c.id, -n, companyId);
     if (G.CrewAuto) G.CrewAuto.refresh();
     if (G.Game.cityHud) G.Game.cityHud();
     UI.toast('본부에서 기다리던 선원 ' + n + '명이 함대에 올랐다.', 'people');
   }
-  async function takeVault(c) {
-    var v = SQ.vault(c.id); if (v <= 0) return;
+  async function takeVault(c, companyId) {
+    var v = SQ.vault(c.id, companyId); if (v <= 0) return;
     var n = await UI.number({ title: '본부 금고에서 꺼낸다', text: '금고 ' + U.num(v) + '닢 · 소지금 ' + U.num(S().player.gold) + '닢', min: 0, max: v, value: v, unit: '닢' });
     if (!n) return;
-    addVault(c.id, -n); S().player.gold += n;
+    addVault(c.id, -n, companyId); S().player.gold += n;
     UI.toast('본부 금고에서 금화 ' + U.num(n) + '닢을 꺼냈다.', 'coin');
     if (G.Game.cityHud) try { G.Game.cityHud(); } catch (e) { /* */ }
   }
-  async function putVault(c) {
+  async function putVault(c, companyId) {
     var g = S().player.gold; if (g <= 0) return;
-    var n = await UI.number({ title: '본부 금고에 넣는다', text: '소지금 ' + U.num(g) + '닢 · 금고 ' + U.num(SQ.vault(c.id)) + '닢 — 적립금이 모자란 함대의 임금도 이 금고에서 치른다.', min: 0, max: g, value: Math.min(g, 10000), unit: '닢' });
+    var n = await UI.number({ title: '본부 금고에 넣는다', text: '소지금 ' + U.num(g) + '닢 · 금고 ' + U.num(SQ.vault(c.id, companyId)) + '닢 — 적립금이 모자란 함대의 임금도 이 금고에서 치른다.', min: 0, max: g, value: Math.min(g, 10000), unit: '닢' });
     if (!n) return;
-    S().player.gold -= n; addVault(c.id, n);
+    S().player.gold -= n; addVault(c.id, n, companyId);
     UI.toast('본부 금고에 금화 ' + U.num(n) + '닢을 넣었다.', 'chest');
   }
 
   /** 꾸리기 창: 배·부하를 고른다 */
-  function formWin(c, kind) {
+  function formWin(c, kind, companyId) {
     var s = S(), pool = SQ.shipPool(c), mates = SQ.matePool(), Kk = K();
     if (pool.length < Kk.minShips) {
       return UI.alert('<b>배가 모자랍니다.</b><br>' + SQ.KIND[kind] + U.jx(SQ.KIND[kind], '은/는') + ' 배 ' + Kk.minShips + '척 이상이 있어야 꾸릴 수 있습니다. 기함을 뺀 함대의 배와 이 항구 도크에 맡긴 배를 쓸 수 있습니다 (지금 ' + pool.length + '척).', SQ.KIND[kind] + ' 꾸리기');
@@ -697,18 +977,18 @@
     var selS = {}, selM = {};
     var skOf = function (m) { var d = G.MATE[m.id] || {}, sk = d.sk || {}; return Object.keys(sk).filter(function (k) { return sk[k] > 0; }).sort(function (a, b) { return sk[b] - sk[a]; }).slice(0, 4).map(function (k) { return (G.SKILL_BY_ID[k] ? G.SKILL_BY_ID[k].name : k) + sk[k]; }).join(' '); };
     var rowsS = pool.map(function (o, i) { var sh = o.sh, t = G.SHIP[sh.type] || {}; return '<label class="sq-row"><input type="checkbox" data-s="' + i + '"> <b>' + U.esc(sh.name) + '호</b> <span class="muted">' + U.esc(t.name || '') + ' · 적재 ' + U.num(R.shipCargoCap(sh)) + ' · 포 ' + (sh.guns ? sh.guns.n : 0) + ' · 내구 ' + Math.round(sh.hp) + '/' + sh.maxHp + ' · ' + (o.from === 'dock' ? '도크' : '함대') + '</span></label>'; }).join('');
-    var rowsM = mates.map(function (m, i) { var d = G.MATE[m.id]; return '<label class="sq-row"><input type="checkbox" data-m="' + i + '"> <b>' + U.esc(d.name) + '</b> <span class="muted">' + skOf(m) + ' · 급료 ' + U.num(R.mateWage(m.id)) + '닢/달 · 충성 ' + (m.loyal == null ? 70 : m.loyal) + (m.role === 'first' ? ' · 부관' : '') + '</span></label>'; }).join('');
+    var rowsM = mates.map(function (m, i) { var d = G.MATE[m.id]; return '<label class="sq-row"><input type="checkbox" data-m="' + i + '"> <b>' + U.esc(d.name) + '</b> <span class="muted">' + skOf(m) + ' · 급료 ' + U.num(mateWage(m)) + '닢/달 · 충성 ' + (m.loyal == null ? 70 : m.loyal) + (m.role === 'first' ? ' · 부관' : '') + '</span></label>'; }).join('');
     var html = '<style>.sq-cols{display:flex;gap:14px}.sq-col{flex:1;max-height:330px;overflow:auto;border:1px solid rgba(80,50,20,.25);padding:6px;border-radius:6px}.sq-row{display:block;font-size:15px;line-height:1.5;padding:3px 2px;cursor:pointer}.sq-row input{transform:scale(1.2);margin-right:4px}.sq-sum{margin-top:10px;font-size:16px;line-height:1.55}</style>' +
       '<div class="sq-cols"><div class="sq-col"><div style="font-weight:700;margin-bottom:4px">배 (' + Kk.minShips + '~' + Kk.maxShips + '척)</div>' + rowsS + '</div>' +
       '<div class="sq-col"><div style="font-weight:700;margin-bottom:4px">부하 (배 수 ~ 배 수×' + Kk.matesPerShip + '명)</div>' + rowsM + '</div></div>' +
       '<div class="sq-sum"></div>';
     var pickedShips = function () { return pool.filter(function (o, i) { return selS[i]; }).map(function (o) { return o.sh; }); };
     var pickedMates = function () { return mates.filter(function (m, i) { return selM[i]; }); };
-    var win = UI.window({ title: c.name + ' — 새 ' + SQ.KIND[kind] + ' 꾸리기', icon: 'flag', width: 960, html: html,
+    var win = UI.window({ title: baseName(c.id, companyId) + ' — 새 ' + SQ.KIND[kind] + ' 꾸리기', icon: 'flag', width: 960, html: html,
       buttons: [{ label: '그만둔다', value: null }, { label: '꾸린다', value: 'ok', cls: 'navy', id: 'okBtn' }] });
     var sum = win.content.querySelector('.sq-sum');
     function refresh() {
-      var ss = pickedShips(), mm = pickedMates(), chk = SQ.check(c, kind, ss, mm);
+      var ss = pickedShips(), mm = pickedMates(), chk = SQ.check(c, kind, ss, mm, companyId);
       sum.innerHTML = '배 <b>' + ss.length + '</b>척 · 부하 <b>' + mm.length + '</b>명 · 선원 ' + chk.crew + '명 · 한 달 임금 <b>' + U.num(chk.wage) + '</b>닢 → ' + Kk.wageYears + '년치 적립금 <b>' + U.num(chk.need) + '</b>닢' +
         ' <span class="muted">(소지금 ' + U.num(s.player.gold) + ' · 예금 ' + U.num(Math.max(0, s.player.bank || 0)) + ')</span><br>' +
         '선원 배치 · 제독 함대에 ' + chk.crewLeft + '명 남음 · ' + SQ.KIND[kind] + '에 ' + chk.crew + '명' +
@@ -722,11 +1002,11 @@
     refresh();
     return win.result.then(async function (v) {
       if (v !== 'ok') return;
-      var ss = pickedShips(), mm = pickedMates(), chk = SQ.check(c, kind, ss, mm);
+      var ss = pickedShips(), mm = pickedMates(), chk = SQ.check(c, kind, ss, mm, companyId);
       if (!chk.ok) { await UI.alert(U.esc(chk.why), SQ.KIND[kind] + ' 꾸리기'); return; }
       if (mm.some(function (m) { return m.role === 'first'; }) && !(await UI.confirm('부관도 함대와 함께 떠납니다. 그래도 꾸리겠습니까?', '꾸린다', '그만둔다'))) return;
-      var q = SQ.form(c, kind, ss, mm);
-      if (!q) { await UI.alert(U.esc(SQ.check(c, kind, ss, mm).why), SQ.KIND[kind] + ' 꾸리기'); return; }
+      var q = SQ.form(c, kind, ss, mm, null, companyId);
+      if (!q) { await UI.alert(U.esc(SQ.check(c, kind, ss, mm, companyId).why), SQ.KIND[kind] + ' 꾸리기'); return; }
       UI.toast(q.name + U.jx(q.name, '을/를') + ' 꾸렸다! 적립금 ' + U.num(q.purse) + '닢', 'flag', 5200);
       if (kind === 'merchant') await routeWin(q);
       else await UI.say('두목, ' + (G.Ships.ZONE_NAME[q.zone] || '이 바다') + '는 이제 우리 바다요. 상선을 털고 근해 교역과 보호비를 걷겠소. 두목 나라의 배와 두목의 상선대는 건드리는 놈이 없게 지키겠소.', { name: mateName(q.mates[0]), portrait: G.Scenes.mateSpec(q.mates[0].id) });
@@ -737,8 +1017,7 @@
   /** 항로 정하기: 출발 항구 A · 도착 항구 B · 가는 짐 · 오는 짐 */
   async function pickCity(title, base, not) {
     var s = S(), B = G.CITY_DATA[base];
-    var list = (s.known || []).map(function (id) { return G.CITY_DATA[id]; }).filter(function (c) { return c && c.port && c.id !== not && R.cityExists(c) && (!c.lair || (G.Lair && G.Lair.held(c.lair))); });
-    if (list.indexOf(B) < 0 && B && B.id !== not) list.push(B);
+    var list = Array.from(new Set((s.known || []).concat([base]))).filter(function (id) { return id !== not && !tradeProblem(id); }).map(R.city);
     list.sort(function (a, b) { return G.Geo.dist(B.lon, B.lat, a.lon, a.lat) - G.Geo.dist(B.lon, B.lat, b.lon, b.lat); });
     return UI.choose(title, list.map(function (c) { return { label: U.esc(c.name), right: (G.REGIONS[c.region] || '') + ' · ' + Math.round(G.Geo.dist(B.lon, B.lat, c.lon, c.lat)) + '°' + (c.id === base ? ' · 본부' : ''), value: c.id, icon: 'anchor', cat: G.REGIONS[c.region] }; }), { width: 640 });
   }
@@ -756,7 +1035,10 @@
     var b = await pickCity(q.name + ' — 도착 항구 (' + cityName(a) + '에서 실은 짐을 파는 곳)', q.base, a); if (b == null) return false;
     var ga = await pickGood(q, cityName(a) + '에서 실어 ' + cityName(b) + '에 팔 물건', a, b, false); if (ga == null) return false;
     var gb = await pickGood(q, cityName(b) + '에서 실어 ' + cityName(a) + '에 팔 물건', b, a, true); if (gb == null) return false;
-    SQ.setRoute(q, a, b, ga, gb || null);
+    if (!SQ.setRoute(q, a, b, ga, gb || null)) {
+      await UI.alert(U.esc(routeProblem(a, b) || '항로의 입항 조건을 다시 확인하십시오.'), '항로를 정할 수 없습니다');
+      return false;
+    }
     var d1 = SQ.legDays(q, a, b);
     UI.toast(q.name + ' 항로: ' + cityName(a) + ' ⇄ ' + cityName(b) + ' (편도 약 ' + d1 + '일)', 'compass', 5200);
     return true;
@@ -769,26 +1051,35 @@
       var mates = q.mates.map(function (m) { return U.esc(mateName(m)) + ' <span class="muted">(충성 ' + Math.round(m.loyal == null ? 70 : m.loyal) + ')</span>'; }).join(', ');
       var ships = q.ships.map(function (sh) { return U.esc(sh.name) + '호 <span class="muted">' + U.esc((G.SHIP[sh.type] || {}).name || '') + ' · 선장 ' + U.esc(SQ.captainOf(q, sh)) + '</span>'; }).join('<br>');
       var logs = (q.log || []).slice(0, 6).map(function (e) { var d = { y: Math.floor(e.d / 10000), m: Math.floor(e.d / 100) % 100, d: e.d % 100 }; return '<div><span class="muted">' + d.y + '.' + d.m + '.' + d.d + '</span> ' + U.esc(e.t) + '</div>'; }).join('');
+      var wage = SQ.wage(q), alt = routeReplacement(q);
       var html = '<div style="font-size:16px;line-height:1.6">' +
         '<div><b>' + U.esc(q.name) + '</b> — ' + U.esc(statusText(q)) + '</div>' +
         (q.kind === 'merchant' ? '<div>' + U.esc(routeText(q)) + (q.route ? ' · 편도 약 ' + SQ.legDays(q, q.route.a, q.route.b) + '일 · 습격 확률 약 ' + Math.round(SQ.legRisk(q, q.route.a, q.route.b, SQ.legDays(q, q.route.a, q.route.b)) * 100) + '%' : '') + '</div>'
           : '<div>바다: ' + U.esc(G.Ships.ZONE_NAME[q.zone] || '근해') + ' · 습격에 이길 확률 약 ' + Math.round(winP(q) * 100) + '%</div>') +
         '<div style="margin-top:6px">' + ships + '</div>' +
         '<div style="margin-top:6px">부하: ' + mates + ' · 선원 ' + q.crew + '명</div>' +
-        '<div style="margin-top:6px">한 달 임금 <b>' + U.num(SQ.wage(q)) + '</b>닢 · 적립금 <b>' + U.num(q.purse) + '</b>닢 (' + Math.floor(q.purse / Math.max(1, SQ.wage(q))) + '달 치)' +
+        '<div style="margin-top:6px">한 달 임금 <b>' + U.num(wage) + '</b>닢 · 적립금 <b>' + U.num(q.purse) + '</b>닢 (' + wageCover(q, wage) + ')' +
         ' · 지금까지 남긴 돈 <b>' + U.num(q.profit || 0) + '</b>닢 · 금고로 보낸 돈 ' + U.num(q.toVault || 0) + '닢 · 제독에게 쌓인 명성 ' + U.num(q.fameGiven || 0) + '</div>' +
         (q.kind === 'merchant' ? '<div class="muted">항해 ' + (q.trips || 0) + '번 · 해적을 만난 것 ' + (q.raided || 0) + '번 · 잃은 배 ' + (q.lost || 0) + '척</div>' : '<div class="muted">턴 상선 ' + (q.raids || 0) + '척 · 잃은 배 ' + (q.lost || 0) + '척</div>') +
         '<div style="margin-top:8px;border-top:1px solid rgba(80,50,20,.2);padding-top:6px;font-size:15px">' + (logs || '<span class="muted">아직 기록이 없다</span>') + '</div></div>';
       var btns = [{ label: '닫는다', value: null }];
       if (q.kind === 'merchant') btns.push({ label: '항로를 정한다', value: 'route' });
+      if (alt) btns.push({ label: cityName(alt.city) + ' 항로로 바꾼다', value: 'replacement' });
       btns.push({ label: '적립금을 채운다', value: 'fund' }, { label: '이름을 바꾼다', value: 'name' }, { label: '해산한다', value: 'disband' });
       var v = await UI.window({ title: q.name, icon: q.kind === 'pirate' ? 'skull' : 'ship', width: 860, html: html, buttons: btns }).result;
       if (v == null) return;
       if (v === 'route') await routeWin(q);
-      else if (v === 'fund') {
-        var s = S(), max = s.player.gold + SQ.vault(c.id); if (max <= 0) { UI.toast('넣을 금화가 없다.', 'coin'); continue; }
-        var n = await UI.number({ title: q.name + ' — 적립금을 채운다', text: '소지금 ' + U.num(s.player.gold) + ' + 본부 금고 ' + U.num(SQ.vault(c.id)) + '닢에서 (금고 먼저)', min: 0, max: max, value: Math.min(max, SQ.reserve(q)), unit: '닢' });
-        if (n) { var fromV = Math.min(n, SQ.vault(c.id)); addVault(c.id, -fromV); s.player.gold -= n - fromV; q.purse += n; UI.toast('적립금 ' + U.num(n) + '닢을 넣었다.', 'coin'); }
+      else if (v === 'replacement') {
+        var r0 = q.route, next = routeReplacement(q);
+        if (!next) { await UI.alert('바꿀 항로의 입항 조건을 다시 확인하십시오.', '항로 변경'); continue; }
+        var ga = r0.ga && r0.ga !== 'auto' && R.cityGoods(R.city(next.a)).indexOf(r0.ga) < 0 ? 'auto' : r0.ga;
+        var gb = r0.gb && r0.gb !== 'auto' && R.cityGoods(R.city(next.b)).indexOf(r0.gb) < 0 ? 'auto' : r0.gb;
+        if (SQ.setRoute(q, next.a, next.b, ga, gb)) UI.toast(q.name + ' 항로를 ' + cityName(next.a) + ' ⇄ ' + cityName(next.b) + U.jx(cityName(next.b), '으로/로') + ' 바꿨다.', 'compass');
+      } else if (v === 'fund') {
+        var s = S(), vault = SQ.vault(q.base, q.company), max = s.player.gold + vault;
+        if (max <= 0) { UI.toast('넣을 금화가 없다.', 'coin'); continue; }
+        var n = await UI.number({ title: q.name + ' — 적립금을 채운다', text: '소지금 ' + U.num(s.player.gold) + ' + 본부 금고 ' + U.num(vault) + '닢에서 (금고 먼저)', min: 0, max: max, value: Math.min(max, SQ.reserve(q)), unit: '닢' });
+        if (n) { var fromV = Math.min(n, SQ.vault(q.base, q.company)); addVault(q.base, -fromV, q.company); s.player.gold -= n - fromV; q.purse += n; UI.toast('적립금 ' + U.num(n) + '닢을 넣었다.', 'coin'); }
       } else if (v === 'name') {
         var nm = await UI.prompt('함대 이름', q.name, 24); if (nm && String(nm).trim()) q.name = String(nm).trim();
       } else if (v === 'disband') {
@@ -813,8 +1104,11 @@
     var rows = list.map(function (q) {
       return '<tr><td>' + U.esc(q.name) + '</td><td>' + U.esc(statusText(q)) + '</td><td style="text-align:right">' + U.num(q.purse) + '</td><td style="text-align:right">' + U.num(q.profit || 0) + '</td></tr>';
     }).join('');
-    var bases = {}; list.forEach(function (q) { bases[q.base] = 1; });
-    var vs = Object.keys(bases).map(function (b) { return cityName(+b) + ' ' + U.num(SQ.vault(+b)) + '닢'; }).join(' · ');
+    var bases = {}; list.forEach(function (q) { bases[baseKey(q.base, q.company)] = q; });
+    var vs = Object.keys(bases).map(function (key) {
+      var q = bases[key];
+      return U.esc(baseName(q.base, q.company)) + ' ' + U.num(SQ.vault(q.base, q.company)) + '닢';
+    }).join(' · ');
     return '<div class="sep"></div><div style="font-size:17px"><b>상선대·해적단</b> <span class="muted">본부 금고: ' + vs + '</span></div>' +
       '<table class="tbl" style="width:100%;font-size:15px"><tr><th>함대</th><th>형편</th><th>적립금</th><th>남긴 돈</th></tr>' + rows + '</table>';
   };

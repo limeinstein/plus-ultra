@@ -119,18 +119,18 @@
     var box = U.el('div', 'create');
     var h = '';
     // column 1
-    h += '<div class="col" style="width:330px"><div class="sect parch ornament-corners" style="flex:1">' +
+    h += '<div class="col cr-admiral" style="width:330px"><div class="sect parch ornament-corners">' +
       '<div class="cr-head"><h4>제독</h4><div class="opt-row cr-sex">' + opt('sex', 'm', '남성', p.g !== 'f') + opt('sex', 'f', '여성', p.g === 'f') + '</div></div>' +   // 성별 — 제목 줄 오른쪽 (칸 높이를 늘리지 않는다)
-      '<div style="display:flex;justify-content:center;margin:6px 0 10px"><div class="wood" style="padding:8px" id="pv"></div></div>' +
-      '<div class="center" style="margin-bottom:12px"><button class="btn small" id="faceprev" title="앞의 얼굴">◀ 앞 얼굴</button> <button class="btn small" id="face" title="다음 얼굴">다음 얼굴 ▶</button>' + lookLine() +
+      '<div style="display:flex;justify-content:center;margin:4px 0 6px"><div class="wood" style="padding:8px" id="pv"></div></div>' +
+      '<div class="center" style="margin-bottom:8px"><button class="btn small" id="faceprev" title="앞의 얼굴">◀ 앞 얼굴</button> <button class="btn small" id="face" title="다음 얼굴">다음 얼굴 ▶</button>' + lookLine() +
       '<button class="btn small" id="faceall" style="margin-top:6px">얼굴 모두 보기 · 여성 ' + G.Img.heroFaces('f').length + ' · 남성 ' + G.Img.heroFaces('m').length + '</button></div>' +
       '<div class="flex" style="gap:8px;align-items:flex-end"><div style="flex:1.15;min-width:0"><label>이름</label><input type="text" id="nm" maxlength="12" style="width:100%" value="' + U.esc(p.given) + '"></div>' +
       '<div style="flex:1;min-width:0"><label>성</label><input type="text" id="sn" maxlength="12" style="width:100%" value="' + U.esc(p.surname) + '"></div>' +
       '<button class="btn small" id="rn" title="다른 이름">' + G.icon('dice') + '</button></div>' +
       '<div class="muted" id="fullnm" style="margin-top:4px;font-size:15px">불리는 이름: <b style="color:var(--ink)">' + U.esc(p.name) + '</b></div>' +
-      '<div style="margin-top:14px"><label>생일</label><div class="flex"><select id="bm">' + mOpts() + '</select><span>월</span><select id="bd">' + dOpts() + '</select><span>일</span></div>' +
+      '<div style="margin-top:8px"><label>생일</label><div class="flex"><select id="bm">' + mOpts() + '</select><span>월</span><select id="bd">' + dOpts() + '</select><span>일</span></div>' +
       '<div class="muted" style="margin-top:6px;font-size:16px">' + zod.name + ' — ' + { str: '체력', int: '지력', mar: '무력', cha: '매력' }[zod.stat] + '에 보너스</div></div>' +
-      '<div style="margin-top:14px"><label>나이 <b style="color:var(--ink)">' + p.age + '세</b> <span class="muted" style="font-size:14px">(젊을수록 체력·무력, 나이 들수록 지력·매력과 보너스 점수)</span></label><input type="range" id="age" min="18" max="40" value="' + p.age + '"></div>' +
+      '<div style="margin-top:8px"><label>나이 <b style="color:var(--ink)">' + p.age + '세</b> <span class="muted" style="font-size:14px">(젊을수록 체력·무력, 나이 들수록 지력·매력과 보너스 점수)</span></label><input type="range" id="age" min="18" max="40" value="' + p.age + '"></div>' +
       '<div class="cr-bonus muted">나이 보너스 — 능력 점수 <b>' + statPoints() + '</b> · 특기 점수 <b>' + agePoints() + '</b><br>지식(지력 ' + p.st.int + ') 보너스 — 특기 점수 <b>+' + knowPoints() + '</b>' + (knowNext() ? ' <small>(지력 ' + knowNext().at + '이면 +' + knowNext().pts + ')</small>' : '') + '</div>' +
       '</div></div>';
     // column 2
@@ -174,7 +174,7 @@
     UI.add(box);
     // portrait
     var pv = box.querySelector('#pv');
-    pv.appendChild(A.portraitCanvas(playerSpec(), 184));
+    pv.appendChild(A.portraitCanvas(playerSpec(), 174));
     // events
     // 얼굴 고르기: ◀·▶ 모두 끝에 닿으면 반대쪽 끝으로 돌아간다 (마지막 다음은 처음, 처음 앞은 마지막) — 2026-10-17
     function stepFace(d) { var n = Math.max(1, G.Img.heroFaces(p.g).length); p.face = (((p.face || 0) + d) % n + n) % n; p.facePicked = true; render(); }

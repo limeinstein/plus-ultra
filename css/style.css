@@ -1305,6 +1305,7 @@ html:not([data-lang="ko"]) .create .statrow.cr-stat { grid-template-columns: 96p
 .create .statrow .cr-bon { font-size: 12px; color: #2e6a3a; margin-left: 2px; }
 .create .cr-bonus { margin-top: 8px; font-size: 14px; line-height: 1.5; }
 .create .cr-bonus b { color: var(--ink); }
+.create .cr-admiral > .sect { flex: 1; overflow-y: auto; }
 .create input[type=text] { min-width: 0; }
 /* 그림을 받는 동안 (js/core/images.js) — 코드 그림을 먼저 내보이지 않고 은은한 바탕으로 기다린다 */
 canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rgba(140,110,70,.28) 50%, rgba(60,44,28,.35) 70%); background-size: 220% 100%; animation: imgwait 1.4s linear infinite; }
@@ -1478,9 +1479,10 @@ canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rg
 #stage.dz-shake #world, #stage.dz-shake #overlay, #stage.dz-shake #scene { animation: dzshake .11s linear infinite; }
 
 /* 튜토리얼 「첫 항해」 — 안내 상자와 빛나는 단추 (js/systems/tutorial.js) */
-.tutbox { position: absolute; left: 50%; top: 46px; transform: translateX(-50%); width: 680px; max-width: 62%; z-index: 59; pointer-events: auto;
+.tutbox { position: absolute; left: 48%; top: 46px; transform: translateX(-50%); width: 600px; max-width: 38%; z-index: 59; pointer-events: auto;
   padding: 9px 16px 10px; border: 2px solid #7a5a2e; box-shadow: 0 6px 22px rgba(0,0,0,.45); font-size: 16px; line-height: 1.5; color: var(--ink, #2b2118); }
-.tutbox .tb-h { display: flex; align-items: baseline; gap: 10px; font-size: 16px; }
+#ui:has(.status-strip):not(.talking) .tutbox { left: 58%; }
+.tutbox .tb-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 16px; }
 /* 대화 중(무릎상이 서 있을 때)에는 얼굴을 가리지 않게 왼쪽 위 도시 이름판 자리로 비켜 작게(그동안 이름판은 숨김) — 대화가 끝나면 다시 가운데 위로 */
 #ui.talking.tut-on .city-banner, #ui.talking.tut-on .status-strip { visibility: hidden; }
 #ui.talking .tutbox { left: 22px; top: 96px; transform: none; width: 340px; max-width: 340px; padding: 7px 12px 8px; font-size: 14px; line-height: 1.45; opacity: .95; transition: opacity .2s; }
@@ -1491,7 +1493,7 @@ canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rg
 #ui.talking .tutbox .tb-g svg { width: 16px; height: 16px; margin-top: 2px; }
 .tutbox .tb-h b { font-size: 18px; }
 .tutbox .tb-n { font-size: 13px; padding: 1px 8px; background: #1e3552; color: #f3e2bd; border-radius: 10px; white-space: nowrap; }
-.tutbox .tb-btns { margin-left: auto; display: flex; gap: 12px; white-space: nowrap; }
+.tutbox .tb-btns { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px 12px; white-space: nowrap; }
 .tutbox .tb-btns a { font-size: 13px; color: #6a4a2a; text-decoration: underline; cursor: pointer; }
 .tutbox .tb-btns a:hover { color: #1e3552; }
 .tutbox .tb-btns a[data-act=again] { color: #1e3552; font-weight: 700; }
@@ -1505,10 +1507,14 @@ canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rg
 .tut-glow.kbd-focus { animation-name: tutglowk; }
 @keyframes tutglowk { 0%, 100% { box-shadow: inset 0 0 0 2px #2fc6ff, inset 0 0 0 5px #f0cf7b, 0 0 5px 2px rgba(47,198,255,.55); } 50% { box-shadow: inset 0 0 0 2px #8fe4ff, inset 0 0 0 5px #f0cf7b, 0 0 18px 7px rgba(47,198,255,.95); } }
 .cmd.tut-glow::after, .choice.tut-glow::after, .btn.tut-glow::after, .hire-row.tut-glow::after, .todo .tr.tut-glow::after {
-  content: '여기'; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); padding: 0 7px; font: 700 13px/20px var(--serif, serif); letter-spacing: 0;
-  color: #04202e; background: #2fc6ff; border: 1px solid #0b3b52; border-radius: 10px; pointer-events: none; z-index: 3; box-shadow: 0 1px 3px rgba(0,0,0,.45); }
+  content: '여기'; flex: none; padding: 0 5px; font: 700 12px/18px var(--serif, serif); letter-spacing: 0; white-space: nowrap;
+  color: #04202e; background: #2fc6ff; border: 1px solid #0b3b52; border-radius: 10px; pointer-events: none; }
 html[data-lang="en"] .cmd.tut-glow::after, html[data-lang="en"] .choice.tut-glow::after, html[data-lang="en"] .btn.tut-glow::after, html[data-lang="en"] .hire-row.tut-glow::after, html[data-lang="en"] .todo .tr.tut-glow::after { content: 'Here'; }   /* CSS 글은 화면 번역이 닿지 않는다 (2026-11-12 영어 QA) */
-.btn.tut-glow::after { top: -10px; right: -8px; transform: none; }
+.hire-row.tut-glow { grid-template-columns: 1fr auto auto; }
+.hire-row.tut-glow::after { grid-column: 3; grid-row: 1; align-self: center; }
+.cmdmenu:not(.many) .cmd.tut-glow > span:not(.sub):not(.tipdot):not(.cmd-key) { white-space: normal; line-height: 1.15; }
+.cmdmenu.many .cmd.tut-glow { grid-template-columns: 24px minmax(0, 1fr) auto; }
+.cmdmenu.many .cmd.tut-glow::after { grid-column: 3; grid-row: 1; }
 
 /* 생일 선물 (js/systems/lifespan.js) */
 .bday .bday-head { font-size: 18px; line-height: 1.6; margin-bottom: 10px; }
@@ -2422,3 +2428,9 @@ body.osa-sepia #scene, body.osa-sepia #world, body.osa-sepia #overlay, body.osa-
 .create-face-gallery h4{grid-column:1/-1;margin:8px 0 0}.create-face-card canvas{display:block;margin:auto;max-width:100%;height:auto}
 .story-art-shot .fs-clip{box-sizing:content-box}
 .story-art-shot .fs-clip img{object-fit:contain;animation:none}
+
+/* 회사 장부 (js/systems/firmbook.js) */
+.firm-book .tbl td, .firm-book .tbl th { padding: 3px 6px; }
+.firm-book .tbl .num { white-space: nowrap; text-align: right; }
+.firm-book .fb-tabs .ck-cat { font-size: 16px; padding: 4px 14px; }
+.firm-book details > summary { cursor: pointer; margin: 4px 0; }

@@ -30,24 +30,36 @@
   };
   INN.canSave = function (c) { var d = S().settings.diff; return d !== 'original' || R.isHomeNation(c); };
   INN.stay = async function (c) {
-    var s = S(), cost = R.innCost(c);
-    var n = await UI.number({ title: '숙박', text: innLine('선불이에요. 하룻밤에 금화 ' + cost + '닢인데, 며칠 묵으시겠어요?', '방값은 미리 받습니다. 하룻밤에 금화 ' + cost + '닢인데, 며칠 묵으시겠습니까?'), min: 1, max: 60, value: 1, unit: '박',
-      quick: [{ label: '1박', value: 1 }, { label: '7박', value: 7 }, { label: '30박', value: 30 }], info: function (d) { return '비용 금화 ' + U.num(d * cost) + '닢'; } });
+    var s = S(), cost = R.innCost(c), limit = Math.min(60, G.Game.daysUntilStop());
+    if (!limit) return;
+    var n = await UI.number({ title: '숙박', text: innLine('선불이에요. 하룻밤에 금화 ' + cost + '닢인데, 며칠 묵으시겠어요?', '방값은 미리 받습니다. 하룻밤에 금화 ' + cost + '닢인데, 며칠 묵으시겠습니까?') + (limit < 60 ? '\n현재는 최대 ' + limit + '박까지 묵을 수 있습니다.' : ''), min: 1, max: limit, value: 1, unit: '박',
+      quick: [1, 7, 30].filter(function (d) { return d <= limit; }).map(function (d) { return { label: d + '박', value: d }; }), info: function (d) { return '비용 금화 ' + U.num(d * cost) + '닢'; } });
+    if (!n || S() !== s) return;
+    n = Math.min(n, limit, G.Game.daysUntilStop());
     if (!n) return;
     if (s.player.gold < n * cost) { await C.say(innWife(), innLine('소지금이 모자라시네요.', '손님, 가진 돈이 모자라시는군요.')); return; }
-    s.player.gold -= n * cost;
     var msgs = [];
-    await UI.fade(function () { msgs = G.Game.passDays(n); });
+    await UI.fade(function () {
+      if (S() !== s) return;
+      var before = s.day;
+      s.player.gold -= n * cost;
+      msgs = G.Game.passDays(n);
+      s.player.gold += (n - (s.day - before)) * cost;
+      n = s.day - before;
+    });
+    if (S() !== s || !n) return;
     // 묵는 동안 수명이 다했다: 그 이야기(js/systems/lifespan.js)가 이어지니 「피로가 풀렸다」는 하지 않는다 (QA 2026-10-10)
-    if (s.life && s.life.end) { var nw = msgs.filter(function (m) { return m.history; }); if (nw.length) await C.news(nw); return; }
+    if (G.Game.timeStopped()) { var nw = msgs.filter(function (m) { return m.history; }); if (nw.length) await C.news(nw); return; }
     s.fleet.fatigue = 0; s.player.hp = Math.min(100, s.player.hp + 30 * n);
     var rested = innRest(n);   // 허드렛일로 지친 몸: 열흘 넘게 묵으면 다시 석 달 일할 수 있다
-    msgs.filter(function (m) { return !m.history; }).forEach(function (m) { UI.toast(m.text, m.icon); });
+    msgs.filter(function (m) { return !m.history && !m.rivalAnnouncement; }).forEach(function (m) { UI.toast(m.text, m.icon); });
     var news = msgs.filter(function (m) { return m.history; }); if (news.length) await C.news(news);
     if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();   // 기한을 넘긴·거둬들인 조합 의뢰 (js/systems/quest.js)
     G.Game.refreshHud();
     await UI.say('피로가 풀렸다! 체력이 회복됐다!' + (rested === 'fresh' ? '\n허드렛일로 지친 몸도 다 나았다 — 다시 석 달까지 일할 수 있다.' : rested ? '\n(허드렛일로 지친 몸은 아직이다 — 여관에서 ' + rested + '밤 더 묵어야 다시 일할 수 있다)' : '') + '\n(' + U.fmtDate(s.date) + ')', {});
     if (G.Family && G.Family.innEvent) await G.Family.innEvent(c);
+    // 숙박 대사와 다른 소식이 끝난 뒤에도 첫 발표 기록을 읽을 시간을 준다.
+    if (S() === s) msgs.filter(function (m) { return m.rivalAnnouncement; }).forEach(function (m) { UI.toast(m.text, m.icon); });
   };
   /* 허드렛일: 모두 합쳐 석 달(G.BALANCE.innWork.maxDays 90일)을 넘겨 일할 수 없다. 여관에서 열흘(restNights) 넘게 묵으면 다시 석 달.
      (어느 도시의 여관이든 합친다 · 묵은 밤도 여러 번에 걸쳐 합친다 · s.player.innJob = {used: 일한 날, rest: 그 뒤 묵은 밤})
@@ -96,7 +108,9 @@
       [10, 30].filter(function (d) { return d < left; }).map(function (d) { return { label: (d === 10 ? '열흘' : '한 달') + ' 일한다 (' + d + '일)', value: d }; })
         .concat([{ label: '남은 ' + left + '일을 다 일한다', value: left }, { label: '날수를 정한다 (최대 ' + left + '일)', value: -1 }, { label: '그만둔다', value: 0 }]));
     if (v === -1) v = await UI.number({ title: '허드렛일', text: innLine('며칠 일하시겠어요?', '며칠 일하시겠습니까?') + ' (석 달 가운데 남은 날 ' + left + '일 · 다 채우면 여관에서 ' + K.restNights + '밤 묵어야 다시 일할 수 있다)', min: 1, max: left, value: Math.min(30, left), unit: '일',
-      quick: [{ label: '열흘', value: Math.min(10, left) }, { label: '남은 날 모두', value: left }], info: function (d) { return '명성 −' + U.num(d * K.famePerDay); } });
+      quick: [{ label: '열흘', value: Math.min(10, left) }, { label: '남은 날 모두', value: left }], info: function (d) {
+        return '품삯 약 ' + U.num(Math.round(d * dailyPay)) + '닢 · 통합 명성 약 ' + U.num(Math.max(0, G.Fame.get() - d * K.famePerDay));
+      } });
     if (!v) return;
     v = Math.min(left, v);
     var day0 = s.day;
@@ -133,10 +147,10 @@
     var s = S(), target = INN.reliefTarget(c), need = Math.max(1, Math.ceil((target - s.player.gold) / Math.max(1, dailyPay))), noShip = !s.fleet.ships.length;
     var goal = noShip ? '가장 싼 배 한 척 값과 금화 ' + U.num(K.reliefGold) + '닢' : '금화 ' + U.num(K.reliefGold) + '닢';
     var v = await C.ask(w, innLine('사정이 어려우시다고 들었어요. 형편이 나아질 때까지 얼마든지 일하세요. 품삯은 꼬박꼬박 드릴게요.', '사정이 딱하시다고 들었습니다. 형편이 나아질 때까지 얼마든지 일하십시오. 품삯은 꼬박꼬박 드리지요.') +
-      '\n(궁핍 — ' + goal + '이 모일 때까지 날수 제한 없이 일할 수 있다 · 지금 ' + U.num(s.player.gold) + ' / ' + U.num(target) + '닢 · 하루 품삯 약 ' + U.num(Math.round(dailyPay)) + '닢)',
+      '\n(궁핍 구제 중에는 명성이 유지됩니다. ' + goal + '이 모일 때까지 날수 제한 없이 일할 수 있다 · 지금 ' + U.num(s.player.gold) + ' / ' + U.num(target) + '닢 · 하루 품삯 약 ' + U.num(Math.round(dailyPay)) + '닢)',
       [{ label: '목표 금액이 모일 때까지 일한다 (약 ' + need + '일)', value: need }, { label: '열흘 일한다 (10일)', value: 10 }, { label: '한 달 일한다 (30일)', value: 30 }, { label: '날수를 정한다', value: -1 }, { label: '그만둔다', value: 0 }]);
     if (v === -1) v = await UI.number({ title: '허드렛일', text: innLine('며칠 일하시겠어요?', '며칠 일하시겠습니까?') + ' (목표까지 약 ' + need + '일)', min: 1, max: Math.max(need, 3650),
-      quick: [{ label: '열흘', value: 10 }, { label: '목표까지', value: need }], info: function (d) { return '품삯 약 ' + U.num(Math.round(d * dailyPay)) + '닢 · 명성 −' + U.num(d * K.famePerDay); } });
+      quick: [{ label: '열흘', value: 10 }, { label: '목표까지', value: need }], info: function (d) { return '품삯 약 ' + U.num(Math.round(d * dailyPay)) + '닢 · 명성 유지'; } });
     if (!v) return;
     var day0 = s.day;
     await UI.fade(function () { G.Game.passDays(v); });   // 일하는 날만큼 시간이 흐른다
@@ -145,7 +159,6 @@
     if (!v) return;
     var pay = Math.round(v * dailyPay);
     s.player.gold += pay; s.fleet.fatigue = Math.max(0, s.fleet.fatigue - 20);
-    var lost = -G.Fame.add('so', -v * K.famePerDay);
     if (!(s.life && s.life.end) && li != null && lv0 < 3) {   // 말 익히기 (보통 허드렛일과 같다)
       var lw = s.player.lgWork || (s.player.lgWork = {}), lv = lv0; lw[li] = (lw[li] || 0) + v * (0.6 + (R.stat('int') || 50) / 125);
       while (lv < 3 && lw[li] >= K.langDays[lv]) { lw[li] -= K.langDays[lv]; lv++; }
@@ -157,7 +170,6 @@
     var done = !INN.relief(c);
     G.State.log(c.name + '의 여관에서 ' + v + '일 허드렛일을 했다. (품삯 금화 ' + U.num(pay) + '닢)');
     await C.say(w, innLine('수고하셨어요. 이게 약속한 돈이에요. (금화 ' + U.num(pay) + '닢)', '수고하셨습니다. 약속한 품삯입니다. (금화 ' + U.num(pay) + '닢)') +
-      (lost ? '\f(허드렛일을 한다는 소문이 돌아 명성이 ' + U.num(lost) + ' 내려갔다)' : '') +
       (done ? '\f이제 다시 바다로 나설 밑천이 생겼다. (궁핍 구제가 끝났다 — 허드렛일은 다시 석 달까지)' : '\f(목표까지 금화 ' + U.num(Math.max(0, INN.reliefTarget(c) - s.player.gold)) + '닢 남았다)'));
     if (done) { j.used = 0; j.rest = 0; }
   }
@@ -243,7 +255,7 @@
   };
   /** 경리가 흥정해 둔 값 (이번 방문): {ok, buy, sell} */
   function mkDeal() { var cur = C.current(); return cur && cur.mk && cur.mk.buy ? cur.mk : null; }
-  function hagStat() { return C.B.trade && C.B.trade.haggleStat ? C.B.trade.haggleStat() : { p: 0, d: 0, dealP: 0, dealD: 0 }; }
+  function hagStat(c) { return C.B.trade && C.B.trade.haggleStat ? C.B.trade.haggleStat(c) : { p: 0, d: 0, dealP: 0, dealD: 0 }; }
   function acctLv() { return G.Acct ? G.Acct.lv() : Math.max(0, Math.min(3, R.skill('acct') || 0)); }
   /** 시장 값: 기본값 × 이 도시 시세(무기는 무기 갈래, 선물은 사치품·기호품·공예품 …) × 경리가 흥정한 값 */
   function mkBase(it) { return Math.max(1, Math.round(it.price * R.itemMult(C.city(), it) * R.itemLevel(C.city(), it))); }   // × 물가 (이름난 물건은 그대로)
@@ -305,7 +317,7 @@
     if (v === 'cancel' || v == null) return { cancel: true, total: total };
     if (v !== 'deal') return { total: total, dealt: false };
     if (cur) cur.mkBuyDeals = used + 1;
-    var hs = hagStat();   // 지력·매력이 높으면 결제 협상도 더 잘 통하고 더 깎인다 (js/city/trade.js T.haggleStat)
+    var hs = hagStat(c);
     var chance = Math.min(0.95, (G.Acct ? G.Acct.marketDealChance() : 0.45 + lv * 0.1) + hs.dealP);
     var disc = (G.Acct ? G.Acct.marketDealDisc() : lv * 0.02) + hs.dealD;
     if (U.chance(chance)) {
@@ -464,7 +476,7 @@
     if (pu) await UI.say(U.pick(['이 칼 한 자루에 그 값이라니, 날에 금이라도 발랐소? 절반만 받으시오.', '물건은 좋소. 다만 값이 틀렸구려 — 이 도시 시세는 내가 다 적어 두었소.', '여기서 여럿 사 갈 테니 한꺼번에 셈합시다. 덤도 좀 얹고.']), sp);
     else await C.me(U.pick(['장부를 맞춰 보니 이 값은 너무 비싸군. 조금 깎아 주게.', '여럿 사 갈 테니 셈을 다시 해 주게.']));
     // 매력이 50보다 낮아도 깎이지 않는다 — 지력·매력은 덤만 더한다 (js/city/trade.js T.haggleStat)
-    var acct = R.skill('acct'), hs = hagStat(), p = U.clamp(0.35 + acct * 0.12 + (pu ? pu.acct * 0.06 : 0) + (C.langLv(c) - 1) * 0.06 + hs.p, 0.1, 0.92);
+    var acct = R.skill('acct'), hs = hagStat(c), p = U.clamp(0.35 + acct * 0.12 + (pu ? pu.acct * 0.06 : 0) + (C.langLv(c) - 1) * 0.06 + hs.p, 0.1, 0.92);
     var nb = G.Court ? G.Court.haggle(c) : null;   // 귀족의 권한: 작위만큼 더 잘, 더 많이 깎인다
     if (nb) p = Math.min(0.95, p + nb.p);
     if (U.chance(p)) {

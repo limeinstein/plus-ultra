@@ -401,12 +401,22 @@
   ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'].forEach(function (ev) { window.addEventListener(ev, function () { Game.lastInput = Date.now(); }, { passive: true, capture: true }); });
   /** 입력 없이 sec초가 지났는가 */
   Game.afk = function (sec) { return sec > 0 && Date.now() - (Game.lastInput || 0) > sec * 1000; };
+  Game.timeStopped = function () {
+    var s = Game.state;
+    return !!((s.life && s.life.end) || (G.EraEnd && G.EraEnd.over(s)));
+  };
+  Game.daysUntilStop = function () {
+    var s = Game.state, born = s.player.born, left = G.EraEnd ? G.EraEnd.daysLeft(s) : Infinity;
+    if (Game.timeStopped()) return 0;
+    var age = G.Life ? G.Life.maxAge() : Infinity;
+    if (born && isFinite(age)) left = Math.min(left, U.dayIndex({ y: born.y + age, m: born.m, d: born.d }) - U.dayIndex(s.date));
+    return Math.max(0, left);
+  };
   Game.passDays = function (n) {
     var msgs = [];
     for (var i = 0; i < n; i++) {
       // 수명이 다한 날에서 멈춘다. 후계를 정하기 전에 남은 날의 급료·계약 기한을 처리하지 않는다.
-      if (Game.state.life && Game.state.life.end) break;
-      if (G.EraEnd && G.EraEnd.over(Game.state)) break;   // 시대 종료일까지 (js/systems/eraend.js)
+      if (Game.timeStopped()) break;
       var m = Game.newDay(); if (m && m.length) msgs = msgs.concat(m);
     }
     return msgs;

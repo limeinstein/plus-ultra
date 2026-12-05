@@ -3,7 +3,7 @@
    ■ 흐름 (state.gw.stage): 1 항주에서 견우를 태운다 → 2 사카이에서 직녀를 태운다 → 3 한산도에서 혼례 → 끝(end).
      혼례 뒤 부부로 부하가 되면 두 사람은 「부부」로 묶인다(G.Romance의 커플 한 쌍 규칙과는 따로 — pairOf).
      부하로 맞지 않으면 직녀가 일본도를 건넨다.
-   ■ 저장: state.gw = { stage, since, next, how(항주에서 어떻게 데려왔나), aboard: ['gyeonwoo', …], end: 'crew'|'gift', wed: yyyymmdd } */
+   ■ 저장: state.gw = { stage, since, next, how(항주에서 어떻게 데려왔나), aboard: ['gyeonwoo', …], end: 'crew'|'jiknyeo'|'gift'|'departed', wed: yyyymmdd } */
 (function (G) {
   'use strict';
   var U = G.U, GW = {};
@@ -109,19 +109,28 @@
       g.wed = U.dateNum(s.date); g.aboard = [];
       if (G.Fame) G.Fame.add('so', b.fame || 0);
       if (G.Audio) G.Audio.sfx('cheer');
-      var wage = G.MATE.gyeonwoo.wage + G.MATE.jiknyeo.wage;
-      var v = await UI.ask(D.joinAsk, [{ label: D.joinYes.replace('{wage}', U.num(wage)), value: 'yes' }, { label: D.joinNo, value: 'no' }], who('c'));
+      var onlyJiknyeo = G.Arslan && G.Arslan.refuses(G.MATE.gyeonwoo);
+      var wage = (onlyJiknyeo ? 0 : G.MATE.gyeonwoo.wage) + G.MATE.jiknyeo.wage;
+      var yes = onlyJiknyeo ? '직녀를 맞이한다 (월급 금화 {wage}닢)' : D.joinYes;
+      var v = await UI.ask(D.joinAsk, [{ label: yes.replace('{wage}', U.num(wage)), value: 'yes' }, { label: D.joinNo, value: 'no' }], who('c'));
       if (v === 'yes') {
-        ['gyeonwoo', 'jiknyeo'].forEach(function (id) {
-          var nm = G.Legend && G.Legend.join ? G.Legend.join(id, c) : null;
-          if (!nm) nm = s.mates.filter(function (x) { return x.id === id; })[0] || null;   // 이미 배에 있으면 그 줄을 쓴다 (두 줄이 되지 않게)
-          if (!nm) { nm = { id: id, role: 'none', joined: U.dateNum(s.date), loyal: b.loyal || 90, from: c.id }; s.mates.push(nm); }
+        var joined = ['gyeonwoo', 'jiknyeo'].filter(function (id) {
+          var nm = s.mates.find(function (x) { return x.id === id; }) || G.Legend.join(id, c);
+          if (!nm) return false;
           nm.loyal = Math.max(nm.loyal || 0, b.loyal || 90);
+          return true;
         });
-        await lines(D.joinYesSay);
-        g.end = 'crew';
-        G.State.log('견우와 직녀가 부부로 부하가 되었다.');
-        UI.toast('견우 ♥ 직녀 — 부부로 부하가 되었다', 'heart', 5000);
+        if (joined.length === 2) {
+          await lines(D.joinYesSay);
+          g.end = 'crew';
+          G.State.log('견우와 직녀가 부부로 부하가 되었다.');
+          UI.toast('견우 ♥ 직녀 — 부부로 부하가 되었다', 'heart', 5000);
+        } else if (joined.indexOf('jiknyeo') >= 0) {
+          g.end = 'jiknyeo';
+          await lines(['a:나는 한산도에 남겠소. 다음에 이곳에 닻을 내리면 돛을 고쳐 주리다.', D.joinYesSay[1]]);
+          G.State.log('한산도 혼례를 마친 뒤 견우는 섬에 남고 직녀는 동료가 되었다.');
+          UI.toast('직녀가 동료가 되었다', 'heart', 5000);
+        } else g.end = 'departed';
       } else {
         await lines(D.joinNoSay);
         var ok = G.R.addItem(b.gift || 'katana');

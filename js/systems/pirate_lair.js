@@ -62,10 +62,10 @@
   };
 
   /** 소굴 섬의 시설 (rules.js R.facilities) */
-  LR.facilities = function () {
-    return { harbor: true, trade: true, tavern: true, inn: true, gate: false, church: false, market: false, shipyard: false, palace: false, library: false, guild: false, mansion: [] };
+  LR.facilities = function (c) {
+    return { harbor: true, trade: true, tavern: true, inn: true, gate: false, church: false, market: false, shipyard: !!(c && LR.held(c.lair)), palace: false, library: false, guild: false, mansion: [] };
   };
-  var KEEP = { harbor: 1, trade: 1, tavern: 1, inn: 1, house2: 1 };
+  var KEEP = { harbor: 1, trade: 1, tavern: 1, inn: 1, house2: 1, shipyard: 1 };
 
   // ================================================================ 해전: 이름난 해적 셋 → 소굴이 드러난다 · 소굴의 두목 → 섬을 손에 넣는다
   /** battle.js finish (이긴 해전) */
@@ -88,9 +88,14 @@
       }
       return;
     }
-    var c = npc.cap, zone = npc.zone; if (!c || !LR.data(zone) || x.rev[zone] != null) return;
+    var c = npc.cap, zone = npc.fightZone || npc.zone; if (!c || !LR.data(zone) || x.rev[zone] != null) return;
     var list = x.kills[zone] || (x.kills[zone] = []);
-    if (list.indexOf(c.id) < 0) list.push(c.id);
+    if (list.indexOf(c.id) >= 0) {
+      lines.push('<span class="muted">' + U.esc(LR.zoneName(zone)) + ' 소굴 진척 ' + list.length + '/' + need() + '명 · 이 해적은 이미 기록되어 있다.</span>');
+      return;
+    }
+    list.push(c.id);
+    G.State.log(LR.zoneName(zone) + '에서 ' + c.name + ' 격파 — 소굴 단서 ' + list.length + '/' + need() + '명.');
     var d2 = LR.data(zone);
     if (list.length >= need()) {
       reveal(d2);
@@ -99,6 +104,12 @@
     } else {
       lines.push('<span class="muted">' + U.esc(LR.zoneName(zone)) + '의 이름난 해적을 ' + list.length + '/' + need() + '명 무찔렀다 — 더 무찌르면 누군가 해적의 소굴을 털어놓을 것이다.</span>');
     }
+  };
+  LR.chiefWait = function (zone) { var x = st(); return x ? Math.max(0, (x.cd[zone] || 0) - S().day) : 0; };
+  LR.progressNote = function (zone) {
+    var x = st();
+    if (!x || !LR.data(zone)) return '';
+    return '소굴 단서는 이 해역에서 서로 다른 이름난 해적을 무찔러 모읍니다 (' + Math.min((x.kills[zone] || []).length, need()) + '/' + need() + '명). 현상금은 별도로 정산합니다.';
   };
   function reveal(d) {
     var s = S(), x = st();
@@ -264,7 +275,8 @@
     if (!started) return '';
     var rows = LR.list().map(function (d) {
       var z = d.zone, k = (x.kills[z] || []).length;
-      var state = x.held[z] != null ? '<b>손에 넣음</b> — ' + U.esc(d.place) : x.rev[z] != null ? U.esc(d.place) + ' — 두목 ' + (x.beat[z] || 0) + '/' + chiefsNeed(d) : '이름난 해적 ' + Math.min(k, need()) + '/' + need();
+      var wait = LR.chiefWait(z);
+      var state = x.held[z] != null ? '<b>손에 넣음</b> — ' + U.esc(d.place) : x.rev[z] != null ? U.esc(d.place) + ' — 두목 ' + (x.beat[z] || 0) + '/' + chiefsNeed(d) + (wait ? ' · 다음 출현까지 ' + wait + '일' : '') : '서로 다른 해적 ' + Math.min(k, need()) + '/' + need();
       return '<tr><td>' + U.esc(LR.zoneName(z)) + '</td><td>' + state + '</td></tr>';
     }).join('');
     return '<div class="sep"></div><div style="font-size:17px"><b>해적의 소굴</b> <span class="muted">' + LR.heldCount() + '/' + LR.list().length + ' — 모두 손에 넣으면 「해적왕」</span></div>' +
@@ -283,6 +295,7 @@
       var out = ob.apply(this, arguments); if (!c || !c.lair) return out;
       out = out.filter(function (b) { return KEEP[b.kind]; });
       if (LR.held(c.lair)) {
+        out.forEach(function (b) { if (b.kind === 'shipyard') b.name = '선박 수리소'; });
         var at = -1; out.forEach(function (b, i) { if (at < 0 && b.kind === 'house2') at = i; });
         var b = { kind: 'lairhq', name: '해적 본부', icon: 'skull' };
         if (at >= 0) out.splice(at, 0, b); else out.push(b);
@@ -290,13 +303,15 @@
       return out;
     };
     var oc = C.entryCheck;
-    C.entryCheck = function (c) { return c && c.lair && LR.held(c.lair) ? null : oc.apply(this, arguments); };
+    C.entryCheck = function (c) { return c && c.lair ? (LR.held(c.lair) ? null : { reason: 'lair' }) : oc.apply(this, arguments); };
     var oh = C.handleEntry;
     C.handleEntry = async function (c) {
       if (c && c.lair && !LR.held(c.lair)) {
         var d = LR.of(c), x = st(), ch = d.chiefs[Math.min(x.beat[d.zone] || 0, d.chiefs.length - 1)];
-        await UI.say('제독, 소굴 어귀를 해적선들이 막고 있습니다. ' + ch.name + '의 깃발입니다 — 두목들의 함대를 먼저 꺾어야 들어갈 수 있습니다. 앞바다에서 기다리면 놈들이 나올 겁니다.', mate());
         if (x.cd[d.zone] && x.cd[d.zone] > S().day + 1) x.cd[d.zone] = S().day + 1;   // 문 앞까지 왔으니 곧 나온다
+        var wait = LR.chiefWait(d.zone);
+        await UI.say('제독, 소굴 어귀를 해적선들이 막고 있습니다. 두목들의 함대를 먼저 꺾어야 들어갈 수 있습니다. 다음 상대는 ' + ch.name + '입니다.' +
+          (wait ? ' 다음 함대가 나올 때까지 ' + wait + '일 남았습니다.' : ' 앞바다에서 놈들의 함대를 찾으십시오.'), mate());
         return false;
       }
       return oh.apply(this, arguments);

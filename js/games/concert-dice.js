@@ -9,6 +9,11 @@
   const maxFans = K.encoreCap / K.cheerPer;
 
   const perks = { strings: '균형', bow: '득점 특화', drum: '꽝 구제 특화', wind: '득점과 구제의 절충' };
+  const moves = { drum: '판 흔들기', wind: '돌풍', strings: '탱탱볼' };
+
+  function moveFamily(instrument) {
+    return instrument?.family === 'bow' ? 'strings' : instrument?.family;
+  }
 
   function bandStrength(s, players) {
     const skilled = new Set();
@@ -31,9 +36,6 @@
     return 1 + skilled.size * K.skilled + rooms * K.room + K.ensemble[Math.min(ensemble, K.ensemble.length - 1)];
   }
 
-  function choose(items) { return items[Math.floor(Math.random() * items.length)]; }
-  function numberFace(model) { return choose(model.faces.filter(face => face.value)).value; }
-  function roll(model) { return choose(model.faces).value; }
   function audienceFor(score) { return Math.floor(score / K.cheerPer); }
 
   game.concertDice = { mount };
@@ -84,6 +86,7 @@
     let sides = '6';
     let live = false;
     let nextDrop = 0;
+    let nextMove = 0;
     let saves = 0;
     let animation = 0;
     let last = 0;
@@ -109,20 +112,23 @@
       rulebook.append(row);
     }
     rules.querySelector('summary').textContent = G.T('점수·규칙');
-    rule('숫자 주사위가 완전히 멈추면 눈만큼 득점합니다. 받아쳤다면 눈에 악기 배율을 곱하고 1점 단위로 올림합니다.');
-    rule('멈추기 전에는 같은 주사위를 몇 번이든 받아칠 수 있습니다. 숫자 눈은 주사위끼리 부딪치면 각각 +1, 각 주사위의 최대 눈까지만 오릅니다.');
-    rule('주사위 위 점선 숫자는 굴러가는 중입니다. 테두리가 실선이 되면 현재 눈을 읽을 수 있습니다.');
-    rule('꽝(!)이 멈추면 공연이 끝납니다. 환호 관객은 {points}점마다 1명, 꽝 하나당 한 번 {chance}% 확률로 손을 뻗습니다.', { points: K.cheerPer, chance: K.cheerSave * 100 });
+    rule('주사위가 멈추면 윗면의 눈으로 득점합니다. D4는 위쪽 꼭짓점을 읽습니다. 받아쳤다면 악기 배율을 곱해 1점 단위로 올림합니다.');
+    rule('주사위끼리 부딪치면 서로를 향한 면에만 1을 더합니다. 그 면이 위로 와서 멈추면 늘어난 눈으로 득점합니다.');
+    rule('점선 칸의 숫자는 굴러가는 중에 위를 향한 눈입니다. 멈추면 테두리가 실선으로 바뀝니다.');
+    rule('붉은 0은 숫자 면과 별개인 꽝입니다. 구제되지 않고 멈추면 공연이 끝납니다. 환호 관객은 {points}점마다 1명, 꽝마다 한 번 {chance}% 확률로 손을 뻗습니다.', { points: K.cheerPer, chance: K.cheerSave * 100 });
     rule('곡 종료까지 한 번에 최대 {batch}개 낙하 · 무대 위 최대 {n}개. 앵콜 기준 {encore}점 · 앵콜 포함 최대 {cap}점.',
       { n: count, batch, encore: K.encoreAt, cap: G.U.num(K.encoreCap) });
-    rule('주사위와 악기 선택은 다음 주사위부터 적용됩니다. 받아치기 배율은 주사위당 한 번 적용됩니다.');
+    rule('득점 배율과 구제 확률은 다음에 떨어지는 주사위에 적용됩니다. 받아치기 배율은 주사위당 한 번 적용됩니다.');
+    rule('받아치면 현재 선택한 악기의 특수 효과가 발동합니다. 특수 효과는 {seconds}초마다 다시 쓸 수 있습니다.', { seconds: K.instrumentCooldown });
+    rule('타악기는 판을 흔들어 굴리는 주사위의 모든 면에 1을 더합니다. 관악기는 아래에서 바람을 불어 주사위를 천장 위로 띄웁니다.');
+    rule('현악기는 {seconds}초 동안 주사위를 탱탱볼로 바꿉니다. 굴리는 꽝을 구제하고, 그동안 새로 나오는 주사위에도 꽝이 생기지 않습니다.', { seconds: K.stringDuration });
     rule('해금 진행 · 사교 명성 {fame} / 공연 {shows}회 / 누적 관객 {crowd}명', { fame: G.U.num(history[0]), shows: history[1], crowd: G.U.num(history[2]) });
     for (const [part, instrument] of instruments) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'cd-instrument';
       button.textContent = G.T(instrument.name);
-      button.title = G.T(perks[instrument.family]) + ' · ' + ratesText(instrumentEffects(instrument));
+      button.title = G.T(moves[moveFamily(instrument)]) + ' · ' + ratesText(instrumentEffects(instrument));
       button.addEventListener('click', () => { selected = part; refresh(); });
       instrumentButtons.set(part, button);
       instrumentOptions.append(button);
@@ -148,11 +154,10 @@
       canvas.width = canvas.height = 48;
       canvas.setAttribute('aria-hidden', 'true');
       Stage.icon(canvas, model);
-      const blanks = model.faces.filter(face => !face.value).length;
-      const max = Math.max(...model.faces.map(face => face.value));
+      const blankRisk = Number((K.blankChance[type] * 100).toFixed(1));
       const unlock = K.unlocks[type];
       const locked = unlock && !unlock.some((level, i) => history[i] >= level);
-      const details = G.T('D{type} · 눈 1–{max} · 꽝 {blank}/{type}면', { type, max, blank: blanks });
+      const details = G.T('D{type} · 눈 1–{type} · 꽝 {risk}%', { type, risk: blankRisk });
       const requirement = unlock ? G.T('사교 명성 {fame} · 공연 {shows}회 · 누적 관객 {crowd}명 중 하나', {
         fame: G.U.num(unlock[0]), shows: unlock[1], crowd: G.U.num(unlock[2])
       }) : '';
@@ -165,7 +170,7 @@
       const label = document.createElement('span');
       label.textContent = 'D' + type;
       const risk = document.createElement('small');
-      risk.textContent = '! ' + blanks + '/' + type;
+      risk.textContent = blankRisk + '%';
       button.append(canvas, label, risk);
       button.onclick = () => {
         if (locked) { say('D{type} 해금 · {requirement}', { type, requirement }); return; }
@@ -206,24 +211,30 @@
       }
       const instrument = instruments.get(selected);
       stats.textContent = instrument ? ratesText(instrumentEffects(instrument)) : '';
-      stats.title = instrument ? G.T(perks[instrument.family]) : '';
+      stats.title = instrument ? G.T(moves[moveFamily(instrument)]) + ' · ' + G.T(perks[instrument.family]) : '';
     }
 
     function boost(die) {
       if (!live || !die?.target || stage.clock < die.nextTapAt || !opts.canPlay()) return false;
       die.nextTapAt = stage.clock + K.tapInterval;
-      const value = die.value || (Math.random() * 100 < die.effects.rescue ? numberFace(die.model) : 0);
-      const rescued = !die.value && value;
-      stage.boost(die, value);
+      const family = moveFamily(instruments.get(selected));
+      const cast = moves[family] && stage.clock >= nextMove;
+      const rescued = die.danger && ((cast && family === 'strings') || Math.random() * 100 < die.effects.rescue);
+      stage.boost(die, rescued);
+      if (cast) {
+        nextMove = stage.clock + K.instrumentCooldown;
+        stage.playInstrument(family, K.stringDuration);
+        say('{effect} 발동', { effect: G.T(moves[family]) });
+      }
       G.Audio.sfx(rescued ? 'concertSave' : 'concertTap');
       return true;
     }
 
     function rescue(die) {
-      if (die.value || die.crowdChecked || !stage.crowd || !live || !opts.canPlay()) return false;
+      if (!die.danger || die.crowdChecked || !stage.crowd || !live || !opts.canPlay()) return false;
       die.crowdChecked = true;
       if (Math.random() >= K.cheerSave) return false;
-      stage.rescue(die, numberFace(die.model));
+      stage.rescue(die);
       saves++;
       G.Audio.sfx('concertSave');
       say('관객이 손을 뻗어 주사위를 살렸습니다.');
@@ -271,7 +282,7 @@
         bank -= Stage.step;
       }
       if (live && score < cap && stage.clock >= nextDrop && opts.canPlay()) {
-        const dropped = stage.dropWave(models[sides], count, batch, instrumentEffects(instruments.get(selected)), roll);
+        const dropped = stage.dropWave(models[sides], count, batch, instrumentEffects(instruments.get(selected)), K.blankChance[sides]);
         if (dropped) nextDrop = stage.clock + K.dropInterval[0] + Math.random() * (K.dropInterval[1] - K.dropInterval[0]);
       }
       stage.render(bank / Stage.step);
@@ -280,7 +291,7 @@
 
     refresh();
     say('공연을 시작하면 주사위가 한 번에 최대 {batch}개씩 떨어집니다.', { batch });
-    receipt.textContent = G.T('정착한 눈만큼 득점 · 받아치면 악기 배율 · 충돌로 눈 +1');
+    receipt.textContent = G.T('윗면으로 득점 · 받아치면 악기 배율 · 맞닿은 면 +1');
     return {
       get score() { return score; },
       get fans() { return stage.crowd; },
@@ -292,6 +303,7 @@
         time.value = 0;
         stage.clear();
         nextDrop = stage.clock + K.firstDrop;
+        nextMove = stage.clock;
         refresh();
         say('주사위를 클릭하거나 숫자 키 1–{n}로 받아치세요.', { n: count });
         if (!animation) {

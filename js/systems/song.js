@@ -862,9 +862,9 @@
     var next = (D.marks || []).filter(function (m) { return !G.Disc.foundByMe(m[0]); })[0];
     return next ? '도현 아저씨의 지도 — <b>' + U.esc(G.DISC[next[0]] ? G.DISC[next[0]].name : next[0]) + '</b>: ' + U.esc(next[3]) : '';
   };
-  var ATL_WHERE = { knossos: '크레타 섬 안쪽 (뭍 탐험)', akrotiri: '테라 섬 남쪽 기슭 (뭍 탐험)', timaeus: '아테네 (뭍 탐험)', gibraltar: '지브롤터 해협 (바다)', gadir: '카디스 앞 작은 섬 (뭍 탐험)', azoresridge: '아소르스 제도 둘레 바다', atlantis: '아소르스 남서쪽 바다' };
+  var ATL_WHERE = { knossos: '크레타 섬 안쪽 (뭍 탐험)', akrotiri: '테라 섬 남쪽 기슭 (뭍 탐험)', timaeus: '아테네 (도서관이나 종교 시설)', gibraltar: '지브롤터 해협 (바다)', gadir: '카디스 남동쪽 해안 (뭍 탐험)', azoresridge: '아소르스 제도 둘레 바다', atlantis: '아소르스 해저 고원 남동쪽 바다' };
   function atlGuide() {
-    if (G.Disc.foundByMe(D.endDisc)) return '아틀란티스 — <b>아소르스 남서쪽 바다</b>의 그 자리로 다시 가면 도현 아저씨를 만날 수 있다';
+    if (G.Disc.foundByMe(D.endDisc)) return '아틀란티스 — <b>' + ATL_WHERE.atlantis + '</b>의 그 자리로 다시 가면 도현 아저씨를 만날 수 있다';
     var nx = G.Story && G.Story.atlNext ? G.Story.atlNext() : [];
     if (!nx.length) return '편지의 실마리를 따라 아틀란티스로 (수첩 「단서」)';
     return '아틀란티스로 가는 다음 고리 — ' + nx.map(function (id) { return '<b>' + U.esc(G.DISC[id].name) + '</b>: ' + U.esc(ATL_WHERE[id] || ''); }).join(' · ');

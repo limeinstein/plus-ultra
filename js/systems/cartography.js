@@ -73,7 +73,7 @@
   };
   C.speed = function () {
     var s = S(); if (!s) return 0;
-    var key = s.day + ':' + (s.mates || []).length + ':' + (s.fleet ? s.fleet.ships.length : 0);
+    var key = s.day + ':' + (s.mates || []).length + ':' + (s.fleet ? s.fleet.ships.length : 0) + ':' + (G.Cabins ? G.Cabins.ensembleBuff().mult : 1);
     if (spdCache.key !== key) { var p = C.speedParts(); spdCache = { key: key, v: p.v, parts: p }; }
     return spdCache.v;
   };

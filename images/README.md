@@ -1,5 +1,7 @@
 # images — 그림 교체 폴더
 
+아르슬란 일행 네 명(2026-12-05)은 `characters/arslan/motion/`의 제독 보행과 `characters/mates/<ID>/walk.webp`의 동료 보행을 쓴다. 동료는 380×444 칸 8개(1520×888)로, 일기토는 432×304 칸 24개(2592×1216)로 맞췄다. `duel/cutins/<ID>.gif`는 1060×380에서 5컷·900ms를 한 번 재생한다. 같은 크기의 정지 그림은 `duel/cutins/events-arslan/`에 있다. [제작 원화·규격](../art_sources/arslan-motion-20261205/README.md) · [보행](../art_sources/arslan-motion-20261205/walk-preview.jpg) · [일기토](../art_sources/arslan-motion-20261205/duel-preview.jpg) · [필살기 다섯 컷](../art_sources/arslan-motion-20261205/cutin-frames.jpg).
+
 제독 29종 거리 동작·추가 여성 13종 전투(2026-11-24): 남성 14·여성 15종의 모든 거리 동작을 전용 시트로 맞췄다. 직업별 여성 13종의 세 단계 얼굴·무릎상 78개와 일기토·필살기 그림 104개를 추가했다. 배경 잔여 원화 18장을 수정했다. [거리 동작·667개 묶음](../artifacts/hero-street-20261124/index.html) · [추가 여성 전체·481개 묶음](../artifacts/hero-women-20261124/index.html) · [제작·지시문·검사](../docs/art/hero-women-20261124.md) · [배경 수정 전후](../artifacts/hero-background-20261124/index.html). [최종 투명 원화·기본 파일명 51개 수정](../artifacts/hero-background-followup-20261124/index.html) — 초기 원화가 남은 기본 경로도 최종 투명본으로 교체했다.
 
 제독 16종 새 동작(2026-11-24): 여성 제시카·김소영과 남성 14종의 `characters/<외형>/motion/{walk,stride_walk}.webp`, `duel/fighters/`·`fighters_ext/` 전투 시트와 `duel/cutins/` 필살기 GIF·`events-20261124/` 정지 사건샷. 제시카의 칼과 소영의 칼·부채 손 모양 수정본을 포함한다. [전체 미리보기·ZIP](../artifacts/hero-motion-20261124/index.html) · [원본·프롬프트·검사](../docs/art/hero-motion-20261124.md).
