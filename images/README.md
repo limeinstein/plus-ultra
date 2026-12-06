@@ -1,5 +1,9 @@
 # images — 그림 교체 폴더
 
+육상에서 만나는 현지 주민은 탐험대가 선 위치에 따라 `portraits/npc/native-elders/<권역>.webp`의 노인 얼굴상을 쓴다. 같은 인물의 `_half.webp`는 무릎상 대화에서 읽는다. 24개 권역에 김소영의 대화 구도를 따른 640×640 얼굴상과 1024×1536 무릎상을 하나씩 두며, 모두 투명 배경이다. [초상 24쌍 미리보기](../artifacts/native-elders-20261206/preview.jpg).
+
+육상 탐험의 캠프파이어는 주민에게 선물을 건넨 뒤 하룻밤을 대접받을 때 `outcomes/native_campfire.webp`(1440×600)를 띄운다. 그림을 받지 못하면 코드로 그린 모닥불을 띄운다.
+
 아르슬란 일행 네 명(2026-12-05)은 `characters/arslan/motion/`의 제독 보행과 `characters/mates/<ID>/walk.webp`의 동료 보행을 쓴다. 동료는 380×444 칸 8개(1520×888)로, 일기토는 432×304 칸 24개(2592×1216)로 맞췄다. `duel/cutins/<ID>.gif`는 1060×380에서 5컷·900ms를 한 번 재생한다. 같은 크기의 정지 그림은 `duel/cutins/events-arslan/`에 있다. [제작 원화·규격](../art_sources/arslan-motion-20261205/README.md) · [보행](../art_sources/arslan-motion-20261205/walk-preview.jpg) · [일기토](../art_sources/arslan-motion-20261205/duel-preview.jpg) · [필살기 다섯 컷](../art_sources/arslan-motion-20261205/cutin-frames.jpg).
 
 제독 29종 거리 동작·추가 여성 13종 전투(2026-11-24): 남성 14·여성 15종의 모든 거리 동작을 전용 시트로 맞췄다. 직업별 여성 13종의 세 단계 얼굴·무릎상 78개와 일기토·필살기 그림 104개를 추가했다. 배경 잔여 원화 18장을 수정했다. [거리 동작·667개 묶음](../artifacts/hero-street-20261124/index.html) · [추가 여성 전체·481개 묶음](../artifacts/hero-women-20261124/index.html) · [제작·지시문·검사](../docs/art/hero-women-20261124.md) · [배경 수정 전후](../artifacts/hero-background-20261124/index.html). [최종 투명 원화·기본 파일명 51개 수정](../artifacts/hero-background-followup-20261124/index.html) — 초기 원화가 남은 기본 경로도 최종 투명본으로 교체했다.

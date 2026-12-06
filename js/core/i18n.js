@@ -111,9 +111,9 @@
     var F = P.F || {};
     if (F[base] != null && (any || base.length >= 2 || suf)) return F[base] + suf;
     var W = G.WANDER_NATIONS || {}, R = (G.REGION_FOLK && G.REGION_FOLK.pools) || {}, r, k;
-    if (nat && W[nat]) { r = wanderEn(base, W[nat], P['W:' + nat]); if (r != null) return r + suf; }
-    for (k in W) { r = wanderEn(base, W[k], P['W:' + k]); if (r != null) return r + suf; }
-    for (k in R) { r = poolEn(base, R[k], P['R:' + k]); if (r != null) return r + suf; }
+    if (nat && W[nat]) { r = wanderEn(base, W[nat], P['W:' + nat], 'W:' + nat); if (r != null) return r + suf; }
+    for (k in W) { r = wanderEn(base, W[k], P['W:' + k], 'W:' + k); if (r != null) return r + suf; }
+    for (k in R) { r = poolEn(base, R[k], P['R:' + k], 'R:' + k); if (r != null) return r + suf; }
     return null;
   }
   function pick2(s, firsts, seconds, sep, d) {   // s = 앞조각 + sep + 뒷조각 → [앞, 뒤]의 번역
@@ -124,21 +124,26 @@
     }
     return null;
   }
-  function wanderEn(s, N, d) {
+  function wanderEn(s, N, d, group) {
     if (!d || !N.people) return null;
     var gv = N.people.map(function (p) { return p[0]; }), sr = N.people.map(function (p) { return p[1]; }), r;
-    if (N.order === 'sf') { r = pick2(s, sr, gv, N.sep || '', d); return r ? r[0] + PJ('sf') + r[1] : null; }
+    if (N.order === 'sf') { r = pick2(s, sr, gv, N.sep || '', d); return r ? r[0] + PJ('sf', group) + r[1] : null; }
     r = pick2(s, gv, sr, ' ', d); return r ? r[0] + PJ('gs') + r[1] : null;
   }
-  function poolEn(s, p, d) {
+  function poolEn(s, p, d, group) {
     if (!d) return null;
     var gv = (p.m || []).concat(p.f || []), r;
     if (p.order === 'mono') return gv.indexOf(s) >= 0 && d[s] != null ? d[s] : null;
-    if (p.order === 'combo') { r = pick2(s, p.a || [], gv, ' ', d); return r ? r[0] + PJ('combo') + r[1] : null; }
-    if (p.order === 'sf') { r = pick2(s, p.sur || [], gv, p.sep == null ? '' : p.sep, d); return r ? r[0] + PJ('sf') + r[1] : null; }
+    if (p.order === 'combo') { r = pick2(s, p.a || [], gv, ' ', d); return r ? r[0] + PJ('combo', group) + r[1] : null; }
+    if (p.order === 'sf') { r = pick2(s, p.sur || [], gv, p.sep == null ? '' : p.sep, d); return r ? r[0] + PJ('sf', group) + r[1] : null; }
     r = pick2(s, gv, p.sur || [], ' ', d); return r ? r[0] + PJ('gs') + r[1] : null;
   }
-  function PJ(k) { var p = I.packs[I.lang], j = p && p.pjoin; return j && j[k] != null ? j[k] : (k === 'num' ? '' : ' '); }
+  function PJ(k, group) {
+    var p = I.packs[I.lang], j = p && p.pjoin;
+    var scoped = j && group ? j[group + ':' + k] : null;
+    if (scoped != null) return scoped;
+    return j && j[k] != null ? j[k] : (k === 'num' ? '' : ' ');
+  }
   function hanNum(n) { var d = '〇一二三四五六七八九'; if (n < 10) return d[n]; if (n < 20) return '十' + (n % 10 ? d[n % 10] : ''); if (n < 100) return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : ''); return String(n); }   // ⟪C$2⟫: 한자 숫자(주앙 2세 → 若昂二世)
   function roman(n) { if (!(n > 0 && n < 40)) return String(n); var r = '', t = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; t.forEach(function (p) { while (n >= p[0]) { r += p[1]; n -= p[0]; } }); return r; }
   /** 「·」나 「, 」로 이은 이름들: '일본·동아시아' → 'Japan · East Asia' */
@@ -182,6 +187,12 @@
   G.cityName = function (c) { if (typeof c === 'number') c = G.CITY_DATA && G.CITY_DATA[c]; if (!c) return ''; if (I.lang === 'ko') return c.name; var p = I.packs[I.lang]; return (p && p.city[c.id]) || c.name; };
   /** 교역품 이름 (id) */
   G.goodName = function (id) { var g = G.GOOD && G.GOOD[id]; if (!g) return id; if (I.lang === 'ko') return g.name; var p = I.packs[I.lang]; return (p && p.good[id]) || g.name; };
+  /** 같은 이름의 교역품과 구분해야 하는 소지품에 지정된 번역 열쇠를 쓴다. */
+  I.itemLabel = function (item, name) {
+    var def = (G.ITEM && G.ITEM[item.id]) || item, p = I.packs[I.lang];
+    var label = name || item.name || def.name || item.id;
+    return (I.lang !== 'ko' && p && label === def.name && def.nameKey && p.name[def.nameKey]) || label;
+  };
 
   // ---------------------------------------------------------------- 문장
   function norm(s) { return String(s).replace(/\s+/g, ' ').trim(); }

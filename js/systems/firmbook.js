@@ -14,9 +14,10 @@
   function K() { return G.BALANCE.firm; }
   function S() { return G.Game && G.Game.state; }
   function city(id) { return G.CITY_DATA[id]; }
-  function cname(id) { var c = city(id); return c ? c.name : '어느 항구'; }
+  function cname(id) { var c = city(id); return c ? G.N(c.name) : G.I18N.tx('어느 항구'); }
   function num(n) { return U.num(Math.round(n || 0)); }
   function esc(t) { return U.esc(String(t == null ? '' : t)); }
+  function txt(t) { return esc(G.I18N.tx(t)); }
   function pct(v) { return Math.round(v) + '%'; }
   function bar(v, cls, w) { return '<span style="display:inline-block;width:' + (w || 80) + 'px;vertical-align:middle">' + UI.bar(Math.max(0, Math.min(100, v)), 100, cls || '') + '</span>'; }
   function signed(v) { v = Math.round(v || 0); return (v > 0 ? '+' : v < 0 ? '−' : '') + U.num(Math.abs(v)); }
@@ -45,7 +46,7 @@
   function owner(cid) {
     if (FM.tier(cid) === 2) return { me: true, col: FM.color(), name: FM.name() };
     var rid = FM.st().rally[cid], r = rid && FM.rivalById(rid);
-    return r ? { r: r, col: FM.rivalColor(r), name: r.name } : null;
+    return r ? { r: r, col: FM.rivalColor(r), name: FM.rivalName(r) } : null;
   }
 
   // ================================================================ 쪽: 재정
@@ -60,7 +61,7 @@
       ['회사 금고', num(FM.treasury()) + '닢', cname(f.base) + ' 본부 금고'],
       ['지난달 순익', money(lastM.net || 0) + '닢', lastM.ym ? Math.floor(lastM.ym / 100) + '년 ' + (lastM.ym % 100) + '월' : '아직 없음'],
       ['최근 ' + y12.length + '달 순익', money(net12) + '닢', '함대·상관 수익 − 지출'],
-      ['상관 수익 (이번 달 어림)', '+' + num(incNow) + '닢', '우호항·동맹항 ' + Object.keys(f.ally).length + '곳']
+      ['상관 수익 (이번 달 어림)', G.T('+{gold}닢', { gold: num(incNow) }), '우호항·동맹항 ' + Object.keys(f.ally).length + '곳']
     ].map(function (c) { return '<div style="flex:1;border:1px solid rgba(110,80,40,.35);background:rgba(255,250,236,.45);padding:6px 10px"><div class="muted" style="font-size:14px">' + c[0] + '</div><div style="font-size:21px;font-weight:bold">' + c[1] + '</div><div class="muted" style="font-size:13px">' + esc(c[2]) + '</div></div>'; }).join('');
     var rows = CATS.map(function (k) { return '<tr><td>' + k[1] + '</td><td class="num">' + money(lastM[k[0]]) + '</td><td class="num">' + money(sum12(k[0])) + '</td></tr>'; }).join('') +
       INFO.map(function (k) { return '<tr class="muted"><td>' + k[1] + '</td><td class="num">' + signed(lastM[k[0]]) + '</td><td class="num">' + signed(sum12(k[0])) + '</td></tr>'; }).join('') +
@@ -74,7 +75,7 @@
     // 함대별
     var sq = FM.squads().map(function (q) {
       var pl = q.pl || [], three = U.sum(pl.slice(-3), function (v) { return v; }), alarm = FM.lossAlarm(q);
-      return '<tr' + (alarm ? ' style="background:rgba(169,70,58,.12)"' : '') + '><td>' + esc(q.name) + '</td><td class="num">' + money(pl[pl.length - 1] || 0) + '</td><td class="num">' + money(three) + '</td><td>' +
+      return '<tr' + (alarm ? ' style="background:rgba(169,70,58,.12)"' : '') + '><td>' + txt(q.name) + '</td><td class="num">' + money(pl[pl.length - 1] || 0) + '</td><td class="num">' + money(three) + '</td><td>' +
         (alarm ? '<b style="color:#8a1c1c">적자 경보</b> <small>항로를 바꾸거나 해산을 생각</small>' : (q.lossM ? '<span style="color:#8a1c1c">적자 ' + q.lossM + '달째</span>' : '흑자')) + '</td></tr>';
     }).join('');
     var inv = Object.keys(f.inf).filter(function (cid) { return f.inf[cid].inv >= 1; }).map(function (cid) {
@@ -124,13 +125,14 @@
     // 이름 (겹치면 건너뛴다)
     var boxes = [];
     drawn.slice().sort(function (a, b) { return (b.o ? 1 : 0) - (a.o ? 1 : 0) || (b.c.size || 1) - (a.c.size || 1); }).forEach(function (d) {
-      var w = ctx.measureText(d.c.name).width, x = d.p[0] + d.rad + 3, y = d.p[1] + 4;
+      var name = G.N(d.c.name);
+      var w = ctx.measureText(name).width, x = d.p[0] + d.rad + 3, y = d.p[1] + 4;
       if (x + w > MW) x = d.p[0] - d.rad - 3 - w;
       var bb = [x - 2, y - 13, w + 4, 17];
       if (boxes.some(function (o) { return bb[0] < o[0] + o[2] && bb[0] + bb[2] > o[0] && bb[1] < o[1] + o[3] && bb[1] + bb[3] > o[1]; })) return;
       boxes.push(bb);
       ctx.fillStyle = 'rgba(255,248,230,.78)'; ctx.fillRect(bb[0], bb[1], bb[2], bb[3]);
-      ctx.fillStyle = d.o && d.o.me ? FM.color() : '#2a1c0c'; ctx.fillText(d.c.name, x, y);
+      ctx.fillStyle = d.o && d.o.me ? FM.color() : '#2a1c0c'; ctx.fillText(name, x, y);
     });
   }
   function pageMap(area) {
@@ -143,15 +145,15 @@
     var L = portsIn(area).map(function (cid) { return { cid: cid, sh: FM.share(cid), t: FM.tier(cid) }; }).sort(function (a, b) { return b.t - a.t || b.sh - a.sh; });
     var present = {};
     L.forEach(function (x) { var o = owner(x.cid); if (o && o.r) present[o.r.id] = o.r; FM.shares(x.cid).list.slice(0, 1).forEach(function (y) { present[y.r.id] = y.r; }); });
-    var legend = '<div style="font-size:14px;margin:4px 0">' + chip(FM.color()) + esc(FM.name()) + ' 동맹항 &nbsp; <span style="display:inline-block;width:10px;height:10px;border-radius:50%;border:3px solid ' + FM.color() + ';vertical-align:-1px"></span> 우호항 &nbsp; ★ 본부·지사 &nbsp; <span style="color:#c0392b">◌</span> 위기 &nbsp; ' +
-      Object.keys(present).map(function (id) { return chip(FM.rivalColor(present[id])) + esc(present[id].short || present[id].name); }).join(' &nbsp; ') + '</div>';
+    var legend = '<div style="font-size:14px;margin:4px 0">' + chip(FM.color()) + esc(FM.name()) + ' ' + txt('동맹항') + ' &nbsp; <span style="display:inline-block;width:10px;height:10px;border-radius:50%;border:3px solid ' + FM.color() + ';vertical-align:-1px"></span> ' + txt('우호항') + ' &nbsp; ★ ' + txt('본부·지사') + ' &nbsp; <span style="color:#c0392b">◌</span> ' + txt('위기') + ' &nbsp; ' +
+      Object.keys(present).map(function (id) { return chip(FM.rivalColor(present[id])) + esc(FM.rivalName(present[id], true)); }).join(' &nbsp; ') + '</div>';
     var H = FM.homes();
     var rows = L.map(function (x) {
       var sh = FM.shares(x.cid), top = sh.list[0], aim = FM.alive().filter(function (r) { return (r.focus && r.focus.c === x.cid) || (r.focus2 && r.focus2.c === x.cid); });
       return '<tr><td>' + (H[x.cid] ? '★ ' : '') + esc(cname(x.cid)) + (H[x.cid] ? ' <small class="muted">' + (H[x.cid] === 'branch' ? '지사' : '본부') + '</small>' : '') + '</td><td>' + bar(x.sh, x.t === 2 ? 'green' : '') + ' <b>' + pct(x.sh) + '</b></td><td>' +
         (x.t === 2 ? '<b>동맹항</b>' : x.t === 1 ? '우호항' : '<span class="muted">일반</span>') + (FM.st().warned[x.cid] ? ' <b style="color:#8a1c1c">위기</b>' : '') + '</td><td><small>' +
-        (top ? chip(FM.rivalColor(top.r)) + esc(top.r.short || top.r.name) + ' ' + pct(top.v / sh.total * 100) : '<span class="muted">—</span>') + ' · 현지 ' + pct(sh.local / sh.total * 100) + '</small></td><td class="num">' + (FM.portIncome(x.cid) ? '+' + num(FM.portIncome(x.cid)) : '—') + '</td><td><small style="color:#8a1c1c">' +
-        aim.map(function (r) { return esc(r.short || r.name); }).join('·') + '</small></td><td><button type="button" class="btn small" data-invest="' + x.cid + '">투자</button></td></tr>';
+        (top ? chip(FM.rivalColor(top.r)) + esc(FM.rivalName(top.r, true)) + ' ' + pct(top.v / sh.total * 100) : '<span class="muted">—</span>') + ' · 현지 ' + pct(sh.local / sh.total * 100) + '</small></td><td class="num">' + (FM.portIncome(x.cid) ? '+' + num(FM.portIncome(x.cid)) : '—') + '</td><td><small style="color:#8a1c1c">' +
+        aim.map(function (r) { return esc(FM.rivalName(r, true)); }).join('·') + '</small></td><td><button type="button" class="btn small" data-invest="' + x.cid + '">투자</button></td></tr>';
     }).join('');
     return bar0 + '<canvas class="fb-map" width="' + MW + '" height="' + MH + '" style="width:100%;max-width:' + MW + 'px;display:block;border:1px solid #6a5232"></canvas>' + legend +
       '<table class="tbl" style="width:100%;font-size:15px"><tr><th>항구</th><th>우리 몫</th><th>단계</th><th>가장 센 경쟁사</th><th class="num">상관 수익/달</th><th>노리는 회사</th><th></th></tr>' + (rows || '<tr><td colspan="7" class="muted">이 지역에서는 아직 다투는 항구가 없다 — 상선대를 보내거나 장사하면 생긴다.</td></tr>') + '</table>';
@@ -169,7 +171,7 @@
         var areaTxt = FB.area(rec.a) !== FB.area(rec.b) ? ' <small class="tag">지역을 넘는 항로</small>' : '';
         return '<tr><td>' + esc(cname(rec.a)) + ' ⇄ ' + esc(cname(rec.b)) + areaTxt + '</td><td>' + stars(rec.n) + ' <small class="muted">' + (next != null ? '왕복 ' + Math.floor(rec.n) + '/' + next : '최고') + '</small></td><td class="num">' + (rec.len ? Math.round(rec.len) + '°' : '—') + '</td><td>' + bonus + '</td><td class="num">' + (qs.length ? money(month) : '—') + '</td><td>' +
           (!qs.length ? '<span class="muted">쉬는 중 <small>상선대를 보내면 이어진다 · 석 달마다 ★ 하나씩 잊힌다</small></span>' :
-            why ? '<b style="color:#8a1c1c">끊김</b> <small>' + esc(why) + '</small>' : '정상 <small class="muted">' + qs.map(function (q) { return esc(q.name); }).join('·') + '</small>') + '</td></tr>';
+            why ? '<b style="color:#8a1c1c">끊김</b> <small>' + esc(FM.localText(why)) + '</small>' : '정상 <small class="muted">' + qs.map(function (q) { return txt(q.name); }).join('·') + '</small>') + '</td></tr>';
       }).join('') + '</table>';
   }
   function pageFleet() {
@@ -182,10 +184,10 @@
         var hp = U.sum(q.ships, function (s0) { return s0.hp; }) / Math.max(1, U.sum(q.ships, function (s0) { return s0.maxHp; })) * 100;
         var prob = G.Squads.problem(q), three = U.sum((q.pl || []).slice(-3), function (v) { return v; });
         var lastLog = (q.log || [])[0];
-        return '<tr' + (FM.lossAlarm(q) ? ' style="background:rgba(169,70,58,.12)"' : '') + '><td><b>' + esc(q.name) + '</b><br><small class="muted">' + (q.kind === 'pirate' ? '해적단 · ' + esc(G.Ships.ZONE_NAME[q.zone] || '') : esc(q.route ? cname(q.route.a) + ' ⇄ ' + cname(q.route.b) : '항로 없음')) + '</small></td><td>' + q.ships.length + '척 / ' + G.Squads.shipCap(q) + ' ' + bar(hp, hp < 50 ? 'red' : '', 50) +
+        return '<tr' + (FM.lossAlarm(q) ? ' style="background:rgba(169,70,58,.12)"' : '') + '><td><b>' + txt(q.name) + '</b><br><small class="muted">' + (q.kind === 'pirate' ? '해적단 · ' + esc(G.Ships.ZONE_NAME[q.zone] || '') : esc(q.route ? cname(q.route.a) + ' ⇄ ' + cname(q.route.b) : '항로 없음')) + '</small></td><td>' + q.ships.length + '척 / ' + G.Squads.shipCap(q) + ' ' + bar(hp, hp < 50 ? 'red' : '', 50) +
           (q.captured ? '<br><small class="muted">나포 ' + q.captured + '척</small>' : '') + '</td><td class="num">' + q.mates.length + '</td><td class="num">' + num(q.purse) + '</td><td class="num">' + money(three) + '</td><td class="num">' + num(q.capex || 0) + '</td><td>' +
           (prob ? '<b style="color:#8a1c1c">멈춤</b> <small>' + esc(prob) + '</small>' : FM.lossAlarm(q) ? '<b style="color:#8a1c1c">적자 경보</b>' : esc(G.Squads.statusText(q))) +
-          (lastLog ? '<br><small class="muted">' + esc(lastLog.t) + '</small>' : '') +
+          (lastLog ? '<br><small class="muted">' + esc(FM.localText(lastLog.t)) + '</small>' : '') +
           (q.kind === 'merchant' ? ' <button type="button" class="btn small" data-route="' + esc(q.id) + '">항로를 바꾼다</button>' : '') + '</td></tr>';
       }).join('') + '</table>';
   }
@@ -195,7 +197,7 @@
   function relation(r) {
     var t = [];
     if (FM.atWar(r, 'me')) t.push('<b style="color:#8a1c1c">전쟁 중인 나라</b>');
-    if (r.lent) t.push('제휴(돈을 빌려줌)'); else if (r.truce && S().day < r.truce) t.push('휴전'); else if (r.real && G.Company.isMember(r.real)) t.push('제독이 회원');
+    if (r.lent) t.push(txt('제휴(돈을 빌려줌)')); else if (r.truce && S().day < r.truce) t.push(txt('휴전')); else if (r.real && G.Company.isMember(r.real)) t.push(txt('제독이 회원'));
     if (r.sale != null && FM.offers().indexOf(r) >= 0) t.push('<b>매물</b>');
     return t.join(' · ');
   }
@@ -208,16 +210,20 @@
         boss = '<br><small>대표 <b>' + esc(d.name) + '</b> — ' + (d.st || []).map(function (v, i) { var up = b0 && b0.st[i] != null ? v - b0.st[i] : 0; return STN[i] + ' ' + v + (up ? '<span style="color:#2f6b34">(+' + up + ')</span>' : ''); }).join(' · ') + '</small>';
       }
       var keep = FM.keepPorts(r).map(cname).join('·'), aim = [r.focus, r.focus2].filter(Boolean).map(function (t) { return cname(t.c); }).join('·');
-      return '<tr><td>' + chip(FM.rivalColor(r)) + '<b>' + esc(r.name) + '</b><br><small class="muted">' + (r.real ? '역사의 특허 회사 · ' + esc(r.nation || '') : '가상의 회사 · ' + esc(r.nation || '') + ' · 본거지 ' + esc(cname(r.home))) + ' · ' + esc(K().moodName[r.mood] || '') + '</small>' + boss + '</td>' +
+      return '<tr><td>' + chip(FM.rivalColor(r)) + '<b>' + esc(FM.rivalName(r)) + '</b><br><small class="muted">' + (r.real ? '역사의 특허 회사 · ' + esc(r.nation || '') : '가상의 회사 · ' + esc(r.nation || '') + ' · 본거지 ' + esc(cname(r.home))) + ' · ' + esc(K().moodName[r.mood] || '') + '</small>' + boss + '</td>' +
         '<td class="num">' + FM.fleets(r) + '</td><td>' + bar(r.vigor, r.vigor < 20 ? 'red' : '', 60) + ' ' + Math.round(r.vigor) + '</td><td class="num">' + FM.allyCount(r) + '</td><td><small>' + esc(keep || '—') + '</small></td><td><small>' + esc(aim || '—') + '</small></td><td><small>' + relation(r) + '</small></td></tr>';
     }
     var head = '<tr><th>회사</th><th class="num">상선대</th><th>기세</th><th class="num">동맹항</th><th>사수하는 항구</th><th>노리는 항구</th><th>관계</th></tr>';
     var offers = FM.offers().map(function (r) {
-      return '<div style="padding:4px 0">' + chip(FM.rivalColor(r)) + '<b>' + esc(r.name) + '</b> ' + (r.dead ? '(무너짐 — 남은 장부)' : '(기울어 매물)') + ' · 금화 ' + num(FM.acquirePrice(r)) + '닢 · 남은 날 ' + Math.max(0, K().rival.offerDays - (S().day - r.sale)) + '일 ' +
+      return '<div style="padding:4px 0">' + chip(FM.rivalColor(r)) + '<b>' + esc(FM.rivalName(r)) + '</b> ' + (r.dead ? '(무너짐 — 남은 장부)' : '(기울어 매물)') + ' · 금화 ' + num(FM.acquirePrice(r)) + '닢 · 남은 날 ' + Math.max(0, K().rival.offerDays - (S().day - r.sale)) + '일 ' +
         '<button type="button" class="btn small" data-acq="' + r.id + '">살펴본다</button></div>';
     }).join('');
-    var gone = FM.st().rivals.filter(function (r) { return r.dead; }).map(function (r) { return esc(r.name) + ' (' + Math.floor(r.dead / 10000) + (r.merged ? ' · ' + esc((FM.rivalById(r.merged) || {}).short || '') + '에 합병' : r.sold === 'me' ? ' · 우리가 인수' : ' · 무너짐') + ')'; }).join(', ');
-    var logs = FM.st().seaLog.slice(-12).reverse().map(function (x) { return '<div style="font-size:14px;border-bottom:1px dotted rgba(110,80,40,.3);padding:2px 0"><span class="muted">' + Math.floor(x.d / 10000) + '.' + (Math.floor(x.d / 100) % 100) + '</span> ' + esc(x.t) + '</div>'; }).join('');
+    var gone = FM.st().rivals.filter(function (r) { return r.dead; }).map(function (r) {
+      var merge = r.merged && FM.rivalById(r.merged);
+      var result = merge ? G.T('{rival}에 합병', { rival: FM.rivalName(merge, true) }) : G.I18N.tx(r.sold === 'me' ? '우리가 인수' : '무너짐');
+      return esc(FM.rivalName(r)) + ' (' + Math.floor(r.dead / 10000) + ' · ' + esc(result) + ')';
+    }).join(', ');
+    var logs = FM.st().seaLog.slice(-12).reverse().map(function (x) { return '<div style="font-size:14px;border-bottom:1px dotted rgba(110,80,40,.3);padding:2px 0"><span class="muted">' + Math.floor(x.d / 10000) + '.' + (Math.floor(x.d / 100) % 100) + '</span> ' + esc(FM.localText(x.t)) + '</div>'; }).join('');
     return (offers ? '<div style="border:1px solid #b8860b;background:rgba(214,176,102,.15);padding:6px 10px;margin-bottom:8px"><b>매물</b> — 반년 안에 사지 않으면 그 바다의 역사 회사가 합병한다' + offers + '</div>' : '') +
       '<b>우리 바다의 경쟁사</b><table class="tbl" style="width:100%;font-size:15px">' + head + (here.map(rowOf).join('') || '<tr><td colspan="7" class="muted">없다</td></tr>') + '</table>' +
       (others.length ? '<details style="margin-top:6px"><summary><b>다른 바다의 회사</b> <small class="muted">(' + others.length + ' — 그 바다로 장사를 넓히면 맞붙는다)</small></summary><table class="tbl" style="width:100%;font-size:15px">' + head + others.map(rowOf).join('') + '</table></details>' : '') +
@@ -227,9 +233,9 @@
   function pageAnnals() {
     var A = FM.st().annals.slice().reverse();
     return A.length ? A.map(function (a) {
-      return '<div style="padding:6px 0;border-bottom:1px solid #d8c9a8;font-size:15px"><b style="font-size:17px">' + a.y + '년</b> — <b>' + esc(a.head) + '</b><br>함대가 남긴 돈 ' + num(a.profit) + '닢' + (a.income != null ? ' · 상관 수익 ' + num(a.income) + '닢' : '') + ' · 동맹항 ' + a.allies + ' · 교역로 ' + a.routes + ' (★ ' + a.stars + ')' +
-        (a.gained.length ? '<br>얻은 동맹항: ' + esc(a.gained.join(', ')) : '') + (a.lost.length ? '<br>잃은 동맹항: ' + esc(a.lost.join(', ')) : '') + (a.fell.length ? '<br>사라진 경쟁사: ' + esc(a.fell.join(', ')) : '') +
-        (a.ev && a.ev.length ? '<br><small class="muted">' + esc(a.ev.join(' · ')) + '</small>' : '') + (a.rivals && a.rivals.length ? '<br><small class="muted">경쟁사 기세: ' + esc(a.rivals.join(' · ')) + '</small>' : '') + '</div>';
+      return '<div style="padding:6px 0;border-bottom:1px solid #d8c9a8;font-size:15px"><b style="font-size:17px">' + a.y + '년</b> — <b>' + esc(FM.localText(a.head)) + '</b><br>함대가 남긴 돈 ' + num(a.profit) + '닢' + (a.income != null ? ' · 상관 수익 ' + num(a.income) + '닢' : '') + ' · 동맹항 ' + a.allies + ' · 교역로 ' + a.routes + ' (★ ' + a.stars + ')' +
+        (a.gained.length ? '<br>얻은 동맹항: ' + esc(a.gained.map(G.N).join(', ')) : '') + (a.lost.length ? '<br>잃은 동맹항: ' + esc(a.lost.map(G.N).join(', ')) : '') + (a.fell.length ? '<br>사라진 경쟁사: ' + esc(a.fell.map(FM.localText).join(', ')) : '') +
+        (a.ev && a.ev.length ? '<br><small class="muted">' + esc(a.ev.map(FM.localText).join(' · ')) + '</small>' : '') + (a.rivals && a.rivals.length ? '<br><small class="muted">경쟁사 기세: ' + esc(a.rivals.map(FM.localText).join(' · ')) + '</small>' : '') + '</div>';
     }).join('') : '<div class="muted">아직 연보가 없다 — 해가 바뀌면 지난 한 해를 적는다.</div>';
   }
 
@@ -247,8 +253,11 @@
       if (offers.length) buttons.push({ label: '인수 제안 (' + offers.length + ')', value: 'acquire' });
       buttons.push({ label: '닫기', value: null, cls: 'navy' });
       var f = FM.st();
+      var stamp = Math.floor(f.founded / 10000);
+      var founded = city(f.base) ? G.T('{year}년 {port}에 세움', { year: stamp, port: cname(f.base) }) : G.T('{year}년 세움', { year: stamp });
       var head = '<div style="display:flex;align-items:center;gap:10px;font-size:19px;margin-bottom:6px"><span style="display:inline-block;width:26px;height:18px;background:' + FM.color() + ';border:1px solid #333"></span><b>' + esc(f.name) + '</b>' +
-        '<span class="muted" style="font-size:15px">' + esc(FM.kind()) + ' · ' + Math.floor(f.founded / 10000) + '년' + (city(f.base) ? ' ' + esc(cname(f.base)) + '에' : '') + ' 세움 · ' + S().date.y + '년 ' + S().date.m + '월 · 금고 ' + num(FM.treasury()) + '닢 · 동맹항 ' + FM.myAllies().length + ' · 교역로 ' + Object.keys(f.routes).length + ' · 함대 ' + FM.squads().length + '</span></div>';
+        '<span class="muted" style="font-size:15px">' + txt(FM.kind()) + ' · ' + esc(founded) + ' · ' + txt(S().date.y + '년 ' + S().date.m + '월') + ' · ' +
+        txt('금고 ' + num(FM.treasury()) + '닢') + ' · ' + txt('동맹항 ' + FM.myAllies().length) + ' · ' + txt('교역로 ' + Object.keys(f.routes).length) + ' · ' + txt('함대 ' + FM.squads().length) + '</span></div>';
       var tabs = '<div class="ck-cats fb-tabs" style="margin-bottom:8px">' + TABS.map(function (t) { return '<button type="button" class="ck-cat' + (t[0] === last.tab ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
       var win = UI.window({ title: '회사 장부 — ' + f.name, icon: 'book', width: 1120, height: 760, html: head + alerts() + tabs + '<div class="fb-page"></div>', buttons: buttons });
       win.el.classList.add('firm-book');
@@ -290,7 +299,7 @@
     FM.squads().forEach(function (q) { if (FM.lossAlarm(q)) out.push('【적자 사업】 ' + q.name + ' — 여섯 달 넘게 적자'); });
     if (FM.offers().length) out.push('【매물】 ' + FM.offers().map(function (r) { return r.name; }).join(', ') + ' — 「경쟁사」 쪽에서 살펴본다');
     if (out.length > 4) out = out.slice(0, 4).concat(['… 그 밖에 ' + (out.length - 4) + '건']);
-    return out.length ? '<div style="background:#f6e3d3;border:1px solid #c9a080;padding:4px 10px;margin:0 0 6px;font-size:15px">' + out.map(esc).join('<br>') + '</div>' : '';
+    return out.length ? '<div style="background:#f6e3d3;border:1px solid #c9a080;padding:4px 10px;margin:0 0 6px;font-size:15px">' + out.map(function (t) { return esc(FM.localText(t)); }).join('<br>') + '</div>' : '';
   }
   FB.page = function (t, area) { return t === 'money' ? pageMoney() : t === 'map' ? pageMap(area || 'eu') : t === 'routes' ? pageRoutes() : t === 'fleet' ? pageFleet() : t === 'rivals' ? pageRivals() : pageAnnals(); };   // 시험용
 
@@ -298,7 +307,7 @@
   FM.html = function () {
     if (!FM.founded()) return '';
     var f = FM.st(), keys = Object.keys(f.routes), H = f.book.hist, lastM = H[H.length - 1] || {};
-    var rv = FM.rivalsHere().slice(0, 3).map(function (r) { return esc(r.name) + ' ' + Math.round(r.vigor); }).join(' · ');
+    var rv = FM.rivalsHere().slice(0, 3).map(function (r) { return esc(FM.rivalName(r)) + ' ' + Math.round(r.vigor); }).join(' · ');
     return '<div class="sep"></div><div style="font-size:17px"><b>' + G.icon('seal') + ' ' + esc(f.name) + '</b> <span class="muted">동맹항 ' + FM.myAllies().length + ' · 교역로 ' + keys.length + ' · 금고 ' + num(FM.treasury()) + '닢 · 지난달 ' + signed(lastM.net || 0) + '닢</span> ' +
       '<button type="button" class="btn small" onclick="G.FirmBook.open()">회사 장부를 연다</button></div>' +
       (rv ? '<div style="font-size:15px" class="muted">경쟁사 기세: ' + rv + '</div>' : '') +

@@ -684,8 +684,6 @@
     if (G.Pace) { if (!G.Pace.ok(ek, { noGap: true })) return; G.Pace.mark(ek); }
     if (r < 0.35) {
       var nativeSeed = 'native' + Math.floor(l.lon) + ':' + Math.floor(l.lat), nativeSpec = A.nativeSpec(nativeSeed, l.lon, l.lat);
-      // 문화권 전용 그림이 있으면 쓰되, 모든 대륙을 같은 모습으로 만드는 옛 공통 그림은 쓰지 않는다.
-      A.withImg(nativeSpec, [A.rolePortraitKey(nativeSpec), 'portraits/npc/native_' + nativeSpec.style]);
       var who = { name: nativeSpec.localName || '현지 주민', portrait: nativeSpec, lang: 3, li: l.lon < -30 ? 11 : l.lon > 90 ? 12 : 10, minLv: 1 };
       var friend = G.LandKit && G.LandKit.friendly(l.lon, l.lat);   // 육상전에서 포로를 풀어 준 땅 (js/systems/landkit.js)
       var v = await UI.ask(friend ? '원주민 무리를 만났다. 포로를 풀어 준 제독을 알아보고 손을 흔든다.' : '원주민 무리를 만났다. 이쪽을 경계하고 있다.', [{ label: '선물을 준다', value: 'gift' }, { label: '말을 건다', value: 'talk' }, { label: '물건을 바꾼다', value: 'trade' }, { label: '지나간다', value: null }], who);
@@ -756,14 +754,21 @@
     var fat0 = f.fatigue, hp0 = s.player.hp;
     f.fatigue = 0; s.player.hp = 100;
     (s.mates || []).forEach(function (m) { if (m.hurt) m.hurt = Math.max(0, m.hurt - 3); });
-    var cv = A.canvas(720, 300);
+    var artKey = 'outcomes/native_campfire';
+    await G.Img.preload([artKey]);
+    var art = G.Img.get(artKey);
+    var cv = art ? A.canvas(art.naturalWidth, art.naturalHeight) : A.canvas(720, 300);
     var win = UI.window({ title: '캠프파이어', icon: 'tent', width: 780, html: '<div class="campfire"><div class="cf-art"></div><div class="cf-text">' +
       U.pick(['원주민들이 모닥불 곁에 자리를 내주었다. 구운 고기와 곡물 죽이 돌고, 북소리에 맞춰 노래가 이어진다.', '밤이 되자 원주민들이 커다란 모닥불을 피웠다. 대원들은 오랜만에 배불리 먹고, 불 곁에서 깊이 잠들었다.', '모닥불 너머로 원주민의 이야기꾼이 조상들의 긴 여행 이야기를 들려준다. 말은 몰라도 대원들의 얼굴이 밝아진다.']) +
       '</div><div class="cf-res">피로 ' + Math.round(fat0) + ' → 0 · 제독 체력 ' + Math.round(hp0) + ' → 100 · 하루가 지났다</div></div>', buttons: [{ label: '날이 밝았다', value: 1, cls: 'navy' }] });
     win.content.querySelector('.cf-art').appendChild(cv);
-    var t0 = performance.now(), live = true;
-    win.result.then(function () { live = false; });
-    (function loop() { if (!live) return; drawCampfire(cv.getContext('2d'), 720, 300, (performance.now() - t0) / 1000, l.lon); requestAnimationFrame(loop); })();
+    var ctx = cv.getContext('2d');
+    if (art) G.Img.drawCover(ctx, art, 0, 0, cv.width, cv.height);
+    else {
+      var t0 = performance.now(), live = true;
+      win.result.then(function () { live = false; });
+      (function loop() { if (!live) return; drawCampfire(ctx, cv.width, cv.height, (performance.now() - t0) / 1000, l.lon); requestAnimationFrame(loop); })();
+    }
     if (G.Audio) G.Audio.sfx('discover');
     await win.result;
     refreshHud();

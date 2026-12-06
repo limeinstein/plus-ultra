@@ -24,7 +24,7 @@
   }
   FU.clerk = clerk;
   function say(text) { return UI.say(text, clerk()); }
-  function toastAll(list) { (list || []).forEach(function (o) { UI.toast(o.text, o.icon || 'seal', 6000); G.State.log(o.text); }); }
+  function toastAll(list) { (list || []).forEach(function (o) { UI.toast(FM.localText(o.text), o.icon || 'seal', 6000); G.State.log(o.text); }); }
   FU.toastAll = toastAll;
 
   // ================================================================ 메뉴
@@ -55,7 +55,8 @@
     var ok = await UI.confirm('<div style="font-size:17px">' + esc(c.name) + '에 제독의 무역회사를 세우겠습니까?' + (cf.early ? '<br><b>동인도 회사가 서기 전 — 역사보다 먼저 세우는 회사입니다.</b>' : '') +
       '<br><small class="muted">상선대·해적단 ' + FM.squads().length + '개가 회사의 깃발 아래 모입니다 (지금처럼 움직이고, 이름표만 붙습니다).</small></div><div class="sep"></div>' + HOW, '세운다', '나중에', '무역회사');
     if (!ok) return;
-    var name = await UI.prompt('회사 이름', c.name + ' 상회', 16);
+    var defaultName = G.T('{port} 상회', { port: c.name });
+    var name = await UI.prompt('회사 이름', defaultName, Math.max(16, defaultName.length));
     if (!name) return;
     var cols = K().colors;
     var col = await UI.choose('회사 깃발의 빛깔', cols.map(function (x) { return { html: '<span style="display:inline-block;width:28px;height:18px;background:' + x[0] + ';border:1px solid #333;vertical-align:middle;margin-right:10px"></span><span>' + x[1] + '</span>', value: x[0] }; }), { width: 420, cancel: false });
@@ -111,19 +112,19 @@
     var h = K().harass, s = S();
     var rid = await UI.choose(q.name + ' — 누구의 배를 털까', list.map(function (r) {
       var again = r.hitDay != null && s.day - r.hitDay < h.again;
-      return { label: esc(r.name), icon: 'skull', value: r.id, right: '기세 ' + Math.round(r.vigor) + ' · 상선대 ' + FM.fleets(r) + (again ? ' · 얼마 전 쳤다(효과 절반)' : '') + (r.real ? ' · 역사 회사' : '') };
+      return { label: esc(FM.rivalName(r)), icon: 'skull', value: r.id, right: '기세 ' + Math.round(r.vigor) + ' · 상선대 ' + FM.fleets(r) + (again ? ' · 얼마 전 쳤다(효과 절반)' : '') + (r.real ? ' · 역사 회사' : '') };
     }), { width: 680, text: '그 회사의 기세가 ' + h.vigor[0] + '~' + h.vigor[1] + ' 떨어지고, 이 바다에서 쌓은 영향력이 ' + Math.round(h.cut * 100) + '% 깎입니다. 악명 +' + h.noto + ', ' + Math.round(h.expose * 100) + '%로 정체가 드러나면 악명이 더 오르고 그 나라의 적대가 오릅니다. 석 달 안에 같은 회사를 또 치면 효과가 절반입니다.' });
     if (rid == null) return;
     var r = FM.rivalById(rid), res = r && FM.harass(q, r);
     if (!res) return;
-    await UI.alert('<div style="font-size:17px;line-height:1.6">' + esc(res.text) + '</div>', '해적단');
+    await UI.alert('<div style="font-size:17px;line-height:1.6">' + esc(FM.localText(res.text)) + '</div>', '해적단');
     toastAll(res.fell);
   };
   FU.acquireFlow = async function () {
     var offers = FM.offers();
     if (!offers.length) { await UI.alert('지금 매물로 나온 회사가 없습니다.', '인수'); return; }
     var id = offers.length === 1 ? offers[0].id : await UI.choose('어느 회사를 인수할까', offers.map(function (r) {
-      return { label: esc(r.name), value: r.id, icon: 'seal', right: num(FM.acquirePrice(r)) + '닢 · 남은 날 ' + Math.max(0, K().rival.offerDays - (S().day - r.sale)) + '일' };
+      return { label: esc(FM.rivalName(r)), value: r.id, icon: 'seal', right: num(FM.acquirePrice(r)) + '닢 · 남은 날 ' + Math.max(0, K().rival.offerDays - (S().day - r.sale)) + '일' };
     }));
     if (id != null) await acquireEvent(FM.rivalById(id), true);
   };
@@ -132,23 +133,27 @@
     if (FM.offers().indexOf(r) < 0) return;
     r.offerSeen = true;
     var price = FM.acquirePrice(r), s = S(), alive = !r.dead, k = K().rival;
-    var rts = (r.routes || []).map(function (rt) { var st0 = alive ? Math.max(2, rt.star) : Math.max(1, rt.star - 1); return cname(rt.a) + '⇄' + cname(rt.b) + ' ' + '★'.repeat(st0); }).join(', ');
+    var rts = (r.routes || []).map(function (rt) { var st0 = alive ? Math.max(2, rt.star) : Math.max(1, rt.star - 1); return G.N(cname(rt.a)) + '⇄' + G.N(cname(rt.b)) + ' ' + '★'.repeat(st0); }).join(', ');
     var left = Math.max(0, k.offerDays - (s.day - r.sale)), into = FM.mergerFor(r);
     var gets = [];
     if (r.home != null && city(r.home) && !FM.homes()[r.home]) gets.push(cname(r.home) + U.jx(cname(r.home), '이/가') + ' 우리 지사가 된다 (늘 지닌 영향력 · 사수 · 상관 수익 ×' + K().income.branchK + ')');
-    if (rts) gets.push('교역로 ' + rts + ' — 상선대를 보내면 바로 이어진다');
+    if (rts) gets.push(G.T('교역로 {routes} — 상선대를 보내면 바로 이어진다', { routes: rts }));
     gets.push('이 회사가 쌓은 영향력을 그대로 넘겨받는다');
     if (alive && r.bossName) gets.push('대표 ' + r.bossName + U.jx(r.bossName, '이/가') + ' 우리 부하가 된다 (자리가 없으면 지사장으로 남아 지사 수익 ×1.2)');
-    var text = '제독님, 「' + r.name + '」' + U.jx(r.name, '이/가') + (alive ? ' 기울어 매물로 나왔습니다.' : ' 무너지고, 남은 장부와 배가 매물로 나왔습니다.') + ' 금화 ' + num(price) + '닢이면 넘기겠다고 합니다.\f' +
-      '얻는 것: ' + gets.join(' · ') + '.\f' + (into ? left + '일 안에 사지 않으면 「' + into.name + '」' + U.jx(into.name, '이/가') + ' 합병합니다.' : left + '일 안에 사지 않으면 문을 닫습니다.') + (fromBook ? '' : ' 회사 장부 「경쟁사」에서 다시 볼 수 있습니다.');
+    var offer = '제독님, 「' + r.name + '」' + U.jx(r.name, '이/가') + (alive ? ' 기울어 매물로 나왔습니다.' : ' 무너지고, 남은 장부와 배가 매물로 나왔습니다.') + ' 금화 ' + num(price) + '닢이면 넘기겠다고 합니다.';
+    var closes = into ? left + '일 안에 사지 않으면 「' + into.name + '」' + U.jx(into.name, '이/가') + ' 합병합니다.' : left + '일 안에 사지 않으면 문을 닫습니다.';
+    var text = FM.localText(offer) + '\f' + G.T('얻는 것: {benefits}.', { benefits: gets.map(FM.localText).join(' · ') }) + '\f' +
+      FM.localText(closes) + (fromBook ? '' : ' ' + G.I18N.tx('회사 장부 「경쟁사」에서 다시 볼 수 있습니다.'));
     var v = await UI.ask(text, [{ label: '인수한다 (금화 ' + num(price) + '닢)', value: 'buy', dis: s.player.gold < price }, { label: '나중에', value: 'later' }], clerk());
     if (v !== 'buy') return;
     var res = FM.acquire(r);
     if (!res) return;
     hud();
-    await say('「' + r.name + '」의 장부가 이제 우리 것입니다.' + (res.branch != null ? ' ' + cname(res.branch) + U.jx(cname(res.branch), '은/는') + ' 이제 우리 지사입니다.' : '') +
-      (res.routes.length ? ' 넘겨받은 교역로: ' + res.routes.join(', ') + '.' : '') +
-      (res.boss ? (res.boss.joined ? '\f' + res.boss.name + ': 「제독의 회사라면 기꺼이. 제 장부도, 제 사람들도 이제 제독의 것입니다.」' : '\f' + res.boss.name + U.jx(res.boss.name, '은/는') + ' 지사장으로 남아 지사를 맡기로 했습니다.') : ''));
+    var result = [FM.localText('「' + r.name + '」의 장부가 이제 우리 것입니다.')];
+    if (res.branch != null) result.push(FM.localText(cname(res.branch) + U.jx(cname(res.branch), '은/는') + ' 이제 우리 지사입니다.'));
+    if (res.routes.length) result.push(G.T('넘겨받은 교역로: {routes}.', { routes: res.routes.map(function (rt) { return rt.split('⇄').map(G.N).join('⇄'); }).join(', ') }));
+    var reply = !res.boss ? '' : res.boss.joined ? res.boss.name + ': 「제독의 회사라면 기꺼이. 제 장부도, 제 사람들도 이제 제독의 것입니다.」' : res.boss.name + U.jx(res.boss.name, '은/는') + ' 지사장으로 남아 지사를 맡기로 했습니다.';
+    await say(result.join(' ') + (reply ? '\f' + FM.localText(reply) : ''));
   }
   FU.acquireEvent = acquireEvent;
 
@@ -197,14 +202,29 @@
   FU.NEED = NEED;
   function evDef(id) { return G.FIRM_EVENTS.filter(function (e) { return e.id === id; })[0] || null; }
   function fill(t, ctx) {
-    var last = '';
-    return String(t).replace(/\{([^}]+)\}/g, function (all, key) {
-      if (key.indexOf('/') > 0) return U.jx(last, key);
-      var v = key === 'firm' ? FM.name() : key === 'rival' ? (ctx.rival && ctx.rival.name) : key === 'port' ? cname(ctx.port) : key === 'sq' ? (ctx.sq && ctx.sq.name) : key === 'gold' ? num(ctx.gold || 0) :
-        key === 'route' ? (ctx.route ? cname(ctx.route.a) + '⇄' + cname(ctx.route.b) : '') : key === 'boss' ? (ctx.boss || (ctx.rival && ctx.rival.bossName)) : ctx[key];
-      last = v == null ? '' : String(v);
-      return last;
-    });
+    var vars = {
+      firm: FM.name(), rival: ctx.rival && ctx.rival.name, port: cname(ctx.port),
+      sq: ctx.sq && ctx.sq.name, gold: num(ctx.gold || 0),
+      route: ctx.route ? cname(ctx.route.a) + '⇄' + cname(ctx.route.b) : '',
+      boss: ctx.boss || (ctx.rival && ctx.rival.bossName), mate: ctx.mate, n: ctx.n
+    };
+    var I = G.I18N, pack = I.packs[I.lang];
+    return String(t).split('\f').map(function (page) {
+      if (pack && pack.text[I.norm(page)] != null) {
+        var localized = Object.assign({}, vars, {
+          rival: ctx.rival && FM.rivalName(ctx.rival),
+          sq: G.I18N.tx(vars.sq),
+          route: vars.route.split('⇄').map(G.N).join('⇄')
+        });
+        return G.T(page, localized);
+      }
+      var last = '';
+      return page.replace(/\{([^}]+)\}/g, function (all, key) {
+        if (key.indexOf('/') > 0) return U.jx(last, key);
+        last = vars[key] == null ? '' : String(vars[key]);
+        return last;
+      });
+    }).join('\f');
   }
   FU.fill = fill;
   function cooled(e) { var f = FM.st(), d = f.evLast[e.id]; return d == null || S().day - d >= K().event.cool; }
@@ -262,12 +282,12 @@
   /** 결과 대사: 글 하나(서기) 또는 [[말하는 사람, 글], …] — 말하는 사람은 whoFor의 by */
   async function speak(res, ctx) {
     if (!res) return;
-    if (typeof res === 'string') { await say(res); return; }
-    for (var i = 0; i < res.length; i++) await UI.say(res[i][1], res[i][0] ? whoFor(res[i][0], ctx) : clerk());
+    if (typeof res === 'string') { await say(FM.localText(res)); return; }
+    for (var i = 0; i < res.length; i++) await UI.say(FM.localText(res[i][1]), res[i][0] ? whoFor(res[i][0], ctx) : clerk());
   }
   async function runEvent(e, ctx, c) {
     var s = S(), f = FM.st();
-    UI.toast('【' + FM.name() + '】 ' + e.title, 'seal', 3000);
+    UI.toast(G.T('【{firm}】 {event}', { firm: FM.name(), event: G.I18N.tx(e.title) }), 'seal', 3000);
     var shot = G.FamEv && G.FamEv.showPic({ img: 'firm-events/' + e.id, title: e.title, noStand: true });
     try {
       if (!e.choices) {

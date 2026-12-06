@@ -330,7 +330,7 @@
           if (it.id === 'photo' && G.Story && G.Story.showPhoto) act += ' <button class="btn small" data-story-photo="' + i + '">사진을 본다</button>';
           if (rl && (rl.kind === 'book' || rl.lead)) act += ' <button class="btn small" data-read="' + i + '">' + (it.read ? '다시 본다' : '읽는다') + '</button>';
           var detail = I.itemInfo(it);
-          return '<tr><td class="ic" data-ic="' + i + '"></td><td>' + (G.ItemPin ? G.ItemPin.button(it) + ' ' : '') + '<b>' + U.esc(R.itemName(it)) + '</b>' + (R.itemQty(it) > 1 ? ' ×' + R.itemQty(it) : '') + detail.remaining + detail.tags + '</td><td>' + detail.kindName + '</td><td style="font-size:16px">' + detail.description + '</td><td style="white-space:nowrap">' + act + (eq ? '' : ' <button class="btn small red" data-del="' + i + '">버림</button>') + '</td></tr>';
+          return '<tr><td class="ic" data-ic="' + i + '"></td><td>' + (G.ItemPin ? G.ItemPin.button(it) + ' ' : '') + '<b>' + U.esc(G.I18N.itemLabel(it, R.itemName(it))) + '</b>' + (R.itemQty(it) > 1 ? ' ×' + R.itemQty(it) : '') + detail.remaining + detail.tags + '</td><td>' + detail.kindName + '</td><td style="font-size:16px">' + detail.description + '</td><td style="white-space:nowrap">' + act + (eq ? '' : ' <button class="btn small red" data-del="' + i + '">버림</button>') + '</td></tr>';
         }).join('') + '</table>';
       if (G.ItemCat && ist.cat && !G.ItemCat.view(p.items, ist).length) el.querySelector('.items-tbl').insertAdjacentHTML('beforeend', '<tr><td colspan="5" class="muted">이 종류의 물건이 없다</td></tr>');
       if (G.ItemCat) G.ItemCat.wireBar(el, ist, function (t) { render(t); });

@@ -35,7 +35,7 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
      eq(G.Img.pick(C.interiorKeys('palace',town,id)),'interiors/regional/'+profile,id+' 실내');
     }
     set(def.reigns[0][0]);
-    eq(buttons(sp).some(x=>x.label==='이야기'),true,id+' 이야기');eq(buttons(sp).some(x=>x.label==='모험 제안'),false,id+' 발견 금지');
+    eq(buttons(sp).some(x=>x.label==='이야기'),true,id+' 이야기');eq(buttons(sp).some(x=>x.label==='모험 제안'&&!x.dim),true,id+' 모험 제안');
     for(let i=1;i<=4;i++){
      const a=G.SPONSOR[id+'_court'+i];eq(SP.canProposeDiscovery(a),true,a.id+' 후원');
      const f=SP.face(a),key='portraits/sponsors/regional/'+a.id;
@@ -48,16 +48,17 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
    eq(G.Dominion.leader('헤무 정권',s.date).name,'헤무','델리 점유');
    eq(G.Dominion.leader('무굴 제국',s.date).name,'아크바르','델리 밖 무굴 황제');
    set(16500101);
-   for(const id of ['kr_king','pt_king','it_pope','cn_qing','jp_emperor'])eq(SP.canProposeDiscovery(G.SPONSOR[id]),false,id+' 군주');
+   for(const id of ['kr_king','pt_king','it_pope','cn_qing','jp_emperor'])eq(SP.canProposeDiscovery(G.SPONSOR[id]),true,id+' 군주');
    for(const id of ['pt_macau','pt_india','pt_braganza'])eq(SP.canProposeDiscovery(G.SPONSOR[id]),true,id+' 계약 가능');
    const king=G.SPONSOR.aceh_sultan,c=G.CITY_DATA[king.city],gold=s.player.gold;
-   await SP.propose(king);await SP.negotiate(king,null,1,false);eq(!!s.contract,false,'직접 호출');eq(s.player.gold,gold,'선금');
    const story=[],say=C.say;C.say=async(w,t)=>{story.push([w.name,t,G.Img.pick(w.half)]);};
    try{await buttons(king).find(x=>x.label==='이야기').onClick();await buttons(king).find(x=>x.label==='이야기').onClick();}finally{C.say=say;}
    eq(story.length,2,'두 이야기');eq(story[0][0],SP.holderName(king),'현재 군주 화자');eq(story[0][1]!==story[1][1],true,'대화 교대');eq(!!s.contract,false,'이야기 후 계약');
    s.contract={sponsor:king.id,disc:'herculespillars'};
    eq(buttons(king).some(x=>x.label==='보고'),true,'기존 계약 보고');
    s.conquests=s.conquests||{};s.conquests[c.id]={owner:'포르투갈',date:16490101};eq(SP.present(king),false,'정복 후 왕궁');eq(SP.caretaker(king),true,'시종에게 보고');
+   eq(buttons(king).some(x=>x.label==='모험 제안'),false,'빈 왕궁 제안');
+   s.contract=null;await SP.propose(king);await SP.negotiate(king,null,1,false);eq(!!s.contract,false,'빈 왕궁 직접 제안');eq(s.player.gold,gold,'빈 왕궁 선금');
    s.contract=null;delete s.conquests[c.id];
    set(15210812);eq(G.R.cityExists(G.CITY_DATA[200]),true,'테노치티틀란 8월 12일');set(15210813);eq(G.R.cityExists(G.CITY_DATA[200]),false,'테노치티틀란 함락');
    s.contract={sponsor:'az_king',disc:'herculespillars'};eq(G.SPONSOR.az_king.city,201,'옛 왕궁의 연락처');eq(SP.caretaker(G.SPONSOR.az_king),true,'함락 뒤 기존 계약');s.contract=null;

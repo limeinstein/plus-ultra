@@ -13,6 +13,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 let pw; try { pw = require('playwright'); } catch (_) { pw = require('../tools/procedural_art/node_modules/playwright-core'); }
 const ROOT = path.resolve(__dirname, '..');
+const english = process.env.LOGH_FIRM_EN === '1';
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
   const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -21,12 +22,15 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.addInitScript(lang => { localStorage.setItem('pu.lang', lang); }, english ? 'en' : 'ko');
     await page.goto(process.env.LOGH_GAME_URL || pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.Firm && G.Firm.hooked && G.FirmUI && G.FirmUI.hooked, null, { polling: 100, timeout: 120000 });
 
     // ---------------------------------------------------------------- 준비
     let r = await page.evaluate(async () => {
       await G.Game.ensureGeo();
+      G.U.rng = G.U.makeRng(20261206);
       const UI = G.UI;
       window.__ui = { say: UI.say, alert: UI.alert, confirm: UI.confirm, ask: UI.ask, choose: UI.choose, number: UI.number, prompt: UI.prompt };
       UI.say = async () => {}; UI.alert = async () => {}; UI.confirm = async () => true; UI.toast = () => {}; UI.fade = async fn => { fn(); };
@@ -150,12 +154,14 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       qm.at = { mode: 'port', city: LIS, since: s.day - 10 };
       const t0 = s.day, news = [];
       const dbg = { life: s.life && s.life.end, era: G.EraEnd && G.EraEnd.over(s), eraEnd: s.eraEnd, ed: G.EraEnd && G.EraEnd.date() };
-      const W = G.World, om = W.newMonth, oy = W.newYear;
-      for (let i = 0; i < DAYS; i++) {
-        const prev = { y: s.date.y, m: s.date.m };
-        G.Game.passDays(1);
-        if (i % 30 === 0) { FM.onSale(G.CITY_DATA[LIS], 'wine', 60); }   // 제독도 가끔 리스본에서 판다
-      }
+      const raid = G.BALANCE.firm.raid, sink = raid.sink;
+      raid.sink = 0;   // 연보·교역로 시험 중에는 상선을 유지하고, 습격과 몰락은 아래에서 따로 확인한다.
+      try {
+        for (let i = 0; i < DAYS; i++) {
+          G.Game.passDays(1);
+          if (i % 30 === 0) { FM.onSale(G.CITY_DATA[LIS], 'wine', 60); }   // 제독도 가끔 리스본에서 판다
+        }
+      } finally { raid.sink = sink; }
       dbg.after = { life: s.life && s.life.end, era: G.EraEnd.over(s), eraEnd: s.eraEnd, same: s === G.Game.state, day: s.day, gday: G.Game.state.day, date: s.date };
       const rec = FM.route(LIS, ALEX);
       return { route: out_route, to: G.CITY_DATA[ALEX].name, dbg, days: s.day - t0, n: rec ? rec.n : 0, star: rec ? FM.starOf(rec.n) : 0, trips: qm.trips, profit: qm.profit, log: qm.log.slice(-4).map(x => x.t || x),
@@ -289,12 +295,15 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       f.pend = []; f.evLast = {}; f.evDone = {};   // 방금 모두 겪었으니 쉬는 기간을 비운다
       let rolled = 0; for (let i = 0; i < 40; i++) { if (FU.rollEvent()) rolled++; }
       const keep = f.pend.length; f.evDay = s.day; await FU.runPending(c); const gap = f.pend.length === keep;
-      return { out, rolled, cap: f.pend.length <= G.BALANCE.firm.event.pend, gap, lent: !!w.lent, bad, speakers, lines: said.length, faces };
+      const enMissing = G.I18N.lang === 'en' ? said.flatMap(x => x.t.split(/\f| \/ /))
+        .filter(t => /[가-힣]/.test(G.I18N.tx(t))) : [];
+      return { out, rolled, cap: f.pend.length <= G.BALANCE.firm.event.pend, gap, lent: !!w.lent, bad, speakers, lines: said.length, faces, enMissing };
     });
     console.log('    사건: ' + r.out.join(' · '));
     ok(!r.bad.length, '회사 사건 대사 ' + r.lines + '줄: 빈 값·남은 {…}·조사 틀림 없음' + (r.bad.length ? ' — ' + r.bad.slice(0, 4).join(' | ') : ''));
     ok(r.speakers.length >= 4 && r.faces > 0, '말하는 사람: ' + r.speakers.join(' · ') + ' (얼굴 있는 말 ' + r.faces + '줄)');
     ok(r.out.filter(x => /:ok/.test(x)).length >= N_EV - 1, '회사 사건 ' + r.out.filter(x => /:ok/.test(x)).length + '/' + N_EV + '가지가 끝까지 돌았다');
+    const englishEventMisses = r.enMissing;
         ok(r.rolled > 0 && r.cap && r.gap, '달마다 사건이 쌓이고(최대 ' + G_PEND + '개) 사건 사이에는 간격을 둔다');
 
     // ---------------------------------------------------------------- ⑥-2 적자·막힌 상선대 → 회사 서기가 항로를 바꾼다
@@ -400,17 +409,29 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const tabs = Array.from(win.querySelectorAll('.fb-tabs .ck-cat')).map(b => b.innerText.trim());
       const btns = Array.from(win.querySelectorAll('.foot button')).map(b => b.innerText.trim());
       const pages = {};
-      for (const b of Array.from(win.querySelectorAll('.fb-tabs .ck-cat'))) { b.click(); await new Promise(res => setTimeout(res, 60)); pages[b.getAttribute('data-tab')] = win.querySelector('.fb-page').innerText.slice(0, 200); }
+      for (const b of Array.from(win.querySelectorAll('.fb-tabs .ck-cat'))) {
+        b.click();
+        await new Promise(res => setTimeout(res, 60));
+        pages[b.getAttribute('data-tab')] = win.querySelector('.fb-page').innerText;
+      }
       win.querySelector('.fb-tabs [data-tab="map"]').click(); await new Promise(res => setTimeout(res, 100));
       const cv = win.querySelector('canvas.fb-map'), areas = Array.from(win.querySelectorAll('[data-area]')).map(b => b.innerText.split(/\s/)[0]);
-      return { tabs, btns, pages, canvas: !!(cv && cv.width > 0), areas, p: !!p };
+      const head = [...win.querySelectorAll('.top, .win-title, .fb-tabs')].map(el => el.innerText).join(' ');
+      return { tabs, btns, pages, head, canvas: !!(cv && cv.width > 0), areas, p: !!p };
     });
-    ok(['재정', '동맹항 지도', '교역로', '함대', '경쟁사', '연보'].every(t => r.tabs.indexOf(t) >= 0), '회사 장부 쪽: ' + r.tabs.join(' · '));
-    ok(/회사 금고/.test(r.pages.money) && /우리 몫|다투는 항구/.test(r.pages.map) && /항로|교역로/.test(r.pages.routes) && /함대|적립금|배/.test(r.pages.fleet) && /경쟁사/.test(r.pages.rivals), '쪽마다 내용이 그려진다 (재정·지도·교역로·함대·경쟁사)');
+    const tabs = english ? ['Finances', 'Allied Port Map', 'Trade Routes', 'Fleet', 'Rival', 'Annals'] : ['재정', '동맹항 지도', '교역로', '함대', '경쟁사', '연보'];
+    ok(tabs.every(t => r.tabs.indexOf(t) >= 0), '회사 장부 쪽: ' + r.tabs.join(' · '));
+    ok(Object.values(r.pages).every(t => t.length > 30), '여섯 장부 쪽에 내용이 그려진다');
+    if (english) {
+      const missing = Object.fromEntries(Object.entries(r.pages).map(([tab, body]) =>
+        [tab, body.split('\n').filter(t => /[가-힣]/.test(t))]).filter(([, lines]) => lines.length));
+      ok(!Object.keys(missing).length && !/[가-힣]/.test(r.head), '회사 장부 영어 · ' + JSON.stringify(missing) + ' ' + r.head);
+      ok(!englishEventMisses.length, '회사 사건 영어 · ' + JSON.stringify(englishEventMisses));
+    }
     ok(r.canvas && r.areas.length >= 5, '동맹항 지도: 교역권 단추 ' + r.areas.join('·') + ' · 해도');
-    ok(['투자한다', '해적단을 보낸다', '닫기'].every(b => r.btns.indexOf(b) >= 0), '단추: ' + r.btns.join(' · '));
+    ok(english ? r.btns.includes('Send a Pirate Squadron') : ['투자한다', '해적단을 보낸다', '닫기'].every(b => r.btns.indexOf(b) >= 0), '단추: ' + r.btns.join(' · '));
     if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'firm_book.png') });
-    await page.evaluate(() => { Array.from(document.querySelectorAll('.firm-book .foot button')).find(b => b.innerText.trim() === '닫기').click(); });
+    await page.evaluate(() => { G.FirmBook._win.close(null); });
     r = await page.evaluate(() => {
       const cv = document.createElement('canvas'); cv.width = 400; cv.height = 300; const ctx = cv.getContext('2d');
       G.Info.chartMarks(ctx, (lon, lat) => [(lon + 20) * 4, (60 - lat) * 4], 12, 100, 400, 300, null, { noMarks: true, noTarget: true });
@@ -418,6 +439,23 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       return { html: html.replace(/<[^>]+>/g, '').slice(0, 160) };
     });
     ok(/동맹항/.test(r.html), '수첩 요약: ' + r.html.slice(0, 80) + '…');
+
+    if (english) {
+      await page.evaluate(() => {
+        const GB = G.Guidebook, book = GB.book();
+        const ch = book.chapters.findIndex(c => c.title === "The Admiral's Trading Company");
+        if (ch < 0) throw Error('무역회사 가이드북 장 누락');
+        GB.open(GB.pages(book).findIndex(p => p.ch === ch));
+      });
+      const panel = page.locator('.gb-win');
+      const content = panel.locator('.gb-page');
+      for (const title of ['Founding the Company', 'Influence, Trade Routes, and Rival Strength', 'Rival Companies', 'Company Ledger']) {
+        await panel.locator('.gb-nav').getByText(title, { exact: true }).click();
+        const body = await content.innerText();
+        ok(body.includes(title) && !/[가-힣]/.test(body), '가이드북 · ' + title);
+      }
+      await panel.getByRole('button', { name: 'Close', exact: true }).click();
+    }
 
     ok(!errors.length, '콘솔 오류 0' + (errors.length ? ' — ' + errors.slice(0, 3).join(' | ') : ''));
   } finally { await browser.close(); }

@@ -1,0 +1,125 @@
+무역회사를 세운다	Found a Trading Company
+동인도 회사보다 먼저	Ahead of the East India Companies
+세울 수 있다	Ready to found
+조건이 모자라다	Requirements unmet
+회사는 숫자 셋으로 굴러간다.	Three measures govern the company.
+항구 영향력	Port influence
+— 항구마다 회사들의 몫. 직접 가서 팔고(제독이 팔면 세 배), 투자하고, 상선대가 드나들면 오른다. 30%면	Trade, investment, and merchant fleet visits earn the company influence in each port. Your own sales count triple. At 30%:
+, 50%를 넘으면	. Above 50%:
+(40% 밑이면 잃는다). 우호항·동맹항은 달마다	(you lose the alliance below 40%). Friendly and allied ports pay monthly
+상관 수익	trading-post income
+을 회사 금고에 넣는다.	into the company treasury.
+교역로 ★	Trade route stars
+— 상선대가 같은 두 항구를 오갈수록 단골이 되어 이익이 +50%까지 는다. 끊기면 석 달마다 ★ 하나씩 떨어진다.	Merchant fleets build repeat trade between two ports and earn up to +50% profit. A disrupted route loses a star every three months.
+경쟁사 기세	Rival strength
+— 역사의 특허 회사와, 술집에서 일자리를 기다리던 항해사들이 세운 회사가 제 항구를 지키며 남의 항구를 노리고, 서로 해적단을 보낸다.	Historical chartered companies and companies founded by navigators from taverns defend their ports, vie for others, and send pirate squadrons against one another.
+본부는 회사 금고(본부 금고)로 저절로 지킨다. 기운 회사는 매물로 나오고, 사지 않으면 역사 회사가 합병한다. 모든 형편은 「회사 장부」에서.	The company defends headquarters with its own treasury. Faltering rivals go up for sale. If you pass, a historical company absorbs them. The Company Ledger tracks it all.
+아직 회사를 세울 수 없습니다.	You can't found a company yet.
+무역회사	Trading Company
+@에 제독의 무역회사를 세우겠습니까?	Found the Admiral's Trading Company in @?
+동인도 회사가 서기 전 — 역사보다 먼저 세우는 회사입니다.	Your company will open before the historical East India Companies.
+상선대·해적단 #개가 회사의 깃발 아래 모입니다 (지금처럼 움직이고, 이름표만 붙습니다).	# merchant fleets and pirate squadrons will sail under the company flag and keep their current orders.
+세운다	Found the company
+회사 이름	Company Name
+회사 깃발의 빛깔	Company Flag Color
+{port} 상회	{port} Trading Company
+남색	Navy
+진홍	Crimson
+초록	Green
+금빛	Gold
+보라	Purple
+검정	Black
+이미 회사가 있다	You already have a company
+#년 #월 #일부터 (동인도 회사가 선 뒤)	Available from {2}/{3}/{1}, after the East India Company is founded
+상선대·해적단 #개 이상 (지금 #개)	At least # merchant fleets or pirate squadrons (you have #)
+총독부나 해적 본부에서 세운다	Found it at a governor's office or pirate headquarters
+사략 회사	Privateering Company
+「@」의 깃발이 @에 올랐습니다! 상선대와 해적단이 회사의 이름으로 바다에 나갑니다.	The flag of @ is flying over @! Our merchant fleets and pirate squadrons now sail in the company's name.
+항구마다 우리 몫을 쌓아 동맹항을 늘리고, 같은 항로를 꾸준히 오가 단골을 만드십시오. 회사의 형편은 「회사 장부」에 모두 적어 두겠습니다.	Build our influence to win allied ports and keep the same routes running to earn repeat trade. I'll keep a record of it all in the Company Ledger.
+투자할 항구가 없습니다.	There are no ports to invest in.
+어느 항구에 투자할까	Choose a Port to Invest In
+금화 #닢이 영향력 1점의	# gold buys one point of
+입니다. 지분은 천천히 줄고, 우호항·동맹항이 되면 달마다 상관 수익으로 돌아옵니다.	. It fades over time. Friendly and allied ports pay monthly trading-post income.
+소지금이 모자랍니다 (최소 #닢).	You need at least # gold.
+@에 투자	Invest in @
+지금 우리 몫 #% — 금화 10,000닢이면 약 #%로 오릅니다 (@ · 상관 수익 달마다 약 #닢 · 약 #달이면 투자금이 돌아옴). (소지금 #닢)	Our influence is {1}%. Investing 10,000 gold would raise it to about {2}% ({3}, around {4} gold a month in trading-post income, with payback in about {5} months). (You have {6} gold.)
+지금 우리 몫 #% — 금화 10,000닢이면 약 #%로 오릅니다 (아직 우호항에 못 미침 — 수익 없음). (소지금 #닢)	Our influence is {1}%. Investing 10,000 gold would raise it to about {2}%. (Below friendly standing, so no income yet.) (You have {3} gold.)
+@에 금화 #닢을 투자했다 — 우리 몫 #%.	Invested {2} gold in {1}. Our influence is now {3}%.
+회사에 해적단이 없습니다.	The company has no pirate squadrons.
+어느 해적단을 보낼까	Choose a Pirate Squadron
+이번 달에는 이미 나갔다	Already sailed this month
+노릴 경쟁사 #	# rival companies in range
+그 바다에 경쟁사가 없다	No rival companies in those waters
+@(은|는) 이번 달에 이미 나갔습니다.	@ has already sailed this month.
+@에는 노릴 경쟁사가 없습니다.	There are no rivals in @ to target.
+@ — 누구의 배를 털까	@ — Choose a Rival to Raid
+얼마 전 쳤다(효과 절반)	Raided recently (half effect)
+역사 회사	Historical company
+기세 #	Strength #
+상선대 #	Merchant fleets: #
+그 회사의 기세가 #~# 떨어지고, 이 바다에서 쌓은 영향력이 #% 깎입니다. 악명 +#, #%로 정체가 드러나면 악명이 더 오르고 그 나라의 적대가 오릅니다. 석 달 안에 같은 회사를 또 치면 효과가 절반입니다.	The rival loses #-# strength and #% of its influence in these waters. Notoriety rises by #, with a #% chance of exposure that further raises notoriety and worsens relations with its country. A repeat raid within three months has half the effect.
+지금 매물로 나온 회사가 없습니다.	There are no companies for sale.
+어느 회사를 인수할까	Choose a Company to Acquire
+@(이|가) 우리 지사가 된다 (늘 지닌 영향력 · 사수 · 상관 수익 ×#)	@ becomes our branch (permanent influence, automatic defense, trading-post income ×#).
+교역로 {routes} — 상선대를 보내면 바로 이어진다	Trade routes: {routes}. Assign a merchant fleet to reopen them.
+얻는 것: {benefits}.	What we gain: {benefits}.
+이 회사가 쌓은 영향력을 그대로 넘겨받는다	We inherit the company's full influence.
+대표 @(이|가) 우리 부하가 된다 (자리가 없으면 지사장으로 남아 지사 수익 ×1.2)	The director, @, joins our crew. If no berth is available, they manage the branch and raise its income to ×1.2.
+제독님, 「@」(이|가) 기울어 매물로 나왔습니다. 금화 #닢이면 넘기겠다고 합니다.	Admiral, @ is faltering and up for sale. They'll sell for # gold.
+제독님, 「@」(이|가) 무너지고, 남은 장부와 배가 매물로 나왔습니다. 금화 #닢이면 넘기겠다고 합니다.	Admiral, @ has folded. Its books and ships are up for sale. The asking price is # gold.
+#일 안에 사지 않으면 「@」(이|가) 합병합니다.	{2} will absorb the company if it goes unsold for {1} days.
+#일 안에 사지 않으면 문을 닫습니다.	The company will close if it goes unsold for # days.
+회사 장부 「경쟁사」에서 다시 볼 수 있습니다.	You can review the offer under Rivals in the Company Ledger.
+인수한다 (금화 #닢)	Acquire (# gold)
+「@」의 장부가 이제 우리 것입니다.	The books of @ are ours now.
+@(은|는) 이제 우리 지사입니다.	@ is now our branch.
+넘겨받은 교역로: {routes}.	Trade routes acquired: {routes}.
+@: 「제독의 회사라면 기꺼이. 제 장부도, 제 사람들도 이제 제독의 것입니다.」	@: “I'd be glad to serve your company, Admiral. My books and my people are yours.”
+@(은|는) 지사장으로 남아 지사를 맡기로 했습니다.	@ has agreed to stay as branch manager.
+【{firm}】 {event}	[{firm}] {event}
+{fam} 상회	{fam} Trading Company
+{fam} 형제 상회	{fam} Brothers Trading Company
+{fam} 해운	{fam} Shipping
+{fam} 무역 조합	{fam} Trade Guild
+{fam}가 상방	House of {fam}
+{fam}씨 해상	{fam} Maritime Traders
+{fam}가 선단	{fam} Family Fleet
+{fam}씨 상단	{fam} Merchant Company
+{fam}가 객주	{fam} Merchant House
+{fam} 상가	{fam} Trading House
+{fam} 슈인선 조합	{fam} Red Seal Guild
+{fam} 상단	{fam} Merchant Company
+{fam} 대상회	{fam} Grand Trading Company
+{fam} 상회 {n}	{fam} Trading Company {n}
+이렇게까지 해 주시다니… 떠날 생각은 접겠습니다. @(은|는) 제가 끝까지 맡겠습니다. (충성 +15)	You'd do that for me? …I'll stay. I'll see {1} through to the end. (Loyalty +15)
+제독께서 그리 말씀하시니 더 고민할 게 없군요. 저는 @의 사람입니다. (충성 +5)	If that's how you feel, Admiral, there's nothing left to think over. I'm with @. (Loyalty +5)
+…용서하십시오, 제독. 이런 기회는 다시 오지 않을 것 같습니다.	…Forgive me, Admiral. I don't think I'll get a chance like this again.
+@(은|는) 그날 밤 짐을 꾸려 「@」(으로|로) 떠났습니다. 술집에서 다시 마주칠지도 모릅니다. (「@」 기세 +5)	That night, {1} packed up and left for {2}. You may run into them at a tavern again. ({3} strength +5)
+며칠 밤을 고민했습니다. 그래도 @에는 아직 제가 있어야 할 것 같습니다. (충성 +3)	I've lain awake for nights over this. I think @ still needs me. (Loyalty +3)
+아쉽구려. 군주께서 서운해하실 것이오.	A pity. My ruler will be disappointed.
+사자는 계약서를 말아 쥐고 돌아갔습니다.	The envoy rolls up the contract and leaves.
+현명한 결정이오. 군주의 도장은 바다의 어느 증서보다 무겁소.	A wise choice. My ruler's seal carries more weight than any contract at sea.
+이제 @의 장사는 우리 회사가 먼저입니다. 계약서는 금고 깊숙이 넣어 두었습니다. (영향력 #% · 달마다 상관 수익 약 #닢)	Our company now has first claim on trade in {1}. I've locked the contract in the treasury. ({2}% influence · about {3} gold a month in trading-post income)
+현명하시오. 한 해 동안 우리 배는 제독의 항구 앞에서 돛을 내리겠소. 자, 건배합시다.	Wisely chosen. For a year, our ships will leave your ports alone. Shall we drink to that?
+…그렇다면 바다에서 봅시다, 제독. 다음에 마주칠 때는 잔 대신 장부를 들고 오겠소.	…Then I'll see you at sea, Admiral. Next time I'll bring my ledger in place of a glass.
+「@」(이|가) 이제 우리 동맹항을 노릴 겁니다. 단단히 지켜야겠습니다. (기세 +3)	@ will go after our allied ports now. We'd better defend them well. (Rival strength +3)
+새 창고에 들보가 올라가자 거래처들도 한시름 놓았습니다. @의 장사는 그대로 이어집니다.	Our customers breathed easier when the new warehouse beams went up. Trade in @ carries on.
+@의 창고 터는 잿더미로 남았습니다. 거래처 몇이 다른 회사로 옮겨 갔습니다. (영향력 #%)	The warehouse in @ is still a heap of ashes. Some customers took their business elsewhere. (Influence #%)
+장부를 한 줄씩 짚어 가다 빈 돈의 행방을 찾았습니다. 몰래 빼돌리던 갑판장은 배에서 내리게 하고, 돈은 모두 되찾았습니다.	We tracked the missing money line by line. The boatswain who'd been skimming it was put ashore, and we recovered every coin.
+장부를 한 줄씩 짚어 가다 빈 돈의 행방을 찾았습니다. 몰래 빼돌리던 갑판장은 배에서 내리게 하고, 돈은 모두 되찾았습니다. (회계 #)	We tracked the missing money line by line. The boatswain who'd been skimming it was put ashore, and we recovered every coin. (Accounting #)
+사흘 밤을 장부와 씨름했지만, 빈 돈은 끝내 나오지 않았습니다. 누구 짓인지도 모른 채 덮을 수밖에 없겠습니다. (@ 적립금 −#닢)	We spent three nights poring over the books, but the money never turned up. We'll have to close the matter without knowing who took it. ({1} reserves −{2} gold)
+알겠습니다, 덮어 두겠습니다. 다만 한 번 샌 장부는 또 새기 마련입니다. (@ 적립금 −#닢)	Very well. I'll leave it. But once someone gets away with dipping into the books, they'll try again. ({1} reserves −{2} gold)
+우리 가게도 값을 내리자 손님들이 돌아왔습니다. 「@」(은|는) 밑지는 장사를 오래 버티지 못하고 슬그머니 값을 올렸습니다. (영향력 #%)	Customers came back when we lowered our prices. @ couldn't keep selling at a loss and quietly put its prices back up. (Influence #%)
+값을 지키며 버텼지만 단골 몇은 그쪽으로 넘어갔습니다. 바람이 지나가길 기다릴 수밖에요. (영향력 #%)	We held our prices, but some regulars went over to them. All we can do now is wait it out. (Influence #%)
+흥, 깨끗한 손으로 바다를 다 가질 수 있을 것 같소? 어디 두고 봅시다.	Hmph. Think you can have the whole sea and keep your hands clean? We'll see.
+사내는 바닥에 침을 뱉고 빗속으로 사라졌습니다.	The man spits on the floor and disappears into the rain.
+거래 성사요. 석 달만 기다리시오.	We have a deal. Give me three months.
+석 달 뒤, 「@」의 상선대 하나가 해적에게 털려 항구에 묶였다는 소식이 들려왔습니다. 누가 시킨 일인지는 아무도 모릅니다. 아직은요. (기세 # · 악명 +3)	Three months later, we heard pirates had raided one of @'s merchant fleets and left it stuck in port. No one knows who paid for it. Yet. (Rival strength # · Notoriety +3)
+…폐하의 은혜를 마다하다니, 대담한 회사로군.	…It takes a bold company to turn down His Majesty's favor.
+특허장은 사양했습니다. 사자는 고개를 갸웃하며 돌아갔습니다.	We refused the charter. The envoy left shaking his head.
+폐하의 이름으로, @(을|를) 왕실 특허 회사로 삼노라.	In His Majesty's name, I grant @ a royal charter.
+붉은 밀랍이 찍힌 특허장이 회사에 걸렸습니다! 이제 어느 항구에서든 @(을|를) 가볍게 보지 않을 겁니다. (모든 항구 영향력 +15%)	The charter is up, red wax seal and all! From now on, every port will take @ seriously. (Influence in all ports +15%)
+@(은|는) 말없이 고개를 숙이고 빗속으로 돌아갔습니다.	@ bowed in silence and went back out into the rain.
+이 은혜는 잊지 않겠소. 세 해 안에 이자를 붙여 갚으리다. 그리고 우리 배는 다시는 제독의 항구를 넘보지 않을 것이오. (세 해 뒤 금화 #닢을 은행으로)	I won't forget this kindness. I'll pay you back with interest within three years. Our ships will never trouble your ports again. (# gold paid into your bank in three years)
+부두가 밤새 떠들썩했습니다! 노래와 웃음이 항구를 가득 채웠고, 상선대·해적단 사람들은 앞으로 십 년도 함께하자며 잔을 부딪쳤습니다. (모든 부하 충성 +10)	The docks were merry all night! The harbor rang with song and laughter as our merchants and pirates drank to ten more years together. (All officers gain 10 Loyalty)
+창고 한편에서 조촐하게 잔을 나누었습니다. 소박했지만, 다들 웃는 얼굴이었습니다.	We shared a quiet toast in one corner of the warehouse. It was a modest affair, and everyone left smiling.

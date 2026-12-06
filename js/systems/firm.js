@@ -611,11 +611,37 @@
     if (nat === 'CN' || nat === 'KR') return parts.length > 1 ? parts[0] : String(d.name).charAt(0);
     return parts[0] || d.name;
   }
+  function firmNamePatterns(nat) {
+    var t = G.FIRM_RIVAL_NAMES;
+    return G.FIRM_WEST.indexOf(nat) >= 0 ? t.eu : t[nat] || t.as;
+  }
   function firmNameFor(d, nat, used) {
-    var T = G.FIRM_RIVAL_NAMES, list = G.FIRM_WEST.indexOf(nat) >= 0 ? T.eu : T[nat] || T.as, fam = famName(d, nat);
+    var list = firmNamePatterns(nat), fam = famName(d, nat);
     var opts = list.map(function (t) { return t.replace('{fam}', fam); }).filter(function (n) { return used.indexOf(n) < 0; });
     return opts.length ? U.pick(opts) : fam + ' 상회 ' + (used.length + 1);
   }
+  // 옛 일지의 회사 이름은 바꾸지 않고, 대표와 지을 때 쓴 틀로 화면의 이름만 옮긴다.
+  FM.rivalName = function (r, short) {
+    var name = short && r.short || r.name;
+    if (!r.boss || !r.bossName || G.I18N.isKo()) return G.I18N.tx(name);
+    var native = famName({ name: r.bossName }, r.nat);
+    var localized = G.I18N.tx(r.bossName);
+    if (localized === r.bossName) return G.N(name);
+    var fam = famName({ name: localized }, r.nat);
+    var pattern = firmNamePatterns(r.nat).find(function (t) { return t.replace('{fam}', native) === name; });
+    if (pattern) return G.T(pattern, { fam: fam });
+    var prefix = native + ' 상회 ';
+    return name.indexOf(prefix) === 0 ? G.T('{fam} 상회 {n}', { fam: fam, n: name.slice(prefix.length) }) : G.N(name);
+  };
+  FM.localText = function (text) {
+    if (!text || G.I18N.isKo()) return text;
+    var f = st();
+    (f && f.rivals || []).filter(function (r) { return r.name && text.indexOf(r.name) >= 0; })
+      .sort(function (a, b) { return b.name.length - a.name.length; }).forEach(function (r) {
+        text = text.split(r.name).join(FM.rivalName(r));
+      });
+    return G.I18N.tx(text);
+  };
   function homePortIn(zone, d) {
     var at = G.MateMove && G.MateMove.where ? G.MateMove.where(d.id) : null;
     var s = S(), H = FM.homes(), taken = FM.alive().map(function (r) { return r.home; });

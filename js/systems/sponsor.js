@@ -366,10 +366,9 @@
     return sp.type !== 'king';
   }
   SP.canProposeDiscovery = function (sp) {
-    if (!sp) return false;
-    var s = S();
-    // 아르슬란은 현재 자리를 맡은 후견인이라면 공개 접견에서도 모험을 제안할 수 있다.
-    return s && s.arslan ? SP.present(sp) : needsSponsorAudience(sp);
+    if (!sp || !SP.present(sp)) return false;
+    // 접견 방식과 별개로, 왕궁에서 현재 자리를 맡은 후원자는 모험 제안을 받는다.
+    return sp.bld === 'palace' || !!S().arslan || needsSponsorAudience(sp);
   };
   SP.propose = async function (sp) {
     if (!SP.canProposeDiscovery(sp)) return;

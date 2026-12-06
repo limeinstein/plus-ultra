@@ -13,22 +13,23 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
    G.State.newGame({name:'검사',nation:'PT',job:'explorer',age:30,birth:{m:1,d:1},st:{str:65,int:65,mar:65,cha:65},sk:{},lg:{},diff:'normal'});
    const s=G.Game.state,F=G.FaithVenues,C=G.Scenes.city,SP=G.Sponsor;
    const eq=(a,b,msg)=>{if(a!==b)throw Error(msg+' '+JSON.stringify(a)+' != '+JSON.stringify(b));};
+   const streetArt=key=>{const front=key.replace(/^exteriors\//,'exteriors/front/');return G.Img.has(front)?front:key;};
    function set(n){let v=n<10000?n*10000+101:n<1000000?n*100+1:n;s.date={y:Math.floor(v/10000),m:Math.floor(v/100)%100,d:v%100};}
    const people=new Set();let terms=0;
    for(const [id,def] of Object.entries(G.EURASIAN_COURTS)){
-    const king=G.SPONSOR[id];eq(SP.canProposeDiscovery(king),false,id);
+    const king=G.SPONSOR[id];
     for(const row of def.reigns){
      set(row[0]);eq(SP.holder(king),row[3],id+' 즉위');eq(G.R.cityExists(G.CITY_DATA[king.city]),true,id+' 도시');
      people.add(id+'_'+row[2]);terms++;
      const art=SP.face(king),fk=G.Img.pick(G.Art.portraitKeys(art.portrait));eq(G.Img.pick(art.half),fk+'_half',id+' 한 쌍');
      const c=G.CITY_DATA[king.city],bs=C.buildings(c);eq(bs.some(b=>b.arg===id),true,id+' 왕궁');
      eq(bs.filter(b=>b.arg && b.arg.indexOf(id+'_court')===0).length>=4,true,id+' 다섯 자리');
-     const menus=C.B.palace.menu(c,id);eq(menus.some(b=>b.label==='이야기'),true,id+' 대화');eq(menus.some(b=>b.label==='모험 제안'),false,id+' 제안');
+     const menus=C.B.palace.menu(c,id);eq(menus.some(b=>b.label==='이야기'),true,id+' 대화');eq(menus.some(b=>b.label==='모험 제안'&&!b.dim),true,id+' 제안');
     }
     for(const [i,a] of def.advisers.entries()){
      set(a[4]?a[4][0][0]:def.reigns[0][0]);const sp=G.SPONSOR[id+'_court'+(i+1)],c=G.CITY_DATA[sp.city];people.add(sp.id);
      eq(SP.present(sp),true,sp.id+' 활동');eq(SP.canProposeDiscovery(sp),true,sp.id);
-     eq(G.Img.pick(G.Img.chain.exterior('mansion',c,sp.id)),'exteriors/regional/'+sp.localVenue,sp.id+' 외관');
+     eq(G.Img.pick(G.Img.chain.exterior('mansion',c,sp.id)),streetArt('exteriors/regional/'+sp.localVenue),sp.id+' 외관');
      eq(G.Img.pick(C.interiorKeys('mansion',c,sp.id)),'interiors/regional/'+sp.localVenue,sp.id+' 실내');
     }
    }
@@ -37,7 +38,7 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
     const d=G.DISC[place.discovery],town=G.CITY_DATA[place.city];eq(!!d,true,place.id+' 발견 원자료');
     set(Math.max(1480,place.from||0,d.built||0));const selected=F.place('church',town,place.id);
     eq(selected && selected.id,place.id,place.id+' 영업');
-    eq(G.Img.pick(G.Img.chain.exterior('church',town,place.id)),F.art('exteriors','church',town,place.id),place.id+' 거리 그림');
+    eq(G.Img.pick(G.Img.chain.exterior('church',town,place.id)),streetArt(F.art('exteriors','church',town,place.id)),place.id+' 거리 그림');
     eq(G.Img.pick(C.interiorKeys('church',town,place.id)),F.art('interiors','church',town,place.id),place.id+' 입장 그림');
    }
    const rome=G.CITY_DATA[33];

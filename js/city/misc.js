@@ -337,22 +337,23 @@
       if (!st.length) { await C.say(vendor(), '미안하네, 지금 물건이 떨어지고 없네.'); return; }
       var v = await UI.choose('구입 아이템 선택 — 소지금 ' + U.num(s.player.gold) + '닢', st.map(function (it) {
         var ex = itemStat(it);
-        return { label: it.name + (it.legendCity != null || it.legendary ? ' <span class="tag ev-up" title="희귀한 전설의 물건">전설</span>' : '') + ' <small class="muted">' + ex + '</small>', right: U.num(mkBuy(it)) + '닢' + (mkBuy(it) < mkBase(it) ? ' <s class="muted">' + U.num(mkBase(it)) + '</s>' : '') + mkTrend(it), value: it.id, cat: it.kind, desc: it.desc, thumb: mkThumb(it), icon: it.kind === 'weapon' ? 'sword' : it.kind === 'armor' ? 'shield' : it.kind === 'gift' ? 'heart' : it.kind === 'instrument' ? 'note' : 'compass', disabled: mkBuy(it) > s.player.gold };
+        return { label: G.I18N.itemLabel(it) + (it.legendCity != null || it.legendary ? ' <span class="tag ev-up" title="희귀한 전설의 물건">전설</span>' : '') + ' <small class="muted">' + ex + '</small>', right: U.num(mkBuy(it)) + '닢' + (mkBuy(it) < mkBase(it) ? ' <s class="muted">' + U.num(mkBase(it)) + '</s>' : '') + mkTrend(it), value: it.id, cat: it.kind, desc: it.desc, thumb: mkThumb(it), icon: it.kind === 'weapon' ? 'sword' : it.kind === 'armor' ? 'shield' : it.kind === 'gift' ? 'heart' : it.kind === 'instrument' ? 'note' : 'compass', disabled: mkBuy(it) > s.player.gold };
       }), { width: 700, catName: function (k) { return G.ITEM_KIND[k] || k; }, catOrder: G.ItemCat && G.ItemCat.ORDER });
       if (!v) return;
       var it = G.ITEM[v];
+      var name = G.I18N.itemLabel(it);
       var pr = mkBuy(it);
       var mx = MK.buyMax(it, pr);
       if (mx <= 0) { await C.mate(R.slotsUsed() >= R.ITEM_MAX ? '이 이상 가질 수 없습니다! (자택 보관함에 맡길 수 있습니다)' : '소지금이 모자랍니다.'); return; }
       var own = R.itemCount(it.id);
       var scarce = it.kind === 'medicine' || it.legendary || it.legendCity != null;
-      var q = await UI.number({ title: it.name + ' 구입', text: '한 개에 금화 ' + U.num(pr) + '닢. 몇 개 사겠습니까?<br><span class="muted">' + (scarce ? '이번 입고에는 1개만 살 수 있습니다.' : '같은 아이템은 한 칸에 묶이며, 한 종류를 최대 99개까지 가질 수 있습니다.') + '</span>', min: 1, max: mx, value: 1, unit: '개',
+      var q = await UI.number({ title: name + ' 구입', text: '한 개에 금화 ' + U.num(pr) + '닢. 몇 개 사겠습니까?<br><span class="muted">' + (scarce ? '이번 입고에는 1개만 살 수 있습니다.' : '같은 아이템은 한 칸에 묶이며, 한 종류를 최대 99개까지 가질 수 있습니다.') + '</span>', min: 1, max: mx, value: 1, unit: '개',
         quick: [{ label: '1개', value: 1 }, { label: '10개', value: Math.min(10, mx) }, { label: '최대 ' + mx + '개', value: mx }],
-        info: function (n) { return '<b>' + U.num(n * pr) + '</b>닢 · 구입 뒤 ' + it.name + ' ' + (own + n) + '/99개'; } });
+        info: function (n) { return '<b>' + U.num(n * pr) + '</b>닢 · 구입 뒤 ' + name + ' ' + (own + n) + '/99개'; } });
       if (q == null) continue;
       var deal = await MK.checkoutDeal(c, it, q, pr);
       if (deal.cancel) continue;
-      var pic = mkThumb(it), ask = it.name + ' <b>' + q + '개</b><br><span class="muted">' + it.desc + '</span><br>금화 ' + U.num(deal.total) + '닢에 사겠습니까?' + (deal.ok ? '<br><span class="good-text">회계 추가 협상 할인 적용</span>' : '');
+      var pic = mkThumb(it), ask = name + ' <b>' + q + '개</b><br><span class="muted">' + it.desc + '</span><br>금화 ' + U.num(deal.total) + '닢에 사겠습니까?' + (deal.ok ? '<br><span class="good-text">회계 추가 협상 할인 적용</span>' : '');
       if (!(await UI.confirm(pic ? '<div class="item-show"><img src="' + pic + '" alt=""><div>' + ask + '</div></div>' : ask, '산다', '그만둔다'))) continue;
       if ((it.kind === 'medicine' || it.legendary) && !MK.stock(c).some(function (x) { return x.id === v; })) continue;
       s.player.gold -= deal.total;

@@ -1,0 +1,64 @@
+경쟁사의 영입 제안	A Rival's Offer
+제독님, 부두에서 「{rival}」 사람이 {sq}의 {mate}에게 봉투를 건네는 걸 보았습니다.	Admiral, I saw someone from {rival} hand an envelope to {mate} from {sq} down at the docks.
+지사를 하나 통째로 맡기겠다는 제안이랍니다. 저쪽에서 공을 꽤 들였더군요.	They're offering a whole branch to run. They've gone to some trouble over this.
+…숨기지 않겠습니다, 제독. 마음이 흔들린 건 사실입니다. 그래서 제독께 먼저 여쭙고 싶었습니다.	…I won't hide it from you, Admiral. I was tempted. That's why I wanted to speak to you first.
+{mate}{을/를} 붙잡으시려면 지금입니다. 어떻게 하시겠습니까?	If you want to keep {mate}, now's the time. What will you do?
+급료를 올려 붙잡는다 (금화 {gold}닢)	Offer a raise ({gold} gold)
+그간의 공을 치하하고 믿는다고 말한다	Thank them for their service and say you trust them
+본인의 뜻에 맡긴다	Leave the choice to them
+현지 군주의 독점 계약	A Ruler's Monopoly Offer
+{port}의 군주께서 사자를 보내셨습니다. 벌써 계약서까지 펼쳐 놓았습니다.	The ruler of {port} has sent an envoy. The contract is already laid out.
+{port}의 사자	Envoy from {port}
+우리 군주께서는 바다 건너 온 상인들 가운데 {firm}{을/를} 가장 믿으시오. 금화 {gold}닢을 바치면 이 항구의 장사는 귀 회사에 먼저 맡기겠다 하셨소.	Of all the merchants from across the sea, our ruler trusts {firm} most. Pay {gold} gold and your company will have first claim on trade in this port.
+계약을 맺으면 {port}에서 우리 몫이 단단해지고 달마다 들어오는 상관 수익도 늘어납니다. (영향력 지분 +40)	The contract will strengthen our hold on {port} and raise our monthly trading-post income. (Port influence +40)
+계약을 맺는다 (금화 {gold}닢)	Sign the contract ({gold} gold)
+경쟁사 대표의 만찬 초대	Dinner with a Rival Director
+「{rival}」의 대표 {boss}{이/가} 오늘 밤 만찬에 제독을 모시겠다고 합니다. 항구가 내려다보이는 저택입니다.	{boss}, the director of {rival}, has invited you to dinner tonight at the house overlooking the harbor.
+어서 오시오, 제독. 바다는 넓고 항구는 많소. 서로의 항구를 두고 다투다 보면 둘 다 빈손이 될 뿐이오.	Welcome, Admiral. It's a wide sea with plenty of ports. If we keep fighting over each other's, we'll both come away empty-handed.
+한 해만 서로 손을 거두는 게 어떻겠소? 그동안 각자 잔이나 채웁시다.	Shall we keep out of each other's way for a year? In the meantime, let's fill our glasses.
+잔을 맞댄다 (한 해 휴전)	Clink glasses (One-year truce)
+잔을 내려놓는다 (거절)	Set down your glass (Decline)
+창고에 불이 났다	Warehouse Fire
+큰일입니다! 어젯밤 {port}의 우리 창고에 불이 났습니다.	Bad news! Our warehouse in {port} caught fire last night.
+선원들과 마을 사람들이 밤새 물통을 날랐지만, 쌓아 둔 물건과 장부 절반이 타 버렸습니다.	Sailors and townsfolk hauled buckets of water all night, but half our stock and ledgers went up in flames.
+다시 지으려면 금화 {gold}닢이 듭니다. 창고가 없으면 거래처들이 하나둘 등을 돌릴 겁니다.	Rebuilding will cost {gold} gold. Without a warehouse we'll start losing customers.
+곧바로 다시 짓는다 (금화 {gold}닢)	Rebuild at once ({gold} gold)
+그냥 둔다 (그 항구 영향력 −30%)	Leave it (Influence in that port −30%)
+장부의 구멍	A Hole in the Books
+{sq}의 적립금 장부를 맞춰 보았는데, 숫자가 맞지 않습니다.	I've gone through the reserve accounts for {sq}. The numbers don't add up.
+금화 {gold}닢쯤이 어디론가 새어 나간 것 같습니다. 배 안의 누군가가 손을 댄 듯합니다.	About {gold} gold seems to have gone missing. I think someone aboard has been helping themselves.
+조사하면 빈 돈을 되찾을지도 모릅니다. 회계에 밝은 부하가 있으면 더 확실하겠지요.	We might get the money back if we look into it. Someone who knows their way around an account book would give us a better chance.
+회계에 밝은 사람에게 장부를 뒤지게 한다	Have an accountant go through the books
+덮어 둔다 (금화 {gold}닢을 잃는다)	Let it go (Lose {gold} gold)
+대풍년	Bumper Harvest
+좋은 소식입니다! 올해 {port} 일대에 큰 풍년이 들어 부두마다 물건이 넘쳐 납니다.	Good news! There's been a bumper harvest around {port} this year. The docks are overflowing with goods.
+석 달 동안 {route} 교역로의 이익 덤이 두 배로 붙습니다. 상선대에 서두르라고 일러 두겠습니다.	The profit bonus on the {route} trade route will double for three months. I'll tell the merchant fleet to make haste.
+경쟁사의 값 후려치기	A Rival Undercuts Us
+{port} 시장에서 「{rival}」{이/가} 물건 값을 터무니없이 내려 팔고 있습니다.	At the market in {port}, {rival} has cut its prices to the bone.
+손님들이 그쪽 가게로 몰려가고, 우리 가게 앞은 한산합니다.	Customers are flocking to their shops. Ours are standing empty.
+우리도 값을 내려 맞서면 돈은 들지만 손님을 지킬 수 있습니다. 버티면 단골 몇은 잃겠지요.	We can keep our customers by cutting prices too, but it'll cost us. Hold our prices and we'll lose some regulars.
+맞불을 놓는다 (금화 {gold}닢)	Match their prices ({gold} gold)
+버틴다 (그 항구 영향력 −15%)	Hold our prices (Influence in that port −15%)
+해적 두목의 제안	A Pirate Captain's Proposal
+이름을 밝히지 않는 사내가 제독을 뵙자고 합니다. 차림새를 보아하니… 해적 두목입니다.	A man who won't give his name is asking to see you, Admiral. By the look of him… he's a pirate captain.
+이름 없는 해적 두목	Unnamed Pirate Captain
+「{rival}」의 배가 다니는 뱃길은 내 손바닥 안이오. 금화 {gold}닢이면 그 배들을 한동안 항구에 묶어 두지.	I know every route {rival}'s ships take. For {gold} gold, I'll keep them tied up in port awhile.
+돈을 건네면 「{rival}」의 기세가 꺾이겠지만, 소문이 새면 제독의 이름에 흠이 갑니다.	Pay him and we'll weaken {rival}. If word gets out, it'll stain your name.
+돈주머니를 건넨다 (금화 {gold}닢 · 악명 +3)	Hand over the purse ({gold} gold · Notoriety +3)
+해적 두목을 돌려보낸다	Send the pirate captain away
+왕실의 특허장	A Royal Charter
+궁정에서 사자가 왔습니다! 폐하께서 {firm}의 공을 들으셨답니다.	An envoy has arrived from court! His Majesty has heard what {firm} has accomplished.
+궁정의 사자	Royal Envoy
+폐하께서 귀 회사에 특허장을 내리고자 하시오. 다만 왕실 금고에 금화 {gold}닢을 바쳐야 하오.	His Majesty is prepared to grant your company a charter. You must first pay {gold} gold into the royal treasury.
+특허장이 있으면 우리 회사가 닿은 모든 항구에서 이름이 무거워집니다. (모든 항구 영향력 +15%)	A charter would give our company more sway in every port where we trade. (Influence in all ports +15%)
+특허장을 받는다 (금화 {gold}닢)	Accept the charter ({gold} gold)
+쓰러져 가는 경쟁사의 부탁	A Failing Rival Asks for Help
+「{rival}」의 대표 {boss}{이/가} 비를 맞으며 찾아왔습니다. 모자를 쥔 손이 떨리고 있습니다.	{boss}, the director of {rival}, has come through the rain to see you. The hand clutching a hat is trembling.
+부끄럽지만 부탁을 드리러 왔소. 금화 {gold}닢만 빌려주시오. 이대로면 회사 문을 닫아야 하오.	I'm ashamed to ask, but could you lend me {gold} gold? Without it, I'll have to close the company.
+빌려주면 그 회사는 다시 일어서고 우리를 노리지 않을 겁니다. 거절하면 머지않아 매물로 나올지도 모릅니다.	The loan would get that company back on its feet, and they'd leave us alone. Refuse and it could be up for sale before long.
+빌려준다 (금화 {gold}닢)	Lend the money ({gold} gold)
+창립 기념 잔치	Company Anniversary Feast
+{firm}{이/가} 문을 연 지 벌써 {n}년이 되었습니다!	It's already been {n} years since {firm} opened its doors!
+상선대와 해적단 사람들이 오늘만은 부두에서 잔을 들자고 성화입니다.	The merchants and pirates are all clamoring to raise a glass on the docks, just for tonight.
+부두를 빌려 크게 연다 (금화 {gold}닢 · 모든 부하 충성 +10)	Hire the docks for a feast ({gold} gold · All officers gain 10 Loyalty)
+조촐하게 축배만 든다	Keep it to a quiet toast

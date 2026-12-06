@@ -154,7 +154,7 @@
       // 북극권 선
       ctx.strokeStyle = 'rgba(70,110,160,.55)'; ctx.setLineDash([10, 8]); ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(0, H * 0.86); ctx.lineTo(W, H * 0.83); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(40,70,110,.8)'; ctx.font = font(13, true); ctx.fillText('북극권 66°33′', 18, H * 0.86 - 8);
+      ctx.fillStyle = 'rgba(40,70,110,.8)'; ctx.font = font(13, true); ctx.fillText(G.T('북극권 66°33′'), 18, H * 0.86 - 8);
       // 통나무집
       cabins.forEach(function (c, ci) { cabin(ctx, c[0], c[1], c[2], t, ci); });
       // 성탄 나무
@@ -239,7 +239,7 @@
     var path = [], acc = stops[0][1];
     stops.forEach(function (s, i) {
       if (i) { var d = s[1] - stops[i - 1][1]; while (d > 180) d -= 360; while (d <= -180) d += 360; acc += d; }
-      path.push({ name: s[0], lonU: acc, lat: s[2], mark: null });
+      path.push({ name: G.N(s[0]), lonU: acc, lat: s[2], mark: null });
     });
     var world = nightWorld(lat0, lat1), WT = world ? world.width : W * 360 / SPAN;
     var sky = starList(140, 4242, H);
@@ -296,7 +296,7 @@
       A.drawSleigh(ctx, sx(cur.lonU), sy(cur.lat), dir, t, 1.05);
       // 이름표와 셈
       plate(ctx, 14, 14, '⟡ ' + label, true);
-      plate(ctx, 14, 48, '선물 ' + counts.gift + ' · 울보 명단 ' + counts.tear, false);
+      plate(ctx, 14, 48, G.T('선물 {gift} · 울보 명단 {tear}', counts), false);
     }
     function line(off) {
       ctx.beginPath();
@@ -320,7 +320,7 @@
         });
       },
       mark: function (i, kind) { var p = path[i]; if (!p || p.mark === kind) return; if (p.mark && counts[p.mark] != null) counts[p.mark]--; p.mark = kind; if (counts[kind] != null) counts[kind]++; },
-      label: function (txt) { label = txt; },
+      label: function (txt) { label = G.N(txt); },
       count: function () { return { gift: counts.gift, tear: counts.tear }; },
       /** 시험용: 이어 붙인 경도의 합 (한 바퀴면 −360) */
       lonSpan: function () { return path[path.length - 1].lonU - path[0].lonU; },

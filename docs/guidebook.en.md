@@ -1186,3 +1186,49 @@ As your contribution builds you rise from member → captain → director → go
 | I don't know what to do | Look at the city's "Things to do here" and the Notebook's "Discoveries" tab |
 
 Good luck, Admiral. On to farther seas!
+
+## The Admiral's Trading Company
+
+### Founding the Company
+
+Once you command **at least two fleets** of any mix of merchant fleets and pirate squadrons, choose “Found a Trading Company” at a governor's office or pirate headquarters. Your fleets keep their orders and sail under the company flag.
+
+| Home country | Founding date |
+| --- | --- |
+| Most countries | From December 31, 1600, the founding date of the English East India Company |
+| Netherlands | From March 20, 1602, the founding date of the Dutch East India Company |
+
+- **Founding early**. Secure a pirate headquarters within 25° of a colony by the end of 1598, and you can found your company even before the East India Companies. Once earned, the qualification stays with you. The game doesn't announce it separately.
+
+### Influence, Trade Routes, and Rival Strength
+
+| Measure | How it grows | What it does |
+| --- | --- | --- |
+| **Port influence** (0–100%) | Sell goods at the port, invest in it, or send merchant fleets there. Sales you make yourself count triple. The influence you buy through investment slowly declines. | At 30% the port becomes friendly. Above 50% it becomes allied, and it breaks the alliance below 40%. Friendly and allied ports lower purchase prices, stock more goods, and pay monthly trading-post income into your company treasury. |
+| **Trade route** (★1–5) | Run merchant fleets between the same two ports. A route of 10° counts as a full round trip. Shorter routes earn less progress. | Bonuses rise to +10%, +20%, +35%, and +50% at ★2 through ★5. If the fleet stops running or you lose its allied port, the route loses a star every three months. |
+| **Rival strength** (0–100) | Rivals gain strength when they win an ally and lose it when they lose an ally or suffer a raid. | A rival's strength and merchant fleet count determine how much influence it can put into a port. |
+
+- **Protecting the headquarters and branches**. Below 55% influence, the company buys influence with its own treasury to defend these ports. It alerts you if the treasury runs dry.
+- **Unprofitable fleets**. After three consecutive months of losses, a merchant fleet switches its cargo to “Automatic.” After six months of losses or two months unable to sail, the company clerk looks for a more profitable route near headquarters and tells you if they reroute the fleet. The clerk waits six months before changing it again. If no better route is available, the ledger shows a red warning. Choose “Change Route” on the Fleets page to set a route yourself.
+
+### Rival Companies
+
+- **Historical chartered companies** include the India House, House of Trade, and East India Companies. Their fleets grow and shrink with the era. The Dutch East India Company has more than twenty fleets in the 1610s. Historical rivals defend headquarters and major trading posts first, then vie for nearby ports. They do not fold.
+- **Fictional companies** are founded by European or Asian navigators looking for work in taverns. Becoming a company director grants +6 Intelligence and Charm and +1 Accounting and Eloquence. These rivals defend their home ports to the end.
+- **Pirate squadrons**. Rivals raid one another and your fleets, especially during war. If you have a pirate squadron in those waters, it repels half the raids.
+- **Sales and mergers**. A faltering fictional company goes up for sale. Buy it within six months to inherit its influence and route stars and turn its home into a **branch**. Its director joins your crew or stays on as branch manager if there's no berth available. Otherwise, a historical company in those waters absorbs it and grows.
+
+### Company Ledger
+
+Open “Company Ledger” from a governor's office or pirate headquarters, or choose “Open Company Ledger” under “Contracts & Requests” in your voyage notebook. The company keeps its own ledger.
+
+| Page | What you'll find |
+| --- | --- |
+| Finances | Treasury, last month's accounts and twelve-month totals by category, monthly net profit chart, fleet profits and loss alerts, and investments |
+| Allied Port Map | Europe, Northern Eurasia, India, the Pacific, the Americas, and Africa. Colors show whose ally each port is. Rings mark friendly ports, stars mark headquarters and branches, and dashed red rings mark ports at risk. Invest from the table below. |
+| Trade Routes | Route stars and round trips to the next rank, distance, profit bonus, last month's profit, and any disruption. Routes can cross regions. |
+| Fleets | Ship count and condition, officers, fleet reserves, three-month profit, ship spending, captured ships, and the “Change Route” button |
+| Rivals | Merchant fleets, strength, allied ports, ports they defend or target, wars and truces, partnerships, companies for sale, and maritime news |
+| Annals | The company writes a record of the previous year each January. |
+
+- Fleets below three ships **buy replacements right away** from their reserves and the headquarters treasury, keeping twelve months of wages in reserve. When the treasury can afford it, the company expands or refits its fleets. Pirate squadrons upgrade their guns and merchant fleets upgrade their hulls. Pirate squadrons also add captured merchant ships or trade up to better ones.

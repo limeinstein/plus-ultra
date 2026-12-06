@@ -86,7 +86,7 @@
         facts: [['지역', zones[d.zone]], ['음식 등급', d.tier], ['피로 감소', k.rest[d.tier]], ['체력 회복', k.hp[d.tier]], ['규율 증가', (k.disc || [])[d.tier] || 0],
           ['기본 사교 명성', (k.so || [])[d.tier] || 0], ['식사', '도시에 들를 때마다 한 끼'],
           ['기본 가격', prices.length ? num(Math.min(...prices)) + (Math.min(...prices) === Math.max(...prices) ? '' : '~' + num(Math.max(...prices))) + '닢' : '차림표가 편성된 도시에서 결정'],
-          ['차림표에 있는 도시', cities.length ? cities.map(c => c.name).join(' · ') : '현재 차림표에 편성된 도시 없음']] });
+          ['차림표에 있는 도시', cities.length ? cities.map(c => G.cityName ? G.cityName(c) : c.name).join(' · ') : '현재 차림표에 편성된 도시 없음']] });
     });
 
     ['instrument', 'weapon'].forEach(kind => {
@@ -98,7 +98,7 @@
         if (seen.has(it.id)) return; seen.add(it.id);
         const relic = (G.RELIC || {})[it.id], origin = relic ? 'relic' : it.reg && it.reg.length ? 'market' : 'special';
         const chain = I.chain.item(it), source = relic && G.DISC[relic.relic];
-        add(t, { group: origin, itemId: it.id, name: it.name, sub: (it.subRegion || (it.reg || []).map(r => G.REGIONS[r]).join(' · ') || '특수 입수'),
+        add(t, { group: origin, itemId: it.id, name: G.I18N ? G.I18N.itemLabel(it) : it.name, sub: (it.subRegion || (it.reg || []).map(r => G.REGIONS[r]).join(' · ') || '특수 입수'),
           meta: kind === 'weapon' ? '공격력 ' + (it.atk || 0) : it.tradition || (it.military ? '군악기' : '연주 악기'),
           extra: it.desc + ' ' + (it.aliases || []).join(' '), key: chain[0], chain: chain, ar: '1 / 1', fit: 'contain',
           pic: () => I.make(chain, 480, 480, () => A.relicArt(it, 480, 480), { fit: 'contain' }),

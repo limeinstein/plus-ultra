@@ -44,7 +44,12 @@ for file in sorted(source.glob('*.tsv')):
             assert original == translated, (label, original, translated)
 
 coverage = {}
-for name in ['tutorial', 'names_disc1', 'names_disc2', 'names_disc3', 'names_story_20261122', 'names_song_20261122', 'runtime_20261122', 'story_jhook_ui_20261122', 'story_song_ui_20261122', 'story_jhook_opening_20261122', 'story_jhook_rest_20261122', 'story_song_20261122']:
+for name in ['tutorial', 'names_disc1', 'names_disc2', 'names_disc3', 'catalog_bios',
+             'discoveries_20261205', 'names_discoveries_20261205',
+             'discoveries_north_20261206', 'names_discoveries_north_20261206', 'dischint_wrap',
+             'names_story_20261122', 'names_song_20261122', 'runtime_20261122',
+             'story_jhook_ui_20261122', 'story_song_ui_20261122', 'story_jhook_opening_20261122',
+             'story_jhook_rest_20261122', 'story_song_20261122']:
     pending = []
     for line in (ROOT / f'tools/i18n/en/{name}.tsv').read_text(encoding='utf-8').splitlines():
         if '\t' not in line or line.startswith('#\t'):

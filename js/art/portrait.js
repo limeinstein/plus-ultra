@@ -137,7 +137,7 @@
   }
 
   /** role/culture presets */
-  A.npcSpec = function (seed, role, style, gender) {
+  A.npcSpec = function (seed, role, style, gender, age) {
     var cul = STYLE_CULTURE[style] || (style === 'gr' || style === 'it' || style === 'ib' || style === 'co' ? 'med' : 'eu');
     var h = { seed: seed, culture: cul, style: style, role: role, g: gender || A.npcGender(seed, role, style) };
     var rng = U.makeRng(U.strHash(seed + role));
@@ -159,27 +159,58 @@
     }
     culturalDress(h, style, role, rng);
     if (h.g === 'f') h.beard = 0;
+    if (age) h.age = age;
     return A.portraitSpec(h);
   };
 
-  /** 육상에서 만나는 주민의 넓은 문화권. 북미는 여성·추장·전사가 번갈아 나온다. */
+  /** 육상에서 만나는 주민의 초상 권역. 바다를 사이에 둔 이웃과 반도·섬은 먼저 구분한다. */
   A.nativeStyle = function (lon, lat) {
-    if (lon < -30) return lat >= 30 ? 'na' : lat >= -5 ? 'az' : 'an';
-    if (lon >= 105) return lat >= 22 ? 'cn' : 'se';
-    if (lon >= 62) return 'in';
-    if (lon >= 30) return lat >= 25 ? 'is' : 'sw';
-    return lat >= 18 ? 'is' : lat >= -5 ? 'af' : 'tr';
+    lon = ((lon + 180) % 360 + 360) % 360 - 180;
+    // 태평양 섬은 날짜변경선 양쪽에 걸친다. 오스트레일리아는 따로 그린다.
+    if (lon >= 112 && lon < 154 && (lat < -12 || (lon >= 141 && lon < 147 && lat < -10.5))) return 'au';
+    if ((lon >= 130 && lat < 18) || (lon < -119 && lat < 29)) return 'oc';
+    if (lon < -30 || (lon < -23 && lat > 59)) {
+      if (lat >= 30 || (lon <= -106 && lat >= 27) || (lon <= -79.8 && lon >= -83.2 && lat >= 24.5)) return 'na';
+      if (lat >= 7.5) return 'az';
+      return lon >= -66 || (lon >= -74 && lat >= -11) ? 'sa' : 'an';
+    }
+    // 지브롤터·서부 지중해 남쪽의 마그레브, 보스포루스 남동쪽의 아나톨리아를 유럽과 가른다.
+    if (lon >= 22 && lon < 28.5 && lat >= 34.8 && lat < 37.5) return 'gr'; // 펠로폰네소스 남부·크레타·에게해 섬
+    if (lon >= 12.1 && lon < 15.9 && lat >= 36.6 && lat < 37.5 && (lon >= 13 || lat >= 37.3)) return 'it'; // 시칠리아 남부
+    if (lon >= 14 && lon < 14.7 && lat >= 35.75 && lat < 36.15) return 'it'; // 몰타
+    if (lon < 28 && lat >= (lon < 7 ? 36 : 37.5)) {
+      if (lon < 4 && lat < (lon < -2 ? 44 : 43.3)) return 'ib';
+      if (lon >= 6.8 && lon < 15.9 && lat < 47.2) return 'it';
+      if (lon >= 14 && lat < 47.8) return 'gr';
+      return lon >= 25 && lat < 59 ? 'ru' : 'ne';
+    }
+    if (lon >= 28 && lat >= (lon < 54 ? 45 : 53)) return 'ru';
+    if (lon >= 124 && lon <= (lat < 38.5 ? 129.8 : 130.8) && lat >= 33 && lat < 42.4) return 'kr';
+    if (lon >= 129.5 && lon < 146.5 && lat >= 30.2 && lat < 45.8 && (lon >= 138 || lat < 41.7)) return 'jp';
+    if (lon >= 126.6 && lon < 130.5 && lat >= 25.8 && lat < 30.2) return 'jp'; // 류큐
+    if (lon >= 130.8 && lat >= (lon < 138 ? 42 : 45.8)) return 'ru'; // 연해주와 사할린
+    if (lon >= 108.5 && lon < 111.5 && lat >= 18.2 && lat <= 20.4) return 'cn'; // 하이난
+    if (lon >= 96 && lon < 136 && lat >= (lon < 104 ? 25.5 : lon < 109 ? 23 : 21.6)) {
+      return (lon < 117 && lat >= 42) || (lon < 103 && lat >= 30) ? 'st' : 'cn';
+    }
+    if (lon >= 96 || (lon >= 92.5 && lat < 24)) return 'se';
+    if (lon >= 54 && lat >= (lon >= 80 ? 32 : lon >= 65 ? 36 : 39)) return 'st';
+    if (lon >= 62 && lat < 36) return 'in';
+    if (lon >= 44 && lat >= 27 && lon < 65) return 'pe';
+    if (lat >= 23) return lon < 26 ? 'maghreb' : 'is';
+    if ((lon >= 43 && lat >= 12.5) || (lon >= 51 && lat >= 10)) return 'is';
+    if (lon >= 32 && (lat >= -27 || lon >= 43)) return 'sw';
+    if (lat < -18) return 'south';
+    return lat >= 8 || (lon < 7 && lat >= -5) ? 'af' : 'tr';
   };
   A.nativeSpec = function (seed, lon, lat) {
-    var style = A.nativeStyle(lon, lat), rng = U.makeRng(U.strHash(seed + ':' + style)), role = 'native', g = 'm', name = '현지 주민';
-    if (style === 'na') {
-      var n = rng();
-      if (n < 0.34) { g = 'f'; name = '북미 원주민 여성'; }
-      else if (n < 0.67) { role = 'king'; name = '북미 원주민 추장'; }
-      else { role = 'soldier'; name = '북미 원주민 전사'; }
-    } else if (style === 'az') { role = rng() < 0.7 ? 'soldier' : 'native'; name = role === 'soldier' ? '재규어 전사' : '메소아메리카 주민'; }
-    else if (style === 'an') name = '안데스 주민';
-    var spec = A.npcSpec(seed, role, style, g); spec.localName = name; return spec;
+    var region = A.nativeStyle(lon, lat);
+    var dress = {maghreb: 'is', sa: 'an', south: 'tr', au: 'na', oc: 'se'};
+    var spec = A.npcSpec(seed, 'native', dress[region] || region, 'm', 'old');
+    spec.localName = region === 'az' ? '메소아메리카 주민' : region === 'an' ? '안데스 주민' : '현지 주민';
+    // 전용 원화가 없으면 같은 고장의 코드 그림을 쓴다. 기존 역할 원화나 다른 성별·나이의 얼굴은 빌리지 않는다.
+    spec.noRole = spec.noFallback = true;
+    return A.withImg(spec, ['portraits/npc/native-elders/' + region]);
   };
 
   /** 해전·신호 대화에서도 그 바다와 나라에 맞는 옷차림을 쓴다. */

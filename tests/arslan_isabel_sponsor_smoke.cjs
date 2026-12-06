@@ -111,14 +111,55 @@ const { chromium } = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural
 
       s.date = { y: 1494, m: 4, d: 6 };
       delete s.arslan;
-      for (const id of ['es_crown', 'pt_king', 'it_pope', 'in_zamorin']) {
-        check(!menu(G.SPONSOR[id]).some(entry => entry.label === '모험 제안'), id + ' 일반 항해의 공개 접견');
+      const palaces = new Set();
+      for (const year of [1480, 1486, 1494, 1505, 1517, 1550, 1600, 1650, 1700]) {
+        s.date = { y: year, m: 4, d: 6 };
+        const cities = new Set(G.SPONSORS.filter(sp => sp.bld === 'palace' && G.Sponsor.present(sp)).map(sp => sp.city));
+        for (const id of cities) {
+          const town = G.CITY_DATA[id];
+          if (!G.R.cityExists(town)) continue;
+          for (const venue of G.Scenes.city.buildings(town).filter(b => b.kind === 'palace')) {
+            const patron = buildings.palace.sp(town, venue.arg);
+            check(patron && G.Sponsor.present(patron), year + '년 ' + venue.name + ' 후원자');
+            const entries = buildings.palace.menu(town, venue.arg);
+            check(entries.some(entry => entry.label === '모험 제안' && !entry.dim), year + '년 ' + venue.name + ' 모험 제안');
+            palaces.add(patron.id);
+          }
+        }
       }
+      for (const id of ['es_crown', 'pt_king', 'eg_sultan', 'it_pope', 'in_zamorin']) check(palaces.has(id), id + ' 일반 항해 왕궁');
+      s.date = { y: 1494, m: 4, d: 6 };
       check(menu(G.SPONSOR.es_medinaceli).some(entry => entry.label === '모험 제안'), '일반 항해의 귀족 후견인');
-      return { seats: checked.size, discoveries: [discovery.name, found.name] };
+
+      s = G.Game.state = G.State.newGame({ name: '카이로 왕궁 검사', nation: 'PT', job: 'explorer', age: 30,
+        birth: { m: 1, d: 1 }, st: { str: 70, int: 70, mar: 70, cha: 70 }, sk: {}, lg: G.LANGS.map(() => 3), diff: 'normal' });
+      const sultan = G.SPONSOR.eg_sultan, cairo = G.CITY_DATA[sultan.city];
+      const cairoItem = label => buildings.palace.menu(cairo).find(entry => entry.label === label);
+      s.date = { y: 1486, m: 1, d: 23 };
+      s.loc = { mode: 'city', city: cairo.id, lon: cairo.lon, lat: cairo.lat };
+      s.player.fame = 253167;
+      const lead = G.DISCOVERIES.find(d => d.cat === 'geo' && d.pw <= 1 && !s.disc[d.id] && d.lon != null);
+      check(lead, '카이로에서 제안할 단서');
+      check(G.Sponsor.holder(sultan) === '카이트베이', '카이로의 현재 군주');
+      s.hints[lead.id] = { n: 1 };
+      G.Sponsor.rel(sultan.id).trust = 80;
+      G.UI.choose = async (title, options) => {
+        const choice = options.find(option => option.label === lead.name);
+        check(title === '제안 선택' && choice, '카이로의 단서가 제안 목록에 나온다');
+        return choice.value;
+      };
+      const beforeCairo = s.player.gold;
+      await cairoItem('모험 제안').onClick();
+      check(s.contract?.sponsor === sultan.id && s.contract.disc === lead.id && s.player.gold > beforeCairo, '일반 항해 왕궁의 계약과 선금');
+      check(cairoItem('모험 제안').dim && !cairoItem('보고').dim, '카이로 계약 중 메뉴');
+      s.disc[lead.id] = { me: true, found: true, day: s.day, grade: 'chart' };
+      await cairoItem('보고').onClick();
+      check(!s.contract && s.disc[lead.id].reported === sultan.id, '일반 항해 왕궁의 보고 정산');
+      return { seats: checked.size, palaces: palaces.size, discoveries: [discovery.name, found.name] };
     });
     assert.deepEqual(errors, []);
     console.log('아르슬란 모험 제안 장소 ' + result.seats + '곳, 이사벨 1세 보고: ' + result.discoveries.join(' / '));
+    console.log('일반 항해 왕궁 모험 제안 자리 ' + result.palaces + '곳, 카이로 계약과 보고');
   } finally {
     await browser.close();
   }

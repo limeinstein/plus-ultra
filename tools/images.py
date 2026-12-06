@@ -345,7 +345,8 @@ def game_data():
 
 def valid_keys(d):
     """게임이 찾는 모든 키 → 설명"""
-    k = {'title': '타이틀 화면', 'characters/player': '거리를 걷는 제독'}
+    k = {'title': '타이틀 화면', 'characters/player': '거리를 걷는 제독',
+         'outcomes/native_campfire': '육상 탐험 · 주민과 함께하는 캠프파이어'}
     for name, label in (('sneak_open', '잠입 시작'), ('sneak_ok', '잠입 성공'), ('sneak_fail', '잠입 실패'),
                         ('negotiate_open', '교섭 시작'), ('win', '교섭 성공'), ('lose', '교섭 실패'),
                         ('propose_open', '청혼 시작'), ('propose', '청혼 성공'),
@@ -437,6 +438,11 @@ def valid_keys(d):
         for role in portrait_roles:
             k['portraits/npc-roles/%s/%s' % (style, role)] = '도시 양식·역할별 NPC · %s · %s' % (style, role)
             k['portraits/npc-roles/%s/%s_half' % (style, role)] = '도시 양식·역할별 무릎상 · %s · %s' % (style, role)
+    for region in ('ib', 'ne', 'it', 'gr', 'ru', 'maghreb', 'is', 'pe', 'af', 'tr', 'sw', 'south',
+                   'in', 'se', 'cn', 'kr', 'jp', 'st', 'na', 'az', 'an', 'sa', 'au', 'oc'):
+        key = 'portraits/npc/native-elders/' + region
+        k[key] = '육상 탐험 · 현지 노인 얼굴상 · ' + region
+        k[key + '_half'] = '육상 탐험 · 현지 노인 무릎상 · ' + region
     street_roles = ['town_man', 'town_woman', 'boy', 'girl', 'elder', 'grandmother', 'librarian', 'innkeeper',
                     'adventurer', 'merchant', 'noble_youth', 'soldier', 'navigator']
     for style in portrait_styles:

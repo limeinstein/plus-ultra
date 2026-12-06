@@ -1,0 +1,127 @@
+제독의 무역회사	The Admiral's Trading Company
+회사 장부	Company Ledger
+회사 장부 — @	Company Ledger — @
+회사 장부를 연다	Open Company Ledger
+재정	Finances
+동맹항 지도	Allied Port Map
+교역로	Trade Routes
+연보	Annals
+함대 순익 (임금 포함)	Fleet net profit (after wages)
+상관 수익 (우호항·동맹항)	Trading-post income (friendly and allied ports)
+본부·지사 사수	Defending headquarters and branches
+인수	Acquisitions
+└ 그 가운데 단골 덤	└ Includes repeat-trade bonuses
+└ 그 가운데 습격 피해	└ Includes losses from raids
+회사 금고	Company Treasury
+@ 본부 금고	{1} headquarters treasury
+지난달 순익	Last month's net profit
+최근 #달 순익	Net profit over the past # months
+함대·상관 수익 − 지출	Fleet and trading-post income minus expenses
+상관 수익 (이번 달 어림)	Trading-post income (estimated this month)
+우호항·동맹항 #곳	# friendly and allied ports
+한 달이 지나면 장부가 쌓인다.	The first accounts will be recorded after one month.
+적자 경보	Loss alert
+항로를 바꾸거나 해산을 생각	Consider rerouting or disbanding this fleet
+적자 #달째	# months of losses
+흑자	In profit
+갈래별 수입·지출	Income and expenses by category
+최근 12달	Past 12 months
+달마다 순익	Monthly net profit
+함대별 순익	Net profit by fleet
+(지난달 · 최근 석 달)	(Last month and past three months)
+석 달	Past three months
+형편	Status
+투자 지분	Invested influence
+— 지분은 달마다 1.5%씩 줄고, 우호항·동맹항이면 상관 수익으로 돌아온다	Invested influence falls by 1.5% each month. Friendly and allied ports pay it back through trading-post income.
+지분	Influence
+단계	Standing
+상관 수익/달	Monthly trading-post income
+함대가 없다	No fleets
+동맹 # / #	Allied # / #
+동맹항	Allied Port
+우호항	Friendly Port
+본부·지사	Headquarters and Branches
+지사	Branch
+본부	Headquarters
+일반	Neutral
+현지 #%	Local merchants #%
+우리 몫	Our influence
+가장 센 경쟁사	Strongest rival
+노리는 회사	Targeting companies
+이 지역에서는 아직 다투는 항구가 없다 — 상선대를 보내거나 장사하면 생긴다.	There are no contested ports here yet. Send a merchant fleet or trade here to establish a presence.
+아직 교역로가 없다 — 상선대에 항로를 정하면 생긴다. 바다(지역)를 넘는 항로도 된다.	No trade routes yet. Assign a merchant fleet a route to start one. Routes can cross regions.
+왕복 @번이면 ★2~5 (뱃길 #°가 한 왕복 — 짧은 항로는 덜 쌓인다) · 닿은 항구가 동맹항이면 두 배 · 끊기면 석 달마다 ★ 하나	Stars 2–5 require {1} round trips. A route of {2}° counts as a full trip. Short routes earn less progress, allied ports double it, and a disrupted route loses one star every three months.
+단골	Route rank
+뱃길	Distance
+이익 덤	Profit bonus
+풍년	Bumper Harvest
+지역을 넘는 항로	Cross-region route
+왕복 #/#	Round trips #/#
+쉬는 중	Inactive
+상선대를 보내면 이어진다 · 석 달마다 ★ 하나씩 잊힌다	Assign a merchant fleet to reopen the route. It loses one star every three months.
+끊김	Disrupted
+정상	Active
+회사에 속한 상선대·해적단이 없다.	The company has no merchant fleets or pirate squadrons.
+배가 셋 아래로 줄면 적립금(임금 #달치를 남기고)과 본부 금고로 곧바로 채우고, 본부 금고에 번 돈이 넉넉하면 배를 늘리거나 고친다(배는 부하 수만큼). 해적단은 털어 온 상선을 함대에 넣는다. 상선대가 #달 내리 적자거나 #달째 출항하지 못하면 회사 서기가 더 남는 항로로 바꾼다.	Fleets below three ships buy replacements from their reserves and the headquarters treasury, keeping # months of wages in reserve. When the treasury can afford it, fleets add or refit ships, with one ship per officer. Pirate squadrons can add captured merchant ships. The clerk looks for a better route after # months of losses or # months unable to sail.
+적립금	Fleet reserves
+석 달 순익	Three-month net profit
+배에 쓴 돈	Ship expenses
+나포 #척	# ships captured
+멈춤	Halted
+항로를 바꾼다	Change Route
+항로 없음	No route
+전쟁 중인 나라	Country at war
+제휴(돈을 빌려줌)	Partner (outstanding loan)
+휴전	Truce
+제독이 회원	Admiral is a member
+매물	For Sale
+대표	Director
+역사의 특허 회사	Historical chartered company
+가상의 회사	Fictional company
+본거지 @	Home port: @
+확장형	Expansionist
+잠식형	Territorial
+약탈형	Raider
+기세	Strength
+사수하는 항구	Ports defended
+노리는 항구	Ports targeted
+관계	Relations
+남은 날 #일	# days left
+(무너짐 — 남은 장부)	(Collapsed — Remaining assets)
+(기울어 매물)	(Faltering — For sale)
+우리가 인수	Acquired by our company
+@에 합병	Absorbed by @
+{rival}에 합병	Absorbed by {rival}
+무너짐	Collapsed
+반년 안에 사지 않으면 그 바다의 역사 회사가 합병한다	A historical company in these waters will absorb it if it goes unsold for six months.
+우리 바다의 경쟁사	Rivals in These Waters
+다른 바다의 회사	Companies in Other Waters
+(# — 그 바다로 장사를 넓히면 맞붙는다)	(# — You'll compete with them if you expand into their waters)
+사라진 회사: @	Former companies: @
+바다 소식	Maritime News
+— 경쟁사끼리의 해적질·합병·동맹항 다툼	Raids, mergers, and port rivalries between companies
+함대가 남긴 돈 @닢	Fleet earnings: @ gold
+상관 수익 @닢	Trading-post income: @ gold
+교역로 #개	# trade routes
+얻은 동맹항: @	Allied ports gained: @
+잃은 동맹항: @	Allied ports lost: @
+사라진 경쟁사: @	Rivals that folded: @
+경쟁사 기세: @	Rival strength: @
+아직 연보가 없다 — 해가 바뀌면 지난 한 해를 적는다.	No annals yet. The ledger records the previous year each January.
+해적단을 보낸다	Send a Pirate Squadron
+인수 제안 (#)	Acquisition Offers (#)
+【동맹항 위기】 @ #% — #% 밑이면 잃는다	[Allied port at risk] {1}, {2}% influence. Alliance lost below {3}%.
+【교역로 끊김】 @ ⇄ @ — @	[Route disrupted] @ ⇄ @ — @
+【적자 사업】 @ — 여섯 달 넘게 적자	[Unprofitable fleet] @ has lost money for more than six months.
+【매물】 @ — 「경쟁사」 쪽에서 살펴본다	[For sale] @ — See the Rivals page.
+… 그 밖에 #건	… and # more
+동맹항 위기: @	Allied ports at risk: @
+동맹항 #	Allied ports: #
+교역로 #	Trade routes: #
+금고 @닢	Treasury: @ gold
+지난달 @닢	Last month: @ gold
+매물 #	For sale: #
+위기 #	At risk: #
+함대 #	Fleets: #
+{year}년 {port}에 세움	Founded in {port}, {year}
+{year}년 세움	Founded in {year}
