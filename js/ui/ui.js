@@ -298,7 +298,8 @@
   function townKeys() { return !!(G.Town && G.Town.active && G.Town.active() && !G.Town.hidden()); }
   UI.townKeys = townKeys;
   // 도시 건물·실내 메뉴의 고정 바로가기. 글을 쓰거나 창을 열었을 때는 뒤쪽 메뉴로 새지 않는다.
-  var MENU_SHORTCUTS = '1234567890qwerasdfzxcv';
+  var BUILDING_SHORTCUTS = '1234567890qwerasdf';
+  var MENU_SHORTCUTS = BUILDING_SHORTCUTS + 'zxcv';
   function typingKey(e) {
     var t = e && e.target;
     return !!(t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable));
@@ -306,10 +307,12 @@
   function screenShortcutKey(e) {
     if (!screenEl || UI.busy() || typingKey(e) || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return false;
     var menu = screenEl.querySelector('.cmdmenu[data-shortcuts]');
-    if (!usable(menu) || menu.classList.contains('talk-hidden') || getComputedStyle(menu).visibility === 'hidden') return false;
+    if (!usable(menu) || menu.classList.contains('talk-hidden') || menu.style.visibility === 'hidden' || getComputedStyle(menu).visibility !== 'visible') return false;
     if (G.Scenes && G.Scenes.city && G.Scenes.city.isBusy()) return false;
     var code = eventCode(e), key = /^Digit[0-9]$/.test(code) ? code.slice(5) : /^Numpad[0-9]$/.test(code) ? code.slice(6) : /^Key[A-Z]$/.test(code) ? code.slice(3).toLowerCase() : '';
-    if (keyIs(e, 'cancel')) key = 'Escape';
+    // 건물 안에서는 단추에 적힌 키를 먼저 받고, 겹치지 않는 취소 키는 나가기에 쓴다.
+    if (keyIs(e, 'cancel') && (!menu.classList.contains('building-menu') || !key ||
+        !usable(menu.querySelector('.cmd[data-shortcut="' + key + '"]')))) key = 'Escape';
     var items = menu.querySelectorAll('.cmd[data-shortcut]');
     for (var i = 0; i < items.length; i++) {
       if (items[i].dataset.shortcut !== key || !usable(items[i])) continue;
@@ -377,9 +380,13 @@
     }
   };
   var hudCells = {};
+  var hudFitSig = '';
   /* 윗줄 상태 표시가 화면 너비를 넘으면 (글씨·창 크기를 키웠을 때) 윗줄만 알맞게 줄여 다 보이게 한다 — 소지금·직위가 잘리지 않게 (UI QA 2026-10-11 #1) */
-  function fitHud() {
+  function fitHud(force) {
     if (!hudEl || hudEl.classList.contains('hidden')) return;
+    var sig = [root.clientWidth, hudEl.textContent, hudEl.className, document.documentElement.style.fontSize].join('|');
+    if (!force && sig === hudFitSig) return;
+    hudFitSig = sig;
     hudEl.style.zoom = '';
     if (hudEl.classList.contains('brown-hud')) {
       var f = G.FX.topHud, sizes = [[f.font, f.cellPad], [f.compactFont, f.compactPad], [f.minFont, f.minPad]];
@@ -391,10 +398,10 @@
     var need = hudEl.scrollWidth, have = hudEl.clientWidth;
     if (have > 0 && need > have + 1) hudEl.style.zoom = Math.max(0.6, have / need * 0.985).toFixed(3);   // 글꼴이 늦게 읽혀 폭이 조금 바뀌어도 넘치지 않게 1.5% 여유
   }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitHud(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitHud(true); });
   var hudFitPending = false;
   function fitHudSoon() { if (hudFitPending) return; hudFitPending = true; requestAnimationFrame(function () { hudFitPending = false; fitHud(); }); }
-  UI.fitHud = fitHud;
+  UI.fitHud = function () { fitHud(true); };
   function emblemSvg() {
     return '<defs><radialGradient id="embg" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#5a4128"/><stop offset="1" stop-color="#1c130b"/></radialGradient></defs>' +
       '<circle cx="24" cy="24" r="22" fill="url(#embg)" stroke="#b8925a" stroke-width="1.5"/>' +
@@ -1743,9 +1750,10 @@
   };
 
   // ---------------------------------------------------------------- command menu (right side)
-  /** items: [{label, icon, sub, dim, exit, onClick}]. opts.shortcuts: 도시 건물·실내 바로가기 표시 */
+  /** items: [{label, icon, sub, dim, exit, onClick}]. opts.shortcuts: 바로가기 표시, opts.building: 건물 안 명령판. */
   UI.cmdMenu = function (title, sub, items, opts) {
     var m = U.el('div', 'cmdmenu wood brass-frame' + (items.filter(Boolean).length > 9 ? ' many' : ''));
+    if (opts && opts.building) m.classList.add('building-menu');
     var town = opts && opts.town, townCfg = G.FX.townMenu;
     if (town) {
       m.classList.remove('wood', 'brass-frame'); m.classList.add('town-menu');
@@ -1754,7 +1762,8 @@
       m.style.setProperty('--town-cols', items.filter(Boolean).length <= townCfg.singleAt ? 1 : 2);
       ['width', 'top', 'bottom', 'rowHeight', 'gap', 'fontSize', 'minFont'].forEach(function (key) { m.style.setProperty('--town-' + key, townCfg[key] + 'px'); });
     }
-    if (opts && opts.shortcuts) m.setAttribute('data-shortcuts', '');
+    var shortcuts = opts && opts.shortcuts && (opts.building ? BUILDING_SHORTCUTS : MENU_SHORTCUTS);
+    if (shortcuts) m.setAttribute('data-shortcuts', '');
     if (opts && opts.top != null) m.style.top = opts.top + 'px';
     if (opts && opts.left != null) { m.style.left = opts.left + 'px'; m.style.right = 'auto'; }
     m.innerHTML = (town ? '' : '<h3>' + title + (sub ? '<small>' + sub + '</small>' : '') + '</h3>') + '<div class="items"></div>';
@@ -1784,8 +1793,8 @@
       // 설명(sub): 짧은 수치·상태(「20·20일 · 자재 10」 「물건 값 131%」 「저장 가능」 따위)는 버튼 안 오른쪽에, 긴 설명은 버튼을 키우지 않게 풍선 도움말로
       var subTxt = it.sub != null ? String(it.sub).replace(/<[^>]*>/g, '').trim() : '', inline = subTxt && subInline(subTxt, opts);
       var d = U.el('div', 'cmd' + (it.dim ? ' dim' : '') + (it.exit ? ' exit' : ''), G.icon(it.icon || 'chev') + '<span>' + it.label + '</span>' + (inline ? '<span class="sub">' + it.sub + '</span>' : ''));
-      if (opts && opts.shortcuts) {
-        var shortcut = it.exit ? 'Escape' : MENU_SHORTCUTS.charAt(shortcutIndex++);
+      if (shortcuts) {
+        var shortcut = it.exit ? 'Escape' : shortcuts.charAt(shortcutIndex++);
         if (shortcut) {
           d.classList.add('has-shortcut'); d.dataset.shortcut = shortcut;
           d.setAttribute('aria-keyshortcuts', shortcut.length === 1 ? shortcut.toUpperCase() : shortcut);

@@ -331,11 +331,12 @@
   };
   CB.roomLevel = function (c, m) { return CB.roomBest(c, m).lv; };
   /** 「★항해술 · ☆운용술(절반)」 */
-  CB.skillLabel = function (c) {
-    var rs = CB.roomSkills(c), nm = function (k) { return (G.SKILL_BY_ID[k] || {}).name || k; };
-    if (c && c.lang) return '말(제독이 모르는 말)';
+  CB.skillLabel = function (c, shown) {
+    shown = shown || function (s) { return s; };
+    var rs = CB.roomSkills(c), nm = function (k) { return shown((G.SKILL_BY_ID[k] || {}).name || k); };
+    if (c && c.lang) return shown('말(제독이 모르는 말)');
     if (!rs.main.length && !rs.sub.length) return '';
-    return rs.main.map(function (k) { return '★' + nm(k); }).concat(rs.sub.map(function (k) { return '☆' + nm(k); })).join(' · ') + (rs.sub.length ? ' <small class="muted">(☆는 절반만 친다)</small>' : '');
+    return rs.main.map(function (k) { return '★' + nm(k); }).concat(rs.sub.map(function (k) { return '☆' + nm(k); })).join(' · ') + (rs.sub.length ? ' <small class="muted">(' + shown('☆는 절반만 친다') + ')</small>' : '');
   };
   /** 음악실에서 이 동료가 쓰는 악기와 배율. 여러 개·여러 종류라도 중첩하지 않는다. */
   CB.musicInstrument = function (m) {

@@ -152,6 +152,64 @@ async function main() {
         await page.evaluate(() => window.testProposal);
       }
 
+      const crossings = await page.evaluate(async () => {
+        const state = G.Game.state;
+        const { say, ask } = G.UI;
+        const { show, end } = G.StoryArt;
+        const missing = new Set();
+        let scenes = 0, choices = 0, pages = 0, pick = 0;
+        function check(text) {
+          if (text && /[가-힣⟦⟧]/.test(G.I18N.tx(text))) missing.add(text);
+        }
+        function checkSpeech(text, who) {
+          for (const part of text.split('\f')) { check(part); pages++; }
+          check(who?.name);
+        }
+        try {
+          G.UI.say = async (text, who) => checkSpeech(text, who);
+          G.UI.ask = async (text, options, who) => {
+            checkSpeech(text, who);
+            for (const option of options) check(option.label);
+            choices++;
+            return pick;
+          };
+          G.StoryArt.show = async () => false;
+          G.StoryArt.end = async () => {};
+          for (const [mode, list] of Object.entries(G.STORY_CROSSINGS)) {
+            const before = state[mode];
+            state[mode] = {
+              prologue: true, end: 'done', finale: 1,
+              beats: Object.fromEntries(list.filter(scene => scene.beat).map(scene => [scene.beat, 1])),
+              found: list.filter(scene => scene.trace).map(scene => scene.trace),
+              crossings: Object.fromEntries(list.filter(scene => scene.after).map(scene => [scene.after, true]))
+            };
+            try {
+              for (pick = 0; pick < 2; pick++) {
+                const host = document.createElement('div');
+                G.StoryCrossings.page(host, mode);
+                for (const el of host.querySelectorAll('h4, td')) check(el.textContent);
+                for (const scene of list) {
+                  const button = host.querySelector('[data-crossing="' + scene.id + '"]');
+                  if (!button) throw Error('교차 이야기 누락: ' + scene.id);
+                  check(button.textContent);
+                  await button.onclick();
+                  if (!state[mode].crossings[scene.id]) throw Error('교차 이야기 읽기 기록 누락: ' + scene.id);
+                }
+              }
+              scenes += list.length;
+            } finally {
+              if (before) state[mode] = before;
+              else delete state[mode];
+            }
+          }
+        } finally {
+          Object.assign(G.UI, { say, ask });
+          Object.assign(G.StoryArt, { show, end });
+        }
+        return { scenes, choices, pages, missing: [...missing] };
+      });
+      assert.deepEqual(crossings, { scenes: 22, choices: 44, pages: 321, missing: [] }, lang + ' 교차 이야기');
+
       await page.evaluate(() => {
         const s = G.Game.state;
         s.arslan.prologue = 1;
@@ -173,7 +231,7 @@ async function main() {
       await book.waitForFunction(lang => G.I18N.lang === lang && G.I18N.ready(lang), lang);
       assert.equal(await book.evaluate(() => G.N('돌아오는 배의 값')), title);
       assert.deepEqual(errors, [], lang + ' 콘솔 오류');
-      console.log(lang + ' · 서장 4장면, 사건 72개, 선택지 12개, 후견 자리 42곳, 실제 청혼 양쪽과 종막, 도감 통과 · 콘솔 오류 0');
+      console.log(lang + ' · 서장 4장면, 사건 72개, 교차 이야기 22개·선택 경로 44개, 후견 자리 42곳, 실제 청혼 양쪽과 종막, 도감 통과 · 콘솔 오류 0');
       await context.close();
     }
   } finally {

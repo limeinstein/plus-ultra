@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
+const lang = process.env.LOGH_MAZE_LANG || 'ko';
 
 (async () => {
   const browser = await chromium.launch({
@@ -15,11 +16,12 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
+    if (lang.startsWith('zh')) await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.addInitScript(lang => { localStorage.setItem('pu.lang', lang); window.requestAnimationFrame = () => 0; }, lang);
     const game = process.env.WEB_BASE ? new URL('index.html', process.env.WEB_BASE).href
       : pathToFileURL(path.resolve(__dirname, '../index.html')).href;
     await page.goto(game, { waitUntil: 'domcontentloaded', timeout: 120000 });
-    await page.waitForFunction(() => window.G && G.Game.sceneName === 'title', null, { timeout: 120000 });
+    await page.waitForFunction(lang => window.G && G.Game.sceneName === 'title' && G.I18N.lang === lang, lang, { timeout: 120000 });
 
     const counts = await page.evaluate(async () => {
       const check = (ok, message) => { if (!ok) throw Error(message); };
@@ -125,7 +127,17 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     assert.equal(await maze.count(), 64);
     assert.equal(await page.locator('.maze .rm.fog').count(), 61);
     assert.match(await page.locator('.maze').evaluate(el => getComputedStyle(el).backgroundImage), /gradient/);
-    await page.getByRole('button', { name: '포기한다' }).click();
+    if (lang.startsWith('zh')) {
+      for (const part of ['.pz-intro', '.maze-side', '.maze .mg-torch']) {
+        const line = await page.locator(part).first().evaluate(el => {
+          const labels = [el, ...el.querySelectorAll('[alt],[title],[aria-label]')].flatMap(node => [node.alt, node.title, node.getAttribute('aria-label')]);
+          return [el.innerText, ...labels].filter(Boolean).join(' ');
+        });
+        assert.match(line, /\p{Script=Han}/u, part);
+        assert.doesNotMatch(line, /[가-힣]/, part);
+      }
+    }
+    await page.getByRole('button', { name: await page.evaluate(() => G.I18N.tx('포기한다')), exact: true }).click();
     await page.evaluate(() => window.firstExpedition);
     assert.deepEqual(await page.evaluate(() => [G.Disc.foundByMe('minotaur'), window.testMinotaur.duels()]), [false, 0]);
 
@@ -168,6 +180,11 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       return { hidAgain, keptOldRoom, moves };
     });
     assert(fog.hidAgain && fog.keptOldRoom, '미방문 방은 다시 가려지고 지나온 방은 보임');
+    if (lang.startsWith('zh')) {
+      const exit = page.locator('.pz-stat .good-text');
+      assert.match(await exit.innerText(), /迷[宫宮]/);
+      assert.doesNotMatch(await exit.innerText(), /[가-힣]/);
+    }
     await expedition;
     assert.deepEqual(await page.evaluate(() => [G.Disc.foundByMe('minotaur'), window.testMinotaur.duels()]), [true, 1]);
 

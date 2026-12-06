@@ -91,7 +91,9 @@
       cur = i; keepPg(i);
       var p = pgs[i], c = chs[p.ch];
       var en = lang() === 'en';
-      page.innerHTML = '<div class="gb-kicker">' + (en ? 'Chapter ' + (p.ch + 1) + ' ' : (p.ch + 1) + '장 ') + U.esc(c.title) + (p.n > 1 ? ' · ' + (en ? 'page ' + (p.k + 1) + '/' + p.n : (p.k + 1) + '/' + p.n + '쪽') : '') + '<span>' + (i + 1) + ' / ' + pgs.length + '</span></div>' +
+      var chapter = en ? 'Chapter ' + (p.ch + 1) : G.T('{n}장', { n: p.ch + 1 });
+      var pageNumber = en ? 'page ' + (p.k + 1) + '/' + p.n : G.T('{page}/{total}쪽', { page: p.k + 1, total: p.n });
+      page.innerHTML = '<div class="gb-kicker">' + U.esc(chapter) + ' ' + U.esc(c.title) + (p.n > 1 ? ' · ' + U.esc(pageNumber) : '') + '<span>' + (i + 1) + ' / ' + pgs.length + '</span></div>' +
         (p.k === 0 ? '<h2>' + U.esc(c.title) + '</h2>' : '') + p.html;
       U.$$('img[data-gk]', page).forEach(loadImg);
       U.$$('figure.gb-fig img', page).forEach(function (img) { img.onclick = function () { if (img.src) zoom(img.src, img.alt); }; });

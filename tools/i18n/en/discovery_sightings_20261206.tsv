@@ -1,0 +1,19 @@
+옛 기록: {hint}	Old record: {hint}
+「{name}」의 최근 목격 소식은 없다. 항구에서 새 출몰 소식을 확인하자.	No recent sightings of {name}. Check the ports for news.
+{port}의 {direction}쪽 바다	the waters {direction} of {port}
+현재 출몰: 「{name}」은 옛 기록의 해역에만 나타나지 않는다. {area}에서 목격되었다. ({position})	Current sightings: {name} also roams beyond the waters in the old record. Last seen in {area}. ({position})
+이 항구의 {direction}쪽 바다에서 「{name}」 목격 소식이 들린다. {rumor} 물속에 숨으면 공격이 닿지 않는다.	Word has it that {name} was seen in the waters {direction} of this port. {rumor} Attacks can't reach it once it dives.
+무찌르면 그 괴물이 지키던 전설의 「{name}」을 건질 수 있다는 말도 돈다.	Rumour also has it that defeating the creature will yield the legendary figurehead it guards, the {name}.
+팔을 물 위로 펼친 뒤 사방으로 거센 물덩이를 쏘아 보낸다고 한다.	They say it spreads its arms above the water and sends jets of water flying in every direction.
+커다란 문어가 모습을 드러내면 그 둘레에 물덩이가 날아드니 멀찍이 비키라고 한다.	When the giant octopus surfaces, they say to stand clear of the water it hurls all around it.
+긴 몸을 물결처럼 굽히다가 고개를 들고 배를 향해 빠르게 돌진한다고 한다.	Its long body bends like a wave, they say, then it raises its head and rushes straight at the ship.
+용이 물 위로 솟구칠 때 큰 물덩이가 둘레의 배를 덮친다고 한다.	They say the dragon surges out of the water and sends great bursts of spray over every nearby ship.
+물 위에 지느러미가 보이고 얼마 지나지 않아 상어가 배를 향해 들이닥친다고 한다.	They say that not long after you see the fin, the shark rushes at the ship.
+가라앉았던 배가 물 위로 떠올라 사방으로 포를 쏘고 다시 잠긴다고 한다.	They say the sunken ship rises, fires its guns on all sides, and sinks again.
+이소나데는 물밑에서 다가오다가 갑자기 모습을 드러내 배를 들이받는다고 한다.	They say the Isonade swims beneath the surface, then suddenly comes up and rams the ship.
+달을 삼킨다는 긴 용이 물 위로 떠올라 사방으로 물덩이를 뿜는다고 한다.	They say the long dragon that swallows the moon rises from the water and sends spray in all directions.
+섬처럼 보이는 거대한 등딱지가 움직이면 그 둘레로 물덩이가 튄다고 한다.	When the enormous shell that looks like an island stirs, they say water flies all around it.
+리바이어던이 수면 위로 머리를 내밀면 사방에 불덩이가 날아든다고 한다.	They say fireballs fly in all directions when Leviathan raises its head above the water.
+바다를 두른다는 큰 뱀이 몸을 펴고 뱃머리 쪽으로 돌진한다고 한다.	They say the great serpent that encircles the sea uncoils and rushes at the bow.
+거대한 악어를 닮은 괴물이 물살을 가르며 달려와 선체를 들이받는다고 한다.	They say a monster like a great crocodile cuts through the water and rams the hull.
+위에서부터 먼저 찾습니다. 파일을 넣은 뒤 {command}를 실행하세요.	The game checks the paths in order from top to bottom. Add your file, then run {command}.

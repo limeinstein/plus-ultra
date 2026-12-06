@@ -214,7 +214,7 @@
      · 브라우저에 「지우지 말아 달라」고 부탁한다(navigator.storage.persist — 아이폰 사파리는 7일 넘게 안 열면 지우기도 한다).
      · 일지를 파일로 내려받고 파일에서 불러올 수 있다 (기기를 옮기거나 웹판↔파일판을 오갈 때). */
   var KEY = 'plusultra_save_', PACK = '\u0001LZ1:';
-  var AUTO_SLOTS = ['auto1', 'auto2', 'auto3', 'auto4', 'auto5'], lastSaveSlot = null;
+  var AUTO_SLOTS = ['auto1', 'auto2', 'auto3', 'auto4', 'auto5'];
   var JOURNAL_SLOTS = ['journal1', 'journal2', 'journal3', 'journal4', 'journal5'];
   ST.AUTO_SLOTS = AUTO_SLOTS.slice();
   ST.JOURNAL_SLOTS = JOURNAL_SLOTS.slice();
@@ -390,6 +390,24 @@
   };
   function packed(data) { return PACK + lzPack(data); }
   function unpack(v) { if (!v) return null; if (v.indexOf(PACK) === 0) return lzUnpack(v.slice(PACK.length)); return v; }
+  // 파일판과 웹판에서 같은 압축 코드를 쓴다. 자동 저장 때는 화면을 그리는 스레드에서 압축하지 않는다.
+  function packInWorker(raw) {
+    return new Promise(function (resolve, reject) {
+      var url, worker;
+      function close() {
+        if (worker) worker.terminate();
+        if (url) URL.revokeObjectURL(url);
+      }
+      try {
+        var source = 'self.onmessage = function (e) { self.postMessage((' + lzPack.toString() + ')(e.data)); };';
+        url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+        worker = new Worker(url);
+        worker.onmessage = function (e) { close(); resolve(PACK + e.data); };
+        worker.onerror = function (e) { e.preventDefault(); close(); reject(e); };
+        worker.postMessage(raw);
+      } catch (e) { close(); reject(e); }
+    }).catch(function () { return packed(raw); });
+  }
   function metaNow() {
     var S = G.Game.state;
     return { name: S.player.name, date: U.fmtDate(S.date), place: S.loc.mode === 'city' ? G.CITY_DATA[S.loc.city].name : S.loc.mode === 'land' ? '뭍 탐험 중' : '해상', fame: S.player.fame, t: Date.now() };
@@ -502,12 +520,17 @@
   /** 저장: 결과 {ok, where:'browser'|'backup'|null, msg} — 브라우저 저장소가 막혀도 IndexedDB에 남으면 ok */
   ST.saveAsync = function (slot) {
     if (battleSaveBlocked()) return Promise.resolve({ ok: false, where: null, msg: '백병전이나 해전 결과를 처리하는 중에는 잠시 저장할 수 없습니다.' });
-    if (slot === 0) slot = nextAutoSlot();
-    lastSaveSlot = slot;
+    if (slot === 0) return queueAutoSave();
     persist();
-    var data, meta;
-    try { data = packed(ST.serialize()); meta = metaNow(); }
-    catch (e) { console.error(e); ST.lastError = '일지를 만들지 못했습니다: ' + (e && e.message); return Promise.resolve({ ok: false, where: null, msg: ST.lastError }); }
+    try { return writeSave(slot, packed(ST.serialize()), metaNow()); }
+    catch (e) { return Promise.resolve(saveFailed(e)); }
+  };
+  function saveFailed(e) {
+    console.error(e);
+    ST.lastError = '일지를 만들지 못했습니다: ' + (e && e.message);
+    return { ok: false, where: null, msg: ST.lastError };
+  }
+  function writeSave(slot, data, meta) {
     var err = lsSet(KEY + slot, data);
     if (err) { repackOld(); err = lsSet(KEY + slot, data); }
     if (!err) err = lsSet(KEY + slot + '_meta', JSON.stringify(meta));
@@ -518,10 +541,10 @@
       if (!err) { ST.lastError = ''; return { ok: true, where: 'browser', msg: '', meta: meta, slot: slot }; }
       ST.lastError = why(err);
       if (ok2) return { ok: true, where: 'backup', msg: ST.lastError + ' — 대신 보조 저장소(IndexedDB)에 기록했습니다.', meta: meta, slot: slot };
-      delete mem[slot];
+      if (mem[slot] === rec) delete mem[slot];
       return { ok: false, where: null, msg: ST.lastError + '. 「일지를 파일로 내려받기」로 남겨 두십시오.' };
     });
-  };
+  }
   /** 저장했다는 한 줄 — 「1480년 5월 1일 이강희 리스본 저장되었습니다.」 (사용자 요청 2026-11-07: 이것만 띄운다) */
   ST.savedLine = function (meta) {
     meta = meta || {};
@@ -543,12 +566,28 @@
       } catch (e) { res(false); }
     });
   };
-  /** 예전처럼 바로 돌려받는 저장 (자동 저장) — 브라우저 저장소에 넣었으면 true. 보조 저장소 기록은 뒤에서 이어진다 */
+  function reportAutoSave(r) {
+    if (!r.ok && G.UI && G.UI.toast) G.UI.toast('자동 저장 실패 — ' + r.msg, 'book', 6000);
+    return r.ok;
+  }
+  var autoPending = Promise.resolve();
+  function queueAutoSave() {
+    var raw, meta;
+    try { raw = ST.serialize(); meta = metaNow(); }
+    catch (e) { return Promise.resolve(saveFailed(e)); }
+    persist();
+    // 지금 상태를 담아 두고, 앞서 요청한 일지가 기록된 뒤 다음 칸에 쓴다.
+    autoPending = autoPending.then(function () { return packInWorker(raw); }).then(function (data) {
+      return writeSave(nextAutoSlot(), data, meta);
+    }).catch(saveFailed);
+    return autoPending;
+  }
+  /** 자동 저장은 요청을 맡기면 true. 다른 칸은 브라우저 저장소에 바로 기록한 뒤 돌려준다. */
   ST.save = function (slot) {
     if (battleSaveBlocked()) return false;
-    var p = ST.saveAsync(slot), actual = lastSaveSlot;
-    p.then(function (r) { if (!r.ok && G.UI && G.UI.toast) G.UI.toast('자동 저장 실패 — ' + r.msg, 'book', 6000); });
-    return !!lsGet(KEY + actual + '_meta') || !!mem[actual];
+    ST.saveAsync(slot).then(reportAutoSave);
+    if (slot === 0) return true;
+    return !!lsGet(KEY + slot + '_meta') || !!mem[slot];
   };
   function rawOf(slot) {
     var v = rawDirect(slot), old = legacySlot(slot);
@@ -583,12 +622,11 @@
 
   // 플레이 중 1분마다 자동 저장한다. 5칸이 찬 뒤에는 가장 오래된 칸부터 덮어쓴다.
   ST.AUTO_INTERVAL_MS = 60000;
-  ST.autoSaveNow = function () {
+  ST.autoSaveNow = async function () {
     var game = G.Game, S = game && game.state, scene = game && game.sceneName;
     if (!S || !S.player || scene === 'title' || scene === 'create' || (S.settings && S.settings.autosave === false)) return false;
     if (battleSaveBlocked()) return false;
-    ST.save(0);
-    return true;
+    return reportAutoSave(await queueAutoSave());
   };
   /** 지금 사건·대화 한가운데인가 — 창이 떠 있거나(G.UI.busy) 도시 건물 일을 치르는 중(G.Scenes.city.isBusy) */
   ST.midEvent = function () {

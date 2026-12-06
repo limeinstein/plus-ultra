@@ -188,13 +188,24 @@
     var L = lineRec(), hh = (D.homeLife && D.homeLife.heir) || {}, gone = !!(L && L.forced);
     var dad = L ? (L.dadGiven || L.dad || '아버지') : D.father.alias, mom = ST.heirMode() ? ST.motherName() : D.mother.name;
     var gm = ST.heirMode() ? ST.grandma().name.replace(/ 할머니$/, '') : '';
-    var en = D.ending || {};
-    return String(t).replace(/\{name\}/g, p.name).replace(/\{kin\}/g, ST.kin()).replace(/\{kinCall\}/g, ST.kin()).replace(/\{father\}/g, D.father.alias).replace(/\{mother\}/g, D.mother.call)
-      .replace(/\{dadNote2\}/g, (gone ? en.dadNote2Gone : en.dadNote2Alive) || '').replace(/\{dadNote\}/g, (gone ? hh.dadGone : hh.dadAlive) || '')
-      .replace(/\{gmFrom\}/g, (gone ? hh.gmFromGone : hh.gmFromAlive) || '').replace(/\{gf\}/g, ST.kin())
-      .replace(/\{(wife|kid|dad|mom|gm)([^}\/]*\/[^}]+)\}/g, function (m0, w, pair) { return U.jx({ wife: wife, kid: kid, dad: dad, mom: mom, gm: gm }[w], pair); })   // {wife이/가} → 조사만
-      .replace(/\{dad\}/g, dad).replace(/\{mom\}/g, mom).replace(/\{gm\}/g, gm)
-      .replace(/\{wife\}/g, wife).replace(/\{kid\}/g, kid).replace(/\{given\}/g, p.given || p.name);
+    var en = D.ending || {}, given = p.given || p.name, kin = ST.kin();
+    var dadNote2 = (gone ? en.dadNote2Gone : en.dadNote2Alive) || '', dadNote = (gone ? hh.dadGone : hh.dadAlive) || '';
+    var gmFrom = (gone ? hh.gmFromGone : hh.gmFromAlive) || '';
+    function fillOriginal(part) {
+      return part.replace(/\{name\}/g, p.name).replace(/\{kin\}/g, kin).replace(/\{kinCall\}/g, kin).replace(/\{father\}/g, D.father.alias).replace(/\{mother\}/g, D.mother.call)
+        .replace(/\{dadNote2\}/g, dadNote2).replace(/\{dadNote\}/g, dadNote).replace(/\{gmFrom\}/g, gmFrom).replace(/\{gf\}/g, kin)
+        .replace(/\{(wife|kid|dad|mom|gm)([^}\/]*\/[^}]+)\}/g, function (m0, w, pair) { return U.jx({ wife: wife, kid: kid, dad: dad, mom: mom, gm: gm }[w], pair); })   // {wife이/가} → 조사만
+        .replace(/\{dad\}/g, dad).replace(/\{mom\}/g, mom).replace(/\{gm\}/g, gm)
+        .replace(/\{wife\}/g, wife).replace(/\{kid\}/g, kid).replace(/\{given\}/g, given);
+    }
+    var I = G.I18N, pack = I && (I.lang === 'zh-Hans' || I.lang === 'zh-Hant') && I.packs[I.lang];
+    if (!pack) return fillOriginal(String(t));
+    var vars = { name: p.name, given: given, kin: kin, kinCall: kin, gf: kin, father: D.father.alias, mother: D.mother.call,
+      dad: dad, mom: mom, gm: gm, wife: wife, kid: kid, dadNote2: dadNote2, dadNote: dadNote, gmFrom: gmFrom };
+    Object.keys(vars).forEach(function (key) { vars[key] = I.tx(vars[key]); });
+    return String(t).split('\f').map(function (part) {
+      return pack.text[I.norm(part)] != null ? G.T(part, vars) : fillOriginal(part);
+    }).join('\f');
   }
 
   // ================================================================ 사건 컷

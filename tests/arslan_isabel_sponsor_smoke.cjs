@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural_art/node_modules/playwright-core');
+const lang = process.env.LOGH_PALACE_LANG || 'ko';
 
 (async () => {
   const browser = await chromium.launch({
@@ -16,11 +17,11 @@ const { chromium } = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
     await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
-    await page.addInitScript(() => {
+    await page.addInitScript(lang => {
       const raf = requestAnimationFrame.bind(window);
       window.requestAnimationFrame = cb => cb.name === 'loop' ? 0 : raf(cb);
-      localStorage.setItem('pu.lang', 'ko');
-    });
+      localStorage.setItem('pu.lang', lang);
+    }, lang);
     await page.goto(pathToFileURL(path.join(__dirname, '..', 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G?.Game?.sceneName === 'title', null, { polling: 100, timeout: 60000 })
       .catch(error => { throw new Error([error.message, ...errors].join('\n')); });
@@ -143,7 +144,23 @@ const { chromium } = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural
       check(G.Sponsor.holder(sultan) === '카이트베이', '카이로의 현재 군주');
       s.hints[lead.id] = { n: 1 };
       G.Sponsor.rel(sultan.id).trust = 80;
+      const localized = [];
+      const translate = text => {
+        if (typeof text === 'string') localized.push(...text.split('\f').map(G.I18N.tx));
+      };
+      translate(buildings.palace.title(cairo));
+      translate(buildings.palace.sub(cairo));
+      for (const entry of buildings.palace.menu(cairo)) translate(entry.label);
+      G.UI.say = async text => translate(text);
+      G.UI.alert = async (text, title) => { translate(text); translate(title); };
+      G.UI.ask = async (title, options) => {
+        translate(title);
+        options.forEach(option => translate(option.label));
+        return options.some(option => option.value === 'ok') ? 'ok' : null;
+      };
       G.UI.choose = async (title, options) => {
+        translate(title);
+        options.forEach(option => { translate(option.label); translate(option.desc); });
         const choice = options.find(option => option.label === lead.name);
         check(title === '제안 선택' && choice, '카이로의 단서가 제안 목록에 나온다');
         return choice.value;
@@ -155,11 +172,15 @@ const { chromium } = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural
       s.disc[lead.id] = { me: true, found: true, day: s.day, grade: 'chart' };
       await cairoItem('보고').onClick();
       check(!s.contract && s.disc[lead.id].reported === sultan.id, '일반 항해 왕궁의 보고 정산');
+      if (G.I18N.lang.startsWith('zh-')) {
+        const missed = localized.filter(text => /[가-힣⟦⟧]/.test(text));
+        check(!missed.length, '카이로 왕궁 미번역: ' + JSON.stringify(missed));
+      }
       return { seats: checked.size, palaces: palaces.size, discoveries: [discovery.name, found.name] };
     });
     assert.deepEqual(errors, []);
     console.log('아르슬란 모험 제안 장소 ' + result.seats + '곳, 이사벨 1세 보고: ' + result.discoveries.join(' / '));
-    console.log('일반 항해 왕궁 모험 제안 자리 ' + result.palaces + '곳, 카이로 계약과 보고');
+    console.log(lang + ' · 일반 항해 왕궁 모험 제안 자리 ' + result.palaces + '곳, 카이로 계약과 보고');
   } finally {
     await browser.close();
   }

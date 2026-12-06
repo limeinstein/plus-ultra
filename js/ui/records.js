@@ -51,6 +51,14 @@
       var remove = read.slice(0, read.length - keep);
       st.items = st.items.filter(function (e) { return remove.indexOf(e) < 0; });
     }
+    // 오랜 항해의 기록함은 오래된 역사 소식부터 정리한다.
+    var over = st.items.length - G.BALANCE.notice.recordMax;
+    if (over > 0) {
+      var drop = new Set();
+      st.items.forEach(function (e) { if (drop.size < over && e.kind === 'history') drop.add(e); });
+      st.items.forEach(function (e) { if (drop.size < over) drop.add(e); });
+      st.items = st.items.filter(function (e) { return !drop.has(e); });
+    }
   }
   R.add = function (kind, entry) {
     var s = state(), st = store(); if (!s || !st || !entry || !entry.text) return null;

@@ -417,14 +417,5 @@
     return res;
   };
 
-  // ---------------------------------------------------------------- 전리품 이름·값 (발견물 자료가 다 읽힌 뒤)
-  function nameTrophies() {
-    if (!G.GUARDIANS || !G.ITEM || !G.DISC) return;
-    Object.keys(G.GUARDIANS).forEach(function (id) {
-      var it = G.ITEM['tr_' + id], d = G.DISC[id], kind = G.GUARDIANS[id][2]; if (!it || !d) return;
-      it.name = kind === 'fossil' ? '거대한 ' + d.name + ' 머리 화석' : kind === 'fan' ? d.name + ' 깃털 부채' : d.name + ' 머리 박제';
-      it.price = Math.max(3000, Math.round((d.val || 10000) * (kind === 'fan' ? 0.5 : 0.6) / 50) * 50);
-    });
-  }
-  nameTrophies();
+  G.nameCreatureTrophies();
 })(window.G = window.G || {});

@@ -174,9 +174,22 @@
     G.MATES.forEach(function (m) { if (F.mateReady(m, y)) out[m.id] = 1; });
     return out;
   }
+  var lastTickState, lastTickKey;
+  function tickKey(s) {
+    // 처음 보는 발견, 같은 날 발표·보고, 경쟁 항해 지연도 새 소식에 반영한다.
+    var discoveries = Object.keys(s.disc).map(function (id) {
+      var d = s.disc[id];
+      return d && [id, d.me, d.found, d.rival, d.reported, d.announced];
+    });
+    var delays = G.FRONTIERS.map(function (f) { return f.gate && s.flags['delay_' + f.gate]; });
+    return JSON.stringify([s.date.y, s.seed, G.MATES.length, discoveries, delays]);
+  }
   /** 하루에 한 번(또는 발견 직후): 새로 열린 단계와 새로 나타난 항해사를 소식으로 돌려준다 */
   F.tick = function () {
-    var s = S(), all = F.all(), out = [];
+    var s = S(), signature = tickKey(s);
+    if (s.front && lastTickState === s && lastTickKey === signature) return [];
+    lastTickState = s; lastTickKey = signature;
+    var all = F.all(), out = [];
     if (!s.front) { s.front = { fr: snapshot(all), mates: matesNow() }; return out; }   // 처음에는 조용히 기억만
     var prev = s.front.fr;
     G.FRONTIERS.forEach(function (f) {

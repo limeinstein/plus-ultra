@@ -808,7 +808,7 @@
     // 알림(갈색 쪽지 — js/ui/ui.js UI.toast): 보이는 시간 = baseMs + 글자 수×perChar (minMs~maxMs) · 같은 말 다시 띄우지 않는 시간 · 「지난 소식」에 남기는 수
     // 민족 발견물에서 나서는 동료 (js/systems/folkjoin.js): 민족 발견마다 chance로 · 품삯은 철새 셈의 payK배
     folkJoin: { chance: 0.03, payK: 0.8 },
-    notice: { baseMs: 900, perChar: 28, minMs: 1400, maxMs: 4000, bigMinMs: 5000, bigMaxMs: 8000, dismissMs: 180, repeatMs: 60000, bigRepeatMs: 10000, picQuietMs: 5000, keep: 40, recordKeep: 200 },
+    notice: { baseMs: 900, perChar: 28, minMs: 1400, maxMs: 4000, bigMinMs: 5000, bigMaxMs: 8000, dismissMs: 180, repeatMs: 60000, bigRepeatMs: 10000, picQuietMs: 5000, keep: 40, recordKeep: 200, recordMax: 800 },
     // 거리 조작 안내는 게임 시작 후 석 달 안에만 보인다. 이후에는 설정의 키 설명을 쓴다.
     townControlsMonths: 3,
     // 대항해시대의 끝 (js/systems/eraend.js): 이날이 되면 세월이 멈추고 나레이션과 「항해의 끝」 결산으로 게임이 끝난다

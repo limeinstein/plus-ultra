@@ -447,7 +447,7 @@
       if (!mir) UI.toast('증거 등급 「' + gNow.name + '」 — ' + GT[gNow.key], gNow.key === 'word' || gNow.key === 'sketch' ? 'scroll' : 'seal', 5200);   // 신기루는 등급을 알리지 않는다
     }
     // 동물·식물: 부하들이 한마디씩 주고받는다 (말투별 — js/systems/banter.js)
-    if (G.Banter && d.cat === 'creature' && !(G.DiscStories && G.DiscStories.enabled() && G.DiscStories.has(d))) { try { await G.Banter.play(d); } catch (e) { console.error(e); } }
+    if (G.Banter && d.cat === 'creature' && !(G.DiscStories && G.DiscStories.enabled(d) && G.DiscStories.has(d))) { try { await G.Banter.play(d); } catch (e) { console.error(e); } }
     if (rel.length && !s.flags.relicTip) {
       s.flags.relicTip = 1;
       await UI.say(U.pick(['제독, 이걸 보십시오. 이만한 물건이 있으면 누구도 우리 말을 의심하지 못할 겁니다. 후원자께 바칠지, 우리가 지니고 있다가 팔지는 제독께서 정하십시오.', '이건 잘 싸 두겠습니다, 제독. 궁정에 내놓으면 더할 나위 없는 증거가 되겠지만, 시장에 내놓아도 값이 꽤 나갈 겁니다.']), G.Scenes.mateSpeaker(R.skill('hist') ? 'surveyor' : 'first'));

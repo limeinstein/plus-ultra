@@ -137,13 +137,15 @@
         d[o + 3] = 255;
       }
     }
-    ctx.putImageData(img, 0, 0);
-    // 먹으로 새긴 해안선: 세계 지형은 실제 게임 지형을 그대로 쓴다.
-    ctx.fillStyle = 'rgba(83,61,34,.4)';
+    // 점마다 fillRect를 부르면 조약 창이 열릴 때 1~2초 멈춘다 — 같은 색(rgba(83,61,34,.4))을 픽셀에 직접 섞는다 (QA 2026-12-05)
+    var src = new Uint8ClampedArray(d), A = 0.4;
     for (var cy = 1; cy < h - 1; cy++) for (var cx = 1; cx < w - 1; cx++) {
       var at = (cy * w + cx) * 4;
-      if (d[at] < 205 && (d[at - 4] > 205 || d[at + 4] > 205 || d[at - w * 4] > 205 || d[at + w * 4] > 205)) ctx.fillRect(cx, cy, 1, 1);
+      if (src[at] < 205 && (src[at - 4] > 205 || src[at + 4] > 205 || src[at - w * 4] > 205 || src[at + w * 4] > 205)) {
+        d[at] = src[at] * (1 - A) + 83 * A; d[at + 1] = src[at + 1] * (1 - A) + 61 * A; d[at + 2] = src[at + 2] * (1 - A) + 34 * A;
+      }
     }
+    ctx.putImageData(img, 0, 0);
     LAND = cv; return cv;
   }
   T.mapCanvas = function (w, h, opt) {

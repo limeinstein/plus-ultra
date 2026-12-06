@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
+const lang = process.env.LOGH_SONG_LANG || 'ko';
+const chinese = lang === 'zh-Hans' || lang === 'zh-Hant';
 
 (async () => {
   const browser = await chromium.launch({
@@ -16,14 +18,15 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-    await page.addInitScript(() => {
-      localStorage.setItem('pu.lang', 'ko');
+    if (chinese) await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.addInitScript(lang => {
+      localStorage.setItem('pu.lang', lang);
       const frame = requestAnimationFrame.bind(window);
       window.requestAnimationFrame = callback => callback.name === 'loop' ? 0 : frame(callback);
-    });
+    }, lang);
     await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname, '../index.html')).href), { waitUntil: 'domcontentloaded', timeout: 120000 });
     const deadline = Date.now() + 120000;
-    while (!await page.evaluate(() => window.G?.Game?.sceneName === 'title')) {
+    while (!await page.evaluate(lang => window.G?.Game?.sceneName === 'title' && G.I18N.lang === lang, lang)) {
       if (Date.now() > deadline) throw Error('타이틀 로딩 시간 초과');
       await page.waitForTimeout(150);
     }
@@ -80,6 +83,17 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     });
     assert.equal(Object.keys(tracks).length, 6);
     for (const track of Object.values(tracks)) assert.ok(track.duration > 50 && track.verses >= 7);
+    const songText = text => page.evaluate(text => G.SingAlong.lyricText(text), text);
+    const button = async text => page.getByRole('button', { name: await page.evaluate(text => G.I18N.tx(text), text), exact: true });
+    if (chinese) {
+      const lyrics = await page.evaluate(() => [...new Set(Object.values(G.SONG_RECORDINGS).flatMap(track => [track.title, ...track.lyrics.flatMap(verse => verse.split('\n'))]))].map(text => [text, G.SingAlong.lyricText(text)]));
+      assert.equal(lyrics.length, 143);
+      for (const [original, translated] of lyrics) {
+        assert.notEqual(translated, original, '가사 원문 ' + original);
+        assert.match(translated, /\p{Script=Han}/u);
+        assert.doesNotMatch(translated, /[가-힣]/);
+      }
+    }
 
     await page.evaluate(() => {
       const s = G.Game.state;
@@ -100,16 +114,22 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       const at = lines.find(line => /Meu coração/.test(line.text));
       activeSong.audio.currentTime = at.t0 + (at.t1 - at.t0) / 2;
       const until = Date.now() + 5000, el = document.querySelector('.song-stage .song-singalong');
-      while (!/Meu coração/.test(el.querySelector('.sa-cur').textContent)) { if (Date.now() > until) break; await new Promise(r => setTimeout(r, 50)); }
+      while (el.querySelector('.sa-cur').textContent !== G.SingAlong.lyricText(at.text)) { if (Date.now() > until) break; await new Promise(r => setTimeout(r, 50)); }
       const fill = +getComputedStyle(el.querySelector('.sa-cur b')).getPropertyValue('--p');
       return { lines: lines.length, cur: el.querySelector('.sa-cur').textContent, next: el.querySelector('.sa-next').textContent, filling: fill > 0.2 && fill < 0.9, oldLyricHidden: getComputedStyle(document.querySelector('.song-stage .lyric')).display === 'none' };
     });
-    assert.match(singAlong.cur, /Meu coração/);
-    assert.match(singAlong.next, /내가 꿈꾼 먼 빛을 향해/);
+    assert.equal(singAlong.cur, await songText('Meu coração, segue o vento'));
+    assert.equal(singAlong.next, await songText('내가 꿈꾼 먼 빛을 향해'));
     assert.ok(singAlong.filling && singAlong.oldLyricHidden && singAlong.lines >= 28, JSON.stringify(singAlong));
-    await page.getByRole('button', { name: '공연 건너뛰기', exact: true }).click();
+    if (chinese) {
+      const caption = page.locator('.song-stage .song-singalong');
+      assert.match(await caption.getAttribute('aria-label'), /^歌[词詞]/);
+      await page.evaluate(() => { activeSong.audio.currentTime = 20; });
+      await caption.locator('.sa-cur').getByText(await songText('♪ 간주 ♪'), { exact: true }).waitFor({ timeout: 5000 });
+    }
+    await (await button('공연 건너뛰기')).click();
     await page.locator('.song-stage .result').waitFor();
-    await page.getByRole('button', { name: '무대를 정리한다', exact: true }).click();
+    await (await button('무대를 정리한다')).click();
     const concert = await page.evaluate(async () => {
       const result = await concertResult;
       return { learned: result.learn, stopped: activeSong.audio.paused && !activeSong.audio.getAttribute('src'), once: G.Game.state.song.concerts === 1 };
@@ -121,9 +141,20 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     });
     await page.waitForFunction(() => activeSong.id === 'song-night' && activeSong.audio.currentTime > 0.15, null, { polling: 100 });
     await page.evaluate(() => { const at = G.SingAlong.lines(G.SONG_RECORDINGS.night).find(line => /내 목소리 먼저 보내리/.test(line.text)); activeSong.audio.currentTime = at.t0 + 0.5; });
-    await page.waitForFunction(() => /내 목소리 먼저 보내리/.test(document.querySelector('.song-singalong.boxed.on .sa-cur')?.textContent || ''), null, { polling: 100, timeout: 5000 });
-    await page.getByRole('button', { name: '노래 건너뛰기', exact: true }).click();
+    await page.waitForFunction(line => document.querySelector('.song-singalong.boxed.on .sa-cur')?.textContent === line, await songText('내 목소리 먼저 보내리'), { polling: 100, timeout: 5000 });
+    await (await button('노래 건너뛰기')).click();
     await page.waitForFunction(() => introContinued && activeSong.audio.paused && !activeSong.audio.getAttribute('src'), null, { polling: 100 });
+    if (chinese) {
+      await page.evaluate(() => {
+        G.Audio.trackAudio = () => null;
+        window.fallbackSong = G.SongStory.recordedScene('night');
+      });
+      const lyrics = page.locator('.song-recording-lyrics');
+      assert.equal(await lyrics.getAttribute('open'), '');
+      assert.doesNotMatch(await lyrics.innerText(), /[가-힣]/);
+      await (await button('이야기를 이어간다')).click();
+      await page.evaluate(() => window.fallbackSong);
+    }
     const output=process.env.OUT||path.join(__dirname,'../artifacts/song_recordings_smoke.cjs');fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'browser-checks.json'),JSON.stringify({...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),study,tracks,concert,intro:'건너뛰기 뒤 이야기를 계속함',errors},null,2));
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ study, tracks, concert, singAlong, intro: '건너뛰기 뒤 이야기를 계속함', errors }, null, 2));

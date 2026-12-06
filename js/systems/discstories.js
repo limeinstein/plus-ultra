@@ -12,8 +12,40 @@
     return t;
   }
   function generation() { return S().player.generation || 1; }
-  DS.enabled = function () { var s = S(); return !!(s && s.player && (!s.settings || s.settings.banter !== false) && (!G.I18N || G.I18N.isKo())); };
   DS.has = function (d) { return !!(d && G.DISC_STORIES[d.id]); };
+  function scriptLanguage() {
+    var lang = G.I18N && G.I18N.lang;
+    return lang === 'en' || lang === 'ja' || lang === 'zh-Hans' || lang === 'zh-Hant' ? lang : null;
+  }
+  // 한국어 밖에서는 선택·재방문·가족 대사까지 갖춘 장면만 연다.
+  function scriptReady(d, lang) {
+    if (!DS.has(d)) return false;
+    var story = G.DISC_STORIES[d.id], pack = G.I18N.packs[lang];
+    if (!pack) return false;
+    function textReady(text) {
+      return !text || !/[가-힣]/.test(text) || !!pack.text[text.replace(/\s+/g, ' ').trim()];
+    }
+    function linesReady(lines) {
+      return (lines || []).every(function (line) { return textReady(line[1]); });
+    }
+    function sceneReady(r) {
+      var f = r.family || {}, c = r.chorus;
+      return [r.base, r.recall, f.text, f.husband].every(textReady) &&
+        linesReady(r.deck) && linesReady(r.adj) && linesReady(r.adjFirst) &&
+        r.arcs.every(function (arc) { return linesReady(arc.lines); }) &&
+        (!c || [c.hardship, c.recall, c.close, c.admiral].every(textReady) &&
+          c.cast.every(function (row) { return textReady(row.text); }));
+    }
+    return story.scenarios.every(sceneReady) && story.related.every(function (r) { return linesReady(r.lines); });
+  }
+  function banterOn() {
+    var s = S();
+    return !!(s && s.player && (!s.settings || s.settings.banter !== false));
+  }
+  DS.enabled = function (d) {
+    var lang = scriptLanguage();
+    return banterOn() && (!G.I18N || G.I18N.isKo() || (!!lang && scriptReady(d, lang)));
+  };
   function speaker(m) {
     if (!m) return { name: '갑판장', portrait: G.Art.withImg(G.Art.npcSpec('boatswain', 'sailor', 'ib'), G.Img.chain.npc('boatswain')), lang: 3 };
     var d = G.MATE[m.id];
@@ -79,16 +111,17 @@
     return text.replace(re, function (_, j) { return name + (j ? U.jx(name, { 이: '이/가', 가: '이/가', 은: '은/는', 는: '은/는', 을: '을/를', 를: '을/를', 과: '과/와', 와: '과/와' }[j]) : ''); });
   }
   function render(raw, chosen, crew, bindings) {
-    var out = [], bind = bindings || {}, known = {};
+    var out = [], bind = bindings || {}, known = {}, localized = !!scriptLanguage();
     if (chosen) bind[chosen.role] = chosen.m;
     crew.forEach(function (m) { known[norm(G.MATE[m.id].name)] = m; });
     raw.forEach(function (l) {
       if (l[2] && !DS.actor(l[2], crew)) return;
       var who = l[0], t = l[1], m = bind[who] || (who === '부관' ? deputy(crew) : DS.actor(who, crew));
       if (who !== '*' && who !== '제독' && who !== '갑판장' && who !== '부관' && !m) return;
-      Object.keys(bind).forEach(function (k) { if (bind[k]) t = replacePerson(t, k, G.MATE[bind[k].id].name); });
+      if (!localized) Object.keys(bind).forEach(function (k) { if (bind[k]) t = replacePerson(t, k, G.MATE[bind[k].id].name); });
       // 원고의 지문에만 나온 동료도 배에 없으면 등장시키지 않는다.
       if (who === '*' && ['견우', '직녀', '유비', '관우', '장비', '제갈량'].some(function (name) { return t.indexOf(name) >= 0 && !DS.actor(name, crew); })) return;
+      if (localized) t = G.T(t, {actor: chosen ? G.N(G.MATE[chosen.m.id].name) : ''});
       out.push(line(t, who, m));
     });
     return out;
@@ -98,6 +131,8 @@
   function voyageText(text) {
     var s = S(), v = s.voyage || {}, c = G.CITY_DATA[v.from != null ? v.from : s.loc.from], days = v.startDay != null ? s.day - v.startDay : (s.fleet.daysOut || 0);
     var port = c ? c.name : '지난 항구';
+    var lang = scriptLanguage();
+    if (lang) return G.T(text, {port: c ? G.cityName(c.id) : lang === 'en' ? 'the last port' : G.I18N.tx(port), days: Math.max(0, Math.floor(days))});
     return String(text).replace(/\{출항지\}(으로|로|을|를|이|가|은|는|과|와)?/g, function (_, j) { return port + (j ? U.jx(port, { 으로: '으로/로', 로: '으로/로', 을: '을/를', 를: '을/를', 이: '이/가', 가: '이/가', 은: '은/는', 는: '은/는', 과: '과/와', 와: '과/와' }[j]) : ''); }).replace(/\{날수\}/g, String(Math.max(0, Math.floor(days))));
   }
   function chorus(d, rec, crew) {
@@ -134,7 +169,7 @@
   function firstAdjSeen(t,id,r) { return seen(t,id,r.key+':adjFirst') || seen(t,id,r.key+':부관'); } // 825본에서 이미 들은 긴 부관 갈래도 보존한다.
   /** 화면 없는 고르기. 저장은 commit에서만 바뀌므로 미리보기·검사로 이야기가 소모되지 않는다. */
   function plan(d) {
-    if (!DS.enabled() || !DS.has(d)) return null;
+    if (!DS.enabled(d) || !DS.has(d)) return null;
     var t = store(), e = G.DISC_STORIES[d.id], crew = DS.crew(), adj = deputy(crew), rec = e.scenarios[0], candidates = [];
     var firstChorus = e.scenarios.filter(function (r) { return r.chorus && !t.chorus[d.id]; })[0];
     if (firstChorus) return chorus(d, firstChorus, crew);
@@ -219,6 +254,12 @@
   DS.familyText = function (rec, m) {
     var t = rec.family.text, female = R.heroFemale();
     if (m.kind === '남편' && rec.family.husband) return rec.family.husband;
+    var lang = scriptLanguage();
+    if (lang === 'en') return G.T(t, {parent: female ? 'Mother' : 'Father', parentCasual: female ? 'Mom' : 'Dad', sibling: female ? 'Sis' : 'Brother'});
+    if (lang) return G.T(t, {
+      parent: G.I18N.tx(female ? '어머니' : '아버지'), parentCasual: G.I18N.tx(female ? '엄마' : '아빠'),
+      sibling: G.I18N.tx(female ? '언니' : '오빠')
+    });
     if (m.kind === '아들' || m.kind === '딸') t = t.replace(/아버지\(어머니\)/g, female ? '어머니' : '아버지').replace(/아빠\(엄마\)/g, female ? '엄마' : '아빠').replace(/아버지|아빠/g, function (v) { return female ? (v === '아빠' ? '엄마' : '어머니') : v; });
     if (m.kind === '남동생' || m.kind === '여동생') {
       var call = female ? (m.kind === '여동생' ? '언니' : '누나') : (m.kind === '여동생' ? '오빠' : '형');
@@ -246,12 +287,13 @@
     if (!t.pending.some(function (x) { return x.id === d.id && x.gen === generation() && familyKey(x.id,familyRec(d,x.rec)) === key; })) t.pending.push({ id: d.id, rec: rec.key, gen: generation() });
   }
   DS.home = async function (c, letter) {
-    if (!DS.enabled()) return 0; var s = S(), t = store(), count = 0;
+    if (!banterOn() || (G.I18N && !G.I18N.isKo() && !scriptLanguage())) return 0;
+    var s = S(), t = store(), count = 0;
     t.pending = t.pending.filter(function (x) { return x.gen === generation(); });
     var pending = t.pending.slice();
     for (var i = 0; i < pending.length && count < K().familyPerVisit; i++) {
       var item = pending[i], d = G.DISC[item.id], st = s.disc[item.id];
-      if (!d || !st || !(st.reported || st.announced)) continue;
+      if (!d || !st || !(st.reported || st.announced) || !DS.enabled(d)) continue;
       var rec = familyRec(d, item.rec), members = DS.familyMembers().filter(function (m) { return letter || m.home === c.id; }), m = rec && familyChoice(rec, members);
       if (m && await familySay(d, rec, m, letter)) count++;
     }
@@ -267,7 +309,7 @@
     return dx * dx + dy * dy <= Math.pow(Math.max(d.r || 0, K().revisitRadius), 2);
   };
   DS.play = async function (d) {
-    if (DS.running || !DS.enabled()) return false;
+    if (DS.running || !DS.enabled(d)) return false;
     var p = DS.plan(d); if (!p) return false;
     var s = S(), skip = false; DS.running = true;
     try {

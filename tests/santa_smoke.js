@@ -9,17 +9,18 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 let pw; try { pw = require('playwright'); } catch (_) { pw = require('../tools/procedural_art/node_modules/playwright-core'); }
 const ROOT = path.resolve(__dirname, '..');
-const english = process.env.LOGH_SANTA_EN === '1';
+const language = process.env.LOGH_SANTA_LANG || (process.env.LOGH_SANTA_EN === '1' ? 'en' : 'ko');
+const localized = language !== 'ko';
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
   const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const page = await browser.newPage({ viewport: english ? { width: 960, height: 540 } : { width: 1280, height: 720 } });
+    const page = await browser.newPage({ viewport: localized ? { width: 960, height: 540 } : { width: 1280, height: 720 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
-    await page.addInitScript(lang => { localStorage.setItem('pu.lang', lang); }, english ? 'en' : 'ko');
+    await page.addInitScript(lang => { localStorage.setItem('pu.lang', lang); }, language);
     await page.goto(process.env.LOGH_GAME_URL || pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.Santa && G.SantaArt, null, { polling: 100, timeout: 120000 });
 
@@ -34,13 +35,13 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(Math.abs(r.span + 360) < 1e-6, '썰매 길 ' + r.stops + '곳 — 이어 붙인 경도 합 ' + r.span.toFixed(1) + '° (서쪽으로 한 바퀴)');
 
     // ---------------------------------------------------------------- 준비: 스톡홀름에서 말 탄 탐험대
-    r = await page.evaluate(async english => {
+    r = await page.evaluate(async localized => {
       await G.Game.ensureGeo();
       const UI = G.UI;
       window.__said = []; window.__ask = []; window.__confirm = [];
       const checked = new Set(), missing = new Set(), labels = new Set(), awards = [];
       function check(...lines) {
-        if (!english) return;
+        if (!localized) return;
         for (const line of lines) {
           if (typeof line !== 'string' || !/[가-힣]/.test(line)) continue;
           checked.add(line);
@@ -48,12 +49,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         }
       }
       const realConfirm = UI.confirm;
-      window.__santaEnglish = { checked, missing, labels, awards };
-      if (english) {
+      window.__santaLocalization = { checked, missing, labels, awards };
+      if (localized) {
         G.BALANCE.santa.flyMs = 5;
         const fillText = CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-          if (/^(⟡ |(?:Gifts|선물) \d+ · )/.test(text)) labels.add(text);
+          if (/^(⟡ |(?:Gifts|선물|礼物|禮物|贈り物)\s*\d+\s*·)/.test(text)) labels.add(text);
           return fillText.call(this, text, ...args);
         };
         const showPic = G.FamEv.showPic;
@@ -73,7 +74,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       UI.fade = async fn => { await fn(); };
       UI.confirm = async (text, yes, no) => {
         check(text, yes, no);
-        if (english && window.__confirm[0] === false) {
+        if (localized && window.__confirm[0] === false) {
           window.__confirm.shift();
           return realConfirm(text, yes, no);
         }
@@ -81,7 +82,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       };
       setInterval(() => {
         const award = document.querySelector('.modal-back .achv-pop');
-        if (english && award && !awards.includes(award.innerText)) awards.push(award.innerText);
+        if (localized && award && !awards.includes(award.innerText)) awards.push(award.innerText);
         document.querySelectorAll('.modal-back .win button').forEach(bt => {
           if (['좋다', '확인', '닫기'].some(word => [word, G.I18N.tx(word)].includes(bt.textContent.trim()))) bt.click();
         });
@@ -89,33 +90,33 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       G.Scenes.discoveryCard = async () => {}; G.Scenes.discoveryReveal = async () => {};   // 발견 카드는 누를 때까지 기다린다 — 시험에서는 건너뛴다
       UI.ask = async (t, o) => {
         check(t, ...o.map(x => x.label));
-        if (english) await new Promise(requestAnimationFrame);
+        if (localized) await new Promise(requestAnimationFrame);
         const want = window.__ask.shift(), hit = o.find(x => x.value === want);
         return (hit || o[0]).value;
       };
       const sk = {}; G.SKILLS.forEach(x => { sk[x.id] = 3; });
-      const s = G.Game.state = G.State.newGame({ name: english ? 'Casey' : '시험 제독', nation: 'PT', job: 'adventurer', age: 30, birth: { m: 4, d: 12 }, st: { str: 70, int: 70, mar: 70, cha: 70 }, sk, lg: G.LANGS.map(() => 3), diff: 'normal' });
+      const s = G.Game.state = G.State.newGame({ name: localized ? 'Casey' : '시험 제독', nation: 'PT', job: 'adventurer', age: 30, birth: { m: 4, d: 12 }, st: { str: 70, int: 70, mar: 70, cha: 70 }, sk, lg: G.LANGS.map(() => 3), diff: 'normal' });
       s.date = { y: 1600, m: 12, d: 21 }; s.settings.res = 0.35; s.player.born.y = 1570; if (s.life) delete s.life.end;
       s.loc = { mode: 'city', city: 64, lon: G.CITY_DATA[64].lon, lat: G.CITY_DATA[64].lat };
       G.Game.go('land', { from: 64, mount: { id: 'horse', n: 30 } });
       await new Promise(res => setTimeout(res, 300));
       const v = G.BALANCE.santa.village;
       return { scene: G.Game.sceneName, mode: s.loc.mode, mount: s.loc.mount && s.loc.mount.id, terr: G.Geo.terrain(v[0], v[1]), avail: G.Disc.available(G.DISC.santa_village) };
-    }, english);
+    }, localized);
     ok(r.scene === 'land' && r.mode === 'land' && r.mount === 'horse', '스톡홀름 성문에서 말 30필 탐험대 출발');
     ok(!!r.terr && r.terr !== 'sea', '산타 마을 자리는 뭍 (' + r.terr + ')');
     ok(r.avail === false, '세계일주 전에는 소문도 돌지 않는다');
 
     // ---------------------------------------------------------------- ② 조건
-    r = await page.evaluate(async english => {
+    r = await page.evaluate(async localized => {
       const s = G.Game.state, v = G.BALANCE.santa.village, SA = G.Santa, out = {};
       out.far = SA.why(v[0] + 5, v[1]);
       out.circ = SA.why(v[0], v[1]);
-      if (english) await SA.onLand(v[0], v[1], { stop() {} });
+      if (localized) await SA.onLand(v[0], v[1], { stop() {} });
       s.disc.circum = { found: 15221006, me: true, evidence: true };
       out.avail = G.Disc.available(G.DISC.santa_village);
       s.date = { y: 1600, m: 11, d: 30 }; out.date = SA.why(v[0], v[1]);
-      if (english) await SA.onLand(v[0], v[1], { stop() {} });
+      if (localized) await SA.onLand(v[0], v[1], { stop() {} });
       s.date = { y: 1600, m: 12, d: 25 }; out.date25 = SA.why(v[0], v[1]);
       s.date = { y: 1600, m: 12, d: 20 }; out.d20 = SA.why(v[0], v[1]);
       const mt = s.loc.mount; s.loc.mount = { id: 'walk', n: 0 }; out.walk = SA.why(v[0], v[1]);
@@ -125,7 +126,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       s.loc.mount = mt; out.ok = SA.why(v[0], v[1]);
       SA.onLand(v[0] + 5, v[1], { stop() {} });   // 둘레 밖으로 한 번 (들어올 때 다시 묻기 위해)
       return out;
-    }, english);
+    }, localized);
     ok(r.far === 'far' && r.circ === 'circ', '둘레 밖이면 far · 세계일주 전이면 circ');
     ok(r.avail === true, '세계일주 항로를 찾으면 소문이 돈다');
     ok(r.date === 'date' && r.date25 === 'date' && r.d20 === null, '12월 20일~24일에만 (11/30·12/25는 아님)');
@@ -148,12 +149,16 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.date2 = s.date.d;
       return out;
     });
-    if (english) {
-      const dialog = page.locator('.modal-back .win').filter({ hasText: "Circle the world in Santa's sleigh?" });
-      const board = dialog.getByRole('button', { name: 'Board the sleigh' });
+    // 실제 선택창 검사에서 먼저 실패해도, 창이 닫힌 뒤 실행 중인 항해가 진단을 가리지 않게 한다.
+    decline.catch(() => {});
+    if (localized) {
+      const [boardLabel, laterLabel] = await page.evaluate(() => ['썰매에 오른다', '다음에'].map(text => G.I18N.tx(text)));
+      const dialog = page.locator('.modal-back .win').filter({ has: page.getByRole('button', { name: boardLabel, exact: true }) });
+      const board = dialog.getByRole('button', { name: boardLabel, exact: true });
       await board.waitFor();
-      ok(!/[가-힣]/.test(await dialog.innerText()), '960×540 썰매 초대 창의 영어');
-      await dialog.getByRole('button', { name: 'Another time' }).click();
+      const body = await dialog.innerText();
+      ok(!/[가-힣]/.test(body), '960×540 썰매 초대 창 ' + language + (/[가-힣]/.test(body) ? ' · ' + body : ''));
+      await dialog.getByRole('button', { name: laterLabel, exact: true }).click();
     }
     r = await decline;
     if (r.hang) { console.log(JSON.stringify(r, null, 1)); throw new Error('runDay 멈춤'); }
@@ -200,10 +205,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.b.gifts >= 10 && r.b.tears >= 2, '선물 ' + r.b.gifts + ' · 울보 ' + r.b.tears);
     ok(r.why === 'done' && r.why2 === 'done', '여행은 한 판에 한 번 — 다음 해에도 다시 일어나지 않는다');
 
-    if (english) {
+    if (localized) {
       const audit = await page.evaluate(async () => {
         const s = G.Game.state, SA = G.Santa, v = G.BALANCE.santa.village;
-        const { checked, missing, labels, awards } = window.__santaEnglish;
+        const { checked, missing, labels, awards } = window.__santaLocalization;
+        const stops = G.SANTA_STOPS.map(stop => G.I18N.tx(stop[0]));
         await SA.onLand(v[0], v[1], { stop() {} });   // 다시 온 뒤 마을 불빛 알림
         s.player.kids = [
           { name: 'Mary', sex: 'f', born: { y: 1592, m: 2, d: 1 } },
@@ -233,14 +239,15 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
           content.push(name, title, look);
         }
         const data = content.map(text => G.I18N.tx(text));
-        return { count: checked.size, missing: [...missing], labels: [...labels], branches, data, awards };
+        return { count: checked.size, missing: [...missing], labels: [...labels], stops, branches, data, awards,
+          hanyang: G.N('한양'), title: G.N('80일간의 세계일주') };
       });
       ok(JSON.stringify(audit.branches) === '[["loop","secret",true],["santa","pass",false]]', '공중제비·산타에게 고삐 맡기기·한양의 두 선택과 소지품이 찼을 때');
-      ok(audit.count >= 70 && !audit.missing.length, '사건 영어 문구 ' + audit.count + '개 · 누락 ' + JSON.stringify(audit.missing));
+      ok(audit.count >= 70 && !audit.missing.length, '사건 ' + language + ' 문구 ' + audit.count + '개 · 누락 ' + JSON.stringify(audit.missing));
       ok(audit.data.every(text => text && !/[가-힣⟦⟧]/.test(text)), '마을·은방울·인물 두 명의 사전 자료 · ' + JSON.stringify(audit.data.filter(text => /[가-힣]/.test(text))));
-      ok(audit.labels.includes('⟡ Hanyang') && audit.labels.some(text => /^Gifts \d+ · Tear List \d+$/.test(text)) &&
-        audit.labels.every(text => !/[가-힣]/.test(text)), '썰매 해도의 지명·선물 집계 · ' + JSON.stringify(audit.labels));
-      ok(audit.awards.some(text => text.includes('Around the World in 80 Days')) &&
+      ok(audit.labels.includes('⟡ ' + audit.hanyang) && audit.labels.some(text => /^(?:Gifts|礼物|禮物|贈り物)\s*\d+\s*·.+\d+$/.test(text)) &&
+        [...audit.stops, ...audit.labels].every(text => !/[가-힣]/.test(text)), '썰매 해도의 지명·선물 집계 · ' + JSON.stringify([...audit.stops, ...audit.labels]));
+      ok(audit.awards.some(text => text.includes(audit.title)) &&
         audit.awards.every(text => !/[가-힣]/.test(text)), '실제 업적 창의 제목·조건·보상 · ' + JSON.stringify(audit.awards));
     }
 

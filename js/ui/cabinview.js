@@ -9,6 +9,10 @@
   G.CabinView = CV;
   function S() { return G.Game.state; }
   function CB() { return G.Cabins; }
+  function cabinText(s) {
+    var I = G.I18N;
+    return I && (I.lang === 'zh-Hans' || I.lang === 'zh-Hant') ? I.tx(s) : s;
+  }
   var L_DEF = { stageW: 920, stageH: 314, side: 300, pin: 38, pinMin: 24, medal: 54, pad: 70, minSpan: 560, below: 40, cardMax: 180, rosterH: 280 };
   function L() { var f = G.FX && G.FX.cabinView; return f && f.stageW ? f : L_DEF; }
   var ROLE_OF = { adjutant: 'first', helm: 'nav', lookout: 'surveyor' };
@@ -165,7 +169,7 @@
     if (c.lang) return langNote(m);   // 통역실: 옮겨 주는 말 (2026-10-20)
     var b = CB().roomBest(c, m), rs = CB().roomSkills(c);
     if (!b.sk) return rs.main.length || rs.sub.length ? '맞는 특기 없음' : '';
-    return (b.main ? '★' : '☆') + G.SKILL_BY_ID[b.sk].name + ' ' + b.raw + (b.main ? '' : ' (절반)');   // 주 특기 ★ · 보조 특기 ☆ — 보조는 절반만 친다 (2026-10-29 피드백)
+    return (b.main ? '★' : '☆') + cabinText(G.SKILL_BY_ID[b.sk].name) + ' ' + b.raw + (b.main ? '' : ' ' + cabinText('(절반)'));   // 주 특기 ★ · 보조 특기 ☆ — 보조는 절반만 친다 (2026-10-29 피드백)
   }
   /** 이 방이 보는 특기 한 줄 */
   function skillLine(c) { var t = CB().skillLabel(c); return t ? '<br><b>이 방이 보는 특기</b> ' + t : ''; }
@@ -253,8 +257,14 @@
 
   /** 맞닿은 방 꼬리표: 음악실 앙상블(듀엣·트리오·…) · 요리실+식당 「따끈한 밥상」 (js/systems/cabins.js) */
   function linkTag(c, i) {
-    var cb = CB();
-    if (c.id === 'musicroom' && cb.ensembleAt) { var e = cb.ensembleAt(i); if (e) return '<span class="cb-link" title="' + U.esc('맞닿은 음악실의 ' + e.n + '명이 함께 연주한다: ' + cb.ensembleNames(e).join('·') + (e.buff > 1 ? ' — 선실 효과 ×' + e.buff + ' (창고 제외)' + (e.figBuff > 1 ? ' · 선수상 ×' + e.figBuff : '') : ' — 6명부터는 배율 ×1')) + '">' + e.name + (e.buff > 1 ? ' ×' + e.buff : '') + '</span>'; }
+    var cb = CB(), e = c.id === 'musicroom' && cb.ensembleAt && cb.ensembleAt(i);
+    if (e) {
+      var mates = cb.ensembleNames(e).map(cabinText).join('·');
+      var effect = e.buff > 1 ? cabinText('선실 효과 ×' + e.buff + ' (창고 제외)') : cabinText('6명부터는 배율 ×1');
+      if (e.figBuff > 1) effect += ' · ' + cabinText('선수상 ×' + e.figBuff);
+      var title = cabinText('맞닿은 음악실의 ' + e.n + '명이 함께 연주한다: ' + mates) + ' — ' + effect;
+      return '<span class="cb-link" title="' + U.esc(title) + '">' + U.esc(cabinText(e.name)) + (e.buff > 1 ? ' ×' + e.buff : '') + '</span>';
+    }
     if ((c.id === 'galley' || c.id === 'mess') && cb.kitchenPair) { var k = cb.kitchenPair(); if (k && (k.galley === i || k.mess === i)) return '<span class="cb-link" title="요리실과 식당이 맞닿아 갓 지은 끼니가 식기 전에 나간다">따끈한 밥상</span>'; }
     return '';
   }
@@ -263,7 +273,11 @@
     try { if (S().player.portrait) return G.Art.portraitCanvas(S().player.portrait, size); } catch (e) { /* 얼굴 그림이 없으면 왕관 */ }
     return U.el('span', 'cb-ico', G.icon('crown'));
   }
-  function roomTitle(c) { var sl = CB().skillLabel(c).replace(/<[^>]+>/g, ''); return c.name + ' — ' + c.desc + (sl ? '\n보는 특기: ' + sl : '') + (c.fx ? '\n사람을 두면: ' + c.fx : ''); }
+  function roomTitle(c) {
+    var sl = CB().skillLabel(c, cabinText).replace(/<[^>]+>/g, '');
+    return cabinText(c.name) + ' — ' + cabinText(c.desc) + (sl ? '\n' + cabinText('보는 특기:') + ' ' + sl : '') +
+      (c.fx ? '\n' + cabinText('사람을 두면:') + ' ' + cabinText(c.fx) : '');
+  }
 
   /** 갑판 위의 고정 자리: 둥근 얼굴표 + 이름표 */
   function medal(c, pos, m, o) {
@@ -286,7 +300,7 @@
     var el = U.el('div', 'cb-pin' + (m ? ' on' : '') + (c.id === 'hold' ? ' hold' : ''));
     el.dataset.i = i;
     el.style.left = spot[0] + 'px'; el.style.top = spot[1] + 'px'; el.style.width = el.style.height = spot[2] + 'px';
-    el.title = i + '. ' + roomTitle(c) + (m ? '\n— ' + G.MATE[m.id].name : '');
+    el.title = i + '. ' + roomTitle(c) + (m ? '\n— ' + cabinText(G.MATE[m.id].name) : '');
     if (m) el.appendChild(face(m.id, spot[2]));
     else el.innerHTML = G.icon(c.icon);
     el.appendChild(U.el('i', 'cb-no', String(i)));
@@ -464,12 +478,15 @@
           ' — 하루 피로 −' + num(ens.fat) + ' · 규율 +' + num(ens.disc) + ' · 입항한 도시의 유행 +' + pct(ens.fad) + '% (맞닿은 음악실에 음악 특기자 2명부터)' },
       (function () { var eb = cb.ensembleBuff ? cb.ensembleBuff() : { mult: 1, fig: 1, ens: null };
         return { k: 'ensb', ic: 'note', label: '앙상블 (창고를 뺀 선실 효과)', v: eb.mult > 1 ? eb.mult - 1 : 0,
-          rooms: '음악실 앙상블 — 듀엣 ×1.2 · 트리오 ×1.5 · 콰트로 ×2.0 · 밴드(5명) ×2.7, 밴드는 선수상의 덕도 ×1.5 · 6명부터는 버프 없음 · 음악실 하나는 그대로' + (eb.ens ? ' — 지금 ' + eb.ens.name + ' ' + eb.ens.n + '명' : ''),
+          rooms: cabinText('음악실 앙상블 — 듀엣 ×1.2 · 트리오 ×1.5 · 콰트로 ×2.0 · 밴드(5명) ×2.7, 밴드는 선수상의 덕도 ×1.5 · 6명부터는 버프 없음 · 음악실 하나는 그대로') + (eb.ens ? ' — ' + cabinText('지금 ' + cabinText(eb.ens.name) + ' ' + eb.ens.n + '명') : ''),
           fmt: function () { return '×' + eb.mult + (eb.fig > 1 ? ' · 선수상 ×' + eb.fig : ''); } }; })(),
       { k: 'fadb', ic: 'scales', label: '유행 효과 (입항한 도시)', v: ens.fad, rooms: '음악실 앙상블 — 유행하는 물건을 팔 때 유행으로 오른 몫이 커진다', fmt: function (v) { return '+' + pct(v) + '%'; } },
       { k: 'hot', ic: 'bread', label: '따끈한 밥상', v: cb.kitchenLink && cb.kitchenLink() ? 1 : 0, rooms: '요리실과 식당이 맞닿아 있다 — 두 방의 피로·규율·별미 효과 ×' + num(1 + (KB.fx == null ? 0.25 : KB.fx)) + ' · 요리실 차림 +' + num(KB.meal == null ? 0.25 : KB.meal), fmt: function () { return '요리실·식당 ×' + num(1 + (KB.fx == null ? 0.25 : KB.fx)); } },
       { k: 'meal', ic: 'bread', label: '요리실의 차림', v: gm ? gm.fat + gm.disc : 0, text: gm ? '「' + gm.dish.name + '」' : '',
-        rooms: gm ? gm.zoneName + ' 음식 · 요리사 ' + gm.name + ' (요리 ' + gm.lv + ') · 7일마다 바뀜 · 하루 피로 −' + num(gm.fat) + ' · 규율 +' + num(gm.disc) + (gm.mess ? ' · 식당 ×' + num(gm.mult) : ' · 식당이 있으면 더 좋아진다') + (gm.home ? ' · 고향의 맛' : '') + (gm.flavorText ? ' · 풍미 ×' + num(gm.flavor) + ' (' + gm.flavorText + ' — 차림이 바뀔 때 1통씩)' : ' · 짐칸에 후추 같은 향신료나 식자재가 있으면 풍미가 더해진다') + ' · 요리 단계가 높을수록 값비싼 음식' : '요리실' },
+        rooms: gm ? [cabinText(cabinText(gm.zoneName) + ' 음식 · 요리사 ' + cabinText(gm.name) + ' (요리 ' + gm.lv + ') · 7일마다 바뀜 · 하루 피로 −' + num(gm.fat) + ' · 규율 +' + num(gm.disc)),
+          cabinText(gm.mess ? '식당 ×' + num(gm.mult) : '식당이 있으면 더 좋아진다'), gm.home ? cabinText('고향의 맛') : '',
+          cabinText(gm.flavorText ? '풍미 ×' + num(gm.flavor) + ' (' + cabinText(gm.flavorText) + ' — 차림이 바뀔 때 1통씩)' : '짐칸에 후추 같은 향신료나 식자재가 있으면 풍미가 더해진다'),
+          cabinText('요리 단계가 높을수록 값비싼 음식')].filter(Boolean).join(' · ') : '요리실' },
       { k: 'spd', ic: 'sail', label: '함대 속도', v: Math.min(B.rigMax || 1, F('rig', 'rig')), rooms: '조범실', fmt: function (v) { return '+' + pct(v) + '%'; } },
       { k: 'gun', ic: 'cannon', label: '함대 포 장전', v: F('gun', 'gun') * 0.5, rooms: '포격실', fmt: function (v) { return '+' + pct(v) + '% 빠르게'; } },
       { k: 'mar', ic: 'sword', label: '함대 백병전', v: F('marine', 'marine'), rooms: '해병 대기실', fmt: function (v) { return '+' + pct(v) + '%'; } },

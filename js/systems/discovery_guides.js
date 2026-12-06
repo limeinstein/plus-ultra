@@ -27,7 +27,9 @@
       gift = await UI.choose('수도원장께 바칠 선물', gifts.map(function (it, i) { return { label: G.ITEM[it.id].name, value: i }; }), { cancel: true });
       if (gift == null) return false; gift = gifts[gift];
     }
-    if (!await UI.confirm(d.request + '\n' + d.name + ' — 월급 금화 ' + d.wage + '닢', '함께 항해한다', '다음에')) return false;
+    var prompt = d.request + '\n' + d.name + ' — 월급 금화 ' + d.wage + '닢';
+    if (G.I18N && G.I18N.lang === 'en') prompt = G.I18N.tx(d.request) + '\n' + G.T('{name} — 월급 금화 {wage}닢', { name: d.name, wage: d.wage });
+    if (!await UI.confirm(prompt, '함께 항해한다', '다음에')) return false;
     if (gift && !G.R.removeItem(gift.id, 1)) return false;
     var m = G.Legend.join(d.id, c); if (!m) return false;
     t.joined[d.id] = 1; t.sail[d.id] = 'waiting';

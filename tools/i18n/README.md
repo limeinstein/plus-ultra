@@ -62,11 +62,13 @@
 
 같은 날 남은 교차 이야기 14개의 대사와 선택지, 수첩의 읽음 표시를 `ja/story_crossings_20261206.tsv`에 162행으로 더했다. 위 브라우저 검사는 교차 이야기 전체 22개와 선택 경로 44개를 확인한다.
 
-**남은 작업**은 생애 자료에 연결되지 않은 인물 소개, 일반 발견물의 설명·단서·지식·발견 대사, 일반 소지품 상세, 일반 사건·가족·동료 대화, 이베리아 이외의 무작위 이름이다.
+**남은 작업**은 생애 자료에 연결되지 않은 인물 소개, 일반 발견물의 설명·단서·지식·발견 대사, 발견·사건에서 받는 일부 소지품의 상세, 일반 사건·가족·동료 대화다.
 
 ### 일본어 후속 — 발견물과 단서 (2026-12-06)
 
 최근 발견물 144행과 주요 항로·유적 282행의 이름·설명·단서·증거품을 더했다. `ja/discovery_clue_templates_20261206.tsv`는 말하는 사람별 단서 문장과 여덟 방향의 이동 안내를 옮긴다. `ja/discovery_templates_20261206.tsv`는 도감 단서와 공통 증거품 설명을, `ja/discovery_catalog_20261206.tsv`는 도감의 실제 자료·출처 안내를 옮긴다. `tests/i18n_japanese_sources_smoke.py`에서 최근 발견물 자료와 단서 문장 틀의 열쇠, 적용본 재생성을 확인한다.
+
+페트라부터 토바 바탁까지 유적·유물·동식물과 전설 151건의 설명·단서·증거품을 이어서 옮겼다. 발견명과 설명을 그대로 이어 쓰는 증거품은 `ja/discovery_templates_20261206.tsv`의 공통 서식을 쓴다. 실제 도감에서 누적 215건과 상세 화면 14개를 확인했다.
 
 ### 일본어 후속 — 인물의 생애 (2026-12-06)
 
@@ -79,6 +81,34 @@
 ### 일본어 후속 — 기본 소지품과 악기·무기 도감 (2026-12-06)
 
 `js/data/items.js`의 기본 소지품 346종에 필요한 670행을 `ja/market_items_20261206.tsv`와 `ja/names_market_items_20261206.tsv`에 더했다. `ja/itemdesc_templates_20261206.tsv`는 종교 유물·생물 증거품의 공통 설명 40개를, `ja/item_catalog_20261206.tsv`는 악기·무기 도감의 표시 문구를 담는다. 소금과 기타처럼 다른 뜻이 있는 악기 이름은 소지품에 지정한 번역 열쇠로 구분한다.
+
+### 일본어 후속 — 생성 인명과 마을 사람 이름 (2026-12-06)
+
+`ja/person_names.tsv`에 무작위 항해사·지역 인물·마을 사람의 이름 조각을 채웠다. 기존 77행을 보존했으며 전체 1,809행이다. `ja/_pjoin.json`의 `W:KR:sf`처럼 인명 그룹과 기호의 종류를 잇는 열쇠로 해당 조합의 구분 기호를 정한다. 실제 게임의 무작위 조합 376개, 지역 인명 조합 1,084개, 마을 인명 860개를 검사했다.
+
+### 일본어 후속 — 제독의 무역회사 (2026-12-06)
+
+회사 설립, 회사 장부, 회사 사건, 항로 변경·연보 안내와 경쟁사 이름을 509행에 옮겼다. 장부의 여섯 쪽과 회사 사건 11종, 가이드북에 추가한 「提督の貿易会社」 4쪽을 실제 게임에서 확인했다. 일본어 가이드북은 12장 74쪽이다. 가상 회사 이름에 쓰는 성과 서기 호칭을 옮기고 `ja/names_catalog_mates_20261206.tsv`에 동료 이름 302개를 더했다. 동료 자료의 이름 743개를 검사했다.
+
+### 일본어 후속 — 산타 마을과 서유기 (2026-12-06)
+
+산타 마을 입장, 썰매 여행, 15개 경유지와 보상은 `ja/santa_20261206.tsv`·`ja/names_santa_20261206.tsv`에 두었다. 서유기는 사카이에서 인도까지의 대사·선택·소문·도감·동료·소지품을 `ja/xiyou_*_20261206.tsv`·`ja/names_xiyou_*_20261206.tsv`에 두었다. 실제 게임에서 산타 문구 93개와 서유기 문구 197개, 두 이야기의 선택창과 결과를 확인했다.
+
+### 일본어 후속 — 업적과 수집 수첩 (2026-12-06)
+
+업적 원본 8개에 이름·칭호·달성 조건·보상·장면·미발견 단서를 1,025행으로 추가했다. 업적 128건과 장면 105건, 새 항해의 실제 업적 수첩과 보상창 세 곳을 점검했다. 수집 카드를 접는 문구와 항해 업적 조합의 이름도 일본어로 표시한다.
+
+### 일본어 후속 — 올림포스 사도 (2026-12-06)
+
+사도 열두 명의 만남과 시험, 거리 소문과 동행 사건, 초대받지 못한 사도들의 대면과 화해를 384행에 옮겼다. 대사·차례·선택지·일지 387개와 일본어 계이름으로 리라 시험 통과를 확인했다.
+
+### 일본어 후속 — 지역 발견물과 동료 소개 (2026-12-06)
+
+북방 열쇠에 이어 8개 권역의 발견물 설명과 이름·증거품을 1,084행 추가했다. 게임과 도감의 사전에 새 번역을 모두 읽는지 확인하고 도감에서 설명으로 상세 열기 10곳을 검사했다. `ja/crew_*_20261206.tsv`에는 대서양·아프리카·계절풍·초원·동아시아·조선 항해사와 엘프 자매 등 동료 소개 211행을 옮겼다.
+
+### 일본어 후속 — 발견 현장 이야기 (2026-12-06)
+
+`ja/discovery_stories_*_20261206.tsv`에 그랜드 캐니언부터 발렌시아의 광택 도자기까지 116곳의 원고와 공통 문구 2,344행을 두었다. 해당 원고의 발견·재방문·가족 대사가 갖춰지면 일본어로 현장 이야기를 열 수 있다. 실제 236장면, 그랜드 캐니언과 만리장성의 동료 대사, 킬리만자로 가족 편지, 몰디브의 출항지·걸린 날수를 확인했다.
 
 - 전체 점검: `node tools/i18n/audit.cjs --build-check --out docs/qa/i18n-2026-11-15.json`
   - 게임·도감에 아홉 언어가 같은 순서로 등록되었는지, 번역 열에 한국어나 손상된 글자가 남았는지, 원본을 다시 만든 결과와 적용본이 같은지 확인한다.
@@ -143,6 +173,24 @@
 
 `story_arslan_later_20261205.tsv`와 `names_arslan_20261205.tsv`에 추가한 738개로 3막부터 종막까지 66개 사건, 술집 단서, 초상·원화 제목, 동료·물건 설명과 종막 집계 문구를 채웠다. 기존 등록값 80,751개씩은 보존했다. `node tests/i18n_chinese_20261205_smoke.cjs`에서 앞선 서장 4장면·2막 6개 사건을 포함해 본편 대사와 선택지 12개를 검사한다.
 
+### 중국어 후속 번역 (2026-12-06)
+
+제독의 무역회사 장부와 수첩 요약·회사 사건 11종·안내 4쪽, 산타의 썰매 여행, 다섯 주인공의 교차 이야기 22개, 식사와 커피 주문을 간체·번체로 옮겼다. `tests/firm_smoke.js`, `tests/santa_smoke.js`, `tests/restaurant_smoke.js`는 각각 `LOGH_FIRM_LANG`, `LOGH_SANTA_LANG`, `LOGH_RESTAURANT_LANG`에 `zh-Hans` 또는 `zh-Hant`를 지정해 실행한다. 교차 이야기는 `node tests/i18n_chinese_20261205_smoke.cjs`에서 선택 경로 44개와 수첩 읽음 기록을 확인한다.
+
+`names_discoveries_20261206.tsv`, `discoveries_desc_20261206.tsv`, `discoveries_hints_20261206.tsv`에 누락된 이름 381개, 설명 421개, 별도 단서 9개를 넣었다. 증거품 이름은 공통 형식 다섯 가지와 개별 이름으로 처리한다. `node tests/i18n_chinese_discovery_20261206_smoke.cjs`는 로컬 도감의 발견물 1,628개에서 이름·설명·단서·증거품 이름을 확인하고, 번역된 설명으로 검색하여 실제 상세 화면 일곱 곳을 연다.
+
+`discovery_stories_*_20261206.tsv`에는 현장 이야기 원고를 담았다. `{actor}`, `{parent}`, `{parentCasual}`, `{sibling}`, `{port}`, `{days}`는 플레이 중 정해지는 인물과 수치를 넣는 자리다. `node tests/i18n_chinese_discovery_stories_20261206_smoke.cjs`에서 로컬 파일판의 첫 방문, 재방문, 가족 편지, 관찰·인용과 발견 카드의 이야기 진입을 확인한다.
+
+곤여만국전도의 장면은 지도에 쓰인 `南北亞墨利加`, `歐邏巴`, `利未亞` 표기를 사용한다. [미국 의회도서관 소장 곤여만국전도](https://www.loc.gov/item/2010585650/)
+
+철갑상어 발견 이야기의 중국어 지문은 볼가강 하구로 표기한다. 하구가 흑해로 이어진다는 원문의 지리 설명은 옮기지 않았다. [NASA의 볼가강 삼각주 자료](https://science.nasa.gov/earth/earth-observatory/volga-river-delta-7047/)
+
+`names_regional_courts_20261206.tsv`와 `regional_courts_20261206.tsv`는 지역 궁정 27곳의 군주·직함·접견처와 인사말을 담는다. `names_palace_halls_20261206.tsv`와 `palace_contract_20261206.tsv`는 왕궁 이름표와 계약·발견 보고를 다룬다. `LOGH_PALACE_LANG`에 두 표기를 지정해 `node tests/arslan_isabel_sponsor_smoke.cjs`로 카이로 계약과 보고를 확인한다. 투자 장부, 서유기, 올림포스 사도는 각각 `LOGH_INVEST_LANG`, `LOGH_XIYOU_LANG`, `LOGH_OLYMPIAN_LANG`에 표기를 지정해 해당 화면 시험을 실행한다.
+
+선단 본부와 수로 이동, 미궁, 공연 여섯 곡과 기함 합주, 도서관·자택 서고에 번역을 더했다. `node tests/i18n_chinese_squads_20261206_smoke.cjs`와 `node tests/i18n_chinese_bookshelf_20261206_smoke.cjs`는 두 표기를 차례로 확인한다. `tests/song_recordings_smoke.cjs`, `tests/i18n_chinese_ensemble_20261206_smoke.cjs`, `tests/discovery_minotaur_icebird_smoke.cjs`, `tests/waterways_browser_20261125.cjs`에는 각각 `LOGH_SONG_LANG`, `LOGH_ENSEMBLE_LANG`, `LOGH_MAZE_LANG`, `LOGH_WATERWAYS_LANG`을 지정한다.
+
+아버지의 흔적, 바닷길 노래, 황금의 바다와 제시카 훅·아르슬란의 후반 대사를 보강했다. 인물·가족 관계·도시명을 넣기 전에 중국어 원고를 찾으므로 두 표기에서 원고마다 문장 안의 순서를 정할 수 있다. `tests/i18n_chinese_family_story_20261206_smoke.cjs`를 `LOGH_FAMILY_STORY_LANG=zh-Hans`와 `zh-Hant`로 실행해 해당 대화와 선택지를 확인한다.
+
 ## 베트남어 후속 번역 (2026-11-22)
 
 같은 날 두 번째 작업에서는 인물 이야기 `vi/catalog_bios.tsv` 437행 전체와 실제 게임에만 있던 이야기 `vi/bios_runtime_20261122.tsv` 17행, 이야기 인명·물품명 `vi/names_story_20261122.tsv` 68행, 네 주인공 선택의 추가 이름 `vi/names_gold_select_20261122.tsv` 6행, `vi/runtime_followup_20261122.tsv` 68행, 「해적여제」 목표·진행·인물 안내 `vi/story_jhook_ui_20261122.tsv` 75행, 「황금의 바다」 소개와 지도·선택 단추의 접근성 이름 `vi/story_select_followup_20261122.tsv` 8행, 「해적여제」 서장·킬리그루·그레이스 사건 `vi/story_jhook_opening_20261122.tsv` 166행, 총 845행을 더했다. 이전 작업의 번역값과 원문 열쇠는 유지한다. 아래의 첫 작업 당시 남은 범위 중 `catalog_bios.tsv`는 이번에 완료했다.
@@ -206,6 +254,24 @@
 `en/firm_book_20261206.tsv`, `en/firm_events_20261206.tsv`, `en/firm_flow_20261206.tsv`, `en/firm_records_20261206.tsv`에 제독의 무역회사 장부·사건·설립과 거래·기록을 담고 `en/names_firm_directors_20261206.tsv`에 대표가 되는 동료의 이름을 보탰다. 가이드북 원고 `docs/guidebook.en.md`는 `python tools/guidebook/build.py`로 적용한다. `LOGH_FIRM_EN=1`로 `node tests/firm_smoke.js`를 실행하면 회사 사건, 장부, 가이드북을 확인한다.
 
 동아시아·일본부터 아메리카, 이베리아·북서유럽, 지중해, 아프리카, 홍해·인도양, 북방 유라시아와 태평양까지 564종에서 빠진 문구를 지역별 `en/discoveries_*_20261206.tsv`와 `en/names_discoveries_*_20261206.tsv`에 보탰다. `node tests/i18n_english_discoveries_20261205_smoke.cjs`는 게임과 도감에 등록된 발견물의 이름·설명·단서·증거품 전부와 한국어 잔여를 검사한다.
+
+### 영어 후속 — 동료, 업적과 소지품 (2026-12-06)
+
+`en/crew_*`에 바람과 소금·계절풍·아프리카·초원·동아시아 항해사와 다른 동료 소개를 채웠다. `en/names_manuscripts_20261206.tsv`는 간행 전에는 지은이를 밝히지 않는 책 제목을 담는다. `en/achievements_*`, `en/achievement_scenes_*`, `en/achievement_notebook_*`은 업적과 달성 대사, 수첩에서 표시하는 진행 수치를 다룬다.
+
+`en/items_*`와 `en/discovery_proof_templates_*`은 시장 수집품, 박제, 장비, 종자, 새끼 동물, 발견 유물과 증거품 기록을 다룬다. 증거품의 설명 틀은 번역된 발견 이름과 현장 설명을 이어 쓴다. `node tests/i18n_english_notebook_20261206_smoke.cjs`는 게임 자료와 실제 업적·소지품 수첩, 도감의 인물·소지품·유물 상세를 검사한다.
+
+### 영어 후속 — 서유기 (2026-12-06)
+
+`en/xiyou_*_20261206.tsv`에 사카이부터 인도까지의 대사·선택·일지, 화과산 곁길과 소문, 인물·물건·사건 도감의 설명을 더했다. `LOGH_XIYOU_EN=1`로 `node tests/xiyou_smoke.js`를 실행하면 실제 영어 선택창과 항구·해상의 여러 진행 분기를 확인한다.
+
+### 영어 후속 — 올림포스 사도와 발견 이야기 (2026-12-06)
+
+`en/olympian_*_20261206.tsv`에 열두 사도의 만남·시험·승선, 두 동행 사건과 초대받지 못한 사도 셋의 대사를 담았다. `LOGH_OLYMPIAN_EN=1`로 `node tests/olympian_dialogue_smoke.js`를 실행하면 시험의 진행, 영어 리라 계이름, 일지와 선택을 검사한다.
+
+`en/discovery_stories_*_20261206.tsv` 142개에 발견 이야기 937곳의 지문, 동료·부관의 갈래, 재방문, 가족 소식과 길잡이의 말을 담았다. 영어에서는 발견물에 달린 모든 갈래의 번역을 갖춘 뒤 그 이야기가 열린다. 중간에 빠진 문장이 있으면 평소의 발견 대사를 사용한다. 지문에서 배역을 부를 때는 `{actor}`, 가족의 호칭은 `{parent}`·`{parentCasual}`·`{sibling}`, 합창의 출항지와 항해 일수는 `{port}`·`{days}`를 쓴다. `node tests/i18n_english_discovery_stories_20261206_smoke.cjs`로 실제 로컬 파일판에서 확인한다.
+
+`en/discovery_guides_20261206.tsv`는 텐징·카이 타우·테클레 마리암의 첫 만남, 합류와 첫 출항을 담는다. `en/discovery_observations*_20261206.tsv`에는 특기 관찰과 동행 가족 및 인연 있는 동료의 대사를 추가했다. `en/discovery_sightings_20261206.tsv`의 실시간 해상 괴물 단서는 이름·최근 목격 방향·항구·위도와 경도를 넣어 표시한다. 도감의 그림 경로 안내는 `python tools/images.py` 명령을 그대로 보여 준다. `node tests/i18n_english_discoveries_20261205_smoke.cjs`로 도감과 게임의 발견 자료를 검사한다.
 
 ## 독일어 기본 번역 (2026-11-22)
 

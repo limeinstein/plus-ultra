@@ -134,6 +134,12 @@
   Game.prepareRenderer = function () {
     if (preparingRenderer) return preparingRenderer;
     if (Game.renderer && Game.renderer._warmed) return Promise.resolve(true);
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('low-motion');   // 운영체제의 「움직임 줄이기」
+    // 그래픽 가속이 꺼진 PC: 첫 준비(셰이더 컴파일)가 몇 분 걸릴 수 있음을 한 번 알린다 (QA 2026-12-05)
+    if (!Game.softwareWarned && G.WorldRenderer.softwareGL) {
+      var sw = G.WorldRenderer.softwareGL(worldCanvas);
+      if (sw) { Game.softwareWarned = true; document.documentElement.classList.add('low-motion'); console.warn('[준비] 소프트웨어 그리기: ' + sw); if (G.UI && G.UI.toast) G.UI.toast('그래픽 가속이 꺼져 있어 바다 그림 준비가 몇 분 걸릴 수 있습니다. 브라우저 설정에서 「하드웨어 가속」을 켜면 빨라집니다.', 'gear', 9000); }
+    }
     preparingRenderer = Promise.all([Game.ensureGeo(), Game.compileRenderer()]).then(async function () {
       if (!Game.ensureRenderer()) return false;
       Game.renderer.warmShaders();

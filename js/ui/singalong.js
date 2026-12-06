@@ -21,6 +21,11 @@
     return Math.max(2, n);
   }
 
+  function lyricText(text) {
+    var lang = G.I18N && G.I18N.lang;
+    return lang === 'zh-Hans' || lang === 'zh-Hant' ? G.T(text) : text;
+  }
+
   /** 곡의 줄 목록 — [{ text, verse, t0, t1 }] (부르지 않는 줄은 빠진다) */
   function lines(track, duration) {
     var out = [], cues = track.cues || null;
@@ -73,7 +78,8 @@
     o = o || {}; css();
     var F = fx(), el = document.createElement('div');
     el.className = 'song-singalong' + (o.boxed ? ' boxed' : '') + (o.compact ? ' compact' : '');
-    el.setAttribute('role', 'group'); el.setAttribute('aria-label', '노래 가사 — ' + track.title);
+    var title = lyricText(track.title);
+    el.setAttribute('role', 'group'); el.setAttribute('aria-label', lyricText('노래 가사 — {title}').replace('{title}', title));
     el.innerHTML = '<div class="sa-head"><span class="sa-title"></span><span class="sa-count" hidden><i></i><i></i><i></i></span></div>' +
       '<div class="sa-line sa-prev"></div><div class="sa-line sa-cur"><b></b></div><div class="sa-line sa-next"></div>' +
       '<div class="sa-bar"><i></i></div>';
@@ -81,16 +87,16 @@
     var q = function (s) { return el.querySelector(s); };
     var titleEl = q('.sa-title'), countEl = q('.sa-count'), dots = el.querySelectorAll('.sa-count i'),
       prevEl = q('.sa-prev'), curEl = q('.sa-cur'), fillEl = q('.sa-cur b'), nextEl = q('.sa-next'), barEl = q('.sa-bar i');
-    titleEl.textContent = '♪ ' + track.title;
+    titleEl.textContent = '♪ ' + title;
     var L = null, audio = null, raf = 0, key = '', lastP = -1;
 
     function show(state, i) {
       var k = state + ':' + i; if (k === key) return; key = k;
       var cur = L[i], nx = state === 'intro' ? L[0] : L[i + 1], pv = state === 'intro' ? null : state === 'sing' ? L[i - 1] : L[i];
-      prevEl.textContent = pv ? pv.text : '';
-      nextEl.textContent = nx ? nx.text : '';
+      prevEl.textContent = pv ? lyricText(pv.text) : '';
+      nextEl.textContent = nx ? lyricText(nx.text) : '';
       curEl.className = 'sa-line sa-cur' + (state === 'sing' ? '' : ' rest');
-      fillEl.textContent = state === 'sing' ? cur.text : state === 'end' ? '♪' : state === 'intro' ? '♪ ♪ ♪' : '♪ 간주 ♪';
+      fillEl.textContent = state === 'sing' ? lyricText(cur.text) : state === 'end' ? '♪' : state === 'intro' ? '♪ ♪ ♪' : lyricText('♪ 간주 ♪');
       fillEl.style.setProperty('--p', 0); lastP = 0;
       void curEl.offsetWidth; curEl.classList.add('in');
       el.dataset.line = state === 'sing' ? String(i) : '';
@@ -133,5 +139,5 @@
     };
   }
 
-  G.SingAlong = { mount: mount, lines: lines, beats: beats };
+  G.SingAlong = { mount: mount, lines: lines, beats: beats, lyricText: lyricText };
 })(window.G = window.G || {});

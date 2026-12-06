@@ -627,7 +627,8 @@
     var native = famName({ name: r.bossName }, r.nat);
     var localized = G.I18N.tx(r.bossName);
     if (localized === r.bossName) return G.N(name);
-    var fam = famName({ name: localized }, r.nat);
+    var localizedName = G.FIRM_WEST.indexOf(r.nat) >= 0 ? localized.replace(/・/g, ' ') : localized;
+    var fam = famName({ name: localizedName }, r.nat);
     var pattern = firmNamePatterns(r.nat).find(function (t) { return t.replace('{fam}', native) === name; });
     if (pattern) return G.T(pattern, { fam: fam });
     var prefix = native + ' 상회 ';

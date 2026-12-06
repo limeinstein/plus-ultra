@@ -190,7 +190,9 @@
     var on = M.newsText;
     M.newsText = function (c, e) {
       var t = on.apply(this, arguments), f = e && FX.legendOf(e.id);
-      return f && !FX.got(f.id) ? t + ' 무찌르면 그 괴물이 지키던 전설의 「' + f.name + '」' + U.jx(f.name, '을/를') + ' 건질 수 있다는 말도 돈다.' : t;
+      if (!f || FX.got(f.id)) return t;
+      if (G.I18N && G.I18N.lang === 'en') return t + ' ' + G.T('무찌르면 그 괴물이 지키던 전설의 「{name}」을 건질 수 있다는 말도 돈다.', { name: f.name });
+      return t + ' 무찌르면 그 괴물이 지키던 전설의 「' + f.name + '」' + U.jx(f.name, '을/를') + ' 건질 수 있다는 말도 돈다.';
     };
   }
 })(window.G = window.G || {});

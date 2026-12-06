@@ -1220,6 +1220,15 @@ void main(){
       catch (err) { if (window.console) console.warn('[지도] 그리기 장치를 되살리지 못했습니다: ' + err.message); }
     }, false);
   }
+  /** 그래픽 가속 없이 소프트웨어로 그리는가 (SwiftShader·llvmpipe 등) — 셰이더 컴파일이 수 분 걸릴 수 있다 (QA 2026-12-05) */
+  Renderer.softwareGL = function (canvas) {
+    try {
+      var gl = context(canvas); if (!gl) return null;
+      var info = gl.getExtension('WEBGL_debug_renderer_info');
+      var name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
+      return /swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic/i.test(name) ? name : '';
+    } catch (e) { return null; }
+  };
   /** 지도 파일을 읽는 동안 GPU에 바다·육지·수로 프로그램을 같이 맡긴다. */
   Renderer.compileAhead = function (canvas) {
     var queued = pendingCompiles.get(canvas);

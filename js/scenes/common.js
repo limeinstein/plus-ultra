@@ -135,7 +135,7 @@
       '<div class="center"><span class="tag">' + (G.DISC_CATS[d.cat] || '') + '</span> <span class="tag">' + (d.how === 'trade' ? '교역품' : G.Disc.regName(d) || '') + '</span> <span class="tag">' + (G.Disc.valueTag ? G.Disc.valueTag(d) : '가치 ' + U.num(d.val)) + '</span>' + (mir ? ' <span class="tag mirage-tag">신기루 · ' + d.built + '년에 세워진다</span>' : '') + '</div>' +
       '<div class="desc">' + U.esc(d.desc) + '</div>' + (mir ? '<div class="desc mirage-note">눈앞에 떠오른 것은 아직 세상에 없는 ' + (d.cat === 'ruin' ? '건물' : '모습') + '이다. 아지랑이처럼 일렁이다 이내 흩어질 것이다. 손에 넣을 것은 없고, 신기루를 본 기록만 남는다.</div>' : '') + SC.folkInfo(d) + impactHtml + SC.realInfo(d.real) +
       (fame ? '<div class="center big" style="color:#6a3a14">명성 +' + U.num(fame) + '</div>' : '') + SC.relicStrip(d, relics) + '</div>';
-    var win = UI.window({ title: mir ? '신기루 — 미래의 발견' : fame ? '새로운 발견' : d.name, icon: 'star', width: 780, clickAny: true, html: html, buttons: [!fame && G.DiscStories && G.DiscStories.enabled() && G.DiscStories.has(d) && G.Disc.foundByMe(d.id) ? { label: '현장 이야기', value: 'story', dis: !G.DiscStories.at(d) } : null, { label: '확인', value: 1, cls: 'navy' }].filter(Boolean) });
+    var win = UI.window({ title: mir ? '신기루 — 미래의 발견' : fame ? '새로운 발견' : d.name, icon: 'star', width: 780, clickAny: true, html: html, buttons: [!fame && G.DiscStories && G.DiscStories.enabled(d) && G.DiscStories.has(d) && G.Disc.foundByMe(d.id) ? { label: '현장 이야기', value: 'story', dis: !G.DiscStories.at(d) } : null, { label: '확인', value: 1, cls: 'navy' }].filter(Boolean) });
     win.content.querySelector('.art').appendChild(art);
     U.$$('[data-relic]', win.content).forEach(function (el) {
       var r = G.RELIC[el.dataset.relic]; if (!r || !A.relicArt) return;
@@ -210,7 +210,15 @@
     }
     return head + (quote ? '\f' + quote : '');
   }
-  function lineFor(kind, lv, d) { return trimLine(lineFor0(kind, lv, d)); }
+  function lineFor(kind, lv, d) {
+    var text = trimLine(lineFor0(kind, lv, d)), i18n = G.I18N;
+    if (!i18n || (i18n.lang !== 'zh-Hans' && i18n.lang !== 'zh-Hant')) return text;
+    var parts = text.split('\f'), quote = parts[1];
+    if (!quote || i18n.tr(quote, true) || !String(d.desc || '').trim().startsWith(quote.slice(1, -1))) return text;
+    // 첫 문장 인용은 번역된 설명에서 가져온다. 다른 시대의 기록은 기존 선별을 그대로 따른다.
+    var translated = i18n.tr(d.desc, true), first = translated && /^[^。！？!?]+[。！？!?]?/.exec(translated.trim());
+    return first ? parts[0] + '\f「' + first[0] + '」' : text;
+  }
   function lineFor0(kind, lv, d) {
     var sent = periodSentences(d);
     // 아틀라스는 일반 동물의 번식·먹이·털을 관찰하는 대상이 아니다.
@@ -380,7 +388,7 @@
       el.classList.add('out'); await U.sleep(450); if (el.parentNode) el.parentNode.removeChild(el);
       return true;
     }
-    if (G.DiscStories && G.DiscStories.enabled() && G.DiscStories.has(d)) {
+    if (G.DiscStories && G.DiscStories.enabled(d) && G.DiscStories.has(d)) {
       await G.DiscStories.play(d);
     } else {
     // 외침과 대답: 발견 갈래와 그때의 사정에 따라, 바로 앞에 나온 말은 피해서 (js/data/revealtalk.js)

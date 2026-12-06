@@ -392,6 +392,9 @@
     root.appendChild(el); requestAnimationFrame(function () { el.classList.add('on'); });
     return { stop: function () { el.classList.remove('on'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); } };
   }
+  function groupName(group) {
+    return group === '조합' ? G.I18N.tr('업적 조합', true) || group : group;
+  }
   /** 한 업적의 장면 */
   AC.scene = async function (a) {
     var ev = (G.ACHV_EVENTS || {})[a.id] || {}, s = S();
@@ -423,7 +426,7 @@
       if (ev.m) { next(); await UI.say(ev.m, bySkill(ev.sk)); }
       if (ev.p) { next(); await UI.say(ev.p, player()); }
       await UI.window({ title: '업적 달성', icon: 'crown', width: 640, parch: true,
-        html: '<div class="achv-pop"><div class="achv-g">' + U.esc(a.group) + '</div><div class="achv-n">' + U.esc(a.name) + '</div><div class="achv-d">' + U.esc(a.desc) + '</div>' +
+        html: '<div class="achv-pop"><div class="achv-g">' + U.esc(groupName(a.group)) + '</div><div class="achv-n">' + U.esc(a.name) + '</div><div class="achv-d">' + U.esc(a.desc) + '</div>' +
           '<div class="achv-r">' + rewardText(a) + '</div></div>',
         buttons: [{ label: '좋다', value: 1, cls: 'navy' }] }).result;
     } finally {
@@ -572,7 +575,7 @@
         '<div class="ac-body"><div class="ac-kind">' + U.esc(kind ? kind.name : a.collectionRule) + '</div>' +
         '<div class="ac-name">' + U.esc(a.name) + '</div>' +
         '<div class="ac-count"><b>' + U.num(p.have) + '</b><span> / ' + U.num(p.need) + ' 발견</span>' +
-        '<span class="ac-open">남은 기록 펼치기</span></div>' +
+        '<span class="ac-open"><span>남은 기록 펼치기</span><span class="ac-close">기록 접기</span></span></div>' +
         '<div class="achv-bar" role="progressbar" aria-label="' + U.esc(a.name) + ' 발견 진행" aria-valuemin="0" aria-valuemax="' + Math.max(1, p.need) + '" aria-valuenow="' + p.have + '"><i style="width:' + pct + '%"></i></div>' +
         '<div class="ac-prize">칭호 「' + U.esc(a.title) + '」 · 금화 ' + U.num(a.gold) + '닢</div></div></summary>' +
         '<div class="ac-detail"><p>' + U.esc(a.desc) + '</p><p class="muted">' + rewardText(a) + ' · 첫 달성 때 한 번 지급</p>';
@@ -600,7 +603,7 @@
       h += '<details id="market-collection-' + a.id + '" class="ac-card' + (a.itemCollectionRule === 'all' ? ' ac-grand' : '') + (done ? ' ac-earned' : '') + '"><summary>' +
         '<div class="ac-art">' + (G.Img && G.Img.file(key) ? '<img src="' + U.esc(G.Img.src(key)) + '" alt="" loading="lazy">' : '') + '<span class="ac-stamp">' + (done ? '★ 달성' : pct + '% 수집') + '</span></div>' +
         '<div class="ac-body"><div class="ac-kind">시장 수집</div><div class="ac-name">' + U.esc(a.name) + '</div>' +
-        '<div class="ac-count"><b>' + p.have + '</b><span> / ' + p.need + (a.itemCollectionRule === 'regions' ? ' 지역' : '종') + '</span><span class="ac-open">수집 기록 펼치기</span></div>' +
+        '<div class="ac-count"><b>' + p.have + '</b><span> / ' + p.need + (a.itemCollectionRule === 'regions' ? ' 지역' : '종') + '</span><span class="ac-open"><span>수집 기록 펼치기</span><span class="ac-close">기록 접기</span></span></div>' +
         '<div class="achv-bar" role="progressbar" aria-label="' + U.esc(a.name) + ' 수집 진행" aria-valuemin="0" aria-valuemax="' + p.need + '" aria-valuenow="' + p.have + '"><i style="width:' + pct + '%"></i></div>' +
         '<div class="ac-prize">' + rewardText(a) + '</div></div></summary><div class="ac-detail"><p>' + U.esc(a.desc) + '</p><div class="ac-missing">';
       p.rows.forEach(function (r) {
@@ -631,7 +634,7 @@
     (G.ACHV_GROUPS || []).forEach(function (g) {
       if (g === '발견물 완성' || g === '시장 수집') return;
       var as = list.filter(function (a) { return a.group === g; }); if (!as.length) return;
-      h += '<h4 class="achv-h">' + U.esc(g) + '</h4>';
+      h += '<h4 class="achv-h">' + U.esc(groupName(g)) + '</h4>';
       as.forEach(function (a) {
         var p = AC.progress(a, my), done = st[a.id];
         var pct = Math.round(100 * p.have / Math.max(1, p.need));
@@ -666,7 +669,7 @@
     css.textContent += '.ac-intro{margin:0 0 12px;color:#68533a;font-size:15px}.ac-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:13px}' +
       '.ac-card{min-width:0;border:1px solid #b29b71;border-radius:7px;overflow:hidden;background:rgba(255,251,237,.6)}.ac-card summary{cursor:pointer;list-style:none}.ac-card summary::-webkit-details-marker{display:none}.ac-card summary:focus-visible{outline:3px solid #337a99;outline-offset:-4px}.ac-card[open]{border-color:#8a6329}' +
       '.ac-art{position:relative;aspect-ratio:9/4;overflow:hidden;background:#2e352e}.ac-art img{width:100%;height:100%;object-fit:cover;display:block}.ac-stamp{position:absolute;right:10px;top:9px;padding:3px 9px;background:rgba(27,30,26,.86);color:#f8e7bd;border:1px solid #c4a665;border-radius:3px;font-size:13px}' +
-      '.ac-body{padding:11px 13px 13px}.ac-kind{font-size:12px;color:#856b44;letter-spacing:.1em}.ac-name{font-size:20px;line-height:1.45;font-weight:800;margin:3px 0 9px;color:#3f2f19}.ac-count{display:flex;align-items:baseline;gap:4px;font-size:14px;color:#786b55}.ac-count b{font-size:24px;color:#644615;font-variant-numeric:tabular-nums}.ac-open{margin-left:auto;font-size:12px}.ac-card[open] .ac-open{font-size:0}.ac-card[open] .ac-open:after{content:"기록 접기";font-size:12px}' +
+      '.ac-body{padding:11px 13px 13px}.ac-kind{font-size:12px;color:#856b44;letter-spacing:.1em}.ac-name{font-size:20px;line-height:1.45;font-weight:800;margin:3px 0 9px;color:#3f2f19}.ac-count{display:flex;align-items:baseline;gap:4px;font-size:14px;color:#786b55}.ac-count b{font-size:24px;color:#644615;font-variant-numeric:tabular-nums}.ac-open{margin-left:auto;font-size:12px}.ac-close,.ac-card[open] .ac-open>span:first-child{display:none}.ac-card[open] .ac-close{display:inline}' +
       '.ac-prize{font-size:12px;color:#7b633d;line-height:1.6}.ac-detail{padding:0 13px 13px;font-size:14px;border-top:1px solid rgba(100,70,25,.18)}.ac-detail p{margin:9px 0}.ac-missing{max-height:220px;overflow:auto;margin-top:8px;line-height:1.8}.ac-complete{color:#785314;font-weight:700}.ac-earned{border-color:#a17327;box-shadow:inset 0 0 0 1px rgba(190,145,60,.3)}.ac-earned .ac-stamp{background:#765014;color:#fff0b8}' +
       '.ac-grand{grid-column:1/-1;background:linear-gradient(120deg,#252d2c,#3d3020);border-color:#b9934e;color:#f5e7ce}.ac-grand summary{display:grid;grid-template-columns:1.3fr 1fr;align-items:center}.ac-grand .ac-art{height:100%;min-height:210px}.ac-grand .ac-body{padding:20px}.ac-grand .ac-name{font-size:30px;color:#f7e4b2}.ac-grand .ac-kind,.ac-grand .ac-count,.ac-grand .ac-prize,.ac-grand .muted{color:#d3c3a6}.ac-grand .ac-count b{color:#f1cb78;font-size:32px}.ac-grand .achv-bar{background:#191f1d;height:8px}.ac-grand .ac-detail{border-color:#826b45}.ac-grand .ac-complete{color:#efd092}.ac-grand .ach-i{color:#dccbaa;background:#51482f}.ac-footnote{font-size:12px;line-height:1.7;color:#827052;margin:12px 0 20px}@media(max-width:700px){.ac-grand summary{grid-template-columns:1fr}.ac-grand .ac-art{min-height:0}.ac-grand .ac-name{font-size:25px}}';
     document.head.appendChild(css);

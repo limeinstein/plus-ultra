@@ -152,7 +152,7 @@
       var sh = FM.shares(x.cid), top = sh.list[0], aim = FM.alive().filter(function (r) { return (r.focus && r.focus.c === x.cid) || (r.focus2 && r.focus2.c === x.cid); });
       return '<tr><td>' + (H[x.cid] ? '★ ' : '') + esc(cname(x.cid)) + (H[x.cid] ? ' <small class="muted">' + (H[x.cid] === 'branch' ? '지사' : '본부') + '</small>' : '') + '</td><td>' + bar(x.sh, x.t === 2 ? 'green' : '') + ' <b>' + pct(x.sh) + '</b></td><td>' +
         (x.t === 2 ? '<b>동맹항</b>' : x.t === 1 ? '우호항' : '<span class="muted">일반</span>') + (FM.st().warned[x.cid] ? ' <b style="color:#8a1c1c">위기</b>' : '') + '</td><td><small>' +
-        (top ? chip(FM.rivalColor(top.r)) + esc(FM.rivalName(top.r, true)) + ' ' + pct(top.v / sh.total * 100) : '<span class="muted">—</span>') + ' · 현지 ' + pct(sh.local / sh.total * 100) + '</small></td><td class="num">' + (FM.portIncome(x.cid) ? '+' + num(FM.portIncome(x.cid)) : '—') + '</td><td><small style="color:#8a1c1c">' +
+        (top ? chip(FM.rivalColor(top.r)) + esc(FM.rivalName(top.r, true)) + ' ' + pct(top.v / sh.total * 100) : '<span class="muted">—</span>') + ' · ' + txt('현지 ' + pct(sh.local / sh.total * 100)) + '</small></td><td class="num">' + (FM.portIncome(x.cid) ? '+' + num(FM.portIncome(x.cid)) : '—') + '</td><td><small style="color:#8a1c1c">' +
         aim.map(function (r) { return esc(FM.rivalName(r, true)); }).join('·') + '</small></td><td><button type="button" class="btn small" data-invest="' + x.cid + '">투자</button></td></tr>';
     }).join('');
     return bar0 + '<canvas class="fb-map" width="' + MW + '" height="' + MH + '" style="width:100%;max-width:' + MW + 'px;display:block;border:1px solid #6a5232"></canvas>' + legend +
@@ -180,7 +180,7 @@
     var Lk = K().loss;
     return '<div class="muted" style="font-size:14px;margin-bottom:4px">배가 셋 아래로 줄면 적립금(임금 ' + G.BALANCE.squads.keepWage + '달치를 남기고)과 본부 금고로 곧바로 채우고, 본부 금고에 번 돈이 넉넉하면 배를 늘리거나 고친다(배는 부하 수만큼). 해적단은 털어 온 상선을 함대에 넣는다. ' +
       '상선대가 ' + Lk.alarm + '달 내리 적자거나 ' + Lk.block + '달째 출항하지 못하면 회사 서기가 더 남는 항로로 바꾼다.</div>' +
-      '<table class="tbl" style="width:100%;font-size:15px"><tr><th>함대</th><th>배</th><th class="num">부하</th><th class="num">적립금</th><th class="num">석 달 순익</th><th class="num">배에 쓴 돈</th><th>형편</th></tr>' + L.map(function (q) {
+      '<table class="tbl" style="width:100%;font-size:15px"><tr><th>함대</th><th>선박</th><th class="num">부하</th><th class="num">적립금</th><th class="num">석 달 순익</th><th class="num">배에 쓴 돈</th><th>형편</th></tr>' + L.map(function (q) {
         var hp = U.sum(q.ships, function (s0) { return s0.hp; }) / Math.max(1, U.sum(q.ships, function (s0) { return s0.maxHp; })) * 100;
         var prob = G.Squads.problem(q), three = U.sum((q.pl || []).slice(-3), function (v) { return v; });
         var lastLog = (q.log || [])[0];
@@ -308,9 +308,12 @@
     if (!FM.founded()) return '';
     var f = FM.st(), keys = Object.keys(f.routes), H = f.book.hist, lastM = H[H.length - 1] || {};
     var rv = FM.rivalsHere().slice(0, 3).map(function (r) { return esc(FM.rivalName(r)) + ' ' + Math.round(r.vigor); }).join(' · ');
-    return '<div class="sep"></div><div style="font-size:17px"><b>' + G.icon('seal') + ' ' + esc(f.name) + '</b> <span class="muted">동맹항 ' + FM.myAllies().length + ' · 교역로 ' + keys.length + ' · 금고 ' + num(FM.treasury()) + '닢 · 지난달 ' + signed(lastM.net || 0) + '닢</span> ' +
-      '<button type="button" class="btn small" onclick="G.FirmBook.open()">회사 장부를 연다</button></div>' +
-      (rv ? '<div style="font-size:15px" class="muted">경쟁사 기세: ' + rv + '</div>' : '') +
-      (Object.keys(f.warned).length ? '<div style="font-size:15px;color:#8a1c1c">동맹항 위기: ' + Object.keys(f.warned).map(function (cid) { return esc(cname(+cid)); }).join(', ') + '</div>' : '');
+    var summary = G.T('동맹항 {allies} · 교역로 {routes} · 금고 {gold}닢 · 지난달 {net}닢', {
+      allies: FM.myAllies().length, routes: keys.length, gold: num(FM.treasury()), net: signed(lastM.net || 0)
+    });
+    return '<div class="sep"></div><div style="font-size:17px"><b>' + G.icon('seal') + ' ' + txt(f.name) + '</b> <span class="muted">' + esc(summary) + '</span> ' +
+      '<button type="button" class="btn small" onclick="G.FirmBook.open()">' + txt('회사 장부를 연다') + '</button></div>' +
+      (rv ? '<div style="font-size:15px" class="muted">' + txt('경쟁사 기세:') + ' ' + rv + '</div>' : '') +
+      (Object.keys(f.warned).length ? '<div style="font-size:15px;color:#8a1c1c">' + txt('동맹항 위기:') + ' ' + Object.keys(f.warned).map(function (cid) { return esc(cname(+cid)); }).join(', ') + '</div>' : '');
   };
 })(window.G = window.G || {});

@@ -95,16 +95,34 @@
     return { name: k };
   }
   SS.who = who;
-  function repNames() { var t = T(); return ((t && t.rep) || []).map(function (k) { var r = D.concert.regions[k]; return r ? '「' + r.song + '」' : ''; }).filter(Boolean); }
+  function repNames(translated) {
+    var t = T();
+    return ((t && t.rep) || []).map(function (k) {
+      var r = D.concert.regions[k];
+      return r ? '「' + (translated ? G.I18N.tx(r.song) : r.song) + '」' : '';
+    }).filter(Boolean);
+  }
+  function chineseSongPack() {
+    var I = G.I18N;
+    return I && (I.lang === 'zh-Hans' || I.lang === 'zh-Hant') && I.packs[I.lang];
+  }
   function fmt(t) {
     var s = S(), p = s.player, c = curCity();
+    var pack = chineseSongPack(), city = c ? c.name : '항구', ship = (s.fleet.ships[0] || {}).name || D.ship, name = p.given || p.name;
+    if (pack) {
+      var tx = G.I18N.tx, localRep = repNames(true);
+      var vars = { name: tx(name), city: tx(city), ship: tx(ship), rep: localRep.length ? localRep.join('、') + '。' : '' };
+      t = String(t).split('\f').map(function (part) {
+        return !/\{(?:leg|arm)\|/.test(part) && pack.text[G.I18N.norm(part)] != null ? G.T(part, vars) : part;
+      }).join('\f');
+    }
     if (String(t).indexOf('{leg|') >= 0) t = G.StoryText.format(t, {
       leg: aboard('gyeonwoo') ? G.MATE.gyeonwoo.name : aboard('sy_woldam') ? G.MATE.sy_woldam.name : G.T('선원 하나'),
       arm: aboard('sy_hwanggyu') ? G.MATE.sy_hwanggyu.name : G.T('다른 선원')
     });
     var rep = repNames();
-    return String(t).replace(/\{name\}/g, p.given || p.name).replace(/\{city\}/g, c ? c.name : '항구')
-      .replace(/\{ship\}/g, (s.fleet.ships[0] || {}).name || D.ship)
+    return String(t).replace(/\{name\}/g, name).replace(/\{city\}/g, city)
+      .replace(/\{ship\}/g, ship)
       .replace(/\{rep\}/g, rep.length ? rep.join(', ') + '.' : '');
   }
   /* 대화 장면: 소영이 말할 때도 지금 마주한 사람과 둘이 선다 (G.Story 와 같은 규칙) */
@@ -276,7 +294,11 @@
   function recording(id) { return G.SONG_RECORDINGS && G.SONG_RECORDINGS[id]; }
   function lyricsPanel(track) {
     return '<details class="song-recording-lyrics"><summary>가사 보기</summary><div>' +
-      track.lyrics.map(function (verse) { return '<p>' + U.esc(verse).replace(/\n/g, '<br>') + '</p>'; }).join('') + '</div></details>';
+      track.lyrics.map(function (verse) {
+        var lines = verse.split('\n');
+        if (G.SingAlong) lines = lines.map(G.SingAlong.lyricText);
+        return '<p>' + lines.map(U.esc).join('<br>') + '</p>';
+      }).join('') + '</div></details>';
   }
   /** 음원 한 곡을 틀고 끝·오류·건너뛰기 때 브라우저 재생을 모두 정리한다. */
   function playRecording(id, end, fail) {
@@ -1063,7 +1085,11 @@
     if (v === 'half') return split(D.song.first);
     if (v === 'kr') return (K.regions.kr.lines || ['어기야 디야 — 한산도 물마루를 넘어간다']).slice();
     var tpl = v === 'learn' ? K.learnLines : K.localLines;
-    return (tpl || []).map(function (t) { return String(t).replace(/\{song\}/g, rinfo.song).replace(/\{city\}/g, c.name); });
+    var pack = chineseSongPack();
+    return (tpl || []).map(function (t) {
+      if (pack && pack.text[G.I18N.norm(t)] != null) return G.T(t, { song: G.I18N.tx(rinfo.song), city: c.name });
+      return String(t).replace(/\{song\}/g, rinfo.song).replace(/\{city\}/g, c.name);
+    });
   }
   /** 공연 — 여는 말 → 곡 고르기 → 무대(길놀이 · 네 소절 · 인사) → 결과 → 맺는 말 */
   SS.concert = async function (c) {

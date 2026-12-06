@@ -41,9 +41,15 @@
 
   // ================================================================ 관계
   function dateKey(n) { return n < 10000 ? n * 10000 + 101 : n; }
+  // 자료의 끝(1700년): 마지막 기간이 이 해에 끝나면 「자료가 여기까지」라는 뜻이라 그 뒤로도 이어진다 —
+  // 예전에는 1700년 1월 1일 하루에 전쟁 여러 쌍이 한꺼번에 기본값으로 돌아가 휴전 소식이 몰렸다 (QA 2026-12-05)
+  var DATA_END = 1700;
   function base(a, b, day) {
     var w = D().pairs[a + '|' + b] || D().pairs[b + '|' + a];
-    if (w) for (var i = 0; i < w.length; i++) if (day >= dateKey(w[i][0]) && day < dateKey(w[i][1])) return { v: w[i][2], why: w[i][3] || '' };
+    if (w) for (var i = 0; i < w.length; i++) {
+      var end = (i === w.length - 1 && w[i][1] === DATA_END) ? 99999999 : dateKey(w[i][1]);
+      if (day >= dateKey(w[i][0]) && day < end) return { v: w[i][2], why: w[i][3] || '' };
+    }
     var C = D().christian;
     if ((a === 'OT' && C.indexOf(b) >= 0) || (b === 'OT' && C.indexOf(a) >= 0)) return { v: -35, why: '십자가와 초승달' };
     return { v: 0, why: '' };
@@ -54,7 +60,7 @@
     if (a === b) return { v: 100, why: '같은 나라', tier: 'ally' };
     var s = S(), r = s ? st() : null, m = r && r.mod[key(a, b)];
     var x = base(a, b, s ? today() : 14800101);
-    if (m && (!m.until || today() < m.until)) x = { v: m.v, why: m.why || x.why, event: true };
+    if (m && (!m.until || m.until === DATA_END * 10000 + 101 || today() < m.until)) x = { v: m.v, why: m.why || x.why, event: true };   // 1700년까지 = 자료의 끝까지 (옛 저장도)
     x.tier = RL.tier(x.v);
     return x;
   };

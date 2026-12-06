@@ -186,12 +186,13 @@
   V.daily = function () {
     var v = V.state(), s = S(), out = [];
     // 이미 들은 출자 소식이 실제로 열릴 때만 한 번 귀띔한다. 미공개 사건의 예고·후일담은 알리지 않는다.
-    V.visibleEvents().filter(function (e) { return e.subscription && V.phase(e) === 'live'; }).forEach(function (e) {
+    // 출자 소식은 회사 사건만 보면 된다 — 날마다 모든 소문 목록을 만들지 않는다 (QA 2026-12-05)
+    V.events(true).filter(function (e) { return e.subscription && !e.done && !!v.knowledge[e.id] && V.phase(e) === 'live'; }).forEach(function (e) {
       var phase = V.phase(e), key = e.id + ':' + phase;
       if (v.notices[key]) return; v.notices[key] = today();
       out.push({ icon: 'scroll', history: true, text: '들은 소식 확인: ' + e.name + ' — ' + e.place + '에서 ' + textDate(e.to) + '까지 참여할 수 있다.' });
     });
-    G.DISCOVERIES.forEach(function (d) { if (d.rival) V.first(d); });
+    Object.keys(s.disc || {}).forEach(function (id) { var d = G.DISC[id]; if (d && d.rival) V.first(d); });   // 기록이 있는 발견만
     Object.keys(v.tasks).forEach(function (id) { var t = v.tasks[id]; if (!t.paid && !t.expired && s.day > t.due) { t.expired = true; out.push({ icon: 'scroll', text: '「' + G.DISC[id].name + '」 재조사 의뢰 기한이 지났다. 발견과 연쇄는 계속할 수 있고, 계획에서 의뢰를 다시 받을 수 있다.' }); } });
     return out;
   };

@@ -127,4 +127,13 @@
       G.ITEMS.push(it); G.ITEM[tid] = it;
     });
   }
+  // 게임과 도감에서 발견물 자료를 다 읽은 뒤 전리품 이름과 값을 붙인다.
+  G.nameCreatureTrophies = function () {
+    if (!G.GUARDIANS || !G.ITEM || !G.DISC) return;
+    Object.keys(G.GUARDIANS).forEach(function (id) {
+      var it = G.ITEM['tr_' + id], d = G.DISC[id], kind = G.GUARDIANS[id][2]; if (!it || !d) return;
+      it.name = kind === 'fossil' ? '거대한 ' + d.name + ' 머리 화석' : kind === 'fan' ? d.name + ' 깃털 부채' : d.name + ' 머리 박제';
+      it.price = Math.max(3000, Math.round((d.val || 10000) * (kind === 'fan' ? 0.5 : 0.6) / 50) * 50);
+    });
+  };
 })(window.G = window.G || {});

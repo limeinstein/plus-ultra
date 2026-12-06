@@ -2,10 +2,13 @@
 (function (G) {
   'use strict';
   var M = G.SeaMonsters = {}, U = G.U, TAU = Math.PI * 2;
+  var EN_DIR = { E: 'east', NE: 'northeast', N: 'north', NW: 'northwest', W: 'west', SW: 'southwest', S: 'south', SE: 'southeast' };
   function S() { return G.Game.state; }
   function K() { return G.BALANCE.seaMonsters; }
   function data(id) { return G.SEA_MONSTERS && G.SEA_MONSTERS[id]; }
   function name(id) { return G.SEA_MONSTER_ART[id].name; }
+  function direction(c, e) { return U.dirName(Math.atan2(e.lat - c.lat, G.Geo.wrapLon(e.lon - c.lon))); }
+  function englishDirection(c, e) { return EN_DIR[direction(c, e)]; }
   function ghostHull(e) {
     var hulls = K().ghost.hulls;
     return e && hulls.indexOf(e.ghostHull) >= 0 ? e.ghostHull : hulls[Math.max(0, ((e && e.cycle) || 1) - 1) % hulls.length];
@@ -60,10 +63,18 @@
     return e && e.active ? { lon: e.lon, lat: e.lat } : null;
   };
   M.hintText = function (d) {
-    var e = M.sync()[d.id], old = d.hint ? '옛 기록: ' + d.hint + '\n' : '';
-    if (!e || !e.active) return old + '「' + d.name + '」의 최근 목격 소식은 없다. 항구에서 새 출몰 소식을 확인하자.';
-    var c = ports().sort(function (a, b) { return G.Geo.dist(e.lon, e.lat, a.lon, a.lat) - G.Geo.dist(e.lon, e.lat, b.lon, b.lat); })[0];
-    return old + '현재 출몰: 「' + d.name + '」은 옛 기록의 해역에만 나타나지 않는다. ' + (c ? '최근 ' + c.name + '의 ' + U.dirName(Math.atan2(e.lat - c.lat, G.Geo.wrapLon(e.lon - c.lon))) + '쪽 바다' : '먼바다') +
+    var e = M.sync()[d.id], active = e && e.active;
+    var c = active ? ports().sort(function (a, b) { return G.Geo.dist(e.lon, e.lat, a.lon, a.lat) - G.Geo.dist(e.lon, e.lat, b.lon, b.lat); })[0] : null;
+    if (G.I18N && G.I18N.lang === 'en') {
+      var history = d.hint ? G.T('옛 기록: {hint}', { hint: G.I18N.tx(d.hint) }) + '\n' : '';
+      if (!active) return history + G.T('「{name}」의 최근 목격 소식은 없다. 항구에서 새 출몰 소식을 확인하자.', { name: d.name });
+      var area = c ? G.T('{port}의 {direction}쪽 바다', { port: G.cityName(c), direction: englishDirection(c, e) }) : G.I18N.tx('먼바다');
+      var position = G.I18N.tx(U.fmtLat(e.lat) + ', ' + U.fmtLon(e.lon));
+      return history + G.T('현재 출몰: 「{name}」은 옛 기록의 해역에만 나타나지 않는다. {area}에서 목격되었다. ({position})', { name: d.name, area: area, position: position });
+    }
+    var old = d.hint ? '옛 기록: ' + d.hint + '\n' : '';
+    if (!active) return old + '「' + d.name + '」의 최근 목격 소식은 없다. 항구에서 새 출몰 소식을 확인하자.';
+    return old + '현재 출몰: 「' + d.name + '」은 옛 기록의 해역에만 나타나지 않는다. ' + (c ? '최근 ' + c.name + '의 ' + direction(c, e) + '쪽 바다' : '먼바다') +
       '에서 목격되었다. (' + U.fmtLat(e.lat) + ' · ' + U.fmtLon(e.lon) + ')';
   };
   /** 자동 조우에서 선수상의 표시된 보호 확률을 한 번 적용한다. 직접 다가가 싸우는 선택은 막지 않는다. */
@@ -76,8 +87,10 @@
   };
   M.news = function (c) { return M.near(c.lon, c.lat, K().newsRange); };
   M.newsText = function (c, e) {
-    var angle = Math.atan2(e.lat - c.lat, G.Geo.wrapLon(e.lon - c.lon));
-    return '이 항구의 ' + U.dirName(angle) + '쪽 바다에서 「' + name(e.id) + '」 목격 소식이 들린다. ' +
+    if (G.I18N && G.I18N.lang === 'en') return G.T('이 항구의 {direction}쪽 바다에서 「{name}」 목격 소식이 들린다. {rumor} 물속에 숨으면 공격이 닿지 않는다.', {
+      direction: englishDirection(c, e), name: name(e.id), rumor: G.I18N.tx(data(e.id).rumor)
+    });
+    return '이 항구의 ' + direction(c, e) + '쪽 바다에서 「' + name(e.id) + '」 목격 소식이 들린다. ' +
       data(e.id).rumor + ' 물속에 숨으면 공격이 닿지 않는다.';
   };
   M.tell = async function (c, who, all) {

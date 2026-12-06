@@ -975,7 +975,13 @@
       return UI.alert('<b>부하가 모자랍니다.</b><br>배 한 척에 부하 한 사람이 선장으로 올라야 합니다 — ' + Kk.minShips + '명 이상 (지금 ' + mates.length + '명). 술집에서 항해사를 더 고용하십시오.', SQ.KIND[kind] + ' 꾸리기');
     }
     var selS = {}, selM = {};
-    var skOf = function (m) { var d = G.MATE[m.id] || {}, sk = d.sk || {}; return Object.keys(sk).filter(function (k) { return sk[k] > 0; }).sort(function (a, b) { return sk[b] - sk[a]; }).slice(0, 4).map(function (k) { return (G.SKILL_BY_ID[k] ? G.SKILL_BY_ID[k].name : k) + sk[k]; }).join(' '); };
+    var skOf = function (m) {
+      var d = G.MATE[m.id] || {}, sk = d.sk || {};
+      return Object.keys(sk).filter(function (k) { return sk[k] > 0; }).sort(function (a, b) { return sk[b] - sk[a]; }).slice(0, 4).map(function (k) {
+        var name = G.SKILL_BY_ID[k] ? G.SKILL_BY_ID[k].name : k;
+        return (G.I18N ? G.I18N.tx(name) : name) + sk[k];
+      }).join(' ');
+    };
     var rowsS = pool.map(function (o, i) { var sh = o.sh, t = G.SHIP[sh.type] || {}; return '<label class="sq-row"><input type="checkbox" data-s="' + i + '"> <b>' + U.esc(sh.name) + '호</b> <span class="muted">' + U.esc(t.name || '') + ' · 적재 ' + U.num(R.shipCargoCap(sh)) + ' · 포 ' + (sh.guns ? sh.guns.n : 0) + ' · 내구 ' + Math.round(sh.hp) + '/' + sh.maxHp + ' · ' + (o.from === 'dock' ? '도크' : '함대') + '</span></label>'; }).join('');
     var rowsM = mates.map(function (m, i) { var d = G.MATE[m.id]; return '<label class="sq-row"><input type="checkbox" data-m="' + i + '"> <b>' + U.esc(d.name) + '</b> <span class="muted">' + skOf(m) + ' · 급료 ' + U.num(mateWage(m)) + '닢/달 · 충성 ' + (m.loyal == null ? 70 : m.loyal) + (m.role === 'first' ? ' · 부관' : '') + '</span></label>'; }).join('');
     var html = '<style>.sq-cols{display:flex;gap:14px}.sq-col{flex:1;max-height:330px;overflow:auto;border:1px solid rgba(80,50,20,.25);padding:6px;border-radius:6px}.sq-row{display:block;font-size:15px;line-height:1.5;padding:3px 2px;cursor:pointer}.sq-row input{transform:scale(1.2);margin-right:4px}.sq-sum{margin-top:10px;font-size:16px;line-height:1.55}</style>' +
@@ -989,7 +995,9 @@
     var sum = win.content.querySelector('.sq-sum');
     function refresh() {
       var ss = pickedShips(), mm = pickedMates(), chk = SQ.check(c, kind, ss, mm, companyId);
-      sum.innerHTML = '배 <b>' + ss.length + '</b>척 · 부하 <b>' + mm.length + '</b>명 · 선원 ' + chk.crew + '명 · 한 달 임금 <b>' + U.num(chk.wage) + '</b>닢 → ' + Kk.wageYears + '년치 적립금 <b>' + U.num(chk.need) + '</b>닢' +
+      sum.innerHTML = G.T('배 <b>{ships}</b>척 · 부하 <b>{mates}</b>명 · 선원 {crew}명 · 한 달 임금 <b>{wage}</b>닢 → {years}년치 적립금 <b>{fund}</b>닢', {
+        ships: ss.length, mates: mm.length, crew: chk.crew, wage: U.num(chk.wage), years: Kk.wageYears, fund: U.num(chk.need)
+      }) +
         ' <span class="muted">(소지금 ' + U.num(s.player.gold) + ' · 예금 ' + U.num(Math.max(0, s.player.bank || 0)) + ')</span><br>' +
         '선원 배치 · 제독 함대에 ' + chk.crewLeft + '명 남음 · ' + SQ.KIND[kind] + '에 ' + chk.crew + '명' +
         ' (제독 함대에서 ' + chk.crewFromFleet + '명 · 본부 대기에서 ' + chk.crewFromWaiting + '명 · 새로 고용 ' + chk.crewHired + '명)' +
@@ -1048,7 +1056,10 @@
   async function detail(c, q) {
     if (!q) return;
     for (;;) {
-      var mates = q.mates.map(function (m) { return U.esc(mateName(m)) + ' <span class="muted">(충성 ' + Math.round(m.loyal == null ? 70 : m.loyal) + ')</span>'; }).join(', ');
+      var mates = q.mates.map(function (m) {
+        var name = mateName(m), loyal = Math.round(m.loyal == null ? 70 : m.loyal);
+        return U.esc(G.I18N ? G.I18N.tx(name) : name) + ' <span class="muted">' + G.T('(충성 {loyal})', { loyal: loyal }) + '</span>';
+      }).join(', ');
       var ships = q.ships.map(function (sh) { return U.esc(sh.name) + '호 <span class="muted">' + U.esc((G.SHIP[sh.type] || {}).name || '') + ' · 선장 ' + U.esc(SQ.captainOf(q, sh)) + '</span>'; }).join('<br>');
       var logs = (q.log || []).slice(0, 6).map(function (e) { var d = { y: Math.floor(e.d / 10000), m: Math.floor(e.d / 100) % 100, d: e.d % 100 }; return '<div><span class="muted">' + d.y + '.' + d.m + '.' + d.d + '</span> ' + U.esc(e.t) + '</div>'; }).join('');
       var wage = SQ.wage(q), alt = routeReplacement(q);
@@ -1057,9 +1068,11 @@
         (q.kind === 'merchant' ? '<div>' + U.esc(routeText(q)) + (q.route ? ' · 편도 약 ' + SQ.legDays(q, q.route.a, q.route.b) + '일 · 습격 확률 약 ' + Math.round(SQ.legRisk(q, q.route.a, q.route.b, SQ.legDays(q, q.route.a, q.route.b)) * 100) + '%' : '') + '</div>'
           : '<div>바다: ' + U.esc(G.Ships.ZONE_NAME[q.zone] || '근해') + ' · 습격에 이길 확률 약 ' + Math.round(winP(q) * 100) + '%</div>') +
         '<div style="margin-top:6px">' + ships + '</div>' +
-        '<div style="margin-top:6px">부하: ' + mates + ' · 선원 ' + q.crew + '명</div>' +
-        '<div style="margin-top:6px">한 달 임금 <b>' + U.num(wage) + '</b>닢 · 적립금 <b>' + U.num(q.purse) + '</b>닢 (' + wageCover(q, wage) + ')' +
-        ' · 지금까지 남긴 돈 <b>' + U.num(q.profit || 0) + '</b>닢 · 금고로 보낸 돈 ' + U.num(q.toVault || 0) + '닢 · 제독에게 쌓인 명성 ' + U.num(q.fameGiven || 0) + '</div>' +
+        '<div style="margin-top:6px">' + G.T('부하: {mates} · 선원 {crew}명', { mates: mates, crew: q.crew }) + '</div>' +
+        '<div style="margin-top:6px">' + G.T('한 달 임금 <b>{wage}</b>닢 · 적립금 <b>{fund}</b>닢 ({cover}) · 지금까지 남긴 돈 <b>{profit}</b>닢 · 금고로 보낸 돈 {vault}닢 · 제독에게 쌓인 명성 {fame}', {
+          wage: U.num(wage), fund: U.num(q.purse), cover: G.I18N ? G.I18N.tx(wageCover(q, wage)) : wageCover(q, wage),
+          profit: U.num(q.profit || 0), vault: U.num(q.toVault || 0), fame: U.num(q.fameGiven || 0)
+        }) + '</div>' +
         (q.kind === 'merchant' ? '<div class="muted">항해 ' + (q.trips || 0) + '번 · 해적을 만난 것 ' + (q.raided || 0) + '번 · 잃은 배 ' + (q.lost || 0) + '척</div>' : '<div class="muted">턴 상선 ' + (q.raids || 0) + '척 · 잃은 배 ' + (q.lost || 0) + '척</div>') +
         '<div style="margin-top:8px;border-top:1px solid rgba(80,50,20,.2);padding-top:6px;font-size:15px">' + (logs || '<span class="muted">아직 기록이 없다</span>') + '</div></div>';
       var btns = [{ label: '닫는다', value: null }];

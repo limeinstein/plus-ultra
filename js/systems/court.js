@@ -90,6 +90,13 @@
   CT.ladder = function (realm) { return CT.isHome(realm) ? realm.ranks : realm.honor; };
   /** 이 나라에서 받은 작위의 칸 (0 = 없음) */
   CT.rank = function (realm) { return st().titles[realm.id] || 0; };
+  // 왕명과 시의회 의뢰 뒤 다음 단계와 그 나라에서 오를 수 있는 마지막 자리를 함께 보여 준다.
+  function stepText(realm, n) {
+    var ladder = CT.ladder(realm);
+    return G.T('{next} ({step}/{total}단계 · 최고 {top})', {
+      next: G.N(ladder[n][0]), step: n + 1, total: ladder.length, top: G.N(ladder[ladder.length - 1][0])
+    });
+  }
   function titleObj(realm, n) {
     var t = CT.ladder(realm)[n - 1]; if (!t) return null;
     var ko = t[0], call = ko.split(' ').pop();
@@ -777,7 +784,7 @@
     var awarded = CT.fullName(tt, true) + (realm.civic ? ' 직함을' : '의 작위를');
     G.State.log(SP().holderName(sp) + '에게서 ' + awarded + ' 받았다. (' + kindOf(t).name + ' — 하사금 ' + U.num(gold) + '닢, ' + G.Fame.NAME[t.cat] + ' 명성 +' + fame + ')');
     var rankLabel = realm.civic ? '직함' : '작위';
-    var more = n < CT.ladder(realm).length ? '<br><span class="muted">다음 ' + rankLabel + ': ' + U.esc(CT.ladder(realm)[n][0]) + ' — 통합 명성 ' + U.num(CT.fameNeed(n)) + '부터 · 다음 ' + taskLabel(realm) + '까지 ' + CT.waitDays(realm) + '일</span>' : '<br><span class="muted">이 나라에서 받을 수 있는 가장 높은 ' + rankLabel + '입니다.</span>';
+    var more = n < CT.ladder(realm).length ? '<br><span class="muted">다음 ' + rankLabel + ': ' + U.esc(stepText(realm, n)) + ' — 통합 명성 ' + U.num(CT.fameNeed(n)) + '부터 · 다음 ' + taskLabel(realm) + '까지 ' + CT.waitDays(realm) + '일</span>' : '<br><span class="muted">이 나라에서 받을 수 있는 가장 높은 ' + rankLabel + '입니다.</span>';
     await UI.alert('<div class="center"><div style="font-size:17px" class="muted">' + U.esc(realm.name) + (home ? '' : ' · 명예 작위') + '</div>' +
       '<div style="font-size:34px;font-weight:800;margin:6px 0">' + U.esc(tt.ko) + '</div><div style="font-size:20px;font-style:italic">' + U.esc(tt.native) + '</div></div><br>' +
       (gold ? '하사금 금화 <b>' + U.num(gold) + '</b>닢 · ' : '') + G.Fame.NAME[t.cat] + ' 명성 <b>+' + fame + '</b> · 신뢰 +' + B().trust + (late ? '<br><span class="muted">기한을 넘겨 보상이 줄었다</span>' : '') +

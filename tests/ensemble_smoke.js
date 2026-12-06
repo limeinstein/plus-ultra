@@ -1,7 +1,7 @@
 /* 맞닿은 방 (tests/ensemble_smoke.js) — node tests/ensemble_smoke.js
    · 음악실 앙상블: 맞닿은(위·아래·왼쪽·오른쪽) 음악실의 음악 특기자 2명부터 — 듀엣·트리오·콰트로·밴드·그룹, 떨어진 방·음악 모르는 사람은 빠짐
    · 음악·웅변 단계만큼 하루 피로·규율, 입항한 도시의 유행 파는 값을 키움 (다른 도시·뭍길이면 안 됨)
-   · 앙상블의 버프: 다른 방 효과 듀엣 ×1.2·트리오 ×1.5·콰트로 ×2.0·밴드 ×2.7(선수상 ×1.5)·6명부터 없음 · 김소영은 선장실에서 1인분
+   · 모든 선실 효과: 듀엣 ×1.2·트리오 ×1.5·콰트로 ×2.0·밴드 ×2.7(선수상 ×1.5)·6명부터 없음 · 김소영은 선장실에서 1인분
    · 요리실+식당이 맞닿으면 「따끈한 밥상」 — 두 방 효과 ×1.25, 차림 배율 +0.25 · 선실 화면 꼬리표 · 바다 하루 · 콘솔 오류 0 */
 const path = require('path'); const { pathToFileURL } = require('url'); const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
@@ -9,12 +9,19 @@ const ROOT = path.resolve(__dirname, '..');
   const b = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
   try {
   const page = await b.newPage({ viewport: { width: 1600, height: 900 } });
-  const errs = []; page.on('pageerror', e => errs.push('PAGEERR ' + e.message)); page.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
+  const errs = [];
+  page.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  page.on('console', m => {
+    if (m.type() !== 'error') return;
+    const url = m.location().url;
+    if (/^https?:\/\/fonts\.(googleapis|gstatic)\.com\//.test(url) && /Failed to load resource/.test(m.text())) return;
+    errs.push('CONSOLE ' + m.text() + ' ' + url);
+  });
   await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
   const game = process.env.WEB_BASE ? new URL('index.html', process.env.WEB_BASE).href
     : pathToFileURL(path.join(ROOT, 'index.html')).href;
   await page.goto(game, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.waitForFunction(() => window.G && G.Game && G.Cabins && G.CabinView && G.Scenes && G.Scenes.sea, null, { timeout: 90000 });
+  await page.waitForFunction(() => window.G && G.Game && G.Cabins && G.CabinView && G.Scenes && G.Scenes.sea, null, { timeout: 90000, polling: 200 });
   const run = page.evaluate(async () => {
     const R = []; const ok = (c, m) => R.push((c ? '✓ ' : '✗ ') + m); const sleep = ms => new Promise(r => setTimeout(r, ms));
     await G.Game.ensureGeo(); G.Nav.init();
@@ -68,7 +75,7 @@ const ROOT = path.resolve(__dirname, '..');
     const near = { mess: CB.fx('mess', 'mess'), galley: CB.fx('galley', 'galley'), meal: CB.galleyMeal() };
     ok(CB.kitchenLink() && Math.abs(near.mess / far.mess - 1.25) < 1e-6 && Math.abs(near.galley / far.galley - 1.25) < 1e-6, '맞닿으면 따끈한 밥상: 식당·요리실 효과 ×1.25');
     ok(near.meal && far.meal && near.meal.hot && Math.abs(near.meal.mult - far.meal.mult - 0.25) < 1e-6, '요리실 차림 배율 ' + far.meal.mult.toFixed(2) + '→' + near.meal.mult.toFixed(2));
-    // 앙상블의 버프 (2026-12-02): 다른 방 효과 듀엣 ×1.2 · 트리오 ×1.5 · 콰트로 ×2.0 · 밴드 ×2.7(선수상 ×1.5) · 6명부터 없음 · 음악실 자신은 그대로
+    // 각 인원수에서 음악실과 다른 방 모두 같은 배율을 한 번 적용한다.
     {
       const keepR = rooms.slice(), keepM = M.map(m => [m.room, m.roomType, m.sk]);
       M.forEach(m => CB.place(m, null));
@@ -81,12 +88,19 @@ const ROOT = path.resolve(__dirname, '..');
       const solo = CB.fx('musicroom', 'musicroom');
       ok(CB.ensembleBuff(true).mult === 1 && Math.abs(CB.fx('gun', 'gun') - base) < 1e-9, '음악실 하나는 그대로 — 포격실 ' + base.toFixed(3));
       const want = [[2, 1.2, 1], [3, 1.5, 1], [4, 2.0, 1], [5, 2.7, 1.5], [6, 1, 1]], seen = [];
+      const K = G.BALANCE.cabins, caps = K.ensemble;
       for (let k = 1; k < 6; k++) { rooms[k + 1] = 'musicroom'; CB.place(musicians[k], k + 1); const eb = CB.ensembleBuff(true), w = want[k - 1], en = CB.ensembles()[0];
         seen.push(en.name + ' ×' + eb.mult + (eb.fig > 1 ? '·선수상×' + eb.fig : ''));
-        ok(en.n === w[0] && eb.mult === w[1] && eb.fig === w[2] && Math.abs(CB.fx('gun', 'gun') - base * w[1]) < 1e-9, w[0] + '명 ' + en.name + ': 포격실 ×' + (CB.fx('gun', 'gun') / base).toFixed(2) + ' · 선수상 ×' + eb.fig); }
-      // 음악실 자신의 하루 피로는 버프하지 않는다 (사람 수만큼 힘은 늘어나지만 ×버프는 없다)
+        const music = Math.min(solo * w[0], (K.caps.musicroom || K.cap) * K.fx.musicroom), fx = CB.ensembleFx();
+        ok(en.n === w[0] && eb.mult === w[1] && eb.fig === w[2] && Math.abs(CB.fx('gun', 'gun') - base * w[1]) < 1e-9 &&
+          Math.abs(CB.fx('musicroom', 'musicroom') - music * w[1]) < 1e-9 &&
+          Math.abs(fx.fat - Math.min(en.fat, caps.fatMax) * w[1]) < 1e-9 &&
+          Math.abs(fx.disc - Math.min(en.disc, caps.discMax) * w[1]) < 1e-9 &&
+          Math.abs(fx.fad - Math.min(en.fad, caps.fadMax) * w[1]) < 1e-9,
+          w[0] + '명 ' + en.name + ' — 음악실·피로·규율·유행·포격실 ×' + w[1] + ' · 선수상 ×' + eb.fig);
+      }
       M.slice(1, 6).forEach(m => CB.place(m, null)); for (let k = 2; k <= 6; k++) rooms[k] = 'hold';
-      ok(Math.abs(CB.fx('musicroom', 'musicroom') - solo) < 1e-9, '음악실 효과 자신은 버프 밖');
+      ok(Math.abs(CB.fx('musicroom', 'musicroom') - solo) < 1e-9, '혼자 연주하면 음악실 기본 효과');
       // 선수상: 밴드(5명)면 덕 ×1.5 — 해전·규율·폭풍… R.fleetBonus, 속력 R.shipSpeed
       const fig = G.FIGUREHEADS.find(f => f.battle > 0 && !f.curse); sh.fig = fig.id;
       const fb0 = RR.fleetBonus('battle');
@@ -96,6 +110,32 @@ const ROOT = path.resolve(__dirname, '..');
       ok(Math.abs(fb5 - fb0 * 1.5) < 1e-9, '밴드: 선수상 「' + fig.name + '」 해전 덕 ' + fb0 + '→' + fb5.toFixed(3));
       const other = { fleet: { ships: [Object.assign({}, sh)] } };
       ok(Math.abs(RR.fleetBonus('battle', other.fleet) - fb0) < 1e-9, '다른 함대의 선수상은 그대로');
+      const second = RR.newShip('caravel', '시험 종선'), outside = RR.newShip('caravel', '독립 상선');
+      CB.setStore(second, 1); CB.setStore(outside, 1);
+      s.fleet.ships.push(second);
+      rooms[12] = 'store';
+      const cap = RR.fleetCap();
+      ok(CB.storeBonus(sh) === Math.floor(G.SHIP[sh.type].cap * K.store.per) && CB.storeBonus(second) === CB.storeBonus(outside),
+        '밴드가 있어도 기함과 종선의 창고는 기본 적재량');
+      ok(Math.abs(RR.fleetBonus('battle', null, second) - fb5) < 1e-9 &&
+        Math.abs(RR.fleetBonus('battle', null, outside) - fb0) < 1e-9, '플레이어 종선의 선수상에 밴드 배율 적용');
+      CB.place(M[10], 12);
+      ok(M[10].room == null && CB.occupant(12) === null && CB.powerAt(12) === 0, '창고에 사람을 두거나 근무 효과를 낼 수 없다');
+      M[10].room = 12; M[10].roomType = 'store';
+      const reloaded = G.State.deserialize(G.State.serialize());
+      delete M[10].room; delete M[10].roomType;
+      ok(reloaded.mates.find(m => m.id === M[10].id).room == null, '옛 저장에서 창고에 앉은 동료의 배치를 정리');
+      const next = rooms.slice(); next[5] = 'hold';
+      const preview = CB.planRemodel(next);
+      ok(preview.capacity === cap && CB.capacityForRoom(5, 'hold') === cap, '음악실을 줄이는 개조의 짐칸 용량은 그대로');
+      const switched = RR.shipCargoCap(second, Math.floor(G.SHIP[second.type].cap * K.store.per)) +
+        RR.shipCargoCap(sh, Math.floor(G.SHIP[sh.type].cap * K.storeOther.per));
+      ok(CB.capacityAfterFlagship(second) === switched && CB.flagship() === sh && musicians[4].room === 5,
+        '기함 교체 견적은 배마다 설치한 창고를 계산하고 기존 배치를 보존');
+      const progress = gunner.skd && gunner.skd.gun || 0;
+      CB.grow();
+      ok(Math.abs(gunner.skd.gun - progress - 2.7) < 1e-9, '밴드가 선실 수련량에도 ×2.7 적용');
+      s.fleet.ships.pop();
       // 김소영(「바닷길 노래」): 선장실에 있어도 음악실 1인분 — 넷 + 소영 = 밴드, 목소리를 잃으면 빠짐
       CB.place(musicians[4], null); rooms[5] = 'hold';
       ok(CB.ensembleBuff(true).ens.name === '콰트로', '소영 없이 넷 = 콰트로');
@@ -124,15 +164,46 @@ const ROOT = path.resolve(__dirname, '..');
     document.querySelectorAll('.modal-back .title .x').forEach(x => x.click()); await sleep(200);
     // 바다에서 하루를 계산한다. 별개 사건의 대화는 답을 골라 넘긴다.
     const ui = G.UI;
-    const prior = { say: ui.say, alert: ui.alert, ask: ui.ask, choose: ui.choose, confirm: ui.confirm };
+    const prior = { say: ui.say, alert: ui.alert, ask: ui.ask, choose: ui.choose, confirm: ui.confirm, busy: ui.busy };
     ui.say = ui.alert = async () => {};
     ui.ask = ui.choose = async (_, choices) => choices.find(choice => !choice.disabled)?.value;
     ui.confirm = async () => false;
     try {
+      const second = RR.newShip(big.id, '수리 시험 종선');
+      s.fleet.ships.push(second);
+      rooms[12] = 'repair'; M[10].sk = { ship: 0 }; CB.place(M[10], 12);
+      s.fleet.crew = RR.crewMax();
+      s.fleet.mat = 100;
       await G.Game.go('sea', { depart: home.id });
       s.fleet.fatigue = 50; s.fleet.discipline = 50;
+      s.fleet.ships.forEach(ship => { ship.hp = ship.maxHp - 10; });
+      const repair = CB.fx('repair', 'repair');
       await G.Scenes.sea.runDay();
       ok(true, '바다 하루 넘김 — 피로 ' + s.fleet.fatigue.toFixed(2) + ' · 규율 ' + s.fleet.discipline.toFixed(2));
+      ok(repair > 0 && [sh, second].every(ship => ship.hp >= ship.maxHp - 10 + repair - 1e-6), '선박 수리실이 기함·종선을 모두 수리');
+
+      rooms[13] = 'gun'; M[11].sk = { gun: 3 }; CB.place(M[11], 13);
+      ui.busy = () => false;
+      await G.Game.go('battle', { npc: { kind: 'pirate', n: 1, center: { lon: -30, lat: 38 }, allies: [{ type: 'caravel', name: '독립 아군선' }] } });
+      const battle = G.Scenes.battle, state = battle.runtime(), enemy = state.ships.find(ship => ship.side === 'en');
+      const shooters = [state.ships.find(ship => ship.src === sh), state.ships.find(ship => ship.src === second), state.ships.find(ship => ship.ally)];
+      const shots = () => shooters.map(boat => {
+        state.ships.forEach((ship, i) => Object.assign(ship, { x: -600 + i * 200, y: 450, reload: [100, 100, 100] }));
+        Object.assign(boat, { x: -70, y: 0, heading: Math.PI / 2, reload: [0, 100, 100] });
+        Object.assign(enemy, { x: 70, y: 0 });
+        state.balls.length = 0;
+        state.hitstop = 0;
+        battle.update(0.001);
+        return state.balls.some(ball => ball.from === boat) ? boat.reloadTotal[0] : 0;
+      });
+      const effect = CB.fx('gun', 'gun'), coeff = G.BALANCE.cabins.fx.gun;
+      const withRoom = shots();
+      let withoutRoom;
+      try { G.BALANCE.cabins.fx.gun = 0; withoutRoom = shots(); }
+      finally { G.BALANCE.cabins.fx.gun = coeff; }
+      const ratio = 1 + effect * 0.5;
+      ok(effect > 0 && withRoom.every(t => t > 0) && withoutRoom.slice(0, 2).every((t, i) => Math.abs(t / withRoom[i] - ratio) < 1e-9) &&
+        withRoom[2] === withoutRoom[2], '포격실 장전 효과는 기함·종선에 적용 · 독립 아군선의 장전은 동일 (' + withRoom.join(', ') + ')');
     } finally { Object.assign(ui, prior); }
     return R;
   });
@@ -144,5 +215,6 @@ const ROOT = path.resolve(__dirname, '..');
   const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('바다에서 하루 시험 시간 초과')), 45000); });
   const out = await Promise.race([run, limit]).finally(() => clearTimeout(timer));
   console.log(out.join('\n')); console.log(errs.length ? errs.join('\n') : '콘솔 오류 0');
+  if (errs.length || out.some(line => line.startsWith('✗'))) process.exitCode = 1;
   } finally { await b.close(); }
 })();

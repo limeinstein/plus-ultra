@@ -1008,7 +1008,15 @@
     // 맞이하는 말: 늦었는지, 몇 번째 거래인지, 무엇을 찾았는지에 따라 (js/data/sponsorvoice.js)
     var hailKey = late ? 'hailLate' : ((rel.done || 0) >= 3 && U.chance(0.5) ? 'hailFriend' : 'hail');
     var catLine = !k.circ && d && U.chance(0.55) && SP.catLine(sp, d);       // 무엇을 찾았는지에 맞춘 한마디 (늘 하지는 않는다)
-    var headTxt = (k.circ ? L('hailCirc') : L(hailKey, { d: d.name }) + (catLine ? ' ' + catLine : '')) + (late && k.circ ? '\n' + L('pastDue') : '') +
+    var greeting = k.circ ? L('hailCirc') : L(hailKey, { d: d.name });
+    if (catLine) {
+      var joinedGreeting = greeting + ' ' + catLine;
+      var i18n = G.I18N;
+      // 인사와 칭찬을 따로 등록한 번역도 이어서 보여 준다.
+      greeting = i18n && i18n.lang !== 'ko' ?
+        (i18n.tr(joinedGreeting, true) || i18n.tx(greeting) + ' ' + i18n.tx(catLine)) : joinedGreeting;
+    }
+    var headTxt = greeting + (late && k.circ ? '\n' + L('pastDue') : '') +
       (pl ? '\n' + pl : '') + circTxt + bothTxt + trTxt + lostTxt;
     // 맞이한 뒤: 발견물 그림을 다시 띄우고 제독이 내놓는다 — 후원자의 관심사에 따른 반응, 부하들이 값어치를 띄우는 말 (js/systems/pitch.js)
     var pitch = !k.circ && ev !== 'fake' && found && G.Pitch && G.Pitch.on() ? true : null;

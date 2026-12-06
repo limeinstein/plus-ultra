@@ -5,7 +5,7 @@ const { pathToFileURL } = require('url');
 let playwright;
 try { playwright = require('playwright'); } catch (_) { playwright = require('../tools/procedural_art/node_modules/playwright-core'); }
 const { chromium } = playwright;
-const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'artifacts', 'battle-save');
+const ROOT = path.resolve(__dirname, '..'), OUT = process.env.OUT || path.join(ROOT, 'artifacts', 'battle-save');
 const CHROME = [process.env.BROWSER_EXE, 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find(p => p && fs.existsSync(p));
 function ok(value, text) { if (!value) throw new Error(text); console.log('  ✓ ' + text); }
 
@@ -22,8 +22,9 @@ function ok(value, text) { if (!value) throw new Error(text); console.log('  ✓
   });
   fs.mkdirSync(OUT, { recursive: true });
   try {
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
-    await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title');
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
     const saved = await page.evaluate(async () => {
       const s = G.Game.state = G.State.newGame({ name: '해전 저장 시험', nation: 'PT', job: 'explorer', age: 22, birth: { m: 1, d: 1 }, st: { str: 50, int: 50, mar: 50, cha: 50 }, sk: {}, lg: [], diff: 'normal' });
       s.settings.res = 0.35; s.fleet.ships = s.fleet.ships.slice(0, 1);
@@ -67,7 +68,7 @@ function ok(value, text) { if (!value) throw new Error(text); console.log('  ✓
     ok(resumed.enemyHp === saved.enemyHp && resumed.enemyCrew === saved.enemyCrew && resumed.sunk, '적 피해와 침몰한 배도 그대로 복원한다');
     ok(resumed.position.join() === '-321,123' && resumed.reload.join() === '1,2,3' && resumed.target && resumed.refs && resumed.source, '위치·장전·공격 목표·포탄·원본 배 연결을 복원한다');
     ok(resumed.paused && resumed.retreat && resumed.time === 17 && resumed.battles === 1 && resumed.repeat === 20, '정지·퇴각·경과 시간을 유지하고 재저장해도 전투 횟수가 늘지 않는다');
-    await page.screenshot({ path: path.join(OUT, 'resumed.png') });
+    if (!process.env.NO_SCREENSHOTS) await page.screenshot({ path: path.join(OUT, 'resumed.png') });
 
     const downloadEvent = page.waitForEvent('download');
     ok(await page.evaluate(() => !!G.State.exportNow()), '현재 해전을 파일로 내보낸다');
@@ -90,7 +91,7 @@ function ok(value, text) { if (!value) throw new Error(text); console.log('  ✓
       for (const key of ['busy', 'over']) {
         st[key] = key === 'busy' ? 1 : true;
         const result = await G.State.saveAsync('journal5');
-        out.push(!result.ok && !G.State.save('journal5') && !G.State.autoSaveNow() && G.State.midEvent() && !G.State.exportNow());
+        out.push(!result.ok && !G.State.save('journal5') && !(await G.State.autoSaveNow()) && G.State.midEvent() && !G.State.exportNow());
         st[key] = key === 'busy' ? 0 : false;
       }
       return out.every(Boolean) && G.State.meta('journal5').t === before;
@@ -115,7 +116,7 @@ function ok(value, text) { if (!value) throw new Error(text); console.log('  ✓
       let st = G.Scenes.battle.runtime();
       st.myFlag.hp = 20; st.myFlag.crew = 13;
       st.ships[1].hp = 0; st.ships[1].crew = 0; st.ships[1].alive = false; st.ships[1].sunk = true;
-      if (!G.State.autoSaveNow()) return false;
+      if (!(await G.State.autoSaveNow())) return false;
       G.Game.state = await G.State.loadAsync(G.State.latestAutoSlot()); await G.Game.resume();
       st = G.Scenes.battle.runtime(); st.myFlag.hp = 19; st.myFlag.crew = 12; st.over = true;
       const alert = G.UI.alert, fade = G.UI.fade;
@@ -157,6 +158,30 @@ function ok(value, text) { if (!value) throw new Error(text); console.log('  ✓
       return first && escort.hp === 8 && escort.crew === 9 && escort.src === G.Escort.ship();
     });
     ok(special, '빌린 배·대기 선원·우군·호위선도 구분해서 복원한다');
+
+    const captured = await page.evaluate(async () => {
+      const before = G.Game.state;
+      delete before.escort;
+      before.settings.autosave = false;
+      before.flags.prologue = true;
+      const {alert, say, fade} = G.UI;
+      G.UI.alert = G.UI.say = async () => {};
+      G.UI.fade = fn => fn();
+      try {
+        G.Game.go('sea', { resume: true });
+        G.Game.go('battle', { npc: { kind: 'pirate', n: 1, K: 0 } });
+        const battle = G.Scenes.battle.runtime();
+        battle.ships.filter(ship => ship.side === 'me').forEach(ship => {
+          ship.hp = 0; ship.crew = 0; ship.alive = false; ship.sunk = true;
+        });
+        battle.over = true;
+        await G.Scenes.battle._t().finish('lose');
+        return G.Game.sceneName === 'city' && before.fleet.ships.length > 0;
+      } finally {
+        Object.assign(G.UI, {alert, say, fade});
+      }
+    });
+    ok(captured, '전부 침몰한 뒤 몸값을 치르고 고향으로 돌아와도 해전 결산이 끝난다');
 
     const legacy = await page.evaluate(async () => {
       const s = G.Game.state;

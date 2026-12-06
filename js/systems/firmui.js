@@ -18,7 +18,7 @@
   function pct(v) { return Math.round(v) + '%'; }
   /** 우리 회사 서기 — 그 항구 사람의 얼굴이지만 제독에게는 제독의 말로 알린다 (예전에는 항구의 말로 말해, 말을 모르는 항구에서 알아듣지 못했다) */
   function clerk() {
-    var C = G.Scenes && G.Scenes.city, nm = (FM.name() || '회사') + ' 서기';
+    var C = G.Scenes && G.Scenes.city, nm = G.T('{firm} 서기', { firm: G.I18N.tx(FM.name() || '회사') });
     try { if (C && C.city && C.city() && C.npc) { var o = C.npc('merchant', nm); o.lang = 3; o.li = null; return o; } } catch (e) { /* */ }
     return { name: nm, lang: 3 };
   }

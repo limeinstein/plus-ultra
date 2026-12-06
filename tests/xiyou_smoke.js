@@ -2,30 +2,69 @@
    node tests/xiyou_smoke.js */
 'use strict';
 const path = require('path');
+const fs = require('node:fs');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural_art/node_modules/playwright-core');
 const ROOT = path.resolve(__dirname, '..');
+const language = process.env.LOGH_XIYOU_LANG || (process.env.LOGH_XIYOU_EN === '1' ? 'en' : 'ko');
+const localized = language !== 'ko';
+const catalogSource = localized ? fs.readFileSync(path.join(ROOT, 'js/data/catalogscenes.js'), 'utf8') : '';
+const catalogScenes = localized ? JSON.parse(catalogSource.match(/G\.CATALOG_SCENES = (\[[\s\S]*\]);/)[1])
+  .filter(scene => scene.story === '서유기') : [];
 let fail = 0;
 function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail++; }
 (async function () {
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--no-sandbox', '--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.addInitScript(lang => {
+      localStorage.setItem('pu.lang', lang);
+      const raf = requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = fn => fn.name === 'loop' ? 0 : raf(fn);
+    }, language);
     await page.goto(((process.env.WEB_BASE && new URL('index.html', process.env.WEB_BASE).href) || pathToFileURL(path.join(ROOT, 'index.html')).href), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
-    const r = await page.evaluate(async () => {
-      await G.Game.ensureGeo();
+    const run = page.evaluate(async ({ localized, catalogScenes }) => {
       const XY = G.XiYou, K = G.BALANCE.xiyou, out = {}, said = [], asks = [], lands = [], seas = [];
       let picks = [], landRes = 'win', seaRes = 'win';
-      G.UI.say = async (t, w) => { said.push(((w && w.name) || '') + '|' + t); };
-      G.UI.ask = async (q, opts) => { asks.push({ q, o: opts.map(x => x.value + (x.dis ? '!' : '')) }); const want = picks.shift(); const o = opts.find(x => x.value == want && !x.dis) || opts[opts.length - 1]; return o.value; };
-      G.UI.toast = () => {};
+      const translations = new Set(), missing = new Set();
+      const realAsk = G.UI.ask, stateLog = G.State.log, showPic = G.FamEv.showPic;
+      let realChoice = localized;
+      function tx(text) {
+        if (!localized || typeof text !== 'string') return;
+        const translated = G.I18N.tx(text);
+        translations.add(translated);
+        if (/[가-힣⟦⟧]/.test(translated)) missing.add(text);
+      }
+      G.UI.say = async (t, w) => { tx(t); tx(w && w.name); said.push(((w && w.name) || '') + '|' + t); };
+      G.UI.ask = async (q, opts, who) => {
+        tx(q); tx(who && who.name);
+        opts.forEach(o => tx(o.label));
+        asks.push({ q, o: opts.map(x => x.value + (x.dis ? '!' : '')) });
+        const want = picks.shift();
+        if (realChoice && want === 'chant') {
+          realChoice = false;
+          return realAsk.call(G.UI, q, opts, who);
+        }
+        const o = opts.find(x => x.value === want && !x.dis) || opts[opts.length - 1];
+        return o.value;
+      };
+      G.UI.toast = text => tx(text);
+      G.State.log = function (text, group) { tx(text); return stateLog.call(this, text, group); };
+      G.FamEv.showPic = function (opts) { tx(opts.title); return showPic.call(this, opts); };
       G.UI.fade = async fn => { if (fn) await fn(); };
-      G.Scenes.land.landBattle = async (name, n, beasts) => { lands.push(name + ':' + n + (beasts ? ':b' : '')); return landRes; };
-      G.Game.go = (scene, o) => { seas.push(o.npc); G.Rel.afterBattle(o.npc, seaRes, []); };
+      G.Scenes.land.landBattle = async (name, n, beasts, opts) => { tx(name); tx(opts && opts.leader); lands.push(name + ':' + n + (beasts ? ':b' : '')); return landRes; };
+      G.Game.go = (scene, o) => {
+        tx(o.npc.label);
+        o.npc.names.forEach(tx);
+        tx(o.npc.boss.line);
+        seas.push(o.npc);
+        G.Rel.afterBattle(o.npc, seaRes, []);
+      };
       const L = G.DISCOVERIES;
       const pickId = f => (L.find(f) || {}).id;
       const KR = pickId(d => d.reg === 6 && d.lon >= 124.4 && d.lon <= 131 && d.lat >= 33 && d.lat <= 43.1), CN = pickId(d => d.reg === 6 && d.lon < 122), JP = pickId(d => d.reg === 9);
@@ -35,6 +74,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
         const s0 = {}; G.SKILLS.forEach(x => { s0[x.id] = 0; }); Object.assign(s0, o.sk || {});
         G.Game.state = G.State.newGame({ name: '주앙', nation: 'PT', job: 'explorer', age: 30, birth: { m: 1, d: 1 }, st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: s0, lg: G.LANGS.map((_, i) => i === 1 ? 3 : 0), diff: 'normal' });
         const s = G.Game.state; s.mates = []; s.date = o.date || { y: 1640, m: 3, d: 1 }; s.player.gold = 10000; s.player.items = []; s.fleet.food = 80; s.fleet.water = 60;
+        s.settings.sound = 0; s.settings.music = 0; s.settings.autosave = false;
         s.disc = s.disc || {};
         (o.disc || ['indiaroute', KR, CN, JP]).forEach(id => { s.disc[id] = Object.assign(s.disc[id] || {}, { found: true, me: true }); });
         go(at); said.length = 0; asks.length = 0; lands.length = 0; seas.length = 0; return s;
@@ -84,8 +124,36 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       // 소문
       const R0 = (G.EVENT_RUMORS || []).filter(x => /^xy_/.test(x.id)); out.rumors = R0.length;
       s = fresh(192); out.rLive = R0.filter(x => x.live(s)).map(x => x.id).join();
+      if (localized) {
+        R0.forEach(rumor => rumor.text.forEach(row => { tx(row.y); tx(row.o); }));
+        for (const scene of catalogScenes) {
+          tx(scene.name); tx(scene.story); tx(scene.text);
+        }
+        // 결말에 들어갈 수 있는 세 항구의 지명과 남은 선택 결과를 확인한다.
+        s.xiyou = { step: 2, how: {} };
+        go(K.ayutthaya); picks = ['tower']; await XY.check();
+        s.xiyou = { step: 4, how: {} };
+        go(box(K.wokou.box)); picks = ['no']; await XY.atSea();
+        for (const city of [K.india[0], K.india[2]]) {
+          s.xiyou = { step: 5, how: {} };
+          go(city); await XY.check();
+        }
+        s = fresh(K.sakai); landRes = 'lose'; picks = ['fight', 'go']; await XY.check();
+        go(K.hangzhou); picks = ['fight']; await XY.check();
+        out.localization = { count: translations.size, missing: [...missing] };
+      }
       return out;
-    });
+    }, { localized, catalogScenes });
+    run.catch(() => {});
+    if (localized) {
+      const [title, label] = await page.evaluate(() => ['불경 수레를 노리는 낭인들', '미수에게 맡긴다'].map(text => G.I18N.tx(text)));
+      const choice = page.locator('.dlg.ask').filter({ hasText: title });
+      const button = choice.getByRole('button', { name: label, exact: true });
+      await button.waitFor();
+      ok(!/[가-힣⟦⟧]/.test(await choice.innerText()), '960×540 선택창 ' + language);
+      await button.click();
+    }
+    const r = await run;
     console.log('   ' + JSON.stringify(r));
     ok(r.data.figs && r.data.mates && r.data.cook && r.data.theo && r.data.items && r.data.cities === '사카이,항주,아유타야,말라카,캘리컷', '인물 · 네 아가씨(미수 신학 3 · 나잉 요리 3) · 아이템 4 (' + r.picks + ')');
     ok(r.early === null && r.muOK === 'start', '조선 통신사 — 1637년 봄 전에는 없다 · 에도의 마상재를 겪었으면 연다');
@@ -100,6 +168,8 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     ok(r.cPend === 'curry' && r.end.mates && r.end.sutra && r.end.recipe && r.end.step === 6 && r.end.curry && r.end.blank && !r.end.again, '⑥ 인도 — 카레 잔치 · 글 없는 마지막 권 · 네 아가씨 모두 동료');
     ok(r.pay === 1500 && r.talk.land === 0 && r.talk.step === 2 && r.boat === 1300 && r.mlLose.step === 3 && !r.mlLose.again && r.mlWin === 4, '다른 길: 금화로 물림 · 웅변 · 뱃사공 · 흑풍대왕에게 지면 30일');
     ok(r.rumors === 4 && r.rLive === 'xy_start', '거리 소문 4');
+    if (r.localization) ok(r.localization.count >= 140 && !r.localization.missing.length,
+      language + ' 선택·대사·소문·일지·도감 ' + r.localization.count + '개 · 누락 ' + r.localization.missing.join(' | '));
     ok(errors.length === 0, '페이지 오류 없음 ' + errors.slice(0, 3).join(' | '));
   } finally { await browser.close(); }
   console.log(fail ? '\n실패 ' + fail : '\n모두 통과');

@@ -13,7 +13,8 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 let pw; try { pw = require('playwright'); } catch (_) { pw = require('../tools/procedural_art/node_modules/playwright-core'); }
 const ROOT = path.resolve(__dirname, '..');
-const english = process.env.LOGH_FIRM_EN === '1';
+const language = process.env.LOGH_FIRM_LANG || (process.env.LOGH_FIRM_EN === '1' ? 'en' : 'ko');
+const localized = language !== 'ko';
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
   const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -23,7 +24,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
-    await page.addInitScript(lang => { localStorage.setItem('pu.lang', lang); }, english ? 'en' : 'ko');
+    await page.addInitScript(lang => { localStorage.setItem('pu.lang', lang); }, language);
     await page.goto(process.env.LOGH_GAME_URL || pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.Firm && G.Firm.hooked && G.FirmUI && G.FirmUI.hooked, null, { polling: 100, timeout: 120000 });
 
@@ -295,15 +296,15 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       f.pend = []; f.evLast = {}; f.evDone = {};   // 방금 모두 겪었으니 쉬는 기간을 비운다
       let rolled = 0; for (let i = 0; i < 40; i++) { if (FU.rollEvent()) rolled++; }
       const keep = f.pend.length; f.evDay = s.day; await FU.runPending(c); const gap = f.pend.length === keep;
-      const enMissing = G.I18N.lang === 'en' ? said.flatMap(x => x.t.split(/\f| \/ /))
+      const untranslated = !G.I18N.isKo() ? said.flatMap(x => x.t.split(/\f| \/ /))
         .filter(t => /[가-힣]/.test(G.I18N.tx(t))) : [];
-      return { out, rolled, cap: f.pend.length <= G.BALANCE.firm.event.pend, gap, lent: !!w.lent, bad, speakers, lines: said.length, faces, enMissing };
+      return { out, rolled, cap: f.pend.length <= G.BALANCE.firm.event.pend, gap, lent: !!w.lent, bad, speakers, lines: said.length, faces, untranslated };
     });
     console.log('    사건: ' + r.out.join(' · '));
     ok(!r.bad.length, '회사 사건 대사 ' + r.lines + '줄: 빈 값·남은 {…}·조사 틀림 없음' + (r.bad.length ? ' — ' + r.bad.slice(0, 4).join(' | ') : ''));
     ok(r.speakers.length >= 4 && r.faces > 0, '말하는 사람: ' + r.speakers.join(' · ') + ' (얼굴 있는 말 ' + r.faces + '줄)');
     ok(r.out.filter(x => /:ok/.test(x)).length >= N_EV - 1, '회사 사건 ' + r.out.filter(x => /:ok/.test(x)).length + '/' + N_EV + '가지가 끝까지 돌았다');
-    const englishEventMisses = r.enMissing;
+    const eventMisses = r.untranslated;
         ok(r.rolled > 0 && r.cap && r.gap, '달마다 사건이 쌓이고(최대 ' + G_PEND + '개) 사건 사이에는 간격을 둔다');
 
     // ---------------------------------------------------------------- ⑥-2 적자·막힌 상선대 → 회사 서기가 항로를 바꾼다
@@ -417,44 +418,52 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       win.querySelector('.fb-tabs [data-tab="map"]').click(); await new Promise(res => setTimeout(res, 100));
       const cv = win.querySelector('canvas.fb-map'), areas = Array.from(win.querySelectorAll('[data-area]')).map(b => b.innerText.split(/\s/)[0]);
       const head = [...win.querySelectorAll('.top, .win-title, .fb-tabs')].map(el => el.innerText).join(' ');
-      return { tabs, btns, pages, head, canvas: !!(cv && cv.width > 0), areas, p: !!p };
+      const tabsExpected = ['재정', '동맹항 지도', '교역로', '함대', '경쟁사', '연보'].map(t => G.T(t));
+      return { tabs, tabsExpected, dispatch: G.T('해적단을 보낸다'), btns, pages, head, canvas: !!(cv && cv.width > 0), areas, p: !!p };
     });
-    const tabs = english ? ['Finances', 'Allied Port Map', 'Trade Routes', 'Fleet', 'Rival', 'Annals'] : ['재정', '동맹항 지도', '교역로', '함대', '경쟁사', '연보'];
-    ok(tabs.every(t => r.tabs.indexOf(t) >= 0), '회사 장부 쪽: ' + r.tabs.join(' · '));
+    ok(r.tabsExpected.every(t => r.tabs.includes(t)), '회사 장부 쪽: ' + r.tabs.join(' · '));
     ok(Object.values(r.pages).every(t => t.length > 30), '여섯 장부 쪽에 내용이 그려진다');
-    if (english) {
+    if (localized) {
       const missing = Object.fromEntries(Object.entries(r.pages).map(([tab, body]) =>
         [tab, body.split('\n').filter(t => /[가-힣]/.test(t))]).filter(([, lines]) => lines.length));
-      ok(!Object.keys(missing).length && !/[가-힣]/.test(r.head), '회사 장부 영어 · ' + JSON.stringify(missing) + ' ' + r.head);
-      ok(!englishEventMisses.length, '회사 사건 영어 · ' + JSON.stringify(englishEventMisses));
+      ok(!Object.keys(missing).length && !/[가-힣]/.test(r.head), '회사 장부 ' + language + ' · ' + JSON.stringify(missing) + ' ' + r.head);
+      ok(!eventMisses.length, '회사 사건 ' + language + ' · ' + JSON.stringify(eventMisses));
     }
     ok(r.canvas && r.areas.length >= 5, '동맹항 지도: 교역권 단추 ' + r.areas.join('·') + ' · 해도');
-    ok(english ? r.btns.includes('Send a Pirate Squadron') : ['투자한다', '해적단을 보낸다', '닫기'].every(b => r.btns.indexOf(b) >= 0), '단추: ' + r.btns.join(' · '));
+    ok(localized ? r.btns.includes(r.dispatch) && !/[가-힣]/.test(r.btns.join(' ')) : ['투자한다', '해적단을 보낸다', '닫기'].every(b => r.btns.includes(b)), '단추: ' + r.btns.join(' · '));
     if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'firm_book.png') });
     await page.evaluate(() => { G.FirmBook._win.close(null); });
     r = await page.evaluate(() => {
       const cv = document.createElement('canvas'); cv.width = 400; cv.height = 300; const ctx = cv.getContext('2d');
       G.Info.chartMarks(ctx, (lon, lat) => [(lon + 20) * 4, (60 - lat) * 4], 12, 100, 400, 300, null, { noMarks: true, noTarget: true });
-      const html = G.Firm.html();
-      return { html: html.replace(/<[^>]+>/g, '').slice(0, 160) };
+      const summary = document.createElement('div');
+      summary.innerHTML = G.Firm.html();
+      return { text: summary.textContent, button: summary.querySelector('button')?.textContent, expected: G.T('회사 장부를 연다'), clerk: G.FirmUI.clerk().name };
     });
-    ok(/동맹항/.test(r.html), '수첩 요약: ' + r.html.slice(0, 80) + '…');
+    ok(r.button === r.expected && (language.startsWith('zh-') ? !/[가-힣⟦⟧]/.test(r.text) : /동맹항/.test(r.text)), '수첩 요약: ' + r.text);
+    if (language.startsWith('zh-')) ok(!/[가-힣⟦⟧]/.test(r.clerk), '회사 사건의 서기 이름: ' + r.clerk);
 
-    if (english) {
-      await page.evaluate(() => {
+    if (localized) {
+      const titles = {
+        en: ["The Admiral's Trading Company", 'Founding the Company', 'Influence, Trade Routes, and Rival Strength', 'Rival Companies', 'Company Ledger'],
+        ja: ['提督の貿易会社', '会社を設立する', '三つの指標', '競合社', '会社帳簿'],
+        'zh-Hans': ['提督的贸易公司', '创立贸易公司', '影响力、航线与对手势头', '竞争对手', '公司账簿'],
+        'zh-Hant': ['提督的貿易公司', '創立貿易公司', '影響力、航線與對手勢頭', '競爭對手', '公司賬簿']
+      }[language];
+      await page.evaluate(title => {
         const GB = G.Guidebook, book = GB.book();
-        const ch = book.chapters.findIndex(c => c.title === "The Admiral's Trading Company");
+        const ch = book.chapters.findIndex(c => c.title === title);
         if (ch < 0) throw Error('무역회사 가이드북 장 누락');
         GB.open(GB.pages(book).findIndex(p => p.ch === ch));
-      });
+      }, titles[0]);
       const panel = page.locator('.gb-win');
       const content = panel.locator('.gb-page');
-      for (const title of ['Founding the Company', 'Influence, Trade Routes, and Rival Strength', 'Rival Companies', 'Company Ledger']) {
+      for (const title of titles.slice(1)) {
         await panel.locator('.gb-nav').getByText(title, { exact: true }).click();
         const body = await content.innerText();
         ok(body.includes(title) && !/[가-힣]/.test(body), '가이드북 · ' + title);
       }
-      await panel.getByRole('button', { name: 'Close', exact: true }).click();
+      await page.keyboard.press('Escape');
     }
 
     ok(!errors.length, '콘솔 오류 0' + (errors.length ? ' — ' + errors.slice(0, 3).join(' | ') : ''));

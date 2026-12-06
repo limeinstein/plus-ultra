@@ -1863,11 +1863,11 @@
     var finishing = st;
     await U.sleep(900);
     if (st !== finishing || S() !== s) return;
-    if (s.player.hp <= 0) { await G.Family.retire(true, st.npc.kind === 'navy' ? 'navy' : 'pirate'); return; }
-    if (G.StoryBattle) G.StoryBattle.finish(st.npc, res);
+    if (s.player.hp <= 0) { await G.Family.retire(true, finishing.npc.kind === 'navy' ? 'navy' : 'pirate'); return; }
+    if (G.StoryBattle) G.StoryBattle.finish(finishing.npc, res);
     // apply damage & crew back to state
     var survivors = [], recovered = [], seizedLost = [];
-    st.ships.forEach(function (b) {
+    finishing.ships.forEach(function (b) {
       if (b.side !== 'me' || b.escort || b.ally) return;          // 호위하는 상선·큰 해전의 우리 편 함대는 내 배·내 선원이 아니다
       if (b.sunk) { var i = f.ships.indexOf(b.src); if (i >= 0) f.ships.splice(i, 1); return; }
       // 적에게 넘어간 배(seize): 이기면 되찾는다 — 포로로 잡혔던 선원도 함께 돌아온다. 지면 적이 끌고 간다
@@ -1881,7 +1881,7 @@
       if (R.tidyCaptains) R.tidyCaptains();   // 그 배의 선장은 기함으로 돌아온다
       G.State.log(seizedLost.map(function (b) { return b.name + '호'; }).join('·') + U.jx(seizedLost[seizedLost.length - 1].name + '호', '을/를') + ' 적에게 빼앗겼다.');
     }
-    f.crew = U.sum(survivors, function (b) { return b.crew; }) + (st.spare || 0);   // 빌린 배로 싸웠으면 타지 못한 선원은 그대로
+    f.crew = U.sum(survivors, function (b) { return b.crew; }) + (finishing.spare || 0);   // 빌린 배로 싸웠으면 타지 못한 선원은 그대로
     var lines = [];
     if (recovered.length) {
       var rn = recovered.map(function (b) { return b.name + '호'; }).join('·'), back = U.sum(recovered, function (b) { return b.prisoners || 0; });
@@ -1890,26 +1890,26 @@
       G.State.log('해전에서 이겨 빼앗겼던 ' + rn + U.jx(rn, '을/를') + ' 되찾았다.');
     }
     if (seizedLost.length) UI.toast(seizedLost.map(function (b) { return b.name + '호'; }).join('·') + ' — 적에게 빼앗긴 채 끌려갔다.', 'boot', 5200);   // 진 싸움의 알림창은 lines를 쓰지 않는다
-    if (G.Growth) G.Growth.battle(res, (st.npc && st.npc.n) || st.ships.filter(function (b) { return b.side !== 'me'; }).length);   // 전투 경험 (js/systems/growth.js)
-    if (G.Escort) { try { G.Escort.afterBattle(st.ships, res, lines); } catch (e) { console.error(e); } }   // 호위하던 상선을 잃었는가
+    if (G.Growth) G.Growth.battle(res, (finishing.npc && finishing.npc.n) || finishing.ships.filter(function (b) { return b.side !== 'me'; }).length);   // 전투 경험 (js/systems/growth.js)
+    if (G.Escort) { try { G.Escort.afterBattle(finishing.ships, res, lines); } catch (e) { console.error(e); } }   // 호위하던 상선을 잃었는가
     // 사건 소환체: 함대의 실제 피해는 위에서 적용하되 세계 괴물·해적·국가 전리품은 처리하지 않는다.
-    if (st.npc.uninvitedWave && G.UninvitedApostles) {
-      if (!f.ships.length) { G.UninvitedApostles.recordLoss(st.npc); await ransom(true); return; }
+    if (finishing.npc.uninvitedWave && G.UninvitedApostles) {
+      if (!f.ships.length) { G.UninvitedApostles.recordLoss(finishing.npc); await ransom(true); return; }
       var ua=G.BALANCE.uninvitedApostles;
       if (f.crew<=0) f.crew=Math.max(ua.survivalCrew,Math.round(R.crewMin()*ua.returnCrewK));
       G.Scenes.city.B.harbor.trimCrew && G.Scenes.city.B.harbor.trimCrew();
-      await G.UninvitedApostles.afterBattle(st.npc,res); return;
+      await G.UninvitedApostles.afterBattle(finishing.npc,res); return;
     }
-    if (st.npc.monster && G.SeaMonsters) {
-      var monsterReward = G.SeaMonsters.afterBattle(st.npc, res, st.ships) || {};
-      var monsterName = G.SEA_MONSTER_ART[st.npc.monster].name;
+    if (finishing.npc.monster && G.SeaMonsters) {
+      var monsterReward = G.SeaMonsters.afterBattle(finishing.npc, res, finishing.ships) || {};
+      var monsterName = G.SEA_MONSTER_ART[finishing.npc.monster].name;
       if (res === 'win') {
         s.stats.wins++;
-        var legend = G.SEA_MONSTERS[st.npc.monster].years > 10;
+        var legend = G.SEA_MONSTERS[finishing.npc.monster].years > 10;
         var monsterFame = G.Fame.add('bt', legend ? G.BALANCE.seaMonsters.legendFame : G.BALANCE.seaMonsters.commonFame);
         lines.push(monsterName + U.jx(monsterName, '을/를') + ' 무찔렀다! (전투 명성 +' + monsterFame + ')');
         if (monsterReward.gold) lines.push('유령선의 보물에서 금화 ' + U.num(monsterReward.gold) + '닢을 건졌다!');
-        lines.push('다음 출몰은 ' + G.SEA_MONSTERS[st.npc.monster].years + '년 뒤, 다른 바다에서 일어납니다.');
+        lines.push('다음 출몰은 ' + G.SEA_MONSTERS[finishing.npc.monster].years + '년 뒤, 다른 바다에서 일어납니다.');
         await UI.alert(lines.join('<br>'), '해상 괴물 토벌');
       } else {
         await UI.alert(monsterName + '의 공격을 피해 물러났다. 괴물은 그 해역에 남아 있다.', '해상 괴물 — 퇴각');
@@ -1917,38 +1917,38 @@
       }
     } else if (res === 'win') {
       s.stats.wins++;
-      if (G.SeaFolk) G.SeaFolk.afterBattle(st.npc, res, lines);   // 탐험 함대를 꺾으면 그 항해가 한 해 늦어진다
-      if (G.Captains) G.Captains.afterBattle(st.npc, res, st.ships, lines);   // 이름난 선장·해적의 기함을 나포하면 사로잡는다 (seacaptains.js)
-      if (G.Lair) G.Lair.afterBattle(st.npc, res, st.ships, lines);   // 해적의 소굴: 이름난 해적 셋 → 소굴이 드러난다 · 소굴의 두목 둘 → 섬을 손에 넣는다 (pirate_lair.js)
-      if (G.Court) G.Court.afterBattle(st.npc, res, st.ships, lines);   // 왕명: 나포·해적 토벌·왕녀 구출
-      if (G.Company) G.Company.afterBattle(st.npc, res, st.ships, lines);   // 특허 회사의 임무: 단속·선단 지키기·경쟁사 나포 (js/systems/company.js)
-      if (G.Princess) G.Princess.afterBattle(st.npc, res, st.ships, lines);   // 사라진 왕녀: 레반트의 해적 함대·요새의 함대
-      if (G.Napoleon) G.Napoleon.afterBattle(st.npc, res, st.ships, lines);   // 코르시카 바다의 소년 나폴레옹 (포격으로) · 사로잡힌 가족 (백병전으로) — js/systems/napoleon.js
-      if (G.Rel) G.Rel.afterBattle(st.npc, res, lines);   // 큰 해전(무적함대·레판토)의 보상
+      if (G.SeaFolk) G.SeaFolk.afterBattle(finishing.npc, res, lines);   // 탐험 함대를 꺾으면 그 항해가 한 해 늦어진다
+      if (G.Captains) G.Captains.afterBattle(finishing.npc, res, finishing.ships, lines);   // 이름난 선장·해적의 기함을 나포하면 사로잡는다 (seacaptains.js)
+      if (G.Lair) G.Lair.afterBattle(finishing.npc, res, finishing.ships, lines);   // 해적의 소굴: 이름난 해적 셋 → 소굴이 드러난다 · 소굴의 두목 둘 → 섬을 손에 넣는다 (pirate_lair.js)
+      if (G.Court) G.Court.afterBattle(finishing.npc, res, finishing.ships, lines);   // 왕명: 나포·해적 토벌·왕녀 구출
+      if (G.Company) G.Company.afterBattle(finishing.npc, res, finishing.ships, lines);   // 특허 회사의 임무: 단속·선단 지키기·경쟁사 나포 (js/systems/company.js)
+      if (G.Princess) G.Princess.afterBattle(finishing.npc, res, finishing.ships, lines);   // 사라진 왕녀: 레반트의 해적 함대·요새의 함대
+      if (G.Napoleon) G.Napoleon.afterBattle(finishing.npc, res, finishing.ships, lines);   // 코르시카 바다의 소년 나폴레옹 (포격으로) · 사로잡힌 가족 (백병전으로) — js/systems/napoleon.js
+      if (G.Rel) G.Rel.afterBattle(finishing.npc, res, lines);   // 큰 해전(무적함대·레판토)의 보상
       var gold = 0, caps = [];
-      st.ships.forEach(function (b) {
+      finishing.ships.forEach(function (b) {
         if (b.side !== 'en') return;
-        if (b.sunk || b.captured) gold += Math.round((st.npc.kind === 'merchant' ? 1400 : st.npc.kind === 'pirate' ? ((G.BALANCE && G.BALANCE.pirateLoot) || 900) : 700) * U.rf(0.6, 1.4) * (st.npc.kind === 'pirate' ? Math.max(1, G.SHIP[b.type].cap / 200) : G.SHIP[b.type].cap / 200));   // 작은 해적선도 한 척 몫은 낸다
-        if (b.captured && !st.npc.noPrize) caps.push(b);   // noPrize: 호수의 카누·브리건틴은 끌고 갈 수 없다
+        if (b.sunk || b.captured) gold += Math.round((finishing.npc.kind === 'merchant' ? 1400 : finishing.npc.kind === 'pirate' ? ((G.BALANCE && G.BALANCE.pirateLoot) || 900) : 700) * U.rf(0.6, 1.4) * (finishing.npc.kind === 'pirate' ? Math.max(1, G.SHIP[b.type].cap / 200) : G.SHIP[b.type].cap / 200));   // 작은 해적선도 한 척 몫은 낸다
+        if (b.captured && !finishing.npc.noPrize) caps.push(b);   // noPrize: 호수의 카누·브리건틴은 끌고 갈 수 없다
       });
       s.player.gold += gold;
-      var fame = st.npc.kind === 'pirate' ? ((G.BALANCE && G.BALANCE.pirateFameGain) || 25) * Math.max(1, st.ships.filter(function (b) { return b.side === 'en' && (b.sunk || b.captured); }).length) : 10;   // 달아난 배는 치지 않는다
-      fame = G.Fame.add('bt', fame); if (st.npc.kind !== 'pirate' && !st.npc.great && !(G.Court && G.Court.lawful(st.npc)) && !(G.Company && G.Company.lawful(st.npc))) s.player.notoriety += G.Rel && G.Rel.fightNotoriety ? G.Rel.fightNotoriety(st.npc, 'win', 5) : 5;
-      var faithFame = G.Rel && G.Rel.faithFame ? G.Rel.faithFame(st.npc) : 0;   // 이슬람 세력의 함대를 꺾으면 해적질이 아니라 무훈 — 악명 대신 명성 (G.BALANCE.faithFoe, 2026-11-11)
-      if (faithFame) { fame += G.Fame.add('bt', faithFame); lines.push('<span class="muted">' + U.esc(st.npc.nation) + '의 함대를 꺾은 일은 해적질이 아니라 무훈으로 전해진다.</span>'); }   // 큰 해전(무적함대·레판토·제노바·아즈텍 호수)은 나라 편에 선 싸움 — 악명을 붙이지 않는다 (QA 2026-10-23)
-      s.stats.sunk += st.ships.filter(function (b) { return b.side === 'en' && b.sunk; }).length;
+      var fame = finishing.npc.kind === 'pirate' ? ((G.BALANCE && G.BALANCE.pirateFameGain) || 25) * Math.max(1, finishing.ships.filter(function (b) { return b.side === 'en' && (b.sunk || b.captured); }).length) : 10;   // 달아난 배는 치지 않는다
+      fame = G.Fame.add('bt', fame); if (finishing.npc.kind !== 'pirate' && !finishing.npc.great && !(G.Court && G.Court.lawful(finishing.npc)) && !(G.Company && G.Company.lawful(finishing.npc))) s.player.notoriety += G.Rel && G.Rel.fightNotoriety ? G.Rel.fightNotoriety(finishing.npc, 'win', 5) : 5;
+      var faithFame = G.Rel && G.Rel.faithFame ? G.Rel.faithFame(finishing.npc) : 0;   // 이슬람 세력의 함대를 꺾으면 해적질이 아니라 무훈 — 악명 대신 명성 (G.BALANCE.faithFoe, 2026-11-11)
+      if (faithFame) { fame += G.Fame.add('bt', faithFame); lines.push('<span class="muted">' + U.esc(finishing.npc.nation) + '의 함대를 꺾은 일은 해적질이 아니라 무훈으로 전해진다.</span>'); }   // 큰 해전(무적함대·레판토·제노바·아즈텍 호수)은 나라 편에 선 싸움 — 악명을 붙이지 않는다 (QA 2026-10-23)
+      s.stats.sunk += finishing.ships.filter(function (b) { return b.side === 'en' && b.sunk; }).length;
       // 조합의 해적 퇴치 의뢰
-      if (st.npc.kind === 'pirate' && G.Quest) {
-        var beaten = st.ships.filter(function (b) { return b.side === 'en' && (b.sunk || b.captured); }).length;
+      if (finishing.npc.kind === 'pirate' && G.Quest) {
+        var beaten = finishing.ships.filter(function (b) { return b.side === 'en' && (b.sunk || b.captured); }).length;
         if (beaten) G.Quest.onPirateBeaten(beaten);
       }
-      if (st.flagWin) { fame += G.Fame.add('bt', 10); }
-      lines.push((st.flagWin ? '적 기함을 무찔러 이겼다! ' : '승리했다! ') + '전리품으로 금화 ' + U.num(gold) + '닢을 얻었다. (명성 +' + fame + ')' + (st.flagWin ? '<br><span class="muted">남은 적 배는 흩어져 달아났다.</span>' : ''));
-      G.State.log((st.npc.kind === 'pirate' ? '해적' : st.npc.kind === 'navy' ? '함대' : '상선단') + '과의 해전에서 승리했다.');
+      if (finishing.flagWin) { fame += G.Fame.add('bt', 10); }
+      lines.push((finishing.flagWin ? '적 기함을 무찔러 이겼다! ' : '승리했다! ') + '전리품으로 금화 ' + U.num(gold) + '닢을 얻었다. (명성 +' + fame + ')' + (finishing.flagWin ? '<br><span class="muted">남은 적 배는 흩어져 달아났다.</span>' : ''));
+      G.State.log((finishing.npc.kind === 'pirate' ? '해적' : finishing.npc.kind === 'navy' ? '함대' : '상선단') + '과의 해전에서 승리했다.');
       if (G.Audio) { G.Audio.sfx('cheer'); setTimeout(function () { if (G.Audio) G.Audio.sfx('coin'); }, 720); }
-      if (st.npc.great && G.Audio && G.Audio.jingle) G.Audio.jingle('victory');   // 큰 해전(레판토·무적함대·임진…)에서 이기면 팡파르 「Lumière Éclatante」 (2026-11-07)
+      if (finishing.npc.great && G.Audio && G.Audio.jingle) G.Audio.jingle('victory');   // 큰 해전(레판토·무적함대·임진…)에서 이기면 팡파르 「Lumière Éclatante」 (2026-11-07)
       // 해적은 장신구·무기·도구 같은 물건을 떨어뜨리기도 한다
-      var drops = st.npc.kind === 'pirate' ? pirateDrops(st.ships.filter(function (b) { return b.side === 'en' && (b.sunk || b.captured); })) : [];
+      var drops = finishing.npc.kind === 'pirate' ? pirateDrops(finishing.ships.filter(function (b) { return b.side === 'en' && (b.sunk || b.captured); })) : [];
       if (drops.length) lines.push('해적선에서 ' + drops.map(function (d) { var pic = G.Img.itemSrc(d.id); return (pic ? '<img class="inline-ic" src="' + pic + '" alt="">' : '') + '<b>' + d.name + '</b>' + (d.kept ? '' : ' <span class="muted">(소지품이 가득 차 버렸다)</span>'); }).join(', ') + U.jx(drops[drops.length - 1].name, '을/를') + ' 건졌다.');
       await UI.alert(lines.join('<br>'), '해전 승리');
       if (caps.length) await prizeFleet(caps.map(prizeShip));
@@ -1959,14 +1959,14 @@
     } else if (res === 'flaglost') {
       // 기함을 잃고 흩어져 달아났다: 쫓기며 짐 절반을 버렸다
       var lostK = 0;
-      if (!st.npc.myFleet) Object.keys(f.cargo).forEach(function (k) { var c = f.cargo[k], d = Math.ceil(c.q / 2); c.q -= d; lostK += d; if (c.q <= 0) delete f.cargo[k]; });   // 빌린 배로 싸웠으면 짐은 뭍의 내 배에 그대로
-      await UI.alert((st.myFlag ? '기함 ' + st.myFlag.name + '호를 잃었다! ' : '') + '지휘를 잃은 함대가 흩어져 달아났다...' + (lostK ? '<br>쫓기는 동안 짐 ' + lostK + '통을 바다에 버렸다.' : '') + (f.ships.length ? '<br><span class="muted">새 기함: ' + U.esc(f.ships[0].name) + '호</span>' : ''), '패배 — 기함 상실');
+      if (!finishing.npc.myFleet) Object.keys(f.cargo).forEach(function (k) { var c = f.cargo[k], d = Math.ceil(c.q / 2); c.q -= d; lostK += d; if (c.q <= 0) delete f.cargo[k]; });   // 빌린 배로 싸웠으면 짐은 뭍의 내 배에 그대로
+      await UI.alert((finishing.myFlag ? '기함 ' + finishing.myFlag.name + '호를 잃었다! ' : '') + '지휘를 잃은 함대가 흩어져 달아났다...' + (lostK ? '<br>쫓기는 동안 짐 ' + lostK + '통을 바다에 버렸다.' : '') + (f.ships.length ? '<br><span class="muted">새 기함: ' + U.esc(f.ships[0].name) + '호</span>' : ''), '패배 — 기함 상실');
       if (!f.ships.length) { await ransom(); }
     } else if (res === 'escaped-enemy') {
       await UI.alert('적이 모두 달아났다.', '해전 종료');
     } else if (res === 'retreat') {
       await UI.alert('간신히 전장을 벗어났다.', '퇴각');
-    } else if (st.npc.great) {
+    } else if (finishing.npc.great) {
       // 큰 해전에서 졌다: 우리 편 함대가 물러나는 길을 열어 주어 짐은 지켰다
       if (!f.ships.length) { await UI.alert('모든 배를 잃고 말았다... 제독은 포로가 되었다.', '패배'); await ransom(); }
       else await UI.alert('우리 편 함대가 물러날 길을 열어 주어 간신히 빠져나왔다.', '큰 해전 — 퇴각');
@@ -1981,14 +1981,16 @@
         await UI.alert('패배했다... 짐을 모두 빼앗기고 금화 ' + U.num(lostG) + '닢을 약탈당했다.', '패배');
       }
     }
-    if (res !== 'win' && G.Princess) G.Princess.afterBattle(st.npc, res, st.ships, null);
-    if (res !== 'win' && G.Company) G.Company.afterBattle(st.npc, res, st.ships, null);   // 귀환 선단을 노린 습격에 지면 회사선을 잃는다
-    if (res !== 'win' && st.npc.great && G.Rel) G.Rel.afterBattle(st.npc, res, null);   // 큰 해전에서 물러났다   // 사라진 왕녀: 놓친 함대는 며칠 뒤에 다시
+    // 몸값과 패배 안내를 기다리는 사이 장면이나 일지가 바뀔 수 있다.
+    if (S() !== s) return;
+    if (res !== 'win' && G.Princess) G.Princess.afterBattle(finishing.npc, res, finishing.ships, null);
+    if (res !== 'win' && G.Company) G.Company.afterBattle(finishing.npc, res, finishing.ships, null);   // 귀환 선단을 노린 습격에 지면 회사선을 잃는다
+    if (res !== 'win' && finishing.npc.great && G.Rel) G.Rel.afterBattle(finishing.npc, res, null);   // 큰 해전에서 물러났다   // 사라진 왕녀: 놓친 함대는 며칠 뒤에 다시
     if (f.crew <= 0 && f.ships.length) f.crew = Math.max(3, Math.round(R.crewMin() * 0.3));
     G.Scenes.city.B.harbor.trimCrew && G.Scenes.city.B.harbor.trimCrew();
-    if (G.Game.scene !== B) return;
+    if (G.Game.scene !== B || st !== finishing) return;
     if (!f.ships.length) return;
-    if (st.npc.backCity != null && G.CITY_DATA[st.npc.backCity]) { var bc = st.npc.backCity; UI.fade(function () { G.Game.go('city', { cityId: bc }); }); return; }   // 도시에서 나선 싸움이면 그 도시로 (호수의 큰 싸움)
+    if (finishing.npc.backCity != null && G.CITY_DATA[finishing.npc.backCity]) { var bc = finishing.npc.backCity; UI.fade(function () { G.Game.go('city', { cityId: bc }); }); return; }   // 도시에서 나선 싸움이면 그 도시로 (호수의 큰 싸움)
     UI.fade(function () { G.Game.go('sea', { resume: true }); });
   }
   /** 해적의 물건: 무찌른 배마다 45%로 하나 — 장신구(선물)가 가장 흔하고, 무기·방어구·항해도구. 값진 것일수록 드물다 */

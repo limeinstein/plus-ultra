@@ -67,10 +67,15 @@
   JH.who = who;
   function fmt(t) {
     var c = curCity(), s = S(), d = s.date;
+    var city = c ? c.name : '항구', name = s.player.given || s.player.name, I = G.I18N;
     if (/\{year\}|\{age\}|\{elapsed\}/.test(t)) t = G.StoryText.format(t, {
       year: d.y, age: R.age(), elapsed: d.y - D.start.y - (d.m < D.start.m || (d.m === D.start.m && d.d < D.start.d) ? 1 : 0)
     });
-    return String(t).replace(/\{city\}/g, c ? c.name : '항구').replace(/\{name\}/g, s.player.given || s.player.name);
+    var pack = I && (I.lang === 'zh-Hans' || I.lang === 'zh-Hant') && I.packs[I.lang];
+    return String(t).split('\f').map(function (part) {
+      if (pack && pack.text[I.norm(part)] != null) return G.T(part, { city: I.tx(city), name: I.tx(name) });
+      return part.replace(/\{city\}/g, city).replace(/\{name\}/g, name);
+    }).join('\f');
   }
   function speakerOf(l) { return Array.isArray(l) ? String(l[0]).replace(/^\?/, '') : l && l.ask ? (l.by || 'P') : null; }
   function partnerKey(lines, i) {

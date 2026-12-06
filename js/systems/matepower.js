@@ -50,7 +50,7 @@
       var n = m.name, why = rivals[n] ? '경쟁 탐험가(라이벌)' : '';
       if (!why && n.length >= 3) {
         var re = new RegExp('(^|[\\s(·,/])' + esc(n) + '($|[\\s)·,/(])');
-        for (var i = 0; i < seats.length; i++) if (seats[i][0] === n || re.test(seats[i][0])) { why = seats[i][1]; break; }
+        for (var i = 0; i < seats.length; i++) if (seats[i][0] === n || (seats[i][0].indexOf(n) >= 0 && re.test(seats[i][0]))) { why = seats[i][1]; break; }   // indexOf로 먼저 걸러 정규식은 이름이 들어 있는 자리에만 (QA 2026-12-05)
       }
       if (why) AUTO[m.id] = why;
     });

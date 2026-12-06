@@ -4,6 +4,7 @@
   'use strict';
   // 첫 방문의 브라우저 언어 선택이 끝난 뒤 소개·인물 이야기를 구성한다.
   function init() {
+  if (G.nameCreatureTrophies) G.nameCreatureTrophies();
   const A = G.Art, I = G.Img;
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -745,9 +746,10 @@
     return !!(it.portrait && M.n[it.name]);
   }
   const seenCount = t => t.items.filter(seenIt).length;
-  // 다른 말로 할 때는 옮긴 이름·부제로도 찾는다 (2026-11-12 영어)
+  // 다른 말로 할 때는 옮긴 이름·부제와 발견물 설명으로도 찾는다.
   const EN = G.I18N && G.I18N.lang !== 'ko';
-  const hay = it => !EN ? it.text : it._tx || (it._tx = (it.text + ' ' + [it.name, it.sub, it.meta].map(x => x ? G.I18N.tx(String(x)) : '').join(' ')).toLowerCase());
+  const hay = it => !EN ? it.text : it._tx || (it._tx = (it.text + ' ' + [it.name, it.sub, it.meta, it.disc && it.disc.desc]
+    .filter(Boolean).map(x => G.I18N.tx(String(x))).join(' ')).toLowerCase());
   const matches = it => seenIt(it) && (!query || hay(it).includes(query));
   const visible = t => t.items.filter(it => matches(it) && (t.chip === 'all' || it.group === t.chip) && (t !== tDisc || filterDisc(it)));
 
@@ -910,7 +912,9 @@
       (facts.length ? '<dl class="facts">' + facts.map(f => '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd>').join('') + '</dl>' : '') +
       realHtml(d.real) +
       (d.strip ? '<h3>그림 종류</h3><div class="strip" id="dStrip"></div>' : '') +
-      (PLAYER ? '' : '<h3>이 그림을 바꾸려면</h3><p class="d-text hint">위에서부터 먼저 찾습니다. 파일을 넣은 뒤 <code>python tools/images.py</code>를 실행하세요.</p>' + filesTable(d.files || [])) +
+      (PLAYER ? '' : '<h3>이 그림을 바꾸려면</h3><p class="d-text hint">' +
+        G.T('위에서부터 먼저 찾습니다. 파일을 넣은 뒤 {command}를 실행하세요.', { command: '<code>python tools/images.py</code>' }) +
+        '</p>' + filesTable(d.files || [])) +
       '</div>';
     const dlg = $('#detail');
     if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }

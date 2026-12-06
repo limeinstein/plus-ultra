@@ -120,8 +120,10 @@
       G.State.log('유럽 시장: ' + n[3].split('.')[0] + '.');
     }
     // ② 발견의 유행
-    (G.DISCOVERIES || []).forEach(function (d) {
-      if (T.dz[d.id] || !isPublic(s, d)) return;
+    // 알려진(기록이 있는) 발견만 훑는다 — 날마다 발견 전체를 돌지 않게 (QA 2026-12-05)
+    Object.keys(s.disc || {}).forEach(function (id) {
+      var d = G.DISC && G.DISC[id];
+      if (!d || T.dz[d.id] || !isPublic(s, d)) return;
       T.dz[d.id] = 1;
       var goods = d.cat === 'trade' && d.good ? [d.good] : (G.DISC_FADS[d.id] || []).slice();
       goods = goods.filter(function (g) { return G.GOOD[g] && g !== 'slaves'; });

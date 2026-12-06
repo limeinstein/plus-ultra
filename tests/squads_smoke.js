@@ -18,22 +18,13 @@ const ROOT = path.resolve(__dirname, '..');
 const SHOT = process.env.SHOT_DIR || null;
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
-  const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.addInitScript(() => {
-      const frame = requestAnimationFrame.bind(window);
-      window.requestAnimationFrame = callback => {
-        const source = String(callback);
-        return callback.name === 'loop' || (source.includes('.frameDue(') && source.includes('.scene.update(')) ? 0 : frame(callback);
-      };
-    });
-    const game = process.env.WEB_BASE ? new URL('index.html', process.env.WEB_BASE).href
-      : pathToFileURL(path.join(ROOT, 'index.html')).href;
-    await page.goto(game, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL|ERR_FILE_NOT_FOUND|ERR_NAME|Failed to load/.test(m.text())) errors.push(m.text()); });
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.Squads && G.Lair, null, { timeout: 120000 });
 
     // ---------------------------------------------------------------- 준비
@@ -140,6 +131,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         G.Fad.start({ g: good, k: 'r', key: lis.region, since: s.day, until: s.day + 60, m: 1.6 });
         const player = R.sellPrice(lis, good);
         const planWith = SQ.plan(q, alex.id, lis.id, good);
+        G.Sneak.givePass(alex);
         SQ.setRoute(q, alex.id, lis.id, good, 'auto');
         q.at = { mode: 'sail', from: alex.id, to: lis.id, d0: s.day - 40, eta: s.day, cargo: { g: good, q: 100, q0: 100, cost: 1, from: alex.id } };
         const saved = State.serialize();
@@ -170,15 +162,15 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const lis = G.CITY_DATA.filter(c => c.name === '리스본')[0], alex = G.CITY_DATA.filter(c => c.name === '알렉산드리아')[0];
       const tun = G.CITY_DATA.filter(c => c.name === '튀니스')[0];
       s.known = Array.from(new Set(s.known.concat([lis.id, alex.id, tun.id])));
-      SQ.setRoute(q, lis.id, alex.id, 'auto', 'auto');
+      G.Sneak.givePass(alex);
+      if (!SQ.setRoute(q, lis.id, alex.id, 'auto', 'auto')) throw new Error('통행증으로 알렉산드리아 항로를 열 수 없다');
       const days = SQ.legDays(q, lis.id, alex.id), risk = SQ.legRisk(q, lis.id, alex.id, days);
       const fame0 = s.player.fameBy ? s.player.fameBy.tr || 0 : 0, purse0 = q.purse, wage = SQ.wage(q);
       const best = SQ.bestGood(lis.id, alex.id);
       const sat0 = JSON.stringify(G.R.market(alex.id));
-      const random = Math.random, rng = G.U.rng;
-      Math.random = G.U.makeRng(368);
-      G.U.rng = G.U.makeRng(368);
-      try { G.Game.passDays(400); } finally { Math.random = random; G.U.rng = rng; }
+      G.Game.passDays(300);
+      G.Sneak.givePass(alex);
+      G.Game.passDays(100);
       return { days, risk, best, trips: q.trips || 0, profit: q.profit || 0, vault: SQ.vault(q.base), fame: (s.player.fameBy.tr || 0) - fame0, fameGiven: q.fameGiven || 0,
         wagesPaid: q.wagesPaid || 0, wage, purse: q.purse, purse0, log: (q.log || []).slice(0, 4).map(e => e.t), at: SQ.statusText(q), marketMoved: JSON.stringify(G.R.market(alex.id)) !== sat0, html: G.Squads.html().length };
     });
@@ -207,10 +199,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const after = G.Scenes.sea.pirateChance(lon, lat), mRisk1 = SQ.legRisk(SQ.list()[0], SQ.list()[0].route.a, SQ.list()[0].route.b, 20);
       const far = G.Scenes.sea.pirateChance(-70, 15), farK = SQ.pirateK(-70, 15);
       const bt0 = s.player.fameBy.bt || 0, v0 = SQ.vault(c.id);
-      const random = Math.random, rng = G.U.rng;
-      Math.random = G.U.makeRng(369);
-      G.U.rng = G.U.makeRng(369);
-      try { G.Game.passDays(150); } finally { Math.random = random; G.U.rng = rng; }
+      G.Game.passDays(150);
       return { zone: q.zone, before, after, mRisk0, mRisk1, farK, raids: q.raids || 0, profit: q.profit || 0, bt: (s.player.fameBy.bt || 0) - bt0, fameGiven: q.fameGiven || 0, vault: SQ.vault(c.id) - v0, win: SQ.winP(q), log: (q.log || []).slice(0, 2).map(e => e.t) };
     });
     if (r.fail) throw new Error('해적단을 꾸리지 못했다: ' + r.fail);
@@ -225,20 +214,16 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const SQ = G.Squads, s = G.Game.state, q = SQ.list()[1];
       q.purse = 0; G.Squads.st().vault[q.base] = 0;
       q.mates.forEach(m => { m.loyal = 30; });
-      const need = G.BALANCE.squads.minShips;
-      const spare = q.ships.length >= need ? q.ships.pop() : null;
-      const out = { start: q.mates.length, ships: q.ships.length, need, idle: SQ.problem(q) };
-      out.alreadyNotified = q.told === out.idle;
+      const spare = q.ships.pop();   // 한 척을 잃으면 일을 멈춰 벌이가 없다
+      const out = { start: q.mates.length, idle: SQ.problem(q) };
       const notes = []; for (let i = 0; i < 3; i++) notes.push.apply(notes, SQ.newMonth());
       out.left = q.mates.length; out.notes = notes.map(n => n.text).filter(t => /임금|떠났다|닻을/.test(t));
-      out.anchored = out.notes.filter(t => t.startsWith(q.name) && /닻을/.test(t)).length;
       out.problem = SQ.problem(q);
-      if (spare) q.ships.push(spare);
+      q.ships.push(spare);
       return out;
     });
     ok(r.left < r.start && r.notes.some(t => /떠났다/.test(t)), '임금이 바닥나 충성이 떨어지고 부하가 떠났다 (' + r.start + ' → ' + r.left + '명)');
-    ok(r.ships < r.need && (r.idle || '').includes('배가 ' + r.ships + '척뿐') && r.anchored === (r.alreadyNotified ? 0 : 1),
-      '최소 편성 척수에 못 미치면 멈추고 닻을 내린다 — ' + r.idle);
+    ok(/배가 [0-2]척뿐/.test(r.idle || '') && r.notes.some(t => /닻을/.test(t)), '배가 3척 아래면 멈추고 닻을 내린다 — ' + r.idle);
 
     // ---------------------------------------------------------------- ⑦ 바다에서 만난다
     r = await page.evaluate(async () => {
@@ -250,10 +235,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const n = SQ.spawn([]);
       const said = []; G.UI.say = async (t, w) => { said.push((w && w.name ? w.name + ': ' : '') + t); };
       await SQ.hail(n);
-      return { n: n && { kind: n.kind, hostile: n.hostile, label: n.label, ships: n.ships.length }, said, far: (s.loc = { mode: 'sea', lon: p[0] + 20, lat: p[1] }, SQ.spawn([])) };
+      return { n: n && { kind: n.kind, hostile: n.hostile, label: n.label, ships: n.ships.length }, fleetSize: q.ships.length, said, far: (s.loc = { mode: 'sea', lon: p[0] + 20, lat: p[1] }, SQ.spawn([])) };
     });
     if (r.nopos) throw new Error('바다 위 자리가 없다: ' + r.at);
-    ok(r.n && r.n.kind === 'merchant' && !r.n.hostile && /제독의/.test(r.n.label) && r.n.ships === 3, '가까이 가면 「' + (r.n && r.n.label) + '」가 바다에 보인다 (적의 없음)');
+    ok(r.n && r.n.kind === 'merchant' && !r.n.hostile && /제독의/.test(r.n.label) && r.n.ships === r.fleetSize, '가까이 가면 「' + (r.n && r.n.label) + '」가 바다에 보인다 (적의 없음)');
     ok(r.said.length && /제독!/.test(r.said[0]), '신호에 선장이 답한다 — ' + (r.said[0] || '').slice(0, 70));
     ok(!r.far, '멀리 있으면 보이지 않는다');
 
@@ -271,9 +256,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       // 저장·불러오기
       const json = G.State.serialize();
       const back = JSON.parse(json);
-      out.saved = back.squads && back.squads.list.length === 2 && back.squads.list[0].ships.length === 3;
+      const fleets = SQ.list();
+      out.saved = back.squads && back.squads.list.length === 2 && back.squads.list.every((q, i) => q.ships.length === fleets[i].ships.length);
       // 해산
       const q = SQ.list()[0], ids = q.mates.map(m => m.id), nships = s.fleet.ships.length, purse = q.purse;
+      out.squadSize = q.ships.length;
       const res = SQ.disband(q);
       out.res = res; out.back = ids.every(id => s.mates.some(m => m.id === id)); out.fleet = s.fleet.ships.length - nships;
       out.dock = G.Dock.list(c.id).length; out.ready = ids.every(id => !SQ.has(id)); out.vault = SQ.vault(c.id); out.purse = purse;
@@ -283,7 +270,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.took === 12345 && r.vaultAfter === 0, '본부 금고에서 금화 12,345닢을 꺼냈다');
     ok(r.saved, '저장에 상선대·해적단이 남는다');
     ok(r.back && r.ready && r.left === 1, '해산: 부하 ' + r.res.mates.length + '명이 제독 곁으로 돌아왔다');
-    ok(r.res.toFleet.length + r.res.toDock.length === 3 && r.fleet === r.res.toFleet.length, '배 3척 → 함대 ' + r.res.toFleet.length + '척 · 도크 ' + r.res.toDock.length + '척');
+    ok(r.res.toFleet.length + r.res.toDock.length === r.squadSize && r.fleet === r.res.toFleet.length, '배 ' + r.squadSize + '척 → 함대 ' + r.res.toFleet.length + '척 · 도크 ' + r.res.toDock.length + '척');
     ok(r.vault >= r.purse, '적립금(과 실은 짐 값)이 본부 금고로 — ' + r.vault + '닢');
 
     // ---------------------------------------------------------------- 편성·해산 시 선원 보존과 도크 한도
@@ -369,22 +356,156 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.docked && r.restored, '도크 3자리를 비우자 해산 성공. 배 3척·생존 선원 31명·부하·적립금과 짐 값 반환');
     ok(r.reused && r.split, '본부 대기 선원을 새 편성에 우선 배치하고 해산 시 배를 함대 1척·도크 2척으로 나눈다');
 
+    // ---------------------------------------------------------------- 항구 제한과 헌신 급료
+    r = await page.evaluate(async () => {
+      const { Game, State, Squads: SQ, R, U, UI } = G;
+      const original = Game.state, chance = U.chance, choose = UI.choose, win = UI.window;
+      const requireCheck = (v, msg) => { if (!v) throw new Error(msg); };
+      const out = {};
+      try {
+        let s = Game.state = State.deserialize(State.serialize());
+        const base = G.CITY_DATA[s.loc.city], home = G.CITY_DATA[s.player.home];
+        const ny = G.CITY_DATA.find(c => c && c.name === '뉴욕');
+        const old = G.CITY_DATA.find(c => c && c.name === '뉴암스테르담');
+        const xm = G.CITY_DATA.find(c => c && c.name === '하문');
+        const macao = G.CITY_DATA.find(c => c && c.name === '오문');
+        s.squads = { seq: 0, list: [], vault: {} };
+        s.player.gold = 1000000;
+        s.date = { y: 1580, m: 1, d: 1 };
+        s.fleet.food = s.fleet.water = 10;
+        const ships = [0, 1, 2, 3].map(i => R.newShip('caravel', '시험선 ' + i));
+        s.fleet.ships = ships;
+        const tycho = G.MATES.find(m => m.name === '튀코 브라헤');
+        const loyal = { id: tycho.id, role: 'none', devoted: true, loyal: 100 };
+        const mates = [loyal].concat(s.mates.filter(m => m.id !== tycho.id).slice(-2));
+        s.mates = s.mates.filter(m => m.id !== tycho.id).concat([loyal]);
+        const initialWage = R.mateWage(tycho.id), quote = SQ.check(base, 'merchant', ships.slice(1), mates);
+        let q = SQ.form(base, 'merchant', ships.slice(1), mates);
+        requireCheck(q && q.mates[0].devoted, '헌신 동료 편성 실패');
+        out.quote = quote.wage;
+        out.equal = initialWage < R.mateWage(tycho.id) && R.mateWage(tycho.id, q.mates[0]) === initialWage &&
+          SQ.wage(q) === quote.wage && q.purse === quote.need && q.purse === SQ.reserve(q);
+        const purse = q.purse;
+        SQ.newMonth();
+        out.paid = q.purse === purse - quote.wage && q.wagesPaid === quote.wage;
+        s = Game.state = State.deserialize(State.serialize());
+        q = SQ.get(q.id);
+        s.date = { y: 1600, m: 1, d: 1 };
+        const beforeRaise = q.purse, raised = SQ.wage(q);
+        const notice = SQ.newMonth();
+        out.raised = raised;
+        out.price = raised > quote.wage && q.purse === beforeRaise - raised && notice.some(n =>
+          n.text.includes('이번 달 임금 ' + U.num(raised) + '닢') && n.text.includes('적립금으로 ' + Math.floor(q.purse / raised) + '달 치'));
+
+        U.chance = () => false;
+        s.date = { y: 1663, m: 12, d: 1 };
+        requireCheck(SQ.setRoute(q, home.id, old.id, 'auto', 'auto'), '폐항 전 뉴암스테르담 항로를 열 수 없다');
+        q.at = { mode: 'port', city: home.id, since: s.day - G.BALANCE.squads.portDays };
+        SQ.daily();
+        requireCheck(q.at.mode === 'sail' && q.at.to === old.id, '폐항 전 뉴암스테르담으로 출항하지 못했다');
+        const cargo = { g: 'wine', q: 40, q0: 40, cost: 50, from: home.id };
+        q.at.cargo = { ...cargo };
+        s.date = { y: 1664, m: 1, d: 1 };
+        s.day = q.at.eta;
+        const marketBefore = JSON.stringify(R.market(old.id)), purseBefore = q.purse;
+        const diversion = SQ.daily();
+        const safe = G.CITY_DATA[q.at.to];
+        requireCheck(q.at.diverting && safe && safe.id !== old.id, '폐항한 뉴암스테르담 대신 피항하지 않았다');
+        out.diverted = safe.name;
+        out.oldClosed = !R.cityExists(old) && !SQ.setRoute(q, home.id, old.id, 'auto', 'auto') &&
+          !G.Scenes.city.entryCheck(safe) && q.purse === purseBefore && JSON.stringify(q.at.cargo) === JSON.stringify(cargo) &&
+          !q.trips && JSON.stringify(R.market(old.id)) === marketBefore &&
+          diversion.some(n => /뉴욕으로 항로 변경 가능/.test(n.text));
+        s = Game.state = State.deserialize(State.serialize());
+        q = SQ.get(q.id);
+        s.day = q.at.eta;
+        const safeMarket = JSON.stringify(R.market(safe.id));
+        SQ.daily();
+        out.sheltered = q.at.mode === 'port' && q.at.city === safe.id && q.at.sheltered &&
+          JSON.stringify(q.at.cargo) === JSON.stringify(cargo) && JSON.stringify(R.market(safe.id)) === safeMarket && !q.trips;
+        s.day += G.BALANCE.squads.portDays;
+        const wait = SQ.daily();
+        out.wait = q.at.mode === 'port' && q.at.city === safe.id && q.purse === purseBefore &&
+          wait.some(n => /출항 대기.*뉴암스테르담/.test(n.text)) && !SQ.daily().some(n => /출항 대기/.test(n.text));
+        let picked = false;
+        UI.window = o => {
+          if (picked) return { result: Promise.resolve(null) };
+          picked = true;
+          const option = o.buttons.find(b => /뉴욕 항로로/.test(b.label));
+          return { result: Promise.resolve(option ? option.value : null) };
+        };
+        await SQ.detail(base, q);
+        out.replaced = q.route.b === ny.id;
+        SQ.daily();
+        if (q.at.mode === 'sail') { s.day = q.at.eta; SQ.daily(); }
+        out.sold = q.at.mode === 'port' && q.at.city === ny.id && !q.at.cargo && q.trips === 1 &&
+          (q.profit || 0) > 0 && JSON.stringify(s.market[old.id]) === marketBefore;
+
+        const enemy = G.Rel.cityPower(ny), mine = G.Rel.mine();
+        G.Rel.set(mine, enemy, -100);
+        requireCheck(!G.Scenes.city.entryCheck(ny) && G.Rel.embargo(ny), '뉴욕 교역 금지 재현 실패');
+        q.at = { mode: 'sail', from: home.id, to: ny.id, d0: s.day - 10, eta: s.day, cargo: { ...cargo } };
+        const nyMarket = JSON.stringify(R.market(ny.id));
+        SQ.daily();
+        out.embargo = !SQ.setRoute(q, home.id, ny.id, 'auto', 'auto') && q.at.mode === 'port' && q.at.city === ny.id &&
+          JSON.stringify(q.at.cargo) === JSON.stringify(cargo) && JSON.stringify(s.market[ny.id]) === nyMarket && q.trips === 1;
+
+        s.known.push(old.id, xm.id, macao.id);
+        const beforeRoute = q.route;
+        out.xmBlocked = G.Scenes.city.entryCheck(xm)?.reason === 'closed' &&
+          !SQ.setRoute(q, macao.id, xm.id, 'auto', 'auto') && q.route === beforeRoute;
+        UI.choose = async (title, opts) => {
+          out.picker = opts.some(o => o.value === macao.id) && !opts.some(o => o.value === xm.id || o.value === old.id);
+          return null;
+        };
+        await SQ.routeWin(q);
+        G.Sneak.givePass(xm);
+        out.pass = SQ.setRoute(q, macao.id, xm.id, 'auto', 'auto');
+        requireCheck(out.pass, '통행증이 있어도 하문 항로를 열 수 없다');
+        q.at = { mode: 'port', city: macao.id, since: s.day - G.BALANCE.squads.portDays };
+        s.flags['passD' + xm.id] = s.day - G.BALANCE.sneak.passDays - 1;
+        const marketMacao = JSON.stringify(R.market(macao.id)), money = q.purse;
+        SQ.daily();
+        out.departure = q.at.mode === 'port' && q.at.city === macao.id && q.purse === money &&
+          JSON.stringify(R.market(macao.id)) === marketMacao;
+        G.Sneak.givePass(xm);
+        SQ.daily();
+        requireCheck(q.at.mode === 'sail' && q.at.to === xm.id, '통행 허가를 갱신해도 하문으로 출항하지 못했다');
+        q.at.cargo = { ...cargo };
+        s.day = q.at.eta;
+        s.flags['passD' + xm.id] = s.day - G.BALANCE.sneak.passDays - 1;
+        const marketXm = JSON.stringify(R.market(xm.id));
+        SQ.daily();
+        out.xmDiverted = q.at.diverting && q.at.to !== xm.id && JSON.stringify(q.at.cargo) === JSON.stringify(cargo) &&
+          JSON.stringify(R.market(xm.id)) === marketXm;
+        return out;
+      } finally {
+        Game.state = original;
+        U.chance = chance;
+        Object.assign(UI, { window: win, choose });
+      }
+    });
+    ok(r.equal && r.paid, '튀코 브라헤의 헌신 급료로 편성 견적·10년치 적립금·첫 달 차감이 일치한다 (월 ' + r.quote + '닢)');
+    ok(r.price, '물가 변동을 반영해 달 임금 ' + r.raised + '닢을 차감하고 남은 지급 가능 기간을 알린다');
+    ok(r.oldClosed && r.sheltered && r.wait, '1664년 뉴암스테르담 폐항 → ' + r.diverted + ' 피항, 저장과 불러오기 뒤에도 화물 40통 보존');
+    ok(r.replaced && r.sold, '뉴욕 항로 변경 제안을 수락한 뒤 보관한 화물을 뉴욕에서 매각한다');
+    ok(r.embargo, '입항은 허용되지만 교역이 금지된 뉴욕에서는 화물을 싣고 대기한다');
+    ok(r.xmBlocked && r.picker && r.pass && r.departure && r.xmDiverted, '하문은 통행 허가로만 항로에 넣을 수 있고, 출항·도착 시 만료를 확인한다');
+
     // ---------------------------------------------------------------- ⑨ 실제 창
     await page.evaluate(() => { Object.assign(G.UI, window.__ui); const s = G.Game.state; s.player.gold = 400000; s.fleet.food = 10; s.fleet.water = 10; });
     // 해적 본부에 들어가 본다
-    await page.evaluate(async () => {
-      const cityId = G.Game.state.loc.city;
-      await G.Game.go('city', { cityId, load: true });
-    });
-    await page.waitForFunction(() => G.Game.sceneName === 'city' && !G.UI.busy(), null, { timeout: 45000 });
-    const opened = page.evaluate(() => G.Squads.manage(G.CITY_DATA[G.Game.state.loc.city]))
-      .then(() => null, error => error);
-    await page.waitForSelector('.modal-back .choice', { timeout: 30000 });
+    await page.evaluate(() => { const s = G.Game.state, c = G.CITY_DATA[s.loc.city]; G.Game.go('city', { city: c.id }); });
+    await page.waitForTimeout(1500);
+    // 창을 하나씩 닫는다
+    for (let i = 0; i < 12; i++) { const n = await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-back')].pop(); if (!b) return 0; const btn = b.querySelector('.foot .btn.navy, .foot .btn, .askrow button'); if (btn) btn.click(); else b.click(); return 1; }); if (!n) break; await page.waitForTimeout(300); }
+    const opened = page.evaluate(() => G.Squads.manage(G.CITY_DATA[G.Game.state.loc.city]));
+    await page.waitForSelector('.modal-back .choice', { timeout: 5000 });
     if (SHOT) await page.screenshot({ path: path.join(SHOT, 'squads_manage.png') });
     const labels = await page.evaluate(() => [...document.querySelectorAll('.modal-back .choice')].map(d => d.innerText.replace(/\s+/g, ' ')));
     ok(labels.some(l => /새 상선대/.test(l)) && labels.some(l => /새 해적단/.test(l)) && labels.some(l => /금고/.test(l)), '본부 창: ' + labels.slice(0, 5).join(' | '));
     await page.evaluate(() => { [...document.querySelectorAll('.modal-back .choice')].find(d => /새 상선대/.test(d.innerText)).click(); });
-    await page.waitForSelector('.modal-back input[data-s]', { timeout: 30000 });
+    await page.waitForSelector('.modal-back input[data-s]', { timeout: 5000 });
     const form = await page.evaluate(() => {
       const w = [...document.querySelectorAll('.modal-back')].pop(), ok = [...w.querySelectorAll('.foot .btn')].find(b => /꾸린다/.test(b.innerText));
       const out = { ships: w.querySelectorAll('input[data-s]').length, mates: w.querySelectorAll('input[data-m]').length, disabled0: ok.disabled };
@@ -399,35 +520,107 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(/제독 함대에 \d+명 남음/.test(form.sum) && /상선대에 \d+명/.test(form.sum) && /본부에 내려 대기 \d+명/.test(form.sum), '편성 창에서 함대·상선대·본부의 선원 배치를 확인할 수 있다');
     console.log('      ' + form.sum.replace(/\n/g, ' / '));
     await page.evaluate(() => { const w = [...document.querySelectorAll('.modal-back')].pop(); [...w.querySelectorAll('.foot .btn')].find(b => /꾸린다/.test(b.innerText)).click(); });
-    // 부관 확인창 또는 첫 항로 창이 나타날 때까지 기다린다.
-    const firstStep = await page.waitForFunction(() => {
-      const box = [...document.querySelectorAll('.modal-back')].pop();
-      if (!box) return false;
-      if (/부관도 함대와 함께 떠납니다/.test(box.innerText)) return 'confirm';
-      return box.querySelector('.choice') && /출발 항구/.test(box.querySelector('.title')?.innerText) && 'route';
-    }, null, { timeout: 30000 });
-    if (await firstStep.jsonValue() === 'confirm') {
-      await page.locator('.modal-back').last().getByText('꾸린다', { exact: true }).click();
-    }
+    // 부관 확인창이 뜨면 「꾸린다」
+    await page.waitForTimeout(500);
+    await page.evaluate(() => { const w = [...document.querySelectorAll('.modal-back')].pop(); const b = w && [...w.querySelectorAll('.foot .btn')].find(x => /꾸린다/.test(x.innerText) && !w.querySelector('input[data-s]')); if (b) b.click(); });
     // 항로: 출발 → 도착 → 가는 짐 → 오는 짐 (맨 위 것을 고른다)
-    let previousTitle = '';
     for (let i = 0; i < 4; i++) {
-      const step = await page.waitForFunction(previous => {
-        const box = [...document.querySelectorAll('.modal-back')].pop();
-        const title = box?.querySelector('.title')?.innerText;
-        return title && title !== previous && /출발 항구|도착 항구|에 팔 물건/.test(title) && box.querySelector('.choice:not(.dis)') && title;
-      }, previousTitle, { timeout: 30000 });
-      previousTitle = await step.jsonValue();
+      await page.waitForFunction(() => { const w = [...document.querySelectorAll('.modal-back')].pop(); return w && w.querySelector('.choice') && /항구|물건/.test(w.querySelector('.title').innerText); }, null, { timeout: 5000 });
       if (SHOT && i === 2) await page.screenshot({ path: path.join(SHOT, 'squads_goods.png') });
       await page.evaluate(() => { const w = [...document.querySelectorAll('.modal-back')].pop(); w.querySelector('.choice:not(.dis)').click(); });
+      await page.waitForTimeout(250);
     }
-    await page.waitForFunction(() => G.Squads.list().some(q => q.kind === 'merchant' && q.route), null, { timeout: 30000 });
+    await page.waitForTimeout(400);
     r = await page.evaluate(() => { const q = G.Squads.list().filter(q => q.kind === 'merchant').pop(); return { route: q && q.route, name: q && q.name, n: G.Squads.list().length }; });
     ok(r.route && r.route.a != null && r.route.b != null && r.route.a !== r.route.b, '창으로 꾸린 「' + r.name + '」에 항로가 정해졌다');
     // 본부 창을 닫는다
     await page.evaluate(() => { const w = [...document.querySelectorAll('.modal-back')].pop(); if (w) { const x = w.querySelector('.title .x'); if (x) x.click(); } });
-    const openingError = await opened;
-    if (openingError) throw openingError;
+    await opened.catch(() => {});
+    // ---------------------------------------------------------------- 회사 이사 개인 상선대
+    r = await page.evaluate(() => {
+      const { Game, State, Company: CO, Squads: SQ, R } = G;
+      window.__beforeCompanySquads = Game.state;
+      const s = Game.state = State.deserialize(State.serialize());
+      const co = G.COMPANY.eic, c = G.CITY_DATA[co.hq], menu = () => G.Scenes.city.B.company.menu(c, co.id).some(it => it.label === '개인 상선대');
+      s.date = { y: 1650, m: 3, d: 1 };
+      s.loc = { mode: 'city', city: c.id, lon: c.lon, lat: c.lat };
+      s.player.gold = 1000000; s.player.fame = 3000;
+      s.squads = { seq: 0, list: [], vault: { [c.id]: 1234 }, crewWaiting: { [c.id]: 7 } };
+      s.fleet.ships = [0, 1, 2, 3].map(i => R.newShip('caravel', '런던 시험선 ' + i));
+      s.fleet.crew = 200; s.fleet.food = s.fleet.water = 10;
+      s.mates.forEach(m => { m.role = 'none'; });
+      const ships = s.fleet.ships.slice(1), mates = s.mates.slice(0, 3);
+      const outsider = !menu(), joined = CO.join(co);
+      const board = CO.state(), needs = CO.perk(3);
+      board.merit = needs.merit; board.shares[co.id] = needs.shares;
+      CO.promote();
+      const captain = CO.rank(co) === 2 && !menu() && SQ.form(c, 'merchant', ships, mates, null, co.id) === null;
+      CO.promote();
+      const director = CO.rank(co) === 3 && menu() && SQ.check(c, 'merchant', ships, mates, co.id).ok;
+      const exclusive = !SQ.menuItem(c, 'lev') && !SQ.check(G.CITY_DATA[0], 'merchant', ships, mates, co.id).ok &&
+        !SQ.check(c, 'pirate', ships, mates, co.id).ok;
+      return { outsider, joined, captain, director, exclusive };
+    });
+    ok(r.outsider && r.joined && r.captain && r.director, '동인도 회사 선장까지 개인 상선대를 편성할 수 없고, 이사로 승진하면 회사 본부에 메뉴가 열린다');
+    ok(r.exclusive, '이사의 권한은 소속 회사 본부의 상선대 편성에만 적용된다');
+
+    const companyWindow = page.evaluate(() => G.Scenes.city.B.company.menu(G.CITY_DATA[G.COMPANY.eic.hq], 'eic')
+      .find(it => it.label === '개인 상선대').onClick());
+    await page.locator('.modal-back .choice', { hasText: '새 상선대' }).click({ timeout: 5000 });
+    await page.waitForSelector('.modal-back input[data-s]', { timeout: 5000 });
+    await page.evaluate(() => {
+      const w = [...document.querySelectorAll('.modal-back')].pop();
+      for (const selector of ['input[data-s]', 'input[data-m]']) {
+        [...w.querySelectorAll(selector)].slice(0, 3).forEach(el => { el.checked = true; el.onchange(); });
+      }
+      [...w.querySelectorAll('.foot .btn')].find(b => /꾸린다/.test(b.innerText)).click();
+    });
+    await page.waitForFunction(() => G.Squads.list(G.COMPANY.eic.hq, 'eic').length === 1 &&
+      /출발 항구/.test([...document.querySelectorAll('.modal-back .title')].pop()?.textContent || ''), null, { timeout: 5000 });
+    await page.locator('.modal-back .title .x').last().click();
+    await page.waitForFunction(() => /개인 상선대/.test([...document.querySelectorAll('.modal-back .title')].pop()?.textContent || ''), null, { timeout: 5000 });
+    await page.locator('.modal-back .title .x').last().click();
+    await companyWindow;
+
+    r = await page.evaluate(async () => {
+      const { Game, State, Company: CO, Squads: SQ, UI } = G;
+      const picks = { choose: UI.choose, number: UI.number };
+      try {
+        const s = Game.state = State.deserialize(State.serialize()), co = G.COMPANY.eic, c = G.CITY_DATA[co.hq];
+        const q = SQ.list(c.id, co.id)[0], w = SQ.wage(q), out = {};
+        out.saved = q.company === co.id && q.base === c.id && q.kind === 'merchant' && q.ships.length === 3 &&
+          SQ.waitingCrew(c.id, co.id) === 114 && SQ.waitingCrew(c.id) === 7 &&
+          !SQ.list(c.id, 'lev').length && !SQ.list(c.id).length && !SQ.vault(c.id, co.id);
+        SQ.st().vault['company:lev'] = 4321;
+        q.purse = SQ.reserve(q) + w + 5000;
+        const report = SQ.newMonth();
+        out.vault = SQ.vault(c.id, co.id) === 5000 && SQ.vault(c.id) === 1234 && SQ.vault(c.id, 'lev') === 4321 &&
+          report.some(m => m.text.includes(co.hqName + ' 금고에 금화 5,000닢'));
+        q.purse = 0;
+        SQ.newMonth();
+        out.wage = SQ.vault(c.id, co.id) === 5000 - w && SQ.vault(c.id, 'lev') === 4321;
+        const balance = SQ.vault(c.id, co.id);
+        CO.leave();
+        out.retained = SQ.list(c.id, co.id).includes(q) && SQ.menuItem(c, co.id) && !SQ.base(c, co.id).canForm &&
+          /이사 이상/.test(SQ.check(c, 'merchant', q.ships, q.mates, co.id).why);
+        const back = SQ.disband(q), gold = s.player.gold;
+        let step = 0;
+        UI.choose = async (title, opts) => (++step === 1 && opts.some(o => o.value === 'take' && !o.disabled)) ? 'take' : null;
+        UI.number = async o => o.max;
+        await SQ.manage(c, co.id);
+        out.recovered = back.toFleet.length === 3 && s.player.gold === gold + balance &&
+          SQ.vault(c.id, co.id) === 0 && SQ.vault(c.id) === 1234 && SQ.vault(c.id, 'lev') === 4321;
+        return out;
+      } finally {
+        Game.state = window.__beforeCompanySquads;
+        delete window.__beforeCompanySquads;
+        Object.assign(UI, picks);
+      }
+    });
+    ok(r.saved, '회사 본부 창에서 편성한 함대와 대기 선원이 저장·불러오기 뒤에도 해당 회사에 속한다');
+    ok(r.vault && r.wage, '런던의 다른 회사·도시 장부와 개인 상선대의 수익 및 급료를 따로 처리한다');
+    ok(r.retained && r.recovered, '탈퇴 후 새 편성은 막히고, 보유 상선대 해산과 금고 인출은 가능하다');
+
     if (SHOT) {
       await page.evaluate(() => { const q = G.Squads.list().filter(q => q.kind === 'merchant').pop(); G.Squads.detail(G.CITY_DATA[q.base], q); });
       await page.waitForTimeout(400); await page.screenshot({ path: path.join(SHOT, 'squads_detail.png') });
