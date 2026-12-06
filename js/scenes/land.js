@@ -54,15 +54,6 @@
     if (G.Audio) G.Audio.music('land');
     if (G.EventFx) G.EventFx.preload('land');
     if (G.Party.preloadSprites) G.Party.preloadSprites(MT().id);
-    if (G.OlympianApostles) {
-      var apostleSt=st, apostleState=s;
-      setTimeout(function () {
-        if (st!==apostleSt || S()!==apostleState || G.Game.scene!==L || UI.busy() || st.busy) return;
-        st.busy++;
-        G.OlympianApostles.onLand(s.loc.lon,s.loc.lat,{stop:function(){st.path=null;st.dir=null;st.paused=true;refreshBar();}})
-          .catch(function(e){console.error(e);}).finally(function(){apostleSt.busy=Math.max(0,apostleSt.busy-1);});
-      },G.FX.olympianApostles.meetDelay);
-    }
   };
   // 탐험 배속 (바다와 같은 ×0.5 · ×1 · ×2 · ×4) — 고른 배속은 설정(settings.landSpeed)에 남아 다음 상륙에도 이어진다
   var LSPEEDS = [0.5, 1, 2, 4];
@@ -113,7 +104,6 @@
     UI.add(catcher);
     el.status = UI.add(U.el('div', 'status-strip wood', ''));
     var bar = U.el('div', 'sailbar land-bar wood brass-frame');
-    el.apostles = null;
     function btn(label, icon, fn, cls) { var b = U.el('button', 'btn ' + (cls || ''), G.icon(icon) + '<span class="sb-command-label">' + label + '</span>'); b.onclick = function (e) { e.stopPropagation(); b.blur(); if (!UI.busy() && !st.busy) fn(); }; bar.appendChild(b); return b; }
     el.pause = btn('정지', 'pause', function () { st.paused = !st.paused; if (st.paused) disarmFollow(); refreshBar(); });
     el.back = btn('돌아가기', 'anchor', function () { goBack(); }, 'navy');
@@ -123,10 +113,6 @@
     el.chart = btn('해도', 'map', function () { chart(); });
     if (G.Keys.ensure().chart) { var hk = U.el('span', 'hk', G.Keys.label('chart')); hk.setAttribute('aria-hidden', 'true'); el.chart.appendChild(hk); el.chart.classList.add('has-hk'); el.chart.title = '해도 — 단축키 ' + G.Keys.label('chart'); }   // 귀퉁이 단축키 (바다와 같이 — 2026-11-22)
     el.notebook = btn('수첩', 'book', function () { st.busy++; G.Info.open().then(function () { st.busy = Math.max(0, st.busy - 1); }); });
-    if (G.OlympianApostles) el.apostles = btn('12신의 사도','people',function(){
-      var here=st; here.busy++; here.path=null; here.dir=null; here.paused=true; refreshBar();
-      G.OlympianApostles.open().catch(function(e){console.error(e);}).finally(function(){here.busy=Math.max(0,here.busy-1);});
-    });
     el.follow = btn('따라가기', 'mouse', function () { toggleFollow(); }, 'follow');
     // 배속 (바다와 같은 모양 · 키: 설정의 속도 키 — 기본 ` 1 2 3)
     var sp = U.el('div', 'speedctl land-speed');
@@ -141,11 +127,41 @@
     bar.appendChild(el.settings);   // 맨 오른쪽: 설정 (수첩 밖)
     UI.add(bar);
     if (G.SeaBar) G.SeaBar.mount(bar, el, { scene: 'land' });
+    el.apostles = G.OlympianApostles ? addApostleButton() : null;
     el.bar = bar; st.followArmed = false; refreshFollow();
     refreshBar(); refreshHud();
     if (st.unkey) st.unkey();
     st.unkey = UI.pushKey(onKey);
     document.onkeyup = function (e) { if (st) ['left', 'right', 'up', 'down'].forEach(function (a) { if (G.Keys.is(e, a)) st.keys[a] = false; }); };
+  }
+  // 건물 안 수첩처럼 구석에서 사건을 연다. 조건이 맞는 동안에만 보인다.
+  function addApostleButton() {
+    var button = U.el('button', 'btn land-apostles hidden', G.icon('people'));
+    button.type = 'button';
+    button.title = G.T('12신의 사도');
+    button.setAttribute('aria-label', button.title);
+    button.onkeydown = function (e) { if (e.key === 'Enter' || e.code === 'Space') e.stopPropagation(); };
+    button.onclick = async function (e) {
+      e.stopPropagation();
+      if (UI.busy() || st.busy || !refreshApostleButton()) return;
+      button.blur();
+      var here = st;
+      here.busy++;
+      here.path = null; here.dir = null; here.paused = true; disarmFollow(); refreshBar();
+      try { await G.OlympianApostles.open(); }
+      catch (e) { console.error(e); }
+      finally {
+        here.busy = Math.max(0, here.busy - 1);
+        if (button.isConnected) refreshApostleButton();
+      }
+    };
+    return UI.add(button);
+  }
+  function refreshApostleButton() {
+    if (!el.apostles) return false;
+    var open = G.OlympianApostles.canOpen();
+    el.apostles.classList.toggle('hidden', !open);
+    return open;
   }
   // ---------------------------------------------------------------- 키보드 조작
   // 숫자판 1~9 = 여덟 방향(5는 정지), 화살표·WASD = 그 방위로 계속 걷기, 스페이스 = 정지
@@ -204,6 +220,7 @@
     if (!arguments.length) near = cityNear();
     var l = S().loc, base = atBase();
     refreshCampButton(l);
+    refreshApostleButton();
     el.city.classList.toggle('disabled', !near);
     el.city.title = near ? near.name + '에 들어간다' : '가까운 도시에 들어간다';
     var backHtml = G.icon('anchor') + '<span class="sb-command-label">' + (base ? (l.base.type === 'ship' ? '배에 승선' : '도시 복귀') : '출발지 복귀') + '</span>';
@@ -614,12 +631,9 @@
       // 두고 온 유물을 가지러 왔다
       var lefts = G.Disc.leftHere('land', l.lon, l.lat);
       for (var li = 0; li < lefts.length; li++) await G.Disc.pickupLeft(lefts[li]);
+      refreshApostleButton();
       // 사라진 왕녀: 홍해 요새에 다가가면 수비대가 막아선다 (js/systems/princess.js)
       // 탁군 땅: 도원의 세 형제 (js/systems/legends.js)
-      var apostleDaySt=st;
-      if (G.OlympianApostles && await G.OlympianApostles.onLand(l.lon,l.lat,{stop:function(){st.path=null;st.dir=null;st.paused=true;refreshBar();}})) {
-        apostleDaySt.busy=Math.max(0,apostleDaySt.busy-1); return;
-      }
       if (G.Legend) await G.Legend.onLand(l.lon, l.lat);
       // 세계수의 엘프: 북방의 숲에서 우연히 마주치고, 이긴 엘프는 30일 뒤 따라가겠다며 다시 나타난다 (js/systems/creatures.js G.Elves)
       if (G.Elves) await G.Elves.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });

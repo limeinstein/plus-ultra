@@ -31,6 +31,10 @@
     try{for(var i=0;i<e.lines.length;i++)await UI.say(e.lines[i][1],speaker(e.lines[i][0]));}
     finally{if(pc)await pc.stop();}
   };
+  A.hasPendingRewards=function(){
+    var b=S().uninvitedApostles;
+    return !!(b && b.earned && G.UNINVITED_APOSTLE_REWARDS.some(function(it){return b.earned[it.id] && !(b.claimed || {})[it.id];}));
+  };
   A.claimRewards=function(){
     var b=A.state(), got=[];
     G.UNINVITED_APOSTLE_REWARDS.forEach(function(it){
@@ -42,7 +46,7 @@
   function reward(wave){
     var b=A.state();G.UNINVITED_APOSTLE_REWARDS.forEach(function(it){if(it.wave===wave)b.earned[it.id]=true;});
     A.claimRewards();
-    if(G.UNINVITED_APOSTLE_REWARDS.some(function(it){return b.earned[it.id]&&!b.claimed[it.id];}))UI.toast('사도 사건 보상을 보관했다. 소지품을 비운 뒤 「12신의 사도」를 열거나 다음 날 항해하면 받을 수 있다.','chest',6500);
+    if(A.hasPendingRewards())UI.toast('사도 사건 보상을 보관했다. 소지품을 비운 뒤 「12신의 사도」를 열거나 다음 날 항해하면 받을 수 있다.','chest',6500);
   }
   A.npc=function(wave){
     var k=K(), hp=U.sum(S().fleet.ships,function(sh){return sh.maxHp || (G.SHIP[sh.type]||{}).hp || sh.hp;});

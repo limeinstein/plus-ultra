@@ -6,10 +6,11 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
 const root=path.resolve(__dirname,'..'), out=process.env.OUT||path.join(root,'artifacts/olympian-apostles-20261115');
 fs.mkdirSync(out,{recursive:true});
 (async()=>{
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--allow-file-access-from-files','--no-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--allow-file-access-from-files','--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   const errors=[], deadline=setTimeout(()=>browser.close().catch(()=>{}),300000);
   try {
     const page=await browser.newPage({viewport:{width:1280,height:900}});
+    const shot = name => !process.env.NO_SCREENSHOTS && page.screenshot({path:path.join(out,name)});
     page.on('pageerror',e=>errors.push(e.message)); page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
     await page.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.fulfill({contentType:'text/css',body:''}));
     await page.addInitScript(()=>{window.testRAF=window.requestAnimationFrame.bind(window); window.requestAnimationFrame=()=>0;});
@@ -88,51 +89,92 @@ fs.mkdirSync(out,{recursive:true});
       const rt=G.Scenes.battle.runtime(); if(!rt||rt.ships.length!==2)throw Error('실제 1대1 해전 초기화');
       window.requestAnimationFrame=window.testRAF;
     });
-    await page.screenshot({path:path.join(out,'naval-runtime.png')});
+    await shot('naval-runtime.png');
     await page.evaluate(async()=>{G.UI.say=async()=>{};G.UI.ask=async()=> 'later'; await G.Scenes.battle._t().finish('lose'); if(G.Game.sceneName!=='land'||G.Game.state.olympianNaval)throw Error('실제 해전 → 육상 복귀');G.UI.say=window.originalApostleUI.say;G.UI.ask=window.originalApostleUI.ask;});
-    await page.evaluate(()=>{window.realApostleOnLand=G.OlympianApostles.onLand;G.OlympianApostles.onLand=async()=>false;});
-    await page.getByRole('button',{name:'12신의 사도',exact:false}).click();
-    await page.screenshot({path:path.join(out,'apostle-status-runtime.png')});
-    await page.getByText('돌아간다',{exact:true}).last().click();
+    const apostleIcon = page.getByRole('button',{name:'12신의 사도',exact:true});
+    assert.equal(await apostleIcon.count(),0,'모두 고용한 저장에서는 아이콘을 숨긴다');
     // 실제 업적 연출이 전용 그림을 선택하는지 확인하고 각 첫 장면을 보존한다.
     for(const id of ['olympian_pilgrim','olympian_companions']){
       await page.evaluate(id=>{window.eventDone=false;window.achievementRun=G.Achieve.scene(G.Achieve.get(id)).then(()=>{window.eventDone=true;});},id);
       await page.waitForTimeout(650);
-      await page.screenshot({path:path.join(out,id+'-runtime.png')});
+      await shot(id+'-runtime.png');
       for(let i=0;i<60;i++){
         const done=await page.evaluate(()=>window.eventDone); if(done)break;
-        await page.keyboard.press('Enter'); await page.waitForTimeout(160);
+        if(await page.locator('.modal-back:visible').count())await page.keyboard.press('Enter');
+        await page.waitForTimeout(160);
       }
       assert.equal(await page.evaluate(()=>window.eventDone),true,'업적 대화와 보상 끝까지 종료');
       await page.evaluate(()=>G.UI.clearScreen());
     }
     for(const id of ['men','women']){
       await page.evaluate(id=>{window.eventDone=false;window.fellowRun=G.OlympianApostles.fellowshipScene(G.OLYMPIAN_FELLOWSHIP_EVENTS.find(e=>e.id===id)).then(()=>{window.eventDone=true;});},id);
-      await page.waitForTimeout(450);await page.screenshot({path:path.join(out,id+'-runtime.png')});
-      for(let i=0;i<60;i++){if(await page.evaluate(()=>window.eventDone))break;await page.keyboard.press('Enter');await page.waitForTimeout(160);}
+      await page.waitForTimeout(450);await shot(id+'-runtime.png');
+      for(let i=0;i<60;i++){
+        if(await page.evaluate(()=>window.eventDone))break;
+        if(await page.locator('.modal-back:visible').count())await page.keyboard.press('Enter');
+        await page.waitForTimeout(160);
+      }
       assert.equal(await page.evaluate(()=>window.eventDone),true,'동행 사건 끝까지 종료');
     }
-    await page.evaluate(()=>{
+    await page.setViewportSize({width:960,height:540});
+    await page.evaluate(async()=>{
       const s=G.Game.state,a=G.OLYMPIAN_APOSTLES.find(a=>a.slug==='demeter'),c=G.OlympianApostles.city(a);
-      s.mates=s.mates.filter(m=>m.id!==a.id);delete s.crewEver[a.id];s.olympianApostles[a.id]={city:c.id,unlocked:true};
-      G.Game.go('land',{from:c.id});window.eventDone=false;
-      window.meetingRun=G.OlympianApostles.meet(a.id).then(()=>{window.eventDone=true;});
+      s.settings.portAsk='notify';
+      s.mates=s.mates.filter(m=>m.id!==a.id);delete s.crewEver[a.id];delete s.disc[a.discovery];
+      delete s.olympianApostles[a.id];
+      await G.Game.go('land',{from:c.id});
     });
-    await page.waitForTimeout(450); await page.screenshot({path:path.join(out,'meet-demeter-runtime.png')});
-    // 만남 대사를 끝내고 도전 보류를 골라 시험 밖의 정리까지 확인한다.
+    assert.equal(await page.evaluate(()=>G.UI.busy()),false,'이전 사건의 창을 닫았다');
+    assert.equal(await apostleIcon.count(),0,'성문 밖이어도 성소를 찾기 전에는 숨긴다');
+    await page.evaluate(()=>{
+      const s=G.Game.state,a=G.OLYMPIAN_APOSTLES.find(a=>a.slug==='demeter');
+      // 옛 저장에서도 발견 기록만으로 사건이 열린다.
+      s.disc[a.discovery]={me:true,found:true};
+      window.apostlePlace={lon:s.loc.lon,lat:s.loc.lat};
+      s.loc.lon=G.Geo.wrapLon(s.loc.lon+30);G.Scenes.land.refreshBar();
+    });
+    assert.equal(await apostleIcon.count(),0,'성소를 찾아도 성문에서 멀면 숨긴다');
+    await page.evaluate(()=>{Object.assign(G.Game.state.loc,window.apostlePlace);G.Scenes.land.refreshBar();});
+    await apostleIcon.waitFor();
+    assert.equal(await apostleIcon.innerText(),'','글자 없는 아이콘');
+    assert.equal(await apostleIcon.evaluate(e=>e.closest('.land-bar')===null),true,'탐험 명령판과 떨어진 아이콘');
+    const iconBox=await apostleIcon.boundingBox(), wingBox=await page.locator('.land-bar .sb-left').boundingBox();
+    assert.ok(iconBox.y+iconBox.height<=wingBox.y,'좁은 화면에서도 왼쪽 명령판을 가리지 않는다');
+    assert.equal(await page.evaluate(()=>G.UI.busy()),false,'아이콘이 뜰 때 대화는 열리지 않는다');
+    await apostleIcon.focus();
+    await page.keyboard.press('Enter');
+    const demeter = page.getByRole('button',{name:/데메테르의 시련/});
+    await demeter.waitFor();
+    await shot('apostle-status-runtime.png');
+    await page.getByText('돌아간다',{exact:true}).last().click();
+    await apostleIcon.waitFor();
+    await apostleIcon.click();
+    await demeter.click();
+    await page.waitForTimeout(450); await shot('meet-demeter-runtime.png');
+    // 만남을 끝내고 보류하면 재도전 날짜까지 아이콘이 사라진다.
     for(let i=0;i<55;i++){
-      if(await page.evaluate(()=>window.eventDone))break;
+      if(await page.evaluate(()=>!G.Scenes.land.runtime().busy))break;
       const later=page.getByText('다음에 도전한다',{exact:true});
       if(await later.count())await later.click();else await page.keyboard.press('Enter');
       await page.waitForTimeout(160);
     }
-    assert.equal(await page.evaluate(()=>window.eventDone),true,'사도별 만남 대사·도전 보류 종료');
-    await page.evaluate(async()=>{
-      const L=G.Scenes.land, before=L.runtime().busy, old={day:G.Game.newDay,disaster:G.Disaster.land,notes:G.Quest.showNotes,check:G.Disc.checkLand,onLand:G.OlympianApostles.onLand};
-      G.Game.newDay=()=>[];G.Disaster.land=async()=>{};G.Quest.showNotes=async()=>{};G.Disc.checkLand=()=>({hits:[]});G.OlympianApostles.onLand=async()=>true;
-      try{await L.runDay();if(L.runtime().busy!==before)throw Error('사도 만남 후 육상 조작 잠금 해제');}
-      finally{G.Game.newDay=old.day;G.Disaster.land=old.disaster;G.Quest.showNotes=old.notes;G.Disc.checkLand=old.check;G.OlympianApostles.onLand=old.onLand;}
+    assert.equal(await page.evaluate(()=>G.Scenes.land.runtime().busy),0,'사도 만남 후 조작 잠금 해제');
+    assert.equal(await apostleIcon.count(),0,'도전 보류 중에는 숨긴다');
+    await page.evaluate(()=>{G.Game.state.day++;G.Scenes.land.refreshBar();});
+    await apostleIcon.waitFor();
+    await page.evaluate(()=>{
+      const s=G.Game.state;
+      s.loc.lon=G.Geo.wrapLon(s.loc.lon+30);G.Scenes.land.refreshBar();
     });
+    assert.equal(await apostleIcon.count(),0,'성문 밖 사건 범위를 벗어나면 숨긴다');
+    const reward=await page.evaluate(()=>{
+      const b=G.UninvitedApostles.state(),it=G.UNINVITED_APOSTLE_REWARDS[0];
+      b.earned[it.id]=true;G.Scenes.land.refreshBar();return it.id;
+    });
+    await apostleIcon.click();
+    await page.getByText('돌아간다',{exact:true}).last().click();
+    assert.ok(await page.evaluate(id=>G.UninvitedApostles.state().claimed[id],reward),'보관 중인 보상은 사건 아이콘에서 수령한다');
+    assert.equal(await apostleIcon.count(),0,'보상을 받은 뒤 숨긴다');
     // 새 리라 미니게임은 실제 단추로 세 가락을 모두 연주한다.
     await page.evaluate(()=>{window.melodyRun=G.OlympianApostles.melody();});
     for(let round=0;round<3;round++){

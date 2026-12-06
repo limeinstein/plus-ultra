@@ -3,11 +3,11 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
-const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'artifacts/land-commandbar-dial-20261124');
+const ROOT = path.resolve(__dirname, '..'), OUT = process.env.OUT || path.join(ROOT, 'artifacts/land-commandbar-dial-20261124');
 fs.mkdirSync(OUT, { recursive:true });
 (async () => {
   const browser = await chromium.launch({ executablePath:process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    args:['--no-sandbox','--allow-file-access-from-files','--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
+    args:['--no-sandbox','--allow-file-access-from-files','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
   let page; const errors = [], report = { layouts:[], terrains:[], speeds:[] };
   try {
     page = await browser.newPage({ viewport:{width:1600,height:900} });
@@ -29,7 +29,7 @@ fs.mkdirSync(OUT, { recursive:true });
     });
     const bar='.land-command-bridge';
     await page.waitForSelector(bar);await page.waitForFunction(()=>!G.UI.busy()&&!G.Scenes.land.runtime().busy);
-    assert.equal(await page.locator(bar+' .sb-wing > [data-land-action]').count(),10);
+    assert.equal(await page.locator(bar+' .sb-wing > [data-land-action]').count(),9);
     assert.equal(await page.locator(bar+' .sb-speed-dial .opt').count(),4);
     assert.equal(await page.locator(bar+' .sb-dial-art').count(),1);
     async function speed(n){
@@ -49,10 +49,16 @@ fs.mkdirSync(OUT, { recursive:true });
     await page.locator('[data-land-action="zoomOut"]').focus();await page.keyboard.press('Space');
     assert.ok(Math.abs(await page.evaluate(()=>G.Scenes.land.runtime().cam.zoomT)-z0)<.001);
     assert.equal(await page.evaluate(()=>G.Scenes.land.runtime().paused),true,'메뉴의 Space 입력이 탐험 이동에 새지 않는다');
-    for(const action of ['chart','notebook','settings','apostles']){
+    for(const action of ['chart','notebook','settings']){
       await page.locator('[data-land-action="'+action+'"]').click();await page.waitForSelector('.modal-back,.dlg');
       await page.keyboard.press('Escape');await page.waitForFunction(()=>!G.UI.busy()&&!G.Scenes.land.runtime().busy);
     }
+    // 리스본 성문 밖 강 도하 지점을 벗어나 마른 땅에서 야영한다.
+    await page.evaluate(()=>{
+      const l=G.Game.state.loc;
+      [l.lon,l.lat]=G.Scenes.land.landPoint(-8,38.7);
+      G.Scenes.land.refreshBar();
+    });
     await page.locator('[data-land-action="camp"]').click();await page.waitForSelector('.dlg');
     assert.match(await page.locator('.dlg').innerText(),/야영지/);
     await page.keyboard.press('Escape');await page.waitForFunction(()=>!G.UI.busy()&&!G.Scenes.land.runtime().busy);
@@ -83,7 +89,7 @@ fs.mkdirSync(OUT, { recursive:true });
       assert.ok(layout.wings.every(w=>w.background.includes('rgb(16, 33, 53)')),'반투명이 아닌 짙은 남색 바탕');
       for(const n of [.5,1,2,4]){await page.locator(bar+' .opt[data-speed="'+n+'"] .sb-speed-value').click();await speed(n);}
       await page.keyboard.press('Digit1');await speed(1);
-      await page.screenshot({path:path.join(OUT,'land-'+width+'-'+size+'.png')});report.layouts.push({width,height,size,...layout});
+      if(!process.env.NO_SCREENSHOTS)await page.screenshot({path:path.join(OUT,'land-'+width+'-'+size+'.png')});report.layouts.push({width,height,size,...layout});
       console.log('통과: '+width+'×'+height+' '+size+' — 버튼·네 배속·겹침·글자 넘침 없음');
     }
     await page.setViewportSize({width:1600,height:900});await page.evaluate(()=>G.Game.setUiSize('normal'));
@@ -93,7 +99,7 @@ fs.mkdirSync(OUT, { recursive:true });
         l.lon=p[0];l.lat=p[1];r.cam.lon=p[0];r.cam.lat=p[1];r.cam.zoom=170;r.cam.zoomT=170;r.paused=true;r.path=null;r.dir=null;window.__landTick();
         return G.Geo.terrain(p[0],p[1]);
       },{lon,lat});await page.waitForTimeout(450);
-      await page.screenshot({path:path.join(OUT,'land-'+name+'-1600.png')});report.terrains.push({name,terrain});
+      if(!process.env.NO_SCREENSHOTS)await page.screenshot({path:path.join(OUT,'land-'+name+'-1600.png')});report.terrains.push({name,terrain});
     }
     // 도시·배에서 출발한 복귀 문구와 기존 바다 메뉴가 모두 남는다. 배속 선택도 재입장 후 유지된다.
     await page.evaluate(()=>G.Game.go('land',{from:0}));await page.waitForSelector(bar);await page.waitForFunction(()=>!G.UI.busy());

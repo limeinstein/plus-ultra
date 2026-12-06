@@ -1,5 +1,5 @@
 /* 올림포스 열두 신의 사도 (G.OlympianApostles) — 2026-11-15 Codex 작성 · 2026-11-16 다른 사건과 같은 꼴로 정비. 사람·대사: js/data/olympianapostles.js
-   ■ 흐름: 성소 발견(afterFind) → 성소에서 가장 가까운 현존 도시의 성문 밖 뭍(onLand · nearCity 안)에서 사도를 만난다
+   ■ 흐름: 성소 발견(afterFind) → 성소에서 가장 가까운 현존 도시의 성문 밖 뭍(nearCity 안)에서 사건 아이콘을 열어 사도를 만난다
            → intro(처음 한 번) · greet · dare → 「시험에 도전한다 / 다음에」 → 일기토 · 모의 육상전 · 연습선 해전(startNaval → finishNaval) · 미니게임
            → win → 「동료로 맞는다 / 다음에」(join / wait) · lose(retryDays 뒤) · 통과한 뒤 다시 오면 again → 고용
    ■ 대사: 각 마디는 [말하는 이, 대사] 묶음 — null 해설 · 'A' 그 사도 · 'P' 제독 · 'first' 부관 · 'apostle_…' 배에 탄 다른 사도(없으면 건너뜀). 옛 꼴(문자열 하나)도 그대로 읽는다.
@@ -70,20 +70,17 @@
     if (!l || l.mode !== 'land') return [];
     return list().filter(function (a) { var b=row(a), c=b.unlocked && !b.hired && OP.city(a); return c && !member(a.id) && G.Geo.dist(l.lon,l.lat,c.lon,c.lat) <= K().nearCity; });
   };
-  OP.onLand = async function (lon, lat, ctx) {
-    if (busy) return false;
-    var a = OP.near().filter(function (x) { return (row(x).next || 0) <= S().day; })[0];
-    if (!a) return false;
-    if (ctx && ctx.stop) ctx.stop();
-    return OP.meet(a.id);
+  function ready(a) { return (row(a).next || 0) <= S().day; }
+  OP.canOpen = function () {
+    var l = S().loc;
+    return !!(l && l.mode === 'land' && (OP.near().some(ready) || (G.UninvitedApostles && G.UninvitedApostles.hasPendingRewards())));
   };
   OP.open = async function () {
     if (G.UninvitedApostles) G.UninvitedApostles.claimRewards();
-    OP.sync();
     var near=OP.near(), opts=list().map(function (a) {
-      var b=row(a), c=b.unlocked && OP.city(a), ready=near.indexOf(a)>=0 && (b.next||0)<=S().day;
+      var b=row(a), c=b.unlocked && OP.city(a), available=near.indexOf(a)>=0 && ready(a);
       var status=b.hired?'고용 완료':!b.unlocked?'성소 미발견':b.passed?'고용 대기':(b.next||0)>S().day?'하루 뒤 재도전':'';
-      return {label:a.god+'의 시련 · '+(c?c.name+' 성문 밖':'「'+G.DISC[a.discovery].name+'」 발견 후')+(status?' · '+status:''),value:a.id,dis:!ready};
+      return {label:a.god+'의 시련 · '+(c?c.name+' 성문 밖':'「'+G.DISC[a.discovery].name+'」 발견 후')+(status?' · '+status:''),value:a.id,dis:!available};
     });
     opts.push({label:'돌아간다',value:'back'});
     var id=await UI.ask('12신의 시련 — 발견한 성소에서 가장 가까운 도시 밖에서 만난다',opts);
@@ -134,7 +131,7 @@
   };
   /** 리라의 음표 기억: 짧은 가락을 보고 같은 순서로 눌러 세 번 완성한다. */
   OP.melody = function () {
-    var k=K().melody, names=['도','레','미','솔','라'], round=0, mistakes=0, seq=[], input=[], timer=null, accepting=false;
+    var k=K().melody, names=G.T('도·레·미·솔·라').split('·'), round=0, mistakes=0, seq=[], input=[], timer=null, accepting=false;
     return new Promise(function (resolve) {
       var win=UI.window({title:'아폴론의 리라 — 태양의 선율',icon:'music',width:680,closable:false,clickAny:false,
         html:'<p>나타나는 음표를 기억한 뒤 같은 순서로 누르십시오. 세 가락을 완성하면 통과합니다. 실수 두 번까지 허용합니다.</p><div class="olympian-score" style="font-size:34px;text-align:center;min-height:75px"></div><div class="olympian-notes" style="display:flex;justify-content:center;gap:10px"></div><p class="olympian-progress center"></p>',
@@ -175,7 +172,7 @@
   };
   OP.meet = async function (id) {
     var a=spec(id);
-    if (busy || !a || OP.near().indexOf(a)<0 || (row(a).next||0)>S().day) return false;
+    if (busy || !a || OP.near().indexOf(a)<0 || !ready(a)) return false;
     busy=true;
     try {
       var b=row(a), e=event(a), pc=picture(a), v;

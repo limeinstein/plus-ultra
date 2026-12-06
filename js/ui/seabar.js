@@ -70,12 +70,13 @@
     var U = G.U, sp = bar.querySelector('.speedctl'), left = U.el('div', 'sb-wing sb-left'), right = U.el('div', 'sb-wing sb-right');
     bar.classList.remove('wood', 'brass-frame'); bar.classList.add('travel-command-bridge', land ? 'land-command-bridge' : 'sea-command-bridge');
     bar.setAttribute('role', 'navigation'); bar.setAttribute('aria-label', name + ' 명령');
-    var actions = land ? [['pause', h.pause], ['back', h.back], ['city', h.city], ['camp', h.camp], ['apostles', h.apostles], ['chart', h.chart], ['notebook', h.notebook], ['follow', h.follow], ['zoom', h.zoom], ['settings', h.settings]] :
+    var leftCount = land ? 4 : 5;
+    var actions = land ? [['pause', h.pause], ['back', h.back], ['city', h.city], ['camp', h.camp], ['chart', h.chart], ['notebook', h.notebook], ['follow', h.follow], ['zoom', h.zoom], ['settings', h.settings]] :
       [['pause', h.pause], ['search', h.search], ['port', h.port], ['land', h.land], ['fish', h.fish], ['rain', h.rain], ['chart', h.chart], ['notebook', h.notebook], ['follow', h.follow], ['settings', h.settings]];
     actions.forEach(function (a, i) {
       if (!a[1]) return;
       if (a[1].tagName === 'BUTTON') a[1].type = 'button';
-      a[1].dataset[land ? 'landAction' : 'seaAction'] = a[0]; (i < 5 ? left : right).appendChild(a[1]);
+      a[1].dataset[land ? 'landAction' : 'seaAction'] = a[0]; (i < leftCount ? left : right).appendChild(a[1]);
     });
     left.style.setProperty('--sb-count', left.children.length); right.style.setProperty('--sb-count', right.children.length);
     var gear = h.settings.querySelector('svg');
