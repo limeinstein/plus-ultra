@@ -48,23 +48,29 @@
   TABS.forEach(function (t) { if (G.Keys && G.Keys.register) G.Keys.register({ id: 'nb_' + t[0], label: '수첩 — ' + t[1], desc: '수첩을 「' + t[1] + '」 탭으로 열기 · 열려 있으면 그 탭으로', group: 'notebook' }); });
   /** 다음에 탭을 정하지 않고 열 때(하단 「수첩」 단추) 펼칠 탭 — 탭 단축키가 단추를 누르기 전에 맞춘다 */
   I.preset = function (tab) { lastTab = tab; lastTabOf = S(); };
-  /** 해도 장부형 수첩. 그림에는 글을 넣지 않고 실제 탭·값·동료 목록을 그 위에 표시한다. */
-  function notebookSkin(win, count, key) {
-    var f = G.FX && G.FX.notebook || {};
-    win.el.classList.add('notebook-win'); win.el.style.setProperty('--nb-tabs', count);
-    ['Left', 'Right', 'Top', 'Bottom'].forEach(function (side) { if (f['pad' + side] != null) win.el.style.setProperty('--nb-pad-' + side.toLowerCase(), f['pad' + side] + 'px'); });
+  /** 해도 장부의 양피지와 남색 명패를 올린다. 제목은 창마다 넣는다. */
+  I.folioSkin = function (win, label, emblem) {
+    win.el.classList.add('notebook-win');
     var art = U.el('span', 'nb-paper'), im = new Image(); art.setAttribute('aria-hidden', 'true'); im.alt = ''; im.draggable = false;
     if (G.Img && G.Img.has('ui/notebook/folio')) { im.src = G.Img.src('ui/notebook/folio'); art.appendChild(im); win.el.insertBefore(art, win.el.firstChild); }
     var title = win.el.querySelector(':scope > .title'), plaque = title.querySelector('span:not(.x)'), icon = title.querySelector(':scope > svg');
     if (icon) icon.remove();
-    plaque.className = 'nb-titleplate'; plaque.innerHTML = G.icon('ship') + '<span>' + U.esc(G.T ? G.T('항해 수첩') : '항해 수첩') + '</span>' + G.icon('ship');
+    var mark = emblem ? G.icon(emblem) : '';
+    plaque.className = 'nb-titleplate'; plaque.innerHTML = mark + '<span>' + U.esc(label) + '</span>' + mark;
     if (G.Img && G.Img.has('ui/dialogue/nameplate')) {
       var rect = G.FX.dialogPanel.art.nameplate, surface = U.el('span', 'nb-plaque-art'), plate = new Image();
       surface.setAttribute('aria-hidden', 'true'); plate.alt = ''; plate.src = G.Img.src('ui/dialogue/nameplate');
       plate.style.cssText = 'width:' + rect[0] / rect[4] * 100 + '%;height:' + rect[1] / rect[5] * 100 + '%;left:' + -rect[2] / rect[4] * 100 + '%;top:' + -rect[3] / rect[5] * 100 + '%;';
       surface.appendChild(plate); plaque.insertBefore(surface, plaque.firstChild);
     }
-    title.insertBefore(U.el('small', 'nb-key', G.icon('book') + (key === '없음' ? '' : U.esc(key) + ' — ' + U.esc(G.T ? G.T('열기·닫기') : '열기·닫기'))), plaque);
+  };
+  function notebookSkin(win, count, key) {
+    var f = G.FX && G.FX.notebook || {};
+    I.folioSkin(win, G.T ? G.T('항해 수첩') : '항해 수첩', 'ship');
+    win.el.style.setProperty('--nb-tabs', count);
+    ['Left', 'Right', 'Top', 'Bottom'].forEach(function (side) { if (f['pad' + side] != null) win.el.style.setProperty('--nb-pad-' + side.toLowerCase(), f['pad' + side] + 'px'); });
+    var plaque = win.el.querySelector('.nb-titleplate');
+    plaque.parentNode.insertBefore(U.el('small', 'nb-key', G.icon('book') + (key === '없음' ? '' : U.esc(key) + ' — ' + U.esc(G.T ? G.T('열기·닫기') : '열기·닫기'))), plaque);
   }
   I.open = function (tab) {
     if (tab === 'menu') return I.settings();

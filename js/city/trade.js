@@ -452,21 +452,40 @@
     var s = S(), k = keeper(), cfg = G.BALANCE.commerce;
     for (;;) {
       var iv = R.investTick(c), lv = R.investLv(c.id), div = Math.floor(iv.div), next = R.investNext(c.id), levels = R.investLevels(c.id);
-      var preview = R.cityGoods(c, 4).filter(function (id) { return R.cityGoods(c, 0).indexOf(id) < 0; });
+      var baseGoods = R.cityGoods(c, 0);
+      var preview = R.cityGoods(c, 4).filter(function (id) { return baseGoods.indexOf(id) < 0; });
       var extras = preview.map(function (id, i) { var needLv = i ? 4 : 2; return G.GOOD[id].name + ' (' + needLv + '등급 · 누적 ' + U.num(levels[needLv]) + '닢' + (lv >= needLv ? ' · 개방' : '') + ')'; }).join('<br>');
       var projects = cfg.projects, buttons = [{ label: '돌아간다', value: null }, { label: '배당을 받는다', value: 'take' }, { label: '출자한다', value: 'put', cls: 'navy' }];
-      var html = '<div class="kv"><div>누적 출자</div><div>' + U.num(iv.amt) + '닢 · ' + lv + '등급 ' + LVNAME[lv] + '</div>' +
+      var html = '<nav class="invest-index"><button type="button" class="btn navy" data-invest-page="capital">출자</button>' +
+        '<button type="button" class="btn navy" data-invest-page="works">도시 사업</button></nav>' +
+        '<div class="invest-spread"><section data-invest-section="capital"><h4>출자</h4><div class="kv"><div>누적 출자</div><div>' + U.num(iv.amt) + '닢 · ' + lv + '등급 ' + LVNAME[lv] + '</div>' +
         '<div>다음 등급</div><div>' + (next == null ? '최고 등급' : U.num(next) + '닢 추가') + '</div>' +
         '<div>거래 우대</div><div>매입 ' + Math.round((1 - R.investBuyMult(c.id)) * 100) + '% 할인 · 매각 ' + Math.round((R.investSellMult(c.id) - 1) * 100) + '% 우대</div>' +
-        '<div>품목 확장 계획</div><div>' + (extras || '추가 품목 없음') + '</div>' +
-        '<div>쌓인 배당</div><div>' + U.num(div) + '닢</div></div>' +
-        '<p class="muted">출자금과 시설 공사비는 돌려받지 못합니다. 출자는 거래 우대·품목 확장·배당, 시설 공사는 물량에 쓰입니다. 시설은 출자 1등급부터 각각 세 단계까지 짓습니다. 동맹항 업적은 국가 간 정식 동맹으로만 늘어납니다.</p><table class="tbl"><tr><th>도시 사업</th><th>현재</th><th>다음 공사비</th></tr>';
+        '<div>쌓인 배당</div><div>' + U.num(div) + '닢</div></div></section>' +
+        '<section data-invest-section="works"><h4>도시 사업</h4><ul class="invest-works">';
       Object.keys(projects).forEach(function (key) {
         var def = projects[key], cost = R.projectCost(c, key);
-        html += '<tr><td><b>' + def.name + '</b><br><small>' + def.desc + '</small></td><td>' + R.projectLv(c, key) + '/3</td><td>' + (cost == null ? '완공' : U.num(cost) + '닢') + '</td></tr>';
-        if (cost != null) buttons.push({ label: def.name + ' 확장', value: key, disabled: lv < 1 });
+        var grow = def.name + ' 확장', label = G.T ? G.T(grow) : grow;
+        html += '<li><div><b>' + def.name + '</b><small>' + R.projectLv(c, key) + '/' + def.costs.length + '</small></div>' +
+          '<div class="invest-work-cost">' + (cost == null ? '완공' : U.num(cost) + '닢') + '</div>' +
+          (cost == null ? '' : '<button type="button" class="btn small" data-invest-project="' + key + '" aria-label="' +
+            U.esc(label) + '"' + (lv < 1 ? ' disabled' : '') + '>' + U.esc(label === grow ? '확장' : label) + '</button>') +
+          '<p>' + def.desc + '</p></li>';
       });
-      var win = UI.window({ title: c.name + ' 출자·도시 사업', icon: 'seal', width: 820, html: html + '</table>', buttons: buttons });
+      html += '</ul><div class="invest-goods"><b>품목 확장 계획</b><span>' + (extras || '추가 품목 없음') + '</span></div></section></div>' +
+        '<p class="invest-note muted">출자금과 시설 공사비는 돌려받지 못합니다. 출자는 거래 우대·품목 확장·배당, 시설 공사는 물량에 쓰입니다. 시설은 출자 1등급부터 각각 세 단계까지 짓습니다. 동맹항 업적은 국가 간 정식 동맹으로만 늘어납니다.</p>';
+      var title = c.name + ' 출자·도시 사업';
+      var win = UI.window({ title: title, width: 900, html: html, buttons: buttons });
+      win.el.classList.add('invest-book');
+      G.Info.folioSkin(win, title);
+      win.content.querySelectorAll('[data-invest-page]').forEach(function (button) {
+        button.onclick = function () {
+          win.content.querySelector('[data-invest-section="' + button.dataset.investPage + '"]').scrollIntoView({ block: 'nearest' });
+        };
+      });
+      win.content.querySelectorAll('[data-invest-project]').forEach(function (button) {
+        button.onclick = function () { if (!button.disabled) win.close(button.dataset.investProject); };
+      });
       var v = await win.result; if (!v) return;
       if (projects[v]) {
         var price = R.projectCost(c, v);

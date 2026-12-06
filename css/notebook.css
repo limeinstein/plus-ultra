@@ -97,3 +97,57 @@ html[data-lang="fr"] .notebook-win .mb-legend .mb-tile > span { white-space:nowr
 /* 포르투갈어 수첩: 긴 탭은 낱말 단위로 읽고, 폭이 좁아지면 다음 줄로 넘긴다. */
 html[data-lang="pt"] .notebook-win > .tabs { grid-template-columns:repeat(auto-fit,minmax(92px,1fr)); }
 html[data-lang="pt"] .notebook-win .tabs .tab { font-size:12px; hyphens:auto; overflow-wrap:normal; word-break:normal; }
+
+/* 투자 장부: 양피지 위에 출자와 도시 사업을 한 쪽씩 펼친다. */
+.win.invest-book { padding:18px 26px 19px 48px; container-type:inline-size; }
+.invest-book > .title { min-height:54px; padding:0 24px 6px; }
+.invest-book .nb-titleplate {
+  width:min(100%, 520px); min-width:0; max-width:none; min-height:49px;
+  padding:6px 16%; text-align:center; font-size:clamp(15px, 3.8cqi, 23px); line-height:1.2; letter-spacing:.03em;
+  overflow-wrap:anywhere; background:#1b334c; border-radius:18% / 50%;
+}
+.invest-book .nb-titleplate:has(.nb-plaque-art) { background:none; border-radius:0; }
+.invest-book > .content.parch { padding:3px 2px 2px; }
+.invest-index { display:flex; flex-wrap:wrap; gap:3px; border-bottom:1px solid #ad905a; margin:0 0 8px; }
+.invest-index .btn { padding:4px 12px; min-height:30px; border-radius:4px 4px 0 0; font-size:14px; }
+.invest-spread { display:grid; grid-template-columns:minmax(0, .9fr) minmax(0, 1.1fr); gap:20px; }
+.invest-spread > section { min-width:0; scroll-margin:8px; }
+.invest-spread > section + section { border-left:3px double #af905788; padding-left:17px; }
+.invest-book .invest-spread h4 { margin:0; padding:0 0 5px; border-bottom:3px double #b69a64; font-size:17px; }
+.invest-book .kv { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.4fr); gap:0; font-size:15px; }
+.invest-book .kv > div { padding:7px 0; border-bottom:1px solid #b69a6488; overflow-wrap:anywhere; }
+.invest-book .kv > div:nth-child(even) { text-align:right; padding-left:6px; font-weight:700; }
+.invest-works { margin:0; padding:0; list-style:none; }
+.invest-works li {
+  display:grid; grid-template-columns:minmax(0, 1fr) auto auto; align-items:center; gap:2px 8px;
+  border-bottom:1px solid #b69a6488; padding:5px 0; font-size:14px; overflow-wrap:anywhere;
+}
+.invest-works li small { display:block; }
+.invest-work-cost { font-variant-numeric:tabular-nums; }
+.invest-works li .btn { margin:0; padding:4px 8px; max-width:19ch; overflow-wrap:anywhere; }
+.invest-works li p { grid-column:1 / -1; margin:0 0 1px; color:#59452d; font-size:12px; line-height:1.4; }
+.invest-goods { display:grid; margin-top:6px; gap:3px; font-size:13px; }
+.invest-note { margin:9px 0 0; font-size:12px; line-height:1.45; }
+.invest-book > .foot { flex-wrap:wrap; gap:6px; padding:7px 2px 0; }
+.invest-book > .foot .btn { padding:5px 10px; font-size:14px; }
+@container (max-width: 620px) {
+  .invest-spread { grid-template-columns:1fr; gap:10px; }
+  .invest-spread > section + section { border-left:0; padding-left:0; }
+}
+@container (max-width: 400px) {
+  .invest-book > .title { padding-inline:8px 23px; }
+  .invest-book .nb-titleplate { padding-inline:15%; }
+  .invest-works li .btn { max-width:13ch; }
+}
+@media (max-width: 600px) {
+  .win.invest-book { min-width:calc(100% - 24px); padding:14px 25px 16px 50px; }
+  .invest-book > .title { min-height:74px; }
+  .invest-book .nb-titleplate { width:min(100%, 780px); min-height:66px; font-size:34px; }
+  .invest-spread { grid-template-columns:1fr; gap:14px; }
+  .invest-spread > section + section { border-left:0; padding-left:0; }
+  .invest-book .invest-spread h4 { font-size:29px; }
+  .invest-book .kv, .invest-works li { font-size:27px; }
+  .invest-works li p, .invest-goods, .invest-note { font-size:23px; }
+  .invest-book .invest-index .btn, .invest-book .invest-works .btn,
+  .invest-book > .foot .btn { min-height:63px; font-size:26px; }
+}
