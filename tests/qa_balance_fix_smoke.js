@@ -1,5 +1,5 @@
 /* QA 개선안 A·B (2026-10-23) — node tests/qa_balance_fix_smoke.js   (BROWSER_EXE=크롬 경로)
-   · 유행 need 5 · chance 0.3 · ×1.6 / 중계무역 buy 0.8 / 상인 첫 배 카라벨 / 선원 급료 / 명성 칭호·교역 명성 / 이야기 부하 품삯
+   · 유행 도시 3곳 · 확률 0.3 · ×3 / 중계무역 buy 0.8 / 상인 첫 배 카라벨 / 선원 급료 / 명성 칭호·교역 명성 / 이야기 부하 품삯
    · 갤리어스 값 · 노 속력 ×0.8 / 엑스칼리버·명검 값 / 경쟁자가 발표한 뒤에도 찾는다 (계약은 그대로, 다른 단서는 사라짐) · 콘솔 오류 0 */
 'use strict';
 const path = require('path');
@@ -65,7 +65,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       return out;
     });
     console.log(JSON.stringify(r, null, 1));
-    ok(r.fad.join() === '5,0.3,1.6' && r.relay === 0.8 && r.batch.join() === '0.8,1.2', '유행 need 5·확률 0.3·×1.6 · 중계 사는 값 ×0.8 · 흥정+일괄 하한 0.8·상한 1.2');
+    ok(r.fad.join() === '3,0.3,3' && r.relay === 0.8 && r.batch.join() === '0.8,1.2', '유행 도시 3곳·확률 0.3·×3 · 중계 사는 값 ×0.8 · 흥정+일괄 하한 0.8·상한 1.2');
     ok(r.ship === 'caravel', '상인 첫 배는 카라벨');
     ok(r.wage.cw === r.wage.crew * 2 && r.wage.paid >= r.wage.cw + r.wage.mw, '선원 급료: ' + r.wage.crew + '명 × 2닢 = ' + r.wage.cw + '닢 (부하 급료 ' + r.wage.mw + '닢과 함께 ' + r.wage.paid + '닢 나감)');
     ok(r.titles.join() === '무명의 항해자,신참 모험가,위대한 탐험가,대항해자' && r.tradeDiv === 800, '칭호 5천·2만·6만·15만·40만 · 교역 명성 800닢에 1');

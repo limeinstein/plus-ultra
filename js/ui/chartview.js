@@ -1,5 +1,5 @@
-/* 해도 보기 (G.ChartView): 확대·축소·끌어 옮기기, 도시는 문화권별 투명 모형으로.
-   표식: 청록 모서리 = 지금 있는 항구(또는 이번 항해를 시작한 항구)에서 자동항해 가능 · 금색 마름모 = 후원자 · 붉은 깃발 = 탐험 계약한 후원자
+/* 해도 보기 (G.ChartView): 확대·축소·끌어 옮기기, 도시는 규모와 통치국을 담은 원으로.
+   표식: 청록 테 = 지금 있는 항구(또는 이번 항해를 시작한 항구)에서 자동항해 가능 · 금색 마름모 = 후원자 · 붉은 깃발 = 탐험 계약한 후원자
    도시를 누르면 요약(G.CityInfo)이 오른쪽에 나온다. 무엇을 알 수 있는지는 제독과 부하의 능력에 따라 다르다. */
 (function (G) {
   'use strict';
@@ -10,6 +10,80 @@
 
   var LAT_MIN = -75, LAT_MAX = 80, SPAN_MIN = 8, SPAN_MAX = 360;
   var searchSerial = 0;
+  var CITY = G.FX.chart.city, nationColors = new Map();
+  CITY.nations.forEach(function (group) {
+    group.slice(1).forEach(function (name) { nationColors.set(name, group[0]); });
+  });
+
+  function circle(ctx, x, y, radius) {
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
+  }
+  function drawCityMark(ctx, x, y, radius, color, kind, port, auto, here) {
+    ctx.save();
+    if (auto) {
+      circle(ctx, x, y, radius + CITY.ringGap);
+      ctx.strokeStyle = CITY.auto; ctx.lineWidth = CITY.inlandOutline; ctx.stroke();
+    }
+    if (here) {
+      circle(ctx, x, y, radius + CITY.ringGap * 2);
+      ctx.strokeStyle = CITY.paper; ctx.lineWidth = CITY.inlandOutline * 2; ctx.stroke();
+      ctx.strokeStyle = '#1e3552'; ctx.lineWidth = CITY.inlandOutline; ctx.stroke();
+    }
+    circle(ctx, x, y, radius);
+    ctx.fillStyle = port ? color : CITY.paper; ctx.fill();
+    ctx.strokeStyle = port ? CITY.paper : color;
+    ctx.lineWidth = port ? CITY.outline : CITY.inlandOutline; ctx.stroke();
+    if (kind === 'capital') {
+      circle(ctx, x, y, radius * CITY.capitalDot);
+      ctx.fillStyle = port ? CITY.paper : color; ctx.fill();
+    } else if (kind) {
+      var d = radius * CITY.glyphSize;
+      ctx.beginPath();
+      if (kind === 'pirate') {
+        ctx.moveTo(x - d, y - d); ctx.lineTo(x + d, y + d);
+        ctx.moveTo(x - d, y + d); ctx.lineTo(x + d, y - d);
+      } else {
+        ctx.moveTo(x - d, y); ctx.lineTo(x + d, y);
+        ctx.moveTo(x, y - d); ctx.lineTo(x, y + d);
+      }
+      ctx.strokeStyle = CITY.paper; ctx.lineWidth = CITY.glyphWidth; ctx.lineCap = 'round'; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  /** 큰 해도와 작은 해도에서 같은 크기·유형·통치국 표식을 쓴다. */
+  CV.drawCity = function (ctx, c, x, y, scale, auto, here) {
+    var kind = c.lair ? 'pirate' : c.colony != null ? 'colony' : G.CityIcon.tier(c) === 4 ? 'capital' : '';
+    var radius = CITY.radii[G.CityIcon.mapSize(c)] * scale;
+    var color = c.lair ? CITY.pirate : nationColors.get(R.cityOwner(c)) || CITY.other;
+    drawCityMark(ctx, x, y, radius, color, kind, c.port, auto, here);
+    return radius;
+  };
+  function legendMark(label, radius, color, kind, port, auto) {
+    var item = U.el('span'), sample = U.el('canvas', 'cv-symbol');
+    sample.width = sample.height = 20;
+    sample.setAttribute('aria-hidden', 'true');
+    drawCityMark(sample.getContext('2d'), 10, 10, radius, color, kind, port, auto);
+    item.appendChild(sample); item.appendChild(document.createTextNode(label));
+    return item;
+  }
+  function fillLegend(legend) {
+    var keys = legend.querySelector('.cv-city-keys');
+    G.CityInfo.SIZE.slice(1).forEach(function (label, i) {
+      keys.appendChild(legendMark(label, CITY.radii[i + 1], CITY.ink, '', true));
+    });
+    keys.appendChild(legendMark('수도', CITY.radii[3], CITY.ink, 'capital', true));
+    keys.appendChild(legendMark('해적 도시', CITY.radii[2], CITY.pirate, 'pirate', true));
+    keys.appendChild(legendMark('개척 도시', CITY.radii[2], CITY.ink, 'colony', true));
+    keys.appendChild(legendMark('내륙 도시', CITY.radii[2], CITY.ink, '', false));
+    keys.appendChild(legendMark('자동항해', CITY.radii[2], CITY.ink, '', true, true));
+    var nations = legend.querySelector('.cv-nation-keys');
+    CITY.nations.forEach(function (group) {
+      var item = legendMark(group[1], CITY.radii[2], group[0], '', true);
+      item.title = group.slice(1).map(G.I18N.tx).join(' · ');
+      nations.appendChild(item);
+    });
+    nations.appendChild(legendMark('그 밖의 나라', CITY.radii[2], CITY.other, '', true));
+  }
   // 세계 전체의 바탕 그림은 하루에 한 번만 다시 그린다
   var worldCv = null, worldKey = '', worldState = null;
   function worldTerrain() {
@@ -56,11 +130,12 @@
     var wrap = U.el('div', 'chartview');
     var searchId = 'chart-search-' + (++searchSerial);
     wrap.innerHTML = '<div class="cv-search"><label for="' + searchId + '">도시 찾기</label><input id="' + searchId + '" type="search" placeholder="알고 있는 도시 이름" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' + searchId + '-list"><div class="cv-results" id="' + searchId + '-list" role="listbox" hidden></div></div>' +
-      '<canvas class="cv-map" width="' + W + '" height="' + H + '"></canvas>' +
+      '<div class="cv-plot"><canvas class="cv-map" width="' + W + '" height="' + H + '"></canvas>' +
       '<div class="cv-zoom"><button class="btn small" data-z="in" title="확대">＋</button><button class="btn small" data-z="out" title="축소">－</button><button class="btn small" data-z="all" title="알려진 해도 전체">전체</button><button class="btn small" data-z="me" title="지금 위치">여기</button></div>' +
-      '<div class="cv-legend"><span>⚑ 수도</span><span>모형 크기: 대·중·소</span><span>▥ 발견한 유적·자연 경관</span><span>〰 항구</span><span>┄ 내륙</span><span>⌜ 청록 모서리: 자동항해</span><span><i class="lg own"></i>밑줄 색: 다스리는 나라</span><span><i class="lg dia"></i>후원자</span><span><i class="lg flag"></i>계약</span><span><i class="lg me"></i>지금 위치</span><span>? 단서(술집 소문·망루) — 올리면 이름, 누르면 단서</span></div>' +
-      '<div class="cv-info" hidden></div>';
-    wrap.querySelector('.cv-legend').insertAdjacentHTML('afterbegin', '<span>재탐사 ① 윤곽 ② 강 ③ 산 ④ 지형</span><span>미지의 삽화: 옛 항해자의 상상</span>');
+      '<div class="cv-info" hidden></div></div>' +
+      '<div class="cv-legend"><div class="cv-city-keys"></div><details><summary>국가 색상</summary><div class="cv-nation-keys"></div></details>' +
+      '<div class="cv-map-keys"><span>▥ 발견한 유적·자연 경관</span><span><i class="lg dia"></i>후원자</span><span><i class="lg flag"></i>계약</span><span><i class="lg me"></i>지금 위치</span><span>? 단서(술집 소문·망루) — 올리면 이름, 누르면 단서</span><span>재탐사 ① 윤곽 ② 강 ③ 산 ④ 지형</span><span>미지의 삽화: 옛 항해자의 상상</span></div></div>';
+    fillLegend(wrap.querySelector('.cv-legend'));
     host.appendChild(wrap);
     var cv = wrap.querySelector('canvas'), ctx = cv.getContext('2d'), info = wrap.querySelector('.cv-info');
     cv.style.width = '100%'; cv.style.height = 'auto'; cv.style.display = 'block';
@@ -68,13 +143,13 @@
     var view = !opts.center && !opts.span ? fit : { lon: opts.center ? opts.center[0] : (here ? U.clamp(here.lon, -150, 150) : 0), lat: opts.center ? opts.center[1] : (here ? here.lat : 20), span: opts.span || fit.span };
     var drawnMarks = [], hoverMark = null;   // ? 표식 (I.chartMarks가 그린 것) — 마우스를 올리면 이름, 누르면 단서 (2026-10-26)
     var crisp = null, crispKey = '', idleT = null, hover = null, hoverDisc = null, sel = opts.select != null ? G.CITY_DATA[opts.select] : null, seaSel = null, dead = false;
-    var cityImages = new Set(), cityRedraw = null, cityMarks = {};
-    function pendingCityImage(key) {
-      if (cityImages.has(key)) return;
-      cityImages.add(key);
+    var landmarkImages = new Set(), landmarkRedraw = null, cityMarks = [];
+    function pendingLandmarkImage(key) {
+      if (landmarkImages.has(key)) return;
+      landmarkImages.add(key);
       G.Img.load(key).then(function () {
-        if (dead || cityRedraw != null) return;
-        cityRedraw = setTimeout(function () { cityRedraw = null; draw(); }, 40);
+        if (dead || landmarkRedraw != null) return;
+        landmarkRedraw = setTimeout(function () { landmarkRedraw = null; draw(); }, 40);
       });
     }
     function latSpan() { return view.span * H / W; }
@@ -105,8 +180,8 @@
     }
     function draw() {
       if (dead) return;
-      var b = box(), zk = Math.pow(U.clamp(360 / view.span, 1, 40), 0.28);
-      var cityScale = U.clamp(Math.pow(32 / view.span, 0.25) * 0.75, 0.42, 1.15);
+      var b = box(), zoom = CITY.zoom;
+      var cityScale = U.clamp(Math.pow(zoom.span / view.span, zoom.power), zoom.min, zoom.max);
       ctx.save(); terrain(); G.ChartArt.finish(ctx, W, H);
       // 항로 경험 (열린 항로 진한 선, 익히는 중 점선)
       // 바닷길은 한 그리기에 몇 개씩만 찾고(한 개에 수십 ms), 남으면 곧 다시 그린다
@@ -131,28 +206,29 @@
       var fs = 13, font = getComputedStyle(document.body).fontFamily;
       drawnMarks = I.chartMarks(ctx, function (lon, lat) { return px(lon, lat, b); }, fs, view.span, W, H, here, {}) || [];
       // 제독이 직접 발견한 도시 밖 유적·자연 경관만 지도에 남긴다.
-      var landmarkScale = cityScale * 0.95, landmarkLabels = [];
+      var landmarkScale = discoveryScale(), landmarkLabels = [];
       var chartLandmarkPx=function(lon,lat){return px(lon,lat,b);};
       landmarks().forEach(function (d) {
         var layout=G.DiscoveryIcon.screen(d,chartLandmarkPx,landmarkScale,0,W/view.span,[0,0,W,H]);
         if(!layout)return;
         var p=[layout.x,layout.y];
-        var mark = G.DiscoveryIcon.draw(ctx,d,p[0],p[1],{scale:landmarkScale,selected:d===hoverDisc,layout:layout,pending:pendingCityImage});
+        var mark = G.DiscoveryIcon.draw(ctx,d,p[0],p[1],{scale:landmarkScale,selected:d===hoverDisc,layout:layout,pending:pendingLandmarkImage});
         if (d === hoverDisc) landmarkLabels.push([d, p, mark.radius]);
       });
-      // 도시: 지역별 건축 양식과 규모를 작은 실루엣으로 표시한다.
-      var labels = [];
-      cityMarks = {};
-      var cityMargin = G.FX.cityModels.chart[3] * cityScale * .6;
+      var labels = [], selectedMark = null, positionMarked = false;
+      cityMarks = [];
+      var cityMargin = CITY.radii[3] * cityScale + CITY.ringGap * 3;
       cities().forEach(function (c) {
         var p = px(c.lon, c.lat, b);
         if (p[0] < -cityMargin || p[0] > W + cityMargin || p[1] < -cityMargin || p[1] > H + cityMargin) return;
-        var f = G.CityInfo.flags(c, ref), visited = s.visited && s.visited[c.id];
-        var mark = G.CityIcon.draw(ctx, c, p[0], p[1], { scale: cityScale, visited: visited, auto: f.auto, pending: pendingCityImage });
-        cityMarks[c.id] = mark;
-        var r = mark.radius;
-        if (f.sponsor) { var dx = p[0] + mark.width / 2, dy = p[1] + mark.top, dz = 3.6 * zk; ctx.fillStyle = '#c9a030'; ctx.strokeStyle = '#3a2a10'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(dx, dy - dz); ctx.lineTo(dx + dz, dy); ctx.lineTo(dx, dy + dz); ctx.lineTo(dx - dz, dy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-        if (f.contract) { var fx = p[0] - mark.width * 0.18, fy = p[1] + mark.top; ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 15); ctx.stroke(); ctx.fillStyle = '#b01e1e'; ctx.beginPath(); ctx.moveTo(fx, fy - 15); ctx.lineTo(fx - 11, fy - 11.5); ctx.lineTo(fx, fy - 8); ctx.closePath(); ctx.fill(); }
+        var f = G.CityInfo.flags(c, ref), atCity = c === here;
+        var r = CV.drawCity(ctx, c, p[0], p[1], cityScale, f.auto, atCity);
+        var mark = { city: c, x: p[0], y: p[1], radius: r };
+        cityMarks.push(mark);
+        if (c === sel) selectedMark = mark;
+        if (atCity) positionMarked = true;
+        if (f.sponsor) { var dx = p[0] + r + 3, dy = p[1] - r, dz = 3.3 * cityScale; ctx.fillStyle = '#c9a030'; ctx.strokeStyle = '#3a2a10'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(dx, dy - dz); ctx.lineTo(dx + dz, dy); ctx.lineTo(dx, dy + dz); ctx.lineTo(dx - dz, dy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+        if (f.contract) { var fx = p[0] - r - 2, fy = p[1]; ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 13); ctx.stroke(); ctx.fillStyle = '#b01e1e'; ctx.beginPath(); ctx.moveTo(fx, fy - 13); ctx.lineTo(fx - 9, fy - 10); ctx.lineTo(fx, fy - 7); ctx.closePath(); ctx.fill(); }
         if (c === sel || c === hover) labels.push([c, p, r]);
         else if (view.span <= 16 && c.port) labels.push([c, p, r, true]);
       });
@@ -182,10 +258,10 @@
         ctx.fillStyle = 'rgba(30,20,12,.88)'; ctx.fillRect(tx, ty, tw2, 38);
         ctx.fillStyle = '#f2e7cc'; ctx.fillText(tt, tx + 7, ty + 11); ctx.fillStyle = 'rgba(242,231,204,.7)'; ctx.fillText(sub, tx + 7, ty + 28);
       }
-      if (sel) { var sp2 = px(sel.lon, sel.lat, b); ctx.strokeStyle = '#f2e7cc'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(sp2[0], sp2[1], 12 * zk, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+      if (selectedMark) { ctx.strokeStyle = CITY.ink; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); circle(ctx, selectedMark.x, selectedMark.y, selectedMark.radius + CITY.ringGap * 3); ctx.stroke(); ctx.setLineDash([]); }
       if (seaSel) { var q2 = px(seaSel[0], seaSel[1], b); ctx.strokeStyle = '#1e3552'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(q2[0] - 7, q2[1] - 7); ctx.lineTo(q2[0] + 7, q2[1] + 7); ctx.moveTo(q2[0] + 7, q2[1] - 7); ctx.lineTo(q2[0] - 7, q2[1] + 7); ctx.stroke(); }
       // 지금 위치
-      if (here) {
+      if (here && !positionMarked) {
         var hp = px(here.lon, here.lat, b);
         ctx.fillStyle = '#1e3552'; ctx.strokeStyle = '#f2e7cc'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(hp[0], hp[1], 5.5, 0, 7); ctx.fill(); ctx.stroke();
@@ -205,13 +281,13 @@
       return cityList;
     }
     function landmarks() { return G.DiscoveryIcon ? G.DiscoveryIcon.visible() : []; }
+    function discoveryScale() { return U.clamp(Math.pow(32 / view.span, 0.25) * 0.75, 0.42, 1.15) * 0.95; }
     function cityAt(x, y) {
-      var b = box(), best = null, bd = Infinity;
-      var scale = U.clamp(Math.pow(32 / view.span, 0.25) * 0.75, 0.42, 1.15);
-      cities().forEach(function (c) {
-        var p = px(c.lon, c.lat, b), d = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y);
-        var mark = cityMarks[c.id], hit = mark && mark.boxes ? 11 : Math.max(11, G.CityIcon.metrics(c, scale).radius + 3);
-        if ((d <= hit * hit || G.CityIcon.hit && G.CityIcon.hit(mark,x,y)) && d < bd) { bd = d; best = c; }
+      var best = null, bd = Infinity;
+      cityMarks.forEach(function (mark) {
+        var dx = mark.x - x, dy = mark.y - y, d = dx * dx + dy * dy;
+        var hit = Math.max(CITY.minHit, mark.radius + CITY.hitPadding);
+        if (d <= hit * hit && d < bd) { bd = d; best = mark.city; }
       });
       return best;
     }
@@ -241,7 +317,7 @@
       draw();
     }
     function landmarkAt(x, y) {
-      var b = box(), scale = U.clamp(Math.pow(32 / view.span, 0.25) * 0.75, 0.42, 1.15) * 0.95;
+      var b = box(), scale = discoveryScale();
       return G.DiscoveryIcon ? G.DiscoveryIcon.at(landmarks(),function(lon,lat){return px(lon,lat,b);},x,y,scale,0,W/view.span) : null;
     }
 

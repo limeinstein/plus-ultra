@@ -985,6 +985,18 @@
   // 양피지 해도: 실제 탐사한 범위만 단계별로 드러낸다.
   G.FX.chart = {
     viewPadding: 4, viewMinSpan: 48,
+    city: {
+      radii: [0, 3.4, 4.7, 6], miniScale: .8, minHit: 9, hitPadding: 3,
+      zoom: { span: 90, power: .15, min: .78, max: 1.15 },
+      paper: '#fff1d4', ink: '#30241c', other: '#69605a', pirate: '#292832', auto: '#08776d',
+      outline: 1.2, inlandOutline: 1.7, capitalDot: .34, glyphSize: .43, glyphWidth: 1.35, ringGap: 2.5,
+      // 양피지 위에서 가까운 나라끼리도 잘 구분되도록 해도용 색을 둔다.
+      nations: [
+        ['#126c67', '포르투갈'], ['#9b640c', '에스파냐', '카스티야'], ['#a52146', '잉글랜드', '영국'],
+        ['#d05715', '네덜란드', '네덜란드 동인도 회사'], ['#3e651e', '오스만 제국'], ['#7850a1', '조선', '대한제국'],
+        ['#2654a6', '프랑스'], ['#9f3321', '중국', '명', '청', '중화민국'], ['#526472', '일본']
+      ]
+    },
     wear: { foldAlpha: .07, foldLight: .16, foldWidth: 3, edgeStep: 8, edgeDepth: 7,
       backing: '#665038', edgeInk: 'rgba(86,54,25,.55)', tearLength: 38, tearWidth: 3, dripLength: 25, inkAlpha: .19 },
     paper: [226, 208, 163], land: [211, 190, 139], sea: [143, 170, 162], ink: [105, 78, 42], river: [79, 129, 139],

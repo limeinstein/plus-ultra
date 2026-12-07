@@ -273,7 +273,7 @@
         if (G.Cargo) spoil = null;   // 보관은 G.Cargo.state (값이 떨어지는 날·상함)
         var bs = G.Ledger ? G.Ledger.bestSell(id, c.id) : null;
         var better = bs && bs.price > p * 1.08;
-        return '<tr class="click" data-id="' + id + '"><td class="pick"><input type="checkbox" class="bpick" data-id="' + id + '"' + (sel[id] ? ' checked' : '') + ' title="골라서 한꺼번에 판다"></td><td>' + G.goodDot(id) + '<b>' + g.name + '</b>' + (G.Fad && G.Fad.at(c, id) ? ' <span class="tag" title="' + U.esc('이 나라·지역에서 유행하는 물건 — 값이 ' + (G.Fad.at(c, id).m || (G.BALANCE.fad || {}).mult || 3) + '배' + (G.Fad.at(c, id).why ? ' (' + G.Fad.at(c, id).why + ')' : '')) + '">유행 · ' + (G.Fad.at(c, id).until - s.day) + '일</span>' : '') + rareTag(c, id) + eraTag(c, id) + evTag(c, id) + (spoil != null && spoil < 30 ? ' <span class="warn-text" style="font-size:14px">(' + spoil + '일 후 상함)</span>' : '') + (fs && fs.text ? ' <span class="' + (fs.f < 1 ? 'warn-text' : 'muted') + '" style="font-size:14px" title="산 지 ' + fs.age + '일 · 신선하게 파는 기간 ' + fs.keep + '일">(' + fs.text + ')</span>' : '') + ownTag + '</td><td style="font-size:14px">' + U.esc(R.cargoFromText(cg)) + '</td><td class="num">' + cg.q + '</td><td class="num">' + U.num(cg.cost) + '</td><td class="num"><b>' + U.num(p) + '</b></td>' + profitCell +
+        return '<tr class="click" data-id="' + id + '"><td class="pick"><input type="checkbox" class="bpick" data-id="' + id + '"' + (sel[id] ? ' checked' : '') + ' title="골라서 한꺼번에 판다"></td><td>' + G.goodDot(id) + '<b>' + g.name + '</b>' + (G.Fad && G.Fad.at(c, id) ? ' <span class="tag" title="' + U.esc('이 나라·지역에서 유행하는 물건 — 값이 ' + G.Fad.mult(c, id) + '배' + (G.Fad.at(c, id).why ? ' (' + G.Fad.at(c, id).why + ')' : '')) + '">유행 · ' + (G.Fad.at(c, id).until - s.day) + '일</span>' : '') + rareTag(c, id) + eraTag(c, id) + evTag(c, id) + (spoil != null && spoil < 30 ? ' <span class="warn-text" style="font-size:14px">(' + spoil + '일 후 상함)</span>' : '') + (fs && fs.text ? ' <span class="' + (fs.f < 1 ? 'warn-text' : 'muted') + '" style="font-size:14px" title="산 지 ' + fs.age + '일 · 신선하게 파는 기간 ' + fs.keep + '일">(' + fs.text + ')</span>' : '') + ownTag + '</td><td style="font-size:14px">' + U.esc(R.cargoFromText(cg)) + '</td><td class="num">' + cg.q + '</td><td class="num">' + U.num(cg.cost) + '</td><td class="num"><b>' + U.num(p) + '</b></td>' + profitCell +
           '<td class="num" style="font-size:14px">' + demandCell(c, id) + '</td><td class="num wrap' + (better ? ' warn-text' : '') + '">' + (bs ? where(bs) : '<span class="muted">—</span>') + '</td></tr>';
       }).join('');
       var html = dealNote(c) + '<div class="ck-bar"></div><div class="ck-scroll"><table class="tbl"><tr><th title="골라서 한꺼번에 판다">✓</th><th>품목</th><th>산 곳</th><th class="num">수량</th><th class="num">산 값</th><th class="num">여기 시세</th><th class="num" title="현재 시세와 평균 매입가를 비교한 값">시세 이익률</th><th class="num" title="값이 무너지기 전에 이 시장이 더 받아 줄 양">받아 줄 양</th><th class="num">다른 곳 최고가</th></tr>' + rows + '</table></div>' +
@@ -367,9 +367,9 @@
     s.player.gold += total; s.stats.profit += profit; s.stats.trades++;
     var careerBonus = G.Career ? G.Career.tradeBonus(profit, imported) : 0;
     if (G.Growth) G.Growth.sell(profit);   // 거래 경험 — 이익이 클수록 (js/systems/growth.js)
-    // 유행: 같은 물건을 같은 나라·지역에 거듭 팔아 큰 이익을 냈다 (js/systems/fad.js)
+    // 유행: 같은 물건을 같은 지역의 여러 도시에서 이익 내고 팔았다 (js/systems/fad.js)
     var fad = G.Fad ? G.Fad.sold(c, id, q, total, cost0) : null;
-    if (fad) { var fb = (G.BALANCE.fad || {}); UI.toast(G.Fad.where(fad) + '에서 ' + G.GOOD[id].name + U.jx(G.GOOD[id].name, '이/가') + ' 유행을 탔다! ' + (fb.days || 60) + '일 동안 값이 ' + (fb.mult || 3) + '배로 뛴다.', 'star', 7000); }
+    if (fad) UI.toast(G.Fad.where(fad) + '에서 ' + G.GOOD[id].name + U.jx(G.GOOD[id].name, '이/가') + ' 유행을 탔다! ' + (fad.until - fad.since) + '일 동안 값이 ' + G.Fad.mult(c, id) + '배로 뛴다.', 'star', 7000);
     if (G.Hostile) G.Hostile.trade(c, total);
     if (G.VoyagePlans) G.VoyagePlans.trade(c, q, total);
     if (G.Firm) G.Firm.onSale(c, id, q);
@@ -405,7 +405,7 @@
       if (worldF.length) lines.push(worldF.map(function (x) { return (x.why ? x.why + U.jx(x.why, '으로/로') + ' ' : '') + x.name; }).join(', ') + U.jx(worldF[worldF.length - 1].name, '이/가') + ' 유행이라 값이 ' + worldF[0].m + '배는 뛰었지. 한 ' + worldF[0].left + '일은 갈 걸세.');
       if (!fads.length) {
         var fb = G.BALANCE.fad;
-        lines.push('같은 물건을 같은 나라나 지역에 들여와 산 값보다 ' + Math.round(fb.profit * 100) + '% 이상 비싸게 팔아 보게. ' + fb.window + '일 안에 ' + fb.need + '번 이상 그런 장사를 하면, 그때부터 조건을 채운 거래마다 ' + Math.round(fb.chance * 100) + '% 확률로 유행이 날 수 있지.\f같은 날 같은 도시에서 나눠 팔거나, 한 번 입항해 머무는 동안 거듭 판 것은 한 번으로 치네. 유행이 나면 ' + fb.days + '일 동안 값이 ' + fb.mult + '배로 뛰지. 유행이 끝난 뒤에는 ' + fb.cooldown + '일 동안 같은 곳에서 같은 물건의 유행이 다시 나지 않는다네.');
+        lines.push('같은 지역에서 같은 물건을 산 값보다 ' + Math.round(fb.profit * 100) + '% 이상 비싸게 팔아 보게. ' + fb.window + '일 안에 서로 다른 도시 ' + fb.need + '곳 이상에서 그렇게 팔면, 그때부터 조건을 채운 거래마다 ' + Math.round(fb.chance * 100) + '% 확률로 유행이 날 수 있지.\f같은 날 같은 도시에서 나눠 팔거나, 한 번 입항해 머무는 동안 거듭 판 것은 한 번으로 치네. 유행이 나면 ' + fb.days + '일 동안 값이 ' + fb.mult + '배로 뛰지. 유행이 끝난 뒤에는 ' + fb.cooldown + '일 동안 같은 곳에서 같은 물건의 유행이 다시 나지 않는다네.');
       }
     }
     // 유럽 시장의 시대 수요: 지금 이 고장에서 값이 크게 오른 물건

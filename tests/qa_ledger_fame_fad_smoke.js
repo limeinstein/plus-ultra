@@ -85,15 +85,85 @@ const { chromium } = playwright;
       try {
         await C.B.trade.talk(lis);
         const f = B.fad;
-        ok(heard.includes(f.window + '일 안에 ' + f.need + '번 이상') && heard.includes(Math.round(f.profit * 100) + '% 이상') &&
+        ok(heard.includes(f.window + '일 안에 서로 다른 도시 ' + f.need + '곳 이상') && heard.includes(Math.round(f.profit * 100) + '% 이상') &&
           heard.includes(Math.round(f.chance * 100) + '% 확률') && heard.includes(f.days + '일 동안 값이 ' + f.mult + '배') &&
           heard.includes(f.cooldown + '일 동안') && !heard.includes('세 번쯤'),
           '교역소 회화에 실제 유행 횟수·기간·이익률·확률·효과·재발생 간격을 안내한다');
         window.__qaFadTip = heard.split('\f').find(t => t.includes('확률로 유행'));
         const oldNeed = f.need;
-        try { f.need = 7; await C.B.trade.talk(lis); ok(heard.includes('7번 이상'), '유행 설정이 바뀌면 대사도 같이 바뀐다'); }
+        try { f.need = 7; await C.B.trade.talk(lis); ok(heard.includes('서로 다른 도시 7곳'), '유행 설정이 바뀌면 대사도 같이 바뀐다'); }
         finally { f.need = oldNeed; }
       } finally { C.current = current; C.say = say; G.U.chance = chance; }
+
+      const i18n = G.I18N, language = i18n.lang;
+      try {
+        for (const id of ['en', 'es', 'de', 'vi', 'zh-Hans', 'zh-Hant']) {
+          i18n.lang = id;
+          const tip = i18n.tr(window.__qaFadTip, true);
+          ok(tip && tip.includes('90') && tip.includes('3') && (tip.match(/30\s*%/g) || []).length === 2,
+            id + ' 교역소 안내에 기간·도시 수·이익률·확률이 들어간다');
+        }
+      } finally { i18n.lang = language; }
+
+      const F = G.Fad, f = B.fad, porto = G.CITY_DATA[1], seville = G.CITY_DATA[7];
+      const otherRegion = G.CITY_DATA.find(c => c && R.cityExists(c) && c.region !== lis.region && R.cityOwner(c) === R.cityOwner(lis));
+      ok(otherRegion && R.cityOwner(seville) !== R.cityOwner(lis), '같은 통치국의 다른 지역과 다른 통치국의 같은 지역을 시험한다');
+      const rolls = [], fadNotices = [];
+      function visit(c, days = 1) {
+        loaded.day += days;
+        loaded.portVisit = R.stayNo() + 1;
+        loaded.loc = { mode: 'city', city: c.id };
+      }
+      function sell(c, total = 130) { return F.sold(c, gid, 1, total, 100); }
+      G.U.chance = p => { if (p === f.chance) rolls.push(p); return true; };
+      G.UI.toast = t => fadNotices.push(t);
+      try {
+        loaded.fad = { log: [], on: [], off: {} };
+        visit(lis); sell(lis);
+        loaded.day++; sell(lis);
+        ok(loaded.fad.log.length === 1, '같은 입항 중 나눠 판 거래는 한 번만 기록한다');
+        visit(lis); sell(lis);
+        visit(lis); sell(lis);
+        visit(porto); sell(porto);
+        visit(otherRegion); sell(otherRegion);
+        visit(seville); sell(seville, 129);
+        ok(F.progress(lis, gid).n === 2 && !rolls.length, '한 도시의 재방문, 같은 나라의 다른 지역, 이익 30% 미만 거래는 유행을 앞당기지 않는다');
+
+        const baseline = [R.buyPrice(lis, gid), R.sellPrice(lis, gid, { cabinEffects: false })];
+        loaded.fleet.cargo[gid] = { q: 1, cost: 1, from: otherRegion.id, d: loaded.day };
+        C.B.trade.sellQty(seville, gid, 1);
+        const fad = F.at(seville, gid);
+        ok(fad && fad.k === 'r' && fad.key === lis.region && fad.until - fad.since === f.days && rolls.length === 1,
+          '세 번째 도시의 실제 교역소 매각이 30% 판정을 거쳐 같은 지역에 60일 유행을 만든다');
+        ok(F.mult(lis, gid) === 3 && F.mult(porto, gid) === 3 && F.mult(otherRegion, gid) === 1 &&
+          fadNotices.some(t => t.includes('이베리아 지역') && t.includes('3배')) && F.list().some(x => x.f === fad && x.m === 3),
+          '통치국이 달라도 같은 지역에는 3배, 다른 지역에는 기본값을 적용하고 안내한다');
+        const trending = [R.buyPrice(lis, gid), R.sellPrice(lis, gid, { cabinEffects: false })];
+        ok(trending.every((price, i) => Math.abs(price - baseline[i] * 3) <= 1), '실제 매입가·매각가의 유행 몫은 모두 3배다');
+
+        const oldNation = { g: 'coral', k: 'n', key: R.cityOwner(lis), since: loaded.day, until: fad.until };
+        const world = { g: 'silk', k: 'r', key: lis.region, since: loaded.day, until: fad.until, m: 1.7, src: 'world' };
+        F.start(oldNation); F.start(world);
+        const save = G.State.serialize();
+        const restored = G.State.deserialize(save);
+        G.Game.state = restored;
+        try {
+          ok(F.mult(seville, gid) === 3 && F.mult(otherRegion, 'coral') === 3 && F.mult(seville, 'coral') === 1 && F.mult(seville, 'silk') === 1.7,
+            '일지를 다시 열어도 새 지역 유행, 옛 나라 유행, 세상의 유행을 읽는다');
+        } finally { G.Game.state = loaded; }
+        loaded.day = fad.until;
+        F.daily();
+        visit(lis); sell(lis);
+        visit(porto); sell(porto);
+        visit(seville); sell(seville);
+        ok(!F.at(seville, gid) && rolls.length === 1, '유행이 끝나면 지역 재발생 대기 기간을 적용한다');
+        loaded.fad = { log: [], on: [], off: {} };
+        visit(lis); sell(lis);
+        visit(porto, f.window); sell(porto);
+        ok(F.progress(lis, gid).n === 2, '90일 전 거래도 기간 안에 든다');
+        visit(seville); sell(seville);
+        ok(F.progress(lis, gid).n === 2 && rolls.length === 1, '90일이 지난 거래는 도시 수에서 빠진다');
+      } finally { G.U.chance = chance; G.UI.toast = toast; }
       window.__qaFamePage = G.Guidebook.pages().findIndex(p => p.html.includes('fame-titles'));
       return passed;
     });
@@ -112,7 +182,7 @@ const { chromium } = playwright;
     await page.keyboard.press('Escape');
     await page.evaluate(() => { G.UI.say(window.__qaFadTip, { name: '교역소 주인', lang: 3 }); });
     const tip = await page.locator('.modal-back').last().innerText();
-    assert(tip.includes('90일 안에 5번 이상') && tip.includes('30% 확률'));
+    assert(tip.includes('90일 안에 서로 다른 도시 3곳 이상') && tip.includes('30% 확률'));
     if (process.env.OUT) await page.screenshot({ path: path.join(process.env.OUT, 'fad-tip.png') });
     assert.deepStrictEqual(errors, [], '콘솔 오류 0');
     console.log('  ✓ 가이드북·제독 수첩·유행 대화 화면 확인, 콘솔 오류 0');

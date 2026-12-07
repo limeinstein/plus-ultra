@@ -1,4 +1,4 @@
-/* 항해·해도·육상 탐험이 함께 쓰는 투명 도시 모형.
+/* 항해와 육상 탐험이 함께 쓰는 투명 도시 모형.
    도시 자료의 큰 양식(style)을 국가·지리로 한 번 더 나누어 작은 크기에서도 문화권이 읽히게 한다. */
 (function (G) {
   'use strict';
@@ -42,7 +42,7 @@
   CI.tier = function (c) { return capital(c) ? 4 : Math.max(1, Math.min(3, c.size || 1)); };
   CI.label = function (c) {
     if (c.flags && c.flags.indexOf('T') >= 0) return '부족 마을';
-    var tier = (c.lair || c.colony != null) && CI.plan ? CI.plan(c).n : CI.tier(c);
+    var tier = (c.lair || c.colony != null) && CI.mapSize ? CI.mapSize(c) : CI.tier(c);
     return ['', '소도시', '중도시', '대도시', '수도'][tier];
   };
 

@@ -951,7 +951,7 @@
     // 아이 수 (wives.js W.sexesOpen, 2026-10-24): 부인 한 사람에게 perMother명까지 · 아들은 모든 부인을 합쳐 sons명까지 · 딸은 부인마다 daughtersPer명까지
     // 배우자 (wives.js): 본처를 포함해 maxSpouses명까지. 옛 저장에 더 많아도 없애지는 않고 새 혼인만 막는다.
     // gestation일 뒤에 태어나고(쌍둥이 twins), adult세가 되면 뒤를 이을 수 있다. 가정교사는 한 아이에게 해마다 한 번, 값 eduCost닢
-    // 유행 (js/systems/fad.js): window일 안에 need번, 한 번에 profit 넘는 이익으로 같은 물건을 같은 나라·지역에 팔면 chance 확률로 유행
+    // 유행 (js/systems/fad.js): window일 안에 같은 지역의 서로 다른 도시 need곳에서 같은 물건을 profit 이상 이익으로 팔면 chance 확률로 유행
     // → days일 동안 그곳에서 그 물건 값이 mult배 · 끝나면 같은 곳·같은 물건은 cooldown일 동안 쉰다
     // 자연재해 (js/systems/disaster.js · js/data/disasters.js)
     //  random: 이름 없는 재해의 잦기(배수, 0 = 역사 재해만) · localK: 탐험대가 재해가 잦은 땅을 걸을 때 더 잦게 · volcanoRate/volcanoNear: 화산 한 곳이 한 해에 터질 확률(멀리/곁에 있을 때)
@@ -990,7 +990,7 @@
     //  goods: 교역품·시장 물건 · food: 식량·물 (곡식이 더 많이 올랐다) · wage: 선원 품삯·동료 월급 (임금은 물가를 못 따라갔다)
     //  ship: 배값·수리·대포·삭구·자재 · inn: 여관 · invest: 출자 문턱 · on: false면 모두 1
     priceLevel: { on: true, strength: 1, goods: 1, food: 1.2, wage: 0.6, ship: 0.8, inn: 1, invest: 1 },
-    fad: { profit: 0.3, need: 5, window: 90, chance: 0.3, mult: 1.6, days: 60,   // QA 2026-10-23: need 3→5 · chance 0.6→0.3 · mult 3→1.6 (제독이 마음대로 ×3 유행을 일으키던 것)
+    fad: { profit: 0.3, need: 3, window: 90, chance: 0.3, mult: 3, days: 60,
       cooldown: 180 },
     // 자택에서 아이와 보내는 시간 (js/systems/homelife.js): 능력 상한 statMax · 특기를 익힐 확률 skillChance · 장부를 맡기면 지력×ledgerGold닢
     // · 가족 저녁의 피로 회복 dinnerRest · 사이가 cold 아래면 서먹한 첫마디(함께하면 +coldBonus) · 집을 longAway일 넘게 비웠다 오면 키 재기

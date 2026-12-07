@@ -18,6 +18,12 @@ fs.mkdirSync(out,{recursive:true});
     p.setDefaultTimeout(180000);
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+    async function screenshot(filename) {
+      await p.waitForFunction(()=>!G.Img.busy(),null,{polling:100});
+      const missing=await p.evaluate(()=>G.Img.list('').filter(key=>!G.Img.has(key)&&!(G.PORTRAIT_REJECTED_HALVES||{})[key]).map(key=>G.Img.file(key)));
+      assert.deepEqual(missing,[],filename);
+      await p.screenshot({path:path.join(out,filename+'.png')});
+    }
     await p.addInitScript(()=>requestAnimationFrame=()=>0);
     await p.goto(process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(root,'index.html')).href,{waitUntil:'domcontentloaded'});
     await p.evaluate(()=>document.fonts.ready);
@@ -57,6 +63,9 @@ fs.mkdirSync(out,{recursive:true});
         if(model.n!==tier||ci.label(c)!==tierLabels[tier]||model.parts.some(p=>p.role==='govhall')!==(stage===4)||
             model.parts.some(p=>p.role==='inspector')!==(stage>=3))
           problems.push([c.name,'개척 규모·시설',stage,model.n,model.parts.map(p=>p.role)]);
+        const canvas=document.createElement('canvas');
+        if(G.ChartView.drawCity(canvas.getContext('2d'),c,20,20,1)!==G.FX.chart.city.radii[tier])
+          problems.push([c.name,'해도 개척 도시 크기',stage]);
         allStages.push({stage,citySize:c.size,tier:model.n,choice:model.prop});
       }
       const reset=s.colony.list[0];reset.stage=0;G.Colony.sync(reset);
@@ -83,11 +92,6 @@ fs.mkdirSync(out,{recursive:true});
         if(model.hideBuildings!==shuangyu||shuangyu&&(!c.port||!G.R.facilities(c).harbor||!model.harbor||model.parts.length))
           problems.push([c.name,'동굴과 부두만 있는 도시 구성']);
         const main=shuangyu?null:model.n===3?(c.lair?'lairhq':'govhall'):c.lair&&model.n===2?'lairwatch':null;
-        const chart=ci.site(c,model,ci.view(c,{scale:.8}),true);
-        if(chart.prop?.id!==kind)problems.push([c.name,'해도 누락']);
-        if(shuangyu&&(chart.buildings.length||!chart.dock||chart.dock.w>=chart.prop?.w))
-          problems.push([c.name,'해도의 동굴과 작은 부두']);
-        if(main&&!chart.buildings.some(item=>item.p.role===main))problems.push([c.name,'해도 대표 건물 누락',main]);
         for(const camera of shuangyu?caveZooms:[95,160,410]){
           const view=ci.view(c,{zoom:camera}), placed=ci.site(c,model,view,true), {prop,dock}=placed;
           if(!prop){problems.push([c.name,camera,'모형 누락',placed.dry,placed.center,placed.buildings.length,c.dock,view.zoom]);continue;}
@@ -159,20 +163,29 @@ fs.mkdirSync(out,{recursive:true});
       assert(shot.hit,filename);
       if(id===1206){assert.equal(shot.kind,'skull-cave',filename);assert.equal(shot.boxCount,2,filename);assert(shot.quayHit,filename);}
       captures.push(shot);
-      await p.screenshot({path:path.join(out,filename+'.png')});
+      await screenshot(filename);
     }
     const chart=await p.evaluate(()=>{
       const c=G.CITY_DATA[1206], parent=document.createElement('div');
       parent.style.cssText='position:fixed;inset:20px;background:#e2cda0;z-index:20000';
       document.body.append(parent);
-      const ci=G.CityIcon,draw=ci.draw;
-      let mark;
-      ci.draw=function(ctx,city,...args){const m=draw.call(this,ctx,city,...args);if(city===c)mark=m;return m;};
-      try{G.ChartView.mount(parent,{center:[c.lon,c.lat],span:8,w:1130,h:605});}finally{ci.draw=draw;}
-      return {kind:mark?.prop?.id,boxCount:mark?.boxes?.length,quayInBounds:mark?.right>=mark?.boxes?.at(-1)?.[2]};
+      const {CityIcon:ci,ChartView:cv}=G, draw=ci.draw, drawCity=cv.drawCity;
+      let models=0, radius;
+      ci.draw=function(){models++;return draw.apply(this,arguments);};
+      cv.drawCity=function(ctx,city,...args){const r=drawCity(ctx,city,...args);if(city===c)radius=r;return r;};
+      try{cv.mount(parent,{center:[c.lon,c.lat],span:8,w:1130,h:605});}
+      finally{ci.draw=draw;cv.drawCity=drawCity;}
+      const map=parent.querySelector('.cv-map'), rect=map.getBoundingClientRect();
+      const pos={clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2};
+      map.dispatchEvent(new MouseEvent('mousedown',pos));
+      window.dispatchEvent(new MouseEvent('mouseup',pos));
+      return {models,radius,selected:parent.querySelector('.ci-h b')?.textContent,expectedName:c.name,
+        expectedRadius:G.FX.chart.city.radii[3]*G.FX.chart.city.zoom.max};
     });
-    assert.deepEqual(chart,{kind:'skull-cave',boxCount:2,quayInBounds:true});
-    await p.screenshot({path:path.join(out,'shuangyu-chart.png')});
+    assert.equal(chart.models,0);
+    assert.equal(chart.radius,chart.expectedRadius);
+    assert.equal(chart.selected,chart.expectedName);
+    await screenshot('shuangyu-chart');
     fs.writeFileSync(path.join(out,'verification.json'),JSON.stringify({...release,audit,captures,chart,errors},null,2));
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}

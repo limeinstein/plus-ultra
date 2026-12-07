@@ -583,16 +583,17 @@
   /** 해도 위의 도시·표식·배 (작은 지도용 — 이름은 labels:true일 때만) */
   I.chartOverlay = function (ctx, w, h, box, opts) {
     var s = S(), lon0 = box.lon0, lon1 = box.lon1, lat0 = box.lat0, lat1 = box.lat1;
+    var currentCity = !opts.ship && s.loc.mode === 'city' ? G.CITY_DATA[s.loc.city] : null, positionMarked = false;
     function px(lon, lat) { return [(lon - lon0) / (lon1 - lon0) * w, (lat1 - lat) / (lat1 - lat0) * h]; }
     var fs = Math.max(9, Math.round(w / 110));
     ctx.font = fs + 'px ' + getComputedStyle(document.body).fontFamily;
     s.known.forEach(function (id) {
       var c = G.CITY_DATA[id]; if (!c || !R.cityExists(c)) return;
       var p = px(c.lon, c.lat); if (p[0] < 0 || p[0] > w || p[1] < 0 || p[1] > h) return;
-      var visited = s.visited && s.visited[id];
-      ctx.fillStyle = visited ? '#7a1e1e' : '#3a2a1a';
-      ctx.beginPath(); ctx.arc(p[0], p[1], c.size + 1, 0, 7); ctx.fill();
-      if (opts.labels === true && (c.size >= 3 || w > 900)) { ctx.fillStyle = 'rgba(40,25,10,.85)'; ctx.fillText(c.name, p[0] + 4, p[1] - 3); }
+      var here = c === currentCity;
+      var radius = G.ChartView.drawCity(ctx, c, p[0], p[1], G.FX.chart.city.miniScale, false, here);
+      if (here) positionMarked = true;
+      if (opts.labels === true && (c.size >= 3 || w > 900)) { ctx.fillStyle = 'rgba(40,25,10,.85)'; ctx.fillText(c.name, p[0] + radius + 2, p[1] - 3); }
     });
     (opts.marks || []).forEach(function (m) {
       var p = px(m.lon, m.lat); ctx.strokeStyle = m.color || '#b01e1e'; ctx.lineWidth = 2.5;
@@ -601,7 +602,7 @@
     });
     var shipPos = opts.ship || (s.loc.mode !== 'city' ? s.loc : G.CITY_DATA[s.loc.city]);
     I.chartMarks(ctx, px, fs, lon1 - lon0, w, h, shipPos, opts);
-    if (shipPos) {
+    if (shipPos && !positionMarked) {
       var sp = px(shipPos.lon, shipPos.lat);
       ctx.fillStyle = '#1e3552'; ctx.strokeStyle = '#f2e7cc'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(sp[0], sp[1], 5, 0, 7); ctx.fill(); ctx.stroke();

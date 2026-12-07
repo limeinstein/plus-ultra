@@ -1,4 +1,4 @@
-/* 항해·육상·해도에서 쓰는 도시 모형. 도시·시설·시대는 본편 판정을 그대로 따른다. */
+/* 항해·육상에서 쓰는 도시 모형. 도시·시설·시대는 본편 판정을 그대로 따른다. */
 (function (G) {
   'use strict';
   var CI=G.CityIcon, D=G.CITY_MODELS, oldDraw=CI.draw;
@@ -28,6 +28,7 @@
     if(colony)return colony.stage>=4?3:colony.stage>=3?2:1;
     return size(c);
   }
+  CI.mapSize=function(c){return mapSize(c,state(),c.colony!=null&&G.Colony&&G.Colony.of(c));};
   function dateNow(){var s=state();return s&&s.date||{y:1480,m:1};}
   function clamp(x,a,b){return Math.min(b,Math.max(a,x));}
   function asset(key,opts){

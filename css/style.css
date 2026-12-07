@@ -472,7 +472,6 @@ html:not([data-lang="ko"]) #ui { word-break: normal; overflow-wrap: break-word; 
 /* ---------------------------------------------------------------- city screen */
 .city-banner { position: absolute; left: 22px; top: 72px; padding: 12px 22px; z-index: 14; min-width: 330px; }
 .city-banner .nm { font-size: 30px; font-weight: 800; color: var(--cream); letter-spacing: .08em; }
-.cv-legend .lg.own { display: inline-block; width: 16px; height: 4px; margin-right: 4px; vertical-align: 3px; background: linear-gradient(90deg, #b8322a 0 33%, #2a4ab0 33% 66%, #a01818 66%); border: 1px solid rgba(20,14,8,.7); }
 .city-banner .own-flag { display: inline-block; width: 14px; height: 10px; margin-right: 6px; border: 1px solid rgba(0,0,0,.55); vertical-align: 1px; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
 .city-banner .meta { font-size: 15px; color: var(--cream-dim); margin-top: 4px; letter-spacing: .03em; }
 .caption { position: absolute; right: 26px; bottom: 16px; font-size: 16px; color: rgba(242,231,204,.72); letter-spacing: .06em; z-index: 13; text-shadow: 0 1px 4px #000; }
@@ -783,7 +782,8 @@ table.tbl tr:has(+ tr.sub) td { border-bottom: none; padding-bottom: 2px; }
 
 /* ---------------------------------------------------------------- 해도 보기 (ChartView) */
 .chartview { position: relative; border: 2px solid #7a5c33; background: #d6c49c; user-select: none; }
-.chartview canvas { touch-action: none; }
+.cv-plot { position: relative; }
+.cv-map { touch-action: none; }
 .cv-search { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #f2e7cc; border-bottom: 1px solid #7a5c33; color: #3a2410; font-size: 16px; }
 .cv-search label { margin: 0; white-space: nowrap; }
 .cv-search input { flex: 1; min-width: 0; max-width: 400px; padding: 4px 8px; font-size: 16px; }
@@ -792,18 +792,16 @@ table.tbl tr:has(+ tr.sub) td { border-bottom: none; padding-bottom: 2px; }
 .cv-results button.on, .cv-results button:hover { background: #dcc99b; }
 .cv-results small { color: #6a5944; }
 .cv-empty { padding: 10px; }
-.chartview .cv-zoom { top: 58px; }
-.chartview .cv-info { top: 58px; max-height: calc(100% - 68px); }
 .mapcatch { touch-action: none; }   /* 바다·육지 화면: 브라우저가 페이지를 확대·스크롤하지 않고 게임이 두 손가락 확대를 받는다 */
 .cv-zoom { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; }
 .cv-zoom .btn { min-width: 44px; padding: 4px 10px; font-size: 17px; }
-.cv-legend { position: absolute; left: 10px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: 70%; padding: 5px 10px; background: rgba(242,231,204,.88); border: 1px solid rgba(110,80,40,.45); font-size: 13px; color: #3a2410; }
+.cv-legend { padding: 5px 10px; background: #f2e7cc; border-top: 1px solid #7a5c33; font-size: 13px; color: #3a2410; }
+.cv-city-keys, .cv-nation-keys, .cv-map-keys { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+.cv-legend summary { width: fit-content; padding: 3px 0; cursor: pointer; font-weight: 700; }
+.cv-map-keys { padding-top: 4px; border-top: 1px solid rgba(110,80,40,.3); }
 .cv-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.cv-symbol { width: 20px; height: 20px; }
 .cv-legend .lg { display: inline-block; width: 11px; height: 11px; }
-.cv-legend .dot { border-radius: 50%; }
-.cv-legend .dot.v { background: #7a1e1e; } .cv-legend .dot.k { background: #3a2a1a; }
-.cv-legend .dot.in { background: #f2e7cc; border: 1.6px solid #3a2a1a; box-sizing: border-box; }
-.cv-legend .ring { border-radius: 50%; border: 2.4px solid #1f7a78; box-sizing: border-box; }
 .cv-legend .dia { width: 8px; height: 8px; background: #c9a030; border: 1px solid #3a2a10; transform: rotate(45deg); }
 .cv-legend .flag { width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-right: 10px solid #b01e1e; }
 .cv-legend .me { border-radius: 50%; background: #1e3552; border: 2px solid #f2e7cc; box-sizing: border-box; }
