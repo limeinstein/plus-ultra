@@ -132,6 +132,7 @@
   };
   /** 항해사가 술집에 나타날 수 있는가 (해·개척 단계) */
   F.mateReady = function (m, year) {
+    if (m.pirateRecruit) return true;    // 나포 뒤 이 일지에 등록된 해적
     var y = year || S().date.y;
     if (m.eventOnly) return false;          // 이야기 사건으로만 만나는 사람 (포카혼타스 — js/systems/pocahontas.js)
     if (y < m.y[0] || y > m.y[1]) return false;

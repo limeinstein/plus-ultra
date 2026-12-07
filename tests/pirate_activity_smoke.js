@@ -2,7 +2,7 @@
    ① 1480년 새 게임: 지중해·대서양·동아시아(왜구)만 해적이 있다 — 북해·아메리카·인도양·동남아시아는 0 (확률·실제로 솟아나기·여급의 귀띔)
    ② 아메리카: 관문(서쪽 항로)이 알려지고 그 바다의 발견물 다섯이 보고되어야 시작 — 넷이면 아직, 관문 없이 다섯이어도 아직, 찾기만 하고 알리지 않은 것은 빼고, 경쟁자의 발표는 센다
    ③ 점점 늘어난다: 시작한 날 20% → 5년 60% → 10년 100% · 「해적이 나타나기 시작했다」 소문 한 번 · 옛 저장(오래전에 열린 바다)은 처음부터 100%, 소문 없이
-   ④ 처음 5년: 이름난 해적은 먼저 덤비지 않는다(다가가면 「싸운다 / 그냥 둔다」) — 5년 뒤에는 덤빈다 · 소굴 두목은 예외
+   ④ 처음 5년: 이름난 해적은 먼저 덤비지 않는다(다가가면 「싸운다 / 교전하지 않고 지나간다」) — 5년 뒤에는 덤빈다 · 소굴 두목은 예외
    콘솔 오류 0. */
 'use strict';
 const path = require('path');
@@ -11,15 +11,20 @@ let pw; try { pw = require('playwright'); } catch (_) { pw = require('../tools/p
 const ROOT = path.resolve(__dirname, '..');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
-  const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const graphics = process.platform === 'win32' ? '--use-angle=swiftshader' : '--use-gl=swiftshader';
+  const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', graphics, '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL|ERR_FILE_NOT_FOUND|ERR_NAME|Failed to load/.test(m.text())) errors.push(m.text()); });
-    await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
-    await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.PirateAct, null, { timeout: 90000 });
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.addInitScript(() => {
+      const schedule = requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = callback => callback.name === 'loop' ? 0 : schedule(callback);
+    });
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.PirateAct, null, { polling: 100, timeout: 90000 });
 
     const r = await page.evaluate(async () => {
       await G.Game.ensureGeo();
@@ -132,7 +137,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.oldK === 1 && r.oldNews === 0, '옛 저장(1500년대에 열린 아메리카, 1600년): 처음부터 100% · 소문 없음');
     ok(r.calm && /건드리지 않고 지켜보기만/.test(r.calmText), '처음 5년: 이름난 해적은 보여도 먼저 덤비지 않는다 — ' + r.calmText);
     ok(r.after, '5년이 지나면 이름난 해적도 덤빈다');
-    ok(r.ask && r.ask.o.join(',') === '싸운다,그냥 둔다', '먼저 덤비지 않는 이름난 해적에게 다가가면: 싸운다 / 그냥 둔다');
+    ok(r.ask && r.ask.o.join(',') === '싸운다,교전하지 않고 지나간다', '먼저 덤비지 않는 이름난 해적에게 다가가면: 싸운다 / 교전하지 않고 지나간다');
     ok(r.chief === true, '해적 소굴의 두목은 처음 5년에도 덤빈다');
     ok(!errors.length, '콘솔 오류 0' + (errors.length ? ' — ' + errors.slice(0, 3).join(' / ') : ''));
     console.log('통과: 해적이 활동하는 바다');

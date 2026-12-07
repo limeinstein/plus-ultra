@@ -287,7 +287,7 @@
     var hired = {}; s.mates.forEach(function (x) { hired[x.id] = 1; });
     var busy = {}; npcs.forEach(function (x) { if (x.captain && x.captain.mate) busy[x.captain.mate] = 1; });
     var cand = G.MATES.filter(function (m) {
-      if (hired[m.id] || busy[m.id] || s.flags['gone_' + m.id] || m.witch) return false;
+      if (hired[m.id] || busy[m.id] || s.flags['gone_' + m.id] || m.witch || m.pirateRecruit) return false;
       if (G.Frontier && G.Frontier.mateReady && !G.Frontier.mateReady(m, y)) return false;
       var c = G.CITY_DATA[locs[m.id]]; if (!c || !c.port) return false;
       return G.Geo.dist(n.lon, n.lat, c.lon, c.lat) < 12;

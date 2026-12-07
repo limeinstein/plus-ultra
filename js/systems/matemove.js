@@ -14,7 +14,7 @@
     var s = S(), h = s && s.mateRumorStay && s.mateRumorStay[id], m = G.MATE[id];
     if (!h) return null;
     if (!m || (!m.wd && !m.windsaltRotation && !m.monsoonRotation && !m.africanRotation && !m.steppeRotation && !h.any) || h.until <= s.day || !city(h.city) || !G.R.cityExists(city(h.city)) ||
-        ((m.windsaltRotation || m.monsoonRotation || m.africanRotation || m.steppeRotation) && MM.range(id).indexOf(h.city) < 0)) {
+        (!m.pirateRecruit && (m.windsaltRotation || m.monsoonRotation || m.africanRotation || m.steppeRotation) && MM.range(id).indexOf(h.city) < 0)) {
       delete s.mateRumorStay[id]; return null;
     }
     return h;
@@ -24,15 +24,24 @@
   /** 술집에서 실제로 알려 준 철새만 머물게 한다. 같은 사람·항구를 다시 들어도 남은 일수 그대로. */
   MM.hear = function (id, cityId) {
     var s = S(), m = G.MATE[id];
-    if (!m || (!m.wd && !m.windsaltRotation && !m.monsoonRotation && !m.africanRotation && !m.steppeRotation) || s.flags['gone_' + id] || s.mates.some(function (x) { return x.id === id; })) return 0;
+    if (!m || (!m.wd && !m.pirateRecruit && !m.windsaltRotation && !m.monsoonRotation && !m.africanRotation && !m.steppeRotation) || s.flags['gone_' + id] || s.mates.some(function (x) { return x.id === id; })) return 0;
     var at = MM.where(id); if (!at || at.id !== cityId) return 0;
     var h = rumorStay(id);
     if (!h) {
       var days = G.BALANCE.wander.rumorStayDays;
       h = { city: cityId, until: s.day + days };
+      if (m.pirateRecruit) h.any = true;
       (s.mateRumorStay || (s.mateRumorStay = {}))[id] = h;
     }
     return h.until - s.day;
+  };
+  /** 나포한 해적을 처음 내려 주는 항구는 평소 다니던 고장 밖일 수도 있다. */
+  MM.placeRecruit = function (id, cityId) {
+    var s = S(), port = city(cityId);
+    if (!port) return null;
+    (s.mateLoc || (s.mateLoc = {}))[id] = cityId;
+    (s.mateRumorStay || (s.mateRumorStay = {}))[id] = { city: cityId, until: s.day + G.BALANCE.wander.rumorStayDays, any: true };
+    return port;
   };
   function dist(a, b) {
     var dl = Math.abs(a.lon - b.lon); if (dl > 180) dl = 360 - dl;
@@ -45,14 +54,14 @@
   MM.range = function (id) {
     var returned = G.MateDismiss && G.MateDismiss.range(id);
     if (returned && returned.length) return returned;
-    if (rangeCache[id]) return rangeCache[id];
+    var m = G.MATE[id], key = m && m.wantedFace ? id + ':' + m.reg[0] : id;
+    if (rangeCache[key]) return rangeCache[key];
     var r = G.MATE_RANGE && G.MATE_RANGE[id], out = [], seen = {};
     if (r) r.zones.forEach(function (z) { ((G.MATE_ZONES[z] || {}).ids || []).forEach(function (cid) { if (!seen[cid]) { seen[cid] = 1; out.push(cid); } }); });
     if (!out.length) {   // 표에 없는 항해사: 예전처럼 고장(region)의 도시
-      var m = G.MATE[id];
-      G.CITY_DATA.forEach(function (c) { if (m && m.reg.indexOf(c.region) >= 0) out.push(c.id); });
+      G.CITY_DATA.forEach(function (c) { if (m && m.reg.indexOf(c.region) >= 0 && (!m.wantedFace || c.port)) out.push(c.id); });
     }
-    return (rangeCache[id] = out);
+    return (rangeCache[key] = out);
   };
   /** 다니는 고장 이름 (「이탈리아」, 「이베리아·마그레브·사헬」…) */
   MM.zoneNames = function (id) {
@@ -82,13 +91,13 @@
     s.mateLoc = s.mateLoc || {};
     var y = s.date.y;
     G.MATES.forEach(function (m) {
-      if ((m.chinaRotation && !G.ChinaCrew.active(m.id, y, s.seed)) ||
+      if (!m.pirateRecruit && ((m.chinaRotation && !G.ChinaCrew.active(m.id, y, s.seed)) ||
           (m.japanRotation && !G.JapanCrew.active(m.id, y, s.seed)) ||
           (m.koreaRotation && !G.KoreaCrew.active(m.id, y, s.seed)) ||
           (m.windsaltRotation && !G.WindsaltCrew.active(m.id, y, s.seed)) ||
           (m.monsoonRotation && !G.MonsoonCrew.active(m.id, y, s.seed)) ||
           (m.africanRotation && !G.AfricanCrew.active(m.id, y, s.seed)) ||
-          (m.steppeRotation && !G.SteppeCrew.active(m.id, y, s.seed))) {
+          (m.steppeRotation && !G.SteppeCrew.active(m.id, y, s.seed)))) {
         delete s.mateLoc[m.id];
         if (s.mateRumorStay) delete s.mateRumorStay[m.id];
         return;

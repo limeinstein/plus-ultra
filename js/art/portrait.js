@@ -258,7 +258,7 @@
     var d = G.MATE[id]; if (!d) return null;
     // 불러온 게임에서는 같은 철새·친족 ID라도 정의와 얼굴이 달라질 수 있다.
     var faceKeys = G.Img.chain.mate(id), cacheKey = faceKeys[0];
-    if (mateSpecCache[cacheKey] && !d.wd && !d.kin && !d.youngFace) return mateSpecCache[cacheKey];
+    if (mateSpecCache[cacheKey] && !d.wd && !d.kin && !d.youngFace && !d.wantedFace) return mateSpecCache[cacheKey];
     if (d.wd && G.Wander && G.Wander.fixPortrait) G.Wander.fixPortrait(d);
     var sk = d.sk || {}, role = 'sailor';
     if (d.role) role = d.role;

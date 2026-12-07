@@ -588,12 +588,13 @@
   /** 고용 절차. 말은 일부만 통해도 되며, 덜 통할수록 처음 충성심이 낮다. 성사되면 true */
   T.hireMate = async function (c, m, who) {
     var s = S(), cm = comm(m);
+    if (m.pirateRecruit && (!c || T.candidates(c).indexOf(m) < 0)) return false;
     if ((m.chinaRotation || m.japanRotation || m.koreaRotation || m.windsaltRotation || m.monsoonRotation || m.africanRotation || m.steppeRotation) && (!G.Frontier.mateReady(m) || s.flags['gone_' + m.id] || s.mates.some(function (x) { return x.id === m.id; }))) return false;
-    if ((m.windsaltRotation || m.monsoonRotation || m.africanRotation || m.steppeRotation) && (!c || G.MateMove.range(m.id).indexOf(c.id) < 0)) return false;
+    if (!m.pirateRecruit && (m.windsaltRotation || m.monsoonRotation || m.africanRotation || m.steppeRotation) && (!c || G.MateMove.range(m.id).indexOf(c.id) < 0)) return false;
     who = who || T.duo(T.mateSpeaker(m));
-    if (!cm.lv) { await C.mate('말이 한 마디도 통하지 않습니다. 통역을 구하거나 저 사람의 말을 익혀야겠습니다.'); return false; }
+    if (!cm.lv && !m.pirateRecruit) { await C.mate('말이 한 마디도 통하지 않습니다. 통역을 구하거나 저 사람의 말을 익혀야겠습니다.'); return false; }
     if (s.player.fame < m.fame) { await UI.say('자네 밑에서 일하라고? 미안하지만 아직 자네 이름은 들어 본 적이 없군. (필요 명성 ' + U.num(m.fame) + ')', who); return false; }
-    var note = cm.lv >= 3 ? '' : '\n' + G.LANGS[cm.li] + '가 ' + (cm.lv === 1 ? '조금' : '어지간히') + '밖에 통하지 않는다. 손짓을 섞으면 뜻은 전해지겠지만, 처음에는 마음을 다 열지 않을 것이다.';
+    var note = cm.lv >= 3 ? '' : !cm.lv ? '\n말은 통하지 않지만 손짓과 숫자로 품삯을 정할 수 있다.' : '\n' + G.LANGS[cm.li] + '가 ' + (cm.lv === 1 ? '조금' : '어지간히') + '밖에 통하지 않는다. 손짓을 섞으면 뜻은 전해지겠지만, 처음에는 마음을 다 열지 않을 것이다.';
     var ok = await UI.confirm(U.j(m.name, '을/를') + ' 월급 금화 ' + U.num(R.mateWage(m.id)) + '닢에 고용하겠습니까?' + note, '고용한다', '그만둔다');
     if (!ok) return false;
     // 급료가 버거우면 경리(없으면 부관)가 말린다 — 그래도 들일 수는 있다
@@ -605,6 +606,7 @@
     R.tidyCaptains();
     var role = G.ROLES.map(function (r) { return r.id; }).filter(function (rid) { return !s.mates.some(function (x) { return x.role === rid; }); })[0] || 'none';
     var nm = { id: m.id, role: role, joined: U.dateNum(s.date), loyal: 40 + cm.lv * 10, from: c.id };   // from: 처음 만난 도시 (둘째 부인의 집 — wives.js)
+    if (m.pirateRecruit) nm.loyal = Math.max(nm.loyal, G.BALANCE.wanted.recruit.loyalty);
     if (role === 'none') { var free = s.fleet.ships.slice(1).filter(function (x) { return !R.captain(x); })[0]; if (free) { nm.role = 'captain'; nm.ship = free.uid; } }   // 빈 배가 있으면 선장으로
     s.mates.push(nm); role = nm;
     if (G.MateDismiss) G.MateDismiss.hired(nm);
@@ -666,7 +668,7 @@
       var row = U.el('div', 'hire-row' + (lock ? ' lock' : ''),
         '<span class="nm"><span class="mb-face"></span>' + U.esc(d.name) + '</span>' +
         '<span class="rt">' + (d.rival ? '고용 불가' : lock ? '명성 ' + U.num(d.fame) : U.num(R.mateWage(d.id)) + '닢') + '</span>' +
-        '<span class="sk">' + U.esc(skillLine(d)) + (cm.lv ? '' : ' · <b>말 안 통함</b>') + '</span>');
+        '<span class="sk">' + U.esc(skillLine(d)) + (cm.lv ? '' : d.pirateRecruit ? ' · 손짓으로 교섭' : ' · <b>말 안 통함</b>') + '</span>');
       row.querySelector('.mb-face').appendChild(A.portraitCanvas(d.rival ? A.rivalSpec(d.rival) : G.Scenes.mateSpec(d.id), 40));
       row.onclick = function () { sel = d; render(); };
       row.ondblclick = function () { win.close(d); };
@@ -734,7 +736,7 @@
 
     var foot = U.el('div', 'mc-foot');
     var msg = m.rival ? '이야기는 나눌 수 있지만 부하로 들일 수는 없다.'
-      : !cm.lv ? '말이 한 마디도 통하지 않아 이야기를 나눌 수 없다.'
+      : !cm.lv ? (m.pirateRecruit ? '손짓과 숫자로 품삯을 정할 수 있다.' : '말이 한 마디도 통하지 않아 이야기를 나눌 수 없다.')
       : lock ? '이름이 알려지면 그때 다시 찾아오자.'
       : cm.lv < 3 ? G.LANGS[cm.li] + '로 그럭저럭 뜻이 통한다. 처음에는 마음을 다 열지 않을 것이다.'
       : '말이 잘 통한다. 바로 이야기를 꺼내 볼 만하다.';
@@ -743,7 +745,7 @@
     if (pickLabel !== null) {
       var btn = U.el('button', 'btn navy', pickLabel || '만나서 이야기한다');
       btn.onclick = onPick;
-      if (pickLabel && (m.rival || !cm.lv || lock)) { btn.classList.add('disabled'); btn.disabled = true; btn.title = !cm.lv ? '말이 통하지 않는다' : '명성이 모자란다'; }
+      if (pickLabel && (m.rival || (!cm.lv && !m.pirateRecruit) || lock)) { btn.classList.add('disabled'); btn.disabled = true; btn.title = !cm.lv ? '말이 통하지 않는다' : '명성이 모자란다'; }
       foot.appendChild(btn);
     }
     wrap.appendChild(foot);

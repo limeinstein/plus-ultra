@@ -53,8 +53,17 @@ fs.mkdirSync(OUT, { recursive: true });
     }
     await open('hanoi');
     await shot('hanoi', '돌 원반');
-    await page.keyboard.press('1'); await page.keyboard.press('3');
-    assert.strictEqual(await page.locator('.peg').nth(2).locator('.disc').count(), 1);
+    await page.keyboard.press('1');
+    await page.waitForFunction(() => document.querySelector('.hanoi-threaded canvas').dataset.motion === '');
+    const holeAlpha = await page.locator('.hanoi-threaded canvas').evaluate(canvas => {
+      const fx = G.FX.minigames.hanoi;
+      const x = Math.round(canvas.width / 6);
+      const y = Math.round((fx.carryY - fx.diskHeight) * canvas.height / fx.height);
+      return canvas.getContext('2d').getImageData(x, y, 1, 1).data[3];
+    });
+    assert.strictEqual(holeAlpha, 0, '들어 올린 원반의 구멍 너머로 배경이 보인다');
+    await page.keyboard.press('3');
+    assert.strictEqual(await page.locator('.peg').nth(2).getAttribute('data-stack'), '1');
     await quit();
     await open('balance');
     await page.locator('.gem').nth(0).click();

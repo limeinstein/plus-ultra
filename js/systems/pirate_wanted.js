@@ -5,7 +5,7 @@
        벽보마다 해적을 그린 먹빛 초상(images/wanted/<id>.webp) · 해적단 · 깃발 · 현상금 · 한 줄.
      · 현상금 = G.BALANCE.wanted.base × (역사 인물 hist) × (바다 하나 더할 때마다 +multi). 이름난 해적의 함대를 무찌르면(이기면)
        「받을 현상금」에 적히고, 아무 항구의 식당에서나 받는다 (식당 메뉴 「현상금을 받는다」). 한 해적에 한 번.
-       (기함을 나포해 사로잡으면 예전처럼 그 자리에서 몸값도 받는다 — js/systems/seacaptains.js CP.afterBattle)
+       기함을 나포한 해적은 항구 술집에서 고용할 수 있다 (js/systems/seacaptains.js CP.afterBattle).
    ■ 해적 소문
      · 식당: 「손님들의 해적 이야기를 듣는다」 — 들르는 동안 한 번, chance로 그 바다 이름난 해적 하나의 행방(어느 앞바다 · days일 안)을 듣는다.
        못 들으면 그냥 뱃사람들의 허풍. 들은 소문은 여급의 귀띔과 같은 장부(s.maidTips, kind 'named')에 적혀 수첩 「할 일」에 보인다.
@@ -21,7 +21,7 @@
    ■ 흡수: 무찌른 이름난 해적의 남은 무리는 같은 바다의 다른 이름난 해적에게 흘러든다 — 한 해적이 둘까지. 흡수한 해적은 강해진다 (아래 W.absorb).
    저장: s.wanted = {due: {해적 id: 현상금}, paid: {해적 id: 받은 날}, flags: {해적단: 얻은 날}, rest: {도시: [날, 입항 번호]},
                     abs: {흡수한 해적: [흡수된 해적…]}, gone: {흡수된 해적: 흡수한 해적},
-                    loot: {해적 id: 궤짝을 연 날}, swords: {해적 id: 명검을 빼앗은 날}} — 둘 다 없으면 처음 쓸 때 만든다(옛 저장)
+                    loot: {해적 id: 궤짝을 연 날}, swords: {해적 id: 명검을 빼앗은 날}, recruits: {해적 id: {id: 동료 id, port: 항구}}}
    조정값: G.BALANCE.wanted (js/data/base.js) */
 (function (G) {
   'use strict';
@@ -54,6 +54,62 @@
   function SK() { return K().sword || { strong: 2, chance: 0.45, str: 88, skill: 2 }; }
   /** 해적마다 늘 같은 0~1 값 (id와 갈래로 굴린다 — 저장하지 않아도 벽보·바다·싸움이 같은 답을 낸다) */
   function roll(id, salt) { var h = 2166136261; String(id + ':' + salt).split('').forEach(function (ch) { h = Math.imul(h ^ ch.charCodeAt(0), 16777619); }); return ((h >>> 0) % 100000) / 100000; }
+
+  // 나포된 사람만 현재 일지의 동료 명부에 올린다. 기존 동료와 같은 인물은 한 자리와 ID를 쓴다.
+  var recruitsOnRoster = {};
+  function addRecruit(p, entry) {
+    var id = entry.id;
+    if (recruitsOnRoster[id]) return;
+    var base = G.MATE[id], port = G.CITY_DATA[entry.port] || G.CITY_DATA[S().player.home], cfg = K().recruit;
+    var skills = Object.assign({}, cfg.skills, cfg.specialties[Math.floor(roll(p.id, 'specialty') * cfg.specialties.length)]);
+    var d = Object.assign({}, base || {
+      id: id, name: p.name, g: p.g || 'm', desc: p.desc, y: p.y.slice(), reg: [port.region],
+      style: G.Img.folkStyle(port), lg: { [port.lang]: 3 }, wantedFace: 'wanted/' + p.id
+    });
+    d.st = cfg.stats.map(function (range, i) {
+      var stat = range[0] + Math.floor(roll(p.id, 'stat' + i) * (range[1] - range[0] + 1));
+      return Math.max(stat, base && base.st[i] || 0);
+    });
+    d.sk = Object.assign({}, base && base.sk);
+    Object.keys(skills).forEach(function (k) { d.sk[k] = Math.max(d.sk[k] || 0, skills[k]); });
+    d.fame = 0; d.wage = Math.max(cfg.wage, d.wage || 0);
+    d.pirateRecruit = p.id; d.exAdmiral = true;
+    recruitsOnRoster[id] = { base: base, mate: d };
+    G.MATE[id] = d;
+    var at = G.MATES.indexOf(base);
+    if (at >= 0) G.MATES[at] = d;
+    else G.MATES.push(d);
+  }
+  W.recruit = function (p, mateId, port) {
+    var w = st(), list = w.recruits || (w.recruits = {});
+    var entry = list[p.id] || (list[p.id] = { id: mateId && G.MATE[mateId] ? mateId : 'pirate_' + p.id, port: port });
+    addRecruit(p, entry);
+    return entry.id;
+  };
+  W.applyRecruits = function () {
+    Object.keys(recruitsOnRoster).forEach(function (id) {
+      var r = recruitsOnRoster[id], at = G.MATES.indexOf(r.mate);
+      if (r.base) G.MATE[id] = r.base;
+      else delete G.MATE[id];
+      if (at >= 0) {
+        if (r.base) G.MATES[at] = r.base;
+        else G.MATES.splice(at, 1);
+      }
+    });
+    recruitsOnRoster = {};
+    var s = S(), saved = s.wanted && s.wanted.recruits || {}, out = s.capRoster && s.capRoster.out;
+    Object.keys(saved).forEach(function (id) { var p = W.pirate(id); if (p) addRecruit(p, saved[id]); });
+    if (!out) return;
+    G.Captains.pirates().forEach(function (p) {
+      // 옛 일지에는 나포 위치가 없다. 소굴 점령 때 명부에서만 빠진 간부는 나포로 세지 않는다.
+      if (saved[p.id] || !out[p.id] || (p.lair && G.Lair.held(p.lair))) return;
+      var locs = s.mateLoc || (s.mateLoc = {}), port = s.player.home;
+      if (p.mate && locs[p.mate] != null) port = locs[p.mate];
+      var id = W.recruit(p, p.mate, port);
+      if (locs[id] == null && G.MateMove) G.MateMove.placeRecruit(id, port);
+      (s.capFreed || (s.capFreed = {}))[id] = 1;
+    });
+  };
   /** 강함: 역사 인물 2 + 흡수한 해적 수 + 더 다니는 바다 수 */
   W.strength = function (p) { p = W.pirate(p.id) || p; return (p.hist ? 2 : 0) + W.absorbed(p.id).length + Math.max(0, ((p.zones || []).length || 1) - 1); };
   /** 이 해적이 찬 명검 (없으면 null) — 강한 해적 가운데 chance만큼. 이미 빼앗았으면 없다 */

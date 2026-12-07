@@ -6,7 +6,7 @@
        그 바다의 발견물 = 발견물 자리(lon·lat)가 그 바다 구역에 드는 것.
    · 처음부터 활동하는 바다(always): 동아시아(왜구) · 지중해(바르바리 해적 — 제르바 섬) · 대서양(모로코·서아프리카 바다 — 마모라).
    · 관문(gate): 아메리카 westroute(서쪽 항로) · 인도양 indiaroute(인도 항로) · 동남아시아 malacca(말라카). 북해·발트해는 유럽의 바다라 관문 없이 보고 수만 본다.
-   · 바다의 보통 해적(sea.js pirateChance·spawnNpcs)과 여급의 귀띔(maidtip.js)에 적용한다. 이름난 해적은 보통 해적 떼에 붙으므로 함께 따른다.
+   · 바다의 보통 해적, 이름난 해적의 순찰과 여급의 귀띔(maidtip.js)에 적용한다.
      이야기의 해적(왕명·왕녀·회사 임무·튜토리얼·해적 소굴의 두목)은 이 규칙과 상관없다.
    · 게임을 시작하고 calmYears(5)년 동안 이름난 해적은 바다에 보여도 제독을 먼저 건드리지 않는다(n.calm — js/systems/seacaptains.js CP.assign).
      제독이 먼저 다가가 공격할 수는 있다.
@@ -86,6 +86,14 @@
   PA.kAt = function (lon, lat) { return G.Ships ? PA.k(G.Ships.zone(lon, lat)) : 1; };
   /** 게임을 시작하고 calmYears 동안: 이름난 해적이 먼저 덤비지 않는다 */
   PA.calm = function () { var s = S(); return !!(s && s.day < (K().calmYears == null ? 5 : K().calmYears) * 365); };
+  PA.patrolReady = function (zone) {
+    var s = S(), last = s.pirateAct && s.pirateAct.patrolMet && s.pirateAct.patrolMet[zone];
+    return last == null || s.day - last >= K().patrol.rest;
+  };
+  PA.markPatrolMet = function (zone) {
+    var x = st(); x.patrolMet = x.patrolMet || {};
+    x.patrolMet[zone] = S().day;
+  };
 
   /** 날마다: 새로 해적이 나타나기 시작한 바다를 알린다 (W.daily) */
   PA.daily = function () {

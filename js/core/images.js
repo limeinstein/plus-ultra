@@ -745,6 +745,8 @@
   K.mate = function (id) {
     var own = 'portraits/mates/' + id;
     var story = G.StoryArt && G.StoryArt.mate ? G.StoryArt.mate(id) : null;
+    var d = G.MATE && G.MATE[id];
+    if (d && d.wantedFace && I.has(d.wantedFace)) return [d.wantedFace, own];
     return story && I.has(story) ? [story, own] : [own];
   };
   /** 동료의 전용 보행 시트: 동료 ID로 같은 인물의 4열×2줄 그림을 찾는다. */
@@ -906,6 +908,7 @@
   K.mateHalf = function (id) {
     var out = K.halfOf(K.mate(id));
     var d = G.MATE && G.MATE[id];
+    if (d && d.wantedFace && I.has(d.wantedFace)) return K.matchedHalf([d.wantedFace]);
     // 얼굴을 먼저 교정해야 옛 저장의 잘못된 무릎상이 앞에서 선택되지 않는다.
     var spec = G.Art && G.Art.mateSpec ? G.Art.mateSpec(id) : null;
     // 철새처럼 빌린 얼굴은 저장된 짝을 먼저 쓴다. 단, 옛 묶음 합성 무릎상과

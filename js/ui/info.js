@@ -166,7 +166,8 @@
       (G.Career ? G.Career.html() : '') + '<div class="sep"></div><div class="grid2">' +
       '<div><h4 style="margin:0 0 8px">능력치</h4>' + G.STATS.map(function (st) { var bo = R.statBonus ? R.statBonus(st.id) : 0, src = bo ? R.statSource(st.id) : '';   // 지닌 물건이 올린 만큼은 「67(+7)」, 마우스를 올리면 그 물건
         return '<div class="statrow"' + (src ? ' title="' + U.esc(src + ' — ' + st.name + ' +' + bo + ' (같은 능력치는 가장 높은 물건 하나만)') + '"' : '') + '><span>' + st.name + '</span>' + UI.bar(p.st[st.id] + bo, 100, 'gold') + '<b>' + (R.statText ? R.statText(p.st[st.id], bo) : p.st[st.id]) + '</b></div>'; }).join('') + '</div>' +
-      '<div><h4 style="margin:0 0 8px">특기 <small class="muted">(동료 포함 실효 수준 · <span class="pips pips-key"><i class="on own"></i></span> 제독 본인 · <span class="pips pips-key"><i class="on"></i></span> 동료로 올린 것)</small></h4><div class="skillgrid" style="grid-template-columns:1fr 1fr">' +
+      '<div><h4 style="margin:0 0 8px">특기 <small class="muted">(동료 포함 실효 수준 · <span class="pips pips-key"><i class="on own"></i></span> 제독 본인 · <span class="pips pips-key"><i class="on"></i></span> 동료로 올린 것)</small></h4>' +
+      '<p class="muted">제독은 부관·경리·통역과 지내며 특기와 말을 조금씩 배웁니다.</p><div class="skillgrid" style="grid-template-columns:1fr 1fr">' +
       G.SKILLS.map(function (sk) { var own = p.sk[sk.id] || 0, eff = R.skill(sk.id); return '<div class="flex" style="font-size:16px;gap:6px" title="' + sk.desc + '"><span style="width:70px">' + sk.name + '</span>' + pipsOwn(own, eff) + '</div>'; }).join('') + '</div></div></div>' +
       '<div class="sep"></div><h4 style="margin:0 0 8px">숨은 능력 <small class="muted">(제독 본인의 LV3 특기 조합)</small></h4>' + (G.SkillCombos ? G.SkillCombos.html() : '') +
       '<div class="sep"></div><h4 style="margin:0 0 8px">언어</h4><div style="display:flex;flex-wrap:wrap;gap:6px 18px;font-size:16px">' +

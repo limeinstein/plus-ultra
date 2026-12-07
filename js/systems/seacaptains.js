@@ -47,7 +47,7 @@
   var CAPS = [], PIRATES = [], LINKED = {};
   function clean() {
     var taken = {}, mateBy = {};
-    (G.MATES || []).forEach(function (m) { if (!m.wd) mateBy[m.name] = m.id; });
+    (G.MATES || []).forEach(function (m) { if (!m.wd && !m.wantedFace) mateBy[m.name] = m.id; });
     (G.EXPEDITIONS || []).forEach(function (e) { taken[e.who] = 1; });
     Object.keys(G.RIVAL_STAYS || {}).forEach(function (nm) { taken[nm] = 1; });   // 경쟁 탐험가(js/data/rivals.js)는 술집·탐험 함대로 나온다 — 선장으로 겹치지 않게
     (G.SPONSORS || []).forEach(function (sp) { (sp.holders || []).forEach(function (h) { taken[h[2]] = 1; taken[String(h[2]).replace(/\s*\(.*\)$/, '')] = 1; }); });
@@ -71,7 +71,7 @@
   }
   function hired(id) { var s = S(); return s.mates.some(function (m) { return m.id === id; }) || s.player.wife === id || !!(G.Wives && G.Wives.of && G.Wives.of(id)) || !!(G.Squads && G.Squads.has(id)); }   // 상선대·해적단에 나가 있는 부하도 (js/systems/squads.js)
   /** 항해사와 같은 사람(바르바로사 등)이 지금 바다에 나올 수 있나: 고용되지 않았고, 다른 함대를 맡지 않았고 */
-  function mateFree(id) { var r = st(); return !!G.MATE[id] && !hired(id) && !(r && r.prom[id]); }
+  function mateFree(id) { var r = st(), m = G.MATE[id]; return !!m && !m.pirateRecruit && !hired(id) && !(r && r.prom[id]); }
   function active(c, y) { var r = st(); return y >= c.y[0] && y <= c.y[1] && !(r && r.out[c.id]) && (!c.mate || mateFree(c.mate)) && !(G.Wanted && G.Wanted.gone && G.Wanted.gone(c.id)); }   // 다른 해적에게 흡수된 해적은 나오지 않는다 (js/systems/pirate_wanted.js)
   function kindOK(k, want) { return want === 'n' ? (k === 'n' || k === 'b') : want === 'm' ? (k === 'm' || k === 'b') : k === want; }
 
@@ -156,7 +156,7 @@
   }
   function available(d, y) {
     var s = S();
-    if (!d || d.witch || d.tale || d.id === 'rocco' || LINKED[d.id]) return false;   // tale: 이야기 모드 전용 동료 (js/data/story.js)
+    if (!d || d.witch || d.tale || d.pirateRecruit || d.id === 'rocco' || LINKED[d.id]) return false;   // 나포된 해적이 다시 해적단을 꾸리지 않게 한다
     if (s.flags['gone_' + d.id] || hired(d.id)) return false;
     return d.wd ? true : (G.Frontier && G.Frontier.mateReady ? G.Frontier.mateReady(d, y) : (y >= d.y[0] && y <= d.y[1]));
   }
@@ -187,16 +187,17 @@
   }
   function pirateZoneName(z) { return { med: '지중해', atl: '대서양', north: '북해', ind: '인도양', sea: '남양', east: '동중국해', amer: '카리브' }[z] || '바다'; }
   /** 제독 자리에서 내려와 다시 철새가 된다 (나포·임기 끝). cid: 머물 항구 */
-  function release(id, cid) {
+  function release(id, cid, pirateRecruit) {
     var s = S(), r = st();
     delete r.prom[id]; delete s.flags['gone_' + id];
     r.seen[id] = s.date.y;                                   // 다시 10년을 센다
+    var d = G.MATE[id]; if (d) d.exAdmiral = true;
+    if (pirateRecruit && G.MateMove) return G.MateMove.placeRecruit(id, cid);
     if (G.MateMove && cid != null) {
       var range = G.MateMove.range(id), best = null, bd = 1e9, c0 = G.CITY_DATA[cid];
       range.forEach(function (x) { var c = G.CITY_DATA[x]; if (!c || !c.port || !R.cityExists(c)) return; var d = G.Geo.dist(c0.lon, c0.lat, c.lon, c.lat); if (d < bd) { bd = d; best = x; } });
       if (best != null) G.MateMove.locs()[id] = best;
     }
-    var d = G.MATE[id]; if (d) d.exAdmiral = true;
     return G.MateMove ? G.MateMove.where(id) : null;
   }
   CP.release = release;
@@ -237,7 +238,7 @@
     var y = s.date.y; busy = busy || {};
     return CP.pirates().filter(function (c) { return !busy[c.id] && active(c, y) && (!zone || c.zones.indexOf(zone) >= 0); });
   };
-  /** 해적 떼 n에 이 이름난 해적을 붙인다 (여급·식당의 소문 — js/systems/maidtip.js). 나올 수 없는 사람이면 false */
+  /** 해적 떼 n에 순찰이나 여급·식당 소문으로 고른 이름난 해적을 붙인다. 나올 수 없는 사람이면 false */
   CP.forceNamed = function (n, id) {
     var s = S(); if (!s || !n || n.kind !== 'pirate') return false; CP.ensure();
     var c = CP.pirates().filter(function (x) { return x.id === id; })[0];
@@ -325,14 +326,23 @@
     if (!flag) return;
     var r = st();
     if (!flag.captured) { if (flag.sunk) lines.push(c.name + '의 기함이 가라앉았다 — ' + c.name + U.jx(c.name, '은/는') + ' 작은 배로 간신히 달아났다.'); return; }
-    var here = nearestPort();
-    if (c.src === 'prom' || (c.mate && G.MATE[c.mate])) {
+    var wanted = n.kind === 'pirate' && !n.lairChief && G.Wanted && G.Wanted.pirate(c.id);
+    if (wanted && r.out[c.id]) return;   // 이미 정산한 나포로 사람과 포상금을 한 번 더 받지 않는다
+    var here = nearestPort(!!wanted), port = here ? here.id : s.player.home, mate = c.mate && G.MATE[c.mate];
+    if (wanted || c.src === 'prom' || mate) {
       // 철새가 된다 — 가까운 항구의 술집에서 고용할 수 있다
-      var id = c.mate || c.id;
+      var id = wanted ? G.Wanted.recruit(wanted, c.mate, port) : c.mate || c.id;
       (s.capFreed || (s.capFreed = {}))[id] = 1;   // 권력자(바르바로사 등)라도 사로잡아 풀어 주면 부하 후보가 된다 (js/systems/matepower.js — 사용자 결정 2026-10-29)
       if (c.src !== 'prom') r.out[c.id] = 1;                     // 바르바로사처럼 명부에 있는 사람은 그 자리에서 내려온다
-      var city = release(id, here ? here.id : s.player.home);
+      var city = release(id, port, !!wanted);
+      if (wanted && city && G.MateKnow) G.MateKnow.know(id, city.id, 'met');
       lines.push('<b>' + c.name + U.jx(c.name, '을/를') + ' 사로잡았다!</b> 함대를 잃은 ' + c.name + U.jx(c.name, '은/는') + ' 철새가 되어 ' + (city ? city.name + '의 술집으로' : '뭍으로') + ' 떠났다 — 그곳에서 고용할 수 있다.');
+      if (wanted && !mate) {
+        var prize = B().ransom.p || 1000;
+        s.player.gold += prize;
+        if (G.Fame) G.Fame.add('so', 40);
+        lines.push('기함 나포 포상으로 금화 ' + U.num(prize) + '닢을 받았다.');
+      }
       G.State.log(c.name + U.jx(c.name, '을/를') + ' 바다에서 사로잡았다. 철새가 되었다.');
       return;
     }
@@ -344,9 +354,9 @@
     lines.push('<b>' + c.name + U.jx(c.name, '을/를') + ' 사로잡았다!</b> ' + (n.kind === 'pirate' ? '현상금' : '몸값') + ' 금화 ' + U.num(pay) + '닢을 받고 풀어 주었다. ' + c.name + U.jx(c.name, '은/는') + ' 다시는 바다에 나오지 않을 것이다.');
     G.State.log(c.name + U.jx(c.name, '을/를') + ' 사로잡아 ' + (n.kind === 'pirate' ? '현상금' : '몸값') + ' ' + U.num(pay) + '닢을 받았다.');
   };
-  function nearestPort() {
+  function nearestPort(forRecruit) {
     var s = S(), l = s.loc, best = null, bd = 1e9;
-    G.CITY_DATA.forEach(function (c) { if (!c || !c.port || !R.cityExists(c)) return; var d = G.Geo.dist(l.lon, l.lat, c.lon, c.lat); if (d < bd) { bd = d; best = c; } });
+    G.CITY_DATA.forEach(function (c) { if (!c || !c.port || !R.cityExists(c) || (forRecruit && c.lair && G.Lair && !G.Lair.held(c.lair))) return; var d = G.Geo.dist(l.lon, l.lat, c.lon, c.lat); if (d < bd) { bd = d; best = c; } });
     return best;
   }
 

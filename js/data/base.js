@@ -594,6 +594,7 @@
       // 음악실 담당자가 소지한 악기 가운데 가장 높은 배율 하나. 방 기본 힘의 상한을 적용한 뒤 증폭한다.
       musicInstrument: { mult: 1.5, special: { rosenthal: { item: 'violin', mult: 3 }, little_mermaid: { item: 'nagak', mult: 3 } } },
       slotDiv: 22, slotMin: 2, slotMax: 16, cap: 8, caps: { rig: 64 }, cols: 6, rigMax: 1.0, langDays: [90, 270, 730], farRate: 0.3,
+      officerStudy: { skillRate: 0.5, langRate: 0.25 },   // 제독이 부관·경리·통역에게 배우는 하루치. 선실 주 특기(1)와 먼 방의 말(farRate)보다 느리다.
       interpRate: 2, interpAsk: 1,   // 통역관(통역으로 임명해 통역실에 둔 사람, 2026-10-25): 말을 배우는 속도 ×interpRate · 일행이 아는 말을 물어 가며 하루 interpAsk씩 (가르쳐 준 사람의 단계까지)
       fx: { lookout: 0.12, chart: 0.15, galley: 0.05, mess: 0.04, messD: 0.03, helm: 0.03, chapel: 0.06, rec: 0.05, deck: 0.04, sick: 0.07, rig: 0.015625, repair: 0.1, pen: 0.12,
         gun: 0.03, marine: 0.04, haggle: 0.03, wage: 0.02, feast: 1.5, songs: 1,
@@ -785,7 +786,9 @@
     // 해적이 활동하는 바다 (js/systems/pirate_activity.js — 2026-11-07 사용자 요청)
     //   reports: 그 바다의 발견물이 몇 개 보고되어야 해적이 나타나기 시작하나 · start: 처음 빈도(본래의 몇 배) · rampYears: 본래 빈도가 될 때까지(년)
     //   always: 처음부터 활동하는 바다(왜구 · 바르바리 해적 · 모로코의 해적) · gate: 그 바다의 지리상 발견(이 발견물이 알려져야) · calmYears: 이름난 해적이 먼저 덤비지 않는 해(게임 시작부터)
-    pirateAct: { reports: 5, start: 0.2, rampYears: 10, always: ['east', 'med', 'atl'], gate: { amer: 'westroute', ind: 'indiaroute', sea: 'malacca' }, calmYears: 5 },
+    pirateAct: { reports: 5, start: 0.2, rampYears: 10, always: ['east', 'med', 'atl'], gate: { amer: 'westroute', ind: 'indiaroute', sea: 'malacca' }, calmYears: 5,
+      // 이름난 해적의 순찰: 일반 출현 확률 × rate, 출현 거리·배회 반경·추격 거리(°), 머무는 기간·조우 뒤 간격(일)
+      patrol: { rate: 4, near: [1.8, 2.8], roam: 4, pursue: 1.5, days: 12, rest: 10 } },
     lair: { kills: 3, chiefs: 2, near: 2.5, spawn: [0.9, 1.6], cool: 20, nextChief: 2, ships: [4, 5], K: [0.75, 0.9], fame: 300, gold: 20000 },
     // 현상수배 벽보 · 해적 소문 · 해적 깃발 (js/systems/pirate_wanted.js — 2026-11-10 사용자 요청)
     //   현상금 = base × (역사 인물이면 hist) × (바다 하나 더할 때마다 +multi) — round 닢 단위. 벽보는 그 바다에서 지금 활약하는 이름난 해적 posters명까지.
@@ -796,6 +799,9 @@
       // 토벌 보상 (2026-11-19 사용자 요청 「5만에서 10만 골드」): 현상금 = min × (역사 인물 hist) × (바다 하나 더할 때마다 +zone) + 흡수한 해적 한 명마다 min × abs, 많아야 max.
       //   예전의 base·hist·multi는 이 값이 없을 때(옛 조정값)만 쓴다. 이미 무찔러 장부에 적힌 현상금은 그대로 받는다.
       reward: { min: 50000, max: 100000, hist: 1.5, zone: 0.1, abs: 0.25 },
+      // 나포한 해적의 체력·지력·무력·매력 범위와 항해·전투 특기. 기존 동료의 능력은 더 높은 쪽을 쓴다.
+      recruit: { stats: [[72, 85], [62, 76], [80, 92], [56, 72]], skills: { nav: 2, ops: 3, gun: 2, sword: 2, shoot: 2, ship: 1 },
+        specialties: [{ gun: 3, ship: 2 }, { sword: 3, shoot: 3 }, { nav: 3, gun: 3 }], wage: 240, loyalty: 60 },
       // 보물: 무찌르면 chance(역사 인물 +hist, 흡수 한 명마다 +abs, 많아야 max)로 그 해적의 궤짝에서 보물 하나 — 강한 해적이면 two 확률로 하나 더. 한 해적에 한 번 (js/data/pirate_loot.js)
       treasure: { chance: 0.35, hist: 0.25, abs: 0.15, max: 0.9, two: 0.3 },
       // 명검(공격 40~44): 강함(역사 인물 2 + 흡수한 수 + 더 다니는 바다 수)이 strong 이상인 해적 가운데 chance만큼이 찬다 — 해적마다 정해져 있다(id로 굴림).

@@ -401,6 +401,10 @@
     // 낚시 배경의 수면 위치. 그림을 화면의 실제 찌 높이에 맞춰 나누어 그린다.
     minigames: {
       fishingWaterline: 0.365, boat: [0, -118, 218, 145],
+      // 원반 한 장의 위아래 반지름 차이는 인접한 크기의 차이와 같다.
+      hanoi: { width: 720, height: 252, baseY: 197, tipY: 62, carryY: 49, diskHeight: 24,
+        firstRadius: 27, radiusStep: 13, boreRadius: 13, pinRadius: 6, depth: 0.30,
+        liftMs: 280, slideMs: 240, seatMs: 280, seatFlashMs: 230, seatVolume: 0.12 },
       // 포카: 덱을 섞고 한 장씩 나누며, 교환 때는 홀드하지 않은 패만 거두어 빈자리에 보충한다.
       poker: { shuffleMs: 720, dealMs: 170, discardMs: 260 }
     },

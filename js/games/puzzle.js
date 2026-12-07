@@ -102,32 +102,43 @@
       // d.pzTitle · d.pzText: 유적이 아닌 곳의 장치(눈의 여왕의 얼음 원반 — js/systems/snowqueen.js)는 제 이름과 글을 쓴다
       var win = UI.window({ title: d && d.pzTitle ? d.pzTitle + ' ' + GM.stars(lv) : title('돌 원반', lv), icon: 'gear', width: 820, closable: false, html:
         '<div style="font-size:18px;line-height:1.6;margin-bottom:10px">' + (d && d.pzText ? d.pzText : '석판에 새겨진 글: 「큰 돌은 작은 돌 위에 놓일 수 없다. 모든 돌을 오른쪽 기둥으로 옮겨라.」') + '<br><span class="muted">기둥을 눌러 맨 위의 원반을 집고, 다른 기둥을 눌러 내려놓으십시오. 숫자 1·2·3 키로도 됩니다. (' + limit + '수 이내)</span></div>' +
-        '<div class="hanoi"></div><div class="hstat center" style="font-size:18px;margin-top:8px"></div>',
+        '<div class="hanoi hanoi-threaded' + (d && d.id === 'snowqueen' ? ' ice' : '') + '"><canvas aria-hidden="true"></canvas><div class="hanoi-pegs">' + pegs.map(function (_, i) {
+          return '<button type="button" class="peg" data-i="' + i + '" data-label="' + (i + 1) + (i === 2 ? ' · 도착' : '') + '"></button>';
+        }).join('') + '</div></div><div class="hstat center" aria-live="polite" style="font-size:18px;margin-top:8px"></div>',
         buttons: [{ label: '포기한다', value: 'give', cls: 'ghost', onClick: function () { resolve(false); } }],
         onKey: function (e) { var i = { 1: 0, 2: 1, 3: 2 }[e.key]; if (i != null) { click(i); return true; } return false; } });
       var box = win.content.querySelector('.hanoi'), stat = win.content.querySelector('.hstat'), done = false;
-      if (G.MinigameArt) G.MinigameArt.mount(win.content, 'hanoi');
-      function draw() {
-        box.innerHTML = pegs.map(function (p, i) {
-          return '<div class="peg' + (sel === i ? ' sel' : '') + '" data-i="' + i + '" data-label="' + (i + 1) + (i === 2 ? ' · 도착' : '') + '" role="button" tabindex="0" aria-label="' + (i + 1) + '번 기둥' + (sel === i ? ' 선택됨' : '') + '"><div class="pole"></div>' + p.map(function (disc) { return '<div class="disc" style="width:' + (40 + disc * 32) + 'px;background-color:hsl(' + (30 + disc * 12) + ',45%,' + (32 + disc * 6) + '%)"><b>' + disc + '</b></div>'; }).join('') + '</div>';
-        }).join('');
-        stat.textContent = '움직인 수: ' + moves + ' / ' + limit + '   (가장 적게는 ' + best + '수)';
-        U.$$('.peg', box).forEach(function (e) {
-          e.onclick = function () { click(+e.dataset.i); };
-          e.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); click(+e.dataset.i); } };
+      win.el.classList.add('hanoi-win');
+      G.MinigameArt.mount(win.content, 'hanoi');
+      var paint = G.MinigameArt.hanoi(box.querySelector('canvas'), box.classList.contains('ice'));
+      var buttons = U.$$('.peg', box);
+      buttons.forEach(function (button, i) {
+        button.onclick = function () { click(i); };
+        button.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); click(i); } };
+      });
+      function draw(placed) {
+        buttons.forEach(function (button, i) {
+          var stack = pegs[i];
+          button.classList.toggle('sel', sel === i);
+          button.dataset.stack = stack.join(',');
+          button.setAttribute('aria-pressed', sel === i);
+          button.setAttribute('aria-label', button.dataset.label + ' · ' + (stack.length ? '원반 ' + stack.join(', ') : '빈 기둥'));
         });
+        stat.textContent = '움직인 수: ' + moves + ' / ' + limit + '   (가장 적게는 ' + best + '수)';
+        paint(pegs, sel, placed);
       }
       function click(i) {
         if (done) return;
+        var placed = null;
         if (sel == null) { if (pegs[i].length) sel = i; }
         else if (sel === i) sel = null;
         else {
           var a = pegs[sel], b = pegs[i];
-          if (!b.length || b[b.length - 1] > a[a.length - 1]) { b.push(a.pop()); moves++; if (G.Audio) G.Audio.sfx('click'); }
+          if (!b.length || b[b.length - 1] > a[a.length - 1]) { b.push(a.pop()); placed = i; moves++; }
           else UI.toast('큰 돌은 작은 돌 위에 놓을 수 없다.', 'info', 1500);
           sel = null;
         }
-        draw();
+        draw(placed);
         if (pegs[2].length === N) { done = true; stat.innerHTML = '<span class="good-text">철컥! 장치가 풀렸다!</span>'; setTimeout(function () { win.close(true); resolve(true); }, 900); }
         else if (moves >= limit) { done = true; stat.innerHTML = '<span class="warn-text">돌이 굳어 더 이상 움직이지 않는다...</span>'; setTimeout(function () { win.close(false); resolve(false); }, 1200); }
       }

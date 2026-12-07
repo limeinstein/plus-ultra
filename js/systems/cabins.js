@@ -7,7 +7,7 @@
    · 부하: m.room = 선실 번호(기함의 sh.cabins 자리), m.roomType = 그 방의 종류(기함을 바꿀 때 같은 방을 찾아 옮긴다)
            m.lgx = {말 번호: 배운 단계}, m.lgd = {말 번호: 함께 지낸 날}
            m.skd = {특기: 선실에서 지낸 날}, m.skg = {특기: 늘어난 단계}, m.skw = {특기: 그 날을 쌓은 방 종류 · 여러 방이면 '*'}
-   · 제독: player.lgd = {말 번호: 날}
+   · 제독: player.lgd = {말 번호: 날}, player.skd = {특기: 직책자에게 배운 날}
    · 함대: fleet.cabinUid = 선실을 맞춰 둔 기함, state.leaving = [떠나겠다는 부하 id]
    옛 저장 파일에는 이것들이 없다 — 쓸 때 만들어 채운다. */
 (function (G) {
@@ -624,8 +624,6 @@
     return Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) === 1;
   }
   CB.near = near;
-  /** 하루: 한배를 탄 사람들이 서로의 모국어를 익힌다. 모두가 제독의 모국어를 하루만큼, 서로의 말은 가까운 방이면 하루·멀면 farRate 만큼.
-      돌려주는 값: 알림 [{icon, text}] */
   // ---------------------------------------------------------------- 선실에서 특기가 는다 (2026-10-22 사용자 요청)
   // 방마다 키우는 특기(G.CABINS grow — 없으면 skills의 첫 특기: 지도 제작실 → 측량)가 있고, 그 방에서 지낸 날이 쌓이면 그 특기가 는다.
   // 3년(1095일) +1 · 9년 +2 · 27년 +3 (G.BALANCE.cabins.growDays). 날은 특기마다 쌓인다 — 같은 특기를 키우는 다른 방으로 옮겨도 이어진다. 특기는 3까지.
@@ -736,6 +734,31 @@
       out.push({ icon: G.CABIN[type].icon || 'star', text: t });
     }
   }
+  function teachesAdmiral(m) { return m.role === 'first' || m.role === 'purser' || m.role === 'interp'; }
+
+  /** 같은 특기는 하루에 한 번, 가르치는 사람 가운데 가장 높은 단계까지만 익힌다. */
+  function learnOfficerSkills(p, officers, rate, out) {
+    if (!officers.length || rate <= 0) return;
+    G.SKILLS.forEach(function (sk) {
+      var cur = p.sk[sk.id] || 0, cap = cur, teacher;
+      if (cur >= 3) return;
+      officers.forEach(function (m) {
+        var lv = Math.min(3, R().mateSkill(m, sk.id));
+        if (lv > cap) { cap = lv; teacher = m; }
+      });
+      if (!teacher) return;
+      p.skd = p.skd || {};
+      var prev = p.skd[sk.id] || 0, days = prev + rate;
+      p.skd[sk.id] = days;
+      var lv = Math.min(cap, cur + growLevel(days) - growLevel(prev));
+      if (lv > cur) {
+        p.sk[sk.id] = lv;
+        out.push({ icon: 'star', text: '제독이 ' + G.MATE[teacher.id].name + '에게서 ' + sk.name + U.jx(sk.name, '을/를') + ' 배웠다 (' + cur + ' → ' + lv + '단계).' });
+      }
+    });
+  }
+
+  /** 하루: 선실 수련과 말 익히기, 부관·경리·통역이 제독에게 가르치는 특기와 말. */
   CB.daily = function () {
     var s = S(), out = []; if (!s || !s.mates || !s.player) return out;
     CB.rooms();
@@ -743,6 +766,8 @@
     var p = s.player, far = B().farRate == null ? 0.3 : B().farRate;
     var aboard = s.mates.filter(function (m) { return G.MATE[m.id] && m.role !== 'captain' && m.role !== 'crew'; });
     var away = s.mates.filter(function (m) { return G.MATE[m.id] && (m.role === 'captain' || m.role === 'crew'); });   // 다른 배의 선장·선원 — 제독의 말만 익힌다
+    var officers = aboard.filter(teachesAdmiral), study = B().officerStudy;
+    learnOfficerSkills(p, officers, study.skillRate, out);
     var myNative = R().nativeLang ? R().nativeLang(p.nation) : 0;
     var chief = CB.chiefInterp(), iRate = (B().interpRate || 2) * CB.ensembleBuff().mult;
     function learn(who, name, gain, get, set, cap, how) {
@@ -755,7 +780,10 @@
           lv = Math.min(lv, cap && cap[k] != null ? Math.max(cap[k], cur) : 3);
           if (lv <= cur) return;
           var fw = who.id && G.Tale && G.Tale.firstWords ? G.Tale.firstWords(who, li) : null;   // 말을 몰랐던 인어공주가 처음 말을 하는 날
-          set(li, lv); out.push(fw || { icon: 'scroll', text: name + U.j(name, '이/가').slice(name.length) + (who === chief ? ' 통역실에서 ' + (how && how[k] ? how[k] + '에게 물어 가며 ' : '일행과 말을 나누며 ') : ' 한배에서 지내며 ') + G.LANGS[li] + '를 익혔다 (' + G.LANG_LV[lv] + ').' });
+          var from = how && how[k], lesson = ' 한배에서 지내며 ';
+          if (who === chief) lesson = ' 통역실에서 ' + (from ? from + '에게 물어 가며 ' : '일행과 말을 나누며 ');
+          else if (from) lesson = ' ' + from + '에게서 ';
+          set(li, lv); out.push(fw || { icon: 'scroll', text: name + U.j(name, '이/가').slice(name.length) + lesson + G.LANGS[li] + '를 익혔다 (' + G.LANG_LV[lv] + ').' });
         }
       });
     }
@@ -776,9 +804,23 @@
       learn(m, G.MATE[m.id].name, gain, function (li) { return CB.mateLang(m, li); }, function (li, lv) { m.lgx = m.lgx || {}; m.lgx[li] = lv; }, cap, how);
     });
     away.forEach(function (m) { var gain = {}; gain[myNative] = 1; learn(m, G.MATE[m.id].name, gain, function (li) { return CB.mateLang(m, li); }, function (li, lv) { m.lgx = m.lgx || {}; m.lgx[li] = lv; }); });
-    var mine = {};
-    aboard.forEach(function (o) { var li = CB.nativeLang(o); if (li == null) return; mine[li] = Math.max(mine[li] || 0, near('admiral', o) ? 1 : far); });
-    learn(p, '제독', mine, function (li) { return p.lg[li] || 0; }, function (li, lv) { p.lg[li] = lv; });
+    var mine = {}, cap = {}, how = {};
+    aboard.forEach(function (o) {
+      if (teachesAdmiral(o)) return;
+      var li = CB.nativeLang(o); if (li == null) return;
+      mine[li] = Math.max(mine[li] || 0, near('admiral', o) ? 1 : far);
+    });
+    if (officers.length && study.langRate > 0) G.LANGS.forEach(function (_, li) {
+      if (mine[li] || (p.lg[li] || 0) >= 3) return;   // 같은 말을 선실 부하에게 배울 수 있으면 빠른 쪽을 따른다
+      var best = p.lg[li] || 0, teacher;
+      officers.forEach(function (m) {
+        var lv = R().mateLang(m, li);   // 통역관이 남에게 물어 옮기는 말은 그 사람의 실력이 아니다
+        if (lv > best) { best = lv; teacher = m; }
+      });
+      if (!teacher) return;
+      mine[li] = study.langRate; cap[li] = best; how[li] = G.MATE[teacher.id].name;
+    });
+    learn(p, '제독', mine, function (li) { return p.lg[li] || 0; }, function (li, lv) { p.lg[li] = lv; }, cap, how);
     return out;
   };
 

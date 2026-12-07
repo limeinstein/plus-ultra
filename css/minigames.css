@@ -13,6 +13,36 @@
 .mg-art.mg-ready .hanoi .disc { background-color: transparent !important; border-radius: 0; box-shadow: none; background-image: var(--mg-props); background-size: var(--mg-disc-size); background-position: var(--mg-disc-pos); height: 32px; margin-top: -1px; filter: drop-shadow(0 3px 2px #21170d88); max-width: 96%; }
 .mg-art .disc b { display: block; text-align: center; font-size: 13px; color: #ffedb2; text-shadow: 0 1px 2px #21150a, 0 0 4px #21150a; line-height: 27px; }
 .mg-art .peg.sel .disc:last-child { transform: translateY(-9px); filter: drop-shadow(0 0 5px #ffdc85); }
+.win.hanoi-win { min-width: 0; }
+@media (max-width: 640px) {
+  .hanoi-win .title { padding: 9px 13px; }
+  .hanoi-win .content { padding: 11px 10px; }
+  .hanoi-win .foot { padding: 0 12px 10px; }
+}
+.mg-art .hanoi.hanoi-threaded {
+  display: block; position: relative; isolation: isolate; overflow: hidden; height: auto; padding: 0;
+  --hanoi-light: #ffe0a4; --hanoi-rim: #b58a51; --hanoi-label: #2d2118ee;
+  background-image: linear-gradient(180deg, #1714116b, #241b174f 56%, #211912ba), var(--mg-scene);
+}
+.mg-art .hanoi.hanoi-threaded.ice {
+  --hanoi-light: #c2eeff; --hanoi-rim: #99cce2; --hanoi-label: #203a4af0;
+  background-image: linear-gradient(180deg, #162f48d9, #2e6683a6 62%, #182e45d9), var(--mg-scene);
+  border-color: #5788a3;
+}
+.hanoi-threaded canvas { display: block; width: 100%; height: auto; pointer-events: none; }
+.hanoi-threaded .hanoi-pegs { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mg-art .hanoi-threaded .peg {
+  display: grid; place-items: end center; width: auto; height: auto; padding: 0; margin: 3px;
+  border: 1px solid transparent; border-radius: 4px; background: none; color: var(--hanoi-light);
+  font: 700 clamp(10px, 1.6vw, 15px)/1.2 var(--serif);
+}
+.mg-art .hanoi-threaded .peg::after {
+  position: static; margin-bottom: 3px; min-width: 2em; padding: 1px 7px;
+  background: var(--hanoi-label); color: var(--hanoi-light); border-color: var(--hanoi-rim); font-size: inherit;
+}
+.mg-art .hanoi-threaded .peg:hover, .mg-art .hanoi-threaded .peg:focus-visible { border-color: var(--hanoi-rim); }
+.mg-art .hanoi-threaded .peg.sel { outline: 0; border-color: var(--hanoi-light); box-shadow: inset 0 0 19px color-mix(in srgb, var(--hanoi-light) 23%, transparent); }
+.mg-art .hanoi-threaded .peg.sel::after { background: var(--hanoi-light); color: var(--hanoi-label); }
 .mg-art .balance-stage { min-height: 250px; padding: 10px; }
 .mg-art .pans { position: relative; width: 420px; height: 248px; max-width: 100%; margin: 0 auto; transform-origin: 50% 30%; }
 .mg-art .scale-picture { position: absolute; width: 330px; height: 245px; left: 45px; top: 0; }

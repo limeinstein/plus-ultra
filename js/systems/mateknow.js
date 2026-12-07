@@ -264,7 +264,7 @@
   /** 지금 항구를 떠도는 철새·마녀 (함대에 없고, 떠나지 않았고, 이 해에 나타날 수 있는 사람) */
   function wanderers() {
     var s = S(), y = s.date.y;
-    return G.MATES.filter(function (m) { return G.MateDismiss && G.MateDismiss.returning(m.id) || ((m.wd || m.witch || m.windsaltRotation || m.monsoonRotation || m.africanRotation || m.steppeRotation) && !m.sib && !hired(m.id) && !s.flags['gone_' + m.id] && (G.Frontier ? G.Frontier.mateReady(m, y) : true)); });
+    return G.MATES.filter(function (m) { return G.MateDismiss && G.MateDismiss.returning(m.id) || ((m.wd || m.pirateRecruit || m.witch || m.windsaltRotation || m.monsoonRotation || m.africanRotation || m.steppeRotation) && !m.sib && !hired(m.id) && !s.flags['gone_' + m.id] && (G.Frontier ? G.Frontier.mateReady(m, y) : true)); });
   }
   MK.wanderers = wanderers;
   /** 날마다: 처음 닿은 대륙이 있으면 그 대륙 철새 소식이 열렸다고 알린다 (처음 부를 때는 알리지 않고 지금 닿은 대륙만 적는다) */

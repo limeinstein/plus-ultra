@@ -10,13 +10,14 @@ const SHOTS = process.env.SHOTS || '';
 let fail = 0;
 function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail++; }
 (async function () {
-  const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const graphics = process.platform === 'win32' ? '--use-angle=swiftshader' : '--use-gl=swiftshader';
+  const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', graphics, '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !/fonts\.|net::|Failed to load/.test(m.text())) errors.push(m.text()); });
-    await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
     await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
     const r = await page.evaluate(async () => {
@@ -25,7 +26,9 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       // ── 명부: 바다마다 예전(2026-11-09)의 2.5배 이상 · 지어낸 해적 6명 이상
       const BASE = { med: 17, atl: 12, north: 4, amer: 9, ind: 8, sea: 7, east: 10 };
       G.State.newGame({ name: '주앙', nation: 'PT', job: 'explorer', age: 30, birth: { m: 1, d: 1 }, st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
-      const s = G.Game.state; s.flags.prologue = true; s.date = { y: 1600, m: 5, d: 1 }; s.player.gold = 100000; s.settings.sound = 0; s.settings.music = 0;
+      const s = G.Game.state, today = { y: 1600, m: 5, d: 1 };
+      s.day += G.U.dayIndex(today) - G.U.dayIndex(s.date);   // 이름난 해적이 먼저 덤비지 않는 처음 5년을 지난 일지
+      s.date = today; s.flags.prologue = true; s.player.gold = 100000; s.settings.sound = 0; s.settings.music = 0;
       const P = G.Captains.pirates();
       out.zones = {};
       Object.keys(BASE).forEach(z => { const a = P.filter(p => p.zones.indexOf(z) >= 0); out.zones[z] = { n: a.length, need: Math.ceil(BASE[z] * 2.5), fict: a.filter(p => !p.hist).length }; });
