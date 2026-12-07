@@ -353,7 +353,8 @@ def valid_keys(d):
                         ('propose_fail', '청혼 실패')):
         k['outcomes/' + name] = '결과 연출 · ' + label
         k['outcomes/' + name + '_f'] = '결과 연출 · ' + label + ' (여자 제독)'
-    for name in ('props', 'ruins', 'sphinx', 'poker', 'fishing', 'boat'):
+    for name in ('props', 'ruins', 'sphinx', 'poker', 'fishing', 'boat', 'maze-admiral-m', 'maze-admiral-f',
+                 'maze-goblin', 'maze-raider', 'maze-trap'):
         k['minigames/' + name] = '미니게임 그림 · ' + name
     for suit in ('spades', 'hearts', 'diamonds', 'clubs'):
         for rank in ('j', 'q', 'k'):
@@ -461,6 +462,9 @@ def valid_keys(d):
                     key = 'portraits/pools/%s/%s/%s/%02d' % (kind, nation, gender, index)
                     k[key] = '%s 초상 묶음 · %s · %s · %02d' % (label, nation, gender, index)
                     k[key + '_half'] = '%s 무릎상 묶음 · %s · %s · %02d' % (label, nation, gender, index)
+    for name, key in re.findall(r"name: '([^']+)', face: '(portraits/folk-join/[^']+)'", read('js/data/folkjoin.js')):
+        k[key] = '민족 이야기 인물 · ' + name
+        k[key + '_half'] = '민족 이야기 무릎상 · ' + name
     for m in d['mates']:
         k['portraits/mates/' + m['id']] = '동료 · ' + m['name']
         k['portraits/mates/' + m['id'] + '_half'] = '동료 무릎상 · ' + m['name']

@@ -45,7 +45,7 @@
       goods: { pepper: 0.55, clove: 0.62, nutmeg: 0.62, cinnamon: 0.6, ginger: 0.6 },
       why: ['{place}에 동방의 향료 선단이 한꺼번에 들어와 향신료가 산더미처럼 쌓였다', '{place} 부두에 향료 실은 큰 배들이 줄지어 닻을 내렸다'],
       pre: '동방에서 돌아오는 향료 선단이 곧 {place}에 닿는다더군. 그러면 향신료 값이 곤두박질칠 걸세' },
-    { id: 'caravan', name: '대상로 막힘', scope: 'area', r: 9, regions: [2, 4, 7], w: 1.4, dur: [120, 240], lead: [0, 0],
+    { id: 'caravan', name: '대상로 막힘', scope: 'area', r: 9, regions: [4, 7], cities: [78, 79, 80, 119, 126], w: 1.4, dur: [120, 240], lead: [0, 0],
       goods: { silk: 1.6, cnsilk: 1.7, porcelain: 1.5, pepper: 1.45, cinnamon: 1.4, carpet: 1.5, silkraw: 1.5, tea: 1.4, musk: 1.6, rhino: 1.4, jade: 1.5 },
       why: ['{place} 너머 사막 길에 도적 떼가 들끓어 대상이 끊겼다', '{place}로 이어지는 대상로의 오아시스가 말라 낙타가 오지 않는다'] },
     { id: 'textile', name: '직물 공방 호황', scope: 'area', r: 4, regions: [1, 2, 0], need: 'big', w: 1.4, dur: [100, 200], lead: [0, 0],

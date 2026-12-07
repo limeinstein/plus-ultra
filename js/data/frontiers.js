@@ -101,6 +101,18 @@
   // 꼬리에 꼬리를 무는 발견(js/data/chaindisc.js): 발견에 적힌 need를 합치고, 무 제국처럼 앞 고리가 바뀐 것은 덮어쓴다
   (G.DISCOVERIES || []).forEach(function (d) { if (d.need && !G.DISC_CHAIN[d.id]) G.DISC_CHAIN[d.id] = d.need.slice(); });
   if (G.CHAIN_OVERRIDE) for (var oid in G.CHAIN_OVERRIDE) G.DISC_CHAIN[oid] = G.CHAIN_OVERRIDE[oid].slice();
+  (G.RESEARCH_CHAINS || []).forEach(function (ch) {
+    var prev = ch.root;
+    ch.ids = ch.steps.map(function (step) {
+      var id = step[0], d = G.DISC[id];
+      G.DISC_CHAIN[id] = prev;
+      d.chainLine = step[1];
+      d.chainStudy = step[2] || d.hint;
+      d.chainSource = step[3] || ch.source || 'library';
+      prev = [id];
+      return id;
+    });
+  });
   for (var cid in G.DISC_CHAIN) if (G.DISC && G.DISC[cid]) G.DISC[cid].need = G.DISC_CHAIN[cid];
   var CHAIN_LINE = {
     agamemnon: '무너진 무덤 구덩이 한쪽에서 황금빛이 비쳤다는 인부들의 이야기를 들었다.',
@@ -164,6 +176,7 @@
   };
   /** 도감·설명용: 이 발견물의 단서를 언제부터 들을 수 있는가 */
   G.frontierText = function (d) {
+    if (d.chainStudy) return names(d.need).join('·') + ' 발견 → ' + (d.chainSource === 'tavern' ? '술집에서 단서 수소문' : '도서관에서 기록 대조') + ' → 현장 조사';
     var t = frontierTextBase(d);
     if (d.need && d.need.length) t += ' · 먼저 ' + names(d.need).map(function (n) { return '「' + n + '」'; }).join('·') + U_j(names(d.need).join('·'), '을/를') + ' 찾아야 한다';
     return t;

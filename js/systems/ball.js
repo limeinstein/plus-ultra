@@ -120,14 +120,36 @@
   }
 
   // ---------------------------------------------------------------- 손님
-  function free(l) { var r = rec(l.id); return !r.wed; }
-  function pickGuests(n) {
-    var pool = (male() ? G.BALL_LADIES : (G.BALL_GENTS || [])).filter(free), out = [];   // 여성 제독의 무도회에는 귀공자들이 온다 (js/data/ballgents.js)
+  function free(l) {
+    var r = rec(l.id);
+    return !r.wed && (!l.prince || (!r.sailed && !S().mates.some(function (m) { return m.id === l.id; })));
+  }
+  function onGuestList(l) {
+    var year = S().date.y, years = l.prince && l.prince.years;
+    return (!years || (year >= years[0] && year <= years[1])) && free(l);
+  }
+  function availablePrinces() {
+    return (G.BALL_GENTS || []).filter(function (l) { return l.prince && onGuestList(l); });
+  }
+  async function invitePrince() {
+    var rows = availablePrinces().map(function (l) {
+      var key = G.Img.pick(G.Img.chain.mate(l.id));
+      return { label: l.short, thumb: key && G.Img.src(key), right: l.house, desc: l.look, value: l.id };
+    });
+    if (rows.length < 2) return null;
+    rows.push({ label: '초대 명단을 집사에게 맡긴다', value: 'auto' });
+    return G.BALL_GENT[await UI().choose('어느 왕자에게 초대장을 보낼까요?', rows, { width: 540 })] || null;
+  }
+  function pickGuests(n, invited) {
+    var pool = (male() ? G.BALL_LADIES : (G.BALL_GENTS || [])).filter(onGuestList), out = [];   // 여성 제독의 무도회에는 귀공자들이 온다 (js/data/ballgents.js)
+    if (invited && n > 0 && pool.indexOf(invited) >= 0) out.push(pool.splice(pool.indexOf(invited), 1)[0]);
     while (out.length < n && pool.length) {
-      var tot = 0, w = pool.map(function (l) { var r = rec(l.id), x = 1 + (r.aff > 0 ? 1.5 : 0) + (r.envy > 0 ? 0.8 : 0); tot += x; return x; });
+      var royals = out.length < K().princes.seats && pool.filter(function (l) { return l.prince; });
+      var candidates = royals && royals.length ? royals : pool;
+      var tot = 0, w = candidates.map(function (l) { var r = rec(l.id), x = 1 + (r.aff > 0 ? 1.5 : 0) + (r.envy > 0 ? 0.8 : 0); tot += x; return x; });
       var roll = U.rand() * tot, i = 0;
-      for (; i < pool.length - 1; i++) { roll -= w[i]; if (roll <= 0) break; }
-      out.push(pool.splice(i, 1)[0]);
+      for (; i < candidates.length - 1; i++) { roll -= w[i]; if (roll <= 0) break; }
+      out.push(pool.splice(pool.indexOf(candidates[i]), 1)[0]);
     }
     return out;
   }
@@ -170,9 +192,12 @@
     }
     b.n = (b.n || 0) + 1; b.last = s.day;
     BL.running = s;
-    var guests = BL.pickGuests(opts.debut ? k.guestsDebut : k.guests), shot = null;
-    var ctx = { guests: guests, debut: opts.debut || null, dress: opts.dress || 0, out: out, wifeHurt: false, fav: null, score: 0 };
+    var shot = null, player = s.player;
     try {
+      var invited = male() ? null : await invitePrince();
+      if (S() !== s || s.player !== player) return true;
+      var guests = BL.pickGuests(opts.debut ? k.guestsDebut : k.guests, invited);
+      var ctx = { guests: guests, debut: opts.debut || null, dress: opts.dress || 0, out: out, wifeHurt: false, fav: null, score: 0 };
       shot = pic(opts.debut ? 'events/ball/debut' : 'events/ball/ball_open', opts.debut ? G.Family.given(opts.debut) + '의 데뷔탕트' : '무도회');
       await sayAll(opts.debut ? Ln.openDebut : Ln.open, {}, { d: opts.debut ? G.Family.given(opts.debut) : '' });
       for (var i = 0; i < guests.length; i++) {
@@ -185,6 +210,11 @@
       await spotlight(ctx);
       await scheme(ctx);
       await witch(c, ctx);
+      if (ctx.fav && ctx.fav.prince && S() === s && s.player === player) {
+        await stopPic(shot); shot = null;
+        await princeAffair(ctx.fav, ctx);
+      }
+      if (S() !== s || s.player !== player) return true;
       await proposal(ctx);
       if (S() !== s) return true;
       await stopPic(shot); shot = null;
@@ -248,12 +278,21 @@
   }
   BL.gainOf = gainOf;
   async function spotlight(ctx) {
-    var s = S(), Ln = L(), k = K(), guests = ctx.guests; if (!guests.length) return;
+    var s = S(), player = s.player, Ln = L(), k = K(), guests = ctx.guests; if (!guests.length) return;
     var sons = male() ? BL.sons() : [], canP = playerCanWed();   // 귀공자는 제독에게만 다가온다
     if (!canP && !sons.length) return;   // 꼬실 사람이 없다 (여자 제독에 다 자란 아들이 없음 · 배우자 자리가 가득)
     // 호감이 쌓인 아가씨가 먼저 다가온다
     var by = guests.slice().sort(function (a, b) { return rec(b.id).aff - rec(a.id).aff; });
-    var l = by[0] && rec(by[0].id).aff > 0 && U.chance(0.7) ? by[0] : U.pick(guests), r = rec(l.id);
+    var l = by[0] && rec(by[0].id).aff > 0 && U.chance(0.7) ? by[0] : U.pick(guests);
+    if (!male() && guests.length > 1 && guests.some(function (g) { return g.prince; })) {
+      var choices = guests.map(function (g) { return { label: g.short, right: g.house, value: g.id }; });
+      choices.push({ label: '오늘은 손님들과 두루 인사한다', value: 'back' });
+      var id = await UI().ask('누구와 시간을 보내겠습니까?', choices, {});
+      if (S() !== s || s.player !== player) return;
+      l = guests.find(function (g) { return g.id === id; });
+      if (!l) return;
+    }
+    var r = rec(l.id);
     var son = r.tgt === 's' && r.son ? sonByName(r.son) : null;
     var tgt = r.tgt === 's' && son ? 's' : r.tgt === 'p' && canP ? 'p' : null;
     if (!tgt) { tgt = canP && (!sons.length || single() || U.chance(0.5)) ? 'p' : 's'; son = tgt === 's' ? sons[0] : null; }
@@ -262,6 +301,7 @@
     // 고를 것: 좋아하는 것 + 다른 둘 (섞어서) · 아들 소개 · 물러서기
     var aps = Object.keys(G.BALL_APPROACH), others = U.shuffle ? U.shuffle(aps.filter(function (a) { return a !== l.like; })) : aps.filter(function (a) { return a !== l.like; });
     var shown = [l.like].concat(others.slice(0, 2));
+    if (l.prince && shown.indexOf('dance') < 0) shown[shown.length - 1] = 'dance';
     if (U.shuffle) shown = U.shuffle(shown); else shown.sort(function () { return U.rand() - 0.5; });
     var opts = shown.map(function (a) { var d = G.BALL_APPROACH[a]; return { label: tgt === 's' ? son.name + '에게 — ' + d.label : d.label, value: a }; });
     if (tgt === 'p' && sons.length) opts.push({ label: fill(Ln.introduceSon, { son: sons[0].name }), value: 'son' });
@@ -280,6 +320,8 @@
     r.aff = Math.min(k.affWed, r.aff + g);
     ctx.fav = l;
     await say(v === l.like ? l.lines.happy : l.lines.cool, ladySp(l, v === l.like ? 'happy' : 'neutral'), x);
+    if (v === 'dance' && tgt === 'p' && l.prince && S() === s && s.player === player) await princeWhisper(l, ctx);
+    if (S() !== s || s.player !== player) return;
     ctx.out.push(l.short + '의 호감 +' + g + ' (' + r.aff + '/' + k.affWed + (tgt === 's' ? ' · ' + son.name + '에게' : '') + ')' + (v === l.like ? ' — 좋아하는 것을 알아맞혔다' : ''));
     trust(l.realm, k.trust.favor, ctx.out);
     // 시기: 맞수
@@ -297,6 +339,165 @@
       ctx.out.push('아내가 시샘했다 — 아내의 정 −' + k.wifeJealous);
     }
   }
+
+  async function princeWhisper(l, ctx) {
+    var story = (G.BALL_PRINCE_STORIES || {})[l.id];
+    if (!story || ctx.whisper === l.id) return;
+    var s = S(), p = s.player;
+    ctx.whisper = l.id;
+    var saved = G.FamEv && G.FamEv.suspendPic ? G.FamEv.suspendPic() : null, shot = null;
+    try {
+      shot = pic('events/ball/princes/dance_whisper', '춤추며 건넨 말');
+      await say('악단이 박자를 높이자, 그는 춤의 걸음을 이어 가며 제독의 귓가에 몸을 기울인다.');
+      if (S() === s && s.player === p) await say(story.whisper, ladySp(l, 'warm'));
+    } finally {
+      await stopPic(shot);
+      if (saved && S() === s && s.player === p) saved.restore();
+    }
+  }
+
+  // 무도회가 끝나고 남은 편지는 제독에게 귀속한다. 다음 출항 때 왕자가 배에 숨어든다.
+  function princeTies(p) { return p.ballPrinceTies || (p.ballPrinceTies = {}); }
+  async function princeAffair(l, ctx) {
+    var s = S(), p = s.player, r = rec(l.id), k = K().princes;
+    if (male() || !free(l) || p.ballPrincePassage || r.aff < k.affairAff) return;
+    await say('악단이 악기를 내려놓자 집사가 다가왔다. 「아직 대문을 나서지 않은 왕자가 있습니다. 두 분을 지켜보던 손님들도 남았고요.」', butler());
+    await say(l.prince.letter, ladySp(l, 'warm'));
+    var v = await UI().ask(l.short + '에게 어떻게 답할까요?', [
+      { label: '손님들 앞에서 마지막 춤을 청한다 <small>염문 · 사교 명성 −' + k.gossip + '</small>', value: 'public' },
+      { label: '둘만 아는 연서를 건넨다', value: 'private' },
+      { label: '오늘 밤의 추억으로 남긴다', value: 'back' }
+    ], ladySp(l, 'warm'));
+    if (S() !== s || s.player !== p || (v !== 'public' && v !== 'private')) return;
+    p.ballPrincePassage = l.id;
+    princeTies(p)[l.id] = { stage: 'letter', approach: v };
+    if (v === 'public') {
+      fame(-k.gossip, ctx.out, '왕자와의 염문');
+      await say('멈추었던 악단이 다시 연주한다. 왕자의 손을 잡고 홀을 가로지르자, 왕실 사절들이 낮은 목소리로 두 사람의 이름을 주고받는다.', {});
+      if (S() === s && s.player === p) await princeWhisper(l, ctx);
+      if (S() !== s || s.player !== p) return;
+      G.State.log(l.short + U.jx(l.short, '과/와') + ' 마지막 춤을 췄다. 왕자와 제독의 염문이 궁정에 퍼졌다.');
+    } else {
+      G.State.log(l.short + '에게 둘만 아는 연서를 보냈다.');
+    }
+    ctx.out.push(l.short + '에게 마음을 전했다. 다음 출항 때 다시 만날 수 있다.');
+  }
+  BL.princePending = function () {
+    var s = S();
+    return !!(s && !male() && s.player.ballPrincePassage && s.loc.mode === 'sea');
+  };
+  BL.princeAboard = async function () {
+    if (!BL.princePending()) return false;
+    var s = S(), p = s.player, id = p.ballPrincePassage, l = G.BALL_GENT[id], k = K().princes;
+    if (!l || !l.prince || s.date.y > l.prince.died || !free(l)) {
+      delete p.ballPrincePassage;
+      if (p.ballPrinceTies && p.ballPrinceTies[id] && p.ballPrinceTies[id].stage === 'letter') delete p.ballPrinceTies[id];
+      return false;
+    }
+    var who = ladySp(l, 'warm');
+    who.cancel = false;
+    await say(l.prince.reveal, {});
+    await say('그대가 남긴 답을 읽고 짐꾼들 틈에 섞였소. 내 맘대로 이름을 올릴 수는 없으니, 이제 그대가 정해 주시오.', who);
+    var v = await UI().ask(l.short + U.jx(l.short, '을/를') + ' 어떻게 할까요?', [
+      { label: '함대의 동료로 받아들인다', value: 'join' },
+      { label: '다음 항구에서 돌아가게 한다', value: 'leave' }
+    ], who);
+    if (S() !== s || s.player !== p || s.loc.mode !== 'sea' || p.ballPrincePassage !== id) return false;
+    if (v !== 'join' && v !== 'leave') return false;
+    delete p.ballPrincePassage;
+    if (v === 'leave') {
+      if (p.ballPrinceTies) delete p.ballPrinceTies[id];
+      G.State.log(l.short + U.jx(l.short, '을/를') + ' 다음 항구에서 왕실로 돌려보내기로 했다.');
+      await say('뜻은 알겠소. 다음 항구에서 내리겠소. 그대의 항해가 평안하기를.', who);
+      return true;
+    }
+    var r = rec(id);
+    r.sailed = true;
+    var ties = princeTies(p), tie = ties[id] || (ties[id] = {});
+    tie.stage = 'aboard';
+    s.mates.push({ id: id, role: 'none', joined: U.dateNum(s.date), loyal: k.loyal, aff: k.aboardAff, from: s.loc.from });
+    G.State.log(l.short + U.jx(l.short, '이/가') + ' 왕실 몰래 배에 올라 함께 항해하게 되었다.');
+    await say(l.prince.work, who);
+    UI().toast(l.short + ' 합류 · 다른 항구에 닿으면 둘만의 이야기가 이어진다', 'heart', 5000);
+    return true;
+  };
+
+  // 다른 항구에 배를 댄 뒤 비밀 승선과 무도회에서 남은 마음을 한 사람씩 이야기한다.
+  var princeAtPort = null;
+  BL.princePort = async function (c) {
+    var s = S(), stories = G.BALL_PRINCE_STORIES;
+    if (!s || !stories || male() || !c.port || s.loc.mode !== 'city' || s.loc.city !== c.id || s.loc.via === 'land') return false;
+    var p = s.player;
+    if (princeAtPort === p) return false;
+    var ties = p.ballPrinceTies || {}, husbands = G.Husbands ? G.Husbands.ids() : [];
+    var m = s.mates.find(function (row) {
+      if (!stories[row.id]) return false;
+      var r = ties[row.id], old = s.ball && s.ball.ladies && s.ball.ladies[row.id];
+      if (row.from === c.id && (!r || r.visit == null)) return false;
+      return r ? r.stage === 'aboard' && (r.visit == null || r.visit !== s.portVisit) : (old && old.sailed) || husbands.indexOf(row.id) >= 0;
+    });
+    if (!m) return false;
+    var l = G.BALL_GENT[m.id], story = stories[m.id], married = husbands.indexOf(m.id) >= 0, k = K().princes;
+    var pair = G.Romance && G.Romance.pairOf(m.id), taken = pair && (pair.stage === 'lover' || pair.stage === 'wed');
+    var seen = ties[m.id] || { stage: 'aboard' };
+    function samePort() { return S() === s && s.player === p && s.loc.mode === 'city' && s.loc.city === c.id; }
+    princeAtPort = p;
+    var shot = null;
+    try {
+      shot = pic('events/ball/princes/' + m.id, story.title);
+      if (seen.visit != null) await say('닻을 내리자 지난 입항에서 끝맺지 못한 이야기가 떠오른다. ' + l.short + U.jx(l.short, '이/가') + ' 기다리고 있다.');
+      else if (seen.approach === 'public') await say('부두의 객주가 무도회에서 두 사람이 마지막 춤을 췄다는 말을 꺼낸다. 소문은 배보다 먼저 이 항구에 닿았다.');
+      else if (seen.approach === 'private') await say('연서에 쓰였던 낯익은 봉랍이 쪽지 끝에 찍혀 있다. 사람들의 눈을 피해 부두에서 잠깐 만나자는 전갈이다.');
+      if (!samePort()) return false;
+      if (seen.visit == null) await say(story.open);
+      if (!samePort()) return false;
+      var v = await UI().ask(story.ask, [
+        { label: story.love, value: 'lover', dis: !married && !!taken },
+        { label: story.friend, value: 'friend' },
+        { label: '다음 입항 때 답하겠다고 한다', value: 'later' }
+      ], ladySp(l, 'warm'));
+      if (!samePort() || s.mates.indexOf(m) < 0) return false;
+      if (v !== 'lover' && v !== 'friend' && v !== 'later') return false;
+      if (v === 'lover' && taken && !married) return false;
+      seen.visit = s.portVisit;
+      princeTies(p)[m.id] = seen;
+      if (v === 'later') {
+        await say('알겠소. 출항부터 챙기시오. 우리 다음에 닻을 내리면 여기서부터 다시 이야기합시다.', ladySp(l));
+        return true;
+      }
+      seen.stage = married ? 'spouse' : v;
+      if (v === 'lover') m.aff = Math.min(100, (m.aff || 0) + k.loveGain);
+      else {
+        if (!married) m.aff = Math.min(m.aff || 0, k.friendAff);
+        R().setLoyal(m, (m.loyal == null ? k.loyal : m.loyal) + k.friendLoyal);
+      }
+      G.State.log('「' + story.title + '」 ' + c.name + '에서 ' + l.short + U.jx(l.short, '과/와') +
+        (married ? ' 항해의 약속을 다시 나눴다.' : v === 'lover' ? ' 마음을 확인하고 연인이 되었다.' : ' 친구로서 함께 항해하기로 했다.'));
+      await say(v === 'lover' ? story.yes : story.no, ladySp(l, 'happy'));
+      if (samePort()) G.Game.refreshHud();
+      return true;
+    } finally {
+      await stopPic(shot);
+      if (princeAtPort === p) princeAtPort = null;
+    }
+  };
+
+  BL.princeLover = function (id) {
+    var s = S(), r = s && (s.player.ballPrinceTies || {})[id];
+    return !!(r && r.stage === 'lover');
+  };
+  BL.princeInfo = function () {
+    var s = S(), p = s.player, ties = p.ballPrinceTies || {}, husbands = G.Husbands ? G.Husbands.ids() : [];
+    var labels = { letter: '연서를 보냄 · 다음 출항', aboard: '함께 항해 중 · 다른 항구에 입항', lover: '연인', friend: '친구', spouse: '배우자' };
+    var rows = Object.keys(ties).map(function (id) {
+      var l = G.BALL_GENT[id], r = ties[id]; if (!l || !labels[r.stage]) return '';
+      if (r.stage !== 'letter' && !s.mates.some(function (m) { return m.id === id; })) return '';
+      if (r.stage === 'letter' && p.ballPrincePassage !== id) return '';
+      var status = r.stage === 'aboard' && r.visit != null ? '답을 미룸 · 다음 입항' : labels[r.stage];
+      return U.esc(l.short + ' · ' + (husbands.indexOf(id) >= 0 ? labels.spouse : status));
+    }).filter(Boolean);
+    return rows.length ? '<div>왕자와의 인연</div><div style="grid-column:span 3">' + rows.join('<br>') + '</div>' : '';
+  };
 
   // ---------------------------------------------------------------- ④ 꾸밈 (시기와 질투, 정치질)
   async function scheme(ctx) {
@@ -391,7 +592,7 @@
   // ---------------------------------------------------------------- ⑥ 청혼
   async function proposal(ctx) {
     var s = S(), k = K(), Ln = L();
-    var l = ctx.guests.filter(function (x) { var r = rec(x.id); return free(x) && r.aff >= k.affWed && (r.tgt === 'p' ? playerCanWed() : r.tgt === 's' && !!sonByName(r.son)); })
+    var l = ctx.guests.filter(function (x) { var r = rec(x.id); return x.id !== s.player.ballPrincePassage && free(x) && r.aff >= k.affWed && (r.tgt === 'p' ? playerCanWed() : r.tgt === 's' && !!sonByName(r.son)); })
       .sort(function (a, b) { return rec(b.id).aff - rec(a.id).aff; })[0];
     if (!l) return;
     var r = rec(l.id), son = r.tgt === 's' ? sonByName(r.son) : null, x = { son: son ? son.name : '', name: l.short, city: (G.CITY_DATA[l.city] || {}).name || '' };
@@ -416,10 +617,12 @@
     var dowry = k.dowry[l.rank] || 0;
     if (l.g === 'm') {   // 여성 제독: 귀공자는 남편이 되어 부하로 배에 오른다 (js/systems/husbands.js H.wedGuest)
       var hno = G.Husbands.wedGuest(l.id), hord = G.Husbands.count() > 1 ? G.Husbands.ordinal(hno) : '남편';
-      if (hno && G.FamEv) await G.FamEv.wedding({ id: l.id, city: s.loc.city });
+      if (!hno) return;
+      if (G.FamEv) await G.FamEv.wedding({ id: l.id, city: s.loc.city });
       r.wed = 'p';
       G.State.log(fill(GL().wedLog, { name: l.name, ord: hord }));
       ctx.out.push(fill(GL().wedOut, { name: l.name }));
+      if (l.prince) ctx.out.push('혼인 호칭 — ' + l.prince.title);
     } else if (son) {
       son.bride = { id: l.id, y: s.date.y };
       r.wed = 's';

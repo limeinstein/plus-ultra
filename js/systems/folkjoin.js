@@ -3,8 +3,8 @@
      뒤따라와 배에 태워 달라고 한다. 받아들이면 동료가 된다(G.Legend.join — 빈 역할이나 다른 배 선장 자리) · 거절하면 마을로 돌아간다.
    · 사람은 그 민족 자료(js/data/folkjoin.js G.FOLK_JOIN)로 짓는다: 이름 · 얼굴(그 고장 양식의 완성 초상 한 쌍) · 모국 말 능숙(+장사 말) ·
      갈래(측량·항해·통역·검객…)에 맞는 능력과 특기. 명성 0 · 품삯은 철새보다 싸다(payK).
-   · 한 민족에 한 번만 굴린다 (거절해도 다시 오지 않는다). 남극인처럼 자료가 없는 민족은 나서지 않는다.
-   · 저장: 정의는 철새 명부(s.wander.defs — d.wd·d.folk)에 올려 불러오기에도 그대로 · 굴린 기록 s.folkJoin = {rolled: {발견물 ID: 1}, joined: [ID…]}
+   · 민족마다 한 번만 제안한다. 제주에서는 옥잠이 확률 없이 한 번 동행을 청한다.
+   · 저장: 동료 정의는 철새 명부(s.wander.defs), 만남 기록은 s.folkJoin의 rolled·recruits·joined에 남긴다.
    조정값: G.BALANCE.folkJoin = { chance, payK } */
 (function (G) {
   'use strict';
@@ -12,7 +12,11 @@
   var FJ = G.FolkJoin = {};
   function S() { return G.Game.state; }
   function K() { return (G.BALANCE && G.BALANCE.folkJoin) || { chance: 0.03, payK: 0.8 }; }
-  function st() { var s = S(); return s.folkJoin || (s.folkJoin = { rolled: {}, joined: [] }); }
+  function st() {
+    var s = S(), t = s.folkJoin || (s.folkJoin = {});
+    t.rolled = t.rolled || {}; t.joined = t.joined || [];
+    return t;
+  }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   var WHO = { vampire: '트란실바니아 사람', punt: '푼트 사람', orangutan: '긴집 사람', cannibal: '바탁 사람', blemmyes: '와라오 사람',
     skraeling: '베오투크 사람', nestorian: '경교 신자', padaung: '카얀 사람', aborigine: '아넘랜드 사람' };
@@ -41,16 +45,25 @@
   function taken() { var t = {}; G.MATES.forEach(function (m) { t[m.name] = 1; }); return t; }
   FJ.make = function (d, g) {
     var s = S(), P = G.FOLK_JOIN[d.id]; if (!P) return null;
-    g = g || (U.chance(0.5) ? 'f' : 'm');
-    var who = FJ.who(d), used = taken();
-    var names = (g === 'f' ? P.f : P.m).filter(function (n) { return !used[n]; });
-    var name = names.length ? U.pick(names) : U.pick(g === 'f' ? P.f : P.m) + ' ' + U.ri(2, 9);
-    var tk = U.pick(P.types), T = G.WANDER_TYPES[tk] || G.WANDER_TYPES.survey;
-    var stv = T.st.map(function (v) { return clamp(v + U.ri(-6, 12), 30, 90); });
-    var sk = {}, skSum = 0;
-    T.sk.forEach(function (x) { var lv = U.ri(Math.max(1, x[1]), x[2]); if (lv > 0) { sk[x[0]] = lv; skSum += lv; } });
+    var recruit = !g && P.recruit, who = FJ.who(d);
+    var name, face, stv, sk = {}, tk, T;
+    if (recruit) {
+      var stats = K()[recruit.balance];
+      g = 'f'; name = recruit.people[0].name; face = recruit.people[0].face;
+      tk = recruit.type; T = G.WANDER_TYPES[tk];
+      stv = stats.st.slice(); sk = Object.assign({}, stats.sk);
+    } else {
+      g = g || (U.chance(0.5) ? 'f' : 'm');
+      var used = taken(), names = (g === 'f' ? P.f : P.m).filter(function (n) { return !used[n]; });
+      name = names.length ? U.pick(names) : U.pick(g === 'f' ? P.f : P.m) + ' ' + U.ri(2, 9);
+      tk = U.pick(P.types); T = G.WANDER_TYPES[tk] || G.WANDER_TYPES.survey;
+      stv = T.st.map(function (v) { return clamp(v + U.ri(-6, 12), 30, 90); });
+      T.sk.forEach(function (x) { var lv = U.ri(Math.max(1, x[1]), x[2]); if (lv > 0) sk[x[0]] = lv; });
+      var faces = FJ.faces(P.style, g, d.id);
+      face = faces.length ? faces[Math.abs(U.strHash(d.id + ':' + g + ':' + s.day)) % faces.length] : null;
+    }
     var lg = {}; lg[P.lang[0]] = 3; if (P.lang[1] != null) lg[P.lang[1]] = tk === 'tongue' ? 2 : 1;
-    var faces = FJ.faces(P.style, g, d.id), face = faces.length ? faces[Math.abs(U.strHash(d.id + ':' + g + ':' + s.day)) % faces.length] : null;
+    var skSum = Object.keys(sk).reduce(function (sum, key) { return sum + sk[key]; }, 0);
     var stSum = stv[0] + stv[1] + stv[2] + stv[3];
     var wage = Math.max(20, Math.round((28 + skSum * 12 + (stSum - 200) / 3) * (K().payK || 0.8) / 5) * 5);
     s.wander = s.wander || { seq: 0, gen: G.Wander && G.Wander.genOf ? G.Wander.genOf(s.date.y) : 0, defs: {} };
@@ -63,6 +76,10 @@
       story: who + '의 마을에서 나고 자랐다. 바다 건너에서 온 배를 처음 보고, 수평선 너머를 보고 싶어 제독을 따라나섰다.',
       face: face, halfKey: face ? face + '_half' : null, zones: [], home: null, gen: G.Wander && G.Wander.genOf ? G.Wander.genOf(s.date.y) : 0, born: s.date.y, line: id
     };
+    if (recruit) {
+      def.typeName = recruit.typeName; def.desc = recruit.desc; def.story = recruit.story;
+      def.role = T.role[0]; def.skBoost = 1;
+    }
     return G.MateSkills && G.MateSkills.wander ? G.MateSkills.wander(def) : def;
   };
   // 옛 저장에서 이미 합류한 대상도 같은 민족의 새 얼굴·무릎상으로 함께 바꾼다.
@@ -88,34 +105,86 @@
     if (s && s.wander) delete s.wander.defs[id];
   }
 
+  // 이름 있는 동료는 한 차례만 제안한다. 옛 일지에서 이미 동행한 사람도 센다.
+  function hasJoined(d, s, t) {
+    var prefix = 'fj_' + d.id + '_';
+    return t.joined.some(function (id) { return id.indexOf(prefix) === 0; }) ||
+      s.mates.some(function (m) { return m.id.indexOf(prefix) === 0; });
+  }
+  function canRecruit(d) {
+    var s = S(), t = st();
+    return !(t.recruits && t.recruits[d.id]) && !hasJoined(d, s, t);
+  }
+  FJ.canMeet = function (d) {
+    return FJ.can(d) && G.FOLK_JOIN[d.id].recruit && G.DiscStories && G.DiscStories.at(d) && canRecruit(d);
+  };
+  FJ.meet = function (d) { return FJ.canMeet(d) ? FJ.afterFind(d) : false; };
+
   // ---------------------------------------------------------------- 발견 뒤 (D.find 끝)
   FJ.afterFind = async function (d) {
     if (!FJ.can(d)) return false;
-    var s = S(), T = st();
+    var s = S(), T = st(), recruit = G.FOLK_JOIN[d.id].recruit;
+    if (recruit) {
+      if (!canRecruit(d)) return false;
+      T.recruits = T.recruits || {};
+      T.recruits[d.id] = U.dateNum(s.date);
+      try {
+        return await FJ.offer(d);
+      } catch (e) {
+        if (!hasJoined(d, s, T)) delete T.recruits[d.id];
+        throw e;
+      }
+    }
     if (T.rolled[d.id]) return false;
     T.rolled[d.id] = U.dateNum(s.date);
     if (!U.chance(K().chance == null ? 0.03 : K().chance)) return false;
     return FJ.offer(d);
   };
+  function localSpeaker(person, style) {
+    return { name: person.name, portrait: G.Art.withImg(G.Art.npcSpec(person.face, 'sailor', style, 'f'), [person.face]),
+      half: [person.face + '_half'], lang: 3, special: true };
+  }
+  async function greet(recruit, style) {
+    var people = recruit.people;
+    for (var i = 0; i < people.length; i++) {
+      var speaker = localSpeaker(people[i], style);
+      speaker.layout = 'duo'; speaker.standInScene = true;
+      speaker.partner = localSpeaker(people[(i + 1) % people.length], style);
+      await UI.say(people[i].line, speaker);
+    }
+    return localSpeaker(people[0], style);
+  }
   /** 그 민족의 한 사람이 나선다 — 받아들이면 동료가 된다 (시험·사건에서 바로 부를 수도 있다) */
   FJ.offer = async function (d, g) {
     var s = S(), def = FJ.make(d, g); if (!def) return false;
-    register(def);   // 말하는 동안 얼굴을 보이려고 먼저 올린다 (거절하면 내린다)
-    var who = FJ.who(d), sp = { name: def.name, portrait: G.Scenes.mateSpec(def.id), half: G.Img.chain.mateHalf(def.id), lang: 3 };
+    var profile = G.FOLK_JOIN[d.id], recruit = !g && profile.recruit, sp;
+    if (recruit) {
+      sp = await greet(recruit, profile.style);
+    } else {
+      register(def);   // 이름 없는 주민은 명부에 임시로 올려 기존 동료 초상을 쓴다.
+      sp = { name: def.name, portrait: G.Scenes.mateSpec(def.id), half: G.Img.chain.mateHalf(def.id), lang: 3 };
+    }
+    var who = FJ.who(d);
     var line = (G.FOLK_JOIN_LINES[def.type] || G.FOLK_JOIN_LINES.survey).replace('{who}는', who + U.jx(who, '은/는')).replace(/\{who\}/g, who);
     var me = { name: R.fullName ? R.fullName() : s.player.name, portrait: s.player.portrait, lang: 3 };
-    await UI.say(d.name + U.j(d.name, '을/를').slice(d.name.length) + ' 뒤로하고 돌아서는데, ' + who + ' ' + (def.g === 'f' ? '젊은 여자' : '젊은 남자') + ' 하나가 숨을 몰아쉬며 뒤따라온다.', {});
-    await UI.say('나는 ' + def.name + U.jx(def.name, '이라고/라고') + ' 해요. 당신들의 커다란 배를 보았어요. 저 배를 타고 바다 끝까지 가 보고 싶어요.\f' + line, sp);
+    if (recruit) {
+      await UI.say(recruit.request, sp);
+    } else {
+      await UI.say(d.name + U.j(d.name, '을/를').slice(d.name.length) + ' 뒤로하고 돌아서는데, ' + who + ' ' + (def.g === 'f' ? '젊은 여자' : '젊은 남자') + ' 하나가 숨을 몰아쉬며 뒤따라온다.', {});
+      await UI.say('나는 ' + def.name + U.jx(def.name, '이라고/라고') + ' 해요. 당신들의 커다란 배를 보았어요. 저 배를 타고 바다 끝까지 가 보고 싶어요.\f' + line, sp);
+    }
     var v = await UI.ask(def.name + '(' + who + ' · ' + def.typeName + ')' + U.jx(def.name, '을/를') + ' 동료로 맞을까? (월급 금화 ' + U.num(def.wage) + '닢)', [
       { label: '함께 가자 — 동료로 맞는다', value: 1, icon: 'people' },
       { label: '고향에 남으라고 달랜다', value: 0, icon: 'home' }
     ], me);
+    if (S() !== s) return false;
     if (v !== 1) {
       await UI.say(U.pick(['…그래요. 그래도 언젠가 당신들 배가 다시 오면, 그때는 꼭 데려가 줘요.', '알겠어요. 바다 건너 이야기를 마을 사람들에게 들려줄게요.']), sp);
-      unregister(def.id);
+      if (!recruit) unregister(def.id);
       G.State.log(who + ' ' + def.name + U.jx(def.name, '이/가') + ' 배에 태워 달라고 했지만, 고향에 남으라고 달랬다.');
       return false;
     }
+    if (recruit) register(def);
     var nm = G.Legend && G.Legend.join ? G.Legend.join(def.id, null) : null;
     if (!nm) { s.mates.push({ id: def.id, role: 'none', joined: U.dateNum(s.date), loyal: 80 }); G.State.log(def.name + U.jx(def.name, '이/가') + ' 동료가 되었다.'); }
     st().joined.push(def.id);

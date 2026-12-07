@@ -1,8 +1,8 @@
 /* 교역 항로의 상선대 (G.TradeFleet) — 자료: js/data/tradefleets.js (G.TRADE_ROUTES) · 조정값: G.BALANCE.tradeFleet
    ■ 항로가 열린다: 인도·향료·서회·신세계(태평양)·말라카·중국·일본 항로의 발견이 세상에 알려지면(제독의 보고·발표, 경쟁자의 발표)
-   ■ 상선대가 늘어난다: 처음 두 해 2함대 → 다음 두 해 4함대 → 8 → 16 → 32함대 (10년째부터는 32함대에서 멈춘다)
+   ■ 상선대가 늘어난다: 두 함대에서 시작해 5년마다 한 함대씩 늘어 최대 12함대
      늘 때마다 세상의 소식으로 알린다.
-   ■ 경제: 함대가 많을수록(2함대 0.2 … 32함대 1.0) 그 항로의 물건 값이 바뀐다 — 교역소의 사는 값·파는 값·재고 (rules.js R.buyPrice·R.sellPrice·R.supply)
+   ■ 경제: 함대가 많을수록(함대 수에 비례) 그 항로의 물건 값이 바뀐다 — 교역소의 사는 값·파는 값·재고 (rules.js R.buyPrice·R.sellPrice·R.supply)
      · 받는 쪽(home): 실어 오는 물건(goods)이 흔해진다 — 값 ↓(최대 homeDrop), 재고 ↑(homeStock)
      · 나는 쪽(far): 상선대가 사 가니 그 물건이 귀해진다 — 값 ↑(farRise), 재고 ↓(farStock)
      · 나는 쪽(far): 값으로 치르는 물건(back)이 흔해진다 — 값 ↓(backDrop), 재고 ↑(backStock) · 받는 쪽에서는 조금 귀해진다(backRise)
@@ -15,13 +15,6 @@
   var U = G.U, R = G.R;
   var TF = {};
   G.TradeFleet = TF;
-  G.BALANCE = G.BALANCE || {};
-  G.BALANCE.tradeFleet = G.BALANCE.tradeFleet || {
-    stepYears: 2, start: 2, max: 32,                  // 두 해마다 두 배, 2함대에서 32함대까지
-    homeDrop: 0.25, homeStock: 0.8, farRise: 0.12, farStock: 0.3, backDrop: 0.18, backStock: 0.5, backRise: 0.08,
-    inland: 0.5, minMult: 0.55, maxMult: 1.5,
-    near: 5, seaChance: 0.1                           // 뱃길에서 near도 안이면 상선을 만날 확률이 32함대일 때 +seaChance (함대 수만큼)
-  };
   function K() { return G.BALANCE.tradeFleet; }
   function S() { return G.Game && G.Game.state; }
   function routes() { return G.TRADE_ROUTES || []; }
@@ -34,13 +27,34 @@
     var dt = { y: Math.floor(dn / 10000), m: Math.floor(dn / 100) % 100 || 1, d: dn % 100 || 1 };
     return Math.min(s.day, s.day - (U.dayIndex(s.date) - U.dayIndex(dt)));
   }
+  function readyYear(r) {
+    return (r.ports || []).reduce(function (year, id) {
+      return Math.max(year, G.CITY_DATA[id].founded || 0);
+    }, r.fromYear || 1480);
+  }
+  function portsReady(s, r) {
+    return !!r && s.date.y >= readyYear(r) && (r.ports || []).every(function (id) { return R.cityExists(G.CITY_DATA[id]); });
+  }
+  function activeAdditions(r) {
+    var date = S().date, today = U.dateNum(date);
+    return (r.additions || []).filter(function (a) { return today >= a[1] && R.cityExists(G.CITY_DATA[a[0]], date); });
+  }
+  function farPorts(r) {
+    return [r.to].concat(activeAdditions(r).map(function (a) { return G.CITY_DATA[a[0]].name; })).join('·');
+  }
+  function firstDay(s, r) { return dayOf(s, readyYear(r) * 10000 + 101); }
+  function sinceOpened(id) {
+    var s = S(), T = st(), r = TF.route(id);
+    if (!T || T.open[id] == null || !portsReady(s, r)) return null;
+    return s.day - Math.max(firstDay(s, r), T.open[id]);
+  }
   function st() {
     var s = S(); if (!s) return null;
     if (!s.tfleet) {
       s.tfleet = { open: {}, told: {} };
       // 옛 저장·새 게임: 이미 알려진 항로는 발견된 날부터 센다 (소식은 지금 함대 수까지 이미 알린 것으로)
       routes().forEach(function (r) {
-        if (!G.DISC || !G.DISC[r.disc] || !isPublic(s, r.disc)) return;
+        if (!G.DISC || !G.DISC[r.disc] || !isPublic(s, r.disc) || !portsReady(s, r)) return;
         s.tfleet.open[r.id] = dayOf(s, (s.disc[r.disc] || {}).found);
         s.tfleet.told[r.id] = TF.fleets(r.id);
       });
@@ -48,23 +62,22 @@
     return s.tfleet;
   }
   TF.state = st;
-  TF.isOpen = function (id) { var T = st(); return !!(T && T.open[id] != null); };
+  TF.isOpen = function (id) { return sinceOpened(id) != null; };
   /** 열린 지 몇 해 */
-  TF.years = function (id) { var s = S(), T = st(); if (!T || T.open[id] == null) return -1; return Math.max(0, Math.floor((s.day - T.open[id]) / 365)); };
-  /** 지금 그 항로를 오가는 상선대 수 (열리지 않았으면 0): 2·4·8·16·32 */
+  TF.years = function (id) { var days = sinceOpened(id); return days == null ? -1 : Math.floor(days / 365); };
+  /** 지금 그 항로를 오가는 상선대 수 (열리지 않았으면 0) */
   TF.fleets = function (id) {
-    var s = S(), T = st(); if (!T || T.open[id] == null) return 0;
-    var k = K(), y = Math.max(0, Math.floor((s.day - T.open[id]) / 365));
-    return Math.min(k.max, k.start * Math.pow(2, Math.floor(y / k.stepYears)));
+    var y = TF.years(id), k = K();
+    return y < 0 ? 0 : Math.min(k.max, k.start + Math.floor(y / k.stepYears));
   };
   /** 다음에 늘어날 때까지 남은 날 (다 늘었으면 null) */
   TF.nextIn = function (id) {
-    var s = S(), T = st(), k = K(); if (!T || T.open[id] == null || TF.fleets(id) >= k.max) return null;
-    var span = k.stepYears * 365, since = s.day - T.open[id];
+    var since = sinceOpened(id), k = K(); if (since == null || TF.fleets(id) >= k.max) return null;
+    var span = k.stepYears * 365;
     return span - (since % span);
   };
-  /** 세기 0~1: 2함대 0.2 · 4함대 0.4 · 8함대 0.6 · 16함대 0.8 · 32함대 1.0 */
-  TF.level = function (id) { var n = TF.fleets(id), k = K(); return n ? Math.log(n) / Math.log(2) / (Math.log(k.max) / Math.log(2)) : 0; };
+  /** 세기 0~1: 최대 함대 수에 대한 비율 */
+  TF.level = function (id) { var n = TF.fleets(id), k = K(); return n / k.max; };
 
   // ---------------------------------------------------------------- 값
   var CACHE = {}, CKEY = '';
@@ -128,19 +141,20 @@
     var s = S(), T = st(), out = []; if (!T) return out;
     var k = K();
     routes().forEach(function (r) {
-      if (!G.DISC || !G.DISC[r.disc]) return;
+      if (!G.DISC || !G.DISC[r.disc] || !portsReady(s, r)) return;
       if (T.open[r.id] == null) {
         if (!isPublic(s, r.disc)) return;
         T.open[r.id] = s.day; T.told[r.id] = TF.fleets(r.id);
-        out.push({ icon: 'ship', history: true, text: '【교역 항로】 ' + r.name + U.jx(r.name, '이/가') + ' 열렸다. ' + r.nat + '의 상선대 ' + T.told[r.id] + '함대가 ' + r.from + U.jx(r.from, '과/와') + ' ' + r.to + ' 사이를 오가기 시작했다. ' + homeName(r) + '에서는 ' + goodsText(r.goods) + ' 값이 차츰 내리고, ' + r.to + '에서는 ' + goodsText(r.back) + U.jx(goodsText(r.back).split('·').pop(), '이/가') + ' 흔해질 것이다. 상선대는 두 해마다 두 배로 늘어난다.' });
+        out.push({ icon: 'ship', history: true, text: '【교역 항로】 ' + r.name + U.jx(r.name, '이/가') + ' 열렸다. ' + r.nat + '의 상선대 ' + T.told[r.id] + '함대가 ' + r.from + U.jx(r.from, '과/와') + ' ' + farPorts(r) + ' 사이를 오가기 시작했다. ' + homeName(r) + '에서는 ' + goodsText(r.goods) + ' 값이 차츰 내리고, ' + farPorts(r) + '에서는 ' + goodsText(r.back) + U.jx(goodsText(r.back).split('·').pop(), '이/가') + ' 흔해질 것이다. 상선대는 ' + k.stepYears + '년마다 한 함대씩 늘어난다.' });
         G.State.log('교역 항로: ' + r.name + ' 개통 — 상선대 ' + T.told[r.id] + '함대');
         return;
       }
       var n = TF.fleets(r.id);
+      if (T.told[r.id] > n) T.told[r.id] = n;
       if (n > (T.told[r.id] || 0)) {
         T.told[r.id] = n;
         var full = n >= k.max;
-        out.push({ icon: 'ship', history: true, text: '【교역 항로】 ' + r.name + '의 상선대가 ' + n + '함대로 늘었다' + (full ? ' — 이제 더는 늘지 않는다' : '') + '. ' + homeName(r) + '의 ' + goodsText(r.goods) + ' 값이 더 내리고, ' + r.to + ' 쪽에서는 사 가려는 배가 몰려 값이 오른다.' });
+        out.push({ icon: 'ship', history: true, text: '【교역 항로】 ' + r.name + '의 상선대가 ' + n + '함대로 늘었다' + (full ? ' — 이제 더는 늘지 않는다' : '') + '. ' + homeName(r) + '의 ' + goodsText(r.goods) + ' 값이 더 내리고, ' + farPorts(r) + ' 쪽에서는 사 가려는 배가 몰려 값이 오른다.' });
         G.State.log('교역 항로: ' + r.name + ' 상선대 ' + n + '함대' + (full ? ' (최대)' : ''));
       }
     });
@@ -158,7 +172,8 @@
     var best = null, bd = K().near;
     routes().forEach(function (r) {
       if (!TF.fleets(r.id) || !r.lane) return;
-      for (var i = 1; i < r.lane.length; i++) { var d = segDist(lon, lat, r.lane[i - 1], r.lane[i]); if (d < bd) { bd = d; best = r; } }
+      var additions = activeAdditions(r), lane = additions.length ? additions[additions.length - 1][2] : r.lane;
+      for (var i = 1; i < lane.length; i++) { var d = segDist(lon, lat, lane[i - 1], lane[i]); if (d < bd) { bd = d; best = r; } }
     });
     return best;
   };
@@ -174,23 +189,24 @@
     return npc;
   };
   TF.greet = function (n) {
-    var r = n && n.route && TF.route(n.route); if (!r) return null;
-    return '「좋은 바람이오! ' + r.name + U.jx(r.name, '을/를') + ' 오가는 상선대요. ' + U.pick([r.from + '에서 ' + r.to + U.jx(r.to, '으로/로') + ' 가는 길이오.', r.to + '에서 짐을 가득 싣고 ' + r.from + U.jx(r.from, '으로/로') + ' 돌아가는 길이오.']) + ' 이 길에만 우리 같은 배가 ' + TF.fleets(r.id) + '함대나 다니오. 무슨 일이오?」';
+    var r = n && n.route && TF.route(n.route); if (!r || !TF.isOpen(r.id)) return null;
+    var to = farPorts(r);
+    return '「좋은 바람이오! ' + r.name + U.jx(r.name, '을/를') + ' 오가는 상선대요. ' + U.pick([r.from + '에서 ' + to + U.jx(to, '으로/로') + ' 가는 길이오.', to + '에서 짐을 가득 싣고 ' + r.from + U.jx(r.from, '으로/로') + ' 돌아가는 길이오.']) + ' 이 길에만 우리 같은 배가 ' + TF.fleets(r.id) + '함대나 다니오. 무슨 일이오?」';
   };
 
   // ---------------------------------------------------------------- 수첩
   TF.list = function () {
     return routes().filter(function (r) { return TF.isOpen(r.id); }).map(function (r) {
       var jp = r.id === 'japan' && G.Sakoku;
-      return { id: r.id, name: r.name + (jp && G.Sakoku.routeK() < 1 ? ' (교역 제한)' : ''), nat: jp ? G.Sakoku.routeNation() : r.nat, from: r.from, to: r.to, n: TF.fleets(r.id), years: TF.years(r.id), next: TF.nextIn(r.id), goods: jp ? r.goods.filter(G.Sakoku.routeGood) : r.goods, back: r.back, home: homeName(r), far: regionsName(r.far) };
+      return { id: r.id, name: r.name + (jp && G.Sakoku.routeK() < 1 ? ' (교역 제한)' : ''), nat: jp ? G.Sakoku.routeNation() : r.nat, from: r.from, to: farPorts(r), n: TF.fleets(r.id), years: TF.years(r.id), next: TF.nextIn(r.id), goods: jp ? r.goods.filter(G.Sakoku.routeGood) : r.goods, back: r.back, home: homeName(r), far: regionsName(r.far) };
     });
   };
   TF.box = function () {
     var L = TF.list(); if (!L.length) return '';
     var k = K();
     function gl(list) { return list.filter(function (g) { return G.GOOD[g]; }).map(function (g) { return G.goodDot(g) + G.GOOD[g].name; }).join(' '); }
-    function dots(n) { var full = Math.round(Math.log(n) / Math.log(2)); return '<span class="tf-dots">' + '●'.repeat(full) + '<span class="muted">' + '○'.repeat(Math.max(0, 5 - full)) + '</span></span>'; }
-    return '<div class="era-box tf-box"><b>' + G.icon('ship') + ' 교역 항로의 상선대</b> <small class="muted">— 항로가 열리면 두 해마다 두 배(2 → 32함대). 실어 오는 물건은 받는 쪽에서 싸지고, 나는 쪽에서는 비싸진다</small>' +
+    function dots(n) { var full = Math.ceil(n / K().max * 5); return '<span class="tf-dots">' + '●'.repeat(full) + '<span class="muted">' + '○'.repeat(Math.max(0, 5 - full)) + '</span></span>'; }
+    return '<div class="era-box tf-box"><b>' + G.icon('ship') + ' 교역 항로의 상선대</b> <small class="muted">— ' + k.start + '함대에서 시작해 ' + k.stepYears + '년마다 1함대씩 늘어납니다(최대 ' + k.max + '함대). 실어 오는 물건은 받는 쪽에서 싸지고, 나는 쪽에서는 비싸진다</small>' +
       L.map(function (x) {
         return '<div class="era-row"><span class="era-lbl">' + x.name + '</span> ' + dots(x.n) + ' <b>' + x.n + '함대</b> <small class="muted">' + x.nat + ' · ' + x.from + ' ↔ ' + x.to + ' · 열린 지 ' + x.years + '년' + (x.next != null ? ' · ' + U.howLong(x.next) + ' 뒤 ' + Math.min(k.max, x.n * 2) + '함대' : ' · 다 늘었다') + '</small><br>' +
           '<small>' + x.home + '에서 싸짐 ▼ ' + gl(x.goods) + ' &nbsp;·&nbsp; ' + x.far + '에서 싸짐 ▼ ' + gl(x.back) + ', 비싸짐 ▲ ' + gl(x.goods) + '</small></div>';

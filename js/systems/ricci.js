@@ -72,7 +72,12 @@
   RC.daily = function () {
     var s = S(), b = st(), out = []; if (!b) return out;
     var t = today(), told = b.told, met = !!b.zq && b.zq !== 'pass', east = met || !!(s.loc && s.loc.lon != null && s.loc.lon > 95);
-    function news(key, ok, icon, text) { if (!told[key] && t >= NEWS_AT[key] && ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); } }
+    function news(key, ok, icon, text) {
+      if (told[key] || t < NEWS_AT[key]) return;
+      var n = NEWS_AT[key], date = { y: Math.floor(n / 10000), m: Math.floor(n / 100) % 100, d: n % 100 };
+      if (!s.date || U.dayIndex(s.date) - U.dayIndex(date) > G.BALANCE.courtNewsDays) { told[key] = 1; return; }
+      if (ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); }
+    }
     news('xianhua', east, 'church', '【조경의 선화사】 예수회 신부 루지에리와 리치가 광동 조경 지부 왕반의 허락을 얻어 서강 가 숭희탑 곁에 집을 지었다. 서양 사람이 명나라 땅 안에 머물러 사는 것은 처음이다. 사람들은 그 집을 「선화사(仙花寺)」라 부른다.' + (b.zq === 'boat' || b.zq === 'clock' ? ' 강을 거슬러 그들을 태워 온 것은 바다의 한 선장이었다고 한다.' : ''));
     news('mapNews', met, 'map', '【산해여지도】 조경의 리치가 그린 세계 지도가 판에 새겨져 선비들 사이에 돈다. 명나라가 한가운데에 있고, 그 둘레로 처음 듣는 땅들이 그려져 있다.' + (b.mapGrade === 'big' ? ' 바닷길은 바다의 한 선장이 내놓은 해도로 고쳐 그렸다고 한다.' : ''));
     news('shaozhou', met, 'boot', '【소주로】 새 양광 총독이 조경의 선화사를 빼앗고 리치를 소주로 내쫓았다. 루지에리는 이미 로마로 돌아갔다. 리치는 이제 혼자다.');

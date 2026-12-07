@@ -829,7 +829,7 @@
       return '<label class="choice" data-ck data-q="' + U.esc(q) + '"' + (G.DiscPick ? G.DiscPick.attrs(d) : '') + ' style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">' +
         '<input type="checkbox" data-disc="' + U.esc(d.id) + '" style="margin-top:6px;transform:scale(1.2)">' +
         '<span style="flex:1"><b>' + U.esc(d.name) + '</b>' +
-        (G.Disc.isLate(d.id) ? ' <span class="tag">늦은 발표 · 명성 절반</span>' : '') +
+        (G.Disc.isChartSurvey(d.id) ? ' <span class="tag">항로 재조사 · 명성 감소</span>' : G.Disc.isLate(d.id) ? ' <span class="tag">늦은 발표 · 명성 절반</span>' : '') +
         (G.Disc.needsProof(d) && !G.Disc.hasProof(d.id) ? ' <span class="tag">증거 없음</span>' : '') +
         (S().contract && S().contract.disc === d.id ? ' <span class="tag">후원자 계약</span>' : '') +
         '<small class="muted" style="display:block">' + U.esc(G.DISC_CATS[d.cat] + ' · ' + d.desc) +
@@ -837,7 +837,7 @@
         (G.Disc.proofThumbs ? G.Disc.proofThumbs(d.id, 'announce') : '') + '</label>';   // 넘길 증거품·유물을 작은 그림으로 — 마우스를 올리면 크게 (2026-11-11 피드백)
     }).join('');
     var picked = [];
-    var win = UI.window({ title: '발표할 발견물 — 복수 선택', icon: 'flag', width: 760,
+    var win = UI.window({ title: '발표할 기록 — 복수 선택', icon: 'flag', width: 760,
       html: '<div class="muted" style="margin-bottom:10px">여러 발견을 골라 한꺼번에 발표할 수 있습니다. 후원자 계약이 든 발견은 계약이 깨집니다.</div>' +
         '<div class="ck-bar"></div>' +
         '<div class="ck-scroll" style="max-height:52vh">' + rows + '</div>',
@@ -862,7 +862,7 @@
     if (!ids.length) return { count: 0, fame: 0 };
     var contracted = s.contract && ids.indexOf(s.contract.disc) >= 0;
     if (contracted && !(await UI.confirm('고른 발견 가운데 후원자와 계약한 발견이 있습니다. 함께 발표하면 그 계약은 실패로 처리됩니다. 그래도 발표하겠습니까?'))) return { count: 0, fame: 0, canceled: true };
-    var broke = contracted ? G.SPONSOR[s.contract.sponsor] : null, total = 0, kept = [], noProof = [], late = [], big = null;
+    var broke = contracted ? G.SPONSOR[s.contract.sponsor] : null, total = 0, kept = [], noProof = [], late = [], surveys = [], big = null;
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i], d = G.DISC[id];
       if (!d || G.Disc.unreported().indexOf(d) < 0) continue;
@@ -870,22 +870,26 @@
       var fame = G.Disc.announce(id, pitch ? pitch.fk : 1), la = G.Disc.lastAnnounce || {};
       if (pitch) await pitch.close();
       total += fame;
-      if (G.Disc.isLate(id)) late.push(d.name);
+      var survey = G.Disc.isChartSurvey(id);
+      if (survey) surveys.push(d.name);
+      else if (G.Disc.isLate(id)) late.push(d.name);
       if (la.noProof) noProof.push(d.name);
       if (la.kept && la.kept.length) kept = kept.concat(la.kept);
-      if (!big && G.Fest && G.Fest.big(d) && !G.Disc.isLate(id)) big = d;
+      if (!big && !survey && G.Fest && G.Fest.big(d) && !G.Disc.isLate(id)) big = d;
       if (G.Names) await G.Names.onReport(d);
     }
     if (broke) await G.Sponsor.breakContract(broke, 'announce');
     else if (contracted && s.contract) s.contract = null;
     if (many) {
-      await UI.alert('<b>' + ids.length + '건</b>의 발견을 한꺼번에 발표했다!<br>명성 +<b>' + total + '</b>' +
+      await UI.alert('<b>' + ids.length + '건</b>의 기록을 한꺼번에 발표했다!<br>명성 +<b>' + total + '</b>' +
+        (surveys.length ? '<br><span class="muted">항로 재조사: ' + surveys.map(U.esc).join(', ') + '</span>' : '') +
         (late.length ? '<br><span class="muted">늦은 발표: ' + late.map(U.esc).join(', ') + '</span>' : '') +
         (noProof.length ? '<br><span class="muted">증거가 없어 명성이 줄어든 발견: ' + noProof.map(U.esc).join(', ') + '</span>' : '') +
         (kept.length ? '<br><br>발표한 유물 ' + kept.map(function (it) { return '<b>' + U.esc(R.itemName(it)) + '</b>'; }).join(', ') + U.jx(R.itemName(kept[kept.length - 1]), '은/는') + ' 이제 제독의 것이다.' : ''), '일괄 발표');
     } else {
       var only = G.DISC[ids[0]], last = G.Disc.lastAnnounce || {};
-      await UI.alert('「' + only.name + '」의 발견을 발표했다!<br>명성 +' + total + (G.Disc.isLate(only.id) ? '<br><span class="muted">경쟁자가 먼저 발표한 뒤라 명성은 절반</span>' : '') +
+      var knownRoute = surveys.length > 0;
+      await UI.alert('「' + only.name + '」의 ' + (knownRoute ? '항로 재조사 결과를' : '발견을') + ' 발표했다!<br>명성 +' + total + (!knownRoute && G.Disc.isLate(only.id) ? '<br><span class="muted">경쟁자가 먼저 발표한 뒤라 명성은 절반</span>' : '') +
         (last.noProof ? '<br><span class="muted">증거를 보이지 못해 사람들이 반신반의한다 (명성 8할)</span>' : '') +
         (last.kept && last.kept.length ? '<br><br>' + last.kept.map(function (it) { return '<b>' + U.esc(R.itemName(it)) + '</b>'; }).join(', ') + U.jx(R.itemName(last.kept[last.kept.length - 1]), '은/는') + ' 이제 제독의 것이다.<br><span class="muted">시장에 팔아 자금을 마련하거나, 장비하고 선물할 수 있다.</span>' : ''), '발표');
     }

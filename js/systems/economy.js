@@ -77,7 +77,10 @@
     var key = day() + ':' + T.seq + ':' + T.ev.length;
     if (IDX && IDX_KEY === key && IDX_STATE === T) return IDX;
     IDX = {}; IDX_KEY = key; IDX_STATE = T;
-    T.ev.forEach(function (e) { e.cities.forEach(function (id) { (IDX[id] = IDX[id] || []).push(e); }); });
+    T.ev.forEach(function (e) {
+      var D = def(e);
+      e.cities.forEach(function (id) { if (!D || !D.cities || okNeed(D, city(id))) (IDX[id] = IDX[id] || []).push(e); });
+    });
     return IDX;
   }
   var IDX_STATE = null;
@@ -123,6 +126,7 @@
 
   // ---------------------------------------------------------------- 사건 일으키기
   function okNeed(D, c) {
+    if (D.cities && (!c || D.cities.indexOf(c.id) < 0)) return false;
     if (!D.need) return true;
     if (D.need === 'big') return c.size >= 2;
     if (D.need === 'port') return !!c.port;
@@ -167,7 +171,7 @@
       var D = U.weighted(pool, function (x) { return x.w || 1; });
       var c = pickCenter(D); if (!c) { pool = pool.filter(function (x) { return x !== D; }); continue; }
       var cities, extra = null;
-      if (D.scope === 'area') cities = within(c, D.r || 5);
+      if (D.scope === 'area') cities = within(c, D.r || 5, function (x) { return !D.cities || okNeed(D, x); });
       else if (D.scope === 'nation') { var nat = R.cityOwner(c); cities = within(c, D.r || 9, function (x) { return R.cityOwner(x) === nat; }); extra = { nat: nat }; }
       else cities = [c.id];
       if (!cities.length) cities = [c.id];
@@ -177,7 +181,7 @@
   };
   /** 정해서 일으키기 (시험·이야기 사건용): type, 가운데 도시 번호, {lead: 조짐 날수, dur: 날수, k: 세기} */
   E.start = function (type, cid, o) {
-    o = o || {}; var D = DEF[type], c = city(cid); if (!D || !c) return null;
+    o = o || {}; var D = DEF[type], c = city(cid); if (!D || !c || (D.cities && !okNeed(D, c))) return null;
     var cities = D.scope === 'area' ? within(c, D.r || 5) : D.scope === 'nation' ? within(c, D.r || 9, function (x) { return R.cityOwner(x) === R.cityOwner(c); }) : [c.id];
     var e = make(type, c.id, cities.length ? cities : [c.id], D.scope === 'nation' ? { nat: R.cityOwner(c) } : null);
     var d = day();

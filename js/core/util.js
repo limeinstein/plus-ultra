@@ -116,12 +116,29 @@
   };
   /** particle only, judged by the last hangul/latin/digit char of the text (ignores closing quotes) */
   U.jx = function (text, pair) {
-    var t = String(text).replace(/[^가-힣A-Za-z0-9]+$/, '');
+    var t = String(text).trim().replace(/\s*(?:\([^()]*\)\s*)+$/, '').replace(/[^가-힣A-Za-z0-9]+$/, '');
+    if (!t) t = String(text).replace(/[^가-힣A-Za-z0-9]+$/, '');
     return U.j(t, pair).slice(t.length);
   };
   U.eul = function (w) { return U.j(w, '을/를'); };
   U.wa = function (w) { return U.j(w, '과/와'); };
   U.ro = function (w) { return U.j(w, '으로/로'); };
+  /** 한국어 화면에서 같은 도시와 사람을 같은 이름으로 쓴다. 저장 열쇠에는 적용하지 않는다. */
+  var koreanNames = { '콜롬부':'콜론', '콜럼버스':'콜론', '세비야':'세빌리아', '베니스':'베네치아',
+    '마디라':'마데이라', '비엔나':'빈', '쓰시마섬':'대마도', '쓰시마 섬':'대마도', '쓰시마':'대마도',
+    '일본해':'동해', '장백산':'백두산', '창바이산':'백두산' };
+  var koreanNamePattern = /(콜롬부|콜럼버스|세비야|베니스|마디라|비엔나|쓰시마 ?섬|쓰시마|일본해|장백산|창바이산)(으로|로|은|는|이|가|을|를|과|와)?(?=$|[^가-힣]|의|에|에서|까지|부터|보다|만|도)/g;
+  U.koreanNames = function (s) {
+    if (typeof s !== 'string') return s;
+    var particles = { 은:'은/는', 는:'은/는', 이:'이/가', 가:'이/가', 을:'을/를', 를:'을/를', 과:'과/와', 와:'과/와', 으로:'으로/로', 로:'으로/로' };
+    return s.replace(koreanNamePattern, function (all, key, tail) {
+      var name = koreanNames[key]; return name + (tail ? U.jx(name, particles[tail]) : '');
+    });
+  };
+  U.withTitle = function (title, name) {
+    if (!name || title.indexOf(name) >= 0) return title;
+    return name.indexOf(title) >= 0 ? name : title + ' ' + name;
+  };
   U.a = function (w) { return U.j(w, '아/야'); };
 
   // ---------------------------------------------------------------- calendar

@@ -405,6 +405,8 @@
       hanoi: { width: 720, height: 252, baseY: 197, tipY: 62, carryY: 49, diskHeight: 24,
         firstRadius: 27, radiusStep: 13, boreRadius: 13, pinRadius: 6, depth: 0.30,
         liftMs: 280, slideMs: 240, seatMs: 280, seatFlashMs: 230, seatVolume: 0.12 },
+      balance: { moveMs: 300, tiltMs: 360, resultMs: 840, tiltDeg: 7, trayShift: 4.5, lift: 20 },
+      maze: { walkMs: 300, columns: 4, rows: 4 },
       // 포카: 덱을 섞고 한 장씩 나누며, 교환 때는 홀드하지 않은 패만 거두어 빈자리에 보충한다.
       poker: { shuffleMs: 720, dealMs: 170, discardMs: 260 }
     },

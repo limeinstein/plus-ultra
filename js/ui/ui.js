@@ -556,6 +556,11 @@
   /** icon: 아이콘 이름, 또는 {src: 그림 주소, icon: 그림이 없을 때 아이콘} — 물건을 얻었을 때 그 물건 그림 · opt.tier: 등급을 정해 줄 때 */
   UI.toast = function (text, icon, ms, opt) {
     if (text == null || text === '') return;
+    if (!G.I18N || G.I18N.isKo()) text = U.koreanNames(text);
+    var effects = String(text).split(/\s*·\s*|,\s+/);
+    var shown = effects.filter(function (line) { return !/^\s*(?:피로|규율|금화|명성|식량|물)\s*[+\-−]?\s*0(?:닢|통|점)?[.!]?\s*$/.test(line); });
+    if (!shown.length) return;
+    if (shown.length !== effects.length) text = shown.join(' · ');
     if (G.Records && G.Records.captureToast(text, icon, opt)) return;
     var tier = UI.toastTier(text, icon, ms, opt), plain = String(text).replace(/<[^>]+>/g, '');
     recent.push({ d: noticeDate(), text: plain, icon: typeof icon === 'string' ? icon : (icon && icon.icon) || 'chest', tier: tier });
@@ -1258,6 +1263,7 @@
   var NOTE_RE = /\d|명성|금화|신뢰|악명|규율|피로|충성|단계|필요|닢|일 뒤|남은/;
   UI.tidySpeech = function (text) {
     var notes = [], t = String(text == null ? '' : text);
+    if (!G.I18N || G.I18N.isKo()) t = U.koreanNames(t);
     if (/<\w/.test(t) && !/<span class="muted">/.test(t)) return { text: t, notes: notes };   // 표·그림 같은 HTML은 그대로
     // 끝에 붙은 안내: 「\n\n— 새 단서: …」, 「\n— …」
     t = t.replace(/\n+\s*—\s*([^\n]+)\s*$/, function (m, x) { notes.push(x.trim()); return ''; });
@@ -1298,9 +1304,10 @@
     t = t.replace(/^(?:소식|소문|철새 소식|새 도시 소식):\s*/, '');
     t = t.split(dashSplitter()).map(function (part, i) {
       if (i % 2) return part;
-      return part.replace(/조짐\s+—\s+/g, '').replace(/([다요오])\s+—\s+/g, '$1. ').replace(/\s+—\s+/g, ', ');
+      return part.replace(/([.!?。！？])\s+—\s+/g, '$1 ').replace(/조짐\s+—\s+/g, '').replace(/([다요오])\s+—\s+/g, '$1. ').replace(/\s+—\s+/g, ', ');
     }).join('');
-    return t.replace(/ {2,}/g, ' ').trim();
+    t = t.replace(/([.!?。！？])\s*,\s*/g, '$1 ').replace(/ {2,}/g, ' ').trim();
+    return !G.I18N || G.I18N.isKo() ? U.koreanNames(t) : t;
   };
 
   UI.say = function (text, opts) {

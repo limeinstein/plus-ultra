@@ -4,6 +4,7 @@
   // kind: weapon armor tool gift instrument special treasure
   // reg: regions where sold in markets (empty = special only)
   G.ITEMS = [
+    { id: 'maze_goblin_seal', name: '황금 미궁 인장', kind: 'treasure', price: 100000, rare: true, reg: [], desc: '황금 고블린이 지키던 팔각 금인장. 녹색 보석 손잡이 아래에 미궁 문양을 새겼다. 기준 감정가는 금화 100,000닢이다.' },
     // weapons (atk)
     { id: 'rapier', name: '레이피어', kind: 'weapon', atk: 6, price: 900, reg: [0, 1, 2], desc: '가볍고 날렵한 찌르기용 검.' },
     { id: 'longsword', name: '롱소드', kind: 'weapon', atk: 8, price: 1300, reg: [0, 1, 2], desc: '기사들이 즐겨 쓰는 양날검.' },

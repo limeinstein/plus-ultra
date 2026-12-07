@@ -13,7 +13,7 @@
     { id: 'pt_marchionni', title: '피렌체 출신 대상인', type: 'merchant', city: 0, bld: 'mansion', pw: 3, wealth: 4, lang: 2, rel: 'C', nation: 'PT', taste: ['art', 'trade'],
       holders: [[1480, 1530, '바르톨로메우 마르키오니'], [1530, 1600, '마르키오니 가문 당주']] },
     { id: 'pt_behaim', title: '우주지 학자', type: 'scholar', city: 0, bld: 'mansion', pw: 1, wealth: 2, lang: 3, rel: 'C', nation: 'PT', taste: ['nature', 'geo'],
-      holders: [[1480, 1507, '마르틴 베하임'], [1507, 1600, '페드루 누네스']] },
+      holders: [[1480, 1507, '마르틴 베하임'], [1507, 1529, '리스본의 해도 제작 장인', 0, 'g'], [1529, 1578, '페드루 누네스', 2], [1578, 1701, '왕실 수학자', 0, 'g']] },
     { id: 'pt_queen', title: '포르투갈 왕비', type: 'noble', city: 0, bld: 'mansion', pw: 3, wealth: 4, lang: 1, rel: 'C', nation: 'PT', taste: ['people', 'faith'],
       holders: [[1480, 1525, '레오노르 왕비'], [1525, 1578, '카타리나 왕비'], [1578, 1600, '카타리나 공작부인']] },
     { id: 'pt_casaindia', title: '인도 상관장', type: 'official', city: 0, bld: 'mansion', pw: 3, wealth: 5, lang: 1, rel: 'C', nation: 'PT', taste: ['creature', 'trade'],
@@ -49,7 +49,7 @@
     { id: 'it_doge', title: '베네치아 도제', type: 'king', city: 29, bld: 'palace', pw: 4, wealth: 5, lang: 2, rel: 'C', taste: ['treasure', 'geo', 'trade'],
       holders: [[1480, 1485, '조반니 모체니고'], [1486, 1501, '아고스티노 바르바리고'], [1501, 1521, '레오나르도 로레단'], [1523, 1538, '안드레아 그리티'], [1538, 1600, '베네치아 도제']] },
     { id: 'it_spinola', title: '제노바 대상인', type: 'merchant', city: 28, bld: 'mansion', pw: 3, wealth: 4, lang: 2, rel: 'C', taste: ['trade', 'geo'],
-      holders: [[1480, 1600, '미켈레 스피놀라']] },
+      holders: [[1480, 1528, '스피놀라 가문의 상인 대표', 1, 'g'], [1528, 1701, '제노바의 스피놀라 가문 집사', 0, 'g']] },
     { id: 'it_moro', title: '밀라노 공작', type: 'noble', city: 26, bld: 'palace', pw: 4, wealth: 4, lang: 2, rel: 'C', taste: ['creature', 'nature', 'treasure'],
       holders: [[1480, 1499, '루도비코 일 모로'], [1521, 1535, '프란체스코 2세 스포르차']] },
     { id: 'it_leonardo', title: '만능의 천재', type: 'scholar', city: 26, bld: 'mansion', pw: 2, wealth: 2, lang: 2, rel: 'C', taste: ['creature', 'nature'],
@@ -97,7 +97,7 @@
     { id: 'ot_sultan', title: '오스만 술탄', type: 'king', city: 112, bld: 'palace', pw: 5, wealth: 5, lang: 5, rel: 'I', taste: ['treasure', 'geo', 'ruin', 'trade'],
       holders: [[1480, 1481, '메흐메트 2세'], [1481, 1512, '바예지드 2세'], [1512, 1520, '셀림 1세'], [1520, 1566, '쉴레이만 1세'], [1566, 1600, '셀림 2세']] },
     { id: 'eg_sultan', title: '맘루크 술탄', type: 'king', city: 79, bld: 'palace', pw: 4, wealth: 4, lang: 5, rel: 'I', taste: ['treasure', 'geo', 'trade', 'ruin'],
-      holders: [[1480, 1496, '카이트베이'], [1501, 1516, '알 가우리'], [1517, 1600, '이집트 총독 파샤']] },
+      holders: [[1480, 1496, '카이트베이'], [1501, 1516, '알 가우리'], [1517, 1600, '이집트 총독', 0, 'g']] },
     { id: 'pe_shah', title: '페르시아의 샤', type: 'king', city: 131, bld: 'palace', pw: 4, wealth: 4, lang: 6, rel: 'I', taste: ['treasure', 'geo', 'ruin'],
       holders: [[1480, 1490, '야쿠브 베그'], [1501, 1524, '이스마일 1세'], [1524, 1576, '타흐마스프 1세'], [1576, 1600, '페르시아의 샤']] },
     { id: 'hr_baykara', title: '헤라트의 술탄', type: 'king', city: 135, bld: 'mansion', pw: 3, wealth: 3, lang: 6, rel: 'I', taste: ['treasure', 'geo', 'ruin', 'nature'],
@@ -402,12 +402,12 @@
   // ------------------------------------------------------------------ history (flavour + world changes)
   // {y, m, text, city?: [id, nation]} ; nation strings for display
   G.HISTORY = [
-    { y: 1481, m: 5, text: '오스만 제국의 메흐메트 2세가 세상을 떠났다.' },
+    { y: 1481, m: 5, superseded: true, text: '오스만 제국의 메흐메트 2세가 세상을 떠났다.' },
     { y: 1482, m: 1, d: 19, quiet: 1, text: '포르투갈이 황금 해안에 상 조르즈 다 미나 요새를 세웠다.' },   // 창은 js/systems/elmina.js 소식이 띄운다
     { y: 1484, m: 8, text: '오스만 제국이 몬카스트로를 점령했다.', city: [77, '오스만 제국'] },
     { y: 1485, m: 8, text: '잉글랜드에서 튜더 왕조가 시작되었다. 헨리 7세 즉위.' },
     { y: 1487, m: 8, text: '카스티야 군이 말라가를 함락했다.', city: [9, '카스티야'] },
-    { y: 1488, m: 12, text: '바르톨로메우 디아스가 아프리카 남단을 돌아 리스본으로 귀환했다.' },
+    { y: 1488, m: 12, superseded: true, text: '바르톨로메우 디아스가 아프리카 남단을 돌아 리스본으로 귀환했다.' },
     { y: 1492, m: 1, text: '그라나다 왕국이 항복했다. 레콩키스타가 끝났다.', city: [10, '카스티야'] },
     { y: 1492, m: 10, text: '크리스토발 콜론이 대서양 서쪽에서 새로운 섬들에 닿았다고 한다.' },
     { y: 1494, m: 6, d: 7, quiet: 1, text: '토르데시야스 조약 체결. 에스파냐와 포르투갈이 세계를 둘로 나누었다.' },   // 조약 창은 js/systems/treaty.js
@@ -420,8 +420,8 @@
     { y: 1515, m: 4, text: '포르투갈이 호르무즈를 점령했다.', city: [128, '포르투갈'] },
     { y: 1517, m: 1, text: '오스만 제국이 맘루크 왕조를 무너뜨리고 이집트를 차지했다.', city: [79, '오스만 제국'] },
     { y: 1517, m: 2, text: '오스만 제국이 알렉산드리아를 장악했다.', city: [78, '오스만 제국'] },
-    { y: 1517, m: 10, text: '마르틴 루터가 95개조 반박문을 내걸었다.' },
-    { y: 1519, m: 9, text: '마가야네스의 함대가 산루카르 데 바라메다를 떠나 대서양으로 나섰다.' },
+    { y: 1517, m: 10, superseded: true, text: '마르틴 루터가 95개조 반박문을 내걸었다.' },
+    { y: 1519, m: 9, d: 20, text: '마가야네스의 함대가 산루카르 데 바라메다를 떠나 대서양으로 나섰다.' },
     { y: 1521, m: 8, d: 13, text: '테노치티틀란이 함락되고 아즈텍 제국이 무너졌다.', city: [200, '에스파냐'] },
     { y: 1521, m: 8, text: '오스만 제국이 베오그라드를 점령했다.', city: [69, '오스만 제국'] },
     { y: 1522, m: 9, text: '빅토리아호가 세계를 한 바퀴 돌아 귀환했다.' },

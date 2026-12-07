@@ -52,7 +52,7 @@
       if (!CO.presentAt(co, c.id)) return;
       var v = 0, mem = CO.isMember(co), n = b.shares[co.id] || 0, post = CO.postAt(co, c.id);
       if (mem) v += k.member[b.rank] || 0;
-      if (n > 0) v += k.stakeMax * Math.min(1, n * CO.px(co) / k.stakeFull);
+      if (n > 0 && IF.code(co.nation) === IF.myCode()) v += k.stakeMax * Math.min(1, n * CO.px(co) / k.stakeFull);
       if (post && post.mine) v += k.built;
       v *= IF.natK(co);
       if (v > best) { best = v; why = co.id; }
@@ -130,7 +130,7 @@
   IF.daily = function () {
     var b = st(); if (!b || b.told || !IF.on()) return [];
     b.told = 1;
-    return [{ icon: 'flag', history: true, text: '연합 동인도 회사가 세워졌다 — 이제 회사와 투자가 항구마다 나라의 힘을 심는다. 교역소에 출자하고, 회사에서 일하고, 회사 주식을 쥐면 그 항구에서 ' + IF.myName() + '의 영향도가 오른다. 영향도가 높은 항구에서는 싸게 사고 비싸게 판다. (수첩 「교역」)' }];
+    return [{ icon: 'flag', history: true, text: '연합 동인도 회사가 세워졌다 — 이제 회사와 투자가 항구마다 나라의 힘을 심는다. 교역소에 출자하거나 회사에서 일하면 그 항구에서 ' + IF.myName() + '의 영향도가 오른다. 자국 회사 주식도 출자 실적으로 인정된다. 영향도가 높은 항구에서는 싸게 사고 비싸게 판다. (수첩 「교역」)' }];
   };
 
   // ================================================================ 수첩

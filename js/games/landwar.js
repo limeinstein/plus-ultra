@@ -1402,7 +1402,8 @@
         if (G.LandKit && dead > 0) G.LandKit.lose(dead / P0);
         // 전리품
         var sp = { gold: 0, horses: 0, muskets: 0, prisoners: 0, ransom: 0, freed: false };
-        if (res === 'win' && !opt.conquest) {
+        if (res === 'win' && opt.prizeGold != null) sp.gold = opt.prizeGold;
+        else if (res === 'win' && !opt.conquest) {
           var nn = foe0, F = e.kind;
           if (F === 'bandit') sp.gold = nn * U.ri(8, 15) * (fled ? 0.5 : 1);
           if (F === 'garrison') sp.gold = nn * U.ri(5, 9);

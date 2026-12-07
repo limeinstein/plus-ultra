@@ -81,7 +81,7 @@
     if (d.needRelic && !(G.Disc.hasRelic && G.Disc.hasRelic(d.needRelic))) return false;         // 그 유물(사신도)을 손에 넣어야 열린다 (js/data/frontiers.js G.NEED_RELIC)
     if (G.Disc.taken && G.Disc.taken(d.id)) return true;                                         // 세상에 알려진 곳도 직접 재조사할 수 있다
     // 꼬리에 꼬리를 무는 사슬(js/data/chaindisc.js): 앞 고리를 모두 직접 찾았으면 개척 단계와 상관없이 열린다 (무 제국은 쿠페의 별길을 찾으면)
-    if (d.need && d.need.length && (d.chain || (G.CHAIN_OVERRIDE && G.CHAIN_OVERRIDE[d.id]))) return true;
+    if (d.need && d.need.length && (d.chain || d.chainStudy || (G.CHAIN_OVERRIDE && G.CHAIN_OVERRIDE[d.id]))) return true;
     var rl = F.rivalLeft(d); if (rl != null && rl > 0 && rl <= RB().lead) return true;           // 경쟁자가 곧 떠난다 — 단계와 상관없이 소문이 돈다
     var m = G.DISC_FRONT[d.id]; if (!m) return true;
     var o = F.state(m.f);
@@ -99,6 +99,7 @@
   };
   /** 단서를 얻을 수 있는가: 들을 수 있는 것, 또는 그 단계에 소문이 돌 때 경쟁자 본인에게서 듣는 관문 이야기 */
   F.canHint = function (d, src) {
+    if (d && d.chainStudy && !G.Disc.chainUnlocked(d)) return false;
     if (d && d.mirageFrom && S().date.y < d.mirageFrom) return false;
     if (d && d.openY && S().date.y < d.openY) return false;                                       // 미스터리 유적: 1600년 전에는 어떤 길로도 단서가 없다
     if (d && d.built && S().date.y < d.built && !(G.Mirage && G.Mirage.active(d))) return false;   // 아직 없는 건물은 책·유물로도 단서가 나오지 않는다 (신기루 때는 된다)

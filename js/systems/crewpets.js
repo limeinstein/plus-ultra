@@ -7,13 +7,16 @@
   };
   P.canRecover = function () {
     var s = G.Game.state;
-    return s.loc.mode === 'sea' && s.fleet.crew > 0 && s.fleet.fatigue >= G.BALANCE.crewPetRecovery.fatigue;
+    var f = s.fleet, c = G.BALANCE.crewPetRecovery, meal = G.R.dailyUse();
+    return s.loc.mode === 'sea' && f.crew > 0 && f.food >= meal && f.water >= meal &&
+      f.fatigue >= c.fatigue && (s.flags.crewPetRestDay == null || s.day - s.flags.crewPetRestDay >= c.cooldown);
   };
   P.recover = function () {
-    var f = G.Game.state.fleet, c = G.BALANCE.crewPetRecovery, before = f.fatigue, disc = f.discipline;
-    f.fatigue = c.recoverFatigue;
-    if (disc <= c.lowDiscipline) f.discipline = Math.max(disc, c.recoverDiscipline);
-    return '피로 ' + Math.round(before) + ' → ' + c.recoverFatigue + (f.discipline > disc ? ' · 규율 ' + Math.round(disc) + ' → ' + f.discipline : '');
+    var s = G.Game.state, f = s.fleet, c = G.BALANCE.crewPetRecovery, before = f.fatigue, disc = f.discipline;
+    s.flags.crewPetRestDay = s.day;
+    f.fatigue = Math.max(0, before - c.fatigueDrop);
+    f.discipline = Math.min(100, disc + c.disciplineGain);
+    return '피로 ' + Math.round(before) + ' → ' + Math.round(f.fatigue) + (f.discipline > disc ? ' · 규율 ' + Math.round(disc) + ' → ' + Math.round(f.discipline) : '');
   };
   P.antics = [
     { id: 'dog_cat_chase', title: '갑판의 술래잡기', groups: ['dog', 'cat'], lines: [
@@ -68,7 +71,7 @@
     if (!P.canRecover()) return false;
     var pets = P.available();
     if (!pets.length || s.flags.crewPetRollDay === s.day) return false;
-    s.flags.crewPetRollDay = s.day;   // 동물이 여럿이어도 하루에 딱 한 번만 10% 추첨
+    s.flags.crewPetRollDay = s.day;   // 동물이 여럿이어도 하루에 딱 한 번만 뽑는다
     if (!G.U.chance(cfg.chance)) return false;
     var pet = G.U.pick(pets);
     var hd = G.FamEv && G.FamEv.showPic({ img: P.imageKey(pet.id), title: pet.name + G.U.jx(pet.name, '과/와') + ' 쉬어 가는 시간', noStand: true });

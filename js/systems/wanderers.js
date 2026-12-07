@@ -69,7 +69,7 @@
     var s = S(); if (s && s.wander) for (var k in s.wander.defs) t[s.wander.defs[k].name] = 1;
     return t;
   }
-  /** 두 사람(되도록 배우 하나·축구 선수 하나)의 이름과 성을 섞는다. 한 사람의 이름을 통째로 쓰지 않는다 */
+  /** 서로 다른 분야의 이름과 성을 우선 섞는다. 한 사람의 이름을 통째로 쓰지 않는다 */
   WD.makeName = function (natKey, g) {
     var n = G.WANDER_NATIONS[natKey], ppl = n.people;
     var givers = ppl.filter(function (p) { return p[3] === g; });

@@ -1,6 +1,6 @@
 /* 유적의 장치 (퍼즐) — 잠긴 보물·유적을 열 때 푸는 미니게임.
-   · 여섯 가지: 돌 원반(하노이의 탑) · 천칭 · 성배의 물 나누기 · 미궁 64 · 돌 입방체 · 스핑크스의 수수께끼(2차방정식)
-     앞의 둘은 이 파일, 뒤의 넷은 js/games/puzzle2.js 에 있다 (G.Games.pz[종류](d, 난이도)).
+   · 여섯 가지: 돌 원반(하노이의 탑) · 천칭 · 성배의 물 나누기 · 다층 미궁 · 돌 입방체 · 스핑크스의 수수께끼(2차방정식)
+     다층 미궁은 maze.js, 성배·입방체·스핑크스는 puzzle2.js에 있다 (G.Games.pz[종류](d, 난이도)).
    · 난이도(★1~3)는 발견물의 어려움(pw)에서 정한다: pw 1~2 → ★1, 3 → ★2, 4~5 → ★3.
    · 어느 발견물이 어떤 장치로 잠겨 있는지는 게임을 시작할 때마다 같다(발견물 id로 정함).
      한 지역(G.REGIONS)에 같은 장치가 몰리지 않도록, 지역마다 가장 적게 쓰인 장치부터 차례로 나눠 준다.
@@ -13,7 +13,7 @@
   GM.pz = GM.pz || {};
 
   GM.PUZZLE_TYPES = ['hanoi', 'balance', 'grail', 'maze', 'cube', 'sphinx'];
-  GM.PUZZLE_NAME = { hanoi: '돌 원반', balance: '천칭', grail: '성배의 물', maze: '미궁 64', cube: '돌 입방체', sphinx: '스핑크스의 수수께끼' };
+  GM.PUZZLE_NAME = { hanoi: '돌 원반', balance: '천칭', grail: '성배의 물', maze: '다층 미궁', cube: '돌 입방체', sphinx: '스핑크스의 수수께끼' };
   GM.PUZZLE_LOCK = 0.15;           // 유적이 장치로 잠겨 있을 비율 (예전 0.5)
   GM.PUZZLE_LOCK_TREASURE = 0.25;  // 보물이 잠겨 있을 비율 (예전에는 늘)
   GM.PUZZLE_REST = 30;             // 장치를 하나 만난 뒤 이 날수 안에 닿은 잠긴 곳은 장치가 부서져 있어 그냥 들어간다 (이름난 곳 PUZZLE_FIX는 빼고)
@@ -60,7 +60,7 @@
   GM.puzzleDue = function (d) {
     var k = GM.puzzleKind(d); if (!k) return null;
     var s = G.Game && G.Game.state;
-    if (s && s.pzDay != null && !GM.PUZZLE_FIX[d.id] && s.day - s.pzDay < GM.PUZZLE_REST) return 'rest';
+    if (k !== 'maze' && s && s.pzDay != null && !GM.PUZZLE_FIX[d.id] && s.day - s.pzDay < GM.PUZZLE_REST) return 'rest';
     return k;
   };
   GM.puzzleRestLine = function () { return '제독, 안쪽 문에 장치가 있었던 자국이 있지만 세월에 부서져 있습니다. 그대로 들어갈 수 있겠습니다.'; };
@@ -75,7 +75,7 @@
       hanoi: '제독, 안쪽 문 앞에 돌 원반을 끼운 기둥 셋이 서 있습니다. 원반을 옮겨야 문이 열리는 장치 같군요.',
       balance: '제독, 제단 위에 천칭과 보석들이 놓여 있습니다. 진짜 보석을 가려내야 문이 열리는 모양입니다.',
       grail: '제독, 샘물 곁에 성배와 잔들이 놓여 있습니다. 물을 정확히 나누어 담아야 문이 열린다고 새겨져 있습니다.',
-      maze: '제독, 입구 너머로 방이 끝없이 이어진 미궁입니다. 횃불이 꺼지기 전에 빠져나가야 합니다.',
+      maze: '제독, 입구 너머로 여러 층의 미궁이 이어집니다. 계단으로 층을 오가며 일반 칸을 모두 지나야 맨 위층의 탈출구를 쓸 수 있습니다.',
       cube: '제독, 바닥에 바둑판처럼 금이 그어져 있고, 한 면에 금빛 문장이 새겨진 돌 입방체가 놓여 있습니다.',
       sphinx: '제독, 문 앞에 사람 얼굴을 한 사자 석상이 버티고 있습니다. 석상의 입에서 목소리가 울려 나옵니다...'
     };
@@ -149,47 +149,127 @@
   // ---------------------------------------------------------------- 천칭: ★1 보석 9개·3번 · ★2 9개·2번 · ★3 27개·3번
   GM.pz.balance = function balance(d, lv) {
     var NG = lv === 3 ? 27 : 9, tries = lv === 1 ? 3 : lv === 2 ? 2 : 3;
-    var heavy = U.ri(0, NG - 1), left = [], right = [], phase = 'weigh', done = false;
-    var numW = ['', '한', '두', '세'][tries];
+    var heavy = U.ri(0, NG - 1), left = [], right = [], phase = 'weigh', done = false, weighTimer = null;
+    var numW = ['', '한', '두', '세'][tries], keyOrder = '1234567890qwerasdf';
     return new Promise(function (resolve) {
       var win = UI.window({ title: title('천칭', lv), icon: 'scales', width: 900, closable: false, html:
-        '<div style="font-size:18px;line-height:1.6;margin-bottom:10px">제단 위의 보석 ' + NG + '개 가운데 하나만 조금 무겁다. 「천칭을 ' + numW + ' 번만 써서 진짜 보석을 가려내라. 틀리면 문은 닫힌다.」<br><span class="muted">보석을 누르면 왼쪽 → 오른쪽 → 내려놓기 순서로 바뀝니다. 「단다」로 재고, 다 쟀으면 「고른다」로 답하십시오.</span></div>' +
-        '<div class="gems' + (NG > 9 ? ' many' : '') + '"></div><div class="balance-stage"><div class="pans">' + (G.MinigameArt ? G.MinigameArt.sprite('scales', 'scale-picture') : '') + '<div class="pan L"></div><div class="beam"></div><div class="pan R"></div></div></div><div class="bstat center" style="font-size:18px;margin-top:10px"></div>',
-        buttons: [{ label: '단다', value: 'w', cls: 'navy', onClick: function () { weigh(); return false; } }, { label: '고른다', value: 'p', onClick: function () { if (!done) { phase = 'pick'; draw(); } return false; } }, { label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { resolve(false); } }] });
-      var c = win.content, tilt = 0, msg = '천칭을 쓸 수 있는 횟수: ' + tries;
-      if (G.MinigameArt) G.MinigameArt.mount(c, 'balance');
+        '<div style="font-size:18px;line-height:1.6;margin-bottom:10px">제단 위의 보석 ' + NG + '개 가운데 하나만 조금 무겁다. 「천칭을 ' + numW + ' 번만 써서 진짜 보석을 가려내라. 틀리면 문은 닫힌다.」<br><span class="muted">보석이나 칸에 표시된 단축키를 누르면 왼쪽 → 오른쪽 → 보관대 순으로 옮깁니다. ' + (NG > keyOrder.length ? '⇧는 Shift입니다. ' : '') + '「단다」로 재고, 다 쟀으면 「고른다」로 답하십시오.</span></div>' +
+        '<div class="balance-stage balance-loaded"><div class="pans">' + G.MinigameArt.sprite('scales', 'scale-picture scale-stand') +
+        G.MinigameArt.sprite('scales', 'scale-picture scale-arm') + ['L', 'R'].map(function (side) {
+          return '<div class="balance-suspension ' + side + '">' + G.MinigameArt.sprite('scales', 'scale-picture scale-chain') +
+            '<div class="pan"></div><span class="pan-label"></span></div>';
+        }).join('') + '</div></div><div class="gems gem-rack' + (NG > 9 ? ' many' : '') + '"></div><div class="bstat center" role="status"></div>',
+        buttons: [{ id: 'weighButton', label: '단다', value: 'w', cls: 'navy', onClick: function () { weigh(); return false; } }, { label: '고른다', value: 'p', onClick: function () {
+          if (!done) { phase = 'pick'; if (weighTimer != null) finishWeigh(); else draw(); }
+          return false;
+        } }, { label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { done = true; clearTimeout(weighTimer); resolve(false); } }],
+        onKey: function (ev) {
+          var target = ev.target;
+          if (ev.isComposing || ev.ctrlKey || ev.altKey || ev.metaKey ||
+              (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable))) return false;
+          var key = G.Keys.code(ev).replace(/^(Digit|Numpad|Key)/, '').toLowerCase();
+          if (key.length !== 1) return false;
+          var i = keyOrder.indexOf(key);
+          if (i < 0) return false;
+          if (ev.shiftKey && /^[1-9]$/.test(key)) i += keyOrder.length;
+          if (i >= NG) return false;
+          if (!ev.repeat) gem(i);
+          return true;
+        } });
+      var c = win.content, tilt = 0, msg = '천칭을 쓸 수 있는 횟수: ' + tries, warning = '', fx = G.FX.minigames.balance;
+      var rack = c.querySelector('.gem-rack'), scale = c.querySelector('.pans'), stat = c.querySelector('.bstat');
+      var trays = U.$$('.pan', scale), labels = U.$$('.pan-label', scale), stones = [], slots = [], flights = [];
+      var motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+      win.el.classList.add('balance-win');
+      scale.style.setProperty('--balance-tilt-ms', fx.tiltMs + 'ms');
+      G.MinigameArt.mount(c, 'balance');
+      for (var j = 0; j < NG; j++) {
+        var slot = U.el('span', 'gem-slot'), button = U.el('button', 'gem', String(j + 1));
+        var shifted = j >= keyOrder.length, key = shifted ? String(j - keyOrder.length + 1) : keyOrder[j].toUpperCase();
+        var badge = U.el('kbd', 'gem-key', (shifted ? '⇧' : '') + key);
+        badge.setAttribute('aria-hidden', 'true');
+        button.type = 'button';
+        button.dataset.i = j;
+        button.setAttribute('aria-keyshortcuts', (shifted ? 'Shift+' : '') + key);
+        slot.dataset.number = j + 1;
+        button.onclick = function () { gem(+this.dataset.i); };
+        button.onkeydown = function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); this.click(); }
+        };
+        slot.append(button, badge);
+        rack.appendChild(slot);
+        stones.push(button);
+        slots.push(slot);
+      }
       function where(i) { return left.indexOf(i) >= 0 ? 'L' : right.indexOf(i) >= 0 ? 'R' : ''; }
+      function fly(i, from) {
+        var stone = stones[i], to = stone.getBoundingClientRect();
+        if (!motion.matches || !stone.animate || !from.width || !to.width) return;
+        // 게임 창을 화면에 맞춰 줄이므로 실제 이동 거리를 보석 자체의 좌표로 돌린다.
+        var zoom = to.width / stone.offsetWidth;
+        var dx = (from.left + from.width / 2 - to.left - to.width / 2) / zoom;
+        var dy = (from.top + from.height / 2 - to.top - to.height / 2) / zoom;
+        var lift = Math.min(dy, 0) - fx.lift;
+        flights[i] = stone.animate([
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + from.width / to.width + ')' },
+          { transform: 'translate(' + dx * 0.46 + 'px,' + lift + 'px) scale(1.13)', offset: 0.53 },
+          { transform: 'none' }
+        ], { duration: fx.moveMs, easing: 'cubic-bezier(.24,.55,.35,1)' });
+      }
       function draw() {
-        var ids = []; for (var i = 0; i < NG; i++) ids.push(i);
-        c.querySelector('.gems').innerHTML = ids.map(function (i) { var w = where(i); return '<div class="gem ' + w + '" data-i="' + i + '">' + (i + 1) + (w ? '<small>' + (w === 'L' ? '왼' : '오') + '</small>' : '') + '</div>'; }).join('');
-        c.querySelector('.pans').style.transform = 'rotate(' + tilt * 6 + 'deg)';
-        c.querySelector('.pan.L').textContent = '왼쪽 ' + (left.map(function (i) { return i + 1; }).join(' ') || '—');
-        c.querySelector('.pan.R').textContent = '오른쪽 ' + (right.map(function (i) { return i + 1; }).join(' ') || '—');
-        c.querySelector('.bstat').innerHTML = phase === 'pick' ? '<b>무거운 보석을 고르십시오.</b>' : msg;
-        U.$$('.gem', c).forEach(function (e) { e.onclick = function () { gem(+e.dataset.i); }; });
+        var moved = [], focused = document.activeElement, restoreFocus = false;
+        stones.forEach(function (stone, i) {
+          var side = where(i), parent = side === 'L' ? trays[0] : side === 'R' ? trays[1] : slots[i];
+          stone.setAttribute('aria-label', '보석 ' + (i + 1) + (side === 'L' ? ' · 왼쪽 접시' : side === 'R' ? ' · 오른쪽 접시' : ''));
+          if (stone.parentNode !== parent) moved.push({ i: i, parent: parent, from: stone.getBoundingClientRect() });
+        });
+        moved.forEach(function (move) {
+          var stone = stones[move.i];
+          if (flights[move.i]) flights[move.i].cancel();
+          restoreFocus = restoreFocus || stone === focused;
+          move.parent.appendChild(stone);
+        });
+        [left, right].forEach(function (pile, i) {
+          trays[i].style.setProperty('--pan-cols', pile.length >= 10 ? 6 : Math.min(Math.max(pile.length, 1), 4));
+          labels[i].textContent = (i === 0 ? '왼쪽 ' : '오른쪽 ') + pile.length + '개';
+        });
+        scale.style.setProperty('--balance-angle', tilt * fx.tiltDeg + 'deg');
+        scale.style.setProperty('--balance-drop', tilt * fx.trayShift + '%');
+        win.weighButton.disabled = weighTimer != null || phase === 'pick';
+        stat.textContent = phase === 'pick' ? '무거운 보석을 고르십시오.' : warning || msg;
+        moved.forEach(function (move) { fly(move.i, move.from); });
+        if (restoreFocus) focused.focus({ preventScroll: true });
       }
       function gem(i) {
-        if (done) return;
+        if (done || weighTimer != null) return;
         if (phase === 'pick') {
           done = true;
-          if (i === heavy) { c.querySelector('.bstat').innerHTML = '<span class="good-text">문이 열렸다!</span>'; setTimeout(function () { win.close(true); resolve(true); }, 900); }
-          else { c.querySelector('.bstat').innerHTML = '<span class="warn-text">바닥이 흔들리며 문이 닫혔다... (' + (heavy + 1) + '번이 진짜였다)</span>'; setTimeout(function () { win.close(false); resolve(false); }, 1500); }
+          if (i === heavy) { stat.innerHTML = '<span class="good-text">문이 열렸다!</span>'; setTimeout(function () { win.close(true); resolve(true); }, 900); }
+          else { stat.innerHTML = '<span class="warn-text">바닥이 흔들리며 문이 닫혔다... (' + (heavy + 1) + '번이 진짜였다)</span>'; setTimeout(function () { win.close(false); resolve(false); }, 1500); }
           return;
         }
         var w = where(i);
         if (!w) left.push(i); else if (w === 'L') { left.splice(left.indexOf(i), 1); right.push(i); } else right.splice(right.indexOf(i), 1);
+        warning = '';
+        draw();
+      }
+      function finishWeigh() {
+        clearTimeout(weighTimer);
+        weighTimer = null;
+        left = []; right = []; tilt = 0;
         draw();
       }
       function weigh() {
-        if (phase === 'pick' || done) return;
-        if (tries <= 0) { msg = '더 이상 천칭을 쓸 수 없다. 「고른다」를 누르십시오.'; draw(); return; }
-        if (!left.length || left.length !== right.length) { msg = '양쪽 접시에 같은 개수를 올려야 한다.'; draw(); return; }
+        if (phase === 'pick' || done || weighTimer != null) return;
+        if (tries <= 0) { warning = '더 이상 천칭을 쓸 수 없다. 「고른다」를 누르십시오.'; draw(); return; }
+        if (!left.length || left.length !== right.length) { warning = '양쪽 접시에 같은 개수를 올려야 한다.'; draw(); return; }
+        warning = '';
         tries--;
         var l = left.indexOf(heavy) >= 0, r = right.indexOf(heavy) >= 0;
         tilt = l ? -1 : r ? 1 : 0;
         msg = (l ? '왼쪽이 무겁다!' : r ? '오른쪽이 무겁다!' : '천칭이 평형을 이루었다.') + ' (남은 횟수 ' + tries + ')';
         if (G.Audio) G.Audio.sfx('click');
-        left = []; right = [];
+        weighTimer = setTimeout(finishWeigh, fx.resultMs);
         draw();
       }
       draw();

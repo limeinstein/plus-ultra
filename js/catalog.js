@@ -194,10 +194,11 @@
   const langTxt = lg => Object.keys(lg || {}).sort((a, b) => lg[b] - lg[a]).map(k => KO ? G.LANGS[k] + ' ' + G.LANG_LV[lg[k]] : TR(G.LANGS[k]) + ' ' + TR(G.LANG_LV[lg[k]]).toLowerCase()).join(', ');
   G.MATES.forEach(m => {
     const spec = A.mateSpec(m.id);
+    const portraitKey = m.witch && m.face ? m.face : 'portraits/mates/' + m.id;
     const period = m.chinaRotation ? G.ChinaCrew.periodText() : m.japanRotation ? G.JapanCrew.periodText() : m.koreaRotation ? G.KoreaCrew.periodText() : m.windsaltRotation ? G.WindsaltCrew.periodText() : m.monsoonRotation ? G.MonsoonCrew.periodText() : m.africanRotation ? G.AfricanCrew.periodText() : m.steppeRotation ? G.SteppeCrew.periodText(m.id) : m.y[0] + '~' + m.y[1] + '년';
     add(tPeople, {
       group: 'mate', portrait: true, name: m.name, sub: (m.witch ? (m.legend ? '전설의 마녀' : '마녀로 몰렸던 여인') : '동료') + (m.eventOnly ? ' · 이야기로 합류' : ' · 명성 ' + num(m.fame) + ' 이상') + ' · ' + period,
-      meta: skillTxt(m.sk), key: 'portraits/mates/' + m.id, kind: 'png', chain: A.portraitKeys(spec), ar: '1 / 1', extra: m.desc, half: I.chain.mateHalf(m.id),
+      meta: skillTxt(m.sk), key: portraitKey, kind: 'png', chain: A.portraitKeys(spec), ar: '1 / 1', extra: m.desc, half: I.chain.mateHalf(m.id),
       pic: () => portrait(spec),
       detail: () => ({
         text: TR(m.desc) + (G.BIOS && G.BIOS[m.name] ? (ENGLISH ? ' [Their story] ' : ' ' + TR('〔인물 이야기〕') + ' ') + TR(G.BIOS[m.name]) : ''),
@@ -207,7 +208,7 @@
           ['만날 수 있는 때', period + (m.after ? (nm => ' · ' + nm + G.U.jx(nm, '이/가') + ' 알려진 뒤')(m.after.map(id => G.DISC[id] ? G.DISC[id].name : id).join('·')) : '')],
           ['필요한 명성', m.eventOnly ? '이야기의 합류 조건에 따름' : num(m.fame)], ['월급', num(m.wage) + '닢']
         ],
-        files: [{ key: 'portraits/mates/' + m.id, kind: 'png', note: '이 동료의 초상' }]
+        files: [{ key: portraitKey, kind: 'png', note: '이 동료의 초상' }]
       })
     });
   });
@@ -406,7 +407,7 @@
       key: 'discoveries/' + d.id, kind: 'jpg', chain: I.chain.discovery(d), ar: '9 / 4', extra: d.desc + ' ' + (d.name0 || ''), animated: moving, disc: d,
       pic: () => I.make(I.chain.discovery(d), 720, 320, () => A.discoveryArt(d, 720, 320)),
       detail: () => ({
-        text: d.desc, hint: '단서 — ' + d.hint, real: d.real,
+      text: d.desc, hint: d.chainStudy ? '' : '단서 — ' + d.hint, real: d.real,
         facts: [
           ['분류', G.DISC_CATS[d.cat]], d.name0 ? ['옛 기록의 이름', d.name0] : null, ['지역', where], ['찾는 방법', HOW[d.how]], ['위치', place],
           ...(d.folk ? (G.FOLK_LABEL || []).filter(k => d.folk[k[0]]).map(k => ['풍속 · ' + k[1], d.folk[k[0]]]) : []),

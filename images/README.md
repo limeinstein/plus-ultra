@@ -1,5 +1,15 @@
 # images — 그림 교체 폴더
 
+비밀 승선 뒤 입항할 때 왕족 13명이 `events/ball/princes/<동료 ID>.webp` 사건 그림을 띄운다. 입항 장면은 플레이어의 시점에서, 무도회 귓속말 `dance_whisper.webp`는 두 사람의 뒷모습으로 그렸다. 모두 1881×836 RGB다. [무도회와 입항 장면 14장](../art_sources/ball-prince-stories-20261207/preview.jpg) · [원화와 생성 지시](../art_sources/ball-prince-stories-20261207/PROMPTS.md).
+
+마녀 19명 추가 초상(2026-12-07)은 `portraits/witches/<동료 ID>.webp`와 `_half.webp`를 쓴다. 기존 마녀 11명은 얼굴을 구별했고, 새 마녀 8명은 제 얼굴을 갖고 시작한다. 얼굴상 448×448, 무릎상 1024×1536의 투명 WebP다. [첫 10명](../art_sources/witch-portraits-expanded-20261207/preview-1.jpg) · [나머지 9명](../art_sources/witch-portraits-expanded-20261207/preview-2.jpg) · [내장 ImageGen 제작 지시와 원화](../art_sources/witch-portraits-expanded-20261207/prompts.json).
+
+무도회의 왕족 13명은 `portraits/mates/bg_*.webp` 얼굴상과 같은 이름의 `_half.webp` 무릎상을 읽는다. 얼굴상은 448×448, 무릎상은 1024×1536이며 모두 투명 WebP다. [초상 13쌍](../art_sources/ball-princes-20261207/preview.jpg) · [원화 제작 기록](../art_sources/ball-princes-20261207/PROMPTS.md)
+
+마녀 초상(2026-12-07)은 `js/data/wanderers.js`에서 출신 설정에 따라 `portraits/witches/`의 얼굴상과 같은 이름의 `_half` 무릎상을 연결한다. 기존 PNG는 얼굴상 512×512, 무릎상 1024×1536이다. 카리브 출신 티투바의 투명 WebP 두 장은 [기존 전용 보행 원화의 여섯째 자세](../art_sources/witch-portraits-20261207/tituba-frame.png)에서 잘라 448×448과 1024×1536으로 맞췄다. 무도회의 그리젤다는 `portraits/legendary/w_thistle` 한 쌍을 쓴다. [마녀 25명 얼굴상·무릎상 미리보기](../art_sources/witch-portraits-20261207/preview.jpg).
+
+플레이어 일기토 필살기 30종(2026-12-07)은 `duel/cutins/<ID>.gif`와 그 아래 `events-20261124/`·`events-arslan/`의 정지 그림을 읽는다. 위엄 있는 제독과 아르슬란은 새 베기 자세를 쓰며 이강희는 이전 GIF와 정지 그림을 쓴다. GIF는 다섯 장을 900ms 동안 한 번 재생한다. [실제 재생과 다섯 컷](../art_sources/player-cutins-20261207/preview/index.html) · [원화·포장·검사](../art_sources/player-cutins-20261207/README.md)
+
 육상에서 만나는 현지 주민은 탐험대가 선 위치에 따라 `portraits/npc/native-elders/<권역>.webp`의 노인 얼굴상을 쓴다. 같은 인물의 `_half.webp`는 무릎상 대화에서 읽는다. 24개 권역에 김소영의 대화 구도를 따른 640×640 얼굴상과 1024×1536 무릎상을 하나씩 두며, 모두 투명 배경이다. [초상 24쌍 미리보기](../artifacts/native-elders-20261206/preview.jpg).
 
 육상 탐험의 캠프파이어는 주민에게 선물을 건넨 뒤 하룻밤을 대접받을 때 `outcomes/native_campfire.webp`(1440×600)를 띄운다. 그림을 받지 못하면 코드로 그린 모닥불을 띄운다.
@@ -234,6 +244,7 @@
 
 - 유적 퍼즐 6종·포카·바다 낚시는 `minigames/`의 새 그림을 쓴다. 건물 외관 `exteriors/tavern.webp`, `church.webp`의 석재·목재·금속 질감을 참고했다.
 - `props.png`는 1254×1254 투명 소품 판이다. 돌 원반·기둥·보석·천칭·잔 3개·입방체·돌판·바위·열쇠·문·횃불·카드 앞뒷면·물고기의 16종이 들어 있다. 실제 소품 경계는 `js/data/minigameart.js`에 있다.
+- `maze-admiral-m.webp`, `maze-admiral-f.webp`는 576×576 투명 보행 시트다. 뒤·오른쪽·앞·왼쪽 순으로 네 컷씩, 칸마다 144×144다. `maze-goblin.webp`, `maze-raider.webp`, `maze-trap.webp`는 각각 256×256 투명 사건 그림이다.
 - 포카의 J·Q·K 역사 인물 카드는 `minigames/cards/랭크-무늬.webp`에 둔다(예: `k-hearts.webp`). 12장 모두 280×392이며, `python tools/poker_cards.py`로 `docs/art/historical-poker-face-cards-master.png`를 같은 5:7 규격으로 나눈다.
 - `ruins.png`, `sphinx.png`, `poker.png`, `fishing.png`는 1536×1024 배경이다. `boat.png`는 같은 크기의 투명 낚싯배 그림이다. 투명 배경을 흰색이나 검은색으로 합치지 않는다.
 - 그림 주소는 `G.Img`로 읽으며, 숫자·카드 무늬·물 양·입방체 방향·낚시 줄은 게임에서 겹쳐 표시한다. 배경에 글자를 그려 넣지 않는다.

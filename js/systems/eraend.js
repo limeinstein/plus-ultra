@@ -63,14 +63,14 @@
   /** 화면 틈에 (main.js loop — 다른 tick보다 먼저) */
   EE.tick = function () {
     var s = S();
-    if (!s || !s.player || !EE.over(s) || !ready()) return;
+    if (!s || !s.player || !EE.over(s) || (s.eraEnd && s.eraEnd.finished) || !ready()) return;
     if (!s.eraEnd) s.eraEnd = { at: U.dateNum(s.date), late: true };   // 그날을 넘긴 옛 저장
     EE.running = s;
     var ov = EE.mount();   // 창보다 먼저 막을 친다 — 같은 프레임의 다른 tick(수명·이별·첫사랑…)이 창을 띄우지 않게
     (async function () {
-      try { await EE.play(ov); await G.Ending.show('era'); }
-      catch (e) { console.error(e); try { ov.remove(); } catch (e2) { /* 이미 없다 */ } UI.fade(function () { G.Game.go('title'); }); }
-      if (EE.running === s) EE.running = null;
+      try { await EE.play(ov); await G.Ending.show('era'); s.eraEnd.finished = true; }
+      catch (e) { console.error(e); ov.remove(); await UI.fade(function () { G.Game.go('title'); }); }
+      finally { if (EE.running === s) EE.running = null; }
     })();
   };
 
@@ -139,7 +139,7 @@
         text.className = 'ee-text last';
         text.innerHTML = finalLines.map(function (l) { return '<p class="ee-line in">' + U.esc(l) + '</p>'; }).join('');
       }
-      ov.querySelector('.ee-finis').textContent = 'GAME OVER · ' + date.y;
+      ov.querySelector('.ee-finis').textContent = '항해의 끝 · ' + date.y;
       ov.classList.add('done');
       var skip = ov.querySelector('.ee-skip'), next = ov.querySelector('.ee-next');
       skip.hidden = true; next.hidden = false;

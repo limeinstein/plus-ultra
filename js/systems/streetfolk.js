@@ -304,7 +304,7 @@
     return sp;
   };
   function fill(t, c) {
-    var owner = R.cityOwner(c), ruler = G.Dominion && G.Dominion.leader ? (G.Dominion.leader(owner).text || owner) : owner;
+    var owner = R.cityOwner(c), ruler = G.Dominion && G.Dominion.leader ? (G.Dominion.cityLeader(c).text || owner) : owner;
     return String(t).replace(/\{city\}/g, c.name).replace(/\{owner이\}/g, owner + U.jx(owner, '이/가')).replace(/\{owner\}/g, owner).replace(/\{ruler\}/g, ruler)
       .replace(/\{season\}/g, D().season[(S().date.m || 1) - 1]).replace(/\{church\}/g, R.churchName ? R.churchName(c) : '교회');
   }

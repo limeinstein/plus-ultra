@@ -584,7 +584,7 @@
 
   F.continueFamily = async function (young, forced) {
     var next = await UI.choose('가문의 항해를 이어 갈 사람', [
-      { label: '성인 친족을 양자로 맞아 함대와 항해 기록을 맡긴다', value: 'kin' },
+      { label: '성인 친족을 양자로 맞아 ' + (forced && S().fleet.crew <= 0 ? '항해 기록을' : '함대와 항해 기록을') + ' 맡긴다', value: 'kin' },
       young ? { label: (young.sex === 'f' ? '어린 딸' : '어린 아들') + '이 자랄 때까지 기다린다 (' + F.waitText(young) + ')', value: 'wait' } : null,
       { label: '이 제독의 이야기로 마친다', value: 'end' }
     ].filter(Boolean), { width: 620, cancel: false });
@@ -617,9 +617,9 @@
     }
     var old = p.name, home = G.CITY_DATA[p.home] ? p.home : (s.loc.city != null ? s.loc.city : 0), hc = G.CITY_DATA[home];
     var wait = F.waitText(k), age0 = F.kidAge(k), from = U.clone ? U.clone(s.date) : { y: s.date.y, m: s.date.m, d: s.date.d };
-    G.State.log(old + U.j(old, '이/가').slice(old.length) + (forced ? ' 세상을 떠났다' : ' 은퇴했다') + '. 맏아들 ' + k.name + U.jx(k.name, '이/가') + ' 자랄 때까지 집안이 함대를 지킨다.');
+    G.State.log(old + U.j(old, '이/가').slice(old.length) + (forced ? ' 세상을 떠났다' : ' 은퇴했다') + '. 맏아들 ' + k.name + U.jx(k.name, '이/가') + ' 자랄 때까지 집안이 ' + (s.fleet.crew <= 0 ? '항해 기록을' : '함대를') + ' 지킨다.');
     await UI.alert((forced ? old + '의 모험은 여기서 막을 내렸다.' : old + U.jx(old, '은/는') + ' 제독의 자리에서 물러났다.') + '<br>뒤를 이을 맏아들 <b>' + k.name + '</b>' + U.jx(k.name, '은/는') + ' 아직 ' + age0 + '세.<br><br>' +
-      '함대는 고향 ' + (hc ? hc.name : '항구') + '에 닻을 내리고, 집안은 아이가 열여섯 살이 되기를 기다린다.<br>그동안에도 세상은 멈추지 않는다 — 약 ' + wait + '의 세월이 흐른다.' +
+      (s.fleet.crew <= 0 ? '집안은 ' + (hc ? hc.name : '고향 항구') + '에서 새 배를 마련할 날을 기다린다.' : '함대는 고향 ' + (hc ? hc.name : '항구') + '에 닻을 내리고, 집안은 아이가 열여섯 살이 되기를 기다린다.') + '<br>그동안에도 세상은 멈추지 않는다 — 약 ' + wait + '의 세월이 흐른다.' +
       '<br><span class="muted">기다리는 동안 부하·선원의 급료는 나가지 않는다.</span>', '세월이 흐른다');
     // 함대는 고향 항구로
     delete s.landReturn;
@@ -710,7 +710,8 @@
   };
 
   /** 세대 교체 장면 — 아들은 첫 지휘, 딸은 아버지에게서 해도를 물려받는다. */
-  F.successorEvent = function (k) {
+  F.successorEvent = function (k, forced) {
+    if (forced) return { title: '가문의 항해를 잇다', text: G.R.heroParent() + '가 세상을 떠난 뒤, 남은 해도와 항해 일지를 받아 새 항해를 준비했다.' };
     return k && k.sex === 'f'
       ? { img: 'family-events/34_adult_daughter_chart_gift', title: '물려받은 해도', text: G.R.heroParent() + '는 오래 품어 온 해도와 항해 일지를 딸의 손에 건넸다.' }
       : { img: 'family-events/35_adult_son_first_command', title: '첫 지휘', text: G.R.heroParent() + '는 나침반과 함대의 지휘권을 아들의 손에 맡겼다.' };
@@ -724,7 +725,7 @@
     F.prepareHeir(k);
     var sur = await F.askSurname();   // 뒤를 잇는 아이는 아버지의 성을 그대로 (옛 일지면 이때 한 번 묻는다 — 지금 제독·아이들 이름에도 붙는다)
     var old = p.name;
-    G.State.log(old + U.j(old, '이/가').slice(old.length) + ' 은퇴하고 ' + k.name + U.j(k.name, '이/가').slice(k.name.length) + ' 뒤를 이었다.');
+    G.State.log(old + U.jx(old, '이/가') + (forced ? ' 세상을 떠났다. ' : ' 은퇴하고 ') + k.name + U.jx(k.name, '이/가') + ' 뒤를 이었다.');
     // 아버지와의 사이가 물려받는 것을 정한다 — 가까울수록 명성(40~70%)과 특기(절반~3/4)를 많이, 견습으로 함께 다닌 해만큼 더
     var bd = F.bond(k), sea = k.sea || 0, c = cfg();
     var fameK = Math.max(G.BALANCE.voyagePlans.inheritFame, Math.min(0.8, 0.4 + 0.3 * bd / 100 + (sea >= 12 ? 0.05 : 0))), skK = Math.max(G.BALANCE.voyagePlans.inheritSkill, bd >= 70 ? 0.75 : bd >= 40 ? 0.5 : 0.35);
@@ -738,8 +739,8 @@
       (stayMain ? '<br>' + stayMain + U.jx(stayMain, '은/는') + ' ' + (homeC ? homeC.name + '의 ' : '') + '집에 남아 ' + k.name + '의 어머니로 집을 지킨다.' : '');
     var PW = G.R.heroParent(p);   // 물러나는 제독이 여성이면 「어머니」
     var said = bd >= 65 ? '「' + PW + '께 배운 모든 것을 바다에서 증명하겠습니다.」' : bd >= 30 ? '「' + PW + '의 이름에 부끄럽지 않게 하겠습니다.」' : '「…이제 제 방식대로 하겠습니다.」';
-    var sev = F.successorEvent(k), spic = null;
-    if (G.FamEv && G.FamEv.showPic) {
+    var sev = F.successorEvent(k, forced), spic = null;
+    if (sev.img && G.FamEv && G.FamEv.showPic) {
       try { spic = G.FamEv.showPic({ img: sev.img, title: sev.title, noStand: true }); } catch (e) { spic = null; }
     }
     try {
@@ -772,7 +773,7 @@
       name: F.fullName(F.given(k), k.surname != null ? k.surname : sur), given: F.given(k), surname: k.surname != null ? k.surname : sur,   // 아버지의 성을 이어 간다
       nation: p.nation, job: p.job, born: k.born, st: { str: cl(kst.str), int: cl(kst.int), mar: cl(kst.mar), cha: cl(kst.cha) },
       luck: U.ri(30, 70), sk: sk, lg: lg, fame: Math.round(p.fame * fameK), fameBy: p.fameBy ? U.clone(p.fameBy) : undefined,   // 갈래의 비율은 그대로 (G.Fame.sync가 줄어든 합에 맞춘다)
-      notoriety: Math.round(p.notoriety * 0.3), gold: p.gold, bank: p.bank,
+      notoriety: Math.round(p.notoriety * 0.3), gold: p.gold, bank: p.bank, bankInterest: p.bankInterest,
       items: p.items, equip: p.equip, storage: keepSt, hp: 100, home: p.home, wife: null, kids: [], siblings: sibs, since: s.date.y, generation: (p.generation || 1) + 1, jailed: 0,
       elders: G.Wives && G.Wives.retire ? G.Wives.retire(p, k) : [],   // 선대의 부인들 — 어머니·○째 부인 (예전엔 세대 교체 때 목록에서 사라졌다)
       portrait: F.kidSpec(k)
@@ -787,9 +788,10 @@
     // (예전에는 선원 0명인 함대를 그대로 물려받아 이튿날 끝나거나, 뭍에서는 움직일 수 없게 되었다)
     if (!s.fleet.ships.length || s.fleet.crew <= 0) {
       s.fleet = R.restartFleet(s.fleet.ships[0] && s.fleet.ships[0].type);
+      G.State.log('잃은 함대를 대신해 모항에서 새 배 한 척과 새 선원으로 항해를 시작했다.');
       delete s.landReturn;
       UI.toast(k.name + '의 항해가 시작된다.', 'ship', 4000);
-      UI.fade(function () { G.Game.go('city', { cityId: s.player.home }); });
+      await UI.fade(function () { G.Game.go('city', { cityId: s.player.home }); });
       return;
     }
     G.Game.refreshHud();
@@ -862,7 +864,7 @@
       if (held || awards.pirateking) pirateSummary = '<div>해적의 소굴</div><div>' + held + ' / ' + G.Lair.list().length + '</div>';
       pirateSummary += endingAwardRow('해적왕', awards.pirateking);
     }
-    var html = art + '<div class="center" style="font-family:var(--latin);letter-spacing:.4em;color:#7a5c33;font-size:20px">' + (ev ? 'GAME OVER · FINIS' : 'FINIS') + '</div>' +
+    var html = art + '<div class="center" style="font-family:var(--latin);letter-spacing:.4em;color:#7a5c33;font-size:20px">' + (reason === 'death' ? 'GAME OVER · FINIS' : 'FINIS') + '</div>' +
       '<div class="center" style="font-size:34px;font-weight:800;margin:10px 0">' + U.esc(p.name) + '</div>' +
       '<div class="center muted" style="font-size:18px">' + (reason === 'era' ? '대항해시대가 막을 내리다' : reason === 'death' ? deathPlace(s) : '은퇴하여 여생을 보내다') + ' · ' + U.fmtDate(s.date) + '</div>' +
       '<div class="sep brass"></div><div class="kv" style="grid-template-columns:200px 1fr;font-size:19px">' +
@@ -879,7 +881,7 @@
       '<div>재산</div><div>' + U.num(p.gold + p.bank) + '닢</div></div>' +
       (found.length ? '<div class="sep"></div><div style="font-size:16px;line-height:1.7">' + found.map(function (d) { return d.name; }).join(' · ') + '</div>' : '');
     await UI.window({ title: '항해의 끝', icon: 'log', width: 820, html: html, closable: false, buttons: [{ label: '타이틀로', value: 1, cls: 'navy' }] }).result;
-    UI.fade(function () { G.Game.go('title'); });
+    await UI.fade(function () { G.Game.go('title'); });
     return 'end';
   };
 })(window.G = window.G || {});

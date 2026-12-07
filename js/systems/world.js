@@ -20,6 +20,7 @@
       if (s.date.y > h.y || (s.date.y === h.y && (s.date.m > h.m || (s.date.m === h.m && s.date.d >= (h.d || 1))))) {   // h.d: 그달 며칠부터 (없으면 1일)
         s.history++;
         if (h.city) s.owners[h.city[0]] = h.city[1];
+        if (h.superseded) continue;
         if (!h.quiet) out.push({ icon: h.img && G.Img && G.Img.has(h.img) ? { src: G.Img.src(h.img), icon: 'scroll' } : 'scroll', img: h.img, text: h.text, history: true });   // quiet: 따로 창을 띄우는 사건(토르데시야스 조약 — js/systems/treaty.js)
         G.State.log(h.text, G.Journal ? G.Journal.historyGrade(h) : null);   // 일지 중요도 (js/systems/journal.js)
       } else break;
@@ -130,8 +131,16 @@
     // 후원자의 대(代) — 옛 저장이면 지금 자리에 있는 사람들을 기억해 둔다
     if (!s.spHolder && G.Succession) G.Succession.sync();
     if (G.CourtHistory && G.Succession) {
-      var changed = G.CourtHistory.changes[U.dateNum(s.date)];
-      if (changed) out = out.concat(G.Succession.year(changed));
+      var n = U.dateNum(s.date), changed = G.CourtHistory.changes[n], notice = G.CourtHistory.notices[n];
+      if (notice && s.flags.courtDatedNotice !== n) {
+        s.flags.courtDatedNotice = n;
+        out.push({ icon: 'crown', text: notice, history: true });
+      }
+      var isBaseline = s.date.y === 1580 && s.date.m === 1 && s.date.d <= 2;
+      if (isBaseline && !s.flags.court1580Synced) {
+        out = out.concat(G.Succession.year(G.CourtHistory.changes[G.CourtHistory.baseline], true));
+        s.flags.court1580Synced = true;
+      } else if (changed) out = out.concat(G.Succession.year(changed));
     }
     if (G.Succession && G.Succession.daily) out = out.concat(G.Succession.daily());
     return out;
@@ -178,7 +187,10 @@
     // 항해사들이 이웃 도시로 옮기거나 머문다
     if (G.MateMove) G.MateMove.month();
     // bank interest
-    if (s.player.bank > 0) s.player.bank = Math.floor(s.player.bank * 1.003);
+    var p = s.player, earned = Math.min(p.bank, p.bankInterest || 0);
+    var interest = Math.floor((p.bank - earned) * G.BALANCE.bankMonthlyRate);
+    if (interest > 0 || p.bankInterest != null) p.bankInterest = earned + interest;
+    p.bank += interest;
     // maid affection slowly fades
     for (var k in s.maids) { if (s.maids[k].aff > 0 && s.player.wife !== k) s.maids[k].aff = Math.max(0, s.maids[k].aff - 1); }
     // 이 달에 주인이 바뀐 도시 (dominion.js)
@@ -189,7 +201,7 @@
   W.newYear = function () {
     var s = S(), out = [];
     // 군주·후원자가 세상을 떠나거나 물러나면 다음 사람이 뒤를 잇는다 (신뢰 절반, 회상, 유산 — succession.js)
-    if (G.Succession) out = out.concat(G.Succession.year());
+    if (G.Succession) out = out.concat(G.Succession.year(null, U.dateNum(s.date) === (G.CourtHistory && G.CourtHistory.baseline)));
     // 아이들이 자란다
     if (G.Family && G.Family.newYear) out = out.concat(G.Family.newYear());
     if (G.HomeLife) out = out.concat(G.HomeLife.newYear());

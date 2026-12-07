@@ -147,13 +147,14 @@
 
   PAGES.admiral = function (el) {
     var s = S(), p = s.player, job = G.JOBS.filter(function (j) { return j.id === p.job; })[0];
-    var z = G.zodiacOf(p.born.m, p.born.d);
+    var z = G.zodiacOf(p.born.m, p.born.d), marriageTitles = G.Husbands ? G.Husbands.marriageTitles() : [];
     var html = '<div class="grid2" style="grid-template-columns:260px 1fr;gap:26px"><div><div class="pc"></div>' +
       '<div class="center" style="margin-top:10px;font-size:26px;font-weight:800">' + U.esc(p.name) + '</div>' +
       '<div class="center muted">' + R.nationName(p.nation) + ' · ' + (job ? job.name : '') + (p.generation > 1 ? ' · ' + p.generation + '대' : '') + '</div>' +
       '<div class="center" style="margin-top:10px"><span class="tag">' + R.fameTitle(p.fame) + '</span>' + (G.Slave ? G.Slave.html() : '') + '</div>' +
       (G.Court && G.Court.best() ? '<div class="center" style="margin-top:6px">' + G.Court.titlesHtml() + '</div>' : '') + '</div><div>' +
       '<div class="kv" style="grid-template-columns:110px 1fr 110px 1fr">' +
+      (marriageTitles.length ? '<div>혼인 호칭</div><div style="grid-column:span 3">' + marriageTitles.map(U.esc).join(' · ') + '</div>' : '') +
       '<div>나이</div><div>' + R.age() + '세 (' + p.born.m + '월 ' + p.born.d + '일생 · ' + z.name + ')</div><div>명성</div><div>' + U.num(p.fame) + '</div>' +
       '<div>소지금</div><div>' + U.num(p.gold) + '닢</div><div>예금</div><div>' + U.num(p.bank) + '닢</div>' +
       '<div>악명</div><div>' + U.num(p.notoriety) + '</div><div>건강</div><div>' + Math.round(p.hp) + ' / 100</div>' +
@@ -161,6 +162,7 @@
       (G.Court ? '<div>작위</div><div style="grid-column:span 3">' + G.Court.titlesHtml() + (G.Court.perkText() ? '<div class="muted" style="font-size:14px;margin-top:2px">' + G.Court.perkText() + '</div>' : '') + (G.Court.papersHtml() ? '<div style="margin-top:3px">' + G.Court.papersHtml() + '</div>' : '') + '</div>' : '') +
       (G.Hostile ? '<div>적대</div><div style="grid-column:span 3">' + G.Hostile.html() + '</div>' : '') +
       (G.RoyalCourtship ? G.RoyalCourtship.info() : '') +
+      (G.Ball ? G.Ball.princeInfo() : '') +
       '<div>무기</div><div>' + (p.equip.weapon ? G.ITEM[p.equip.weapon].name + ' (공격 ' + G.ITEM[p.equip.weapon].atk + ')' : '없음') + '</div><div>방어구</div><div>' + (p.equip.armor ? G.ITEM[p.equip.armor].name + ' (방어 ' + G.ITEM[p.equip.armor].def + ')' : '없음') + '</div>' +
       '<div>배우자</div><div>' + (p.wife ? U.esc(G.Family.wifeName()) + (p.preg && p.preg.told ? ' <small class="muted">(아기를 가짐 · ' + Math.max(1, Math.round((p.preg.due - s.day) / 30)) + '달 뒤)</small>' : '') + (G.Wives ? G.Wives.infoWife() : '') : ((G.Husbands && G.Husbands.info()) || '없음') + (G.Mother ? G.Mother.info() : '')) + '</div>' + (G.Wives && G.Wives.infoElders ? G.Wives.infoElders() : '') + '<div>자녀</div><div>' + (p.kids.length ? p.kids.map(function (k) { return '<span' + (k.st && G.Family.kidStatLine ? ' title="' + U.esc(G.Family.kidStatLine(k)) + '"' : '') + '>' + G.Family.kidName(k) + '</span> <small class="muted">' + G.Family.kidAge(k) + '세' + (k.sex === 'f' ? ' 딸' : ' 아들') + (k.aboard ? ' · 견습' : '') + (G.SeaNest ? G.SeaNest.tag(k) : '') + (G.Peter ? G.Peter.tag(k) : '') + (G.KidVoy ? G.KidVoy.tag(k) : '') + (k.married ? ' · ' + (k.married.kind === 'away' ? '집을 떠남' : '출가 — ' + U.esc(k.married.title)) : '') + (G.Wives ? G.Wives.kidTag(k) : '') + '</small>' + (k.unnamed ? '' : ' ' + G.Family.bondHearts(k)); }).join(', ') : '없음') + '</div></div>' +
       (G.Career ? G.Career.html() : '') + '<div class="sep"></div><div class="grid2">' +
@@ -411,13 +413,32 @@
   I.frontierBoard = frontierBoard;
 
   PAGES.achv = function (el) { if (G.Achieve) G.Achieve.page(el); };
+  function researchRoutes() {
+    var routes = G.RESEARCH_CHAINS, D = G.Disc;
+    var started = routes.filter(function (route) { return route.root.concat(route.ids).some(D.foundByMe); });
+    if (!started.length) return '';
+    var done = 0;
+    var list = started.map(function (route) {
+      var ids = route.root.concat(route.ids), found = ids.filter(D.foundByMe).length;
+      if (found === ids.length) done++;
+      var steps = ids.map(function (id) {
+        var d = G.DISC[id], nm = U.esc(d.name);
+        if (D.foundByMe(id)) return '<span class="ch-s ok">✓ ' + nm + '</span>';
+        if (!d.chainStudy || !D.chainUnlocked(d)) return '<span class="ch-s lock">？？？</span>';
+        return '<span class="ch-s hint">' + nm + (D.studied(d) ? ' (현장 조사)' : d.chainSource === 'tavern' ? ' (술집)' : ' (도서관)') + '</span>';
+      });
+      return '<div class="hint-item ch-row"><div class="flex"><span class="nm">' + U.esc(route.name) + '</span><span class="right muted">' + found + ' / ' + ids.length + '</span></div><div class="ch-steps">' + steps.join(' → ') + '</div></div>';
+    });
+    return '<details class="hint-item research-routes"><summary>연계 발견 진행 · ' + done + ' / ' + routes.length + '그룹 완료</summary>' + list.join('') + '</details>';
+  }
   PAGES.hints = function (el) {
-    var s = S(), ids = Object.keys(s.hints);
-    if (!ids.length) { el.innerHTML = '<div class="muted">아직 단서가 없습니다. 옛 유적·옛 보물·전설·지리는 도서관 사료에서, 자연·생물·민족은 술집의 소문에서, 교역품과 보물은 교역소 주인에게서, 그 밖에 후원자의 취향에 맞는 이야기는 후원자에게서 들을 수 있습니다. 같은 발견의 단서를 다른 곳에서 또 들으면 단서가 겹쳐(최대 4겹) 망루가 더 멀리서 알아채고 찾기가 쉬워집니다.</div>'; return; }
-    el.innerHTML = ids.map(function (id) {
-      var d = G.DISC[id], h = s.hints[id];
+    var s = S(), ids = Object.keys(s.hints).filter(G.Disc.hasHint), routes = researchRoutes();
+    if (!ids.length) { el.innerHTML = routes + '<div class="muted">아직 단서가 없습니다. 옛 유적·옛 보물·전설·지리는 도서관 사료에서, 자연·생물·민족은 술집의 소문에서, 교역품과 보물은 교역소 주인에게서, 그 밖에 후원자의 취향에 맞는 이야기는 후원자에게서 들을 수 있습니다. 같은 발견의 단서를 다른 곳에서 또 들으면 단서가 겹쳐(최대 4겹) 망루가 더 멀리서 알아채고 찾기가 쉬워집니다.</div>'; return; }
+    el.innerHTML = routes + ids.map(function (id) {
+      var d = G.DISC[id];
       var st = s.disc[id];
-      return '<div class="hint-item" data-hid="' + id + '"><div class="flex"><span class="nm">' + d.name + '</span><span class="tag">' + G.DISC_CATS[d.cat] + '</span>' + (G.CLUE ? '<span class="tag">' + G.CLUE_NAME[G.Disc.clue(d)] + '</span>' : '') + (st && st.rival ? '<span class="tag warn-text">' + U.esc(st.rival) + ' 선점</span>' : '') + (G.Disc.hintLv(id) > 1 ? '<span class="tag good-text">단서 ' + G.Disc.hintLv(id) + '겹</span>' : '') + '<span class="right muted" style="font-size:14px">' + G.Disc.hintSrcs(id).map(srcName).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' · ') + '</span></div><div class="tx">' + U.esc(G.Disc.hintText(d)) + '</div></div>';
+      var kind = d.chainStudy ? (G.Disc.studied(d) ? '현장 단서' : d.chainSource === 'tavern' ? '술집 수소문' : '기록 대조 필요') : G.CLUE && G.CLUE_NAME[G.Disc.clue(d)];
+      return '<div class="hint-item" data-hid="' + id + '"><div class="flex"><span class="nm">' + d.name + '</span><span class="tag">' + G.DISC_CATS[d.cat] + '</span>' + (kind ? '<span class="tag">' + kind + '</span>' : '') + (st && st.rival ? '<span class="tag warn-text">' + U.esc(st.rival) + ' 선점</span>' : '') + (G.Disc.hintLv(id) > 1 ? '<span class="tag good-text">단서 ' + G.Disc.hintLv(id) + '겹</span>' : '') + '<span class="right muted" style="font-size:14px">' + G.Disc.hintSrcs(id).map(srcName).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' · ') + '</span></div><div class="tx">' + U.esc(G.Disc.hintText(d)) + '</div></div>';
     }).join('');
     // 해도의 ? 표식에서 「단서 보기」로 왔으면 그 단서로 내려가 잠깐 빛낸다 (I.focusHint)
     var fid = I.focusHint; I.focusHint = null;

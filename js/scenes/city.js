@@ -341,6 +341,7 @@
     if (G.Folk) { try { await G.Folk.town(c, first && arg.arrive); } catch (e) { console.error(e); } }   // 부족 마을: 마을 사람이 그 부족의 노래·춤 이야기를 꺼낸다
     if (G.Animals) await G.Animals.town(c);             // 마을 사람이 이 고장에 사는 동물 이야기를 꺼낸다
     if (G.Court) { try { await G.Court.arrival(c); } catch (e) { console.error(e); } }
+    if (G.Ball && arg.arrive && !byLand) { try { await G.Ball.princePort(c); } catch (e) { console.error(e); } }
     if (G.Romance) { try { await G.Romance.arrival(c); } catch (e) { console.error(e); } }   // 부하들 사이의 썸 — 혼례는 항구에서
     if (G.Escort) { try { await G.Escort.arrival(c); } catch (e) { console.error(e); } }   // 호위하는 상인이 물건을 싣거나, 팔고 몫을 준다
     if (G.Company) { try { await G.Company.arrival(c, arg); } catch (e) { console.error(e); } }   // 특허 회사: 세관 · 귀환 대선단 · 상관 건설 (js/systems/company.js)
@@ -384,9 +385,10 @@
     else G.Game.setScene(C.view(c));
     G.Game.cityHud();
     var owner = R.cityOwner(c), m = R.market(c.id);
+    var territory = G.Dominion && G.Dominion.imjinOccupation(c, owner) ? '조선 · 일본군 점령 중' : owner + ' 영토';
     var ban = U.el('div', 'city-banner wood brass-frame');
     ban.innerHTML = '<div class="nm">' + c.name + '</div>' +
-      '<div class="meta"><span class="own-flag" style="background:' + C.nationColor(owner) + '"></span>' + U.esc(owner) + ' 영토' + (G.Dominion ? ' · ' + U.esc(G.CityInfo && G.CityInfo.leader ? G.CityInfo.leader(c) : G.Dominion.leader(owner).text) : '') + '</div>' +
+      '<div class="meta"><span class="own-flag" style="background:' + C.nationColor(owner) + '"></span>' + U.esc(territory) + (G.Dominion ? ' · ' + U.esc(G.CityInfo && G.CityInfo.leader ? G.CityInfo.leader(c) : G.Dominion.cityLeader(c).text) : '') + '</div>' +
       '<div class="meta">' + (G.regionLabel ? G.regionLabel(c) : G.REGIONS[c.region]) + ' · ' + C.relName(c) + '</div>' +
       '<div class="meta">' + G.LANGS[c.lang] + ' ' + langPips(C.langLv(c)) + (m.ev ? ' · <span style="color:#f0c080">시세: ' + m.ev + '</span>' : '') + (G.Econ && G.Econ.cityNote(c) ? ' · <span style="color:#f0c080" title="세상의 시장 사건 — 교역소 「시세」에서 자세히">' + U.esc(G.Econ.cityNote(c)) + '</span>' : '') + '</div>' +
       (G.Fest && G.Fest.active(c) ? '<div class="meta" style="color:#ffd27a">' + G.icon('star') + ' ' + U.esc(G.Fest.banner(c)) + '</div>' : '');
@@ -595,6 +597,10 @@
     if (busy || UI.busy()) return;
     var d = G.DISC[id], c = C.city();
     if (!d || !c) return;
+    if (d.chainStudy && d.city === c.id && !G.Disc.foundByMe(id) && !G.Disc.needMet(d)) {
+      UI.toast(G.Disc.studyReady(d) ? G.Disc.hintText(d) : '실마리가 될 발견을 먼저 찾아야 합니다.', 'scroll');
+      return;
+    }
     if (d.city === c.id) {
       var venue = C.buildings(c).find(function (b) { return b.site === id; });
       if (venue) return C.visit(venue.kind, venue.arg);
@@ -725,6 +731,7 @@
     if (G.Conquest && G.Conquest.holding(c)) return null;   // 점령지는 예전의 외국인 출입 금지를 거두지만 수배 규칙은 유지한다
     // 이슬람 성지·내륙·지중해 이슬람 도시는 이슬람 왕조가 다스리는 동안 이교도를 막는다 (js/systems/sneak.js G.Sneak)
     var SN = G.Sneak, zone = SN ? SN.islamZone(c) : (c.flags.indexOf('H') >= 0 ? 'holy' : null), pass = SN ? SN.hasPass(c) : false;
+    if (c.id === 78 && own === '맘루크 왕조') zone = null;   // 베네치아 등 지중해 상인에게 열린 맘루크 교역항
     if (zone && R.heroFaith && R.heroFaith() === 'I') zone = null;   // 이슬람을 믿는 제독(오스만)은 이교도가 아니다 — 성지·내륙·지중해의 이슬람 도시가 열려 있다 (2026-11-24)
     if (zone === 'holy' && (!SN || SN.islamRuled(c, own))) return { reason: 'holy', text: '이교도는 이 성스러운 도시에 들어올 수 없다.' };
     if (zone && zone !== 'holy' && SN.islamRuled(c, own) && !pass) return { reason: 'islam', zone: zone, text: zone === 'med' ? '이교도의 배는 이 항구에 들어올 수 없다. 돌아가라!' : '이교도는 이 성문을 지날 수 없다. 썩 물러가라!', bribe: 1200 + c.size * 600 };

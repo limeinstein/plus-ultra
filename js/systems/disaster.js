@@ -18,7 +18,17 @@
   function ground(kind) { return G.GroundDisaster && G.GroundDisaster.handles(kind); }
   function st() {
     var s = S(); if (!s) return null;
-    return s.dis || (s.dis = { act: [], hp: -1, city: {}, seq: 0 });
+    var t = s.dis || (s.dis = { act: [], hp: -1, city: {}, seq: 0, cycloneBasins: true });
+    if (!t.cycloneBasins) {
+      t.act = (t.act || []).filter(function (e) {
+        if (e.kind !== 'hurricane') return true;
+        var n = cycloneName(e.lon, e.lat);
+        if (n && e.name === K(e.kind).name) e.name = n;
+        return !!n;
+      });
+      t.cycloneBasins = true;
+    }
+    return t;
   }
   function dist(a, b, c, d) { return G.Geo && G.Geo.dist ? G.Geo.dist(a, b, c, d) : Math.hypot(a - c, b - d); }
   function isLand(lon, lat) { return !G.Geo || !G.Geo.isLand || G.Geo.isLand(lon, lat); }
@@ -48,7 +58,10 @@
     if(def.kind==='volcano'&&!vent)return null;
     if(vent&&!def.hist&&T.act.some(function(e){return e.volcanoId===vent.id&&G.GroundDisaster.open(e);}))return null;
     var sev = U.clamp(def.sev || 1, 1, 3), now = today();
-    var ev = { id: 'ds' + (++T.seq), hid: def.id || null, kind: def.kind, name: def.name || (def.place ? def.place + ' ' : '') + k.name, place: def.place || '', lon: def.lon, lat: def.lat, sev: sev,
+    var placeName = def.place ? def.place + ' ' : '';
+    var regionalName = def.kind === 'hurricane' ? cycloneName(def.lon, def.lat) : k.name;
+    if (!regionalName) return null;
+    var ev = { id: 'ds' + (++T.seq), hid: def.id || null, kind: def.kind, name: def.name || placeName + regionalName, place: def.place || '', lon: def.lon, lat: def.lat, sev: sev,
       r: def.r || k.r[sev - 1], start: now, end: now + (def.days || Math.round(k.days * (0.7 + sev * 0.3))), hist: !!def.hist, t: def.t || '', y: S().date.y, m: S().date.m };
     if(vent){
       ev.volcanoId=vent.id;ev.lon=vent.lon;ev.lat=vent.lat;
@@ -255,9 +268,19 @@
     if (!near || near.margin >= 0) return field;
     return Math.min(field,U.lerp(1, K(near.event.kind).slow, U.clamp(.22 - near.margin / near.event.r, 0, 1)));
   };
+  function cycloneName(lon, lat) {
+    if (lat >= 0) {
+      if (lon >= 100) return '태풍';
+      if (lon < 20) return '허리케인';
+    }
+    if (lon >= 30 || lat < 0 && lon < -140) return '사이클론';
+    return null;
+  }
+  D.cycloneName = cycloneName;
   function spawnWind(T, s, days, rules) {
     var l = s.loc, kind = l.mode === 'sea' ? 'hurricane' : 'tornado', c = rules[kind];
     var lat = Math.abs(l.lat), month = l.lat < 0 ? (s.date.m + 5) % 12 + 1 : s.date.m;
+    if (kind === 'hurricane' && !cycloneName(l.lon, l.lat)) return;
     if (T.windRest > 0 || T.act.some(function (e) { return e.kind === kind; }) ||
         lat < c.lat[0] || lat > c.lat[1] || month < c.months[0] || month > c.months[1] ||
         c.grounds.indexOf(G.Geo.terrain(l.lon, l.lat)) < 0 || !U.chance(1 - Math.exp(-c.rate * days * (cfg().random == null ? 1 : cfg().random)))) return;
@@ -267,6 +290,8 @@
       var x = G.Geo.wrapLon(l.lon + Math.cos(bearing) * lead), y = l.lat + Math.sin(bearing) * lead;
       if (c.grounds.indexOf(G.Geo.terrain(x, y)) < 0 || isLand(x, y) !== (kind === 'tornado')) continue;
       var moving = bearing + (U.chance(.5) ? 1 : -1) * U.rf(1.35, 2.28);
+      var name = kind === 'hurricane' ? cycloneName(x, y) : null;
+      if (kind === 'hurricane' && !name) continue;
       D.start({ kind: kind, sev: severity, lon: x, lat: y, heading: moving }, true);
       T.windRest = rules.cooldown;
       break;
@@ -300,7 +325,7 @@
       var rule = rules[e.kind], ex = e.lon, ey = e.lat, next = windAt(e, days);
       e.lon = next[0]; e.lat = next[1];
       w.heading += w.curve * days;w.age += days;w.hitWait -= days;
-      if (isLand(e.lon, e.lat) !== (e.kind === 'tornado')) w.offSurface += days;
+      if ((e.kind === 'hurricane' && !cycloneName(e.lon, e.lat)) || isLand(e.lon, e.lat) !== (e.kind === 'tornado')) w.offSurface += days;
       else w.offSurface = Math.max(0, w.offSurface - days * .58);
       if (w.age >= w.life || w.offSurface >= rule.wrongSurface) { T.act.splice(i, 1); continue; }
       e.r = w.originalR * (1 - .53 * Math.max(w.offSurface / rule.wrongSurface, U.clamp((w.age / w.life - .75) * 4, 0, 1)));

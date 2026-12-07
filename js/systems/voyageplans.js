@@ -29,8 +29,8 @@
     Object.keys(s.disc || {}).forEach(function (id) {
       var st = s.disc[id], d = G.DISC[id]; if (!d) return;
       // 이미 받은 발표 보상을 새 보상으로 소급 증폭하지 않는다. 최초 발표의 이름은 남긴다.
-      if (d.rival && st.me && !st.rival && !st.late && (st.reported || st.announced)) v.honors[id] = { legacy: true };
-      if (st.rival && !st.me && !s.hints[id]) s.hints[id] = { src: 'rival-report:' + id, d: U.dateNum(s.date) };
+      if (d.rival && st.me && !st.rival && !st.late && (st.reported || st.announced) && !G.Disc.isChartSurvey(id, s)) v.honors[id] = { legacy: true };
+      if (st.rival && !st.me && !s.hints[id] && !d.chainStudy) s.hints[id] = { src: 'rival-report:' + id, d: U.dateNum(s.date) };
     });
     if (G.Frontier) G.Frontier.invalidate();
   };
@@ -145,14 +145,14 @@
   };
   /** 최초 발견을 공표한 경쟁의 영예. 기존 발견 보상과 별도로 한 번만 지급한다. */
   V.first = function (d) {
-    if (!d || !d.rival) return false;
+    if (!d || !d.rival || G.Disc.isChartSurvey(d.id)) return false;
     var st = S().disc[d.id], v = V.state();
     if (!st || !st.me || st.rival || st.late || !(st.reported || st.announced) || v.honors[d.id]) return false;
     v.honors[d.id] = { date: today() }; S().player.gold += K().firstGold; G.Fame.add('ex', K().firstFame);
     G.State.log('최초 발표 「' + d.name + '」 — 칭호 「' + d.name + '의 선구자」 · 금화 ' + K().firstGold + '닢.');
     UI.toast('최초 발표의 영예 — 「' + d.name + '의 선구자」 · 금화 ' + K().firstGold + '닢 · 탐험 명성 +' + K().firstFame, 'flag', 4800); G.Game.refreshHud(); return true;
   };
-  V.titles = function () { return Object.keys(V.state().honors).filter(function (id) { return G.DISC[id]; }).map(function (id) { return G.DISC[id].name + '의 선구자'; }); };
+  V.titles = function () { return Object.keys(V.state().honors).filter(function (id) { return G.DISC[id] && !G.Disc.isChartSurvey(id); }).map(function (id) { return G.DISC[id].name + '의 선구자'; }); };
   function localHints(c, src) {
     return G.DISCOVERIES.filter(function (d) {
       return !G.Disc.foundByMe(d.id) && !d.bookOnly && G.Disc.built(d) && G.Disc.needMet(d) && G.Disc.available(d) &&

@@ -81,6 +81,7 @@
     for (var id in mk) {
       var d = G.DISC[id];
       if (!d || G.Disc.foundByMe(id)) continue;
+      if (d.chainStudy && !G.Disc.available(d)) continue;   // 이전 일지의 좌표 표식도 현장 단서를 얻은 뒤에 다시 보인다.
       if (G.SeaMonsters && G.SeaMonsters.is(id)) continue;
       if (mode === 'land' && d.how !== 'land') continue;
       var dist = G.Geo.dist(lon, lat, d.lon, d.lat);
@@ -178,6 +179,8 @@
     ['gulf', '페르시아만', function (lon, lat) { return lon > 47 && lon < 57 && lat > 23 && lat < 31; }],
     ['scs', '남중국해', function (lon, lat) { return lon > 100 && lon < 122 && lat > 0 && lat < 24; }],
     // 한반도와 일본 열도 사이 (2026-10-18 — 용이 사는 바다)
+    ['yellowsea', '황해', function (lon, lat) { return lat > 32.4 && lat < 40 && lon > 119 && lon < 126.7; }],
+    ['koreastrait', '대한해협', function (lon, lat) { return lat > 33 && lat < 35.5 && lon > 127.4 && lon < 131.3; }],
     ['eastsea', '동해', function (lon, lat) { return lat > 34.3 && lat < 52 && lon > 128.4 && lon < (lat < 38 ? 132 + (lat - 34.3) * 1.6 : 141.5); }],
     ['ecs', '동중국해', function (lon, lat) { return lon > 118 && lon < 142 && lat > 24 && lat < 42; }],
     ['south', '남빙양', function (lon, lat) { return lat < -55; }],
@@ -206,8 +209,12 @@
     if (prevLat == null) return;
     // 적도제
     if ((prevLat > 0) !== (lat > 0)) {
-      if (!m.equator) {
+      if (m.equator == null) {
         m.equator = s.day;
+        if (R.skillRead('nav') > 0 || R.skillRead('survey') > 0 || R.skillRead('hist') > 0) {
+          var observer = R.skillRead('nav') > 0 ? 'nav' : R.skillRead('survey') > 0 ? 'surveyor' : 'first';
+          await UI.say('정오의 해를 재 보니 북위도 남위도 아닌 곳에 닿았습니다. 밤에는 북극성이 수평선에 걸리는지 살피겠습니다.', mate(observer));
+        }
         await UI.say('제독! 적도를 넘었습니다! 처음 넘는 녀석들은 바다의 신께 인사를 올려야지요!\f선원들이 바다의 신 분장을 하고, 처음 적도를 넘는 선원에게 바닷물을 끼얹으며 한바탕 떠들썩한 잔치를 벌였다.', mate('first'));
         G.Fame.add('ex', 20); f.discipline = Math.min(100, f.discipline + 15); f.fatigue = Math.max(0, f.fatigue - 12);
         UI.toast('적도제! 사기가 올랐다. (명성 +20)', 'sun', 5000);
@@ -248,11 +255,13 @@
     var nearLand = !G.Geo.isSea(l.lon, l.lat, 2.5);
     var cold = Math.abs(l.lat) > 48, trop = Math.abs(l.lat) < 24;
     var rdk = function (id) { return R.skillRead ? R.skillRead(id) : R.skill(id); }, mus = rdk('music'), cook = rdk('cook');
+    var feastFood = Math.max(1, Math.round(R.dailyUse() * G.BALANCE.crewCare.mealShare));
+    var canFeast = f.crew > 0 && f.food >= R.dailyUse() + feastFood && f.water >= R.dailyUse();
     var bestWho = function (id) { return (R.skillBest && R.skillBest(id).who) || '제독'; };
     var table = [
       ['bottle', 9], ['drift', 7], ['crate', 6], ['dolphins', trop ? 8 : 3], ['fish', 7], ['ghost', 3],
       ['wreck', 5], ['birds', nearLand ? 9 : 1], ['redsky', 5], ['fever', 4], ['whales', cold ? 7 : 4],
-      ['trader', 5], ['iceberg', cold ? 7 : 0], ['songs', (st.calm ? 8 : 2) + mus * 1.5 + (G.Cabins ? G.Cabins.fx('rec', 'songs') : 0)], ['feast', (cook ? 2 + cook * 2 : 0) + (cook && G.Cabins ? G.Cabins.fx('galley', 'feast') : 0)], ['map', 2], ['monster', G.SeaMonsters ? 0 : 1], ['shoal', nearLand ? 6 : 0],
+      ['trader', 5], ['iceberg', cold ? 7 : 0], ['songs', (st.calm ? 8 : 2) + mus * 1.5 + (G.Cabins ? G.Cabins.fx('rec', 'songs') : 0)], ['feast', canFeast && cook ? 2 + cook * 2 + (G.Cabins ? G.Cabins.fx('galley', 'feast') : 0) : 0], ['map', 2], ['monster', G.SeaMonsters ? 0 : 1], ['shoal', nearLand ? 6 : 0],
       ['siren', trop ? 2.5 : 0.6]
     ];
     // 최근에 겪은 일은 덜 나오게 한다 (같은 사건이 되풀이되지 않도록)
@@ -449,11 +458,12 @@
       }
       case 'feast': {
         // 요리: 남은 식량으로 별미를 차려 피로를 덜어 준다 (식량을 조금 쓴다)
-        var cw = bestWho('cook'), ff = 6 + cook * 4, use = Math.min(f.food, Math.round(R.dailyUse() * 0.6));
+        if (!canFeast) return false;
+        var cw = bestWho('cook'), ff = Math.min(f.fatigue, 6 + cook * 4), use = feastFood;
         await UI.say(U.pick([cw + U.jx(cw, '이/가') + ' 소금에 절인 고기와 말린 콩, 낚아 올린 생선으로 오랜만에 별미를 차렸다. 냄새를 맡은 선원들이 하나둘 모여든다.',
           cw + U.jx(cw, '이/가') + ' 항구에서 아껴 둔 향신료를 풀어 뜨끈한 국을 끓였다. 「이 맛에 배를 탄다!」 누군가 외치자 웃음이 터졌다.']), {});
         f.food = Math.max(0, f.food - use); f.fatigue = Math.max(0, f.fatigue - ff); f.discipline = Math.min(100, f.discipline + 3);
-        UI.toast('든든한 한 끼에 피로가 풀렸다. 피로 −' + ff + (use ? ' · 식량 −' + use : ''), 'bread');
+        UI.toast('갑판에서 별미를 나눴다.' + (ff > 0 ? ' 피로 −' + Math.ceil(ff) : '') + ' · 식량 −' + use, 'bread');
         break;
       }
       case 'map': {

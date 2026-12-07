@@ -20,6 +20,7 @@
     belle: 78,                  // 데뷔 점수가 이만큼이면 「사교계의 꽃」 — 열여덟 살 혼례에서 왕궁의 청혼이 쉬워진다 (아버지와 함께한 시간 + debutTouch)
     debutTouch: 20,
     guests: 3, guestsDebut: 4,  // 오는 아가씨 수
+    princes: { seats: 2, affairAff: 20, aboardAff: 86, loyal: 88, gossip: 60, loveGain: 8, friendAff: 65, friendLoyal: 6 }, // 왕자 자리 · 염문 · 승선 · 첫 입항의 연인 호감과 친구 충성
     witch: 0.3, witchDebut: 0.6, witchSure: 3,   // 마녀가 올 확률 · 데뷔탕트 · 이만큼 무도회를 열도록 안 왔으면 반드시
     affWed: 100,                // 호감이 이만큼이면 청혼한다
     aff: { base: 8, like: 1.6, other: 0.7, stat: 0.12, skill: 3 },   // 다가감 한 번: (base + 능력치×stat + 특기×skill) × (좋아하면 like, 아니면 other)

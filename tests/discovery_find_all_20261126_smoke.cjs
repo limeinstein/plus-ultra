@@ -12,6 +12,7 @@ const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'artifacts/dis
     const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => route.fulfill({ body: '', contentType: 'text/css' }));
 
     await page.addInitScript(() => { window.requestAnimationFrame = () => 0; localStorage.clear(); });
     await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
@@ -39,6 +40,7 @@ const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'artifacts/dis
         // 춘분 발견의 실제 자료 조건을 먼저 충족한다. 다른 발견물의 경로·규칙은 바꾸지 않는다.
         for (const id of d.need || []) s.disc[id] = { me: true, found: 16990320 };
         if (d.needRelic) s.player.items.push({ id: d.needRelic });
+        if (d.chainStudy) check(G.Disc.finishStudy(d, d.chainSource), '연계 발견 단서 확인:' + d.id);
         const prior = s.stats.found;
         check(await G.Disc.find(d, 'special'), '획득 실패:' + d.id);
         check(G.Disc.foundByMe(d.id) && s.disc[d.id].evidence && s.stats.found === prior + 1, '발견 기록:' + d.id);

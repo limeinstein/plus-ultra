@@ -24,10 +24,10 @@
   function mateRow(id) { var s = S(); return (s.mates || []).filter(function (m) { return m.id === id; })[0] || null; }
   function sexOf(id) { var d = G.MATE[id]; return d ? (d.g === 'f' ? 'f' : 'm') : null; }
   RM.key = function (m, f) { return m + '|' + f; };
-  /** 이어질 수 없는 짝인가 — 아이(d.minor: 피터 팬·게르다·심청)이거나, 둘 다 동생 항해사(d.sib — 같은 집 남매)면 (QA 2026-10-23) */
+  /** 아이, 같은 집 남매, 제독과 연인이 된 무도회 왕자는 부하 사이에서 짝을 짓지 않는다. */
   function unfit(m, f) {
     var a = G.MATE[m], b = G.MATE[f];
-    return !!((a && a.minor) || (b && b.minor) || (a && b && a.sib && b.sib));
+    return !!((a && a.minor) || (b && b.minor) || (a && b && a.sib && b.sib) || (G.Ball && G.Ball.princeLover(m)));
   }
   RM.unfit = unfit;
   /** 제독과 minYears(3년) 넘게 함께 항해한 부하인가 — joined(yyyymmdd)가 0이면 처음부터 함께한 부하(게임 날수로 센다) */

@@ -47,9 +47,10 @@
     var state = S(), date = y && typeof y === 'object' ? y : state && state.date && (y == null || y === state.date.y) ? state.date : { y: y || 1480, m: 1, d: 1 };
     var regional=G.RegionalPalaces && G.RegionalPalaces.nationalLeader(n,date);
     if(regional)return regional;
-    if (G.CourtHistory && G.CourtHistory.inPeriod(date)) {
+    if (G.CourtHistory) {
       var office = G.CourtHistory.nations[n], seat = office && G.SPONSOR[office];
-      if (seat) return G.CourtHistory.leader(seat, date);
+      if (n === '일본' && G.CourtHistory.imjin(date)) seat = G.SPONSOR.jp_shogun;
+      if (seat && (seat.earlyCourt || G.CourtHistory.inPeriod(date))) return G.CourtHistory.leader(seat, date);
     }
     y = date.y;
     var l = G.NATION_LEADERS && G.NATION_LEADERS[n], hit = null;
@@ -66,6 +67,19 @@
       : name.indexOf(title) >= 0 || /^(통치자|수반)$/.test(title) || /여왕|여제|천황|왕$|정부|회의|의회|평의회|참사회|장로회|위원|합병|공석|섭정|후계자들|의장|수장|렉토르|집정|판무관|파샤|총독|부왕|보호관|칼리파|이맘|에미르|추장|헤트만|직함|^(국왕|황제|대통령|호국경|법률고문|대법률고문|홀란트|바타비아|프랑스)/.test(name) || (title === '황제' && /제( \(|$)/.test(name)) ? name
       : title + ' ' + name;
     return { name: name || null, title: title, text: text };
+  };
+  /** 전란 중 조선의 국왕과 일본군 점령을 구분한다. */
+  D.imjinOccupation = function (c, owner) {
+    var s = S();
+    return (owner || D.owner(c)) === '일본' && c.nation === '조선' && s && G.CourtHistory && G.CourtHistory.imjin(s.date);
+  };
+  D.cityLeader = function (c) {
+    var own = D.owner(c) || c.nation;
+    if (D.imjinOccupation(c, own)) {
+      var king = D.leader('조선'), occupier = D.leader('일본');
+      return { name: king.name, title: king.title, text: king.text + ' · 일본군 실권자 ' + (occupier.name || occupier.title).split(' (')[0] };
+    }
+    return D.leader(own);
   };
   /** 깃발·지도 색 */
   D.color = function (n) { return (G.NATION_COLORS && G.NATION_COLORS[n]) || null; };

@@ -504,12 +504,12 @@
     st.busy = Math.max(0, st.busy - 1);
     if (v === 'tack') { takeCourse(S().loc.heading); UI.toast((G.Ctrl && G.Ctrl.tackMode && G.Ctrl.tackMode() === 'off' ? '침로를 잡고 거슬러 오릅니다.' : '지그재그로 거슬러 오릅니다.') + ' 방향키를 누르면 다시 손으로 몹니다.', 'sail', 4200); }
   }
-  /** 사각돛 배가 맞바람에 굼뜰 때 부관이 일러 준다: 조선소 「개조」의 삭구 개량·돛 바꾸기 (석 달에 한 번) */
+  /** 사각돛 배가 맞바람에 굼뜰 때 부관이 일러 준다: 조선소 「개조」의 삭구 개량·돛 바꾸기 (일지마다 한 번) */
   function upwindTip() {
     var s = S(), fi = R.fleetInfo, sh = fi && fi.slow; if (!sh || fi.row) return;
     var sq = sh.sails.filter(function (k) { return k === 'sq'; }).length;
     if (sq * 2 < sh.sails.length || (sh.rig || 0) >= 3) return;
-    if (s.flags.upTipDay != null && s.day - s.flags.upTipDay < 90) return;
+    if (s.flags.upTipDay != null) return;
     s.flags.upTipDay = s.day; st.tackDays = 0;
     var nm = (G.Scenes.mateSpeaker('first') || {}).name;
     UI.toast((nm ? nm + ': ' : '') + '맞바람에 ' + sh.name + '호(사각돛)가 굼뜹니다. 조선소 「개조」에서 삭구 개량이나 돛 바꾸기를 하면 거슬러 오르기가 한결 나아집니다. 항해술이 높을수록 지그재그 손실도 줄어듭니다.', 'sail', 9000);
@@ -1122,6 +1122,15 @@
     var cameraFromLon = l.lon, cameraFromLat = l.lat;
     st.t += dt;
     var frozen = st.busy > 0 || UI.busy();
+    if (!frozen && G.Ball && G.Ball.princePending()) {
+      var passage = st;
+      passage.busy++;
+      G.Ball.princeAboard().catch(function (e) { console.error(e); }).finally(function () {
+        passage.busy = Math.max(0, passage.busy - 1);
+        if (st === passage && passage.alive && S() === s) refreshHud();
+      });
+      frozen = true;
+    }
     if (!frozen && (st.tipScan == null || st.t >= st.tipScan)) {
       st.tipScan = st.t + G.FX.wantedReveal.scanSeconds;
       var rumorShip = G.MaidTip && G.MaidTip.spawn(st.npcs);
@@ -1796,19 +1805,22 @@
       // wind of the day
       st.wind = R.wind(l.lon, l.lat, s.date, st.dayCount);
       if (st.calm > 0) st.calm--;
+      var fed = f.food > 0 && f.water > 0;
       if (rationShare > 0) {
         var use = R.dailyUse() * rationShare;
         // 식량·물이 모자라면 싣고 가는 교역품(곡식·어육·고기 / 맥주·포도주)을 먹고 마신다
         if (f.food < use) { var ef = R.eatCargo('food', use - f.food); if (ef) { f.food += ef; if (!st.ateCargo) { st.ateCargo = true; msgs.push({ icon: 'bread', text: '식량이 떨어져 싣고 가던 교역품을 먹기 시작했다.' }); } } }
         if (f.water < use) { var ew = R.eatCargo('water', use - f.water); if (ew) { f.water += ew; if (!st.drankCargo) { st.drankCargo = true; msgs.push({ icon: 'drop', text: '물이 떨어져 싣고 가던 맥주·포도주를 마시기 시작했다.' }); } } }
+        var shortFood = f.food + 1e-6 < use, shortWater = f.water + 1e-6 < use;
+        fed = !shortFood && !shortWater;
         f.food = Math.max(0, f.food - use); f.water = Math.max(0, f.water - use);
-        if (f.food <= 0 || f.water <= 0) {
+        if (!fed) {
           var SV = (G.BALANCE && G.BALANCE.starve) || [0.03, 0.07];
           var dx = f.crew * U.rf(SV[0], SV[1]), dead = Math.floor(dx) + (U.chance(dx % 1) ? 1 : 0);   // 작은 배라고 날마다 꼭 한 명씩 쓰러지지는 않는다 (괴혈병과 같은 셈)
           f.crew = Math.max(0, f.crew - dead); f.fatigue = Math.min(100, f.fatigue + 4); f.discipline = Math.max(0, f.discipline - 4);
-          if (f.crew <= 0) st.deathCause = G.Ending ? G.Ending.cause('death') : 'starvation';
-          if (dead) msgs.push({ icon: 'skull', text: (f.food <= 0 ? '식량' : '물') + '이 떨어져 선원 ' + dead + '명이 쓰러졌다!' });
-          else if (U.chance(0.34)) msgs.push({ icon: 'skull', text: (f.food <= 0 ? '식량' : '물') + '이 떨어졌다. 선원들이 쓰러지기 직전이다!' });
+          if (f.crew <= 0) st.deathCause = 'starvation';
+          if (dead) msgs.push({ icon: 'skull', text: (shortFood ? '식량' : '물') + '이 떨어져 선원 ' + dead + '명이 쓰러졌다!' });
+          else if (U.chance(0.34)) msgs.push({ icon: 'skull', text: (shortFood ? '식량' : '물') + '이 떨어졌다. 선원들이 쓰러지기 직전이다!' });
         }
       }
       // fatigue & discipline
@@ -1817,13 +1829,13 @@
       if (BAL.spareWatch && f.crew >= Math.ceil(R.crewMin() * BAL.spareWatch)) fb -= BAL.spareRest || 0;   // 교대할 선원이 넉넉하다
       if (st.path || st.dirCrs != null || (st.manual && st.thr > 0.1)) { var row = st.manual ? (R.fleetMotion(l.heading, curWind()), R.fleetInfo && R.fleetInfo.row) : (R.fleetMotion(st.crs != null ? st.crs : l.heading, curWind()), R.rowing); if (row) { fb += 0.9; if (!st.rowWarned) { st.rowWarned = true; msgs.push({ icon: 'people', text: '돛이 바람을 못 받아 선원들이 노를 젓는다. 노를 오래 저으면 지친다.' }); } } else st.rowWarned = false; }
       var CC = BAL.crewCare || {};
-      fb -= R.skillRead('cook') * (CC.cookFatigue || 0.12);       // 요리: 따뜻한 끼니가 고단함을 덜어 준다
+      if (fed) fb -= R.skillRead('cook') * (CC.cookFatigue || 0.12);       // 요리: 따뜻한 끼니가 고단함을 덜어 준다
       var CBN = G.Cabins;                                          // 기함의 선실 (사람을 배치한 방만 힘을 낸다)
-      if (CBN) fb -= CBN.fx('galley', 'galley') + CBN.fx('mess', 'mess') + CBN.fx('helm', 'helm') + CBN.fx('musicroom', 'musicroom');   // 음악실: 날마다 가락을 들려준다
+      if (CBN) fb -= (fed ? CBN.fx('galley', 'galley') + CBN.fx('mess', 'mess') : 0) + CBN.fx('helm', 'helm') + CBN.fx('musicroom', 'musicroom');   // 음악실: 날마다 가락을 들려준다
       var ENS = CBN && CBN.ensembleFx ? CBN.ensembleFx() : null;   // 맞닿은 음악실의 앙상블 (듀엣·트리오·콰트로·밴드·그룹) — 음악·웅변 단계만큼 피로와 규율을 돌본다
       if (ENS) fb -= ENS.fat;
       // 요리실의 차림: 요리사 고장의 음식으로 피로를 덜고 규율을 돋운다 (식당이 있으면 더) — 차림이 바뀌면 알린다
-      var GM = CBN && CBN.galleyMeal ? CBN.galleyMeal() : null;
+      var GM = fed && f.food > 0 && CBN && CBN.galleyMeal ? CBN.galleyMeal() : null;
       if (GM) {
         fb -= GM.fat;
         if (st.galleyDish !== GM.dish.id) { st.galleyDish = GM.dish.id; if (CBN.galleyUse) CBN.galleyUse(GM);   // 풍미에 쓴 향신료·식자재 1통씩
@@ -1834,7 +1846,7 @@
       var morale = R.fleetBonus('morale');
       var discLoss = (f.fatigue > 60 ? 0.9 : 0.25) * (G.SkillCombos ? G.SkillCombos.factor('disciplineLoss') : 1);
       f.discipline = U.clamp(f.discipline - discLoss + R.skill('ops') * 0.18 + R.skill('theo') * 0.08 + R.skillRead('music') * (CC.musicDiscipline || 0.15) + morale * 2
-        + (CBN ? CBN.fx('chapel', 'chapel') + CBN.fx('rec', 'rec') + CBN.fx('deck', 'deck') + CBN.fx('mess', 'messD') : 0) + (GM ? GM.disc : 0) + (ENS ? ENS.disc : 0) + (G.Rain ? G.Rain.discipline() : 0), 0, 100);
+        + (CBN ? CBN.fx('chapel', 'chapel') + CBN.fx('rec', 'rec') + CBN.fx('deck', 'deck') + (fed ? CBN.fx('mess', 'messD') : 0) : 0) + (GM ? GM.disc : 0) + (ENS ? ENS.disc : 0) + (G.Rain ? G.Rain.discipline() : 0), 0, 100);
       if (G.FigFx) G.FigFx.daily(msgs);   // 선수상: 아무는 등딱지·저주·세상 끝의 속삭임 (js/systems/figfx.js)
       // scurvy
       // 괴혈병: 의술·과학이 있으면 늦게, 느리게 번진다 (G.BALANCE.scurvy*)
@@ -1932,6 +1944,7 @@
       spawnNpcs();
       spawnPiratePatrol();
       st.npcs.forEach(function (n) { if (n.cooldown) n.cooldown--; });
+      if (!f.crew) { try { await crewLost(); } finally { st.busy = Math.max(0, st.busy - 1); } return; }
       // show notices
       var news = msgs.filter(function (m) { return m.history; });
       msgs.filter(function (m) { return !m.history; }).forEach(function (m) { UI.toast(m.text, m.icon); });
@@ -2129,13 +2142,17 @@
     // 부하들 사이의 썸: 때가 된 짝이 있으면 가끔 작은 사건 (js/systems/romance.js)
     if (G.Romance && (!G.Pace || G.Pace.ok('romance'))) { try { if (await G.Romance.seaDay() && G.Pace) G.Pace.mark('romance'); } catch (e) { console.error(e); } }
     // death of all crew / ships
-    if (f.crew <= 0) {
-      await UI.say('마지막 선원마저 쓰러졌다... 배는 주인 없이 바다를 떠돈다.', {});
-      await G.Family.retire(true, st.deathCause);
-      return;
-    }
+    if (f.crew <= 0) { await crewLost(); return; }
     // player health
     if (s.player.hp <= 0) { await UI.say('제독이 병으로 쓰러졌다...', {}); await G.Family.retire(true, 'sea_illness'); }
+  }
+  async function crewLost() {
+    var s = S();
+    if (s.life && s.life.fleetLost) return;
+    (s.life || (s.life = {})).fleetLost = true;
+    G.State.log('마지막 선원까지 잃어 함대가 바다에서 사라졌다.');
+    await UI.say('마지막 선원마저 쓰러졌다. 한때 이 배를 몰던 선원들은 항구로 돌아오지 못했다.', {});
+    await G.Family.retire(true, st.deathCause);
   }
   /** 반란: 주동자와 교섭하거나, 일기토로 결판을 낸다 (부관에게 맡길 수도 있다) */
   async function mutiny() {
@@ -2168,13 +2185,16 @@
     }
     // 교섭: 돈을 나누어 주거나, 가까운 항구로 가겠다고 약속하거나, 말로 달랜다
     var pay = f.crew * 5, port = nearestPortName();
+    var feastCost = Math.ceil(R.dailyUse() * G.BALANCE.crewCare.feastFood);
     var t = await UI.ask('무엇을 내걸고 교섭할까?', [
       { label: '술과 돈을 나누어 준다 (금화 ' + U.num(pay) + '닢)', value: 'pay', dis: s.player.gold <= 0 },
-      { label: (port ? port + '에 들러 쉬게 해 주겠다고' : '가까운 항구에서 쉬게 해 주겠다고') + ' 약속한다', value: 'promise' },
-      { label: '말로 달랜다 (말솜씨·매력)', value: 'talk' }].concat(R.skillRead('cook') + R.skillRead('music') > 0 ? [{ label: '잔치를 열어 달랜다 (요리·음악 — 식량 ' + Math.ceil(R.dailyUse() * (((G.BALANCE || {}).crewCare || {}).feastFood || 2)) + '통)', value: 'feast', dis: f.food < R.dailyUse() }] : []), sp);
+      port ? { label: port + '에 들러 쉬게 해 주겠다고 약속한다', value: 'promise' } : null,
+      { label: '말로 달랜다 (말솜씨·매력)', value: 'talk' }].filter(Boolean).concat(R.skillRead('cook') + R.skillRead('music') > 0 ? [{ label: '잔치를 열어 달랜다 (요리·음악 — 식량 ' + feastCost + '통)', value: 'feast', dis: f.food < feastCost || f.water < R.dailyUse() }] : []), sp);
+    if (!t) return;
     if (t === 'feast') {
+      if (f.food < feastCost || f.water < R.dailyUse()) return;
       var CF = (G.BALANCE && G.BALANCE.crewCare) || {}, ck = R.skillRead('cook'), mu = R.skillRead('music');
-      f.food = Math.max(0, f.food - R.dailyUse() * (CF.feastFood || 2));
+      f.food -= feastCost;
       var gain = (CF.feastBase || 12) + (CF.feastPer || 6) * (ck + mu);
       f.discipline = Math.min(100, f.discipline + gain); f.fatigue = Math.max(0, f.fatigue - (CF.feastFatigue || 10));
       await UI.say((ck ? '갑판에 큰 솥이 걸리고 고기와 향신료 냄새가 퍼진다. ' : '') + (mu ? '누군가 악기를 꺼내 들자 선원들이 하나둘 따라 부른다. ' : '') + '주동자도 결국 잔을 받아 들었다. (규율 +' + gain + ', 피로 −' + (CF.feastFatigue || 10) + ')', sp);
@@ -2184,7 +2204,7 @@
       var paid = Math.min(s.player.gold, pay); s.player.gold -= paid;
       f.discipline = Math.min(100, f.discipline + Math.round(30 * paid / Math.max(1, pay))); f.fatigue = Math.max(0, f.fatigue - 5);
       UI.toast(paid < pay ? '가진 금화 ' + U.num(paid) + '닢을 모두 나누어 주었다. 불만이 다 가라앉지는 않았다.' : '선원들에게 금화 ' + U.num(pay) + '닢을 나누어 주었다. 갑판에 웃음이 돈다.', 'coin', 4200);
-    } else if (t === 'promise') {
+    } else if (t === 'promise' && port) {
       f.discipline = Math.min(100, f.discipline + 18);
       UI.toast('선원들이 약속을 믿고 물러났다. 오래 미루면 다시 들고일어날 것이다.', 'anchor', 4600);
       f.mutinyAt = s.day + 15;   // 약속은 오래가지 않는다
@@ -2196,7 +2216,7 @@
   }
   function nearestPortName() {
     var s = S(), l = s.loc, best = null, bd = 1e9;
-    (G.CITY_DATA || []).forEach(function (c) { if (!c.port || s.known.indexOf(c.id) < 0 || (R.cityExists && !R.cityExists(c))) return; var d = G.Geo.dist(l.lon, l.lat, c.lon, c.lat); if (d < bd) { bd = d; best = c; } });
+    (G.CITY_DATA || []).forEach(function (c) { if (!c || !c.port || s.known.indexOf(c.id) < 0 || !R.cityExists(c) || G.Scenes.city.entryCheck(c)) return; var d = G.Geo.dist(l.lon, l.lat, c.lon, c.lat); if (d < bd) { bd = d; best = c; } });
     return best ? best.name : '';
   }
   // ================================================================ 구름길 (바람을 보여 주는 구름)

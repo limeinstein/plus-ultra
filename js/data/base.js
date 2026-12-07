@@ -276,6 +276,20 @@
 
   // 밸런스 조정값 (2026-09-27 밸런스 패치) — 쓰는 곳은 괄호 안
   G.BALANCE = {
+    ruinMaze: {
+      tiers: [{ width: 4, floors: [2, 3], deadEnds: 2 }, { width: 5, floors: [3, 5], deadEnds: 3 }, { width: 6, floors: [4, 6], deadEnds: 4 }],
+      // 적 등장 확률과 함정 0개·1개 구간의 누적 확률 (%).
+      encountersByFloors: {
+        2: { foe: 20, traps: [65, 95] },
+        3: { foe: 30, traps: [55, 90] },
+        4: { foe: 40, traps: [40, 80] },
+        5: { foe: 50, traps: [25, 70] },
+        6: { foe: 60, traps: [15, 60] }
+      },
+      attempts: 3, casualties: [10, 16], cacheGold: [4000, 10000], prizeGold: 100000,
+      prizeItem: 'maze_goblin_seal', cacheItems: ['compass', 'regional_medicine_5'], raiders: [14, 20, 28],
+      goblin: { str: 65, mar: 62, atk: 12, def: 5, skill: 2, style: 'bash' }
+    },
     animalTracking: { landRadius: 0.65, seaRadius: 0.9, // 흔적 끝의 동물에게 다가가야 발견한다.
       // 발자국 따라가기 (js/art/animal_tracking.js A.follow): 앞으로 보이는 자국 수 · 밟았다고 치는 거리(뭍/바다) · 놀라 달아나는 때(진행)·가능성·측량 1당 줄어듦·달아나는 거리 · 끝까지 따라왔을 때 명성 +
       follow: { lookAhead: 5, stepR: 0.32, stepRSea: 0.55, boltAt: 0.8, bolt: 0.35, boltSurvey: 0.09, boltDist: 1.1, fame: 0.4 } },
@@ -538,7 +552,8 @@
     limeDays: 60,   // 자동 배급한 라임의 예방 기간 (배급 당일 포함)
     crewPetAntics: { chance: 0.02 },   // 두 동물의 장난: 해당 조합을 데리고 있으면 하루 한 번 2%
     petTowns: { parrot: [215, 214, 216], budgie: [317], lemur: [103], gibbon: [162], tarsier: [171], snowmonkey: [297, 193] },
-    crewPetRecovery: { fatigue: 80, chance: 0.10, recoverFatigue: 20, lowDiscipline: 30, recoverDiscipline: 80,
+    bankMonthlyRate: 0.003,   // 예금 원금에만 붙는 월 이자
+    crewPetRecovery: { fatigue: 65, chance: 0.04, fatigueDrop: 10, disciplineGain: 5, cooldown: 14,
       pets: [
         { id: 'shiba', item: 'r_shiba_baby', name: '시바견', group: 'dog' },
         { id: 'pug', item: 'r_pug_baby', name: '퍼그', group: 'dog' },
@@ -674,7 +689,14 @@
     //   바다: 하루 피로 −cookFatigue×요리, 규율 +musicDiscipline×음악 / 뭍: 하루 피로 −landCook×요리, 야영 쉬기 −restBonus×(요리+음악)
     //   발견물 가치: 교역품 +discValue×요리, 민족 +discValue×음악 / 발견의 여파: 교역품 피로 −impact×요리, 민족 규율 +impact×음악
     //   반란 교섭 「잔치」: 규율 +feastBase + feastPer×(요리+음악), 피로 −feastFatigue, 식량 하루치 × feastFood
-    crewCare: { cookFatigue: 0.12, musicDiscipline: 0.15, landCook: 0.15, restBonus: 3, discValue: 0.08, impact: 2, feastBase: 12, feastPer: 6, feastFatigue: 10, feastFood: 2 },
+    crewCare: { cookFatigue: 0.12, musicDiscipline: 0.15, landCook: 0.15, restBonus: 3, discValue: 0.08, impact: 2, feastBase: 12, feastPer: 6, feastFatigue: 10, feastFood: 2, mealShare: 0.6 },
+    courtNewsDays: 60,
+    knownRouteSurvey: { publicAt: { capegood: 14881201, indiaroute: 14990901 }, goldK: 0.1, fameK: 0.2 },
+    tradeFleet: { stepYears: 5, start: 2, max: 12,
+      homeDrop: 0.25, homeStock: 0.8, farRise: 0.12, farStock: 0.3, backDrop: 0.18, backStock: 0.5, backRise: 0.08,
+      inland: 0.5, minMult: 0.55, maxMult: 1.5, near: 5, seaChance: 0.1 },
+    rainNoticeDays: 30,
+    elfRecruitCalmYears: 10,
     landCost: { base: 5, perMan: 1, thirsty: 0.5, unpaidFatigue: 6, desert: 0.25, water: [4, 8] },
     // 지도 조작: 커서를 캐릭터 둘레에 둔 때는 방향이 없는 것으로 친다. 멈춘 배의 탐색은 하루를 쓰고 망루 탐지 범위를 넓힌다.
     //   cityPickPx = 바다 지도에서 도시 표식을 누른 것으로 치는 반지름(그림·이름표도 함께), portLandPx = 항구 둘레 뭍을 누르면 그 항구로 가는 반지름(px)
@@ -813,7 +835,8 @@
       heirAge: 20, heirStat: 55, heirSkill: 1, inheritSkill: 0.5, inheritFame: 0.5 },
     // 알림(갈색 쪽지 — js/ui/ui.js UI.toast): 보이는 시간 = baseMs + 글자 수×perChar (minMs~maxMs) · 같은 말 다시 띄우지 않는 시간 · 「지난 소식」에 남기는 수
     // 민족 발견물에서 나서는 동료 (js/systems/folkjoin.js): 민족 발견마다 chance로 · 품삯은 철새 셈의 payK배
-    folkJoin: { chance: 0.03, payK: 0.8 },
+    folkJoin: { chance: 0.03, payK: 0.8,
+      haenyeo: { st: [85, 78, 66, 74], sk: { nav: 3, ops: 3, survey: 3, cook: 2, sci: 2 } } },
     notice: { baseMs: 900, perChar: 28, minMs: 1400, maxMs: 4000, bigMinMs: 5000, bigMaxMs: 8000, dismissMs: 180, repeatMs: 60000, bigRepeatMs: 10000, picQuietMs: 5000, keep: 40, recordKeep: 200, recordMax: 800 },
     // 거리 조작 안내는 게임 시작 후 석 달 안에만 보인다. 이후에는 설정의 키 설명을 쓴다.
     townControlsMonths: 3,
@@ -913,6 +936,7 @@
     birdRevisit: { years: 2, fameK: 0.10, radius: 0.65 }, // 조류·나비: 마지막 관찰로부터 2년 뒤 현장 재방문마다 최초 발견 명성의 10%
     chartSurvey: { max: 4 }, // 재탐사: 윤곽 → 강 → 산 → 지형. 시야 밖으로 나갔다 돌아와야 한 번 더 센다.
     clueStack: { max: 4, sense: [1, 1.4, 1.7, 2.0, 2.3], find: [1, 1, 1.2, 1.35, 1.5], zone: [1, 1, 0.72, 0.5, 0.34], fish: 0.75, stackW: 0.35 },
+    chainStudyDays: 1,  // 앞선 발견 기록을 도서관 자료와 대조하는 데 드는 날
     // 발견의 여파: 발견 갈래에 따라 피로·규율이 즉시 달라진다 (discovery.js).
     // (예전의 '스트레스'는 피로 하나로 합쳤다 — 옛 저장의 스트레스는 불러올 때 절반을 피로에 더한다, main.js)
     discoveryImpact: {

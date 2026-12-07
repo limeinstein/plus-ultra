@@ -19,6 +19,11 @@
     return d.lon != null && d.lat != null ? { lon: d.lon, lat: d.lat } : null;
   };
   D.hintText = function (d) {
+    if (d && d.chainStudy) {
+      if (!D.chainUnlocked(d)) return '';
+      if (D.studied(d)) return d.chainStudy + (d.how === 'sea' && d.chainStudy.indexOf('「탐색」') < 0 ? ' 그 해역에서 배를 세우고 「탐색」을 하자.' : '');
+      return G.chainLine(d.id) + (d.chainSource === 'tavern' ? ' 술집에서 「탐험 단서를 수소문한다」를 골라 보자.' : ' 도서관에서 「발견 기록 대조」를 해 보자.');
+    }
     return d && G.SeaMonsters && G.SeaMonsters.is(d.id) ? G.SeaMonsters.hintText(d) : (d && d.hint) || '';
   };
   /** 발견물이 있는 고장 이름 (보이는 이름만). 문화권(reg)에는 태평양·오세아니아 갈래가 없어
@@ -44,7 +49,7 @@
   D.foundByMe = function (id) { var d = S().disc[id]; return !!(d && d.found && d.me); };
   /** 경쟁자가 먼저 발표했다 (제독은 아직 못 찾음) — 최초 발표 계약과는 별개로 단서·재조사·연쇄를 계속할 수 있다 (2026-10-23) */
   D.taken = function (id) { var d = S().disc[id]; return !!(d && d.rival && !d.me); };
-  D.hasHint = function (id) { return !!S().hints[id]; };
+  D.hasHint = function (id) { return !!S().hints[id] && D.chainUnlocked(G.DISC[id]); };
   /** 단서의 갈래: 'talk'(주점·교역소·후원자의 이야기) · 'book'(도서관 사료) — js/data/clues.js */
   D.clue = function (d) { return d && G.CLUE && G.CLUE[d.id] || 'talk'; };
   var TALK_SRC = /^(tavern|trade|sponsor)(:|$)/, BOOK_SRC = /^book(:|$)/;
@@ -64,11 +69,13 @@
   D.clueStack = CS;
   function srcKey(src) { return String(src || '').split(':').slice(0, 2).join(':'); }
   /** 단서 겹수: 0(없음) ~ 4 */
-  D.hintLv = function (id) { var h = S().hints[id]; return h ? Math.min(CS().max, 1 + (h.more ? h.more.length : 0)) : 0; };
-  D.hintSrcs = function (id) { var h = S().hints[id]; return h ? [h.src].concat((h.more || []).map(function (x) { return x.src; })) : []; };
+  D.hintLv = function (id) { var h = S().hints[id]; return D.hasHint(id) ? Math.min(CS().max, 1 + (h.more ? h.more.length : 0)) : 0; };
+  D.hintSrcs = function (id) { var h = S().hints[id]; return D.hasHint(id) ? [h.src].concat((h.more || []).map(function (x) { return x.src; })) : []; };
   /** 이 출처에서 들으면 단서가 하나 더 겹치는가 (이미 단서가 있고, 아직 찾지 않았고, 그 출처에서는 처음) */
   D.canStack = function (id, src) {
-    var h = S().hints[id]; if (!h || D.foundByMe(id) || D.hintLv(id) >= CS().max || /^mirage/.test(String(src || ''))) return false;
+    if (!D.hasHint(id) || D.foundByMe(id) || D.hintLv(id) >= CS().max || /^mirage/.test(String(src || ''))) return false;
+    var d = G.DISC[id];
+    if (d && d.chainStudy && !D.studied(d)) return false;
     var k = srcKey(src); return D.hintSrcs(id).every(function (x) { return srcKey(x) !== k; });
   };
   /** 겹수에 따른 값 (kind: sense·find·zone) */
@@ -79,6 +86,8 @@
   D.addHint = function (id, src) {
     var s = S(); D.lastMore = null; if (D.foundByMe(id)) return false;
     var d0 = G.DISC[id], sr = String(src || '');
+    if (!D.chainUnlocked(d0)) return false;
+    if (d0 && d0.chainStudy && !D.studied(d0) && sr.indexOf('chain:') !== 0) return false;
     // 실제 항구 목격은 책 전용·개척 단계와 무관한 단서다. 다른 발견물에는 적용하지 않는다.
     var monsterNews = G.SeaMonsters && G.SeaMonsters.is(id) && /^monster:\d+:\d+$/.test(sr);
     if (s.hints[id] && !D.canStack(id, sr)) return false;
@@ -113,7 +122,46 @@
     var s = S(), q = G.BALANCE.discStory.equinox;
     return !!(s && s.date && q.months.indexOf(s.date.m)>=0 && Math.abs(s.date.d-q.day)<=q.range);
   };
-  D.needMet = function (d) { return !d || ((!d.need || d.need.every(function (id) { return D.foundByMe(id); })) && (!d.needRelic || D.hasRelic(d.needRelic)) && D.equinoxMet(d)); };
+  D.needMet = function (d) {
+    return !d || ((!d.need || d.need.every(D.foundByMe)) && (!d.chainStudy || D.studied(d)) && (!d.needRelic || D.hasRelic(d.needRelic)) && D.equinoxMet(d));
+  };
+  D.chainUnlocked = function (d) { return !d || !d.chainStudy || (d.need.every(D.foundByMe) && D.built(d) && D.opened(d)); };
+  D.studied = function (d) { var h = S().hints[d.id]; return !!(h && h.studied); };
+  /** 후속 단서가 없는 옛 일지도 앞선 발견 기록으로 이어 간다. */
+  D.studyReady = function (d) {
+    return !!(d && d.chainStudy && !D.foundByMe(d.id) && !D.studied(d) && D.chainUnlocked(d) && frontierAvailable(d));
+  };
+  D.finishStudy = function (d, source) {
+    if (!D.studyReady(d) || d.chainSource !== source) return false;
+    var s = S();
+    if (!s.hints[d.id] && !D.addHint(d.id, 'chain:' + d.need[d.need.length - 1])) return false;
+    s.hints[d.id].studied = true;
+    if (G.Explore) G.Explore.ver++;
+    G.State.log((source === 'tavern' ? '술집에서 수소문해 ' : '도서관에서 기록을 대조해 ') + '「' + d.name + '」의 현장 단서를 확인했다.');
+    return true;
+  };
+  D.studyMenu = function (source, say) {
+    var pending = Object.keys(G.DISC_CHAIN).map(function (id) { return G.DISC[id]; })
+      .filter(function (d) { return d && d.chainSource === source && D.studyReady(d); });
+    if (!pending.length) return null;
+    var tavern = source === 'tavern', place = tavern ? '술집' : '도서관';
+    var label = tavern ? '탐험 단서를 수소문한다' : '발견 기록 대조';
+    return { label: label, icon: 'scroll', sub: '살펴볼 실마리 ' + pending.length + '건', onClick: async function () {
+      var days = G.BALANCE.chainStudyDays;
+      var id = await UI.choose(label, pending.map(function (d) {
+        return { label: d.name, value: d.id, icon: 'scroll', desc: G.chainLine(d.id) };
+      }), { text: (tavern ? '앞선 발견을 아는 뱃사람과 길잡이를 찾아 이야기를 듣습니다.' : '앞선 발견 기록을 도서관의 자료와 대조합니다.') + ' 한 건에 ' + days + '일이 걸립니다.' });
+      var d = id && G.DISC[id];
+      if (!D.studyReady(d) || d.chainSource !== source) return;
+      var s = S(), day = s.day;
+      G.Game.passDays(days);
+      G.Game.refreshHud();
+      if (s !== S() || s.day - day < days || !D.finishStudy(d, source)) return;
+      var trail = D.hintText(d);
+      UI.toast('현장 단서를 확인했다: 「' + d.name + '」', 'scroll', null, { record: 'evidence', title: d.name + ' 현장 단서', body: trail, source: place });
+      await say(trail);
+    } };
+  };
   /** 그 유물을 손에 넣은 적이 있는가 — 소지품·자택 보관함에 있거나, 발견 때 챙겼던 기록 (팔거나 기증해도 남는다) */
   D.hasRelic = function (rid) {
     var s = S(); if (!s || !rid) return false;
@@ -171,7 +219,8 @@
     return !d || !d.built || S().date.y >= d.built || (D.isFuture(d) && !(d.mirageFrom && S().date.y < d.mirageFrom));
   };   // mirageFrom: 그 해 전에는 신기루로도 보이지 않는다 (js/data/miragedisc.js — 1610년부터)
   /** 지금 단서를 들을 수 있는 발견물인가 */
-  D.available = function (d) { return !G.Frontier || G.Frontier.available(d); };
+  function frontierAvailable(d) { return !G.Frontier || G.Frontier.available(d); }
+  D.available = function (d) { return (!d || !d.chainStudy || (D.chainUnlocked(d) && D.studied(d))) && frontierAvailable(d); };
   /** 그림·세공이 발견물의 값어치를 올린다 — 제독이든 부하든(역할·배 상관없이) 가장 잘하는 사람의 솜씨.
       그림: 단계마다 +6% (무엇이든 그려 남긴 기록이 값을 더한다), 세공: 보물·유적·민족(공예)은 단계마다 +7%, 그 밖은 +3%.
       발견 명성·보고 사례금·명명 하사금·보물 노획에 쓰인다 (선금·후원자 관심은 원래 값). */
@@ -219,7 +268,7 @@
   /** 동물·식물(생물) 발견의 명성 배수 — 고향에서 멀고 희귀할수록 (G.BALANCE.bioFame, 2026-11-19). 생물이 아니면 1 */
   D.bioParts = function (d) {
     var K = G.BALANCE && G.BALANCE.bioFame, s = S();
-    if (!K || !d || d.cat !== 'creature' || d.how === 'city') return { dist: 0, rare: 0, k: 1 };
+    if (!K || !d || d.cat !== 'creature' || d.how === 'city' || d.id === 'ghost-ship') return { dist: 0, rare: 0, k: 1 };
     var hc = s && s.player && G.CITY_DATA[s.player.home], dd = hc && d.lon != null ? G.Geo.dist(hc.lon, hc.lat, d.lon, d.lat) : 0;
     var dk = Math.min(K.dist.max, dd * K.dist.per);
     var rk = (K.pw[Math.max(0, Math.min(K.pw.length - 1, d.pw || 0))] || 0) + (d.bookOnly ? K.book : 0) + (d.legendBeast ? K.legend : 0);
@@ -351,7 +400,7 @@
 
   /** player discovers d (object). returns promise after showing the event */
   D.find = async function (d, how) {
-    if (d.needEquinox && !D.needMet(d)) return false;
+    if (!D.chainUnlocked(d) || ((d.needEquinox || d.chainStudy) && !D.needMet(d))) return false;
     if (G.VoyagePlans) G.VoyagePlans.state();
     var s = S();
     var st = s.disc[d.id] || (s.disc[d.id] = {});
@@ -464,9 +513,9 @@
       for (var nid in G.DISC_CHAIN) {
         var nd = G.DISC[nid];
         if (!nd || G.DISC_CHAIN[nid].indexOf(d.id) < 0 || D.foundByMe(nid)) continue;
-        if (G.Frontier && !G.Frontier.available(nd)) continue;
+        if (!frontierAvailable(nd)) continue;
         if (D.addHint(nid, 'chain:' + d.id)) {
-          await UI.say(G.chainLine(nid), G.Scenes.mateSpeaker(R.skill('hist') ? 'surveyor' : 'first'));
+          await UI.say(nd.chainStudy ? D.hintText(nd) : G.chainLine(nid), G.Scenes.mateSpeaker(R.skill('hist') ? 'surveyor' : 'first'));
           UI.toast('단서를 얻었다: 「' + nd.name + '」', 'scroll', 4200);
         }
       }
@@ -475,7 +524,7 @@
     if (G.Frontier) { var fm = G.Frontier.tick(); if (fm.length && G.Scenes.city && G.Scenes.city.news) await G.Scenes.city.news(fm); }
     // 발견의 주제 조합으로 이룬 업적 (js/systems/achieve.js)
     if (G.Achieve) { try { await G.Achieve.afterFind(d); } catch (e) { console.error(e); } }
-    // 민족 발견물: 3%로 그 민족의 한 사람이 배에 태워 달라고 나선다 (js/systems/folkjoin.js)
+    // 민족 발견 뒤 동행 제안 (js/systems/folkjoin.js)
     if (G.OlympianApostles) G.OlympianApostles.afterFind(d);
     if (G.FolkJoin) { try { await G.FolkJoin.afterFind(d); } catch (e) { console.error(e); } }
     if (G.Birds) G.Birds.onFind(d);
@@ -679,11 +728,18 @@
   D.LATE_FAME = 0.5;
   /** 먼저 찾아 두고도 경쟁자보다 늦게 알린 보고의 사례금(금화) 비율 */
   D.LATE_GOLD = (G.BALANCE && G.BALANCE.rivals && G.BALANCE.rivals.lateGold) || 0.5;
+  D.isChartSurvey = function (id, state) {
+    var s = state || S(), rule = G.BALANCE.knownRouteSurvey, at = rule.publicAt[id];
+    if (!at || !s || !s.disc) return false;
+    var st = s.disc[id];
+    var today = U.dateNum(s.date);
+    return !!(st && st.me && ((st.found || today) >= at || (st.rival && today >= at)));
+  };
   D.isLate = function (id) {
     var st = S().disc[id], d = G.DISC[id]; if (!st || !st.me) return false;
     if (st.late) return true;
     // 예전 기록: 경쟁자 발표일보다 먼저 찾았고 경쟁자가 발표했으면 늦은 발표로 본다
-    return !!(st.rival && d && d.rival && st.found && st.found < d.rival[0] * 10000 + d.rival[1] * 100 + 1);
+    return !!(st.rival && d && d.rival && st.found && st.found < d.rival[0] * 10000 + d.rival[1] * 100 + (d.rivalDay || 1));
   };
 
   /* 발견물끼리(그리고 도시와) 너무 붙어 있으면 조금씩 떼어 놓는다 — 해도·지도의 표식과 탐지가 겹치지 않게.
@@ -780,12 +836,16 @@
       var st = s.disc[d.id];
       if (st && (st.rival || st.reported || st.announced)) return;
       if (G.SeaFolk && G.SeaFolk.hiredRival && G.SeaFolk.hiredRival(d.rival[2])) return;   // 옛 저장: 그 사람을 이미 부하로 두었다
+      var crop = /^t_(tobacco|maize)$/.test(d.id), coastYear = 1492 + (s.flags.delay_westroute || 0);
+      if (crop && U.dateNum(s.date) < coastYear * 10000 + 1012) return;
       var ry = d.rival[0] + (s.flags['delay_' + d.id] || 0), rm = d.rival[1];
+      if (crop) ry = Math.max(ry, coastYear);
+      var rivalDate = ry * 10000 + rm * 100 + (d.rivalDay || 1);
       var left = (ry * 12 + rm) - (s.date.y * 12 + s.date.m);
       var mine = D.foundByMe(d.id);
       // 경쟁자의 항해 소식 (G8): 「엘카노 함대가 아프리카 남단을 돌았다」처럼 발표가 다가오는 것을 알린다. 지나간 단계는 건너뛰고 가장 최근 것 하나만
       var news = G.RIVAL_NEWS && G.RIVAL_NEWS[d.id], kk = s.contract;
-      var watching = mine || s.hints[d.id] || (kk && (kk.disc === d.id || (kk.circ && d.id === 'circum')));
+      var watching = mine || D.hasHint(d.id) || (D.chainUnlocked(d) && kk && (kk.disc === d.id || (kk.circ && d.id === 'circum')));
       if (news && left > 0) {
         var stage = -1;
         for (var ni = 0; ni < news.length; ni++) if (left <= news[ni][0]) stage = ni;
@@ -803,13 +863,13 @@
       }
       // 발표 lead달 전: 그 경쟁자가 떠날 채비를 한다는 소문과 함께 단서가 돈다 (제독이 먼저 찾을 수 있게)
       var lead = (G.BALANCE.rivals && G.BALANCE.rivals.lead) || 12;
-      if (G.RIVAL_STAYS && G.RIVAL_STAYS[d.rival[2]] && left > 8 && left <= lead && !mine && !s.flags['prep_' + d.id]) {
+      if (G.RIVAL_STAYS && G.RIVAL_STAYS[d.rival[2]] && left > 8 && left <= lead && !mine && !s.flags['prep_' + d.id] && (!d.chainStudy || D.available(d))) {
         s.flags['prep_' + d.id] = 1;
         var pc = G.SeaFolk && G.SeaFolk.rivalCity ? G.SeaFolk.rivalCity(d.rival[2]) : null;
         var gotH = D.addHint(d.id, 'rival');
         out.push({ icon: 'hourglass', history: true, text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」' + U.jx(d.name, '을/를') + ' 찾아 떠날 채비를 한다고 한다.' + (pc ? ' 지금은 ' + pc.name + '에 머물고 있다.' : '') + ' ' + G.Disc.hintText(d) + (gotH ? ' 이 이야기는 단서로 적어 두었다.' : '') + ' ' + U.howLong(left * 30) + ' 뒤면 그의 발표가 나올 거라는 말이 돈다.' });
       }
-      if (left > 0 && left <= 8 && s.hints[d.id] && !mine && !s.flags['warn_' + d.id]) {
+      if (left > 0 && left <= 8 && D.hasHint(d.id) && !mine && !s.flags['warn_' + d.id]) {
         s.flags['warn_' + d.id] = 1;
         out.push({ icon: 'hourglass', history: true, text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」' + U.jx(d.name, '을/를') + ' 찾아 곧 떠난다고 한다. 그가 먼저 발표하면 첫 발표의 공은 그에게 돌아간다. 제독도 뒤에 다시 조사해 발견을 보고할 수 있다. 남은 때는 ' + U.howLong(left * 30) + '이다.' });
       }
@@ -818,7 +878,7 @@
         s.flags['warnf_' + d.id] = 1;
         out.push({ icon: 'hourglass', history: true, text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」의 발견을 곧 발표한다고 한다. 제독이 먼저 찾아 두었지만, 그보다 먼저 후원자에게 알리거나 항구에서 발표하지 않으면 공도 사례도 반쪽이 된다. 남은 때는 ' + U.howLong(left * 30) + '이다.' });
       }
-      if (s.date.y > ry || (s.date.y === ry && s.date.m >= rm)) {
+      if (U.dateNum(s.date) >= rivalDate) {
         st = s.disc[d.id] || (s.disc[d.id] = {});
         st.rival = d.rival[2];
         if (st.me) st.late = true;               // 먼저 찾았지만 알리지 않았다 → 늦은 발표
@@ -830,8 +890,10 @@
         if (!st.found) st.found = U.dateNum(s.date);
         var at = G.SeaFolk && G.SeaFolk.rivalCity ? G.SeaFolk.rivalCity(d.rival[2]) : null, wh = at ? at.name + '에서 ' : '';   // 머무는 도시가 있는 경쟁자는 그곳에서 발표
         var nn = G.Names ? G.Names.onRival(d) : null, oldName = G.Names && G.DISC[d.id].aka ? G.DISC[d.id].aka : d.name;
+        if (d.id === 'capegood') wh = st.me ? '' : '리스본에 돌아와 ';
         var announcement = d.rival[2] + U.jx(d.rival[2], '이/가') + ' ' + wh + '「' + oldName + '」의 발견을 발표했다. ';
         var followUp = st.me ? '제독이 먼저 찾아 두고도 알리지 않았다. 이제 보고하면 명성과 사례금을 절반만 받는다.' :
+          d.chainStudy && !D.available(d) ? '제독은 앞선 발견에서 실마리를 얻고 현장 단서를 확인해야 재조사할 수 있다.' :
           '발표 기록을 따라 직접 탐험하고 보고할 수 있다. 단서를 수첩에 남겼다.';
         out.push({ icon: 'laurel', rivalAnnouncement: true, text: announcement + followUp + (nn ? ' ' + nn : '') });
         G.State.log(announcement + followUp);
@@ -853,9 +915,10 @@
     if (D.needsProof(d) && !proof) fame = Math.round(fame * 0.8);
     if (mul > 0 && mul !== 1) fame = Math.round(fame * mul);       // 부하들이 값어치를 띄웠다 (js/systems/pitch.js)
     D.lastAnnounce = { kept: kept, noProof: D.needsProof(d) && !proof };
+    if (D.isChartSurvey(id)) fame = Math.round(fame * G.BALANCE.knownRouteSurvey.fameK);
     G.Fame.add('ex', fame);
     if (G.VoyagePlans) G.VoyagePlans.first(d);
-    G.State.log('「' + d.name + '」의 발견을 발표했다. (명성 +' + fame + (D.isLate(id) ? ', 늦은 발표라 절반' : '') + (kept.length ? ', 유물 ' + kept.map(function (it) { return R.itemName(it); }).join('·') + U.jx(R.itemName(kept[kept.length - 1]), '은/는') + ' 제독의 것' : '') + ')');
+    G.State.log('「' + d.name + '」의 ' + (D.isChartSurvey(id) ? '항로 재조사 결과를' : '발견을') + ' 발표했다. (명성 +' + fame + (D.isLate(id) ? ', 늦은 발표라 절반' : '') + (kept.length ? ', 유물 ' + kept.map(function (it) { return R.itemName(it); }).join('·') + U.jx(R.itemName(kept[kept.length - 1]), '은/는') + ' 제독의 것' : '') + ')');
     return fame;
   };
 
@@ -894,6 +957,7 @@
     var s = S(), hits = [], findK = D.findK(), search = !!(opt && opt.search);
     G.DISCOVERIES.forEach(function (d) {
       if ((d.how !== 'sea' && !(d.how === 'special' && G.AnimalTracking && G.AnimalTracking.is(d))) || D.foundByMe(d.id) || !D.needMet(d) || !D.opened(d)) return;   // 동물은 물결 흔적 끝에서도 발견한다.
+      if (d.chainStudy && !search) return;   // 기록에서 확인한 바위섬은 배를 멈추고 탐색한다.
       if (G.SeaMonsters && G.SeaMonsters.is(d.id)) return;  // 괴물은 저장된 실제 출몰 자리에서 마주쳐 발견한다.
       if (G.TombDuel && G.TombDuel.blocked(d)) return;          // 무덤지기에게 밀려났다 — 날이 지나야 다시
       if (G.Monsters && G.Monsters.blocked(d)) return;          // 괴물에게 밀려났다 — 날이 지나야 다시

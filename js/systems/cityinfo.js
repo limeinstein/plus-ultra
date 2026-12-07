@@ -32,13 +32,14 @@
   CI.leader = function (c) {
     if (c.colony != null && G.Colony) { var col = G.Colony.of(c), pn = G.Game.state.player.name; return col && col.gov ? c.name + ' 총독 ' + pn : col && col.stage ? '개척민 대표 (총독 자리 비어 있음)' : '개척민의 천막'; }   // 제독이 세운 개척 도시
     var own = R.cityOwner(c), SP = G.Sponsor;
+    if (G.Dominion && G.Dominion.imjinOccupation(c, own)) return G.Dominion.cityLeader(c).text;
     var here = G.SPONSORS.filter(function (x) { return x.city === c.id && x.bld === 'palace' && SP.holder(x); })[0];
     // 조사한 나라별 지도자 (dominion.js): 군주 자리(king·pope)는 이 도시를 다스리는 나라의 자리일 때만 그 사람, 다른 나라가 차지했으면 그 나라 지도자
     if (G.Dominion && here && (here.type === 'king' || here.type === 'pope') && G.Dominion.SEAT[own] !== here.id) here = null;
-    if (G.Dominion && (!here || G.Dominion.SEAT[own] === here.id) && (G.NATION_LEADERS[own] || G.Dominion.SEAT[own])) return G.Dominion.leader(own).text;
-    if (here) return here.title + ' ' + SP.holder(here);
+    if (G.Dominion && (!here || G.Dominion.SEAT[own] === here.id) && (G.NATION_LEADERS[own] || G.Dominion.SEAT[own])) return G.Dominion.cityLeader(c).text;
+    if (here) return U.withTitle(here.title, SP.holder(here));
     var cap = G.SPONSORS.filter(function (x) { var cc = G.CITY_DATA[x.city]; return x.bld === 'palace' && (x.type === 'king' || x.type === 'pope') && cc && R.cityOwner(cc) === own && SP.holder(x); })[0];
-    if (cap) return cap.title + ' ' + SP.holder(cap) + ' (' + G.CITY_DATA[cap.city].name + ')';
+    if (cap) return U.withTitle(cap.title, SP.holder(cap)) + ' (' + G.CITY_DATA[cap.city].name + ')';
     return c.rel === 'N' ? own + '의 족장' : own + '의 통치자';
   };
   /** 상업 번영도 0~100: 도시 크기, 교역품 가짓수, 조합, 사업 투자, 시장 사건 */
@@ -74,7 +75,9 @@
     // 국가·규모
     var orig = (G.Dominion && G.Dominion.first(c)) || c.nation, since = G.Dominion ? G.Dominion.history(c).filter(function (h) { return h.y <= s.date.y; }).pop() : null;
     var held = G.Conquest && G.Conquest.holding(c); if (held) since = { y: held.date.y };
-    row('국가', U.esc(owner) + (since && since.y > 1480 ? ' <small class="muted">' + since.y + '년부터' + (owner !== orig ? ' · 원래 ' + U.esc(orig) : '') + '</small>' : owner !== orig ? ' <small class="muted">(원래 ' + U.esc(orig) + ')</small>' : ''));
+    var occupation = G.Dominion && G.Dominion.imjinOccupation(c, owner);
+    if (occupation) row('국가', '조선 <small class="muted">· 일본군 점령 중</small>');
+    else row('국가', U.esc(owner) + (since && since.y > 1480 ? ' <small class="muted">' + since.y + '년부터' + (owner !== orig ? ' · 원래 ' + U.esc(orig) : '') + '</small>' : owner !== orig ? ' <small class="muted">(원래 ' + U.esc(orig) + ')</small>' : ''));
     row('도시 규모', (G.CityIcon ? G.CityIcon.label(c) : CI.SIZE[c.size]) + ' · ' + (c.port ? '항구' : '내륙 도시') + (R.facilities(c).shipyard ? ' · 조선소' : ''));
     if (G.Conquest) row('도시 점령', held ? '제독이 ' + U.fmtDate(held.date) + '에 점령' : U.esc(G.Conquest.note(c)));
     if (G.CityIcon) row('도시 양식', G.CityIcon.cultureName(c));
@@ -119,7 +122,7 @@
     }
     // 후원자·계약
     var sps = G.SPONSORS.filter(function (x) { return x.city === c.id && G.Sponsor.holder(x); });
-    if (sps.length) row('후원자', sps.map(function (x) { return x.title + (visited || own ? ' ' + G.Sponsor.holder(x) : ''); }).join(' · '));
+    if (sps.length) row('후원자', sps.map(function (x) { return visited || own ? U.withTitle(x.title, G.Sponsor.holder(x)) : x.title; }).join(' · '));
     var k = s.contract;
     if (k && G.SPONSOR[k.sponsor] && G.SPONSOR[k.sponsor].city === c.id) row(k.small ? '작은 계약' : '탐험 계약', '「' + G.Errand.name(k) + '」 — 여기서 ' + G.Sponsor.holderName(G.SPONSOR[k.sponsor]) + '에게 보고');
     if (s.player.home === c.id) row('고향', '제독의 모항' + (R.seat && R.seat() !== c.id ? ' (가족은 ' + G.CITY_DATA[R.seat()].name + '의 총독 관저에)' : ''));

@@ -59,6 +59,13 @@
     return ids;
   };
   H.name = function (h) { var d = G.MATE[typeof h === 'string' ? h : h.id]; return d ? d.name : '남편'; };
+  function princeOf(id) {
+    var g = (G.BALL_GENT || {})[id];
+    return g && g.prince;
+  }
+  H.marriageTitles = function () {
+    return H.list().map(function (h) { var p = princeOf(h.id); return p && p.title; }).filter(Boolean);
+  };
   function ordWord(n) { return (D().ord || [])[n - 1] || (n + '째'); }
   /** '첫째 남편' · '둘째 남편' … (남편이 한 사람뿐이면 그냥 '남편') */
   H.ordinal = function (h) { return typeof h !== 'number' && H.count() <= 1 ? '남편' : ordWord(typeof h === 'number' ? h : h.no || 1) + ' 남편'; };
@@ -76,20 +83,22 @@
     var pr = G.Romance && G.Romance.pairOf ? G.Romance.pairOf(d.id) : null;   // 다른 부하와 연인·부부인 사람 (js/systems/romance.js)
     if (pr && (pr.stage === 'wed' || pr.stage === 'lover')) { var oth = G.MATE[pr.m === d.id ? pr.f : pr.m]; await say(fill(L.taken, { name: oth ? oth.name : '다른 사람' }), 'shy'); return false; }
     if (!R.hasItem('ring')) { UI.toast('청혼하려면 약속 반지가 필요합니다.', 'ring'); return false; }
-    var n = H.count(), no = nextNo();
+    var n = H.count(), no = nextNo(), prince = princeOf(d.id);
     var ok = await UI.confirm(d.name + '에게 청혼하겠습니까?<br><small>' + (n ? '이미 남편이 ' + n + '명 있으니 ' + d.name + U.jx(d.name, '은/는') + ' <b>' + ordWord(no) + ' 남편</b>이 됩니다. ' : '') +
       '혼인한 뒤에도 부하로 남아 함께 항해합니다.</small>', '청혼한다', '그만둔다');
-    if (!ok) return false;
+    if (!ok || S() !== s || P() !== p || row(d.id) !== m || H.is(d.id) || !H.canMarry() || !R.hasItem('ring')) return false;
+    n = H.count(); no = nextNo();
     R.removeItem('ring');
-    if (G.Outcome) await G.Outcome.show('propose', { sub: d.name + U.jx(d.name, '이/가') + ' 반지를 받아 주었다' });   // 결과 연출 (js/ui/outcome.js)
-    await say(U.pick(n ? L.yesMore : L.yes), 'shy');
     (p.husbands || (p.husbands = [])).push({ id: d.id, wed: s.day, no: no });
     s.flags['wed_' + d.id] = 1;
     m.aff = 100; R.setLoyal(m, Math.max(m.loyal == null ? 70 : m.loyal, K().wedLoyal || 95));
     if (G.Growth) G.Growth.once('wed', 'cha', 1, '혼인 — 한 집안의 가장이 되었다');   // 첫 혼인: 매력 +1 (js/systems/growth.js)
-    G.State.log(d.name + U.jx(d.name, '을/를') + ' ' + (n ? ordWord(no) + ' 남편' : '남편') + '으로 맞았다.');
+    G.State.log(d.name + U.jx(d.name, '을/를') + ' ' + (n ? ordWord(no) + ' 남편' : '남편') + '으로 맞았다.' + (prince ? ' 혼인 호칭은 「' + prince.title + '」이다.' : ''));
+    if (G.Outcome) await G.Outcome.show('propose', { sub: d.name + U.jx(d.name, '이/가') + ' 반지를 받아 주었다' });   // 결과 연출 (js/ui/outcome.js)
+    await say(prince ? G.BALL_GENT[d.id].lines.wed : U.pick(n ? L.yesMore : L.yes), 'shy');
+    if (S() !== s || P() !== p) return true;
     if (G.FamEv) await G.FamEv.wedding({ id: d.id, city: s.loc.city });
-    await UI.alert(d.name + U.jx(d.name, '과/와') + ' 혼인했다! ' + (n ? ordWord(no) + ' 남편이 되어 ' : '') + '부하로 남아 함께 항해한다.', n ? ordWord(no) + ' 남편' : '혼인');
+    await UI.alert(d.name + U.jx(d.name, '과/와') + ' 혼인했다! ' + (n ? ordWord(no) + ' 남편이 되어 ' : '') + '부하로 남아 함께 항해한다.' + (prince ? '<br>혼인 호칭 — ' + U.esc(prince.title) : ''), n ? ordWord(no) + ' 남편' : '혼인');
     if (G.Achieve && G.Achieve.afterWed) { try { await G.Achieve.afterWed(d.id); } catch (e) { console.error(e); } }   // 혼인 업적 (팜므파탈·측천무후 — js/systems/achieve.js)
     if (G.Game.refreshHud) G.Game.refreshHud();
     return true;

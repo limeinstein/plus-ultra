@@ -1,4 +1,4 @@
-/* 유적의 장치 2 — 성배의 물 나누기 · 미궁 64 · 돌 입방체 · 스핑크스의 수수께끼(2차방정식).
+/* 유적의 장치 2 — 성배의 물 나누기 · 돌 입방체 · 스핑크스의 수수께끼(2차방정식).
    G.Games.pz[종류](발견물, 난이도 1~3) → Promise<true 열림 | false 실패>. 고르는 일은 js/games/puzzle.js.
    그림은 images/minigames의 소품 판·배경으로 표시한다. 수치·방향·벽은 별도로 그려 읽기 쉽게 한다. */
 (function (G) {
@@ -24,16 +24,6 @@
     '.vessel .tick{position:absolute;left:0;width:12px;border-top:1px solid rgba(60,40,20,.55)}',
     '.vessel .stem{width:14px;height:16px;background:#a07a1e}.vessel .foot{width:60px;height:8px;border-radius:4px;background:#a07a1e}',
     '.vessel .lbl{font-size:17px;font-weight:700}.vessel .amt{font-size:22px;font-weight:800;color:#1f4f7a}',
-    /* 미궁 */
-    '.maze-wrap{display:flex;gap:18px;justify-content:center;align-items:flex-start}',
-    '.maze{display:grid;grid-template-columns:repeat(8,52px);grid-template-rows:repeat(8,52px);background:radial-gradient(ellipse at 28% 20%,#574d48 0%,transparent 58%),radial-gradient(ellipse at 75% 74%,#514947 0%,#211d20 72%);border:4px solid #3a2616;user-select:none}',
-    '.maze .rm{position:relative;box-sizing:border-box;background:#120c07;border:3px solid transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:24px}',
-    '.maze .rm.seen{background:#c9b28a}.maze .rm.near{background:#8d7a5a}.maze .rm.trail{background:#d9c49a}',
-    '.maze .rm.fog{background:transparent;cursor:default}',
-    '.maze .rm.wn{border-top-color:#3a2616}.maze .rm.we{border-right-color:#3a2616}.maze .rm.ws{border-bottom-color:#3a2616}.maze .rm.ww{border-left-color:#3a2616}',
-    '.maze .rm.me::after{content:"";width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff3c0,#e38b1c 60%,#8a3a08);box-shadow:0 0 14px 6px rgba(255,180,60,.6)}',
-    '.maze-side{width:210px;font-size:16px;line-height:1.6}.maze-side .torch{font-size:30px;font-weight:800;color:#b8551a}',
-    '.padbtns{display:grid;grid-template-columns:repeat(3,54px);gap:4px;margin-top:10px}.padbtns button{height:44px;font-size:20px;padding:0}',
     /* 입방체 */
     '.cube-wrap{display:flex;gap:22px;justify-content:center;align-items:flex-start}',
     '.cboard{display:grid;gap:3px;background:#5a3e22;padding:6px;border-radius:6px;user-select:none}',
@@ -143,112 +133,8 @@
     });
   };
 
-  // ================================================================ 미궁 64 (8×8 방)
-  // 모든 난이도에서 현재 방의 상하좌우와 지나온 방이 보인다. ★3은 열쇠가 있어야 출구가 열린다.
-  var DIRS = [[0, -1, 1, 'n'], [1, 0, 2, 'e'], [0, 1, 4, 's'], [-1, 0, 8, 'w']];   // dx dy 비트 이름
-  function opp(bit) { return bit === 1 ? 4 : bit === 4 ? 1 : bit === 2 ? 8 : 2; }
-  function makeMaze(N, rng) {
-    var open = []; for (var i = 0; i < N * N; i++) open.push(0);
-    var seen = {}, stack = [[0, N - 1]]; seen[(N - 1) * N] = 1;
-    while (stack.length) {
-      var c = stack[stack.length - 1], nb = [];
-      DIRS.forEach(function (dd) { var x = c[0] + dd[0], y = c[1] + dd[1]; if (x >= 0 && y >= 0 && x < N && y < N && !seen[y * N + x]) nb.push([x, y, dd[2]]); });
-      if (!nb.length) { stack.pop(); continue; }
-      var n = nb[Math.floor(rng() * nb.length)];
-      open[c[1] * N + c[0]] |= n[2]; open[n[1] * N + n[0]] |= opp(n[2]);
-      seen[n[1] * N + n[0]] = 1; stack.push([n[0], n[1]]);
-    }
-    return open;
-  }
-  function distFrom(open, N, sx, sy) {
-    var D = []; for (var i = 0; i < N * N; i++) D.push(-1);
-    D[sy * N + sx] = 0; var q = [[sx, sy]];
-    while (q.length) { var c = q.shift(); DIRS.forEach(function (dd) { if (!(open[c[1] * N + c[0]] & dd[2])) return; var x = c[0] + dd[0], y = c[1] + dd[1], k = y * N + x; if (D[k] < 0) { D[k] = D[c[1] * N + c[0]] + 1; q.push([x, y]); } }); }
-    return D;
-  }
-  GM.pz.maze = function (d, lv) {
-    css();
-    var N = 8, rng = U.makeRng((Math.abs(U.strHash('maze:' + d.id)) + (G.Game && G.Game.state ? G.Game.state.day : 0)) >>> 0);
-    var open = makeMaze(N, rng), sx = 0, sy = N - 1, ex = N - 1, ey = 0;
-    var dS = distFrom(open, N, sx, sy), dE = distFrom(open, N, ex, ey), shortest = dS[ey * N + ex];
-    var key = null, limit;
-    if (lv === 3) {
-      // 막다른 방 가운데 들어가는 길과 나가는 길이 모두 먼 곳에 열쇠를 둔다
-      var bestK = -1;
-      for (var k = 0; k < N * N; k++) {
-        var o = open[k], deg = (o & 1 ? 1 : 0) + (o & 2 ? 1 : 0) + (o & 4 ? 1 : 0) + (o & 8 ? 1 : 0);
-        if (deg !== 1 || k === sy * N + sx || k === ey * N + ex) continue;
-        var sc = dS[k] + dE[k] + rng() * 3; if (sc > bestK) { bestK = sc; key = k; }
-      }
-      if (key == null) key = Math.floor(N * N / 2);
-      limit = Math.ceil((dS[key] + dE[key]) * 1.7) + 14;
-    } else limit = lv === 1 ? shortest + 14 : Math.ceil(shortest * 2.2) + 12;
-    var px = sx, py = sy, steps = 0, got = lv !== 3, done = false, visited = {};
-    visited[py * N + px] = true;
-    var intro = d.id === 'knossos' || d.id === 'minotaur'
-      ? '어두운 돌 복도 깊은 곳에서 황소의 울음 같은 소리가 들린다. 「예순네 개의 방을 지나 빛이 드는 문으로 나가라.」'
-      : '입구의 석판: 「예순네 개의 방이 서로 얽혀 있다. 횃불이 다 타기 전에 빛이 드는 문으로 나가라.」';
-    return new Promise(function (resolve) {
-      var win = UI.window({ title: T('미궁 64', lv), icon: 'gate', width: 900, closable: false, html:
-        '<div class="pz-intro">' + intro + '<br><span class="muted">방향키(또는 W·A·S·D)로 움직이거나 옆방을 누르십시오. 지금 있는 방과 상하좌우, 지나온 방만 보입니다. 한 칸 움직일 때마다 횃불이 한 걸음씩 탑니다.' +
-        (lv === 3 ? ' 출구는 열쇠가 있어야 열립니다.' : '') + '</span></div>' +
-        '<div class="maze-wrap"><div class="maze"></div><div class="maze-side"></div></div><div class="pz-stat"></div>',
-        buttons: [{ label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { resolve(false); } }],
-        onKey: function (e) {
-          var m = { ArrowUp: 0, w: 0, W: 0, ArrowRight: 1, d: 1, D: 1, ArrowDown: 2, s: 2, S: 2, ArrowLeft: 3, a: 3, A: 3 }[e.key];
-          if (m != null) { move(m); return true; } return false;
-        } });
-      var box = win.content.querySelector('.maze'), side = win.content.querySelector('.maze-side'), stat = win.content.querySelector('.pz-stat');
-      if (G.MinigameArt) G.MinigameArt.mount(win.content, 'maze');
-      function draw() {
-        var h = '';
-        for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
-          var k = y * N + x, distance = Math.abs(x - px) + Math.abs(y - py);
-          if (distance > 1 && !visited[k]) {
-            h += '<div class="rm fog" aria-hidden="true"></div>';
-            continue;
-          }
-          var o = open[k], cls = 'rm ' + (distance === 0 ? 'seen me' : visited[k] ? 'trail' : 'near');
-          if (!(o & 1)) cls += ' wn';
-          if (!(o & 2)) cls += ' we';
-          if (!(o & 4)) cls += ' ws';
-          if (!(o & 8)) cls += ' ww';
-          var mark = '';
-          if (x === ex && y === ey) mark = G.MinigameArt ? G.MinigameArt.sprite('door', 'maze-mark' + (got ? '' : ' locked'), got ? '출구' : '잠긴 출구') : got ? '🚪' : '🔒';
-          if (key === k && !got) mark = G.MinigameArt ? G.MinigameArt.sprite('key', 'maze-mark', '열쇠') : '🗝️';
-          if (x === sx && y === sy && !(x === px && y === py)) mark = mark || '·';
-          h += '<div class="' + cls + '" data-k="' + k + '">' + (x === px && y === py ? (G.MinigameArt ? G.MinigameArt.sprite('torch', 'maze-mark mg-torch', '현재 위치') : '') : mark) + '</div>';
-        }
-        box.innerHTML = h;
-        U.$$('.rm[data-k]', box).forEach(function (e) {
-          e.onclick = function () { var k = +e.dataset.k, x = k % N, y = (k / N) | 0; for (var i = 0; i < 4; i++) if (px + DIRS[i][0] === x && py + DIRS[i][1] === y) { move(i); return; } };
-        });
-        var left = limit - steps;
-        side.innerHTML = '<div>횃불</div><div class="torch">' + left + '걸음</div>' +
-          '<div class="muted">처음 ' + limit + '걸음' + (lv === 1 ? ' · 가장 짧은 길 ' + shortest + '걸음' : '') + '</div>' +
-          (lv === 3 ? '<div style="margin-top:6px">' + (got ? '🗝️ 열쇠를 찾았다!' : '🗝️ 열쇠: 아직 못 찾음') + '</div>' : '') +
-          '<div class="padbtns"><span></span><button class="btn small" data-m="0">↑</button><span></span><button class="btn small" data-m="3">←</button><button class="btn small" data-m="2">↓</button><button class="btn small" data-m="1">→</button></div>';
-        U.$$('.padbtns button', side).forEach(function (b) { b.onclick = function () { move(+b.dataset.m); }; });
-      }
-      function move(i) {
-        if (done) return;
-        var dd = DIRS[i], k = py * N + px;
-        if (!(open[k] & dd[2])) { stat.innerHTML = '벽이다. 다른 길을 찾아보자.'; return; }
-        px += dd[0]; py += dd[1]; steps++; k = py * N + px; visited[k] = true; stat.innerHTML = '';
-        sfx('click');
-        if (key === k && !got) { got = true; stat.innerHTML = '<span class="good-text">녹슨 열쇠를 주웠다!</span>'; }
-        draw();
-        if (px === ex && py === ey) {
-          if (!got) stat.innerHTML = '<span class="warn-text">문이 잠겨 있다. 미궁 어딘가에 열쇠가 있을 것이다.</span>';
-          else { done = true; stat.innerHTML = '<span class="good-text">빛이 드는 문을 지나 미궁을 빠져나왔다!</span>'; setTimeout(function () { win.close(true); resolve(true); }, 1000); return; }
-        }
-        if (steps >= limit && !done) { done = true; stat.innerHTML = '<span class="warn-text">횃불이 꺼졌다... 더듬더듬 입구로 되돌아 나왔다.</span>'; setTimeout(function () { win.close(false); resolve(false); }, 1500); }
-      }
-      draw();
-    });
-  };
-
   // ================================================================ 돌 입방체 굴리기
+  var DIRS = [[0, -1, 1, 'n'], [1, 0, 2, 'e'], [0, 1, 4, 's'], [-1, 0, 8, 'w']];
   // 한 면에만 금빛 문장이 있는 돌 입방체를 굴려 문(門) 칸에 문장이 위로 오게 세운다.
   // ★1 4×4 · ★2 5×5 바위 · ★3 6×6 바위 + 인장 칸 둘(문장을 아래로 하여 눌러 찍어야 한다)
   // 알기 쉽게: 3D 입방체(위·남·동 면이 보임, 굴러가는 모습), 옆 칸마다 굴리면 문장이 향할 곳(☀ 위 · ● 아래 · 화살표), 방향 단추, 한 수 무르기
@@ -294,7 +180,7 @@
     }
     return best;
   }
-  GM.pzTest = { makeMaze: makeMaze, distFrom: distFrom, cubeBoard: cubeBoard, cubeSolve: cubeSolve };   // 시험용
+  GM.pzTest = { cubeBoard: cubeBoard, cubeSolve: cubeSolve };   // 시험용
   GM.pz.cube = function (d, lv) {
     css();
     var P = CUBE[lv] || CUBE[2], B = cubeBoard(lv), n = B.n, limit = B.best + P.slack, resets = lv === 1 ? 3 : lv === 2 ? 2 : 1;

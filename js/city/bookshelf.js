@@ -20,16 +20,16 @@
     var discs = vis.filter(function (id) { return G.DISC[id] && G.Disc.clueOk(G.DISC[id], 'book'); });
     var n = lv >= 3 ? discs.length : lv === 2 ? Math.ceil(discs.length * 0.7) : lv === 1 ? Math.ceil(discs.length * 0.35) : 0;
     var rng = U.makeRng(U.strHash(b.id + s.seed));
-    var talk = vis.filter(function (id) { return G.DISC[id] && discs.indexOf(id) < 0 && !s.hints[id] && !G.Disc.foundByMe(id) && G.Disc.available(G.DISC[id]); });
+    var talk = vis.filter(function (id) { return G.DISC[id] && discs.indexOf(id) < 0 && !G.Disc.hasHint(id) && !G.Disc.foundByMe(id) && G.Disc.available(G.DISC[id]); });
     // 차례 책은 앞 대목부터 읽힌다 (뒤섞지 않는다)
     var part = b.seq ? discs.slice(0, n) : discs.slice().sort(function () { return rng() - 0.5; }).slice(0, n);
     return { all: discs, part: part, talk: talk, hidden: SQ && SQ.open(b) ? SQ.hidden(b) : 0 };
   };
   function tally(ids, b) {
-    var s = S(), o = { fresh: 0, known: 0, later: 0, laterIds: [], confirm: 0 };
+    var o = { fresh: 0, known: 0, later: 0, laterIds: [], confirm: 0 };
     ids.forEach(function (id) {
       if (b && G.Disc.canStack(id, 'book:' + b.id)) { o.known++; o.confirm++; }   // 들은 이야기를 사료로 맞춰 볼 수 있다 (단서가 겹친다)
-      else if (s.hints[id] || G.Disc.foundByMe(id)) o.known++;
+      else if (G.Disc.hasHint(id) || G.Disc.foundByMe(id)) o.known++;
       else if (G.Disc.available(G.DISC[id])) o.fresh++;
       else { o.later++; o.laterIds.push(id); }
     });
@@ -178,7 +178,7 @@
     var s = S(), sp = LB.speakers(b), lines = [], log = { w: [], g: {} };
     // 이야기에 쓸 발견물: 방금 얻은 단서가 먼저, 없으면 이미 아는 것 (아직 모르는 땅의 이름은 흘리지 않는다)
     var ds = got.slice();
-    b.discs.forEach(function (id) { var d = G.DISC[id]; if (d && ds.indexOf(d) < 0 && (s.hints[id] || G.Disc.foundByMe(id))) ds.push(d); });
+    b.discs.forEach(function (id) { var d = G.DISC[id]; if (d && ds.indexOf(d) < 0 && (G.Disc.hasHint(id) || G.Disc.foundByMe(id))) ds.push(d); });
     var rng = U.makeRng(U.strHash(b.id + ':' + s.day));
     var usedT = {}, usedD = [];
     sp.forEach(function (x, i) {
@@ -248,8 +248,8 @@
     var r = LB.readable(b), got = [];
     var more = [];
     r.part.forEach(function (id) { if (G.Disc.addHint(id, 'book:' + b.id)) got.push(G.DISC[id]); else if (G.Disc.lastMore === id) more.push(G.DISC[id]); });
-    var later = r.part.filter(function (id) { return !s.hints[id] && !G.Disc.foundByMe(id) && !G.Disc.available(G.DISC[id]); }).length;
-    var known = r.part.filter(function (id) { return got.indexOf(G.DISC[id]) < 0 && more.indexOf(G.DISC[id]) < 0 && (s.hints[id] || G.Disc.foundByMe(id)); }).length;
+    var later = r.part.filter(function (id) { return !G.Disc.hasHint(id) && !G.Disc.foundByMe(id) && !G.Disc.available(G.DISC[id]); }).length;
+    var known = r.part.filter(function (id) { return got.indexOf(G.DISC[id]) < 0 && more.indexOf(G.DISC[id]) < 0 && (G.Disc.hasHint(id) || G.Disc.foundByMe(id)); }).length;
     if (!s.flags['read_' + b.id] && G.Growth) G.Growth.add('int', 12, '독서 — 「' + b.title + '」');   // 처음 읽는 책: 지력 경험
     s.flags['read_' + b.id] = 1;
     return { got: got, more: more, later: later, known: known, missed: r.all.length - r.part.length, talk: lv0(b) ? r.talk : [], hidden: r.hidden || 0 };
@@ -330,7 +330,8 @@
     (b.discs || []).forEach(function (id) {
       var d = G.DISC[id]; if (!d) return;
       if (G.Disc.foundByMe(id)) { if (G.Disc.clueOk(d, 'book')) found.push(d); return; }
-      var h = s.hints && s.hints[id]; if (!h) return;
+      if (!G.Disc.hasHint(id)) return;
+      var h = s.hints[id];
       if (h.src === src || (h.more || []).some(function (x) { return x && x.src === src; })) hints.push(d);
     });
     return { hints: hints, found: found };

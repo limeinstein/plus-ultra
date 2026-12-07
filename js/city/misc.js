@@ -533,8 +533,8 @@
   };
   CH.donate = async function (c) {
     var s = S();
-    var n = await UI.number({ title: '기부', text: '얼마를 기부하시겠습니까? 악명이 줄고 세상의 평판이 오릅니다.', min: 0, max: s.player.gold, value: Math.min(s.player.gold, 500), unit: '닢', quick: [{ label: '100닢', value: Math.min(100, s.player.gold) }, { label: '1,000닢', value: Math.min(1000, s.player.gold) }, { label: '10,000닢', value: Math.min(10000, s.player.gold) }] });
-    if (!n) return;
+    var n = await UI.number({ title: '기부', text: '얼마를 기부하시겠습니까? 악명이 줄고 세상의 평판이 오릅니다.', min: 0, max: s.player.gold, value: Math.min(s.player.gold, 500), unit: '닢', quick: [100, 1000, 10000].filter(function (amount) { return amount <= s.player.gold; }).map(function (amount) { return { label: U.num(amount) + '닢', value: amount }; }) });
+    if (!n || n > s.player.gold) return;
     s.player.gold -= n;
     var dn = Math.floor(n / 200); s.player.notoriety = Math.max(0, s.player.notoriety - dn);
     var fame = Math.floor(n / 1000) * (R.skill('theo') + 1);
@@ -583,8 +583,9 @@
   LB.menu = function (c) {
     return [
       { label: '열람', icon: 'book', sub: '서가에서 책을 고른다', onClick: function () { return LB.shelf ? LB.shelf(c) : LB.read(c); } },
-      { label: '검색', icon: 'eye', onClick: function () { return LB.search(c); } }
-    ];
+      { label: '검색', icon: 'eye', onClick: function () { return LB.search(c); } },
+      G.Disc.studyMenu('library', function (trail) { return C.say(librarian(c), trail); })
+    ].filter(Boolean);
   };
   LB.read = async function (c) {
     var s = S(), books = LB.books(c);
@@ -1322,10 +1323,14 @@
   };
   HM.bank = async function (c) {
     var s = S(), p = s.player;
-    var v = await UI.choose('금고 — 예금 ' + U.num(p.bank) + '닢 (매달 이자 0.3%)', [{ label: '맡긴다', value: 'in', icon: 'plus' }, { label: '찾는다', value: 'out', icon: 'coin' }], { width: 460 });
+    var v = await UI.choose('금고 — 예금 ' + U.num(p.bank) + '닢 (원금에만 월 ' + (G.BALANCE.bankMonthlyRate * 100) + '% 이자)', [{ label: '맡긴다', value: 'in', icon: 'plus' }, { label: '찾는다', value: 'out', icon: 'coin' }], { width: 460 });
     if (!v) return;
     var n = await UI.number({ title: v === 'in' ? '맡기기' : '찾기', min: 0, max: v === 'in' ? p.gold : p.bank, value: v === 'in' ? p.gold : p.bank, unit: '닢' });
     if (!n) return;
-    if (v === 'in') { p.gold -= n; p.bank += n; } else { p.bank -= n; p.gold += n; }
+    if (v === 'in') { p.gold -= n; p.bank += n; }
+    else {
+      p.bankInterest = Math.max(0, Math.min(p.bank, p.bankInterest || 0) - n);
+      p.bank -= n; p.gold += n;
+    }
   };
 })(window.G = window.G || {});

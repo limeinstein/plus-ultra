@@ -87,6 +87,7 @@
       { label: '한턱 낸다', icon: 'coin', onClick: function () { return T.treat(c); } },
       { label: '보너스를 지급한다', icon: 'coin', sub: T.bonusSub(), dim: !T.bonusOk(), onClick: function () { return T.bonus(c); } },   // 부하 충성 보너스 (금화 100만 닢부터 — 2026-10-28)
       G.Econ ? { label: '장사 소문을 듣는다', icon: 'scales', sub: T.rumorSub(c), dim: T.rumorLeft(c) <= 0, onClick: function () { return T.rumor(c); } } : null,
+      G.Disc.studyMenu('tavern', function (trail) { return C.say(master(), trail); }),
       G.Arslan && G.Arslan.tavernLeads(c).length ? { label: '〈달무리〉의 단서를 묻는다', icon: 'scroll', onClick: function () { return T.askStoryLead(c); } } : null,
       (function () { var k = S().contract, tm = G.TreasureHunt ? G.TreasureHunt.list().length : 0; return { label: '정보를 듣는다', icon: 'scroll', sub: k ? '계약: ' + G.Errand.name(k) + (tm ? ' · 보물 지도' : '') : tm ? '보물 지도 이야기' : '계약한 일이 없다', dim: !k && !tm, onClick: function () { return T.info(c); } }; })(),
       (function () { var tg = T.targets(c); return tg.length ? { label: '목표를 수소문한다', icon: 'map', sub: tg.length + '곳', onClick: function () { return T.askTarget(c); } } : null; })(),
@@ -307,6 +308,7 @@
     }
     var d = G.DISC[k.disc];
     if (!d) return '그런 이야기는 들어 본 적이 없네.';
+    if (d.chainStudy && !G.Disc.available(d)) return G.Disc.hintText(d) || '이곳의 실마리가 될 발견부터 기록해 보게.';
     G.Disc.addHint(d.id, 'contract:' + k.sponsor);
     if (d.how === 'city') {
       var cc = G.CITY_DATA[d.city], here = !cc ? '' : cc.id === c.id ? '바로 이 도시일세. ' : cc.name + '에 가면 ';
@@ -328,6 +330,7 @@
     var mk = s.marks || {};
     return ids.map(function (id) { return G.DISC[id]; }).filter(function (d) {
       if (!d || G.Disc.foundByMe(d.id) || d.how === 'trade' || d.how === 'city' || d.id === 'circum') return false;
+      if (d.chainStudy && !G.Disc.available(d)) return false;
       if (mk[d.id] && mk[d.id].u != null && mk[d.id].u <= 0.35) return false;      // 이미 충분히 좁혔다
       var at = G.Disc.position(d);
       return at && G.Geo.dist(c.lon, c.lat, at.lon, at.lat) <= ASK_RANGE;
@@ -365,6 +368,7 @@
   };
   /** 해도에 그 방향을 표시한다 (이미 더 좁혀 두었으면 그대로) */
   T.markRumour = function (c, d) {
+    if (d && d.chainStudy && !G.Disc.available(d)) return false;
     var at = G.Disc.position(d); if (!at) return false;
     var s = S(), dist = G.Geo.dist(c.lon, c.lat, at.lon, at.lat);
     var mk = s.marks || (s.marks = {}), u = U.clamp(dist * 0.15, 0.3, 1.2);

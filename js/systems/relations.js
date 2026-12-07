@@ -208,12 +208,12 @@
       var at = dn({ y: e.y, m: e.m, d: e.d });
       if (t < at) return;
       r.seen[e.id] = 1;
-      var fresh = U.dayIndex(s.date) - U.dayIndex({ y: e.y, m: e.m || 1, d: e.d || 1 }) <= 60;   // 오래전 일(게임을 늦게 시작했을 때)은 알리지 않고 관계만
+      var fresh = freshCourt(e);   // 오래전 일은 관계에만 반영한다
       (e.mods || []).forEach(function (m) { RL.set(m[0], m[1], m[2], m[3], m[4] || e.title); });
       if (!eventAllowed(e)) return;   // 세계의 외교 변화는 적용하되, 다른 믿음의 제독에게 십자군을 청하지 않는다.
       if (e.battle && t <= dn(e.battle.until)) r.pend.push(e.id);   // 큰 해전은 기한 안이면 늦게 시작한 판에서도 그 바다로 가면 싸울 수 있다
       if (!fresh) { r.told = r.told || {}; r.told[e.id] = 1; }   // 지난 일은 사절이 찾아오지 않는다
-      if (!fresh || e.silent) return;
+      if (!fresh || e.silent || (e.superseded && s.reform && s.reform.met && s.reform.solved)) return;
       var direct = (e.who || e.ask) && metNeed(e);
       if (!direct) out.push({ icon: e.img && G.Img && G.Img.has(e.img) ? { src: G.Img.src(e.img), icon: e.icon || 'scroll' } : e.icon || 'scroll', img: e.img, text: '【' + e.title + '】 ' + e.text, history: true });   // 직접 전하러 오는 사건은 그때 들려준다
       else if (r.pend.indexOf(e.id) < 0) r.pend.push(e.id);
@@ -259,6 +259,7 @@
   RL.seaWarOK = function (a, b) {
     var w = seaRule();
     if (w.no.indexOf(a) >= 0 || w.no.indexOf(b) >= 0) return false;
+    if (S().date.y < 1516 && key(a, b) === 'ES|OT') return false;
     if ((w.med.indexOf(a) >= 0 || w.med.indexOf(b) >= 0) && (w.medSea.indexOf(a) < 0 || w.medSea.indexOf(b) < 0)) return false;
     return true;
   };
@@ -282,9 +283,24 @@
     if (!e.need || !e.need.met) return true;
     return e.need.met.some(function (id) { var x = S().sponsors && S().sponsors[id]; return x && x.met; });
   }
+  function freshCourt(e) {
+    var age = U.dayIndex(S().date) - U.dayIndex({ y: e.y, m: e.m || 1, d: e.d || 1 });
+    return age >= 0 && age <= G.BALANCE.courtNewsDays;
+  }
+  function courtHere(e) {
+    var l = S().loc, c = l.mode === 'city' && G.CITY_DATA[l.city];
+    return !!(c && (!(e.who && e.who.legate) || c.rel === 'C') && freshCourt(e) && metNeed(e));
+  }
   RL.pending = function () {
     var s = S(), r = s && s.rel; if (!r || !r.pend || !r.pend.length) return false;
-    return r.pend.some(function (id) { var e = evOf(id); if (!e || !eventAllowed(e)) return false; return ((e.who || e.ask) && !(r.told || {})[id] && metNeed(e)) || (e.battle && battleHere(e)); });
+    r.pend = r.pend.filter(function (id) {
+      var e = evOf(id);
+      if (!e || !eventAllowed(e)) return false;
+      var pendingBattle = e.battle && today() <= dn(e.battle.until);
+      if (e.battle && !pendingBattle && r.battle && !r.battle[id]) r.battle[id] = 'missed';
+      return pendingBattle || (e.who || e.ask) && !(r.told || {})[id] && freshCourt(e);
+    });
+    return r.pend.some(function (id) { var e = evOf(id); return ((e.who || e.ask) && !(r.told || {})[id] && courtHere(e)) || (e.battle && battleHere(e)); });
   };
   function evOf(id) { return (G.REL_EVENTS || []).filter(function (e) { return e.id === id; })[0] || null; }
   function battleHere(e) {
@@ -292,7 +308,7 @@
     var t = today(); if (t > dn(b.until)) return false;
     return l.lon >= b.box[0] && l.lon <= b.box[1] && l.lat >= b.box[2] && l.lat <= b.box[3];
   }
-  /** 바다의 하루 끝·도시에 들어설 때: 교황의 사절, 그 바다에 닿았으면 큰 해전 */
+  /** 도시에는 사절이 찾아오고, 맞는 바다에서는 큰 해전이 열린다 */
   RL.present = async function () {
     var s = S(), r = st(); if (!r || RL._busy) return false;
     RL._busy = true;
@@ -301,12 +317,13 @@
       while (r.pend.length) {
         var id = r.pend.shift(), e = evOf(id); if (!e || !eventAllowed(e)) continue;   // 옛 저장의 대기 중 사절·참전도 걸러 낸다.
         r.told = r.told || {};
-        if ((e.who || e.ask) && !r.told[id] && metNeed(e)) { r.told[id] = 1; await court(e); }
+        var waiting = (e.who || e.ask) && !r.told[id] && freshCourt(e);
+        if (waiting && courtHere(e)) { waiting = false; r.told[id] = 1; await court(e); }
         if (e.battle) {
-          if (today() > dn(e.battle.until)) { if (!r.battle[e.id]) r.battle[e.id] = 'missed'; continue; }
+          if (today() > dn(e.battle.until)) { if (!r.battle[e.id]) r.battle[e.id] = 'missed'; if (waiting) keep.push(id); continue; }
           if (!battleHere(e)) { keep.push(id); continue; }
           await RL.greatBattle(e.battle, e);
-        }
+        } else if (waiting) keep.push(id);
       }
       r.pend = keep;
     } catch (err) { console.error(err); }
@@ -347,7 +364,7 @@
     if (!a) return;
     await UI.say(a.text, who);
     var v = await UI.ask(tt + ' — 소지금 ' + U.num(p.gold) + '닢', [
-      { label: (a.label || '예물을 바친다') + ' (금화 ' + U.num(a.gold) + '닢 · 사교 명성 +' + (G.Fame ? G.Fame.mul('so', a.so) : a.so) + (a.trust ? ' · 신뢰 +' + a.trust[1] : '') + ')', value: 'give' },
+      { label: (a.label || '예물을 바친다') + ' (금화 ' + U.num(a.gold) + '닢 · 사교 명성 +' + (G.Fame ? G.Fame.mul('so', a.so) : a.so) + (a.trust ? ' · 신뢰 +' + a.trust[1] : '') + ')', value: 'give', dis: p.gold < a.gold },
       { label: '정중히 사양한다', value: 'no' }], who);
     var soft = !!(e.who && e.who.princess);   // 왕녀는 공손한 말씨로 (2026-11-23 — 「그렇소? 하는 수 없지」)
     if (v === 'give' && p.gold >= a.gold) {

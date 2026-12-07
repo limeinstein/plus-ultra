@@ -9,7 +9,7 @@
   P.new.forEach(function (d) {
     if (G.DISC[d.id]) throw new Error('발견물 ID 중복: ' + d.id);
     d.idx = G.DISCOVERIES.length;
-    G.DISC_NAMES[d.id] = { clue: d.desc.split(/[.!?]/)[0] + '의 소문' };
+    G.DISC_NAMES[d.id] = { clue: '소문: ' + d.desc.split(/[.!?]/)[0].trim() };
     if (G.discClueInstall) G.discClueInstall(d);
     G.DISCOVERIES.push(d); G.DISC[d.id] = d; G.DISC_STORY_NEW.push(d.id);
   });

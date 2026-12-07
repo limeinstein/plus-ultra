@@ -257,7 +257,7 @@
   A.mateSpec = function (id) {
     var d = G.MATE[id]; if (!d) return null;
     // 불러온 게임에서는 같은 철새·친족 ID라도 정의와 얼굴이 달라질 수 있다.
-    var faceKeys = G.Img.chain.mate(id), cacheKey = faceKeys[0];
+    var faceKeys = G.Img.chain.mate(id), cacheKey = d.witch ? id : faceKeys[0];   // 같은 원화를 쓰는 마녀도 인물 자료는 따로 보관한다
     if (mateSpecCache[cacheKey] && !d.wd && !d.kin && !d.youngFace && !d.wantedFace) return mateSpecCache[cacheKey];
     if (d.wd && G.Wander && G.Wander.fixPortrait) G.Wander.fixPortrait(d);
     var sk = d.sk || {}, role = 'sailor';
@@ -271,8 +271,13 @@
     var sp = A.npcSpec('mate_' + id, role, style, d.g);
     if (d.native) sp.facePool = d.facePool;
     if (id === 'rocco') { sp.beard = 2; sp.hat = 'cap'; sp.age = 'mid'; }
-    var face = A.pairedMateFace(d, role, style);
-    A.withImg(sp, faceKeys.concat(face ? [face] : []));   // 철새·마녀는 이미 있는 얼굴을 빌린다
+    if (d.witch && d.face) {
+      sp.noRole = sp.noFallback = true;
+      A.withImg(sp, faceKeys);
+    } else {
+      var face = A.pairedMateFace(d, role, style);
+      A.withImg(sp, faceKeys.concat(face ? [face] : []));   // 철새는 이미 있는 얼굴을 빌린다
+    }
     return (mateSpecCache[cacheKey] = sp);
   };
   A.maidSpec = function (m) {

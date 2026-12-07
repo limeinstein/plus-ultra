@@ -63,6 +63,18 @@
   // ================================================================ 엘프 — 엘프 자매 20명 가운데 (js/data/elfsisters.js · 대사 js/data/creaturelines.js G.ELVES)
   var E = G.Elves = {};
   function ES() { var s = S(); return s.elves || (s.elves = { met: {}, beat: {}, back: {}, joined: {}, declined: {}, last: -999 }); }
+  E.recruitCalm = function () {
+    var s = S(); if (!s) return false;
+    var es = ES(), years = G.BALANCE.elfRecruitCalmYears;
+    var joined = Object.keys(es.joined || {}).reduce(function (latest, id) {
+      return Math.max(latest, es.joined[id]);
+    }, -Infinity);
+    if (!Number.isFinite(joined)) return false;
+    var recruited = U.addDays(s.date, joined - s.day);
+    recruited.y += years;
+    recruited.d = Math.min(recruited.d, U.daysInMonth(recruited.y, recruited.m));
+    return U.dateNum(s.date) < U.dateNum(recruited);
+  };
   E.get = function (id) { return (G.ELVES || []).concat(G.LEGACY_ELVES || []).filter(function (e) { return e.id === id && G.MATE[id]; })[0] || null; };
   function md(e) { return G.MATE[e.id] || {}; }
   E.nameOf = function (e) { return String(md(e).name || e.id).replace(/\s*\(.*\)\s*$/, ''); };
@@ -80,6 +92,7 @@
   }
   /** 아직 만나지 않았고 배에도 없는 엘프 하나 (없으면 null) — 술집에서 이미 맞은 엘프는 빠진다 */
   E.fresh = function () {
+    if (E.recruitCalm()) return null;
     var es = ES(), L = (G.ELVES || []).filter(function (e) { return G.MATE[e.id] && es.met[e.id] == null && es.joined[e.id] == null && !aboard(e.id); });
     return L.length ? U.pick(L) : null;
   };
@@ -119,6 +132,7 @@
   }
   /** 엘프와 겨룬다 — mode: 'random'(숲에서 우연히) | 'disc'(세계수·엘프 바위 앞) → 'win' | 'lose' | 'back' | 'sister'(자매가 설득했다) */
   E.duel = async function (e, mode, place) {
+    if (!e || E.recruitCalm()) return null;
     return elfShots(async function (shots) {
     var es = ES(), s = S(), who = E.speaker(e), nm = E.nameOf(e), sid = E.sister(e);
     es.met[e.id] = s.day; es.last = s.day;
@@ -165,10 +179,11 @@
     });
   };
   /** 이긴 엘프가 돌아왔는가 */
-  E.due = function () { var s = S(); if (!s) return null; var es = ES(); for (var id in es.back) if (s.day >= es.back[id] && es.joined[id] == null && !aboard(id) && E.get(id)) return id; return null; };
+  E.due = function () { var s = S(); if (!s || E.recruitCalm()) return null; var es = ES(); for (var id in es.back) if (s.day >= es.back[id] && es.joined[id] == null && !aboard(id) && E.get(id)) return id; return null; };
   E.pending = function () { return !!(S() && E.due()); };
   /** 30일 뒤: 「그때와는 달리 너를 따라가고 싶다」 — 한 번 더 겨루고, 이기면 동료가 된다 */
   E.comeBack = async function (id, place) {
+    if (E.recruitCalm()) return;
     var e = E.get(id), es = ES(), s = S(); if (!e) return;
     return elfShots(async function (shots) {
     var who = E.speaker(e), nm = E.nameOf(e), sid = E.sister(e);

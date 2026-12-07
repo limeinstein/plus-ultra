@@ -1,5 +1,5 @@
 /* 민족 발견물에서 나서는 동료 (G.FOLK_JOIN) — 2026-11-05 사용자 요청. 시스템: js/systems/folkjoin.js
-   민족(cat 'people') 발견물을 찾으면 3%로 그 민족의 젊은 남자나 여자가 배에 태워 달라고 나선다.
+   민족 발견 뒤 3%로 주민이 배에 태워 달라고 나선다. 제주 해녀의 옥잠은 한 번 반드시 제안한다.
    항목: style = 얼굴 양식(portraits/npc-roles/<양식>/… — af 서아프리카 · tr 동·남아프리카 · sw 스와힐리·뿔 · is 아랍·사하라 ·
          na 북아메리카 숲 · an 안데스·남아메리카 · az 메소아메리카 · se 동남아시아·태평양 · st 초원·북방 · ne 북유럽 · jp · cn · ru),
          lang = [모국 말, 장사 말(있으면)] (G.LANGS 번호), types = 잘하는 갈래 (G.WANDER_TYPES), m·f = 이름들
@@ -191,6 +191,18 @@
     var version = poseV3.indexOf(id) >= 0 ? 'v3' : 'v2';
     p.portraits.f = ['portraits/folk-join/' + id + '_f_20261107_' + version];
   });
+  // 제주 해녀 세 사람 가운데 물질과 뱃길을 오래 익힌 옥잠이 동행을 청한다.
+  G.FOLK_JOIN.ds_873.recruit = {
+    people: [
+      { name: '옥잠', face: 'portraits/folk-join/haenyeo_okjam', line: '옥잠이라 해요. 물가에서 오래 일하다 보니 겉물결과 밑에서 흐르는 물을 가려 보게 됐어요.' },
+      { name: '덕순', face: 'portraits/folk-join/haenyeo_deoksun', line: '망사리에 전복이 모이면 줄을 잘 오므려요. 지난번엔 소라가 하나 빠져나가는 걸 금례가 다시 주웠어요.' },
+      { name: '금례', face: 'portraits/folk-join/haenyeo_geumnye', line: '큰 배의 닻을 놓기 전에 옥잠에게 먼저 물어보세요. 암초를 돌아 나갈 길도 알고 있어요.' }
+    ],
+    type: 'nav', typeName: '베테랑 항해사', balance: 'haenyeo',
+    desc: '제주 바다에서 물질해 온 해녀. 여울과 암초 사이 뱃길에 밝고 해도에 얕은 곳을 짚어 낸다.',
+    story: '덕순·금례와 제주 바다에서 물질을 해 왔다. 섬 밖의 물길도 직접 재어 보고 싶어 제독을 따라나섰다.',
+    request: '섬 밖의 물길도 내 눈으로 보고 싶어요. 자리를 내주시면 키를 잡고, 얕은 물길을 해도에 짚어 드릴게요.'
+  };
   // 갈래마다 나서며 하는 말 ({who} = 그 민족)
   G.FOLK_JOIN_LINES = {
     nav: '우리 {who}는 어려서부터 물 위에서 자랍니다. 바람과 물결을 읽는 눈이라면 누구에게도 지지 않아요.',

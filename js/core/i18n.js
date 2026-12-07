@@ -184,7 +184,7 @@
     return parts.map(function (a) { return one(a.trim()); }).join(dot ? ' · ' : ', ');
   };
   /** 도시 이름 (도시 객체나 번호) */
-  G.cityName = function (c) { if (typeof c === 'number') c = G.CITY_DATA && G.CITY_DATA[c]; if (!c) return ''; if (I.lang === 'ko') return c.name; var p = I.packs[I.lang]; return (p && p.city[c.id]) || c.name; };
+  G.cityName = function (c) { if (typeof c === 'number') c = G.CITY_DATA && G.CITY_DATA[c]; if (!c) return ''; if (I.lang === 'ko') return G.U.koreanNames(c.name); var p = I.packs[I.lang]; return (p && p.city[c.id]) || c.name; };
   /** 교역품 이름 (id) */
   G.goodName = function (id) { var g = G.GOOD && G.GOOD[id]; if (!g) return id; if (I.lang === 'ko') return g.name; var p = I.packs[I.lang]; return (p && p.good[id]) || g.name; };
   /** 같은 이름의 교역품과 구분해야 하는 소지품에 지정된 번역 열쇠를 쓴다. */
@@ -307,18 +307,18 @@
   }
   function doText(node) {
     var v = node.nodeValue; if (!v || !HANGUL.test(v) || skipEl(node.parentNode)) return;
-    var t = I.tr(v); if (t != null && t !== v) node.nodeValue = t;
+    var t = I.lang === 'ko' ? G.U.koreanNames(v) : I.tr(v); if (t != null && t !== v) node.nodeValue = t;
   }
   function doAttrs(el) {
     if (!el.getAttribute || el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || (el.getAttribute('translate') === 'no' || (el.classList && el.classList.contains('no-i18n'))) || (el.parentNode && skipEl(el.parentNode))) return;   // 입력칸(INPUT·TEXTAREA)도 placeholder·title·aria-label은 옮긴다 (2026-11-13) — 안의 글만 건드리지 않는다
     for (var i = 0; i < ATTRS.length; i++) {
       var a = el.getAttribute && el.getAttribute(ATTRS[i]); if (!a || !HANGUL.test(a)) continue;
-      var t = I.tr(a); if (t != null && t !== a) el.setAttribute(ATTRS[i], t);
+      var t = I.lang === 'ko' ? G.U.koreanNames(a) : I.tr(a); if (t != null && t !== a) el.setAttribute(ATTRS[i], t);
     }
   }
   /** 이 요소 아래의 글을 모두 옮긴다 */
   I.sweep = function (root) {
-    if (I.lang === 'ko' || !root) return;
+    if (!root) return;
     if (root.nodeType === 3) { doText(root); return; }
     if (root.nodeType !== 1) return;
     doAttrs(root);
@@ -328,7 +328,7 @@
   };
   var obs = null;
   function watch() {
-    if (obs || I.lang === 'ko' || !window.MutationObserver || !document.body) return;
+    if (obs || !window.MutationObserver || !document.body) return;
     obs = new MutationObserver(function (list) {
       for (var i = 0; i < list.length; i++) {
         var m = list[i];
@@ -355,7 +355,7 @@
     ['fillText', 'strokeText', 'measureText'].forEach(function (k) {
       var f = P[k]; if (!f) return;
       P[k] = function (t) {
-        if (I.lang !== 'ko' && typeof t === 'string' && HANGUL.test(t)) { var a = Array.prototype.slice.call(arguments); a[0] = ctr(t); return f.apply(this, a); }
+        if (typeof t === 'string' && HANGUL.test(t)) { var a = Array.prototype.slice.call(arguments); a[0] = I.lang === 'ko' ? G.U.koreanNames(t) : ctr(t); return f.apply(this, a); }
         return f.apply(this, arguments);
       };
     });
@@ -374,7 +374,8 @@
   }
   /** 통문장 하나 (태그가 섞여도 된다) — 옮기지 못하면 원문 */
   I.tx = function (s) {
-    if (I.lang === 'ko' || typeof s !== 'string' || !HANGUL.test(s)) return s;
+    if (I.lang === 'ko') return G.U.koreanNames(s);
+    if (typeof s !== 'string' || !HANGUL.test(s)) return s;
     var t = I.tr(s, true);
     if (t == null) { noteApi(s); return s; }
     return t;
@@ -451,8 +452,7 @@
     lsSet(KEY, id);
     var was = I.lang; I.lang = id; nameIdx = null;
     I.apply();
-    if (id !== 'ko') { watch(); I.sweep(document.body); }
-    else if (obs) { obs.disconnect(); obs = null; }
+    watch(); I.sweep(document.body);
     if (was !== id && redraw) redraw();
   };
   /* 읽는 순간: 이 기기에 고른 언어가 있으면 바로 그 언어로 (뒤따라 읽는 자료 파일·불러오기 화면도) —
@@ -462,12 +462,12 @@
     var v = lsGet(KEY);
     I.lang = v && I.info(v) ? v : 'ko';
     I.apply();
-    if (I.lang !== 'ko') watch();
+    watch();
     document.addEventListener('DOMContentLoaded', function () {
       hookUI();
       if (!lsGet(KEY)) { var g = I.pref(); if (g !== I.lang) { I.lang = g; nameIdx = null; if (g !== 'ko') watch(); } }
       I.apply();
-      if (I.lang !== 'ko') I.sweep(document.body);
+      watch(); I.sweep(document.body);
     });
   };
   I.init();

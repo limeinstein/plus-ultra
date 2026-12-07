@@ -94,21 +94,25 @@
       r.today = 0;
       if (wk > 0) {
         var want = Math.round(R.dailyUse() * wk), q = Math.min(want, Math.max(0, Math.floor(R.free())));   // 짐칸이 남는 만큼
-        if (q > 0) { s.fleet.water += q; r.got = (r.got || 0) + q; r.today = q; if (r.order === 'catch' && msgs) msgs.push({ icon: 'drop', text: '돛천에 받은 빗물로 물 ' + U.num(q) + '통을 채웠다.' }); }
+        if (q > 0) { s.fleet.water += q; r.got = (r.got || 0) + q; r.today = q; }
         else r.today = 0;
       }
       if (--r.days <= 0 && !o.storm) {
-        var snow = weatherKind(r) === 'snow';
         r.lv = 0; r.days = 0;
         ended = true;   // 같은 날 바로 새 비를 다시 뽑아 「그쳤다→시작」이 한꺼번에 나오지 않게 한다
-        if (msgs) msgs.push({ icon: 'sun', text: snow ? '눈이 그쳤다. 갑판에 쌓인 눈을 털어 낸다.' : '비가 그쳤다. 젖은 돛과 옷을 말린다.' + (r.got ? ' (이번 비에 받은 빗물 ' + U.num(r.got) + '통)' : '') });
+        if (msgs && r.got && (r.waterNoticeDay == null || s.day - r.waterNoticeDay >= G.BALANCE.rainNoticeDays)) {
+          r.waterNoticeDay = s.day; msgs.push({ icon: 'drop', text: '이번 비에 돛천으로 물 ' + U.num(r.got) + '통을 받았다.' });
+        }
         r.got = 0;
       }
     }
     if (o.storm) { began = !r.lv; r.kind = kindAt(s); r.lv = 2; r.days = Math.max(r.days, 1); return began; }
     if (!ended && r.lv === 0 && U.chance(RN.chance(l.lon, l.lat, s.date))) {
       start(r,s); r.got = 0; began = true;
-      if (msgs) msgs.push({ icon: 'drop', text: startText() + ' ' + RN.ORDERS[seaOrder(r)].short + RN.effectNote() });
+      if (msgs && (r.noticeDay == null || s.day - r.noticeDay >= G.BALANCE.rainNoticeDays)) {
+        r.noticeDay = s.day;
+        msgs.push({ icon: 'drop', text: startText() + ' ' + RN.ORDERS[seaOrder(r)].short + RN.effectNote() });
+      }
     }
     if (!r.lv) delete r.kind;
     return began;
@@ -128,13 +132,14 @@
       f.fatigue=U.clamp(f.fatigue+e.fatigue*factor,0,100);
       f.discipline=U.clamp((f.discipline == null ? 80 : f.discipline)+e.discipline*factor,0,100);
       if(--r.days>0)return;
-      if(msgs)msgs.push({icon:'sun',text:RN.snowing('land')?'눈이 그쳤다.':'비가 그쳤다.'});
       r.lv=0; r.days=0; delete r.kind;
       return;
     }
     if(U.chance(RN.chance(l.lon,l.lat,s.date)*W().landChance)){
       start(r,s,terr);
-      if(msgs)msgs.push({icon:'drop',text:startText('land')+RN.effectNote(null,'land')});
+      if (msgs && (r.noticeDay == null || s.day - r.noticeDay >= G.BALANCE.rainNoticeDays)) {
+        r.noticeDay = s.day; msgs.push({icon:'drop',text:startText('land')+RN.effectNote(null,'land')});
+      }
     }
   };
   /** 오늘의 피로 변화 (sea.js 피로 셈에 더한다) */

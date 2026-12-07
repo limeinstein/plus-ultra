@@ -498,9 +498,9 @@
     if (!G.Disc || !G.DISC_CHAIN) return out;
     for (var id in G.DISC_CHAIN) {
       var d = G.DISC[id];
-      if (!d || found(id) || s.hints[id] || !G.Disc.available(d)) continue;   // 앞 고리를 이미 찾았는데 단서가 없다 — 옛 저장, 또는 찾을 때 아직 개척 단계가 닫혀 있던 경우(무 제국 등)
+      if (!d || found(id) || s.hints[id] || !(d.chainStudy ? G.Disc.studyReady(d) : G.Disc.available(d))) continue;   // 앞 고리를 이미 찾았는데 단서가 없는 옛 일지 등
       var last = d.need[d.need.length - 1];
-      if (G.Disc.addHint(id, 'chain:' + last)) out.push({ icon: 'scroll', text: '「' + name(last) + '」의 기록을 다시 살피다가 실마리를 찾았다 — ' + G.chainLine(id) + ' (새 단서: 「' + d.name + '」)' });
+      if (G.Disc.addHint(id, 'chain:' + last)) out.push({ icon: 'scroll', text: '「' + name(last) + '」의 기록을 다시 살피다가 실마리를 찾았다 — ' + (d.chainStudy ? G.Disc.hintText(d) : G.chainLine(id)) + ' (새 단서: 「' + d.name + '」)' });
     }
     // 하루 셈에서 이룬 업적(혼인처럼 발견·고용이 아닌 길): 알림을 띄우고, 장면은 다음 항구에서 (AC.playPending)
     // 옛 저장을 처음 불러온 날 한꺼번에 채워지는 업적은 알림만 — 장면이 줄줄이 뜨지 않게

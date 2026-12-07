@@ -746,6 +746,7 @@
     var own = 'portraits/mates/' + id;
     var story = G.StoryArt && G.StoryArt.mate ? G.StoryArt.mate(id) : null;
     var d = G.MATE && G.MATE[id];
+    if (d && d.witch && d.face) return [d.face];
     if (d && d.wantedFace && I.has(d.wantedFace)) return [d.wantedFace, own];
     return story && I.has(story) ? [story, own] : [own];
   };
@@ -906,8 +907,9 @@
   /** 대화에서 쓰는 무릎상 (머리부터 무릎까지 서 있는 모습, 1024×1536, 투명) — 흉상 그림 이름 + _half.
       두 사람 다 무릎상이 있으면 대화창이 서 있는 모습으로 크게 바뀐다 (js/ui/ui.js dialogShell) */
   K.mateHalf = function (id) {
-    var out = K.halfOf(K.mate(id));
     var d = G.MATE && G.MATE[id];
+    if (d && d.witch && d.face) return [d.face + '_half'];
+    var out = K.halfOf(K.mate(id));
     if (d && d.wantedFace && I.has(d.wantedFace)) return K.matchedHalf([d.wantedFace]);
     // 얼굴을 먼저 교정해야 옛 저장의 잘못된 무릎상이 앞에서 선택되지 않는다.
     var spec = G.Art && G.Art.mateSpec ? G.Art.mateSpec(id) : null;
