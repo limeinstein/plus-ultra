@@ -1757,7 +1757,7 @@
   };
 
   // ---------------------------------------------------------------- command menu (right side)
-  /** items: [{label, icon, sub, dim, exit, onClick}]. opts.shortcuts: 바로가기 표시, opts.building: 건물 안 명령판. */
+  /** items: [{label, icon, sub, dim, exit, onClick}]. opts.shortcuts: 바로가기, opts.building: 실내 명령판, opts.cityName: 명패의 도시 이름. */
   UI.cmdMenu = function (title, sub, items, opts) {
     var m = U.el('div', 'cmdmenu wood brass-frame' + (items.filter(Boolean).length > 9 ? ' many' : ''));
     if (opts && opts.building) m.classList.add('building-menu');
@@ -1773,7 +1773,8 @@
     if (shortcuts) m.setAttribute('data-shortcuts', '');
     if (opts && opts.top != null) m.style.top = opts.top + 'px';
     if (opts && opts.left != null) { m.style.left = opts.left + 'px'; m.style.right = 'auto'; }
-    m.innerHTML = (town ? '' : '<h3>' + title + (sub ? '<small>' + sub + '</small>' : '') + '</h3>') + '<div class="items"></div>';
+    var city = opts && opts.cityName ? ' <span class="cmd-city">' + U.esc(opts.cityName) + '</span>' : '';
+    m.innerHTML = (town ? '' : '<h3>' + title + city + (sub ? '<small>' + sub + '</small>' : '') + '</h3>') + '<div class="items"></div>';
     var box = m.querySelector('.items');
     // 도움말 풍선은 메뉴마다 하나 — 메뉴 상자 바깥(메뉴가 오른쪽이면 왼쪽)에 띄워 버튼·튜토리얼 「여기」 표·두 칸 메뉴의 옆 칸을 가리지 않는다
     var tip = U.el('div', 'cmd-tip'), tipFor = null;

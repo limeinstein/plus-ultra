@@ -131,50 +131,59 @@ body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: v
 .cmd.dim { border-color: #46351f; background: linear-gradient(180deg, rgba(46,34,23,.86), rgba(26,19,12,.86)); }
 .cmd.exit { margin-top: 6px; background: linear-gradient(180deg, rgba(40,52,70,.95), rgba(20,28,40,.95)); }
 
-/* 건물 안 명령판의 호두나무 틀과 적동 명패 */
+/* 건물 안 명령판의 흑갈색 바탕과 금테. */
 .cmdmenu.building-menu {
-  --copper-edge: #bd8c60;
-  --copper-line: #cc9c716f;
-  --copper-bright: #f0bb83;
-  color: #fff0d4;
-  border: 1px solid var(--copper-edge); border-radius: 4px; isolation: isolate;
-  background: repeating-linear-gradient(96deg, #49261924 0 2px, transparent 4px 12px),
-    linear-gradient(112deg, #6b4630, #3b211b 46%, #4c2a1e);
-  box-shadow: 0 7px 24px #110c09b0, 0 1px 2px #090603;
+  --room-frame: #281f17;
+  --room-base: #130f0c;
+  --room-heading: #30251b;
+  --room-command: #251d16;
+  --room-selected: #473526;
+  --room-edge: #c4a06a;
+  --room-line: #8e7350;
+  --room-gold: #f5d9a3;
+  --room-detail: #dbc099;
+  --room-text: #f6e8c9;
+  color: var(--room-text);
+  border: 1px solid var(--room-edge); border-radius: 4px; isolation: isolate;
+  background: repeating-linear-gradient(92deg, #b5926210 0 2px, transparent 2px 8px, #00000024 8px 9px, transparent 9px 11px),
+    linear-gradient(155deg, var(--room-frame), var(--room-base) 65%);
+  box-shadow: inset 0 1px 0 #ffebba30, 0 7px 24px #110c09b0, 0 1px 2px #090603;
 }
 .cmdmenu.building-menu::before {
   inset: 4px; z-index: -1;
-  border: 1px solid var(--copper-line); border-radius: 2px;
+  border: 1px solid var(--room-line); border-radius: 2px;
 }
 .building-menu h3 {
   position: relative; margin: 0 0 9px; padding: 9px 13px 8px;
-  color: #261711; letter-spacing: .07em; line-height: 1.2; text-shadow: none;
-  border: 1px solid #754628; border-bottom: 2px solid #3d2317;
-  background: radial-gradient(circle at 8px 50%, #312017 0 2px, #e3b17f 3px 4px, transparent 5px),
-    radial-gradient(circle at calc(100% - 8px) 50%, #312017 0 2px, #e3b17f 3px 4px, transparent 5px),
-    linear-gradient(110deg, #b37c51, #e8bb83 42%, #dba672 66%, #af6b46);
-  box-shadow: inset 0 0 0 1px #edc39178;
+  color: var(--room-text); letter-spacing: .07em; line-height: 1.2;
+  border: 1px solid var(--room-edge); border-bottom: 2px solid var(--room-line);
+  background: radial-gradient(circle at 8px 50%, var(--room-gold) 0 1px, var(--room-line) 2px 3px, transparent 4px),
+    radial-gradient(circle at calc(100% - 8px) 50%, var(--room-gold) 0 1px, var(--room-line) 2px 3px, transparent 4px),
+    linear-gradient(180deg, var(--room-heading), var(--room-base));
+  box-shadow: inset 0 0 0 1px #ebcb8d24;
 }
-.building-menu h3 small { color: #482617; margin-top: 5px; letter-spacing: 0; line-height: 1.25; }
+.building-menu .cmd-city { display: inline-block; max-width: 100%; overflow-wrap: anywhere; color: var(--room-gold); font-size: .72em; letter-spacing: 0; }
+.building-menu .cmd-city::before { content: ''; display: inline-block; width: .2em; height: .2em; margin: 0 .55em .22em .12em; background: currentColor; border-radius: 50%; }
+.building-menu h3 small { color: var(--room-detail); margin-top: 5px; letter-spacing: 0; line-height: 1.25; }
 .building-menu .items { gap: 3px 7px; }
 .building-menu .cmd {
-  color: #fff0d4; background: linear-gradient(#522e22, #3c251c);
-  border: 1px solid #b07e56; border-radius: 3px;
-  box-shadow: inset 0 1px #e6b7812e, inset 0 -2px #1f130d55; text-shadow: none;
+  color: var(--room-text); background: linear-gradient(var(--room-command), var(--room-base));
+  border: 1px solid var(--room-line); border-radius: 3px;
+  box-shadow: inset 0 1px #ebcb8d1f, inset 0 -2px #120c0855; text-shadow: none;
 }
-.building-menu .cmd .ic { color: #efbb7d; }
-.building-menu .cmd .sub { color: #ead0ab; }
-.building-menu .cmd > .cmd-key {
-  color: #f8d7ab; background: #352019; border-color: #c18a63; font-weight: 700;
+.building-menu .cmd .ic { color: var(--room-gold); }
+.building-menu .cmd .sub { color: var(--room-detail); }
+.cmdmenu.building-menu .cmd > .cmd-key {
+  color: var(--room-detail); background: var(--room-base); border-color: var(--room-line); font-weight: 700;
 }
 .building-menu .cmd.exit {
-  background: #342219; border-color: var(--copper-line); box-shadow: none; margin-top: 3px;
+  background: var(--room-base); box-shadow: none; margin-top: 3px;
 }
 .building-menu .cmd:hover, .building-menu .cmd.kbd-focus {
-  background: linear-gradient(#7a5133, #62402b);
-  border-color: var(--copper-edge); box-shadow: inset 2px 0 var(--copper-bright);
+  background: linear-gradient(var(--room-selected), var(--room-heading));
+  border-color: var(--room-gold); box-shadow: inset 2px 0 var(--room-gold);
 }
-.building-menu .cmd-tip { background: #3b211b; color: #fff0d4; border-color: var(--copper-edge); }
+.building-menu .cmd-tip { background: var(--room-base); color: var(--room-text); border-color: var(--room-edge); }
 @media (max-height: 540px), (max-width: 800px) {
   /* 작은 화면에서는 두 열 명령판이 출구까지 보이도록 세로 틈을 줄인다. */
   .cmdmenu.building-menu.many h3 { padding-block: 7px 6px; }
@@ -543,7 +552,6 @@ input[type=range] { accent-color: #2a4a70; width: 100%; }
 .sailbar.land-bar .btn.has-hk { padding-right: 20px; }
 .sailbar .btn > .hk { position: absolute; top: 3px; right: 3px; min-width: 9px; padding: 0 3px; font: 700 10px/13px var(--serif); letter-spacing: 0; text-align: center; color: #50371c; background: #fff5dccc; border: 1px solid #b18b4c; border-radius: 3px; pointer-events: none; }
 .sailbar .btn.disabled > .hk { opacity: .55; }
-.bld-plaque .nm { font-size: 28px; }
 .disc-card { display: flex; flex-direction: column; gap: 12px; }
 .disc-card canvas, .disc-card .disc-build-gif { width: 100%; height: auto; border: 2px solid #7a5c33; box-shadow: 0 0 0 1px #2a1f16; display: block; }
 .disc-card .disc-build-gif { aspect-ratio: 9 / 4; object-fit: cover; background: #f2e7cd; }

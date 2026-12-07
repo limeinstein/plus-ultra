@@ -566,7 +566,6 @@
       await G.Img.preload(pre, 1500);
     }
     G.Game.setScene(C.interior(ikind, c, ivar, site));
-    plaque(B, c, arg);
     if (G.Audio && G.Audio.setPlace) G.Audio.setPlace(kind);     // 건물의 곡: 주점·왕궁 — 겹쳐 쌓이지 않는다
     if (site && !G.Disc.foundByMe(site)) {
       try { await G.Disc.find(G.DISC[site], 'city'); } catch (e) { console.error(e); }
@@ -639,23 +638,16 @@
   function buildingTitle(B, c, arg) {
     return cur && cur.name || (typeof B.title === 'function' ? B.title(c, arg) : B.title);
   }
-  function plaque(B, c, arg) {
-    var old = U.$('.bld-plaque'); if (old) old.remove();
-    var name = buildingTitle(B, c, arg);
-    var p = U.el('div', 'city-banner wood brass-frame bld-plaque', '<div class="nm">' + name + '</div><div class="meta">' + c.name + '</div>');
-    UI.add(p);
-  }
   C.menu = function () {
     if (!cur) return;
     var c = C.city(), B = cur.B, arg = cur.arg;
     UI.clearScreen();
-    plaque(B, c, arg);
     var items = B.menu(c, arg).filter(Boolean).map(function (it) {
       return { label: it.label, icon: it.icon, sub: it.sub, dim: it.dim, onClick: function () { C.run(it.onClick); } };
     });
     var title = buildingTitle(B, c, arg);
     items.push({ label: B.exitLabel || U.j(title, '을/를') + ' 나온다', icon: 'boot', exit: true, onClick: function () { C.run(function () { return C.leave(); }); } });
-    UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true, building: true });
+    UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true, building: true, cityName: c.name });
     if (B.panel) { var pn = B.panel(c, arg); if (pn) UI.add(pn); }
     // 어느 건물에서든 구석의 책 아이콘으로 수첩을 열고, 닫으면 이 메뉴로 돌아온다.
     var notebook = U.el('button', 'btn bld-notebook', G.icon('book'));
