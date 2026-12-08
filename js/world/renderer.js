@@ -58,7 +58,7 @@ uniform vec4 uT0;   // relief, mountain, forest, treeSize
 uniform vec4 uT1;   // snowline, river, beach, detail
 uniform vec4 uAlpineArea; // 경위도와 반경
 uniform vec4 uAlpineElevations; // 초원 상한·암봉 시작·설선 하단·설선 상단
-uniform vec2 uAlpineShape; // 골짜기 폭과 암릉 음영
+uniform vec3 uAlpineShape; // 골짜기 폭, 암릉 음영과 눈이 쌓이지 않는 암벽
 uniform vec3 uAlpineMeadow, uAlpineRock, uAlpineSnow;
 uniform vec4 uLandLook; // 잔기복, 암벽 경사 시작·끝, 얕은 수면 폭
 uniform float uRiverBank;
@@ -495,7 +495,7 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
     float drift = (gfbm(alpineLocal*31.0, 3)-.5)*260.0;
     float snowBank = smoothstep(uAlpineElevations.z,uAlpineElevations.w,measured+drift);
     float rockFace = smoothstep(.54,1.48,slope) * (.45+.55*alpineRidge);
-    sn = mix(sn,max(sn,snowBank*(1.0-.76*rockFace)),alpine);
+    sn = mix(sn,max(sn,snowBank*(1.0-uAlpineShape.z*rockFace)*(1.0-.72*alpineValley)),alpine);
   }
   if (sn > 0.01) {
     vec3 sc2 = snowC * (0.97 + 0.05*fbm(p*9.0, 2));
@@ -1439,7 +1439,7 @@ void main(){
     if(alpine){
       gl.uniform4f(u.uAlpineArea,pass.summit[0],pass.summit[1],alpine.radius[0],alpine.radius[1]);
       gl.uniform4f(u.uAlpineElevations,alpine.meadowCeiling,alpine.rockFrom,alpine.snowFrom,alpine.snowTo);
-      gl.uniform2f(u.uAlpineShape,alpine.valleyWidth,alpine.ridgeRelief);
+      gl.uniform3f(u.uAlpineShape,alpine.valleyWidth,alpine.ridgeRelief,alpine.bareFaces);
       gl.uniform3fv(u.uAlpineMeadow,alpine.meadow);gl.uniform3fv(u.uAlpineRock,alpine.limestone);gl.uniform3fv(u.uAlpineSnow,alpine.snow);
     }else gl.uniform4f(u.uAlpineArea,0,100,1,1);
     var bg=FX.terrainBiomes||{};gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D_ARRAY,this.texGround);gl.uniform1i(u.uGround,7);gl.uniform3f(u.uGroundLook,G.TerrainMaterials?1:0,bg.tileDegrees||.72,bg.materialBlend||.42);

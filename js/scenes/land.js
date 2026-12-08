@@ -1381,6 +1381,7 @@
       ctx.font = '600 14px ' + ff; var key = 'disc:' + d.id, tw = labelW[key] || (labelW[key] = ctx.measureText(d.name).width), lx = p[0] + (mark.right == null ? mark.radius : mark.right) + 3;
       ctx.fillStyle = 'rgba(20,14,8,.58)'; ctx.fillRect(lx, p[1] - 10, tw + 9, 19); ctx.fillStyle = '#f2e7cc'; ctx.textAlign = 'left'; ctx.fillText(d.name, lx + 4, p[1] + 4);
     });
+    if(G.TerrainArt)G.TerrainArt.drawMountainMist(ctx,st.cam,toScreen,st.t);
     // 내륙 도시도 항해와 같은 투명 문화권 모형으로 표시한다.
     if (G.CityIcon.beginModels) G.CityIcon.beginModels();
     st.cityMarks = {};

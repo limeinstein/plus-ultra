@@ -21,8 +21,8 @@
  // 지역별 봉우리의 투명 원화.
  G.LANDSCAPE_SPRITES=[
   {id:'detail-brenner-horn-0',src:'images/terrain/brenner-horn.webp',w:303,h:384},
-  {id:'detail-huangshan-0',src:'images/terrain/huangshan.webp',w:478,h:462},
-  {id:'detail-huangshan-1',src:'images/terrain/huangshan-west.webp',w:384,h:303}
+  {id:'detail-huangshan-0',src:'images/terrain/huangshan.webp',w:479,h:462},
+  {id:'detail-huangshan-1',src:'images/terrain/huangshan-west.webp',w:384,h:304}
  ];
  G.LANDSCAPE_FORMATIONS=[
   {id:'brenner-horn',lon:11.79,lat:47.063,kind:'brenner-horn',width:.30},
