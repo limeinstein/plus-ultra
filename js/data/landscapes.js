@@ -20,7 +20,7 @@
  G.LANDSCAPE_MICRO=[{id:'siwa-spring',discovery:'siwa',kind:'oasis',offset:[.08,-.025],radius:.045,freshRadius:.11}];
  // 지역별 봉우리의 투명 원화.
  G.LANDSCAPE_SPRITES=[
-  {id:'detail-matterhorn-0',src:'images/terrain/matterhorn.webp',w:303,h:384},
+  {id:'detail-matterhorn-0',src:'images/terrain/matterhorn.webp',w:469,h:422},
   {id:'detail-huangshan-0',src:'images/terrain/huangshan.webp',w:479,h:462},
   {id:'detail-huangshan-1',src:'images/terrain/huangshan-west.webp',w:384,h:304}
  ];

@@ -624,9 +624,9 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   }
 
   // ---------------- 빛 입히기
-  col *= 0.50 + 0.70*dif;
+  col *= mix(.50 + .70*dif, .74 + .36*dif, alpine*sn);
   col = mix(col, col*vec3(0.82,0.89,1.08), (1.0 - dif)*0.40);
-  col *= 1.0 - 0.45*msh;
+  col *= 1.0 - mix(.45,.24,alpine*sn)*msh;
 
   // ---------------- 나무 (가까울수록 한 그루씩, 멀면 수관 무늬로)
   float tsz = 0.046*uT0.w;

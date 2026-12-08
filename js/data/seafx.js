@@ -103,8 +103,8 @@
       bridgeMaxSpan:.16, ferryPierLength:.028, ferrySearch:1.2, ferryStep:.012, bridgeWidth:.024,
       inlandWaterRegions:[[-61,-4.8,-49.5,.5],[-75,44,-66,50]], inlandWaterFeather:.24 },
     alpineLandscape: { radius:[1.60,.78], valleyWidth:.115, meadowCeiling:1730,
-      rockFrom:1770, snowFrom:1720, snowTo:2240, ridgeRelief:.11, bareFaces:.57,
-      meadow:[.39,.48,.24], limestone:[.51,.51,.50], snow:[.96,.98,1] },
+      rockFrom:1770, snowFrom:1800, snowTo:2370, ridgeRelief:.075, bareFaces:.57,
+      meadow:[.39,.48,.24], limestone:[.47,.49,.50], snow:[.88,.93,.97] },
     huangshanMist: { center:[118.17,30.13], minZoom:120, fullZoom:260, drift:.019,
       // 각 줄은 중심 상대 좌표, 너비·높이, 짙기다. 아래 골짜기와 중턱에서 따로 흐른다.
       banks:[[-.24,-.08,.94,.24,.79],[.12,-.17,.67,.18,.67],[-.42,-.23,.54,.16,.66],[.25,-.02,.71,.19,.66]] },
