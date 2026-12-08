@@ -265,7 +265,7 @@
     if(stonehenge&&(Math.abs(stonehenge.lon-(cx*2+1))>1+clearing[0]||Math.abs(stonehenge.lat-(cy*2+1))>1+clearing[1]))stonehenge=null;
     for(var j=0;j<N;j++)for(var i=0;i<N;i++){
       var ix=cx*N+i,iy=cy*N+j,k=hash(ix,iy),lon=G.Geo.wrapLon((ix+.15+hash(ix+31,iy)*.70)*cell),lat=(iy+.15+hash(ix,iy+71)*.70)*cell;
-      if(lat<-82||lat>82)continue;
+      if(lat<style.antarcticLimit||lat>82)continue;
       var b=G.Terrain.biome(lon,lat),bank=false,oasis=Infinity,nearSpring=false;
       if(b===13){
         var q=G.Hydro.at(lon,lat);
@@ -357,6 +357,7 @@
           kind='grass';size=dfx.grassWorld*(.48+cover*.46);opacity=plains.grassOpacity[0]+cover*(plains.grassOpacity[1]-plains.grassOpacity[0]);
         }
       }
+      if(kind && lat<style.antarcticLimit && foliage.test('detail-'+kind+'-0'))continue;
       if(kind&&data.sprites['detail-'+kind+'-0']){
         var layouts=rocks.width[kind]?rocks.layoutScale:null;
         var variants=layouts?layouts.length:2;

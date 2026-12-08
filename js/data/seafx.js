@@ -122,6 +122,7 @@
         width:{slab:.105,talus:.103,erratic:.095,cobbles:.065},banks:[.033,.080],
         bankChance:.10, tundraChance:.05, looseChance:.075, outcropChance:.050, plainChance:.013, outcropSlope:.090},
       vegetation:{
+        antarcticLimit:-70,
         groveMix:.72, groveFrequency:1.35, junglePalm:.15, jungleHigh:.38, fanPalm:.34,
         desertShrubTree:.48, oasisFringe:.042, oasisTreeDensity:.70, wetWillow:.64, willowBank:[.036,.17], willowElevation:1100,
         firShare:.51, birchShare:.21, birchSlopeStart:550, beechShare:.46, forestUnderstory:.32,
