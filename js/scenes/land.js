@@ -9,37 +9,6 @@
   var st = null;
   function S() { return G.Game.state; }
   function walkable(lon,lat) { return G.Hydro&&G.Hydro.ready ? G.Hydro.canWalk(lon,lat) : G.Geo.isLand(lon,lat); }
-  function alpinePassOnScreen() {
-    var pass = G.FX.alpinePass;
-    if (st.cam.zoom < pass.minZoom) return null;
-    var p = toScreen(pass.summit[0], pass.summit[1]);
-    return p[0] > 0 && p[0] < 1600 && p[1] > 0 && p[1] < 900 ? p : null;
-  }
-  function drawAlpinePass(ctx, font) {
-    var p = alpinePassOnScreen();
-    if (!p) return;
-    var pass = G.FX.alpinePass;
-    ctx.save();
-    ctx.beginPath();
-    pass.approaches.forEach(function (point, i) {
-      var xy = toScreen(point[0], point[1]);
-      if (i) ctx.lineTo(xy[0], xy[1]);
-      else ctx.moveTo(xy[0], xy[1]);
-    });
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.lineWidth = Math.max(2, pass.width * st.cam.zoom);
-    ctx.strokeStyle = '#553b26'; ctx.stroke();
-    ctx.lineWidth *= .55; ctx.strokeStyle = '#ddbd79'; ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(p[0], p[1] - 6); ctx.lineTo(p[0] + 6, p[1]);
-    ctx.lineTo(p[0], p[1] + 6); ctx.lineTo(p[0] - 6, p[1]); ctx.closePath();
-    ctx.fillStyle = '#e5c887'; ctx.strokeStyle = '#392b20'; ctx.lineWidth = 2;
-    ctx.fill(); ctx.stroke();
-    ctx.font = '600 16px ' + font; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ctx.lineWidth = 4; ctx.strokeText(pass.name, p[0] + 10, p[1] - 8);
-    ctx.fillText(pass.name, p[0] + 10, p[1] - 8);
-    ctx.restore();
-  }
   function walkSegment(a,b) { return G.LandNav ? G.LandNav.clear(a,b) : walkable(b[0],b[1]); }
   function zoomBy(k) { var z = G.FX.party.zoom; st.cam.zoomT = U.clamp((st.cam.zoomT || st.cam.zoom) * k, z.min, z.max); }
   var TERR = {
@@ -1361,7 +1330,6 @@
     if (G.RuinTraces) G.RuinTraces.draw(ctx, toScreen, 'land', l.lon, l.lat, st.cam.zoom, st.t, weather);
     var soilTrail=G.TerrainArt&&G.TerrainArt.drawSoilTrail(ctx,st.trail,st.cam,toScreen,st.t);
     var cover = G.TerrainArt && G.TerrainArt.draw(ctx, st.cam, toScreen, l);
-    drawAlpinePass(ctx, ff);
     if(G.VolcanoArt)G.VolcanoArt.map(ctx,st.cam,toScreen);
     // base marker
     var bp = toScreen(l.base.lon, l.base.lat);

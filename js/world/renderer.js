@@ -1435,9 +1435,9 @@ void main(){
     gl.uniform1f(u.uZoom, zoom);
     gl.uniform1f(u.uQuality, view.quality == null ? 1 : view.quality);
     var FX = G.FX || {}, T = FX.terrain, Wt = FX.water;
-    var pass=FX.alpinePass, alpine=pass&&pass.landscape;
-    if(alpine){
-      gl.uniform4f(u.uAlpineArea,pass.summit[0],pass.summit[1],alpine.radius[0],alpine.radius[1]);
+    var peak=G.Terrain&&G.Terrain.formationFor('matterhorn'), alpine=FX.alpineLandscape;
+    if(peak&&alpine){
+      gl.uniform4f(u.uAlpineArea,peak.lon,peak.lat,alpine.radius[0],alpine.radius[1]);
       gl.uniform4f(u.uAlpineElevations,alpine.meadowCeiling,alpine.rockFrom,alpine.snowFrom,alpine.snowTo);
       gl.uniform3f(u.uAlpineShape,alpine.valleyWidth,alpine.ridgeRelief,alpine.bareFaces);
       gl.uniform3fv(u.uAlpineMeadow,alpine.meadow);gl.uniform3fv(u.uAlpineRock,alpine.limestone);gl.uniform3fv(u.uAlpineSnow,alpine.snow);
