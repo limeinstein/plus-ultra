@@ -1075,10 +1075,14 @@
         box.appendChild(oldName);
         if (G.Bio) G.Bio.tag(oldName, opts);
       }
-      if (opts.portrait) box.querySelector('.pframe').appendChild(portraitNode(opts, 134, !!opts.name && !!dialogPanelFx().height));
-      if (opts.portrait && G.Bio) G.Bio.tag(box.querySelector('.pframe'), opts);
+      if (opts.portrait) {
+        var frame = box.querySelector('.pframe');
+        frame.appendChild(portraitNode(opts, 134, !!opts.name && !!dialogPanelFx().height));
+        if (G.Bio) G.Bio.tag(frame, opts);
+        setTalking(1);
+      }
       chartDialog(box); back.appendChild(box);
-      return { box: box, face: !!opts.portrait, layout: function () { if (opts.portrait) fitFace(box, opts); }, destroy: function () {} };
+      return { box: box, face: !!opts.portrait, layout: function () { if (opts.portrait) fitFace(box, opts); }, destroy: function () { if (opts.portrait) setTalking(-1); } };
     }
 
     stage = U.el('div', 'dlg-stage' + (duo ? ' duo' : ' solo') + (asking ? ' ask' : ''));
