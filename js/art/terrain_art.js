@@ -258,6 +258,9 @@
     var out=[],N=Math.round(2/f.treeCell),cell=2/N,coastFx=G.FX.terrainCoast;
     var dfx=G.FX.terrainBiomes,style=dfx.vegetation,plains=dfx.plains,rocks=dfx.rocks;
     var tall=plains.tall,grainPlaces=cropCenters(cx,cy,tall);
+    // 이란 남부 습곡의 바위 사면은 수림이 성기고, 계곡 물가에는 나무가 남는다.
+    var dryArea=G.FX.rangeRock && G.FX.rangeRock.southernZagros;
+    var dryChunk=dryArea && Math.abs(cx*2+1-dryArea[0])<dryArea[2]+1 && Math.abs(cy*2+1-dryArea[1])<dryArea[3]+1;
     var stonehenge=G.DISC&&G.DISC.stonehenge, clearing=G.FX.mapRuins.stonehengeClearing;
     if(stonehenge&&(Math.abs(stonehenge.lon-(cx*2+1))>1+clearing[0]||Math.abs(stonehenge.lat-(cy*2+1))>1+clearing[1]))stonehenge=null;
     for(var j=0;j<N;j++)for(var i=0;i<N;i++){
@@ -278,6 +281,15 @@
       }
       // 같은 군락 안의 공터. 채도가 다른 색을 섞지 않고 수형과 밀도로 표현한다.
       density*=.65+.35*G.Geo.vnoise(lon*7+2,lat*7+8);
+      if(dryChunk && density>0){
+        var distanceToEdge=Math.hypot((lon-dryArea[0])/dryArea[2],(lat-dryArea[1])/dryArea[3]);
+        var exposure=1-G.U.smooth(.32,1,distanceToEdge);
+        if(exposure>0){
+          var watercourse=G.Hydro.at(lon,lat);
+          var bankCover=watercourse?1-G.U.smooth(0,.06,Math.abs(watercourse.signed)):0;
+          density*=1-.93*exposure*(1-bankCover);
+        }
+      }
       if(stonehenge){
         var distance=Math.hypot((lon-stonehenge.lon)/clearing[0],(lat-stonehenge.lat)/clearing[1]);
         density*=clamp((distance-.78)/.22,0,1);
