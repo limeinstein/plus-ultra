@@ -153,7 +153,7 @@
     return nature(d)||(d && d.cat === 'ruin' && ((G.RUIN_MODELS && G.RUIN_MODELS[d.id]) || (G.RUIN_ADDITIONS && G.RUIN_ADDITIONS[d.id])));
   }
   DI.isMapLandmark = function (d) { return !!(nature(d)||(d && (d.cat === 'ruin' || d.cat === 'nature' || d.natural) && d.how !== 'city' && (POS[d.id] || model(d)))); };
-  DI.replacesFormation = function (id) { return !!(G.NATURE_LANDMARKS&&G.NATURE_LANDMARKS[id]&&G.Disc&&G.Disc.foundByMe(id)); };
+  DI.replacesFormation = function (id) { return !!(G.Disc&&G.Disc.foundByMe(id)&&((G.NATURE_LANDMARKS&&G.NATURE_LANDMARKS[id])||(G.Terrain&&G.Terrain.formationFor(id)&&DI.isMapLandmark(G.DISC[id])))); };
   var groundMemo = new WeakMap();
   DI.position = function (d) {
     var r=nature(d);
@@ -237,7 +237,7 @@
     if (r) return modelMetrics(r,modelWidth(r,scale,zoom,nature(d)?G.FX.natureLandmark:G.FX.mapRuins));
     if(zoom&&G.Terrain){
       if(d.id==='siwa'&&G.Terrain.microSites().length)return{width:24,height:24,radius:14,top:-12,base:12};
-      var formation=G.Terrain.formationFor(d.id);if(formation&&G.TerrainArt){var w=Math.min(G.FX.terrainBiomes.detailMaxPx,zoom*formation.width),fm=G.TerrainArt.metrics(G.TerrainArt.formationId(formation),w);if(fm)return{width:w,height:fm.height,radius:Math.max(w,fm.height)*.46,top:-fm.height*.93,base:fm.height*.07};}
+      var formation=G.Terrain.formationFor(d.id);if(formation&&G.TerrainArt){var w=Math.min(G.FX.terrainBiomes.detailMaxPx,zoom*formation.width),fm=G.TerrainArt.metrics(G.TerrainArt.formationId(formation),w);if(fm)return{width:w,height:fm.height,radius:Math.max(w,fm.height)*.46,top:-fm.height*G.TerrainArt.formationFoot(formation),base:fm.height*(1-G.TerrainArt.formationFoot(formation))};}
     }
     if(zoom&&G.TerrainArt&&G.TerrainArt.has(d.id)){
       var wide=Math.min(G.FX.terrainWorld.landmarkMax,Math.max(BASE,zoom*.36))*scale;
@@ -263,9 +263,9 @@
       var id=G.TerrainArt.formationId(formation);
       var width=Math.min(zoom*formation.width,G.FX.terrainBiomes.detailMaxPx);
       var art=G.TerrainArt.metrics(id,width);
-      if(art)return {point:[formation.lon,formation.lat],formationSprite:id,
+      if(art)return {point:[formation.lon,formation.lat],formationSprite:id,regional:!!formation.art,
         metrics:{width:width,height:art.height,left:-width/2,right:width/2,
-          top:-art.height*.93,base:art.height*.07,radius:Math.max(width,art.height)*.46}};
+          top:-art.height*G.TerrainArt.formationFoot(formation),base:art.height*(1-G.TerrainArt.formationFoot(formation)),radius:Math.max(width,art.height)*.46}};
     }
     var r=nature(d);
     if(!r)return {point:DI.position(d),metrics:DI.metrics(d,scale,zoom)};
@@ -332,7 +332,10 @@
     var p = d && POS[d.id], scale = opts.scale || 1, view=opts.layout;
     var met = view?view.metrics:DI.metrics(d, scale, opts.zoom);
     if(view&&view.volcano)return met;
-    if(view&&view.formationSprite&&G.TerrainArt.sprite(ctx,view.formationSprite,x+met.left,y+met.top,met.width,met.height))return met;
+    if(view&&view.formationSprite){
+      var paint=view.regional?G.TerrainArt.drawRegionalSprite:G.TerrainArt.sprite;
+      if(paint(ctx,view.formationSprite,x+met.left,y+met.top,met.width,met.height,y))return met;
+    }
     if(view&&view.marker){
       ctx.save();ctx.fillStyle=opts.selected?'#f9d889':'#d3b980';ctx.strokeStyle='#473922';ctx.lineWidth=1;
       ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();return met;

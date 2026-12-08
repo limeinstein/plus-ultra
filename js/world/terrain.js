@@ -75,6 +75,40 @@
   };
   T.coastAt=function(lon,lat){if(!coastSites)T.coastSites();var best={strength:0,type:0},sites=coastGrid[Math.floor(wrap(lon))+':'+Math.floor(lat)]||[];for(var i=0;i<sites.length;i++){var r=sites[i],dx=wrap(lon-r.lon)*Math.cos(lat*degrees),dy=lat-r.lat,k=clamp(1-Math.hypot(dx,dy)/r.radius,0,1);k=k*k*(3-2*k);if(k>best.strength)best={strength:k,type:r.type,id:r.id};}return best;};
   T.rockForm=function(lon,lat,elevation){var p=G.LANDSCAPE_PROFILES||[];for(var i=0;i<p.length;i++){var b=p[i].box;if(lon>=b[0]&&lon<=b[1]&&lat>=b[2]&&lat<=b[3])return p[i].rock;}var h=elevation==null?T.sample(lon,lat).elevation:elevation;return h>G.BALANCE.terrainLevels.snow[Math.abs(lat)>55?0:Math.abs(lat)>35?1:2]?'snowridge':'granite';};
+  // 날짜변경선을 넘는 능선도 가장 짧은 방향으로 이어 미술용 암반색만 기록한다.
+  var rangeSurface;
+  T.rangeRockMap=function(){
+    if(rangeSurface)return rangeSurface;
+    var style=G.FX.rangeRock, scale=style.samplesPerDegree;
+    var width=360*scale,height=180*scale,pixels=new Uint8Array(width*height*4);
+    (G.REGIONAL_TERRAIN || []).forEach(function(range){
+      if(!range.spines)return;
+      var color=parseInt(range.color.slice(1),16),radius=range.radius;
+      range.spines.forEach(function(line){
+        for(var k=1;k<line.length;k++){
+          var a=line[k-1], b=line[k], dx=wrap(b[0]-a[0]), dy=b[1]-a[1];
+          var cos=Math.max(.08,Math.cos((a[1]+b[1])*.5*degrees));
+          var x0=(a[0]+180)*scale, y0=(90-a[1])*scale, x1=x0+dx*scale, y1=y0-dy*scale;
+          var fromX=Math.floor(Math.min(x0,x1)-radius*scale/cos);
+          var toX=Math.ceil(Math.max(x0,x1)+radius*scale/cos);
+          var fromY=Math.max(0,Math.floor(Math.min(y0,y1)-radius*scale));
+          var toY=Math.min(height-1,Math.ceil(Math.max(y0,y1)+radius*scale));
+          var vx=dx*cos, lengthSq=vx*vx+dy*dy;
+          for(var y=fromY;y<=toY;y++)for(var x=fromX;x<=toX;x++){
+            var px=(x+.5-x0)*cos/scale,py=(y0-y-.5)/scale;
+            var t=lengthSq?clamp((px*vx+py*dy)/lengthSq,0,1):0;
+            var edge=clamp(1-Math.hypot(px-t*vx,py-t*dy)/radius,0,1);
+            var alpha=Math.round(255*style.blend*edge*edge*(3-2*edge));
+            var index=4*(y*width+(x%width+width)%width);
+            if(alpha<=pixels[index+3])continue;
+            pixels[index]=color>>16;pixels[index+1]=(color>>8)&255;pixels[index+2]=color&255;pixels[index+3]=alpha;
+          }
+        }
+      });
+    });
+    rangeSurface={width:width,height:height,pixels:pixels};
+    return rangeSurface;
+  };
   T.formationFor=function(id){return(G.LANDSCAPE_FORMATIONS||[]).find(function(r){return r.discovery===id;});};
   T.landClass=function(lon,lat){
     var d=T.sample(lon,lat),c=original.climate(lon,lat),h=d.elevation,b=d.biome;

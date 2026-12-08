@@ -23,9 +23,16 @@
     }
     return Math.min(c.maxRadius,zoom*c.scale*scale);
   };
+  function regionalModel(number,zoom){
+    var site=G.REGIONAL_VOLCANOES && G.REGIONAL_VOLCANOES[number];
+    if(!site || !G.FX.terrainWorld.enabled || !G.Terrain.ready || zoom<=G.FX.terrainWorld.farZoom)return false;
+    if(G.Img.get(site.art.key))return true;
+    if(G.Img.has(site.art.key))G.Img.want(site.art.key);
+    return false;
+  }
   A.landmark=function(id,zoom){
     var number=discoveries[id];
-    return number&&zoom>conf().minZoom?G.volcanoSite(number):null;
+    return number&&zoom>conf().minZoom&&!regionalModel(number,zoom)?G.volcanoSite(number):null;
   };
   function color(rgb,luminance,alpha){
     var shade=rgb.map(function(n){return Math.round(U.clamp(n*luminance,0,255));});
@@ -140,6 +147,7 @@
     for(var i=0;i<G.VOLCANOES.length;i++){
       var v=G.VOLCANOES[i];
       if(Math.abs(v.lat-cam.lat)>viewY||Math.abs(G.Geo.wrapLon(v.lon-cam.lon))>viewX)continue;
+      if(regionalModel(v.id,cam.zoom))continue;
       var at=toScreen(v.lon,v.lat), r=A.radius(v,cam.zoom)/77, picture=cache.get(v.id);
       if(!picture){
         picture=build(v);
