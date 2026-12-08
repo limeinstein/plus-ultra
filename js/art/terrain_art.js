@@ -110,6 +110,10 @@
     }
     return null;
   }
+  if(data)(G.LANDSCAPE_SPRITES||[]).forEach(function(sprite){
+    data.sprites[sprite.id]={sheet:data.sheets.length,x:0,y:0,w:sprite.w,h:sprite.h};
+    data.sheets.push(sprite.src);
+  });
   A.ready=Promise.all(data?data.sheets.map(function(src,i){return new Promise(function(resolve){var im=new Image();images[i]=im;im.onload=resolve;im.onerror=resolve;im.src=src;});}):[]);
   A.ready.then(function(){A.invalidate();});
   A.has=function(id){return !!(data&&data.sprites['wonder-'+id]);};
@@ -119,6 +123,39 @@
   };
   A.metrics=function(id,width){var r=data&&data.sprites[id];return r?{width:width,height:width*r.h/r.w}:null;};
   A.formationId=function(formation){return 'detail-'+formation.kind+'-'+(formation.variant||0);};
+  var mistTexture;
+  function cloudBank(){
+    var canvas=document.createElement('canvas');
+    canvas.width=256;canvas.height=96;
+    var context=canvas.getContext('2d'),pixels=context.createImageData(canvas.width,canvas.height);
+    for(var y=0;y<canvas.height;y++)for(var x=0;x<canvas.width;x++){
+      var u=x/(canvas.width-1),v=y/(canvas.height-1);
+      var noise=G.Geo.vnoise(u*7,v*4)*.58+G.Geo.vnoise(u*17+3,v*9)*.28+G.Geo.vnoise(u*43,v*20+6)*.14;
+      var edge=Math.sin(Math.PI*u)*Math.sin(Math.PI*v);
+      var density=clamp(edge*2.15-.17,0,1)*clamp((noise-.23)*1.82,0,1);
+      var i=(y*canvas.width+x)*4;
+      pixels.data[i]=211+noise*26;pixels.data[i+1]=230+noise*18;
+      pixels.data[i+2]=239+noise*12;pixels.data[i+3]=density*255;
+    }
+    context.putImageData(pixels,0,0);
+    return canvas;
+  }
+  A.drawMountainMist=function(ctx,cam,toScreen,time){
+    var look=G.FX.huangshanMist,zoom=cam.zoom;
+    if(!look||zoom<=look.minZoom)return;
+    var p=toScreen(look.center[0],look.center[1]),pad=zoom;
+    if(p[0]<-pad||p[0]>1600+pad||p[1]<-pad||p[1]>900+pad)return;
+    if(!mistTexture)mistTexture=cloudBank();
+    var visible=clamp((zoom-look.minZoom)/(look.fullZoom-look.minZoom),0,1);
+    ctx.save();
+    look.banks.forEach(function(bank,i){
+      var w=bank[2]*zoom,h=bank[3]*zoom;
+      var drift=Math.sin(time*(.16+i*.024)+i*2.1)*look.drift;
+      ctx.globalAlpha=bank[4]*visible;
+      ctx.drawImage(mistTexture,p[0]+(bank[0]+drift)*zoom-w/2,p[1]+bank[1]*zoom-h/2,w,h);
+    });
+    ctx.restore();
+  };
   A.trailSoilAt=function(lon,lat){
     var look=G.FX.terrainBiomes.plains.trail;
     if(G.Geo.sdf(lon,lat)<=look.waterMargin*G.Geo.TEX_PER_DEG)return false;

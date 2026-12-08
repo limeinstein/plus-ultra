@@ -18,15 +18,22 @@
  };
  // 기존 오아시스 발견 위치에 붙이는 게임용 샘의 세부 지형. 반경은 화면 가독성을 위한 설정이다.
  G.LANDSCAPE_MICRO=[{id:'siwa-spring',discovery:'siwa',kind:'oasis',offset:[.08,-.025],radius:.045,freshRadius:.11}];
+ // 지역별 봉우리의 투명 원화.
+ G.LANDSCAPE_SPRITES=[
+  {id:'detail-matterhorn-0',src:'images/terrain/matterhorn.webp',w:469,h:422},
+  {id:'detail-huangshan-0',src:'images/terrain/huangshan.webp',w:479,h:462},
+  {id:'detail-huangshan-1',src:'images/terrain/huangshan-west.webp',w:384,h:304}
+ ];
  G.LANDSCAPE_FORMATIONS=[
   {id:'seorak-ridge',lon:128.465,lat:38.125,kind:'granite',width:.50},
   {id:'seorak-spur',lon:128.38,lat:38.20,kind:'granite',variant:1,width:.28},
   {id:'fuji',discovery:'fuji',lon:138.7183,lat:35.35657,kind:'volcano',width:.78},
-  {id:'matterhorn',discovery:'matterhorn',lon:7.658,lat:45.976,kind:'snowridge',variant:1,width:.62},
+  {id:'matterhorn',discovery:'matterhorn',lon:7.658,lat:45.976,kind:'matterhorn',width:.44,spriteOnDiscovery:true},
   {id:'everest',discovery:'everest',lon:86.925,lat:27.988,kind:'snowridge',width:.72},
   {id:'machapuchare',discovery:'machapuchare',lon:83.947,lat:28.497,kind:'snowridge',variant:1,width:.62},
   {id:'zhangjiajie',discovery:'zhangjiajie',lon:110.43,lat:29.32,kind:'pillar',width:.64},
-  {id:'huangshan',discovery:'huangshan',lon:118.17,lat:30.13,kind:'granite',width:.58},
+  {id:'huangshan-west',lon:117.845,lat:30.26,kind:'huangshan',variant:1,width:.39},
+  {id:'huangshan',discovery:'huangshan',lon:118.17,lat:30.13,kind:'huangshan',width:.58,spriteOnDiscovery:true},
   {id:'yosemite-wall',lon:-119.63,lat:37.74,kind:'wall',width:.62},
   {id:'canyon-wall',lon:-112.1,lat:36.2,kind:'sandstone',width:.63},
   {id:'canyon-spur',lon:-112.5,lat:36.2,kind:'sandstone',width:.45}
