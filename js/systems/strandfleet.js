@@ -6,7 +6,7 @@
      - 육상 탐험은 여기서 끝난다: 탈것은 이 도시 마구간에 맡기고, 이 항구에서 출항할 수 있다
    · 되찾기: 바다에서 남겨 둔 배의 자리 findR° 안에 들거나, 출발 항구에 남겼으면 그 항구에 들어가면 다시 함대에 든다
      — 뭍길로 그 항구에 걸어 들어와도 남겨 둔 배에 오를 수 있다(지금 함대가 거꾸로 남겨진다 · SF.offerByLand)
-     — 함대가 5척(G.MAX_SHIPS)을 넘으면 넘는 수만큼 제독이 골라 폐기한다 (기함은 고를 수 없다)
+     — 함대가 최대 편성 수를 넘으면 넘는 수만큼 제독이 골라 폐기한다 (기함은 고를 수 없다)
    · 버려짐: keepDays일이 지나도 찾으러 가지 않으면 배와 짐이 모두 사라진다 — warn 날 남았을 때마다 부관이 일러 준다
    · 저장: s.strands = [{ id, ships, cargo, food, water, mat, lon, lat, city(출발 항구면 그 번호), place, since, until, warned }]
    조정값: G.BALANCE.strand */
@@ -134,10 +134,10 @@
     return true;
   };
 
-  /** 남겨 둔 배를 되찾는다 (rec): 배와 짐을 모두 다시 싣고, 함대가 MAX_SHIPS(5척)를 넘으면 넘는 수만큼 제독이 골라 폐기한다 (기함은 고를 수 없다).
+  /** 남겨 둔 배를 되찾는다 (rec): 배와 짐을 모두 다시 싣고, 함대가 최대 편성 수를 넘으면 넘는 수만큼 제독이 골라 폐기한다 (기함은 고를 수 없다).
       알릴 말을 돌려준다 */
   async function rejoin(rec) {
-    var s = S(), f = s.fleet, max = G.MAX_SHIPS || 5, took = rec.ships.slice();
+    var s = S(), f = s.fleet, max = G.BALANCE.fleetSize, took = rec.ships.slice();
     s.strands.splice(s.strands.indexOf(rec), 1);
     took.forEach(function (sh) { f.ships.push(sh); });
     // 짐·식량·물·자재는 모두 옮겨 싣는다

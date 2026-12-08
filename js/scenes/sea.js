@@ -824,11 +824,15 @@
   SEA.canPlead = canPlead;
   function makeNpc(kind, lon, lat, zone) {
     var s = S(), b = G.BALANCE, year = s.date.y, f0 = s.fleet.ships[0];
-    var n = kind === 'pirate' ? U.ri(1, Math.min(4, 1 + Math.floor(s.player.fame / (b.pirateCountFame || 1200)), s.fleet.ships.length + 1)) : U.ri(1, 3);
+    var own = s.fleet.ships.length, large = Math.max(0, own - 4);
+    var limit = kind === 'pirate' ? Math.min(b.fleetSize, 4 + large, 1 + Math.floor(s.player.fame / b.pirateCountFame), own + 1)
+      : kind === 'navy' ? Math.min(b.fleetSize, Math.max(3, own)) : 3;
+    var n = U.ri(1, Math.max(1, limit));
     var nation = kind === 'navy' ? G.Ships.navyNation(zone, year) : null;
     var K = kind === 'pirate' ? pirateK() : Math.min(1, s.player.fame / (b.pirateFame || 4000));
     var ships = G.Ships.enemyTypes(kind, zone, nation, n, K, year);
     var npc = { id: Math.random().toString(36).slice(2), kind: kind, lon: lon, lat: lat, heading: U.rf(0, 6.28), n: n, K: K, spd: U.rf(0.9, 1.4), life: U.ri(6, 14), hostile: NPC_KIND[kind].hostile || (kind === 'navy' && s.player.notoriety > 40), nation: nation, zone: zone, ships: ships };
+    if (kind === 'navy' && npc.hostile && n === b.fleetSize) npc.tactic = 'charge';   // 대함대는 기함 접현을 엄호한다
     if (kind === 'pirate' && n <= 2 && f0 && G.Ships.has(f0, 'awe')) { npc.hostile = false; npc.awed = true; }
     return npc;
   }

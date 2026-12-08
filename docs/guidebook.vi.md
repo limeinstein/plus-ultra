@@ -165,7 +165,7 @@ Cuộn cửa sổ xuống để xem thêm:
 | 1 | Chuẩn bị ra khơi | Thủy thủ, sửa chữa, lương thực, nước và vật liệu sửa chữa cùng lúc (trang sau) |
 | 2 | Ra khơi | Ra biển. Nếu đã thuộc tuyến đường, sẽ có thêm «Ra khơi bằng tự động hải hành» |
 | 3 | Tiếp tế | Đặt riêng lương thực và nước (theo ngày) và vật liệu sửa chữa (theo thùng). Giảm bớt thì bán lại 50% giá tiếp tế |
-| 4 | Tổ chức hạm đội | Tối đa 5 tàu; tàu trên cùng là kỳ hạm. Đổi kỳ hạm, số người mỗi tàu (tự động), đưa tàu từ bến neo vào, để tàu ở bến neo, phá dỡ |
+| 4 | Tổ chức hạm đội | Tối đa 7 tàu. Tàu trên cùng là kỳ hạm. Đổi kỳ hạm, số người mỗi tàu (tự động), đưa tàu từ bến neo vào, để tàu ở bến neo, phá dỡ |
 | 5 | Tin tức thành phố | Mua vị trí của một thành phố chưa biết và đánh dấu lên hải đồ (40 + cỡ thành × 20 đồng vàng mỗi thành) |
 | 6 | Công bố phát hiện | Báo cho thế giới điều bạn đã tìm thấy — chỉ được danh tiếng (mờ đi nếu không có gì để công bố) |
 

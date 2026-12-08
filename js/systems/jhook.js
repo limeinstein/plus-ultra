@@ -225,7 +225,7 @@
       if (!nm) { nm = { id: id, role: 'none', joined: U.dateNum(s.date), loyal: 88, ev: 1 }; s.mates.push(nm); UI.toast(G.MATE[id].name + ' 동료가 되었다.', 'people', 3600); }
       nm.loyal = Math.max(nm.loyal || 0, 88);
     });
-    if (th.ship && s.fleet.ships.length < (G.MAX_SHIPS || 5) && G.SHIP[th.ship[0]]) {
+    if (th.ship && s.fleet.ships.length < G.BALANCE.fleetSize && G.SHIP[th.ship[0]]) {
       var sh = R.newShip(th.ship[0], th.ship[1]); sh.guns = { type: 'saker', n: 6 }; s.fleet.ships.push(sh);
       s.fleet.crew += 14; UI.toast('킬리그루가 카라벨 「' + th.ship[1] + '」호를 빌려주었다.', 'ship', 4200);
     }

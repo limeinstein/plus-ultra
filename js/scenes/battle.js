@@ -113,7 +113,7 @@
   }
   /** 한 함대의 자리들: 가운데(cx,cy)에서 축 방향으로 간격의 반만큼 떨어져 축과 직각인 줄(가로대형)로 선다. 한 줄 perRow척, 넘치면 뒤에 엇갈린 둘째 줄 */
   function startSlots(list, sep, a, cx, cy, side) {
-    var F = G.BALANCE.navalField, per = F.perRow || 6, n = list.length, ux = Math.cos(a), uy = Math.sin(a), sgn = side === 'me' ? -1 : 1;
+    var F = G.BALANCE.navalField, per = F.perRow, n = list.length, ux = Math.cos(a), uy = Math.sin(a), sgn = side === 'me' ? -1 : 1;
     var room = Math.max.apply(null, list.map(function (b) { return b.len; })) * 0.84 + 3 * (F.startJitter == null ? 14 : F.startJitter);   // 큰 배끼리도 흩뜨린 뒤에 겹치지 않게 (sepOK)
     var gap = Math.max(F.spacing || 170, room), rowGap = Math.max(F.rowGap || 170, room);
     return list.map(function (b, k) {
@@ -339,7 +339,7 @@
     var x = (side === 'me' ? -1 : 1) * sep / 2, y = (i - (n - 1) / 2) * field.spacing;
     var b = {
       side: side, src: src, name: src.name, type: src.type, x: x + U.rf(-30, 30), y: y + U.rf(-20, 20), heading: side === 'me' ? 0 : Math.PI,
-      hp: src.hp, maxHp: src.maxHp, crew: 0, crew0: 0, guns: { type: src.guns.type, n: src.guns.n }, sails: src.sails, len: len,
+      hp: src.hp, maxHp: src.maxHp, crew: 0, crew0: 0, guns: { type: src.guns.type, n: src.guns.n, ammo: src.guns.ammo }, sails: src.sails, len: len,
       reload: [U.rf(0, 2), U.rf(0, 2), U.rf(0, 2)], alive: true, captured: false, fled: false, target: null, moveTo: null, sink: 0, flag: i === 0, no: i + 1, speedK: t.spd, turn: t.turn || 1,
       t: t, tr: t.traits, ramCd: 0, bulk: false,
       vel: null, spd: 0, lat: 0, turnRate: 0,
@@ -428,7 +428,7 @@
         });
       } else f.ships.forEach(function (sh, i) {
         var b = makeShip(sh, 'me', i, f.ships.length);
-        if (npc.myGun && b.guns.n > 0) b.guns.type = npc.myGun;   // 큰 해전에서 빌려 실은 대포 (드레이크의 캘버린포) — 이 싸움에서만, 배의 대포는 그대로
+        if (npc.myGun && b.guns.n > 0) { b.guns.type = npc.myGun; delete b.guns.ammo; }   // 큰 해전에서 빌려 실은 대포는 기본탄으로 쏜다
         b.crew = b.crew0 = Math.max(1, Math.round(f.crew * sh.crewMax / Math.max(1, totMax)));
         st.ships.push(b);
       });
@@ -624,47 +624,37 @@
   /** 오른쪽 클릭 (2026-11-05 사용자 요청): 고른 우리 배(없으면 기함)를 그 자리로 보낸다 · 적함 위면 그 적을 노린다.
       우리 배를 왼쪽 클릭으로 고른 뒤 오른쪽 클릭 — 고른 배는 그 자리에 가서 지킨다(지점 사수). 기함 위에서 오른쪽 클릭하면 고르기를 푼다 */
   function onRight(e) {
-    var p = pos(e), w = toWorld(p[0], p[1]), fs = flagship();
-    var hit = null, bd = Math.max(50, 34 / (st.vz || 1));
-    st.ships.forEach(function (b) { if (!targetable(b) || b.side !== 'en') return; var d = Math.hypot(b.x - w[0], b.y - w[1]); if (d < bd) { bd = d; hit = b; } });
-    var sel = st.sel && st.sel.alive ? st.sel : null;
-    st.clickMark = { x: w[0], y: w[1], t: st.t || 0, foe: !!hit };
-    if (sel) {
-      if (hit) { setShipOrder(sel, 'attack', { target: hit }); UI.toast(sel.no + '번 ' + shipLabel(sel) + ' — ' + hit.name + U.jx(hit.name, '을/를') + ' 노립니다.', 'target', 2000); }
-      else if (terrainBlocked(w[0], w[1], sel)) { st.clickMark = null; UI.toast('그곳은 육지라 배가 갈 수 없습니다.', 'anchor', 2200); }
-      else { setShipOrder(sel, 'hold', { at: w }); UI.toast(sel.no + '번 ' + shipLabel(sel) + ' — 그 자리로 갑니다.', 'anchor', 1800); }
-      return;
-    }
-    if (!fs) return;
-    dropTactic(fs);
-    fs.steer = null; fs.halt = false;
-    if (hit) { fs.target = hit; fs.moveTo = null; fs.boardIntent = st.holdFire && !hit.monster; UI.toast(hit.name + U.j(hit.name, '을/를').slice(hit.name.length) + (fs.boardIntent ? ' 향해 백병전으로 접근합니다.' : ' 공격합니다.'), 'target', 1800); }
-    else if (terrainBlocked(w[0], w[1], fs)) { st.clickMark = null; UI.toast('그곳은 육지라 배가 갈 수 없습니다.', 'anchor', 2200); }
-    else { fs.moveTo = w; fs.target = null; }
+    var p = pos(e);
+    commandAt(toWorld(p[0], p[1]), false);
   }
   B._onRight = function (wx, wy) { var keep = toWorld; toWorld = function () { return [wx, wy]; }; try { onRight({ clientX: 0, clientY: 0 }); } finally { toWorld = keep; } };   // 시험용
   function onDown(e) {
-    if (e.button === 2 && !UI.busy() && !st.over) { onRight(e); return; }
-    if (e.button !== 0 || UI.busy() || st.over) return;
-    var p = pos(e), w = toWorld(p[0], p[1]), fs = flagship(); if (!fs) return;
+    if (e.button === 2 && !UI.busy() && !st.busy && !st.over) { onRight(e); return; }
+    if (e.button !== 0 || UI.busy() || st.busy || st.over) return;
+    var p = pos(e);
+    commandAt(toWorld(p[0], p[1]), true);
+  }
+  function commandAt(w, pick) {
+    var fs = flagship(); if (!fs || st.busy) return;
     var hit = null, bd = Math.max(50, 34 / (st.vz || 1));     // 화면이 멀어져도 누르기 쉽게
     st.ships.forEach(function (b) { if (!targetable(b) || b.side !== 'en') return; var d = Math.hypot(b.x - w[0], b.y - w[1]); if (d < bd) { bd = d; hit = b; } });
     // 우리 배를 누르면 그 배를 고른다 (기함을 누르면 고르기를 푼다) — 고른 배에게는 적함 클릭 = 그 적을 노림, 바다 클릭 = 그 자리를 지킴
     var mine = null, md = Math.max(46, 30 / (st.vz || 1));
-    st.ships.forEach(function (b) { if (!b.alive || b.side !== 'me') return; var d = Math.hypot(b.x - w[0], b.y - w[1]); if (d < md) { md = d; mine = b; } });
-    if (mine && !hit) { selectShip(mine.flag || mine === st.sel ? null : mine); return; }
-    var sel = st.sel && st.sel.alive ? st.sel : null;
+    if (pick) st.ships.forEach(function (b) { if (!commandable(b)) return; var d = Math.hypot(b.x - w[0], b.y - w[1]); if (d < md) { md = d; mine = b; } });
+    if (mine && (!hit || md <= bd)) { selectShip(mine.flag || mine === st.sel ? null : mine); return; }
+    var sel = st.sel && commandable(st.sel) ? st.sel : null;
+    if (!hit && terrainBlocked(w[0], w[1], sel || fs)) { UI.toast('그곳은 육지라 배가 갈 수 없습니다.', 'anchor', 2200); return; }
+    st.retreat = false;
+    st.clickMark = { x: w[0], y: w[1], t: st.t || 0, foe: !!hit };
     if (sel) {
       if (hit) { setShipOrder(sel, 'attack', { target: hit }); UI.toast(sel.no + '번 ' + shipLabel(sel) + ' — ' + hit.name + U.jx(hit.name, '을/를') + ' 노립니다.', 'target', 2000); }
-      else if (terrainBlocked(w[0], w[1], sel)) UI.toast('그곳은 육지라 배가 갈 수 없습니다.', 'anchor', 2200);
       else { setShipOrder(sel, 'hold', { at: w }); UI.toast(sel.no + '번 ' + shipLabel(sel) + ' — 그 자리로 가서 지킵니다.', 'anchor', 2000); }
       return;
     }
     dropTactic(fs);
     fs.steer = null; fs.halt = false;
     if (hit) { fs.target = hit; fs.moveTo = null; fs.boardIntent = st.holdFire && !hit.monster; UI.toast(hit.name + U.j(hit.name, '을/를').slice(hit.name.length) + (fs.boardIntent ? ' 향해 백병전으로 접근합니다.' : ' 공격합니다.'), 'target', 1800); }
-    else if (terrainBlocked(w[0], w[1], fs)) UI.toast('그곳은 육지라 배가 갈 수 없습니다.', 'anchor', 2200);
-    else { fs.moveTo = w; fs.target = null; }
+    else { fs.moveTo = w; fs.target = null; fs.boardIntent = false; }
   }
 
   // ---------------------------------------------------------------- 타격감: 히트스톱·화면 흔들림·번쩍임·넉백 (조정값 G.FX.impact)
@@ -713,6 +703,10 @@
   function zoomKick(z) { if (st && feelOn() && z > 0) st.zoomK = Math.max(st.zoomK || 0, z); }
   function cannonFX() { return G.FX.cannonImpact; }
   function gunLook(id) { return cannonFX().profiles[id] || cannonFX().profiles.perrier; }
+  function ammoLook(id) {
+    var profiles = cannonFX().ammoProfiles;
+    return Object.prototype.hasOwnProperty.call(profiles, id) ? profiles[id] : profiles.round;
+  }
   // 입자는 제한하되 피해 숫자와 다른 전투 상태는 버리지 않는다.
   function cannonParticle(f) { if (st.fx.length < cannonFX().maxFx) st.fx.push(f); }
   /** 연속 명중은 합산하며 다시 튄다. 긴 연사에는 새 숫자 칸을 열어 겹침을 줄인다. */
@@ -733,19 +727,21 @@
     f.big = f.val >= t.maxHp * K.numberHeavy;
   }
   /** 포탄이 선체에 맞은 자리: 불덩이·섬광·충격파·나뭇조각·불티·검은 연기 */
-  function hitBurst(x, y, dirx, diry, power, gun) {
-    var K = cannonFX(), look = gunLook(gun), ang = Math.atan2(diry, dirx);
+  function hitBurst(x, y, dirx, diry, power, gun, ammo) {
+    var K = cannonFX(), look = gunLook(gun), shot = ammoLook(ammo), ang = Math.atan2(diry, dirx);
     var size = look.size * U.clamp(0.85 + Math.sqrt(Math.max(0, power)) * K.impactPower, 0.85, K.maxPower);
     var budget = st.fx.length > K.busyFx ? K.busyBudget : 1, wd = windDrift();
-    cannonParticle({ kind: 'powderFlash', x: x, y: y, t: 0, life: K.blastLife, r: K.blastRadius * size, ang: ang, seed: U.rf(0, 6.28) });
-    cannonParticle({ kind: 'powderFracture', x: x, y: y, t: 0, life: K.fractureLife, r: K.flameRadius * size, ang: ang, spread: look.spread, seed: U.rf(0, 6.28) });
-    cannonParticle({ kind: 'powderFlame', x: x, y: y, t: 0, life: K.flameLife, r: K.flameRadius * size, ang: ang, spread: look.spread, seed: U.rf(0, 6.28) });
+    var spread = look.spread * (shot.spread || 1), rig = shot.impact === 'rig', scatter = shot.impact === 'scatter';
+    if (shot.impact) cannonParticle({ kind: 'ammoBurst', x: x, y: y, ang: ang, t: 0, life: K.ammoLife, size: size, ammo: ammo, seed: (x + y) * 0.11 });
+    cannonParticle({ kind: 'powderFlash', x: x, y: y, t: 0, life: K.blastLife, r: K.blastRadius * size * (rig ? 0.66 : shot.burst || 1), ang: ang, color: shot.impact ? shot.light : null, seed: U.rf(0, 6.28) });
+    if (!rig) cannonParticle({ kind: 'powderFracture', x: x, y: y, t: 0, life: K.fractureLife, r: K.flameRadius * size, ang: ang, spread: spread, seed: U.rf(0, 6.28) });
+    if (!(rig || scatter)) cannonParticle({ kind: 'powderFlame', x: x, y: y, t: 0, life: K.flameLife, r: K.flameRadius * size, ang: ang, spread: spread, seed: U.rf(0, 6.28) });
     for (var i = 0; i < Math.round(K.debris * size * budget); i++) {
-      var a = ang + U.rf(-1.3, 1.3) * look.spread, sp = U.rf(60, 190) * Math.sqrt(size);
+      var a = ang + U.rf(-1.3, 1.3) * spread, sp = U.rf(60, 190) * Math.sqrt(size);
       cannonParticle({ kind: 'debris', x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, h: U.rf(40, 110), rot: U.rf(0, 6.28), vr: U.rf(-12, 12), w: U.rf(3, 8) * Math.sqrt(size), t: 0, life: U.rf(0.7, 1.15), dark: U.chance(0.4) });
     }
     for (var j = 0; j < Math.round((K.sparks + K.embers) * size * budget); j++) {
-      var ember = j >= K.sparks * size * budget, b2 = ang + U.rf(-1.6, 1.6) * look.spread, sp2 = U.rf(K.sparkSpeed[0], K.sparkSpeed[1]) * Math.sqrt(size);
+      var ember = j >= K.sparks * size * budget, b2 = ang + U.rf(-1.6, 1.6) * spread, sp2 = U.rf(K.sparkSpeed[0], K.sparkSpeed[1]) * Math.sqrt(size);
       cannonParticle({ kind: 'spark', x: x, y: y, vx: Math.cos(b2) * sp2, vy: Math.sin(b2) * sp2, t: 0, life: ember ? U.rf(0.65, 1.15) : U.rf(0.22, 0.45), ember: ember });
     }
     for (var k = 0; k < Math.max(1, Math.round(K.smokePuffs * budget)); k++) {
@@ -802,22 +798,31 @@
     { id: 'free', name: '자유 공격', icon: 'sword', tip: '배마다 가장 가까운 적과 알아서 싸운다.' },
     { id: 'retreat', name: '물러나기', icon: 'boot', tip: '그 배만 적에게서 먼 쪽으로 전장을 벗어난다 (배는 잃지 않는다).' }
   ];
-  var ORDER_NAME = { attack: '노림', hold: '자리 지킴' };
+  var ORDER_NAME = { attack: '노림', hold: '자리 지킴', formation: '진형 유지', charge: '접현 돌격' };
+  var FORMATIONS = {
+    column: { name: '단종진', tip: '기함 뒤로 한 줄을 이루며 같은 쪽 현측을 내밉니다.' },
+    line: { name: '단횡진', tip: '기함 좌우로 나란히 서서 넓은 폭으로 전진합니다.' },
+    crane: { name: '학익진', tip: '기함을 가운데 두고 양 날개를 앞쪽으로 펼칩니다.' },
+    wedge: { name: '첨형진', tip: '기함이 앞장서고 양쪽 뒤를 쐐기 모양으로 따릅니다.' },
+    ring: { name: '윤형진', tip: '기함을 가운데 두고 둘레를 에워쌉니다.' }
+  };
   ORDERS.forEach(function (o) { ORDER_NAME[o.id] = o.name; });
   B.ORDERS = ORDERS;
   function FO() { return (G.BALANCE && G.BALANCE.fleetOrders) || {}; }
-  function allies() { return st ? st.ships.filter(function (b) { return b.side === 'me' && b.alive && !b.flag; }) : []; }
+  function commandable(b) { return b.side === 'me' && b.alive && !b.ally && !b.escort; }
+  function allies() { return st ? st.ships.filter(function (b) { return commandable(b) && !b.flag; }) : []; }
   function setShipOrder(b, id, o) {
     o = o || {};
     b.order = id; b.otarget = o.target || null; b.hold = o.at || null;
     b.moveTo = null; b.target = null; b.boardIntent = false; b.close = 1; b.steer = null; b.halt = false;
-    b.board = null; b.crane = null; b.face = null; b.route = null; b.detour = null; b.stk = null; b.navT = 0;
+    b.board = null; b.crane = null; b.face = null; b.stationSpeed = null; b.route = null; b.detour = null; b.stk = null; b.navT = 0;
   }
   /** 명령을 내린다: 고른 배가 있으면 그 배에게, 없으면 기함을 뺀 모든 배에게 */
   function giveOrder(id) {
     if (!st || st.over) return;
     var list = st.sel && st.sel.alive ? [st.sel] : allies();
     if (!list.length) { soloOrder(id); return; }
+    if (!st.sel) st.formation = null;
     if (st.retreat && id !== 'retreat') st.retreat = false;            // 전체 퇴각을 거두고 다시 싸운다
     list.forEach(function (b) { setShipOrder(b, id); });
     var foes = st.ships.filter(function (b) { return b.side === 'en' && targetable(b); });
@@ -853,11 +858,54 @@
     if (st.paused) el.pause.click();
     st.ordersSig = null; refreshOrders();
   }
-  function selectShip(b) { st.sel = b && b.alive ? b : null; if (st.sel) UI.toast(st.sel.no + '번 ' + shipLabel(st.sel) + U.jx(shipLabel(st.sel), '을/를') + ' 골랐다. 적함 클릭 = 노림 · 바다 클릭 = 자리 지킴 · 1~7 = 이 배에만 명령 · Esc = 풀기', 'ship', 3200); st.ordersSig = null; refreshOrders(); }
+  function selectShip(b) { st.sel = b && commandable(b) ? b : null; if (st.sel) UI.toast(st.sel.no + '번 ' + shipLabel(st.sel) + U.jx(shipLabel(st.sel), '을/를') + ' 골랐다. 적함 클릭 = 노림 · 바다 클릭 = 이동 후 자리 지킴 · B = 백병전 · Esc = 풀기', 'ship', 3200); st.ordersSig = null; refreshOrders(); }
   function cycleSel(dir) {
     var a = allies(); if (!a.length) return;
-    var i = st.sel ? a.indexOf(st.sel) : -1, n = i + dir;
+    var i = st.sel ? a.indexOf(st.sel) : dir > 0 ? -1 : a.length, n = i + dir;
     selectShip(n < 0 || n >= a.length ? null : a[n]);
+  }
+  function giveFormation(id) {
+    if (!st || st.over || !flagship() || !allies().length) return;
+    if (id && !FORMATIONS[id]) return;
+    st.formation = id;
+    if (id) { st.retreat = false; dropTactic(flagship()); }
+    allies().forEach(function (b) {
+      if (id || b.order === 'formation') setShipOrder(b, id ? 'formation' : 'guard');
+    });
+    selectShip(null);
+  }
+  function formationOffset(id, i, n, gap) {
+    var rank = 1 + Math.floor(i / 2), lateral = (i % 2 ? -1 : 1) * rank * gap;
+    if (id === 'column') return [-(i + 1) * gap, 0];
+    if (id === 'line') return [0, lateral];
+    if (id === 'wedge') return [-rank * gap, lateral];
+    if (id === 'crane') return [rank * rank * gap * G.BALANCE.navalFormation.wingDepth, lateral];
+    var a = i * Math.PI * 2 / n, r = n > 2 ? gap / (2 * Math.sin(Math.PI / n)) : gap;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  }
+  function updateFormation() {
+    var fs = flagship(), id = st.formation;
+    if (!id || !fs || st.retreat) return null;
+    var fleet = st.ships.filter(function (b) { return b.side === 'me' && !b.flag && !b.ally && !b.escort; });
+    if (!fleet.some(function (b) { return b.alive && b.order === 'formation'; })) return null;
+    var F = G.BALANCE.navalFormation, ux = Math.cos(fs.heading), uy = Math.sin(fs.heading);
+    var gap = Math.max(F.gap, fs.len, Math.max.apply(null, fleet.map(function (b) { return b.len; })));
+    var pace = speedOf(fs), lag = 0, active = !fs.halt && (fs.steer != null || fs.moveTo || targetable(fs.target));
+    var lead = active ? Math.min(fs.spd || 0, pace * F.pace) * F.lead : 0;
+    fleet.forEach(function (b, i) {
+      if (!b.alive || b.order !== 'formation') return;
+      var offset = formationOffset(id, i, fleet.length, gap);
+      var x = fs.x + offset[0] * ux - offset[1] * uy, y = fs.y + offset[0] * uy + offset[1] * ux;
+      var distance = Math.hypot(x - b.x, y - b.y);
+      lag = Math.max(lag, distance);
+      var speed = speedOf(b);
+      pace = Math.min(pace, speed);
+      var tx = x + lead * ux, ty = y + lead * uy, lim = ARENA - G.BALANCE.navalField.startMargin;
+      var k = Math.min(1, lim / (Math.hypot(tx, ty) || 1));
+      b.moveTo = [tx * k, ty * k]; b.face = fs.heading;
+      b.stationSpeed = active && distance < F.settle ? Math.min(speed, Math.max(0, fs.spd || 0)) : null;
+    });
+    return active ? pace * (lag > F.lag ? F.catchup : F.pace) : 0;
   }
   /** 함대가 노릴 적: 기함이 노리는 적 → 적 기함 → 우리 기함에 가장 가까운 적 */
   function mainTarget(foes) {
@@ -876,7 +924,7 @@
   }
   function allyThink(b, foes, near) {
     var K = FO(), o = b.order || 'follow', fs = flagship();
-    b.close = 1; b.face = null; b.crane = null; b.boardIntent = false;
+    b.close = 1; b.face = null; b.crane = null; b.boardIntent = false; b.stationSpeed = null;
     if (b.escort && o !== 'retreat') {
       // 호위하는 상선은 명령과 상관없이 적의 반대쪽, 기함 뒤에 숨는다 (가까이 온 적에게는 쏜다)
       var cx0 = 0, cy0 = 0; foes.forEach(function (q) { cx0 += q.x; cy0 += q.y; }); cx0 /= foes.length; cy0 /= foes.length;
@@ -885,6 +933,11 @@
       return;
     }
     if (o === 'attack') { if (b.otarget && b.otarget.alive) { b.target = b.otarget; b.moveTo = null; return; } o = b.order = 'free'; b.otarget = null; }
+    if (o === 'charge') {
+      if (b.otarget && targetable(b.otarget)) { b.target = b.otarget; b.moveTo = null; b.boardIntent = true; return; }
+      o = b.order = 'guard'; b.otarget = null;
+    }
+    if (o === 'formation') { b.target = targetable(fs && fs.target) ? fs.target : near; b.moveTo = null; return; }
     if (o === 'hold') {
       if (!b.hold) { o = b.order = 'free'; }
       else { b.target = near; var dh = Math.hypot(b.hold[0] - b.x, b.hold[1] - b.y); b.moveTo = dh > 40 ? b.hold : slotGoal(b, b.hold, [near.x, near.y], b.no % 2 ? 1 : -1); return; }
@@ -969,6 +1022,19 @@
     el.cmd = UI.add(U.el('div', 'ordpanel wood brass-frame', ''));
     var head = U.el('div', 'fp-h', G.icon('flag') + '함대 명령 <small class="cream-muted" data-k="who">— 기함을 뺀 배 모두</small>');
     el.cmd.appendChild(head); el.cmdWho = head.querySelector('[data-k=who]');
+    el.formation = el.cmd.appendChild(U.el('div', 'formation-controls'));
+    var fHead = el.formation.appendChild(U.el('div', 'formation-head', '<b>이동 진형</b>'));
+    el.formationClear = fHead.appendChild(U.el('button', 'btn small', '진형 해제'));
+    el.formationClear.onclick = function () { if (!UI.busy() && !st.busy) giveFormation(null); };
+    var fGrid = el.formation.appendChild(U.el('div', 'formation-grid'));
+    el.formationBtns = {};
+    Object.keys(FORMATIONS).forEach(function (id) {
+      var f = FORMATIONS[id], bt = fGrid.appendChild(U.el('button', 'btn small formation-btn', f.name));
+      bt.title = f.tip + ' 다시 누르면 개별 이동 중인 배도 복귀합니다.';
+      bt.onclick = function () { if (!UI.busy() && !st.busy) giveFormation(id); };
+      el.formationBtns[id] = bt;
+    });
+    el.cmdList = U.el('div', 'ord-list'); el.cmd.appendChild(el.cmdList);
     var grid = U.el('div', 'ord-grid');
     el.cmdBtns = {};
     ORDERS.forEach(function (o, i) {
@@ -978,7 +1044,6 @@
       grid.appendChild(bt); el.cmdBtns[o.id] = bt;
     });
     el.cmd.appendChild(grid);
-    el.cmdList = U.el('div', 'ord-list'); el.cmd.appendChild(el.cmdList);
     el.cmdList.addEventListener('click', function (e) {
       var row = e.target.closest('[data-no]'); if (!row || UI.busy() || st.busy) return; e.stopPropagation();
       var b = st.ships.filter(function (x) { return x.side === 'me' && x.no === +row.getAttribute('data-no'); })[0];
@@ -992,11 +1057,17 @@
     if (st.sel && !st.sel.alive) st.sel = null;
     var mine = st.ships.filter(function (b) { return b.side === 'me' && !b.flag; });
     var fs0 = flagship(), one = solo();
-    var sig = (st.sel ? st.sel.no : 0) + '|' + (one ? 'solo:' + (fs0 && fs0.tactic || '') : '') + '|' + mine.map(function (b) { return b.no + ':' + (b.alive ? b.order + (b.otarget ? b.otarget.no : '') : b.sunk ? 's' : 'x'); }).join(',');
+    var sig = (st.sel ? st.sel.no : 0) + '|' + (st.formation || '') + '|' + (one ? 'solo:' + (fs0 && fs0.tactic || '') : '') + '|' + mine.map(function (b) { return b.no + ':' + (b.alive ? b.order + (b.otarget ? b.otarget.no : '') + '/' + (b.mastsLost || 0) : b.sunk ? 's' : 'x'); }).join(',');
     if (sig === st.ordersSig) return;
     st.ordersSig = sig;
     el.cmd.classList.toggle('solo', one);
-    el.cmdHint.textContent = one ? '기함 혼자: 3 돌격 · 4 포격 중심 · 6 자동 교전 — 방향키·클릭으로 직접 몰면 풀립니다. 학익진·호위는 배가 2척 이상일 때.' : '배를 고르면(줄·지도에서 클릭·Tab) 그 배에게만 — 적함 클릭: 노림 · 바다 클릭: 자리 지킴 · Esc: 풀기';
+    el.formation.hidden = one;
+    el.formationClear.hidden = !st.formation;
+    Object.keys(FORMATIONS).forEach(function (id) {
+      var active = st.formation === id, bt = el.formationBtns[id];
+      bt.classList.toggle('on', active); bt.setAttribute('aria-pressed', String(active));
+    });
+    el.cmdHint.textContent = one ? '3 돌격 · 4 포격 중심 · 6 자동 교전 · B 백병전' : '바다를 누르면 진형 이동 · 배를 고르면 개별 명령 · B 백병전 · Esc 선택 해제';
     if (one) {
       // 기함 혼자: 기함 전술 (학익진·호위는 배가 2척 이상일 때)
       el.cmdWho.textContent = '— 기함 전술 (함께 싸울 배 없음)';
@@ -1014,9 +1085,11 @@
     var cur = st.sel ? [st.sel] : mine.filter(function (b) { return b.alive; });
     if (!one) ORDERS.forEach(function (o) { el.cmdBtns[o.id].classList.toggle('on', cur.length > 0 && cur.every(function (b) { return b.order === o.id; })); });
     el.cmdList.innerHTML = mine.map(function (b) {
-      var tx = !b.alive ? (b.sunk ? '침몰' : b.fled ? '이탈' : b.seized ? '빼앗김' : '상실') : (ORDER_NAME[b.order] || '') + (b.order === 'attack' && b.otarget ? ' · ' + b.otarget.name : '');
+      var tx = !b.alive ? (b.sunk ? '침몰' : b.fled ? '이탈' : b.seized ? '빼앗김' : '상실') : (ORDER_NAME[b.order] || '') + (b.otarget ? ' · ' + b.otarget.name : '') + (b.mastsLost ? ' · 마스트 −' + b.mastsLost : '');
       if (b.escort && b.alive) tx = b.order === 'retreat' ? '호위 · 퇴각' : '호위 · 기함 뒤에 숨는다';   // 호위하는 상선은 퇴각 말고는 명령을 듣지 않는다
-      return '<div class="ord-row' + (st.sel === b ? ' sel' : '') + (b.alive ? '' : ' gone') + '" data-no="' + b.no + '"><span class="shipno">' + b.no + '</span><b>' + U.esc(b.name) + '</b><span class="right">' + U.esc(tx) + '</span></div>';
+      var cls = 'ord-row' + (st.sel === b ? ' sel' : '') + (b.alive ? '' : ' gone');
+      var content = '<span class="shipno">' + b.no + '</span><b>' + U.esc(b.name) + '</b><span class="right">' + U.esc(tx) + '</span>';
+      return commandable(b) ? '<button type="button" class="' + cls + '" aria-pressed="' + (st.sel === b) + '" title="' + U.esc(b.name + ' · ' + tx) + '" data-no="' + b.no + '">' + content + '</button>' : '<div class="' + cls + '">' + content + '</div>';
     }).join('');
   }
   /** 지도 위: 우리 배 아래 명령 이름, 노리는 적으로 이어진 선, 고른 배의 고리, 학익진의 반원 */
@@ -1088,7 +1161,9 @@
         var sdt = Math.min(left, 0.05); left -= sdt;
         st.simT = (st.simT || 0) + sdt;   // 멈춤·백병전·배속을 뺀 해전 시간 (boardReady)
         st.ships.forEach(function (b) { if (b.alive) think(b, sdt); });
-        st.ships.forEach(function (b) { if (b.alive && !b.monster) moveShip(b, sdt); });
+        var pace = updateFormation();
+        st.ships.forEach(function (b) { if (b.alive && !b.monster && !st.busy) moveShip(b, sdt, b === st.myFlag ? pace : null); });
+        if (st.busy) break;   // 갈고리를 건 순간부터 포탄과 다른 배도 기다린다
         st.ships.forEach(function (b) { if (b.alive && !b.monster) gunnery(b, sdt); });
         updateBurns(sdt);
         updateBalls(sdt);
@@ -1216,13 +1291,16 @@
     var crewF = Math.min(1, b.crew / Math.max(1, t.crew[0]));
     var hpF = 0.5 + 0.5 * b.hp / b.maxHp, crF = 0.4 + 0.6 * crewF;
     var sail = 34 * t.spd * (0.35 + th * 0.9) * hpF * crF;
-    if (t.oar) sail = Math.max(sail, 34 * t.oar * 1.5 * hpF * crF);     // 노: 바람과 상관없이 움직인다
+    var K = G.BALANCE.navalGunnery;
+    var drag = ((b.rigUntil || 0) > (st.simT || 0) ? (b.rigDrag || 0) : 0) + (b.mastsLost || 0) * K.mastDrag;
+    sail *= 1 - Math.min(K.rigCap, drag);
+    if (t.oar) sail = Math.max(sail, 34 * t.oar * 1.5 * hpF * crF);     // 노는 돛이 상해도 쓸 수 있다
     return sail * (b.loadSlow || 1) * battleSpeedK();
   }
   /** 해전의 배 속력 배수 (G.BALANCE.navalControl.speed — 2026-11-02 「해전의 배의 속도감을 높여줘」, 양쪽 모두) */
   function battleSpeedK() { return (G.BALANCE.navalControl && G.BALANCE.navalControl.speed) || 1; }
   function has(b, k) { return b.tr.indexOf(k) >= 0; }
-  function targetable(b) { return G.SeaMonsters ? G.SeaMonsters.targetable(b) : b && b.alive; }
+  function targetable(b) { return !!b && (G.SeaMonsters ? G.SeaMonsters.targetable(b) : b.alive); }
   function boardRange(b) { return has(b, 'grapple') ? 80 : 55; }
   function think(b, dt) {
     if (b.monster && G.SeaMonsters) {
@@ -1350,6 +1428,11 @@
     var tac = st.npc.tactic, T = mfl && mfl.alive ? mfl : near, ef = st.enFlag;
     var mates = st.ships.filter(function (o) { return o.side === 'en' && o.alive && !o.flag; });
     b.close = 1; b.board = null;
+    if (tac === 'charge') {
+      b.target = T; b.moveTo = null;
+      if (b.flag && !has(T, 'spikes')) { boardWarn(b, T); b.board = T; }
+      return true;
+    }
     if (!b.flag && b.hp < b.maxHp * 0.2) return false;                     // 다 부서진 부하 배는 달아난다 (기본 생각으로)
     if (tac === 'swarm') {
       if (!b.flag) {
@@ -1390,7 +1473,7 @@
     }
     return false;
   }
-  function moveShip(b, dt) {
+  function moveShip(b, dt, fleetPace) {
     var goal = null;
     if (b.halt) goal = null;                                                           // 방향키 조타: Space로 세움
     else if (b.steer != null) {
@@ -1414,19 +1497,22 @@
       if (foeAI && b.board !== t) goal = spread(b, goal);
     }
     var v = speedOf(b), ctl = G.BALANCE.navalControl, own = b.side === 'me';
+    if (fleetPace != null) v = Math.min(v, fleetPace);
     if (goal && !b.halt && b.steer == null) goal = navGoal(b, goal);   // 섬 너머 목표는 물길을 따라 (벽 걸림 막기)
     if (b.halt) v = 0;
     else if (goal) {
       var want = Math.atan2(goal[1] - b.y, goal[0] - b.x);
       var dd = Math.hypot(goal[0] - b.x, goal[1] - b.y);
       var slowR = ctl.slowRadius * battleSpeedK();   // 빨라진 만큼 일찍 줄인다
-      if (b.moveTo && !b.boardIntent && !b.board && (!b.flag || b.tactic)) {
+      if (b.stationSpeed != null && goal === b.moveTo) {
+        v = b.stationSpeed; want = b.face;
+      } else if (b.moveTo && !b.boardIntent && !b.board && (!b.flag || b.tactic)) {
         v *= Math.min(1, dd / slowR);
         if (b.face != null && dd < FO().slotR) { v = 0; want = b.face; }
       } else if (b.moveTo && b.flag && own && !b.boardIntent && !b.board) {
         // 바다를 눌러 보낸 기함: 그 자리에 다가가며 속력을 줄여 크게 지나치지 않는다 (2026-11-02 — 해전 속력을 올리며 함께)
         var dm = Math.hypot(b.moveTo[0] - b.x, b.moveTo[1] - b.y);
-        if (dm < 20) { b.moveTo = null; v = 0; } else v *= Math.min(1, Math.max(0.35, dm / slowR));   // 0.35: 닿은 뒤 천천히 나아가는 속력과 같게
+        if (dm < 20) { b.moveTo = null; b.halt = true; v = 0; } else v *= Math.min(1, Math.max(0.35, dm / slowR));
       } else if (b.moveTo && dd < 20) { b.moveTo = null; v = 0; }
       var diff = U.angDiff(b.heading, want);
       var turn = (own ? ctl.turn : 0.7) * b.turn * dt;
@@ -1446,7 +1532,10 @@
     unstick(b, goal ? Math.atan2(goal[1] - b.y, goal[0] - b.x) : b.heading, !b.halt && !!goal && b.steer == null && v > 3, dt);   // 방향키로 모는 동안은 손대지 않는다
     b.spd = shoreHit ? along * 0.18 : along; b.lat = latv; b.turnRate = U.angDiff(h0, b.heading) / Math.max(1e-4, dt); b.prevH = b.heading;
     if (b.fx) G.SeaFX.step(b.fx, { x0: ox, y0: -oy, x: b.x, y: -b.y, h: -b.heading, vx: b.vel[0] * BFX.day, vy: -b.vel[1] * BFX.day, lat: -latv * BFX.day, fwd: along * BFX.day, turn: -b.turnRate * BFX.day, days: dt / BFX.day }, { len: b.len, wid: b.len * 0.3, ref: BFX.ref, type: b.type });
-    if (b.side === 'me' && b.boardIntent && b.target && b.target.alive && Math.hypot(b.target.x - b.x, b.target.y - b.y) < boardRange(b) + 5 && !st.busy) { b.boardIntent = false; boarding(b.target, b, false); }
+    if (b.side === 'me' && b.boardIntent && targetable(b.target) && Math.hypot(b.target.x - b.x, b.target.y - b.y) < boardRange(b) + 5 && !st.busy) {
+      if (b.order === 'charge') b.order = 'attack';
+      b.boardIntent = false; boarding(b.target, b, false);
+    }
     // enemy boarding attempt
     if (b.board && b.board.alive && Math.hypot(b.board.x - b.x, b.board.y - b.y) < boardRange(b) && !st.busy) { var tgt = b.board; b.board = null; boarding(tgt, b, true); }
     // ship separation
@@ -1506,7 +1595,8 @@
   }
   function gunReloadTime(b, gunSk) {
     var c = G.CANNON[b.guns.type] || G.CANNON.saker;
-    return 5.5 * (1.25 - gunSk * 0.12) / (1 + cabinK(b, 'gun') * 0.5) * (1 + c.load * 0.12) * (1.4 - 0.4 * Math.min(1, b.crew / Math.max(1, b.crew0))) * (has(b, 'gundeck') ? 0.85 : 1) * (b.side === 'me' && !R.captain(b.src) ? 1.1 : 1);
+    var base = c.reload ? c.reload / 1.13 : 5.5 * (1 + c.load * 0.12);   // 표의 시간은 포술 1단계 기준
+    return base * (1.25 - gunSk * 0.12) / (1 + cabinK(b, 'gun') * 0.5) * (ammoType(b.guns.ammo).reload || 1) * (1.4 - 0.4 * Math.min(1, b.crew / Math.max(1, b.crew0))) * (has(b, 'gundeck') ? 0.85 : 1) * (b.side === 'me' && !R.captain(b.src) ? 1.1 : 1);
   }
   function gunneryGuide() {
     var diff = S().settings && S().settings.diff || 'normal', b = flagship();
@@ -1536,7 +1626,7 @@
         if (d > rng) return;
         var k = gunPower(zones, d, Math.atan2(dy, dx));
         if (!k) return;
-        var commanded = b.side === 'me' && ['attack', 'focus', 'crane'].indexOf(b.tactic || b.order) >= 0;
+        var commanded = b.boardIntent || b.board || (b.side === 'en' ? st.npc.tactic === 'charge' : ['attack', 'focus', 'crane', 'formation'].indexOf(b.tactic || b.order) >= 0);
         var dk = commanded && o === b.target ? -1 : d / k * (o === b.target ? 0.6 : 1); // 명시한 표적이 사각 안에 있으면 최우선
         if (dk < best) { best = dk; tgt = o; part = k; }
       });
@@ -1548,13 +1638,16 @@
       fire(b, tgt, c, dist, rng, gunSk, part < 1 || side === 2 ? Math.atan2(tgt.y - b.y, tgt.x - b.x) : sAng, part, side);
     }
   }
+  function ammoType(id) {
+    return Object.prototype.hasOwnProperty.call(G.NAVAL_AMMO, id) ? G.NAVAL_AMMO[id] : G.NAVAL_AMMO.round;
+  }
   function fire(b, t, c, d, rng, gunSk, sAng, part, side) {
     if (!targetable(t)) return;
     if (st.firstFireT == null) st.firstFireT = st.simT || 0;   // 첫 포성 (boardReady)
-    var look = gunLook(c.id), K = cannonFX(), FL = K.flight, wd = windDrift();
+    var look = gunLook(c.id), shot = ammoLook(b.guns.ammo), K = cannonFX(), FL = K.flight, wd = windDrift();
     var dragon = b.type === 'geobukseon' && side === 2, DF = G.FX.dragonFire;
     var shots = Math.max(1, Math.round(b.guns.n / 2 * (part || 1)));
-    var acc = c.acc * (1 + gunSk * 0.1) * (1.15 - 0.5 * d / rng);
+    var ammo = ammoType(b.guns.ammo), acc = c.acc * (ammo.acc || 1) * (1 + gunSk * 0.1) * (1.15 - 0.5 * d / rng);
     if (b.side === 'me') { var bonus = R.fleetBonus('battle', null, b.src); acc *= 1 + bonus; if (R.hasItem('shells')) acc *= 1.05; }
     else if (G.FigFx) acc *= G.FigFx.enemyAccK();   // 전설 「떨리는 포수」 (js/systems/figfx.js)
     var careerBaseAcc = acc;
@@ -1563,7 +1656,7 @@
     if (G.Audio && st.sfxT !== Math.floor(st.t * 4)) { st.sfxT = Math.floor(st.t * 4); G.Audio.sfx('cannon', look.size >= 1.3 ? 0 : 2); }
     attackFeel(b, 'fire', look.size);
     if (b.side === 'me') { var I0 = IMP(); flash(I0.flashFire * look.size, '255,226,170'); }
-    jolt(b, -Math.cos(sAng), -Math.sin(sAng), (2 + Math.min(3, shots * 0.4)) * look.size); // 무거운 포일수록 보이는 반동이 크다.
+    jolt(b, -Math.cos(sAng), -Math.sin(sAng), (2 + Math.min(3, shots * 0.4)) * look.size * (look.recoil || 1));
     for (var i = 0; i < shots; i++) {
       var hit = U.chance(U.clamp(acc, 0.05, 0.95));
       var fwd = part >= 1 && sAng === b.heading ? b.len * 0.45 : 0;
@@ -1575,12 +1668,32 @@
       var mx = ox + Math.cos(sAng) * b.len * FL.muzzleOffset, my = oy + Math.sin(sAng) * b.len * FL.muzzleOffset;
       if (dragon) { mx = ox; my = oy; }
       var launch = Math.min(i * FL.stagger, dur * FL.maxDelay), smokeDelay = launch / battleSpeed();
-      st.balls.push({ x: ox, y: oy, mx: mx, my: my, launch: launch, tx: tx, ty: ty, t: 0, dur: dur, hit: hit, gun: c.id, dmg: c.dmg * U.rf(0.6, 1.2) * (b.side === 'me' && R.hasItem('shells') ? 1.4 : 1) * (has(b, 'heavygun') ? 1.2 : 1) * (1 + cabinK(b, 'gun')) * (b.side === 'me' && G.SkillCombos ? G.SkillCombos.factor('cannonPower') : 1) * (b.side === 'me' ? orderDmg(b, t) : st.npc.tactic === 'crane' ? envelop(t, 'en') : 1), kill: c.kill || 1, target: t, from: b });   // mx·my·launch는 그림 전용. 도착·피해 계산은 기존 x·y·dur를 쓴다.
+      var power = c.dmg * U.rf(0.6, 1.2) * (b.side === 'me' && R.hasItem('shells') ? 1.4 : 1) * (has(b, 'heavygun') ? 1.2 : 1) * (1 + cabinK(b, 'gun')) * (b.side === 'me' && G.SkillCombos ? G.SkillCombos.factor('cannonPower') : 1) * (b.side === 'me' ? orderDmg(b, t) : st.npc.tactic === 'crane' ? envelop(t, 'en') : 1);
+      st.balls.push({ x: ox, y: oy, mx: mx, my: my, launch: launch, tx: tx, ty: ty, t: 0, dur: dur, hit: hit, gun: c.id, ammo: b.guns.ammo, dmg: power, kill: c.kill || 1, target: t, from: b });   // mx·my·launch는 그림 전용
       if (dragon) { var ball = st.balls[st.balls.length - 1]; ball.dragonFire = true; ball.element = 'fire'; ball.launchHeight = b.len * DF.muzzleHeight; ball.dmg *= G.BALANCE.dragonFire.directK; my -= ball.launchHeight; }
       cannonParticle({ kind: 'powderSmoke', pale: true, x: mx + Math.cos(sAng) * 4, y: my + Math.sin(sAng) * 4, vx: wd[0] + Math.cos(sAng) * 24, vy: wd[1] + Math.sin(sAng) * 24, t: -smokeDelay, delay: 0.035, life: K.muzzleSmokeLife, r: K.muzzleSmokeRadius * look.smoke, seed: U.rf(0, 6.28) });
-      cannonParticle({ kind: 'muzzle', x: mx, y: my, ang: sAng, t: -smokeDelay, life: K.muzzleLife, s: U.rf(1.1, 1.5) * look.muzzle });
+      cannonParticle({ kind: 'muzzle', x: mx, y: my, ang: sAng, t: -smokeDelay, life: K.muzzleLife * (look.flash || 1) * (shot.flash || 1), s: U.rf(1.1, 1.5) * look.muzzle, width: look.width, warm: look.warm });
       for (var sp3 = 0; sp3 < 3; sp3++) { var a3 = sAng + U.rf(-0.35, 0.35) * look.spread, v3 = U.rf(160, 280); cannonParticle({ kind: 'spark', x: mx, y: my, vx: Math.cos(a3) * v3, vy: Math.sin(a3) * v3, t: -smokeDelay, life: U.rf(0.15, 0.3) }); }
     }
+  }
+  function cannonDamage(ship, damage) {
+    var cfg = G.BALANCE.navalGunnery, now = st.simT || 0, hp = Math.max(1, ship.maxHp);
+    var pressure = Math.max(0, (ship.salvoPressure || 0) - (now - (ship.salvoAt || 0)) * hp * cfg.pressureRecovery);
+    var reduced = damage * cfg.damage / (1 + pressure / (hp * cfg.pressureScale));
+    ship.salvoAt = now; ship.salvoPressure = pressure + reduced;
+    return reduced;
+  }
+  function damageRig(ship, wear) {
+    var K = G.BALANCE.navalGunnery, now = st.simT || 0;
+    if ((ship.rigUntil || 0) <= now) ship.rigDrag = 0;
+    ship.rigDrag = Math.min(K.rigCap, (ship.rigDrag || 0) + wear);
+    ship.rigUntil = now + K.rigSeconds;
+    if (ship.rigDrag < K.mastBreak || (ship.mastsLost || 0) >= ship.sails.length) return;
+    ship.mastsLost = (ship.mastsLost || 0) + 1;
+    ship.rigDrag -= K.mastBreak;
+    var fall = cannonFX().mastFall;
+    cannonParticle({ kind: 'mastFall', x: ship.x, y: ship.y, ang: ship.heading, len: ship.len, t: 0, life: fall.time });
+    log(shipLabel(ship) + '의 마스트가 부러졌다!');
   }
   function updateBalls(dt) {
     for (var i = st.balls.length - 1; i >= 0; i--) {
@@ -1598,16 +1711,32 @@
           // 수호 유물(성 게오르기우스의 방패 — js/data/relics.js ward 'fire'): 용머리 배의 불길·불 뿜는 괴물의 불덩이가 우리 배에 닿지 않는다
           var wardF = t.side === 'me' && (k.dragonFire || k.element === 'fire') && G.Ward ? G.Ward.item('fire') : null;
           if (wardF) { dmg = 0; if (!st.wardFireSaid) { st.wardFireSaid = 1; log('불길이 ' + wardF.name + ' 앞에서 갈라진다 — 우리 배에 불이 붙지 않는다!'); } }
-          t.hp -= dmg;
-          var kill = !t.monster && Math.random() < 0.5 ? Math.ceil(dmg * 0.35 * (k.kill || 1) * (has(t, 'armor') ? 0.4 : has(t, 'raft') ? 1.5 : 1)) : 0; t.crew = Math.max(0, t.crew - kill);
+          var ammo = ammoType(k.ammo);
+          if (k.gun && !k.dragonFire && dmg > 0) dmg = cannonDamage(t, dmg);
+          var hull = dmg * ammo.hull;
+          t.hp -= hull;
+          var kill = 0;
+          if (!t.monster && dmg > 0 && Math.random() < 0.5) {
+            var loss = dmg * 0.35 * (k.kill || 1) * (ammo.crew || 1) * (has(t, 'armor') ? 0.4 : has(t, 'raft') ? 1.5 : 1);
+            if (k.gun && !k.dragonFire) {
+              loss += t.crewWounds || 0;
+              kill = Math.floor(loss); t.crewWounds = loss - kill;
+            } else kill = Math.ceil(loss);
+            t.crew = Math.max(0, t.crew - kill);
+          }
+          if (ammo.rig && dmg > 0 && t.hp > 0 && !t.monster) damageRig(t, ammo.rig);
           var water = k.element === 'water';
-          if (water) waterBurst(k.tx, k.ty, k.tx - k.x, k.ty - k.y, dmg, true);
-          else hitBurst(k.tx, k.ty, k.tx - k.x, k.ty - k.y, dmg, k.gun);
+          if (water) waterBurst(k.tx, k.ty, k.tx - k.x, k.ty - k.y, hull, true);
+          else hitBurst(k.tx, k.ty, k.tx - k.x, k.ty - k.y, hull, k.gun, k.ammo);
           if (k.dragonFire && t.hp > 0 && !wardF) {
             var FK = G.BALANCE.dragonFire, old = t.fireBurn;
             t.fireBurn = { left: FK.duration, clock: old ? old.clock || 0 : 0, dps: Math.max(old ? old.dps : 0, dmg / FK.directK * FK.dotK), fx: 0 };
           }
-          dmgNumber(t, dmg, kill, k.dragonFire ? 'dragon-fire' : k.gun);
+          if (ammo.burn && hull > 0 && t.hp > 0 && !t.monster && !(t.side === 'me' && G.Ward && G.Ward.item('fire'))) {
+            var F = G.BALANCE.navalGunnery, fire0 = t.fireBurn;
+            t.fireBurn = { left: Math.max(F.burnSeconds * ammo.burn, fire0 ? fire0.left : 0), clock: fire0 ? fire0.clock : 0, dps: Math.max(hull * F.burnK, fire0 ? fire0.dps : 0) };
+          }
+          dmgNumber(t, hull, kill, k.dragonFire ? 'dragon-fire' : k.gun);
           if (G.Audio && (!st.impactSoundAt || st.t >= st.impactSoundAt)) {
             var heavySound = gunLook(k.gun).size >= 1.3;
             if (water) { G.Audio.sfx('splash'); G.Audio.sfx('hit'); }
@@ -1615,7 +1744,7 @@
             st.impactSoundAt = st.t + cannonFX().hitSoundGap;
           }
           // 타격감: 맞은 배가 번쩍이며 포탄 방향으로 밀리고, 잠깐 멈추고, 화면이 흔들린다
-          var I1 = IMP(), mine = t.side === 'me', big = Math.min(1, dmg / Math.max(1, t.maxHp) * 8);
+          var I1 = IMP(), mine = t.side === 'me', big = Math.min(1, hull / Math.max(1, t.maxHp) * 8);
           t.hitT = I1.shipFlash; jolt(t, k.tx - k.x, k.ty - k.y, I1.recoil * (0.7 + big));
           hitstop((mine ? I1.hitstopTaken : I1.hitstop) * (1 + big * 0.8));
           shake((mine ? I1.shakeTaken : I1.shakeHit) * (0.7 + big * 0.6) * (water ? G.FX.waterImpact.shakeK : 1));
@@ -1693,14 +1822,21 @@
   }
   function boardNearest() {
     if (st && (st.npc.monster || st.npc.monsters)) { UI.toast('해상 괴물은 포격과 충파로 쓰러뜨려야 합니다. 백병전·일기토는 없습니다.', 'cannon'); return; }
-    var fs = flagship(); if (!fs || st.over) return;
-    var best = null, bd = 1e9;
-    st.ships.forEach(function (o) {
-      if (!o.alive || o.side !== 'en') return;
-      st.ships.forEach(function (m) { if (!m.alive || m.side !== 'me') return; var d = Math.hypot(o.x - m.x, o.y - m.y); if (d < boardRange(m) + 25 && d < bd) { bd = d; best = [m, o]; } });
-    });
-    if (!best) { UI.toast('적함에 접근해 백병전을 겁니다.', 'sword'); if (fs && st.ships.some(function (o) { return o.alive && o.side === 'en'; })) { var tg = fs.target && fs.target.alive ? fs.target : st.ships.filter(function (o) { return o.alive && o.side === 'en'; })[0]; dropTactic(fs); fs.target = tg; fs.moveTo = null; fs.boardIntent = true; fs.steer = null; fs.halt = false; if (st.cameraMode !== 'combat') st.cameraMode = 'ship'; } return; }
-    boarding(best[1], best[0], false);
+    var ship = (st.sel && commandable(st.sel) ? st.sel : flagship());
+    if (!ship || st.over || st.busy) return;
+    var foes = st.ships.filter(function (o) { return o.side === 'en' && targetable(o) && !o.monster; });
+    if (!foes.length) return;
+    var target = [ship.otarget, ship.target, mainTarget(foes)].find(function (o) { return foes.indexOf(o) >= 0; }) || foes[0];
+    st.retreat = false;
+    if (ship.flag) {
+      dropTactic(ship); ship.target = target; ship.moveTo = null; ship.boardIntent = true; ship.steer = null; ship.halt = false;
+    } else setShipOrder(ship, 'charge', { target: target });
+    UI.toast(shipLabel(ship) + ' — ' + target.name + '에 접근해 백병전을 겁니다.', 'sword');
+    if (st.paused) B.pause(false);
+    if (Math.hypot(target.x - ship.x, target.y - ship.y) < boardRange(ship) + 5) {
+      if (ship.order === 'charge') ship.order = 'attack';
+      ship.boardIntent = false; boarding(target, ship, false);
+    }
   }
   async function boarding(enemy, mine, enemyStarted) {
     if (enemy.monster || mine.monster) { if (mine) mine.boardIntent = false; return; }
@@ -2011,7 +2147,7 @@
   function prizeShip(b) {
     var t = G.SHIP[b.type];
     var sh = R.newShip(b.type, b.name.replace(/ \d+호$/, '') === b.name ? b.name : U.pick(G.SHIP_NAMES));
-    sh.hp = Math.max(1, Math.round(b.hp > 0 ? b.hp : t.hp * 0.3)); sh.guns = { type: b.guns.type, n: Math.min(b.guns.n, sh.ports) };
+    sh.hp = Math.max(1, Math.round(b.hp > 0 ? b.hp : t.hp * 0.3)); sh.guns = { type: b.guns.type, n: Math.min(b.guns.n, sh.ports), ammo: b.guns.ammo };
     sh._prize = true;
     return sh;
   }
@@ -2316,18 +2452,20 @@
     var u = U.clamp((time - launch) / span, 0, 1), d = F.drag;
     var travel = (1 + d) * u - d * u * u, velocity = (1 + d - 2 * d * u) / span;
     var sx = ball.mx == null ? ball.x : ball.mx, sy = ball.my == null ? ball.y : ball.my;
-    var dx = ball.tx - sx, dy = ball.ty - sy, height = U.clamp(Math.hypot(dx, dy) * F.arcPerDistance * look.arc, F.minArc, F.maxArc);
+    var dx = ball.tx - sx, dy = ball.ty - sy;
+    var height = U.clamp(Math.hypot(dx, dy) * F.arcPerDistance * look.arc * (ammoLook(ball.ammo).arc || 1), F.minArc, F.maxArc);
     return { x: sx + dx * travel, y: sy + dy * travel, z: height * 4 * u * (1 - u) + (ball.launchHeight || 0) * (1 - u),
       vx: dx * velocity, vy: dy * velocity, vz: (height * 4 * (1 - 2 * u) - (ball.launchHeight || 0)) / span,
       u: u, launch: launch, visible: time >= launch && time < duration };
   }
   /** 무거운 쇳덩이·짧은 속도 잔상·얇은 공기 흔적. 떠다니는 연기 구슬은 쓰지 않는다. */
   function drawCannonBall(ctx, ball) {
-    var F = cannonFX().flight, look = gunLook(ball.gun), p = projectilePose(ball, ball.t);
+    var F = cannonFX().flight, look = gunLook(ball.gun), shot = ammoLook(ball.ammo), p = projectilePose(ball, ball.t);
     if (!p.visible) return;
     var q = toScreen(p.x, p.y - p.z), ground = toScreen(p.x, p.y), zoom = st.zkShown || st.vz || 1;
     if (Math.abs((q[0] - 800) * zoom) > 800 + F.cullPad || Math.abs((q[1] - 450) * zoom) > 450 + F.cullPad) return;
-    var r = Math.max(look.ball * F.radius, F.minPixelRadius / Math.max(0.4, zoom)), hot = Math.max(0, 1 - p.u / F.hotUntil);
+    var r = Math.max(look.ball * F.radius * (shot.size || 1), F.minPixelRadius / Math.max(0.4, zoom));
+    var hot = Math.max(0, 1 - p.u / Math.max(F.hotUntil, shot.heat || 0));
     var angle = Math.atan2(p.vy - p.vz, p.vx), nx = -Math.sin(angle), ny = Math.cos(angle);
     ctx.save();
     // 높이가 올라갈수록 그림자가 넓고 옅어진다. 포탄과 수면이 떨어져 보이게 한다.
@@ -2348,24 +2486,62 @@
     var length = Math.hypot(q[0] - tail[0], q[1] - tail[1]);
     if (length > F.maxStreak) { tail[0] = q[0] + (tail[0] - q[0]) * F.maxStreak / length; tail[1] = q[1] + (tail[1] - q[1]) * F.maxStreak / length; }
     var streak = ctx.createLinearGradient(tail[0], tail[1], q[0] + 0.001, q[1]);
-    streak.addColorStop(0, 'rgba(215,214,197,0)'); streak.addColorStop(0.65, 'rgba(235,226,192,0.32)'); streak.addColorStop(1, 'rgba(255,240,194,0.62)');
+    streak.addColorStop(0, 'rgba(' + shot.light + ',0)'); streak.addColorStop(0.65, 'rgba(' + shot.light + ',0.32)'); streak.addColorStop(1, 'rgba(' + (shot.impact ? shot.light : '255,240,194') + ',0.62)');
     ctx.fillStyle = streak; ctx.beginPath(); ctx.moveTo(tail[0], tail[1]); ctx.lineTo(q[0] + nx * r * 0.55, q[1] + ny * r * 0.55);
     ctx.lineTo(q[0] - nx * r * 0.55, q[1] - ny * r * 0.55); ctx.closePath(); ctx.fill();
     if (hot > 0) {
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,163,62,' + hot * 0.7 + ')'; ctx.lineWidth = r * 1.2;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(' + (shot.heat ? shot.light : '255,163,62') + ',' + hot * 0.7 + ')'; ctx.lineWidth = r * 1.2;
       ctx.beginPath(); ctx.moveTo(q[0] - Math.cos(angle) * r * 2.2, q[1] - Math.sin(angle) * r * 2.2); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.restore();
     }
     var metal = ctx.createRadialGradient(q[0] - r * 0.32, q[1] - r * 0.4, r * 0.08, q[0], q[1], r);
     metal.addColorStop(0, look.stone ? '#c3b29a' : '#b5b7b0'); metal.addColorStop(0.25, look.stone ? '#8d7a61' : '#626870');
     metal.addColorStop(0.65, look.stone ? '#504638' : '#2c323b'); metal.addColorStop(1, '#0b111a');
     ctx.fillStyle = metal; ctx.strokeStyle = hot ? 'rgba(255,198,106,' + (0.45 + hot * 0.4) + ')' : 'rgba(209,217,211,0.55)'; ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    // 페드레로의 작은 돌·산탄은 그림만 흩어진다. 추가 명중이나 피해를 만들지 않는다.
-    for (var j = 1; j < (look.pellets || 1); j++) {
-      var fan = Math.sin(j * 7.3 + ball.x) * F.pelletSpread * (1 - Math.exp(-p.u * 5));
+    if (shot.form) drawForgedShot(ctx, q, r, angle, p.u, shot);
+    else { ctx.beginPath(); ctx.arc(q[0], q[1], shot.pellets ? r * 0.66 : r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    // 눈에 보이는 산탄만 흩어진다. 포탄 개수와 판정은 발사할 때 이미 정해졌다.
+    for (var j = 1; j < (shot.pellets || look.pellets || 1); j++) {
+      var fan = Math.sin(j * 7.3 + ball.x) * F.pelletSpread * (shot.spread || 1) * (1 - Math.exp(-p.u * 5));
       var back = Math.cos(j * 3.7 + ball.y) * F.pelletSpread * 0.5;
       var px = q[0] + nx * fan - Math.cos(angle) * back, py = q[1] + ny * fan - Math.sin(angle) * back;
-      ctx.fillStyle = '#b9ab8f'; ctx.strokeStyle = '#33352e'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.arc(px, py, r * 0.38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = shot.pellets ? 'rgb(' + shot.light + ')' : '#b9ab8f'; ctx.strokeStyle = '#33352e'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.arc(px, py, r * 0.38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  /** 포탄 외곽과 금속 반사를 화면 좌표에 그린다. */
+  function drawForgedShot(ctx, q, r, angle, u, shot) {
+    var dart = shot.form === 'dart';
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(angle + (dart ? 0 : u * Math.PI * 5));
+    var grain = ctx.createLinearGradient(0, -r, 0, r);
+    grain.addColorStop(0, 'rgb(' + shot.light + ')'); grain.addColorStop(0.4, '#7a7569'); grain.addColorStop(1, '#22282e');
+    ctx.fillStyle = grain; ctx.strokeStyle = 'rgba(12,16,19,.85)'; ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    if (dart) {
+      ctx.moveTo(-r * 2.4, -r * 0.4); ctx.lineTo(r * 0.7, -r * 0.22); ctx.lineTo(r * 0.7, -r * 0.62);
+      ctx.lineTo(r * 2.2, 0); ctx.lineTo(r * 0.7, r * 0.62); ctx.lineTo(r * 0.65, r * 0.22); ctx.lineTo(-r * 2.4, r * 0.4);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (shot.form === 'star') {
+      for (var i = 0; i < 8; i++) {
+        var a = i * Math.PI / 4, k = r * (i % 2 ? 0.48 : 1.4);
+        if (i) ctx.lineTo(Math.cos(a) * k, Math.sin(a) * k); else ctx.moveTo(k, 0);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else {
+      var chain = shot.form === 'chain';
+      ctx.strokeStyle = '#a8a393'; ctx.lineWidth = r * 0.34;
+      ctx.moveTo(-r, 0);
+      if (chain) ctx.quadraticCurveTo(0, r * 0.8, r, 0); else ctx.lineTo(r, 0);
+      ctx.stroke();
+      if (chain) {
+        ctx.lineWidth = 0.75; ctx.strokeStyle = 'rgb(' + shot.light + ')';
+        for (var j = -1; j <= 1; j++) {
+          ctx.beginPath(); ctx.ellipse(j * r * 0.48, (1 - Math.abs(j) * 0.3) * r * 0.29, r * 0.28, r * 0.18, j * -0.35, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+      ctx.strokeStyle = '#171d20'; ctx.lineWidth = 0.8;
+      [-1, 1].forEach(function (side) {
+        ctx.beginPath(); ctx.arc(side * r, 0, r * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
     }
     ctx.restore();
   }
@@ -2383,7 +2559,7 @@
   }
 
   // ---------------------------------------------------------------- rendering
-  var IMPACT_KINDS = { muzzle: 1, blast: 1, clash: 1, float: 1, fireball: 1, powderFlash: 1, powderFracture: 1, powderFlame: 1, powderSpray: 1, waterBurst: 1, debris: 1, spark: 1, dsmoke: 1 }; // 숫자는 맨 위, 연기는 불꽃 뒤에 그린다.
+  var IMPACT_KINDS = { muzzle: 1, blast: 1, clash: 1, float: 1, fireball: 1, powderFlash: 1, powderFracture: 1, powderFlame: 1, powderSpray: 1, waterBurst: 1, debris: 1, spark: 1, dsmoke: 1, ammoBurst: 1, mastFall: 1 }; // 숫자는 맨 위, 연기는 불꽃 뒤에 그린다.
   var powderTextures = null;
   /** 여러 크기의 난류를 겹친 불꽃·연기 질감. 처음에만 만들고 매 장면은 그림만 재사용한다. */
   function powderTexture(smoke, variant) {
@@ -2446,9 +2622,54 @@
     ctx.restore();
   }
   /** 번쩍이는 효과: 포구 화염 · 맞은 자리의 섬광·불덩이·나뭇조각·불티·검은 연기·충격파 · 칼 부딪치는 불꽃 · 피해 숫자 */
+  function drawAmmoBurst(ctx, f, q, u) {
+    var shot = ammoLook(f.ammo), scale = f.size * shot.burst, fade = (1 - u) * (1 - u);
+    var rig = shot.impact === 'rig', ember = shot.impact === 'ember', scatter = shot.impact === 'scatter';
+    var spread = scatter ? 1.8 : rig ? 1.3 : 0.65, count = shot.pellets || 5;
+    ctx.save();
+    ctx.globalCompositeOperation = rig ? 'source-over' : 'lighter';
+    ctx.lineCap = 'round';
+    for (var i = 0; i < count; i++) {
+      var seed = f.seed + i * 7.1, ang = f.ang + Math.sin(seed) * spread;
+      var reach = (17 + 45 * Math.abs(Math.cos(seed))) * scale * (1 - Math.exp(-u * 4));
+      var dx = Math.cos(ang), dy = Math.sin(ang);
+      var x = q[0] + dx * reach, y = q[1] + dy * reach * 0.63 - (rig || ember ? u * (15 + i * 3) : 0);
+      var len = scale * (rig ? 15 : ember ? 8 : 15) * (1 - u * 0.45);
+      ctx.beginPath();
+      if (rig) {
+        ctx.fillStyle = 'rgba(' + shot.light + ',' + fade * 0.83 + ')';
+        var fold = Math.sin(seed + u * 13) * len * 0.52;
+        ctx.moveTo(x, y); ctx.quadraticCurveTo(x - dx * len * 0.55 - dy * fold, y - dy * len * 0.55 + dx * fold, x - dx * len, y - dy * len);
+        ctx.lineTo(x - dx * len + dy * len * 0.38, y - dy * len - dx * len * 0.38);
+        ctx.quadraticCurveTo(x - dx * len * 0.55 + dy * fold * 0.6, y - dy * len * 0.55 - dx * fold * 0.6, x, y);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = 'rgba(' + shot.light + ',' + fade * (ember ? 0.86 : 0.67) + ')';
+        ctx.lineWidth = scale * (ember ? 2.4 : 1.4);
+        ctx.moveTo(x, y); ctx.quadraticCurveTo(x - dx * len * 0.4, y - dy * len * 0.3, x - dx * len, y - dy * len * 0.6);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
   function impactFx(ctx, f, a) {
     if (f.t < 0) return; // 현측 포문이 차례로 불을 뿜기 전에는 그리지 않는다.
     var q = toScreen(f.x, f.y), u = f.t / f.life;
+    if (f.kind === 'ammoBurst') { drawAmmoBurst(ctx, f, q, u); return; }
+    if (f.kind === 'mastFall') {
+      var fall = cannonFX().mastFall, len = f.len * fall.length, dir = Math.cos(f.ang) >= 0 ? 1 : -1;
+      ctx.save(); ctx.translate(q[0] + dir * f.len * fall.drift * u, q[1] - len * (0.38 - u * u * 0.55));
+      ctx.rotate(dir * u * u * fall.turn);
+      ctx.globalAlpha *= Math.min(1, a * 2.5);
+      var mast = ctx.createLinearGradient(-4, 0, 4, 0);
+      mast.addColorStop(0, '#33271e'); mast.addColorStop(0.45, '#c3a276'); mast.addColorStop(1, '#584230');
+      ctx.fillStyle = mast; ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(-1, -len);
+      ctx.lineTo(2, -len * 0.94); ctx.lineTo(4, -5); ctx.lineTo(0, 3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(201,187,151,.77)'; ctx.beginPath();
+      ctx.moveTo(2, -len * 0.82); ctx.quadraticCurveTo(len * 0.48, -len * 0.66, len * 0.33, -len * 0.42);
+      ctx.lineTo(len * 0.14, -len * 0.51); ctx.lineTo(2, -len * 0.33); ctx.closePath(); ctx.fill();
+      ctx.restore(); return;
+    }
     if (f.kind === 'powderSmoke') {
       var age = f.t - f.delay; if (age <= 0) return;
       var K = cannonFX(), su = age / f.life, drift = toScreen(f.x + f.vx * age, f.y + f.vy * age);
@@ -2531,7 +2752,7 @@
       var PK = cannonFX(), pulse = Math.pow(1 - u, 2), pr = f.r * (0.7 + u * 0.5);
       // 짧은 흰 속불과 길게 번쩍이는 빛. 물결 테두리 없이 한 점이 찢어지듯 터진다.
       var pg = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], pr);
-      pg.addColorStop(0, 'rgba(255,255,243,' + pulse + ')'); pg.addColorStop(0.25, 'rgba(255,239,148,' + pulse + ')');
+      pg.addColorStop(0, 'rgba(255,255,243,' + pulse + ')'); pg.addColorStop(0.25, 'rgba(' + (f.color || '255,239,148') + ',' + pulse + ')');
       pg.addColorStop(0.65, 'rgba(255,123,26,' + pulse * 0.7 + ')'); pg.addColorStop(1, 'rgba(225,58,8,0)');
       ctx.fillStyle = pg; blastContour(ctx, q[0], q[1], pr, f.seed, u);
       var reach = pr * PK.flashReach, flare = ctx.createLinearGradient(q[0] - reach, 0, q[0] + reach, 0);
@@ -2602,9 +2823,10 @@
       }
     } else if (f.kind === 'muzzle') {
       var L = 36 * f.s * (0.6 + u * 0.8), c = Math.cos(f.ang), sn = Math.sin(f.ang);
+      var width = 6 * (f.width || 1);
       var g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], L * 1.5);
-      g.addColorStop(0, 'rgba(255,252,230,' + a + ')'); g.addColorStop(0.25, 'rgba(255,214,110,' + a + ')'); g.addColorStop(0.6, 'rgba(255,130,40,' + a * 0.7 + ')'); g.addColorStop(1, 'rgba(200,60,10,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(q[0] - sn * 6, q[1] + c * 6); ctx.lineTo(q[0] + c * L * 1.5, q[1] + sn * L * 1.5); ctx.lineTo(q[0] + sn * 6, q[1] - c * 6); ctx.closePath(); ctx.fill();
+      g.addColorStop(0, 'rgba(255,252,230,' + a + ')'); g.addColorStop(0.25, 'rgba(' + (f.warm || '255,214,110') + ',' + a + ')'); g.addColorStop(0.6, 'rgba(255,130,40,' + a * 0.7 + ')'); g.addColorStop(1, 'rgba(200,60,10,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(q[0] - sn * width, q[1] + c * width); ctx.lineTo(q[0] + c * L * 1.5, q[1] + sn * L * 1.5); ctx.lineTo(q[0] + sn * width, q[1] - c * width); ctx.closePath(); ctx.fill();
       blastContour(ctx, q[0], q[1], L * 0.45, f.ang, u);
     } else if (f.kind === 'blast') {
       var R0 = f.r * (0.4 + u * 0.9), g2 = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], R0);

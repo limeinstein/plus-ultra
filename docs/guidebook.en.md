@@ -165,7 +165,7 @@ Scroll the window down to see more:
 | 1 | Prepare to Sail | Crew, repairs, food, water and repair materials all at once (next page) |
 | 2 | Set Sail | Out to sea. If you have learned a route, "Set sail on autopilot" also appears |
 | 3 | Supplies | Set food and water (in days) and repair materials (in barrels) separately. Reducing them sells back at 50% of the supply price |
-| 4 | Organize Fleet | Up to 5 ships; the top one is the flagship. Change flagship, people per ship (set automatically), bring ships in from the dock, leave them at the dock, scrap |
+| 4 | Organize Fleet | Up to 7 ships. The top one is the flagship. Change flagship, people per ship (set automatically), bring ships in from the dock, leave them at the dock, scrap |
 | 5 | Town Info | Buy the location of a city you don't know and mark it on your chart (40 + city size × 20 gold each) |
 | 6 | Announce a Discovery | Tell the world about something you found — you only get fame (greyed out if there's nothing to announce) |
 

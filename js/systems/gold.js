@@ -243,7 +243,7 @@
       if (G.CrewAuto) G.CrewAuto.refresh();
       UI.toast(G.MATE[id].name + U.jx(G.MATE[id].name, '이/가') + ' 배를 떠났다.', 'people', 4200);
     });
-    if (th.ship && s.fleet.ships.length < (G.MAX_SHIPS || 5) && G.SHIP[th.ship[0]]) {
+    if (th.ship && s.fleet.ships.length < G.BALANCE.fleetSize && G.SHIP[th.ship[0]]) {
       var sh = R.newShip(th.ship[0], th.ship[1]); sh.guns = { type: 'saker', n: 6 }; s.fleet.ships.push(sh);
       s.fleet.crew += 16; UI.toast('선단에 ' + G.SHIP[th.ship[0]].name + ' 「' + th.ship[1] + '」호가 더해졌다.', 'ship', 4200);
     }

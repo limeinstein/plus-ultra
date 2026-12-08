@@ -162,7 +162,7 @@ Desplaza la ventana hacia abajo:
 | 1 | Preparar la salida | Tripulación, reparaciones, víveres, agua y materiales en un paso (siguiente página) |
 | 2 | Zarpar | Salir al mar. Con rutas aprendidas aparece también la salida en piloto automático |
 | 3 | Suministros | Elegir por separado días de víveres y agua y barriles de materiales. Al reducir, se revenden al 50% |
-| 4 | Organizar la flota | Hasta 5 barcos; primero, la capitana. Cambiar capitana, tripulaciones automáticas, incorporar o guardar en dique y desguazar |
+| 4 | Organizar la flota | Hasta 7 barcos. La capitana aparece primero. Cambiar capitana, tripulaciones automáticas, incorporar o guardar en dique y desguazar |
 | 5 | Información de la ciudad | Comprar ubicaciones desconocidas para la carta (40 + tamaño de ciudad × 20 monedas) |
 | 6 | Anunciar | Anunciar hallazgos al mundo: solo da fama (atenuado si no hay ninguno) |
 

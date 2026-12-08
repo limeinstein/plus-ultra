@@ -3,7 +3,7 @@
   'use strict';
   var U = G.U, UI = G.UI, R = G.R, C = G.Scenes.city;
   function S() { return G.Game.state; }
-  var MAX_SHIPS = 5;
+  var MAX_SHIPS = G.BALANCE.fleetSize;
   G.MAX_SHIPS = MAX_SHIPS;
 
   var H = { title: '항구', icon: 'anchor', paint: 'harbor', exitLabel: '마을로 돌아간다' };

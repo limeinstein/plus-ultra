@@ -165,7 +165,7 @@ Faites défiler la fenêtre pour voir la suite :
 | 1 | Préparatifs du départ | Équipage, réparations, vivres, eau et matériaux en une seule opération (page suivante) |
 | 2 | Appareiller | Prendre la mer. Une route connue permet aussi de partir en navigation automatique |
 | 3 | Approvisionnement | Régler séparément vivres et eau (jours) et matériaux (tonneaux). Les réserves retirées sont revendues à 50 % du prix d’approvisionnement |
-| 4 | Organiser la flotte | Jusqu’à 5 navires ; le premier est le navire amiral. Changer de navire amiral, équipages automatiques, entrées et sorties des docks, démantèlement |
+| 4 | Organiser la flotte | Jusqu’à 7 navires. Le premier est le navire amiral. Changer de navire amiral, équipages automatiques, entrées et sorties des docks, démantèlement |
 | 5 | Renseignements sur les villes | Acheter la position d’une ville inconnue pour l’ajouter à la carte : 40 + taille de la ville × 20 pièces |
 | 6 | Annoncer une découverte | Annoncer une découverte au monde : renommée seulement (grisé sans découverte disponible) |
 

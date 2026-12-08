@@ -315,7 +315,11 @@
     // separation: 두 함대 사이 (예전 1800은 상선을 못 잡았고 520은 붙자마자 백병전) · merchantSeparation: 달아나는 상선은 조금 가까이 (나포할 수 있게)
     // sepSteps·minSeparation: 해안이 좁아 자리가 없을 때 간격을 이 비율로 차례로 줄이되 이 끝까지만 · spacing·rowGap·perRow: 줄의 배 간격·두 줄 사이·한 줄 척수 · startJitter: 자리마다 흩뜨림(px)
     // boardDelay·boardAfterFire: 해전이 시작되고 boardDelay초, 첫 포성 뒤로 boardAfterFire초(멈춤을 뺀 해전 시간)가 지나기 전에는 적이 갈고리를 걸지 않고 포격전부터 한다
-    navalField: { startMargin: 120, radius: 3200, separation: 1050, merchantSeparation: 550, minSeparation: 700, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 6, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 10, boardAfterFire: 5 },
+    fleetSize: 7,
+    navalField: { startMargin: 120, radius: 3200, separation: 1400, merchantSeparation: 550, minSeparation: 850, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 7, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 10, boardAfterFire: 5 },
+    // 포격 기본 피해와 같은 배에 연이어 명중했을 때의 피해 감쇠. 압박은 해전 시간이 흐르면 풀린다.
+    navalGunnery: { damage: 0.76, pressureScale: 0.085, pressureRecovery: 0.055, rigCap: 0.38, rigSeconds: 10, mastBreak: 0.23, mastDrag: 0.12, burnSeconds: 10, burnK: 0.22 },
+    navalFormation: { gap: 170, pace: 0.70, catchup: 0.38, settle: 25, lag: 110, lead: 1.8, wingDepth: 0.24 },
     // speed: 해전의 배 속력 배수 (2026-11-02 사용자 요청 「해전의 배의 속도감을 높여줘」 — 양쪽 모두, 바다 장면 항해와는 별개)
     navalControl: { turn: 1.1, accel: 0.8, decel: 1, lateral: 0.22, turnSlow: 0.35, slowRadius: 100, speed: 1.4 },
     // 적의 생각 (js/scenes/battle.js enemyBrain · rakeApproach · loadedSide · spread — 2026-11-05)
@@ -1101,20 +1105,52 @@
   /* 대포. lv = 조선소의 조선 기술 등급(js/systems/ships.js SH.tech)이 이 이상이어야 그 조선소에서 단다 — 「기술 투자」로 올린다.
      load 무게(짐칸·재장전) · range 사정 · dmg 위력 · acc 명중 · kill 갑판 선원을 쓰러뜨리는 배율(없으면 1) */
   G.CANNONS = [
-    { id: 'saker', name: '세이커포', price: 90, load: 1.0, range: 3, dmg: 3, acc: 0.62, lv: 1, desc: '값싸지만 위력은 위협 정도.' },
-    { id: 'culverin', name: '캘버린포', price: 260, load: 2.0, range: 5, dmg: 4, acc: 0.72, lv: 1, desc: '먼 거리를 겨냥해 맞추는 데 최고.' },
-    { id: 'perrier', name: '페리에포', price: 180, load: 1.5, range: 4, dmg: 5, acc: 0.64, lv: 1, desc: '균형이 좋아 추천할 만하다.' },
-    { id: 'cannon', name: '카논포', price: 380, load: 3.0, range: 2, dmg: 9, acc: 0.58, lv: 1, desc: '사정은 짧지만 맞으면 일격필살.' },
-    { id: 'bsaker', name: '청동 세이커포', price: 170, load: 0.9, range: 3, dmg: 4, acc: 0.68, lv: 2, desc: '청동으로 부어 쇠 세이커보다 가볍고 고르게 맞는다. 작은 배에 알맞다.' },
-    { id: 'lculverin', name: '롱 캘버린포', price: 430, load: 2.4, range: 6, dmg: 5, acc: 0.74, lv: 3, desc: '포신을 한껏 늘린 캘버린. 어느 대포보다 멀리서 먼저 쏜다.' },
-    { id: 'pedrero', name: '페드레로포', price: 230, load: 1.1, range: 2, dmg: 6, acc: 0.6, kill: 2, lv: 2, desc: '돌 포탄과 산탄을 쏘는 짧은 포. 배보다 갑판 위 선원을 쓸어 낸다 (선원 피해 2배).' },
-    { id: 'bcannon', name: '청동 카논포', price: 560, load: 2.7, range: 3, dmg: 10, acc: 0.6, lv: 3, desc: '청동으로 다시 부은 카논. 쇠 카논보다 가볍고 조금 더 멀리 간다.' },
-    { id: 'hcannon', name: '중카논포', price: 820, load: 4.2, range: 3, dmg: 14, acc: 0.57, lv: 4, desc: '왕실 카논이라 불리는 큰 포. 무겁고 장전이 느리지만 한 방에 늑골을 부순다.' },
+    { id: 'saker', name: '세이커포', price: 90, load: 1.0, range: 3, dmg: 3, acc: 0.62, lv: 1, ammo: 'bar', desc: '가볍고 값싼 포.' },
+    { id: 'culverin', name: '캘버린포', price: 260, load: 2.0, range: 5, dmg: 4, acc: 0.72, lv: 1, ammo: 'chain', desc: '먼 거리에서 명중을 노리는 포.' },
+    { id: 'perrier', name: '페리에포', price: 180, load: 1.5, range: 4, dmg: 5, acc: 0.64, lv: 1, ammo: 'splinter', desc: '사거리와 화력의 균형이 좋다.' },
+    { id: 'cannon', name: '카논포', price: 380, load: 3.0, range: 2, dmg: 9, acc: 0.58, lv: 1, ammo: 'round', desc: '사정은 짧지만 위력이 높다.' },
+    { id: 'bsaker', name: '청동 세이커포', price: 170, load: 0.9, range: 3, dmg: 4, acc: 0.68, lv: 2, ammo: 'star', desc: '청동으로 부어 쇠 세이커보다 가볍고 고르게 맞는다. 작은 배에 알맞다.' },
+    { id: 'lculverin', name: '롱 캘버린포', price: 430, load: 2.4, range: 6, dmg: 5, acc: 0.74, lv: 3, ammo: 'heated', desc: '포신을 한껏 늘린 캘버린. 어느 대포보다 멀리서 먼저 쏜다.' },
+    { id: 'pedrero', name: '페드레로포', price: 230, load: 1.1, range: 2, dmg: 6, acc: 0.6, kill: 2, lv: 2, ammo: 'grape', desc: '갑판 위 선원을 노리는 사거리 짧은 포 (기본 선원 피해 배율 2배).' },
+    { id: 'bcannon', name: '청동 카논포', price: 560, load: 2.7, range: 3, dmg: 10, acc: 0.6, lv: 3, ammo: 'explosive', desc: '청동으로 다시 부은 카논. 쇠 카논보다 가볍고 조금 더 멀리 간다.' },
+    { id: 'hcannon', name: '중카논포', price: 820, load: 4.2, range: 3, dmg: 14, acc: 0.57, lv: 4, ammo: 'heavy', desc: '무겁고 장전이 느리지만 기본 위력이 가장 높다.' },
     // 2026-11-05 사용자 요청 「중거리 대포 중에 성능이 좋은 대포」: 사정 4(페리에포와 같은 중거리)에 위력·명중을 끌어올린 상급 포
-    { id: 'demiculverin', name: '데미캘버린포', price: 680, load: 2.1, range: 4, dmg: 8, acc: 0.7, lv: 4, desc: '청동으로 정밀하게 부은 반(半) 캘버린. 페리에포만큼 멀리 닿으면서 위력과 명중이 한 단계 위 — 중거리 포격전의 주력.' },
-    { id: 'carronade', name: '캐로네이드포', price: 640, load: 1.6, range: 2, dmg: 12, acc: 0.62, kill: 1.3, lv: 5, desc: '스코틀랜드 캐런 제철소의 짧고 가벼운 주철포. 사정은 짧지만 가까이 붙으면 중카논만큼 무섭고 장전도 빠르다.' }
+    { id: 'demiculverin', name: '데미캘버린포', price: 680, load: 2.1, range: 4, dmg: 8, acc: 0.7, lv: 4, ammo: 'carcass', desc: '페리에포와 사거리가 같으면서 위력과 명중이 높은 중거리 포.' },
+    { id: 'carronade', name: '캐로네이드포', price: 640, load: 1.6, range: 2, dmg: 12, acc: 0.62, kill: 1.3, lv: 5, ammo: 'canister', desc: '가볍고 장전이 빠른 근거리 주철포.' },
+    { id: 'cheonja', name: '천자총통', nations: ['조선'], price: 480, load: 2.8, range: 4, dmg: 11, acc: 0.62, reload: 8.8, lv: 2, ammo: 'janggun', desc: '선체를 겨누는 조선의 중거리 대형 총통.' },
+    { id: 'jija', name: '지자총통', nations: ['조선'], price: 290, load: 1.6, range: 3, dmg: 7, acc: 0.65, reload: 7.6, kill: 1.5, lv: 1, ammo: 'joran', desc: '갑판 선원에게 강한 조선의 중형 총통.' },
+    { id: 'bulrangi', name: '불랑기포', nations: ['명', '조선'], price: 350, load: 1.4, range: 3, dmg: 5, acc: 0.66, reload: 4.5, kill: 1.2, lv: 2, ammo: 'japo', desc: '짧은 장전 주기로 계속 쏘는 포.' },
+    { id: 'hongyi', name: '홍이포', nations: ['명', '청'], price: 780, load: 3.8, range: 5, dmg: 13, acc: 0.68, reload: 8.9, lv: 4, ammo: 'iron', desc: '긴 사거리와 높은 선체 위력을 가진 대포.' },
+    { id: 'hojun', name: '호준포', nations: ['명', '조선'], price: 190, load: 0.8, range: 2, dmg: 4, acc: 0.60, reload: 6.2, kill: 1.6, lv: 1, ammo: 'buckshot', desc: '작은 배에서 가까운 적의 갑판을 겨누는 포.' },
+    { id: 'oozutsu', name: '오오즈츠 (대통)', nations: ['일본'], price: 310, load: 1.3, range: 2, dmg: 8, acc: 0.64, reload: 7.9, kill: 1.3, lv: 2, ammo: 'hibiya', desc: '근거리에서 위력을 내는 일본의 포.' }
   ];
   G.CANNON = {}; G.CANNONS.forEach(function (c) { G.CANNON[c.id] = c; });
+  G.NAVAL_AMMO_GROUPS = [
+    { name: '선체 격침 및 관통', ids: ['round', 'heavy', 'iron', 'explosive', 'janggun'] },
+    { name: '기동력 및 마스트 파괴', ids: ['bar', 'chain', 'star'] },
+    { name: '대인 살상 및 선원 제압', ids: ['grape', 'canister', 'splinter', 'joran', 'buckshot'] },
+    { name: '화재 유발 및 특수 견제', ids: ['heated', 'carcass', 'hibiya', 'japo'] }
+  ];
+  // 게임 포탄의 효과. 한 배는 둥근 포탄 또는 장착한 포의 추천 포탄을 준비한다.
+  G.NAVAL_AMMO = {
+    round:     { name: '라운드 샷', hull: 1, desc: '선체를 겨누는 기본 포탄.' },
+    bar:       { name: '바 샷', hull: 0.70, rig: 0.025, desc: '돛을 손상시켜 잠시 속력을 낮춘다.' },
+    chain:     { name: '체인 샷', hull: 0.66, rig: 0.032, desc: '돛 손상으로 적의 움직임을 늦춘다.' },
+    splinter:  { name: '스플린터 샷', hull: 0.88, crew: 1.45, desc: '선체 위력을 조금 줄이고 갑판 피해를 높인다.' },
+    star:      { name: '스타 샷', hull: 0.75, crew: 1.20, rig: 0.016, desc: '돛과 갑판을 함께 노린다.' },
+    grape:     { name: '그레이프 샷', hull: 0.65, crew: 1.85, desc: '갑판 선원에게 집중 피해를 준다.' },
+    heated:    { name: '가열탄', hull: 0.88, burn: 0.38, desc: '명중한 배에 잠시 불이 붙는다.' },
+    explosive: { name: '폭발탄', hull: 1.08, crew: 1.20, desc: '선체와 갑판에 함께 피해를 준다.' },
+    heavy:     { name: '강화 라운드 샷', hull: 1.18, acc: 0.91, desc: '명중률이 낮아지는 대신 선체 위력이 높다.' },
+    carcass:   { name: '카커스', hull: 0.72, burn: 0.70, desc: '직접 피해를 줄이고 화재를 오래 남긴다.' },
+    canister:  { name: '캐니스터 샷', hull: 0.72, crew: 1.70, desc: '가까운 적의 갑판 선원을 노린다.' },
+    janggun:   { name: '대장군전', hull: 1.14, acc: 0.94, desc: '선체에 강한 일격을 준다.' },
+    joran:     { name: '조란탄', hull: 0.72, crew: 1.55, desc: '갑판 선원에게 강하다.' },
+    japo:      { name: '자포 연사탄', hull: 0.92, reload: 0.88, desc: '위력을 조금 줄이고 다음 사격을 앞당긴다.' },
+    iron:      { name: '철제 라운드 샷', hull: 1.10, desc: '선체 포격 위력을 높인다.' },
+    buckshot:  { name: '산탄 철환', hull: 0.66, crew: 1.70, desc: '선체보다 갑판 피해가 크다.' },
+    hibiya:    { name: '작렬 소이탄', hull: 0.81, burn: 0.55, desc: '명중 후 불을 붙여 추가 피해를 준다.' }
+  };
 
   // figureheads: bonus keys: spd, hp, luck, storm, monster, morale, battle, curse — 실제 효과 글은 js/systems/figfx.js
   // 조선소에서 깎는 선수상은 그 조선소의 조선 기술 등급(lv, 「기술 투자」로 오른다) 이상이어야 판다 — 대포(G.CANNONS lv)와 같다 (2026-10-29)
