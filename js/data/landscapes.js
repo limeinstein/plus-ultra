@@ -18,7 +18,10 @@
  };
  // 기존 오아시스 발견 위치에 붙이는 게임용 샘의 세부 지형. 반경은 화면 가독성을 위한 설정이다.
  G.LANDSCAPE_MICRO=[{id:'siwa-spring',discovery:'siwa',kind:'oasis',offset:[.08,-.025],radius:.045,freshRadius:.11}];
+ // 브렌너 옆 암봉은 마테호른의 실루엣을 참고한 지형 미술이다.
+ G.LANDSCAPE_SPRITES=[{id:'detail-brenner-horn-0',src:'images/terrain/brenner-horn.webp',w:303,h:384}];
  G.LANDSCAPE_FORMATIONS=[
+  {id:'brenner-horn',lon:11.79,lat:47.063,kind:'brenner-horn',width:.30},
   {id:'seorak-ridge',lon:128.465,lat:38.125,kind:'granite',width:.50},
   {id:'seorak-spur',lon:128.38,lat:38.20,kind:'granite',variant:1,width:.28},
   {id:'fuji',discovery:'fuji',lon:138.7183,lat:35.35657,kind:'volcano',width:.78},

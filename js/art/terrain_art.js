@@ -110,6 +110,10 @@
     }
     return null;
   }
+  if(data)(G.LANDSCAPE_SPRITES||[]).forEach(function(sprite){
+    data.sprites[sprite.id]={sheet:data.sheets.length,x:0,y:0,w:sprite.w,h:sprite.h};
+    data.sheets.push(sprite.src);
+  });
   A.ready=Promise.all(data?data.sheets.map(function(src,i){return new Promise(function(resolve){var im=new Image();images[i]=im;im.onload=resolve;im.onerror=resolve;im.src=src;});}):[]);
   A.ready.then(function(){A.invalidate();});
   A.has=function(id){return !!(data&&data.sprites['wonder-'+id]);};
