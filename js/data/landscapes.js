@@ -18,8 +18,12 @@
  };
  // 기존 오아시스 발견 위치에 붙이는 게임용 샘의 세부 지형. 반경은 화면 가독성을 위한 설정이다.
  G.LANDSCAPE_MICRO=[{id:'siwa-spring',discovery:'siwa',kind:'oasis',offset:[.08,-.025],radius:.045,freshRadius:.11}];
- // 브렌너 옆 암봉은 마테호른의 실루엣을 참고한 지형 미술이다.
- G.LANDSCAPE_SPRITES=[{id:'detail-brenner-horn-0',src:'images/terrain/brenner-horn.webp',w:303,h:384}];
+ // 지역별 봉우리의 투명 원화.
+ G.LANDSCAPE_SPRITES=[
+  {id:'detail-brenner-horn-0',src:'images/terrain/brenner-horn.webp',w:303,h:384},
+  {id:'detail-huangshan-0',src:'images/terrain/huangshan.webp',w:478,h:462},
+  {id:'detail-huangshan-1',src:'images/terrain/huangshan-west.webp',w:384,h:303}
+ ];
  G.LANDSCAPE_FORMATIONS=[
   {id:'brenner-horn',lon:11.79,lat:47.063,kind:'brenner-horn',width:.30},
   {id:'seorak-ridge',lon:128.465,lat:38.125,kind:'granite',width:.50},
@@ -29,7 +33,8 @@
   {id:'everest',discovery:'everest',lon:86.925,lat:27.988,kind:'snowridge',width:.72},
   {id:'machapuchare',discovery:'machapuchare',lon:83.947,lat:28.497,kind:'snowridge',variant:1,width:.62},
   {id:'zhangjiajie',discovery:'zhangjiajie',lon:110.43,lat:29.32,kind:'pillar',width:.64},
-  {id:'huangshan',discovery:'huangshan',lon:118.17,lat:30.13,kind:'granite',width:.58},
+  {id:'huangshan-west',lon:117.845,lat:30.26,kind:'huangshan',variant:1,width:.39},
+  {id:'huangshan',discovery:'huangshan',lon:118.17,lat:30.13,kind:'huangshan',width:.58,spriteOnDiscovery:true},
   {id:'yosemite-wall',lon:-119.63,lat:37.74,kind:'wall',width:.62},
   {id:'canyon-wall',lon:-112.1,lat:36.2,kind:'sandstone',width:.63},
   {id:'canyon-spur',lon:-112.5,lat:36.2,kind:'sandstone',width:.45}
