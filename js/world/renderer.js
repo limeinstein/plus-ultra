@@ -56,6 +56,10 @@ uniform vec2 uBattleOrigin; // 해전 한가운데의 세계 좌표
 uniform float uBattleZoom;  // 해전 좌표와 세계 좌표를 잇는 CSS px/degree
 uniform vec4 uT0;   // relief, mountain, forest, treeSize
 uniform vec4 uT1;   // snowline, river, beach, detail
+uniform vec4 uAlpineArea; // 경위도와 반경
+uniform vec4 uAlpineElevations; // 초원 상한·암봉 시작·설선 하단·설선 상단
+uniform vec2 uAlpineShape; // 골짜기 폭과 암릉 음영
+uniform vec3 uAlpineMeadow, uAlpineRock, uAlpineSnow;
 uniform vec4 uLandLook; // 잔기복, 암벽 경사 시작·끝, 얕은 수면 폭
 uniform float uRiverBank;
 uniform vec3 uEstuaryMix;
@@ -274,6 +278,10 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   vec2 cu = vec2(1.0/1024.0, 0.0), cv = vec2(0.0, 1.0/512.0);
   float E = cl.b;
   float measured = uDetailOn>.5 ? max(0.0,realElevation(ll)) : 0.0;
+  vec2 alpineLocal = ll - uAlpineArea.xy;
+  float alpine = uDetailOn * (1.0 - smoothstep(.72, 1.0, length(alpineLocal / uAlpineArea.zw)));
+  float alpineRidge = 0.0;
+  float alpineValley = 0.0;
   float biome = uDetailOn>.5 ? biomeAt(ll) : 0.0;
   vec4 bio = uDetailOn>.5 ? biomeBlend(ll) : vec4(0.0);
   vec2 gE = vec2(textureLod(uClim, uv+cu, 0.0).b - textureLod(uClim, uv-cu, 0.0).b, textureLod(uClim, uv-cv, 0.0).b - textureLod(uClim, uv+cv, 0.0).b) / 0.7031;
@@ -370,6 +378,22 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   float iceSheet = smoothstep(0.74, 0.92, I + (hB.x - 0.5)*0.2) * smoothstep(0.8, 3.2, s + (hC.x - 0.5)*2.5);
   if (iceSheet > 0.01) { vec3 iu = fbmd(p*0.55 + 20.0, 3); g += iu.yz*0.55*4.0*iceSheet; h += (iu.x - 0.5)*0.3*iceSheet; }
 
+  if (alpine > 0.0) {
+    // 높은 암릉은 짧고 날카롭게, 골짜기 바닥은 넓고 매끈하게 그린다.
+    float rockHeight = smoothstep(uAlpineElevations.y, uAlpineElevations.w, measured);
+    vec2 strata = vec2(alpineLocal.x + .42*alpineLocal.y, alpineLocal.y - .42*alpineLocal.x);
+    vec3 ribs = fbmd(strata * vec2(22.0, 12.0), 3);
+    float crest = 1.0 - abs(2.0*ribs.x - 1.0);
+    alpineRidge = crest*crest;
+    float relief = alpine * rockHeight * uAlpineShape.y;
+    g += vec2(22.0*ribs.y - .42*12.0*ribs.z, .42*22.0*ribs.y + 12.0*ribs.z)
+      * (-4.0*sign(2.0*ribs.x-1.0)*crest*relief);
+    h += alpineRidge * relief;
+    float valleyAxis = .18*alpineLocal.y - .11*abs(alpineLocal.y);
+    alpineValley = (1.0-smoothstep(.018,uAlpineShape.x,abs(alpineLocal.x-valleyAxis)))
+      * (1.0-smoothstep(uAlpineElevations.x-180.0,uAlpineElevations.x+100.0,measured));
+  }
+
   // ---------------- 빛
   vec3 n = normalize(vec3(-g*0.17*uT0.x, 1.0));
   float slope = length(g)*0.17;
@@ -386,6 +410,8 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
       msh = max(msh, clamp((hq - hm - t*1.1)*5.0, 0.0, 1.0));
     }
   }
+
+  msh *= 1.0 - alpine * (.24 + .48*alpineValley);
 
   // ---------------- 바탕 색 (생태별 무게)
   vec3 steppe = vec3(0.63,0.58,0.37), dryG = vec3(0.67,0.60,0.38), field = vec3(0.56,0.56,0.30), soil = vec3(0.50,0.41,0.29);
@@ -464,6 +490,13 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
     float cover=ll.y<0.0?uSeasonSnow.z:uSeasonSnow.y;
     sn=max(sn,smoothstep(1.0-cover,1.0-cover+uSnowFeather,vnoise((ll+vec2(180,90))*uSeasonSnow.w+vec2(17,9))));
   }
+  if (alpine > 0.0) {
+    // 완만한 높은 골에 눈이 남고, 급한 벽과 능선 끝에는 암반이 드러난다.
+    float drift = (gfbm(alpineLocal*31.0, 3)-.5)*260.0;
+    float snowBank = smoothstep(uAlpineElevations.z,uAlpineElevations.w,measured+drift);
+    float rockFace = smoothstep(.54,1.48,slope) * (.45+.55*alpineRidge);
+    sn = mix(sn,max(sn,snowBank*(1.0-.76*rockFace)),alpine);
+  }
   if (sn > 0.01) {
     vec3 sc2 = snowC * (0.97 + 0.05*fbm(p*9.0, 2));
     if (iceSheet > 0.3) { vec3 iv = voro(p*5.0 + 3.0); sc2 *= 1.0 - 0.07*smoothstep(0.05, 0.0, iv.y - iv.x)*smoothstep(4.5, 1.5, s); }
@@ -533,6 +566,18 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
         col=mix(col,ground,openPlain*uPlainLook.y);
       }
     }
+  }
+
+  if (alpine > 0.0) {
+    float alpineRock = smoothstep(uAlpineElevations.y-180.0,uAlpineElevations.w,measured)
+      * (.38+.62*smoothstep(.20,.93,slope));
+    float scree = gnoise(p*vec2(71.0,44.0));
+    vec3 stone = uAlpineRock * (.78+.22*scree+.19*alpineRidge);
+    col = mix(col,stone,alpine*alpineRock*(1.0-sn));
+    float meadow = alpineValley * (.82+.18*(1.0-smoothstep(.38,1.0,slope)));
+    col = mix(col,uAlpineMeadow*(.84+.28*gfbm(p*29.0,3)),alpine*meadow*(1.0-sn));
+    vec3 firn = mix(uAlpineSnow*vec3(.74,.84,.93),uAlpineSnow,.45+.55*dif);
+    col = mix(col,firn,alpine*sn*.88);
   }
 
   // ---------------- 숲 밀도 (덩어리·공터·가장자리 점점 성기게)
@@ -1189,6 +1234,7 @@ void main(){
 
   UNIFORMS = UNIFORMS.concat(['uOcean', 'uOptics', 'uAbsorption', 'uOceanFlow', 'uOceanTime','uTerrainDetail','uDetailSize','uDetailOn','uHydro','uHydroRect','uHydroOn','uCalendar','uTerrainPatches','uPatchRects[0]','uPatchLayers[0]','uTreeLevels','uSnowLevels','uLatitudeBands','uPatchCount','uPatchSide','uInlandRects[0]','uInlandCount','uInlandFeather','uGround','uGroundLook','uPlainLook','uSeasonSnow','uSnowFeather']);
 
+  UNIFORMS=UNIFORMS.concat(['uAlpineArea','uAlpineElevations','uAlpineShape','uAlpineMeadow','uAlpineRock','uAlpineSnow']);
   UNIFORMS=UNIFORMS.concat(['uCoastSites[0]','uCoastCount','uCoastLook','uMicroSites[0]','uMicroCount','uOasisGreen','uBiomeRelief','uSandRipple','uDuneTexture','uReliefIterations','uNeighborRadius','uNoiseOctaves','uPackIce']);
 
   /* 두 패스:
@@ -1389,6 +1435,13 @@ void main(){
     gl.uniform1f(u.uZoom, zoom);
     gl.uniform1f(u.uQuality, view.quality == null ? 1 : view.quality);
     var FX = G.FX || {}, T = FX.terrain, Wt = FX.water;
+    var pass=FX.alpinePass, alpine=pass&&pass.landscape;
+    if(alpine){
+      gl.uniform4f(u.uAlpineArea,pass.summit[0],pass.summit[1],alpine.radius[0],alpine.radius[1]);
+      gl.uniform4f(u.uAlpineElevations,alpine.meadowCeiling,alpine.rockFrom,alpine.snowFrom,alpine.snowTo);
+      gl.uniform2f(u.uAlpineShape,alpine.valleyWidth,alpine.ridgeRelief);
+      gl.uniform3fv(u.uAlpineMeadow,alpine.meadow);gl.uniform3fv(u.uAlpineRock,alpine.limestone);gl.uniform3fv(u.uAlpineSnow,alpine.snow);
+    }else gl.uniform4f(u.uAlpineArea,0,100,1,1);
     var bg=FX.terrainBiomes||{};gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D_ARRAY,this.texGround);gl.uniform1i(u.uGround,7);gl.uniform3f(u.uGroundLook,G.TerrainMaterials?1:0,bg.tileDegrees||.72,bg.materialBlend||.42);
     var plains=bg.plains;
     if(plains)gl.uniform4f(u.uPlainLook,plains.tileDegrees,plains.materialBlend,plains.bankReach,plains.bankGrass);
