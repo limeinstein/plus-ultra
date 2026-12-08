@@ -102,6 +102,11 @@
       reliefLift:.000025, reliefBase:250, reliefCell:.35, reliefMax:.075, reliefShoreStart:.06, reliefShoreSlope:.60,
       bridgeMaxSpan:.16, ferryPierLength:.028, ferrySearch:1.2, ferryStep:.012, bridgeWidth:.024,
       inlandWaterRegions:[[-61,-4.8,-49.5,.5],[-75,44,-66,50]], inlandWaterFeather:.24 },
+    alpinePass: { name:'브렌너 고개', summit:[11.5075,47.0033], minZoom:180, width:.005,
+      // 양쪽 골짜기를 잇는 뭍길. 고갯마루는 북쪽과 남쪽 접근로가 만나는 지점이다.
+      approaches:[[11.464,47.093],[11.488,47.064],[11.481,47.043],[11.496,47.023],
+        [11.5075,47.0033],[11.495,46.991],[11.488,46.981],[11.467,46.967],
+        [11.456,46.958],[11.444,46.942],[11.444,46.925],[11.444,46.909]] },
     terrainBiomes:{tileDegrees:.72,materialBlend:.42,decorCell:.16,detailMaxPx:260,
       ridgeChance:.012,ridgeWorld:.24,stoneMinSlope:.24,shrubChance:.48,shrubWorld:.060,grassChance:.31,grassWorld:.040,
       cactusChance:.23,snowRockSlope:[.50,1.36],duneRelief:3.4,sandRipple:.035,duneTileDegrees:1.27,duneNormal:2.85,
