@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | 설산 | 프랑스 알프스 에크랭 | [빙하가 모이는 골과 검은 암릉](https://provence-alpes-cotedazur.com/de/aktivitaten/wanderrouten/barre-des-ecrins-4102m-vallouise-pelvoux-de-5105515/) |
 | 사막산 | 이란 남부 자그로스 | [평행하게 접힌 석회암층과 마른 사면](https://science.nasa.gov/earth/earth-observatory/ridges-and-valleys-of-the-zagros-mountains-150811/) |
-| 정글산 | 인도 서고츠 닐기리 | [골짜기의 숄라 숲과 높은 능선의 초지](https://www.gbsanctuary.org/mukurthinationalpark.html) |
+| 정글산 | 인도 서고츠 닐기리 | [골짜기의 숄라 숲과 높은 능선의 초지](https://visitnilgiris.org/en/things-to-do/mukurthi-national-park) |
 | 온대산 | 한국 태백산맥 함백산 | [겹쳐지는 숲 능선과 암릉](https://tour.taebaek.go.kr/tour/go/photo?articleSeq=30033) |
 | 열대 고원산 | 에티오피아 시미엔 | [높은 초지에서 급하게 떨어지는 절벽](https://whc.unesco.org/document/135148) |
 | 툰드라산 | 알래스카 브룩스 | [수목한계선 위의 낮은 식생과 열린 사면](https://www.nps.gov/gaar/learn/nature/plants.htm) |
