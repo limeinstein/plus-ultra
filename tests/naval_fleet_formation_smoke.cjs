@@ -35,7 +35,7 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
         s.fleet.ships = Array.from({ length: n }, (_, i) => {
           const sh = G.R.newShip('lcarrack', '카락 ' + (i + 1));
           sh.ports = G.SHIP.lcarrack.ports;
-          sh.guns = { type: 'demiculverin', n: sh.ports };
+          sh.guns = { type: p.gun || 'demiculverin', n: sh.ports };
           return sh;
         });
         s.fleet.crew = G.R.crewMax();
@@ -61,8 +61,28 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
         seoul: yard.gunOk(seoul, G.CANNON.cheonja), lisbon: yard.gunOk(lisbon, G.CANNON.cheonja),
         counts: st.ships.map(b => b.guns.n) };
     });
-    assert.deepEqual(data, { cap: 7, n: 7, start: 1400, groups: [5, 3, 5, 4], guns: 17,
+    assert.deepEqual(data, { cap: 7, n: 7, start: 1700, groups: [5, 3, 5, 4], guns: 23,
       seoul: true, lisbon: false, counts: Array(14).fill(26) });
+    const catalogs = await page.evaluate(async () => {
+      const yard = G.Scenes.city.B.shipyard, tech = G.Ships.tech;
+      const sites = [107, 112, 148, 160, 194], ids = ['swahili', 'ottoman', 'gujarat', 'lantaka', 'colonial_falconet'];
+      G.Ships.tech = () => 5;
+      try {
+        const equipped = sites.map(id => ids.filter(gun => yard.gunOk(G.CITY_DATA[id], G.CANNON[gun])));
+        const styles = [0, 24, 29].map(id => G.CANNONS.filter(gun => yard.gunOk(G.CITY_DATA[id], gun)).map(gun => gun.id).join(','));
+        const colonialAtNativePort = yard.gunOk(G.CITY_DATA[220], G.CANNON.colonial_falconet);
+        const exportedJoseonYard = Object.assign({}, G.CITY_DATA[190], { region: 3 });
+        const eastAllowedAbroad = yard.gunOk(exportedJoseonYard, G.CANNON.cheonja);
+        const gunArt = await Promise.all(G.CANNONS.map(g => G.Img.load('items/naval_gun_' + g.id)));
+        const ammoArt = await Promise.all(Object.keys(G.NAVAL_AMMO).map(id => G.Img.load('items/naval_ammo_' + id)));
+        return { equipped, styles, colonialAtNativePort, eastAllowedAbroad,
+          icons: gunArt.filter(img => img && img.naturalWidth === 256 && img.naturalHeight === 256).length,
+          ammoIcons: ammoArt.filter(img => img && img.naturalWidth === 256 && img.naturalHeight === 256).length };
+      } finally { G.Ships.tech = tech; }
+    });
+    assert.deepEqual(catalogs.equipped, [['swahili'], ['ottoman'], ['gujarat'], ['lantaka'], ['colonial_falconet']]);
+    assert.equal(new Set(catalogs.styles).size, 3);
+    assert(!catalogs.colonialAtNativePort && !catalogs.eastAllowedAbroad && catalogs.icons === 23 && catalogs.ammoIcons === 17);
     for (const [width, height] of [[1280, 720], [960, 540], [640, 360]]) {
       await page.setViewportSize({ width, height });
       const layout = await page.evaluate(() => {
@@ -123,9 +143,99 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
     await page.getByRole('button', { name: '단횡진' }).click();
     assert(await page.evaluate(() => ownShips().slice(1).every(b => b.order === 'formation')));
 
+    await page.setViewportSize({ width: 960, height: 540 });
+    const flagClick = await page.evaluate(() => {
+      const B = G.Scenes.battle, st = battleFixture(82, 7), flag = st.myFlag;
+      st.ships.forEach(b => { b.guns.n = 0; });
+      st.ships.filter(b => b.side === 'en').forEach(b => { b.halt = true; });
+      flag.halt = true;
+      document.querySelectorAll('.formation-btn')[1].click();
+      advanceBattle(10);
+      B.headless = false; B.update(0); B.headless = true;
+      const r = G.Game.canvases().overlay.getBoundingClientRect();
+      return [r.left + r.width * (800 + (flag.x - st.cx) * st.zkShown) / 1600,
+        r.top + r.height * (450 + (flag.y - st.cy) * st.zkShown) / 900];
+    });
+    await page.mouse.click(...flagClick);
+    assert.equal(await page.evaluate(() => G.Scenes.battle.runtime().sel?.no), 1, '전장의 배를 클릭해 기함 선택');
+    await page.keyboard.press('ArrowRight');
+    const detached = await page.evaluate(() => {
+      const B = G.Scenes.battle;
+      advanceBattle(8);
+      G.Game.go('battle', { battle: B.snapshot() });
+      const st = B.runtime(), fs = st.myFlag, anchor = st.formationAnchor;
+      advanceBattle(1);
+      return { formation: st.formation, x: fs.x - anchor.x,
+        stays: ownShips().slice(1).every(b => b.order === 'formation' && Math.abs(b.moveTo[0] - anchor.x) < 1) };
+    });
+    assert(detached.formation === 'line' && detached.x > 100 && detached.stays, '기함만 움직이고 6척은 남은 진형 유지, 저장 복귀');
+    await page.getByRole('button', { name: '단횡진' }).click();
+    const formationStart = await page.evaluate(() => {
+      const st = G.Scenes.battle.runtime();
+      st.myFlag.halt = true;
+      advanceBattle(24);
+      return ownShips().map(b => [b.x, b.y]);
+    });
+    await page.keyboard.press('a');
+    await page.keyboard.press('ArrowUp');
+    await page.evaluate(() => advanceBattle(3));
+    await page.keyboard.press('ArrowRight');
+    const formedTurn = await page.evaluate(() => {
+      advanceBattle(3);
+      return { formation: G.Scenes.battle.runtime().formation, pos: ownShips().map(b => [b.x, b.y]) };
+    });
+    assert.equal(formedTurn.formation, 'line');
+    assert(formedTurn.pos.every(([x, y], i) => Math.hypot(
+      (x - formedTurn.pos[0][0]) - (formationStart[i][0] - formationStart[0][0]),
+      (y - formedTurn.pos[0][1]) - (formationStart[i][1] - formationStart[0][1])) < 0.01), '진형 선택 뒤에도 A로 간격을 유지하며 선회');
+
+    const start = await page.evaluate(() => {
+      const st = battleFixture(311, 7);
+      st.ships.forEach(b => { b.guns.n = 0; });
+      st.ships.filter(b => b.side === 'en').forEach(b => { b.halt = true; });
+      ownShips()[6].turn *= 0.6;
+      return ownShips().map(b => [b.x, b.y]);
+    });
+    await page.keyboard.press('a');
+    await page.keyboard.press('ArrowUp');
+    await page.evaluate(() => advanceBattle(3));
+    await page.keyboard.press('ArrowRight');
+    const turning = await page.evaluate(() => {
+      advanceBattle(3);
+      return ownShips().map(b => [b.x, b.y, b.steer, b.order]);
+    });
+    const dx = turning[0][0] - start[0][0], dy = turning[0][1] - start[0][1];
+    assert(Math.hypot(dx, dy) > 30 && turning.every(([x, y, steer, order], i) => steer === 0 && order === 'parallel' &&
+      Math.hypot(x - start[i][0] - dx, y - start[i][1] - dy) < 0.01), '일괄 선회 중 7척의 간격 유지');
+    await page.keyboard.press('7');
+    await page.keyboard.press('ArrowDown');
+    const individual = await page.evaluate(() => ({ selected: G.Scenes.battle.runtime().sel.no, course: ownShips().map(b => b.steer) }));
+    assert.deepEqual(individual, { selected: 7, course: [0, 0, 0, 0, 0, 0, Math.PI / 2] });
+    await page.keyboard.press('1');
+    await page.keyboard.press('ArrowUp');
+    const flag = await page.evaluate(() => ({ selected: G.Scenes.battle.runtime().sel.no, course: ownShips().map(b => b.steer) }));
+    assert.deepEqual(flag, { selected: 1, course: [-Math.PI / 2, 0, 0, 0, 0, 0, Math.PI / 2] });
+    const headings = await page.evaluate(() => ownShips().map(b => b.heading));
+    await page.keyboard.press('s');
+    const waiting = await page.evaluate(() => {
+      advanceBattle(12);
+      G.Game.go('battle', { battle: G.Scenes.battle.snapshot() });
+      return ownShips().map(b => ({ heading: b.heading, stopped: b.halt && Math.hypot(...b.vel) < 0.05 }));
+    });
+    assert.deepEqual(waiting, headings.map(heading => ({ heading, stopped: true })), '진행 방향을 유지한 대기와 저장 복귀');
+    await page.keyboard.press('a');
+    const resumed = await page.evaluate(() => {
+      const B = G.Scenes.battle, fs = B.runtime().myFlag;
+      B._onRight(fs.x + 500, fs.y);
+      return ownShips().every(b => !b.halt && b.steer === 0 && b.order === 'parallel');
+    });
+    assert(resumed, 'A를 누른 뒤 바다를 클릭하면 함대가 지정한 방위로 재출발');
+    await page.getByRole('button', { name: '퇴각', exact: true }).click();
+    assert(await page.evaluate(() => G.Scenes.battle.runtime().retreat && ownShips().every(b => !b.halt && b.steer == null && b.order !== 'parallel')));
+
     const shells = await page.evaluate(() => {
       const original = G.U.chance, random = Math.random;
-      const B = G.Scenes.battle, draw = new Set(['chain', 'grape', 'janggun', 'heated']);
+      const B = G.Scenes.battle;
       G.U.chance = () => true;
       try {
         return Object.fromEntries(Object.keys(G.NAVAL_AMMO).map(ammo => {
@@ -138,23 +248,23 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
           st.wind = { dir: 0, spd: 0 };
           advanceBattle(0.25);
           const shot = st.balls.find(ball => ball.from === us);
-          if (draw.has(ammo)) { B.headless = false; B.update(0); B.headless = true; }
+          const wave = st.fx.some(f => f.kind === 'broadsideWave');
+          B.headless = false; B.update(0); B.headless = true;
           advanceBattle(0.60);
-          if (draw.has(ammo)) { B.headless = false; B.update(0); B.headless = true; }
+          B.headless = false; B.update(0); B.headless = true;
           const burst = st.fx.some(f => f.kind === 'ammoBurst' && f.ammo === ammo);
           advanceBattle(0.90);
           return [ammo, { hull: them.maxHp - them.hp, crew: them.crew0 - them.crew, mast: them.mastsLost || 0,
-            fire: !!them.fireBurn, reload: us.reloadTotal[1], shot: shot && shot.ammo === ammo, burst }];
+            fire: them.fireBurn && them.fireBurn.ammo, reload: us.reloadTotal[1], shot: shot && shot.ammo === ammo, wave, burst }];
         }));
       } finally { G.U.chance = original; Math.random = random; }
     });
     for (const id of ['heavy', 'iron', 'explosive', 'janggun']) assert(shells[id].hull > shells.round.hull, id);
     for (const id of ['bar', 'chain', 'star']) assert(shells[id].mast > 0 && shells[id].hull < shells.round.hull, id);
     for (const id of ['grape', 'canister', 'splinter', 'joran', 'buckshot']) assert(shells[id].crew > shells.round.crew, id);
-    for (const id of ['heated', 'carcass', 'hibiya']) assert(shells[id].fire, id);
+    for (const id of ['heated', 'carcass', 'hibiya']) assert.equal(shells[id].fire, id);
     assert(shells.japo.reload < shells.round.reload);
-    assert(Object.values(shells).every(row => row.shot));
-    assert(Object.entries(shells).every(([id, row]) => id === 'round' || row.burst));
+    assert(Object.values(shells).every(row => row.shot && row.wave && row.burst));
     assert(await page.evaluate(() => G.CANNONS.every(gun => G.FX.cannonImpact.profiles[gun.id])));
 
     const approach = await page.evaluate(() => {
@@ -163,10 +273,10 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
       let board;
       G.UI.say = (message) => { if (/갈고리/.test(message)) board = message; return new Promise(() => {}); };
       try {
-        for (const n of [1, 7]) {
+        for (const [gun, n] of ['demicannon', 'demiculverin'].flatMap(gun => [1, 7].map(n => [gun, n]))) {
           for (let seed = 1; seed <= 24; seed++) {
             board = null;
-            const st = battleFixture(seed, n, { tactic: 'charge' });
+            const st = battleFixture(seed, n, { tactic: 'charge', gun });
             const { myFlag: us, enFlag: them } = st;
             B._onRight(them.x, them.y);
             if (n > 1) document.querySelectorAll('.ord-btn')[2].click();
@@ -192,7 +302,7 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
                 if (!ball.from.flag && ball.target === them) onThem.add(ball.from.no);
               }
             }
-            results.push({ n, seed, board: !!board, at: Math.round(st.simT), us: +us.hp.toFixed(2), them: +them.hp.toFixed(2),
+            results.push({ gun, n, seed, board: !!board, at: Math.round(st.simT), us: +us.hp.toFixed(2), them: +them.hp.toFixed(2),
               distance: Math.hypot(us.x - them.x, us.y - them.y), firstFire: Math.round(st.firstFireT || 0),
               onUs: onUs.size, onThem: onThem.size });
           }
@@ -202,7 +312,8 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
     });
     const fleetTrials = approach.filter(r => r.n === 7);
     console.log('접현 시험', { total: approach.length, reached: approach.filter(r => r.board).length,
-      minFleetHp: Math.min(...fleetTrials.flatMap(r => [r.us, r.them])),
+      minFleetHp: Object.fromEntries(['demicannon', 'demiculverin'].map(gun => [gun,
+        Math.min(...fleetTrials.filter(r => r.gun === gun).flatMap(r => [r.us, r.them]))])),
       failures: approach.filter(r => !r.board || r.us <= 0 || r.them <= 0 || r.distance >= 60) });
     assert(approach.every(r => r.board && r.us > 0 && r.them > 0 && r.firstFire > 0 && r.distance < 60));
     assert(fleetTrials.every(r => r.onUs === 6 && r.onThem === 6 && r.us < 88 && r.them < 88));

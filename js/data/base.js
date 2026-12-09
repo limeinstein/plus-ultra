@@ -316,9 +316,9 @@
     // sepSteps·minSeparation: 해안이 좁아 자리가 없을 때 간격을 이 비율로 차례로 줄이되 이 끝까지만 · spacing·rowGap·perRow: 줄의 배 간격·두 줄 사이·한 줄 척수 · startJitter: 자리마다 흩뜨림(px)
     // boardDelay·boardAfterFire: 해전이 시작되고 boardDelay초, 첫 포성 뒤로 boardAfterFire초(멈춤을 뺀 해전 시간)가 지나기 전에는 적이 갈고리를 걸지 않고 포격전부터 한다
     fleetSize: 7,
-    navalField: { startMargin: 120, radius: 3200, separation: 1400, merchantSeparation: 550, minSeparation: 850, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 7, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 10, boardAfterFire: 5 },
+    navalField: { startMargin: 120, radius: 3200, separation: 1700, merchantSeparation: 550, minSeparation: 850, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 7, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 10, boardAfterFire: 5 },
     // 포격 기본 피해와 같은 배에 연이어 명중했을 때의 피해 감쇠. 압박은 해전 시간이 흐르면 풀린다.
-    navalGunnery: { damage: 0.76, pressureScale: 0.085, pressureRecovery: 0.055, rigCap: 0.38, rigSeconds: 10, mastBreak: 0.23, mastDrag: 0.12, burnSeconds: 10, burnK: 0.22 },
+    navalGunnery: { damage: 0.66, rangeBase: 90, rangeStep: 55, pressureScale: 0.085, pressureRecovery: 0.055, rigCap: 0.38, rigSeconds: 10, mastBreak: 0.23, mastDrag: 0.12, burnSeconds: 10, burnK: 0.22 },
     navalFormation: { gap: 170, pace: 0.70, catchup: 0.38, settle: 25, lag: 110, lead: 1.8, wingDepth: 0.24 },
     // speed: 해전의 배 속력 배수 (2026-11-02 사용자 요청 「해전의 배의 속도감을 높여줘」 — 양쪽 모두, 바다 장면 항해와는 별개)
     navalControl: { turn: 1.1, accel: 0.8, decel: 1, lateral: 0.22, turnSlow: 0.35, slowRadius: 100, speed: 1.4 },
@@ -1103,26 +1103,33 @@
   ];
 
   /* 대포. lv = 조선소의 조선 기술 등급(js/systems/ships.js SH.tech)이 이 이상이어야 그 조선소에서 단다 — 「기술 투자」로 올린다.
-     load 무게(짐칸·재장전) · range 사정 · dmg 위력 · acc 명중 · kill 갑판 선원을 쓰러뜨리는 배율(없으면 1) */
+     load 무게(짐칸) · range 사정 · dmg 위력 · acc 명중 · reload 포술 1단계의 기본 장전 시간 · kill 선원 피해 배율(없으면 1) */
+  G.NAVAL_YARDS = { ib: '이베리아', north: '북유럽', med: '지중해', africa: '아프리카', middle: '중동', india: '인도', east: '동아시아', southeast: '동남아', colony: '신대륙 개척지' };
   G.CANNONS = [
-    { id: 'saker', name: '세이커포', price: 90, load: 1.0, range: 3, dmg: 3, acc: 0.62, lv: 1, ammo: 'bar', desc: '가볍고 값싼 포.' },
-    { id: 'culverin', name: '캘버린포', price: 260, load: 2.0, range: 5, dmg: 4, acc: 0.72, lv: 1, ammo: 'chain', desc: '먼 거리에서 명중을 노리는 포.' },
-    { id: 'perrier', name: '페리에포', price: 180, load: 1.5, range: 4, dmg: 5, acc: 0.64, lv: 1, ammo: 'splinter', desc: '사거리와 화력의 균형이 좋다.' },
-    { id: 'cannon', name: '카논포', price: 380, load: 3.0, range: 2, dmg: 9, acc: 0.58, lv: 1, ammo: 'round', desc: '사정은 짧지만 위력이 높다.' },
-    { id: 'bsaker', name: '청동 세이커포', price: 170, load: 0.9, range: 3, dmg: 4, acc: 0.68, lv: 2, ammo: 'star', desc: '청동으로 부어 쇠 세이커보다 가볍고 고르게 맞는다. 작은 배에 알맞다.' },
-    { id: 'lculverin', name: '롱 캘버린포', price: 430, load: 2.4, range: 6, dmg: 5, acc: 0.74, lv: 3, ammo: 'heated', desc: '포신을 한껏 늘린 캘버린. 어느 대포보다 멀리서 먼저 쏜다.' },
-    { id: 'pedrero', name: '페드레로포', price: 230, load: 1.1, range: 2, dmg: 6, acc: 0.6, kill: 2, lv: 2, ammo: 'grape', desc: '갑판 위 선원을 노리는 사거리 짧은 포 (기본 선원 피해 배율 2배).' },
-    { id: 'bcannon', name: '청동 카논포', price: 560, load: 2.7, range: 3, dmg: 10, acc: 0.6, lv: 3, ammo: 'explosive', desc: '청동으로 다시 부은 카논. 쇠 카논보다 가볍고 조금 더 멀리 간다.' },
-    { id: 'hcannon', name: '중카논포', price: 820, load: 4.2, range: 3, dmg: 14, acc: 0.57, lv: 4, ammo: 'heavy', desc: '무겁고 장전이 느리지만 기본 위력이 가장 높다.' },
+    { id: 'saker', name: '세이커포', price: 90, load: 1.0, range: 3, dmg: 3, acc: 0.62, reload: 6.96, lv: 1, ammo: 'bar', desc: '가볍고 값싼 포.' },
+    { id: 'culverin', name: '캘버린포', yards: ['ib', 'north', 'med'], price: 260, load: 2.0, range: 5, dmg: 4, acc: 0.72, reload: 7.71, lv: 1, ammo: 'chain', desc: '먼 거리에서 명중을 노리는 포.' },
+    { id: 'perrier', name: '페리에포', yards: ['north', 'med'], price: 180, load: 1.5, range: 4, dmg: 5, acc: 0.64, reload: 7.33, lv: 1, ammo: 'splinter', desc: '사거리와 화력의 균형이 좋다.' },
+    { id: 'cannon', name: '카논포', price: 380, load: 3.0, range: 2, dmg: 9, acc: 0.58, reload: 8.45, lv: 1, ammo: 'round', desc: '사정은 짧지만 위력이 높다.' },
+    { id: 'bsaker', name: '청동 세이커포', yards: ['ib', 'med'], price: 170, load: 0.9, range: 3, dmg: 4, acc: 0.68, reload: 6.89, lv: 2, ammo: 'star', desc: '청동으로 부어 쇠 세이커보다 가볍고 고르게 맞는다. 작은 배에 알맞다.' },
+    { id: 'lculverin', name: '롱 캘버린포', yards: ['north', 'med'], price: 430, load: 2.4, range: 6, dmg: 5, acc: 0.74, reload: 8.00, lv: 3, ammo: 'heated', desc: '포신을 한껏 늘린 캘버린. 어느 대포보다 멀리서 먼저 쏜다.' },
+    { id: 'pedrero', name: '페드레로포', yards: ['ib', 'med'], price: 230, load: 1.1, range: 2, dmg: 6, acc: 0.6, reload: 7.04, kill: 2, lv: 2, ammo: 'grape', desc: '갑판 위 선원을 노리는 사거리 짧은 포.' },
+    { id: 'bcannon', name: '청동 카논포', yards: ['ib', 'med'], price: 560, load: 2.7, range: 3, dmg: 10, acc: 0.6, reload: 8.23, lv: 3, ammo: 'explosive', desc: '청동으로 다시 부은 카논. 쇠 카논보다 가볍고 조금 더 멀리 간다.' },
+    { id: 'hcannon', name: '중카논포', yards: ['ib', 'north'], price: 820, load: 4.2, range: 3, dmg: 14, acc: 0.57, reload: 9.35, lv: 4, ammo: 'heavy', desc: '무겁고 장전이 느리지만 기본 위력이 가장 높다.' },
     // 2026-11-05 사용자 요청 「중거리 대포 중에 성능이 좋은 대포」: 사정 4(페리에포와 같은 중거리)에 위력·명중을 끌어올린 상급 포
-    { id: 'demiculverin', name: '데미캘버린포', price: 680, load: 2.1, range: 4, dmg: 8, acc: 0.7, lv: 4, ammo: 'carcass', desc: '페리에포와 사거리가 같으면서 위력과 명중이 높은 중거리 포.' },
-    { id: 'carronade', name: '캐로네이드포', price: 640, load: 1.6, range: 2, dmg: 12, acc: 0.62, kill: 1.3, lv: 5, ammo: 'canister', desc: '가볍고 장전이 빠른 근거리 주철포.' },
-    { id: 'cheonja', name: '천자총통', nations: ['조선'], price: 480, load: 2.8, range: 4, dmg: 11, acc: 0.62, reload: 8.8, lv: 2, ammo: 'janggun', desc: '선체를 겨누는 조선의 중거리 대형 총통.' },
-    { id: 'jija', name: '지자총통', nations: ['조선'], price: 290, load: 1.6, range: 3, dmg: 7, acc: 0.65, reload: 7.6, kill: 1.5, lv: 1, ammo: 'joran', desc: '갑판 선원에게 강한 조선의 중형 총통.' },
-    { id: 'bulrangi', name: '불랑기포', nations: ['명', '조선'], price: 350, load: 1.4, range: 3, dmg: 5, acc: 0.66, reload: 4.5, kill: 1.2, lv: 2, ammo: 'japo', desc: '짧은 장전 주기로 계속 쏘는 포.' },
-    { id: 'hongyi', name: '홍이포', nations: ['명', '청'], price: 780, load: 3.8, range: 5, dmg: 13, acc: 0.68, reload: 8.9, lv: 4, ammo: 'iron', desc: '긴 사거리와 높은 선체 위력을 가진 대포.' },
-    { id: 'hojun', name: '호준포', nations: ['명', '조선'], price: 190, load: 0.8, range: 2, dmg: 4, acc: 0.60, reload: 6.2, kill: 1.6, lv: 1, ammo: 'buckshot', desc: '작은 배에서 가까운 적의 갑판을 겨누는 포.' },
-    { id: 'oozutsu', name: '오오즈츠 (대통)', nations: ['일본'], price: 310, load: 1.3, range: 2, dmg: 8, acc: 0.64, reload: 7.9, kill: 1.3, lv: 2, ammo: 'hibiya', desc: '근거리에서 위력을 내는 일본의 포.' }
+    { id: 'demiculverin', name: '데미캘버린포', yards: ['ib', 'north'], price: 680, load: 2.1, range: 4, dmg: 8, acc: 0.7, reload: 7.78, lv: 4, ammo: 'carcass', desc: '페리에포와 사거리가 같으면서 위력과 명중이 높은 중거리 포.' },
+    { id: 'demicannon', name: '데미캐논포', yards: ['ib', 'north', 'med'], price: 620, load: 2.5, range: 3, dmg: 11, acc: 0.62, reload: 8.25, lv: 3, ammo: 'round', desc: '중카논포보다 가볍고 근거리에서 선체를 노리기 좋은 포.' },
+    { id: 'carronade', name: '캐로네이드포', yards: ['north'], price: 640, load: 1.6, range: 2, dmg: 12, acc: 0.62, reload: 7.41, kill: 1.3, lv: 5, ammo: 'canister', desc: '가볍고 장전이 빠른 근거리 주철포.' },
+    { id: 'cheonja', name: '천자총통', yards: ['east'], nations: ['조선'], price: 480, load: 2.8, range: 4, dmg: 11, acc: 0.62, reload: 8.8, lv: 2, ammo: 'janggun', desc: '선체를 겨누는 조선의 중거리 대형 총통.' },
+    { id: 'jija', name: '지자총통', yards: ['east'], nations: ['조선'], price: 290, load: 1.6, range: 3, dmg: 7, acc: 0.65, reload: 7.6, kill: 1.5, lv: 1, ammo: 'joran', desc: '갑판 선원에게 강한 조선의 중형 총통.' },
+    { id: 'bulrangi', name: '불랑기포', yards: ['east'], nations: ['명', '조선'], price: 350, load: 1.4, range: 3, dmg: 5, acc: 0.66, reload: 4.5, kill: 1.2, lv: 2, ammo: 'japo', desc: '짧은 장전 주기로 계속 쏘는 포.' },
+    { id: 'hongyi', name: '홍이포', yards: ['east'], nations: ['명', '청'], price: 780, load: 3.8, range: 5, dmg: 13, acc: 0.68, reload: 8.9, lv: 4, ammo: 'iron', desc: '긴 사거리와 높은 선체 위력을 가진 대포.' },
+    { id: 'hojun', name: '호준포', yards: ['east'], nations: ['명', '조선'], price: 190, load: 0.8, range: 2, dmg: 4, acc: 0.60, reload: 6.2, kill: 1.6, lv: 1, ammo: 'buckshot', desc: '작은 배에서 가까운 적의 갑판을 겨누는 포.' },
+    { id: 'oozutsu', name: '오오즈츠 (대통)', yards: ['east'], nations: ['일본'], price: 310, load: 1.3, range: 2, dmg: 8, acc: 0.64, reload: 7.9, kill: 1.3, lv: 2, ammo: 'hibiya', desc: '근거리에서 위력을 내는 일본의 포.' },
+    { id: 'swahili', name: '스와힐리 해안포', yards: ['africa'], price: 210, load: 1.0, range: 3, dmg: 5, acc: 0.63, reload: 6.7, lv: 1, ammo: 'buckshot', desc: '아프리카 연안 조선소의 가벼운 포. 작은 배의 가까운 교전에 알맞다.' },
+    { id: 'ottoman', name: '오스만 청동포', yards: ['middle'], price: 510, load: 2.5, range: 4, dmg: 9, acc: 0.65, reload: 8.4, lv: 2, ammo: 'iron', desc: '중동 조선소에서 다는 청동포. 중거리에서 선체를 노린다.' },
+    { id: 'gujarat', name: '구자라트 청동포', yards: ['india'], price: 425, load: 1.8, range: 4, dmg: 7, acc: 0.69, reload: 7.7, lv: 2, ammo: 'heated', desc: '인도 연안의 포. 무게에 비해 사거리가 길고 명중률이 고르다.' },
+    { id: 'lantaka', name: '란타카', yards: ['southeast'], price: 235, load: 0.8, range: 2, dmg: 4, acc: 0.64, reload: 5.8, kill: 1.5, lv: 1, ammo: 'grape', desc: '동남아 섬과 연안의 가벼운 청동 선회포. 장전이 빠르고 갑판에 강하다.' },
+    { id: 'colonial_falconet', name: '개척지 팔코넷', yards: ['colony'], price: 160, load: 1.1, range: 3, dmg: 4, acc: 0.64, reload: 6.9, lv: 1, ammo: 'round', desc: '신대륙 개척지 조선소의 값싼 경포. 짐칸이 작은 배에도 달기 좋다.' }
   ];
   G.CANNON = {}; G.CANNONS.forEach(function (c) { G.CANNON[c.id] = c; });
   G.NAVAL_AMMO_GROUPS = [

@@ -503,7 +503,15 @@
     el.board = btn('백병전', 'sword', function () { boardNearest(); }, 'red');
     el.holdFire = btn('', 'cannon', function () { B.holdFire(!st.holdFire); }); refreshFireButton();
     if (st.npc.monster || st.npc.monsters) { el.board.disabled = true; el.board.title = '해상 괴물에게는 백병전·나포·일기토를 할 수 없습니다.'; }
-    el.flee = btn('퇴각', 'boot', function () { st.retreat = true; var f0 = flagship(); if (f0) { f0.steer = null; f0.halt = false; } UI.toast('퇴각! 전장 가장자리로 벗어나십시오.', 'boot'); });
+    el.flee = btn('퇴각', 'boot', function () {
+      st.retreat = true; st.fleetControl = false;
+      st.formation = null; st.formationAnchor = null;
+      st.ships.filter(commandable).forEach(function (b) {
+        if (b.order === 'parallel' || b.order === 'manual' || b.order === 'formation') setShipOrder(b, b.flag ? null : 'guard');
+        b.steer = null; b.halt = false;
+      });
+      UI.toast('퇴각! 전장 가장자리로 벗어나십시오.', 'boot');
+    });
     el.combatView = btn('교전 보기', 'target', function () { st.cameraMode = 'combat'; });
     el.combatView.title = '아군과 적 함대가 함께 보이도록 배율을 맞춥니다.';
     el.shipView = btn('기함 보기', 'ship', function () { st.cameraMode = 'ship'; st.viewZoom = VIEW().close; });
@@ -517,18 +525,19 @@
     el.gunnery.hidden = true;
     if (st.unkey) st.unkey();
     st.arrows = {};
-    // 방향키·WASD = 기함을 그 방위로 몬다 (두 키 = 대각선) · Space = 기함 정지 · P = 일시정지 · B = 백병전
+    // A = 함대 조타 · S = 전 함선 정선 · 1~7 = 함선 선택 · 방향키 = 선택한 배 또는 함대 조타
     st.unkey = UI.pushKey(function (e) {
       if (G.Game.scene !== B || UI.busy()) return false;
-      var k = String(e.key).toLowerCase();
-      if (!/^[a-z]$/.test(k) && /^Key[A-Z]$/.test(e.code || '')) k = e.code.slice(3).toLowerCase();   // 한글 입력 상태(ㅔ·ㅠ·ㄹ)에서도 P·B·F가 먹게 — 물리 키로 (2026-11-22)
+      var k = battleKey(e);
+      if (k === 'a') { if (!e.repeat) selectFleetHelm(); return true; }
+      if (k === 's') { if (!e.repeat) holdFleet(); return true; }
       if (G.Keys.is(e, 'confirmAlt')) { if (!e.repeat) haltFlag(); return true; }
-      if (G.Keys.is(e, 'cancel') && st.sel) { selectShip(null); return true; }
+      if (G.Keys.is(e, 'cancel') && (st.sel || st.fleetControl)) { selectShip(null); return true; }
       var da = directionAction(e);
       if (da) {
         st.arrows[da] = true;
         if (e.repeat) return true;                     // 누른 채 되풀이되는 신호는 무시 (대각선에서 한 키를 먼저 떼도 그대로)
-        var a = arrowAngle(); if (a != null) steerFlag(a);
+        var a = arrowAngle(); if (a != null) steerCommand(a);
         return true;
       }
       if (k === 'p') { el.pause.click(); return true; }
@@ -536,13 +545,17 @@
       if (k === '-' || k === '_' || k === '[') { setBattleSpeed(BSPEEDS[Math.max(0, BSPEEDS.indexOf(battleSpeed()) - 1)]); return true; }
       if (k === 'b') { boardNearest(); return true; }
       if (k === 'f') { if (!e.repeat) B.holdFire(!st.holdFire); return true; }
-      if (/^[1-7]$/.test(k)) { var od = ORDERS[+k - 1]; if (od) giveOrder(od.id); return true; }
+      if (/^[1-7]$/.test(k)) { if (!e.repeat) selectShipNumber(+k); return true; }
       if (k === 'tab' && allies().length) { cycleSel(e.shiftKey ? -1 : 1); return true; }
       return false;
     });
     if (!B._keyHooked) {
       B._keyHooked = true;
-      window.addEventListener('keyup', function (e) { if (st && st.arrows) ['left', 'right', 'up', 'down'].forEach(function (a) { if (G.Keys.is(e, a)) st.arrows[a] = false; }); });
+      window.addEventListener('keyup', function (e) {
+        var k = battleKey(e);
+        if (!st || !st.arrows || k === 'a' || k === 's') return;
+        var a = directionAction(e); if (a) st.arrows[a] = false;
+      });
       window.addEventListener('blur', function () { if (st) st.arrows = {}; });
     }
   }
@@ -565,12 +578,55 @@
   };
   // 해전 화면은 y가 아래로 커진다: ↑ = 화면 위(북)
   var ARROWDIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  function battleKey(e) {
+    var k = String(e.key).toLowerCase();
+    return !/^[a-z]$/.test(k) && /^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : k;   // 한글 입력 중에도 영문 단축키를 쓴다
+  }
   function directionAction(e) { return ['left', 'right', 'up', 'down'].filter(function (a) { return G.Keys.is(e, a); })[0] || null; }
   function arrowAngle() {
     var x = 0, y = 0, a = st.arrows || {};
     for (var k in a) if (a[k] && ARROWDIR[k]) { x += ARROWDIR[k][0]; y += ARROWDIR[k][1]; }
     x = Math.sign(x); y = Math.sign(y);
     return (x || y) ? Math.atan2(y, x) : null;
+  }
+  function selectFleetHelm() {
+    if (!flagship() || st.busy || st.over) return;
+    selectShip(null);
+    st.fleetControl = true;
+    refreshOrders();
+    UI.toast('함대 조타 — 방향키나 바다 클릭으로 현재 간격을 유지하며 함께 돌립니다. S로 멈춥니다.', 'sail', 2500);
+  }
+  function holdFleet() {
+    if (!flagship() || st.busy || st.over) return;
+    st.retreat = false;
+    st.ships.filter(commandable).forEach(function (b) {
+      setShipOrder(b, b.order === 'formation' ? 'formation' : 'parallel');
+      b.tactic = null;
+      b.halt = true;
+    });
+    UI.toast('함대가 뱃머리 방향을 유지한 채 멈춥니다.', 'anchor', 1800);
+    refreshOrders();
+  }
+  function steerCommand(a) {
+    var fs = flagship(); if (!fs || st.busy || st.over) return;
+    st.retreat = false;
+    if (st.fleetControl) {
+      st.formationAnchor = null;
+      st.ships.filter(commandable).forEach(function (b) {
+        setShipOrder(b, 'parallel');
+        b.tactic = null;
+        b.steer = a;
+      });
+    } else if (st.sel && commandable(st.sel) && !st.sel.flag) {
+      setShipOrder(st.sel, 'manual');
+      st.sel.steer = a;
+    } else {
+      flagFormationOrder(fs);
+      if (fs.order === 'parallel') setShipOrder(fs, 'manual');
+      steerFlag(a);
+    }
+    if (st.paused) B.pause(false);
+    refreshOrders();
   }
   /** 방향키: 기함이 그 방위로 계속 나아간다 (클릭한 목적지·공격 목표는 버린다 — 현측에 든 적에게는 알아서 쏜다) */
   function steerFlag(a) {
@@ -585,6 +641,7 @@
     var fs = flagship(); if (!fs || st.over) return;
     if (fs.halt) { UI.toast('기함이 멈춰 있습니다. 방향키로 몰거나 바다·적함을 클릭하십시오.', 'anchor', 2400); return; }
     dropTactic(fs);
+    if (fs.order === 'parallel') setShipOrder(fs, 'manual');
     fs.halt = true; fs.steer = null; fs.moveTo = null; fs.target = null; fs.boardIntent = false;
     UI.toast(fs.name + '호가 돛을 거두고 멈춥니다.', 'anchor', 1800);
   }
@@ -621,8 +678,7 @@
     var fs = st.myFlag;
     return fs && fs.alive ? fs : null;
   }
-  /** 오른쪽 클릭 (2026-11-05 사용자 요청): 고른 우리 배(없으면 기함)를 그 자리로 보낸다 · 적함 위면 그 적을 노린다.
-      우리 배를 왼쪽 클릭으로 고른 뒤 오른쪽 클릭 — 고른 배는 그 자리에 가서 지킨다(지점 사수). 기함 위에서 오른쪽 클릭하면 고르기를 푼다 */
+  /** 오른쪽 클릭: 고른 배를 그 자리에 보내고, 함대 조타 중에는 함대가 그 방위로 향한다. */
   function onRight(e) {
     var p = pos(e);
     commandAt(toWorld(p[0], p[1]), false);
@@ -638,20 +694,23 @@
     var fs = flagship(); if (!fs || st.busy) return;
     var hit = null, bd = Math.max(50, 34 / (st.vz || 1));     // 화면이 멀어져도 누르기 쉽게
     st.ships.forEach(function (b) { if (!targetable(b) || b.side !== 'en') return; var d = Math.hypot(b.x - w[0], b.y - w[1]); if (d < bd) { bd = d; hit = b; } });
-    // 우리 배를 누르면 그 배를 고른다 (기함을 누르면 고르기를 푼다) — 고른 배에게는 적함 클릭 = 그 적을 노림, 바다 클릭 = 그 자리를 지킴
+    // 아군을 누르면 한 척을 고른다. 같은 함선을 다시 누르면 선택을 푼다.
     var mine = null, md = Math.max(46, 30 / (st.vz || 1));
     if (pick) st.ships.forEach(function (b) { if (!commandable(b)) return; var d = Math.hypot(b.x - w[0], b.y - w[1]); if (d < md) { md = d; mine = b; } });
-    if (mine && (!hit || md <= bd)) { selectShip(mine.flag || mine === st.sel ? null : mine); return; }
+    if (mine && (!hit || md <= bd)) { selectShip(mine === st.sel ? null : mine); return; }
     var sel = st.sel && commandable(st.sel) ? st.sel : null;
     if (!hit && terrainBlocked(w[0], w[1], sel || fs)) { UI.toast('그곳은 육지라 배가 갈 수 없습니다.', 'anchor', 2200); return; }
     st.retreat = false;
     st.clickMark = { x: w[0], y: w[1], t: st.t || 0, foe: !!hit };
-    if (sel) {
+    if (st.fleetControl) { steerCommand(Math.atan2(w[1] - fs.y, w[0] - fs.x)); return; }
+    if (sel && !sel.flag) {
       if (hit) { setShipOrder(sel, 'attack', { target: hit }); UI.toast(sel.no + '번 ' + shipLabel(sel) + ' — ' + hit.name + U.jx(hit.name, '을/를') + ' 노립니다.', 'target', 2000); }
       else { setShipOrder(sel, 'hold', { at: w }); UI.toast(sel.no + '번 ' + shipLabel(sel) + ' — 그 자리로 가서 지킵니다.', 'anchor', 2000); }
       return;
     }
+    flagFormationOrder(fs);
     dropTactic(fs);
+    if (fs.order === 'parallel') setShipOrder(fs, 'manual');
     fs.steer = null; fs.halt = false;
     if (hit) { fs.target = hit; fs.moveTo = null; fs.boardIntent = st.holdFire && !hit.monster; UI.toast(hit.name + U.j(hit.name, '을/를').slice(hit.name.length) + (fs.boardIntent ? ' 향해 백병전으로 접근합니다.' : ' 공격합니다.'), 'target', 1800); }
     else { fs.moveTo = w; fs.target = null; fs.boardIntent = false; }
@@ -727,26 +786,37 @@
     f.big = f.val >= t.maxHp * K.numberHeavy;
   }
   /** 포탄이 선체에 맞은 자리: 불덩이·섬광·충격파·나뭇조각·불티·검은 연기 */
-  function hitBurst(x, y, dirx, diry, power, gun, ammo) {
+  function hitBurst(x, y, dirx, diry, power, gun, ammo, vessel) {
     var K = cannonFX(), look = gunLook(gun), shot = ammoLook(ammo), ang = Math.atan2(diry, dirx);
     var size = look.size * U.clamp(0.85 + Math.sqrt(Math.max(0, power)) * K.impactPower, 0.85, K.maxPower);
     var budget = st.fx.length > K.busyFx ? K.busyBudget : 1, wd = windDrift();
     var spread = look.spread * (shot.spread || 1), rig = shot.impact === 'rig', scatter = shot.impact === 'scatter';
-    if (shot.impact) cannonParticle({ kind: 'ammoBurst', x: x, y: y, ang: ang, t: 0, life: K.ammoLife, size: size, ammo: ammo, seed: (x + y) * 0.11 });
-    cannonParticle({ kind: 'powderFlash', x: x, y: y, t: 0, life: K.blastLife, r: K.blastRadius * size * (rig ? 0.66 : shot.burst || 1), ang: ang, color: shot.impact ? shot.light : null, seed: U.rf(0, 6.28) });
-    if (!rig) cannonParticle({ kind: 'powderFracture', x: x, y: y, t: 0, life: K.fractureLife, r: K.flameRadius * size, ang: ang, spread: spread, seed: U.rf(0, 6.28) });
-    if (!(rig || scatter)) cannonParticle({ kind: 'powderFlame', x: x, y: y, t: 0, life: K.flameLife, r: K.flameRadius * size, ang: ang, spread: spread, seed: U.rf(0, 6.28) });
+    var effectY = rig && vessel ? y - vessel.len * K.ammoImpact.rigHeight : y;
+    // 같은 현측의 탄이 겹쳐도 가장 밝은 섬광과 충격 테두리는 한 번씩 보여 준다.
+    var cluster = K.impactCluster, crowded = st.fx.some(function (f) {
+      return f.kind === 'ammoBurst' && f.ammo === ammo && f.alpha === 1 && f.t < cluster.time &&
+        Math.hypot(f.x - x, f.y - effectY) < cluster.radius * size;
+    });
+    var alpha = crowded ? cluster.opacity : 1;
+    cannonParticle({ kind: 'ammoBurst', x: x, y: effectY, ang: ang, t: 0, life: shot.life || K.ammoLife, size: size,
+      ammo: ammo, alpha: alpha, seed: (x + y) * 0.11, vx: wd[0], vy: wd[1] });
+    var flashK = K.ammoImpact.glow[shot.impact];
+    cannonParticle({ kind: 'powderFlash', x: x, y: effectY, t: 0, life: K.blastLife, r: K.blastRadius * size * shot.burst * flashK, ang: ang, color: shot.light, alpha: alpha * flashK, seed: U.rf(0, 6.28) });
+    if (!(rig || scatter)) {
+      cannonParticle({ kind: 'powderFracture', x: x, y: y, t: 0, life: K.fractureLife, r: K.flameRadius * size, ang: ang, spread: spread, alpha: alpha * flashK, seed: U.rf(0, 6.28) });
+      cannonParticle({ kind: 'powderFlame', x: x, y: y, t: 0, life: K.flameLife, r: K.flameRadius * size, ang: ang, spread: spread, alpha: alpha * K.ammoImpact.flame[shot.impact], seed: U.rf(0, 6.28) });
+    }
     for (var i = 0; i < Math.round(K.debris * size * budget); i++) {
       var a = ang + U.rf(-1.3, 1.3) * spread, sp = U.rf(60, 190) * Math.sqrt(size);
-      cannonParticle({ kind: 'debris', x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, h: U.rf(40, 110), rot: U.rf(0, 6.28), vr: U.rf(-12, 12), w: U.rf(3, 8) * Math.sqrt(size), t: 0, life: U.rf(0.7, 1.15), dark: U.chance(0.4) });
+      cannonParticle({ kind: 'debris', x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, h: U.rf(40, 110), rot: U.rf(0, 6.28), vr: U.rf(-12, 12), w: U.rf(3, 8) * Math.sqrt(size), t: 0, life: U.rf(0.7, 1.15), dark: U.chance(0.4), alpha: flashK });
     }
     for (var j = 0; j < Math.round((K.sparks + K.embers) * size * budget); j++) {
       var ember = j >= K.sparks * size * budget, b2 = ang + U.rf(-1.6, 1.6) * spread, sp2 = U.rf(K.sparkSpeed[0], K.sparkSpeed[1]) * Math.sqrt(size);
-      cannonParticle({ kind: 'spark', x: x, y: y, vx: Math.cos(b2) * sp2, vy: Math.sin(b2) * sp2, t: 0, life: ember ? U.rf(0.65, 1.15) : U.rf(0.22, 0.45), ember: ember });
+      cannonParticle({ kind: 'spark', x: x, y: effectY, vx: Math.cos(b2) * sp2, vy: Math.sin(b2) * sp2, t: 0, life: ember ? U.rf(0.65, 1.15) : U.rf(0.22, 0.45), ember: ember, alpha: alpha * flashK });
     }
     for (var k = 0; k < Math.max(1, Math.round(K.smokePuffs * budget)); k++) {
       var sa = ang + U.rf(-1, 1) * look.spread, sv = U.rf(8, 30) * size;
-      cannonParticle({ kind: 'powderSmoke', x: x + U.rf(-6, 6), y: y + U.rf(-6, 6), vx: wd[0] + Math.cos(sa) * sv, vy: wd[1] + Math.sin(sa) * sv, r: K.smokeRadius * look.smoke * U.rf(0.8, 1.15), t: 0, delay: 0.06 + k * 0.045, life: K.smokeLife * U.rf(0.85, 1.15), seed: U.rf(0, 6.28) });
+      cannonParticle({ kind: 'powderSmoke', x: x + U.rf(-6, 6), y: effectY + U.rf(-6, 6), vx: wd[0] + Math.cos(sa) * sv, vy: wd[1] + Math.sin(sa) * sv, r: K.smokeRadius * look.smoke * (shot.smoke || 1) * U.rf(0.8, 1.15), t: 0, delay: 0.06 + k * 0.045, life: K.smokeLife * U.rf(0.85, 1.15), seed: U.rf(0, 6.28), alpha: alpha * flashK });
     }
   }
   /** 연기가 바람에 밀려가는 방향 (px/초, 화면 좌표) */
@@ -772,10 +842,12 @@
       }
       fire.fx = (fire.fx || 0) - dt;
       if (b.alive && fire.fx <= 0) {
-        fire.fx = F.burnEmit; var wd = windDrift(), off = Math.sin((st.simT || 0) * 2 + (b.no || 0)) * b.len * 0.18;
+        var shot = ammoLook(fire.ammo), flame = shot.burnFlame || 1;
+        fire.fx = F.burnEmit; var wd = windDrift(), off = (fire.spot || 0) * b.len;
+        off += Math.sin((st.simT || 0) * 2 + (b.no || 0)) * b.len * 0.12 * flame;
         var x = b.x + Math.cos(b.heading) * off, y = b.y + Math.sin(b.heading) * off;
-        cannonParticle({ kind: 'powderFlame', x: x, y: y, t: 0, life: 0.5, r: F.burnRadius, ang: -Math.PI / 2, spread: 0.8, seed: b.no || 1 });
-        cannonParticle({ kind: 'powderSmoke', x: x, y: y, vx: wd[0], vy: wd[1], r: F.burnSmoke, t: 0, delay: 0.04, life: 1.5, seed: b.no || 1 });
+        cannonParticle({ kind: 'powderFlame', x: x, y: y, t: 0, life: 0.5, r: F.burnRadius * flame, ang: -Math.PI / 2, spread: 0.8, seed: b.no || 1 });
+        cannonParticle({ kind: 'powderSmoke', x: x, y: y, vx: wd[0], vy: wd[1], r: F.burnSmoke * (shot.smoke || 1), t: 0, delay: 0.04, life: 1.5, seed: b.no || 1 });
       }
       if (!b.alive || fire.left < 1e-8) delete b.fireBurn;
     });
@@ -785,9 +857,8 @@
   B.feel = function () { return st ? { shake: st.shake || 0, flash: st.flash ? st.flash.a : 0, hitstop: st.hitstop || 0 } : null; };
 
   // ---------------------------------------------------------------- 함대 명령 (기함을 뺀 배들 — 전체 또는 고른 한 척)
-  /* 1 기함 추종 · 2 학익진(적을 반원으로 둘러싸 여러 방향에서 쏜다 — 포위하면 포격이 더 아프다) · 3 일제 공격(한 적에게 다 같이 붙어 한꺼번에 쏜다, 선원이 넉넉하면 올라탄다)
-     4 포격전(사정거리 끝에서 포로만, 적이 다가오면 물러난다) · 5 기함 호위(기함 곁을 지키며 기함에 다가오는 적부터) · 6 자유 공격 · 7 물러나기(그 배만 전장을 벗어난다)
-     배 하나를 고르면(지도에서 우리 배 클릭·Tab·명령판의 줄) 그 배에게만: 적함 클릭 = 그 적을 노림(attack), 바다 클릭 = 그 자리를 지킴(hold).
+  /* 명령 단추는 공격·호위·퇴각 등 배가 알아서 할 일을 정한다.
+     1~7이나 아군 함선 클릭으로 배를 고르면 그 배에게만 명령을 내린다.
      조정값: G.BALANCE.fleetOrders */
   var ORDERS = [
     { id: 'follow', name: '기함 추종', icon: 'people', tip: '기함 뒤로 줄지어 따라가며 기함이 노리는 적을 함께 쏜다.' },
@@ -798,7 +869,7 @@
     { id: 'free', name: '자유 공격', icon: 'sword', tip: '배마다 가장 가까운 적과 알아서 싸운다.' },
     { id: 'retreat', name: '물러나기', icon: 'boot', tip: '그 배만 적에게서 먼 쪽으로 전장을 벗어난다 (배는 잃지 않는다).' }
   ];
-  var ORDER_NAME = { attack: '노림', hold: '자리 지킴', formation: '진형 유지', charge: '접현 돌격' };
+  var ORDER_NAME = { attack: '노림', hold: '자리 지킴', formation: '진형 유지', charge: '접현 돌격', parallel: '함대 조타', manual: '직접 조종' };
   var FORMATIONS = {
     column: { name: '단종진', tip: '기함 뒤로 한 줄을 이루며 같은 쪽 현측을 내밉니다.' },
     line: { name: '단횡진', tip: '기함 좌우로 나란히 서서 넓은 폭으로 전진합니다.' },
@@ -820,9 +891,10 @@
   /** 명령을 내린다: 고른 배가 있으면 그 배에게, 없으면 기함을 뺀 모든 배에게 */
   function giveOrder(id) {
     if (!st || st.over) return;
+    if (st.sel && st.sel.flag) { soloOrder(id); return; }
     var list = st.sel && st.sel.alive ? [st.sel] : allies();
     if (!list.length) { soloOrder(id); return; }
-    if (!st.sel) st.formation = null;
+    if (!st.sel) { st.formation = null; st.formationAnchor = null; st.fleetControl = false; }
     if (st.retreat && id !== 'retreat') st.retreat = false;            // 전체 퇴각을 거두고 다시 싸운다
     list.forEach(function (b) { setShipOrder(b, id); });
     var foes = st.ships.filter(function (b) { return b.side === 'en' && targetable(b); });
@@ -833,10 +905,7 @@
     if (st.paused) el.pause.click();
     st.ordersSig = null; refreshOrders();
   }
-  /* 기함 혼자일 때(함께 싸울 배가 없거나 모두 잃었을 때): 같은 명령판이 「기함 전술」이 된다.
-     3 일제 공격 = 돌격(적 기함에 바짝 붙어 쏘고, 선원이 넉넉하면 올라탐) · 4 포격전 = 포격 중심(사정거리 끝에서 포로만, 다가오면 물러남)
-     6 자유 공격 = 가까운 적과 알아서 · 7 물러나기 = 퇴각. 1 기함 추종 = 직접 조종으로 돌아감. 학익진·기함 호위는 배가 2척 이상일 때.
-     방향키·Space·바다/적함 클릭으로 직접 몰면 전술을 풀고 직접 조종으로 돌아간다. */
+  /* 기함을 골랐거나 혼자 남으면 명령판이 「기함 전술」이 된다. 방향키·Space·바다/적함 클릭으로 직접 몰면 전술을 푼다. */
   var SOLO = { focus: '돌격', gun: '포격 중심', free: '자동 교전' };
   function solo() { return !allies().length; }
   function dropTactic(fs) {
@@ -851,6 +920,8 @@
     if (id === 'retreat') { el.flee.click(); return; }
     if (st.retreat) st.retreat = false;
     if (id === 'follow') { if (fs.tactic) dropTactic(fs); else UI.toast('직접 조종 중입니다. 방향키로 몰거나 바다·적함을 클릭하십시오.', 'ship', 2200); return; }
+    flagFormationOrder(fs);
+    if (fs.order === 'parallel') setShipOrder(fs, 'manual');
     fs.tactic = id; fs.steer = null; fs.halt = false; fs.moveTo = null; fs.target = null; fs.boardIntent = false;
     fs.board = null; fs.crane = null; fs.route = null; fs.detour = null; fs.stk = null; fs.face = null; fs.navT = 0;
     if (st.ships.some(function (b) { return b.side === 'en' && targetable(b); })) think(fs, 0);
@@ -858,7 +929,17 @@
     if (st.paused) el.pause.click();
     st.ordersSig = null; refreshOrders();
   }
-  function selectShip(b) { st.sel = b && commandable(b) ? b : null; if (st.sel) UI.toast(st.sel.no + '번 ' + shipLabel(st.sel) + U.jx(shipLabel(st.sel), '을/를') + ' 골랐다. 적함 클릭 = 노림 · 바다 클릭 = 이동 후 자리 지킴 · B = 백병전 · Esc = 풀기', 'ship', 3200); st.ordersSig = null; refreshOrders(); }
+  function selectShip(b) {
+    st.fleetControl = false;
+    st.sel = b && commandable(b) ? b : null;
+    if (st.sel) UI.toast(st.sel.no + '번 ' + shipLabel(st.sel) + ' — 방향키로 조타 · 바다 클릭으로 이동 · Esc로 선택 해제', 'ship', 2500);
+    st.ordersSig = null; refreshOrders();
+  }
+  function selectShipNumber(no) {
+    if (st.over || st.busy) return;
+    var b = st.ships.find(function (ship) { return ship.no === no && commandable(ship); });
+    if (b) selectShip(b);
+  }
   function cycleSel(dir) {
     var a = allies(); if (!a.length) return;
     var i = st.sel ? a.indexOf(st.sel) : dir > 0 ? -1 : a.length, n = i + dir;
@@ -868,11 +949,26 @@
     if (!st || st.over || !flagship() || !allies().length) return;
     if (id && !FORMATIONS[id]) return;
     st.formation = id;
+    st.formationAnchor = null;
     if (id) { st.retreat = false; dropTactic(flagship()); }
+    if (flagship().order === 'parallel') flagship().order = 'manual';
     allies().forEach(function (b) {
-      if (id || b.order === 'formation') setShipOrder(b, id ? 'formation' : 'guard');
+      if (id || b.order === 'formation' || b.order === 'parallel') setShipOrder(b, id ? 'formation' : 'guard');
     });
     selectShip(null);
+  }
+  // 기함을 따로 몰면 남은 배들이 직전 대열의 자리를 지킨다.
+  function flagFormationOrder(fs) {
+    if (!st.formation) return;
+    if (st.sel === fs) {
+      if (!st.formationAnchor) st.formationAnchor = { x: fs.x, y: fs.y, heading: fs.heading };
+    } else {
+      st.formationAnchor = null;
+      allies().forEach(function (b) {
+        if (b.order === 'parallel') setShipOrder(b, 'formation');
+        if (b.order === 'formation') b.halt = false;
+      });
+    }
   }
   function formationOffset(id, i, n, gap) {
     var rank = 1 + Math.floor(i / 2), lateral = (i % 2 ? -1 : 1) * rank * gap;
@@ -888,24 +984,25 @@
     if (!id || !fs || st.retreat) return null;
     var fleet = st.ships.filter(function (b) { return b.side === 'me' && !b.flag && !b.ally && !b.escort; });
     if (!fleet.some(function (b) { return b.alive && b.order === 'formation'; })) return null;
-    var F = G.BALANCE.navalFormation, ux = Math.cos(fs.heading), uy = Math.sin(fs.heading);
+    var anchor = st.formationAnchor || fs, F = G.BALANCE.navalFormation;
+    var ux = Math.cos(anchor.heading), uy = Math.sin(anchor.heading);
     var gap = Math.max(F.gap, fs.len, Math.max.apply(null, fleet.map(function (b) { return b.len; })));
-    var pace = speedOf(fs), lag = 0, active = !fs.halt && (fs.steer != null || fs.moveTo || targetable(fs.target));
+    var pace = speedOf(fs), lag = 0, active = anchor === fs && !fs.halt && (fs.steer != null || fs.moveTo || targetable(fs.target));
     var lead = active ? Math.min(fs.spd || 0, pace * F.pace) * F.lead : 0;
     fleet.forEach(function (b, i) {
       if (!b.alive || b.order !== 'formation') return;
       var offset = formationOffset(id, i, fleet.length, gap);
-      var x = fs.x + offset[0] * ux - offset[1] * uy, y = fs.y + offset[0] * uy + offset[1] * ux;
+      var x = anchor.x + offset[0] * ux - offset[1] * uy, y = anchor.y + offset[0] * uy + offset[1] * ux;
       var distance = Math.hypot(x - b.x, y - b.y);
       lag = Math.max(lag, distance);
       var speed = speedOf(b);
       pace = Math.min(pace, speed);
       var tx = x + lead * ux, ty = y + lead * uy, lim = ARENA - G.BALANCE.navalField.startMargin;
       var k = Math.min(1, lim / (Math.hypot(tx, ty) || 1));
-      b.moveTo = [tx * k, ty * k]; b.face = fs.heading;
+      b.moveTo = [tx * k, ty * k]; b.face = anchor.heading;
       b.stationSpeed = active && distance < F.settle ? Math.min(speed, Math.max(0, fs.spd || 0)) : null;
     });
-    return active ? pace * (lag > F.lag ? F.catchup : F.pace) : 0;
+    return anchor !== fs ? null : active ? pace * (lag > F.lag ? F.catchup : F.pace) : 0;
   }
   /** 함대가 노릴 적: 기함이 노리는 적 → 적 기함 → 우리 기함에 가장 가까운 적 */
   function mainTarget(foes) {
@@ -937,7 +1034,7 @@
       if (b.otarget && targetable(b.otarget)) { b.target = b.otarget; b.moveTo = null; b.boardIntent = true; return; }
       o = b.order = 'guard'; b.otarget = null;
     }
-    if (o === 'formation') { b.target = targetable(fs && fs.target) ? fs.target : near; b.moveTo = null; return; }
+    if (o === 'formation') { b.target = !st.formationAnchor && targetable(fs && fs.target) ? fs.target : near; b.moveTo = null; return; }
     if (o === 'hold') {
       if (!b.hold) { o = b.order = 'free'; }
       else { b.target = near; var dh = Math.hypot(b.hold[0] - b.x, b.hold[1] - b.y); b.moveTo = dh > 40 ? b.hold : slotGoal(b, b.hold, [near.x, near.y], b.no % 2 ? 1 : -1); return; }
@@ -1037,8 +1134,8 @@
     el.cmdList = U.el('div', 'ord-list'); el.cmd.appendChild(el.cmdList);
     var grid = U.el('div', 'ord-grid');
     el.cmdBtns = {};
-    ORDERS.forEach(function (o, i) {
-      var bt = U.el('button', 'btn small ord-btn', '<span class="ord-key">' + (i + 1) + '</span>' + G.icon(o.icon) + o.name);
+    ORDERS.forEach(function (o) {
+      var bt = U.el('button', 'btn small ord-btn', G.icon(o.icon) + o.name);
       bt.title = o.tip;
       bt.onclick = function (e) { e.stopPropagation(); if (!UI.busy() && !st.busy) giveOrder(o.id); };
       grid.appendChild(bt); el.cmdBtns[o.id] = bt;
@@ -1056,8 +1153,8 @@
     if (!st || !el.cmd) return;
     if (st.sel && !st.sel.alive) st.sel = null;
     var mine = st.ships.filter(function (b) { return b.side === 'me' && !b.flag; });
-    var fs0 = flagship(), one = solo();
-    var sig = (st.sel ? st.sel.no : 0) + '|' + (st.formation || '') + '|' + (one ? 'solo:' + (fs0 && fs0.tactic || '') : '') + '|' + mine.map(function (b) { return b.no + ':' + (b.alive ? b.order + (b.otarget ? b.otarget.no : '') + '/' + (b.mastsLost || 0) : b.sunk ? 's' : 'x'); }).join(',');
+    var fs0 = flagship(), one = solo(), flagTactics = one || (fs0 && st.sel === fs0);
+    var sig = (st.sel ? st.sel.no : 0) + '|' + (st.formation || '') + '|' + !!st.fleetControl + '|' + (flagTactics ? 'flag:' + (fs0 && fs0.tactic || '') : '') + '|' + mine.map(function (b) { return b.no + ':' + (b.alive ? b.order + !!b.halt + (b.otarget ? b.otarget.no : '') + '/' + (b.mastsLost || 0) : b.sunk ? 's' : 'x'); }).join(',');
     if (sig === st.ordersSig) return;
     st.ordersSig = sig;
     el.cmd.classList.toggle('solo', one);
@@ -1067,10 +1164,10 @@
       var active = st.formation === id, bt = el.formationBtns[id];
       bt.classList.toggle('on', active); bt.setAttribute('aria-pressed', String(active));
     });
-    el.cmdHint.textContent = one ? '3 돌격 · 4 포격 중심 · 6 자동 교전 · B 백병전' : '바다를 누르면 진형 이동 · 배를 고르면 개별 명령 · B 백병전 · Esc 선택 해제';
-    if (one) {
+    el.cmdHint.textContent = 'A 함대 조타 · S 대기 · 1~7 함선 선택 · 방향키 조타';
+    if (flagTactics) {
       // 기함 혼자: 기함 전술 (학익진·호위는 배가 2척 이상일 때)
-      el.cmdWho.textContent = '— 기함 전술 (함께 싸울 배 없음)';
+      el.cmdWho.textContent = '— 기함 전술';
       var tac = fs0 && fs0.tactic;
       ORDERS.forEach(function (o) {
         var bt = el.cmdBtns[o.id], off = o.id === 'crane' || o.id === 'guard';
@@ -1081,11 +1178,12 @@
     } else {
       ORDERS.forEach(function (o) { var bt = el.cmdBtns[o.id]; bt.classList.remove('off'); bt.title = o.tip; bt.lastChild.textContent = o.name; });
     }
-    if (!one) el.cmdWho.textContent = st.sel ? '— ' + st.sel.no + '번 ' + shipLabel(st.sel) + '에게만' : '— 기함을 뺀 배 모두';
+    if (!flagTactics || st.fleetControl) el.cmdWho.textContent = st.fleetControl ? '— 함대 조타' : st.sel ? '— ' + st.sel.no + '번 ' + shipLabel(st.sel) + '에게만' : '— 기함을 뺀 배 모두';
     var cur = st.sel ? [st.sel] : mine.filter(function (b) { return b.alive; });
-    if (!one) ORDERS.forEach(function (o) { el.cmdBtns[o.id].classList.toggle('on', cur.length > 0 && cur.every(function (b) { return b.order === o.id; })); });
+    if (!flagTactics) ORDERS.forEach(function (o) { el.cmdBtns[o.id].classList.toggle('on', cur.length > 0 && cur.every(function (b) { return b.order === o.id; })); });
     el.cmdList.innerHTML = mine.map(function (b) {
       var tx = !b.alive ? (b.sunk ? '침몰' : b.fled ? '이탈' : b.seized ? '빼앗김' : '상실') : (ORDER_NAME[b.order] || '') + (b.otarget ? ' · ' + b.otarget.name : '') + (b.mastsLost ? ' · 마스트 −' + b.mastsLost : '');
+      if (b.alive && b.halt && (b.order === 'parallel' || b.order === 'formation')) tx = '대기';
       if (b.escort && b.alive) tx = b.order === 'retreat' ? '호위 · 퇴각' : '호위 · 기함 뒤에 숨는다';   // 호위하는 상선은 퇴각 말고는 명령을 듣지 않는다
       var cls = 'ord-row' + (st.sel === b ? ' sel' : '') + (b.alive ? '' : ' gone');
       var content = '<span class="shipno">' + b.no + '</span><b>' + U.esc(b.name) + '</b><span class="right">' + U.esc(tx) + '</span>';
@@ -1162,7 +1260,13 @@
         st.simT = (st.simT || 0) + sdt;   // 멈춤·백병전·배속을 뺀 해전 시간 (boardReady)
         st.ships.forEach(function (b) { if (b.alive) think(b, sdt); });
         var pace = updateFormation();
-        st.ships.forEach(function (b) { if (b.alive && !b.monster && !st.busy) moveShip(b, sdt, b === st.myFlag ? pace : null); });
+        var parallel = st.retreat ? [] : st.ships.filter(function (b) { return commandable(b) && b.order === 'parallel'; });
+        var motion = parallel.length > 1 ? { ships: parallel, pace: Math.min.apply(null, parallel.map(speedOf)), vel: null } : null;
+        st.ships.forEach(function (b) {
+          if (!b.alive || b.monster || st.busy) return;
+          var shared = motion && parallel.indexOf(b) >= 0 ? motion : null;
+          moveShip(b, sdt, shared ? shared.pace : b === st.myFlag ? pace : null, shared);
+        });
         if (st.busy) break;   // 갈고리를 건 순간부터 포탄과 다른 배도 기다린다
         st.ships.forEach(function (b) { if (b.alive && !b.monster) gunnery(b, sdt); });
         updateBurns(sdt);
@@ -1314,6 +1418,7 @@
     var near = foes.slice().sort(function (p, q) { return Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y); })[0];
     if (b.side === 'me') {
       if (st.retreat) { var fs = flagship(); b.moveTo = [b.x - 2000, b.y + (b.y - (fs ? fs.y : 0)) * 0.2]; b.target = null; return; }
+      if (b.order === 'parallel' || (b.order === 'manual' && !b.flag)) return;
       if (b.flag && b.tactic) { var o0 = b.order; b.order = b.tactic; allyThink(b, foes, near); b.order = o0; return; }   // 기함 전술 (기함 혼자일 때)
       if (b.flag) { if (b.target && !b.target.alive) b.target = null; if (!b.target && !b.moveTo) b.target = null; return; }
       allyThink(b, foes, near);
@@ -1334,7 +1439,7 @@
      · 움직임(moveShip): 우리 현측 앞으로 들어오지 않고 뱃머리·고물 쪽으로 돌아 들어온다 · 한쪽 포를 재는 동안 장전된 쪽으로 돌아선다 · 동료와 간격을 둔다 */
   function NAI() { return (G.BALANCE && G.BALANCE.navalAI) || {}; }
   /** 적이 우리 기함에 올라타려고 다가오면 알린다 — 배마다 한 번, 알림은 6초에 한 번까지 (줄줄이 뜨지 않게).
-      호위선이 호위를 안 하고 있으면 「5: 기함 호위」를 일러 준다 (QA 2026-11-06) */
+      호위선이 호위를 안 하고 있으면 「기함 호위」를 일러 준다 (QA 2026-11-06) */
   function boardWarn(b, fs) {
     if (b.boardWarned || !fs || !fs.alive || fs !== st.myFlag || b.side === fs.side) return;
     if (Math.hypot(fs.x - b.x, fs.y - b.y) > gunRange(b) * 1.6) return;
@@ -1342,7 +1447,7 @@
     if (st.boardWarnT != null && now - st.boardWarnT < 6) return;
     b.boardWarned = true; st.boardWarnT = now;
     var idle = allies().some(function (m) { return !m.ally && m.order !== 'guard'; });
-    log(b.name + U.jx(b.name, '이/가') + ' 기함에 올라타려고 다가온다!' + (idle ? ' — 5: 기함 호위' : ''));
+    log(b.name + U.jx(b.name, '이/가') + ' 기함에 올라타려고 다가온다!' + (idle ? ' — 함대 명령에서 기함 호위' : ''));
   }
   function num(v, d) { return v == null ? d : v; }
   function enemyBrain(b, foes, near, kind) {
@@ -1473,7 +1578,7 @@
     }
     return false;
   }
-  function moveShip(b, dt, fleetPace) {
+  function moveShip(b, dt, fleetPace, motion) {
     var goal = null;
     if (b.halt) goal = null;                                                           // 방향키 조타: Space로 세움
     else if (b.steer != null) {
@@ -1526,6 +1631,20 @@
     along += (v - along) * (1 - Math.exp(-dt / (v > along ? (own ? ctl.accel : BFX.accel) : (own ? ctl.decel : BFX.decel))));
     latv *= Math.exp(-dt / (own ? ctl.lateral : BFX.lateral));
     b.vel = [hx * along - hy * latv, hy * along + hx * latv];
+    if (motion) {
+      // 함대 조타 때는 같은 물길을 같은 속도로 움직여 선회 중에도 배 사이의 간격을 유지한다.
+      if (!motion.vel) {
+        var vx = b.vel[0], vy = b.vel[1];
+        if ((vx || vy) && motion.ships.some(function (ship) { return terrainBlocked(ship.x + vx * dt, ship.y + vy * dt, ship); })) {
+          motion.ships.forEach(function (ship) { ship.halt = true; ship.steer = null; });
+          UI.toast('함대의 진로가 해안에 막혀 멈춥니다.', 'anchor', 2200);
+          motion.vel = [0, 0];
+        } else motion.vel = b.vel;
+      }
+      b.vel = motion.vel.slice();
+      along = b.vel[0] * hx + b.vel[1] * hy;
+      latv = -b.vel[0] * hy + b.vel[1] * hx;
+    }
     var ox = b.x, oy = b.y;
     b.x += b.vel[0] * dt; b.y += b.vel[1] * dt;
     var shoreHit = resolveTerrain(b, ox, oy);
@@ -1541,7 +1660,7 @@
     // ship separation
     if (b.ramCd > 0) b.ramCd -= dt;
     st.ships.forEach(function (o) {
-      if (o === b || !targetable(o)) return;
+      if (o === b || !targetable(o) || (motion && motion.ships.indexOf(o) >= 0)) return;
       var dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy);
       // 충파: 뱃머리로 적선을 들이받는다
       if (has(b, 'ram') && o.side !== b.side && b.ramCd <= 0 && d < 34 + (b.len + o.len) * 0.18 && !st.busy && Math.abs(U.angDiff(b.heading, Math.atan2(-dy, -dx))) < 0.7) {
@@ -1575,7 +1694,7 @@
   }
   /** 포격실·해병 대기실의 힘은 플레이어 함대의 배마다 보탠다. */
   function cabinK(b, type) { return b.side === 'me' && G.Cabins && S().fleet.ships.indexOf(b.src) >= 0 ? G.Cabins.fx(type, type) : 0; }
-  function gunRange(b) { var c = G.CANNON[b.guns.type] || G.CANNON.saker; return 90 + c.range * 55; }
+  function gunRange(b) { return R.navalGunRange(G.CANNON[b.guns.type] || G.CANNON.saker); }
   /** 실제 발사 판정과 사거리 안내가 함께 쓰는 포별 범위. 약한 근접·추격포도 같은 재장전을 쓴다. */
   function gunZones(b, side) {
     var rng = gunRange(b), bow = has(b, 'bow') && !has(b, 'dragon'), dragon = has(b, 'dragon');
@@ -1595,8 +1714,7 @@
   }
   function gunReloadTime(b, gunSk) {
     var c = G.CANNON[b.guns.type] || G.CANNON.saker;
-    var base = c.reload ? c.reload / 1.13 : 5.5 * (1 + c.load * 0.12);   // 표의 시간은 포술 1단계 기준
-    return base * (1.25 - gunSk * 0.12) / (1 + cabinK(b, 'gun') * 0.5) * (ammoType(b.guns.ammo).reload || 1) * (1.4 - 0.4 * Math.min(1, b.crew / Math.max(1, b.crew0))) * (has(b, 'gundeck') ? 0.85 : 1) * (b.side === 'me' && !R.captain(b.src) ? 1.1 : 1);
+    return c.reload * ((1.25 - gunSk * 0.12) / 1.13) / (1 + cabinK(b, 'gun') * 0.5) * (ammoType(b.guns.ammo).reload || 1) * (1.4 - 0.4 * Math.min(1, b.crew / Math.max(1, b.crew0))) * (has(b, 'gundeck') ? 0.85 : 1) * (b.side === 'me' && !R.captain(b.src) ? 1.1 : 1);
   }
   function gunneryGuide() {
     var diff = S().settings && S().settings.diff || 'normal', b = flagship();
@@ -1657,6 +1775,11 @@
     attackFeel(b, 'fire', look.size);
     if (b.side === 'me') { var I0 = IMP(); flash(I0.flashFire * look.size, '255,226,170'); }
     jolt(b, -Math.cos(sAng), -Math.sin(sAng), (2 + Math.min(3, shots * 0.4)) * look.size * (look.recoil || 1));
+    if (part >= 1 && shots > 1 && !dragon) {
+      cannonParticle({ kind: 'broadsideWave', x: b.x + Math.cos(sAng) * b.len * FL.muzzleOffset,
+        y: b.y + Math.sin(sAng) * b.len * FL.muzzleOffset, ang: sAng, size: look.muzzle, beam: b.len,
+        vx: wd[0], vy: wd[1], t: 0, life: K.broadsideWave.life });
+    }
     for (var i = 0; i < shots; i++) {
       var hit = U.chance(U.clamp(acc, 0.05, 0.95));
       var fwd = part >= 1 && sAng === b.heading ? b.len * 0.45 : 0;
@@ -1727,14 +1850,16 @@
           if (ammo.rig && dmg > 0 && t.hp > 0 && !t.monster) damageRig(t, ammo.rig);
           var water = k.element === 'water';
           if (water) waterBurst(k.tx, k.ty, k.tx - k.x, k.ty - k.y, hull, true);
-          else hitBurst(k.tx, k.ty, k.tx - k.x, k.ty - k.y, hull, k.gun, k.ammo);
+          else hitBurst(k.tx, k.ty, k.tx - k.x, k.ty - k.y, hull, k.gun, k.ammo, t);
           if (k.dragonFire && t.hp > 0 && !wardF) {
             var FK = G.BALANCE.dragonFire, old = t.fireBurn;
             t.fireBurn = { left: FK.duration, clock: old ? old.clock || 0 : 0, dps: Math.max(old ? old.dps : 0, dmg / FK.directK * FK.dotK), fx: 0 };
           }
           if (ammo.burn && hull > 0 && t.hp > 0 && !t.monster && !(t.side === 'me' && G.Ward && G.Ward.item('fire'))) {
             var F = G.BALANCE.navalGunnery, fire0 = t.fireBurn;
-            t.fireBurn = { left: Math.max(F.burnSeconds * ammo.burn, fire0 ? fire0.left : 0), clock: fire0 ? fire0.clock : 0, dps: Math.max(hull * F.burnK, fire0 ? fire0.dps : 0) };
+            var spot = ((k.tx - t.x) * Math.cos(t.heading) + (k.ty - t.y) * Math.sin(t.heading)) / Math.max(1, t.len);
+            t.fireBurn = { left: Math.max(F.burnSeconds * ammo.burn, fire0 ? fire0.left : 0), clock: fire0 ? fire0.clock : 0,
+              dps: Math.max(hull * F.burnK, fire0 ? fire0.dps : 0), fx: fire0 ? fire0.fx : 0, ammo: k.ammo, spot: U.clamp(spot, -0.32, 0.32) };
           }
           dmgNumber(t, hull, kill, k.dragonFire ? 'dragon-fire' : k.gun);
           if (G.Audio && (!st.impactSoundAt || st.t >= st.impactSoundAt)) {
@@ -1745,7 +1870,8 @@
           }
           // 타격감: 맞은 배가 번쩍이며 포탄 방향으로 밀리고, 잠깐 멈추고, 화면이 흔들린다
           var I1 = IMP(), mine = t.side === 'me', big = Math.min(1, hull / Math.max(1, t.maxHp) * 8);
-          t.hitT = I1.shipFlash; jolt(t, k.tx - k.x, k.ty - k.y, I1.recoil * (0.7 + big));
+          t.hitT = I1.shipFlash * (k.gun && !k.dragonFire ? cannonFX().ammoImpact.hullFlash : 1);
+          jolt(t, k.tx - k.x, k.ty - k.y, I1.recoil * (0.7 + big));
           hitstop((mine ? I1.hitstopTaken : I1.hitstop) * (1 + big * 0.8));
           shake((mine ? I1.shakeTaken : I1.shakeHit) * (0.7 + big * 0.6) * (water ? G.FX.waterImpact.shakeK : 1));
           tremor(t, (mine ? 5 : 3.5) * (0.7 + big * 0.8));
@@ -1829,6 +1955,8 @@
     var target = [ship.otarget, ship.target, mainTarget(foes)].find(function (o) { return foes.indexOf(o) >= 0; }) || foes[0];
     st.retreat = false;
     if (ship.flag) {
+      flagFormationOrder(ship);
+      if (ship.order === 'parallel') setShipOrder(ship, 'manual');
       dropTactic(ship); ship.target = target; ship.moveTo = null; ship.boardIntent = true; ship.steer = null; ship.halt = false;
     } else setShipOrder(ship, 'charge', { target: target });
     UI.toast(shipLabel(ship) + ' — ' + target.name + '에 접근해 백병전을 겁니다.', 'sword');
@@ -2486,34 +2614,55 @@
     var length = Math.hypot(q[0] - tail[0], q[1] - tail[1]);
     if (length > F.maxStreak) { tail[0] = q[0] + (tail[0] - q[0]) * F.maxStreak / length; tail[1] = q[1] + (tail[1] - q[1]) * F.maxStreak / length; }
     var streak = ctx.createLinearGradient(tail[0], tail[1], q[0] + 0.001, q[1]);
-    streak.addColorStop(0, 'rgba(' + shot.light + ',0)'); streak.addColorStop(0.65, 'rgba(' + shot.light + ',0.32)'); streak.addColorStop(1, 'rgba(' + (shot.impact ? shot.light : '255,240,194') + ',0.62)');
-    ctx.fillStyle = streak; ctx.beginPath(); ctx.moveTo(tail[0], tail[1]); ctx.lineTo(q[0] + nx * r * 0.55, q[1] + ny * r * 0.55);
-    ctx.lineTo(q[0] - nx * r * 0.55, q[1] - ny * r * 0.55); ctx.closePath(); ctx.fill();
+    streak.addColorStop(0, 'rgba(' + shot.light + ',0)'); streak.addColorStop(0.65, 'rgba(' + shot.light + ',0.19)'); streak.addColorStop(1, 'rgba(' + shot.light + ',0.49)');
+    ctx.strokeStyle = streak; ctx.lineWidth = r * 0.40;
+    ctx.beginPath(); ctx.moveTo(tail[0], tail[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+    if (shot.wake && hot > 0 && zoom >= F.heatWake.minZoom) {
+      drawFireWake(ctx, q, angle, r * F.heatWake.radius, r * F.heatWake.length * shot.wake, ball.x, hot * 0.70);
+    }
     if (hot > 0) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(' + (shot.heat ? shot.light : '255,163,62') + ',' + hot * 0.7 + ')'; ctx.lineWidth = r * 1.2;
       ctx.beginPath(); ctx.moveTo(q[0] - Math.cos(angle) * r * 2.2, q[1] - Math.sin(angle) * r * 2.2); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.restore();
     }
     var metal = ctx.createRadialGradient(q[0] - r * 0.32, q[1] - r * 0.4, r * 0.08, q[0], q[1], r);
-    metal.addColorStop(0, look.stone ? '#c3b29a' : '#b5b7b0'); metal.addColorStop(0.25, look.stone ? '#8d7a61' : '#626870');
+    metal.addColorStop(0, look.stone ? '#c3b29a' : 'rgb(' + shot.light + ')'); metal.addColorStop(0.25, shot.metal || (look.stone ? '#8d7a61' : '#626870'));
     metal.addColorStop(0.65, look.stone ? '#504638' : '#2c323b'); metal.addColorStop(1, '#0b111a');
     ctx.fillStyle = metal; ctx.strokeStyle = hot ? 'rgba(255,198,106,' + (0.45 + hot * 0.4) + ')' : 'rgba(209,217,211,0.55)'; ctx.lineWidth = 0.8;
-    if (shot.form) drawForgedShot(ctx, q, r, angle, p.u, shot);
-    else { ctx.beginPath(); ctx.arc(q[0], q[1], shot.pellets ? r * 0.66 : r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    if (shot.form && !shot.pellets) drawForgedShot(ctx, q, r, angle, p.u, shot);
+    else if (!shot.pellets) { ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    if (shot.fuse) {
+      ctx.fillStyle = 'rgba(' + shot.light + ',' + (0.48 + Math.abs(Math.sin(p.u * 38)) * 0.52) + ')';
+      var aft = Math.cos(angle) * r, aftY = Math.sin(angle) * r;
+      for (var k = 0; k < shot.fuse; k++) {
+        var slip = (k - (shot.fuse - 1) / 2) * r * 0.8;
+        ctx.beginPath(); ctx.arc(q[0] - aft * 1.2 + nx * slip, q[1] - aftY * 1.2 + ny * slip, r * 0.30, 0, Math.PI * 2); ctx.fill();
+      }
+    }
     // 눈에 보이는 산탄만 흩어진다. 포탄 개수와 판정은 발사할 때 이미 정해졌다.
-    for (var j = 1; j < (shot.pellets || look.pellets || 1); j++) {
-      var fan = Math.sin(j * 7.3 + ball.x) * F.pelletSpread * (shot.spread || 1) * (1 - Math.exp(-p.u * 5));
-      var back = Math.cos(j * 3.7 + ball.y) * F.pelletSpread * 0.5;
+    var count = shot.pellets || look.pellets || 0;
+    for (var j = shot.pellets ? 0 : 1; j < count; j++) {
+      var fan = (j / Math.max(1, count - 1) * 2 - 1) * F.pelletSpread * (shot.spread || 1) * (1 - Math.exp(-p.u * 5));
+      var back = Math.cos(j * 3.7 + ball.y) * F.pelletSpread * (0.12 + p.u * 0.45);
       var px = q[0] + nx * fan - Math.cos(angle) * back, py = q[1] + ny * fan - Math.sin(angle) * back;
-      ctx.fillStyle = shot.pellets ? 'rgb(' + shot.light + ')' : '#b9ab8f'; ctx.strokeStyle = '#33352e'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.arc(px, py, r * 0.38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      var pellet = r * (shot.pelletSize || 0.38);
+      ctx.fillStyle = shot.pellets ? 'rgb(' + shot.light + ')' : '#b9ab8f'; ctx.strokeStyle = '#33352e'; ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      if (shot.form === 'splinters') {
+        ctx.moveTo(px + Math.cos(angle) * r, py + Math.sin(angle) * r);
+        ctx.lineTo(px + nx * r * 0.25, py + ny * r * 0.25);
+        ctx.lineTo(px - Math.cos(angle) * r * 1.5, py - Math.sin(angle) * r * 1.5); ctx.closePath();
+      } else ctx.ellipse(px, py, pellet * (1 + p.u * 0.48), pellet, angle, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
     }
     ctx.restore();
   }
   /** 포탄 외곽과 금속 반사를 화면 좌표에 그린다. */
   function drawForgedShot(ctx, q, r, angle, u, shot) {
-    var dart = shot.form === 'dart';
-    ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(angle + (dart ? 0 : u * Math.PI * 5));
+    var dart = shot.form === 'dart', chain = shot.form === 'chain', F = cannonFX().flight.chain;
+    var spin = dart ? 0 : chain ? u * Math.PI * 2 * F.turns : u * Math.PI * 5;
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(angle + spin);
     var grain = ctx.createLinearGradient(0, -r, 0, r);
-    grain.addColorStop(0, 'rgb(' + shot.light + ')'); grain.addColorStop(0.4, '#7a7569'); grain.addColorStop(1, '#22282e');
+    grain.addColorStop(0, 'rgb(' + shot.light + ')'); grain.addColorStop(0.4, shot.metal || '#7a7569'); grain.addColorStop(1, '#22282e');
     ctx.fillStyle = grain; ctx.strokeStyle = 'rgba(12,16,19,.85)'; ctx.lineWidth = 0.85;
     ctx.beginPath();
     if (dart) {
@@ -2526,40 +2675,62 @@
         if (i) ctx.lineTo(Math.cos(a) * k, Math.sin(a) * k); else ctx.moveTo(k, 0);
       }
       ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (shot.form === 'carcass') {
+      ctx.ellipse(0, 0, r * 1.38, r * 0.83, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#af8770'; ctx.beginPath(); ctx.moveTo(-r * 0.36, -r * 0.76); ctx.quadraticCurveTo(0, 0, -r * 0.36, r * 0.76);
+      ctx.moveTo(r * 0.36, -r * 0.76); ctx.quadraticCurveTo(r * 0.72, 0, r * 0.36, r * 0.76); ctx.stroke();
+    } else if (shot.form === 'band' || shot.form === 'shell') {
+      ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(' + shot.light + ',.75)'; ctx.lineWidth = r * 0.17;
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.90, r * 0.40, 0, Math.PI * 0.08, Math.PI * 0.92); ctx.stroke();
+      if (shot.form === 'shell') { ctx.fillStyle = '#b9844f'; ctx.fillRect(-r * 0.27, -r * 1.03, r * 0.54, r * 0.27); }
     } else {
-      var chain = shot.form === 'chain';
-      ctx.strokeStyle = '#a8a393'; ctx.lineWidth = r * 0.34;
-      ctx.moveTo(-r, 0);
-      if (chain) ctx.quadraticCurveTo(0, r * 0.8, r, 0); else ctx.lineTo(r, 0);
-      ctx.stroke();
+      var span = r * (chain ? F.halfSpan : 1.52), slack = chain ? r * F.slack * Math.sin(0.6 + spin) : 0;
       if (chain) {
-        ctx.lineWidth = 0.75; ctx.strokeStyle = 'rgb(' + shot.light + ')';
-        for (var j = -1; j <= 1; j++) {
-          ctx.beginPath(); ctx.ellipse(j * r * 0.48, (1 - Math.abs(j) * 0.3) * r * 0.29, r * 0.28, r * 0.18, j * -0.35, 0, Math.PI * 2); ctx.stroke();
+        for (var j = 0; j < F.links; j++) {
+          var t = (j + 1) / (F.links + 1), linkX = (t * 2 - 1) * span, linkY = Math.sin(Math.PI * t) * slack;
+          var pitch = Math.atan(Math.cos(Math.PI * t) * Math.PI * slack / (span * 2));
+          ctx.beginPath(); ctx.ellipse(linkX, linkY, span / F.links * 1.18, r * (j % 2 ? 0.08 : 0.23), pitch, 0, Math.PI * 2);
+          ctx.strokeStyle = '#2c3338'; ctx.lineWidth = r * 0.30; ctx.stroke();
+          ctx.strokeStyle = 'rgb(' + shot.light + ')'; ctx.lineWidth = r * 0.12; ctx.stroke();
         }
+      } else {
+        ctx.strokeStyle = '#3a3630'; ctx.lineWidth = r * 0.48;
+        ctx.beginPath(); ctx.moveTo(-span, 0); ctx.lineTo(span, 0); ctx.stroke();
+        ctx.strokeStyle = 'rgb(' + shot.light + ')'; ctx.lineWidth = r * 0.13;
+        ctx.beginPath(); ctx.moveTo(-span, -r * 0.15); ctx.lineTo(span, -r * 0.15); ctx.stroke();
       }
-      ctx.strokeStyle = '#171d20'; ctx.lineWidth = 0.8;
+      ctx.strokeStyle = '#171d20'; ctx.lineWidth = 1;
       [-1, 1].forEach(function (side) {
-        ctx.beginPath(); ctx.arc(side * r, 0, r * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        if (chain) ctx.arc(side * span, 0, r * 0.72, 0, Math.PI * 2);
+        else ctx.rect(side * span - r * 0.55, -r * 0.57, r * 1.1, r * 1.14);
+        ctx.fill(); ctx.stroke();
       });
     }
     ctx.restore();
   }
 
+  // 거북선의 화염탄과 불을 머금은 포탄은 같은 불꽃 질감을 쓴다.
+  function drawFireWake(ctx, q, angle, r, length, seed, alpha) {
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(angle);
+    ctx.globalAlpha *= alpha;
+    for (var i = 3; i >= 0; i--) {
+      var size = r * (1 - i * 0.16), trail = -i * length / 3;
+      ctx.save(); ctx.globalAlpha *= 1 - i * 0.2; ctx.drawImage(powderTexture(false, i + Math.floor(seed)), trail - size, -size, size * 2.5, size * 2); ctx.restore();
+    }
+    ctx.restore();
+  }
   function drawDragonBall(ctx, ball) {
     var p = projectilePose(ball, ball.t); if (!p.visible) return;
-    var F = G.FX.dragonFire, q = toScreen(p.x, p.y - p.z), angle = Math.atan2(p.vy - p.vz, p.vx), r = F.ballRadius;
-    ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(angle);
-    for (var i = 3; i >= 0; i--) {
-      var size = r * (1 - i * 0.16), trail = -i * F.tailLength / 3;
-      ctx.save(); ctx.globalAlpha *= 1 - i * 0.2; ctx.drawImage(powderTexture(false, i + Math.floor(ball.x)), trail - size, -size, size * 2.5, size * 2); ctx.restore();
-    }
-    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,241,173,0.8)'; blastContour(ctx, 0, 0, r * 0.45, ball.x, p.u);
+    var F = G.FX.dragonFire, q = toScreen(p.x, p.y - p.z), angle = Math.atan2(p.vy - p.vz, p.vx);
+    drawFireWake(ctx, q, angle, F.ballRadius, F.tailLength, ball.x, 1);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,241,173,0.8)'; blastContour(ctx, q[0], q[1], F.ballRadius * 0.45, ball.x, p.u);
     ctx.restore();
   }
 
   // ---------------------------------------------------------------- rendering
-  var IMPACT_KINDS = { muzzle: 1, blast: 1, clash: 1, float: 1, fireball: 1, powderFlash: 1, powderFracture: 1, powderFlame: 1, powderSpray: 1, waterBurst: 1, debris: 1, spark: 1, dsmoke: 1, ammoBurst: 1, mastFall: 1 }; // 숫자는 맨 위, 연기는 불꽃 뒤에 그린다.
+  var IMPACT_KINDS = { muzzle: 1, broadsideWave: 1, blast: 1, clash: 1, float: 1, fireball: 1, powderFlash: 1, powderFracture: 1, powderFlame: 1, powderSpray: 1, waterBurst: 1, debris: 1, spark: 1, ammoBurst: 1, mastFall: 1 }; // 숫자는 맨 위, 연기는 불꽃 뒤에 그린다.
   var powderTextures = null;
   /** 여러 크기의 난류를 겹친 불꽃·연기 질감. 처음에만 만들고 매 장면은 그림만 재사용한다. */
   function powderTexture(smoke, variant) {
@@ -2610,45 +2781,98 @@
   }
   /** 불타는 배: 갑판 몇 곳에서 불길이 일렁인다 */
   function burnGlow(ctx, b, p) {
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    var hr = b.hp / b.maxHp, n = hr < IMP().fireAt * 0.5 ? 3 : 2;
+    ctx.save();
+    var hr = b.hp / b.maxHp, liveFire = b.fireBurn, shot = ammoLook(liveFire && liveFire.ammo);
+    var n = liveFire ? shot.fireSpots || 2 : hr < IMP().fireAt * 0.5 ? 3 : 2;
     for (var i = 0; i < n; i++) {
-      var off = (i - (n - 1) / 2) * b.len * 0.28 + Math.sin(i * 7.1) * 6, fl = 0.65 + 0.35 * Math.sin(st.t * (11 + i * 3) + i * 2) * Math.sin(st.t * 7.3 + i);
-      var fx = p[0] + Math.cos(b.heading) * off, fy = p[1] + Math.sin(b.heading) * off, R0 = (7 + (1 - hr) * 8) * fl;
+      var at = liveFire ? liveFire.spot || 0 : 0;
+      var off = U.clamp(at + (i - (n - 1) / 2) * (liveFire ? 0.14 : 0.28), -0.40, 0.40) * b.len + Math.sin(i * 7.1) * 6;
+      var fl = 0.65 + 0.35 * Math.sin(st.t * (11 + i * 3) + i * 2) * Math.sin(st.t * 7.3 + i);
+      var fx = p[0] + Math.cos(b.heading) * off, fy = p[1] + Math.sin(b.heading) * off;
+      var R0 = (7 + (1 - hr) * 8) * fl * (liveFire ? shot.burnFlame || 1 : 1);
+      if (liveFire) {
+        ctx.save(); ctx.globalAlpha *= fl;
+        ctx.drawImage(powderTexture(false, i), fx - R0, fy - R0 * 2.25, R0 * 2, R0 * 2.6); ctx.restore();
+      }
       var g = ctx.createRadialGradient(fx, fy - 3, 0, fx, fy - 3, R0 * 1.8);
-      g.addColorStop(0, 'rgba(255,240,170,' + (0.85 * fl).toFixed(3) + ')'); g.addColorStop(0.35, 'rgba(255,150,40,' + (0.6 * fl).toFixed(3) + ')'); g.addColorStop(1, 'rgba(200,40,10,0)');
+      g.addColorStop(0, 'rgba(255,224,143,' + (0.56 * fl) + ')'); g.addColorStop(0.35, 'rgba(255,131,40,' + (0.52 * fl) + ')'); g.addColorStop(1, 'rgba(200,40,10,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy - 3, R0 * 1.8, 0, 7); ctx.fill();
     }
     ctx.restore();
   }
-  /** 번쩍이는 효과: 포구 화염 · 맞은 자리의 섬광·불덩이·나뭇조각·불티·검은 연기·충격파 · 칼 부딪치는 불꽃 · 피해 숫자 */
+  // 폭발탄은 한 덩어리로 터졌다가 연기가 솟고, 소이탄은 갑판 위로 불길이 갈라진다.
+  function drawAmmoFire(ctx, f, q, shot, u, scale) {
+    var K = cannonFX().ammoImpact, blast = shot.impact === 'blast';
+    if (blast && f.alpha < 1) return;
+    var count = blast ? 5 : shot.fireSpots, open = 1 - Math.exp(-u * 8);
+    var swell = scale * (blast ? K.blastRadius : K.fireLift);
+    for (var i = count - 1; i >= 0; i--) {
+      var an = blast ? f.ang + i * Math.PI * 2 / count : f.ang;
+      var step = blast ? 0.35 : (i - (count - 1) / 2) * 0.44;
+      var x = q[0] + Math.cos(an) * swell * step * open + f.vx * u * u;
+      var y = q[1] + Math.sin(an) * swell * step * 0.44 * open - (blast ? K.blastLift * scale : swell * 0.58) * u + f.vy * u * u;
+      var r = swell * (blast ? 0.28 + open * 0.37 : 0.17 + open * 0.21);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(an * 0.32 + u);
+      ctx.globalAlpha *= Math.pow(1 - u, blast ? 1.3 : 1.8);
+      ctx.drawImage(powderTexture(false, f.seed + i), -r, -r, r * 2, r * (blast ? 2 : 2.4));
+      ctx.globalAlpha *= Math.min(1, u * 2.8);
+      ctx.drawImage(powderTexture(true, f.seed + i + 1), -r * 1.25, -r * 1.63, r * 2.5, r * 2.5);
+      ctx.restore();
+    }
+    if (blast && u < 0.28) {
+      var core = swell * (0.18 + u * 1.4), flash = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], core);
+      flash.addColorStop(0, 'rgba(255,243,196,.93)'); flash.addColorStop(0.44, 'rgba(248,147,49,.76)'); flash.addColorStop(1, 'rgba(220,66,19,0)');
+      ctx.save(); ctx.globalAlpha *= 1 - u / 0.28; ctx.fillStyle = flash;
+      blastContour(ctx, q[0], q[1], core, f.seed, u); ctx.restore();
+    }
+  }
   function drawAmmoBurst(ctx, f, q, u) {
-    var shot = ammoLook(f.ammo), scale = f.size * shot.burst, fade = (1 - u) * (1 - u);
-    var rig = shot.impact === 'rig', ember = shot.impact === 'ember', scatter = shot.impact === 'scatter';
-    var spread = scatter ? 1.8 : rig ? 1.3 : 0.65, count = shot.pellets || 5;
-    ctx.save();
-    ctx.globalCompositeOperation = rig ? 'source-over' : 'lighter';
-    ctx.lineCap = 'round';
+    var K = cannonFX().ammoImpact, shot = ammoLook(f.ammo), scale = f.size * shot.burst, fade = Math.pow(1 - u, 1.55);
+    var rig = shot.impact === 'rig', fire = shot.impact === 'ember', blast = shot.impact === 'blast', scatter = shot.impact === 'scatter';
+    var reach = scale * (rig ? K.rigSpread : scatter ? K.deckSpread : blast ? K.blastRadius * 1.20 : K.hullSpread);
+    var fan = shot.fan || 0.9, count = shot.rays || shot.pellets, travel = 1 - Math.exp(-u * 4.8);
+    ctx.save(); ctx.globalAlpha *= f.alpha;
+    if (blast || fire) drawAmmoFire(ctx, f, q, shot, u, scale);
+    if (shot.pierce) {
+      var run = reach * travel * shot.pierce, width = scale * (shot.form === 'dart' ? 1.3 : 2.5);
+      ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(f.ang);
+      var seam = ctx.createLinearGradient(-reach * 0.24, 0, Math.max(0.01, run), 0);
+      seam.addColorStop(0, 'rgba(' + shot.light + ',0)'); seam.addColorStop(0.3, 'rgba(' + shot.light + ',' + fade * 0.87 + ')'); seam.addColorStop(1, 'rgba(' + shot.light + ',0)');
+      ctx.strokeStyle = seam; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(-reach * 0.24, 0); ctx.lineTo(run, 0); ctx.stroke();
+      if (shot.form === 'dart') drawForgedShot(ctx, [-scale * 4, 0], scale * 6, Math.sin(u * 44) * (1 - u) * 0.17, u, shot);
+      ctx.restore();
+    }
     for (var i = 0; i < count; i++) {
-      var seed = f.seed + i * 7.1, ang = f.ang + Math.sin(seed) * spread;
-      var reach = (17 + 45 * Math.abs(Math.cos(seed))) * scale * (1 - Math.exp(-u * 4));
-      var dx = Math.cos(ang), dy = Math.sin(ang);
-      var x = q[0] + dx * reach, y = q[1] + dy * reach * 0.63 - (rig || ember ? u * (15 + i * 3) : 0);
-      var len = scale * (rig ? 15 : ember ? 8 : 15) * (1 - u * 0.45);
+      var seed = f.seed + i * 7.1, ang = f.ang + (blast ? i / count * Math.PI * 2 : Math.sin(seed) * fan);
+      var distance = (0.34 + 0.66 * Math.abs(Math.cos(seed))) * reach * travel;
+      var x = q[0] + Math.cos(ang) * distance, y = q[1] + Math.sin(ang) * distance * (scatter ? 0.42 : 0.66);
+      var lift = (0.24 + 0.76 * Math.abs(Math.sin(seed))) * reach * Math.sin(Math.PI * u);
+      y -= lift * (blast || fire || rig ? 0.53 : 0.25);
+      if (rig) { x += f.vx * u * u; y += (f.vy + 16) * u * u; }
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang + u * Math.sin(seed) * Math.PI);
       ctx.beginPath();
       if (rig) {
-        ctx.fillStyle = 'rgba(' + shot.light + ',' + fade * 0.83 + ')';
-        var fold = Math.sin(seed + u * 13) * len * 0.52;
-        ctx.moveTo(x, y); ctx.quadraticCurveTo(x - dx * len * 0.55 - dy * fold, y - dy * len * 0.55 + dx * fold, x - dx * len, y - dy * len);
-        ctx.lineTo(x - dx * len + dy * len * 0.38, y - dy * len - dx * len * 0.38);
-        ctx.quadraticCurveTo(x - dx * len * 0.55 + dy * fold * 0.6, y - dy * len * 0.55 - dx * fold * 0.6, x, y);
-        ctx.fill();
+        var len = scale * shot.ribbon * (12 + 9 * Math.abs(Math.cos(seed))), fold = Math.sin(seed + u * 18) * len * 0.32;
+        ctx.fillStyle = 'rgba(' + shot.light + ',' + fade * 0.94 + ')';
+        ctx.moveTo(0, 0); ctx.quadraticCurveTo(-len * 0.44, fold, -len, -len * 0.17);
+        ctx.lineTo(-len * 0.86, len * 0.06); ctx.lineTo(-len, len * 0.31);
+        ctx.quadraticCurveTo(-len * 0.38, fold + len * 0.19, 0, 0); ctx.fill();
+        if (shot.form === 'chain' && i % 2 === 0) {
+          ctx.strokeStyle = 'rgba(238,233,208,' + fade + ')'; ctx.lineWidth = scale * 0.78;
+          ctx.beginPath(); ctx.moveTo(-len * 0.48, fold * 0.4); ctx.quadraticCurveTo(-len * 0.16, -len * 0.48, len * 0.41, len * 0.14); ctx.stroke();
+        }
+      } else if (scatter && shot.pelletSize) {
+        var pellet = scale * shot.pelletSize * (2.5 + Math.abs(Math.cos(seed)) * 2);
+        ctx.fillStyle = 'rgba(' + shot.light + ',' + fade * 0.92 + ')';
+        ctx.ellipse(0, 0, pellet * 1.8, pellet, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(' + shot.light + ',' + fade * 0.5 + ')'; ctx.lineWidth = pellet * 0.56;
+        ctx.beginPath(); ctx.moveTo(-pellet * 6, 0); ctx.lineTo(0, 0); ctx.stroke();
       } else {
-        ctx.strokeStyle = 'rgba(' + shot.light + ',' + fade * (ember ? 0.86 : 0.67) + ')';
-        ctx.lineWidth = scale * (ember ? 2.4 : 1.4);
-        ctx.moveTo(x, y); ctx.quadraticCurveTo(x - dx * len * 0.4, y - dy * len * 0.3, x - dx * len, y - dy * len * 0.6);
-        ctx.stroke();
+        var size = scale * (fire ? 2.2 : 3.7) * (0.5 + Math.abs(Math.sin(seed)));
+        ctx.fillStyle = 'rgba(' + shot.light + ',' + fade * 0.9 + ')';
+        ctx.moveTo(size, 0); ctx.lineTo(-size * (blast || fire ? 2.3 : 3.1), size * 0.33); ctx.lineTo(-size * 0.64, -size * 0.55); ctx.closePath(); ctx.fill();
       }
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -2656,6 +2880,21 @@
     if (f.t < 0) return; // 현측 포문이 차례로 불을 뿜기 전에는 그리지 않는다.
     var q = toScreen(f.x, f.y), u = f.t / f.life;
     if (f.kind === 'ammoBurst') { drawAmmoBurst(ctx, f, q, u); return; }
+    if (f.kind === 'broadsideWave') {
+      var wave = cannonFX().broadsideWave, wx = Math.cos(f.ang), wy = Math.sin(f.ang);
+      for (var wi = 0; wi < wave.clouds; wi++) {
+        var slot = wi / (wave.clouds - 1), wakeAge = u - slot * wave.onset;
+        if (wakeAge <= 0) continue;
+        var reach = wave.reach * f.size * Math.sqrt(wakeAge), offset = (0.5 - slot) * f.beam * 0.77;
+        var wr = reach * 0.62 + f.beam * 0.08;
+        var px = q[0] + wx * reach - wy * offset + f.vx * wakeAge;
+        var py = q[1] + wy * reach + wx * offset + f.vy * wakeAge - wave.rise * wakeAge;
+        ctx.save(); ctx.translate(px, py); ctx.rotate(f.ang + slot);
+        ctx.globalAlpha *= wave.opacity * Math.min(1, wakeAge * 8) * a;
+        ctx.drawImage(powderTexture(true, wi), -wr, -wr * 0.74, wr * 2, wr * 1.48); ctx.restore();
+      }
+      return;
+    }
     if (f.kind === 'mastFall') {
       var fall = cannonFX().mastFall, len = f.len * fall.length, dir = Math.cos(f.ang) >= 0 ? 1 : -1;
       ctx.save(); ctx.translate(q[0] + dir * f.len * fall.drift * u, q[1] - len * (0.38 - u * u * 0.55));
@@ -2679,7 +2918,7 @@
       for (var si = 0; si < 4; si++) {
         var sa = f.seed + si * 2.4 + age * 0.25, sr = grow * (0.66 + si * 0.09);
         var sx = drift[0] + Math.cos(sa) * grow * 0.32, sy = drift[1] - age * K.smokeRise + Math.sin(sa) * grow * 0.22;
-        ctx.save(); ctx.translate(sx, sy); ctx.rotate(sa * 0.2); ctx.globalAlpha *= opacity * (f.pale ? 0.38 : 0.62);
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(sa * 0.2); ctx.globalAlpha *= opacity * (f.alpha || 1) * (f.pale ? 0.38 : 0.62);
         ctx.drawImage(powderTexture(true, Math.floor(f.seed) + si), -sr, -sr, sr * 2, sr * 2); ctx.restore();
       }
       ctx.restore(); return;
@@ -2738,11 +2977,12 @@
       var dr = 2.4, k1 = (1 - Math.exp(-f.t * dr)) / dr, hh = Math.max(0, f.h * f.t - 180 * f.t * f.t);
       var pd = toScreen(f.x + f.vx * k1, f.y + f.vy * k1);
       ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.translate(pd[0], pd[1] - hh); ctx.rotate(f.rot + f.vr * f.t);
+      ctx.globalAlpha *= f.alpha || 1;
       ctx.fillStyle = f.dark ? 'rgba(60,40,24,' + Math.min(1, a * 1.6).toFixed(3) + ')' : 'rgba(150,108,64,' + Math.min(1, a * 1.6).toFixed(3) + ')';
       ctx.fillRect(-f.w / 2, -1.3, f.w, 2.6); ctx.restore();
       return;
     }
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= f.alpha || 1;
     if (f.kind === 'spark') {         // 불티: 짧은 빛줄기
       var SD = cannonFX().sparkDrag, k2 = (1 - Math.exp(-f.t * SD)) / SD, sp = toScreen(f.x + f.vx * k2, f.y + f.vy * k2), sl = Math.exp(-f.t * SD) * cannonFX().sparkTrail;
       if (f.ember) { sp[1] += 60 * f.t * f.t - 48 * f.t; sl *= 0.45; }
@@ -2822,12 +3062,20 @@
         ctx.lineWidth = 4; ctx.strokeText(ct, 0, 21); ctx.fillStyle = '#e9dfc9'; ctx.fillText(ct, 0, 21);
       }
     } else if (f.kind === 'muzzle') {
-      var L = 36 * f.s * (0.6 + u * 0.8), c = Math.cos(f.ang), sn = Math.sin(f.ang);
-      var width = 6 * (f.width || 1);
-      var g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], L * 1.5);
-      g.addColorStop(0, 'rgba(255,252,230,' + a + ')'); g.addColorStop(0.25, 'rgba(' + (f.warm || '255,214,110') + ',' + a + ')'); g.addColorStop(0.6, 'rgba(255,130,40,' + a * 0.7 + ')'); g.addColorStop(1, 'rgba(200,60,10,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(q[0] - sn * width, q[1] + c * width); ctx.lineTo(q[0] + c * L * 1.5, q[1] + sn * L * 1.5); ctx.lineTo(q[0] + sn * width, q[1] - c * width); ctx.closePath(); ctx.fill();
-      blastContour(ctx, q[0], q[1], L * 0.45, f.ang, u);
+      var M = cannonFX().muzzle, length = M.length * f.s * (0.64 + u * 0.55);
+      var width = M.width * Math.sqrt(f.s) * (f.width || 1);
+      ctx.translate(q[0], q[1]); ctx.rotate(f.ang);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.save(); ctx.globalAlpha *= M.opacity * a;
+      ctx.drawImage(powderTexture(false, f.x + f.y), -length * 0.20, -width, length * 1.47, width * 2); ctx.restore();
+      var core = Math.max(0, 1 - u / M.coreEnd);
+      if (core > 0) {
+        var jet = ctx.createLinearGradient(0, 0, length, 0), hot = f.warm || '255,199,100';
+        jet.addColorStop(0, 'rgba(255,245,207,' + core + ')');
+        jet.addColorStop(0.29, 'rgba(' + hot + ',' + core * 0.88 + ')'); jet.addColorStop(1, 'rgba(' + hot + ',0)');
+        ctx.fillStyle = jet; ctx.beginPath(); ctx.moveTo(0, -width * 0.22); ctx.quadraticCurveTo(length * 0.33, -width * 0.5, length, 0);
+        ctx.quadraticCurveTo(length * 0.33, width * 0.5, 0, width * 0.22); ctx.closePath(); ctx.fill();
+      }
     } else if (f.kind === 'blast') {
       var R0 = f.r * (0.4 + u * 0.9), g2 = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], R0);
       g2.addColorStop(0, 'rgba(255,255,235,' + a + ')'); g2.addColorStop(0.35, 'rgba(255,200,110,' + a * 0.85 + ')'); g2.addColorStop(1, 'rgba(255,90,20,0)');
@@ -3090,7 +3338,7 @@
       }).join('') + '<div class="fp-h" style="margin-top:8px">' + G.icon('flag') + (st.npc.monsters ? '해상 괴물 <small class="cream-muted">— 전원 처치 · 잠수 중 공격 불가</small>' : st.npc.monster ? '해상 괴물 <small class="cream-muted">— 잠수 중 공격 불가</small>' : '적 함대 <small class="cream-muted">— 1번 기함을 무찌르면 승리</small>') + '</div>' + st.ships.filter(function (b) { return b.side === 'en'; }).map(function (b) {
         if (b.monster) return '<div class="fp-ship en"><div class="flex"><b>' + U.esc(b.name) + '</b><span class="right cream-muted">괴물</span></div><div class="cream-muted" style="font-size:14px">' + (b.alive ? G.SeaMonsters.phaseLabel(b) : '처치') + '</div>' + UI.bar(b.hp, b.maxHp, 'red dark') + '<small>내구 ' + Math.ceil(Math.max(0, b.hp)) + ' / ' + b.maxHp + '</small></div>';
         return '<div class="fp-ship en"><div class="flex"><span class="shipno en' + (b.flag ? ' flag' : '') + '">' + b.no + '</span><b>' + U.esc(b.name) + '</b>' + (b.flag ? '<span class="flagtag en">' + (b.monster ? '괴물' : '기함') + '</span>' : '') + '<span class="right cream-muted">' + (b.monster ? (b.alive ? G.SeaMonsters.phaseLabel(b) : '처치') : b.alive ? '선원 ' + b.crew : b.sunk ? '침몰' : b.captured ? '나포' : b.fled ? '달아남' : '상실') + '</span></div>' + UI.bar(b.hp, b.maxHp, 'red dark') + '</div>';
-      }).join('') + '<div class="cream-muted" style="font-size:14px;margin-top:6px">방향키: 기함 몰기 · Space: 기함 정지 · 클릭: 이동 · 적함 클릭: 공격 · ' + ((st.npc.monster || st.npc.monsters) ? '괴물에게 백병전·일기토 불가 · ' : 'B: 백병전 · ') + 'F: 아군 포격 켬/끔 · P: 일시정지 · 휠: 확대 · +/−: 배속 · 1~7: 함대 명령 · Tab: 배 고르기' + (st.terrain && st.terrain.hasLand ? '<br><b>섬·해안은 통과할 수 없으며, 막힌 쪽으로는 퇴각할 수 없습니다.</b>' : '') + '</div>';
+      }).join('') + '<div class="cream-muted" style="font-size:14px;margin-top:6px">A: 함대 조타 · S: 함대 대기 · 1~7: 함선 선택 · 방향키: 조타 · 클릭: 이동 또는 공격 · ' + ((st.npc.monster || st.npc.monsters) ? '괴물에게 백병전·일기토 불가 · ' : 'B: 백병전 · ') + 'F: 아군 포격 켬/끔 · P: 일시정지 · 휠: 확대 · +/−: 배속' + (st.terrain && st.terrain.hasLand ? '<br><b>섬·해안은 통과할 수 없으며, 막힌 쪽으로는 퇴각할 수 없습니다.</b>' : '') + '</div>';
     }
   }
 })(window.G = window.G || {});

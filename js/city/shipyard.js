@@ -344,8 +344,8 @@
     for (;;) {
       var t = G.SHIP[sh.type];
       var v = await UI.choose(sh.name + '호 개조', [
-        { label: '대포', right: (G.CANNON[sh.guns.type] || {}).name + ' ' + sh.guns.n + '/' + sh.ports + '문', value: 'gun', icon: 'cannon' },
-        { label: '주력 포탄', right: (G.NAVAL_AMMO[sh.guns.ammo] || G.NAVAL_AMMO.round).name, value: 'ammo', icon: 'cannon', disabled: sh.guns.n <= 0 },
+        { label: '대포', right: (G.CANNON[sh.guns.type] || {}).name + ' ' + sh.guns.n + '/' + sh.ports + '문', value: 'gun', icon: 'cannon', thumb: navalArt('gun', sh.guns.type) },
+        { label: '주력 포탄', right: (G.NAVAL_AMMO[sh.guns.ammo] || G.NAVAL_AMMO.round).name, value: 'ammo', icon: 'cannon', thumb: navalArt('ammo', G.NAVAL_AMMO[sh.guns.ammo] ? sh.guns.ammo : 'round'), disabled: sh.guns.n <= 0 },
         { label: '돛', right: sh.sails.map(function (k) { return { sq: '사각', lat: '삼각', bat: '살돛' }[k] || k; }).join('·'), value: 'sail', icon: 'sail' },
         { label: '돛 모양·문양', right: G.SailDesign.label(sh), value: 'design', icon: 'sail', desc: '단색·줄무늬·국가·왕실·귀족·해적 도안 · 고급 개조' },
         { label: '돛 색깔', right: A.sailColorName(sh.sailColor), value: 'dye', icon: 'sail', desc: '미리 보고 고릅니다 · 배마다 저장됩니다' },
@@ -502,11 +502,19 @@
   }
   /** 대포 1문 값: 물가(배 갈래)를 따른다 — 지금 있는 조선소 */
   function gp(g) { var c = S().loc.city != null ? G.CITY_DATA[S().loc.city] : null; return Math.round(g.price * (c ? R.priceLevel(c, 'ship') : 1)); }
+  function gunYard(c) {
+    if (c.region === 2 && c.nation === '오스만 제국') return 'middle';
+    if (BARBARY.indexOf(c.id) >= 0) return 'africa';
+    if (c.region === 10) return c.founded > 0 && c.rel !== 'N' ? 'colony' : null;
+    if (c.region === 8 && c.style === 'ne') return null;   // 같은 권역 번호의 오세아니아 개척지는 제외
+    return ['ib', 'north', 'med', 'africa', 'middle', 'india', 'east', null, 'southeast', 'east'][c.region];
+  }
   function gunAtYard(c, g) {
-    return !g.nations || !c || g.nations.indexOf(R.cityOwner(c)) >= 0;
+    if (!c) return true;
+    return (!g.yards || g.yards.indexOf(gunYard(c)) >= 0) && (!g.nations || g.nations.indexOf(R.cityOwner(c)) >= 0);
   }
   function gunLock(c, g) {
-    if (!gunAtYard(c, g)) return g.nations.join('·') + ' 조선소에서 장착';
+    if (!gunAtYard(c, g)) return (g.nations || g.yards.map(function (key) { return G.NAVAL_YARDS[key]; })).join('·') + ' 조선소에서 장착';
     return g.lv > SH().tech(c) ? '조선 기술 ' + g.lv + '등급 필요' : '';
   }
   function loadGuns(sh, type, n) {
@@ -515,20 +523,43 @@
     if (ammo) sh.guns.ammo = ammo;
   }
   function gunDesc(g) {
-    return g.desc + ' · 추천 포탄 ' + G.NAVAL_AMMO[g.ammo].name;
+    return g.desc + ' · ' + gunStats(g);
+  }
+  function gunStats(g) {
+    return '기본가 ' + U.num(g.price) + '닢/문 · 무게 ' + g.load.toFixed(1) + '/문 · 사거리 ' + g.range + ' (' + R.navalGunRange(g) + ')' +
+      ' · 위력 ' + g.dmg + ' · 명중 ' + Math.round(g.acc * 100) + '% · 재장전 ' + g.reload.toFixed(2) + '초 · 선원 피해 ×' + (g.kill || 1);
+  }
+  function navalArt(kind, id) {
+    var key = 'items/naval_' + kind + '_' + id;
+    return G.Img.has(key) ? G.Img.src(key) : null;
+  }
+  function recommendedShot(g) {
+    var shot = navalArt('ammo', g.ammo);
+    return '<small class="yard-gun-shot">' + (shot ? '<img src="' + shot + '" alt="">' : '') + '추천 · ' + G.NAVAL_AMMO[g.ammo].name + '</small>';
+  }
+  function gunLabel(g, current) {
+    return g.name + ' <span class="tag">기술 ' + g.lv + '</span>' +
+      (current ? ' <span class="tag">지금</span>' : '') + recommendedShot(g) +
+      '<small class="yard-ammo-desc">명중 ' + Math.round(g.acc * 100) + '% · 장전 ' + g.reload.toFixed(2) + '초 · 선원 피해 ×' + (g.kill || 1) + '</small>';
+  }
+  function gunPreview(g) {
+    var gun = navalArt('gun', g.id);
+    return '<div class="yard-gun-preview">' + (gun ? '<img class="choice-thumb" src="' + gun + '" alt="' + U.esc(g.name) + '">' : '') +
+      '<div>' + U.esc(gunDesc(g)) + recommendedShot(g) + '</div></div>';
   }
   async function refitAmmo(sh) {
     var ammo = G.NAVAL_AMMO, groups = G.NAVAL_AMMO_GROUPS;
     var current = ammo[sh.guns.ammo] || ammo.round, gun = G.CANNON[sh.guns.type] || G.CANNON.saker;
     var ix = await UI.choose('주력 포탄 갈래', groups.map(function (group, i) {
-      return { label: group.name, value: i, right: group.ids.length + '종', icon: 'cannon' };
+      return { label: group.name, value: i, right: group.ids.length + '종', icon: 'cannon', thumb: navalArt('ammo', group.ids[0]) };
     }), { text: '현재 ' + current.name + ' · ' + gun.name + ' 추천 ' + ammo[gun.ammo].name });
     if (ix == null) return;
     var id = await UI.choose(groups[ix].name, groups[ix].ids.map(function (id) {
       var tags = [];
       if (id === gun.ammo) tags.push('추천');
       if (ammo[id] === current) tags.push('현재');
-      return { label: ammo[id].name, value: id, desc: ammo[id].desc, icon: 'cannon', right: tags.join(' · ') };
+      return { label: ammo[id].name + '<small class="yard-ammo-desc">' + U.esc(ammo[id].desc) + '</small>', value: id,
+        icon: 'cannon', thumb: navalArt('ammo', id), cls: 'yard-naval-choice', right: tags.join(' · ') };
     }), { text: sh.name + '호가 해전에서 쓸 주력 포탄을 정합니다.' });
     if (!id) return;
     sh.guns.ammo = id;
@@ -543,18 +574,18 @@
     var s = S();
     var ty = await UI.choose('대포 일괄 변경 — ' + ships.length + '척', G.CANNONS.map(function (g) {
       var lock = gunLock(c, g);
-      return { label: g.name + ((g.lv || 1) > 1 ? ' <span class="tag">기술 ' + g.lv + '</span>' : ''), right: lock || '1문 ' + gp(g) + '닢 · 사정 ' + g.range + ' · 위력 ' + g.dmg + ' · 무게 ' + g.load,
-        value: g.id, desc: gunDesc(g), icon: 'cannon', disabled: !!lock };
+      return { label: gunLabel(g), right: lock || '1문 ' + gp(g) + '닢 · 사정 ' + g.range + ' · 위력 ' + g.dmg + ' · 무게 ' + g.load,
+        value: g.id, desc: gunDesc(g), icon: 'cannon', thumb: navalArt('gun', g.id), cls: 'yard-naval-choice', disabled: !!lock };
     }), { width: 760, text: '고른 배 모두에 같은 대포를 답니다. 떼어낸 대포는 반값에 사들입니다. 이 조선소의 조선 기술은 ' + SH().tech(c) + '등급입니다.' });
     if (!ty) return;
     var g = G.CANNON[ty], maxP = Math.max.apply(null, ships.map(function (sh) { return sh.ports; }));
     var mode = await UI.choose(g.name + ' — 배마다 몇 문', [
       { label: '포문을 가득 채운다', right: '배마다 포문 수만큼', value: 'full', icon: 'cannon' },
       { label: '지금 탑재한 수 그대로 종류만 바꾼다', value: 'same', icon: 'cannon' },
-      { label: '수를 정한다', right: '포문보다 많으면 포문 수만큼', value: 'num', icon: 'cannon' }], { width: 620 });
+      { label: '수를 정한다', right: '포문보다 많으면 포문 수만큼', value: 'num', icon: 'cannon' }], { width: 620, text: gunPreview(g) });
     if (!mode) return;
     var fix = null;
-    if (mode === 'num') { fix = await UI.number({ title: g.name + ' — 배마다 몇 문', min: 0, max: maxP, value: maxP, unit: '문' }); if (fix == null) return; }
+    if (mode === 'num') { fix = await UI.number({ title: g.name + ' — 배마다 몇 문', text: gunPreview(g), min: 0, max: maxP, value: maxP, unit: '문' }); if (fix == null) return; }
     var lines = ships.map(function (sh) {
       var n = mode === 'full' ? sh.ports : mode === 'same' ? Math.min(sh.ports, sh.guns.n) : Math.min(sh.ports, fix);
       var same = ty === sh.guns.type && n === sh.guns.n;
@@ -631,15 +662,16 @@
     var cap0 = R.shipCargoCap(sh), n0 = Math.min(sh.ports, sh.guns.n || 4);
     var ty = await UI.choose('대포 종류', G.CANNONS.map(function (g) {
       var lock = gunLock(c, g), ok = !lock, mine = g.id === sh.guns.type;
-      return { label: g.name + ((g.lv || 1) > 1 ? ' <span class="tag">기술 ' + g.lv + '</span>' : '') + (mine ? ' <span class="tag">지금</span>' : ''),
+      return { label: gunLabel(g, mine),
         right: (ok || mine ? '1문 ' + gp(g) + '닢 · 사정 ' + g.range + ' · 위력 ' + g.dmg + ' · 무게 ' + g.load : lock) + ' · <span title="' + n0 + '문을 달 때의 적재량">적재 ' + U.num(capIf(sh, { guns: { type: g.id, n: n0 } })) + '통</span>',
-        value: g.id, desc: gunDesc(g) + (!ok && mine ? ' — 이 조선소에서는 줄이거나 떼어낼 수만 있다' : '') + ' · ' + n0 + '문이면 ' + capArrow(cap0, capIf(sh, { guns: { type: g.id, n: n0 } })).replace(/<[^>]+>/g, ''), icon: 'cannon', disabled: !ok && !mine };
+        value: g.id, desc: gunDesc(g) + (!ok && mine ? ' — 이 조선소에서는 줄이거나 떼어낼 수만 있다' : '') + ' · ' + n0 + '문이면 ' + capArrow(cap0, capIf(sh, { guns: { type: g.id, n: n0 } })).replace(/<[^>]+>/g, ''),
+        icon: 'cannon', thumb: navalArt('gun', g.id), cls: 'yard-naval-choice', disabled: !ok && !mine };
     }), { width: 760, text: sh.name + '호 — ' + capHp(sh) + '<br>같은 종류로 수를 바꾸거나 다른 종류로 바꿔 달 수 있습니다. 떼어낸 대포는 반값에 사들입니다. 대포가 무거울수록 짐칸이 줄어듭니다 (오른쪽 「적재」는 ' + n0 + '문을 달 때).' +
       (more.length ? ' 이 조선소의 조선 기술은 <b>' + tech + '등급</b> — 「기술 투자」로 올리면 ' + more.map(function (g) { return g.name; }).join('·') + U.jx(more[more.length - 1].name, '을/를') + ' 부어 달 수 있습니다.' : '') });
     if (!ty) return;
     var g = G.CANNON[ty], old = G.CANNON[sh.guns.type];
     var refund = function (n) { return old ? Math.floor(gp(old) * 0.5 * n) : 0; };
-    var n = await UI.number({ title: g.name + ' 탑재 수', min: 0, max: Y.gunOk(c, g) ? sh.ports : sh.guns.n, value: ty === sh.guns.type ? sh.guns.n : Math.min(sh.ports, sh.guns.n || 4), unit: '문',
+    var n = await UI.number({ title: g.name + ' 탑재 수', text: gunPreview(g), min: 0, max: Y.gunOk(c, g) ? sh.ports : sh.guns.n, value: ty === sh.guns.type ? sh.guns.n : Math.min(sh.ports, sh.guns.n || 4), unit: '문',
       info: function (k) {
         var cost = ty === sh.guns.type ? Math.max(0, k - sh.guns.n) * gp(g) - (k < sh.guns.n ? refund(sh.guns.n - k) : 0) : k * gp(g) - refund(sh.guns.n);
         return (cost >= 0 ? '비용 ' + U.num(cost) : '환급 ' + U.num(-cost)) + '닢 · ' + capArrow(R.shipCargoCap(sh), capIf(sh, { guns: { type: ty, n: k } })) + ' · ' + hpArrow(sh);

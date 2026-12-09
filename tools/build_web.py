@@ -39,10 +39,10 @@ DESC = '탐험과 발견의 시대(1480~1860)를 무대로 한 모험·교역·�
 TELEMETRY_ENDPOINT = 'https://plus-ultra-telemetry.luminary121284.chatgpt.site/api/event'
 
 
-def bundle_street_image(key):
-    """외부 그림 주소를 쓰는 웹판에도 거리 건물과 기본 배경을 함께 싣는다."""
+def bundle_scene_image(key):
+    """외부 그림 주소를 쓰는 웹판에도 거리 기본 그림과 코드가 직접 읽는 지형 그림을 싣는다."""
     return key == 'backgrounds/190' or key.startswith((
-        'exteriors/', 'exterior-styles/', 'bg-styles/', 'street-ground/',
+        'exteriors/', 'exterior-styles/', 'bg-styles/', 'street-ground/', 'terrain/',
     ))
 
 
@@ -196,7 +196,7 @@ def main():
         for k, rel in sorted(found.items()):
             # 시작 그림과 거리 기본 그림은 외부 서버가 느려도 웹판 자체에서 읽는다.
             if IMAGE_BASE:
-                if rel != 'effects/loading-world.anim.webp' and not bundle_street_image(k):
+                if rel != 'effects/loading-world.anim.webp' and not bundle_scene_image(k):
                     continue
                 bundled_images.add(rel)
             dst = os.path.join(OUT, 'images', rel)

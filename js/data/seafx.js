@@ -862,7 +862,9 @@
       blastLife: 0.14, flameLife: 0.56, smokeLife: 2.8, smokeRise: 30, smokeGrow: 24,
       blastRadius: 32, flameRadius: 24, smokeRadius: 17, smokePuffs: 4,
       debris: 10, sparks: 12, embers: 5, impactPower: 0.16, maxPower: 1.45,
-      muzzleLife: 0.17, muzzleSmokeLife: 1.9, muzzleSmokeRadius: 15,
+      muzzleLife: 0.24, muzzleSmokeLife: 1.9, muzzleSmokeRadius: 15,
+      muzzle: { length: 38, width: 11, coreEnd: 0.32, opacity: 0.78 },
+      broadsideWave: { life: 1.35, reach: 41, opacity: 0.38, clouds: 6, onset: 0.18, rise: 28 },
       numberLife: 1.65, numberMerge: 0.38, numberMaxHits: 16, numberPop: 0.2,
       numberRise: 46, numberSize: 34, numberMaxSize: 54, numberHeavy: 0.16,
       hitSoundGap: 0.16,
@@ -874,9 +876,10 @@
       flight: {           // 비행 그림만 조정한다. 포탄의 도착 시각과 피해 판정은 유지한다.
         muzzleOffset: 0.16, stagger: 0.025, maxDelay: 0.22,
         arcPerDistance: 0.075, minArc: 4, maxArc: 44, drag: 0.18,
-        radius: 1.15, minPixelRadius: 2.2, shutter: 0.032, maxStreak: 42,
+        radius: 1.12, minPixelRadius: 2.0, shutter: 0.027, maxStreak: 38,
         airTime: 0.12, airSamples: 7, airWidth: 1.3, airWobble: 1.6, airOpacity: 0.22,
-        hotUntil: 0.22, pelletSpread: 11, cullPad: 110
+        hotUntil: 0.15, pelletSpread: 18, cullPad: 110,
+        chain: { halfSpan: 2.05, slack: 0.63, links: 7, turns: 2.25 }, heatWake: { radius: 1.32, length: 5.8, minZoom: 0.44 }
       },
       // 작은 포: 작은 불꽃 / 장포: 가늘고 낮은 탄도 / 산탄포: 넓은 파편 / 중포: 큰 화염과 연기.
       profiles: {
@@ -889,6 +892,7 @@
         cannon:    { size: 1.3,  muzzle: 1.25, smoke: 1.2,  spread: 1,    arc: 1,    ball: 4.2 },
         bcannon:   { size: 1.4,  muzzle: 1.35, smoke: 1.3,  spread: 1.1,  arc: 0.85, ball: 4.5 },
         demiculverin: { size: 1.15, muzzle: 1.2, smoke: 1.1, spread: 0.6, arc: 0.7, ball: 3.9 },
+        demicannon: { size: 1.25, muzzle: 1.3, smoke: 1.26, spread: 0.7, arc: 0.82, ball: 4.5 },
         hcannon:   { size: 1.75, muzzle: 1.65, smoke: 1.65, spread: 1.2,  arc: 1.15, ball: 5.5 },
         carronade: { size: 1.55, muzzle: 1.1,  smoke: 1.5,  spread: 1.7,  arc: 0.75, ball: 5 },
         cheonja:   { size: 1.42, muzzle: 1.5, smoke: 1.35, spread: 0.62, arc: 0.62, ball: 4.8, width: 0.82, recoil: 1.2, warm: '255,171,63' },
@@ -896,28 +900,37 @@
         bulrangi:  { size: 0.82, muzzle: 0.85, smoke: 0.7, spread: 0.67, arc: 0.68, ball: 3.1, width: 0.75, recoil: 0.7, flash: 0.78, warm: '255,213,128' },
         hongyi:    { size: 1.62, muzzle: 1.65, smoke: 1.40, spread: 0.73, arc: 0.56, ball: 5.05, width: 0.94, recoil: 1.3, warm: '255,156,55' },
         hojun:     { size: 0.73, muzzle: 0.67, smoke: 0.84, spread: 1.48, arc: 1.02, ball: 3.0, width: 1.4, recoil: 0.76, warm: '255,193,104' },
-        oozutsu:   { size: 1.08, muzzle: 1.16, smoke: 1.12, spread: 1.0, arc: 0.92, ball: 3.9, width: 1.12, flash: 1.14, warm: '255,144,66' }
+        oozutsu:   { size: 1.08, muzzle: 1.16, smoke: 1.12, spread: 1.0, arc: 0.92, ball: 3.9, width: 1.12, flash: 1.14, warm: '255,144,66' },
+        swahili:   { size: 0.8, muzzle: 0.75, smoke: 0.86, spread: 1.25, arc: 0.9, ball: 3.2, warm: '255,199,107' },
+        ottoman:   { size: 1.24, muzzle: 1.3, smoke: 1.22, spread: 0.92, arc: 0.77, ball: 4.3, warm: '255,164,70' },
+        gujarat:   { size: 1.05, muzzle: 1.17, smoke: 1.05, spread: 0.78, arc: 0.76, ball: 3.8, warm: '255,175,81' },
+        lantaka:   { size: 0.7, muzzle: 0.72, smoke: 0.75, spread: 1.38, arc: 0.86, ball: 2.9, warm: '255,208,127' },
+        colonial_falconet: { size: 0.78, muzzle: 0.84, smoke: 0.9, spread: 1.03, arc: 0.87, ball: 3.1, warm: '255,189,95' }
       },
       // 포탄의 궤적·모양과 선체/돛/갑판/화재 연출. 명중과 위력은 base.js의 포탄 자료를 따른다.
-      ammoLife: 0.72, mastFall: { time: 0.90, length: 0.38, turn: 1.72, drift: 0.32 },
+      ammoLife: 0.86, impactCluster: { time: 0.20, radius: 52, opacity: 0.27 },
+      ammoImpact: { rigHeight: 0.22, rigSpread: 58, deckSpread: 66, hullSpread: 47, blastRadius: 66, blastLift: 48, fireLift: 54,
+        hullFlash: 0.46, glow: { hull: 0.65, rig: 0.30, scatter: 0.36, blast: 0.52, ember: 0.72, quick: 0.50 },
+        flame: { hull: 0.20, blast: 0.43, ember: 0.60, quick: 0.16 } },
+      mastFall: { time: 1.05, length: 0.38, turn: 1.72, drift: 0.32 },
       ammoProfiles: {
-        round:     { light: '235,226,192' },
-        heavy:     { light: '255,205,138', size: 1.23, arc: 0.84, impact: 'hull', burst: 1.32 },
-        iron:      { light: '207,225,241', size: 1.12, arc: 0.92, impact: 'hull', burst: 1.10 },
-        explosive: { light: '255,212,105', heat: 0.54, impact: 'ember', burst: 1.44 },
-        janggun:   { light: '249,220,158', form: 'dart', arc: 0.65, impact: 'hull', burst: 0.95 },
-        bar:       { light: '231,221,166', form: 'bar', arc: 1.08, impact: 'rig', burst: 0.86 },
-        chain:     { light: '185,218,227', form: 'chain', arc: 1.15, impact: 'rig', burst: 1.16 },
-        star:      { light: '232,225,201', form: 'star', arc: 1.07, impact: 'rig', burst: 0.97 },
-        grape:     { light: '239,197,135', pellets: 6, spread: 1.30, impact: 'scatter', burst: 1.08 },
-        canister:  { light: '220,224,204', pellets: 9, spread: 1.55, impact: 'scatter', burst: 1.23 },
-        splinter:  { light: '250,213,154', pellets: 5, spread: 0.95, impact: 'scatter', burst: 0.87 },
-        joran:     { light: '221,202,160', pellets: 7, spread: 1.16, impact: 'scatter', burst: 0.98 },
-        buckshot:  { light: '243,231,207', pellets: 8, spread: 1.70, impact: 'scatter', burst: 1.02 },
-        heated:    { light: '255,160,74', heat: 0.87, arc: 0.90, impact: 'ember', burst: 1.05 },
-        carcass:   { light: '254,126,66', heat: 0.69, arc: 1.18, impact: 'ember', burst: 1.17 },
-        hibiya:    { light: '255,177,82', form: 'dart', heat: 0.62, arc: 1.10, impact: 'ember', burst: 1.20 },
-        japo:      { light: '255,236,186', size: 0.85, arc: 0.86, impact: 'quick', burst: 0.75, flash: 0.80 }
+        round:     { light: '229,194,147', metal: '#7c7a6d', impact: 'hull', burst: 0.88, rays: 7, fan: 0.92 },
+        heavy:     { light: '255,187,112', metal: '#778399', form: 'band', size: 1.34, arc: 0.84, impact: 'hull', burst: 1.38, rays: 10, fan: 1.20, smoke: 1.20 },
+        iron:      { light: '194,221,249', metal: '#a2aeb8', size: 1.12, arc: 0.68, impact: 'hull', burst: 1.03, rays: 4, fan: 0.40, pierce: 1.22 },
+        explosive: { light: '255,194,88', metal: '#88766a', form: 'shell', fuse: 1, heat: 0.72, wake: 0.48, impact: 'blast', burst: 1.38, rays: 12, smoke: 1.35, life: 1.08 },
+        janggun:   { light: '249,220,158', form: 'dart', arc: 0.65, impact: 'hull', burst: 0.93, rays: 5, fan: 0.46, pierce: 1.48 },
+        bar:       { light: '231,221,166', form: 'bar', arc: 1.08, impact: 'rig', burst: 0.88, fan: 0.62, rays: 4, ribbon: 1.35 },
+        chain:     { light: '198,227,239', form: 'chain', arc: 1.15, impact: 'rig', burst: 1.16, fan: 1.35, rays: 7, ribbon: 1.24, life: 1.02 },
+        star:      { light: '241,222,190', form: 'star', arc: 1.07, impact: 'rig', burst: 0.98, fan: 1.58, rays: 6, ribbon: 0.67 },
+        grape:     { light: '240,175,108', pellets: 6, pelletSize: 0.57, spread: 1.12, impact: 'scatter', burst: 1.09, fan: 0.85 },
+        canister:  { light: '212,231,216', pellets: 12, pelletSize: 0.31, spread: 1.60, impact: 'scatter', burst: 1.14, fan: 1.18 },
+        splinter:  { light: '252,198,139', pellets: 5, form: 'splinters', spread: 0.93, impact: 'scatter', burst: 0.95, fan: 0.78 },
+        joran:     { light: '232,207,158', pellets: 7, pelletSize: 0.44, spread: 0.82, impact: 'scatter', burst: 0.98, fan: 0.52 },
+        buckshot:  { light: '244,227,204', pellets: 10, pelletSize: 0.24, spread: 1.83, impact: 'scatter', burst: 0.91, fan: 1.56 },
+        heated:    { light: '255,126,42', metal: '#bd5725', heat: 1.25, wake: 0.79, arc: 0.90, impact: 'ember', burst: 1.01, rays: 7, burnFlame: 1.16, fireSpots: 1 },
+        carcass:   { light: '253,103,50', form: 'carcass', fuse: 3, heat: 1.10, wake: 1.20, arc: 1.18, impact: 'ember', burst: 1.19, rays: 10, burnFlame: 1.42, fireSpots: 3, smoke: 1.60, life: 1.14 },
+        hibiya:    { light: '255,160,70', form: 'dart', fuse: 1, heat: 1.02, wake: 0.92, arc: 1.10, impact: 'ember', burst: 1.12, fan: 0.56, rays: 6, burnFlame: 1.25, fireSpots: 2, smoke: 1.15 },
+        japo:      { light: '255,230,176', metal: '#9b8064', size: 0.78, arc: 0.76, impact: 'quick', burst: 0.67, flash: 0.77, pierce: 0.65, fan: 0.32, rays: 3, life: 0.48 }
       }
     },
     duel: {               // 일기토 스프라이트와 타격감 (js/games/duel.js)

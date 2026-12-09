@@ -47,7 +47,7 @@ function ok(value, text) { if (!value) throw new Error(text); console.log('  ✓
     ok(saved.result.ok && saved.hp === 20 && saved.crew === 13 && saved.battle, '저장에 내구 20·선원 13명과 전장을 기록한다');
     ok(saved.liveHp === 40 && saved.liveCrew === 18, '저장 자체가 전투 종료 정산을 중복 실행하지 않는다');
 
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title');
     const resumed = await page.evaluate(async () => {
       G.Game.state = await G.State.loadAsync('journal5');

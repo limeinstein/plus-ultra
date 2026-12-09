@@ -348,6 +348,16 @@ img.inline-ic { width: 34px; height: 34px; object-fit: contain; vertical-align: 
 .item-show { display: flex; gap: 16px; align-items: center; }
 .item-show img { width: 128px; height: 128px; flex: 0 0 128px; object-fit: contain; border-radius: 8px; background: radial-gradient(circle, #f6ead0, #b99560); box-shadow: inset 0 0 0 1px rgba(91,61,27,.35); }
 .choice-thumb { width: 48px; height: 48px; flex: 0 0 48px; object-fit: contain; border-radius: 6px; background: radial-gradient(circle, rgba(255,248,224,.92), rgba(180,143,87,.38)); box-shadow: inset 0 0 0 1px rgba(91,61,27,.3); }
+/* 조선소 개조 — 장착할 대포와 추천 포탄을 각각 보여 준다. */
+.yard-naval-choice { padding: 7px 12px; gap: 10px; }
+.yard-naval-choice .choice-thumb { width: 64px; height: 64px; flex-basis: 64px; }
+.yard-naval-choice .r { text-align: right; }
+.yard-naval-choice.dis { opacity: .72; }
+.yard-gun-shot { display: flex; align-items: center; gap: 5px; color: var(--ink-soft); font-size: 14px; line-height: 1.25; }
+.yard-gun-shot img { width: 30px; height: 30px; flex: 0 0 30px; object-fit: contain; }
+.yard-ammo-desc { display: block; color: var(--ink-soft); font-size: 15px; line-height: 1.35; }
+.yard-gun-preview { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.yard-gun-preview .choice-thumb { width: 96px; height: 96px; flex-basis: 96px; }
 .keybind-grid { display: grid; grid-template-columns: repeat(2, minmax(260px, 1fr)); gap: 7px 12px; }
 .keybind-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 7px; border: 1px solid rgba(96,68,32,.2); background: rgba(255,248,225,.28); }
 .keybind-row > span { min-width: 0; flex: 1; }
@@ -1696,7 +1706,6 @@ canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rg
 .ordpanel .ord-row[data-no] { width: 100%; min-height: 0; border: 0; color: inherit; font: inherit; line-height: 1.12; text-align: left; }
 .ord-btn { justify-content: flex-start; white-space: nowrap; font-size: 13.5px; min-height: 32px; padding: 4px 8px; gap: 5px; position: relative; }
 .ord-btn.on { background: linear-gradient(#b8892e, #7d5918); color: #fff6dc; box-shadow: inset 0 0 0 1px #ffe2a0; }
-.ord-key { display: inline-block; min-width: 16px; padding: 0 3px; margin-right: 2px; border-radius: 3px; background: rgba(0,0,0,.35); color: #ffe7b0; font-size: 11px; text-align: center; }
 .ord-list { margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
 .ord-row { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 6px; align-items: center; min-width: 0; padding: 3px 6px; border-radius: 4px; cursor: pointer; background: rgba(0,0,0,.18); }
 .ord-row:hover { background: rgba(255,230,170,.12); }

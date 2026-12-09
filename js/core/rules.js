@@ -433,6 +433,10 @@
     };
   };
   R.gunLoad = function (s) { return s.guns.n * (G.CANNON[s.guns.type] ? G.CANNON[s.guns.type].load : 1); };
+  R.navalGunRange = function (gun) {
+    var cfg = G.BALANCE.navalGunnery;
+    return cfg.rangeBase + gun.range * cfg.rangeStep;
+  };
   R.shipCargoCap = function (s, store) {
     if (store == null) store = G.Cabins && G.Cabins.storeBonus ? G.Cabins.storeBonus(s) : 0;
     return Math.max(0, Math.floor(s.cap + store - R.gunLoad(s)));   // 창고는 짐칸(부피)을 늘린다. 무게 한도는 s.cap.
