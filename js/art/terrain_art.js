@@ -124,6 +124,9 @@
   (G.REGIONAL_TERRAIN || []).forEach(function(site){
     if(data)data.sprites[A.formationId(site)]=site.art;
   });
+  function formationWidth(r,zoom){
+    return Math.min(r.width*zoom,r.spines?G.FX.rangeRock.rangeMaxPx:G.FX.terrainBiomes.detailMaxPx);
+  }
   function atlasImage(key){
     var img=G.Img && G.Img.get(key);
     if(!img && G.Img && G.Img.has(key))G.Img.want(key);
@@ -281,6 +284,15 @@
       }
       // 같은 군락 안의 공터. 채도가 다른 색을 섞지 않고 수형과 밀도로 표현한다.
       density*=.65+.35*G.Geo.vnoise(lon*7+2,lat*7+8);
+      var climate=G.Terrain.rangeClimateAt(lon,lat);
+      if(climate && !bank && b!==14){
+        var forestMix=G.U.smooth(.08,.56,climate.wet);
+        var wetForest=G.U.smooth(.62,.97,climate.wet);
+        var target=Math.max(density*(G.FX.rangeRock.openTreeFloor+(1-G.FX.rangeRock.openTreeFloor)*forestMix),
+          wetForest*G.FX.rangeRock.humidTreeCover*grove);
+        target*=1-Math.max(.77*climate.grass,.95*climate.tundra);
+        density+=(target-density)*climate.strength;
+      }
       if(dryChunk && density>0){
         var distanceToEdge=Math.hypot((lon-dryArea[0])/dryArea[2],(lat-dryArea[1])/dryArea[3]);
         var exposure=1-G.U.smooth(.32,1,distanceToEdge);
@@ -309,6 +321,9 @@
         roll=clamp(.5+(patch-.5)*1.7,0,1);
       }
       var form=mixedForm(species.form,t,lon,lat,shore,coastPalm,bank,oasis,roll,style);
+      if(climate && !bank && !coastPalm && climate.wet>.75 && hash(ix+69,iy+23)<climate.strength*(climate.wet-.75)*4){
+        form=t.elevation<lim*.72 && roll>.60?'emergent':'tropical';
+      }
       var age=hash(ix+29,iy),range=age<style.youngShare?style.young:age>style.oldStart?style.old:style.mature;
       var size=(range[0]+hash(ix+121,iy)*(range[1]-range[0]))*(style.treeScale[form]||1)*(b===1?f.tropicalScale:1);
       out.push({lon:lon,lat:lat,id:'tree-'+form+'-'+(hash(ix+77,iy)>0.5?1:0),
@@ -557,7 +572,7 @@
       var formations=[];
       (G.LANDSCAPE_FORMATIONS||[]).forEach(function(r){
         if(Math.abs(G.Geo.wrapLon(r.lon-cam.lon))>sx||Math.abs(r.lat-cam.lat)>sy)return;
-        var p=toScreen(r.lon,r.lat),w=Math.min(r.width*cam.zoom,G.FX.terrainBiomes.detailMaxPx);
+        var p=toScreen(r.lon,r.lat),w=formationWidth(r,cam.zoom);
         var id=A.formationId(r),m=A.metrics(id,w);if(!m)return;
         var x=p[0]-w/2,y=p[1]-m.height*A.formationFoot(r);
         if(x+w>=-margin&&x<=1600+margin&&y+m.height>=-margin&&y<=900+margin)
@@ -575,7 +590,7 @@
     function drawFormation(r){
       if(r.discovery&&G.VolcanoArt&&G.VolcanoArt.landmark(r.discovery,cam.zoom))return;
       if(r.discovery&&G.DiscoveryIcon&&G.DiscoveryIcon.replacesFormation(r.discovery))return;
-      var p=toScreen(r.lon,r.lat),id=A.formationId(r),w=Math.min(r.width*cam.zoom,G.FX.terrainBiomes.detailMaxPx),m=A.metrics(id,w);
+      var p=toScreen(r.lon,r.lat),id=A.formationId(r),w=formationWidth(r,cam.zoom),m=A.metrics(id,w);
       if(!m)return;
       var x=p[0]-w/2,y=p[1]-m.height*A.formationFoot(r);
       if(r.art){if(!A.drawRegionalSprite(ctx,id,x,y,w,m.height,p[1]))return;}

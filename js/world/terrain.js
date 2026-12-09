@@ -75,39 +75,78 @@
   };
   T.coastAt=function(lon,lat){if(!coastSites)T.coastSites();var best={strength:0,type:0},sites=coastGrid[Math.floor(wrap(lon))+':'+Math.floor(lat)]||[];for(var i=0;i<sites.length;i++){var r=sites[i],dx=wrap(lon-r.lon)*Math.cos(lat*degrees),dy=lat-r.lat,k=clamp(1-Math.hypot(dx,dy)/r.radius,0,1);k=k*k*(3-2*k);if(k>best.strength)best={strength:k,type:r.type,id:r.id};}return best;};
   T.rockForm=function(lon,lat,elevation){var p=G.LANDSCAPE_PROFILES||[];for(var i=0;i<p.length;i++){var b=p[i].box;if(lon>=b[0]&&lon<=b[1]&&lat>=b[2]&&lat<=b[3])return p[i].rock;}var h=elevation==null?T.sample(lon,lat).elevation:elevation;return h>G.BALANCE.terrainLevels.snow[Math.abs(lat)>55?0:Math.abs(lat)>35?1:2]?'snowridge':'granite';};
-  // 날짜변경선을 넘는 능선도 가장 짧은 방향으로 이어 미술용 암반색만 기록한다.
+  // 암반색과 네 가지 기후 성분을 같은 격자에 쌓는다. 경계에서 지면과 나무가 함께 바뀐다.
+  function climateAtLatitude(range,lat,style){
+    var bands=range.climateBands;
+    if(!bands)return style.climates[range.climate];
+    var values=style.climates[bands[0][1]];
+    for(var i=1;i<bands.length;i++){
+      var boundary=bands[i][0],next=style.climates[bands[i][1]];
+      if(lat<=boundary-style.bandFeather)break;
+      if(lat<boundary+style.bandFeather){
+        var t=G.U.smooth(boundary-style.bandFeather,boundary+style.bandFeather,lat);
+        return values.map(function(v,j){return v+(next[j]-v)*t;});
+      }
+      values=next;
+    }
+    return values;
+  }
   var rangeSurface;
   T.rangeRockMap=function(){
     if(rangeSurface)return rangeSurface;
     var style=G.FX.rangeRock, scale=style.samplesPerDegree;
     var width=360*scale,height=180*scale,pixels=new Uint8Array(width*height*4);
+    var climate=new Uint8Array(pixels.length);
     (G.REGIONAL_TERRAIN || []).forEach(function(range){
       if(!range.spines)return;
-      var color=parseInt(range.color.slice(1),16),radius=range.radius;
-      range.spines.forEach(function(line){
-        for(var k=1;k<line.length;k++){
-          var a=line[k-1], b=line[k], dx=wrap(b[0]-a[0]), dy=b[1]-a[1];
-          var cos=Math.max(.08,Math.cos((a[1]+b[1])*.5*degrees));
-          var x0=(a[0]+180)*scale, y0=(90-a[1])*scale, x1=x0+dx*scale, y1=y0-dy*scale;
-          var fromX=Math.floor(Math.min(x0,x1)-radius*scale/cos);
-          var toX=Math.ceil(Math.max(x0,x1)+radius*scale/cos);
-          var fromY=Math.max(0,Math.floor(Math.min(y0,y1)-radius*scale));
-          var toY=Math.min(height-1,Math.ceil(Math.max(y0,y1)+radius*scale));
-          var vx=dx*cos, lengthSq=vx*vx+dy*dy;
-          for(var y=fromY;y<=toY;y++)for(var x=fromX;x<=toX;x++){
+      var color=parseInt(range.color.slice(1),16);
+      function paintSegment(a,b,radius){
+        var dx=wrap(b[0]-a[0]),dy=b[1]-a[1];
+        var cos=Math.max(.08,Math.cos((a[1]+b[1])*.5*degrees));
+        var x0=(a[0]+180)*scale, y0=(90-a[1])*scale, x1=x0+dx*scale, y1=y0-dy*scale;
+        var fromX=Math.floor(Math.min(x0,x1)-radius*scale/cos);
+        var toX=Math.ceil(Math.max(x0,x1)+radius*scale/cos);
+        var fromY=Math.max(0,Math.floor(Math.min(y0,y1)-radius*scale));
+        var toY=Math.min(height-1,Math.ceil(Math.max(y0,y1)+radius*scale));
+        var vx=dx*cos, lengthSq=vx*vx+dy*dy;
+        for(var y=fromY;y<=toY;y++){
+          var traits=climateAtLatitude(range,90-(y+.5)/scale,style);
+          for(var x=fromX;x<=toX;x++){
             var px=(x+.5-x0)*cos/scale,py=(y0-y-.5)/scale;
             var t=lengthSq?clamp((px*vx+py*dy)/lengthSq,0,1):0;
             var edge=clamp(1-Math.hypot(px-t*vx,py-t*dy)/radius,0,1);
-            var alpha=Math.round(255*style.blend*edge*edge*(3-2*edge));
+            var alpha=Math.round(255*edge*edge*(3-2*edge));
             var index=4*(y*width+(x%width+width)%width);
             if(alpha<=pixels[index+3])continue;
             pixels[index]=color>>16;pixels[index+1]=(color>>8)&255;pixels[index+2]=color&255;pixels[index+3]=alpha;
+            for(var c=0;c<4;c++)climate[index+c]=Math.round(traits[c]*alpha);
           }
         }
+      }
+      range.spines.forEach(function(line){
+        for(var k=1;k<line.length;k++)paintSegment(line[k-1],line[k],range.radius);
       });
+      // 대표 봉우리가 능선 중심에서 벗어나도 원화 아래의 산기슭까지 같은 재질로 잇는다.
+      var anchor=[range.lon,range.lat];
+      paintSegment(anchor,anchor,Math.max(range.radius,style.foothillRadius));
     });
-    rangeSurface={width:width,height:height,pixels:pixels};
+    rangeSurface={width:width,height:height,pixels:pixels,climate:climate};
     return rangeSurface;
+  };
+  T.rangeClimateAt=function(lon,lat){
+    var m=T.rangeRockMap(),scale=m.width/360,x=(wrap(lon)+180)*scale-.5,y=clamp((90-lat)*scale-.5,0,m.height-1);
+    var ix=Math.floor(x),iy=Math.floor(y),x0=(ix+m.width)%m.width,x1=(x0+1)%m.width;
+    var p0=4*(iy*m.width+x0),p1=4*(iy*m.width+x1),row=iy<m.height-1?4*m.width:0;
+    if(!(m.pixels[p0+3]||m.pixels[p1+3]||m.pixels[p0+row+3]||m.pixels[p1+row+3]))return null;
+    var tx=x-ix,ty=y-iy;
+    function sample(field,c){
+      var a=field[p0+c]+(field[p1+c]-field[p0+c])*tx;
+      var b=field[p0+row+c]+(field[p1+row+c]-field[p0+row+c])*tx;
+      return a+(b-a)*ty;
+    }
+    var weight=sample(m.pixels,3);if(weight<1)return null;
+    return {strength:weight/255,ice:sample(m.climate,0)/weight,wet:sample(m.climate,1)/weight,
+      grass:sample(m.climate,2)/weight,tundra:sample(m.climate,3)/weight};
   };
   T.formationFor=function(id){return(G.LANDSCAPE_FORMATIONS||[]).find(function(r){return r.discovery===id;});};
   T.landClass=function(lon,lat){

@@ -74,6 +74,8 @@ uniform int uInlandCount;
 uniform float uInlandFeather;
 uniform highp sampler2DArray uGround;
 uniform sampler2D uRangeRock;
+uniform sampler2D uRangeClimate;
+uniform vec2 uRangeBlend;
 uniform vec4 uDryRangeArea; // 남부 자그로스의 석회암 사면
 uniform vec3 uGroundLook; // 사용, 반복 거리, 재질 비중
 uniform vec4 uPlainLook; // 풀결 크기, 평지 재질 비중, 강변 초지 폭, 강변 풀의 영향
@@ -282,6 +284,10 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   float measured = uDetailOn>.5 ? max(0.0,realElevation(ll)) : 0.0;
   vec2 alpineLocal = ll - uAlpineArea.xy;
   float alpine = uDetailOn * (1.0 - smoothstep(.72, 1.0, length(alpineLocal / uAlpineArea.zw)));
+  vec4 rangeRock=textureLod(uRangeRock,uv,0.0);
+  float rangeWeight=rangeRock.a*uDetailOn*(1.0-alpine);
+  vec4 rangeMood=vec4(0.0);
+  if(rangeWeight>.001)rangeMood=clamp(textureLod(uRangeClimate,uv,0.0)/max(.001,rangeRock.a),0.0,1.0);
   float alpineRidge = 0.0;
   float alpineValley = 0.0;
   float biome = uDetailOn>.5 ? biomeAt(ll) : 0.0;
@@ -478,8 +484,7 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
     vec3 rv = voro(p*13.0);
     float crack = smoothstep(0.0, uDetailOn>.5?.025:.07, rv.y - rv.x);
     vec3 rc = mix(rockC, vec3(0.53,0.45,0.37), smoothstep(0.35, 0.15, M));
-    vec4 rangeRock = textureLod(uRangeRock, uv, 0.0);
-    rc = mix(rc, rangeRock.rgb, rangeRock.a * uDetailOn * (1.0-alpine));
+    rc = mix(rc,rangeRock.rgb,rangeWeight*uRangeBlend.x);
     rc *= (0.91 + 0.14*rv.z) * (0.88 + 0.12*crack);
     rc *= uDetailOn>.5 ? .93+.14*gnoise(p*vec2(65.0,19.0)+vec2(gnoise(p*18.0)*3.0)) : 0.95 + 0.05*sin(h*85.0 + fbm(p*6.0, 2)*4.0);
     if (lod > 0.0) { vec3 rv2 = voro(p*48.0); rc *= 1.0 - 0.16*lod*smoothstep(0.07, 0.0, rv2.y - rv2.x); rc *= 1.0 + 0.1*lod*(rv2.z - 0.5); }
@@ -488,6 +493,9 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
 
   // ---------------- 눈·빙상
   float sn = smoothstep(snowl, snowl + 0.10, hm + 0.22*(ridge - 0.5) + (hC.x - 0.5)*0.08 - slope*0.03);
+  // 설선 근처의 골에는 눈이 남고 가파른 암릉에서는 바위가 드러난다.
+  float firn=smoothstep(treel,snowl+.05,measured*.00045)*(1.0-.70*smoothstep(.36,1.5,slope));
+  sn=mix(sn,max(sn,firn),rangeWeight*rangeMood.r);
   sn = max(sn, iceSheet);
   if(uDetailOn>.5&&iceSheet<.5)sn*=.30+.70*(1.0-smoothstep(uBiomeRelief.y,uBiomeRelief.z,slope));
   if(uDetailOn>.5&&abs(ll.y)>=uSeasonSnow.x&&(biome==11.0||biome==6.0)){
@@ -584,6 +592,19 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
     col = mix(col,firn,alpine*sn*.88);
   }
 
+  float humid=smoothstep(.62,.97,rangeMood.g);
+  if(rangeWeight>.001){
+    vec3 ground=mix(vec3(.69,.54,.38),vec3(.36,.44,.24),smoothstep(.05,.57,rangeMood.g));
+    ground=mix(ground,vec3(.15,.32,.19),humid);
+    float highland=smoothstep(treel*.60,treel,measured*.00045);
+    ground=mix(ground,vec3(.40,.53,.27),humid*highland*.65);
+    ground=mix(ground,mix(vec3(.43,.50,.24),vec3(.64,.54,.29),pat),rangeMood.b);
+    ground=mix(ground,mix(vec3(.40,.405,.28),vec3(.57,.425,.26),pat),rangeMood.a);
+    ground=mix(ground,mix(vec3(.38,.45,.30),vec3(.49,.52,.54),highland),rangeMood.r);
+    float bare=clamp(wRock*.70+smoothstep(.26,1.0,slope)*.46,0.0,.94);
+    ground=mix(ground,rangeRock.rgb,bare)*(.83+.19*pat+.10*dif);
+    col=mix(col,ground,rangeWeight*uRangeBlend.y*(1.0-sn)*(1.0-bank)*(1.0-beach)*(1.0-cliffFace));
+  }
   float dryRange = uDetailOn * (1.0-smoothstep(.32,1.0,length((ll-uDryRangeArea.xy)/uDryRangeArea.zw)));
   if(dryRange>0.0){
     vec3 limestone=mix(vec3(.58,.48,.37),vec3(.78,.68,.52),.34+.50*dif+.16*pat);
@@ -603,6 +624,9 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   dens = max(dens, sparse*(1.0 - wRock)*(1.0 - sn)*(1.0 - riv));
   if(uDetailOn>.5){
     dens=bio.y*(.48+.38*smoothstep(.25,.65,clump))+bio.z*.12*smoothstep(.35,.7,clump)+bio.x*.08*bank;
+    float treeCover=max(dens*mix(.13,1.0,smoothstep(.08,.56,rangeMood.g)),humid*(.25+.53*clump));
+    treeCover*=1.0-max(.77*rangeMood.b,.95*rangeMood.a);
+    dens=mix(dens,treeCover,rangeWeight*(1.0-bank));
     dens*=1.0-smoothstep(treel-.12,treel+.05,hm);dens*=1.0-beach;dens*=1.0-.93*dryRange*(1.0-bank);
   }
   dens = clamp(dens*uT0.z, 0.0, 1.0);
@@ -1243,7 +1267,7 @@ void main(){
 
   UNIFORMS = UNIFORMS.concat(['uOcean', 'uOptics', 'uAbsorption', 'uOceanFlow', 'uOceanTime','uTerrainDetail','uDetailSize','uDetailOn','uHydro','uHydroRect','uHydroOn','uCalendar','uTerrainPatches','uPatchRects[0]','uPatchLayers[0]','uTreeLevels','uSnowLevels','uLatitudeBands','uPatchCount','uPatchSide','uInlandRects[0]','uInlandCount','uInlandFeather','uGround','uGroundLook','uPlainLook','uSeasonSnow','uSnowFeather']);
 
-  UNIFORMS=UNIFORMS.concat(['uRangeRock','uDryRangeArea','uAlpineArea','uAlpineElevations','uAlpineShape','uAlpineMeadow','uAlpineRock','uAlpineSnow']);
+  UNIFORMS=UNIFORMS.concat(['uRangeRock','uRangeClimate','uRangeBlend','uDryRangeArea','uAlpineArea','uAlpineElevations','uAlpineShape','uAlpineMeadow','uAlpineRock','uAlpineSnow']);
   UNIFORMS=UNIFORMS.concat(['uCoastSites[0]','uCoastCount','uCoastLook','uMicroSites[0]','uMicroCount','uOasisGreen','uBiomeRelief','uSandRipple','uDuneTexture','uReliefIterations','uNeighborRadius','uNoiseOctaves','uPackIce']);
 
   /* 두 패스:
@@ -1349,13 +1373,18 @@ void main(){
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     this.texGeo = tg; this.texClim = tc;
     var ranges=G.Terrain && G.Terrain.rangeRockMap ? G.Terrain.rangeRockMap() : {width:1,height:1,pixels:new Uint8Array(4)};
-    this.texRangeRock=gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D,this.texRangeRock);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,ranges.width,ranges.height,0,gl.RGBA,gl.UNSIGNED_BYTE,ranges.pixels);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    function rangeTexture(data){
+      var texture=gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,ranges.width,ranges.height,0,gl.RGBA,gl.UNSIGNED_BYTE,data);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      return texture;
+    }
+    this.texRangeRock=rangeTexture(ranges.pixels);
+    this.texRangeClimate=rangeTexture(ranges.climate||new Uint8Array(ranges.pixels.length));
     var td=gl.createTexture(),ds=G.Terrain&&G.Terrain.size(),raw=ds?G.Terrain.texture():new Uint8Array([46,224,0,0]);
     gl.bindTexture(gl.TEXTURE_2D,td);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,ds?ds.W:1,ds?ds.H:1,0,gl.RGBA,gl.UNSIGNED_BYTE,raw);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -1462,6 +1491,9 @@ void main(){
     gl.activeTexture(gl.TEXTURE8);
     gl.bindTexture(gl.TEXTURE_2D,this.texRangeRock);
     gl.uniform1i(u.uRangeRock,8);
+    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,this.texRangeClimate);
+    gl.uniform1i(u.uRangeClimate,9);
+    gl.uniform2f(u.uRangeBlend,FX.rangeRock?FX.rangeRock.blend:0,FX.rangeRock?FX.rangeRock.groundBlend:0);
     gl.uniform4fv(u.uDryRangeArea,FX.rangeRock ? FX.rangeRock.southernZagros : [0,100,1,1]);
     var bg=FX.terrainBiomes||{};gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D_ARRAY,this.texGround);gl.uniform1i(u.uGround,7);gl.uniform3f(u.uGroundLook,G.TerrainMaterials?1:0,bg.tileDegrees||.72,bg.materialBlend||.42);
     var plains=bg.plains;
