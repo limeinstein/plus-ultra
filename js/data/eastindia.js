@@ -5,6 +5,9 @@
        1619 자야카르타의 불 (반탐 동쪽, 바타비아가 서기 전) 라덴 아유 칸차나 — 자야카르타 왕가의 아가씨
        1621 반다의 비극 (암보이나 남쪽 반다 제도)       이드리스 — 반다 오랑 카야의 아들
        1623 암보이나 사건 (암보이나)                    에드먼드 헤일 — 잉글랜드 동인도 회사의 젊은 서기
+   · 암보이나 사건의 뒷이야기 (2026-12-08 사용자 요청 「회사끼리의 유혈 충돌 · 나라 사이 외교 문제로 번짐 · 잉글랜드가 향료 제도에서 물러나 인도로」):
+       일본인 용병 시치조의 마지막 편지 → 나가사키의 어머니 · 1624~25 런던 — 살아 있는 증인 에드먼드와 회사의 소책자
+       · 1623.3.9부터 잉글랜드 제독은 네덜란드 동인도 회사의 향료 제도 항구에 들어가지 못한다(교섭) · 소식 1624 런던 · 1654 웨스트민스터 배상
    그림: images/legend-events/EASTINDIA_PROMPT.md — 초상 portraits/legendary/<id>, portraits/history/ei_*, 장면 legend-events/ei_* */
 (function (G) {
   'use strict';
@@ -16,7 +19,13 @@
     swally: { city: 148, from: 16121001, to: 16121231, pirates: 30 },
     jakatra: { city: 168, from: 16181201, to: 16190530, soldiers: 30, bribe: 2500 },
     banda: { city: 172, from: 16210201, to: 16211231, soldiers: 26 },
-    amboyna: { city: 172, from: 16230215, to: 16230308, speech: 2, guards: 24 },
+    amboyna: { city: 172, from: 16230215, to: 16230308, speech: 2, guards: 24,
+      letter: 191,   // 시치조의 편지를 나가사키(히라도 뱃사람들의 골목)의 어머니에게
+      // 런던이 들끓을 때 (소식이 닿은 1624년 여름부터 이듬해 끝까지) — 에드먼드가 배에 있으면 회사 총재 모리스 애벗 앞에 선다
+      //   pay: 회사가 바라는 대로 부풀리면 주는 돈 · truth: 본 것만 적어도 주는 돈 · loyal: 부풀리라 하면 에드먼드의 충성이 깎이는 만큼
+      london: { city: 38, from: 16240601, to: 16251231, pay: 3000, truth: 1000, loyal: 25 },
+      // 처형 날부터 네덜란드 동인도 회사의 향료 제도 항구는 잉글랜드 제독을 들이지 않는다 (교섭: bribe[0] + 크기 × bribe[1])
+      ban: { from: 16230309, nation: 'EN', owner: '네덜란드 동인도 회사', cities: [171, 172], bribe: [2000, 800] } },
     again: 180,
     loyal: 82
   };
@@ -36,7 +45,7 @@
       look: '40대, 의심 많은 눈, 붉은 얼굴, 흉갑 위에 주황 장식띠' }
   };
   Object.keys(L).forEach(function (id) { if (!F[id]) { L[id].id = id; F[id] = L[id]; } });
-  G.EINDIA_FIGS = Object.keys(L);
+  G.EINDIA_FIGS = Object.keys(L).concat(['ei_towerson', 'ei_shichizo', 'ei_abbot', 'ei_otane']);
 
   var M = [
     { id: 'mariam', name: '마리암 하코비안', short: '마리암', g: 'f', style: 'pe', role: 'merchant', tone: 'polite', pic: 'mariam', age: 'young',
@@ -64,7 +73,10 @@
     { id: 'armenian_ring', name: '하코비안 집안의 석류석 반지', gv: 20, desc: '마리암의 아버지가 수왈리의 밤에 건넨 반지. 아르메니아 글자로 「길 위의 형제」라 새겨져 있다.' },
     { id: 'gamelan_gong', name: '자야카르타의 작은 징', gv: 18, desc: '불타는 자야카르타에서 칸차나가 건져 낸 가믈란의 작은 징. 치면 낮고 긴 소리가 오래 남는다.' },
     { id: 'nutmeg_seedling', name: '반다의 육두구 묘목', gv: 24, desc: '이드리스가 품에 안고 반다를 빠져나온 육두구 묘목. 이 나무가 한 섬에만 자란다는 것이 반다 사람들의 비극이었다.' },
-    { id: 'hale_ledger', name: '에드먼드의 피 묻은 장부', gv: 18, desc: '암보이나의 감옥에서도 에드먼드 헤일이 놓지 않은 회사 장부. 마지막 쪽에 거짓 자백을 거부한 날짜가 적혀 있다.' }
+    { id: 'hale_ledger', name: '에드먼드의 피 묻은 장부', gv: 18, desc: '암보이나의 감옥에서도 에드먼드 헤일이 놓지 않은 회사 장부. 마지막 쪽에 거짓 자백을 거부한 날짜가 적혀 있다.' },
+    { id: 'shichizo_letter', name: '시치조의 마지막 편지', gv: 6, desc: '암보이나 감옥 창살 사이로 일본인 용병 시치조가 건넨 접은 종이. 나가사키 포구의 어머니에게 가야 한다.' },
+    { id: 'shichizo_charm', name: '히라도의 부적', gv: 14, desc: '시치조의 어머니가 아들 대신 제독에게 쥐여 준 바다 신사의 부적. 「바다 밖에서 죽은 이도 바다가 데려온다」.' },
+    { id: 'true_relation', name: '「암보이나의 참된 이야기」 소책자', gv: 12, desc: '1624년 잉글랜드 동인도 회사가 찍어 런던에 뿌린 소책자. 암보이나에서 네덜란드 사람들이 저지른 일을 적었다. 이 책 한 권이 두 나라 사이를 수십 년 동안 갈라놓았다.' }
   ];
   if (G.ITEMS && G.ITEM) IT.forEach(function (x) {
     if (G.ITEM[x.id]) return;

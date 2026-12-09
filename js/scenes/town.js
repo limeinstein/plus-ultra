@@ -263,6 +263,11 @@
           st.hero.x = keep.x * st.streetW; st.cam = st.camTo = clampCam(keep.cam * st.streetW); st.dirty = true;
         });
       }
+      if (!st.hidden && (back || !st.base)) {
+        // 정지 그림과의 연결을 끊고 첫 거리를 그린 뒤 대화나 메뉴를 띄운다.
+        G.Game.setScene(null);
+        draw();
+      }
     }
     return st ? st.hidden : true;
   };

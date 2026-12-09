@@ -186,6 +186,7 @@
     // 이번 입항 번호: 도시에 들어올 때마다 하나씩 (이어하기는 같은 입항) — 교역소 흥정·식당 한 끼 같은 「한 번만」을 이 번호로도 막는다 (R.sameStay · QA 2026-10-23)
     if (!arg.load) s.portVisit = (s.portVisit || 0) + 1;
     busy = true;
+    G.Game.setScene(null);   // 거리 그림을 기다리는 동안 이전 장면이 남거나 다시 그려지지 않게 한다.
     G.Game.showLayers(false, false, true);
     if (G.Img.count()) await C.preloadImages(c);
     if (G.Town.available(c)) { try { await G.Town.open(c, C.buildings(c)); } catch (e) { console.error(e); G.Town.close(); } }

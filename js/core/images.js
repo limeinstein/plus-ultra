@@ -908,6 +908,8 @@
       두 사람 다 무릎상이 있으면 대화창이 서 있는 모습으로 크게 바뀐다 (js/ui/ui.js dialogShell) */
   K.mateHalf = function (id) {
     var d = G.MATE && G.MATE[id];
+    if (d && d.drawPortrait) return [];
+    if (d && d.wd && !d.ret && d.face) return [d.face + '_half'];
     if (d && d.witch && d.face) return [d.face + '_half'];
     var out = K.halfOf(K.mate(id));
     if (d && d.wantedFace && I.has(d.wantedFace)) return K.matchedHalf([d.wantedFace]);

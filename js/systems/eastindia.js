@@ -15,10 +15,19 @@
         해안의 VOC 병사들과 싸워 그를 배에 태운다 → 동료 (육두구 묘목)
      ⑥ 1623 암보이나 사건 (2.15~3.8, 암보이나): 반역 누명을 쓴 잉글랜드 상관 사람들 — 젊은 서기 에드먼드 헤일.
         (가) 판스페울트 앞에서 그를 변호한다 (웅변 speech 이상 — 역사에서도 두 사람은 사면받았다) (나) 처형 전날 밤 감옥을 깬다(육상전) (다) 떠난다
+        2026-12-08 넓힘 「민간 회사끼리의 유혈 충돌이 나라 사이 외교 문제로 — 잉글랜드는 향료 제도에서 물러나 인도로」:
+        · 감옥에는 잉글랜드 상관 사람들(상관장 가브리엘 타워슨)과 함께 일본인 용병들이 있다 — 시작은 성벽을 물은 용병 시치조.
+          에드먼드를 데리고 나올 때 시치조가 어머니에게 보낼 마지막 편지를 건넨다(받을지 고른다).
+        ⑦ 시치조의 편지 (나가사키, 기한 없음): 히라도 뱃사람들의 골목에서 어머니에게 전한다 → 히라도의 부적 · 사교 명성
+        ⑧ 런던이 들끓는다 (1624.6~1625.12, 런던, 에드먼드가 배에 있을 때): 총재 모리스 애벗이 살아 있는 증인의 장부로 소책자를 찍으려 한다.
+           (가) 본 것만 적게 한다 → 적은 사례금·명성·충성 (나) 회사가 바라는 대로 부풀린다 → 큰 사례금, 에드먼드의 충성이 깎인다 (다) 장부를 넘기지 않는다
+        · 1623.3.9부터 네덜란드 동인도 회사가 가진 향료 제도 항구(암보이나·테르나테)는 잉글랜드 제독을 들이지 않는다 — 교섭·잠입은 다른 입항 금지와 같다
    ■ 소식 (누구나): 동인도 회사 특허장 · VOC(네덜란드 독립 전쟁에서 이미 들은 사람은 빼고) · 수왈리 해전 · 바타비아 · 반다 · 암보이나
+     · 런던이 들끓는다(1624.6.1) · 웨스트민스터 조약의 암보이나 배상(1654.8.30)
    ■ 물러서거나 막히면 again일 뒤 다시(기한 안에서). 장면 그림: images/legend-events/ei_* — EASTINDIA_PROMPT.md
    ■ 저장: s.eindia = { told: {}, eic: 낸 돈, eicPaid, voc: 낸 돈(액면), vocDiv, vocSold(옛 저장 — 예전 따로 팔던 VOC 몫), swally, jakatra, banda, amboyna, <열쇠>How, <열쇠>Cool }
-     주식 자체는 s.company.shares (js/systems/company.js) */
+     주식 자체는 s.company.shares (js/systems/company.js)
+     암보이나의 뒷이야기: letter('carry' 편지를 지님 · 'done' 전함) · london('truth'|'inflate'|'keep') · londonCool */
 (function (G) {
   'use strict';
   var U = G.U, UI = G.UI, R = G.R;
@@ -26,13 +35,15 @@
   function K() { return G.BALANCE.eindia; }
   function S() { return G.Game && G.Game.state; }
   function today() { return U.dateNum(S().date); }
-  var NEWS = ['eic', 'voc', 'swally', 'batavia', 'banda', 'amboyna'];
-  var NEWS_AT = { eic: 16001231, voc: 16020320, swally: 16121130, batavia: 16190530, banda: 16210508, amboyna: 16230309 };
+  var NEWS = ['eic', 'voc', 'swally', 'batavia', 'banda', 'amboyna', 'london', 'westminster'];
+  var NEWS_AT = { eic: 16001231, voc: 16020320, swally: 16121130, batavia: 16190530, banda: 16210508, amboyna: 16230309, london: 16240601, westminster: 16540830 };
   EI.NEWS_AT = NEWS_AT;
   function st() {
     var s = S(); if (!s) return null;
     if (!s.eindia) { s.eindia = { told: {} }; NEWS.forEach(function (k) { if (U.dateNum(s.date) > NEWS_AT[k]) s.eindia.told[k] = 1; }); }
     s.eindia.told = s.eindia.told || {};
+    // 옛 저장 (암보이나 뒷이야기 전): 이미 지난 새 소식은 늦게 띄우지 않는다
+    if (!s.eindia.v2) { s.eindia.v2 = 1; ['london', 'westminster'].forEach(function (k) { if (U.dateNum(s.date) > NEWS_AT[k]) s.eindia.told[k] = 1; }); }
     return s.eindia;
   }
   EI.state = st;
@@ -232,9 +243,14 @@
   // ================================================================ ⑥ 1623 암보이나 사건 — 에드먼드 헤일
   EI.amboyna = async function () {
     var b = st(), k = K().amboyna; b.amboyna = 'met';
+    var en = S().player.nation === 'EN';
     await withPic('ei_amboyna', '암보이나 (1623)', function () { return play([
-      [null, '암보이나의 빅토리아 요새. 네덜란드 동인도 회사 총독 판스페울트가 잉글랜드 상관 사람들을 반역 혐의로 붙잡았다 — 일본인 용병 하나가 성벽을 묻고 다녔다는 것이 시작이었다. 감옥에서는 밤마다 물고문의 비명이 새어 나온다.'],
+      [null, '암보이나의 빅토리아 요새. 네덜란드 동인도 회사 총독 판스페울트가 잉글랜드 상관 사람들을 반역 혐의로 붙잡았다 — 회사가 부리던 일본인 용병 시치조가 보초에게 성벽과 보초 교대를 묻고 다녔다는 것이 시작이었다. 물고문 끝에 그가 「잉글랜드 사람들과 요새를 빼앗기로 했다」고 말한 날, 상관장 가브리엘 타워슨과 상관 사람들, 일본인 용병들이 모두 사슬에 묶였다.'],
+      [null, '두 나라는 전쟁을 하고 있지 않다. 네 해 전 런던에서 맺은 약정대로, 두 회사는 이 섬의 정향을 셋에 하나는 잉글랜드가, 나머지는 네덜란드가 사들이는 동업자였다. 왕도 군대도 아닌 두 회사의 일 — 그런데 감옥에서는 밤마다 물고문의 비명이 새어 나온다.'],
       ['speult', '저들이 요새를 빼앗으려 했다. 자백도 받았다. 사흘 뒤 처형한다. …그대는 이 일에 끼어들 까닭이 없을 텐데.'],
+      en ? ['speult', '(제독의 깃발을 보고 눈을 가늘게 뜬다) 잉글랜드 깃발이로군. 조심하시오 — 지금 이 섬에서 잉글랜드 말을 하는 자는 모두 의심을 받소.'] : null,
+      ['towerson', '(사슬을 끌며 창살에 다가와) 나는 가브리엘 타워슨, 이 섬 잉글랜드 상관의 장이오. 우리는 상관에 칼 몇 자루, 사람 스무 명뿐이오. 저 요새에는 병사가 이백이오. 이것이 반역이라면 세상에 이보다 어리석은 반역은 없을 거요.'],
+      ['shichizo', '(옆 감방에서, 부러진 손가락을 감싸 쥐고 일본 말로) 성벽을 물은 건 나요. 보초 서는 날이 언제 끝나나 궁금했을 뿐이오. 그 한마디가… 이렇게 많은 사람을 묶을 줄은 몰랐소.'],
       [null, '— 감옥 창살 너머, 사슬에 묶인 금발의 젊은이가 피 묻은 장부를 끌어안고 있다. 물에 젖은 얼굴이 창백하지만 눈빛은 꺾이지 않았다.'],
       ['edmund', '그들이 원하는 말을 하면 물을 멈춘다고 했소. 다른 사람들은 그렇게 했지. 나는 하지 않았소. 장부에는 거짓을 적지 않는다 — 그것이 내가 아는 단 하나의 맹세요.'],
       ['edmund', '나는 에드먼드 헤일, 회사의 서기요. 스물넷. 집안 빚을 갚으러 동방에 왔다가 남의 나라 요새를 빼앗을 반역자가 되었구려. 하하… 어머니가 들으면 웃으시겠소.', 'name']
@@ -257,9 +273,23 @@
       if (r !== 'win') { later('amboyna', 'lost'); await play([[null, '보초들에게 막혀 물러났다. 감옥 창살 너머에서 젊은이가 고개를 저었다 — 오지 말라는 듯이.']]); log('1623년 암보이나에서 감옥을 깨려다 보초들에게 막혔다.'); refresh(); return true; }
       b.amboyna = 'break';
     }
+    // 시치조의 마지막 편지 — 역사는 바뀌지 않는다: 그는 살 수 없다
+    await play([
+      [null, '감옥을 나서는 길, 옆 감방 창살 사이로 손 하나가 뻗어 나왔다. 일본인 용병 시치조다. 손가락 셋이 붕대에 감겨 있다.'],
+      ['shichizo', '나는 살 수 없소. 잉글랜드 사람들 이름은 저 서기가 적어 가겠지. 그런데 우리 일본 사람들 이름은 누가 기억하겠소. 쇼군은 두 해 전에 바다 밖에서 남의 칼이 되는 일을 막았소. 그 뒤로도 남은 우리는… 이제 어느 나라 백성도 아니오.'],
+      ['shichizo', '나가사키 포구, 히라도에서 건너온 뱃사람들의 골목에 어머니가 계시오. 이걸… 전해 주시겠소?']
+    ]);
+    var lv = await UI.ask('시치조가 접은 종이를 내밀었다', [{ label: '편지를 받는다 (나가사키의 어머니에게)', value: 'take' }, { label: '받지 않는다', value: 'no' }], who('shichizo'));
+    if (lv === 'take' && item('shichizo_letter')) {
+      b.letter = 'carry';
+      await play([['shichizo', '고맙소. …어머니께, 시치조는 칼을 바다에 버리고 갔다고 전해 주시오.']]);
+      log('암보이나 감옥에서 일본인 용병 시치조의 마지막 편지를 받았다 — 나가사키 포구의 어머니에게 전해야 한다.');
+    } else if (lv === 'take') await play([[null, '소지품이 가득해 편지를 넣을 곳이 없었다. 시치조는 말없이 손을 거두었다.']]);
+    else await play([['shichizo', '…그렇소. 남의 나라 사람이 들고 갈 짐은 아니지.']]);
     await withPic('ei_amboyna_edmund', '살아남은 서기', function () { return play([
       [null, '배가 암보이나를 벗어났다. 에드먼드는 갑판에 앉아 젖은 장부를 한 장 한 장 말렸다. 섬 쪽에서 북소리가 울렸다 — 남은 사람들의 처형을 알리는 소리였다. 그는 고개를 들지 않았다.'],
-      ['edmund', '…열 사람이 죽었소. 그들 이름을 이 장부에 적어 두겠소. 거짓 없이. 런던 사람들이 이 일을 잊지 않도록.'],
+      ['edmund', '…잉글랜드 사람 열, 일본 사람 아홉, 포르투갈 사람 하나. 스무 사람이 죽었소. 그들 이름을 이 장부에 적어 두겠소. 거짓 없이. 런던 사람들이 이 일을 잊지 않도록.'],
+      ['edmund', '두고 보시오. 이 일은 회사의 장부로 끝나지 않을 거요. 런던이 알면 왕이 알고, 왕이 알면 헤이그가 대답해야 하오. 상인들의 다툼이 두 나라의 다툼이 되는 거요.'],
       ['edmund', '그대의 배에 장부를 볼 사람이 필요하다면 — 나는 숫자 하나 틀리지 않소. 목숨을 빚졌으니, 이 빚은 장부에 적지 않고 평생 갚겠소.']
     ]); });
     join('edmund', k.city); item('hale_ledger');
@@ -268,6 +298,90 @@
     UI.toast('에드먼드 헤일이 동료가 되었다 — 회계 3 · 역사학·웅변 2', 'heart', 5200);
     refresh(); return true;
   };
+
+  // ================================================================ ⑦ 시치조의 편지 — 나가사키 (암보이나의 뒷이야기)
+  EI.letter = async function () {
+    var b = st(), ed = !!row('edmund');
+    b.letter = 'done';
+    R.removeItem('shichizo_letter');
+    await withPic('ei_amboyna_letter', '나가사키의 편지', function () { return play([
+      [null, '나가사키 포구 뒤 비탈, 히라도에서 건너온 뱃사람들이 모여 사는 골목. 작은 집 문간에서 흰 머리의 여인이 그물을 깁고 있다. 「시치조」라는 이름을 듣자 그물 바늘이 멈췄다.'],
+      ['otane', '그 아이가 히라도에서 네덜란드 배를 탄 지 여섯 해요. 바다 건너 남의 나라 칼이 되어 은을 벌어 오겠다더니…. (편지를 펼쳐 오래 들여다본다)'],
+      ['otane', '관아에서는 아무 말도 해 주지 않았소. 쇼군의 금령을 어기고 바다 밖에 남은 자는 이 나라 사람이 아니라고. 잉글랜드 왕은 죽은 백성들을 위해 화를 낸다지요. 우리 아이들을 위해서는 누가 화를 내 주나요.'],
+      ed ? ['edmund', '(모자를 벗고 장부를 펼친다) 부인, 그날 함께 죽은 일본 사람 아홉의 이름을 아십니까? 이 장부에는 잉글랜드 사람들 이름만 있습니다. …그래서는 안 됩니다.'] : null,
+      ed ? ['otane', '(한참 동안 손가락으로 땅에 이름을 쓴다) 시치조, 그리고 히라도 골목의 아이들…. 적어 주시오. 어느 나라 장부에라도.'] : null,
+      ['otane', '(목에 걸었던 작은 부적을 풀어 제독의 손에 쥐여 준다) 바다 신사의 부적이오. 그 아이에게 주려고 했지. 바다 밖에서 죽은 이도 바다가 데려온다오. 그대 배를 지켜 줄 거요.']
+    ]); });
+    item('shichizo_charm');
+    var so = fame('so', ed ? 90 : 60);
+    log('나가사키에서 암보이나에서 처형된 일본인 용병 시치조의 마지막 편지를 그 어머니에게 전했다' + (ed ? ' — 에드먼드가 일본 사람 아홉의 이름을 장부에 적었다' : '') + '. 히라도의 부적을 받았다. (사교 명성 +' + so + ')');
+    UI.toast('시치조의 편지를 전했다 — 히라도의 부적', 'scroll', 4800);
+    refresh(); return true;
+  };
+
+  // ================================================================ ⑧ 런던이 들끓는다 (1624~25) — 살아 있는 증인 에드먼드
+  EI.london = async function () {
+    var b = st(), k = K().amboyna.london, ed = row('edmund');
+    b.london = 'met';
+    await withPic('ei_amboyna_london', '런던이 들끓는다 (1624)', function () { return play([
+      [null, '런던, 레든홀 거리의 동인도 회사. 암보이나 소식이 닿은 뒤로 도시가 들끓는다. 거리마다 「암보이나의 참된 이야기」라는 소책자가 팔리고, 술집에서는 네덜란드 사람을 향한 욕설이 오간다. 제임스 왕은 헤이그의 의회에 범인들을 벌하라는 편지를 거듭 보냈다.'],
+      ['abbot', '에드먼드 헤일! 그 섬에서 살아 돌아온 사람이 있었군. 나는 모리스 애벗, 올해 회사의 총재가 되었소. 그대의 장부가 필요하오. 다음 판 소책자에 그대의 증언을 싣겠소.'],
+      ['abbot', '그리고 — 그림쟁이 그린버리에게 큰 그림도 맡겼소. 물을 붓고 불로 지지는 네덜란드 놈들. 런던 사람들이 더 크게 분노해야 왕께서 움직이시고, 헤이그가 배상하오. 그대가 본 것에 몇 줄만 보태 주면 되오.'],
+      ['edmund', '(장부를 끌어안는다) 물고문은 있었습니다. 내 몸이 증거입니다. 그러나 내가 보지 않은 것까지 적을 수는 없습니다.'],
+      ['abbot', '회사의 일이오, 서기. 저들은 우리 몫의 정향을 빼앗고 우리 사람들을 죽였소. 몇 줄 보탠다고 누가 다치겠소? …제독, 그대는 이 젊은이의 주인이니 말해 보시오.']
+    ]); });
+    var v = await UI.ask('에드먼드의 장부를 어떻게 할까?', [
+      { label: '본 것만 적게 한다', value: 'truth' },
+      { label: '회사가 바라는 대로 보태게 한다 (사례금 ' + num(k.pay) + '닢)', value: 'inflate' },
+      { label: '장부를 회사에 넘기지 않는다', value: 'keep' }], who('abbot'));
+    v = v === 'inflate' || v === 'keep' ? v : 'truth';
+    b.london = v;
+    var so = 0;
+    if (v === 'truth') {
+      await play([
+        ['P', '총재, 이 사람은 물고문에도 거짓을 말하지 않았소. 회사의 소책자에서 거짓을 말하게 할 수는 없소. 본 것만으로도 런던은 충분히 분노할 거요.'],
+        ['abbot', '(혀를 찬다) …고집 센 증인이로군. 좋소, 본 것만 싣지. 수고비는 받아 두시오.'],
+        ['edmund', '(배로 돌아오는 길에) …고맙소, 제독. 숫자 하나 틀리지 않은 장부는 언젠가 쓰일 날이 있을 거요. 두 나라가 이 일을 셈하는 날이 오면.']
+      ]);
+      S().player.gold += k.truth; ed.loyal = Math.min(100, (ed.loyal || 0) + 10); item('true_relation');
+      so = fame('so', 100);
+    } else if (v === 'inflate') {
+      await play([
+        ['edmund', '(오래 제독을 바라보다가) …제독이 그리 말한다면 입은 다물겠소. 그러나 내 손으로는 한 줄도 적지 않겠소. 회사 사람이 대신 적겠지.'],
+        ['abbot', '하하! 그거면 됐소. 런던이 불타오를 거요.']
+      ]);
+      S().player.gold += k.pay; ed.loyal = Math.max(0, (ed.loyal || 0) - k.loyal); item('true_relation');
+      so = fame('so', 40);
+    } else {
+      await play([
+        ['P', '이 장부는 에드먼드의 것이오. 그가 원하지 않는 곳에 쓰이게 하지 않겠소.'],
+        ['abbot', '(얼굴이 붉어진다) 회사의 은혜를 모르는구려. 나가시오!'],
+        ['edmund', '…장부는 내 손에 남았소. 언젠가 이걸 펼칠 자리가 오겠지.']
+      ]);
+    }
+    await play([[null, '그해 겨울, 추밀원은 런던 사람들이 네덜란드 사람들을 덮칠까 봐 회사의 큰 그림을 내걸지 못하게 했다. 헤이그는 판관들을 불러 재판을 하겠다고 했지만 해가 바뀌어도 누구도 벌을 받지 않았다. 그사이 잉글랜드 회사는 향료 제도의 상관들을 거두고, 배를 수라트와 인도의 해안으로 돌렸다.']]);
+    log('1624년 런던 — 암보이나의 살아 있는 증인 에드먼드 헤일과 함께 회사 총재 모리스 애벗을 만났다. ' + { truth: '본 것만 적게 했다. 금화 ' + num(k.truth) + '닢', inflate: '회사가 바라는 대로 보태게 했다. 금화 ' + num(k.pay) + '닢 — 에드먼드가 실망했다', keep: '장부를 넘기지 않았다' }[v] + (so ? ' (사교 명성 +' + so + ')' : '') + '.');
+    UI.toast({ truth: '본 것만 적은 증언 — 에드먼드의 충성이 올랐다', inflate: '부풀린 소책자 — 에드먼드의 충성이 떨어졌다', keep: '장부는 에드먼드의 손에 남았다' }[v], v === 'inflate' ? 'skull' : 'scroll', 5200);
+    refresh(); return true;
+  };
+
+  // ================================================================ 향료 제도의 문이 닫힌다 — js/scenes/city.js C.entryCheck
+  /** 암보이나 사건 뒤 네덜란드 동인도 회사의 향료 제도 항구가 잉글랜드 제독을 막는가 */
+  EI.spiceBan = function (c) {
+    var s = S(), k = K().amboyna.ban; if (!s || !c || !k) return false;
+    if (s.player.nation !== k.nation || k.cities.indexOf(c.id) < 0 || today() < k.from) return false;
+    return R.cityOwner(c) === k.owner;
+  };
+  (function wrapEntry() {
+    var C = G.Scenes && G.Scenes.city; if (!C || !C.entryCheck || C._eindiaWrap) return; C._eindiaWrap = true;
+    var ec = C.entryCheck;
+    C.entryCheck = function (c) {
+      var r = ec.apply(this, arguments); if (r) return r;
+      if (!EI.spiceBan(c) || (G.Sneak && G.Sneak.hasPass && G.Sneak.hasPass(c))) return null;
+      var k = K().amboyna.ban;
+      return { reason: 'spiceban', text: '잉글랜드 깃발이다! 암보이나의 일 뒤로 바타비아의 명령이 내려왔다 — 잉글랜드 배는 이 섬에 들이지 않는다. 정향 한 줌도 잉글랜드 손에 넘기지 마라!', bribe: k.bribe[0] + (c.size || 1) * k.bribe[1] };
+    };
+  })();
 
   // ================================================================ 날마다 — 소식 · 정산
   EI.daily = function () {
@@ -281,7 +395,10 @@
     news('swally', 'cannon', '【수왈리 해전】 수라트 앞 수왈리에서 잉글랜드 동인도 회사의 두 배가 포르투갈 갤리온들을 물리쳤다. 이를 지켜본 무굴 황제 자한기르가 잉글랜드에 수라트 상관을 허락한다.');
     news('batavia', 'skull', '【바타비아】 네덜란드 동인도 회사의 쿤이 자야카르타를 불태우고 그 자리에 회사의 도시를 세웠다. 이름은 바타비아. 동쪽 바다 네덜란드 동인도 회사의 머리가 된다.');
     news('banda', 'skull', '【반다의 비극】 쿤의 함대가 반다 제도를 정복했다. 오랑 카야들이 처형되고 섬사람 대부분이 죽거나 끌려가거나 달아났다. 육두구 숲은 회사가 들여온 노예들이 일구게 된다.');
-    news('amboyna', 'skull', '【암보이나 사건】 암보이나의 네덜란드 동인도 회사 총독이 잉글랜드 상관 사람들을 반역 혐의로 고문하고 열 명을 처형했다. 런던이 들끓는다. 잉글랜드 동인도 회사는 향료 제도에서 물러나 인도로 눈을 돌린다.');
+    news('amboyna', 'skull', '【암보이나 사건】 암보이나의 네덜란드 동인도 회사 총독이 잉글랜드 상관 사람들과 일본인 용병들을 반역 혐의로 고문하고, 잉글랜드 사람 열·일본 사람 아홉·포르투갈 사람 하나를 처형했다. 두 나라는 전쟁 중이 아니다 — 두 회사 사이의 피다. 잉글랜드 동인도 회사는 향료 제도에서 물러나 인도로 눈을 돌린다.' + (s.player.nation === 'EN' ? ' 이제 네덜란드 회사의 향료 제도 항구는 잉글랜드 배를 들이지 않는다.' : ''));
+    news('london', 'scroll', '【런던이 들끓는다】 암보이나 소식이 런던에 닿았다. 잉글랜드 동인도 회사가 찍은 소책자 「암보이나의 참된 이야기」가 거리마다 팔리고, 제임스 왕은 헤이그의 의회에 범인들을 벌하라고 거듭 요구한다. 전쟁도 아닌 두 회사의 다툼이 두 나라 사이의 일이 되었다.');
+    news('westminster', 'scroll', '【웨스트민스터 조약 — 암보이나의 배상】 첫 영국·네덜란드 전쟁을 끝낸 조약에 따라 두 나라 중재 위원들이 셈을 마쳤다. 서른한 해 전 암보이나에서 죽은 잉글랜드 사람들의 유족에게 네덜란드 동인도 회사가 3,615파운드를 물어 준다. 함께 죽은 일본 사람 아홉의 이름은 어느 조약에도 없다.'
+      + (b.london === 'truth' && row('edmund') ? ' 중재 위원들 앞에 놓인 증거 가운데 에드먼드 헤일의 장부도 있었다.' : ''));
     // 정산: 잉글랜드 첫 항해의 귀환 · VOC 첫 배당 (메이스로 받아 팔아) — 그날 회사 주식을 쥔 만큼 (G.Company.special)
     var CO = G.Company, ce = G.COMPANY && G.COMPANY.eic, cv = G.COMPANY && G.COMPANY.voc;
     if (CO && ce && !b.eicPaid && t >= K().eic.payAt) {
@@ -298,9 +415,16 @@
   // ================================================================ 도시에 들어설 때 · 수첩
   function eicOpen() { var b = st(), k = K().eic, t = today(), win = G.VoyagePlans ? G.VoyagePlans.window(k, true) : k; return !!(b && !b.eic && cooled('eic') && cityNow() === k.city && t >= win.from && t <= win.to); }
   function vocOpen() { var b = st(), k = K().voc, t = today(), win = G.VoyagePlans ? G.VoyagePlans.window(k, true) : k; return !!(b && !b.voc && cooled('voc') && cityNow() === k.city && t >= win.from && t <= win.to); }
+  /** 시치조의 편지를 지니고 나가사키에 들어섰다 */
+  function letterOpen() { var b = st(); return !!(b && b.letter === 'carry' && R.hasItem('shichizo_letter') && cityNow() === K().amboyna.letter); }
+  /** 1624~25 런던 — 암보이나에서 건진 에드먼드가 배에 있다 */
+  function londonOpen() {
+    var b = st(), k = K().amboyna.london, t = today();
+    return !!(b && !b.london && (b.amboyna === 'plead' || b.amboyna === 'break') && row('edmund') && cityNow() === k.city && t >= k.from && t <= k.to);
+  }
   EI.pending = function () {
     var s = S(); if (!s || !s.loc || s.loc.mode !== 'city') return false;
-    return eicOpen() || vocOpen() || open('swally', 'mariam') || open('jakatra', 'kancana') || open('amboyna', 'edmund') || open('banda', 'idris');
+    return eicOpen() || vocOpen() || open('swally', 'mariam') || open('jakatra', 'kancana') || open('amboyna', 'edmund') || open('banda', 'idris') || letterOpen() || londonOpen();
   };
   EI.check = async function () {
     if (EI._busy) return false; EI._busy = true;
@@ -311,6 +435,8 @@
       else if (open('jakatra', 'kancana')) await EI.jakatra();
       else if (open('amboyna', 'edmund')) await EI.amboyna();
       else if (open('banda', 'idris')) await EI.banda();
+      else if (letterOpen()) await EI.letter();
+      else if (londonOpen()) await EI.london();
     } catch (e) { console.error(e); }
     EI._busy = false;
     return true;
@@ -319,9 +445,12 @@
     var s = S(), b = s && s.eindia; if (!b) return '';
     var li = [];
     if (b.eic > 0 && !b.eicPaid && shares('eic')) li.push('잉글랜드 동인도 회사 출자 금화 ' + num(b.eic) + '닢 · 주식 ' + shares('eic') + '주 — 랭커스터의 첫 함대가 돌아오면 이익 배당');
+    if (b.letter === 'carry' && R.hasItem('shichizo_letter')) li.push('시치조의 마지막 편지 — 나가사키 포구, 히라도 뱃사람들의 골목에 사는 어머니에게 전한다');
+    var lk = K().amboyna.london, t = today();
+    if (!b.london && (b.amboyna === 'plead' || b.amboyna === 'break') && row('edmund') && t >= lk.from && t <= lk.to) li.push('암보이나 소식에 런던이 들끓는다 — 살아 있는 증인 에드먼드와 함께 런던의 동인도 회사에 가 본다 (' + Math.floor(lk.to / 10000) + '년 끝까지)');
     if (b.voc > 0 && !b.vocDiv && shares('voc')) li.push('네덜란드 동인도 회사 주식 ' + shares('voc') + '주 (청약 금화 ' + num(b.voc) + '닢) — 1610년 첫 배당을 기다린다');
     if (!li.length) return '';
-    return '<div class="sep"></div><h4 style="margin:0 0 8px">동인도 회사의 몫</h4><ul>' + li.map(function (x) { return '<li>' + U.esc(x) + '</li>'; }).join('') + '</ul>';
+    return '<div class="sep"></div><h4 style="margin:0 0 8px">동인도 회사</h4><ul>' + li.map(function (x) { return '<li>' + U.esc(x) + '</li>'; }).join('') + '</ul>';
   };
   if (G.Court && G.Court.taskHtml && !G.Court._eindiaHtml) { G.Court._eindiaHtml = true; var th = G.Court.taskHtml; G.Court.taskHtml = function () { return th.apply(this, arguments) + EI.html(); }; }
   (function hookDaily() {

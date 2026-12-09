@@ -61,7 +61,16 @@
     wp_crier: { name: '암스테르담의 포고관', title: '네덜란드 독립을 알리는 포고관', st: 'ne', role: 'official', fiction: true },
     hg_messenger: { name: '국왕의 전령', title: '라로셸 진영으로 총사를 부르는 전령', st: 'ne', role: 'soldier', fiction: true },
     hg_pastor: { name: '라로셸의 목사', title: '봉쇄된 라로셸의 위그노 목사', st: 'ne', role: 'priest', fiction: true },
-    hg_marshal: { name: '국왕의 원수', title: '라로셸을 에워싼 왕군 지휘관', st: 'ne', role: 'captain', fiction: true }
+    hg_marshal: { name: '국왕의 원수', title: '라로셸을 에워싼 왕군 지휘관', st: 'ne', role: 'captain', fiction: true },
+    // 암보이나 사건의 뒷이야기 (2026-12-08)
+    ei_towerson: { name: '가브리엘 타워슨', title: '잉글랜드 동인도 회사 암보이나 상관장', st: 'ne', role: 'merchant', born: 1576,
+      look: '40대 후반, 희끗한 짧은 수염, 해진 검은 더블릿, 손목의 쇠사슬, 꼿꼿한 등' },
+    ei_shichizo: { name: '시치조', title: '네덜란드 동인도 회사의 일본인 용병', st: 'jp', role: 'soldier', born: 1596,
+      look: '20대 후반, 짧게 자른 상투 머리, 해진 소매 없는 겉옷, 붕대 감은 손가락, 맨발' },
+    ei_abbot: { name: '모리스 애벗', title: '잉글랜드 동인도 회사 총재', st: 'ne', role: 'merchant', born: 1565,
+      look: '50대 후반, 둥근 얼굴에 흰 수염, 검은 비단 옷과 큰 주름 깃, 손에 갓 찍은 소책자' },
+    ei_otane: { name: '시치조의 어머니', title: '나가사키의 그물 깁는 여인', st: 'jp', role: 'maid', g: 'f', fiction: true,
+      look: '50대, 흰 머리를 뒤로 묶음, 빛바랜 남색 고소데, 그물 바늘을 쥔 굵은 손' }
   };
   Object.keys(F).forEach(function (id) { F[id].id = id; });
 

@@ -135,8 +135,9 @@
   F.mateReady = function (m, year) {
     if (m.pirateRecruit) return true;    // 나포 뒤 이 일지에 등록된 해적
     var y = year || S().date.y;
-    if (m.eventOnly) return false;          // 이야기 사건으로만 만나는 사람 (포카혼타스 — js/systems/pocahontas.js)
-    if (y < m.y[0] || y > m.y[1]) return false;
+    var fromStory = G.Story && G.Story.freeRecruit && G.Story.freeRecruit(m, y);
+    if (!fromStory && (m.eventOnly || y < m.y[0])) return false;
+    if (y > m.y[1]) return false;
     if (m.chinaRotation && !G.ChinaCrew.active(m.id, y, S().seed)) return false;
     if (m.japanRotation && !G.JapanCrew.active(m.id, y, S().seed)) return false;
     if (m.koreaRotation && !G.KoreaCrew.active(m.id, y, S().seed)) return false;
@@ -184,7 +185,8 @@
       return d && [id, d.me, d.found, d.rival, d.reported, d.announced];
     });
     var delays = G.FRONTIERS.map(function (f) { return f.gate && s.flags['delay_' + f.gate]; });
-    return JSON.stringify([s.date.y, s.seed, G.MATES.length, discoveries, delays]);
+    var cast = G.Story && G.Story.freeRecruitRevision ? G.Story.freeRecruitRevision(s) : 0;
+    return JSON.stringify([s.date.y, s.seed, G.MATES.length, discoveries, delays, cast]);
   }
   /** 하루에 한 번(또는 발견 직후): 새로 열린 단계와 새로 나타난 항해사를 소식으로 돌려준다 */
   F.tick = function () {
@@ -209,7 +211,8 @@
       var at = G.MateMove && G.MateMove.where(m.id);
       var where = at ? at.name : (m.reg || []).map(function (r) { return G.REGIONS[r].name || G.REGIONS[r]; }).join('·');
       if (!where) return;                 // 머무는 곳이 없는 사람(전설 동료 등 — 자기 사연으로만 나타난다): 장소 빈 소문을 내지 않는다 (QA 2026-10-10)
-      out.push({ icon: 'people', history: true, text: '소문: 「' + m.name + '」' + jx(m.name, '이/가') + ' ' + where + '의 술집에 나타났다고 한다.' + (at ? ' ' + G.MateMove.zoneNames(m.id) + ' 안을 오가는 사람이라고 한다.' : '') + ' ' + m.desc });
+      var zones = at && G.MateMove.zoneNames(m.id);
+      out.push({ icon: 'people', history: true, text: '소문: 「' + m.name + '」' + jx(m.name, '이/가') + ' ' + where + '의 술집에 나타났다고 한다.' + (zones ? ' ' + zones + ' 안을 오가는 사람이라고 한다.' : '') + ' ' + m.desc });
     });
     s.front.mates = now;
     return out;

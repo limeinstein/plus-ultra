@@ -14,7 +14,7 @@ Mỗi trang có một ảnh chụp màn hình với các số đỏ, kèm giải
 | --- | --- | --- |
 | 1 | Hải trình mới | Tạo Đô đốc và bắt đầu ở cảng nhà vào ngày 1 tháng 5 năm 1480 |
 | 2 | Chuyến đi đầu tiên (Hướng dẫn) | Hải trình có hướng dẫn 18 bước, bắt đầu ở Sevilla năm 1480. Thủy thủ đoàn dạy bạn từng việc một |
-| 3 | Câu chuyện: Tấm ảnh của cha | Chế độ cốt truyện theo một mạch truyện định sẵn |
+| 3 | Chế độ câu chuyện | Chọn một trong năm nhân vật chính trên bản đồ thế giới và đi theo cốt truyện định sẵn (trang «Chế độ câu chuyện») |
 | 4 | Mở nhật ký | Tải từ 5 ô lưu tự động và 5 ô nhật ký ở nhà trọ |
 | 5 | Điều khiển | Tóm tắt các phím điều khiển, và cuốn sách hướng dẫn này |
 | 6 | Hiển thị · Phông chữ | Cỡ chữ, phông chữ và cách vẽ chữ (hai trang sau) |
@@ -25,11 +25,11 @@ Mỗi trang có một ảnh chụp màn hình với các số đỏ, kèm giải
 
 | # | Nút | Chức năng |
 | --- | --- | --- |
-| 1 | Khuôn mặt trước · Khuôn mặt sau | Chọn diện mạo. Đến bốn mươi tuổi, Đô đốc thành người đàn ông râu ria tuổi bốn mươi |
+| 1 | Khuôn mặt trước · Khuôn mặt sau | Chọn diện mạo. Bốn mươi tuổi sẽ thành dáng trung niên, bảy mươi tuổi thành dáng tuổi già. Chọn giới tính bằng «Nam · Nữ» ở dòng tiêu đề phía trên |
 | 2 | Tên · Họ | Nhập riêng. Nút bên cạnh mỗi ô cho một cái tên khác |
 | 3 | Ngày sinh | Định cung hoàng đạo, cộng +6 cho một chỉ số |
 | 4 | Tuổi (18–40) | Trẻ hơn thì Sinh lực và Sức mạnh cao hơn; già hơn thì Trí tuệ và Sức hút cao hơn, và nhiều điểm thưởng hơn |
-| 5 | Quốc tịch | Bồ Đào Nha (bắt đầu ở Lisboa) · Tây Ban Nha (bắt đầu ở Sevilla) |
+| 5 | Quốc tịch | Một trong sáu nước — cảng nhà, ngôn ngữ và con tàu đầu tiên sẽ khác (hai trang sau) |
 | 6 | Nghề nghiệp | Mỗi nghề bắt đầu với kỹ năng khác nhau (bảng dưới) |
 | 7 | Độ khó | Dễ · Thường · Luật nghiêm (bảng dưới) |
 | 8 | Chỉ số ＋ − | Chia điểm thưởng theo tuổi cho Sinh lực, Trí tuệ, Sức mạnh và Sức hút |
@@ -59,6 +59,39 @@ Mỗi trang có một ảnh chụp màn hình với các số đỏ, kèm giải
 | Thường | 3 ngày | 3.000 đồng vàng | Ở nhà trọ |
 | Luật nghiêm | 10 ngày | 3.000 đồng vàng | Chỉ ở nhà trọ trong các thành của nước nhà |
 
+### Quốc tịch và giới tính
+
+| Nước | Cảng nhà | Tiếng mẹ đẻ + biết chút ít | Tàu đầu tiên |
+| --- | --- | --- | --- |
+| Tây Ban Nha | Sevilla | tiếng Tây Ban Nha + tiếng Bồ Đào Nha | «Santa Clara» |
+| Bồ Đào Nha | Lisboa | tiếng Bồ Đào Nha + tiếng Tây Ban Nha | «São Gabriel» |
+| Anh | Luân Đôn | tiếng German + tiếng Rôman | «Saint George» |
+| Hà Lan | Amsterdam | tiếng German + tiếng Rôman | «Halve Maen» |
+| Ottoman | Istanbul | tiếng Ả Rập + tiếng Rôman | «Gökçe» |
+| Joseon | Hanyang | tiếng Triều Tiên + tiếng Trung | Mãnh thuyền «Haedongcheong» |
+
+- Chọn nước thì tên và lời giới thiệu đổi theo nước đó, các cảng biết sẵn và vùng hải đồ đã mở lúc đầu cũng khác (Ottoman: Địa Trung Hải · Cận Đông; Joseon: các cảng của Joseon, nhà Minh và Nhật Bản).
+- Phó quan đầu tiên là Luca. Đô đốc Joseon có phó quan là thông dịch quan Kim Seo-jin, người không thể bị sa thải và cũng không tự bỏ đi.
+- **Những gì thay đổi theo nước** — «cảng nước nhà» dùng để xét việc lưu game ở Luật nghiêm và lệnh truy nã, tước vị ở triều đình nước mình (Hà Lan không có triều đình quân chủ nên chỉ nhận tước danh dự của nước khác), quan hệ ngoại giao châu Âu (Joseon nằm ngoài) và tên con cái. Đô đốc Ottoman vào các cảng Hồi giáo mà không cần lẻn vào hay thương lượng, nhưng quan hệ với các nước Cơ Đốc thì lạnh nhạt.
+- Thành phố khai hoang và Hiệp ước Tordesillas theo chuẩn của Bồ Đào Nha và Tây Ban Nha. Đô đốc nước khác dùng các địa điểm của Tây Ban Nha, và người triệu kiến là quân chủ nước mình.
+- **Giới tính** — chọn «Nam · Nữ» thì chỉ hiện diện mạo và tên của giới tính đó. Nữ đô đốc có thể lấy chồng, sinh con và nuôi con trên biển; cả con trai lẫn con gái đều có thể kế nghiệp.
+
+### Chế độ câu chuyện
+
+Chọn nhân vật chính ở «Chế độ câu chuyện» trên màn hình tiêu đề để đi theo cốt truyện định sẵn, trên cùng biển cả, thành phố và luật chơi như game chính.
+
+| Câu chuyện | Nhân vật chính | Bắt đầu |
+| --- | --- | --- |
+| Tấm ảnh của cha | Mateus da Costa | 1480 · Lisboa |
+| Nữ hoàng hải tặc — Lá cờ giương lên dưới giá treo cổ | Jessica Hook | 1545 · Luân Đôn |
+| Biển vàng — Thương nhân nối liền thế giới | Adriaan van der Velde | 1598 · Amsterdam |
+| Cái giá của con tàu trở về — Tiền đò mẹ đã trả | Arslan Cemoğlu | 1494 · Istanbul |
+| Khúc ca đường biển — Bài ca mở lối trên biển | Kim So-yeong | 1480 · Hansando |
+
+- Mỗi câu chuyện có đồng đội, nhà bảo trợ và phát hiện riêng, và ghi chép câu chuyện được lưu trong Sổ tay. Sổ tay còn mở các cảnh đan xen kể qua mắt nhân vật chính khác (ngày tháng, tiền và đồng đội của mạch chính giữ nguyên).
+- Trước khi xem màn kết, tuổi tác, tuổi thọ và sự kết thúc thời đại không cắt ngang câu chuyện. Việc kế nghiệp mở ra sau màn kết.
+- Trong «Khúc ca đường biển», bạn mở «Buổi diễn đường biển» ở mỗi thành phố. Lời bài hát chuyển dần sang màu vàng theo nhạc, và bạn đánh trả những viên xúc xắc rơi xuống để ghi điểm. Lần đầu diễn ở một vùng, bạn học được bài hát của vùng đó.
+
 ### Hiển thị · Phông chữ
 
 ![Cửa sổ Hiển thị · Phông chữ](guide/p03_display)
@@ -74,6 +107,13 @@ Mỗi trang có một ảnh chụp màn hình với các số đỏ, kèm giải
 - **Lưu tự động** — trong khi chơi, game lưu mỗi phút, xoay vòng qua 5 ô (ghi đè ô cũ nhất trước). Có thể tắt trong Cài đặt.
 - **Nhật ký ở nhà trọ** — ở nhà trọ, dùng «Dịch vụ → Ghi nhật ký (Lưu)», hoặc lưu ở nhà riêng; chọn một trong 5 ô.
 - Ở độ khó «Luật nghiêm», chỉ có thể ghi nhật ký ở nhà trọ trong các thành của nước nhà.
+
+### Năm tháng — Tuổi thọ và hồi kết thời đại
+
+- **Tuổi thọ** — Đô đốc qua đời vào sinh nhật tám mươi. Từ bảy mươi lăm tuổi, mỗi sinh nhật đều có lời nhắc rằng thời gian không còn nhiều. Con trai đã trưởng thành, con gái chưa lấy chồng hoặc người thân đã trưởng thành sẽ kế nghiệp làm Đô đốc mới. Bạn cũng có thể đợi đứa con nhỏ lớn lên.
+- **Quà sinh nhật** — người trung thành nhất trong số thuộc hạ có lòng trung thành từ 90 trở lên tặng một món quà hợp với sở trường của họ. Vợ và con học việc đi cùng tàu cũng tặng quà.
+- **Hồi kết thời đại** — ngày 1 tháng 1 năm 1701, năm tháng ngừng trôi và game kết thúc bằng bản tổng kết «Hồi kết hải trình». Tin báo đến trước một năm (1 tháng 1 năm 1700) và trước một tháng (1 tháng 12). Nếu tuổi thọ hết cùng ngày, hồi kết thời đại đến trước.
+- Ở chế độ câu chuyện, trước màn kết thì tuổi thọ và hồi kết thời đại không làm gián đoạn câu chuyện.
 
 ## Thành phố
 
@@ -165,7 +205,7 @@ Cuộn cửa sổ xuống để xem thêm:
 | 1 | Chuẩn bị ra khơi | Thủy thủ, sửa chữa, lương thực, nước và vật liệu sửa chữa cùng lúc (trang sau) |
 | 2 | Ra khơi | Ra biển. Nếu đã thuộc tuyến đường, sẽ có thêm «Ra khơi bằng tự động hải hành» |
 | 3 | Tiếp tế | Đặt riêng lương thực và nước (theo ngày) và vật liệu sửa chữa (theo thùng). Giảm bớt thì bán lại 50% giá tiếp tế |
-| 4 | Tổ chức hạm đội | Tối đa 7 tàu. Tàu trên cùng là kỳ hạm. Đổi kỳ hạm, số người mỗi tàu (tự động), đưa tàu từ bến neo vào, để tàu ở bến neo, phá dỡ |
+| 4 | Tổ chức hạm đội | Tối đa 7 tàu; tàu trên cùng là kỳ hạm. Đổi kỳ hạm, số người mỗi tàu (tự động), đưa tàu từ bến neo vào, để tàu ở bến neo, phá dỡ |
 | 5 | Tin tức thành phố | Mua vị trí của một thành phố chưa biết và đánh dấu lên hải đồ (40 + cỡ thành × 20 đồng vàng mỗi thành) |
 | 6 | Công bố phát hiện | Báo cho thế giới điều bạn đã tìm thấy — chỉ được danh tiếng (mờ đi nếu không có gì để công bố) |
 
@@ -201,6 +241,8 @@ Cuộn cửa sổ xuống để xem thêm:
 - Các bậc đầu tư: 4.000 · 12.000 · 30.000 · 70.000 · 150.000 đồng vàng. Mỗi bậc làm giá mua rẻ hơn 3%, giá bán cao hơn 3%, và tiếp tế rẻ hơn 6%. Cổ tức mỗi 90 ngày.
 - Số lần mặc cả mỗi ngày: Kế toán bậc 0 một lần · bậc 1–2 hai lần · bậc 3 ba lần, +1 nếu có kế toán viên. Thất bại nếu hoàn toàn không nói được ngôn ngữ ở đó.
 - Kế toán bậc 3 thì xuất hiện «Chợ đen hẻm sau».
+- Ở thành phố bị nạn đói, thương điếm có thêm «Cứu đói» (xem trang «Nạn đói lớn»).
+- **Thương vụ lớn · Vua thương mại** — bán một lần lãi từ 777.777 đồng vàng trở lên là đạt thành tựu của vùng thương mại đó. Có năm vùng thương mại: châu Âu · Bắc Á-Âu · Ấn Độ - Thái Bình Dương · châu Mỹ · châu Phi; đạt bốn vùng thì trở thành «Vua thương mại». Thẻ «Thành tựu» trong Sổ tay cho thấy khoản lãi lớn nhất và thành phố đã bán ở từng vùng.
 
 ### Thương điếm — Cửa sổ mua
 
@@ -214,6 +256,28 @@ Cuộn cửa sổ xuống để xem thêm:
 | 4 | Giá tốt nhất đã biết · Lời mỗi thùng | Nơi giá cao nhất ghi trong sổ giá, và tiền lời mỗi thùng |
 | 5 | Chỗ trống | Chỗ còn trong khoang (thùng), trọng lượng, số loại hàng |
 | 6 | Mua mục đã chọn | Mua một lượt mọi món đã đánh dấu |
+
+### Nạn đói lớn — Cứu đói
+
+Hai mươi nạn đói trong lịch sử ập đến đúng năm, đúng tháng của chúng (Castilla 1504 · Joseon thời chiến tranh Imjin 1592–1598 · Nga 1601–1603 · cuối nhà Minh 1628–1644 · đại nạn đói Gyeongsin của Joseon 1670–1671 …).
+
+- Ở trong vòng 30° thì bạn nghe tin ngay ngày nạn đói xảy ra; xa hơn thì chỉ ghi vào nhật ký. Giá lương thực ở các thành đó tăng vọt — chở lương thực đến bán thì giá sẽ hạ.
+- Khi vào thành bị nạn đói, chủ thương điếm sẽ nhờ giúp đỡ (mỗi thương điếm 30 ngày một lần). Bạn có thể góp bất cứ lúc nào qua menu **«Cứu đói»** của thương điếm.
+- Mọi thành bị cùng một nạn đói dùng chung một sổ cứu đói.
+
+| Thứ góp | Điểm trong sổ |
+| --- | --- |
+| Lương thực (lúa mì · gạo · đậu · thịt cá · thịt bò · sữa … — trừ đường, mật ong, muối) | 1 thùng = 1 điểm |
+| Cây giống cứu đói (chở khoai tây, khoai lang hoặc ngô đến để trao làm cây giống, hạt giống) | 1 thùng = 3 điểm |
+
+| Quy mô | Sổ | Danh tiếng giao tế khi điền đủ |
+| --- | --- | --- |
+| 1 | 250 điểm | 2.000 |
+| 2 | 400 điểm | 3.000 |
+| 3 | 600 điểm | 4.000 |
+
+- Điền 20% sổ được 1.000 danh tiếng giao tế; điền đủ thì tăng đều đến mức danh tiếng trong bảng trên. Điền đủ rồi thì không tăng thêm.
+- Lương thực phát ra cũng bù chỗ thiếu của thành đó nên giá sẽ hạ.
 
 ### Xưởng đóng tàu
 
@@ -229,6 +293,8 @@ Cuộn cửa sổ xuống để xem thêm:
 
 - Nâng cấp dây buồm (để đi ngược gió): lắp buồm tam giác mũi → cắt lại buồm và dây tốt hơn → gia cố sống tàu. Tốn 8%, 12% và 16% giá tàu, cần bậc đóng tàu 1, 3 và 4.
 - Đại bác và tượng mũi tàu mở khóa đến bậc đóng tàu của xưởng. Loại cao bậc hơn sẽ hiện bị khóa; nâng bậc bằng «Đầu tư đóng tàu» để lắp.
+
+- Mỗi xưởng đóng tàu bán các loại pháo khác nhau. Trong phần cải tạo, hãy xem thông số pháo và đạn được đề xuất rồi chọn đạn chính để nhắm vào thân tàu, buồm hay thủy thủ hoặc gây cháy.
 
 #### Hiệu quả của tượng mũi tàu
 
@@ -350,6 +416,7 @@ Cuộn cửa sổ xuống để xem thêm:
 | 4 | Vương lệnh | Khi quốc vương triệu kiến: nhận một trong 3 vương lệnh (hạn 2 năm) — thành công thì tước vị lên một bậc |
 | 5 | Đặc quyền | Cần tước vị của nước đó — Thư cho phép tàu tư nhân (hải tặc tấn công ít hơn 80%) · Miễn thuế |
 
+- Với quân chủ và Giáo hoàng, bạn trò chuyện và báo cáo các hợp đồng đã ký. Đề xuất mạo hiểm mới thì do các nhà bảo trợ khác và thống đốc nhận.
 - Quốc vương giao nhiệm vụ đầu tiên khi tổng danh tiếng đạt 35.000. Sáu bậc đầu cách nhau 25.000 điểm. Bậc thứ bảy cần 200.000 và bậc thứ tám cần 300.000.
 - **Báo cáo hải đồ** (chỉ nhà bảo trợ là vua và học giả): nhận vàng và danh tiếng thám hiểm theo phần hải đồ mới vẽ thêm kể từ lần báo cáo trước. Vua trả nhiều vàng hơn; học giả cho nhiều danh tiếng hơn, và với hải đồ lớn sẽ cho một manh mối về vùng biển đó. Nhà bảo trợ am hiểu địa lý cho thêm +20%.
   - Hải đồ chi tiết dần mỗi lần đi qua cùng một nơi — ① đường viền → ② sông → ③ núi → ④ địa hình. Mỗi ô trị giá ① 1 · ② 2,5 · ③ 4,5 · ④ 7,5, nên càng chi tiết càng được nhiều.
@@ -431,7 +498,6 @@ Thú cưỡi nào được bán tùy vào văn hóa của thành và năm.
 - Ghen tị và đố kỵ: mỗi tiểu thư có một đối thủ, ưu ái người này sẽ khiến đối thủ ghen. Khi cơn ghen tích tụ, đối thủ sẽ bày mưu: đồn đại (danh tiếng giao tế −), mách lẻo (tín nhiệm của quốc vương nước đó −), làm đổ rượu (thiện cảm của tình địch −), hoặc dỗi hờn. Vợ bạn cũng ghen.
 - Chính trị: ưu ái một tiểu thư thì tín nhiệm với quốc vương nước cô +2, cưới cô +20, từ chối lời cầu hôn −10, và cưới cô thì −10 với nước của tình địch.
 - Mụ phù thủy không mời mà đến: Griselda, Phù thủy Cây kế, xông vào. Mời mụ khiêu vũ, xin lỗi và mời ngồi ghế danh dự, hoặc gây ấn tượng bằng cách cầm kiếm đối mặt, thì mụ sẽ theo bạn làm bạn đồng hành (mụ cũng gia nhập hội phù thủy trên tàu). Gọi lính đuổi mụ ra thì dạ hội tan tành.
-
 
 **Con cái** — Gặp con cái ở mục «Gia đình» trong tư gia để dạy dỗ, chơi đùa, và đưa chúng lên tàu làm học việc.
 
@@ -548,9 +614,11 @@ Thời gian vẫn trôi ngay cả khi đang dừng — ngày tháng qua đi, lư
 - **Tin đồn hải tặc**: Nhà hàng «Nghe khách kể chuyện hải tặc» (mỗi lần ghé một lần, miễn phí, hạn ngắn) · Cô hầu bàn ở quán rượu «Trả tiền hỏi tin → Tin đồn về hải tặc nổi tiếng» (mất phí, hạn rộng rãi). Đến vùng biển đã nghe trong thời hạn thì hạm đội của hải tặc đó thật sự xuất hiện. Được ghi vào mục «Việc cần làm» trong sổ tay.
 - **Cờ hải tặc**: mỗi băng hải tặc có một lá cờ — bạn nhận được lần đầu đánh bại một hải tặc của băng đó (loại hành trang «Cờ hải tặc»). Chiếm được sào huyệt hải tặc thì cũng có cờ của băng giữ sào huyệt. Số cờ đã thu thập hiện ở mục «Sào huyệt hải tặc» trong sổ tay.
 - Đánh bại ba hải tặc nổi tiếng khác nhau ở cùng một vùng biển thì sào huyệt hải tặc sẽ lộ ra. Tin đồn sẽ cho biết trước về những hải tặc chưa được tính.
+- **Chiếm sào huyệt** — khi vào vùng biển trước sào huyệt, thủ lĩnh sẽ dẫn hạm đội ra. Lần lượt đánh bại hai thủ lĩnh thì hòn đảo thuộc về Đô đốc (thua hoặc để chúng thoát thì 20 ngày sau chúng lại ra). Hòn đảo đã chiếm có cảng, thương điếm, quán rượu, nhà trọ và **tổng hành dinh hải tặc**. Tổng hành dinh dùng như tư gia — nghỉ ngơi, két sắt, nhà kho, lưu game — và là trụ sở để lập thương đoàn, băng hải tặc (chương «Phủ thống đốc · Thương đoàn · Băng hải tặc»).
+- Chiếm hết sào huyệt của bảy vùng biển thì đạt thành tựu «Vua hải tặc».
 - **Thu nạp**: khi bạn đánh bại một hải tặc nổi tiếng, tàn quân của hắn dồn sang một hải tặc nổi tiếng khác trong cùng vùng biển (ưu tiên cùng băng, mỗi hải tặc tối đa hai lần). Hải tặc đã bị thu nạp không xuất hiện nữa; hải tặc thu nạp được thêm một tàu cho mỗi lần thu nạp, thủy thủ và pháo thuật mạnh hơn, và tiền thưởng cao hơn. Lệnh truy nã ghi «Đã thu nạp tàn quân 1/2». Nếu không có ai thu nhận, hải tặc bị đánh bại sẽ tập hợp tàu lại.
 
-### Đồ đi mưa
+### Đồ đi mưa · tuyết
 
 ![Mưa trên biển](guide/p33_rain)
 
@@ -566,6 +634,30 @@ Thời gian vẫn trôi ngay cả khi đang dừng — ngày tháng qua đi, lư
 | Căng vải buồm hứng nước mưa | Hứng được 1,2× lượng nước dùng mỗi ngày (2,5× khi mưa như trút). Mệt mỏi +0,4, tốc độ ×0,95 |
 
 Mệt mỏi do ướt sũng khác nhau tùy vùng biển — trong vòng 25° vĩ độ, mưa rào thậm chí cho −0,6; quá 50°, mưa rào +1,0 · mưa như trút +2,0.
+
+**Đối phó tuyết** — ở biển lạnh vượt 65° vĩ độ, hoặc vượt 44° vĩ độ vào mùa đông (bắc bán cầu tháng 12–2, nam bán cầu tháng 6–8), trời đổ tuyết thay cho mưa. Khi có tuyết chỉ chọn được «Tiếp tục làm việc trên boong» và «Thay phiên nghỉ trong khoang».
+
+| Tuyết trên biển | Tốc độ (làm tiếp / thay phiên nghỉ) | Mệt mỏi mỗi ngày | Kỷ luật mỗi ngày |
+| --- | --- | --- | --- |
+| Tuyết | ×0,96 / ×0,85 | +1,3 | −0,15 |
+| Bão tuyết | ×0,76 / ×0,68 | +3,2 | −0,8 |
+
+- Mỗi dòng trong khung chọn ghi rõ mệt mỏi, kỷ luật và tốc độ mỗi ngày của biện pháp đó. Có kỹ năng Nấu ăn thì bát canh nóng giúp đỡ mệt.
+
+### Mưa · tuyết trên đất liền · Lốc xoáy · Thiên tai · Băng trôi
+
+**Mưa và tuyết trên đất liền** — đoàn thám hiểm cũng gặp mưa và tuyết. Khi cắm trại, ảnh hưởng giảm còn 35%.
+
+| Thời tiết trên bộ | Bước đi | Mệt mỏi mỗi ngày | Kỷ luật mỗi ngày |
+| --- | --- | --- | --- |
+| Mưa | ×0,97 | +0,35 | 0 |
+| Mưa như trút | ×0,80 | +1,6 | −0,5 |
+| Tuyết | ×0,94 | +0,8 | −0,12 |
+| Bão tuyết | ×0,65 | +2,5 | −0,75 |
+
+- **Lốc xoáy · bão nhiệt đới** — vừa xoay vừa di chuyển trên bản đồ. Khi chúng đến gần sẽ có cảnh báo; hãy xem phạm vi và hướng đi vẽ trên bản đồ rồi né sang bên. Chỉ bị thiệt hại khi thực sự chạm phải.
+- **Động đất · đá lở · lũ sông · cháy rừng · dung nham** — được vẽ trên địa hình thật và gây thiệt hại đúng chỗ được vẽ. Trong lúc đất rung, hãy đứng chờ hoặc đi vòng ra ngoài vùng nguy hiểm đã vẽ. Khoa học, Trắc địa và Lịch sử giúp nhận ra điềm báo; Thuật điều tàu và Y thuật giảm thiệt hại.
+- **Băng trôi** — băng Bắc Cực và Nam Cực chặn đường đúng như được vẽ. Hãy lấy hải trình theo dòng nước mở bên cạnh băng.
 
 ### Câu cá (F)
 
@@ -612,6 +704,17 @@ Mệt mỏi do ướt sũng khác nhau tùy vùng biển — trong vòng 25° v�
 | 5 | Trinh sát (2 ngày) | Mở rộng bản đồ và khảo sát khu vực. Đôi khi tìm được đường tắt |
 | 6 | Hái thảo dược (1 ngày) | Nếu thành công, ít sốt hơn trong 12 ngày và mệt mỏi −8 |
 
+- **Khai quật** — khi đến chỗ mà bản đồ kho báu của phường hội hoặc bản đồ giếng trong câu chuyện chỉ ra, một dấu vàng hiện lên và bạn dành một ngày ở trại để đào.
+
+### Lapland đêm Giáng sinh
+
+Trên vòng Bắc Cực ở Lapland có một ngôi làng ẩn. Lời đồn chỉ lan ra sau khi bạn đi vòng quanh thế giới, và chỉ đi ngang qua thì không tìm thấy.
+
+- **Khi nào xuất hiện** — Đô đốc đã đi vòng quanh thế giới, khi thám hiểm trên bộ bằng **thú cưỡi** (không đi bộ) trong khoảng **20–24 tháng 12** mà đi qua trong vòng 0,9° quanh làng, ngôi làng sẽ hiện ra.
+- **Chuyến xe trượt tuyết** — nhận lời nhờ của chủ làng, bạn bay một vòng trên hải đồ thế giới về đêm. Bạn chọn có cầm cương trên đại dương hay không (êm ru nếu Thuật hàng hải bậc 2 trở lên — danh tiếng thám hiểm), và làm gì với đứa trẻ đang khóc ở Hanyang (danh tiếng giao tế).
+- **Sáng Giáng sinh** — một ngày đã trôi qua và mệt mỏi của đoàn thám hiểm về 0. Bạn nhận «Chuông bạc xe tuần lộc» không bán được, danh tiếng thám hiểm và giao tế, và đạt thành tựu «Vòng quanh thế giới trong tám mươi ngày».
+- Nếu từ chối, ra khỏi vùng rồi quay lại trước ngày 24 thì sẽ được hỏi lại. Chuyến đi chỉ có một lần trong mỗi ván.
+
 ## Chiến đấu
 
 ### Hải chiến
@@ -622,7 +725,7 @@ Mệt mỏi do ướt sũng khác nhau tùy vùng biển — trong vòng 25° v�
 | --- | --- | --- |
 | 1 | Quân ta · Quân địch | Số tàu và thủy thủ |
 | 2 | Gió · Chiến trường | Gió và nơi giao chiến |
-| 3 | Lệnh hạm đội | Phím 1–7 (bảng dưới) |
+| 3 | Lệnh hạm đội | Chọn trên bảng lệnh (xem bên dưới) |
 | 4 | Kỳ hạm ta | Tàu số 1. Mất nó là thua trận |
 | 5 | Kỳ hạm địch | Tàu số 1. Đánh chìm hoặc chiếm được là thắng |
 | 6 | Tạm dừng | P. Đang tạm dừng vẫn ra lệnh được |
@@ -630,20 +733,21 @@ Mệt mỏi do ướt sũng khác nhau tùy vùng biển — trong vòng 25° v�
 | 8 | Áp mạn | B. Áp sát tàu địch và nhảy sang |
 | 9 | Rút lui | Cả hạm đội lẩn ra mép chiến trường |
 
-### Lệnh hạm đội (1–7)
+### Lệnh và điều khiển hạm đội
 
-| Phím | Khi có tàu cùng chiến đấu | Chỉ có kỳ hạm |
-| --- | --- | --- |
-| 1 | Theo kỳ hạm — đi sau kỳ hạm và bắn cùng một kẻ địch | Tự cầm lái |
-| 2 | Hạc dực trận — bao vây nửa vòng tròn với kỳ hạm ở giữa | (tắt) |
-| 3 | Tổng tấn công — áp sát một tàu địch | Xung phong |
-| 4 | Đấu pháo — chỉ dùng pháo, từ rìa tầm bắn | Tập trung pháo kích |
-| 5 | Hộ vệ kỳ hạm — bảo vệ khu vực quanh kỳ hạm | (tắt) |
-| 6 | Tự do tấn công — mỗi tàu đánh kẻ địch gần nhất | Tự động giao chiến |
-| 7 | Rút ra — riêng tàu đó rời chiến trường | Rút lui |
+| Khi có tàu cùng chiến đấu | Chỉ có kỳ hạm |
+| --- | --- |
+| Theo kỳ hạm — đi sau kỳ hạm và bắn cùng một kẻ địch | Tự cầm lái |
+| Hạc dực trận — bao vây nửa vòng tròn với kỳ hạm ở giữa | (tắt) |
+| Tổng tấn công — áp sát một tàu địch | Xung phong |
+| Đấu pháo — chỉ dùng pháo, từ rìa tầm bắn | Tập trung pháo kích |
+| Hộ vệ kỳ hạm — bảo vệ khu vực quanh kỳ hạm | (tắt) |
+| Tự do tấn công — mỗi tàu đánh kẻ địch gần nhất | Tự động giao chiến |
+| Rút ra — riêng tàu đó rời chiến trường | Rút lui |
 
 - Lái kỳ hạm bằng phím mũi tên; bấm vào biển để đi đến đó, bấm vào tàu địch để tấn công. Đại bác tự bắn vào kẻ địch ở bên mạn tàu.
-- Bấm vào một tàu của ta hoặc chọn bằng Tab để ra lệnh riêng cho tàu đó.
+- Chọn đội hình di chuyển rồi bấm vào mặt biển để kỳ hạm dẫn đội. Bấm **A** để cùng đổi hướng và giữ khoảng cách, hoặc **S** để chờ mà vẫn giữ hướng mũi tàu.
+- Bấm vào tàu ta hoặc dùng **1–7** hay **Tab** để điều khiển riêng một tàu. Chọn lại cùng đội hình để tập hợp. Chọn tàu địch rồi bấm **B** để tàu đang chọn hoặc kỳ hạm vừa bắn vừa áp mạn.
 - Chuột phải: đưa tàu đang chọn (hoặc kỳ hạm, nếu chưa chọn tàu nào) đến chỗ đó (đến rồi giữ vị trí). Chuột phải vào tàu địch để nhắm mục tiêu.
 - Kẻ địch chia mục tiêu, vòng sang mũi và đuôi tàu ta để tránh hỏa lực mạn, và xoay sang mạn đã nạp đạn trong khi nạp mạn kia. Chúng ném móc vào những tàu đã tan nát, và hải tặc có thể bỏ chạy khi mất kỳ hạm.
 - Hai tàu ta trở lên bao vây một tàu địch thì hỏa lực +20%, ba tàu trở lên +35%.
@@ -1122,6 +1226,7 @@ Nếu có được thánh tích, sẽ hiện kèm «Đã có thánh tích» — 
 - **40 hòn đảo nghỉ dưỡng** (thiên nhiên): tìm thấy khi đưa tàu đến gần các đảo như Koh Samui, Maldives, Bali, Seychelles, Santorini, Madeira, Jeju, Tahiti, Bora Bora và Mauritius. Ngay khi tìm thấy, hiệu quả «Kỳ nghỉ» cho mệt mỏi −25 · kỷ luật +8 (hiệu quả «Choáng ngợp» của các phát hiện thiên nhiên khác là −16 · +2).
 - **Lọc và sắp xếp theo thể loại**: bấm các nút thể loại phía trên cửa sổ đề xuất, báo cáo hàng loạt và công bố (Tất cả · Địa lý · Thiên nhiên · Di tích · Bảo vật · Sinh vật · Dân tộc · Hàng hóa) để chỉ hiện thể loại đó; «Chọn tất cả đang hiện» chỉ chọn những gì đang hiện. «Sắp xếp» đổi thứ tự theo giá trị, thể loại, tên hoặc mới tìm thấy nhất, và được giữ khi mở lại.
 - **Ghim vật phẩm**: bấm vào chiếc ghim trước một vật phẩm trong «Hành trang» của Sổ tay, nhà kho ở tư gia hoặc cửa sổ bán ở chợ để ghim (như mục yêu thích). Vật phẩm đã ghim bị loại khỏi «Chọn tất cả» ở chợ và «Cất tất cả» ở nhà kho, và có thể gom lại bằng nút loại «Đã ghim». Bán hoặc cất đồ vẫn giữ vị trí cuộn của danh sách.
+- **Dùng vật chứng**: vật chứng của một số phát hiện có thể dùng ngay. Kiếm có thể trang bị làm vũ khí (công 40–60), còn 22 món như hồn thiên nghi, đồng hồ mặt trời Angbuilgu, thiên bàn hay kính viễn vọng của Galileo, **sau khi chính bạn công bố**, sẽ giúp xác định vĩ độ, kinh độ, phương hướng hoặc tầm dò tìm như thiên bàn, la bàn, kính lục phân hay kính viễn vọng khi bạn mang theo.
 - **Nếu đối thủ công bố trước**: sau này vẫn tìm được tại chỗ, nhưng vinh dự phát hiện đầu tiên thuộc về đối thủ, và danh tiếng cùng tiền thưởng giảm. Hợp đồng với nhà bảo trợ đã ký và manh mối vẫn còn đến hạn chót.
 
 ## Công ty đặc quyền và cổ phần
@@ -1168,6 +1273,83 @@ Khi đóng góp tích lũy, bạn thăng từ thành viên → thuyền trưởn
 - Các đợt quyết toán đầu tiên (Công ty Đông Ấn Anh 1604 · Công ty Đông Ấn Hà Lan 1610 · Công ty Tây Ấn 1629) chia theo số cổ phần nắm giữ vào ngày đó.
 - «Mách nước của người môi giới» ở sở giao dịch cho biết trước tin tức sắp đến, nhưng không phải lúc nào cũng đúng.
 
+## Phủ thống đốc · Thương đoàn · Băng hải tặc
+
+### Thành phố khai hoang · Phủ thống đốc
+
+**Thành phố khai hoang** — mỗi khi tổng danh tiếng vượt 200.000 và 400.000, quốc vương nước mình triệu bạn đến để lập thành mới (cung điện «Khai hoang thành mới»).
+
+1. Ở cung điện, chọn nơi xây (Tây Ban Nha: châu Mỹ; Bồ Đào Nha: châu Phi, Ấn Độ, Đông Nam Á). Trên hải đồ xuất hiện «Đất khai hoang ○○».
+2. Đến nơi, Đô đốc đặt tên và lập thành — cảng, quán rượu, thương điếm, nhà trọ.
+3. Người khai hoang ba lần xin ngũ cốc (lúa mì) hoặc gỗ (40 · 70 · 100 thùng). Mỗi lần giao qua «Giao vật tư khai hoang» ở cảng, thành lần lượt có chợ · nhà thờ → phường hội · dinh giám sát → **phủ thống đốc**.
+4. Ở phủ thống đốc, bạn nhậm chức thống đốc và có thể đón vợ con về dinh thống đốc.
+
+**Lập phủ thống đốc** — ở cảng thuộc địa của nước mình hoặc cảng do Đô đốc chiếm, nếu nơi đó chưa có phủ thống đốc trong lịch sử, trả 12.000 đồng vàng để lập phủ và bổ nhiệm thống đốc. Ở thành khai hoang đã phát triển đầy đủ, cùng giá đó sẽ đặt một quyền thống đốc. Bạn có thể đề xuất mạo hiểm và báo cáo phát hiện với thống đốc mình bổ nhiệm.
+
+### Lập thương đoàn · băng hải tặc
+
+Đội tàu kiếm tiền bằng tàu và thuộc hạ của bạn mà không cần Đô đốc. Lập ở **trụ sở**.
+
+| Trụ sở | Có thể lập |
+| --- | --- |
+| Phủ thống đốc của thành khai hoang | Thương đoàn |
+| Tổng hành dinh hải tặc đã chiếm (sào huyệt hải tặc) | Thương đoàn · Băng hải tặc |
+| Trụ sở công ty đặc quyền mà bạn là giám đốc trở lên | Thương đoàn |
+
+- **Lập đội** — mỗi trụ sở tối đa 3 đội. Cần 3–5 tàu từ hạm đội (trừ kỳ hạm) hoặc bến neo của cảng đó, số thuộc hạ từ bằng số tàu đến gấp đôi số tàu, và lương 10 năm cho thuộc hạ và thủy thủ (lấy từ tiền mang theo, thiếu thì từ tiền gửi). Mỗi tàu chở 1,2 lần số thủy thủ tối thiểu.
+- **Thương đoàn** — qua lại giữa hai cảng để mua bán hàng hóa (chọn mặt hàng hoặc «Để họ lo — món lời nhất»). Dọc đường có thể gặp hải tặc; đại bác, Kiếm thuật và Pháo thuật giúp chống đỡ.
+- **Băng hải tặc** — mỗi tháng cướp tàu buôn ở vùng biển của trụ sở (không cướp tàu nước mình) và thu tiền buôn bán ven bờ, tiền bảo kê. Ở vùng biển đó, hạm đội của Đô đốc gặp hải tặc chỉ còn một nửa, thương đoàn của ta bị tập kích chỉ còn 0,45 lần.
+- **Tiền và danh tiếng** — lương được tự động trả hằng tháng từ quỹ dự trữ. Khi quỹ vượt «lương 10 năm + vốn», phần dư chuyển vào két của trụ sở, bạn rút ra ở trụ sở. 10% danh tiếng thương mại và cướp biển mà họ kiếm được cộng cho Đô đốc.
+- **Trên biển** — đến gần thì đội tàu của ta hiện bảng tên màu xanh lá. Phát tín hiệu thì thuyền trưởng báo tình hình.
+- **Giải tán** — phải có chỗ cho mọi tàu trong hạm đội hoặc bến neo của trụ sở. Thủy thủ không có chỗ trên hạm đội sẽ chờ ở trụ sở, có thể xếp vào đội mới hoặc cho lên hạm đội lại. Thuộc hạ về với Đô đốc; quỹ và giá trị hàng trên tàu chuyển vào két trụ sở.
+- Có từ hai thương đoàn hoặc băng hải tặc trở lên thì có thể lập **Công ty thương mại của Đô đốc** (chương sau).
+
+## Công ty thương mại của Đô đốc
+
+### Lập công ty
+
+Có **từ hai** thương đoàn hoặc băng hải tặc **trở lên** thì lập công ty của Đô đốc bằng «Lập công ty thương mại» ở phủ thống đốc hoặc tổng hành dinh hải tặc. Các đội vẫn hoạt động như cũ, chỉ gắn thêm cờ (bảng tên) của công ty.
+
+| Nước nhà | Ngày có thể lập |
+| --- | --- |
+| Các nước thông thường | Từ 31 tháng 12 năm 1600 (ngày lập Công ty Đông Ấn Anh) |
+| Hà Lan | Từ 20 tháng 3 năm 1602 (ngày lập Công ty Đông Ấn Hà Lan) |
+
+- **Lập sớm**: nếu trước khi hết năm 1598 bạn đã chiếm **tổng hành dinh hải tặc trong vòng 25° quanh thành khai hoang**, thì có thể lập công ty từ lúc đó, kể cả trước khi các công ty Đông Ấn ra đời. Đã đủ điều kiện một lần thì giữ nguyên. (Trong game không thông báo điều này.)
+
+### Ba con số
+
+| Con số | Cách tăng | Công dụng |
+| --- | --- | --- |
+| **Ảnh hưởng cảng** (0–100%) | Bán ở cảng đó (Đô đốc tự bán thì gấp ba) · đầu tư (cổ phần sinh lời từ từ) · thương đoàn của ta ra vào | 30% là cảng thân thiện, trên 50% là cảng đồng minh (dưới 40% thì mất). Giá mua rẻ hơn, hàng tồn nhiều hơn, mỗi tháng **thu nhập thương quán** vào két công ty |
+| **Tuyến thương mại ★1–5** | Số chuyến khứ hồi của thương đoàn giữa cùng hai cảng (10° đường biển = một chuyến; tuyến ngắn tích lũy ít hơn) | Lợi nhuận +10 · 20 · 35 · 50%. Mất cảng đồng minh hoặc tàu ngừng chạy thì tuyến bị đứt, cứ ba tháng mất một ★ |
+| **Đà của đối thủ** (0–100) | Tăng khi có thêm cảng đồng minh; giảm khi mất cảng hoặc bị băng hải tặc cướp | Dồn sức vào các cảng theo đà và số thương đoàn |
+
+- **Trụ sở · chi nhánh tự bảo vệ**: nếu ảnh hưởng xuống dưới 55%, két công ty (két trụ sở) sẽ mua cổ phần để giữ. Két cạn sẽ có thông báo.
+- **Việc làm ăn thua lỗ**: thương đoàn lỗ ba tháng liền thì hàng chở chuyển sang «Để họ lo». Lỗ sáu tháng liền hoặc hai tháng không ra khơi được (bị cấm vào cảng, v.v.) thì **thư ký công ty** chọn tuyến lời hơn gần trụ sở, đổi sang và báo cho bạn (đổi rồi thì giữ sáu tháng). Không có tuyến tốt hơn thì sổ công ty hiện cảnh báo đỏ. Bạn có thể đặt lại tuyến bất cứ lúc nào bằng «Đổi tuyến» ở trang «Hạm đội» của sổ.
+
+### Đối thủ
+
+- **Công ty đặc quyền trong lịch sử**: Casa da Índia, Casa de Contratación và các công ty Đông Ấn. Thương đoàn của họ tăng giảm theo thời đại (Công ty Đông Ấn Hà Lan vượt 20 tàu vào thập niên 1610). Họ giữ trụ sở và các thương quán lớn trước, rồi dùng sức còn lại nhắm vào các cảng lớn gần đó. Họ không bao giờ sụp đổ.
+- **Công ty hư cấu**: do các hoa tiêu châu Âu và châu Á đang chờ việc ở quán rượu lập ra. Làm người đứng đầu, họ được Trí tuệ · Sức hút +6, Kế toán · Hùng biện +1, và giữ cảng căn cứ đến cùng.
+- **Băng hải tặc**: các đối thủ tung băng hải tặc vào nhau và vào cả Đô đốc (nhắm nhiều hơn vào công ty của nước đang có chiến tranh). Nếu vùng biển đó có băng hải tặc của ta thì chặn được một nửa.
+- **Rao bán và sáp nhập**: công ty hư cấu sa sút sẽ được rao bán. Mua trong vòng nửa năm thì cảng căn cứ của nó thành **chi nhánh** của ta, bạn tiếp quản ảnh hưởng và tuyến thương mại (★), người đứng đầu thành thuộc hạ (hết chỗ trên tàu thì làm trưởng chi nhánh). Không mua thì công ty lịch sử của vùng biển đó sáp nhập và lớn mạnh hơn.
+
+### Sổ công ty
+
+Mở bằng «Sổ công ty» ở phủ thống đốc · tổng hành dinh hải tặc, hoặc «Mở sổ công ty» trong mục «Hợp đồng · Ủy thác» của Sổ tay hải hành. Đây là cuốn sổ riêng, tách khỏi Sổ tay.
+
+| Trang | Nội dung |
+| --- | --- |
+| Tài chính | Két công ty · thu chi theo loại của tháng trước và 12 tháng gần nhất · cột lãi ròng hằng tháng · lãi ròng và cảnh báo thua lỗ của từng đội · cổ phần đầu tư |
+| Bản đồ cảng đồng minh | Theo từng vùng thương mại (châu Âu · Bắc Á-Âu · Ấn Độ - Thái Bình Dương · châu Mỹ · châu Phi), cảng đồng minh của ai thể hiện bằng màu · cảng thân thiện của ta là vòng tròn, trụ sở · chi nhánh là ngôi sao, cảng nguy cấp là chấm đỏ. Đầu tư ngay từ bảng bên dưới |
+| Tuyến thương mại | ★ và số chuyến đến bậc kế · đường biển · lợi nhuận cộng thêm · lãi ròng tháng trước · lý do bị đứt. Tuyến vượt vùng cũng được |
+| Hạm đội | Tàu (số chiếc · độ bền) · thuộc hạ · quỹ dự trữ · lãi ròng ba tháng · tiền chi cho tàu · tàu bắt được · «Đổi tuyến» |
+| Đối thủ | Thương đoàn · đà · cảng đồng minh · cảng tử thủ · cảng nhắm tới · quan hệ (chiến tranh · đình chiến · liên minh) · rao bán · tin tức trên biển |
+| Biên niên | Tổng kết năm trước, ghi vào mỗi tháng 1 |
+
+- Khi một đội còn dưới ba tàu, nó **mua tàu bù ngay** bằng quỹ dự trữ (giữ lại lương mười hai tháng) và két trụ sở. Nếu két trụ sở dư dả, đội sẽ thêm hoặc sửa tàu (băng hải tặc thêm đại bác, thương đoàn gia cố thân tàu). Băng hải tặc đưa tàu buôn cướp được vào hạm đội hoặc đổi sang tàu tốt hơn.
+
 ## Câu hỏi thường gặp
 
 ### Khi bị bế tắc
@@ -1182,6 +1364,9 @@ Khi đóng góp tích lũy, bạn thăng từ thành viên → thuyền trưởn
 | Có chữ lạ lẫn vào hội thoại | Đó là những từ bạn không nghe ra vì chưa giỏi ngôn ngữ đó. Hãy học qua việc vặt ở nhà trọ hoặc học ngôn ngữ ở phường hội, hoặc mang theo thuộc hạ nói giỏi tiếng đó làm thông dịch viên (các trang ngôn ngữ trong chương «Chỉ số · Kỹ năng · Ngôn ngữ») |
 | Làm sao tăng chỉ số? | Tăng dần nhờ kinh nghiệm thuyết phục, buôn bán, chiến đấu, đấu tay đôi, ẩm thực và giao tế, và nhờ các sự kiện lớn như tước vị và hôn nhân. Càng cao càng tăng chậm (trang «Kinh nghiệm và trưởng thành») |
 | Tôi không lưu được | Ở độ khó Luật nghiêm, chỉ lưu được ở nhà trọ trong các thành của nước nhà. Kiểm tra xem lưu tự động có đang bật trong Cài đặt không |
+| Tuyết làm tàu chậm lại | Biển vĩ độ cao có tuyết vào mùa đông. Bão tuyết làm tốc độ giảm tới ×0,76 — hãy xuống vùng biển ấm hơn, hoặc cho thủy thủ thay phiên nghỉ đến khi tuyết ngừng (trang «Đồ đi mưa · tuyết») |
+| Giá lương thực ở một thành tăng gấp mấy lần | Có thể đang có nạn đói. Chở lương thực đến bán, hoặc phát qua «Cứu đói» ở thương điếm để nhận danh tiếng giao tế (trang «Nạn đói lớn») |
+| Đô đốc đã già | Đô đốc qua đời vào sinh nhật tám mươi và con cái kế nghiệp. Hãy nuôi dạy con trai trưởng thành hoặc con gái chưa lấy chồng. Thời đại kết thúc ngày 1 tháng 1 năm 1701 (trang «Năm tháng») |
 | Tôi không biết phải làm gì | Hãy xem «Việc có thể làm ở đây» của thành phố và thẻ «Phát hiện» trong Sổ tay |
 
 Chúc may mắn, Đô đốc. Tiến ra những vùng biển xa hơn!

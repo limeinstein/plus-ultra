@@ -86,12 +86,6 @@
     return W ? W.name : (D().pools[pk] || {}).name || '';
   }
 
-  // ---------------------------------------------------------------- 얼굴: 얼굴과 몸을 합성한 옛 묶음은 쓰지 않고 완성된 철새 초상 한 쌍만 쓴다
-  function face(style, g, type, pk) {
-    var fp = G.Wander && G.Wander.facePool ? G.Wander.facePool(style, g, type, pk, true) : [];
-    return fp.length ? U.pick(fp) : null;
-  }
-
   // ---------------------------------------------------------------- 한 사람
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   RF.make = function (z, home) {
@@ -115,16 +109,16 @@
     var style = c.style || 'ib', nm = nameFrom(pk, g, home);
     var tn = ((d.typeName[tk] || {})[style]) || T.nm;
     var tx = G.WANDER_TEXT, tr = U.pick(tk === 'bard' ? d.text.bard : (tx.trait[tk] || tx.trait.nav));
-    var portrait = face(style, g, tk, pk);
     s.wander.seq = (s.wander.seq || 0) + 1;
     var def = {
       id: 'wd_' + y + '_' + s.wander.seq, name: nm, g: g, wd: true, local: z, nat: pk, natName: natName(pk),
       blackAfrican: !!((G.WANDER_NATIONS[pk] || d.pools[pk] || {}).blackAfrican), type: tk, typeName: tn, st: st, sk: sk, lg: lg, fame: fame, wage: wage,
       y: [y, 9999], reg: [c.region], desc: c.name + ' 태생의 ' + (g === 'f' ? '여' : '') + tn + '. ' + tr,
       story: c.name + '에서 태어났다. ' + U.pick(d.text.past) + ' ' + U.pick(d.text.dream),
-      style: style, role: g === 'f' ? 'maid' : (T.role[0] || 'sailor'), face: portrait, halfKey: portrait ? portrait + '_half' : null,
+      style: style, role: g === 'f' ? 'maid' : (T.role[0] || 'sailor'),
       zones: [z], home: home, gen: G.Wander.genOf(y), born: y, line: null, prevName: null
     };
+    G.Wander.fixPortrait(def);
     return G.MateSkills ? G.MateSkills.wander(def) : def;   // 특기를 한두 단계 더 (js/data/renown.js)
   };
 

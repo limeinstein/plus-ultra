@@ -1474,7 +1474,7 @@
       });
     }
     if (SP) wrap(SP, 'present', function (orig) { return function (sp) { if (sp && sp.song && (!T() || T().noSponsor)) return false; return orig.apply(this, arguments); }; });
-    if (G.Frontier) wrap(G.Frontier, 'mateReady', function (orig) { return function (m) { if (m && m.song && !T()) return false; return orig.apply(this, arguments); }; });
+    if (G.Frontier) wrap(G.Frontier, 'mateReady', function (orig) { return function (m, y) { if (m && m.song && !T() && !(G.Story && G.Story.freeRecruit(m, y))) return false; return orig.apply(this, arguments); }; });
     // 조선 사람 제독
     if (R) {
       wrap(R, 'nationName', function (orig) { return function (n) { return n === 'KR' ? '조선' : orig.apply(this, arguments); }; });

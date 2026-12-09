@@ -96,7 +96,7 @@
       { label: '항해사를 찾는다', icon: 'people', sub: cand.length ? cand.length + '명' : '없다', dim: !cand.length, onClick: function () { return T.hire(c); } },
       m ? { label: '여급과 이야기', icon: 'heart', sub: m.name, onClick: function () { return T.maid(c, m); } }
         : (G.Img && G.Img.pick(G.Img.chain.maidCity(c)) ? { label: '여급과 이야기', icon: 'heart', onClick: function () { return T.servant(c); } } : null),
-      { label: '포카를 권한다', icon: 'dice', onClick: function () { return G.Games.poker(c); } },
+      { label: '7포커를 권한다', icon: 'dice', onClick: function () { return G.Games.poker(c); } },
       { label: '부하편성', icon: 'people', sub: S().mates.length + '명', onClick: function () { return T.organize(); } },
       G.MateTalk ? G.MateTalk.menuItem(c) : null,
       G.FamEv && G.FamEv.aboardWife('tavern') ? { label: G.R.heroFemale() ? '남편과 한잔한다' : '아내와 한잔한다', icon: 'heart', sub: G.FamEv.aboardWife('tavern').name + (G.Wives && G.Wives.aboard().length > 1 ? ' 차례' : ''), dim: !G.FamEv.canWifeDate(), onClick: function () { if (!G.FamEv.canWifeDate()) { UI.toast(G.FamEv.aboardWife('tavern').name + U.jx(G.FamEv.aboardWife('tavern').name, '와/과') + '는 며칠 전에도 함께했다. ' + (G.FamEv.wifeDateWait ? G.FamEv.wifeDateWait() + '일 뒤에 다시.' : '조금 뒤에 다시.'), 'heart'); return; } return G.FamEv.wifeDate(c); } } : null
@@ -592,6 +592,8 @@
   /** 고용 절차. 말은 일부만 통해도 되며, 덜 통할수록 처음 충성심이 낮다. 성사되면 true */
   T.hireMate = async function (c, m, who) {
     var s = S(), cm = comm(m);
+    var storyCast = G.Story && G.Story.isFreeCast && G.Story.isFreeCast(m);
+    if (storyCast && (!c || T.candidates(c).indexOf(m) < 0)) return false;
     if (m.pirateRecruit && (!c || T.candidates(c).indexOf(m) < 0)) return false;
     if ((m.chinaRotation || m.japanRotation || m.koreaRotation || m.windsaltRotation || m.monsoonRotation || m.africanRotation || m.steppeRotation) && (!G.Frontier.mateReady(m) || s.flags['gone_' + m.id] || s.mates.some(function (x) { return x.id === m.id; }))) return false;
     if (!m.pirateRecruit && (m.windsaltRotation || m.monsoonRotation || m.africanRotation || m.steppeRotation) && (!c || G.MateMove.range(m.id).indexOf(c.id) < 0)) return false;
@@ -607,6 +609,7 @@
       await UI.say(warn.text, G.Cabins.warnSpeaker());
       if (!await UI.confirm('그래도 ' + U.j(m.name, '을/를') + ' 고용하겠습니까?', '고용한다', '그만둔다')) return false;
     }
+    if (storyCast && (S() !== s || T.candidates(c).indexOf(m) < 0)) return false;
     R.tidyCaptains();
     var role = G.ROLES.map(function (r) { return r.id; }).filter(function (rid) { return !s.mates.some(function (x) { return x.role === rid; }); })[0] || 'none';
     var nm = { id: m.id, role: role, joined: U.dateNum(s.date), loyal: 40 + cm.lv * 10, from: c.id };   // from: 처음 만난 도시 (둘째 부인의 집 — wives.js)

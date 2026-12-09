@@ -46,7 +46,8 @@
     (G.RIVAL_VOYAGES || []).forEach(function (v) { if (v && v.who) rivals[v.who] = 1; });
     AUTO = {};
     (G.MATES || []).forEach(function (m) {
-      if (!m || !m.name || m.wd || m.witch || m.tale || m.eventOnly) return;   // 철새·마녀 · 옛이야기·사건 전용 동료는 어차피 술집에 나오지 않는다
+      if (!m || !m.name || m.wd || m.witch) return;
+      if ((m.tale || m.eventOnly) && !(G.Story && G.Story.isFreeCast && G.Story.isFreeCast(m))) return;   // 사건으로만 만나는 사람은 술집에 나오지 않는다
       var n = m.name, why = rivals[n] ? '경쟁 탐험가(라이벌)' : '';
       if (!why && n.length >= 3) {
         var re = new RegExp('(^|[\\s(·,/])' + esc(n) + '($|[\\s)·,/(])');

@@ -14,7 +14,7 @@ Each page shows a screenshot with red numbers, and what the button with that num
 | --- | --- | --- |
 | 1 | New Voyage | Create your admiral and start in your home port on May 1, 1480 |
 | 2 | First Voyage (Tutorial) | An 18-step guided voyage starting in Seville in 1480. Your crew teach you one thing at a time |
-| 3 | Story: Father's Photo | Story mode that follows a set plot |
+| 3 | Story Mode | Pick one of five heroes on the world map and follow a set plot ("Story Mode" page) |
 | 4 | Load Logbook | Load from 5 autosave slots and 5 inn logbook slots |
 | 5 | Controls | A summary of key controls, and this guidebook |
 | 6 | Display · Fonts | Text size, font and text rendering (two pages on) |
@@ -25,11 +25,11 @@ Each page shows a screenshot with red numbers, and what the button with that num
 
 | # | Button | What it does |
 | --- | --- | --- |
-| 1 | Previous face · Next face | Choose your looks. At forty your admiral turns into a bearded man in his forties |
+| 1 | Previous face · Next face | Choose your looks. At forty your admiral looks middle-aged, at seventy old. Pick "Male · Female" on the title bar above |
 | 2 | Given name · Surname | Entered separately. The button beside each gives another name |
 | 3 | Birthday | Sets your star sign, which gives +6 to one stat |
 | 4 | Age (18–40) | Younger means more Vitality and Strength; older means more Intelligence and Charm, and more bonus points |
-| 5 | Nationality | Portugal (start in Lisbon) · Spain (start in Seville) |
+| 5 | Nationality | One of six nations — changes your home port, languages and first ship (two pages on) |
 | 6 | Profession | Each starts with different skills (table below) |
 | 7 | Difficulty | Easy · Normal · Strict Rules (table below) |
 | 8 | Stats ＋ − | Spread your age bonus points over Vitality, Intelligence, Strength and Charm |
@@ -59,6 +59,39 @@ Each page shows a screenshot with red numbers, and what the button with that num
 | Normal | 3 days | 3,000 gold | At inns |
 | Strict Rules | 10 days | 3,000 gold | Only at inns in your home country's cities |
 
+### Nationality and Sex
+
+| Nation | Home port | Native language + a little of | First ship |
+| --- | --- | --- | --- |
+| Spain | Seville | Spanish + Portuguese | Santa Clara |
+| Portugal | Lisbon | Portuguese + Spanish | São Gabriel |
+| England | London | Germanic + Romance | St George |
+| The Netherlands | Amsterdam | Germanic + Romance | Halve Maen |
+| Ottoman Empire | Istanbul | Arabic + Romance | Gökçe |
+| Joseon | Hanyang | Korean + Chinese | Maengseon "Haedongcheong" |
+
+- Your nation changes your names and introduction, and which ports you know and which waters are charted at the start (Ottoman: the Mediterranean and Near East; Joseon: the ports of Joseon, Ming and Japan).
+- Your first mate is Luca. A Joseon admiral's first mate is the interpreter Kim Seo-jin, who can't be dismissed and never leaves of his own accord.
+- **What your nation changes** — which ports count as "your own" for Strict Rules saving and wanted status, the titles of your own court (the Netherlands has no royal court, so only honorary titles from other nations), European diplomacy (Joseon stands outside it) and children's names. An Ottoman admiral enters Islamic ports without sneaking in or negotiating, but relations with Christian nations are cold.
+- Founding colonies and the Treaty of Tordesillas follow Portugal and Spain. Admirals of other nations use Spain's sites, and are summoned by their own monarch.
+- **Sex** — choose "Male · Female" to see only looks and names of that sex. A female admiral can take a husband, give birth and raise children at sea, and sons and daughters alike can inherit.
+
+### Story Mode
+
+Pick a hero under "Story Mode" on the title screen and follow a set plot, on the same seas, cities and rules as the main game.
+
+| Story | Hero | Start |
+| --- | --- | --- |
+| Father's Photo | Mateus da Costa | 1480 · Lisbon |
+| Pirate Empress — A Flag Raised Beneath the Gallows | Jessica Hook | 1545 · London |
+| Sea of Gold — The Merchant Who Connects the World | Adriaan van der Velde | 1598 · Amsterdam |
+| The Price of the Homebound Ship — The Fare a Mother Paid | Arslan Cemoğlu | 1494 · Istanbul |
+| A Song Across the Sea — A Song to Open the Sea Roads | Kim So-yeong | 1480 · Hansando |
+
+- Each story has its own companions, sponsors and discoveries, and keeps its record in the Notebook. The Notebook also opens crossover scenes told through another hero's eyes (the main story's date, gold and companions stay as they are).
+- Until you reach the finale, age, lifespan and the end of the era never cut the story short. Succession opens after the finale.
+- In "A Song Across the Sea" you can hold a "Sea Road Concert" in any city. Sing-along lyrics fill with gold in time with the song, and you bat falling dice back to raise your score. The first concert in a region teaches you that region's song.
+
 ### Display · Fonts
 
 ![Display · Fonts window](guide/p03_display)
@@ -74,6 +107,13 @@ Each page shows a screenshot with red numbers, and what the button with that num
 - **Autosave** — while you play, the game saves every minute, rotating through 5 slots (overwriting the oldest first). You can turn it off in Settings.
 - **Inn logbook** — at an inn, use "Services → Write in the Logbook (Save)", or save at your home; pick one of 5 slots.
 - On "Strict Rules" difficulty you can only write your logbook at inns in your home country's cities.
+
+### The Years — Lifespan and the End of the Era
+
+- **Lifespan** — your admiral passes away on their eightieth birthday. From seventy-five, each birthday brings a hint that little time remains. An adult son, an unmarried daughter or an adult relative takes over as the new admiral. You can also wait for a young child to grow up.
+- **Birthday gifts** — the most loyal of your mates with loyalty 90 or more gives you a present suited to their skills. A wife and apprentice children aboard give gifts too.
+- **The end of the era** — on January 1, 1701 time stops and the game ends with the "End of the Voyage" summary. News warns you a year before (January 1, 1700) and a month before (December 1). If your lifespan ends on the same day, the end of the era comes first.
+- In Story Mode, lifespan and the end of the era never interrupt you before the finale.
 
 ## The City
 
@@ -165,7 +205,7 @@ Scroll the window down to see more:
 | 1 | Prepare to Sail | Crew, repairs, food, water and repair materials all at once (next page) |
 | 2 | Set Sail | Out to sea. If you have learned a route, "Set sail on autopilot" also appears |
 | 3 | Supplies | Set food and water (in days) and repair materials (in barrels) separately. Reducing them sells back at 50% of the supply price |
-| 4 | Organize Fleet | Up to 7 ships. The top one is the flagship. Change flagship, people per ship (set automatically), bring ships in from the dock, leave them at the dock, scrap |
+| 4 | Organize Fleet | Up to 7 ships; the top one is the flagship. Change flagship, people per ship (set automatically), bring ships in from the dock, leave them at the dock, scrap |
 | 5 | Town Info | Buy the location of a city you don't know and mark it on your chart (40 + city size × 20 gold each) |
 | 6 | Announce a Discovery | Tell the world about something you found — you only get fame (greyed out if there's nothing to announce) |
 
@@ -201,6 +241,8 @@ Scroll the window down to see more:
 - Investment tiers: 4,000 · 12,000 · 30,000 · 70,000 · 150,000 gold. Each tier makes buying 3% cheaper, selling 3% dearer, and supplies 6% cheaper. Dividends every 90 days.
 - Haggles per day: Accounting level 0 once · levels 1–2 twice · level 3 three times, +1 with a purser. Fails if you can't speak the language at all.
 - At Accounting level 3, the "Back-alley Black Market" appears.
+- In a city struck by famine, the trading post also offers "Famine relief" (see the "Great Famine" page).
+- **Grand trades · Trade King** — sell once for a profit of 777,777 gold or more and you earn that trade zone's achievement. There are five trade zones — Europe · Northern Eurasia · Indo-Pacific · Americas · Africa — and filling four of them makes you "Trade King". The Notebook's "Achievements" shows the biggest profit and the city of sale for each zone.
 
 ### Trading Post — Buy Window
 
@@ -214,6 +256,28 @@ Scroll the window down to see more:
 | 4 | Best known price · Profit per barrel | The dearest place recorded in your price notebook, and the profit per barrel |
 | 5 | Free space | Remaining hold space (barrels), weight, number of goods |
 | 6 | Buy selected | Buy everything ticked in one go |
+
+### Great Famine — Famine Relief
+
+Twenty famines from history strike in their own year and month (Castile 1504 · Joseon during the Imjin War 1592–1598 · Russia 1601–1603 · late Ming 1628–1644 · Joseon's Gyeongsin famine 1670–1671 …).
+
+- Within 30° you hear the news the day a famine strikes; farther away it only goes in your log. Food prices soar in those cities — bring food to sell and prices come back down.
+- When you enter a famine-struck city, the trading-post keeper asks for help (once every 30 days per trading post). You can give at any time through the trading post's **"Famine relief"** menu.
+- One relief ledger is shared by all the cities hit by the same famine.
+
+| What you give | Ledger points |
+| --- | --- |
+| Food (wheat · rice · beans · fish · beef · dairy … — not sugar, honey or salt) | 1 barrel = 1 point |
+| Famine-crop seedlings (bring potatoes, sweet potatoes or maize and hand them over as seedlings and seed) | 1 barrel = 3 points |
+
+| Famine size | Ledger | Social fame when filled |
+| --- | --- | --- |
+| 1 | 250 points | 2,000 |
+| 2 | 400 points | 3,000 |
+| 3 | 600 points | 4,000 |
+
+- Fill 20% of the ledger for 1,000 social fame; fill it completely and you rise evenly up to the fame in the table above. Nothing more once it's full.
+- The food you hand out also eases that city's shortage, and prices come down.
 
 ### Shipyard
 
@@ -229,6 +293,8 @@ Scroll the window down to see more:
 
 - Rigging upgrades (for headwinds): fit a jib → recut sails and better ropes → strengthen the keel. They cost 8%, 12% and 16% of the ship's price and need shipbuilding level 1, 3 and 4.
 - Cannons and figureheads unlock up to the shipyard's shipbuilding level. Higher-level ones are shown locked; raise the level with "Invest in Shipbuilding" to fit them.
+
+- Each shipyard offers different guns. In Refits, check gun stats and recommended ammunition, then choose your main shot to target the hull, sails or crew, or to start fires.
 
 #### Figurehead Effects
 
@@ -350,6 +416,7 @@ Scroll the window down to see more:
 | 4 | Royal Commands | When the monarch summons you: take one of 3 royal commands (deadline 2 years) — succeed and your title rises one step |
 | 5 | Charters | Need a title from that nation — Letter of marque (pirates attack 80% less often) · Tax exemption |
 
+- With monarchs and the Pope you talk and report contracts you already have. New voyage proposals go to other sponsors and governors.
 - Your monarch offers the first royal commission at 35,000 total fame. Ranks through the sixth are 25,000 points apart. The seventh requires 200,000 and the eighth 300,000.
 - **Chart reports** (king and scholar sponsors only): receive gold and exploration fame for the share of new chart drawn since your last report. Kings pay more gold; scholars give more fame, and for a large chart they tell you a clue about that sea. Sponsors versed in geography give +20%.
   - The chart grows more detailed each time you pass the same place — ① outline → ② rivers → ③ mountains → ④ terrain. Each square is worth ① 1 · ② 2.5 · ③ 4.5 · ④ 7.5, so the more detailed, the more you get.
@@ -431,7 +498,6 @@ Which mounts are for sale depends on the city's culture and the year.
 - Envy and jealousy: each lady has a rival, and favoring one makes her rival jealous. When jealousy builds up, the rival schemes: gossip (social fame −), tale-telling (trust of that nation's monarch −), spilled drinks (her rival's affection −), or sulking. Your wife gets jealous too.
 - Politics: favoring a lady gives +2 trust with her nation's monarch, marrying her +20, turning down her proposal −10, and marrying her gives −10 with her rival's nation.
 - The uninvited witch: Griselda, the Thistle Witch, crashes in. Ask her to dance, apologize and give her the seat of honor, or impress her by facing her with a sword, and she joins you as a companion (she also joins the witches' circle aboard ship). Throw her out with the guards and the ball is ruined.
-
 
 **Children** — Meet your children under "Family" at your residence to teach them, play with them, and take them aboard as apprentices.
 
@@ -548,9 +614,11 @@ Time passes even when you're stopped — days go by, food and water run down, an
 - **Pirate rumors**: Restaurant "Listen to the customers' pirate tales" (once per visit, free, short deadline) · Tavern barmaid "Pay her and ask for news → Rumors of famous pirates" (costs a fee, generous deadline). Go to the waters you heard about within the deadline and that pirate's fleet really appears. It's noted in your notebook's "To Do".
 - **Pirate flags**: each pirate crew has one flag — you get it the first time you defeat a pirate of that crew (belongings type "Pirate flag"). Take a pirate den and you get the den crew's flag too. The number collected shows under "Pirate dens" in your notebook.
 - Defeat three different famous pirates in one sea and a pirate den is revealed. Rumors tell you first about pirates you haven't counted yet.
+- **Taking a den** — when you enter the waters off a den, its chief sails out with a fleet. Defeat the two chiefs in turn and the island is yours (lose or let them slip and they come out again 20 days later). A captured island has a port, trading post, tavern, inn and a **pirate headquarters**. The headquarters works like your residence — rest, strongbox, storeroom, saving — and is a base for merchant fleets and pirate bands (the "Governor's Office · Merchant Fleets · Pirate Bands" chapter).
+- Take the dens of all seven seas for the achievement "Pirate King".
 - **Absorption**: when you defeat a famous pirate, the rest of his band flows to another famous pirate in the same sea (same crew first, up to two per pirate). An absorbed pirate doesn't appear again; the absorbing pirate gains a ship for each one absorbed, stronger crew and gunnery, and a higher bounty. Posters show it as "Remnants absorbed 1/2". If there's no one to take them in, the defeated pirate gathers ships again.
 
-### Rain Gear
+### Rain and Snow Gear
 
 ![Rain at sea](guide/p33_rain)
 
@@ -566,6 +634,30 @@ Time passes even when you're stopped — days go by, food and water run down, an
 | Spread sailcloth to catch rainwater | Catch 1.2× a day's water use (2.5× in a downpour). Fatigue +0.4, speed ×0.95 |
 
 Fatigue from getting soaked differs by sea — within 25° latitude, showers actually give −0.6; beyond 50°, showers +1.0 · downpours +2.0.
+
+**Snow gear** — beyond 65° latitude in cold seas, or beyond 44° latitude in winter (December–February in the north, June–August in the south), it snows instead of rains. In snow you choose only between "Keep working on deck" and "Rest in the cabins by turns".
+
+| Snow at sea | Speed (keep working / rest by turns) | Daily fatigue | Daily discipline |
+| --- | --- | --- | --- |
+| Snow | ×0.96 / ×0.85 | +1.3 | −0.15 |
+| Blizzard | ×0.76 / ×0.68 | +3.2 | −0.8 |
+
+- Each line of the choice window shows that measure's daily fatigue, discipline and speed. With Cooking skill, a hot broth means less fatigue.
+
+### Rain and Snow on Land · Whirlwinds · Disasters · Pack Ice
+
+**Rain and snow on land** — expeditions get rain and snow too. While you camp, their effect drops to 35%.
+
+| Weather on land | Pace | Daily fatigue | Daily discipline |
+| --- | --- | --- | --- |
+| Rain | ×0.97 | +0.35 | 0 |
+| Downpour | ×0.80 | +1.6 | −0.5 |
+| Snow | ×0.94 | +0.8 | −0.12 |
+| Blizzard | ×0.65 | +2.5 | −0.75 |
+
+- **Tornadoes · hurricanes** — move and spin across the map. A warning appears as they near; look at the area and direction drawn on the map and steer around them. You only take damage if one actually reaches you.
+- **Earthquakes · rockfalls · river floods · wildfires · lava** — drawn on the real terrain, and you take damage where they are drawn. While the ground shakes, wait in place or go around outside the danger area drawn. Science, Surveying and History help you spot the signs; Seamanship and Medicine reduce the damage.
+- **Pack ice** — Arctic and Antarctic ice blocks you exactly as drawn. Plot your course along the open water beside the ice.
 
 ### Fishing (F)
 
@@ -612,6 +704,17 @@ Fatigue from getting soaked differs by sea — within 25° latitude, showers act
 | 5 | Scout (2 days) | Reveal the map widely and survey the area. Sometimes finds a shortcut |
 | 6 | Gather herbs (1 day) | If it works, less fever for 12 days and fatigue −8 |
 
+- **Digging** — when you reach the spot marked on a guild treasure map or a story's well map, a gold marker appears and you spend a day at camp digging.
+
+### Lapland on Christmas Eve
+
+A hidden village stands on the Arctic Circle in Lapland. Rumors only spread after you have sailed around the world, and simply passing by won't reveal it.
+
+- **When it appears** — an admiral who has sailed around the world passes within 0.9° of the village on a **mount** (not on foot) during a land expedition between **December 20 and 24**, and the village reveals itself.
+- **The sleigh ride** — accept the village master's request and you fly once around the night-time world chart. You choose whether to take the reins over the open ocean (smooth with Navigation level 2 or more — exploration fame) and what to do about a crying child in Hanyang (social fame).
+- **Christmas morning** — a day has passed and the expedition's fatigue is 0. You receive the unsellable "Silver Bell of the Reindeer Sleigh" and exploration and social fame, and earn the achievement "Around the World in Eighty Days".
+- If you refuse, you are asked again when you leave the area and come back before the 24th. The ride happens once per game.
+
 ## Combat
 
 ### Sea Battle
@@ -622,7 +725,7 @@ Fatigue from getting soaked differs by sea — within 25° latitude, showers act
 | --- | --- | --- |
 | 1 | Allies · Enemies | Number of ships and crew |
 | 2 | Wind · Battlefield | The wind and where you're fighting |
-| 3 | Fleet Orders | Keys 1–7 (table below) |
+| 3 | Fleet Orders | Choose on the orders panel (see below) |
 | 4 | Our flagship | Ship no. 1. Lose it and you lose the battle |
 | 5 | Enemy flagship | Ship no. 1. Sink or capture it to win |
 | 6 | Pause | P. You can still give orders while paused |
@@ -630,20 +733,21 @@ Fatigue from getting soaked differs by sea — within 25° latitude, showers act
 | 8 | Board | B. Close in on an enemy ship and board it |
 | 9 | Retreat | The whole fleet slips away to the edge of the battlefield |
 
-### Fleet Orders (1–7)
+### Fleet Orders and Steering
 
-| Key | With ships fighting alongside | Flagship alone |
-| --- | --- | --- |
-| 1 | Follow the flagship — stay behind it and fire on the same enemy | Steer yourself |
-| 2 | Crane Wing — wrap around in a half circle with the flagship in the middle | (off) |
-| 3 | All-out attack — close in on one enemy | Charge |
-| 4 | Gunnery Duel — guns only, from the edge of range | Gunnery focus |
-| 5 | Guard the flagship — protect the area around it | (off) |
-| 6 | Free attack — each ship takes the nearest enemy | Auto-engage |
-| 7 | Withdraw — that ship alone leaves the battlefield | Retreat |
+| With ships fighting alongside | Flagship alone |
+| --- | --- |
+| Follow the flagship — stay behind it and fire on the same enemy | Steer yourself |
+| Crane Wing — wrap around in a half circle with the flagship in the middle | (off) |
+| All-out attack — close in on one enemy | Charge |
+| Gunnery Duel — guns only, from the edge of range | Gunnery focus |
+| Guard the flagship — protect the area around it | (off) |
+| Free attack — each ship takes the nearest enemy | Auto-engage |
+| Withdraw — that ship alone leaves the battlefield | Retreat |
 
 - Steer the flagship with the arrow keys; click the sea to go there, click an enemy ship to attack it. Cannons fire on their own at enemies on your broadside.
-- Click one of your ships or pick one with Tab to give orders to that ship only.
+- Choose Line Ahead, Line Abreast, Crane Wing, Wedge or Circle under Movement Formation, then click the sea to lead the formation. Press **A** to turn together at the current spacing or **S** to hold position and heading.
+- Click an allied ship or press **1–7** or **Tab** to steer it individually. Choose the same formation again to regroup. Select an enemy and press **B** to have the selected ship or flagship close to board while continuing to fire.
 - Right click: sends the selected ship (or the flagship, if none is selected) to that spot (it goes and holds). Right click on an enemy ship to target it.
 - Enemies split their targets, swing around toward your bow and stern to avoid your broadsides, and turn to their loaded side while reloading the other. They throw grapples onto shattered ships, and pirates may flee when they lose their flagship.
 - Two or more of our ships surrounding one enemy give +20% gunfire, three or more +35%.
@@ -1123,6 +1227,7 @@ If you got a relic, "Relic obtained" appears with it — report to a sponsor and
 - **40 resort islands** (nature): found by bringing your ship close to islands such as Koh Samui, the Maldives, Bali, the Seychelles, Santorini, Madeira, Jeju, Tahiti, Bora Bora and Mauritius. The moment you find one, the "Holiday" effect gives fatigue −25 · discipline +8 (the "Awe" of other nature discoveries is −16 · +2).
 - **Filtering and sorting by category**: click the category buttons above the proposal, batch report and announcement windows (All · Geography · Nature · Ruins · Treasure · Creatures · Peoples · Trade goods) to show only that category; "Select all visible" picks only what's shown. "Sort" changes the order to value, category, name or most recently found, and it carries over when you reopen.
 - **Pinning items**: click the pin in front of an item in the Notebook's "Belongings", the residence storeroom or the market's sell window to pin it (like a favorite). Pinned items are left out of the market's "Select all" and the storeroom's "Store all", and you can gather them with the "Pinned" type button. Selling or storing keeps the list's scroll position.
+- **Using evidence**: some discoveries' evidence can be used as it is. Sword evidence can be equipped as a weapon (attack 40–60), and 22 items such as the armillary sphere, Angbuilgu sundial, astrolabe and Galileo's telescope, once you have **announced them yourself**, work like an astrolabe, compass, sextant or telescope while you carry them, helping with latitude, longitude, bearing or search range.
 - **If a rival announces first**: you can follow their account, investigate the site yourself, and report your findings. Discoveries you make after the announcement earn less fame. If you found it first and waited too long to share it, reporting to a sponsor earns half the fame and half the payment. Existing sponsor contracts and their clues remain until the deadline.
 
 ## Chartered Companies and Shares
@@ -1169,6 +1274,83 @@ As your contribution builds you rise from member → captain → director → go
 - The first settlements (English East India Company 1604 · Dutch East India Company 1610 · West India Company 1629) pay out per share held on that day.
 - The exchange's "broker's tip" tells you about coming news in advance, but it isn't always right.
 
+## Governor's Office · Merchant Fleets · Pirate Bands
+
+### Colonies · Governor's Office
+
+**Colonies** — each time your total fame passes 200,000 and 400,000, your monarch summons you to found a new city (palace "Found a new city").
+
+1. At the palace, choose where to build (Spain: the Americas; Portugal: Africa, India and Southeast Asia). "○○ Colony site" appears on your chart.
+2. Reach the site and your admiral names and founds the city — port, tavern, trading post and inn.
+3. The settlers ask three times for grain (wheat) or timber (40 · 70 · 100 barrels). Each time you hand it over at the port's "Deliver colony supplies", the city grows: market and church → guild and inspector's mansion → **governor's office**.
+4. At the governor's office you become governor and can bring your wife and children to the governor's residence.
+
+**Found a governor's office** — in a colonial port your nation holds, or a port you conquered, where there is no historical governor's office, pay 12,000 gold to found one and appoint a governor. In a fully grown colony the same price appoints a deputy governor. You can propose voyages to the governor you appointed and report discoveries to them.
+
+### Forming Merchant Fleets · Pirate Bands
+
+Fleets that earn money with your ships and mates, without you. You form them at a **headquarters**.
+
+| Headquarters | What you can form |
+| --- | --- |
+| A colony's governor's office | Merchant fleet |
+| A captured pirate headquarters (pirate den) | Merchant fleet · Pirate band |
+| The headquarters of a chartered company where you are director or higher | Merchant fleet |
+
+- **Forming** — up to 3 per headquarters. You need 3–5 ships from your fleet (not the flagship) or that port's dock, from as many mates as ships up to twice as many, and 10 years' wages for mates and sailors (from your gold, or your bank deposit if short). Each ship carries 1.2× its minimum crew.
+- **Merchant fleet** — sails between two ports buying and selling trade goods (choose the goods, or "Leave it to them — whatever pays best"). It may meet pirates on the way; guns, Swordplay and Gunnery help fend them off.
+- **Pirate band** — raids merchant ships in its headquarters' sea every month (never your own nation's ships) and collects coastal trade and protection money. In that sea your own fleet meets pirates half as often, and your merchant fleets are attacked 0.45× as often.
+- **Money and fame** — wages are paid automatically every month from the fleet's purse. When the purse exceeds "10 years' wages + working capital", the surplus goes to the headquarters' strongbox, which you draw from at the headquarters. 10% of the trade and piracy fame they earn is added to yours.
+- **At sea** — come close and your fleets show with green name tags. Signal them and the captain reports how things stand.
+- **Disbanding** — there must be room for every ship in your fleet or the headquarters' dock. Sailors with no place in your fleet wait at the headquarters, where you can put them in a new fleet or take them back aboard. Mates return to you; the purse and the value of the cargo go to the headquarters' strongbox.
+- With two or more merchant fleets or pirate bands you can found **the Admiral's Trading Company** (next chapter).
+
+## The Admiral's Trading Company
+
+### Founding the Company
+
+With **two or more** merchant fleets or pirate bands, found your own company at a governor's office or pirate headquarters with "Found a trading company". Your merchant fleets and pirate bands keep working as before; they simply fly the company's flag (name tag).
+
+| Home nation | Earliest founding date |
+| --- | --- |
+| Any nation | From December 31, 1600 (the day the English East India Company was founded) |
+| The Netherlands | From March 20, 1602 (the day the United East India Company was founded) |
+
+- **Founding early**: if you took a **pirate headquarters within 25° of one of your colonies** before the end of 1598, you can found the company from then on, even before the East India companies exist. Once met, the condition stays. (The game doesn't tell you this.)
+
+### Three Numbers
+
+| Number | How it rises | What it does |
+| --- | --- | --- |
+| **Port influence** (0–100%) | Selling in that port (three times as much if the admiral sells in person) · investing (a share that pays out slowly) · your merchant fleets calling there | At 30% a friendly port, above 50% an allied port (lost below 40%). Buying gets cheaper and stock grows, and every month **factory income** goes into the company strongbox |
+| **Trade route ★1–5** | Round trips your merchant fleet makes between the same two ports (10° of sea road = one round trip — short routes build up less) | Profit +10 · 20 · 35 · 50%. Lose an allied port or stop the ships and the route breaks, dropping one ★ every three months |
+| **Rival momentum** (0–100) | Rises when they gain allied ports; falls when they lose them or are raided by pirate bands | Pushes power into ports in proportion to momentum and merchant fleets |
+
+- **Headquarters and branches defend themselves**: if influence falls below 55%, the company strongbox (headquarters strongbox) buys shares to defend it. You're told when the strongbox runs dry.
+- **Losing ventures**: if a merchant fleet runs at a loss three months in a row, its cargo switches to "Leave it to them". After six months of losses, or two months unable to sail (port bans and the like), the **company clerk** picks a more profitable route near headquarters, switches to it and tells you (once switched, it stays for six months). If there's no better route, a red alert appears in the company ledger. You can set the route again at any time with "Change route" on the ledger's "Fleets" page.
+
+### Rivals
+
+- **Historical chartered companies**: the Casa da Índia, the Casa de Contratación and the East India companies. Their merchant fleets grow and shrink with the era (the United East India Company has over 20 ships in the 1610s). They defend their headquarters and big factories first and use the rest of their strength on nearby large ports. They never collapse.
+- **Fictional companies**: founded by European and Asian navigators who were waiting for work in taverns. As heads they get Intelligence and Charm +6 and Accounting and Oratory +1, and they defend their home port to the end.
+- **Pirate bands**: rival companies send pirate bands against one another and against you (aiming more at companies of nations at war). If you have a pirate band in that sea, it stops half of them.
+- **For sale and mergers**: a failing fictional company goes up for sale. Buy it within half a year and its home port becomes your **branch**; you take over its influence and trade routes (★), and its head becomes your mate (or branch manager if there's no room aboard). If you don't buy it, that sea's historical company merges with it and grows larger.
+
+### The Company Ledger
+
+Open it with "Company ledger" at a governor's office or pirate headquarters, or "Open the company ledger" under "Contracts · Requests" in the Voyage Notebook. It is a separate book from the Notebook.
+
+| Page | What you see |
+| --- | --- |
+| Finances | Company strongbox · income and spending by category for last month and the last 12 months · monthly net profit bars · net profit and loss alerts for each fleet · investment shares |
+| Allied-port map | For each trade zone (Europe · Northern Eurasia · Indo-Pacific · Americas · Africa), whose allied ports are whose, by color · your friendly ports as rings, headquarters and branches as stars, ports in danger as red dotted lines. Invest straight from the table below |
+| Trade routes | ★ and round trips to the next grade · sea distance · profit bonus · last month's net profit · why a route broke. Routes across zones work too |
+| Fleets | Ships (number · hull) · mates · purse · three months' net profit · money spent on ships · captured ships · "Change route" |
+| Rivals | Merchant fleets · momentum · allied ports · ports they hold to the last · ports they target · relations (war · truce · alliance) · for sale · news from the seas |
+| Annals | The past year, written up each January |
+
+- If a fleet drops below three ships, it **buys ships straight away** with its purse (keeping twelve months' wages) and the headquarters strongbox. With plenty of earnings in the strongbox it adds or repairs ships (cannons for pirate bands, hulls for merchant fleets). Pirate bands add merchant ships they've seized to their fleet, or trade up to better ones.
+
 ## Frequently Asked Questions
 
 ### When You're Stuck
@@ -1183,52 +1365,9 @@ As your contribution builds you rise from member → captain → director → go
 | Strange script is mixed into the dialogue | Those are words you didn't catch because you don't know the language well. Learn it through inn odd jobs or guild language study, or take a mate who speaks it well as interpreter (the language pages of the "Stats · Skills · Languages" chapter) |
 | How do I raise my stats? | Little by little through persuasion, trading, combat, duels, fine dining and socializing experience, and through big events like titles and marriage. The higher they are, the slower they rise (the "Experience and Growth" page) |
 | I can't save | On Strict Rules difficulty you can only save at inns in your home country's cities. Check that autosave is on in Settings |
+| Snow is slowing my ships | High-latitude seas get snow in winter. A blizzard cuts speed to as low as ×0.76 — head for warmer seas, or rest the crew by turns until it stops (the "Rain and Snow Gear" page) |
+| Food prices in a city have jumped several times over | There may be a famine. Bring food to sell, or give it through the trading post's "Famine relief" for social fame (the "Great Famine" page) |
+| My admiral is getting old | Your admiral passes away on their eightieth birthday and a child takes over. Raise an adult son or an unmarried daughter. The era ends on January 1, 1701 (the "Years" page) |
 | I don't know what to do | Look at the city's "Things to do here" and the Notebook's "Discoveries" tab |
 
 Good luck, Admiral. On to farther seas!
-
-## The Admiral's Trading Company
-
-### Founding the Company
-
-Once you command **at least two fleets** of any mix of merchant fleets and pirate squadrons, choose “Found a Trading Company” at a governor's office or pirate headquarters. Your fleets keep their orders and sail under the company flag.
-
-| Home country | Founding date |
-| --- | --- |
-| Most countries | From December 31, 1600, the founding date of the English East India Company |
-| Netherlands | From March 20, 1602, the founding date of the Dutch East India Company |
-
-- **Founding early**. Secure a pirate headquarters within 25° of a colony by the end of 1598, and you can found your company even before the East India Companies. Once earned, the qualification stays with you. The game doesn't announce it separately.
-
-### Influence, Trade Routes, and Rival Strength
-
-| Measure | How it grows | What it does |
-| --- | --- | --- |
-| **Port influence** (0–100%) | Sell goods at the port, invest in it, or send merchant fleets there. Sales you make yourself count triple. The influence you buy through investment slowly declines. | At 30% the port becomes friendly. Above 50% it becomes allied, and it breaks the alliance below 40%. Friendly and allied ports lower purchase prices, stock more goods, and pay monthly trading-post income into your company treasury. |
-| **Trade route** (★1–5) | Run merchant fleets between the same two ports. A route of 10° counts as a full round trip. Shorter routes earn less progress. | Bonuses rise to +10%, +20%, +35%, and +50% at ★2 through ★5. If the fleet stops running or you lose its allied port, the route loses a star every three months. |
-| **Rival strength** (0–100) | Rivals gain strength when they win an ally and lose it when they lose an ally or suffer a raid. | A rival's strength and merchant fleet count determine how much influence it can put into a port. |
-
-- **Protecting the headquarters and branches**. Below 55% influence, the company buys influence with its own treasury to defend these ports. It alerts you if the treasury runs dry.
-- **Unprofitable fleets**. After three consecutive months of losses, a merchant fleet switches its cargo to “Automatic.” After six months of losses or two months unable to sail, the company clerk looks for a more profitable route near headquarters and tells you if they reroute the fleet. The clerk waits six months before changing it again. If no better route is available, the ledger shows a red warning. Choose “Change Route” on the Fleets page to set a route yourself.
-
-### Rival Companies
-
-- **Historical chartered companies** include the India House, House of Trade, and East India Companies. Their fleets grow and shrink with the era. The Dutch East India Company has more than twenty fleets in the 1610s. Historical rivals defend headquarters and major trading posts first, then vie for nearby ports. They do not fold.
-- **Fictional companies** are founded by European or Asian navigators looking for work in taverns. Becoming a company director grants +6 Intelligence and Charm and +1 Accounting and Eloquence. These rivals defend their home ports to the end.
-- **Pirate squadrons**. Rivals raid one another and your fleets, especially during war. If you have a pirate squadron in those waters, it repels half the raids.
-- **Sales and mergers**. A faltering fictional company goes up for sale. Buy it within six months to inherit its influence and route stars and turn its home into a **branch**. Its director joins your crew or stays on as branch manager if there's no berth available. Otherwise, a historical company in those waters absorbs it and grows.
-
-### Company Ledger
-
-Open “Company Ledger” from a governor's office or pirate headquarters, or choose “Open Company Ledger” under “Contracts & Requests” in your voyage notebook. The company keeps its own ledger.
-
-| Page | What you'll find |
-| --- | --- |
-| Finances | Treasury, last month's accounts and twelve-month totals by category, monthly net profit chart, fleet profits and loss alerts, and investments |
-| Allied Port Map | Europe, Northern Eurasia, India, the Pacific, the Americas, and Africa. Colors show whose ally each port is. Rings mark friendly ports, stars mark headquarters and branches, and dashed red rings mark ports at risk. Invest from the table below. |
-| Trade Routes | Route stars and round trips to the next rank, distance, profit bonus, last month's profit, and any disruption. Routes can cross regions. |
-| Fleets | Ship count and condition, officers, fleet reserves, three-month profit, ship spending, captured ships, and the “Change Route” button |
-| Rivals | Merchant fleets, strength, allied ports, ports they defend or target, wars and truces, partnerships, companies for sale, and maritime news |
-| Annals | The company writes a record of the previous year each January. |
-
-- Fleets below three ships **buy replacements right away** from their reserves and the headquarters treasury, keeping twelve months of wages in reserve. When the treasury can afford it, the company expands or refits its fleets. Pirate squadrons upgrade their guns and merchant fleets upgrade their hulls. Pirate squadrons also add captured merchant ships or trade up to better ones.

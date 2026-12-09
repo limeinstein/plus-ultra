@@ -80,17 +80,16 @@
       def.typeName = recruit.typeName; def.desc = recruit.desc; def.story = recruit.story;
       def.role = T.role[0]; def.skBoost = 1;
     }
+    if (G.Wander && G.Wander.fixPortrait) G.Wander.fixPortrait(def);
     return G.MateSkills && G.MateSkills.wander ? G.MateSkills.wander(def) : def;
   };
-  // 옛 저장에서 이미 합류한 대상도 같은 민족의 새 얼굴·무릎상으로 함께 바꾼다.
-  // 전용 초상 설정이 없거나 원화 한 쪽이 없는 경우에는 저장된 얼굴을 유지한다.
+  FJ.portraitPool = function (def) {
+    var p = G.FOLK_JOIN[def.folk], people = p && p.recruit && p.recruit.people;
+    var person = people && people.find(function (m) { return m.name === def.name; });
+    return person && person.face ? [person.face] : FJ.faces(def.style, def.g, def.folk);
+  };
   FJ.fixPortrait = function (def) {
-    var P = def && G.FOLK_JOIN[def.folk], own = P && P.portraits && P.portraits[def.g];
-    var ready = own && own.filter(pairOk);
-    if (!ready || !ready.length) return def;
-    var face = ready.indexOf(def.face) >= 0 ? def.face : ready[Math.abs(U.strHash(def.id)) % ready.length];
-    def.face = face; def.halfKey = face + '_half';
-    return def;
+    return G.Wander ? G.Wander.fixPortrait(def) : def;
   };
   function register(def) {
     var s = S();

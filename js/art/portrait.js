@@ -259,7 +259,6 @@
     // 불러온 게임에서는 같은 철새·친족 ID라도 정의와 얼굴이 달라질 수 있다.
     var faceKeys = G.Img.chain.mate(id), cacheKey = d.witch ? id : faceKeys[0];   // 같은 원화를 쓰는 마녀도 인물 자료는 따로 보관한다
     if (mateSpecCache[cacheKey] && !d.wd && !d.kin && !d.youngFace && !d.wantedFace) return mateSpecCache[cacheKey];
-    if (d.wd && G.Wander && G.Wander.fixPortrait) G.Wander.fixPortrait(d);
     var sk = d.sk || {}, role = 'sailor';
     if (d.role) role = d.role;
     else if (sk.theo >= 2) role = 'priest';
@@ -271,7 +270,12 @@
     var sp = A.npcSpec('mate_' + id, role, style, d.g);
     if (d.native) sp.facePool = d.facePool;
     if (id === 'rocco') { sp.beard = 2; sp.hat = 'cap'; sp.age = 'mid'; }
-    if (d.witch && d.face) {
+    if (d.drawPortrait) {
+      sp.noRole = sp.noFallback = true;
+    } else if (d.wd && !d.ret && d.face) {
+      sp.noRole = sp.noFallback = true;
+      A.withImg(sp, [d.face]);
+    } else if (d.witch && d.face) {
       sp.noRole = sp.noFallback = true;
       A.withImg(sp, faceKeys);
     } else {

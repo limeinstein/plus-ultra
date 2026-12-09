@@ -607,7 +607,7 @@
   // ================================================================ 게임 함수 감싸기
   function wrap(obj, name, fn) { var orig = obj && obj[name]; if (typeof orig !== 'function' || orig._arslan) return; obj[name] = fn(orig); obj[name]._arslan = true; }
   function install() {
-    if (G.Frontier) wrap(G.Frontier, 'mateReady', function (orig) { return function (m) { if (m && m.arslan && !T()) return false; return orig.apply(this, arguments); }; });
+    if (G.Frontier) wrap(G.Frontier, 'mateReady', function (orig) { return function (m, y) { if (m && m.arslan && !T() && !(G.Story && G.Story.freeRecruit(m, y))) return false; return orig.apply(this, arguments); }; });
     var C = G.Scenes && G.Scenes.city;
     // 술집에서 남성 항해사를 고용하려 하면 거절한다
     if (C && C.B && C.B.tavern) wrap(C.B.tavern, 'hireMate', function (orig) {

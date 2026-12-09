@@ -317,7 +317,7 @@
   function wrap(obj, name, fn) { var orig = obj && obj[name]; if (typeof orig !== 'function') return; obj[name] = fn(orig); obj[name]._jhook = true; }
   function install() {
     if (G.Sponsor) wrap(G.Sponsor, 'present', function (orig) { return function (sp) { if (sp && sp.jhook && !T()) return false; return orig.apply(this, arguments); }; });
-    if (G.Frontier) wrap(G.Frontier, 'mateReady', function (orig) { return function (m) { if (m && m.jhook && !T()) return false; return orig.apply(this, arguments); }; });
+    if (G.Frontier) wrap(G.Frontier, 'mateReady', function (orig) { return function (m, y) { if (m && m.jhook && !T() && !(G.Story && G.Story.freeRecruit(m, y))) return false; return orig.apply(this, arguments); }; });
     if (R) {
       wrap(R, 'nationName', function (orig) { return function (n) { return n === 'EN' ? '잉글랜드' : orig.apply(this, arguments); }; });
       wrap(R, 'nativeLang', function (orig) { return function (n) { return n === 'EN' ? 3 : orig.apply(this, arguments); }; });

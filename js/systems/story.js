@@ -5,7 +5,7 @@
      · 프롤로그(어머니 → 부두 → 남작 저택 → 알함브라 계약)는 한 번에 이어서 보여 준다. 그 뒤로는 게임의 원래 기능을 그대로 쓴다.
      · 아버지의 흔적(G.STORY.traces)은 도시 발견물 — 단서를 받은 뒤 그 도시의 건물에 들어서면 찾는다. 찾으면 장면·기억을 보여 주고 다음 단서를 적는다.
        마지막 편지(한양)는 아틀란티스 사슬(크노소스·지브롤터·『티마이오스』)의 단서를 준다. 아틀란티스를 찾으면 아버지를 만난다(끝).
-     · tale: true 가 붙은 발견물·동료·후원자는 이야기 모드가 아니면 소문·술집·저택에 나오지 않는다 (Disc.available·addHint·Frontier.mateReady·Sponsor.present 를 감쌈).
+     · 이야기 발견물·후원자는 전용 진행에 남기고, 주인공과 동료의 자유 항해 등용은 Frontier에서 날짜를 확인한다.
      · 자코모는 말을 두 배로 빨리 배운다 (G.MATE.giacomo.lgk — js/systems/cabins.js).
    ■ 수첩 「아버지의 사진」 탭(js/ui/info.js): 사진의 생김새, 찾은 흔적과 아버지가 다녀간 해, 다음 단서, 편지.
    ■ 대를 이은 뒤 (2026-10-30): G.Family.succeed를 감싸 s.story.line에 {gen, dad, dadGiven, forced, mom} 을 적는다.
@@ -129,6 +129,87 @@
     if (G.SPONSORS && D.sponsorData && !G.SPONSOR[D.sponsorData.id]) { G.SPONSORS.push(D.sponsorData); G.SPONSOR[D.sponsorData.id] = D.sponsorData; }
   }
   register();
+
+  // 자유 항해에서는 각 이야기의 주인공과 동료를 같은 시기에 만난다.
+  var freeCast = Object.create(null);
+  var castDays = new Set();
+  function castDates(mode, start) {
+    var beats = Object.create(null), dates = Object.create(null), joined = Object.create(null);
+    (mode.beats || []).forEach(function (beat) { beats[beat.id] = beat; });
+    function earliest(beat) {
+      if (dates[beat.id]) return dates[beat.id];
+      var date = beat.date ? { y: beat.date[0], m: beat.date[1], d: 1 } : start;
+      dates[beat.id] = U.dateNum(date) > U.dateNum(start) ? date : start;
+      (beat.after || []).forEach(function (id) {
+        if (beats[id] && U.dateNum(earliest(beats[id])) > U.dateNum(dates[beat.id])) dates[beat.id] = dates[id];
+      });
+      return dates[beat.id];
+    }
+    (mode.beats || []).forEach(function (beat) {
+      var join = beat.then && beat.then.join;
+      if (!join) return;
+      var date = earliest(beat);
+      join.forEach(function (id) {
+        if (!joined[id] || U.dateNum(date) < U.dateNum(joined[id].date)) joined[id] = { date: date, ports: Array.isArray(beat.where) ? beat.where : [] };
+      });
+    });
+    (mode.mates0 || mode.start && mode.start.mates || []).concat(mode.joinLater || []).forEach(function (id) { joined[id] = { date: start, ports: [] }; });
+    return joined;
+  }
+  function registerCast(mode, heroId, years, face, half, st, sk, lg, ports) {
+    if (!mode || !G.MATES || !G.MATE_RANGE) return;
+    var start = mode.start && mode.start.y ? mode.start : { y: years[0], m: 5, d: 1 };
+    var joined = castDates(mode, start);
+    var city = G.CITY_DATA[mode.home];
+    var hero = { id: heroId, name: mode.name, g: mode.g || 'm', style: city.style, role: heroId === 'story_adrian' ? 'merchant' : 'captain',
+      st: st, sk: sk, lg: lg, y: [start.y, years[1]], reg: [], fame: 0, legend: true, skBoost: 1, eventOnly: true,
+      face: face, halfKey: half, desc: mode.synopsis || '아버지가 남긴 사진을 따라 리스본에서 바다로 나선 항해사.' };
+    hero.wage = G.taleWage ? G.taleWage(hero) : 90;
+    if (!G.MATE[heroId]) { G.MATES.push(hero); G.MATE[heroId] = hero; }
+    var ids = [heroId].concat((mode.mates || []).map(function (m) { return m.id; }), Object.keys(joined));
+    new Set(ids).forEach(function (id) {
+      var d = G.MATE[id];
+      if (!d || d.noWander) return;
+      var arrival = joined[id] || { date: start, ports: [] };
+      freeCast[id] = arrival.date;
+      castDays.add(U.dateNum(arrival.date));
+      if (G.MATE_RANGE[d.id]) return;
+      var home = G.CITY_DATA[ports[id]] || G.CITY_DATA[arrival.ports[0]] || city;
+      var stops = [home.id];
+      if (home.founded && home.founded > arrival.date.y) stops.push(city.id);
+      G.MATE_RANGE[d.id] = { zones: [], home: home.id, ports: stops };
+    });
+  }
+  registerCast(D, 'story_mateus', [1480, 1545], 'portraits/player/navigator_white', 'characters/player_half_navigator_white',
+    [54, 66, 50, 62], { nav: 2, survey: 2, ops: 1 }, { 1: 3, 0: 2, 2: 1 }, {});
+  registerCast(G.SONG, 'story_soyoung', [1480, 1560], 'portraits/player/soyoung', 'characters/player_half_soyoung',
+    [58, 64, 46, 90], { music: 3, speech: 2, hist: 1, art: 1 }, { 14: 3, 7: 1, 13: 1 },
+    { sy_hook: 213, sy_malindi: 18, gyeonwoo: 177, jiknyeo: 192, jina: 177 });
+  registerCast(G.ARSLAN, 'story_arslan', [1494, 1560], 'portraits/story-player/arslan', 'portraits/story-player/arslan_half',
+    [70, 58, 62, 92], { sword: 2, speech: 2, ops: 1, nav: 1 }, { 5: 3, 2: 1, 6: 1 },
+    { ar_inaya: 213, ar_ceiba: 213, ar_leonor: 0, ar_yasin: 93, ar_emotan: 98, ar_diouma: 93,
+      ar_yunxian: 177, ar_wulan: 168, ar_soyara: 154, ar_devi: 152, ar_kya: 220, ar_sayo: 192 });
+  registerCast(G.JHOOK, 'story_jessica', [1545, 1600], 'portraits/player/jessica', 'characters/player_half_jessica',
+    [64, 66, 76, 78], { sword: 2, nav: 2, survey: 2, ops: 1, gun: 1 }, { 3: 3, 0: 2, 1: 1, 2: 1 },
+    { jh_lucia: 7, jh_kofi: 98, jh_mariam: 78, jh_chenlei: 177 });
+  registerCast(G.GOLD, 'story_adrian', [1598, 1645], 'portraits/story-player/adrian', 'portraits/story-player/adrian_half',
+    [58, 82, 52, 86], { acct: 2, speech: 2, nav: 1, ops: 1 }, { 3: 3, 0: 1, 1: 1, 2: 1 },
+    { gs_yusuf: 150, gs_jin: 177, gs_kwame: 97 });
+
+  ST.isFreeCast = function (m) { return !!(m && freeCast[m.id]); };
+  ST.freeRecruitRevision = function (s) {
+    if (s.story || s.song || s.jhook || s.gold || s.arslan || s.tutorial) return -1;
+    var value = 0, today = U.dateNum(s.date);
+    castDays.forEach(function (day) { if (day <= today) value++; });
+    return value;
+  };
+  ST.freeRecruit = function (m, year) {
+    var s = S(), start = m && freeCast[m.id];
+    if (!s || !start || s.story || s.song || s.jhook || s.gold || s.arslan || s.tutorial) return false;
+    var y = year || s.date.y;
+    return y > start.y || (y === start.y && (y !== s.date.y || U.dateNum(s.date) >= U.dateNum(start)));
+  };
+
 
   // ================================================================ 말하는 사람·대사
   function mateWho(id) {
@@ -700,7 +781,7 @@
         return r;
       };
     });
-    if (G.Frontier) wrap(G.Frontier, 'mateReady', function (orig) { return function (m) { if (m && m.tale && !T()) return false; return orig.apply(this, arguments); }; });
+    if (G.Frontier) wrap(G.Frontier, 'mateReady', function (orig) { return function (m, y) { if (m && m.tale && !T() && !ST.freeRecruit(m, y)) return false; return orig.apply(this, arguments); }; });
     if (SP) wrap(SP, 'present', function (orig) { return function (sp) { if (sp && sp.tale && !T()) return false; return orig.apply(this, arguments); }; });
     // 자코모의 무릎상: 카사노바 그림
     if (G.Img && G.Img.chain) wrap(G.Img.chain, 'mateHalf', function (orig) {

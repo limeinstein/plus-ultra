@@ -191,13 +191,16 @@
     if (G.Img && G.Img.prefetchCrew) G.Img.prefetchCrew();
     await art;
   };
-  /** 첫 장면이 화면에 나왔나: 도시는 거리·메뉴·첫 대화가 뜰 때, 바다·탐험은 몇 장면을 그린 뒤 */
+  /** 첫 장면이 화면에 나왔나: 도시는 배경이 그려졌을 때, 바다·탐험은 몇 장면을 그린 뒤 */
   Game.sceneShown = function (ms) {
     var t0 = performance.now(), n = 0;
     return new Promise(function (res) {
       (function check() {
         n++;
-        var nm = Game.sceneName, ok = nm === 'city' ? !!((G.Town && G.Town.active && G.Town.active()) || document.querySelector('#ui .cmdmenu') || UI.busy()) : n > 3;
+        var still = Game._sceneSrc;
+        var ok = Game.sceneName === 'city'
+          ? (G.Town && G.Town.active() && !G.Town.hidden()) || (still && !still.classList.contains('img-wait'))
+          : n > 3;
         if (ok || performance.now() - t0 > (ms || 8000)) return res();
         requestAnimationFrame(check);
       })();

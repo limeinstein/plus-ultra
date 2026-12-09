@@ -29,7 +29,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       function fresh(y, m, d, city, o) {
         const s0 = {}; G.SKILLS.forEach(x => { s0[x.id] = 0; }); Object.assign(s0, (o && o.sk) || {});
         G.Game.state = G.State.newGame({ name: '주앙', nation: 'PT', job: 'explorer', age: 30, birth: { m: 1, d: 1 }, st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: s0, lg: G.LANGS.map((_, i) => i === 1 ? 3 : 0), diff: 'normal' });
-        const s = G.Game.state; s.mates = []; s.date = { y, m, d }; s.player.gold = (o && o.gold != null) ? o.gold : 20000; s.fleet.cargo = {}; s.player.items = [];
+        const s = G.Game.state; s.mates = []; s.date = { y, m, d }; if (o && o.nation) s.player.nation = o.nation; s.player.gold = (o && o.gold != null) ? o.gold : 20000; s.fleet.cargo = {}; s.player.items = [];
         if (city != null) { const c = G.CITY_DATA[city]; s.loc = { mode: 'city', city, lon: c.lon, lat: c.lat }; }
         said.length = 0; asks.length = 0; battles.length = 0; fightRes = 'win'; return s;
       }
@@ -68,11 +68,33 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       out.am = { st: s.eindia.amboyna, edmund: has('edmund'), ledger: hasItem('hale_ledger'), speult: said.some(t => t.startsWith('헤르만 판스페울트|')), fights: battles.length };
       s = fresh(1623, 3, 1, 172); picks = ['break']; await EI.check(); out.am2 = { st: s.eindia.amboyna, edmund: has('edmund'), pleadDis: asks[0].o.includes('plead!'), b: battles[0] && battles[0].name };
       out.amLate = (fresh(1623, 3, 10, 172), EI.pending());
+      // ⑥ 넓힘 (2026-12-08): 타워슨·시치조 · 시치조의 편지 → ⑦ 나가사키 → ⑧ 1624 런던 (본 것만 / 부풀린다) · 잉글랜드 제독의 향료 제도 입항 금지
+      const go = (s, city) => { const c = G.CITY_DATA[city]; s.loc = { mode: 'city', city, lon: c.lon, lat: c.lat }; };
+      const loyal = id => (G.Game.state.mates.find(m => m.id === id) || {}).loyal;
+      s = fresh(1623, 3, 1, 172, { sk: { speech: 2 } }); picks = ['plead', 'take']; await EI.check();
+      out.ab = { towerson: said.some(t => t.startsWith('가브리엘 타워슨|')), shichizo: said.some(t => t.startsWith('시치조|')), letter: hasItem('shichizo_letter'), carry: s.eindia.letter, enLine: said.some(t => /잉글랜드 깃발이로군/.test(t)), twenty: said.some(t => /일본 사람 아홉/.test(t)) };
+      s.date = { y: 1623, m: 6, d: 1 }; go(s, 191); said.length = 0; out.lt = { pend: EI.pending(), task: /시치조의 마지막 편지/.test(EI.html()) }; await EI.check();
+      out.lt = Object.assign(out.lt, { st: s.eindia.letter, letter: hasItem('shichizo_letter'), charm: hasItem('shichizo_charm'), otane: said.some(t => t.startsWith('시치조의 어머니|')), ednames: said.some(t => t.startsWith('에드먼드 헤일|') && /아홉/.test(t)), again: EI.pending() });
+      s.date = { y: 1624, m: 3, d: 1 }; go(s, 38); out.ld = { early: EI.pending() };
+      s.date = { y: 1624, m: 7, d: 1 }; out.ld.pend = EI.pending(); out.ld.task = /런던이 들끓는다/.test(EI.html());
+      const g0 = s.player.gold, l0 = loyal('edmund'); said.length = 0; picks = ['truth']; await EI.check();
+      out.ld = Object.assign(out.ld, { st: s.eindia.london, gold: s.player.gold - g0, loyal: loyal('edmund') - l0, book: hasItem('true_relation'), abbot: said.some(t => t.startsWith('모리스 애벗|')), again: EI.pending() });
+      s = fresh(1623, 3, 1, 172); picks = ['break', 'no']; await EI.check(); out.ab2 = { letter: hasItem('shichizo_letter'), st: s.eindia.letter };
+      s.date = { y: 1625, m: 2, d: 1 }; go(s, 38); const g1b = s.player.gold, l1 = loyal('edmund'); picks = ['inflate']; await EI.check();
+      out.ld2 = { st: s.eindia.london, gold: s.player.gold - g1b, loyal: loyal('edmund') - l1 };
+      s = fresh(1623, 3, 1, 172, { sk: { speech: 2 } }); picks = ['plead']; await EI.check(); s.date = { y: 1626, m: 1, d: 1 }; go(s, 38); out.ldLate = EI.pending();
+      s = fresh(1623, 3, 1, 172, { nation: 'EN', sk: { speech: 2 } }); picks = ['plead']; await EI.check(); out.enLine = said.some(t => /잉글랜드 깃발이로군/.test(t));
+      const C = G.Scenes.city, ban = (y, m, d, city, nation) => { fresh(y, m, d, null, { nation }); const r = C.entryCheck(G.CITY_DATA[city]); return r ? r.reason : null; };
+      out.ban = { en0308: ban(1623, 3, 8, 172, 'EN'), en0310: ban(1623, 3, 10, 172, 'EN'), pt: ban(1623, 3, 10, 172, 'PT'), nl: ban(1640, 1, 1, 172, 'NL'), ternEs: ban(1650, 1, 1, 171, 'EN'), ternVoc: ban(1690, 1, 1, 171, 'EN') };
+      fresh(1630, 1, 1, null, { nation: 'EN' }); const chk = C.entryCheck(G.CITY_DATA[172]); out.ban.bribe = chk && chk.bribe;
       // 소식 · VOC 소식은 네덜란드 독립 전쟁에서 들었으면 빼기 · 옛 저장
       s = fresh(1600, 1, 1, null); s.loc = { mode: 'sea', lon: 0, lat: 50 }; EI.daily(); const n2 = run(s, 16240101);
       out.news = n2.map(t => (t.match(/【([^】]+)】/) || [])[1]);
       s = fresh(1602, 1, 1, null); s.loc = { mode: 'sea', lon: 0, lat: 50 }; s.dutchwar = { told: { voc: 1 } }; EI.daily(); out.vocDup = run(s, 16020501).length;
       s = fresh(1650, 1, 1, null); s.loc = { mode: 'sea', lon: 0, lat: 50 }; out.old = EI.daily().length;
+      s = fresh(1623, 1, 1, null, { nation: 'EN' }); s.loc = { mode: 'sea', lon: 0, lat: 50 }; EI.daily(); const n3 = run(s, 16550101);
+      out.news2 = n3.map(t => (t.match(/【([^】]+)】/) || [])[1]); out.news2jp = n3.some(t => /일본 사람 아홉/.test(t) && /잉글랜드 배를 들이지 않는다/.test(t));
+      s = fresh(1650, 1, 1, null); s.eindia = { told: { eic: 1, voc: 1, swally: 1, batavia: 1, banda: 1, amboyna: 1 } }; s.loc = { mode: 'sea', lon: 0, lat: 50 }; out.old2 = EI.daily().length;
       return out;
     });
     console.log('   ' + JSON.stringify(r));
@@ -86,6 +108,11 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     ok(r.jk.st === 'bribe' && r.jk.kancana && r.jk.gong && r.jk.gold === 17500 && r.jk.coen && r.jk.fights === 0 && r.jkLost.how === 'lost' && !r.jkLost.kancana, '④ 자야카르타의 불 — 금화로 피란길을 열어 칸차나 · 싸움에 지면 다음에');
     ok(r.bd.st === 'won' && r.bd.idris && r.bd.seed && /반다/.test(r.bd.b), '⑤ 반다의 비극 — 육두구 묘목을 안은 이드리스');
     ok(r.am.st === 'plead' && r.am.edmund && r.am.ledger && r.am.speult && r.am.fights === 0 && r.am2.st === 'break' && r.am2.edmund && r.am2.pleadDis && /보초/.test(r.am2.b) && !r.amLate, '⑥ 암보이나 — 웅변으로 변호하거나 감옥을 깨 에드먼드 헤일 · 처형 뒤엔 없다');
+    ok(r.ab.towerson && r.ab.shichizo && r.ab.letter && r.ab.carry === 'carry' && !r.ab.enLine && r.ab.twenty && r.enLine, '⑥ 넓힘: 상관장 타워슨·일본인 용병 시치조 · 스무 사람(일본 사람 아홉) · 시치조의 편지 · 잉글랜드 제독에게만 판스페울트의 경고');
+    ok(r.lt.pend && r.lt.task && r.lt.st === 'done' && !r.lt.letter && r.lt.charm && r.lt.otane && r.lt.ednames && !r.lt.again && !r.ab2.letter && !r.ab2.st, '⑦ 나가사키: 어머니에게 편지 → 히라도의 부적 · 에드먼드가 아홉 이름을 적는다 · 받지 않으면 없음');
+    ok(!r.ld.early && r.ld.pend && r.ld.task && r.ld.st === 'truth' && r.ld.gold === 1000 && r.ld.loyal > 0 && r.ld.book && r.ld.abbot && !r.ld.again && r.ld2.st === 'inflate' && r.ld2.gold === 3000 && r.ld2.loyal === -25 && !r.ldLate, '⑧ 런던 1624.6~1625: 모리스 애벗 · 본 것만(1,000·충성↑·소책자) / 부풀림(3,000·충성 −25) · 1626엔 없음');
+    ok(r.ban.en0308 === null && r.ban.en0310 === 'spiceban' && r.ban.pt === null && r.ban.nl === null && r.ban.ternEs === null && r.ban.ternVoc === 'spiceban' && r.ban.bribe === 2800, '향료 제도의 문: 1623.3.9부터 잉글랜드 제독만 — 네덜란드 회사 손의 암보이나·테르나테(1683~) · 에스파냐의 테르나테는 열림 · 교섭 2,800');
+    ok(JSON.stringify(r.news2) === JSON.stringify(['암보이나 사건', '런던이 들끓는다', '웨스트민스터 조약 — 암보이나의 배상']) && r.news2jp && r.old2 === 0, '소식: 암보이나(일본 사람 아홉·잉글랜드 배 금지) → 런던이 들끓는다(1624) → 웨스트민스터 배상(1654) · 옛 저장엔 늦은 소식 없음');
     ok(JSON.stringify(r.news) === JSON.stringify(['동인도 회사 특허장', '연합 동인도 회사', '수왈리 해전', '바타비아', '반다의 비극', '암보이나 사건']) && r.vocDup === 0 && r.old === 0, '소식 여섯 · VOC는 독립 전쟁에서 들었으면 다시 안 알림 · 옛 저장');
     ok(!errors.length, '콘솔 오류 0 ' + errors.slice(0, 3).join(' | '));
     console.log(fail ? '\n실패 ' + fail : '\n통과');

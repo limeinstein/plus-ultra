@@ -4,7 +4,7 @@
   var U = G.U, UI = G.UI, A = G.Art;
   var T = {};
   G.Scenes.title = T;
-  T.version = '0.385';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
+  T.version = '0.386';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
   var bg = null;
   var bootPending = false;   // 처음 열 때의 불러오는 그림이 아직 준비 단계를 밟는 중 (타이틀을 떠나면 바로 걷는다 — T.exit)
 
@@ -42,7 +42,12 @@
     var bTut = G.Tutorial && G.Tutorial.begin ? btn('첫 항해 (튜토리얼)', 'compass', function () { if (!bTut.classList.contains('disabled')) G.Tutorial.begin(); }, bCont ? '' : 'navy') : null;
     if (bTut) { bTut.classList.add('disabled'); if (!bCont) bNew.classList.remove('navy'); }
     // 이야기 모드 (2026-11-21): 세계 지도에서 주인공을 골라 시작 — 「아버지의 사진」(js/systems/story.js) · 「해적여제」(js/systems/jhook.js) · 「바닷길 노래」(js/systems/song.js, 공개일 뒤)
-    var bStory = G.StorySelect && G.StorySelect.list().length ? btn('이야기 모드', 'scroll', function () { if (!bStory.classList.contains('disabled')) G.StorySelect.open(); }) : null;
+    var bStory = G.StorySelect && G.StorySelect.list().length ? btn('이야기 모드', 'scroll', async function () {
+      if (bStory.classList.contains('disabled') || UI.busy()) return;
+      bStory.disabled = true;   // 해도를 읽는 동안 다시 눌러 선택창이 겹치지 않게 한다.
+      try { await G.StorySelect.open(); }
+      finally { bStory.disabled = false; }
+    }) : null;
     if (bStory) bStory.classList.add('disabled');
     var bLoad = btn('항해 일지 불러오기', 'book', function () { T.loadMenu(); });
     var bCatalog = btn('도감', 'book', function () {

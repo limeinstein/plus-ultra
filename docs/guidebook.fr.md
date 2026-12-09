@@ -1,6 +1,5 @@
 <!-- 프랑스어 가이드북 원고. 원본과 장·쪽·그림 순서를 맞춘다. python tools/guidebook/build.py 로 적용한다. -->
 
-
 ## Premiers pas
 
 Chaque écran est illustré avec des numéros rouges et la fonction des boutons correspondants. **← →** tourne les pages ; cliquez sur une image pour l’agrandir.
@@ -13,7 +12,7 @@ Chaque écran est illustré avec des numéros rouges et la fonction des boutons 
 | --- | --- | --- |
 | 1 | Nouvelle traversée | Créer un amiral et commencer le 1 mai 1480 dans son port d’origine |
 | 2 | Première traversée (didacticiel) | Traversée guidée en 18 étapes, au départ de Séville en 1480. Les compagnons expliquent chaque étape |
-| 3 | Mode histoire | Choisir un personnage sur la carte du monde et suivre son histoire (La photographie de mon père, L’Impératrice des pirates…) |
+| 3 | Mode histoire | Choisir l’un des cinq personnages sur la carte du monde et suivre son histoire (page « Mode histoire ») |
 | 4 | Charger un journal de bord | Charger l’un des 5 emplacements automatiques ou des 5 journaux d’auberge |
 | 5 | Commandes | Résumé des commandes et accès à ce guide |
 | 6 | Affichage · Police | Taille du texte, police et rendu (deux pages plus loin) |
@@ -24,11 +23,11 @@ Chaque écran est illustré avec des numéros rouges et la fonction des boutons 
 
 | # | Bouton | Fonction |
 | --- | --- | --- |
-| 1 | Visage précédent · Visage suivant | Choisir l’apparence. À quarante ans, le visage devient celui d’un quadragénaire barbu |
+| 1 | Visage précédent · Visage suivant | Choisir l’apparence. À quarante ans, le visage passe à l’âge mûr, à soixante-dix ans à la vieillesse. « Homme · Femme » dans la barre de titre choisit le sexe |
 | 2 | Nom · Nom | Saisir séparément prénom et nom. Le bouton voisin propose un autre nom |
 | 3 | Anniversaire | Détermine le signe du zodiaque, qui ajoute +6 à un attribut |
 | 4 | Âge (18–40 ans) | La jeunesse favorise vitalité et force ; l’âge favorise intelligence, charisme et points bonus |
-| 5 | Nationalité | Portugal (départ de Lisbonne) · Espagne (départ de Séville) |
+| 5 | Nationalité | L’une des six nations : port d’attache, langues et premier navire changent (deux pages plus loin) |
 | 6 | Métier | Les compétences initiales diffèrent (tableau ci-dessous) |
 | 7 | Difficulté | Facile · Normale · Règles strictes (tableau ci-dessous) |
 | 8 | Attributs ＋ − | Répartir les points bonus d’âge entre vitalité, intelligence, force et charisme |
@@ -58,6 +57,39 @@ Chaque écran est illustré avec des numéros rouges et la fonction des boutons 
 | Normale | 3 jours | 3,000 pièces d’or | À l’auberge |
 | Règles strictes | 10 jours | 3,000 pièces d’or | Uniquement à l’auberge d’une ville de votre nation |
 
+### Nationalité et sexe
+
+| Nation | Port d’attache | Langue maternelle + un peu de | Premier navire |
+| --- | --- | --- | --- |
+| Espagne | Séville | espagnol + portugais | « Santa Clara » |
+| Portugal | Lisbonne | portugais + espagnol | « São Gabriel » |
+| Angleterre | Londres | germaniques + romanes | « Saint George » |
+| Pays-Bas | Amsterdam | germaniques + romanes | « Halve Maen » |
+| Empire ottoman | Istanbul | arabe + romanes | « Gökçe » |
+| Joseon | Hanyang | coréen + chinois | Maengseon « Haedongcheong » |
+
+- La nation change les noms et la présentation, ainsi que les ports connus et les cartes déjà révélées au départ (Ottomans : Méditerranée et Proche-Orient ; Joseon : ports de Joseon, des Ming et du Japon).
+- Le premier second est Luca. Pour Joseon, c’est l’interprète Kim Seo-jin, qu’on ne peut pas congédier et qui ne part jamais de lui-même.
+- **Ce que la nation change** — les « ports de votre nation » pour la sauvegarde en règles strictes et les avis de recherche, les titres de votre propre cour (les Pays-Bas n’ont pas de cour royale : seulement des titres honorifiques étrangers), la diplomatie européenne (Joseon en est exclu) et les prénoms des enfants. Un amiral ottoman entre dans les ports islamiques sans infiltration ni négociation, mais les nations chrétiennes lui restent froides.
+- Les colonies et le traité de Tordesillas suivent le modèle du Portugal et de l’Espagne. Les amiraux d’autres nations utilisent les sites espagnols et sont convoqués par leur propre souverain.
+- **Sexe** — « Homme · Femme » n’affiche que les visages et noms de ce sexe. Une amirale peut épouser un mari, accoucher et élever ses enfants en mer ; fils et filles peuvent hériter.
+
+### Mode histoire
+
+Dans « Mode histoire » de l’écran d’accueil, choisissez un personnage et suivez une intrigue fixe, sur les mêmes mers, villes et règles que la partie principale.
+
+| Histoire | Personnage | Départ |
+| --- | --- | --- |
+| La photographie de mon père | Mateus da Costa | 1480 · Lisbonne |
+| L’Impératrice des pirates — Le pavillon hissé sous le gibet | Jessica Hook | 1545 · Londres |
+| La mer d’or — Le marchand qui relie le monde | Adriaan van der Velde | 1598 · Amsterdam |
+| Le prix du navire du retour — Le passage payé par une mère | Arslan Cemoğlu | 1494 · Istanbul |
+| Le chant des routes de la mer — Un chant qui ouvre la mer | Kim So-yeong | 1480 · Hansando |
+
+- Chaque histoire a ses propres compagnons, mécènes et découvertes, et son récit reste dans le carnet. Le carnet ouvre aussi des scènes croisées vues par un autre personnage (date, or et compagnons de l’histoire principale ne changent pas).
+- Avant le dénouement, l’âge, la durée de vie et la fin de l’époque n’interrompent jamais l’histoire. La succession s’ouvre après le dénouement.
+- Dans « Le chant des routes de la mer », vous donnez un « Concert des routes de la mer » dans chaque ville. Les paroles se remplissent d’or au rythme du chant et vous renvoyez les dés qui tombent pour marquer des points. Le premier concert dans une région vous apprend son chant.
+
 ### Affichage · Police
 
 ![Fenêtre Affichage · Police](guide/p03_display)
@@ -73,6 +105,13 @@ Chaque écran est illustré avec des numéros rouges et la fonction des boutons 
 - **Sauvegarde automatique** — Toutes les minutes, les 5 emplacements sont utilisés à tour de rôle en remplaçant le plus ancien. Désactivable dans les paramètres.
 - **Journal d’auberge** — À l’auberge, choisissez « Services → Écrire le journal de bord (sauvegarder) », ou sauvegardez chez vous, dans l’un des 5 emplacements.
 - Avec les règles strictes, vous ne pouvez écrire votre journal qu’à l’auberge d’une ville de votre nation.
+
+### Les années — Durée de vie et fin de l’époque
+
+- **Durée de vie** — l’amiral s’éteint le jour de ses quatre-vingts ans. Dès soixante-quinze ans, chaque anniversaire rappelle qu’il reste peu de temps. Un fils adulte, une fille non mariée ou un parent adulte prend la relève comme nouvel amiral. Vous pouvez aussi attendre qu’un jeune enfant grandisse.
+- **Cadeaux d’anniversaire** — le plus fidèle des compagnons ayant une loyauté de 90 ou plus offre un cadeau adapté à ses compétences. L’épouse et les enfants apprentis à bord offrent aussi un cadeau.
+- **Fin de l’époque** — le 1er janvier 1701, le temps s’arrête et la partie se termine par le bilan « Fin du voyage ». Un avis arrive un an avant (1er janvier 1700) et un mois avant (1er décembre). Si la vie s’achève le même jour, la fin de l’époque passe en premier.
+- En mode histoire, la durée de vie et la fin de l’époque n’interrompent pas la partie avant le dénouement.
 
 ## Ville
 
@@ -96,7 +135,6 @@ Chaque écran est illustré avec des numéros rouges et la fonction des boutons 
 
 - Entrer dans un bâtiment fait passer une journée.
 - Le rang progresse avec la renommée. Le tableau ci-dessous présente les appellations, jusqu’à la dernière à 2 millions de renommée. Un titre de noblesse est affiché en priorité dans la barre supérieure.
-
 
 {{명성_칭호}}
 
@@ -165,7 +203,7 @@ Faites défiler la fenêtre pour voir la suite :
 | 1 | Préparatifs du départ | Équipage, réparations, vivres, eau et matériaux en une seule opération (page suivante) |
 | 2 | Appareiller | Prendre la mer. Une route connue permet aussi de partir en navigation automatique |
 | 3 | Approvisionnement | Régler séparément vivres et eau (jours) et matériaux (tonneaux). Les réserves retirées sont revendues à 50 % du prix d’approvisionnement |
-| 4 | Organiser la flotte | Jusqu’à 7 navires. Le premier est le navire amiral. Changer de navire amiral, équipages automatiques, entrées et sorties des docks, démantèlement |
+| 4 | Organiser la flotte | Jusqu’à 7 navires ; le premier est le navire amiral. Changer de navire amiral, équipages automatiques, entrées et sorties des docks, démantèlement |
 | 5 | Renseignements sur les villes | Acheter la position d’une ville inconnue pour l’ajouter à la carte : 40 + taille de la ville × 20 pièces |
 | 6 | Annoncer une découverte | Annoncer une découverte au monde : renommée seulement (grisé sans découverte disponible) |
 
@@ -201,6 +239,8 @@ Faites défiler la fenêtre pour voir la suite :
 - Seuils d’investissement : 4 000, 12 000, 30 000, 70 000 et 150 000 pièces. Par niveau : achats −3 %, ventes +3 %, réserves −6 %. Dividendes tous les 90 jours.
 - Marchandages quotidiens : comptabilité 0, une tentative ; niveaux 1–2, deux ; niveau 3, trois ; +1 avec un comptable. Échec si aucune langue commune.
 - La comptabilité de niveau 3 donne accès au marché noir des ruelles.
+- Dans une ville frappée par la famine, le comptoir propose aussi « Secours contre la famine » (page « Grande famine »).
+- **Grandes affaires · Roi du commerce** — une seule vente rapportant au moins 777 777 pièces de bénéfice donne le succès de cette zone commerciale. Il y a cinq zones : Europe · Eurasie du Nord · Indo-Pacifique · Amériques · Afrique ; en remplir quatre fait de vous le « Roi du commerce ». L’onglet « Succès » du carnet montre, par zone, le plus gros bénéfice et la ville de vente.
 
 ### Comptoir — Fenêtre d’achat
 
@@ -214,6 +254,28 @@ Faites défiler la fenêtre pour voir la suite :
 | 4 | Meilleur prix connu · Bénéfice par tonneau | Meilleur débouché enregistré dans le carnet et bénéfice par tonneau |
 | 5 | Cale disponible | Cale restante (tonneaux), poids et nombre de produits |
 | 6 | Acheter la sélection | Acheter ensemble les produits cochés |
+
+### Grande famine — Secours contre la famine
+
+Vingt famines historiques frappent à leur année et à leur mois (Castille 1504 · Joseon pendant la guerre d’Imjin 1592–1598 · Russie 1601–1603 · fin des Ming 1628–1644 · grande famine Gyeongsin de Joseon 1670–1671…).
+
+- À moins de 30°, la nouvelle arrive le jour même ; plus loin, elle ne figure que dans le journal. Les prix des vivres s’envolent dans ces villes ; y vendre de la nourriture les fait redescendre.
+- En entrant dans une ville affamée, le tenancier du comptoir demande de l’aide (une fois tous les 30 jours par comptoir). Vous pouvez donner à tout moment avec **« Secours contre la famine »** au comptoir.
+- Un même registre de secours est partagé par toutes les villes touchées par la même famine.
+
+| Ce que vous donnez | Points du registre |
+| --- | --- |
+| Vivres (blé · riz · haricots · poisson · bœuf · laitages… — ni sucre, ni miel, ni sel) | 1 tonneau = 1 point |
+| Plants de cultures de secours (apportez pommes de terre, patates douces ou maïs, remis en plants et semences) | 1 tonneau = 3 points |
+
+| Taille | Registre | Renommée sociale une fois rempli |
+| --- | --- | --- |
+| 1 | 250 points | 2 000 |
+| 2 | 400 points | 3 000 |
+| 3 | 600 points | 4 000 |
+
+- Remplir 20 % du registre donne 1 000 de renommée sociale ; le remplir entièrement fait monter régulièrement jusqu’à la renommée du tableau. Rien de plus une fois complet.
+- Les vivres distribués comblent aussi la pénurie de la ville, et les prix baissent.
 
 ### Chantier naval
 
@@ -229,6 +291,8 @@ Faites défiler la fenêtre pour voir la suite :
 
 - Gréement face au vent : voile triangulaire avant, puis coupe des voiles et cordages améliorés, puis quille renforcée. Coûts : 8 %, 12 %, 16 % du prix du navire ; technologies requises : 1, 3, 4.
 - Les canons et figures de proue se débloquent selon le niveau du chantier. Les modèles supérieurs restent visibles mais verrouillés jusqu’à un investissement technique suffisant.
+
+- Les canons disponibles varient selon le chantier. Consultez les caractéristiques et les munitions conseillées dans les modifications, puis choisissez un projectile principal pour viser la coque, les voiles ou l’équipage, ou déclencher un incendie.
 
 #### Effets des figures de proue
 
@@ -275,7 +339,7 @@ Faites défiler la fenêtre pour voir la suite :
 | 2 | Fiche du personnage | Origine, résidence, dates de vie et présentation |
 | 3 | Attributs | Vitalité · Intelligence · Force · Charisme |
 | 4 | Compétences | Niveaux ●●● (maximum 3) |
-| 5 | Chevaux | Langues parlées et compréhension mutuelle avec votre groupe |
+| 5 | Langues | Langues parlées et compréhension mutuelle avec votre groupe |
 | 6 | Bouton de recrutement | Renommée suffisante et au moins un peu de compréhension mutuelle requises |
 
 - Loyauté initiale = 40 + niveau de langue commune × 10. Salaire versé chaque mois.
@@ -350,6 +414,7 @@ Faites défiler la fenêtre pour voir la suite :
 | 4 | Missions royales | Lors d’une convocation : choisir une de 3 missions royales (2 ans de délai). Réussite : titre de noblesse supérieur |
 | 5 | Lettres patentes | Titre de noblesse local requis : lettre de marque (attaques pirates −80 %) ou exemption fiscale |
 
+- Avec les souverains et le pape, on converse et on rapporte les contrats déjà conclus. Les nouvelles propositions d’expédition vont aux autres mécènes et aux gouverneurs.
 - Votre souverain vous confie une première mission royale à 35 000 de renommée totale. Les six premiers rangs sont espacés de 25 000 points. Le septième exige 200 000 points et le huitième 300 000.
 - **Présenter la carte** (mécènes royaux ou savants) : or et renommée d’exploration selon les nouveaux relevés depuis le dernier rapport. Les rois donnent davantage d’or, les savants davantage de renommée et, pour une grande carte, un indice maritime. Mécène amateur de géographie : +20 %.
 - Les passages répétés précisent la carte : ① contours → ② fleuves → ③ montagnes → ④ terrains. Valeur d’une case : 1 ; 2,5 ; 4,5 ; 7,5. Davantage de détails rapportent davantage.
@@ -431,7 +496,6 @@ Les montures proposées dépendent de la culture de la ville et de l’année.
 - Jalousie : chaque invitée a une rivale qui réagit à vos attentions. Avec la jalousie viennent médisances (renommée sociale −), dénonciations (confiance du souverain −), verres renversés (affection de la rivale −) et bouderies. Votre épouse peut aussi être jalouse.
 - Politique : favoriser une invitée donne +2 de confiance à son souverain ; mariage +20 ; refus d’une demande −10 ; mariage avec elle −10 auprès du pays de sa rivale.
 - La sorcière non invitée : Griselda du Chardon fait irruption. L’inviter à danser, lui présenter des excuses et une place d’honneur, ou l’impressionner l’épée à la main peut la faire rejoindre l’équipage et l’assemblée des sorcières du bord. La chasser avec les gardes gâche le bal.
-
 
 **Enfants** — Retrouvez-les dans « Famille » chez vous, éduquez-les, jouez avec eux et embarquez-les comme apprentis.
 
@@ -548,9 +612,11 @@ Même à l’arrêt, le temps passe : jours, consommation de vivres et d’eau, 
 - **Rumeurs pirates** — Au restaurant, écoutez gratuitement les clients une fois par visite, avec un délai court. Une serveuse rémunérée fournit une rumeur de pirate célèbre avec un délai plus long. Rejoignez les eaux indiquées avant l’échéance pour rencontrer réellement sa flotte. L’objectif est noté dans les tâches du carnet.
 - **Pavillons pirates** — Chaque bande a le sien. Sa première défaite vous donne son pavillon dans l’inventaire. Capturer un repaire donne aussi celui de sa bande. Le carnet des repaires indique la collection.
 - Vaincre trois pirates célèbres distincts d’une même mer révèle un repaire. Les rumeurs favorisent ceux qui ne sont pas encore comptés.
+- **Prendre un repaire** — en entrant dans ses eaux, le chef sort avec sa flotte. Battez les deux chefs l’un après l’autre et l’île est à vous (en cas de défaite ou de fuite, ils reviennent 20 jours plus tard). L’île prise a un port, un comptoir, une taverne, une auberge et un **quartier général pirate**, qui sert de demeure — repos, coffre, réserve, sauvegarde — et de base pour flottes marchandes et bandes pirates (chapitre « Gouvernorat · Flottes marchandes · Bandes pirates »).
+- Prendre les repaires des sept mers donne le succès « Roi des pirates ».
 - **Absorption** — Les survivants d’un pirate célèbre vaincu rejoignent un autre pirate de la même mer, de préférence de la même bande, jusqu’à deux absorptions. Le pirate absorbé ne revient plus. Chaque absorption ajoute un navire, renforce équipage et artillerie, et augmente la prime. L’affiche indique 1/2 bandes absorbées. Sans hôte disponible, le vaincu reforme sa flotte.
 
-### Protection contre la pluie
+### Protection contre la pluie et la neige
 
 ![Mer sous la pluie](guide/p33_rain)
 
@@ -566,6 +632,30 @@ Même à l’arrêt, le temps passe : jours, consommation de vivres et d’eau, 
 | Déployer une toile pour recueillir la pluie | Eau recueillie : 1,2 fois la consommation quotidienne, 2,5 sous pluie torrentielle. Fatigue +0,4, vitesse ×0,95 |
 
 La fatigue due à l’humidité dépend de la mer : à moins de 25° de latitude, une averse réduit même la fatigue de 0,6 ; au-delà de 50°, averse +1,0, pluie torrentielle +2,0.
+
+**Contre la neige** — au-delà de 65° de latitude dans les mers froides, ou au-delà de 44° en hiver (décembre–février au nord, juin–août au sud), il neige au lieu de pleuvoir. Sous la neige, seules deux mesures existent : « Poursuivre le travail sur le pont » et « Faire reposer l’équipage à tour de rôle en cabine ».
+
+| Neige en mer | Vitesse (travail / repos à tour de rôle) | Fatigue par jour | Discipline par jour |
+| --- | --- | --- | --- |
+| Neige | ×0,96 / ×0,85 | +1,3 | −0,15 |
+| Tempête de neige | ×0,76 / ×0,68 | +3,2 | −0,8 |
+
+- Chaque ligne de la fenêtre de choix indique la fatigue, la discipline et la vitesse quotidiennes de la mesure. Avec la cuisine, un bouillon chaud limite la fatigue.
+
+### Pluie et neige à terre · Tourbillons · Catastrophes · Banquise
+
+**Pluie et neige à terre** — les expéditions subissent aussi la pluie et la neige. Au camp, leur effet tombe à 35 %.
+
+| Temps à terre | Allure | Fatigue par jour | Discipline par jour |
+| --- | --- | --- | --- |
+| Pluie | ×0,97 | +0,35 | 0 |
+| Pluie torrentielle | ×0,80 | +1,6 | −0,5 |
+| Neige | ×0,94 | +0,8 | −0,12 |
+| Tempête de neige | ×0,65 | +2,5 | −0,75 |
+
+- **Tornades · ouragans** — ils se déplacent en tournoyant sur la carte. Un avertissement apparaît à leur approche ; regardez la zone et la direction tracées sur la carte et contournez-les. Ils ne blessent que s’ils vous atteignent vraiment.
+- **Séismes · chutes de pierres · crues · incendies · lave** — tracés sur le vrai relief, ils frappent là où ils sont dessinés. Pendant les secousses, attendez sur place ou contournez la zone de danger tracée. Sciences, arpentage et histoire aident à repérer les signes ; manœuvre et médecine réduisent les dégâts.
+- **Banquise** — la glace arctique et antarctique bloque exactement comme elle est dessinée. Tracez la route par l’eau libre le long de la glace.
 
 ### Pêche (F)
 
@@ -612,6 +702,17 @@ La fatigue due à l’humidité dépend de la mer : à moins de 25° de latitude
 | 5 | Reconnaître les environs (2 jours) | Révéler largement la carte et examiner les alentours ; découverte possible d’un raccourci |
 | 6 | Cueillir des plantes médicinales (1 jour) | En cas de réussite, moins de fièvre pendant 12 jours et fatigue −8 |
 
+- **Fouilles** — en atteignant l’endroit indiqué par une carte au trésor de la guilde ou par la carte du puits d’une histoire, un repère doré apparaît et vous passez une journée à creuser au camp.
+
+### La Laponie la veille de Noël
+
+Sur le cercle polaire de Laponie se cache un village. La rumeur ne circule qu’après un tour du monde, et passer à côté ne suffit pas à le trouver.
+
+- **Quand il apparaît** — si un amiral ayant fait le tour du monde passe à moins de 0,9° du village sur une **monture** (pas à pied) lors d’une expédition entre le **20 et le 24 décembre**, le village se révèle.
+- **Le voyage en traîneau** — si vous acceptez la demande du maître du village, vous faites un tour de la carte du monde nocturne. Vous choisissez de tenir les rênes au-dessus de l’océan (en douceur avec navigation 2 ou plus : renommée d’exploration) et quoi faire d’un enfant qui pleure à Hanyang (renommée sociale).
+- **Matin de Noël** — un jour a passé et la fatigue de l’expédition est à 0. Vous recevez l’invendable « Clochette d’argent du traîneau de rennes », de la renommée d’exploration et sociale, et le succès « Le tour du monde en quatre-vingts jours ».
+- Si vous refusez, la question revient si vous quittez les environs puis y revenez avant le 24. Le voyage n’a lieu qu’une fois par partie.
+
 ## Combat
 
 ### Bataille navale
@@ -622,7 +723,7 @@ La fatigue due à l’humidité dépend de la mer : à moins de 25° de latitude
 | --- | --- | --- |
 | 1 | Alliés · Ennemis | Nombre de navires et de marins |
 | 2 | Vent · Champ de bataille | Vent et lieu du combat |
-| 3 | Ordres de la flotte | Touches 1–7 (tableau ci-dessous) |
+| 3 | Ordres de la flotte | Choisir dans le panneau d’ordres (voir ci-dessous) |
 | 4 | Notre navire amiral | Navire n° 1 ; sa perte entraîne la défaite |
 | 5 | Navire amiral ennemi | Navire n° 1 ; le couler ou le capturer donne la victoire |
 | 6 | Pause | P. Les ordres restent disponibles en pause |
@@ -630,20 +731,21 @@ La fatigue due à l’humidité dépend de la mer : à moins de 25° de latitude
 | 8 | Abordage | B. Approcher tout près et monter à bord |
 | 9 | Retraite | Toute la flotte se retire par le bord du champ de bataille |
 
-### Ordres de flotte (1–7)
+### Ordres et manœuvres de la flotte
 
-| Touche | Avec des navires d’appui | Navire amiral seul |
-| --- | --- | --- |
-| 1 | Suivre : derrière le navire amiral, tirer sur sa cible | Manuel |
-| 2 | En arc : envelopper en demi-cercle autour du navire amiral | (désactivé) |
-| 3 | Attaque concentrée : se rapprocher d’un même ennemi | Assaut |
-| 4 | Canons : combattre à la limite de portée | Canons |
-| 5 | Escorte : protéger les abords du navire amiral | (désactivé) |
-| 6 | Libre : chaque navire attaque l’ennemi le plus proche | Auto |
-| 7 | Repli : seul ce navire quitte le combat | Retraite |
+| Avec des navires d’appui | Navire amiral seul |
+| --- | --- |
+| Suivre : derrière le navire amiral, tirer sur sa cible | Manuel |
+| En arc : envelopper en demi-cercle autour du navire amiral | (désactivé) |
+| Attaque concentrée : se rapprocher d’un même ennemi | Assaut |
+| Canons : combattre à la limite de portée | Canons |
+| Escorte : protéger les abords du navire amiral | (désactivé) |
+| Libre : chaque navire attaque l’ennemi le plus proche | Auto |
+| Repli : seul ce navire quitte le combat | Retraite |
 
 - Les flèches gouvernent le navire amiral ; cliquer en mer déplace, cliquer un ennemi l’attaque. Les canons tirent automatiquement sur les ennemis dans leur secteur latéral.
-- Cliquer sur un allié ou utiliser Tab sélectionne un navire qui recevra seul les ordres.
+- Choisissez une formation de déplacement, puis cliquez sur la mer pour que le navire amiral mène le groupe. Appuyez sur **A** pour virer ensemble en gardant les distances ou sur **S** pour attendre en gardant le cap.
+- Cliquez sur un navire allié ou appuyez sur **1–7** ou **Tab** pour le manœuvrer seul. Sélectionnez de nouveau la formation pour regrouper la flotte. Sélectionnez un ennemi et appuyez sur **B** pour que le navire choisi ou le navire amiral tente l’abordage tout en tirant.
 - Clic droit : envoyer le navire sélectionné, ou le navire amiral par défaut, à cet endroit et lui faire tenir position. Clic droit sur un ennemi : le cibler.
 - Les ennemis répartissent leurs cibles, évitent nos bordées en passant vers proue ou poupe et présentent leur batterie chargée pendant le rechargement de l’autre. Ils abordent les navires très endommagés ; les pirates peuvent fuir après la perte de leur navire amiral.
 - Deux navires alliés entourant un ennemi : dégâts des canons +20 % ; trois ou davantage : +35 %.
@@ -1123,6 +1225,7 @@ Une relique obtenue apparaît avec la découverte. Rapportée au mécène, elle 
 - **40 îles de villégiature**, catégorie Nature : approcher Koh Samui, Maldives, Bali, Seychelles, Santorin, Madère, Jeju, Tahiti, Bora-Bora, Maurice, etc. Le repos à la découverte réduit la fatigue de 25 et augmente la discipline de 8 ; l’émerveillement des autres découvertes naturelles donne −16 et +2.
 - **Filtres et tri** — Catégories en haut des propositions, rapports groupés et annonces : toutes, géographie, nature, ruines, trésors, êtres vivants, peuples et marchandises. La sélection de tout ce qui est visible respecte le filtre. Tri par valeur, catégorie, nom ou découverte récente, conservé à la réouverture.
 - **Épingler les objets** — Dans inventaire, réserve du foyer et vente du marché, cliquez sur l’épingle. Les objets épinglés sont exclus des sélections globales de vente et de dépôt, et disposent d’un filtre dédié. Vendre ou déposer conserve la position de défilement.
+- **Utiliser les preuves** : certaines preuves de découverte servent telles quelles. Les épées s’équipent comme armes (attaque 40–60), et 22 objets comme la sphère armillaire, le cadran solaire Angbuilgu, l’astrolabe ou la lunette de Galilée, **une fois annoncés par vous-même**, agissent tant que vous les portez comme astrolabe, boussole, sextant ou lunette, pour la latitude, la longitude, le cap ou la portée de recherche.
 - **Si un rival annonce d’abord** — Vous pouvez encore trouver la découverte, mais le prestige de première découverte lui reste et vos gains diminuent. Contrat déjà conclu et indice restent valables jusqu’à l’échéance.
 
 ## Compagnies à charte et actions
@@ -1169,6 +1272,83 @@ La contribution permet de passer de membre à capitaine, directeur puis gouverne
 - Le premier règlement est réparti par action détenue ce jour-là : compagnie anglaise en 1604, néerlandaise des Indes orientales en 1610, des Indes occidentales en 1629.
 - Les confidences du courtier annoncent des nouvelles à venir, sans être toujours justes.
 
+## Gouvernorat · Flottes marchandes · Bandes pirates
+
+### Colonies · Gouvernorat
+
+**Colonies** — chaque fois que la renommée totale dépasse 200 000 puis 400 000, votre souverain vous convoque pour fonder une ville (palais : « Fonder une ville »).
+
+1. Au palais, choisissez l’emplacement (Espagne : Amériques ; Portugal : Afrique, Inde et Asie du Sud-Est). « Site colonial de ○○ » apparaît sur la carte.
+2. Sur place, l’amiral nomme et fonde la ville : port, taverne, comptoir et auberge.
+3. Les colons demandent trois fois du grain (blé) ou du bois (40 · 70 · 100 tonneaux). À chaque livraison via « Livrer les fournitures coloniales » au port s’élèvent marché et église → guilde et demeure de l’inspecteur → **gouvernorat**.
+4. Au gouvernorat, vous devenez gouverneur et pouvez installer votre épouse et vos enfants dans la résidence du gouverneur.
+
+**Fonder un gouvernorat** — dans un port colonial de votre nation ou un port que vous avez conquis, s’il n’y a pas de gouvernorat historique, payez 12 000 pièces pour le fonder et nommer un gouverneur. Dans une colonie arrivée à maturité, le même prix nomme un gouverneur adjoint. Vous pouvez proposer des expéditions au gouverneur nommé et lui rapporter vos découvertes.
+
+### Former des flottes marchandes · bandes pirates
+
+Des flottes qui gagnent de l’argent avec vos navires et compagnons, sans vous. On les forme dans un **quartier général**.
+
+| Quartier général | Ce que l’on peut former |
+| --- | --- |
+| Gouvernorat d’une colonie | Flotte marchande |
+| Quartier général pirate conquis (repaire pirate) | Flotte marchande · Bande pirate |
+| Siège d’une compagnie à charte dont vous êtes directeur ou plus | Flotte marchande |
+
+- **Former** — 3 au plus par quartier général. Il faut 3 à 5 navires de votre flotte (hors navire amiral) ou du dock de ce port, autant de compagnons que de navires jusqu’au double, et 10 ans de gages pour compagnons et marins (pris sur votre or, ou sur vos dépôts s’il manque). Chaque navire embarque 1,2 fois son équipage minimal.
+- **Flotte marchande** — fait la navette entre deux ports en achetant et vendant (choisissez la marchandise ou « Laissez-les faire : la plus rentable »). Elle peut croiser des pirates ; canons, escrime et artillerie les repoussent.
+- **Bande pirate** — chaque mois, elle pille les marchands dans la mer de son quartier général (jamais les navires de votre nation) et perçoit commerce côtier et droits de protection. Dans cette mer, votre flotte croise deux fois moins de pirates et vos flottes marchandes sont attaquées 0,45 fois moins souvent.
+- **Argent et renommée** — les gages sont payés chaque mois sur la caisse de la flotte. Ce qui dépasse « 10 ans de gages + fonds de roulement » passe au coffre du quartier général, où vous le retirez. 10 % de la renommée commerciale et pirate qu’elles gagnent s’ajoutent à la vôtre.
+- **En mer** — en approchant, vos flottes apparaissent avec une étiquette verte. Faites un signal et le capitaine vous donne des nouvelles.
+- **Dissoudre** — il faut de la place pour chaque navire dans votre flotte ou au dock du quartier général. Les marins sans place attendent au quartier général, d’où vous pouvez les affecter à une nouvelle flotte ou les réembarquer. Les compagnons vous reviennent ; la caisse et la valeur de la cargaison vont au coffre du quartier général.
+- Avec deux flottes marchandes ou bandes pirates ou plus, vous pouvez fonder la **Compagnie commerciale de l’amiral** (chapitre suivant).
+
+## La compagnie commerciale de l’amiral
+
+### Fonder la compagnie
+
+Avec **deux** flottes marchandes ou bandes pirates **ou plus**, fondez votre compagnie avec « Fonder une compagnie commerciale » dans un gouvernorat ou un quartier général pirate. Les flottes continuent comme avant ; elles portent seulement le pavillon (l’étiquette) de la compagnie.
+
+| Nation d’origine | Date possible |
+| --- | --- |
+| Toute nation | À partir du 31 décembre 1600 (fondation de la Compagnie anglaise des Indes orientales) |
+| Pays-Bas | À partir du 20 mars 1602 (fondation de la Compagnie néerlandaise des Indes orientales) |
+
+- **Fondation précoce** : si avant la fin de 1598 vous avez pris un **quartier général pirate à moins de 25° de l’une de vos colonies**, vous pouvez fonder la compagnie dès ce moment, avant même les compagnies des Indes orientales. Une fois remplie, la condition reste acquise. (Le jeu ne l’annonce pas.)
+
+### Trois chiffres
+
+| Chiffre | Comment il monte | À quoi il sert |
+| --- | --- | --- |
+| **Influence portuaire** (0–100 %) | Vendre dans ce port (le triple si l’amiral vend en personne) · investir (une part qui rapporte lentement) · passages de vos flottes marchandes | À 30 %, port ami ; au-dessus de 50 %, port allié (perdu sous 40 %). Achats moins chers, stocks accrus, et chaque mois des **revenus de comptoir** entrent dans le coffre de la compagnie |
+| **Route commerciale ★1–5** | Allers-retours d’une flotte marchande entre les deux mêmes ports (10° de route = un aller-retour ; les routes courtes comptent moins) | Bénéfice +10 · 20 · 35 · 50 %. Perte du port allié ou navires arrêtés : la route est coupée et perd une ★ tous les trois mois |
+| **Élan des rivaux** (0–100) | Monte quand ils gagnent des ports alliés ; baisse quand ils en perdent ou sont pillés par des bandes pirates | Pèse sur les ports selon leur élan et leurs flottes marchandes |
+
+- **Le siège et les filiales se défendent seuls** : si l’influence passe sous 55 %, le coffre de la compagnie (coffre du quartier général) achète des parts pour la défendre. Un avis arrive si le coffre se vide.
+- **Affaires déficitaires** : après trois mois de pertes d’affilée, la cargaison d’une flotte passe à « Laissez-les faire ». Après six mois de pertes ou deux mois sans pouvoir appareiller (ports fermés, etc.), le **commis de la compagnie** choisit une route plus rentable près du siège, la change et vous prévient (puis la garde six mois). Faute de meilleure route, une alerte rouge s’affiche dans le registre de la compagnie. Vous pouvez redéfinir la route à tout moment avec « Changer de route » dans la page « Flottes » du registre.
+
+### Rivaux
+
+- **Compagnies à charte historiques** : la Casa da Índia, la Casa de Contratación et les compagnies des Indes orientales. Leurs flottes croissent et décroissent selon l’époque (la compagnie néerlandaise dépasse 20 navires dans les années 1610). Elles défendent d’abord leur siège et leurs grands comptoirs, puis visent les grands ports voisins. Elles ne s’effondrent jamais.
+- **Compagnies fictives** : fondées par des navigateurs européens et asiatiques qui attendaient du travail à la taverne. À leur tête, ils gagnent intelligence et charisme +6, comptabilité et éloquence +1, et défendent leur port d’attache jusqu’au bout.
+- **Bandes pirates** : les rivaux lancent des bandes pirates les uns contre les autres et contre vous (surtout contre les compagnies de nations en guerre). Si vous avez une bande pirate dans cette mer, elle en arrête la moitié.
+- **Ventes et fusions** : une compagnie fictive en difficulté est mise en vente. Achetez-la dans les six mois : son port d’attache devient votre **filiale**, vous reprenez son influence et ses routes (★), et son dirigeant devient votre compagnon (ou chef de filiale s’il n’y a pas de place à bord). Sinon, la compagnie historique de cette mer l’absorbe et grandit.
+
+### Registre de la compagnie
+
+Ouvrez-le avec « Registre de la compagnie » dans un gouvernorat ou un quartier général pirate, ou « Ouvrir le registre de la compagnie » dans « Contrats · Missions » du carnet de voyage. C’est un livre distinct du carnet.
+
+| Page | Contenu |
+| --- | --- |
+| Finances | Coffre de la compagnie · recettes et dépenses par catégorie du dernier mois et des 12 derniers · barres de bénéfice mensuel · bénéfice et alertes de déficit par flotte · parts investies |
+| Carte des ports alliés | Pour chaque zone (Europe · Eurasie du Nord · Indo-Pacifique · Amériques · Afrique), à qui appartient chaque port allié, par couleur · vos ports amis cerclés, siège et filiales en étoile, ports menacés en pointillés rouges. Investissez directement depuis le tableau du bas |
+| Routes commerciales | ★ et allers-retours jusqu’au grade suivant · distance · prime de bénéfice · bénéfice du mois dernier · cause de coupure. Les routes entre zones comptent aussi |
+| Flottes | Navires (nombre · coque) · compagnons · caisse · bénéfice sur trois mois · dépenses en navires · navires capturés · « Changer de route » |
+| Rivaux | Flottes marchandes · élan · ports alliés · ports défendus à tout prix · ports convoités · relations (guerre · trêve · alliance) · ventes · nouvelles des mers |
+| Annales | L’année écoulée, rédigée chaque janvier |
+
+- Si une flotte tombe sous trois navires, elle **rachète aussitôt des navires** avec sa caisse (en gardant douze mois de gages) et le coffre du quartier général. Si les gains du coffre sont confortables, elle ajoute ou répare des navires (canons pour les bandes pirates, coque pour les flottes marchandes). Les bandes pirates intègrent les navires marchands capturés ou passent à de meilleurs navires.
+
 ## Questions fréquentes
 
 ### En cas de blocage
@@ -1183,6 +1363,9 @@ La contribution permet de passer de membre à capitaine, directeur puis gouverne
 | Pourquoi des caractères étrangers apparaissent-ils dans les dialogues ? | Ce sont les mots que votre niveau de langue ne permet pas de comprendre. Apprenez à l’auberge ou à la guilde, ou affectez un bon locuteur à l’interprétariat ; voir le chapitre des attributs, compétences et langues |
 | Comment améliorer les attributs ? | Progressivement par persuasion, commerce, combats, duels, gastronomie et société ; aussi par grands événements comme titre ou mariage. La progression ralentit aux valeurs hautes ; voir Expérience et progression |
 | Pourquoi ne puis-je pas sauvegarder ? | Avec les règles strictes, seulement à l’auberge d’une ville de votre nation. Vérifiez aussi que la sauvegarde automatique est activée |
+| Pourquoi la neige ralentit-elle mes navires ? | Les mers de haute latitude ont de la neige en hiver. Une tempête de neige réduit la vitesse jusqu’à ×0,76 : descendez vers des mers plus chaudes ou faites reposer l’équipage à tour de rôle jusqu’à l’accalmie (page « Protection contre la pluie et la neige ») |
+| Pourquoi les vivres coûtent-ils plusieurs fois plus cher dans une ville ? | C’est peut-être une famine. Vendez-y de la nourriture, ou distribuez-la avec « Secours contre la famine » au comptoir pour gagner de la renommée sociale (page « Grande famine ») |
+| Mon amiral vieillit | Il s’éteint le jour de ses quatre-vingts ans et un enfant prend la relève. Préparez un fils adulte ou une fille non mariée. L’époque prend fin le 1er janvier 1701 (page « Les années ») |
 | Je ne sais pas quoi faire | Consultez les activités en ville et l’onglet Découvertes du carnet |
 
 Bonne chance, amiral. Vers des mers lointaines !

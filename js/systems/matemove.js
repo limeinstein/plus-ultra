@@ -57,6 +57,7 @@
     var m = G.MATE[id], key = m && m.wantedFace ? id + ':' + m.reg[0] : id;
     if (rangeCache[key]) return rangeCache[key];
     var r = G.MATE_RANGE && G.MATE_RANGE[id], out = [], seen = {};
+    if (r && r.ports) return (rangeCache[key] = r.ports);
     if (r) r.zones.forEach(function (z) { ((G.MATE_ZONES[z] || {}).ids || []).forEach(function (cid) { if (!seen[cid]) { seen[cid] = 1; out.push(cid); } }); });
     if (!out.length) {   // 표에 없는 항해사: 예전처럼 고장(region)의 도시
       G.CITY_DATA.forEach(function (c) { if (m && m.reg.indexOf(c.region) >= 0 && (!m.wantedFace || c.port)) out.push(c.id); });

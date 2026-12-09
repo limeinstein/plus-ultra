@@ -10,7 +10,7 @@ Cada imagen lleva números rojos y una explicación de sus botones. Pasa página
 | --- | --- | --- |
 | 1 | Nueva travesía | Crear un almirante y comenzar el 1 de mayo de 1480 en su puerto natal |
 | 2 | Primera travesía (tutorial) | Viaje guiado de 18 pasos desde Sevilla en 1480. Los compañeros explican cada paso con diálogos |
-| 3 | Modo historia | Elegir protagonista en el mapa y seguir una historia (La fotografía de mi padre, La emperatriz pirata…) |
+| 3 | Modo historia | Elegir uno de los cinco protagonistas en el mapa del mundo y seguir su historia (página «Modo historia») |
 | 4 | Cargar bitácora | Cargar uno de los 5 guardados automáticos o 5 diarios de posada |
 | 5 | Controles | Resumen de controles y este manual |
 | 6 | Pantalla | Tamaño, tipo de letra y renderizado (dos páginas más adelante) |
@@ -21,11 +21,11 @@ Cada imagen lleva números rojos y una explicación de sus botones. Pasa página
 
 | # | Botón | Función |
 | --- | --- | --- |
-| 1 | Retrato anterior · Siguiente | Elegir aspecto. Al cumplir 40, pasa al retrato de mediana edad con barba |
+| 1 | Retrato anterior · Siguiente | Elegir aspecto. A los 40 pasa a la mediana edad y a los 70, a la vejez. «Hombre · Mujer» en la barra de título elige el sexo |
 | 2 | Nombre · Apellido | Se escriben por separado. El botón lateral propone otro nombre |
 | 3 | Cumpleaños | Determina el signo zodiacal y otorga +6 a uno de sus atributos |
 | 4 | Edad (18–40 años) | La juventud favorece vitalidad y fuerza; la edad, inteligencia, carisma y puntos adicionales |
-| 5 | Nacionalidad | Portugal (desde Lisboa) · España (desde Sevilla) |
+| 5 | Nacionalidad | Una de seis naciones: cambia puerto natal, idiomas y primer barco (dos páginas después) |
 | 6 | Oficio | Habilidades iniciales distintas (tabla inferior) |
 | 7 | Dificultad | Fácil · Normal · Reglas estrictas (tabla inferior) |
 | 8 | Atributos ＋ − | Repartir los puntos de edad entre vitalidad, inteligencia, fuerza y carisma |
@@ -55,6 +55,39 @@ Cada imagen lleva números rojos y una explicación de sus botones. Pasa página
 | Normal | 3 días | 3,000 monedas | En posadas |
 | Reglas estrictas | 10 días | 3,000 monedas | Solo en posadas de ciudades de tu país |
 
+### Nacionalidad y sexo
+
+| Nación | Puerto natal | Lengua materna + algo de | Primer barco |
+| --- | --- | --- | --- |
+| España | Sevilla | Español + portugués | «Santa Clara» |
+| Portugal | Lisboa | Portugués + español | «São Gabriel» |
+| Inglaterra | Londres | Germánicas + romances | «Saint George» |
+| Países Bajos | Ámsterdam | Germánicas + romances | «Halve Maen» |
+| Imperio otomano | Estambul | Árabe + romances | «Gökçe» |
+| Joseon | Hanyang | Coreano + chino | Maengseon «Haedongcheong» |
+
+- La nación cambia nombres y presentación, y también los puertos conocidos y las cartas reveladas al empezar (otomanos: Mediterráneo y Oriente Próximo; Joseon: puertos de Joseon, Ming y Japón).
+- El primer segundo es Luca. En Joseon lo es el intérprete Kim Seo-jin, que no puede ser despedido ni se marcha por su cuenta.
+- **Qué cambia según la nación** — los «puertos propios» que cuentan para guardar con Reglas estrictas y para la busca y captura, los títulos de tu corte (los Países Bajos no tienen corte real: solo títulos honoríficos de otros países), la diplomacia europea (Joseon queda fuera) y los nombres de los hijos. Un almirante otomano entra en puertos islámicos sin infiltrarse ni negociar, pero las naciones cristianas lo reciben con frialdad.
+- Las colonias y el Tratado de Tordesillas siguen el modelo de Portugal y España. Los almirantes de otras naciones usan los emplazamientos españoles y los convoca su propio monarca.
+- **Sexo** — al elegir «Hombre · Mujer» solo aparecen rostros y nombres de ese sexo. Una almirante puede casarse, dar a luz y criar a sus hijos en el mar, y tanto hijos como hijas pueden heredar.
+
+### Modo historia
+
+En «Modo historia» de la pantalla de título eliges protagonista y sigues una trama fija, con los mismos mares, ciudades y reglas que la partida normal.
+
+| Historia | Protagonista | Inicio |
+| --- | --- | --- |
+| La fotografía de mi padre | Mateus da Costa | 1480 · Lisboa |
+| La emperatriz pirata — La bandera alzada bajo el patíbulo | Jessica Hook | 1545 · Londres |
+| El mar de oro — El mercader que une el mundo | Adriaan van der Velde | 1598 · Ámsterdam |
+| El precio del barco de regreso — El pasaje que pagó una madre | Arslan Cemoğlu | 1494 · Estambul |
+| La canción de las rutas del mar — Una canción que abre camino en el mar | Kim So-yeong | 1480 · Hansando |
+
+- Cada historia tiene sus propios compañeros, mecenas y hallazgos, y su registro queda en el cuaderno. Allí también se abren escenas cruzadas vistas por otro protagonista (la fecha, el dinero y los compañeros de la historia principal no cambian).
+- Hasta el acto final, la edad, la esperanza de vida y el fin de la época no interrumpen la historia. La sucesión se abre después del final.
+- En «La canción de las rutas del mar» puedes dar un «Concierto de las rutas del mar» en cualquier ciudad. La letra se llena de oro al ritmo de la canción y devuelves los dados que caen para sumar puntos. En cada región donde actúas por primera vez aprendes su canción.
+
 ### Pantalla
 
 ![Ventana de pantalla y fuentes](guide/p03_display)
@@ -70,6 +103,13 @@ Cada imagen lleva números rojos y una explicación de sus botones. Pasa página
 - **Guardado automático** — Cada minuto alterna entre 5 ranuras y sobrescribe la más antigua. Puede desactivarse en ajustes.
 - **Diario de posada** — Elige una de 5 ranuras en «Servicios → Registrar diario (guardar)» de la posada o en tu casa.
 - Con «Reglas estrictas» solo puedes guardar en posadas de ciudades de tu país.
+
+### Los años — Esperanza de vida y fin de la época
+
+- **Esperanza de vida** — el almirante muere el día que cumple ochenta años. Desde los setenta y cinco, cada cumpleaños avisa de que queda poco tiempo. Un hijo adulto, una hija soltera o un pariente adulto toma el relevo como nuevo almirante. También puedes esperar a que crezca un hijo pequeño.
+- **Regalos de cumpleaños** — el más leal de los compañeros con lealtad 90 o más te hace un regalo acorde con sus habilidades. La esposa y los hijos aprendices a bordo también te regalan algo.
+- **Fin de la época** — el 1 de enero de 1701 el tiempo se detiene y la partida termina con el balance «Fin del viaje». Recibes aviso un año antes (1 de enero de 1700) y un mes antes (1 de diciembre). Si la vida se acaba el mismo día, primero llega el fin de la época.
+- En el modo historia, ni la esperanza de vida ni el fin de la época interrumpen la partida antes del final.
 
 ## Ciudad
 
@@ -93,7 +133,6 @@ Cada imagen lleva números rojos y una explicación de sus botones. Pasa página
 
 - Entrar en un edificio consume un día.
 - El rango aumenta con la fama. La tabla muestra desde el primer rango hasta el último, con dos millones de fama. Si tienes título nobiliario, este aparece antes en la cabecera de ciudad.
-
 
 {{명성_칭호}}
 
@@ -162,7 +201,7 @@ Desplaza la ventana hacia abajo:
 | 1 | Preparar la salida | Tripulación, reparaciones, víveres, agua y materiales en un paso (siguiente página) |
 | 2 | Zarpar | Salir al mar. Con rutas aprendidas aparece también la salida en piloto automático |
 | 3 | Suministros | Elegir por separado días de víveres y agua y barriles de materiales. Al reducir, se revenden al 50% |
-| 4 | Organizar la flota | Hasta 7 barcos. La capitana aparece primero. Cambiar capitana, tripulaciones automáticas, incorporar o guardar en dique y desguazar |
+| 4 | Organizar la flota | Hasta 7 barcos; primero, la capitana. Cambiar capitana, tripulaciones automáticas, incorporar o guardar en dique y desguazar |
 | 5 | Información de la ciudad | Comprar ubicaciones desconocidas para la carta (40 + tamaño de ciudad × 20 monedas) |
 | 6 | Anunciar | Anunciar hallazgos al mundo: solo da fama (atenuado si no hay ninguno) |
 
@@ -198,12 +237,14 @@ Desplaza la ventana hacia abajo:
 - Umbrales de inversión: 4,000 · 12,000 · 30,000 · 70,000 · 150,000 monedas. Cada nivel: compra −3%, venta +3%, abastecimiento −6%. Dividendos cada 90 días.
 - Regateos diarios: Contabilidad 0, una vez; 1–2, dos; 3, tres. Con contable, +1. Sin idioma común fracasa.
 - Con Contabilidad 3 aparece el «mercado negro del callejón».
+- En una ciudad con hambruna, la lonja ofrece además «Socorro por hambruna» (página «Gran hambruna»).
+- **Grandes negocios · Rey del comercio** — una sola venta con 777,777 monedas o más de beneficio da el logro de esa zona comercial. Hay cinco zonas: Europa · Eurasia septentrional · Indo-Pacífico · América · África. Completar cuatro te convierte en «Rey del comercio». En «Logros» del cuaderno ves el mayor beneficio y la ciudad de venta de cada zona.
 
 ### Puesto comercial — Compra
 
 ![Ventana de compra](guide/p13_trade_buy)
 
-| # | camarotes | Significado |
+| # | Elemento | Significado |
 | --- | --- | --- |
 | 1 | Casilla | Seleccionar varios artículos y comprar juntos; pulsar una fila compra solo ese |
 | 2 | Etiquetas | Especialidad ×N · Tránsito · Moda · Época ▲▼ |
@@ -211,6 +252,28 @@ Desplaza la ventana hacia abajo:
 | 4 | Mejor venta conocida · Beneficio por barril | Ciudad más cara registrada y margen por barril |
 | 5 | Espacio libre | Espacio libre, peso y número de productos |
 | 6 | Comprar lo seleccionado | Comprar juntos los artículos marcados |
+
+### Gran hambruna — Socorro por hambruna
+
+Veinte hambrunas históricas llegan en su año y mes (Castilla 1504 · Joseon durante la guerra Imjin 1592–1598 · Rusia 1601–1603 · final de los Ming 1628–1644 · gran hambruna Gyeongsin de Joseon 1670–1671…).
+
+- A menos de 30° recibes la noticia el mismo día; más lejos solo queda en el diario. En esas ciudades los víveres se encarecen mucho; si llevas comida para vender, los precios bajan.
+- Al entrar en una ciudad con hambruna, el encargado de la lonja pide ayuda (una vez cada 30 días por lonja). Puedes aportar en cualquier momento desde **«Socorro por hambruna»** en la lonja.
+- Todas las ciudades afectadas por una misma hambruna comparten un único libro de socorro.
+
+| Qué entregas | Puntos del libro |
+| --- | --- |
+| Víveres (trigo · arroz · legumbres · pescado · carne de vaca · lácteos… — no azúcar, miel ni sal) | 1 barril = 1 punto |
+| Plantones de cultivos de socorro (trae patatas, batatas o maíz y se entregan como plantones y semillas) | 1 barril = 3 puntos |
+
+| Tamaño | Libro | Fama social al completarlo |
+| --- | --- | --- |
+| 1 | 250 puntos | 2,000 |
+| 2 | 400 puntos | 3,000 |
+| 3 | 600 puntos | 4,000 |
+
+- Con el 20% del libro ganas 1,000 de fama social; completándolo subes de forma pareja hasta la fama de la tabla. Después no se gana más.
+- La comida repartida también cubre la escasez de la ciudad y los precios bajan.
 
 ### Astillero
 
@@ -226,6 +289,8 @@ Desplaza la ventana hacia abajo:
 
 - Mejoras contra el viento: foque, corte de velas y cabos, refuerzo de quilla. Cuestan 8% · 12% · 16% del barco y requieren tecnología 1 · 3 · 4.
 - Cañones y mascarones se desbloquean según la tecnología del astillero. Los superiores siguen visibles, bloqueados; invierte en tecnología para instalarlos.
+
+- Los cañones disponibles dependen del astillero. En reformas puedes consultar sus prestaciones y la munición recomendada. Elige munición principal para dañar el casco, las velas o la tripulación, o provocar incendios.
 
 #### Efectos de los mascarones
 
@@ -266,13 +331,13 @@ Desplaza la ventana hacia abajo:
 
 ![Lista de navegantes](guide/p16_hire)
 
-| # | camarotes | Significado |
+| # | Elemento | Significado |
 | --- | --- | --- |
 | 1 | Lista | Nombre, habilidades y fama necesaria. Los exploradores rivales no se contratan |
 | 2 | Ficha de personaje | Origen, estancia, vida e introducción |
 | 3 | Aptitudes | Vitalidad · Inteligencia · Fuerza · Carisma |
 | 4 | Habilidades | Grados ●●● (máximo 3) |
-| 5 | Caballos | Idiomas y nivel de comunicación con nuestro grupo |
+| 5 | Idiomas | Idiomas y nivel de comunicación con nuestro grupo |
 | 6 | Botón de contratación | Fama suficiente y al menos algo de idioma común |
 
 - Lealtad inicial = 40 + nivel de idioma común ×10. Paga mensual.
@@ -324,7 +389,7 @@ Desplaza la ventana hacia abajo:
 
 ![Estantes](guide/p21_shelf)
 
-| # | camarotes | Significado |
+| # | Elemento | Significado |
 | --- | --- | --- |
 | 1 | Leyenda | Negro: leído; oro: disponible; rojo: aún no se puede leer |
 | 2 | Libro dorado | Pulsar o elegir con flechas y abrir con Intro |
@@ -347,6 +412,7 @@ Desplaza la ventana hacia abajo:
 | 4 | Órdenes reales | Convocatoria real: una de 3 órdenes, plazo de 2 años. Cumplir eleva un grado nobiliario |
 | 5 | Carta de privilegio | Requiere título de ese país: patente de corso (ataques piratas −80%) o exención fiscal |
 
+- Con monarcas y el papa solo conversas e informas de contratos ya firmados. Las nuevas propuestas de aventura las aceptan otros mecenas y los gobernadores.
 - Tu monarca te ofrece la primera misión real al alcanzar 35,000 de fama total. Los seis primeros rangos están separados por 25,000 puntos. El séptimo exige 200,000 y el octavo 300,000.
 - **Informe cartográfico** (reyes y sabios): paga oro y fama por lo nuevo desde el último informe. Los reyes pagan más oro; los sabios, más fama y una pista de ese mar por mapas grandes. Mecenas geógrafo: +20%.
 - Revisitar detalla la carta: ① contorno → ② ríos → ③ montañas → ④ terreno. Valor por casilla: 1 · 2.5 · 4.5 · 7.5; más detalle, más recompensa.
@@ -387,7 +453,7 @@ Desplaza la ventana hacia abajo:
 
 ![Cuadras](guide/p27_stable)
 
-| # | camarotes | Significado |
+| # | Elemento | Significado |
 | --- | --- | --- |
 | 1 | Ficha de montura | Precio, capacidad y paso por terreno |
 | 2 | Adecuación al terreno | ◎ excelente · ○ bueno · △ algo mejor · × malo |
@@ -429,7 +495,6 @@ La cultura de la ciudad y el año determinan las monturas disponibles.
 - Política: favorecerla, confianza de su monarca +2; casarse, +20; rechazarla, −10; casarse reduce −10 la confianza del país rival.
 - La bruja no invitada: Griselda irrumpe. Bailar con ella, disculparte y cederle el lugar de honor, o impresionarla con la espada permite reclutarla; también entra en el aquelarre del barco. Expulsarla con guardias arruina el baile.
 
-
 **Hijos** — En «Familia» de casa puedes verlos, enseñarles, jugar y embarcarlos como aprendices.
 
 - **Potencial innato** — Cada atributo tiene un techo aleatorio: valor inicial +6–26, más en talentos innatos. Crece bien por debajo del techo y apenas al alcanzarlo. La misma educación da resultados distintos.
@@ -446,7 +511,7 @@ Cumplir una orden real de museo, galería o zoológico crea la institución en l
 
 ![Donar al museo](guide/p27_museum)
 
-| # | camarotes | Significado |
+| # | Elemento | Significado |
 | --- | --- | --- |
 | 1 | Información | Sale del inventario y se expone en la sala |
 | 2 | Reliquias de descubrimientos | Se puede donar al museo |
@@ -545,13 +610,15 @@ El tiempo continúa aunque pares: pasan días, se consumen víveres y agua y se 
 - **Rumores piratas** — Restaurante: una consulta gratis por visita, plazo corto. Camarera: consulta pagada sobre piratas célebres, plazo mayor. Acude al mar indicado antes del límite para encontrar su flota. Se registra en Tareas.
 - **Banderas piratas** — Cada banda tiene una. La primera victoria da su bandera al inventario; tomar una guarida da la de sus ocupantes. El total está al pie de «Guaridas piratas».
 - Vencer a tres piratas célebres distintos de un mar revela la guarida. Los rumores priorizan a quienes aún no cuentan.
+- **Tomar una guarida** — al entrar en sus aguas, el jefe sale con su flota. Vence a los dos jefes uno tras otro y la isla será tuya (si pierdes o escapan, vuelven a salir a los 20 días). La isla tomada tiene puerto, lonja, taberna, posada y un **cuartel pirata**, que funciona como tu casa —descanso, caja fuerte, almacén y guardado— y sirve de sede para flotas mercantes y bandas piratas (capítulo «Gobernación · Flotas mercantes · Bandas piratas»).
+- Tomar las guaridas de los siete mares da el logro «Rey pirata».
 - **Absorción** — Los restos del derrotado pasan a otros célebres del mismo mar, primero de la misma banda, hasta dos por pirata. El absorbido no reaparece; el receptor gana un barco, tripulación, artillería y recompensa por cada uno. El cartel indica 1/2. Si nadie puede absorberlo, vuelve a reunir barcos.
 
-### Contra la lluvia
+### Contra la lluvia y la nieve
 
 ![Lluvia en el mar](guide/p33_rain)
 
-| # | camarotes | Función |
+| # | Elemento | Función |
 | --- | --- | --- |
 | 1 | Línea de estado | Chubascos, aguaceros y medida actual |
 | 2 | Contra la lluvia | Visible solo con lluvia; elegir una de las tres medidas |
@@ -563,6 +630,30 @@ El tiempo continúa aunque pares: pasan días, se consumen víveres y agua y se 
 | Tender las velas para recoger agua de lluvia | Recoge 1.2 veces el consumo diario de agua (2.5 con aguacero). Fatiga +0.4, velocidad ×0.95 |
 
 La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce −0.6; más allá de 50°, chubasco +1.0, aguacero +2.0.
+
+**Contra la nieve** — más allá de 65° de latitud en mares fríos, o de 44° en invierno (diciembre–febrero en el norte, junio–agosto en el sur), nieva en vez de llover. Con nieve solo eliges entre «Seguir con las tareas en cubierta» y «Que descansen por turnos en los camarotes».
+
+| Nieve en el mar | Velocidad (seguir / descanso por turnos) | Fatiga diaria | Disciplina diaria |
+| --- | --- | --- | --- |
+| Nieve | ×0.96 / ×0.85 | +1.3 | −0.15 |
+| Nevada intensa | ×0.76 / ×0.68 | +3.2 | −0.8 |
+
+- Cada línea de la ventana muestra la fatiga, disciplina y velocidad diarias de esa medida. Con Cocina, un caldo caliente reduce la fatiga.
+
+### Lluvia y nieve en tierra · Torbellinos · Desastres · Hielo a la deriva
+
+**Lluvia y nieve en tierra** — en las expediciones también llueve y nieva. Mientras acampas, el efecto baja al 35%.
+
+| Tiempo en tierra | Paso | Fatiga diaria | Disciplina diaria |
+| --- | --- | --- | --- |
+| Lluvia | ×0.97 | +0.35 | 0 |
+| Aguacero | ×0.80 | +1.6 | −0.5 |
+| Nieve | ×0.94 | +0.8 | −0.12 |
+| Nevada intensa | ×0.65 | +2.5 | −0.75 |
+
+- **Tornados · huracanes** — se mueven girando por el mapa. Al acercarse aparece un aviso; mira la zona y la dirección dibujadas en el mapa y rodéalos. Solo dañan si te alcanzan de verdad.
+- **Terremotos · desprendimientos · crecidas · incendios forestales · lava** — se dibujan sobre el terreno real y dañan donde aparecen. Mientras tiembla la tierra, espera quieto o rodea la zona de peligro dibujada. Ciencia, Cartografía e Historia ayudan a notar los presagios; Maniobra y Medicina reducen el daño.
+- **Hielo a la deriva** — el hielo ártico y antártico bloquea tal como se dibuja. Traza la ruta por el agua abierta junto al hielo.
 
 ### Pesca (F)
 
@@ -609,6 +700,17 @@ La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce �
 | 5 | Explorar (2 días) | Revelar mapa y explorar alrededores; a veces hallar atajos |
 | 6 | Recoger hierbas (1 día) | Éxito: menor riesgo de fiebre por 12 días, fatiga −8 |
 
+- **Excavar** — al llegar al lugar de un mapa del tesoro del gremio o del mapa del pozo de una historia, aparece una marca dorada y pasas un día cavando en el campamento.
+
+### Laponia en Nochebuena
+
+En el círculo polar ártico de Laponia hay una aldea escondida. El rumor solo corre después de dar la vuelta al mundo, y no basta con pasar cerca para encontrarla.
+
+- **Cuándo aparece** — si un almirante que ya ha dado la vuelta al mundo pasa en **montura** (no a pie) a menos de 0.9° de la aldea durante una expedición entre el **20 y el 24 de diciembre**, la aldea se revela.
+- **El viaje en trineo** — si aceptas el encargo del dueño de la aldea, das una vuelta sobre la carta nocturna del mundo. Eliges si tomas las riendas sobre el océano (suave con Navegación 2 o más: fama de exploración) y qué haces con un niño que llora en Hanyang (fama social).
+- **Mañana de Navidad** — ha pasado un día y la fatiga de la expedición es 0. Recibes la invendible «Campanilla de plata del trineo de renos», fama de exploración y social, y el logro «La vuelta al mundo en ochenta días».
+- Si te niegas, vuelven a preguntarte si sales de la zona y regresas antes del 24. El viaje solo ocurre una vez por partida.
+
 ## Combate
 
 ### Batalla naval
@@ -619,7 +721,7 @@ La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce �
 | --- | --- | --- |
 | 1 | Aliados · Enemigos | Barcos y marineros |
 | 2 | Viento · Campo de batalla | Viento y zona del combate |
-| 3 | Órdenes de flota | Teclas 1–7 (tabla inferior) |
+| 3 | Órdenes de flota | Elige en el panel de órdenes (véase abajo) |
 | 4 | Nuestra capitana | Barco n.º 1. Perderlo supone derrota |
 | 5 | Capitana enemiga | Barco n.º 1. Hundirlo o capturarlo da la victoria |
 | 6 | Pausa | P. Puedes dar órdenes en pausa |
@@ -627,20 +729,21 @@ La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce �
 | 8 | Abordaje | B. Acercarse al enemigo y abordar |
 | 9 | Retirada | Toda la flota abandona por el borde del campo |
 
-### Órdenes de flota (1–7)
+### Órdenes de flota y maniobras
 
-| Tecla | Con otros barcos combatientes | Con la capitana sola |
-| --- | --- | --- |
-| 1 | Seguir capitana: seguirla y disparar al mismo enemigo | Gobierno manual |
-| 2 | Ala de grulla: semicírculo alrededor de la capitana | (Desactivado) |
-| 3 | Ataque conjunto: pegarse a un enemigo | Cargar |
-| 4 | Combate artillero: cañones al límite de alcance | Centrado en artillería |
-| 5 | Escoltar capitana: proteger sus alrededores | (Desactivado) |
-| 6 | Ataque libre: cada barco al enemigo más cercano | Combate automático |
-| 7 | Retirarse: solo ese barco abandona | Retirada |
+| Con otros barcos combatientes | Con la capitana sola |
+| --- | --- |
+| Seguir capitana: seguirla y disparar al mismo enemigo | Gobierno manual |
+| Ala de grulla: semicírculo alrededor de la capitana | (Desactivado) |
+| Ataque conjunto: pegarse a un enemigo | Cargar |
+| Combate artillero: cañones al límite de alcance | Centrado en artillería |
+| Escoltar capitana: proteger sus alrededores | (Desactivado) |
+| Ataque libre: cada barco al enemigo más cercano | Combate automático |
+| Retirarse: solo ese barco abandona | Retirada |
 
 - Gobierna con flechas; pulsa mar para moverte y enemigos para atacar. Los cañones disparan automáticamente dentro de su arco lateral.
-- Pulsa un barco propio o Tab para seleccionarlo y darle órdenes individuales.
+- Elige una formación de marcha y pulsa en el mar para que la capitana guíe al grupo. Pulsa **A** para virar juntos manteniendo la separación o **S** para esperar manteniendo el rumbo.
+- Pulsa un barco aliado o usa **1–7** o **Tab** para gobernarlo por separado. Vuelve a elegir la misma formación para reunir la flota. Selecciona un enemigo y pulsa **B** para que el barco elegido o la capitana se acerque a abordar sin dejar de disparar.
 - Clic derecho envía al seleccionado, o a la capitana si no hay selección, a mantener esa posición. Sobre un enemigo, fija el objetivo.
 - El enemigo reparte blancos, evita costados y rodea proa o popa. Alterna al costado cargado mientras recarga. Aborda barcos dañados; los piratas pueden huir al perder su capitana.
 - Dos barcos rodeando un enemigo: daño artillero +20%; tres o más, +35%.
@@ -650,7 +753,7 @@ La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce �
 
 ![Duelo — Elegir actitud](guide/p51_duel)
 
-| # | camarotes | Significado |
+| # | Elemento | Significado |
 | --- | --- | --- |
 | 1 | Vitalidad · Ímpetu | El ímpetu permite usar técnicas |
 | 2 | Ventajas | Estocada → tajo → golpe → estocada; la flecha indica a cuál vence |
@@ -663,7 +766,7 @@ La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce �
 
 ![Duelo — Durante el intercambio](guide/p52_duel_fight)
 
-| # | camarotes | Significado |
+| # | Elemento | Significado |
 | --- | --- | --- |
 | 1 | Caja con tapa | Número del intercambio actual |
 | 2 | Intercambio anterior | Movimientos y sus ventajas |
@@ -677,7 +780,7 @@ La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce �
 
 ![Combate terrestre — Formación](guide/p42_landwar)
 
-| # | camarotes | Significado |
+| # | Elemento | Significado |
 | --- | --- | --- |
 | 1 | Hueco de unidad | Cambiar a infantería, arcabuceros, caballería o artillería (almirante + hasta 5 unidades) |
 | 2 | Guardia del almirante | Si cae, derrota |
@@ -706,7 +809,7 @@ La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce �
 
 ![Asignar tripulación](guide/p60_roles)
 
-| # | camarotes | Función |
+| # | Elemento | Función |
 | --- | --- | --- |
 | 1 | Camarotes de la capitana | Asignar compañeros a salas (siguiente página) |
 | 2 | Asignación automática | Asignar por capacidad a quienes no tienen función fijada en taberna, entre la capitana y los demás barcos. A la derecha, reserva |
@@ -742,7 +845,7 @@ La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce �
 
 ![Camarotes de la capitana](guide/p61_cabin)
 
-| # | camarotes | Significado |
+| # | Elemento | Significado |
 | --- | --- | --- |
 | 1 | Camarotes · Compañeros · Paga | De 2 a 16 huecos según barco. «Reserva n» cuenta compañeros sin puesto |
 | 2 | Asignación automática | Asignar a quienes no tienen función fija, priorizando habilidades apropiadas, también en otros barcos |
@@ -1095,7 +1198,7 @@ Hay 16: español, portugués, romances, germánicos, eslavos y griego, árabe, p
 
 ![Nuevo descubrimiento](guide/p62_disc)
 
-| # | camarotes | Significado |
+| # | Elemento | Significado |
 | --- | --- | --- |
 | 1 | Dibujo | Descubrimientos |
 | 2 | Nombre · Etiquetas | Categoría · Región · Valor |
@@ -1120,6 +1223,7 @@ Si obtienes una reliquia, se muestra junto al hallazgo. Informar al mecenas la e
 - **40 islas de descanso** — Acercarse a Koh Samui, Maldivas, Bali, Seychelles, Santorini, Madeira, Jeju, Tahití, Bora Bora o Mauricio permite hallarlas. El descanso inmediato da fatiga −25 y disciplina +8; otros hallazgos naturales dan −16 y +2.
 - **Filtrar y ordenar** — En propuestas, informes y anuncios conjuntos: todas, geografía, naturaleza, ruinas, tesoros, seres vivos, culturas y mercancías. «Seleccionar visibles» solo marca lo filtrado. Ordena por valor, categoría, nombre o hallazgo reciente; conserva la elección al reabrir.
 - **Fijar objetos** — Usa la chincheta en pertenencias, almacén doméstico o venta del mercado. Los fijados se excluyen de «Seleccionar todo» y «Guardar todo». El filtro «Fijados» los reúne. Vender o guardar conserva la posición de desplazamiento.
+- **Usar pruebas**: algunas pruebas de hallazgos sirven tal cual. Las espadas pueden equiparse como arma (ataque 40–60), y 22 objetos como la esfera armilar, el reloj de sol Angbuilgu, el astrolabio o el telescopio de Galileo, **después de anunciarlos tú mismo**, funcionan mientras los llevas como astrolabio, brújula, sextante o catalejo y ayudan con latitud, longitud, rumbo o alcance de búsqueda.
 - **Si un rival anuncia primero** — Aún puedes encontrarlo, pero la primicia es suya y bajan fama y recompensa. Los contratos ya firmados y sus pistas se conservan hasta el plazo.
 
 ## Compañías privilegiadas y acciones
@@ -1166,6 +1270,83 @@ Los méritos ascienden de miembro a capitán, director y gobernador, con mejores
 - Primera liquidación por acción que poseas ese día: compañía inglesa 1604, neerlandesa oriental 1610 y occidental 1629.
 - Los consejos del corredor anticipan noticias, pero pueden equivocarse.
 
+## Gobernación · Flotas mercantes · Bandas piratas
+
+### Colonias · Gobernación
+
+**Colonias** — cada vez que la fama total supera 200,000 y 400,000, tu monarca te convoca para fundar una ciudad (palacio: «Fundar una ciudad»).
+
+1. En palacio eliges el lugar (España: América; Portugal: África, India y el sudeste asiático). En la carta aparece «Colonia de ○○».
+2. Al llegar, el almirante le da nombre y funda la ciudad: puerto, taberna, lonja y posada.
+3. Los colonos piden grano (trigo) o madera tres veces (40 · 70 · 100 barriles). Con cada entrega en «Entregar suministros de colonia» del puerto se levantan mercado e iglesia → gremio y casa del inspector → **gobernación**.
+4. En la gobernación asumes el cargo de gobernador y puedes llevar a tu esposa e hijos a la residencia del gobernador.
+
+**Fundar una gobernación** — en un puerto colonial de tu nación o en uno que hayas conquistado, si no tiene gobernación histórica, pagas 12,000 monedas para fundarla y nombrar gobernador. En una colonia ya crecida, el mismo precio nombra un gobernador adjunto. Al gobernador nombrado puedes proponerle aventuras e informarle de hallazgos.
+
+### Formar flotas mercantes · bandas piratas
+
+Flotas que ganan dinero con tus barcos y compañeros sin ti. Se forman en una **sede**.
+
+| Sede | Qué puedes formar |
+| --- | --- |
+| Gobernación de una colonia | Flota mercante |
+| Cuartel pirata conquistado (guarida pirata) | Flota mercante · Banda pirata |
+| Sede de una compañía privilegiada donde seas director o más | Flota mercante |
+
+- **Formar** — hasta 3 por sede. Necesitas de 3 a 5 barcos de tu flota (no la capitana) o del dique de ese puerto, entre tantos compañeros como barcos y el doble, y 10 años de sueldos para compañeros y marineros (del efectivo o, si falta, del depósito). Cada barco lleva 1.2 veces su tripulación mínima.
+- **Flota mercante** — va y viene entre dos puertos comprando y vendiendo (eliges la mercancía o «Que decidan ellos: lo más rentable»). Puede toparse con piratas; los cañones, la Esgrima y la Artillería los contienen.
+- **Banda pirata** — cada mes asalta mercantes en el mar de su sede (nunca barcos de tu nación) y cobra comercio costero y protección. En ese mar tu flota encuentra piratas la mitad de veces y tus flotas mercantes sufren 0.45 veces los asaltos.
+- **Dinero y fama** — los sueldos se pagan solos cada mes desde el fondo de la flota. Lo que supere «10 años de sueldos + capital» pasa a la caja fuerte de la sede, de donde lo retiras. El 10% de la fama comercial y pirata que ganan se suma a la tuya.
+- **En el mar** — al acercarte, tus flotas se ven con etiquetas verdes. Haz una señal y el capitán informa de su situación.
+- **Disolver** — debe haber sitio para todos los barcos en tu flota o en el dique de la sede. Los marineros sin plaza esperan en la sede, donde puedes asignarlos a otra flota o volver a embarcarlos. Los compañeros vuelven contigo; el fondo y el valor de la carga van a la caja fuerte de la sede.
+- Con dos o más flotas mercantes o bandas piratas puedes fundar la **Compañía comercial del almirante** (capítulo siguiente).
+
+## La compañía comercial del almirante
+
+### Fundar la compañía
+
+Con **dos o más** flotas mercantes o bandas piratas, funda tu compañía con «Fundar una compañía comercial» en una gobernación o cuartel pirata. Las flotas siguen actuando igual; solo llevan la bandera (etiqueta) de la compañía.
+
+| Nación natal | Fecha posible |
+| --- | --- |
+| Cualquier nación | Desde el 31 de diciembre de 1600 (fundación de la Compañía inglesa de las Indias Orientales) |
+| Países Bajos | Desde el 20 de marzo de 1602 (fundación de la Compañía Unida de las Indias Orientales) |
+
+- **Fundación temprana**: si antes de terminar 1598 conquistaste un **cuartel pirata a menos de 25° de una colonia tuya**, puedes fundarla desde entonces, aunque aún no existan las compañías de las Indias Orientales. Una vez cumplida, la condición se mantiene. (El juego no lo anuncia.)
+
+### Tres cifras
+
+| Cifra | Cómo sube | Para qué sirve |
+| --- | --- | --- |
+| **Influencia portuaria** (0–100%) | Vender en ese puerto (el triple si vende el almirante en persona) · invertir (una participación que rinde despacio) · que entren tus flotas mercantes | Al 30%, puerto amigo; por encima del 50%, puerto aliado (se pierde por debajo del 40%). Compras más baratas, más existencias y cada mes **ingresos de factoría** en la caja de la compañía |
+| **Ruta comercial ★1–5** | Viajes de ida y vuelta de una flota mercante entre los mismos dos puertos (10° de ruta = un viaje; las rutas cortas suman menos) | Beneficio +10 · 20 · 35 · 50%. Si se pierde el puerto aliado o los barcos se detienen, la ruta se corta y pierde una ★ cada tres meses |
+| **Empuje rival** (0–100) | Sube al ganar puertos aliados; baja al perderlos o al sufrir asaltos de bandas piratas | Presiona los puertos según su empuje y sus flotas mercantes |
+
+- **La sede y las sucursales se defienden solas**: si la influencia baja del 55%, la caja de la compañía (caja de la sede) compra participación para defenderla. Se avisa si la caja se vacía.
+- **Negocios con pérdidas**: si una flota mercante pierde dinero tres meses seguidos, su carga pasa a «Que decidan ellos». Con seis meses de pérdidas o dos meses sin poder zarpar (prohibiciones de entrada, etc.), el **escribano de la compañía** elige una ruta más rentable cerca de la sede, la cambia y te avisa (después la mantiene seis meses). Si no hay ruta mejor, aparece una alerta roja en el libro de la compañía. Puedes fijar la ruta cuando quieras con «Cambiar ruta» en la página «Flotas» del libro.
+
+### Rivales
+
+- **Compañías privilegiadas históricas**: la Casa da Índia, la Casa de Contratación y las compañías de las Indias Orientales. Sus flotas crecen y menguan con la época (la Compañía Unida supera los 20 barcos en la década de 1610). Defienden primero su sede y sus grandes factorías y con el resto presionan los grandes puertos cercanos. Nunca se hunden.
+- **Compañías ficticias**: las fundan navegantes europeos y asiáticos que esperaban trabajo en las tabernas. Como directores ganan Inteligencia y Carisma +6, y Contabilidad y Oratoria +1, y defienden su puerto base hasta el final.
+- **Bandas piratas**: las rivales se envían bandas piratas entre sí y también contra ti (sobre todo a compañías de naciones en guerra). Si tienes una banda pirata en ese mar, detiene la mitad.
+- **Venta y fusión**: una compañía ficticia en declive se pone a la venta. Si la compras en medio año, su puerto base pasa a ser tu **sucursal**, heredas su influencia y sus rutas (★) y su director se une a ti como compañero (o jefe de sucursal si no hay sitio a bordo). Si no la compras, la compañía histórica de ese mar la absorbe y crece.
+
+### Libro de la compañía
+
+Se abre con «Libro de la compañía» en una gobernación o cuartel pirata, o con «Abrir el libro de la compañía» en «Contratos · Encargos» del cuaderno de bitácora. Es un libro aparte del cuaderno.
+
+| Página | Qué muestra |
+| --- | --- |
+| Finanzas | Caja de la compañía · ingresos y gastos por categoría del último mes y de los últimos 12 · barras de beneficio mensual · beneficio por flota y alertas de pérdidas · participaciones invertidas |
+| Mapa de puertos aliados | Por zona comercial (Europa · Eurasia septentrional · Indo-Pacífico · América · África), de quién es cada puerto aliado, por colores · tus puertos amigos con anillo, sede y sucursales con estrella, puertos en peligro con línea roja de puntos. Inviertes directamente desde la tabla inferior |
+| Rutas comerciales | ★ y viajes hasta el siguiente grado · distancia · prima de beneficio · beneficio del último mes · motivo del corte. También valen rutas entre zonas |
+| Flotas | Barcos (número · casco) · compañeros · fondo · beneficio de tres meses · gasto en barcos · barcos apresados · «Cambiar ruta» |
+| Rivales | Flotas mercantes · empuje · puertos aliados · puertos que defienden a ultranza · puertos que codician · relaciones (guerra · tregua · alianza) · ventas · noticias del mar |
+| Anales | El año anterior, escrito cada enero |
+
+- Si una flota baja de tres barcos, **compra barcos de inmediato** con su fondo (reservando doce meses de sueldos) y la caja de la sede. Si la caja tiene ganancias de sobra, añade o repara barcos (cañones en bandas piratas, casco en flotas mercantes). Las bandas piratas incorporan los mercantes apresados o cambian a barcos mejores.
+
 ## Preguntas frecuentes
 
 ### Si te atascas
@@ -1180,6 +1361,9 @@ Los méritos ascienden de miembro a capitán, director y gobernador, con mejores
 | Hay letras extrañas en los diálogos | Palabras que no comprendes. Aprende trabajando en posadas, estudiando en gremios o asigna un intérprete que domine el idioma. Véase Idiomas en «Atributos, habilidades e idiomas» |
 | ¿Cómo mejoro atributos? | Con experiencia de persuasión, comercio, combates, duelos, gastronomía y sociabilidad, y sucesos como títulos o matrimonio. Los valores altos suben más despacio; véase «Experiencia y crecimiento» |
 | No puedo guardar | Con Reglas estrictas, solo en posadas de ciudades de tu país. Comprueba también que el guardado automático esté activado |
+| La nieve frena mis barcos | En invierno nieva en los mares de latitud alta. Con nevada intensa la velocidad cae hasta ×0.76: baja a mares más cálidos o deja que la tripulación descanse por turnos hasta que pare (página «Contra la lluvia y la nieve») |
+| Los víveres de una ciudad cuestan varias veces más | Puede haber hambruna. Lleva comida para vender o repártela con «Socorro por hambruna» en la lonja para ganar fama social (página «Gran hambruna») |
+| Mi almirante ha envejecido | Muere al cumplir ochenta años y un hijo toma el relevo. Prepara un hijo adulto o una hija soltera. La época termina el 1 de enero de 1701 (página «Los años») |
 | No sé qué hacer | Consulta «Qué hacer en esta ciudad» y la pestaña Hallazgos del cuaderno |
 
 Buena suerte, almirante. ¡Hacia mares más lejanos!
