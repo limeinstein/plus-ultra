@@ -8,6 +8,78 @@
     title: {                    // 타이틀 전용. 거리와 좌표는 1600×900 무대, 시간은 실제 초
       fps: 24, dwell: 9, fade: .55, refraction: 3.6, strip: 5,
       chartOpacity: .64, broadsideEvery: 4.8,
+      sand: {
+        clock: { x: 827.5, y: 619.5, hubRadius: 25, width: 1672, height: 941, tickMs: 1000 },
+        menuReach: .30, // 단추 높이에서 여백까지의 비율
+        surf: {
+          rise: 10, retreat: 10, rest: 5, fps: 24,
+          width: 960, samples: 256,
+          reach: 520, slope: 118, fadeAtEdge: .035,
+          shoal: 300, openFrom: .54, openWidth: .49,
+          dryGap: 38, dryShoulder: 138, dryPadding: 15,
+          sprayReach: 29, maxShoreY: 1024
+        },
+        travel: {
+          shipLength: 160, turnSeconds: 2.8, entrySeconds: 1.4, waterClearance: 65, offscreenDepth: 1.55,
+          shipInterval: 3,
+          // 각 물결에 몇 종류가 나오는지 정하고, 탐험대는 명단 순서대로 한 칸씩 넘긴다.
+          attendance: [4, 1, 0, 1, 1, 0, 2, 1, 0, 1, 1, 0],
+          order: ['foot', 'elephant', 'horse', 'camel'],
+          groundClearance: 40, strideOffset: .33,
+          ships: [
+            { livery: 'black', x: 1328, y: 728, fromX: 1447, angle: 2.16 },
+            { livery: 'wine', x: 1514, y: 802, fromX: 1575, angle: 1.99 }
+          ],
+          groups: {
+            foot: {
+              approach: [[444, 975], [438, 886], [485, 759], [540, 682]],
+              start: 3.5, travelIn: 6.4, turn: 1.35, travelOut: 7.8,
+              height: 47, strideHz: 1.5, groundFade: 22,
+              members: [
+                { sprite: 'captain_m_walk', x: 13, y: 0, lag: 0 },
+                { sprite: 'scout_f_walk', x: -37, y: 22, lag: .13 },
+                { sprite: 'crew_m_walk', x: 38, y: 44, lag: .26 },
+                { sprite: 'crew_m_walk', x: -7, y: 60, lag: .36 }
+              ]
+            },
+            elephant: {
+              approach: [[-151, 73], [-35, 75], [66, 84], [157, 82]],
+              start: 10.35, travelIn: 1.18, turn: .38, travelOut: 1.27,
+              height: 68, strideHz: 1.1, menuClearance: 13,
+              members: [
+                { sprite: 'captain_f_elephant', x: 0, y: 0, lag: 0 },
+                { sprite: 'scout_f_elephant', x: -61, y: 11, lag: .08 }
+              ]
+            },
+            horse: {
+              approach: [[1280, -64], [1257, 145], [1225, 474], [1219, 743]],
+              start: .55, travelIn: 3.95, turn: .48, travelOut: 8.68,
+              height: 68, strideHz: 2.4,
+              members: [
+                { sprite: 'captain_m_horse', x: 0, y: 0, lag: 0 },
+                { sprite: 'male_horse', x: -32, y: 0, lag: .25 },
+                { sprite: 'scout_f_horse', x: 34, y: 0, lag: .42 }
+              ]
+            },
+            camel: {
+              approach: [[1691, 114], [1568, 159], [1403, 363], [1413, 499]],
+              exit: [[1413, 499], [1416, 539], [1546, 514], [1720, 425]],
+              start: 10.15, travelIn: 4.65, travelOut: 4.43,
+              height: 79, strideHz: 1.3,
+              members: [
+                { sprite: 'captain_f_camel', x: 0, y: 0, lag: 0 },
+                { sprite: 'scout_f_camel2', x: 25, y: -48, lag: .16 },
+                { sprite: 'scout_f_camel', x: 55, y: 29, lag: .43 }
+              ]
+            }
+          }
+        },
+        hands: {
+          diameter: 336,
+          hour: { scale: .65, dark: '#3e0910', light: '#8e2730', face: '#68101c' },
+          minute: { scale: .64, dark: '#050d22', light: '#2a4064', face: '#102440' }
+        }
+      },
       ships: [
         { type: 'galleon', x: 776, y: 526, len: 126, course: .16, reach: 108, period: 17, phase: .47 },
         { type: 'junk', x: 679, y: 607, len: 104, course: 3.04, reach: 72, period: 15, phase: .38 },

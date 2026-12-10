@@ -4,64 +4,145 @@
   var U = G.U, UI = G.UI;
   var T = {};
   G.Scenes.title = T;
-  T.version = '0.387';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
-  var voyage = null;
+  T.version = '0.388';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
+  var activeWrap = null, voyage = null, surf = null, clockTimer = 0;
+  var sand = G.FX.title.sand;
   var bootPending = false;   // 처음 열 때의 불러오는 그림이 아직 준비 단계를 밟는 중 (타이틀을 떠나면 바로 걷는다 — T.exit)
+
+  function startClock(wrap) {
+    var beach = wrap.querySelector('.title-beach'), dial = sand.clock;
+    var clock = wrap.querySelector('.title-compass-clock');
+    var hands = G.Art.titleClockHands();
+    clock.append(hands.hour, hands.minute);
+    var readout = wrap.querySelector('.title-clock-time');
+    beach.style.setProperty('--clock-x', dial.x / dial.width * 100 + '%');
+    beach.style.setProperty('--clock-y', dial.y / dial.height * 100 + '%');
+    beach.style.setProperty('--clock-hub-x', dial.hubRadius / dial.width * 100 + '%');
+    beach.style.setProperty('--clock-hub-y', dial.hubRadius / dial.height * 100 + '%');
+    function tick() {
+      var now = new Date(), hours = now.getUTCHours(), minutes = now.getUTCMinutes();
+      var elapsedMinutes = minutes + now.getUTCSeconds() / 60;
+      hands.hour.style.rotate = ((hours % 12) + elapsedMinutes / 60) / 12 + 'turn';
+      hands.minute.style.rotate = elapsedMinutes / 60 + 'turn';
+      var timestamp = now.toISOString().slice(0, 16) + 'Z';
+      if (readout.dateTime !== timestamp) {
+        readout.dateTime = timestamp;
+        readout.textContent = timestamp.slice(11, 16) + ' GMT';
+      }
+    }
+    tick();
+    clockTimer = setInterval(tick, dial.tickMs);
+  }
+
+  function watchSandMenu(wrap, main) {
+    var near = null;
+    function setNear(button) {
+      if (button === near) return;
+      if (near) near.classList.remove('sand-near');
+      near = button;
+      if (near) near.classList.add('sand-near');
+    }
+    wrap.addEventListener('pointerleave', function () { setNear(null); });
+    wrap.addEventListener('pointermove', function (event) {
+      if (!wrap.classList.contains('title-sand') || event.pointerType === 'touch') return setNear(null);
+      var closest = null, closestDistance = Infinity;
+      main.querySelectorAll('button:not(:disabled):not(.disabled):not([hidden])').forEach(function (button) {
+        var r = button.getBoundingClientRect();
+        var dx = Math.max(r.left - event.clientX, 0, event.clientX - r.right);
+        var dy = Math.max(r.top - event.clientY, 0, event.clientY - r.bottom);
+        var distance = Math.hypot(dx, dy);
+        if (distance <= r.height * sand.menuReach && distance < closestDistance) {
+          closest = button; closestDistance = distance;
+        }
+      });
+      setNear(closest);
+    });
+  }
 
   T.enter = function () {
     var Game = G.Game;
     UI.hud.hide();
     Game.showLayers(false, false, true);
     if (G.Audio) G.Audio.music('title');     // 첫 화면: 항해(태평양) — 브라우저가 첫 클릭 전에는 소리를 막으므로 그때부터 (js/data/music.js)
-    var wrap = U.el('div', 'title-wrap');
+    var wrap = activeWrap = U.el('div', 'title-wrap title-sand');
     var loadingKey = G.Img.has('effects/loading-world.anim') ? 'effects/loading-world.anim' : 'effects/loading-world', loadingSrc = G.Img.has(loadingKey) ? G.Img.src(loadingKey) : '';   // 움직이는 WEBP(1.7MB)가 있으면 GIF(6.4MB) 대신
-    wrap.innerHTML = '<div class="title-main"><div class="title-logo"><h1 class="latin" translate="no">Loop of <br>Good Hope</h1><div class="rule" aria-hidden="true">' + G.icon('compass') + '</div><div class="ko">더 먼 바다로</div></div>' +
-      '<div class="title-menu"></div></div><div class="loading" role="status">' +
+    wrap.innerHTML = '<div class="title-beach" lang="en" translate="no"><h1 class="title-beach-name"><span>Loop</span> <small>of</small> <span>Good Hope</span></h1>' +
+      '<div class="title-compass-clock" aria-hidden="true"></div>' +
+      '<time class="title-clock-time"></time></div>' +
+      '<div class="title-main"><div class="title-logo"><h1 class="latin" translate="no">Loop of <br>Good Hope</h1><div class="rule" aria-hidden="true">' + G.icon('compass') + '</div><div class="ko">더 먼 바다로</div></div>' +
+      '<nav class="title-menu" aria-label="Main menu" lang="en" translate="no"></nav></div><div class="loading" role="status">' +
       (loadingSrc ? '<img src="' + loadingSrc + '" alt="지구 둘레를 항해하는 갤리온">' : '') +
       '<span>해도를 펼치는 중...</span></div>' +
       '<div class="title-vignette" hidden></div><div class="title-caption"></div><div class="title-chapters" role="group" aria-label="' + U.esc(G.T('장면')) + '"></div>' +
-      '<div class="title-tools"><button type="button" class="title-motion"></button></div>' +
-      '<div class="title-bottom">' +
-      '<div class="title-version" aria-label="게임 버전">VERSION ' + T.version + (window.PU_WEB_CHANNEL === 'beta' ? ' · BETA' : '') + '</div>' +
-      (window.PU_WEB_CHANNEL === 'beta' ? '<a class="title-beta-center" href="center/">베타 안내 · 피드백</a>' : '') +
-      (G.Credits ? '<button type="button" class="title-credits">만든 사람들 · 출처</button>' : '') + '</div>';   // js/ui/credits.js (2026-11-04)
+      '<div class="title-tools"><button type="button" class="title-preview" lang="en" translate="no"><span class="title-button-face">Voyage Preview</span></button><button type="button" class="title-motion" hidden></button></div>' +
+      '<div class="title-bottom" lang="en" translate="no">' +
+      '<div class="title-version" aria-label="Game version">VERSION ' + T.version + (window.PU_WEB_CHANNEL === 'beta' ? ' · BETA' : '') + '</div>' +
+      (window.PU_WEB_CHANNEL === 'beta' ? '<a class="title-beta-center" href="center/">Beta Center</a>' : '') +
+      (G.Credits ? '<button type="button" class="title-credits">Credits</button>' : '') + '</div>';
     UI.add(wrap);
-    var currentVoyage = voyage = G.TitleVoyage.mount(Game, wrap);
-    if (G.I18N) {   // 언어 (js/core/i18n.js, 2026-11-12) — 오른쪽 위 모서리 (단추 줄이 길어지지 않게)
-      var bLang = U.el('button', 'title-lang', G.icon('globe') + '<span translate="no">' + U.esc((G.I18N.info(G.I18N.lang) || {}).label || '') + '</span>');
-      bLang.type = 'button'; bLang.title = 'Language · 언어'; bLang.onclick = function () { if (!UI.busy()) T.langMenu(); };
-      wrap.querySelector('.title-tools').appendChild(bLang);
+    var main = wrap.querySelector('.title-main'), beach = wrap.querySelector('.title-beach');
+    var tools = wrap.querySelector('.title-tools'), preview = tools.querySelector('.title-preview');
+    var motion = tools.querySelector('.title-motion');
+    main.appendChild(tools);
+    startClock(wrap);
+    watchSandMenu(wrap, main);
+    var sandReady = G.Img.load('title-sand').then(function (image) {
+      if (activeWrap !== wrap || !image) return;
+      beach.style.backgroundImage = 'url("' + image.currentSrc + '")';
+      beach.classList.add('art-ready');
+    });
+    preview.onclick = function () {
+      if (UI.busy()) return;
+      var showingPreview = !wrap.classList.toggle('title-sand');
+      if (showingPreview) {
+        if (surf) surf.reset();
+        wrap.appendChild(tools);
+        if (!voyage) voyage = G.TitleVoyage.mount(Game, wrap);
+      } else {
+        main.appendChild(tools);
+      }
+      preview.querySelector('.title-button-face').textContent = showingPreview ? 'Back to Title' : 'Voyage Preview';
+      motion.hidden = !showingPreview;
+      preview.focus();
+    };
+    if (G.I18N) {
+      var bLang = U.el('button', 'title-lang', '<span class="title-button-face">Language</span>');
+      bLang.type = 'button'; bLang.lang = 'en'; bLang.title = 'Game language'; bLang.onclick = function () { if (!UI.busy()) T.langMenu(); };
+      tools.appendChild(bLang);
     }
     var bCred = wrap.querySelector('.title-credits'); if (bCred) bCred.onclick = function () { if (!UI.busy()) G.Credits.open(); };
     var menu = wrap.querySelector('.title-menu');
-    function btn(label, icon, fn, cls) { var b = U.el('button', 'btn ' + (cls || ''), G.icon(icon) + label); b.onclick = fn; menu.appendChild(b); return b; }
+    function btn(label, icon, fn, cls) {
+      var b = U.el('button', 'btn ' + (cls || ''), '<span class="title-button-face">' + G.icon(icon) + label + '</span>');
+      b.type = 'button'; b.onclick = fn; menu.appendChild(b); return b;
+    }
     var bCont = null;
     async function cont() { await Game.ensureGeo(); var slot = G.State.latestAutoSlot(); var S = slot && await G.State.loadAsync(slot); if (!S) { UI.alert('불러오지 못했습니다.'); return; } G.Game.state = S; G.Game.resume(); }
-    if (G.State.latestAutoSlot()) bCont = btn('이어하기', 'sail', cont, 'navy');
-    var bNew = btn('새로운 항해', 'ship', function () { G.Game.go('create'); }, bCont ? '' : 'navy');
-    // 처음 하는 사람을 위한 튜토리얼 「첫 항해」 (js/systems/tutorial.js) — 저장이 하나도 없으면 이 단추를 강조한다
-    var bTut = G.Tutorial && G.Tutorial.begin ? btn('첫 항해 (튜토리얼)', 'compass', function () { if (!bTut.classList.contains('disabled')) G.Tutorial.begin(); }, bCont ? '' : 'navy') : null;
+    if (G.State.latestAutoSlot()) bCont = btn('Continue', 'sail', cont, 'navy');
+    var bNew = btn('New Voyage', 'ship', function () { G.Game.go('create'); }, bCont ? '' : 'navy');
+    // 처음 하는 사람을 위한 튜토리얼 「첫 항해」 (js/systems/tutorial.js)
+    var bTut = G.Tutorial && G.Tutorial.begin ? btn('Tutorial', 'compass', function () { if (!bTut.classList.contains('disabled')) G.Tutorial.begin(); }) : null;
     if (bTut) { bTut.classList.add('disabled'); if (!bCont) bNew.classList.remove('navy'); }
     // 이야기 모드 (2026-11-21): 세계 지도에서 주인공을 골라 시작 — 「아버지의 사진」(js/systems/story.js) · 「해적여제」(js/systems/jhook.js) · 「바닷길 노래」(js/systems/song.js, 공개일 뒤)
-    var bStory = G.StorySelect && G.StorySelect.list().length ? btn('이야기 모드', 'scroll', async function () {
+    var bStory = G.StorySelect && G.StorySelect.list().length ? btn('Story Mode', 'scroll', async function () {
       if (bStory.classList.contains('disabled') || UI.busy()) return;
       bStory.disabled = true;   // 해도를 읽는 동안 다시 눌러 선택창이 겹치지 않게 한다.
       try { await G.StorySelect.open(); }
       finally { bStory.disabled = false; }
     }) : null;
     if (bStory) bStory.classList.add('disabled');
-    var bLoad = btn('항해 일지 불러오기', 'book', function () { T.loadMenu(); });
-    var bCatalog = btn('도감', 'book', function () {
+    var bLoad = btn('Load Journal', 'book', function () { T.loadMenu(); });
+    var bCatalog = btn('Codex', 'book', function () {
       // 같은 폴더의 도감으로 간다. 파일 실행·정식판·베타판 모두 상대 주소를 쓴다.
       var from = location.pathname.split('/').pop() || 'index.html';
       if (G.CodexMemo) { try { G.CodexMemo.sync(); G.CodexMemo.flush(); } catch (e) { /* */ } }   // 본 것 기록을 마저 적고 간다 (js/systems/codexmemo.js)
       location.href = 'catalog.html?view=player&from=' + encodeURIComponent(from) + '#people';
     });
     var books = U.el('div', 'title-row title-books'); menu.insertBefore(books, bLoad); books.appendChild(bLoad); books.appendChild(bCatalog);
-    var bHelp = btn('조작 안내', 'info', function () { T.help(); });
+    var bHelp = btn('Controls', 'info', function () { T.help(); });
     if (G.Display) {   // 글자 크기·글꼴 (js/ui/display.js) — 조작 안내와 한 줄에 나란히 (단추가 늘어 화면 밑으로 밀리지 않게)
       var row = U.el('div', 'title-row'); menu.insertBefore(row, bHelp); row.appendChild(bHelp);
-      var bDisp = btn('화면 · 글꼴', 'gear', function () { G.Display.open(); }); row.appendChild(bDisp);
+      var bDisp = btn('Display & Fonts', 'gear', function () { G.Display.open(); }); row.appendChild(bDisp);
 
     }
     bLoad.classList.add('disabled');
@@ -78,18 +159,19 @@
       var bc = document.querySelector('#boot-loader .bl-count'); if (bc) bc.textContent = '';
       LD.text('해도와 수로를 준비하는 중…');
       shaders = Game.compileRenderer();
-      cover = cap(currentVoyage.ready, stepMs);
+      cover = cap(sandReady, stepMs);
     }
     Promise.all([Game.ensureGeo(), G.State.ready, document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 2500); })]) : null]).then(async function () {
-      if (voyage !== currentVoyage) return;
+      if (activeWrap !== wrap) return;
       if (boot && bootPending) {
         if (shaders) Game.prepareRenderer();
         else { await step('바다를 그리는 중…'); await Game.prepareRenderer(); }
         try { if (bootPending && cover) { LD.text('첫 화면을 꾸미는 중…'); await cover; } } catch (e) { console.warn(e); }
-        if (voyage !== currentVoyage) return;
+        if (activeWrap !== wrap) return;
       }
       ld.classList.add('done');
-      if (!bCont && G.State.latestAutoSlot()) { bCont = btn('이어하기', 'sail', cont, 'navy'); menu.insertBefore(bCont, menu.firstChild); bNew.classList.remove('navy'); if (bTut) bTut.classList.remove('navy'); }
+      surf = G.TitleSurf.mount(wrap);
+      if (!bCont && G.State.latestAutoSlot()) { bCont = btn('Continue', 'sail', cont, 'navy'); menu.insertBefore(bCont, menu.firstChild); bNew.classList.remove('navy'); }
       if (bTut) bTut.classList.remove('disabled');
       if (bStory) bStory.classList.remove('disabled');
       bNew.classList.remove('disabled'); if (bCont) bCont.classList.remove('disabled');
@@ -189,8 +271,15 @@
   };
 
   /** 준비가 끝나기 전에 타이틀을 떠나면(시험·바로 가기) 불러오는 그림을 걷는다 — 다음 장면을 가리지 않게 */
-  T.update = function (dt) { if (voyage) voyage.update(dt); };
+  T.update = function (dt) {
+    if (activeWrap.classList.contains('title-sand')) {
+      if (surf) surf.update(performance.now());
+    } else if (voyage) voyage.update(dt);
+  };
   T.exit = function () {
+    activeWrap = null;
+    clearInterval(clockTimer); clockTimer = 0;
+    if (surf) { surf.reset(); surf = null; }
     if (voyage) { voyage.dispose(); voyage = null; }
     if (bootPending) { bootPending = false; if (G.Loader) G.Loader.hide(); }
   };

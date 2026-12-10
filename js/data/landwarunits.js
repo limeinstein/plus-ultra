@@ -24,7 +24,14 @@
     event: 0.55,                        // 판마다 사건이 하나 일어날 확률
     duel: { chance: 0.12, from: 2, mine: 0.35 },   // 확률로 일어나는 일기토 (2026-11-05): 둘째 차례부터 차례마다 12% · 그중 35%는 우리 장수가 먼저 건다 · 한 판에 한 번 · 짐승과는 없다
     prisoners: 0.6, ransom: [15, 30],   // 우두머리가 쓰러지면 남은 적의 60%가 항복한다 · 몸값 한 사람에 금화
-    friendYears: 20                     // 포로를 풀어 준 땅의 원주민은 20년 동안 우리를 반긴다
+    friendYears: 20,                    // 포로를 풀어 준 땅의 원주민은 20년 동안 우리를 반긴다
+    // 2026-12-10 부대장·특기·전술 (js/data/landwarskills.js)
+    units: 6,                           // 제독대 말고 부대 수 (= 세울 수 있는 부대장 수)
+    gauge: { max: 5, turn: 1, rout: 1, intStart: 80 },   // 특기 게이지: 최대 칸 · 차례마다 · 적 부대가 퇴각할 때 모든 부대장 · 지력 이만큼이면 한 칸 찬 채로 시작
+    cmdSt: { main: 0.005, sub: 0.002, def: 0.002, cha: 0.001, atk: [0.85, 1.5], dk: [0.85, 1.1] },   // 부대장 능력치: (능력 − 50) × 값 · 공격 배수 범위 · 받는 피해 배수 범위
+    tac: { pikeShot: 1.5, salvo: [1.25, 1.5], capture: 1.5, pikeSquare: 0.7, pikeCounter: 1.5, tercio: 0.6, stakes: 0.6, samsu: 1.1, wonang: [1.2, 0.9], wonangMax: 12, wagon: 0.7, banner: 1.3, ranger: [1.25, 0.8], dragoon: 1.1 },
+    foeGauge: 1,                        // 적장 특기 게이지: 차례마다
+    lootGold: [6, 12]                   // 약탈: 쓰러뜨린 적 1명마다 금화
   };
   var VS = {
     pike:        { pike: 1, blade: 0.9, cav: 1.6, missile: 1.1, horsearcher: 1.3, art: 1.2, beast: 1.1, elephant: 1.2 },
@@ -81,10 +88,10 @@
   // 이름난 동료 — kind: melee 근접 · shot 사격 · art 포 · all 모든 부대 · scheme 계략 · duel 일기토. k: 배수 · once: 한 번만 쓰는 솜씨
   var MATE_SKILL = {
     guan_yu:      { name: '청룡언월도', kind: 'melee', k: 1.4, duel: 25, desc: '근접 ×1.4 · 일기토에 강하다' },
-    zhang_fei:    { name: '장판교의 호통', kind: 'roar', once: true, desc: '한 번 — 적 앞줄 한 부대가 한 차례 움직이지 못한다' },
+    zhang_fei:    { name: '장팔사모', kind: 'melee', k: 1.3, desc: '근접 ×1.3' },   // 예전 「장판교의 호통」(한 번 묶기)은 특기 「사자후」로 옮김 (2026-12-10)
     liu_bei:      { name: '인덕', kind: 'guardall', k: 0.9, desc: '모든 부대가 받는 피해 −10%' },
     zhuge_liang:  { name: '팔진도', kind: 'scheme', k: 0.2, desc: '특수 작전 성공 +20%p · 다시 쓰기까지 한 차례 짧다' },
-    d_artagnan:   { name: '하나를 위하여', kind: 'charge', once: true, k: 2, desc: '한 번 — 지휘 부대의 돌격 ×2' },
+    d_artagnan:   { name: '가스코뉴의 검', kind: 'melee', k: 1.25, desc: '근접 ×1.25' },   // 예전 「하나를 위하여」(한 번 돌격 ×2)는 특기 「일사불란」으로 옮김
     athos:        { name: '총사의 검', kind: 'melee', k: 1.2, desc: '근접 ×1.2' },
     porthos:      { name: '장사의 힘', kind: 'melee', k: 1.25, desc: '근접 ×1.25' },
     aramis:       { name: '총사의 냉정', kind: 'shot', k: 1.2, desc: '사격 ×1.2' },

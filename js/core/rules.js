@@ -986,6 +986,7 @@
     if (G.TradeFleet) p *= G.TradeFleet.mult(c, goodId, 'buy');   // 교역 항로의 상선대: 실어 오는 쪽은 싸지고 나는 쪽은 비싸진다 (js/systems/tradefleets.js)
     if (G.Kongo) p *= G.Kongo.mult(c, goodId, 'buy');   // 콩고 왕국과 맺은 교역 (js/systems/kongo.js)
     if (G.Glory) p *= G.Glory.mult(c, goodId, 'buy');   // 의회의 교역 증서 — 잉글랜드 항구 (js/systems/glory.js)
+    if (G.Reform2) p *= G.Reform2.mult(c, goodId, 'buy');   // 종교 개혁: 개신교 도시의 성화·성물 (js/systems/reformation2.js)
     if (G.Influence) p *= G.Influence.mult(c, goodId, 'buy');   // 항구 영향도: 제독의 나라 힘이 큰 항구에서는 싸게 산다 (js/systems/influence.js)
     if (G.SkillCombos) p *= G.SkillCombos.factor('buyPrice');
     return Math.max(1, Math.round(p));
@@ -1005,6 +1006,7 @@
     if (G.TradeFleet) p *= G.TradeFleet.mult(c, goodId, 'sell');   // 교역 항로의 상선대 (js/systems/tradefleets.js)
     if (G.Kongo) p *= G.Kongo.mult(c, goodId, 'sell');   // 콩고 왕국과 맺은 교역
     if (G.Glory) p *= G.Glory.mult(c, goodId, 'sell');   // 의회의 교역 증서
+    if (G.Reform2) p *= G.Reform2.mult(c, goodId, 'sell');   // 종교 개혁: 개신교 도시의 성화·성물 · 인쇄소의 종이 (js/systems/reformation2.js)
     if (G.Influence) p *= G.Influence.mult(c, goodId, 'sell');   // 항구 영향도: 비싸게 판다
     if (G.SkillCombos) p *= G.SkillCombos.factor('sellPrice');
     return Math.max(1, Math.round(p));

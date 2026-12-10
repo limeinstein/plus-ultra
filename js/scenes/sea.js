@@ -1966,6 +1966,8 @@
       if (G.Kongo && G.Kongo.seaPending()) await G.Kongo.atSea();   // 콩고 강 어귀: 디오구 캉과 돌기둥 (js/systems/kongo.js)
       if (G.Huguenot && G.Huguenot.seaAfterPending()) await G.Huguenot.afterSeaAll();   // 라로셸 봉쇄를 뚫고 돌아온 날 (js/systems/huguenot.js)
       else if (G.Huguenot && G.Huguenot.seaPending()) await G.Huguenot.atSea();   // 위그노 내전 — 라로셸 앞바다에서 총사 넷과 어느 편에 설지
+      if (G.Calvin && G.Calvin.seaPending()) await G.Calvin.atSea();   // 칼뱅의 제네바 사람들 — 구아나바라 만, 빌가뇽의 「남극 프랑스」 (js/systems/calvin.js)
+      if (G.Jamestown && G.Jamestown.seaPending()) await G.Jamestown.atSea();   // 제임스타운 이주 — 버뮤다에 난파한 시 벤처호 (js/systems/jamestown.js)
       if (G.Sky && G.Sky.seaPending()) await G.Sky.atSea();   // 나침반의 비켜 감을 잰다(케플러) · 망원경으로 목성의 달(갈릴레이) (js/systems/skylore.js)
       if (G.Glory && G.Glory.seaPending()) await G.Glory.atSea();   // 영국 해협: 개신교의 바람 (js/systems/glory.js)
       if (G.OttoEu && G.OttoEu.seaPending()) await G.OttoEu.atSea();   // 프레베자 앞바다: 바르바로사와 신성 동맹 (js/systems/ottomaneurope.js)
@@ -1975,6 +1977,9 @@
       if (G.GoldSea && G.GoldSea.seaPending()) await G.GoldSea.atSea();   // 「황금의 바다」: 바다에서 일어나는 사건 (js/systems/gold.js)   // 「해적여제」: 바다에서 일어나는 사건 (js/systems/jhook.js)   // 「바닷길 노래」: 바다에서 일어나는 사건 (js/systems/song.js)
       if (G.WangMerch && G.WangMerch.seaPending()) await G.WangMerch.atSea();   // 중국 근해: 마대인과 딸 지나의 금봉호 (js/systems/wangmerchant.js)
       if (G.ColonyCo && G.ColonyCo.seaPending()) await G.ColonyCo.atSea();   // 트랑케바르·퐁디셰리·토바고·다리엔 앞바다 (js/systems/colonyco.js)
+      if (G.Mayflower && G.Mayflower.seaPending()) await G.Mayflower.atSea();   // 메이플라워호와 함께 건너는 대서양 — 갈라진 들보·존 하울랜드·바다에서 태어난 아이 (js/systems/mayflower.js)
+      if (G.Maryland && G.Maryland.seaPending()) await G.Maryland.atSea();   // 아크호와 함께 건너는 대서양 — 두 개의 불빛(도브호)·성탄의 포도주·바베이도스 (js/systems/maryland.js)
+      if (G.Penn && G.Penn.seaPending()) await G.Penn.atSea();   // 웰컴호와 함께 건너는 대서양 — 천연두 (js/systems/penn.js)
       if (G.Rovers && G.Rovers.seaPending()) await G.Rovers.atSea();   // 스페르베르·하멜 · 해적(오말리·보니와 리드·검은 수염) (js/systems/rovers.js)
       if (G.SEAsia && G.SEAsia.seaPending()) await G.SEAsia.atSea();   // 세부의 레가스피 · 마닐라 만 (js/systems/seasia16.js)
       if (G.Magellan && G.Magellan.seaPending()) await G.Magellan.atSea();   // 마가야네스의 함대를 바다에서 만나면 — 대서양·산훌리안·해협·큰 바다·세부 (js/systems/magellan.js)

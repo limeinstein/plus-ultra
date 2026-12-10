@@ -3,7 +3,7 @@
 const assert = require('assert');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
 
 const ROOT = path.resolve(__dirname, '..');
 const SHOTS = process.env.SHOTS || '';
@@ -13,7 +13,7 @@ function ok(c, m) { assert(c, m); pass++; console.log('  ✓ ' + m); }
 (async function () {
   const browser = await chromium.launch({
     executablePath: process.env.BROWSER_EXE || undefined,
-    args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files']
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files']
   });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
@@ -32,13 +32,20 @@ function ok(c, m) { assert(c, m); pass++; console.log('  ✓ ' + m); }
     return true;
   };
   const click = re => page.evaluate(src => { const r = new RegExp(src); const b = [...document.querySelectorAll('.lwar button')].filter(x => !x.disabled && r.test(x.textContent))[0]; if (b) b.click(); return !!b; }, re.source);
+  const waitForTurn = () => page.waitForFunction(() => {
+    const duel = [...document.querySelectorAll('.askrow .btn')].find(button => /부대로 싸운다/.test(button.textContent));
+    if (duel && !duel.disabled) duel.click();
+    const commands = [...document.querySelectorAll('.lwar .lw-btns button')];
+    return !!window.__lwRes || commands.some(button => !button.disabled && /진행|확인|몸값|풀어 준다/.test(button.textContent));
+  }, null, { polling: 250, timeout: 90000 });
   try {
     await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && !G.Scenes.title.bootPending, null, { timeout: 120000 });
     await page.evaluate(async () => {
       await G.Game.ensureGeo();
+      G.U.rng = G.U.makeRng(12);
       G.State.newGame({ name: '시험', nation: 'ES', job: 'explorer', age: 24, birth: { m: 1, d: 1 }, st: { str: 70, int: 60, mar: 70, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
-      const s = G.Game.state; s.settings.sound = 0; s.settings.music = 0;
+      const s = G.Game.state; s.settings.sound = 0; s.settings.music = 0; s.settings.res = 0.35;
       s.date = { y: 1520, m: 6, d: 30 }; s.loc = { mode: 'city', city: 200, lon: G.CITY_DATA[200].lon, lat: G.CITY_DATA[200].lat, mount: { id: 'horse', n: 12 } };
       s.mates.push({ id: 'guan_yu', role: 'none', loyal: 90 }, { id: 'marina', role: 'none', loyal: 90 });
       G.LandKit.add('musket', 40); G.LandKit.add('armor', 10);
@@ -62,8 +69,8 @@ function ok(c, m) { assert(c, m); pass++; console.log('  ✓ ' + m); }
     ok(st0.st.feat.some(Boolean) || true, '전장 지형: ' + JSON.stringify(st0.st.feat) + ' · 날씨 ' + st0.st.weather);
     // 지휘관: 첫 부대에 관우
     await page.evaluate(() => [...document.querySelectorAll('.lwar .lp-chip')].filter(c => /관우/.test(c.textContent))[0].click());
-    const head = await page.evaluate(() => document.querySelector('.lwar .lp-head').textContent);
-    ok(/지휘 관우/.test(head) && /청룡언월도/.test(head), '지휘관 칸에서 관우를 고른다 — ' + head);
+    const head = await page.evaluate(() => document.querySelector('.lwar .lp-head').textContent + ' / ' + document.querySelector('.lwar .lp-cmd').textContent);
+    ok(/부대장 관우/.test(head) && /청룡언월도/.test(head) && /천리행/.test(head), '부대장 칸에서 관우를 고른다 (솜씨 청룡언월도 · 특기 천리행) — ' + head);
     await page.mouse.click(5, 5);
     // 정찰
     await click(/정찰한다/);
@@ -84,6 +91,7 @@ function ok(c, m) { assert(c, m); pass++; console.log('  ✓ ' + m); }
     b = await btns();
     ok(['공격', '돌격', '방어', '전진', '후퇴', '대기'].some(n => b.some(x => /공격|사격/.test(x))) && ['방어', '전진', '후퇴', '대기'].every(n => b.some(x => x.endsWith(n))), '부대를 누르면 곁에 명령 창 — ' + b.filter(x => x.length < 6).join(' · '));
     await unitAt('en', 0, 'hover');
+    await page.waitForSelector('.lwar .lw-tip:not([hidden])', { timeout: 8000 });
     const tip = await page.evaluate(() => { const t = document.querySelector('.lwar .lw-tip'); return t && !t.hidden ? t.textContent : ''; });
     ok(/다음:/.test(tip), '적에 마우스를 올리면 설명 — ' + tip.slice(0, 60));
     await unitAt('en', 0);
@@ -94,19 +102,17 @@ function ok(c, m) { assert(c, m); pass++; console.log('  ✓ ' + m); }
     const vs = await page.evaluate(() => { const V = G.LANDWAR.VS; return [V.pike.cav, V.cav.missile, V.missile.blade, V.cav.pike]; });
     ok(vs[0] > 1.3 && vs[1] > 1.3 && vs[2] > 1 && vs[3] < 1, '상성: 창 > 기병 > 사격 > 걷는 보병, 기병은 창에 약하다');
     // 함성 + 진행 → 쿨타임
-    await click(/함성/);
-    await click(/진행/);
-    await page.waitForFunction(() => { const b = [...document.querySelectorAll('.lwar .lw-btns button')].filter(x => /진행/.test(x.textContent))[0]; return window.__lwRes || (b && !b.disabled) || /확인/.test(document.querySelector('.lwar .lw-btns').textContent); }, null, { timeout: 30000 });
+    assert(await click(/함성/), '함성 명령');
+    assert(await click(/진행/), '차례 진행');
+    await waitForTurn();
     const cool = await page.evaluate(() => { const st = G.Games._landDebug.state(); const cry = [...document.querySelectorAll('.lwar .lw-btns button')].filter(x => /함성/.test(x.textContent))[0]; return { used: st.used.cry, turn: st.turn, dis: cry ? cry.disabled : null, txt: cry ? cry.textContent : '' }; });
     ok(cool.used === 1 && (cool.dis === true || cool.dis === null), '함성을 쓰면 몇 차례 쉰다: ' + cool.txt);
     // 끝까지
     for (let i = 0; i < 40; i++) {
       const done = await page.evaluate(() => !!window.__lwRes || /확인|몸값|풀어 준다/.test(document.querySelector('.lwar .lw-btns').textContent));
       if (done) break;
-      // 일기토가 뜨면 물러선다
-      await page.evaluate(() => { const b = [...document.querySelectorAll('.askrow button, .askrow .btn')].filter(x => /부대로 싸운다/.test(x.textContent))[0]; if (b) b.click(); });
       await click(/모두 공격/);
-      await page.waitForTimeout(1200);
+      await waitForTurn();
     }
     const endTxt = await page.evaluate(() => document.querySelector('.lwar .lw-log').textContent);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'lw_end.png') });

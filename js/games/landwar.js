@@ -15,18 +15,27 @@
      → {res: win|lose|flee|truce|skip, dead, back, left, leaderDown, held, spoils: {gold, horses, muskets, prisoners, ransom, freed}}
    - skip: 건너뛰기 확인 함수(비동기) — true를 돌려주면 보상·손실 없이 닫는다. 튜토리얼에서만 넘긴다.
    - hold: 「퇴각 판」 — 적의 차례를 hold번 버티면(제독대가 살아 있으면) 빠져나가 이긴다 (아즈텍의 슬픈 밤 — js/systems/aztec.js)
-   - halt: {turn, banner, text, after} — 그 차례가 끝났을 때 아직 승부가 나지 않았으면 누군가 끼어들어 싸움이 멈춘다 (res 'truce') — 포카혼타스의 중재 (js/systems/pocahontas.js) */
+   - halt: {turn, banner, text, after} — 그 차례가 끝났을 때 아직 승부가 나지 않았으면 누군가 끼어들어 싸움이 멈춘다 (res 'truce') — 포카혼타스의 중재 (js/systems/pocahontas.js)
+   ■ 2026-12-10 부대장 · 특기 · 전술 (자료: js/data/landwarskills.js · 조정값 G.BALANCE.landwar.units·gauge·cmdSt·tac)
+     - 부대는 제독대 + 최대 6 — 부대마다 부하 한 명을 부대장으로 세운다(편성 때 「부대 ±」 · 「부대장 자동」, 지난 판의 부대장을 기억 S().landCmdr)
+     - 부대장 능력치 → 병종 힘(cmdStat): 보병·기병 무력·체력 / 총병·포병 지력·무력 / 용기병 무력·지력 / 받는 피해 체력·매력
+     - 특기 게이지(u.g): 차례마다 +1 · 적 부대가 퇴각하면 모든 부대장 +1 · 지력 80↑ 한 칸 찬 채 시작 — 값만큼 차면 쓴다(부대 창 「특기」 · 아래 특기 줄 · 「자동」은 알아서)
+       펼치는 특기(응원·방패·치유·봉쇄·묶기·일사불란 …)는 우리 차례 처음에, 치는 특기(천리행·마상돌격 …)는 그 부대 차례에 (useSkill)
+     - 공격 순서: 명령을 내린 순서대로 친다(부대 옆 번호) — 명령하지 않은 부대는 앞줄부터
+     - 전술(orderTac · tacAtk · tacDef): 파이크 앤 샷 · 일제 사격 · 말과 천둥 · 적장 생포 · 카라콜(순서) / 장창 방진 · 테르시오 · 방책 사격 · 삼수병 · 원앙진 · 마차 요새 · 팔기 포위 · 산병 전술(편성) · 용기병(병종)
+     - 적장도 특기 게이지가 있다(FOE) — 사자후(silence)를 맞으면 이번·다음 차례 적의 특기·특수 능력이 막힌다 */
 (function (G) {
   'use strict';
   var U = G.U, UI = G.UI, R = G.R, I = G.Img;
   G.Games = G.Games || {};
-  var W = 1000, H = 440;
+  var W = 1000, H = 440, UNIT_PICK_RADIUS = 64;
   var LX = [410, 280, 150], LY = [140, 262, 384];   // 우리 편 줄(앞·가운데·뒤)의 x · 칸(위·가운데·아래)의 y — 적은 좌우를 뒤집는다
   var TYPES = {
     inf: { name: '보병', pow: 1.0, cls: 'pike', sk: 'sword' },
     cav: { name: '기병', up: '중장기병', pow: 1.45, cls: 'cav', sk: 'sword' },
     gun: { name: '총병', up: '머스킷총병', pow: 0.8, cls: 'missile', sk: 'shoot' },
     art: { name: '포병', up: '캐논포병', pow: 0.5, cls: 'art', sk: 'gun' },
+    drg: { name: '용기병', up: '정예 용기병', pow: 0.85, cls: 'missile', sk: 'shoot', ride: true },   // 말을 타고 움직이고 내려서 쏜다 (2026-12-10)
     adm: { name: '제독대', up: '무적 제독대', pow: 1.35, cls: 'blade' }
   };
   G.LANDWAR_TYPES = TYPES;
@@ -50,7 +59,8 @@
     attack: { name: '공격', icon: '⚔' }, shoot: { name: '사격', icon: '➶' }, bombard: { name: '포격', icon: '✸' }, charge: { name: '돌격', icon: '»' },
     guard: { name: '방어', icon: '◈' }, adv: { name: '전진', icon: '▶' }, back: { name: '후퇴', icon: '◀' }, wait: { name: '대기', icon: '·' },
     volley: { name: '일제 사격', icon: '➶' }, roar: { name: '울부짖음', icon: '!' }, flee: { name: '달아날 채비', icon: '…' }, duel: { name: '일기토를 청함', icon: '⚔' },
-    haka: { name: '하카', icon: '!' }, ambush: { name: '매복 사격', icon: '➶' }, stun: { name: '발이 묶임', icon: '×' }
+    haka: { name: '하카', icon: '!' }, ambush: { name: '매복 사격', icon: '➶' }, stun: { name: '발이 묶임', icon: '×' },
+    fsk: { name: '특기', icon: '★' }, skill: { name: '특기', icon: '★' }
   };
 
   // 말풍선 — 싸움의 맛을 살리는 짧은 외침 (2026-10-23 연출)
@@ -89,12 +99,12 @@
   function clsOf(u) { return u.side === 'me' ? TYPES[u.type].cls : u.cls; }
   function reachOf(u) { var c = clsOf(u); return c === 'cav' ? 'cav' : c === 'missile' || c === 'horsearcher' ? 'shot' : c === 'art' ? 'art' : 'melee'; }
   function vsK(a, d) { var t = LD().VS[clsOf(a)]; return (t && t[clsOf(d)]) || 1; }
-  function abil(u) { return u.special && u.special.ability; }
+  function abil(u) { return !u.silenced && u.special && u.special.ability; }   // silenced: 사자후 같은 봉쇄 특기를 맞은 적 (2026-12-10)
 
   /** 우리 편 편성: 제독대 + 부대 (인원을 고르게 나눈다) */
   function formMine(P, guns) {
     var adm = Math.max(1, Math.min(12, Math.round(P * 0.12))), rest = Math.max(0, P - adm);
-    var k = U.clamp(Math.floor(rest / 5), rest >= 3 ? 1 : 0, 5), out = [];
+    var k = U.clamp(Math.floor(rest / 5), rest >= 3 ? 1 : 0, BL().units || 6), out = [];
     for (var i = 0; i < k; i++) {
       var n = Math.floor(rest / k) + (i < rest % k ? 1 : 0);
       out.push({ side: 'me', type: i % 2 ? 'gun' : 'inf', n: n, n0: n });
@@ -108,7 +118,10 @@
   function allowed(units, u, type, guns) {
     if (u.type === 'adm') return type === 'adm';
     if (type === 'adm') return false;
-    if (type === 'cav') { var mi = mountInfo(), used = 0; units.forEach(function (o) { if (o !== u && o.type === 'cav') used += o.n; }); return mi.ride - used >= u.n; }
+    if (type === 'cav' || type === 'drg') {   // 기병·용기병은 탈것 수를 나눠 쓴다 — 용기병은 말·낙타만 (코끼리에서 내려 쏘지는 않는다)
+      var mi = mountInfo(), used = 0; if (type === 'drg' && mi.id === 'elephant') return false;
+      units.forEach(function (o) { if (o !== u && (o.type === 'cav' || o.type === 'drg')) used += o.n; }); return mi.ride - used >= u.n;
+    }
     if (type === 'art') return guns && !units.some(function (o) { return o !== u && o.type === 'art'; });
     return true;
   }
@@ -146,6 +159,9 @@
     var used = {}, trapOn = false, stunEn = false, cryOn = false, ammoT = 0, fogT = 0, eventDone = false, roared = false, duelDone = false, onceUsed = {};
     var randDuel = null;   // 확률로 일어나는 일기토 — 우리 장수가 거는 쪽 {ours, foe} (planEnemy가 정하고 turn이 치른다)
     var HOLD = Math.max(0, opt.hold || 0), rounds = 0, captured = 0;
+    // 부대장 특기 · 전술 (2026-12-10)
+    var SKD = G.LANDWAR_SK || null, GK = K.gauge || {}, TK = K.tac || {}, MAXU = K.units || 6;
+    var silenceT = 0, curse = null, shieldE = null, rallyE = null, foeRallyK = 0, foeG = 0, seqN = 0, hits = [], lootGold = 0, summoned = {}, trapK = 1, autoSk = false, skUsed = {};
     var fx = [], fxS = [], decals = [], shakeT = 0, freezeT = 0, t0 = performance.now(), log = [], cam = null, finalRes = null, hover = null, formSaid = false;   // fxS: 화면에 붙는 연출(배너·차례 카드·번쩍임) · decals: 땅에 남는 자국
     var mi = mountInfo();
     mine.forEach(function (u) { if (u.type === 'cav') u.ride = mi.name; });
@@ -182,6 +198,46 @@
     function msk(u) { return u && u.cmdr ? LD().MATE_SKILL[u.cmdr] || null : null; }
     function anyMsk(kind) { return mine.filter(function (u) { var m = msk(u); return m && m.kind === kind && (u.n > 0 || u.leader); }).map(msk); }
     function kit() { return G.LandKit ? G.LandKit.cover : function () { return 0; }; }
+    /** 부대장의 특기 {name, kind, cost, k, extra, desc, unique} */
+    function skOf(u) { return u && u.cmdr && SKD && !u.ally ? SKD.of(u.cmdr) : null; }
+    /** 부대장 능력치가 바꾸는 병종의 힘 — atk: 주는 피해 배수 · def: 받는 피해 배수 (G.BALANCE.landwar.cmdSt) */
+    function cmdStat(u) {
+      var out = { atk: 1, def: 1, main: '', sub: '' };
+      if (!u || !u.cmdr || u.ally) return out;
+      var row = mateRow(u.cmdr), d = G.MATE[u.cmdr]; if (!row || !d) return out;
+      var st = R.mateStats ? R.mateStats(row).st : (d.st || []), C = K.cmdSt || {}, ty = u.type;
+      var hp = st[0] || 50, it = st[1] || 50, mar = st[2] || 50, cha = st[3] || 50;
+      var main = ty === 'gun' || ty === 'art' ? it : mar, sub = ty === 'gun' ? mar : ty === 'art' || ty === 'drg' ? it : hp;
+      var ar = C.atk || [0.85, 1.6], dr = C.dk || [0.8, 1.15];
+      out.atk = U.clamp(1 + (main - 50) * (C.main || 0.006) + (sub - 50) * (C.sub || 0.002), ar[0], ar[1]);
+      out.def = U.clamp(1 - (hp - 50) * (C.def || 0.003) - (cha - 50) * (C.cha || 0.001), dr[0], dr[1]);
+      out.main = ty === 'gun' || ty === 'art' ? '지력' : '무력'; out.sub = ty === 'gun' ? '무력' : ty === 'art' || ty === 'drg' ? '지력' : '체력';
+      out.st = st;
+      return out;
+    }
+    function isGunUnit(u) { return !!u && u.side === 'me' && (u.type === 'gun' || u.type === 'drg'); }
+    function woodsy() { return terr === 'forest' || terr === 'jungle' || terr === 'mountain'; }
+    /** 부대장 고르기 점수 — 그 병종에서 낼 힘 (능력치 · 솜씨 · 개별 특기) */
+    function fitOf(m, type) {
+      var cs = cmdStat({ type: type, cmdr: m.id, side: 'me' }), skId = (TYPES[type] && TYPES[type].sk) || 'sword', s0 = SKD ? SKD.of(m.id) : null;
+      return cs.atk * (1 + R.mateSkill(m, skId) * ((K.cmdr || {}).sk || 0.07)) / cs.def + (s0 && s0.unique ? 0.08 : 0);
+    }
+    function troops() { return mine.filter(function (u) { return !u.leader && !u.ally; }); }
+    /** 부대장 자동: 부대 × 부하 짝 가운데 힘이 큰 것부터 */
+    function autoCmdr() {
+      var us = troops(), pairs = [], usedM = {};
+      us.forEach(function (u) { u.cmdr = null; u.g = 0; });
+      us.forEach(function (u) { cmdrPool.forEach(function (m) { pairs.push([fitOf(m, u.type), u, m.id]); }); });
+      pairs.sort(function (a, b) { return b[0] - a[0]; });
+      pairs.forEach(function (p) { if (p[1].cmdr || usedM[p[2]]) return; p[1].cmdr = p[2]; usedM[p[2]] = 1; });
+    }
+    // 지난 판의 부대장 (S().landCmdr — 부대 순서대로, 옛 저장에는 없다). 없으면 알아서 맞춰 세운다
+    (function () {
+      var saved = s.landCmdr, ok = {}, usedM = {};
+      cmdrPool.forEach(function (m) { ok[m.id] = 1; });
+      if (Array.isArray(saved)) troops().forEach(function (u, i) { var id = saved[i]; if (id && ok[id] && !usedM[id]) { u.cmdr = id; usedM[id] = 1; } });
+      else autoCmdr();
+    })();
 
     return new Promise(function (resolve) {
       var html = '<div class="lwar"><div class="lw-stage"><canvas width="' + W + '" height="' + H + '"></canvas><div class="lw-pop" hidden></div><div class="lw-tip" hidden></div></div>' +
@@ -233,7 +289,7 @@
         if (adm) { adm.line = 2; adm.lane = 1; }
         if (formation === 'deep') {
           rest.filter(function (u) { return u.type === 'inf' || u.type === 'cav' || u.ally; }).forEach(function (u) { putAt(mine, u, [0, 1, 2]); });
-          rest.filter(function (u) { return u.type === 'gun'; }).forEach(function (u) { putAt(mine, u, [1, 2, 0]); });
+          rest.filter(function (u) { return u.type === 'gun' || u.type === 'drg'; }).forEach(function (u) { putAt(mine, u, [1, 2, 0]); });
           rest.filter(function (u) { return u.type === 'art'; }).forEach(function (u) { putAt(mine, u, [2, 1, 0]); });
         } else {
           rest.filter(function (u) { return u.type !== 'art'; }).forEach(function (u) { putAt(mine, u, [0, 1, 2]); });
@@ -350,7 +406,7 @@
       function weaponOf(u) {
         var sp = sprOf(u), m = sp && sp.id && SPR.meta(sp.id);
         if (m && m.weapons && m.weapons[sp.row]) return m.weapons[sp.row];
-        return u.side === 'me' ? u.type === 'gun' ? 'gun' : u.type === 'art' ? 'cannon' : 'sword' : u.look === 'musket' ? 'gun' : u.look === 'cannon' ? 'cannon' : u.look;
+        return u.side === 'me' ? u.type === 'gun' || u.type === 'drg' ? 'gun' : u.type === 'art' ? 'cannon' : 'sword' : u.look === 'musket' ? 'gun' : u.look === 'cannon' ? 'cannon' : u.look;
       }
       function sprLayout(u, sp, x, y, face) {
         var big = weaponOf(u) === 'cannon' || sp.mounted, mountN = sp.mounted && (SFX.mountN || {})[sp.mounted];
@@ -408,7 +464,7 @@
         if (u.n <= 0 && !(u.fade > 0)) return;
         var me = u.side === 'me', face = me ? 1 : -1, ro = rushOff(u), x = u.x + ro[0] - (u.recoil || 0) * 12 * face, y = u.y + ro[1];
         if (u.cheer && u.n > 0) y -= Math.abs(Math.sin(t * 7 + u.lane * 1.7 + u.line)) * 9;   // 이겼다 — 펄쩍펄쩍
-        var look = me ? (u.type === 'inf' ? 'sword' : u.type === 'gun' ? 'musket' : u.type === 'cav' ? 'cav' : u.type === 'art' ? 'cannon' : 'adm') : u.look;
+        var look = me ? (u.type === 'inf' ? 'sword' : u.type === 'gun' || u.type === 'drg' ? 'musket' : u.type === 'cav' ? 'cav' : u.type === 'art' ? 'cannon' : 'adm') : u.look;
         var col = me ? (u.type === 'adm' ? ['#1d3f7a', '#e8dcc0'] : u.ally ? ['#4a6a3a', '#d8ccb0'] : ['#2a4a7a', '#d8ccb0']) : Fk.col;
         var nf = U.clamp(Math.ceil(u.n / 4), 1, look === 'cav' || look === 'cannon' ? 3 : 6), k = u.leader ? 1.25 : 1;
         ctx.save(); if (u.n <= 0) ctx.globalAlpha = Math.max(0, u.fade);
@@ -439,8 +495,25 @@
         ctx.fillStyle = me ? '#6aa86a' : '#d05040'; ctx.fillRect(x - 36, y + 33, 72 * U.clamp(u.n / u.n0, 0, 1), 5);
         // 지휘관 · 이름난 병사 · 독
         ctx.font = '600 11px ' + fam;
-        var tag = me && u.cmdr && G.MATE[u.cmdr] ? '지휘 ' + G.MATE[u.cmdr].name.split(' ')[0] : (!me && known && u.special ? LD().ABILITY[u.special.ability] || LD().CLS_NAME[u.cls] || '' : '');
+        var tag = me && u.cmdr && G.MATE[u.cmdr] ? '부대장 ' + G.MATE[u.cmdr].name.split(' ')[0] : (!me && known && u.special ? LD().ABILITY[u.special.ability] || LD().CLS_NAME[u.cls] || '' : '');
         if (tag) { var tw2 = ctx.measureText(tag).width + 8; ctx.fillStyle = me ? 'rgba(200,170,90,.9)' : 'rgba(150,60,40,.9)'; ctx.fillRect(x - tw2 / 2, y + 40, tw2, 14); ctx.fillStyle = '#1a1208'; ctx.fillText(tag, x, y + 51); }
+        // 특기 게이지 (칸) — 우리 부대장 · 적장. 다 차면 금빛으로 깜빡인다
+        var gs = me ? skOf(u) : (u.leader && known ? foeSk() : null);
+        if (gs && phase === 'fight') {
+          var gv = me ? (u.g || 0) : foeG, cells = Math.max(gs.cost, Math.min(gMax(), gv)), ready = gv >= gs.cost && !(!me && silenceT > 0), gy = y + (tag ? 60 : 46), gx0 = x - (cells * 11) / 2 + 5;
+          for (var gi = 0; gi < cells; gi++) {
+            ctx.beginPath(); ctx.arc(gx0 + gi * 11, gy, 4, 0, 7);
+            ctx.fillStyle = gi < gv ? (ready ? 'rgba(255,214,90,' + (0.75 + 0.25 * Math.sin(t * 6)) + ')' : (me ? '#e8c060' : '#e07050')) : 'rgba(0,0,0,.45)'; ctx.fill();
+            ctx.strokeStyle = gi < gs.cost ? 'rgba(255,240,200,.7)' : 'rgba(255,240,200,.3)'; ctx.lineWidth = 1; ctx.stroke();
+          }
+          if (me && u.useSk) { ctx.font = fontOf(800, 12); ctx.fillStyle = '#ffe08a'; ctx.fillText('★ ' + gs.name, x, gy + 16); }
+        }
+        if (!me && u.silenced && phase === 'fight') { ctx.font = fontOf(800, 11); ctx.fillStyle = '#c8c8ff'; ctx.fillText('봉쇄', x + 44, y + 8); }
+        // 공격 순서 번호 (명령을 내린 부대는 금빛)
+        if (me && phase === 'fight' && !busy && !over && acting(u)) {
+          var ord = execOrder().filter(acting), oi = ord.indexOf(u);
+          if (oi >= 0) { var bx0 = x - 58, by0 = y - 30, manual = u.ord && !u.ord.auto; ctx.beginPath(); ctx.arc(bx0, by0, 10, 0, 7); ctx.fillStyle = manual || u.useSk ? 'rgba(200,150,40,.95)' : 'rgba(30,50,80,.85)'; ctx.fill(); ctx.strokeStyle = '#fff2cc'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.font = fontOf(800, 12); ctx.fillStyle = '#fff6dc'; ctx.fillText(String(oi + 1), bx0, by0 + 4.5); }
+        }
         if (u.poison > 0) { ctx.fillStyle = '#7ad04a'; ctx.fillText('독', x + 44, y - 4); }
         // 명령 · 적의 다음 행동
         var o = me ? u.ord : u.intent;
@@ -451,9 +524,9 @@
           ctx.fillStyle = me ? 'rgba(20,50,80,.8)' : 'rgba(90,30,20,.8)'; var ix = x - face * 50; ctx.beginPath(); ctx.arc(ix, y - 46, 10, 0, 7); ctx.fill(); ctx.fillStyle = '#fff2cc'; ctx.fillText(ai, ix, y - 41.5);   // 부대 옆에 붙여 다른 줄 이름표와 겹치지 않게
         }
         if (phase === 'fight' && !over && o && o.act && (me || revealed) && full && !(busy && me)) {
-          var a = ACT[o.act] || ACT.attack, nm = a.icon + ' ' + (me && u.type === 'gun' && o.act === 'attack' ? '사격' : me && u.type === 'art' && o.act === 'attack' ? '포격' : a.name) + (o.target && o.target.n > 0 ? ' → ' + (o.target.side === 'me' ? unitName(o.target) : (revealed ? o.target.name : '적')) : '');
+          var a = ACT[o.act] || ACT.attack, nm = a.icon + ' ' + (o.label ? '특기 «' + o.label + '»' : me && isGunUnit(u) && o.act === 'attack' ? '사격' : me && u.type === 'art' && o.act === 'attack' ? '포격' : a.name) + (o.target && o.target.n > 0 ? ' → ' + (o.target.side === 'me' ? unitName(o.target) : (revealed ? o.target.name : '적')) : '');
           ctx.font = '700 13px ' + fam; var tw3 = ctx.measureText(nm).width + 10;
-          ctx.fillStyle = me ? 'rgba(20,50,80,.85)' : (o.act === 'charge' || o.act === 'roar' || o.act === 'volley' || o.act === 'ambush' || o.act === 'duel' ? 'rgba(150,30,20,.92)' : 'rgba(90,30,20,.85)');
+          ctx.fillStyle = me ? 'rgba(20,50,80,.85)' : (o.act === 'charge' || o.act === 'roar' || o.act === 'volley' || o.act === 'ambush' || o.act === 'duel' || o.act === 'fsk' ? 'rgba(150,30,20,.92)' : 'rgba(90,30,20,.85)');
           ctx.fillRect(x - tw3 / 2, y - 84, tw3, 17); ctx.fillStyle = '#fff2cc'; ctx.fillText(nm, x, y - 71);
         }
         // 고른 우리 부대에서 본 상성
@@ -584,6 +657,10 @@
         } else txt = (TERR_NAME[terr] || terr) + (weather === 'rain' ? ' · 비' : weather === 'heat' ? ' · 더위' : ' · 맑음') + ' · 아군 ' + P0 + ' · 적 ' + (scouted ? foe0 : '약 ' + Math.max(5, Math.round(foe0 / 5) * 5));
         var tw = ctx.measureText(txt).width + 22;
         ctx.fillStyle = 'rgba(16,12,8,.62)'; rrect(10, 10, tw, 26, 13); ctx.fill(); ctx.fillStyle = '#f2e7cc'; ctx.fillText(txt, 21, 28);
+        // 갖춘 전술 · 특기 효과 (2026-12-10)
+        var tl = formTactics().map(function (x) { return x; });
+        if (rallyE) tl.push('응원 ×' + rallyE.k); if (shieldE) tl.push('방패 ×' + shieldE.k); if (curse) tl.push('적 약화'); if (silenceT > 0) tl.push('적 특기 봉쇄 ' + silenceT);
+        if (tl.length) { ctx.font = fontOf(700, 12); var tt = '전술 · ' + tl.join(' · '), ttw = ctx.measureText(tt).width + 20; ctx.fillStyle = 'rgba(60,40,10,.66)'; rrect(10, 40, ttw, 21, 10); ctx.fill(); ctx.fillStyle = '#ffe2a0'; ctx.fillText(tt, 20, 55); }
         var hint = phase === 'form' ? (sel ? '' : '우리 부대를 눌러 종류와 지휘관을 바꾼다 · 준비가 되면 「전투 개시」')
           : busy ? '' : sel ? '적 부대를 누르면 목표 · 빈 곳을 누르면 닫는다' : '우리 부대를 눌러 명령 · Space 진행';
         if (hint) {
@@ -668,7 +745,11 @@
       G.Games._landDebug = { mine: mine, foes: foes, step: function (n) { for (var i = 0; i < (n || 1); i++) { mine.concat(foes).forEach(function (u) { if (u.tx != null) { u.x = u.tx; u.y = u.ty; } }); fx.forEach(function (e) { e.t += 0.1; }); } draw(); }, draw: draw, tier: tierOf, sprite: sprOf,
         state: function () { return { phase: phase, turn: turnNo, formation: formation, weather: weather, feat: feat, revealed: revealed, scouted: scouted, used: used, sel: sel, captured: captured }; },
         run: function () { return turn(); }, setOrder: function (u, act, tg) { setOrder(u, act, tg); }, plan: function () { planEnemy(); },
-        motion: actOf, weapon: weaponOf, strike: strike, special: runSpecial, effects: function () { return fx; }, close: function () { finishBattle({ res: 'skip', dead: 0, back: 0, left: P0, spoils: {} }); } };
+        motion: actOf, weapon: weaponOf, strike: strike, special: runSpecial, effects: function () { return fx; }, close: function () { finishBattle({ res: 'skip', dead: 0, back: 0, left: P0, spoils: {} }); },
+        // 부대장·특기·전술 (2026-12-10)
+        skill: skOf, canSkill: function (u) { return canSkill(u); }, toggleSkill: function (u) { toggleSkill(u); }, useSkill: function (u) { return useSkill(u); }, cmdStat: cmdStat, tactics: function () { return formTactics(); },
+        regroup: function (k) { regroup(k); }, autoCmdr: function () { autoCmdr(); }, execOrder: function () { return execOrder(); }, start: function () { start(); },
+        fx2: function () { return { silenceT: silenceT, foeG: foeG, lootGold: lootGold, shield: shieldE, rally: rallyE, curse: curse, hits: hits.length, autoSk: autoSk, used: skUsed }; }, setAutoSk: function (v) { autoSk = !!v; }, setFoeG: function (v) { foeG = v; } };
 
       // ------------------------------------------------ 힘 계산
       function myMul(u) {
@@ -678,6 +759,7 @@
         if (u.type === 'cav') m *= (1 + sk('sword') * 0.08) * (1 + G.Mounts.combat(S().loc.mount, P0) * 0.6);
         if (u.type === 'gun') m *= 1 + sk('shoot') * 0.1;
         if (u.type === 'art') m *= 1 + sk('gun') * 0.1;
+        if (u.type === 'drg') m *= (1 + sk('shoot') * 0.1) * (1 + G.Mounts.combat(S().loc.mount, P0) * 0.3);
         if (u.type === 'adm') m *= 1 + R.atk() / 40;
         if (u.up) m *= u.type === 'adm' ? 2 : 1.4;
         return m;
@@ -687,12 +769,13 @@
         if (!u.cmdr) return 1;
         var m = mateRow(u.cmdr), d = G.MATE[u.cmdr]; if (!m || !d) return 1;
         var c = K.cmdr || {}, skId = (TYPES[u.type] && TYPES[u.type].sk) || 'sword';
-        var k = 1 + R.mateSkill(m, skId) * (c.sk || 0.07) + Math.max(0, ((d.st && d.st[2]) || 50) - 50) * (c.mar || 0.004);
+        // 솜씨 한 단계마다 +7% × 부대장 능력치 (병종마다 주·보조 능력 — cmdStat). 예전엔 무력만 더했다
+        var k = (1 + R.mateSkill(m, skId) * (c.sk || 0.07)) * cmdStat(u).atk;
         var ms = msk(u);
         if (ms) {
           var r = reachOf(u);
           if (ms.kind === 'melee' && (r === 'melee' || r === 'cav')) k *= ms.k * (ms.vs && ms.vs[e.kind] ? ms.vs[e.kind] / ms.k : 1);
-          if (ms.kind === 'shot' && u.type === 'gun') k *= ms.k;
+          if (ms.kind === 'shot' && isGunUnit(u)) k *= ms.k;
           if (ms.kind === 'art' && u.type === 'art') k *= ms.k;
         }
         return k;
@@ -704,15 +787,84 @@
         return k;
       }
       function kitK(u) {
-        var cv = kit(), kk = K.kitK || {};
-        if (u.type === 'gun') return 1 + (kk.musket || 0) * cv('musket', U.sum(mine.filter(function (x) { return x.type === 'gun' && x.n > 0; }), function (x) { return x.n; }));
+        var cv = kit(), kk = K.kitK || {}, v = 1;
+        if (isGunUnit(u)) v = 1 + (kk.musket || 0) * cv('musket', U.sum(mine.filter(function (x) { return isGunUnit(x) && x.n > 0; }), function (x) { return x.n; }));
+        return v * gearK(u);
+      }
+      /** 지닌 발명품·무기 (2026-12-10 「레오나르도 다 빈치 발명품이 전장에서 효과 있게 · 화차」 — G.BALANCE.navalGear.land): 거북 전차 → 제독대 · 서른세 개의 총열 → 총병 · 신기전 화차 → 포병 */
+      function gearK(u) {
+        var LG = (G.BALANCE.navalGear || {}).land || {}, has1 = function (id) { return !!(R.hasItem && R.hasItem(id)); };
+        if (u.type === 'adm' && has1('leo_tank')) return LG.tank || 1;
+        if (u.type === 'gun' && has1('leo_organ')) return LG.organ || 1;
+        if (u.type === 'art' && has1('hwacha')) return LG.hwacha || 1;
         return 1;
+      }
+      // ------------------------------------------------ 전술 (편성) — 조정값 G.BALANCE.landwar.tac
+      function pikeSq(u) { return u.type === 'inf' && !u.ally && alive(mine).some(function (o) { return o !== u && o.type === 'inf' && !o.ally && o.line === u.line && Math.abs(o.lane - u.lane) === 1; }); }
+      function tercioOn(u) { return isGunUnit(u) && alive(mine).some(function (o) { return o.type === 'inf' && ((o.line === u.line && Math.abs(o.lane - u.lane) === 1) || (o.line === u.line - 1 && o.lane === u.lane)); }); }
+      function wonangOn(u) { var mx = TK.wonangMax || 12; return u.type === 'inf' && !u.ally && u.n <= mx && alive(mine).filter(function (o) { return o.type === 'inf' && !o.ally && o.n <= mx; }).length >= 2; }
+      function cavN() { return alive(mine).filter(function (o) { return o.type === 'cav'; }).length; }
+      function samsuOn() { var ts = {}; alive(mine).forEach(function (o) { if (!o.ally && o.type !== 'adm') ts[o.type] = 1; }); return Object.keys(ts).length >= 3; }
+      function wagonOn() { return mountInfo().id === 'wagon' && (S().loc.mount || {}).n > 0; }
+      /** 지금 갖춘 편성 전술 이름 (위 왼쪽 · 편성 안내) */
+      function formTactics() {
+        var out = [], al = alive(mine);
+        if (al.some(pikeSq)) out.push('장창 방진');
+        if (al.some(tercioOn)) out.push('테르시오');
+        if (phase === 'fight' && al.some(function (u) { return isGunUnit(u) && u.ord && u.ord.act === 'guard'; })) out.push('방책 사격');
+        if (samsuOn()) out.push('삼수병');
+        if (al.some(wonangOn)) out.push('원앙진');
+        if (wagonOn()) out.push('마차 요새');
+        if (cavN() >= 2) out.push('팔기 포위');
+        if (woodsy() && al.some(isGunUnit)) out.push('산병 전술');
+        if (al.some(function (u) { return u.type === 'drg'; })) out.push('용기병');
+        return out;
+      }
+      /** 우리 편이 칠 때 붙는 배수 — 편성 전술 · 응원 특기 */
+      function tacAtk(att, def, ranged) {
+        var k = 1;
+        if (att.ally) return rallyE ? rallyE.k : 1;
+        if (rallyE) k *= rallyE.k;
+        if (samsuOn()) k *= TK.samsu || 1.1;
+        if (!ranged && wonangOn(att)) k *= (TK.wonang || [1.2])[0];
+        if (att.type === 'cav' && eff(def) >= 1 && cavN() >= 2) k *= TK.banner || 1.3;
+        if (isGunUnit(att) && woodsy()) k *= (TK.ranger || [1.25])[0];
+        return k;
+      }
+      /** 우리 편이 맞을 때 붙는 배수 — 부대장 체력·매력 · 편성 전술 · 방패 특기 */
+      function tacDef(att, def, ranged) {
+        var k = cmdStat(def).def, r = reachOf(att);
+        if (def.type === 'inf' && clsOf(att) === 'cav' && pikeSq(def)) k *= TK.pikeSquare || 0.7;
+        if ((r === 'melee' || r === 'cav') && tercioOn(def)) k *= TK.tercio || 0.6;
+        if (wonangOn(def)) k *= (TK.wonang || [1, 0.9])[1];
+        if (def.stance === 'guard' && wagonOn()) k *= TK.wagon || 0.7;
+        if (ranged && isGunUnit(def) && woodsy()) k *= (TK.ranger || [1, 0.8])[1];
+        if (shieldE) k *= shieldE.k;
+        if (def.taunt) k *= def.taunt;
+        return k;
+      }
+      /** 공격 순서 전술 — 같은 차례에 같은 적을 먼저 친 부대를 보고 정한다 (hits) */
+      function orderTac(u, t, mode) {
+        var out = { k: 1, names: [], noCounter: false, stun: false, capture: false };
+        if (u.side !== 'me' || u.ally) return out;
+        var prev = hits.filter(function (h) { return h.t === t && h.u !== u; }), r = reachOf(u);
+        if ((r === 'melee' || r === 'cav') && prev.some(function (h) { return h.ranged; })) {
+          out.k *= TK.pikeShot || 1.5; out.names.push('파이크 앤 샷');
+          if (u.type === 'cav' && e.kind === 'native' && !t.leader) { out.stun = true; out.names.push('말과 천둥'); }
+        }
+        if (isGunUnit(u)) {
+          var c = prev.filter(function (h) { return h.gun; }).length, sv = TK.salvo || [1.25, 1.5];
+          if (c >= 1) { out.k *= c >= 2 ? sv[1] : sv[0]; out.names.push(c >= 2 ? '산단사격' : '일제 사격'); }
+        }
+        if (t.leader && prev.length) { out.k *= TK.capture || 1.5; out.capture = true; out.names.push('적장 생포'); }
+        if (u.type === 'cav' && mode === 'attack' && (alive(mine).some(isGunUnit) || kit()('musket', u.n) >= 0.3)) { out.noCounter = true; out.names.push('카라콜'); }
+        return out;
       }
       function powOf(u) {
         if (u.side === 'en') return u.pow;
         return TYPES[u.type].pow * myMul(u) * cmdrK(u) * kitK(u) * allK();
       }
-      function isGunLike(u) { return u.side === 'me' ? (u.type === 'gun' || u.type === 'art') : (u.look === 'musket' || u.look === 'cannon' || u.cls === 'art' || (u.special && (u.special.ability === 'volley' || u.special.ability === 'rocket'))); }
+      function isGunLike(u) { return u.side === 'me' ? (u.type === 'gun' || u.type === 'art' || u.type === 'drg') : (u.look === 'musket' || u.look === 'cannon' || u.cls === 'art' || (u.special && (u.special.ability === 'volley' || u.special.ability === 'rocket'))); }
       function dmgK(att, def) {
         var k = vsK(att, def), r = reachOf(att), ranged = r === 'shot' || r === 'art', ln = def.lane;
         if (def.stance === 'guard') k *= K.guard || 0.5;
@@ -728,7 +880,7 @@
           if (feat[att.lane] === 'stream' || feat[ln] === 'stream') k *= K.stream || 0.7;
         }
         if (weather === 'heat') k *= Math.max(0.65, 1 - (K.heat || 0.05) * Math.max(0, turnNo - 1));
-        if (att.side === 'me' && att.type === 'gun' && ammoT > 0) k *= 0.6;
+        if (att.side === 'me' && isGunUnit(att) && ammoT > 0) k *= 0.6;
         if (att.side === 'me' && turnNo === 1) k *= ambushBonus;
         if (def.side === 'me') {
           if (formation === 'deep' && clsOf(att) === 'cav') k *= (K.deep || {}).cav || 0.7;
@@ -738,9 +890,13 @@
           if (def.type === 'adm') k *= (1 - Math.min(0.5, R.def() / 30)) * (def.up ? 0.5 : 1);
         }
         if (att.side === 'me' && att.type === 'inf' && clsOf(def) === 'cav') k *= 1 + ((K.kitK || {}).pike || 0.4) * kit()('pike', U.sum(mine.filter(function (x) { return x.type === 'inf' && x.n > 0; }), function (x) { return x.n; }));
-        if (def.side === 'en' && def.leader) { k *= 0.5; if (alive(foes).filter(function (u) { return !u.leader; }).length >= 2) k *= 0.5; }   // 우두머리는 날랜 호위병 — 다른 적이 둘 넘게 남아 있으면 더 단단하다
+        if (def.side === 'en' && def.leader) { k *= 0.5; if (!att._cap && alive(foes).filter(function (u) { return !u.leader; }).length >= 2) k *= 0.5; }   // 우두머리는 날랜 호위병 — 다른 적이 둘 넘게 남아 있으면 더 단단하다 (적장 생포 전술이면 호위가 흩어진다)
         if (att.side === 'me' && turnNo === 1 && hakaT) k *= 0.85;
-        if (att.side === 'me' && att.type === 'gun' && formation === 'deep') k *= (K.deep || {}).gun || 1.1;
+        if (att.side === 'me' && isGunUnit(att) && formation === 'deep') k *= (K.deep || {}).gun || 1.1;
+        // 부대장 · 전술 · 특기 (2026-12-10)
+        if (att.side === 'me') k *= tacAtk(att, def, ranged);
+        if (def.side === 'me') k *= tacDef(att, def, ranged);
+        if (att.side === 'en') { if (curse) k *= curse.k; if (att.weakT > 0) k *= 0.8; if (foeRallyK) k *= foeRallyK; }
         return k;
       }
       var hakaT = false;
@@ -760,10 +916,34 @@
           fx.push({ kind: 'word', text: u.side === 'me' ? unitName(u) + ' 무너짐' : u.name + ' 격파!', col: u.side === 'me' ? '170,150' : '220,60', x: u.x, y: u.y - 70, t: 0, life: 1.4 });
           if (u.side === 'en' && u.leader) { focus(u.x, u.y - 20, 1.4); flashScreen('255,240,200', 0.45, 0.5); }
           else if (u.side === 'en') { var nb2 = alive(foes).filter(function (x) { return !x.leader; })[0]; if (nb2) shout(nb2, 'flee', 0.5); }
+          if (u.side === 'en' && !u.leader) routGain(u);
         }
         if (u.act !== 'attack' || u.actT > 0.3) { u.act = 'hurt'; u.actT = 0; }
         fx.push({ kind: 'num', text: '−' + n, col: u.side === 'me' ? '255,140,120' : '255,236,160', x: u.x + U.rf(-10, 10), y: u.y - 52, big: big, t: 0, life: 1.1 });
         shakeT = Math.min(1, shakeT + (big ? 0.5 : 0.18));
+      }
+      // ------------------------------------------------ 특기 게이지
+      function gMax() { return GK.max || 5; }
+      function addG(u, n) { if (!u || !u.cmdr || u.ally) return 0; var b = u.g || 0; u.g = Math.min(gMax(), b + n); return u.g - b; }
+      /** 차례마다 한 칸 (적장도) */
+      function gainTurn() {
+        alive(mine).forEach(function (u) { addG(u, GK.turn == null ? 1 : GK.turn); });
+        if (foeSk() && leaderOf()) foeG = Math.min(gMax(), foeG + (K.foeGauge == null ? 1 : K.foeGauge));
+      }
+      /** 적 부대가 퇴각(무너짐·달아남)하면 살아 있는 부대장 모두 게이지 한 칸 더 */
+      function routGain(f) {
+        if (over || phase !== 'fight') return;
+        var got = 0;
+        alive(mine).forEach(function (u) { if (addG(u, GK.rout == null ? 1 : GK.rout) > 0) { got++; fx.push({ kind: 'num', text: '기세 +1', col: '255,214,110', x: u.x, y: u.y - 96, t: -0.2, life: 1.2 }); } });
+        if (got) say((f ? f.name + U.jx(f.name, '이/가') + ' 퇴각했다! ' : '') + '부대장들의 특기 게이지가 한 칸 더 찬다.');
+      }
+      /** 적 부대 하나를 겁에 질려 달아나게 한다 (퇴각) */
+      function routFoe(f, why) {
+        if (!f || f.n <= 0) return;
+        f.n = 0; f.fade = 1; f.tx = (f.x || W) + 420; f.march = true; f.intent = { act: 'flee' };
+        fx.push({ kind: 'word', text: (why || '도주') + '!', col: '220,60', x: f.x, y: f.y - 70, t: 0, life: 1.4 });
+        shout(f, 'flee');
+        routGain(f);
       }
       /** 치명타: 10%로 피해 ×1.5 — 화면이 번쩍이고 잠깐 멈춘다 */
       function crit(n, t) {
@@ -819,12 +999,23 @@
         }
         if (act === 'adv' && u.line === 0) { say('이미 맨 앞줄이다.'); return; }
         if (act === 'back' && u.line === 2) { say('더 물러설 자리가 없다.'); return; }
-        u.ord = o;
+        u.ord = o; u.seq = ++seqN;   // 명령을 내린 순서대로 친다 (부대 옆 번호)
       }
+      /** 이번 차례에 칠 차례: 명령을 내린 부대(내린 순서) → 나머지는 앞줄부터 */
+      function execOrder() {
+        var al = alive(mine);
+        var man = al.filter(function (u) { return u.ord && !u.ord.auto && u.seq; }).sort(function (a, b) { return a.seq - b.seq; });
+        var rest = al.filter(function (u) { return man.indexOf(u) < 0; }).sort(function (a, b) { return a.line - b.line; });
+        return man.concat(rest);
+      }
+      /** 이번 차례에 무언가를 하는 부대 — 번호를 붙인다 */
+      function acting(u) { var a = mainAct(u); return u.useSk || a === 'attack' || a === 'charge' || (u.type === 'drg' && a === 'adv'); }
       function refreshOrders() { alive(mine).forEach(function (u) { var o = u.ord; if (!o || o.auto || ((o.act === 'attack' || o.act === 'charge') && !(o.target && canHit(u, o.target)))) u.ord = autoOrder(u); }); }
 
       // ------------------------------------------------ 적의 생각 (다음 차례에 할 일을 미리 정해 보여 준다)
       function weakest(list) { return list.slice().sort(function (a, b) { return a.n - b.n; })[0]; }
+      function foeSk() { return SKD && !e.giant ? SKD.FOE[e.kind] || null : null; }
+      function leaderOf() { return foes.filter(function (u) { return u.leader && u.n > 0; })[0] || null; }
       function planEnemy() {
         var al = alive(foes), tot = U.sum(al, function (u) { return u.n; });
         var woodsy = terr === 'forest' || terr === 'jungle' || terr === 'mountain';
@@ -858,6 +1049,9 @@
         if (L && e.kind === 'beast' && !roared && turnNo % 3 === 2) L.intent = { act: 'roar' };
         // 도적: 불리하면 두목이 달아날 채비를 한다
         if (L && e.kind === 'bandit' && tot < foe0 * 0.35) L.intent = { act: 'flee' };
+        // 적장 특기: 게이지가 차면 쓴다 — 봉쇄(사자후) 중에는 못 쓴다 (2026-12-10)
+        var FS = foeSk();
+        if (L && FS && foeG >= FS.cost && silenceT <= 0 && !(L.intent && (L.intent.act === 'flee' || L.intent.act === 'stun'))) L.intent = { act: 'fsk', label: FS.name };
         // 확률로 일어나는 일기토 (2026-11-05 사용자 요청 — 조정값 G.BALANCE.landwar.duel): 짐승이 아니면 차례마다 chance로
         //   적장(우두머리, 없으면 가장 큰 근접 부대의 장수)이 우리 장수(제독대·동료가 이끄는 부대)에게 일기토를 청한다. mine 비율만큼은 우리 장수가 먼저 건다.
         //   튜토리얼(opt.skip)·중재(halt)·퇴각 판(hold)에서는 없다 · 한 판에 한 번(duelDone) · 받지 않으면 부대끼리 싸운다 · 이기면 그 적 부대가 무너지고, 지면 우리 부대가 흔들린다 (maybeDuel)
@@ -896,6 +1090,35 @@
       }
       function scoutP() { return U.clamp(0.45 + sk('survey') * 0.12 + (G.Mounts.scout ? G.Mounts.scout(S().loc.mount, P0) * 0.3 : 0) + STAFF, 0.1, 0.95); }
       function ambushFormP() { return U.clamp((TERR_AMBUSH[terr] || 0.45) + sk('survey') * 0.04 + STAFF, 0.1, 0.95); }
+      function maxTroops() { var rest = U.sum(troops(), function (u) { return u.n; }); return Math.max(1, Math.min(MAXU, Math.floor(rest / 2))); }
+      /** 부대 수를 바꾼다 — 대원을 고르게 다시 나누고, 앞 부대들의 병종·부대장은 그대로 둔다 */
+      function regroup(k) {
+        var adm = mine.filter(function (u) { return u.leader; })[0], old = troops(), rest = U.sum(old, function (u) { return u.n; });
+        k = U.clamp(k, 1, maxTroops()); if (k === old.length) return;
+        var out = [], cap = mountInfo().ride, mi4 = mountInfo(), artSeen = false;
+        for (var i = 0; i < k; i++) {
+          var n = Math.floor(rest / k) + (i < rest % k ? 1 : 0), o = old[i];
+          out.push({ side: 'me', type: o ? o.type : (i % 2 ? 'gun' : 'inf'), n: n, n0: n, cmdr: o ? o.cmdr : null });
+        }
+        out.forEach(function (u) {
+          if (u.type === 'cav' || u.type === 'drg') { if (cap >= u.n && !(u.type === 'drg' && mi4.id === 'elephant')) { cap -= u.n; u.ride = mi4.name; } else u.type = 'inf'; }
+          if (u.type === 'art') { if (artSeen || !guns) u.type = 'inf'; artSeen = true; }
+          u.up = upgraded(u.type);
+        });
+        mine.length = 0; out.forEach(function (u) { mine.push(u); }); mine.push(adm);
+        if (sel && mine.indexOf(sel) < 0) sel = null;
+        arrange(); place(); formBar();
+      }
+      /** 전술 안내 창 — 병종 조합(편성)과 공격 순서 */
+      function tacticsWindow() {
+        var T = (SKD && SKD.TACTICS) || [], have = formTactics();
+        var row = function (x) { return '<tr' + (have.indexOf(x.name) >= 0 ? ' class="on"' : '') + '><td><b>' + x.name + '</b></td><td>' + x.cond + '</td><td>' + x.eff + '</td><td><small>' + x.hist + '</small></td></tr>'; };
+        var h = '<div class="lw-tac"><p>부대 옆 번호가 공격 순서다 — <b>명령을 내린 순서대로</b> 치고, 명령하지 않은 부대는 앞줄부터 친다. 같은 적을 어떤 순서로 치느냐에 따라 전술이 붙는다.</p>' +
+          '<h4>공격 순서</h4><table class="gb-table"><tbody>' + T.filter(function (x) { return x.type === 'order'; }).map(row).join('') + '</tbody></table>' +
+          '<h4>병종 조합 (편성)</h4><table class="gb-table"><tbody>' + T.filter(function (x) { return x.type !== 'order'; }).map(row).join('') + '</tbody></table>' +
+          '<p><small>금빛 줄은 지금 갖춘 전술. 부대장의 특기 게이지는 차례마다 한 칸, 적 부대가 퇴각하면 한 칸 더 찬다.</small></p></div>';
+        UI.window({ title: '육상전 전술', icon: 'sword', width: 820, html: h, buttons: [{ label: '닫기', value: 0 }] });
+      }
       function formBar() {
         btns.innerHTML = '';
         var row = U.el('div', 'lw-row lw-main');
@@ -906,6 +1129,14 @@
         });
         row.appendChild(U.el('span', 'lw-lbl', '진형'));
         row.appendChild(seg);
+        // 부대 수 (= 부대장 수, 최대 G.BALANCE.landwar.units) · 부대장 자동 · 전술 안내 (2026-12-10)
+        var nT = troops().length, seg2 = U.el('div', 'lw-seg');
+        btn(seg2, '−', 'small ghost', function () { regroup(nT - 1); }, nT <= 1, '부대를 하나 줄인다 (대원은 남은 부대에 나눈다)');
+        seg2.appendChild(U.el('span', 'btn small ghost lw-cnt', '부대 ' + nT));
+        btn(seg2, '+', 'small ghost', function () { regroup(nT + 1); }, nT >= maxTroops(), '부대를 하나 늘린다 — 부대마다 부대장을 세울 수 있다 (최대 ' + MAXU + ')');
+        row.appendChild(seg2);
+        if (cmdrPool.length) btn(row, '부대장 자동', 'small ghost', function () { autoCmdr(); unitBar(); formBar(); say('부대장을 병종에 맞춰 세웠다 — ' + troops().map(function (u) { return unitName(u) + ' ' + (u.cmdr ? G.MATE[u.cmdr].name.split(' ')[0] : '없음'); }).join(' · ')); }, false, '병종마다 능력치·솜씨가 맞는 부하를 부대장으로 세운다');
+        btn(row, '전술', 'small ghost', tacticsWindow, false, '병종 조합과 공격 순서에 따라 붙는 전술 버프');
         btn(row, '정찰한다 <small>' + Math.round(scoutP() * 100) + '%</small>', 'small' + (scoutTried ? ' ghost' : ''), function () {
           scoutTried = true;
           if (U.chance(scoutP())) { scouted = true; say('정찰병이 돌아왔다 — ' + foeSummary()); foes.forEach(function (u) { if (u.special) fx.push({ kind: 'pop', u: u, t: 0, life: 1.6 }); }); }
@@ -925,7 +1156,8 @@
         btns.appendChild(row);
         if (!formSaid) {
           formSaid = true;
-          say((HOLD ? '<b>퇴각 판</b> — 적의 차례를 ' + HOLD + '번 버티면(제독대가 살아 있으면) 빠져나간다. 「2 모두 방어」로 버티자.<br>' : '') + formInfo() + '<br>' + foeSummary());
+          var ft1 = formTactics();
+          say((HOLD ? '<b>퇴각 판</b> — 적의 차례를 ' + HOLD + '번 버티면(제독대가 살아 있으면) 빠져나간다. 「2 모두 방어」로 버티자.<br>' : '') + formInfo() + '<br>' + foeSummary() + (ft1.length ? '<br><small>전술: ' + ft1.join(' · ') + '</small>' : ''));
         }
         unitBar();
       }
@@ -974,6 +1206,22 @@
         if (opt.flee !== false) btn(row, '후퇴', 'small ghost', function () { tryFlee(false); }, false, '싸움에서 빠져나간다 (실패하면 적이 뒤를 친다)');
         skipButton(row);
         btns.appendChild(row);
+        // 부대장 특기 줄 — 게이지가 찬 특기를 눌러 이번 차례에 쓴다 (2026-12-10)
+        var cu = alive(mine).filter(function (u) { return skOf(u); });
+        if (cu.length) {
+          var sr = U.el('div', 'lw-row lw-sks');
+          sr.appendChild(U.el('span', 'lw-lbl', '특기'));
+          cu.forEach(function (u) {
+            var s0 = skOf(u), c = canSkill(u), g0 = u.g || 0, pips = '';
+            for (var pi = 0; pi < Math.max(s0.cost, g0); pi++) pips += pi < g0 ? '●' : '○';
+            var b = btn(sr, '<b>' + G.MATE[u.cmdr].name.split(' ')[0] + '</b> «' + s0.name + '» <small>' + pips + '</small>', 'small lw-sk' + (u.useSk ? ' on' : '') + (c.ok ? ' ready' : ''), function () { toggleSkill(u); }, !c.ok && !u.useSk,
+              s0.name + ' (' + s0.cost + '칸) — ' + s0.desc + (c.ok ? '' : c.why ? ' · ' + c.why : ''));
+            if (u.useSk) b.classList.add('on');
+          });
+          var asb = btn(sr, autoSk ? '특기 자동 끔' : '특기 자동', 'small ghost', function () { autoSk = !autoSk; cmdBar(); }, false, '게이지가 찬 특기를 차례마다 알아서 쓴다 (「자동」일 때는 늘 알아서)');
+          if (autoSk) asb.classList.add('on');
+          btns.appendChild(sr);
+        }
         unitBar();
       }
       var pendingSpecial = null;
@@ -991,8 +1239,10 @@
         return (good.length ? '<span class="up">▲ ' + good.join('·') + '</span>' : '') + (bad.length ? '<span class="dn">▼ ' + bad.join('·') + '</span>' : '');
       }
       function popHead(u) {
-        var cm = u.cmdr && G.MATE[u.cmdr], ms = msk(u);
-        return '<div class="lp-head"><b>' + unitName(u) + ' ' + u.n + '</b><small>' + (CLS_KO[clsOf(u)] || '') + (cm ? ' · 지휘 ' + cm.name.split(' ')[0] : '') + (ms ? ' «' + ms.name + '»' : '') + '</small></div>';
+        var cm = u.cmdr && G.MATE[u.cmdr], ms = msk(u), s0 = skOf(u), cs = cmdStat(u);
+        return '<div class="lp-head"><b>' + unitName(u) + ' ' + u.n + '</b><small>' + (CLS_KO[clsOf(u)] || '') + (cm ? ' · 부대장 ' + cm.name.split(' ')[0] : '') + (ms ? ' «' + ms.name + '»' : '') + '</small></div>' +
+          (cm && phase === 'form' ? '<div class="lp-cmd">공격 ×' + (Math.round(cs.atk * 100) / 100) + ' <small>(' + cs.main + ' ' + cs.st[cs.main === '지력' ? 1 : 2] + ')</small> · 받는 피해 ×' + (Math.round(cs.def * 100) / 100) + ' <small>(체력 ' + cs.st[0] + ')</small>' +
+            (s0 ? '<br>특기 <b>«' + s0.name + '»</b> ' + s0.cost + '칸 — ' + s0.desc : '') + '</div>' : '');
       }
       function tile(parent, icon, label, on, fn, dis, tip) {
         var b = U.el('button', 'lp-act' + (on ? ' on' : ''), '<i>' + icon + '</i><span>' + label + '</span>');
@@ -1008,20 +1258,22 @@
         if (phase === 'form') {
           if (u.type !== 'adm') {
             var mi3 = mountInfo();
-            [['inf', '⚔', '보병', '창과 칼 — 기병에 강하다'], ['gun', '➶', '총병', '두 줄 안을 쏜다 — 걷는 보병에 강하다'], ['cav', '»', '기병', mi3.ride ? mi3.name + ' ' + mi3.ride + '명분 — 적 뒷줄까지 파고든다 · 총·포에 강하다' : '말·낙타·코끼리가 있어야 한다'], ['art', '✸', '포병', guns ? '어디든 쏜다 — 한 부대만' : '포와 짐 나르는 짐승·마차가 있어야 한다']].forEach(function (x) {
+            [['inf', '⚔', '보병', '창과 칼 — 기병에 강하다'], ['gun', '➶', '총병', '두 줄 안을 쏜다 — 걷는 보병에 강하다'], ['cav', '»', '기병', mi3.ride ? mi3.name + ' ' + mi3.ride + '명분 — 적 뒷줄까지 파고든다 · 총·포에 강하다' : '말·낙타·코끼리가 있어야 한다'], ['art', '✸', '포병', guns ? '어디든 쏜다 — 한 부대만' : '포와 짐 나르는 짐승·마차가 있어야 한다'],
+              ['drg', '⇉', '용기병', mi3.ride && mi3.id !== 'elephant' ? '말을 타고 두 줄까지 나아가 내려서 바로 쏜다 — 탈것을 기병과 나눠 쓴다' : '말·낙타가 있어야 한다']].forEach(function (x) {
               var ok = x[0] === u.type || allowed(mine, u, x[0], guns);
-              tile(row, x[1], x[2], u.type === x[0], function () { u.type = x[0]; if (x[0] === 'cav') u.ride = mountInfo().name; u.up = upgraded(u.type); u._spr = undefined; arrange(); place(); fx.push({ kind: 'ring', x: u.tx, y: u.ty, col: '120,220,255', t: 0, life: 0.5 }); unitBar(); }, !ok, x[3]);
+              tile(row, x[1], x[2], u.type === x[0], function () { u.type = x[0]; if (x[0] === 'cav' || x[0] === 'drg') u.ride = mountInfo().name; u.up = upgraded(u.type); u._spr = undefined; arrange(); place(); fx.push({ kind: 'ring', x: u.tx, y: u.ty, col: '120,220,255', t: 0, life: 0.5 }); unitBar(); }, !ok, x[3]);
             });
             popEl.appendChild(row);
             if (cmdrPool.length) {
-              popEl.appendChild(U.el('div', 'lp-lbl', '지휘관'));
+              // 부대장 — 이 병종에 맞는 사람부터 (능력치·솜씨·특기). 무·지 = 무력·지력
+              popEl.appendChild(U.el('div', 'lp-lbl', '부대장 <small>— 이 병종에 맞는 사람부터</small>'));
               var cr = U.el('div', 'lp-chips');
               var taken = {}; mine.forEach(function (o) { if (o !== u && o.cmdr) taken[o.cmdr] = unitName(o); });
               var none = U.el('button', 'lp-chip' + (!u.cmdr ? ' on' : ''), '없음'); none.onclick = function (ev) { ev.stopPropagation(); u.cmdr = null; unitBar(); }; cr.appendChild(none);
-              cmdrPool.forEach(function (m) {
-                var d = G.MATE[m.id], k = LD().MATE_SKILL[m.id], tk = taken[m.id];
-                var c = U.el('button', 'lp-chip' + (u.cmdr === m.id ? ' on' : '') + (k ? ' star' : '') + (tk ? ' dis' : ''), d.name.split(' ')[0] + (k ? '<small>' + k.name + '</small>' : ''));
-                c.title = (k ? k.name + ' — ' + k.desc : '검술·사격·포술·무력이 부대에 더해진다') + (tk ? ' (지금 ' + tk + ' 지휘)' : '');
+              cmdrPool.slice().sort(function (a, b) { return fitOf(b, u.type) - fitOf(a, u.type); }).forEach(function (m) {
+                var d = G.MATE[m.id], k = LD().MATE_SKILL[m.id], tk = taken[m.id], s1 = SKD ? SKD.of(m.id) : null, st = R.mateStats ? R.mateStats(m).st : d.st;
+                var c = U.el('button', 'lp-chip' + (u.cmdr === m.id ? ' on' : '') + (k || (s1 && s1.unique) ? ' star' : '') + (tk ? ' dis' : ''), d.name.split(' ')[0] + '<small>무' + st[2] + ' 지' + st[1] + (s1 ? ' · ' + s1.name : '') + '</small>');
+                c.title = (s1 ? '특기 «' + s1.name + '» ' + s1.cost + '칸 — ' + s1.desc : '') + (k ? '\n솜씨 ' + k.name + ' — ' + k.desc : '') + '\n능력치·검술·사격·포술이 부대에 더해진다' + (tk ? ' (지금 ' + tk + ' 부대장)' : '');
                 c.onclick = function (ev) { ev.stopPropagation(); if (tk) return; u.cmdr = m.id; u.cried = false; bubble(u, CMDR_CRY[m.id] || '맡겨 주십시오!', 1.4); unitBar(); };
                 cr.appendChild(c);
               });
@@ -1033,10 +1285,13 @@
           var acts = [['attack', r === 'shot' ? '➶' : r === 'art' ? '✸' : '⚔', r === 'shot' ? '사격' : r === 'art' ? '포격' : '공격', '목표를 친다 — 적 부대를 누르면 목표']];
           if (r === 'melee' || r === 'cav') acts.push(['charge', '»', '돌격', '세게 부딪친다 — 주는 피해 ×1.5, 받는 피해 ×1.4']);
           acts.push(['guard', '◈', '방어', '받는 피해 ×0.5 · 달려든 적을 받아친다'], ['adv', '▶', '전진', '한 줄 앞으로 (이번 차례는 싸우지 않는다)'], ['back', '◀', '후퇴', '한 줄 뒤로 — 다친 부대를 빼낸다'], ['wait', '·', '대기', '그대로 있는다']);
+          if (u.type === 'drg') acts[acts.length - 3][3] = '두 줄까지 말을 달려 나가 내려서 바로 쏜다 (용기병)';
           acts.forEach(function (x) {
             var dis = (x[0] === 'adv' && u.line === 0) || (x[0] === 'back' && u.line === 2) || ((x[0] === 'attack' || x[0] === 'charge') && !targetsOf(u).length);
             tile(row, x[1], x[2], o.act === x[0], function () { setOrder(u, x[0], o.target); if (u.ord && !u.ord.auto) fx.push({ kind: 'ring', x: u.x, y: u.y, col: '120,220,255', t: 0, life: 0.45 }); unitBar(); }, dis, x[3] + (dis ? ' (지금은 안 된다)' : ''));
           });
+          var s2 = skOf(u);
+          if (s2) { var c2 = canSkill(u); var st2 = tile(row, '★', s2.name.length > 4 ? s2.name.slice(0, 4) + '…' : s2.name, !!u.useSk, function () { toggleSkill(u); unitBar(); }, !c2.ok && !u.useSk, '특기 «' + s2.name + '» ' + s2.cost + '칸 (지금 ' + (u.g || 0) + ') — ' + s2.desc + (c2.ok ? '' : c2.why ? ' · ' + c2.why : '')); st2.classList.add('lp-sk'); if (c2.ok) st2.classList.add('ready'); }
           popEl.appendChild(row);
           var ml = matchLine(u), tg = o.target && o.target.n > 0 ? '목표 <b>' + o.target.name + '</b>' : '';
           popEl.appendChild(U.el('div', 'lp-note', (tg ? tg + ' · ' : '') + (ml || '') + (!tg && !ml ? '적 부대를 누르면 목표가 된다' : '')));
@@ -1046,21 +1301,47 @@
       function placePop() {
         if (popEl.hidden || !sel) return;
         var kx = cv.clientWidth / W, ky = cv.clientHeight / H, ox = cv.offsetLeft, oy = cv.offsetTop;
-        var x = sel.x * kx + ox, y = sel.y * ky + oy, w = popEl.offsetWidth, h = popEl.offsetHeight;
-        var left = U.clamp(x - w / 2, ox + 4, ox + cv.clientWidth - w - 4), top = y - h - 96 * ky;
+        var x = sel.x * kx + ox, y = sel.y * ky + oy;
+        var leftEdge = ox + 4, rightEdge = ox + cv.clientWidth - 4;
+        if (phase === 'fight') {
+          // 명령 창이 적 앞줄과 겹쳐 설명 보기나 목표 고르기를 막지 않게 한다.
+          rightEdge = alive(foes).reduce(function (edge, foe) {
+            var front = Math.min(foe.x, foe.tx == null ? foe.x : foe.tx);
+            return Math.min(edge, ox + (front - UNIT_PICK_RADIUS) * kx);
+          }, rightEdge);
+          popEl.style.setProperty('--lw-pop-space', Math.max(0, rightEdge - leftEdge) + 'px');
+        } else {
+          popEl.style.removeProperty('--lw-pop-space');
+        }
+        var w = popEl.offsetWidth, h = popEl.offsetHeight;
+        var left = U.clamp(x - w / 2, leftEdge, Math.max(leftEdge, rightEdge - w)), top = y - h - 96 * ky;
         if (top < oy + 4) top = y + 62 * ky;
-        popEl.style.left = Math.round(left) + 'px'; popEl.style.top = Math.round(top) + 'px';
+        if (phase === 'form' && top + h > oy + cv.clientHeight - 4) top = Math.max(oy + 4, oy + cv.clientHeight - h - 4);   // 편성 때 부대장 칸이 붙어 길어진 창이 그림 밖(아래 단추 줄)으로 넘치지 않게 — 싸울 때는 적을 가리지 않게 예전 자리 그대로
+        if (phase === 'fight') {
+          popEl.style.left = '';
+          popEl.style.right = Math.round(ox + cv.clientWidth - Math.min(left + w, rightEdge)) + 'px';
+        } else {
+          popEl.style.right = '';
+          popEl.style.left = Math.round(left) + 'px';
+        }
+        popEl.style.top = Math.round(top) + 'px';
       }
       /** 부대 위에 마우스를 올리면 뜨는 설명 */
       function tipFor(u) {
         var me = u.side === 'me', known = me || revealed || scouted, h = '<b>' + (u.leader ? '★ ' : '') + (known ? unitName(u) : '적 부대') + '</b> ' + (known ? u.n + (u.look === 'beast' ? '마리' : '명') : '');
         if (!known) return h + '<br><small>정찰하면 편성을 알 수 있다</small>';
         h += '<br><small>' + (CLS_KO[clsOf(u)] || '') + (u.special ? ' · ' + u.special.desc : '') + '</small>';
-        if (me) { var ms = msk(u); if (ms) h += '<br><small>지휘 ' + G.MATE[u.cmdr].name + ' — ' + ms.desc + '</small>'; if (phase === 'fight') h += '<br><small>' + matchLine(u) + '</small>'; }
+        if (me) {
+          var ms = msk(u), sk1 = skOf(u);
+          if (u.cmdr && G.MATE[u.cmdr]) { var cs1 = cmdStat(u); h += '<br><small>부대장 ' + G.MATE[u.cmdr].name + ' — 공격 ×' + (Math.round(cs1.atk * 100) / 100) + ' · 받는 피해 ×' + (Math.round(cs1.def * 100) / 100) + (ms ? ' · ' + ms.name + ': ' + ms.desc : '') + '</small>'; }
+          if (sk1) h += '<br><small>특기 «' + sk1.name + '» ' + (u.g || 0) + '/' + sk1.cost + '칸 — ' + sk1.desc + '</small>';
+          if (phase === 'fight') h += '<br><small>' + matchLine(u) + '</small>';
+        }
         else {
           var o = u.intent; if (phase === 'fight' && o && o.act) h += '<br><small>다음: ' + (ACT[o.act] || ACT.attack).name + (o.target && o.target.n > 0 ? ' → ' + unitName(o.target) : '') + '</small>';
           if (sel && sel.side === 'me' && sel.n > 0) { var v = vsK(sel, u); h += '<br><small>고른 ' + unitName(sel) + ' 기준: ' + (v >= 1.15 ? '<span class="up">유리</span>' : v <= 0.87 ? '<span class="dn">불리</span>' : '보통') + (canHit(sel, u) ? '' : ' · 지금은 닿지 않는다') + '</small>'; }
           if (u.leader) h += '<br><small>쓰러뜨리면 남은 적이 항복한다' + (alive(foes).filter(function (x) { return !x.leader; }).length >= 2 ? ' — 호위가 단단하다' : '') + '</small>';
+          if (u.leader && foeSk()) h += '<br><small>적장 특기 «' + foeSk().name + '» ' + foeG + '/' + foeSk().cost + '칸 — ' + foeSk().desc + (silenceT > 0 ? ' (봉쇄됨)' : '') + '</small>';
         }
         return h;
       }
@@ -1069,6 +1350,7 @@
       function start() {
         if (phase !== 'form') return;
         phase = 'fight'; revealed = true; mine.forEach(function (u) { u.up = upgraded(u.type); });
+        popEl.classList.add('lw-fight');
         if (formation === 'ambush') {
           if (U.chance(ambushFormP())) { hiddenMe = true; ambushBonus = K.ambushForm || 1.5; say('<b>매복이 먹혔다!</b> 적은 우리가 어디 있는지 모른다.'); }
           else { ambushBonus = 0.9; say('매복을 들켰다! 적이 먼저 자리를 잡는다.'); }
@@ -1086,6 +1368,11 @@
         say('전투 개시!' + (ups.length ? ' <b>' + ups.join(' · ') + '</b> — 특기 덕에 강해졌다.' : '') + (cms.length ? ' 지휘: ' + cms.join(' · ') : ''));
         if (G.Audio) { G.Audio.sfx('drums'); setTimeout(function () { if (G.Audio) G.Audio.sfx('draw'); }, 900); setTimeout(function () { if (G.Audio) G.Audio.sfx('cheer'); }, 1500); }
         turnNo = 1;
+        // 부대장 특기 게이지: 지력이 높으면 한 칸 찬 채로 시작 · 첫 차례 몫 (2026-12-10) — 이번 부대장을 다음 판에도 쓴다
+        troops().forEach(function (u) { u.g = 0; if (u.cmdr) { var cs = cmdStat(u); if (cs.st && cs.st[1] >= (GK.intStart || 80)) u.g = 1; } });
+        foeG = 0; gainTurn();
+        s.landCmdr = troops().map(function (u) { return u.cmdr || null; });
+        var ft0 = formTactics(); if (ft0.length) say('전술: <b>' + ft0.join(' · ') + '</b>');
         // 하카: 첫 차례 우리 편이 움츠러든다
         if (foes.some(function (u) { return abil(u) === 'haka'; })) { hakaT = true; say('적이 하카를 춘다 — 우렁찬 함성에 우리 편이 움츠러든다. (첫 차례 우리 공격 −15%)'); }
         planEnemy(); refreshOrders(); cmdBar();
@@ -1093,9 +1380,14 @@
       }
 
       // ------------------------------------------------ 한 차례
-      async function strike(u, t, mode) {
+      async function strike(u, t, mode, o) {
         if (u.n <= 0 || !t || t.n <= 0) return;
         var me = u.side === 'me', r = reachOf(u), look = me ? u.type : u.look, face = me ? 1 : -1;
+        // o: {k 특기 배수, noCounter 받아치기 없음} · 공격 순서 전술 (파이크 앤 샷 · 일제 사격 · 적장 생포 · 카라콜 …)
+        o = o || {};
+        var tac = me && !u.ally ? orderTac(u, t, mode) : null, xk = (o.k || 1) * (tac ? tac.k : 1), noCtr = !!o.noCounter || !!(tac && tac.noCounter);
+        u._cap = !!(tac && tac.capture);
+        if (tac && tac.names.length) { fx.push({ kind: 'word', text: tac.names.join(' · ') + '!', col: '230,120', x: t.x, y: t.y - 118, t: 0, life: 1.4 }); say('<b>전술 «' + tac.names.join(' · ') + '»</b> — ' + unitName(u) + U.jx(unitName(u), '이/가') + ' ' + t.name + U.jx(t.name, '을/를') + ' 친다' + (tac.k > 1 ? ' (×' + (Math.round(tac.k * 100) / 100) + ')' : '')); }
         u.act = 'attack'; u.actT = 0; u.attackStart = 0; u.actLife = LFX.attackLife;
         // 지휘관의 첫 외침
         var cried = false;
@@ -1112,21 +1404,24 @@
           fx.push({ kind: 'clash', x: cx, y: t.y - 20, seed: U.rand() * 6, t: 0, life: 0.45 });
           fx.push({ kind: 'slash', x: t.x - face * 10, y: t.y - 26, a0: me ? -2.4 : -0.8, t: 0, life: 0.35 });
           if (heavy) { fx.push({ kind: 'slash', x: t.x + face * 8, y: t.y - 18, a0: me ? -1.9 : -1.2, t: -0.08, life: 0.35 }); shakeT = Math.min(1, shakeT + 0.35); }
-          if (trapOn && !me) { trapOn = false; fx.push({ kind: 'spike', x: u.x, y: u.y, t: 0, life: 1.2 }); var tk = Math.max(1, Math.round(u.n * Math.min(0.9, U.rf(0.25, 0.4) * STAFF_DMG))); hurt(u, tk, true); fx.push({ kind: 'word', text: '함정!', col: '200,80', x: u.x, y: u.y - 76, t: 0, life: 1.1 }); say(u.name + U.jx(u.name, '이/가') + ' 함정에 걸렸다!'); if (u.n <= 0) return; }
-          var n = crit(kills(u, t, mode === 'volley' ? 1.3 : 1), t);
+          if (trapOn && !me) { trapOn = false; fx.push({ kind: 'spike', x: u.x, y: u.y, t: 0, life: 1.2 }); var tk = Math.max(1, Math.round(u.n * Math.min(0.9, U.rf(0.25, 0.4) * STAFF_DMG * trapK))); trapK = 1; hurt(u, tk, true); fx.push({ kind: 'word', text: '함정!', col: '200,80', x: u.x, y: u.y - 76, t: 0, life: 1.1 }); say(u.name + U.jx(u.name, '이/가') + ' 함정에 걸렸다!'); if (u.n <= 0) return; }
+          var n = crit(kills(u, t, (mode === 'volley' ? 1.3 : 1) * xk), t);
           if (abil(u) === 'capture' && t.side === 'me') { var cp = Math.round(n * 0.35); captured += cp; if (cp) { say(u.name + U.jx(u.name, '이/가') + ' 우리 대원 ' + cp + '명을 사로잡아 끌고 간다!'); fx.push({ kind: 'word', text: '사로잡힘!', col: '200,80', x: t.x, y: t.y - 100, t: 0, life: 1.2 }); } }
           hurt(t, n, look === 'cav' || u.leader || u.stance === 'charge' || heavy);
           if (abil(u) === 'trample') { var nb = alive(sideOf(t)).filter(function (x) { return x !== t && x.line === t.line && Math.abs(x.lane - t.lane) === 1; })[0]; if (nb) { hurt(nb, Math.round(kills(u, nb) * 0.6), true); say(u.name + U.jx(u.name, '이/가') + ' 옆 부대까지 짓밟았다!'); } }
           if (abil(u) === 'poison' && t.n > 0) t.poison = 2;
           // 받아치기: 근접으로 맞은 부대가 근접 부대면 (방어 중이면 더 세게, 창병이 기병을 받으면 크게) — 치고 빠지는 부대는 받지 않는다
-          var tr = reachOf(t);
-          if (t.n > 0 && u.n > 0 && (tr === 'melee' || tr === 'cav') && abil(u) !== 'skirmish') {
-            var ck = (K.counter || 0.45) * (t.stance === 'guard' ? 1.3 : 1);
-            if (clsOf(t) === 'pike' && clsOf(u) === 'cav') ck = K.pikeCounter || 0.8;
+          //   방책 사격: 방어 자세의 우리 총병·용기병은 달려든 근접·기병을 받아쏜다 · 장창 방진: 나란히 선 보병은 기병을 더 세게 받는다 · 반격 특기(counterK)
+          var tr = reachOf(t), stakes = isGunUnit(t) && t.stance === 'guard';
+          if (t.n > 0 && u.n > 0 && (tr === 'melee' || tr === 'cav' || stakes) && abil(u) !== 'skirmish' && !noCtr) {
+            var ck = stakes ? (TK.stakes || 0.6) : (K.counter || 0.45) * (t.stance === 'guard' ? 1.3 : 1);
+            if (clsOf(t) === 'pike' && clsOf(u) === 'cav') { ck = K.pikeCounter || 0.8; if (pikeSq(t)) ck *= TK.pikeCounter || 1.5; }
+            if (t.counterK) ck *= t.counterK;
             var cn = Math.round(kills(t, u) * ck);
             if (cn > 0) {
               await sleep(120);
-              if (t.stance === 'guard') { fx.push({ kind: 'word', text: '받아치기!', col: '230,120', x: u.x, y: u.y - 76, t: 0, life: 1 }); if (t.side === 'me') shout(t, 'guard', 0.6); }
+              if (stakes) { fx.push({ kind: 'word', text: '방책 사격!', col: '230,120', x: u.x, y: u.y - 76, t: 0, life: 1 }); WFX.muzzle(fx, t.x - face * 20, t.y - 30, -face, false, 0); if (G.Audio) G.Audio.sfx('gun'); }
+              else if (t.stance === 'guard') { fx.push({ kind: 'word', text: t.counterK ? '반격!' : '받아치기!', col: '230,120', x: u.x, y: u.y - 76, t: 0, life: 1 }); if (t.side === 'me') shout(t, 'guard', 0.6); }
               fx.push({ kind: 'slash', x: u.x + face * 10, y: u.y - 22, a0: me ? -0.8 : -2.4, t: 0, life: 0.3 });
               hurt(u, cn, false);
             }
@@ -1159,11 +1454,15 @@
             for (var p2 = 0; p2 < 4; p2++) fx.push({ kind: 'dust', x: t.x + U.rf(-40, 40), y: t.y + U.rf(-4, 6), vx: U.rf(-10, 10), vy: U.rf(-14, -4), r: U.rf(3, 6), t: 0, life: 0.6 });
             if (bow && (weapon === 'bow' || weapon === 'crossbow' || weapon === 'javelin')) for (var p3 = 0; p3 < 3; p3++) addDecal('arrow', t.x + U.rf(-50, 50), t.y + U.rf(0, 14), { r: U.rf(-1, 1) });
           }
-          var nn = crit(kills(u, t, (mode === 'volley' ? 1.3 : mode === 'ambush' ? 1.4 : 1)), t);
+          var nn = crit(kills(u, t, (mode === 'volley' ? 1.3 : mode === 'ambush' ? 1.4 : 1) * xk), t);
           hurt(t, nn, clsOf(u) === 'art');
-          if (abil(u) === 'rocket') { alive(sideOf(t)).filter(function (x) { return x !== t; }).forEach(function (x) { WFX.blast(fx, x.x, x.y - 10, .7); hurt(x, Math.round(kills(u, x) * 0.35), false); }); }
+          var ourRocket = u.side === 'me' && u.type === 'art' && R.hasItem && R.hasItem('hwacha');   // 신기전 화차를 지녔으면 우리 포병도 옆 부대까지 번진다 (2026-12-10)
+          if (abil(u) === 'rocket' || ourRocket) { var spl = ourRocket ? ((G.BALANCE.navalGear || {}).land || {}).hwachaSplash || 0.35 : 0.35; alive(sideOf(t)).filter(function (x) { return x !== t; }).forEach(function (x) { WFX.blast(fx, x.x, x.y - 10, .7); hurt(x, Math.round(kills(u, x) * spl), false); }); }
           if (abil(u) === 'poison' && t.n > 0) t.poison = 2;
         }
+        if (me && !u.ally) hits.push({ u: u, t: t, ranged: r === 'shot' || r === 'art', gun: isGunUnit(u) });
+        if (tac && tac.stun && t.n > 0) { t.stun = 1; t.intent = { act: 'stun' }; fx.push({ kind: 'word', text: '겁에 질림!', col: '180,220', x: t.x, y: t.y - 76, t: 0, life: 1.2 }); }
+        u._cap = false;
         await sleep(LFX.recovery * 1000);
       }
       function moveUnit(u, dir) {
@@ -1255,24 +1554,238 @@
           if (t2) { t2.stun = 1; t2.intent = { act: 'stun' }; banner('호통!', 1.1); say(G.MATE[ru.cmdr].name + '의 호통에 ' + t2.name + U.jx(t2.name, '이/가') + ' 얼어붙었다!'); }
         }
       }
+      // ------------------------------------------------ 부대장 특기 (2026-12-10 — 자료 js/data/landwarskills.js)
+      function isAtkSk(s) { return !!s && SKD && SKD.ATTACK_KINDS.indexOf(s.kind) >= 0; }
+      function freeCells() { var n = 0; for (var l = 0; l < 3; l++) for (var ln = 0; ln < 3; ln++) if (cellFree(mine, l, ln)) n++; return n; }
+      function myTarget(u) { var tg = u.ord && u.ord.target; return tg && tg.n > 0 ? tg : null; }
+      /** 지금 쓸 수 있는가 → {ok, why} */
+      function canSkill(u) {
+        var s = skOf(u); if (!s) return { ok: false, why: '부대장이 없다' };
+        if (phase !== 'fight' || u.n <= 0) return { ok: false, why: '' };
+        if ((u.g || 0) < s.cost) return { ok: false, why: '게이지 ' + (u.g || 0) + '/' + s.cost };
+        var L = leaderOf(), foesN = alive(foes).length, why = '';
+        switch (s.kind) {
+          case 'burst': case 'cleave': case 'loot': case 'pincer': if (!targetsOf(u).length) why = '닿는 적이 없다'; break;
+          case 'snipe': case 'duel': case 'leader': if (!L && s.kind !== 'leader') why = '적 우두머리가 없다'; break;
+          case 'volley': if (!alive(mine).some(function (x) { return (isGunUnit(x) || x.type === 'art') && targetsOf(x).length; })) why = '쏠 총·포가 없다'; break;
+          case 'focus': if (!alive(mine).some(function (x) { return targetsOf(x).length; })) why = '닿는 적이 없다'; break;
+          case 'summon': if (summoned[u.cmdr]) why = '이번 싸움에 이미 불렀다'; else if (freeCells() < 1) why = '설 자리가 없다'; break;
+          case 'heal': if (!alive(mine).some(function (x) { return !x.ally && x.n < x.n0; })) why = '다친 대원이 없다'; break;
+          case 'fear': if (!alive(foes).some(function (x) { return !x.leader; })) why = '달아날 적 부대가 없다'; break;
+          case 'gauge': if (!alive(mine).some(function (x) { return x !== u && x.cmdr && !x.ally; })) why = '다른 부대장이 없다'; break;
+        }
+        if (!foesN) why = '적이 없다';
+        return { ok: !why, why: why };
+      }
+      /** 「자동」일 때 알아서 쓸지 */
+      function wantSkill(u) {
+        var s = skOf(u); if (!s || !canSkill(u).ok) return false;
+        if (s.kind === 'heal') { var lost = U.sum(alive(mine), function (x) { return x.ally ? 0 : x.n0 - x.n; }), all = U.sum(alive(mine), function (x) { return x.ally ? 0 : x.n0; }); return lost >= all * 0.15; }
+        if (s.kind === 'silence') { var FS = foeSk(); return alive(foes).some(function (x) { return x.special && x.special.ability; }) || (FS && foeG >= FS.cost - 1) || e.kind === 'beast'; }
+        if (s.kind === 'shield' || s.kind === 'fort' || s.kind === 'taunt' || s.kind === 'counter') return alive(foes).some(function (f) { return f.intent && ['attack', 'charge', 'volley', 'ambush', 'fsk'].indexOf(f.intent.act) >= 0; });
+        return true;
+      }
+      function toggleSkill(u) {
+        var c = canSkill(u); if (!u.useSk && !c.ok) { if (c.why) say(unitName(u) + ' — ' + c.why); return; }
+        u.useSk = !u.useSk;
+        if (u.useSk) { if (u.ord && u.ord.auto) u.ord = Object.assign({}, u.ord, { auto: false }); u.seq = ++seqN; var s = skOf(u); say('<b>«' + s.name + '»</b> — 이번 차례에 쓴다. ' + s.desc); fx.push({ kind: 'ring', x: u.x, y: u.y, col: '255,214,110', t: 0, life: 0.6 }); }
+        cmdBar();
+      }
+      /** 특기를 펼친다 — 펼치는 특기는 차례 처음, 치는 특기는 그 부대 차례에 */
+      async function useSkill(u) {
+        var s = skOf(u); u.useSk = false;
+        if (!s || u.n <= 0 || !canSkill(u).ok || over) return false;
+        u.g -= s.cost; skUsed[s.kind] = (skUsed[s.kind] || 0) + 1;
+        var who = G.MATE[u.cmdr].name.split(' ')[0], k = s.k, tg = myTarget(u), L = leaderOf();
+        banner(who + ' «' + s.name + '»', 1.3); bubble(u, s.name + '!', 1.6); flashScreen('255,226,150', 0.22, 0.3);
+        fx.push({ kind: 'ring', x: u.x, y: u.y, col: '255,214,110', t: 0, life: 0.8 });
+        say('<b>' + who + ' «' + s.name + '»</b> — ' + s.desc);
+        if (G.Audio) G.Audio.sfx(isAtkSk(s) ? 'drums' : 'cheer');
+        await sleep(350);
+        var mode = mainAct(u) === 'charge' ? 'charge' : 'attack', i, t;
+        switch (s.kind) {
+          case 'leader':
+            t = L || tg || bestTarget(u, alive(foes));
+            if (t) await strike(u, t, 'charge', { k: k, noCounter: true }); break;
+          case 'silence':
+            silenceT = Math.max(silenceT, Math.round(k)); setSilence();
+            if (L && L.intent && L.intent.act === 'fsk') say(L.name + U.jx(L.name, '이/가') + ' «' + L.intent.label + '»' + U.jx(L.intent.label + '»', '을/를') + ' 쓰려 했지만 호통에 눌려 쓰지 못했다!');
+            alive(foes).forEach(function (f) { var a = f.intent && f.intent.act; if (['volley', 'duel', 'haka', 'ambush', 'fsk'].indexOf(a) >= 0) f.intent = { act: 'attack', target: f.intent.target }; if (a === 'roar') f.intent = { act: 'wait' }; });
+            hakaT = false; roared = false;
+            alive(foes).forEach(function (f) { fx.push({ kind: 'word', text: '봉쇄', col: '200,200', x: f.x, y: f.y - 70, t: 0, life: 1.2 }); });
+            shakeT = Math.min(1, shakeT + 0.5); break;
+          case 'focus': {
+            var ft = tg && alive(mine).some(function (x) { return canHit(x, tg); }) ? tg : focusTarget(), crew = execOrder().filter(function (x) { return !x.ordDone && x.n > 0; });
+            for (i = 0; i < crew.length; i++) {
+              var m = crew[i]; if (!alive(foes).length || outcome()) break;
+              if (!ft || ft.n <= 0) ft = focusTarget();
+              if (!ft || !canHit(m, ft)) continue;
+              if (m !== u) bubble(m, U.pick(['하나를 위하여!', '모두 함께!', '저 녀석이다!']), 1);
+              await strike(m, ft, mainAct(m) === 'charge' ? 'charge' : 'attack', { k: k }); m.ordDone = true;
+            }
+            break;
+          }
+          case 'pierce': {
+            var lanes = [0, 1, 2].map(function (ln) { return alive(foes).filter(function (f) { return f.lane === ln; }).sort(function (a, b) { return a.line - b.line; }); });
+            lanes.sort(function (a, b) { return b.length - a.length || U.sum(b, function (x) { return x.n; }) - U.sum(a, function (x) { return x.n; }); });
+            var row = lanes[0]; if (!row || !row.length) break;
+            await strike(u, row[0], 'charge', { k: k, noCounter: true });
+            for (i = 1; i < row.length; i++) {
+              if (u.n <= 0 || outcome()) break; t = row[i]; if (t.n <= 0) continue;
+              await sleep(160);
+              fx.push({ kind: 'slash', x: t.x + 10, y: t.y - 24, a0: -2.2, t: 0, life: 0.35 }); for (var di = 0; di < 5; di++) fx.push({ kind: 'dust', x: t.x + U.rf(-30, 30), y: t.y + U.rf(-2, 8), vx: U.rf(20, 60), vy: U.rf(-14, -4), r: U.rf(5, 10), t: 0, life: 0.7 });
+              hurt(t, crit(kills(u, t, k), t), true);
+            }
+            say(who + U.jx(who, '이/가') + ' 적 ' + row.length + '부대를 한 줄로 꿰뚫었다!');
+            break;
+          }
+          case 'burst':
+            t = tg && canHit(u, tg) ? tg : bestTarget(u, targetsOf(u));
+            if (t) await strike(u, t, mode, { k: k, noCounter: true }); break;
+          case 'cleave':
+            t = tg && canHit(u, tg) ? tg : bestTarget(u, targetsOf(u)); if (!t) break;
+            var nbs = alive(foes).filter(function (f) { return f !== t && f.line === t.line && Math.abs(f.lane - t.lane) === 1; });
+            await strike(u, t, mode, { k: k });
+            nbs.forEach(function (f) { if (f.n > 0 && u.n > 0) { fx.push({ kind: 'slash', x: f.x - 10, y: f.y - 24, a0: -2.4, t: 0, life: 0.35 }); hurt(f, crit(kills(u, f, k * 0.6), f), true); } });
+            break;
+          case 'volley': {
+            var guns2 = alive(mine).filter(function (x) { return isGunUnit(x) || x.type === 'art'; });
+            var vt = tg && guns2.some(function (x) { return canHit(x, tg); }) ? tg : mostHit(guns2);
+            if (!vt) break;
+            for (i = 0; i < guns2.length; i++) { if (vt.n <= 0) break; if (canHit(guns2[i], vt)) { await strike(guns2[i], vt, 'attack', { k: k }); guns2[i].ordDone = true; } }
+            break;
+          }
+          case 'barrage':
+            alive(foes).forEach(function (f, j) { fx.push({ kind: 'ball', x0: u.x, y0: u.y - 40, x1: f.x, y1: f.y - 10, t: -j * 0.06, life: 0.55 }); });
+            if (G.Audio) G.Audio.sfx('cannon');
+            await sleep(opt.fastEnd ? 5 : 620);
+            alive(foes).forEach(function (f) { WFX.blast(fx, f.x, f.y - 10, 1); addDecal('crater', f.x + U.rf(-20, 20), f.y + 8); hurt(f, Math.max(1, Math.round(kills(u, f, k))), true); });
+            break;
+          case 'snipe':
+            if (!L) break;
+            var bl = { kind: 'shot', x0: u.x + 20, y0: u.y - 30, x1: L.x, y1: L.y - 24, t: 0, life: LFX.gunFlight };
+            WFX.muzzle(fx, u.x + 20, u.y - 30, 1, false, 0); WFX.push(fx, bl); if (G.Audio) G.Audio.sfx('gun');
+            await waitProjectiles([bl]);
+            hurt(L, Math.max(1, Math.round(L.n * k)), true); focus(L.x, L.y - 20, 0.9);
+            break;
+          case 'heal':
+            alive(mine).forEach(function (x) { if (x.ally) return; var add = Math.round((x.n0 - x.n) * k); if (add > 0) { x.n += add; fx.push({ kind: 'num', text: '+' + add, col: '140,240,150', x: x.x, y: x.y - 52, t: 0, life: 1.2 }); } });
+            break;
+          case 'shield': shieldE = { k: Math.min(k, shieldE ? shieldE.k : 1), t: Math.max(1, shieldE ? shieldE.t : 0) }; alive(mine).forEach(function (x) { fx.push({ kind: 'ring', x: x.x, y: x.y, col: '140,200,255', t: 0, life: 0.9 }); }); break;
+          case 'fort': shieldE = { k: Math.min(k, shieldE ? shieldE.k : 1), t: Math.max(2, shieldE ? shieldE.t : 0) }; alive(mine).forEach(function (x) { fx.push({ kind: 'ring', x: x.x, y: x.y, col: '200,170,110', t: 0, life: 0.9 }); }); break;
+          case 'rally': rallyE = { k: Math.max(k, rallyE ? rallyE.k : 1), t: 1 }; alive(mine).forEach(function (x) { if (x !== u) shout(x, 'charge', 0.4); }); break;
+          case 'stun': {
+            var cand = alive(foes).slice().sort(function (a, b) { return (a === tg ? -1 : 0) - (b === tg ? -1 : 0) || (a.leader ? 1 : 0) - (b.leader ? 1 : 0) || b.n - a.n; });
+            if (k >= 3) cand = alive(foes).filter(function (f) { return eff(f) === 0; });
+            cand.slice(0, k >= 3 ? 9 : Math.round(k)).forEach(function (f) { f.stun = 1; f.intent = { act: 'stun' }; fx.push({ kind: 'word', text: '묶임!', col: '180,220', x: f.x, y: f.y - 70, t: 0, life: 1.2 }); });
+            break;
+          }
+          case 'curse': curse = { k: Math.min(k, curse ? curse.k : 1), t: 2 }; alive(foes).forEach(function (f) { fx.push({ kind: 'ring', x: f.x, y: f.y, col: '170,90,200', t: 0, life: 1 }); }); break;
+          case 'gauge': alive(mine).forEach(function (x) { if (x !== u && addG(x, k) > 0) fx.push({ kind: 'num', text: '기세 +' + k, col: '255,214,110', x: x.x, y: x.y - 96, t: 0, life: 1.2 }); }); break;
+          case 'summon': {
+            summoned[u.cmdr] = 1;
+            var an = Math.max(4, Math.round(P0 * k)), au = { side: 'me', type: 'inf', ally: true, name: s.extra || '원군', n: an, n0: an, ord: null };
+            mine.splice(mine.length - 1, 0, au); putAt(mine, au, [1, 0, 2]); au.up = false; place(); au.x = au.tx - 200; au.march = true;
+            say((s.extra || '원군') + ' ' + an + U.jx(String(an), '이/가') + ' 달려왔다!');
+            break;
+          }
+          case 'fear': {
+            for (i = 0; i < Math.round(k); i++) { var v = alive(foes).filter(function (f) { return !f.leader; }).sort(function (a, b) { return a.n - b.n; })[0]; if (v) routFoe(v, '도주'); }
+            break;
+          }
+          case 'loot': {
+            t = tg && canHit(u, tg) ? tg : bestTarget(u, targetsOf(u)); if (!t) break;
+            var before = t.n; await strike(u, t, mode, { k: k });
+            var got = Math.max(0, before - t.n), lg = K.lootGold || [6, 12], gold = 0;
+            for (i = 0; i < got; i++) gold += U.ri(lg[0], lg[1]);
+            lootGold += gold; if (t.n > 0) t.weakT = 2;
+            if (gold) { fx.push({ kind: 'num', text: '금화 +' + gold, col: '255,220,90', x: u.x, y: u.y - 96, t: 0, life: 1.4 }); say('금화 ' + gold + '닢을 빼앗았다!'); }
+            break;
+          }
+          case 'pincer': {
+            t = tg && canHit(u, tg) ? tg : bestTarget(u, targetsOf(u)); if (!t) break;
+            var pt = alive(mine).filter(function (x) { return x !== u && !x.ordDone && canHit(x, t); }).sort(function (a, b) { return (Math.abs(a.line - u.line) + Math.abs(a.lane - u.lane)) - (Math.abs(b.line - u.line) + Math.abs(b.lane - u.lane)); })[0];
+            await strike(u, t, mode, { k: k });
+            if (pt && t.n > 0) { bubble(pt, '함께 친다!', 1); await strike(pt, t, mainAct(pt) === 'charge' ? 'charge' : 'attack', { k: k }); pt.ordDone = true; }
+            break;
+          }
+          case 'raid': {
+            var rc = alive(foes).slice().sort(function (a, b) { return (b === tg ? 9 : 0) - (a === tg ? 9 : 0) || eff(b) - eff(a) || ((reachOf(b) !== 'melee' ? 1 : 0) - (reachOf(a) !== 'melee' ? 1 : 0)) || (a.leader ? 1 : 0) - (b.leader ? 1 : 0); });
+            t = rc[0]; if (!t) break;
+            await strike(u, t, 'charge', { k: k, noCounter: true });
+            if (t.n > 0) { t.stun = 1; t.intent = { act: 'stun' }; fx.push({ kind: 'word', text: '혼란!', col: '180,220', x: t.x, y: t.y - 76, t: 0, life: 1.1 }); }
+            break;
+          }
+          case 'taunt': u.taunt = k; u.stance = 'guard'; u.ordDone = true; bubble(u, '이쪽이다, 덤벼라!', 1.4); break;
+          case 'counter': u.counterK = k; u.stance = 'guard'; u.ordDone = true; break;
+          case 'duel': {
+            if (L && !duelDone && !opt.fastEnd && await maybeDuel(u, L, 'me')) break;
+            t = L || tg || bestTarget(u, alive(foes)); if (t) await strike(u, t, 'charge', { k: k, noCounter: true });
+            break;
+          }
+          case 'trap': trapOn = true; trapK = Math.max(trapK, k); banner('함정', 1); break;
+        }
+        if (isAtkSk(s)) u.ordDone = true;
+        return true;
+      }
+      /** 일사불란의 표적: 우리 부대가 가장 많이 닿는 적 (같으면 작은 쪽 — 빨리 무너뜨린다) */
+      function focusTarget() {
+        var best = null, bc = -1;
+        alive(foes).forEach(function (f) { var c = alive(mine).filter(function (x) { return canHit(x, f); }).length; if (c > bc || (c === bc && best && f.n < best.n)) { bc = c; best = f; } });
+        return bc > 0 ? best : null;
+      }
+      function mostHit(list) {
+        var best = null, bc = 0;
+        alive(foes).forEach(function (f) { var c = list.filter(function (x) { return canHit(x, f); }).length; if (c > bc || (c === bc && best && f.n > best.n)) { bc = c; best = f; } });
+        return best;
+      }
+      function setSilence() { foes.forEach(function (f) { f.silenced = silenceT > 0; }); }
+      /** 적장 특기 (FOE) */
+      async function foeSkill(L) {
+        var FS = foeSk(); foeG = 0; if (!FS) return;
+        banner(L.name + ' «' + FS.name + '»', 1.2); bubble(L, FS.name + '!', 1.4); say('<b>' + L.name + ' «' + FS.name + '»</b> — ' + FS.desc);
+        if (G.Audio) G.Audio.sfx('drums');
+        await sleep(300);
+        if (FS.kind === 'rally') { foeRallyK = FS.k; alive(foes).forEach(function (f) { shout(f, e.kind, 0.5); }); }
+        else if (FS.kind === 'backstab') { var w = weakest(alive(mine).filter(function (x) { return !x.ally; })) || weakest(alive(mine)); if (w) { await strike(L, w, 'charge', { k: FS.k }); } L.done = true; }
+        else if (FS.kind === 'volley') {
+          var sh = alive(foes).filter(function (f) { var r = reachOf(f); return r === 'shot' || r === 'art'; }), best = null, bc = 0;
+          alive(mine).forEach(function (m) { var c = sh.filter(function (f) { return canHit(f, m); }).length; if (c > bc) { bc = c; best = m; } });
+          for (var i = 0; best && i < sh.length; i++) { if (best.n <= 0) break; if (canHit(sh[i], best)) { await strike(sh[i], best, 'volley', { k: FS.k }); sh[i].done = true; } }
+          L.done = true;
+        }
+      }
       function mainAct(u) { return u.ord ? u.ord.act : 'wait'; }
       async function turn() {
         if (busy || over || skipping || phase !== 'fight') return; busy = true;
         try {
           cmdBarLock();
+          hits = []; alive(mine).forEach(function (u) { u.ordDone = false; });
+          if (auto || autoSk) alive(mine).forEach(function (u) { if (!u.useSk && wantSkill(u)) { u.useSk = true; } });   // 「자동」: 게이지가 찬 특기를 알아서 쓴다
           // 0) 제독의 특수 작전
           if (pendingSpecial) { var ps = pendingSpecial; pendingSpecial = null; await runSpecial(ps); }
           // 1) 우리 편: 자세 · 움직임
           alive(mine).forEach(function (u) { var a = mainAct(u); u.stance = a === 'guard' ? 'guard' : a === 'charge' ? 'charge' : null; u.chargeK = 1; u.chargeRisk = 1;
             if (a === 'charge') { var ms = msk(u); if (ms && ms.kind === 'charge' && (!ms.once || !onceUsed[u.cmdr])) { u.chargeK = Math.max(1, ms.k / ((K.charge || [1.5])[0])); u.chargeRisk = ms.risk || 1; if (ms.once) onceUsed[u.cmdr] = 1; } } });
-          alive(mine).forEach(function (u) { var a = mainAct(u); if (a === 'adv') { if (!moveUnit(u, -1) && !u.ord.auto) say(unitName(u) + ' — 앞에 자리가 없다.'); } else if (a === 'back') moveUnit(u, 1); });
+          alive(mine).forEach(function (u) {
+            var a = mainAct(u);
+            if (a === 'adv') {
+              var mv = moveUnit(u, -1); if (!mv && !u.ord.auto) say(unitName(u) + ' — 앞에 자리가 없다.');
+              if (u.type === 'drg') { if (mv) moveUnit(u, -1); u.drgGo = true; }   // 용기병: 두 줄까지 말을 달려 나가 내려서 쏜다
+            } else if (a === 'back') moveUnit(u, 1);
+          });
           place(); await sleep(300);
+          // 1.5) 부대장 특기 — 펼치는 특기(응원·방패·치유·봉쇄·묶기·일사불란 …)는 우리 차례 처음에, 명령 순서대로
+          var pre = execOrder().filter(function (u) { return u.useSk && !isAtkSk(skOf(u)); });
+          for (var pi = 0; pi < pre.length; pi++) { if (over || outcome()) break; await useSkill(pre[pi]); }
           // 2) 우리 편 공격 (앞줄부터) — 확률로 우리 장수가 적장에게 일기토를 거는 차례면 먼저 (planEnemy randDuel)
           if (randDuel) { var rdm = randDuel; randDuel = null; if (!duelDone && rdm.ours.n > 0 && rdm.foe.n > 0) { bubble(rdm.ours, '나와라, 적장!', 1.4); await maybeDuel(rdm.ours, rdm.foe, 'me'); } }
-          var order = alive(mine).slice().sort(function (a, b) { return a.line - b.line; });
+          var order = execOrder();   // 명령을 내린 순서 → 나머지는 앞줄부터 (공격 순서 전술)
           for (var i = 0; i < order.length; i++) {
             var u = order[i], a = mainAct(u); if (u.ordDone) { u.ordDone = false; continue; }
             if (u.n <= 0 || !alive(foes).length || outcome()) break;
+            if (u.useSk && isAtkSk(skOf(u))) { await useSkill(u); u.ordDone = false; continue; }
+            if (u.type === 'drg' && u.drgGo) { u.drgGo = false; var dgt = bestTarget(u, targetsOf(u)); if (dgt) { bubble(u, '말에서 내려라 — 쏴라!', 1.2); await strike(u, dgt, 'attack', { k: TK.dragoon || 1.1 }); } continue; }
             if (a !== 'attack' && a !== 'charge') continue;
             var t = u.ord.target && canHit(u, u.ord.target) ? u.ord.target : bestTarget(u, targetsOf(u));
             if (!t) continue;
@@ -1286,7 +1799,11 @@
           [mine, foes].forEach(function (list) { alive(list).forEach(function (u) { if (u.poison > 0) { u.poison--; var pn = Math.max(1, Math.round(u.n * 0.06)); hurt(u, pn, false); } if (u.stun > 0) u.stun--; }); });
           if (ammoT > 0) ammoT--; if (fogT > 0) fogT--;
           cryOn = false; hakaT = false;
-          alive(mine).concat(alive(foes)).forEach(function (u) { u.stance = null; });
+          alive(mine).concat(alive(foes)).forEach(function (u) { u.stance = null; u.taunt = 0; u.counterK = 0; u.useSk = false; u.drgGo = false; u.done = false; if (u.weakT > 0) u.weakT--; });
+          // 특기 효과의 남은 차례
+          [['shield', shieldE], ['rally', rallyE], ['curse', curse]].forEach(function (x) { if (x[1]) { x[1].t--; if (x[1].t <= 0) { if (x[0] === 'shield') shieldE = null; else if (x[0] === 'rally') rallyE = null; else curse = null; } } });
+          if (silenceT > 0) { silenceT--; setSilence(); }
+          foeRallyK = 0;
           r = r || outcome();
           place();
           if (r) return end(r);
@@ -1295,6 +1812,7 @@
           // 5) 사건 (판마다 한 번쯤)
           if (!eventDone && turnNo >= 1 && turnNo <= 4 && U.chance((K.event || 0.55) / 3)) await runEvent();
           turnNo++;
+          gainTurn();
           planEnemy(); refreshOrders();
           turnCard();
           var tot = U.sum(mine, function (u) { return u.n; }), et = U.sum(foes, function (u) { return u.n; });
@@ -1305,9 +1823,9 @@
       }
       function turnCard() {
         fxS.push({ kind: 'turn', text: '제 ' + turnNo + ' 차례', t: 0, life: 1.3 });
-        var loud = alive(foes).filter(function (u) { var a = u.intent && u.intent.act; return a === 'charge' || a === 'volley' || a === 'roar' || a === 'ambush' || a === 'duel' || a === 'flee'; });
+        var loud = alive(foes).filter(function (u) { var a = u.intent && u.intent.act; return a === 'charge' || a === 'volley' || a === 'roar' || a === 'ambush' || a === 'duel' || a === 'flee' || a === 'fsk'; });
         loud.forEach(function (u, i) { fx.push({ kind: 'pop', u: u, t: -i * 0.12, life: 1.6 }); });
-        if (loud.length) { var u0 = loud[0], a0 = u0.intent.act; bubble(u0, a0 === 'roar' ? '크아아아앙!' : a0 === 'flee' ? '여, 열세다…' : a0 === 'duel' ? '내 칼을 받아라!' : U.pick(SHOUT[e.kind] || SHOUT.attack), 1.6); }
+        if (loud.length) { var u0 = loud[0], a0 = u0.intent.act; bubble(u0, a0 === 'roar' ? '크아아아앙!' : a0 === 'flee' ? '여, 열세다…' : a0 === 'duel' ? '내 칼을 받아라!' : a0 === 'fsk' ? u0.intent.label + '!' : U.pick(SHOUT[e.kind] || SHOUT.attack), 1.6); }
       }
       function cmdBarLock() { [].forEach.call(btns.querySelectorAll('button'), function (b) { b.disabled = true; }); popEl.hidden = true; tipEl.hidden = true; }
       async function enemyPhase() {
@@ -1318,14 +1836,21 @@
         if (L && L.intent && L.intent.act === 'flee') { say('<b>' + L.name + U.jx(L.name, '이/가') + ' 부하들을 버리고 달아났다!</b>'); fled = true; return 'win'; }
         if (L && L.intent && L.intent.act === 'roar') { roared = true; banner('울부짖음!', 1.1); if (G.Audio) G.Audio.sfx('growl'); say(L.name + U.jx(L.name, '이/가') + ' 울부짖는다 — 다음 차례에 짐승 떼가 한꺼번에 덤빈다! (방어로 받아라)'); }
         else if (roared && e.kind === 'beast') roared = false;
+        // 적장 특기 (봉쇄 중이면 못 쓴다)
+        if (L && L.intent && L.intent.act === 'fsk') {
+          if (silenceT > 0) { say(L.name + U.jx(L.name, '이/가') + ' 특기를 쓰려 했지만 기세에 눌려 쓰지 못했다!'); L.intent = { act: 'attack' }; }
+          else { L.intent = { act: 'wait' }; await foeSkill(L); if (outcome()) return outcome(); if (!L.done) L.intent = { act: 'attack' }; }
+        }
         // 자세 · 움직임
         al.forEach(function (u) { var a = u.intent && u.intent.act; u.stance = a === 'guard' ? 'guard' : a === 'charge' ? 'charge' : null; if (a === 'adv') moveUnit(u, -1); });
         place(); await sleep(260);
         for (var j = 0; j < al.length; j++) {
-          var u = al[j], it = u.intent || {}; if (u.n <= 0 || !alive(mine).length || outcome()) continue;
+          var u = al[j], it = u.intent || {}; if (u.n <= 0 || u.done || !alive(mine).length || outcome()) continue;
           if (['attack', 'charge', 'volley', 'ambush', 'duel'].indexOf(it.act) < 0) continue;
           if (it.rand) { if (!duelDone && it.target && it.target.n > 0 && await maybeDuel(it.target, u, 'en')) continue; it = { act: 'attack' }; }   // 확률로 청한 일기토 — 받지 않으면 그냥 친다
           var t = it.target && canHit(u, it.target) ? it.target : (function () { var ts = targetsOf(u); return ts.length ? (e.kind === 'bandit' ? weakest(ts) : bestTarget(u, ts)) : null; })();
+          var tn = alive(mine).filter(function (m) { return m.taunt && canHit(u, m); })[0];   // 도발 특기: 닿으면 그 부대로 몰린다
+          if (tn && it.act !== 'duel') t = tn;
           if (!t) continue;
           if (it.act === 'duel' && !opt.fastEnd) { if (await maybeDuel(t, u, 'en')) continue; }
           await strike(u, t, it.act);
@@ -1402,8 +1927,7 @@
         if (G.LandKit && dead > 0) G.LandKit.lose(dead / P0);
         // 전리품
         var sp = { gold: 0, horses: 0, muskets: 0, prisoners: 0, ransom: 0, freed: false };
-        if (res === 'win' && opt.prizeGold != null) sp.gold = opt.prizeGold;
-        else if (res === 'win' && !opt.conquest) {
+        if (res === 'win' && !opt.conquest) {
           var nn = foe0, F = e.kind;
           if (F === 'bandit') sp.gold = nn * U.ri(8, 15) * (fled ? 0.5 : 1);
           if (F === 'garrison') sp.gold = nn * U.ri(5, 9);
@@ -1424,6 +1948,8 @@
         if (sp.horses) loot.push('말 ' + sp.horses + '마리');
         if (sp.muskets) loot.push('화승총 ' + sp.muskets + '정 (탐험 장비에 더함)');
         if (loot.length) lines.push('전리품: ' + loot.join(' · '));
+        // 약탈 특기로 싸우는 동안 빼앗은 금화 — 이기고 지는 것과 상관없이 곧바로 금고로 (sp.loot · 2026-12-10)
+        if (lootGold > 0) { sp.loot = lootGold; S().player.gold += lootGold; if (G.Game.refreshHud) G.Game.refreshHud(); lines.push('약탈한 금화 ' + U.num(lootGold) + '닢을 챙겼다.'); }
         say(lines.join('<br>'));
         var done = function () { finishBattle({ res: res, dead: dead - back, back: back, left: left + back, leaderDown: leaderDown, held: !!held, spoils: sp }); };
         function okBtn() { var ok = U.el('button', 'btn navy', '확인'); ok.onclick = done; btns.appendChild(ok); }
@@ -1445,7 +1971,7 @@
       // 그림을 누르면: 우리 부대 → 고르고 명령 창을 띄운다 · 적 부대 → 고른 부대의 목표 · 빈 곳 → 닫는다
       function pick(ev) {
         var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W, y = (ev.clientY - r.top) / r.height * H;
-        var hit = null, bd = 64 * 64;
+        var hit = null, bd = UNIT_PICK_RADIUS * UNIT_PICK_RADIUS;
         mine.concat(foes).forEach(function (u) { if (u.n <= 0) return; var d = (u.x - x) * (u.x - x) + (u.y - 22 - y) * (u.y - 22 - y) * 1.6; if (d < bd) { bd = d; hit = u; } });
         return hit;
       }

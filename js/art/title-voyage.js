@@ -1,4 +1,4 @@
-/* 타이틀에서만 쓰는 해도와 항해 장면. 게임 상태와 별개로 그림을 돌린다. */
+/* 타이틀에서만 쓰는 해도와 항해 장면, 나침반 시곗바늘 */
 (function (G) {
   'use strict';
   var V = G.TitleVoyage = {};
@@ -16,6 +16,60 @@
       art: ['story/cuts/prologue'] }
   ];
   var box = { x: 380, y: 385, w: 650, h: 374 };
+
+  // 참고 그림의 투각 무늬를 그리고 두 바늘 끝을 모두 12시 방향으로 맞춘다.
+  var hourOutline = [
+    'M17 136 Q19 134 25 140 L38 150 L64 158 Q70 150 81 152 L89 151 L88 157',
+    'Q95 166 89 174 L96 182 L90 185 L91 191 L103 197 L106 193 L110 195 L108 201',
+    'L117 211 L121 207 L126 210 L123 217 L139 224 L133 231 L119 221 L115 225',
+    'L111 221 L114 216 L100 204 Q93 202 89 197 L80 193 Q78 202 69 200 L64 203',
+    'L60 199 Q49 195 52 184 L54 178 L46 175 L39 176 L41 171 L34 155 L21 143 Z',
+    'M40 156 L46 170 Q53 170 59 161 Z',
+    'M54 174 Q59 170 62 164 Q61 171 67 178 Q62 175 54 174 Z',
+    'M67 165 A10 9 0 1 1 87 165 A10 9 0 1 1 67 165 Z',
+    'M56 186 A9 9 0 1 1 74 186 A9 9 0 1 1 56 186 Z',
+    'M76 179 L82 176 L88 183 L84 191 L80 189 Z'
+  ].join(' ');
+  var minuteOutline = [
+    'M137 222 L151 207 L146 204 L149 200 L155 201 Q167 188 164 181',
+    'L170 180 Q173 170 183 172 L179 166 L182 163 L189 168 Q197 165 202 155',
+    'Q211 139 201 135 L203 130 L210 134 Q211 125 223 121 L239 107 L237 104',
+    'L248 98 L277 65 Q280 62 282 65 L253 101 L249 113 L244 110 L228 126',
+    'L228 134 L222 130 Q215 129 213 138 Q215 147 206 161 Q203 171 194 175',
+    'L191 182 L185 187 L190 190 L186 193 L178 191 Q176 201 164 207 L158 211',
+    'L155 212 L143 230 Z',
+    'M173 179 Q174 175 180 176 Q187 178 181 183 Q176 186 173 182 Z',
+    'M158 204 Q169 196 169 188 L174 185 Q176 192 169 200 Z'
+  ].join(' ');
+
+  A.titleClockHands = function () {
+    var style = K.sand.hands, center = style.diameter / 2;
+    function draw(name, outline, fromTipX, fromTipY) {
+      var paint = style[name], pivotX = 135, pivotY = 225;
+      var canvas = A.canvas(style.diameter, style.diameter);
+      canvas.className = 'title-hand title-hand-' + name;
+      var ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.translate(center, center);
+      ctx.rotate(-Math.atan2(fromTipX - pivotX, pivotY - fromTipY));
+      ctx.scale(paint.scale, paint.scale);
+      ctx.translate(-pivotX, -pivotY);
+      var finish = ctx.createLinearGradient(fromTipX - 18, fromTipY + 18, fromTipX + 18, fromTipY - 18);
+      finish.addColorStop(0, paint.face);
+      finish.addColorStop(.52, paint.light);
+      finish.addColorStop(1, paint.dark);
+      var shape = new Path2D(outline);
+      ctx.fillStyle = finish;
+      ctx.fill(shape, 'evenodd');
+      ctx.lineWidth = 1.25;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = paint.dark;
+      ctx.stroke(shape);
+      ctx.restore();
+      return canvas;
+    }
+    return { hour: draw('hour', hourOutline, 18, 136), minute: draw('minute', minuteOutline, 281, 65) };
+  };
 
   function compass(ctx, x, y, r) {
     ctx.save();
@@ -127,6 +181,7 @@
     }
     ctx.restore();
   }
+  V.drawWake = wake;
 
   function glow(ctx, x, y, radius, inner, outer) {
     var light = ctx.createRadialGradient(x, y, 0, x, y, radius);

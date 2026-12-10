@@ -26,7 +26,7 @@ const timeout = 120000;
         });
         await page.goto(url, { waitUntil: 'domcontentloaded', timeout });
         await page.waitForFunction(() => G.Game.sceneName === 'title' && getComputedStyle(document.getElementById('boot-loader')).display === 'none', null, { timeout });
-        const storyMenu = page.getByRole('button', { name: '이야기 모드', exact: true });
+        const storyMenu = page.getByRole('button', { name: 'Story Mode', exact: true });
         if (id === 'photo') {
           await storyMenu.evaluate(button => { button.click(); button.click(); });
           await page.locator('.ss-return').click();
@@ -40,7 +40,8 @@ const timeout = 120000;
           function sample() {
             return [[60, 60], [800, 420], [1200, 770]].flatMap(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data));
           }
-          const qa = window.storyTown = { title: sample() };
+          const beach = document.querySelector('.title-sand .title-beach');
+          const qa = window.storyTown = { title: sample(), beach: !!beach?.style.backgroundImage };
           const enter = G.Scenes.city.enter;
           G.Scenes.city.enter = function (arg) {
             const result = enter.call(this, arg);
@@ -74,7 +75,12 @@ const timeout = 120000;
         assert.equal(result.streetVisible, true, id);
         assert.equal(result.loading, true, id);
         assert.equal(result.stillImage, false, id);
-        assert.notDeepEqual(result.cityEntry, result.title, id);
+        if (result.beach) {
+          // 백사장은 별도 요소에 그려지므로 전환 직후 장면 캔버스는 투명해도 된다.
+          assert(result.cityEntry.every((value, i) => i % 4 !== 3 || value === 0), id);
+        } else {
+          assert.notDeepEqual(result.cityEntry, result.title, id);
+        }
         assert.notDeepEqual(result.street, result.title, id);
         assert(result.street[3] === 255 && result.street[7] === 255 && result.street[11] === 255, id);
         assert.deepEqual(result.restored, result.street, id);
