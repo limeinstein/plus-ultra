@@ -138,15 +138,21 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     ok(r.uninv.me && r.uninv.hestia && r.uninv.glaukos && r.uninv.mask && r.uninvScene, '초대받지 못한 사도 — 제독의 대사 · 헤스티아의 의자 · 글라우코스 · 가면');
     if (localized) {
       ok(r.localization.count >= 325 && !r.localization.missing.length, language + ' 대사·단서·메뉴·일지 ' + r.localization.count + '개 · 누락 ' + r.localization.missing.join(' | '));
+    }
+    {
       await page.evaluate(() => {
         window.__melodyResult = null;
         window.__melodyRounds = [];
+        window.__lyreSounds = [];
+        G.Audio.lyreNote = index => window.__lyreSounds.push(index);
         const notes = new Set(G.T('도·레·미·솔·라').split('·'));
-        const firstLength = G.BALANCE.olympianApostles.melody.start;
+        const config = G.BALANCE.olympianApostles.melody;
+        config.showMs = 100;
+        config.extraNoteMs = 0;
         const observer = new MutationObserver(() => {
           const score = document.querySelector('.olympian-score');
           const shown = score ? score.textContent.split(' · ') : [];
-          if (shown.length === firstLength + window.__melodyRounds.length && shown.every(note => notes.has(note))) {
+          if (shown.length === config.lengths[window.__melodyRounds.length] && shown.every(note => notes.has(note))) {
             window.__melodyRounds.push(shown);
           }
         });
@@ -156,17 +162,21 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       const win = page.locator('.win').filter({ has: page.locator('.olympian-notes') });
       const score = win.locator('.olympian-score');
       await win.waitFor();
-      ok(!/[가-힣⟦⟧]/.test(await win.innerText()), '960×540 리라 창 ' + language);
-      const { rounds, notes: noteCount } = await page.evaluate(() => G.BALANCE.olympianApostles.melody);
+      if (localized) ok(!/[가-힣⟦⟧]/.test(await win.innerText()), '960×540 리라 창 ' + language);
+      const { lengths, notes: noteCount } = await page.evaluate(() => G.BALANCE.olympianApostles.melody);
+      ok(lengths.join() === '6,10,15,20', '리라 6·10·15·20음 네 문제');
       if (await win.locator('.olympian-notes button').count() !== noteCount) throw new Error('리라 계이름 단추 수');
       const playNotes = await page.evaluate(() => G.I18N.tx('기억한 순서대로 연주'));
-      for (let round = 0; round < rounds; round++) {
+      for (let round = 0; round < lengths.length; round++) {
         const notes = await (await page.waitForFunction(round => window.__melodyRounds[round], round)).jsonValue();
         await score.getByText(playNotes, { exact: true }).waitFor();
-        for (const note of notes) await win.getByRole('button', { name: note, exact: true }).click();
+        await win.locator('.olympian-notes button').evaluateAll((buttons, notes) => {
+          for (const note of notes) buttons.find(button => button.textContent === note).click();
+        }, notes);
       }
       await page.waitForFunction(() => window.__melodyResult === true);
-      ok(!await win.count(), language + ' 계이름으로 세 가락을 연주해 통과');
+      const soundCount = await page.evaluate(() => window.__lyreSounds.length);
+      ok(!await win.count() && soundCount === 2 * lengths.reduce((sum, n) => sum + n, 0), language + ' 계이름과 음정으로 네 가락을 연주해 통과');
     }
     ok(errors.length === 0, '페이지 오류 없음 ' + errors.slice(0, 3).join(' | '));
   } finally { await browser.close(); }

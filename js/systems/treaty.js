@@ -215,12 +215,23 @@
       : me === 'ES' ? '에스파냐의 제독으로서는 대서양 서쪽의 새 땅이 모두 우리의 몫이 되었다. 아프리카·인도의 포르투갈 항구에는 이제 들어갈 수 없다.' : '';
   }
   function win(title, html, mapOpt) {
-    var fx = G.FX.treaty, scene = !mapOpt.zaragoza && G.Img && G.Img.has(fx.sceneKey);
-    var opening = scene ? '<div class="tr-tabs" role="tablist" aria-label="조약 보기"><button type="button" class="tr-tab active" role="tab" id="tr-scene-tab" aria-controls="tr-scene-panel" aria-selected="true" data-tr-view="scene">군주들의 시선</button><button type="button" class="tr-tab" role="tab" id="tr-chart-tab" aria-controls="tr-chart-panel" aria-selected="false" data-tr-view="chart">경계와 조약문</button></div>' +
-      '<section class="tr-scene" id="tr-scene-panel" role="tabpanel" aria-labelledby="tr-scene-tab"><figure class="tr-painting"><img class="tr-art" alt="양피지 세계 지도에 붉은 선을 긋는 로마 교황. 포르투갈과 에스파냐 군주는 수긍하고, 조선·말리·명·잉카·인도·오스만 군주는 의아해한다."><figcaption>두 왕실이 그은 선, 세계가 던진 물음</figcaption></figure>' +
-      '<div class="tr-crowns"><p class="es"><b>에스파냐 · 서쪽</b><span>대서양 너머의 새 땅을.</span></p><span class="tr-seal" aria-hidden="true">✥</span><p class="pt"><b>포르투갈 · 동쪽</b><span>아프리카를 돌아 동방으로.</span></p></div>' +
-      '<p class="tr-dissent"><b>“우리의 땅을, 어찌 그대들이 나누는가?”</b><span>조선 · 말리 · 명(중국) · 잉카(남미) · 인도 · 오스만</span></p>' +
-      '<p class="tr-allegory">각국 군주를 한자리에 그린 상징화 · 실제 조약은 이베리아 두 왕실이 맺었다.</p></section>' : '';
+    var fx = G.FX.treaty, zaragoza = mapOpt.zaragoza;
+    var sceneKey = zaragoza ? fx.zaragozaSceneKey : fx.sceneKey;
+    var scene = G.Img && G.Img.has(sceneKey), opening = '';
+    if (scene) {
+      var tab = zaragoza ? '조약 체결' : '군주들의 시선';
+      var alt = zaragoza ? '에스파냐와 포르투갈의 사절이 향료제도 해도 위에서 붉은 인장이 찍힌 조약문을 건넨다.'
+        : '양피지 세계 지도에 붉은 선을 긋는 로마 교황. 포르투갈과 에스파냐 군주는 수긍하고, 조선·말리·명·잉카·인도·오스만 군주는 의아해한다.';
+      var caption = zaragoza ? '향료제도를 두고 두 왕실이 맺은 약속' : '두 왕실이 그은 선, 세계가 던진 물음';
+      var summary = zaragoza
+        ? '<div class="tr-crowns"><p class="pt"><b>포르투갈 · 서쪽</b><span>말루쿠 향료제도와 동방 항로.</span></p><span class="tr-seal" aria-hidden="true">✥</span><p class="es"><b>에스파냐 · 동쪽</b><span>경계 너머의 태평양.</span></p></div>' +
+          '<p class="tr-allegory">해도와 조약문을 주고받는 사절의 모습을 그린 상상화.</p>'
+        : '<div class="tr-crowns"><p class="es"><b>에스파냐 · 서쪽</b><span>대서양 너머의 새 땅을.</span></p><span class="tr-seal" aria-hidden="true">✥</span><p class="pt"><b>포르투갈 · 동쪽</b><span>아프리카를 돌아 동방으로.</span></p></div>' +
+          '<p class="tr-dissent"><b>“우리의 땅을, 어찌 그대들이 나누는가?”</b><span>조선 · 말리 · 명(중국) · 잉카(남미) · 인도 · 오스만</span></p>' +
+          '<p class="tr-allegory">각국 군주를 한자리에 그린 상징화 · 실제 조약은 이베리아 두 왕실이 맺었다.</p>';
+      opening = '<div class="tr-tabs" role="tablist" aria-label="조약 보기"><button type="button" class="tr-tab active" role="tab" id="tr-scene-tab" aria-controls="tr-scene-panel" aria-selected="true" data-tr-view="scene">' + tab + '</button><button type="button" class="tr-tab" role="tab" id="tr-chart-tab" aria-controls="tr-chart-panel" aria-selected="false" data-tr-view="chart">경계와 조약문</button></div>' +
+        '<section class="tr-scene" id="tr-scene-panel" role="tabpanel" aria-labelledby="tr-scene-tab"><figure class="tr-painting"><img class="tr-art" alt="' + alt + '"><figcaption>' + caption + '</figcaption></figure>' + summary + '</section>';
+    }
     var w = UI.window({ title: title, icon: 'scroll', width: fx.windowW, clickAny: false,
       html: '<div class="treaty">' + opening + '<section class="tr-chart" id="tr-chart-panel"' + (scene ? ' role="tabpanel" aria-labelledby="tr-chart-tab" hidden' : '') + '><div class="tr-map" role="img" aria-label="두 왕실의 경계선이 그려진 세계 해도"></div><div class="tr-text">' + html + '</div></section></div>',
       buttons: [{ label: '조약문을 접는다', value: 1, cls: 'navy' }] });
@@ -234,7 +245,7 @@
         if (UI.fitWin) UI.fitWin(w.el, w.back);
       }
       art.onerror = function () { showView('chart'); w.content.querySelector('.tr-tabs').hidden = true; };
-      art.src = G.Img.src(fx.sceneKey);
+      art.src = G.Img.src(sceneKey);
       Array.prototype.forEach.call(w.content.querySelectorAll('.tr-tab'), function (tab) {
         tab.onclick = function () { showView(tab.dataset.trView); };
         tab.onkeydown = function (e) {

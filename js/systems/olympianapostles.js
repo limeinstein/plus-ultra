@@ -129,27 +129,79 @@
       seen[e.id]=U.dateNum(s.date); await OP.fellowshipScene(e);
     }
   };
-  /** 리라의 음표 기억: 짧은 가락을 보고 같은 순서로 눌러 세 번 완성한다. */
+  /** 리라의 음표 기억: 길이가 다른 네 가락을 듣고 하나씩 답한다. */
   OP.melody = function () {
-    var k=K().melody, names=G.T('도·레·미·솔·라').split('·'), round=0, mistakes=0, seq=[], input=[], timer=null, accepting=false;
+    var k = K().melody, names = G.T('도·레·미·솔·라').split('·'), round = 0;
+    var start = k.lengths[0], end = k.lengths[k.lengths.length - 1];
+    var mistakes = 0, seq = [], input = [], timer = null, accepting = false;
     return new Promise(function (resolve) {
-      var win=UI.window({title:'아폴론의 리라 — 태양의 선율',icon:'music',width:680,closable:false,clickAny:false,
-        html:'<p>나타나는 음표를 기억한 뒤 같은 순서로 누르십시오. 세 가락을 완성하면 통과합니다. 실수 두 번까지 허용합니다.</p><div class="olympian-score" style="font-size:34px;text-align:center;min-height:75px"></div><div class="olympian-notes" style="display:flex;justify-content:center;gap:10px"></div><p class="olympian-progress center"></p>',
-        buttons:[{label:'물러난다',value:0,onClick:function(){finish(false);}}]});
-      var score=win.content.querySelector('.olympian-score'), box=win.content.querySelector('.olympian-notes'), progress=win.content.querySelector('.olympian-progress'), done=false;
-      function finish(ok) { if(done)return; done=true; clearTimeout(timer); win.close(ok); resolve(ok); }
-      function show() {
-        accepting=false; input=[]; seq=[];
-        for(var i=0;i<k.start+round;i++)seq.push(U.ri(0,k.notes-1));
-        score.textContent=seq.map(function(n){return names[n];}).join(' · ');
-        progress.textContent=(round+1)+' / '+k.rounds+' 가락 · 실수 '+mistakes+' / '+k.mistakes;
-        timer=setTimeout(function(){if(done)return; score.textContent='기억한 순서대로 연주'; accepting=true;},k.showMs);
+      var win = UI.window({ title: '아폴론의 리라 — 태양의 선율', icon: 'music', width: 720, closable: false, clickAny: false,
+        html: '<p>' + U.esc(G.T('가락을 듣고 같은 순서로 답하십시오. {start}음부터 {end}음까지 {rounds}문제입니다. 실수 {mistakes}번까지 허용합니다.',
+          { start: start, end: end, rounds: k.lengths.length, mistakes: k.mistakes })) + '</p>' +
+          '<div class="olympian-score" role="status"></div><div class="olympian-notes"></div><p class="olympian-progress center"></p>',
+        buttons: [{ label: '물러난다', value: 0, onClick: function () { finish(false); } }],
+        onKey: function (e) {
+          if (!/^[1-5]$/.test(e.key) || e.ctrlKey || e.altKey || e.metaKey) return false;
+          if (!e.repeat) play(+e.key - 1);
+          return true;
+        } });
+      var score = win.content.querySelector('.olympian-score'), box = win.content.querySelector('.olympian-notes');
+      var progress = win.content.querySelector('.olympian-progress'), done = false;
+      var buttons = names.map(function (name, index) {
+        var btn = U.el('button', 'btn', name);
+        btn.type = 'button';
+        btn.onclick = function () { play(index); };
+        box.appendChild(btn);
+        return btn;
+      });
+      function finish(ok) { if (done) return; done = true; clearTimeout(timer); win.close(ok); resolve(ok); }
+      function listen(index) { if (G.Audio && G.Audio.lyreNote) G.Audio.lyreNote(index); }
+      function write(notes) {
+        score.replaceChildren();
+        notes.forEach(function (n, i) {
+          if (i) score.appendChild(document.createTextNode(' · '));
+          score.appendChild(U.el('span', '', names[n]));
+        });
       }
-      names.forEach(function(n,i){var btn=U.el('button','btn',n); btn.onclick=function(){
-        if(!accepting || done)return; input.push(i); score.textContent=input.map(function(x){return names[x];}).join(' · ');
-        if(i!==seq[input.length-1]) { mistakes++; if(mistakes>k.mistakes)finish(false); else show(); }
-        else if(input.length===seq.length) { round++; if(round>=k.rounds)finish(true); else show(); }
-      }; box.appendChild(btn);});
+      function show() {
+        var length = k.lengths[round];
+        accepting = false; input = [];
+        seq = Array.from({ length: length }, function () { return U.ri(0, k.notes - 1); });
+        write(seq);
+        progress.textContent = G.T('문제 {round} / {rounds} · {length}음 · 실수 {mistakes} / {limit}',
+          { round: round + 1, rounds: k.lengths.length, length: length, mistakes: mistakes, limit: k.mistakes });
+        buttons.forEach(function (btn) { btn.disabled = true; });
+        var noteMs = (k.showMs + (length - start) * k.extraNoteMs) / length;
+        function sound(i) {
+          if (done || !win.el.isConnected) return;
+          if (i < length) {
+            score.children[i].classList.add('sounding');
+            if (i) score.children[i - 1].classList.remove('sounding');
+            listen(seq[i]);
+            timer = setTimeout(function () { sound(i + 1); }, noteMs);
+          } else {
+            score.textContent = '기억한 순서대로 연주';
+            accepting = true;
+            buttons.forEach(function (btn) { btn.disabled = false; });
+          }
+        }
+        sound(0);
+      }
+      function play(i) {
+        if (!accepting || done) return;
+        listen(i);
+        input.push(i);
+        write(input);
+        if (i !== seq[input.length - 1]) {
+          mistakes++;
+          if (mistakes > k.mistakes) finish(false);
+          else show();
+        } else if (input.length === seq.length) {
+          round++;
+          if (round === k.lengths.length) finish(true);
+          else show();
+        }
+      }
       show();
     });
   };

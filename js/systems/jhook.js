@@ -200,6 +200,7 @@
     if (b.box) { var l = s.loc, x = b.box; if (l.mode !== 'sea' || l.lon < x[0] || l.lon > x[1] || l.lat < x[2] || l.lat > x[3]) return false; }
     if (b.near && !near(b.near)) return false;
     if (b.battles && !G.StoryBattle.won('jhook', b)) return false;
+    if (b.then && b.then.battle && G.StoryBattle.cooling && G.StoryBattle.cooling('jhook', b)) return false;
     return true;
   }
   function beatOf(id) { return (D.beats || []).filter(function (b) { return b.id === id; })[0]; }

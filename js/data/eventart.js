@@ -11,7 +11,7 @@
     "ib_moluccas": "legend-events/rel_ib_moluccas",
     "ib_badajoz": "legend-events/rel_ib_badajoz",
     "ib_wed1526": "legend-events/rel_ib_wed1526",
-    "ib_zaragoza": "legend-events/rel_ib_zaragoza",
+    "ib_zaragoza": "legend-events/zaragoza_council_20261208",
     "ib_alcacer": "legend-events/rel_ib_alcacer",
     "ib_union": "legend-events/rel_ib_union",
     "ib_restore": "legend-events/rel_ib_restore",

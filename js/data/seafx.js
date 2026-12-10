@@ -5,6 +5,15 @@
 (function (G) {
   'use strict';
   G.FX = {
+    title: {                    // 타이틀 전용. 거리와 좌표는 1600×900 무대, 시간은 실제 초
+      fps: 24, dwell: 9, fade: .55, refraction: 3.6, strip: 5,
+      chartOpacity: .64, broadsideEvery: 4.8,
+      ships: [
+        { type: 'galleon', x: 776, y: 526, len: 126, course: .16, reach: 108, period: 17, phase: .47 },
+        { type: 'junk', x: 679, y: 607, len: 104, course: 3.04, reach: 72, period: 15, phase: .38 },
+        { type: 'carrack', x: 861, y: 473, len: 65, course: .12, reach: 59, period: 19, phase: .64 }
+      ]
+    },
     singAlong: {          // 싱어롱 자막 (js/ui/singalong.js) — 초 단위
       lead: 0.12,         // 줄이 바뀌는 것을 소리보다 이만큼 먼저 보여 준다
       hold: 1.2,          // 줄을 다 부른 뒤 이만큼은 그 줄을 그대로 둔다
@@ -381,7 +390,11 @@
       radius: 1.8, minRadius: 90, maxRadius: 230, height: 1.5, minHeight: 80, maxHeight: 180,
       ellipse: 0.42, size: 0.72, minSize: 44, maxSize: 100, deck: 0.12, frameMs: 90, fade: 6 }, // 동물 사건 뒤 이륙·두 바퀴·기함 복귀 (실제 초)
     // 조약 창: 군주들의 상징화와 실제 경계 해도는 같은 창에서 넘겨 본다.
-    treaty: { windowW: 1120, mapW: 900, mapH: 300, sceneKey: 'legend-events/tordesillas_council_20261108_v2' },
+    treaty: {
+      windowW: 1120, mapW: 900, mapH: 300,
+      sceneKey: 'legend-events/tordesillas_council_20261108_v2',
+      zaragozaSceneKey: 'legend-events/zaragoza_council_20261208'
+    },
     // 불러오는 그림 (js/ui/loader.js): 적어도 minShow ms 보여 주고 fadeMs 에 걸쳐 걷는다 · 장면 사이 검은 막이 fadeAfter ms 넘게 걸리면 작게 띄운다 ·
     //   게임을 시작할 때 그림 받기를 기다리는 가장 긴 시간 prepareMs · 도시에 들어서 앞바다를 미리 그리기 시작하는 때 cityWarmMs
     loader: { minShow: 450, fadeMs: 450, fadeAfter: 350, launchDelayMs: 260, launchFadeMs: 160, prepareMs: 5000, cityWarmMs: 1500 },
@@ -413,8 +426,10 @@
         liftMs: 280, slideMs: 240, seatMs: 280, seatFlashMs: 230, seatVolume: 0.12 },
       balance: { moveMs: 300, tiltMs: 360, resultMs: 840, tiltDeg: 7, trayShift: 4.5, lift: 20 },
       maze: { walkMs: 300, columns: 4, rows: 4 },
+      grail: { liftMs: 300, pourMs: 560, perUnitMs: 45, settleMs: 260, tiltDeg: 55 },
+      cube: { rollMs: 260 },
       // 포카: 덱을 섞고 한 장씩 나누며, 교환 때는 홀드하지 않은 패만 거두어 빈자리에 보충한다.
-      poker: { shuffleMs: 720, dealMs: 170, discardMs: 260 }
+      poker: { shuffleMs: 720, dealMs: 170, discardMs: 260, actionMs: 480 }
     },
     // 유적·자연 경관·동물·보물 발견 연출 (js/scenes/common.js SC.discoveryReveal): 화면이 어두워지고 GIF가 빛난 뒤 마지막 장면에서 멈춘다
     reveal: {

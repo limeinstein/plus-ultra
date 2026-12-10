@@ -202,7 +202,14 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       return { ok: DONE('a5_contract') && DONE('a5_framed') && DONE('a5_jina') && s.mates.some(m => m.id === 'jina') && s.wangMerch.jina != null, note: SAID.length + '줄' };
     });
     await step('6막 돌 속의 도시: 앙코르·페트라 (지도 고쳐 쓰기)', async () => {
-      ADV(30); await FIND('angkor'); const a = SAID.length; ADV(30); await FIND('petra'); const s = G.Game.state;
+      ADV(30); await FIND('angkor'); const a = SAID.length; ADV(30);
+      const s = G.Game.state, petra = G.DISC.petra;
+      // 담화와 지도 장면을 검사하므로 앞 유적을 이미 답사한 일지에서 출발한다.
+      for (const id of petra.need || []) {
+        if (!G.Disc.foundByMe(id)) s.disc[id] = { found: G.U.dateNum(s.date), me: true };
+      }
+      G.Disc.finishStudy(petra, petra.chainSource);
+      await FIND('petra');
       return { ok: s.song.marks.angkor != null && s.song.marks.petra != null && a > 4 && SAID.some(x => /알리바바/.test(x)), note: a + '줄 · ' + SAID.length + '줄' };
     });
     await step('7막 리스본: 마테우스 · 「다시 올 곳」', async () => {
@@ -214,7 +221,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       return { ok: DONE('a8_france') && DONE('a8_malindi') && s.mates.some(m => m.id === 'sy_malindi') && s.song.flags.europeBand != null && SAID.some(x => /^말린디/.test(x)), note: a + '줄 · ' + SAID.length + '줄' };
     });
     await step('9막 다시 만난 마테우스 → 같은 사람 → 합작 사고 → 고백 → 위로', async () => {
-      ADV(9); await AT(0); const a = DONE('a9_mateus'); ADV(11); await AT(18); ADV(13); await AT(0); ADV(8); await AT(14); const conf = SAID.slice(); ADV(1); await AT(15);
+      ADV(9); await AT(0); const a = DONE('a9_mateus'); ADV(11); await AT(18); ADV(13); await AT(0); ADV(8); await AT(14); const conf = SAID.slice(); ADV(3); await AT(15);
       return { ok: a && DONE('r4_same') && DONE('r6_mishap') && DONE('r7_confess') && DONE('r8_comfort') && conf.some(x => /좋아해요/.test(x)), note: '고백 ' + conf.length + '줄 · 위로 ' + SAID.length + '줄' };
     });
     await step('10막 카리브: 후크 → 폭풍(목소리 잃음·후크 합류)', async () => {
@@ -224,7 +231,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     const c3 = await concertAt(213);
     ok(c3.blocked && /목소리/.test(c3.blocked), '목소리를 잃은 동안 공연은 막힌다 — ' + c3.blocked);
     await step('10막 선장 노릇 → 콧노래 (목소리가 돌아옴)', async () => {
-      ADV(2); await AT(212); const care = DONE('a10_care'); ADV(10); await AT(211); const early = DONE('a10_hum'); ADV(80); await AT(211);
+      ADV(3); await AT(212); const care = DONE('a10_care'); ADV(10); await AT(211); const early = DONE('a10_hum'); ADV(80); await AT(211);
       return { ok: care && !early && DONE('a10_hum') && !G.SongStory.voiceLost(), note: SAID.length + '줄' };
     });
     await step('11막 편지 사본 → 아틀란티스 사슬 단서 → 마지막 소절', async () => {

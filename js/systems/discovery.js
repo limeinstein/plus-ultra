@@ -18,8 +18,9 @@
     if (G.SeaMonsters && G.SeaMonsters.is(d.id)) return G.SeaMonsters.position(d.id);
     return d.lon != null && d.lat != null ? { lon: d.lon, lat: d.lat } : null;
   };
+  function songClue(d) { return !!(d && G.SongStory && G.SongStory.hasFirstClue(d.id)); }
   D.hintText = function (d) {
-    if (d && d.chainStudy) {
+    if (d && d.chainStudy && !songClue(d)) {
       if (!D.chainUnlocked(d)) return '';
       if (D.studied(d)) return d.chainStudy + (d.how === 'sea' && d.chainStudy.indexOf('「탐색」') < 0 ? ' 그 해역에서 배를 세우고 「탐색」을 하자.' : '');
       return G.chainLine(d.id) + (d.chainSource === 'tavern' ? ' 술집에서 「탐험 단서를 수소문한다」를 골라 보자.' : ' 도서관에서 「발견 기록 대조」를 해 보자.');
@@ -123,10 +124,12 @@
     return !!(s && s.date && q.months.indexOf(s.date.m)>=0 && Math.abs(s.date.d-q.day)<=q.range);
   };
   D.needMet = function (d) {
-    return !d || ((!d.need || d.need.every(D.foundByMe)) && (!d.chainStudy || D.studied(d)) && (!d.needRelic || D.hasRelic(d.needRelic)) && D.equinoxMet(d));
+    if (!d) return true;
+    var routeReady = songClue(d) || ((!d.need || d.need.every(D.foundByMe)) && (!d.chainStudy || D.studied(d)));
+    return routeReady && (!d.needRelic || D.hasRelic(d.needRelic)) && D.equinoxMet(d);
   };
-  D.chainUnlocked = function (d) { return !d || !d.chainStudy || (d.need.every(D.foundByMe) && D.built(d) && D.opened(d)); };
-  D.studied = function (d) { var h = S().hints[d.id]; return !!(h && h.studied); };
+  D.chainUnlocked = function (d) { return !d || !d.chainStudy || ((songClue(d) || d.need.every(D.foundByMe)) && D.built(d) && D.opened(d)); };
+  D.studied = function (d) { var h = S().hints[d.id]; return songClue(d) || !!(h && h.studied); };
   /** 후속 단서가 없는 옛 일지도 앞선 발견 기록으로 이어 간다. */
   D.studyReady = function (d) {
     return !!(d && d.chainStudy && !D.foundByMe(d.id) && !D.studied(d) && D.chainUnlocked(d) && frontierAvailable(d));
@@ -220,7 +223,10 @@
   };   // mirageFrom: 그 해 전에는 신기루로도 보이지 않는다 (js/data/miragedisc.js — 1610년부터)
   /** 지금 단서를 들을 수 있는 발견물인가 */
   function frontierAvailable(d) { return !G.Frontier || G.Frontier.available(d); }
-  D.available = function (d) { return (!d || !d.chainStudy || (D.chainUnlocked(d) && D.studied(d))) && frontierAvailable(d); };
+  D.available = function (d) {
+    if (songClue(d)) return D.chainUnlocked(d) && D.needMet(d);
+    return (!d || !d.chainStudy || (D.chainUnlocked(d) && D.studied(d))) && frontierAvailable(d);
+  };
   /** 그림·세공이 발견물의 값어치를 올린다 — 제독이든 부하든(역할·배 상관없이) 가장 잘하는 사람의 솜씨.
       그림: 단계마다 +6% (무엇이든 그려 남긴 기록이 값을 더한다), 세공: 보물·유적·민족(공예)은 단계마다 +7%, 그 밖은 +3%.
       발견 명성·보고 사례금·명명 하사금·보물 노획에 쓰인다 (선금·후원자 관심은 원래 값). */
@@ -413,11 +419,14 @@
       if (!tomb.go) return false;
     }
     // 괴물이 앞을 막는다: 리치·흡혈귀·늑대인간·해골 기사·트롤·미노타우로스·예티·엘프와의 일기토 (js/systems/creatures.js)
-    if (G.Monsters && how !== 'special' && how !== 'trade' && G.Monsters.pending(d)) {
-      var mon = await G.Monsters.meet(d, how);
-      if (!mon.go) return false;
-      tomb.fameK = (tomb.fameK || 1) * (mon.fameK || 1);
-      if (mon.noRelic) tomb.stolen = true;   // 해골 기사에게 거짓말을 했다 — 탑의 은잔은 그대로 둔다
+    if (G.Monsters && how !== 'special' && how !== 'trade') {
+      var mon = d.id === 'minotaur' && G.Games && G.Games.mazeMonsterResult && G.Games.mazeMonsterResult(d.id);
+      if (!mon && G.Monsters.pending(d)) mon = await G.Monsters.meet(d, how);
+      if (mon) {
+        if (!mon.go) return false;
+        tomb.fameK = (tomb.fameK || 1) * (mon.fameK || 1);
+        if (mon.noRelic) tomb.stolen = true;   // 해골 기사에게 거짓말을 했다 — 탑의 은잔은 그대로 둔다
+      }
     }
     var mir = D.mirageNow(d);                                  // 미래의 건물: 신기루로 본 발견
     // 경쟁자가 먼저 연 항로의 철새 주기는 뒤늦은 직접 발견으로 다시 시작하지 않는다.

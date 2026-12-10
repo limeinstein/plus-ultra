@@ -377,6 +377,15 @@
     return true;
   };
 
+  /** 리라의 한 음. 몸통의 낮은 울림과 짧은 현의 배음을 겹친다. */
+  AU.lyreNote = function (index) {
+    var hz = [261.63, 293.66, 329.63, 392, 440][index];
+    if (!hz || !ctx || ctx.state !== 'running') return;
+    var t = ctx.currentTime;
+    tone(hz, t, 0.34, 'triangle', 0.21);
+    tone(hz * 2, t, 0.20, 'sine', 0.09);
+  };
+
   /** 바닥에 닿아 튀는 금속 한 닢. 이익이 클 때에는 서로 다른 높이의 울림을 촘촘히 겹친다. */
   function coinClink(t, gain, variant) {
     var f = [1175, 1397, 1568, 1760][variant % 4] * (0.96 + Math.random() * 0.08);

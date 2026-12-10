@@ -25,7 +25,8 @@
     start: { mates: ['sy_hwanggyu'] },          // 박월담은 도입부의 한산 관아 장면에서 일행이 된다 (joinLater)
     joinLater: ['sy_woldam'],
     endDisc: 'atlantis',
-    voiceDays: 75,                              // 폭풍 뒤 목소리가 돌아오기까지 (일)
+    voiceDays: 75,
+    beatGap: 3,                                 // 사건 하나가 지나간 뒤 다음 사건까지 (일) — 그 뒤 도시에 들어서거나 건물·장소를 찾으면 일어난다                              // 폭풍 뒤 목소리가 돌아오기까지 (일)
     rescueYear: 1474
   };
 
@@ -57,8 +58,25 @@
     if (G.MATES && !G.MATE[m.id]) { G.MATES.push(m); G.MATE[m.id] = m; }
   });
   // 후원자 — 한산 관아의 사또 임처사 (세 번째 후원 뒤 사직하고 배에 숨어든다 → 그 뒤로는 저택에 없다)
-  SG.sponsorData = { id: 'sy_imsato', title: '한산 사또', type: 'official', city: 229, bld: 'mansion', place: '한산 관아', honor: '사또', pw: 2, wealth: 2, lang: 14, rel: 'K',
+  SG.sponsorData = { id: 'sy_imsato', title: '한산 사또', type: 'official', voice: 'sato', city: 229, bld: 'mansion', place: '한산 관아', honor: '사또', pw: 2, wealth: 2, lang: 14, rel: 'K',
     taste: ['ruin', 'people'], song: true, face: 'portraits/mates/sy_imcheosa', holders: [[1474, 1560, '사또 임처사']] };
+
+  // 사또의 말투 (QA 2026-12-10: 일반 관리 「제독이시군요」 대신 도입부의 사또 그대로 — 해라체). 없는 열쇠는 귀족(하게체) 말투로 돌아간다
+  if (G.SPONSOR_VOICE) G.SPONSOR_VOICE.sato = {
+    greetFirst: '왔느냐. 지도를 든 그 처자로구나. 보고 온 것이 있거든 말해 보라.',
+    greetAgain: ['돌아왔구나. 무엇을 보고 왔느냐.', '왔느냐. 이번에는 무슨 이야기를 들고 왔느냐.', '배는 무사하냐. 앉아서 말해 보라.'],
+    hail: ['정말 다녀왔구나. 「{d}」 — 말로만이 아니었군.', '「{d}」{^d|을/를} 제 눈으로 보았단 말이냐. 자세히 말해 보라.', '얼굴이 그을렸구나. 「{d}」 이야기부터 듣자.'],
+    hailLate: ['기한은 넘겼다. 그래도 「{d}」{^d|을/를} 보고 왔으니 탓하지 않겠다.', '늦었구나. ……「{d}」{^d|이라면/라면} 기다린 값은 했다.'],
+    hailFriend: ['또 해냈구나. 「{d}」까지. 이제 놀랍지도 않다.', '네가 관아 문을 들어서면 아전들이 먼저 웃는다. 「{d}」, 잘했다.'],
+    busyMine: '맡긴 일이 아직 끝나지 않았다. 다녀와서 말하라.',
+    busyOther: '이미 다른 사람과 약조한 일이 있다 들었다. 겹치는 약조는 하지 않는다.',
+    rude: '볼일 없이 관아를 드나들지 마라. 아전들이 수군거린다.',
+    pickCancel: '할 말이 없으면 물러가라. 군무가 밀려 있다.',
+    emptyNone: '아직 들고 온 것이 없구나. 보고 올 것이 생기면 다시 오너라.',
+    emptyErrand: '들고 온 것이 없으면 작은 일부터 해 보겠느냐.',
+    openAgain: ['또 바다로 나가겠다는 것이냐. 들어 보마.', '이번에는 어디로 가려느냐. 말해 보라.'],
+    openNew: ['무엇을 찾으러 가려느냐. 말해 보라.', '배를 띄우겠다는 것이냐. 까닭부터 말하라.']
+  };
 
   // 대사에 서는 그 밖의 사람 [이름, 역할, 얼굴 양식, 성별, 얼굴 그림(없으면 코드 그림)]
   SG.npcs = {
@@ -357,7 +375,7 @@
       ],
       then: { contract: 'sy_todaiji', act: 2 } },
     // ── 2막. 견우와 직녀 ───────────────────────────────────────
-    { id: 'a2_hangzhou', act: 2, at: 'city', where: [177], after: ['a1_report'], cut: 'gyeonwoo',
+    { id: 'a2_hangzhou', opt: true, act: 2, at: 'city', where: [177], after: ['a1_report'], cut: 'gyeonwoo',
       guide: '항주에 들러 본다 — 사카이로 가는 편지 이야기가 들린다',
       lines: [
         ['N', '항주 서호 가. 일행이 찻집에 짐을 풀자마자, 웬 젊은 무인이 탁자를 짚고 뛰어올랐다.'],
@@ -380,7 +398,7 @@
         ['?W', '(턱을 쓰다듬으며) 탁자 값은 누가 갚소?'],
         ['GW', '……그것도 갑판에서.']
       ] },
-    { id: 'a2_sakai', act: 2, at: 'city', where: [192], after: ['a2_hangzhou'], cut: 'jiknyeo',
+    { id: 'a2_sakai', opt: true, act: 2, at: 'city', where: [192], after: ['a2_hangzhou'], cut: 'jiknyeo',
       guide: '견우를 태우고 사카이로 — 직녀를 찾는다',
       lines: [
         ['N', '사카이 부두. 배가 닿자마자 지붕 위에서 그림자 하나가 떨어져 소영의 팔을 비틀어 잡았다.'],
@@ -467,7 +485,7 @@
       ],
       then: { join: ['sy_imcheosa'], act: 4, flag: 'quartet' } },
     // ── 4막. 왜구의 잔치 ──────────────────────────────────────
-    { id: 'a4_wako', act: 4, at: 'sea', after: ['a3_stow'], gap: 6, box: [100, 150, -5, 45],
+    { id: 'a4_wako', opt: true, act: 4, at: 'sea', after: ['a3_stow'], gap: 6, box: [100, 150, -5, 45],
       guide: '동아시아·남쪽 바다를 오간다 — 지도를 노리는 무리가 있다',
       lines: [
         ['N', '새벽 안개 속에서 날렵한 배 두 척이 미끄러져 나왔다. 돛에 그려진 문양 — 왜구다.'],
@@ -499,7 +517,7 @@
       ],
       then: { crew: 12, fame: { so: 40 }, flag: 'wakoFriends', act: 5 } },
     // ── 5막. 금봉호 ─────────────────────────────────────────────
-    { id: 'a5_contract', act: 5, at: 'city', where: 'ming', after: ['a4_after'],
+    { id: 'a5_contract', opt: true, act: 5, at: 'city', where: 'ming', after: ['a4_after'],
       guide: '명나라 항구에 들른다 — 큰 상선 금봉호가 일행을 지켜보고 있다',
       lines: [
         ['N', '{city} 부두에 붉은 돛 세 장을 단 큰 정크선이 묶여 있었다. 뱃머리에 금빛 봉황 — 금봉호다.'],
@@ -518,7 +536,7 @@
         ['JI', '(떠나며, 월담에게만 들리게) 흥정 재밌었어요, 선비님. 다음엔 제가 이길 거예요.'],
         ['?W', '(멍하니) ……방금 진 거요, 이긴 거요?']
       ] },
-    { id: 'a5_framed', act: 5, at: 'city', where: 'ming', after: ['a5_contract'], gap: 12,
+    { id: 'a5_framed', opt: true, act: 5, at: 'city', where: 'ming', after: ['a5_contract'], gap: 12,
       guide: '명나라 항구를 오간다 — 금봉호와의 일이 아직 끝나지 않았다',
       lines: [
         ['N', '{city}. 관헌들이 부두를 막아섰다. 물마루호와 금봉호가 함께 밀수 장부에 이름이 올라 있다는 것이다.'],
@@ -539,7 +557,7 @@
         ['N', '지나의 장부와 월담의 문서 해석, 임처사가 「주워 온」 원본이 맞물리자 누명이 벗겨졌다. 풀려난 마대인은 부두에 앉아 처음으로 소영의 노래를 끝까지 들었다. 상품이 아니라, 제 처지에서.'],
         ['MA', '(한참 부채를 쥐었다 폈다 한다) ……내가 아까 노래도 물건이라 했지. 틀렸소. 이건 값을 매길 수 없는 거요. 매길 수 없는 걸 사려 했으니 장사가 될 리가 있나.']
       ] },
-    { id: 'a5_jina', act: 5, at: 'city', where: 'ming', after: ['a5_framed'], gap: 10, cut: 'jina',
+    { id: 'a5_jina', opt: true, act: 5, at: 'city', where: 'ming', after: ['a5_framed'], gap: 10, cut: 'jina',
       guide: '명나라 항구에서 금봉호를 다시 만난다',
       lines: [
         ['N', '{city}. 금봉호가 다시 옆에 닻을 내렸다. 마대인이 새 계약서를 들고 건너왔다. 이번 것은 한 장짜리였다.'],
@@ -644,7 +662,7 @@
         ['N', '이 나라에서 네 사람의 음악도 달라졌다. 임처사는 작은 기타를 배우다 손끝에 물집이 잡혔고, 높은 음이 필요한 대목에는 바이올린을 골랐다. 황규는 무릎 사이에 저음 비올을 세우고 활을 길게 그었다. 그 소리가 울리자 월담은 거문고로 다른 박자를 짚었다.\f사람들은 이제 다음에 네 사람이 어떤 노래를 들려줄지 궁금해했다.']
       ],
       then: { act: 8, flag: 'europeBand', fame: { so: 80 } } },
-    { id: 'a8_malindi', act: 8, at: 'sea', after: ['a8_france'], gap: 4, box: [-35, 45, 25, 62], cut: 'malindi',
+    { id: 'a8_malindi', opt: true, act: 8, at: 'sea', after: ['a8_france'], gap: 4, box: [-35, 45, 25, 62], cut: 'malindi',
       guide: '유럽 바다를 오간다 — 밤마다 포도주가 줄어든다',
       lines: [
         ['N', '출항한 뒤로 밤마다 포도주가 한 잔씩, 빵이 한 조각씩 사라졌다. 합주를 할 때면 선창 쪽에서 누군가 숨죽여 듣는 기척이 났다.'],
@@ -668,8 +686,8 @@
       ],
       then: { join: ['sy_malindi'], act: 8 } },
     // ── 9막. 다시 만난 마테우스 ────────────────────────────────
-    { id: 'a9_mateus', act: 9, at: 'city', where: 'europe', after: ['a8_france', 'r2_letter'], gap: 8,
-      guide: '유럽 항구를 오간다 — 리스본의 그 항해사를 다시 만날지도',
+    { id: 'a9_mateus', act: 9, at: 'city', where: 'atlantic', after: ['a8_france', 'r2_letter'], gap: 8,
+      guide: '이베리아·프랑스·북유럽 항구를 오간다 — 리스본의 그 항해사를 다시 만날지도',
       lines: [
         ['N', '{city}의 부두. 낯익은 카라벨 한 척이 들어와 있었다. 그리고 낯익은 뒷모습.'],
         ['P', '(심호흡) 외웠다. 외웠다. 할 수 있다.'],
@@ -707,7 +725,7 @@
         ['P', '(지도의 리스본 옆에, 「다시 올 곳」 아래에 한 줄을 더 쓴다) 「기다리기만 하지는 말 것.」']
       ],
       then: { act: 9, flag: 'knowsDohyun' } },
-    { id: 'r4_same', act: 9, at: 'city', where: 'europe', after: ['a9_mateus'], gap: 10,
+    { id: 'r4_same', opt: true, act: 9, at: 'city', where: 'atlantic', after: ['a9_mateus'], gap: 10,
       lines: [
         ['N', '{city}. 마테우스의 배와 다시 같은 항구에 머문 며칠. 두 사람은 도현이 좋아하던 음식과 이상한 말버릇을 이야기하며 웃었다.'],
         ['M', '아버지는 뜨거운 걸 꼭 「후후」 불면서 먹었어요. 수프도, 빵도, 차가운 것도.'],
@@ -727,7 +745,7 @@
         ['P', '이, 입 운동이요! 노래하기 전에 하는 거!'],
         ['?H', '(아무 말 없이 문을 닫고 나가며, 혼잣말로) 세상에서 제일 사소한 일이 제일 중한 일이 되는 때가 있지.']
       ] },
-    { id: 'r6_mishap', act: 9, at: 'city', where: 'europe', after: ['r4_same'], gap: 12,
+    { id: 'r6_mishap', opt: true, act: 9, at: 'city', where: 'atlantic', after: ['r4_same'], gap: 12,
       lines: [
         ['N', '{city}. 두 배의 합동 공연이 끝난 밤. 월담과 자코모가 각자 바쁘게 움직였다.'],
         ['J', '(마테우스에게) 친구, 소영 선장이 꼭 들려주고 싶은 노래가 있대. 공연 끝나고 부두 끝에서.'],
@@ -748,7 +766,7 @@
         ['J', '……잘될 줄 알았지.'],
         ['N', '자코모는 그 말이 변명이 되지 않는다는 것을 알았다.']
       ] },
-    { id: 'r7_confess', act: 9, at: 'city', where: 'europe', after: ['r6_mishap'], gap: 7,
+    { id: 'r7_confess', opt: true, act: 9, at: 'city', where: 'atlantic', after: ['r6_mishap'], gap: 7,
       lines: [
         ['N', '그 뒤로 소영은 마테우스를 피했다. 그가 있는 자리에서는 지나치게 밝게 떠들었고, 둘만 남을 것 같으면 갑자기 황규를 찾았다. 마테우스는 말을 걸려다 물러났다. 배려하려는 침묵이 서로를 더 어색하게 만들었다.'],
         ['?I', '(수첩을 덮으며) 선장.'],
@@ -769,7 +787,7 @@
         ['M', '……알았어요.'],
         ['N', '소영은 무사히 돌아서서 걸어 나왔다. 부두 끝 모퉁이를 돌고 나서야 울었다.']
       ] },
-    { id: 'r8_comfort', act: 9, at: 'city', after: ['r7_confess'],
+    { id: 'r8_comfort', opt: true, act: 9, at: 'city', where: 'atlantic', after: ['r7_confess'],
       lines: [
         ['N', '{city}. 황규는 누가 울렸느냐고 묻지 않았다. 소영이 좋아하는 생선조림을 해 놓고, 소영이 먹다 남겨도 그릇을 치우지 않았다.'],
         ['?W', '(사자성어를 꺼내려고 입을 열었다가, 다물었다가, 또 열었다가, 다문다)'],
@@ -1057,6 +1075,7 @@
     discipline: 12, fatigue: 18,
     regions: {
       kr: { song: '한산도 뱃노래', lines: ['어기야 디야 — 물마루를 넘어간다', '한산도 갈매기야 뱃길을 물어라', '바람이 등 밀면 노래가 돛이로다', '어기야 디야차 — 어기여차 가자'], cheer: ['얼씨구! 잘한다!', '지화자 좋다!', '(어깨춤이 장터를 휩쓴다)'] },
+      '0es': { song: '¡Al agua, marinero! — 물로 가자, 뱃사람아', cheer: ['¡Olé! 한 곡 더!', '(누군가 캐스터네츠로 장단을 받는다)', '(부두 계단까지 사람들이 앉아 손뼉을 친다)'] },   // 이베리아의 포르투갈 아닌 항구 (QA 2026-12-10)
       0: { recording: 'iberia', cheer: ['브라보! 한 곡 더!', '저 동쪽 처녀 목소리 좀 보게!', '(부두 일꾼들이 모자를 벗어 흔든다)'] },
       1: { song: '북해 고래잡이 뱃노래', cheer: ['(나무 바닥을 쿵쿵 구르며 박자를 맞춘다)', '이 노래에 건배!', '(사람들이 팔짱을 끼고 좌우로 흔든다)'] },
       2: { song: '곤돌라 사공의 저녁 노래', cheer: ['브라바! 브라비시마!', '사공들이 노를 멈췄다!', '(창문마다 꽃이 날아든다)'] },

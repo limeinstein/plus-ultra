@@ -378,6 +378,7 @@
     var p = s.player, home = G.CITY_DATA[D.home];
     p.g = D.g; p.home = D.home;
     s.loc = { mode: 'city', city: D.home, lon: home.lon, lat: home.lat, heading: Math.PI };
+    s.visited = s.visited || {}; s.visited[D.home] = 1;     // 이야기를 시작한 고향 — 돌아와서 「처음으로 입항」이라 하지 않게
     s.fleet.ships[0].name = D.ship;
     try {
       var A = G.Art;
@@ -455,7 +456,9 @@
   };
   /** 건물에 들어설 때 (js/scenes/city.js C.visit) — false 를 돌려주면 그 건물의 보통 일을 건너뛰고 거리로 나온다 */
   SS.enter = async function (c, kind) {
-    var t = T(); if (!t || t.prologue || !c || c.id !== D.home) return true;
+    var t = T(); if (!t || !c) return true;
+    if (t.prologue) { if (kind !== 'gate') await cityBeat(c, { bld: kind }); return true; }   // 텀이 지난 사건은 건물·장소에 들를 때도 일어난다
+    if (c.id !== D.home) return true;
     var st = SS.stage(); if (!st) { proDone(); return true; }
     if (st.at === 'start') { await runStage(c); st = SS.stage(); if (!st) return true; }   // 첫 장면을 못 본 채 불러온 저장
     if (st.at === kind) { await runStage(c); if (inCity() && G.Game.cityHud) G.Game.cityHud(); return !!st.stay; }
@@ -479,6 +482,14 @@
     var rel = G.Sponsor.rel(sp.id); rel.met = 1; rel.trust = Math.max(rel.trust || 0, 40);
     G.State.log('사또 임처사와 「' + d.name + '」 탐색 계약을 맺었다. (선금 ' + o.advance + '닢, 기한 ' + U.fmtDate(due) + ')');
     UI.toast('계약 성립! 선금 ' + U.num(o.advance) + '닢을 받았다.', 'seal', 4000);
+  };
+  /** 이 이야기의 첫 계약으로 받는 곡부 공묘 단서 (옛 일지의 단서도 읽는다). */
+  SS.hasFirstClue = function (id) {
+    var s = S(), t = T();
+    if (id !== D.first || !t || !t.prologue) return false;
+    var c = s.contract, h = s.hints[id];
+    return !!((c && c.sponsor === D.sponsor && c.disc === id) ||
+      (h && (h.src === 'song' || h.src === 'contract:' + D.sponsor)));
   };
   /** 이야기가 직접 알려 주는 단서 (개척 단계를 건너뛴다) */
   SS.hint = function (id) {
@@ -504,6 +515,7 @@
     if (w === 'home') return c.id === S().player.home;
     if (w === 'ming') return isMing(c);
     if (w === 'europe') return [0, 1, 2].indexOf(c.region) >= 0;
+    if (w === 'atlantic') return [0, 1].indexOf(c.region) >= 0;      // 대서양 쪽 유럽: 이베리아·프랑스·북유럽 (지중해 동쪽은 아님)
     if (w === 'france') return [0, 1, 2].indexOf(c.region) >= 0 && G.Story.cityOf(c, '프랑스');
     if (w === 'americas') return c.region === 10;
     return false;
@@ -511,8 +523,11 @@
   function ready(b, at, ctx) {
     var s = S(), t = T(); ctx = ctx || {};
     if (!t || !t.prologue || done(b.id) || b.at !== at) return false;
+    if (b.opt && t.end) return false;                                  // 곁이야기는 아틀란티스(끝) 뒤에 새로 열리지 않는다 (QA: 귀향길의 4막 왜구)
     if (b.after && !b.after.every(done)) return false;
     if (b.gap && b.after && b.after.length) { var last = Math.max.apply(null, b.after.map(doneDay)); if (today() - last < b.gap) return false; }
+    if (b.then && b.then.battle && G.StoryBattle.cooling && G.StoryBattle.cooling('song', b)) return false;   // 물러난 해전은 한동안 다시 걸리지 않는다
+    if (!b.battles && at !== 'find' && at !== 'concert' && !(b.reported && ctx.report) && t.lastBeat != null && today() - t.lastBeat < (D.beatGap || 3)) return false;   // 사건 사이의 텀 (QA: 같은 날 연달아)
     if (b.disc && ctx.disc !== b.disc) return false;
     if (b.reported) { var st = s.disc[b.reported]; if (!(st && st.me && (st.reported || st.announced))) return false; }
     if (at === 'city' || at === 'concert') { if (!whereOk(b, ctx.city)) return false; }
@@ -594,9 +609,10 @@
   async function run(b, ctx) {
     var t = T(), s = S(); ctx = ctx || {};
     t.beats[b.id] = today();          // 먼저 적는다 — 도중에 오류가 나도 같은 사건이 되풀이되지 않게
+    t.lastBeat = today();
     var seen = t.actSeen || (t.actSeen = {});
     try {
-      if (b.act && !seen[b.act] && ACTS[b.act]) { seen[b.act] = today(); await SS.card('제' + b.act + '막', ACTS[b.act]); }   // 막이 바뀔 때 제목 카드
+      if (b.act && !seen[b.act] && ACTS[b.act] && b.act >= (t.act || 1)) { seen[b.act] = today(); await SS.card('제' + b.act + '막', ACTS[b.act]); }   // 막이 바뀔 때 제목 카드 (지나간 막은 뒤늦게 띄우지 않는다)
     } catch (e) { console.error(e); }
     if (b.act) t.act = Math.max(t.act || 1, b.act);
     try { await playScene(b.lines, beatShot(b, ctx), ctx); } catch (e) { console.error(e); }
@@ -604,6 +620,7 @@
     var note = BEAT_LOG[b.id] || '이야기가 한 걸음 나아갔다.';
     UI.toast('「' + D.title + '」 — ' + note, 'scroll', 5600);      // 맺음: 이번 장면에서 일어난 일 한 줄
     await SS.apply(b.then || {}, ctx);
+    if (b.id === 'a10_hum' && t.voice && !t.voice.ok) { t.voice.ok = true; UI.toast('소영의 목소리가 돌아왔다 — 다시 공연을 열 수 있다.', 'heart', 4800); }
     G.State.log('「' + D.title + '」 — ' + note);
     if (G.Game.refreshHud) G.Game.refreshHud();
     var th = b.then || {};
@@ -663,26 +680,47 @@
       setTimeout(pointNext, 1200);            // 도입부 도중에 이어하기: 다음 갈 곳을 다시 짚어 준다
       return false;
     }
+    var s0 = S(); if (!s0.visited) s0.visited = {}; if (!s0.visited[D.home]) s0.visited[D.home] = 1;   // 이야기를 시작한 고향 — 돌아와서 「처음으로 입항」이라 하지 않게 (옛 저장도)
     if (arg.load) return false;
     if (arg.arrive) studyPort(c);
-    var b = (D.beats || []).filter(function (x) { return ready(x, 'city', { city: c }); })[0];
+    return cityBeat(c, {});
+  };
+  /** 도시에서 일어날 사건 하나 (들어설 때 · 건물·장소에 들를 때 · 보고한 뒤) */
+  async function cityBeat(c, ctx) {
+    var t = T(); if (!t || !t.prologue || !c || SS._busy) return false;
+    ctx.city = c;
+    var b = (D.beats || []).filter(function (x) { return ready(x, 'city', ctx); })[0];
     if (!b) return false;
-    await run(b, { city: c });
-    if (b.id === 'a10_hum' && t.voice) { t.voice.ok = true; UI.toast('소영의 목소리가 돌아왔다 — 다시 공연을 열 수 있다.', 'heart', 4800); }
+    SS._busy = true;
+    try { await run(b, { city: c }); } catch (e) { console.error(e); } finally { SS._busy = false; }
     if (inCity() && G.Game.cityHud) G.Game.cityHud();
     return true;
-  };
+  }
+  SS.cityBeat = cityBeat;
   /** 바다의 하루 끝 (js/scenes/sea.js) */
+  var STONE = ['angkor', 'borobudur', 'ajanta', 'ellora', 'petra', 'zimbabwe'];
+  function actSixDue() {
+    var t = T(), s = S(), seen = t && (t.actSeen || {});
+    if (!t || seen[6] || (t.act || 1) >= 7 || !done('a3_stow')) return false;
+    return s.loc.mode === 'sea' && s.loc.lon > 30 && s.loc.lon < 100;   // 동아시아를 떠나 남쪽·서쪽 바다로
+  }
+  async function actSix() {
+    var t = T(), seen = t.actSeen || (t.actSeen = {});
+    if (seen[6] || (t.act || 1) >= 7) return;
+    seen[6] = today(); t.act = Math.max(t.act || 1, 6);
+    try { await SS.card('제6막', ACTS[6]); } catch (e) { console.error(e); }
+  }
   SS.seaPending = function () {
     G.StoryBattle.recover('song');
     var t = T(), s = S(); if (!t || !t.prologue || SS._busy || !s || s.loc.mode !== 'sea') return false;
-    if (atlNear()) return true;
+    if (atlNear() || actSixDue()) return true;
     return (D.beats || []).some(function (b) { return ready(b, 'sea'); });
   };
   SS.atSea = async function () {
     if (SS._busy) return false; SS._busy = true;
     try {
       if (atlNear()) { await SS.ending(); return true; }
+      if (actSixDue()) await actSix();
       var b = (D.beats || []).filter(function (x) { return ready(x, 'sea'); })[0];
       if (b) await run(b, {});
     } catch (e) { console.error(e); } finally { SS._busy = false; }
@@ -694,6 +732,7 @@
     var mk = D.markScenes[d.id], note = (D.marks || []).filter(function (m) { return m[0] === d.id; })[0];
     if (mk && !t.marks[d.id]) {
       t.marks[d.id] = today();
+      if (STONE.indexOf(d.id) >= 0) await actSix();
       try { await playScene(mk, { title: d.name + ' — 지도를 고쳐 쓰다', bg: ['discovery-ends/' + d.id, 'discoveries/' + d.id], light: 'gold' }, {}); } catch (e) { console.error(e); }
       try { await SS.shotEnd(); } catch (e) { console.error(e); }
       UI.toast('「' + d.name + '」 — 도현 아저씨의 지도를 고쳐 썼다.', 'scroll', 5200);
@@ -717,7 +756,7 @@
   // ================================================================ 끝 — 아틀란티스 · 귀향
   SS.ending = async function () {
     var s = S(), t = T(); if (!t || t.end) return;
-    t.end = 'done'; t.endDay = today();
+    t.end = 'done'; t.endDay = today(); t.lastBeat = today();
     try { await SS.card('마지막 소절', '아틀란티스'); await SS.shot('atlantis'); await play(D.ending.meet); } catch (e) { console.error(e); }
     try { await SS.shotEnd(); } catch (e) { console.error(e); }
     var w = s.player.items.filter(function (it) { return it.id === 'sy_map'; })[0];
@@ -777,6 +816,9 @@
   }
   function regionKey(c) { return c.lang === 14 || c.style === 'kr' ? 'kr' : c.region; }
   SS.regionKey = regionKey;
+  /** 부르는 노래의 고장: 이베리아에서 포르투갈이 아닌 항구는 에스파냐 노래 (regions['0es']) — 음계·배움·무대 그림은 regionKey 그대로 */
+  function songKey(c) { var rk = regionKey(c); return rk === 0 && D.concert.regions['0es'] && !(G.Story && G.Story.cityOf(c, '포르투갈')) ? '0es' : rk; }
+  SS.songKey = songKey;
   function studyProgress(c, create) {
     var t = T(), key = regionKey(c);
     if (!create) return t.study && t.study[key] || { visits: 0, days: 0 };
@@ -852,7 +894,7 @@
     return { ok: true };
   };
   function songChoices(c) {
-    var t = T(), rk = regionKey(c), out = [];
+    var t = T(), rk = songKey(c), out = [];
     var R0 = D.concert.regions;
     out.push({ id: 'kr', label: '「' + R0.kr.song + '」 — 고향 노래', k: rk === 'kr' ? 1.35 : 1.0 });
     if (rk !== 'kr' && t.rep.indexOf(rk) >= 0 && R0[rk]) out.push({ id: String(rk), label: '「' + R0[rk].song + '」 — 이 고장 노래 (배운 노래)', k: 1.35 });
@@ -879,11 +921,22 @@
     var t = T(); if (!t || !t.prologue) return '';
     if (t.finale) return '';
     if (done('a11_letter') && !t.end) return atlGuide();
-    var b = (D.beats || []).filter(function (x) { return x.guide && !done(x.id) && (!x.after || x.after.every(done)); })[0];
-    if (b) return U.esc(b.guide);
+    if (voiceLost()) { var vl = t.voice.back - today(); return vl > 0 ? '소영의 목소리가 돌아오기를 기다린다 — 앞으로 ' + vl + '일쯤 (항구를 오가거나 여관에서 쉬며)' : '목소리가 돌아올 때가 되었다 — 가까운 항구에 들러 본다'; }
+    // 본줄기를 먼저, 곁이야기(opt)는 뒤에 덧붙인다 (QA: 항주를 건너뛰면 끝까지 「항주에 들러 본다」만 나오던 것)
+    var cand = (D.beats || []).filter(function (x) { return x.guide && !done(x.id) && (!x.after || x.after.every(done)) && !(x.opt && t.end); });
+    var main = cand.filter(function (x) { return !x.opt; })[0], side = cand.filter(function (x) { return x.opt; })[0];
+    var txt = main ? mainGuide(main) : side ? U.esc(side.guide) : '';
+    if (main && side) txt += ' <span class="muted">· 곁이야기: ' + U.esc(side.guide) + '</span>';
+    if (txt) return txt;
     var next = (D.marks || []).filter(function (m) { return !G.Disc.foundByMe(m[0]); })[0];
-    return next ? '도현 아저씨의 지도 — <b>' + U.esc(G.DISC[next[0]] ? G.DISC[next[0]].name : next[0]) + '</b>: ' + U.esc(next[3]) : '';
+    return next ? markGuide(next) : '';
   };
+  function markGuide(m) { return '도현 아저씨의 지도 — <b>' + U.esc(G.DISC[m[0]] ? G.DISC[m[0]].name : m[0]) + '</b>: ' + U.esc(m[3]); }
+  /** 보고할 발견물을 아직 못 찾았으면 보고 대신 찾으러 갈 곳 */
+  function mainGuide(b) {
+    if (b.reported && !G.Disc.foundByMe(b.reported)) { var m = (D.marks || []).filter(function (x) { return x[0] === b.reported; })[0]; if (m) return markGuide(m); }
+    return U.esc(b.guide);
+  }
   var ATL_WHERE = { knossos: '크레타 섬 안쪽 (뭍 탐험)', akrotiri: '테라 섬 남쪽 기슭 (뭍 탐험)', timaeus: '아테네 (도서관이나 종교 시설)', gibraltar: '지브롤터 해협 (바다)', gadir: '카디스 남동쪽 해안 (뭍 탐험)', azoresridge: '아소르스 제도 둘레 바다', atlantis: '아소르스 해저 고원 남동쪽 바다' };
   function atlGuide() {
     if (G.Disc.foundByMe(D.endDisc)) return '아틀란티스 — <b>' + ATL_WHERE.atlantis + '</b>의 그 자리로 다시 가면 도현 아저씨를 만날 수 있다';
@@ -1107,15 +1160,15 @@
     if (event) await play(event.data.before, { city: c });
     var artKey = event && G.Img.has(event.art) ? event.art : SS.concertArt(c);
     var live = !!event || guests.length > 0 || players.some(function (x) { return ['bass', 'djembe', 'guitar', 'violin'].indexOf(x.part) >= 0; });
-    var rk = regionKey(c), rinfo = K.regions[rk] || K.regions.kr;
-    var recordingId = (v === 'learn' || v === String(rk)) && rinfo.recording, track = recording(recordingId);
+    var rk = regionKey(c), sk = songKey(c), rinfo = K.regions[sk] || K.regions.kr;
+    var recordingId = (v === 'learn' || v === String(sk)) && rinfo.recording, track = recording(recordingId);
     // 관객·사례
     var musicSum = U.sum(players, function (x) { return (G.MATE[x.id].sk || {}).music || 0; }) + (s.player.sk.music || 0);
     var fameK = 1 + Math.min(0.8, (s.player.fame || 0) / 4000);
     var repeatK = t.venues[c.id] != null ? 0.85 : 1;
     var crowd = Math.round((K.base + K.perSize * (c.size || 1)) * (0.55 + 0.15 * players.length + 0.03 * musicSum) * fameK * pick.k * repeatK * U.rf(0.9, 1.12));
     var gold = Math.round(crowd * K.ticket), so = Math.max(K.soFame[0], Math.min(K.soFame[1], Math.round(crowd / 110)));
-    var learn = v === 'learn' && t.rep.indexOf(rk) < 0;
+    var learn = v === 'learn' && t.rep.indexOf(sk) < 0;
     // 무대의 흐름: 길놀이(반주만 한 마디) → 소절마다 한 마디 → 인사. 시간은 그 고장 빠르기에서 나온다 (시험: G.FX.song.sec 로 줄인다)
     var lines = lyricLines(v, c, rinfo), tp = SS.tempo(rk), INTRO = 1, OUTRO = 2.6;
     var natural = (INTRO + lines.length) * tp.bar + OUTRO, total = (G.FX && G.FX.song && G.FX.song.sec) || natural, kT = total / natural;
@@ -1368,7 +1421,7 @@
     s.fleet.fatigue = Math.max(0, (s.fleet.fatigue || 0) - K.fatigue);
     s.fleet.discipline = Math.min(100, (s.fleet.discipline || 0) + K.discipline);
     var now = today(); t.venues[c.id] = now; t.lastConcert = now; t.concerts = (t.concerts || 0) + 1; t.crowd = (t.crowd || 0) + crowd;
-    if (learn) { t.rep.push(rk); UI.toast('새 노래를 배웠다 — 「' + rinfo.song + '」', 'scroll', 4200); }
+    if (learn) { t.rep.push(sk); UI.toast('새 노래를 배웠다 — 「' + rinfo.song + '」', 'scroll', 4200); }
     G.State.log(c.name + '에서 바닷길 공연을 열었다 — 관객 ' + U.num(crowd) + '명, 사례 ' + U.num(gold) + '닢.');
     if (event) {
       var seen = t.concertEvents || (t.concertEvents = {});
@@ -1473,6 +1526,13 @@
         };
       });
     }
+    if (SP) wrap(SP, 'report', function (orig) {
+      return async function () {
+        var r = await orig.apply(this, arguments);
+        try { var c = curCity(); if (T() && T().prologue && c && inCity()) await cityBeat(c, { report: true }); } catch (e) { console.error(e); }
+        return r;
+      };
+    });
     if (SP) wrap(SP, 'present', function (orig) { return function (sp) { if (sp && sp.song && (!T() || T().noSponsor)) return false; return orig.apply(this, arguments); }; });
     if (G.Frontier) wrap(G.Frontier, 'mateReady', function (orig) { return function (m, y) { if (m && m.song && !T() && !(G.Story && G.Story.freeRecruit(m, y))) return false; return orig.apply(this, arguments); }; });
     // 조선 사람 제독

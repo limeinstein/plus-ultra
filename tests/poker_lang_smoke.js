@@ -2,7 +2,9 @@
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+let chromium;
+try { ({ chromium } = require('playwright')); }
+catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
 const ROOT = path.resolve(__dirname, '..');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
@@ -10,11 +12,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   if (process.env.BROWSER_EXE) opt.executablePath = process.env.BROWSER_EXE;
   const browser = await chromium.launch(opt);
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_|net::/.test(m.text())) errors.push(m.text()); });
   try {
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
     const r = await page.evaluate(async () => {
       await G.Game.ensureGeo();
@@ -40,7 +43,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       return { lis, far };
     });
     console.log('   ' + JSON.stringify(r));
-    const plain = /포카|재미없군/;
+    const plain = /7포커|재미없군/;
     ok(r.lis.lv >= 3 && plain.test(r.lis.lines.join(' ')), r.lis.city + '(말이 통함): 「' + r.lis.lines.join('」 「') + '」');
     ok(r.far.lv === 0 && !plain.test(r.far.lines.join(' ')) && r.far.lines.every(t => t.length > 0), r.far.city + '(아랍어 모름): 알아듣지 못한다 — 「' + r.far.lines.join('」 「') + '」');
     ok(!errors.length, '콘솔 오류 0 ' + errors.join(' | '));

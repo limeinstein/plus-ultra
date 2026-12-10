@@ -28,16 +28,14 @@ function route(floor, from, to) {
   try {
     const page = await browser.newPage({ viewport: { width: 1200, height: 760 }, reducedMotion: 'reduce' });
     const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
     page.on('console', event => { if (event.type() === 'error') errors.push(event.text()); });
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
-    await page.addInitScript(() => {
-      const raf = requestAnimationFrame.bind(window);
-      window.requestAnimationFrame = fn => fn.name === 'loop' ? 0 : raf(fn);
-    });
-    await page.goto(pathToFileURL(path.resolve(__dirname, '../index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.goto(pathToFileURL(path.resolve(__dirname, '../index.html')).href, { timeout: 120000 });
     await page.waitForFunction(() => window.G?.Game?.sceneName === 'title' && G.Games?.mazeLayout, null, { timeout: 120000 });
     const generated = await page.evaluate(() => {
+      const raf = requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = fn => fn.name === 'loop' ? 0 : raf(fn);
       G.Scenes.title.exit();
       const s = G.State.newGame({ name: '미궁 점검', nation: 'PT', job: 'explorer', age: 25, birth: { m: 3, d: 2 },
         st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
@@ -56,7 +54,7 @@ function route(floor, from, to) {
       G.UI.toast = () => {};
       return Array.from({ length: 75 }, (_, i) => [1, 2, 3].map(lv => {
         const id = 'qa-maze-' + i, rng = G.U.makeRng(G.U.strHash('maze-encounters:' + id + ':' + lv) >>> 0);
-        return { id, lv, floors: G.Games.mazeLayout(id, lv), rolls: [rng() * 100, rng() * 100] };
+        return { id, lv, legacy: true, floors: G.Games.mazeLayout(id, lv, 2), rolls: [rng() * 100, rng() * 100] };
       })).flat();
     });
     const sizeRange = new Set(), foeRange = new Set(), trapRange = new Set(), foesSeen = new Set();
@@ -90,11 +88,15 @@ function route(floor, from, to) {
     const win = page.locator('.maze-expedition-win'), stage = win.locator('.maze-expedition-board');
     const action = win.locator('.foot .navy'), actor = win.locator('.maze-admiral');
     function open(plan, female = false) {
-      return page.evaluate(({ id, lv, female }) => {
+      return page.evaluate(({ id, lv, female, legacy, entry }) => {
         G.Game.state.player.g = female ? 'f' : 'm';
+        const flags = G.Game.state.flags;
+        const logs = flags.ruinMazes || (flags.ruinMazes = {});
+        if (legacy && !logs['$' + id]) logs['$' + id] = { version: 2, level: lv, attempts: 3, claimed: {}, defeated: {},
+          visited: [{ [entry]: true }], floor: 0, pos: entry, heading: 0 };
         window.mazeResult = null;
         G.Games.puzzle({ id, name: '시험 미궁' }, 'maze', lv).then(result => { window.mazeResult = result; });
-      }, { id: plan.id, lv: plan.lv, female });
+      }, { id: plan.id, lv: plan.lv, female, legacy: !!plan.legacy, entry: plan.floors[0].entry });
     }
     async function walkSteps(route) {
       await page.evaluate(steps => {
@@ -302,8 +304,57 @@ function route(floor, from, to) {
     assert.match(await page.locator('.win').filter({ has: page.locator('.lwar') }).textContent(), /약탈꾼/);
     await page.evaluate(() => G.Games._landDebug.close());
     await page.waitForSelector('.lwar', { state: 'detached' });
+    await page.getByRole('button', { name: '탐색을 멈춘다' }).click();
+
+    const modern = await page.evaluate(() => ['knossos', 'minotaur', 'egypt', ...Array.from({ length: 12 }, (_, i) => 'new-maze-' + i)]
+      .flatMap(id => [1, 2, 3].map(lv => ({ id, lv, floors: G.Games.mazeLayout(id, lv) }))));
+    for (const { id, lv, floors } of modern) {
+      const foe = ['knossos', 'minotaur'].includes(id) ? 'minotaur' : 'raider';
+      const totalFoes = floors.flatMap(f => f.rooms.filter(r => r.event === 'minotaur' || r.event === 'raider'));
+      assert.deepEqual(totalFoes.map(r => r.event), [foe]);
+      const middle = floors[Math.floor((floors.length - 1) / 2)];
+      const sentry = middle.rooms.find(r => r.event === foe);
+      assert.equal(sentry.links.length, 1);
+      assert.ok(!middle.required.includes(sentry.id));
+      for (const f of floors) {
+        assert.equal(f.width, 9 + lv);
+        assert.equal(f.rooms.length, f.width ** 2);
+        assert.deepEqual(f.rooms.map(r => r.event).filter(e => e === 'gold' || e === 'item').sort(), ['gold', 'item']);
+        for (const r of f.rooms) route(f, f.entry, r.id);
+      }
+    }
+    await page.evaluate(() => {
+      G.Games.duel = async (foe, opts) => { window.newMazeFoe = { foe, opts }; return 'win'; };
+      G.Games.landWar = async opts => { window.newMazeFoe = opts.enemy; return { res: 'win', left: opts.party }; };
+      G.Monsters.meet = async () => ({ go: true, fameK: 1.25 });
+    });
+    for (const id of ['knossos', 'egypt', 'minotaur']) {
+      const plan = modern.find(p => p.id === id && p.lv === 1);
+      await open(plan);
+      const middle = Math.floor((plan.floors.length - 1) / 2);
+      for (let i = 0; i < middle; i++) {
+        const f = plan.floors[i];
+        await walk(f, f.entry, f.exit);
+        await action.click();
+      }
+      const f = plan.floors[middle], cashbox = f.rooms.find(r => r.event === 'gold');
+      await walk(f, f.entry, cashbox.id);
+      assert.equal(await stage.locator('.current .exp-chest.gold').count(), 1);
+      assert.equal(await actor.locator('.maze-party-icon svg').count(), 1);
+      assert.match(await actor.evaluate(el => getComputedStyle(el, '::after').backgroundImage), /radial-gradient/);
+      await action.click();
+      const kind = id === 'egypt' ? 'raider' : 'minotaur';
+      const foe = f.rooms.find(r => r.event === kind);
+      await walk(f, cashbox.id, foe.id);
+      await page.waitForSelector('.exp-exhibit .exp-event-art.' + kind);
+      await action.click();
+      if (id === 'knossos') assert.equal(await page.evaluate(() => window.newMazeFoe.foe.sprite), 'minotaur');
+      if (id === 'egypt') assert.equal(await page.evaluate(() => window.newMazeFoe.kind), 'bandit');
+      if (id === 'minotaur') assert.equal(await page.evaluate(() => G.Games.mazeMonsterResult('minotaur')?.fameK), 1.25);
+      await page.getByRole('button', { name: '탐색을 멈춘다' }).click();
+    }
     assert.deepEqual(errors, []);
-    console.log('미궁 225종 · 층수별 적 0~1회·함정 0~2회 · 전체 층과 그림자 속 단일 탈출구 · 8방향 시야 · 층간 왕복과 기록 유지 · 6층 완주 · 같은 길 재시작 2회 · 사상자 ' + (30 - failed.party) + '명 · 실제 전투 2종 진입 · 금화와 인장 · 남녀 시트 · 오류 0');
+    console.log('옛 미궁 225종과 새 미궁 45종 · 10~12칸 · 층간 왕복과 기록 유지 · 6층 완주 · 사상자 ' + (30 - failed.party) + '명 · 실제 전투 · 크레타 미노타우로스와 다른 유적 약탈꾼 · 상자 · 탐험대 아이콘·그림자 · 오류 0');
   } finally {
     await browser.close();
   }

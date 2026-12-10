@@ -26,8 +26,8 @@
     '.vessel .lbl{font-size:17px;font-weight:700}.vessel .amt{font-size:22px;font-weight:800;color:#1f4f7a}',
     /* 입방체 */
     '.cube-wrap{display:flex;gap:22px;justify-content:center;align-items:flex-start}',
-    '.cboard{display:grid;gap:3px;background:#5a3e22;padding:6px;border-radius:6px;user-select:none}',
-    '.cboard .cl{width:58px;height:58px;background:#d8c49c;border-radius:3px;position:relative;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:default}',
+    '.cboard{--cube-cell:58px;--cube-gap:3px;display:grid;grid-template-columns:repeat(var(--cube-columns),var(--cube-cell));gap:var(--cube-gap);background:#5a3e22;padding:6px;border-radius:6px;user-select:none}',
+    '.cboard .cl{width:var(--cube-cell);height:var(--cube-cell);background:#d8c49c;border-radius:3px;position:relative;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:default}',
     '.cboard .cl.can{cursor:pointer;background:#ecdcb2;box-shadow:inset 0 0 0 2px rgba(184,134,43,.6)}.cboard .cl.can:hover{background:#f6e9c4}',
     '.cboard .cl.rock{background:#4a3a2a repeating-linear-gradient(45deg,#4a3a2a 0 6px,#3a2c1e 6px 12px);cursor:default}',
     '.cboard .cl.goal{background:#e7d38a;box-shadow:inset 0 0 0 3px #b8862b}.cboard .cl.goal::before{content:"門";position:absolute;font-size:34px;color:#8a6a1a;opacity:.22}',
@@ -35,24 +35,6 @@
     '.cboard .cl.seal::before{content:"◎";position:absolute;font-size:34px;color:#7a4a9a;opacity:.45}.cboard .cl.seal.lit::before{content:"●";color:#b8862b;opacity:.6}',
     '.cboard .pv{position:relative;font-size:24px;font-weight:900;color:#8a6a2a}.cboard .pv.pvt{color:#e0a010;text-shadow:0 0 8px #ffe08a}.cboard .pv.pvb{color:#3a2a1a}',
     '.cboard .pv.good{animation:pzpulse 1s ease-in-out infinite}@keyframes pzpulse{50%{transform:scale(1.35)}}',
-    /* 3D 돌 입방체: 위·남·동 면이 보이게 비스듬히 내려다본다 */
-    '.c3{position:absolute;inset:0;perspective:240px;display:flex;align-items:center;justify-content:center;z-index:5;pointer-events:none}',
-    '.c3 .tilt{width:36px;height:36px;position:relative;transform-style:preserve-3d;transform:rotateX(32deg) rotateY(-24deg)}',
-    '.c3 .roll{position:absolute;inset:0;transform-style:preserve-3d}',
-    '.c3 .f3{position:absolute;inset:0;box-sizing:border-box;border:1px solid #4e463d;background:linear-gradient(135deg,#aa9e8e,#776c60);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px;line-height:1;backface-visibility:hidden}',
-    '.c3 .f3t{transform:translateZ(18px);background:linear-gradient(135deg,#bdb2a2,#8f8376)}.c3 .f3b{transform:rotateY(180deg) translateZ(18px)}',
-    '.c3 .f3n{transform:rotateX(90deg) translateZ(18px)}.c3 .f3s{transform:rotateX(-90deg) translateZ(18px);filter:brightness(.8)}',
-    '.c3 .f3e{transform:rotateY(90deg) translateZ(18px);filter:brightness(.66)}.c3 .f3w{transform:rotateY(-90deg) translateZ(18px)}',
-    '.c3 .f3.em{background:radial-gradient(circle,#fff0a8,#e2a826 62%,#a87410);color:#7a3e00;text-shadow:0 0 4px #fff4c0}',
-    '.c3.big{position:relative;inset:auto;width:100px;height:100px;flex:none;perspective:420px}.c3.big .tilt{width:58px;height:58px}.c3.big .f3{font-size:34px}',
-    '.c3.big .f3t{transform:translateZ(29px)}.c3.big .f3b{transform:rotateY(180deg) translateZ(29px)}.c3.big .f3n{transform:rotateX(90deg) translateZ(29px)}',
-    '.c3.big .f3s{transform:rotateX(-90deg) translateZ(29px)}.c3.big .f3e{transform:rotateY(90deg) translateZ(29px)}.c3.big .f3w{transform:rotateY(-90deg) translateZ(29px)}',
-    /* 굴러가는 모습: 앞 칸에서 넘어오며 한 면 돈다 (판 위) · 제자리에서 한 면 돈다 (옆 큰 그림) */
-    '.c3 .roll.re{animation:pzre .24s ease-out}.c3 .roll.rw{animation:pzrw .24s ease-out}.c3 .roll.rn{animation:pzrn .24s ease-out}.c3 .roll.rs{animation:pzrs .24s ease-out}',
-    '@keyframes pzre{from{transform:translateX(-61px) rotateY(-90deg)}}@keyframes pzrw{from{transform:translateX(61px) rotateY(90deg)}}',
-    '@keyframes pzrn{from{transform:translateY(61px) rotateX(-90deg)}}@keyframes pzrs{from{transform:translateY(-61px) rotateX(90deg)}}',
-    '.c3.big .roll.re{animation-name:pzre2}.c3.big .roll.rw{animation-name:pzrw2}.c3.big .roll.rn{animation-name:pzrn2}.c3.big .roll.rs{animation-name:pzrs2}',
-    '@keyframes pzre2{from{transform:rotateY(-90deg)}}@keyframes pzrw2{from{transform:rotateY(90deg)}}@keyframes pzrn2{from{transform:rotateX(-90deg)}}@keyframes pzrs2{from{transform:rotateX(90deg)}}',
     '.cube-side{width:260px;font-size:16px;line-height:1.6}.cube-side .face{font-size:20px;font-weight:800;color:#8a5a10}',
     '.cube-side .cs-top{display:flex;gap:10px;align-items:center;margin-bottom:6px}',
     '.c3 .gh{position:absolute;font-style:normal;font-weight:900;font-size:13px;line-height:1;color:#d99a10;text-shadow:0 0 5px #ffe08a;z-index:6}.c3.big .gh{font-size:20px}',
@@ -76,20 +58,91 @@
     2: { cap: [10, 7, 3], goal: 5, best: 9, slack: 5, names: ['성배', '은잔', '작은 잔'] },
     3: { cap: [14, 9, 5], goal: 7, best: 13, slack: 5, names: ['성배', '은잔', '작은 잔'] }
   };
+  function pourWater(stage, canvas, source, target, amount, fill) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    var fx = G.FX.minigames.grail, bounds = stage.getBoundingClientRect();
+    var scale = bounds.width / stage.clientWidth;
+    function mouth(cup) {
+      var box = cup.getBoundingClientRect();
+      return { x: (box.left + box.width / 2 - bounds.left) / scale,
+        y: (box.top + box.height * 0.09 - bounds.top) / scale, w: box.width / scale };
+    }
+    var from = mouth(source), to = mouth(target), ctx = canvas.getContext('2d');
+    var tilt = (to.x > from.x ? 1 : -1) * fx.tiltDeg;
+    var rim = from.w * 0.42 * Math.sign(tilt), shift = (to.x - from.x) * 0.38;
+    var lift = Math.max(36, from.y - to.y + Math.abs(rim) + 31);
+    var streamMs = fx.pourMs + amount * fx.perUnitMs, total = fx.liftMs + streamMs + fx.settleMs;
+    var density = Math.max(1, window.devicePixelRatio * scale);
+    canvas.width = Math.round(stage.clientWidth * density);
+    canvas.height = Math.round(stage.clientHeight * density);
+    ctx.scale(density, density);
+    stage.dataset.pouring = 'true';
+    source.style.transformOrigin = '50% 9%';
+    function paint(t, ease) {
+      var radians = tilt * ease * Math.PI / 180;
+      var x = from.x + shift * ease + rim * Math.cos(radians), y = from.y - lift * ease + rim * Math.sin(radians);
+      var edge = x + (to.x - x) * 0.69, bend = y + (to.y - y) * 0.13;
+      var gradient = ctx.createLinearGradient(x, y, to.x, to.y);
+      gradient.addColorStop(0, '#d7fdff');
+      gradient.addColorStop(0.32, '#7be6ff');
+      gradient.addColorStop(1, '#287ab4');
+      ctx.globalAlpha = 0.86;
+      ctx.strokeStyle = gradient;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 4 + Math.sin(t / 45) * 0.55;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(edge, bend, to.x, to.y); ctx.stroke();
+      ctx.strokeStyle = '#e5ffff';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x, y - 1); ctx.quadraticCurveTo(edge, bend - 2, to.x, to.y); ctx.stroke();
+      for (var j = 0; j < 6; j++) {
+        var p = (t / (190 + j * 12) + j / 6) % 1;
+        ctx.globalAlpha = (1 - p) * 0.8;
+        ctx.fillStyle = j % 2 ? '#96e6fb' : '#e5fbff';
+        ctx.beginPath();
+        ctx.arc(to.x + (j - 2.5) * p * 9, to.y - Math.sin(p * Math.PI) * (6 + j % 3 * 5), 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    return new Promise(function (resolve) {
+      var start = performance.now(), frameId = 0, timer = setTimeout(finish, total + fx.settleMs);
+      function finish() {
+        cancelAnimationFrame(frameId);
+        clearTimeout(timer);
+        ctx.clearRect(0, 0, canvas.width / density, canvas.height / density);
+        source.style.transform = '';
+        delete stage.dataset.pouring;
+        resolve();
+      }
+      function frame(now) {
+        if (!stage.isConnected || now - start >= total) { finish(); return; }
+        var t = now - start, flow = Math.max(0, Math.min(1, (t - fx.liftMs) / streamMs));
+        var ease = Math.sin(Math.PI / 2 * Math.max(0, Math.min(1, t / fx.liftMs, (total - t) / fx.settleMs)));
+        ctx.clearRect(0, 0, stage.clientWidth, stage.clientHeight);
+        source.style.transform = 'translate(' + shift * ease + 'px,' + -lift * ease + 'px) rotate(' + tilt * ease + 'deg)';
+        if (flow > 0 && flow < 1) paint(t, ease);
+        fill(flow);
+        frameId = requestAnimationFrame(frame);
+      }
+      frameId = requestAnimationFrame(frame);
+    });
+  }
   GM.pz.grail = function (d, lv) {
     css();
     var P = GRAIL[lv] || GRAIL[2], limit = P.best + P.slack, resets = lv === 1 ? 3 : lv === 2 ? 2 : 1;
-    var amt, moves, sel = null, done = false;
+    var amt, moves, sel = null, done = false, pouring = false;
     function start() { amt = [P.cap[0], 0, 0]; moves = 0; sel = null; }
     start();
     return new Promise(function (resolve) {
       var win = UI.window({ title: T('성배의 물', lv), icon: 'drop', width: 860, closable: false, html:
         '<div class="pz-intro">샘가의 석판: 「성배에 담긴 ' + P.cap[0] + '되의 물을 둘로 똑같이 나누어라. 성배와 은잔에 ' + P.goal + '되씩 담기면 문이 열린다.」<br>' +
         '<span class="muted">그릇에는 눈금이 없습니다. 따를 그릇을 누르고, 받을 그릇을 누르면 넘치기 직전까지 붓습니다. 숫자 1·2·3 키로도 됩니다. (' + limit + '번 이내)</span></div>' +
-        '<div class="grail-row"></div><div class="pz-stat"></div>',
-        buttons: [{ label: '처음부터', value: 'r', cls: 'navy', onClick: function () { reset(); return false; } }, { label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { resolve(false); } }],
+        '<div class="grail-stage"><div class="grail-row"></div><canvas class="grail-stream" aria-hidden="true"></canvas></div><div class="pz-stat" aria-live="polite"></div>',
+        buttons: [{ id: 'restart', label: '처음부터', value: 'r', cls: 'navy', onClick: function () { reset(); return false; } },
+          { id: 'giveUp', label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { if (pouring || done) return false; resolve(false); } }],
         onKey: function (e) { var i = { 1: 0, 2: 1, 3: 2 }[e.key]; if (i != null) { click(i); return true; } return false; } });
-      var row = win.content.querySelector('.grail-row'), stat = win.content.querySelector('.pz-stat'), msg = '';
+      var stage = win.content.querySelector('.grail-stage'), canvas = stage.querySelector('canvas');
+      var row = stage.querySelector('.grail-row'), stat = win.content.querySelector('.pz-stat'), msg = '';
       if (G.MinigameArt) G.MinigameArt.mount(win.content, 'grail');
       function draw() {
         row.innerHTML = P.cap.map(function (c, i) {
@@ -108,18 +161,31 @@
         msg = '';
       }
       function reset() {
-        if (done) return;
+        if (done || pouring) return;
         if (resets <= 0) { msg = '<span class="warn-text">더는 처음으로 되돌릴 수 없다.</span>'; draw(); return; }
         resets--; start(); msg = '물을 모두 성배에 되붓고 처음부터 다시 한다.'; draw();
       }
-      function click(i) {
-        if (done) return;
+      async function click(i) {
+        if (done || pouring) return;
         if (moves >= limit) { msg = '<span class="warn-text">샘물이 멎었다. 「처음부터」를 누르거나 포기하십시오.</span>'; draw(); return; }
         if (sel == null) { if (amt[i] > 0) sel = i; draw(); return; }
         if (sel === i) { sel = null; draw(); return; }
         var m = Math.min(amt[sel], P.cap[i] - amt[i]);
         if (m <= 0) { msg = '그 그릇은 이미 가득 찼다.'; sel = null; draw(); return; }
-        amt[sel] -= m; amt[i] += m; moves++; sel = null; sfx('click');
+        var from = sel, vessels = U.$$('.vessel', row);
+        var source = vessels[from].querySelector('.cup-picture, .jar'), target = vessels[i].querySelector('.cup-picture, .jar');
+        var water = [from, i].map(function (index) { return vessels[index].querySelector('.water-meter i, .water'); });
+        pouring = true;
+        win.restart.disabled = win.giveUp.disabled = true;
+        stat.textContent = P.names[from] + '에서 ' + P.names[i] + '으로 물을 붓는 중…';
+        sfx('click');
+        await pourWater(stage, canvas, source, target, m, function (t) {
+          water[0].style.height = (amt[from] - m * t) / P.cap[from] * 100 + '%';
+          water[1].style.height = (amt[i] + m * t) / P.cap[i] * 100 + '%';
+        });
+        if (!stage.isConnected) return;
+        amt[from] -= m; amt[i] += m; moves++; sel = null; pouring = false;
+        win.restart.disabled = win.giveUp.disabled = false;
         draw();
         if (amt[0] === P.goal && amt[1] === P.goal) {
           done = true; stat.innerHTML = '<span class="good-text">성배가 빛나며 문이 스르르 열렸다!</span>';
@@ -144,6 +210,20 @@
     n: { t: 'n', n: 'b', b: 's', s: 't', e: 'e', w: 'w' },
     s: { t: 's', s: 'b', b: 'n', n: 't', e: 'e', w: 'w' }
   };
+  var CUBE_NORMAL = { e: [1, 0, 0], w: [-1, 0, 0], s: [0, 1, 0], n: [0, -1, 0], t: [0, 0, 1], b: [0, 0, -1] };
+  var CUBE_OPPOSITE = { t: 'b', b: 't', n: 's', s: 'n', e: 'w', w: 'e' };
+  // 1·6, 2·5, 3·4는 서로 마주 본다. 눈은 주사위의 각 면에 새긴 자리에 붙어 돌아간다.
+  var CUBE_FACES = ['t', 's', 'e', 'w', 'n', 'b'];
+  var CUBE_PIPS = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+  function cubeTip(facing, dir) {
+    return facing.map(function (f) { return ROLL[dir][f]; });
+  }
+  function cubeOrientation(face) {
+    var facing = ['e', 's', 't'];  // 주사위의 동·남·윗면이 현재 향하는 방향
+    if (face === 't') return facing;
+    if (face === 'b') return cubeTip(cubeTip(facing, 'e'), 'e');
+    return cubeTip(facing, face);
+  }
   var FACE_NAME = { t: '위', b: '아래(바닥)', n: '북쪽', s: '남쪽', e: '동쪽', w: '서쪽' };
   var CUBE = { 1: { n: 4, rocks: 0, seals: 0, min: 5, max: 9, slack: 6 }, 2: { n: 5, rocks: 5, seals: 0, min: 9, max: 14, slack: 5 }, 3: { n: 6, rocks: 7, seals: 2, min: 13, max: 20, slack: 6 } };
   function cubeSolve(B) {   // 가장 적은 수 (BFS) — 못 풀면 -1
@@ -184,27 +264,38 @@
   GM.pz.cube = function (d, lv) {
     css();
     var P = CUBE[lv] || CUBE[2], B = cubeBoard(lv), n = B.n, limit = B.best + P.slack, resets = lv === 1 ? 3 : lv === 2 ? 2 : 1;
-    var x, y, face, lit, moves, hist, last = null, done = false;
-    function start() { x = B.sx; y = B.sy; face = B.face; lit = {}; moves = 0; hist = []; last = null; }
+    var x, y, facing, lit, moves, hist, last = null, done = false, rollUntil = 0;
+    var rollMs = G.FX.minigames.cube.rollMs, reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function start() { x = B.sx; y = B.sy; facing = cubeOrientation(B.face); lit = {}; moves = 0; hist = []; last = null; rollUntil = 0; }
     start();
     // 굴리면 문장이 어디를 향하게 되는가 — 이웃 칸·방향 단추에 미리 보여 준다
     var MARK = { t: '☀', b: '●', n: '↑', s: '↓', e: '→', w: '←' };
     var DIRN = { n: '북', e: '동', s: '남', w: '서' };
-    function after(i) { return ROLL[DIRS[i][3]][face]; }
+    function after(i) { return ROLL[DIRS[i][3]][facing[2]]; }
     function canRoll(i) { var nx = x + DIRS[i][0], ny = y + DIRS[i][1]; return nx >= 0 && ny >= 0 && nx < n && ny < n && !B.rock[ny * n + nx]; }
-    /** 돌 입방체 (3D) — 위·남·동 면이 보이게 비스듬히 내려다본다. 문장 면은 금빛 ☀ */
+    // 세 방향을 회전 행렬의 열로 써서 여섯 면과 눈의 배치를 통째로 돌린다.
     function cube3(big, rollDir) {
-      var faces = ['t', 'b', 'n', 's', 'e', 'w'].map(function (f) { return '<i class="f3 f3' + f + (f === face ? ' em' : '') + '">' + (f === face ? '☀' : '') + '</i>'; }).join('');
-      // 보이지 않는 면(북·서·바닥)에 문장이 있으면 입방체 바깥 그쪽에 표시
-      var gh = face === 'n' || face === 'w' || face === 'b' ? '<b class="gh gh' + face + '" title="문장이 ' + FACE_NAME[face] + ' 면에 있다 (보이지 않는 면)">' + (face === 'b' ? '●' : '☀') + '</b>' : '';
-      return '<div class="c3' + (big ? ' big' : '') + '"><div class="tilt"><div class="roll' + (rollDir ? ' r' + rollDir : '') + '">' + faces + '</div></div>' + gh + '</div>';
+      var e = facing[0], s = facing[1], t = facing[2];
+      var world = [t, s, e, CUBE_OPPOSITE[e], CUBE_OPPOSITE[s], CUBE_OPPOSITE[t]];
+      var matrix = CUBE_NORMAL[e].concat(0, CUBE_NORMAL[s], 0, CUBE_NORMAL[t], 0, 0, 0, 0, 1);
+      var faces = CUBE_FACES.map(function (f, i) {
+        var pips = CUBE_PIPS[i].map(function (p) {
+          return '<b class="c3-pip" style="grid-area:' + (Math.floor(p / 3) + 1) + '/' + (p % 3 + 1) + '"></b>';
+        }).join('');
+        return '<div class="f3 f3' + f + (i === 0 ? ' em' : '') + '" data-facing="' + world[i] + '" data-value="' + (i + 1) + '">' +
+          (i === 0 ? '<span class="c3-sun">☀</span>' : '') + '<div class="c3-dots">' + pips + '</div></div>';
+      }).join('');
+      var gh = t === 'n' || t === 'w' || t === 'b' ? '<b class="gh gh' + t + '" title="문장이 ' + FACE_NAME[t] + ' 면에 있다 (보이지 않는 면)">' + MARK[t] + '</b>' : '';
+      return '<div class="c3' + (big ? ' big' : '') + (rollDir ? ' r' + rollDir : '') + '" aria-hidden="true"><div class="c3-track">' +
+        '<div class="tilt"><div class="roll' + (rollDir ? ' r' + rollDir : '') + '"><div class="c3-body" style="transform:matrix3d(' + matrix.join(',') + ')">' +
+        faces + '</div></div></div></div>' + gh + '</div>';
     }
     return new Promise(function (resolve) {
       var win = UI.window({ title: T('돌 입방체', lv), icon: 'gear', width: 980, closable: false, html:
         '<div class="pz-intro">돌판의 글: 「금빛 문장(☀)을 하늘로 향하게 하여 문(門) 위에 세워라.' + (B.seals.length ? ' 그 전에 보랏빛 인장(◎) 칸마다 문장을 아래로 하여 눌러 찍어라.' : '') + '」<br>' +
         '<span class="muted">입방체는 굴린 쪽으로 한 면씩 넘어갑니다 — 문장이 위(☀)일 때 동쪽으로 굴리면 문장은 동쪽 면(→)으로, 한 번 더 굴리면 바닥(●)으로 갑니다. ' +
         '옆 칸에 적힌 표시가 <b>그 칸으로 굴렸을 때 문장이 향할 곳</b>입니다. 옆 칸을 누르거나 방향키(W·A·S·D)로 굴리십시오. (' + limit + '번 이내)</span></div>' +
-        '<div class="cube-wrap"><div class="cboard" style="grid-template-columns:repeat(' + n + ',58px)"></div><div class="cube-side"></div></div><div class="pz-stat"></div>',
+        '<div class="cube-wrap"><div class="cboard" style="--cube-columns:' + n + '"></div><div class="cube-side"></div></div><div class="pz-stat"></div>',
         buttons: [{ label: '한 수 무르기', value: 'u', cls: 'ghost', onClick: function () { undo(); return false; } },
           { label: '처음부터', value: 'r', cls: 'navy', onClick: function () { reset(); return false; } }, { label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { resolve(false); } }],
         onKey: function (e) {
@@ -214,6 +305,8 @@
           return false;
         } });
       var board = win.content.querySelector('.cboard'), side = win.content.querySelector('.cube-side'), stat = win.content.querySelector('.pz-stat'), msg = '';
+      win.el.classList.add('cube-win');
+      win.content.style.setProperty('--cube-roll-ms', rollMs + 'ms');
       if (G.MinigameArt) G.MinigameArt.mount(win.content, 'cube');   // 유적 배경·소품 판 (js/art/minigameart.js)
       function draw() {
         var h = '', nb = {};
@@ -230,17 +323,16 @@
             cls += ' can'; inner = '<span class="pv pv' + f + (good ? ' good' : '') + '" title="이 칸으로 굴리면 문장이 ' + FACE_NAME[f] + '을 향한다">' + MARK[f] + '</span>';
           }
           if (goal && !inner) inner = '<span class="gl">문장을<br>위로</span>';
-          h += '<div class="' + cls + '" data-k="' + k + '">' + inner + '</div>';
+          h += '<div class="' + cls + '" data-k="' + k + '"' + (nb[k] == null ? '' : ' data-i="' + nb[k] + '"') + '>' + inner + '</div>';
         }
         board.innerHTML = h;
-        U.$$('.cl', board).forEach(function (e) {
-          e.onclick = function () { var k = +e.dataset.k, cx = k % n, cy = (k / n) | 0; for (var i = 0; i < 4; i++) if (x + DIRS[i][0] === cx && y + DIRS[i][1] === cy) { roll(i); return; } };
-        });
+        U.$$('.cl.can', board).forEach(function (e) { e.onclick = function () { roll(+e.dataset.i); }; });
         var pad = [0, 3, 1, 2].map(function (i) {   // 북 · 서 · 동 · 남
           var ok = canRoll(i), f = after(i);
           return '<button class="btn small cpad cp' + DIRS[i][3] + '"' + (ok ? '' : ' disabled') + ' data-i="' + i + '">' + ['↑', '→', '↓', '←'][i] + ' ' + DIRN[DIRS[i][3]] + '<small>' + (ok ? '문장 ' + MARK[f] + ' ' + FACE_NAME[f].replace('(바닥)', '') : '막힘') + '</small></button>';
         }).join('');
         var sealTxt = B.seals.length ? '<div>인장: ' + B.seals.map(function (s, i) { return lit[i] ? '●' : '◎'; }).join(' ') + '</div>' : '';
+        var face = facing[2];
         side.innerHTML = '<div class="cs-top">' + cube3(true, last) + '<div><div>금빛 문장이 향한 곳</div><div class="face">' + MARK[face] + ' ' + FACE_NAME[face] + '</div>' +
           (face === 'n' || face === 'w' || face === 'b' ? '<div class="muted" style="font-size:13px">(지금 보이지 않는 면)</div>' : '') + '</div></div>' +
           '<div class="cpads">' + pad + '</div>' + sealTxt +
@@ -256,19 +348,21 @@
       }
       function undo() {
         if (done || !hist.length) return;
-        var h = hist.pop(); x = h.x; y = h.y; face = h.face; lit = h.lit; moves = h.moves; msg = '한 수 물렀다.'; draw();
+        var h = hist.pop(); x = h.x; y = h.y; facing = h.facing; lit = h.lit; moves = h.moves; rollUntil = 0; msg = '한 수 물렀다.'; draw();
       }
       function roll(i) {
-        if (done) return;
+        if (done || (!reducedMotion.matches && performance.now() < rollUntil)) return;
         if (moves >= limit) { msg = '<span class="warn-text">돌이 바닥에 박혀 움직이지 않는다. 「한 수 무르기」나 「처음부터」를 누르십시오.</span>'; draw(); return; }
         var D = DIRS[i], nx = x + D[0], ny = y + D[1];
         if (nx < 0 || ny < 0 || nx >= n || ny >= n) { msg = '돌판 끝이다.'; draw(); return; }
         if (B.rock[ny * n + nx]) { msg = '바위가 막고 있다.'; draw(); return; }
-        hist.push({ x: x, y: y, face: face, lit: Object.assign({}, lit), moves: moves });
-        x = nx; y = ny; face = ROLL[D[3]][face]; moves++; last = D[3]; sfx('click');
+        hist.push({ x: x, y: y, facing: facing, lit: Object.assign({}, lit), moves: moves });
+        x = nx; y = ny; facing = cubeTip(facing, D[3]); moves++; last = D[3]; sfx('click');
+        var face = facing[2];
         var si = B.seals.indexOf(y * n + x);
         if (si >= 0 && face === 'b' && !lit[si]) { lit[si] = true; msg = '<span class="good-text">쿵! 인장이 찍혀 빛나기 시작했다.</span>'; }
         draw();
+        rollUntil = reducedMotion.matches ? 0 : performance.now() + rollMs;
         var all = B.seals.every(function (s, k) { return lit[k]; });
         if (x === B.gx && y === B.gy && face === 't' && all) {
           done = true; stat.innerHTML = '<span class="good-text">금빛 문장이 하늘을 향하자 문이 갈라지며 열렸다!</span>';

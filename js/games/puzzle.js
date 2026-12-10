@@ -64,7 +64,8 @@
     return k;
   };
   GM.puzzleRestLine = function () { return '제독, 안쪽 문에 장치가 있었던 자국이 있지만 세월에 부서져 있습니다. 그대로 들어갈 수 있겠습니다.'; };
-  GM.puzzleKind = function (d) { return (d && GM.puzzleMap()[d.id]) || null; };
+  GM.PUZZLE_NONE = { qufu: 1 };   // 장치 없이 들어간다 (「바닷길 노래」의 첫 목표 — QA 2026-12-10)
+  GM.puzzleKind = function (d) { return (d && !GM.PUZZLE_NONE[d.id] && GM.puzzleMap()[d.id]) || null; };
   /** 난이도 ★1~3 */
   GM.puzzleLevel = function (d) { var p = (d && d.pw) || 1; return p <= 2 ? 1 : p === 3 ? 2 : 3; };
   GM.stars = function (lv) { return '<span class="pz-stars" title="난이도">' + '★★★'.slice(0, lv) + '<span>' + '☆☆☆'.slice(0, 3 - lv) + '</span></span>'; };

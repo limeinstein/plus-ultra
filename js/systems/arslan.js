@@ -333,6 +333,7 @@
     if (b.wedMin && wedCount() < b.wedMin) return 'wed';
     if (b.needGold && s.player.gold < b.needGold) return 'gold';
     if (b.battles && !G.StoryBattle.won('arslan', b)) return 'battle';
+    if (b.then && b.then.battle && G.StoryBattle.cooling && G.StoryBattle.cooling('arslan', b)) return 'cool';
     return '';
   }
   function ready(b, at, ctx) {

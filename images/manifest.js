@@ -11565,6 +11565,7 @@ G.IMAGE_FILES = {
   "legend-events/ys_feast": "legend-events/ys_feast.webp",
   "legend-events/ys_last": "legend-events/ys_last.webp",
   "legend-events/ys_song": "legend-events/ys_song.webp",
+  "legend-events/zaragoza_council_20261208": "legend-events/zaragoza_council_20261208.webp",
   "legend-events/zh_farewell": "legend-events/zh_farewell.webp",
   "legend-events/zh_ghost_calicut": "legend-events/zh_ghost_calicut.webp",
   "legend-events/zh_ghost_calicut_after": "legend-events/zh_ghost_calicut_after.webp",

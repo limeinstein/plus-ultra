@@ -211,6 +211,7 @@
     if (b.box) { var l = s.loc, x = b.box; if (l.mode !== 'sea' || l.lon < x[0] || l.lon > x[1] || l.lat < x[2] || l.lat > x[3]) return false; }
     if (b.near && !near(b.near)) return false;
     if (b.battles && !G.StoryBattle.won('gold', b)) return false;
+    if (b.then && b.then.battle && G.StoryBattle.cooling && G.StoryBattle.cooling('gold', b)) return false;
     if (b.then && b.then.finale && JH.worth() < D.worthGoal) return false;
     if (b.deal && !(G.TradeKing && G.TradeKing.qualified(b.deal))) return false;
     if (b.king && !(G.Achieve && G.Achieve.done && G.Achieve.done('tradeking'))) return false;

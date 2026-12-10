@@ -9,21 +9,29 @@
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+let chromium;
+try { ({ chromium } = require('playwright')); }
+catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
 const ROOT = path.resolve(__dirname, '..');
 const OUT = process.env.OUT || path.join(require('os').tmpdir(), 'treaty_shots');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 
 (async function () {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
-  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join(' | ')));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL|Failed to load|net::/.test(m.text())) errors.push('console: ' + m.text()); });
   async function closeWin() { await page.waitForTimeout(400); await page.locator('.win .foot button').last().click(); await page.waitForTimeout(400); }
+  async function screenshot(name) {
+    await page.waitForFunction(() => !G.Img.busy());
+    const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+    ok(missing.length === 0, '스크린샷 그림 누락 ' + missing.length + '장');
+    await page.screenshot({ path: path.join(OUT, name) });
+  }
   try {
-    await page.goto(pathToFileURL(path.join(ROOT, process.env.PAGE || 'index.html')).href);
+    await page.goto(pathToFileURL(path.join(ROOT, process.env.PAGE || 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Treaty && G.TREATY, null, { timeout: 90000 });
     await page.evaluate(() => G.Game.ensureGeo());
     await page.waitForFunction(() => G.Game.geoReady, null, { timeout: 120000, polling: 200 });
@@ -51,7 +59,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.waitForSelector('.treaty canvas', { state: 'attached', timeout: 20000 });
     await page.waitForFunction(() => { const im = document.querySelector('.tr-art'); return im && im.complete && im.naturalWidth > 0; });
     ok(await page.locator('.tr-scene').isVisible() && !(await page.locator('.tr-chart').isVisible()), '교황·두 왕실·여섯 지역 군주의 원화가 기본 화면, 조약문은 별도 탭');
-    await page.screenshot({ path: path.join(OUT, 'council.png') });
+    await screenshot('council.png');
     await page.locator('[data-tr-view="chart"]').focus();
     await page.keyboard.press('ArrowLeft');
     ok(await page.locator('[data-tr-view="scene"]').getAttribute('aria-selected') === 'true' && await page.evaluate(() => document.activeElement.dataset.trView === 'scene'), '방향키로 장면 탭을 고르고 초점을 옮긴다');
@@ -69,13 +77,13 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         return w.left >= -1 && w.right <= innerWidth + 1 && b.top >= 0 && b.bottom <= innerHeight + 1 && c.scrollWidth <= c.clientWidth + 1;
       });
       ok(layout, size.width + '×' + size.height + ': 가로 넘침 없음 · 닫기 단추가 화면 안에 있음');
-      await page.screenshot({ path: path.join(OUT, 'council-' + size.width + '.png') });
+      await screenshot('council-' + size.width + '.png');
     }
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.locator('[data-tr-view="chart"]').click();
     ok(await page.locator('.tr-chart').isVisible() && !(await page.locator('.tr-scene').isVisible()), '경계와 조약문 탭을 눌러도 창이 닫히지 않는다');
     await page.waitForTimeout(900);
-    await page.screenshot({ path: path.join(OUT, 'tordesillas.png') });
+    await screenshot('tordesillas.png');
     const tw = await page.evaluate(() => ({ text: document.querySelector('.treaty').innerText, cv: document.querySelector('.treaty canvas').width }));
     await closeWin();
     const t1 = await page.evaluate(() => G.Game.state.treaty.t1);
@@ -165,12 +173,24 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     // ⑥ 사라고사 조약
     await page.evaluate(() => { const s = G.Game.state; s.date = { y: 1529, m: 4, d: 21 }; G.Game.passDays(1); });
     const zz = await page.evaluate(() => ({ t2: G.Game.state.treaty.t2, z: G.Treaty.zaragoza(), ng: G.Treaty.side(140, -3), guam: G.Treaty.side(144.8, 13.4), mol: G.Treaty.side(127.4, 0.8) }));
-    await page.waitForSelector('.treaty canvas', { timeout: 20000 });
-    await page.waitForTimeout(900);
-    await page.screenshot({ path: path.join(OUT, 'zaragoza.png') });
+    await page.waitForFunction(() => {
+      const art = document.querySelector('.tr-art');
+      return art && art.complete && art.naturalWidth === 1881 && art.naturalHeight === 836;
+    });
+    const sceneTab = page.locator('[data-tr-view="scene"]');
+    const chartTab = page.locator('[data-tr-view="chart"]');
+    const artPath = await page.locator('.tr-art').getAttribute('src');
+    ok(artPath.endsWith('/zaragoza_council_20261208.webp') && await sceneTab.getAttribute('aria-selected') === 'true' &&
+      await page.locator('.tr-scene').isVisible() && !(await page.locator('.tr-chart').isVisible()), '사라고사 조약 원화가 첫 화면에 표시된다');
+    await screenshot('zaragoza-council.png');
+    await sceneTab.focus();
+    await page.keyboard.press('ArrowRight');
+    ok(await chartTab.getAttribute('aria-selected') === 'true' && await page.locator('.treaty canvas').isVisible(), '사라고사 조약의 경계와 조약문을 키보드로 연다');
+    await screenshot('zaragoza.png');
     const zt = await page.evaluate(() => document.querySelector('.treaty').innerText);
     await closeWin();
     ok(zz.z && zz.ng === 'PT' && zz.guam === 'ES' && zz.mol === 'PT' && /144\.5/.test(zt) && /35만/.test(zt), '1529년 4월 22일 사라고사 조약 창 · 동경 140°는 포르투갈로, 괌(144.8°)은 에스파냐, 향료제도는 포르투갈');
+    ok(await page.evaluate(() => G.Game.state.treaty.t2 === 1), '사라고사 조약 창을 닫으면 본 것으로 기록한다');
 
     // ⑦ 옛 저장: 1600년, s.treaty 없음 → 창 없이 지난 것으로
     const old = await page.evaluate(async () => { const s = G.Game.state; delete s.treaty; s.date = { y: 1600, m: 1, d: 1 }; G.Treaty.daily(); await new Promise(r => setTimeout(r, 1500)); return { t: JSON.stringify(s.treaty), win: !!document.querySelector('.treaty') }; });

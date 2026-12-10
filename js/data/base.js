@@ -276,9 +276,16 @@
 
   // 밸런스 조정값 (2026-09-27 밸런스 패치) — 쓰는 곳은 괄호 안
   G.BALANCE = {
+    storyBattleRetry: 30,   // 물러난 이야기 해전에 다시 도전할 수 있기까지 (일)
+    poker: {
+      antes: [100, 500, 1000, 5000], entryMultiple: 4,
+      potBets: [{ id: 'quarter', label: '쿼터', share: 0.25 }, { id: 'half', label: '하프', share: 0.5 }, { id: 'full', label: '풀', share: 1 }],
+      patron: { bluffChance: 0.08, callChance: 0.45, expensiveCall: 0.25 }
+    },
     ruinMaze: {
-      tiers: [{ width: 4, floors: [2, 3], deadEnds: 2 }, { width: 5, floors: [3, 5], deadEnds: 3 }, { width: 6, floors: [4, 6], deadEnds: 4 }],
-      // 적 등장 확률과 함정 0개·1개 구간의 누적 확률 (%).
+      tiers: [{ width: 10, floors: [2, 3], deadEnds: 2 }, { width: 11, floors: [3, 5], deadEnds: 3 }, { width: 12, floors: [4, 6], deadEnds: 4 }],
+      legacyWidths: [4, 5, 6],
+      // 옛 미궁의 적 확률과 전체 미궁의 함정 수를 정하는 누적 확률 (%).
       encountersByFloors: {
         2: { foe: 20, traps: [65, 95] },
         3: { foe: 30, traps: [55, 90] },
@@ -525,7 +532,7 @@
       nearCity: 0.65, retryDays: 1, puzzleLevel: 2, loyal: 80, wage: 110,
       duel: { atk: 35, def: 24, skill: 2 }, land: { n: 30, party: 36 },
       naval: { type: 'caravel', gun: 'saker', crew: 48, crewK: 0.60, gunK: 0.65, power: 0.4 },
-      melody: { notes: 5, rounds: 3, start: 3, showMs: 2600, mistakes: 2 },
+      melody: { notes: 5, lengths: [6, 10, 15, 20], showMs: 2600, extraNoteMs: 260, mistakes: 2 },
       pilgrimage: { fame: 800, gold: 50000 }, companions: { fame: 1000, gold: 60000 }
     },
     uninvitedApostles: {

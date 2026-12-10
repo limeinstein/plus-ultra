@@ -2274,7 +2274,7 @@
   /** 나포한 배를 우리 배처럼 만든다 */
   function prizeShip(b) {
     var t = G.SHIP[b.type];
-    var sh = R.newShip(b.type, b.name.replace(/ \d+호$/, '') === b.name ? b.name : U.pick(G.SHIP_NAMES));
+    var sh = R.newShip(b.type, b.name.replace(/ \d+호$/, '') === b.name ? b.name.replace(/호$/, '') : U.pick(G.SHIP_NAMES));   // 이름 끝의 「호」는 뗀다 — 우리 배 이름에는 「호」가 붙어 나온다 (「흑조호호」 QA 2026-12-10)
     sh.hp = Math.max(1, Math.round(b.hp > 0 ? b.hp : t.hp * 0.3)); sh.guns = { type: b.guns.type, n: Math.min(b.guns.n, sh.ports), ammo: b.guns.ammo };
     sh._prize = true;
     return sh;
