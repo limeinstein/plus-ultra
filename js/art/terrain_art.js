@@ -3,6 +3,7 @@
   'use strict';
   var A=G.TerrainArt={},data=G.TERRAIN_ART,images=[],chunks=new Map(),crossingArt=new Map(),last=null,plate=null,scratch=null;
   var chunkStyle=null,detailTiles=new Map(),foliageView=null,wildlifeView=null;
+  var regionCanvas=null,regionView=null;
   var unitCanvas=null,plantsCanvas=null,stats={trees:0,candidates:0,buildMs:0,drawMs:0};
   var foliage=/^(?:tree-|detail-(?:grass|shrub|snowshrub|fern|broadleaf|reeds|reed-tall|miscanthus|wheat|barley|cactus)-)/;
   var soilPatterns=new WeakMap();
@@ -117,12 +118,26 @@
   A.ready=Promise.all(data?data.sheets.map(function(src,i){return new Promise(function(resolve){var im=new Image();images[i]=im;im.onload=resolve;im.onerror=resolve;im.src=src;});}):[]);
   A.ready.then(function(){A.invalidate();});
   A.has=function(id){return !!(data&&data.sprites['wonder-'+id]);};
+  A.formationId=function(formation){return 'detail-'+formation.kind+'-'+(formation.variant||0);};
+  A.formationFoot=function(formation){return formation.foot == null ? .93 : formation.foot;};
+  // 지역 원화는 보이는 시점에 게임 그림 캐시에서만 읽는다. 한 파일판·웹판도 같은 키를 쓴다.
+  (G.REGIONAL_TERRAIN || []).forEach(function(site){
+    if(data)data.sprites[A.formationId(site)]=site.art;
+  });
+  function formationWidth(r,zoom){
+    return Math.min(r.width*zoom,r.spines?G.FX.rangeRock.rangeMaxPx:G.FX.terrainBiomes.detailMaxPx);
+  }
+  function atlasImage(key){
+    var img=G.Img && G.Img.get(key);
+    if(!img && G.Img && G.Img.has(key))G.Img.want(key);
+    return img;
+  }
   A.sprite=function(ctx,id,x,y,w,h){
-    var r=data&&data.sprites[id],im=r&&images[r.sheet];if(!im||!im.complete||!im.naturalWidth)return false;
+    var r=data&&data.sprites[id],im=r&&(r.key?atlasImage(r.key):images[r.sheet]);
+    if(!im||!im.complete||!im.naturalWidth)return false;
     ctx.drawImage(im,r.x,r.y,r.w,r.h,x,y,w,h);return true;
   };
   A.metrics=function(id,width){var r=data&&data.sprites[id];return r?{width:width,height:width*r.h/r.w}:null;};
-  A.formationId=function(formation){return 'detail-'+formation.kind+'-'+(formation.variant||0);};
   var mistTexture;
   function cloudBank(){
     var canvas=document.createElement('canvas');
@@ -246,11 +261,14 @@
     var out=[],N=Math.round(2/f.treeCell),cell=2/N,coastFx=G.FX.terrainCoast;
     var dfx=G.FX.terrainBiomes,style=dfx.vegetation,plains=dfx.plains,rocks=dfx.rocks;
     var tall=plains.tall,grainPlaces=cropCenters(cx,cy,tall);
+    // 이란 남부 습곡의 바위 사면은 수림이 성기고, 계곡 물가에는 나무가 남는다.
+    var dryArea=G.FX.rangeRock && G.FX.rangeRock.southernZagros;
+    var dryChunk=dryArea && Math.abs(cx*2+1-dryArea[0])<dryArea[2]+1 && Math.abs(cy*2+1-dryArea[1])<dryArea[3]+1;
     var stonehenge=G.DISC&&G.DISC.stonehenge, clearing=G.FX.mapRuins.stonehengeClearing;
     if(stonehenge&&(Math.abs(stonehenge.lon-(cx*2+1))>1+clearing[0]||Math.abs(stonehenge.lat-(cy*2+1))>1+clearing[1]))stonehenge=null;
     for(var j=0;j<N;j++)for(var i=0;i<N;i++){
       var ix=cx*N+i,iy=cy*N+j,k=hash(ix,iy),lon=G.Geo.wrapLon((ix+.15+hash(ix+31,iy)*.70)*cell),lat=(iy+.15+hash(ix,iy+71)*.70)*cell;
-      if(lat<-82||lat>82)continue;
+      if(lat<style.antarcticLimit||lat>82)continue;
       var b=G.Terrain.biome(lon,lat),bank=false,oasis=Infinity,nearSpring=false;
       if(b===13){
         var q=G.Hydro.at(lon,lat);
@@ -266,6 +284,24 @@
       }
       // 같은 군락 안의 공터. 채도가 다른 색을 섞지 않고 수형과 밀도로 표현한다.
       density*=.65+.35*G.Geo.vnoise(lon*7+2,lat*7+8);
+      var climate=G.Terrain.rangeClimateAt(lon,lat);
+      if(climate && !bank && b!==14){
+        var forestMix=G.U.smooth(.08,.56,climate.wet);
+        var wetForest=G.U.smooth(.62,.97,climate.wet);
+        var target=Math.max(density*(G.FX.rangeRock.openTreeFloor+(1-G.FX.rangeRock.openTreeFloor)*forestMix),
+          wetForest*G.FX.rangeRock.humidTreeCover*grove);
+        target*=1-Math.max(.77*climate.grass,.95*climate.tundra);
+        density+=(target-density)*climate.strength;
+      }
+      if(dryChunk && density>0){
+        var distanceToEdge=Math.hypot((lon-dryArea[0])/dryArea[2],(lat-dryArea[1])/dryArea[3]);
+        var exposure=1-G.U.smooth(.32,1,distanceToEdge);
+        if(exposure>0){
+          var watercourse=G.Hydro.at(lon,lat);
+          var bankCover=watercourse?1-G.U.smooth(0,.06,Math.abs(watercourse.signed)):0;
+          density*=1-.93*exposure*(1-bankCover);
+        }
+      }
       if(stonehenge){
         var distance=Math.hypot((lon-stonehenge.lon)/clearing[0],(lat-stonehenge.lat)/clearing[1]);
         density*=clamp((distance-.78)/.22,0,1);
@@ -285,6 +321,9 @@
         roll=clamp(.5+(patch-.5)*1.7,0,1);
       }
       var form=mixedForm(species.form,t,lon,lat,shore,coastPalm,bank,oasis,roll,style);
+      if(climate && !bank && !coastPalm && climate.wet>.75 && hash(ix+69,iy+23)<climate.strength*(climate.wet-.75)*4){
+        form=t.elevation<lim*.72 && roll>.60?'emergent':'tropical';
+      }
       var age=hash(ix+29,iy),range=age<style.youngShare?style.young:age>style.oldStart?style.old:style.mature;
       var size=(range[0]+hash(ix+121,iy)*(range[1]-range[0]))*(style.treeScale[form]||1)*(b===1?f.tropicalScale:1);
       out.push({lon:lon,lat:lat,id:'tree-'+form+'-'+(hash(ix+77,iy)>0.5?1:0),
@@ -333,6 +372,7 @@
           kind='grass';size=dfx.grassWorld*(.48+cover*.46);opacity=plains.grassOpacity[0]+cover*(plains.grassOpacity[1]-plains.grassOpacity[0]);
         }
       }
+      if(kind && lat<style.antarcticLimit && foliage.test('detail-'+kind+'-0'))continue;
       if(kind&&data.sprites['detail-'+kind+'-0']){
         var layouts=rocks.width[kind]?rocks.layoutScale:null;
         var variants=layouts?layouts.length:2;
@@ -428,8 +468,8 @@
     ctx.restore();
   };
   // 동물보다 앞에 있는 수목과 바위의 실제 윤곽으로 동물 그림을 가린다.
-  function wildlifeProps(x,y,w,h,visit){
-    var v=wildlifeView;if(!v)return;
+  function wildlifeProps(x,y,w,h,visit,view){
+    var v=view||wildlifeView;if(!v)return;
     v.rocks.forEach(function(p){if(p.x<x+w&&p.x+p.w>x&&p.y<y+h&&p.y+p.h>y)visit(p);});
     v.tiles.forEach(function(view){
       var s=view.scale*v.ratio,ox=view.x*v.ratio+v.dx,oy=view.y*v.ratio+v.dy,tile=view.tile;
@@ -461,8 +501,24 @@
     });
     ctx.restore();
   };
+  // 봉우리 뒤에 선 나무는 암벽에 가리고, 발치보다 앞에 선 수목의 실제 윤곽은 남긴다.
+  A.drawRegionalSprite=function(ctx,id,x,y,w,h,foot){
+    if(!regionView)return A.sprite(ctx,id,x,y,w,h);
+    if(!regionCanvas)regionCanvas=document.createElement('canvas');
+    var scale=G.Game.overlayScale||1, sw=Math.ceil(w*scale),sh=Math.ceil(h*scale);
+    var local=prepareLayer(regionCanvas,sw+2,sh+2,scale,0,0);
+    if(!A.sprite(local,id,0,0,w,h))return false;
+    local.globalCompositeOperation='destination-out';
+    wildlifeProps(x,y,w,h,function(p){
+      if(p.foot<=foot)return;
+      local.globalAlpha=p.opacity;
+      A.sprite(local,p.id,p.x-x,p.y-y,p.w,p.h);
+    },regionView);
+    ctx.drawImage(regionCanvas,0,0,sw,sh,x,y,sw/scale,sh/scale);
+    return true;
+  };
   A.draw=function(ctx,cam,toScreen,actor){
-    foliageView=null;wildlifeView=null;
+    foliageView=null;wildlifeView=null;regionView=null;
     var f=fx();if(!data||!G.Terrain.ready||!f.enabled||cam.zoom<=f.farZoom){stats.trees=0;stats.candidates=0;stats.visibleChunks=0;stats.drawMs=0;stats.pendingChunks=0;return;}
     var now=performance.now(),margin=f.forestCacheMargin,fade=clamp((cam.zoom-f.farZoom)/(f.nearZoom-f.farZoom),0,1),sx=(1800+margin*2)/cam.zoom,sy=(1100+margin*2)/cam.zoom;
     fade=fade*fade*(3-2*fade);
@@ -516,28 +572,32 @@
       var formations=[];
       (G.LANDSCAPE_FORMATIONS||[]).forEach(function(r){
         if(Math.abs(G.Geo.wrapLon(r.lon-cam.lon))>sx||Math.abs(r.lat-cam.lat)>sy)return;
-        var p=toScreen(r.lon,r.lat),w=Math.min(r.width*cam.zoom,G.FX.terrainBiomes.detailMaxPx);
+        var p=toScreen(r.lon,r.lat),w=formationWidth(r,cam.zoom);
         var id=A.formationId(r),m=A.metrics(id,w);if(!m)return;
-        var x=p[0]-w/2,y=p[1]-m.height*.93;
+        var x=p[0]-w/2,y=p[1]-m.height*A.formationFoot(r);
         if(x+w>=-margin&&x<=1600+margin&&y+m.height>=-margin&&y<=900+margin)
           formations.push(r);
       });
+      formations.sort(function(a,b){return b.lat-a.lat;});
       plate={canvas:canvas,key:cacheKey,zoom:cam.zoom,lon:cam.lon,lat:cam.lat,anchor:toScreen(cam.lon,cam.lat),trees:count,formations:formations,tiles:views,complete:!last.pending.length};
       stats.candidates=candidates;stats.visibleChunks=views.length;stats.plateBuilds=(stats.plateBuilds||0)+1;dx=dy=0;ratio=1;
     }
     if(plate.key===cacheKey&&!last.pending.length)plate.complete=true;
     var expedition=actor&&actor.mode==='land',ap=actor&&!expedition&&toScreen(actor.lon,actor.lat);
-    if(expedition)wildlifeView={rocks:[],tiles:plate.tiles,dx:dx,dy:dy,ratio:ratio,fade:fade};
+    regionView={rocks:[],tiles:plate.tiles,dx:dx,dy:dy,ratio:ratio,fade:fade};
+    if(expedition)wildlifeView=regionView;
     ctx.save();ctx.globalAlpha=fade;
-    plate.formations.forEach(function(r){
+    function drawFormation(r){
       if(r.discovery&&G.VolcanoArt&&G.VolcanoArt.landmark(r.discovery,cam.zoom))return;
       if(r.discovery&&G.DiscoveryIcon&&G.DiscoveryIcon.replacesFormation(r.discovery))return;
-      var p=toScreen(r.lon,r.lat),id=A.formationId(r),w=Math.min(r.width*cam.zoom,G.FX.terrainBiomes.detailMaxPx),m=A.metrics(id,w);
+      var p=toScreen(r.lon,r.lat),id=A.formationId(r),w=formationWidth(r,cam.zoom),m=A.metrics(id,w);
       if(!m)return;
-      var x=p[0]-w/2,y=p[1]-m.height*.93;
-      A.sprite(ctx,id,x,y,w,m.height);
+      var x=p[0]-w/2,y=p[1]-m.height*A.formationFoot(r);
+      if(r.art){if(!A.drawRegionalSprite(ctx,id,x,y,w,m.height,p[1]))return;}
+      else A.sprite(ctx,id,x,y,w,m.height);
       if(wildlifeView)wildlifeView.rocks.push({id:id,x:x,y:y,w:w,h:m.height,foot:p[1],opacity:1});
-    });
+    }
+    plate.formations.forEach(function(r){if(!r.art)drawFormation(r);});
     if(ap){
       if(!scratch){scratch=document.createElement('canvas');scratch.width=1600;scratch.height=900;}
       var sc=scratch.getContext('2d');sc.clearRect(0,0,1600,900);sc.drawImage(plate.canvas,dx-margin*ratio,dy-margin*ratio,plate.canvas.width*ratio,plate.canvas.height*ratio);
@@ -550,6 +610,7 @@
       ctx.drawImage(plate.canvas,forestX,forestY,plate.canvas.width*ratio,plate.canvas.height*ratio);
       foliageView={canvas:plate.canvas,x:forestX,y:forestY,scale:ratio,fade:fade};
     }
+    plate.formations.forEach(function(r){if(r.art)drawFormation(r);});
     ctx.restore();stats.trees=plate.trees;stats.drawMs=performance.now()-now;
     // 건널 수 있는 도시의 다리·나루도 통행 판정에 등록된 위치를 쓴다.
     ctx.save();ctx.globalAlpha*=fade;ctx.lineCap='round';G.Hydro.routes().forEach(function(r){r.crossings.forEach(function(c){
@@ -569,5 +630,5 @@
     }
   };
   A.stats=function(){return Object.assign({},stats,{chunks:chunks.size});};
-  A.invalidate=function(){chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;foliageView=null;wildlifeView=null;};
+  A.invalidate=function(){chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;foliageView=null;wildlifeView=null;regionView=null;};
 })(window.G=window.G||{});

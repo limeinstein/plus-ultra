@@ -102,6 +102,14 @@
       reliefLift:.000025, reliefBase:250, reliefCell:.35, reliefMax:.075, reliefShoreStart:.06, reliefShoreSlope:.60,
       bridgeMaxSpan:.16, ferryPierLength:.028, ferrySearch:1.2, ferryStep:.012, bridgeWidth:.024,
       inlandWaterRegions:[[-61,-4.8,-49.5,.5],[-75,44,-66,50]], inlandWaterFeather:.24 },
+    rangeRock: {
+      samplesPerDegree:4, blend:.54, groundBlend:.81, rangeMaxPx:330, foothillRadius:.84,
+      bandFeather:1.5, southernZagros:[53.68,28.66,2.0,1.05],
+      // 만년설 경향, 습윤도, 열대 고지 초지, 고위도 툰드라. 실제 수목선과 빙설이 우선한다.
+      climates:{ alpine:[1,.46,0,0], desert:[0,.03,0,0], jungle:[0,1,0,0],
+        temperate:[0,.58,0,0], tropical:[0,.31,1,0], tundra:[0,.18,0,1] },
+      openTreeFloor:.07, humidTreeCover:.84
+    },
     alpineLandscape: { radius:[1.60,.78], valleyWidth:.115, meadowCeiling:1730,
       rockFrom:1770, snowFrom:1800, snowTo:2370, ridgeRelief:.075, bareFaces:.57,
       meadow:[.39,.48,.24], limestone:[.47,.49,.50], snow:[.88,.93,.97] },
@@ -121,6 +129,7 @@
         width:{slab:.105,talus:.103,erratic:.095,cobbles:.065},banks:[.033,.080],
         bankChance:.10, tundraChance:.05, looseChance:.075, outcropChance:.050, plainChance:.013, outcropSlope:.090},
       vegetation:{
+        antarcticLimit:-70,
         groveMix:.72, groveFrequency:1.35, junglePalm:.15, jungleHigh:.38, fanPalm:.34,
         desertShrubTree:.48, oasisFringe:.042, oasisTreeDensity:.70, wetWillow:.64, willowBank:[.036,.17], willowElevation:1100,
         firShare:.51, birchShare:.21, birchSlopeStart:550, beechShare:.46, forestUnderstory:.32,
