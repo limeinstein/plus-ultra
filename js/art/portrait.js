@@ -225,13 +225,12 @@
   // ---------------------------------------------------------------- named people
   var REGION_STYLE = ['ib', 'ne', 'it', 'af', 'is', 'in', 'cn', 'is', 'se', 'jp', 'az'];
   var mateSpecCache = {};
-  /** 예전 얼굴 묶음의 _half는 흉상을 다른 몸에 포갠 합성본이라 어깨·옷이 끊긴다.
-      묶음 얼굴을 빌린 부하는 같은 양식·성별의 완성된 얼굴상/무릎상 한 쌍으로 바꿔 그린다. */
+  /** 예전 합성 묶음을 쓰거나 배정된 원화가 없는 동료는 같은 양식·성별의 완성된 한 쌍을 쓴다. */
   A.pairedMateFace = function (d, role, style) {
     var own = d && d.face;
     var date = G.Game && G.Game.state && G.Game.state.date;
     if (d && d.youngFace && date && date.y <= d.youngUntil) own = d.youngFace;
-    if (!/^portraits\/pools\//.test(own || '')) return own;
+    if (!/^portraits\/pools\//.test(own || '') && !(d && d.drawPortrait && !own)) return own;
     var g = d.g === 'f' ? 'f' : 'm';
     var female = ['maid', 'keeper', 'merchant', 'scholar', 'noble', 'official'];
     var male = ['sailor', 'captain', 'soldier', 'priest'];
@@ -270,9 +269,7 @@
     var sp = A.npcSpec('mate_' + id, role, style, d.g);
     if (d.native) sp.facePool = d.facePool;
     if (id === 'rocco') { sp.beard = 2; sp.hat = 'cap'; sp.age = 'mid'; }
-    if (d.drawPortrait) {
-      sp.noRole = sp.noFallback = true;
-    } else if (d.wd && !d.ret && d.face) {
+    if (d.wd && !d.ret && d.face) {
       sp.noRole = sp.noFallback = true;
       A.withImg(sp, [d.face]);
     } else if (d.witch && d.face) {
@@ -280,6 +277,8 @@
       A.withImg(sp, faceKeys);
     } else {
       var face = A.pairedMateFace(d, role, style);
+      // 예비 원화를 쓰는 동료도 얼굴과 무릎은 같은 한 쌍에서 가져온다.
+      if (d.drawPortrait && face) sp.noRole = sp.noFallback = true;
       A.withImg(sp, faceKeys.concat(face ? [face] : []));   // 철새는 이미 있는 얼굴을 빌린다
     }
     return (mateSpecCache[cacheKey] = sp);

@@ -67,8 +67,73 @@
   }
   A.create = function (terr, W, H) {
     var K = G.FX.landwar.terrain, R = K.regions[terr] || K.regions.grass, P = R.colors;
-    var layer = null, signature = '', streams = [], trees = [], flowingTexture = null;
+    var layer = null, floor = null, backdrop = null, sourceArt = null, signature = '', streams = [], trees = [], flowingTexture = null;
     function top() { return Math.max(K.groundY, R.groundY); }
+    function buildBackdrop(img) {
+      var b = K.floor.frameBleed, w = W + b * 2, h = H + b * 2;
+      var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      var fit = Math.max(w / iw, h / ih), sw = w / fit, sh = h / fit, sx = (iw - sw) / 2, sy = (ih - sh) / 2;
+      var split = (b + top() + H * K.floor.sourceShift) / h, horizon = (b + K.floor.horizon) / h;
+      var min = K.floor.minScale, curve = Math.log(1 - (split - horizon * min) / (1 - min)) / Math.log(1 - horizon);
+      backdrop = document.createElement('canvas'); backdrop.width = w * K.resolution; backdrop.height = h * K.resolution;
+      var c = backdrop.getContext('2d'); c.scale(K.resolution, K.resolution); c.imageSmoothingQuality = 'high';
+      // 산등성이와 하늘을 위에 모으고 뒤쪽 부대의 발밑까지 지면이 이어지게 구도를 잡는다.
+      function sourceAt(d) { return sh * (d * min + (1 - min) * (1 - Math.pow(1 - d, curve))); }
+      for (var n = 0; n < K.floor.frameBands; n++) {
+        var a = n / K.floor.frameBands, b1 = Math.min(1, (n + 1) / K.floor.frameBands + .5 / h);
+        var start = sourceAt(a), end = sourceAt(b1);
+        c.drawImage(img, sx, sy + start, sw, end - start, 0, a * h, w, (b1 - a) * h);
+      }
+      sourceArt = img;
+    }
+    function buildFloor() {
+      var F = K.floor, height = H - F.horizon, seed = R.course[0] + 121;
+      var light = rgb(P.light), loam = rgb(P.earth), grass = rgb(P.grass), dark = rgb(P.dark);
+      var soil = document.createElement('canvas');
+      soil.width = F.width; soil.height = Math.round(F.width * height / W);
+      var s = soil.getContext('2d'), tex = s.createImageData(soil.width, soil.height);
+      // 가운데를 비워 부대가 지나갈 마른 흙길을 내고 가장자리에는 풀·바위가 모여 보이게 한다.
+      for (var y = 0; y < soil.height; y++) {
+        var depth = y / soil.height, spread = mix(.67, 1, depth), fade = Math.min(1, depth * height / F.fade);
+        for (var x = 0; x < soil.width; x++) {
+          var u = x / soil.width, warp = noise(u * 6, depth * 3, seed);
+          var lane = .47 + .12 * depth + .04 * Math.sin(depth * 4.7);
+          var clearing = Math.max(0, 1 - Math.abs(u - lane) / (F.trackWidth * spread + warp * .1));
+          var patches = noise(u * 16 / spread + warp, depth * 9, seed + 23);
+          var grit = noise(u * 72 / spread, depth * 46, seed + 57);
+          var edges = Math.pow(Math.abs(u - .5) * 2, 2) * (.36 + .57 * depth);
+          var shade = (patches - .48) * F.relief + (grit - .5) * .19;
+          var vegetation = (1 - clearing) * Math.max(0, (patches - .22) * 1.3) * (1 - R.snow);
+          var i = (y * soil.width + x) * 4;
+          for (var j = 0; j < 3; j++) {
+            var base = mix(loam[j], grass[j], vegetation);
+            tex.data[i + j] = mix(mix(base, light[j], clearing * .48 + R.snow * .33), dark[j], edges * .32) * (1 + shade);
+          }
+          tex.data[i + 3] = 255 * fade * F.opacity;
+        }
+      }
+      s.putImageData(tex, 0, 0);
+      floor = document.createElement('canvas'); floor.width = W * K.resolution; floor.height = height * K.resolution;
+      var c = floor.getContext('2d'); c.scale(K.resolution, K.resolution); c.drawImage(soil, 0, 0, W, height);
+      for (var n = 0; n < F.clusters; n++) {
+        var a = seed + n * 23, side = n % 2 ? 1 : -1, at = .18 + rnd(a) * .78;
+        var xx = W * (.51 + side * (.24 + rnd(a + 1) * .24)), yy = at * height;
+        var size = mix(F.rockSize[0], F.rockSize[1], rnd(a + 2)) * (.56 + at * .52);
+        if (R.tufts > .1) {
+          var leaves = foliage(K, P, n % 3);
+          c.save(); c.globalAlpha = .68 * (1 - R.snow); c.drawImage(leaves, xx - size * 3, yy - size, size * 5.5, size * 2.2); c.restore();
+          for (var k = 0; k < 12 * R.tufts; k++) {
+            var gx = xx + (rnd(a + k * 2) - .5) * size * 5, gy = yy + (rnd(a + k * 3) - .5) * size * 1.65;
+            c.strokeStyle = rgba(k % 2 ? P.leaf : P.light, .36); c.lineWidth = .8; c.beginPath();
+            c.moveTo(gx, gy); c.quadraticCurveTo(gx + 1, gy - size * .42, gx + 4, gy - size * (.27 + rnd(k + a) * .4)); c.stroke();
+          }
+        }
+        c.globalAlpha = .86;
+        rock(c, xx, yy, size * Math.min(1.35, R.rocks), P, a);
+        rock(c, xx + size * 1.53, yy + size * .26, size * .44, P, a + 6);
+        c.globalAlpha = 1;
+      }
+    }
     function course(k) {
       var points = R.course, f = Math.max(0, Math.min(1, k)) * (points.length - 1), i = Math.min(points.length - 2, Math.floor(f)), u = f - i;
       var a = points[Math.max(0, i - 1)], b = points[i], c = points[i + 1], d = points[Math.min(points.length - 1, i + 2)];
@@ -321,6 +386,20 @@
     }
     return {
       top: top,
+      background: function (c, img) {
+        if (img !== sourceArt) buildBackdrop(img);
+        var b = K.floor.frameBleed;
+        c.drawImage(backdrop, -b, -b, W + b * 2, H + b * 2);
+      },
+      ground: function (c) {
+        if (!floor) buildFloor();
+        c.drawImage(floor, 0, K.floor.horizon, W, H - K.floor.horizon);
+      },
+      wetAt: function (x, y) {
+        if (!streams.length || y < top()) return false;
+        var p = at(streams[0].pts, (y - top()) / (H + K.stream.foregroundBleed - top()));
+        return Math.abs(x - p.x) < p.w / 2;
+      },
       draw: function (c, feats, sides, lanes, t) {
         var key = feats.join(',') + sides.join(',') + lanes.join(',');
         if (!layer || key !== signature) { signature = key; build(feats, sides, lanes); }

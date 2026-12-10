@@ -1327,6 +1327,7 @@
     var cv = G.Game.canvases().overlay, ctx = cv.getContext('2d'), k = G.Game.overlayScale || 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(k, 0, 0, k, 0, 0);
     var ff = fontFam();
+    if (G.Rain) G.Rain.drawGroundSnow(ctx, st.cam, toScreen, st.t, Math.atan2(.2,.4));
     if (G.RuinTraces) G.RuinTraces.draw(ctx, toScreen, 'land', l.lon, l.lat, st.cam.zoom, st.t, weather);
     var soilTrail=G.TerrainArt&&G.TerrainArt.drawSoilTrail(ctx,st.trail,st.cam,toScreen,st.t);
     var cover = G.TerrainArt && G.TerrainArt.draw(ctx, st.cam, toScreen, l);

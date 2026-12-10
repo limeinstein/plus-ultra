@@ -99,6 +99,7 @@
   }
 
   function b64ToBytes(b64) {
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(b64);
     if (typeof atob === 'function') {
       var s = atob(b64), n = s.length, a = new Uint8Array(n);
       for (var i = 0; i < n; i++) a[i] = s.charCodeAt(i);
@@ -108,4 +109,15 @@
   }
 
   G.unpackB64 = function (b64, outSize) { return inflateRaw(b64ToBytes(b64), 2, outSize); };
+  // 지도의 큰 자료는 브라우저에서 풀고, 예전 브라우저와 동기 호출은 기존 해독기를 쓴다.
+  G.unpackB64Async = async function (b64, outSize) {
+    var bytes = b64ToBytes(b64);
+    if (typeof DecompressionStream === 'function') {
+      try {
+        var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+        return new Uint8Array(await new Response(stream).arrayBuffer());
+      } catch (e) { /* 브라우저에서 풀 수 없는 자료는 기존 해독기로 다시 읽는다. */ }
+    }
+    return inflateRaw(bytes, 2, outSize);
+  };
 })(typeof window !== 'undefined' ? (window.G = window.G || {}) : (global.G = global.G || {}));

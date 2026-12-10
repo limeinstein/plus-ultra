@@ -77,6 +77,10 @@ uniform vec3 uGroundLook; // 사용, 반복 거리, 재질 비중
 uniform vec4 uPlainLook; // 풀결 크기, 평지 재질 비중, 강변 초지 폭, 강변 풀의 영향
 uniform vec4 uSeasonSnow; // 위도, 북반구 피복, 남반구 피복, 잡음 배율
 uniform float uSnowFeather;
+uniform vec4 uSnowDrift;
+uniform vec4 uSnowPile; // 눈턱 너비와 높이, 바깥 접촉 그림자의 너비와 짙기
+uniform vec3 uSnowGrain;
+uniform vec4 uSnowDust; // 풀밭 눈가루가 보이는 계절 범위, 결 크기와 짙기
 uniform vec4 uCoastSites[48];
 uniform int uCoastCount;
 uniform vec3 uCoastLook; // 모래 폭, 얕은 물 폭, 투명한 연안 범위
@@ -155,9 +159,16 @@ vec2 elevationStep(vec2 ll){
 vec4 terrainCell(vec2 ll){ivec2 p=ivec2(floor(uvOf(ll)*uDetailSize));p.x=(p.x+int(uDetailSize.x))%int(uDetailSize.x);p.y=clamp(p.y,0,int(uDetailSize.y)-1);return texelFetch(uTerrainDetail,p,0);}
 float biomeAt(vec2 ll){return floor(terrainCell(ll).b*255.0+.5);}
 vec4 biomeWeights(float b){return b==13.0?vec4(1,0,0,0):b==11.0?vec4(0,0,0,1):b>=1.0&&b<=6.0||b==14.0?vec4(0,1,0,0):vec4(0,0,1,0);}
-vec4 biomeBlend(vec2 ll){
+vec4 biomeBlend(vec2 ll, out float snowBiome){
   vec2 p=uvOf(ll)*uDetailSize-.5;ivec2 c=ivec2(floor(p));vec2 t=fract(p);vec4 w=vec4(0.0);
-  for(int j=0;j<2;j++)for(int i=0;i<2;i++){ivec2 q=c+ivec2(i,j);q.x=(q.x+int(uDetailSize.x))%int(uDetailSize.x);q.y=clamp(q.y,0,int(uDetailSize.y)-1);float b=floor(texelFetch(uTerrainDetail,q,0).b*255.0+.5);w+=biomeWeights(b)*(i==0?1.0-t.x:t.x)*(j==0?1.0-t.y:t.y);}
+  snowBiome=0.0;
+  for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+    ivec2 q=c+ivec2(i,j);q.x=(q.x+int(uDetailSize.x))%int(uDetailSize.x);q.y=clamp(q.y,0,int(uDetailSize.y)-1);
+    float b=floor(texelFetch(uTerrainDetail,q,0).b*255.0+.5);
+    float weight=(i==0?1.0-t.x:t.x)*(j==0?1.0-t.y:t.y);
+    w+=biomeWeights(b)*weight;
+    if(b==6.0||b==11.0)snowBiome+=weight;
+  }
   return w;
 }
 vec4 hydroAt(vec2 ll){
@@ -283,7 +294,8 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   float alpineRidge = 0.0;
   float alpineValley = 0.0;
   float biome = uDetailOn>.5 ? biomeAt(ll) : 0.0;
-  vec4 bio = uDetailOn>.5 ? biomeBlend(ll) : vec4(0.0);
+  float snowBiome = 0.0;
+  vec4 bio = uDetailOn>.5 ? biomeBlend(ll,snowBiome) : vec4(0.0);
   vec2 gE = vec2(textureLod(uClim, uv+cu, 0.0).b - textureLod(uClim, uv-cu, 0.0).b, textureLod(uClim, uv-cv, 0.0).b - textureLod(uClim, uv+cv, 0.0).b) / 0.7031;
   float lod = clamp((pxD - 40.0)/80.0, 0.0, 1.0) * uT1.w;
   float lat = ll.y;
@@ -486,9 +498,23 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   float sn = smoothstep(snowl, snowl + 0.10, hm + 0.22*(ridge - 0.5) + (hC.x - 0.5)*0.08 - slope*0.03);
   sn = max(sn, iceSheet);
   if(uDetailOn>.5&&iceSheet<.5)sn*=.30+.70*(1.0-smoothstep(uBiomeRelief.y,uBiomeRelief.z,slope));
-  if(uDetailOn>.5&&abs(ll.y)>=uSeasonSnow.x&&(biome==11.0||biome==6.0)){
+  float driftDepth=-1.0;
+  float dusting=0.0;
+  vec2 driftSlope=vec2(0.0);
+  if(snowBiome>.001&&abs(ll.y)>=uSeasonSnow.x){
     float cover=ll.y<0.0?uSeasonSnow.z:uSeasonSnow.y;
-    sn=max(sn,smoothstep(1.0-cover,1.0-cover+uSnowFeather,vnoise((ll+vec2(180,90))*uSeasonSnow.w+vec2(17,9))));
+    // 낮은 곳에 눈이 남고 바람 방향으로 쌓인다. 적설량을 지형 칸 사이에서 잇는다.
+    vec2 cell=p*uSeasonSnow.w+vec2(17,9),wind=ROT*cell*.63;
+    vec2 warp=vec2(gnoise(wind),gnoise(wind+vec2(12.7,8.3)))-.5;
+    vec3 bankShape=vnoised(cell+warp*uSnowDrift.x);
+    vec2 stretch=vec2(1.42,3.25);
+    vec3 windCrust=vnoised(ROT*cell*stretch+warp);
+    float hollows=(.5-hA.x)*uSnowDrift.z;
+    float north=smoothstep(uSeasonSnow.x,uSeasonSnow.x+1.0/uSeasonSnow.w,abs(ll.y));
+    dusting=snowBiome*north*smoothstep(uSnowDust.x,uSnowDust.y,cover);
+    float edge=1.0-cover+uSnowFeather*.30+(1.0-snowBiome*north)*uSnowDrift.w;
+    driftDepth=bankShape.x+(windCrust.x-.5)*uSnowDrift.y+hollows-edge;
+    driftSlope=bankShape.yz+(windCrust.yz*stretch)*ROT*uSnowDrift.y;
   }
   if (alpine > 0.0) {
     // 완만한 높은 골에 눈이 남고, 급한 벽과 능선 끝에는 암반이 드러난다.
@@ -627,6 +653,38 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   col *= mix(.50 + .70*dif, .74 + .36*dif, alpine*sn);
   col = mix(col, col*vec3(0.82,0.89,1.08), (1.0 - dif)*0.40);
   col *= 1.0 - mix(.45,.24,alpine*sn)*msh;
+
+  if(driftDepth>-.2||dusting>.001){
+    // 눈빛으로 밑바탕을 흐리지 않고, 쌓인 눈의 옆면과 발치 그림자를 따로 그린다.
+    vec3 crust=vnoised(ROT*p*uSnowGrain.x);
+    float detail=smoothstep(.9,2.3,uZoom/uSnowGrain.x);
+    float broken=1.0-smoothstep(0.0,uSnowPile.x,abs(driftDepth));
+    driftDepth+=(crust.x-.5)*detail*broken*uSnowGrain.z;
+    float aa=clamp(length(driftSlope)*uSeasonSnow.w/uZoom,.006,.18);
+    float pile=smoothstep(-aa,aa,driftDepth);
+    float bankFloor=sharedRiver.y>.1?smoothstep(0.0,uRiverBank,sharedRiver.x):1.0;
+    float snowLand=(1.0-iceSheet)*(1.0-beach)*(1.0-rockyShore)*(1.0-cliffFace)*bankFloor;
+    if(dusting>.001&&pile<.999){
+      // 풀 사이에 조금씩 남은 눈가루. 결은 바람 방향을 따라 성기게 이어진다.
+      vec2 windGrain=ROT*p*vec2(1.0,3.0)*uSnowDust.z;
+      float flecks=gnoise(windGrain)+detail*(crust.x-.5)*.62;
+      float powderMask=smoothstep(.49,.81,flecks)*(1.0-pile)*dusting*snowLand;
+      col=mix(col,vec3(.80,.86,.89)*(1.0-.45*msh),powderMask*uSnowDust.w);
+    }
+    float rim=smoothstep(-uSnowPile.z,0.0,driftDepth)*(1.0-pile);
+    float shade=smoothstep(-.35,.6,dot(driftSlope,SUNXY));
+    col*=1.0-rim*shade*uSnowPile.w*snowLand;
+    if(pile>.001){
+      float bankRise=dsmooth(0.0,uSnowPile.x,driftDepth)*uSnowPile.y;
+      vec2 tilt=g*.10+driftSlope*bankRise+(crust.yz*ROT)*detail*uSnowGrain.y;
+      float sun=clamp(dot(normalize(vec3(-tilt,1.0)),SUN),0.0,1.0);
+      float packed=smoothstep(0.0,uSnowPile.x,driftDepth);
+      vec3 cap=mix(vec3(.81,.87,.92),snowC,.55+.45*packed);
+      vec3 powder=mix(vec3(.64,.72,.80),cap,smoothstep(.07,.83,sun));
+      powder+=(crust.x-.5)*detail*uSnowGrain.y;
+      col=mix(col,powder*(1.0-.45*msh),pile*snowLand);
+    }
+  }
 
   // ---------------- 나무 (가까울수록 한 그루씩, 멀면 수관 무늬로)
   float tsz = 0.046*uT0.w;
@@ -1222,7 +1280,10 @@ void main(){
     var hydroVertex = compile(gl, gl.VERTEX_SHADER, HYDRO_VS);
     var hydro = link(gl, hydroVertex, HYDRO_FS);
     gl.deleteShader(hydroVertex);
-    return [main, land, hydro];
+    var weatherVertex = compile(gl, gl.VERTEX_SHADER, WEATHER_LENS_VS);
+    var weather = link(gl, weatherVertex, WEATHER_LENS_FS);
+    gl.deleteShader(weatherVertex);
+    return [main, land, hydro, weather];
   }
   function checkLinked(gl, program) {
     if (gl.getProgramParameter(program, gl.LINK_STATUS)) return;
@@ -1236,6 +1297,7 @@ void main(){
 
   UNIFORMS=UNIFORMS.concat(['uAlpineArea','uAlpineElevations','uAlpineShape','uAlpineMeadow','uAlpineRock','uAlpineSnow']);
   UNIFORMS=UNIFORMS.concat(['uCoastSites[0]','uCoastCount','uCoastLook','uMicroSites[0]','uMicroCount','uOasisGreen','uBiomeRelief','uSandRipple','uDuneTexture','uReliefIterations','uNeighborRadius','uNoiseOctaves','uPackIce']);
+  UNIFORMS.push('uSnowDrift','uSnowPile','uSnowGrain','uSnowDust');
 
   /* 두 패스:
      · 지역 해안은 기존 해안 거리·포말 위에 물빛과 모래 폭만 조정한다. 세계 좌표·파도 식은 유지한다.
@@ -1300,7 +1362,7 @@ void main(){
     programs = programs || linkPrograms(gl);
     try { programs.forEach(function (program) { checkLinked(gl, program); }); }
     catch (err) { programs.forEach(function (program) { gl.deleteProgram(program); }); throw err; }
-    this.progMain = programs[0]; this.progLand = programs[1]; this.hydroProgram = programs[2];
+    this.progMain = programs[0]; this.progLand = programs[1]; this.hydroProgram = programs[2]; this.weatherProgram = programs[3];
     var buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -1450,6 +1512,11 @@ void main(){
     gl.uniform1f(u.uSandRipple,bg.sandRipple||.035);
     gl.uniform2f(u.uDuneTexture,bg.duneTileDegrees||.85,bg.duneNormal||3.0);
     var seasonSnow=G.BALANCE.terrainLevels.seasonalSnow;gl.uniform4f(u.uSeasonSnow,seasonSnow.latitude,seasonSnow.cover[calendar.m-1],seasonSnow.cover[(calendar.m+5)%12],seasonSnow.scale);gl.uniform1f(u.uSnowFeather,seasonSnow.feather);
+    var snowDrift=bg.snowDrift;
+    gl.uniform4f(u.uSnowDrift,snowDrift.warp,snowDrift.edgeDetail,snowDrift.basin,snowDrift.biomeFade);
+    gl.uniform4f(u.uSnowPile,snowDrift.pileWidth,snowDrift.pileHeight,snowDrift.contactWidth,snowDrift.contactShade);
+    gl.uniform3f(u.uSnowGrain,snowDrift.grainScale,snowDrift.grainStrength,snowDrift.edgeGrain);
+    gl.uniform4f(u.uSnowDust,snowDrift.dustSeason[0],snowDrift.dustSeason[1],snowDrift.dustScale,snowDrift.dustOpacity);
     var coastal=G.Terrain?G.Terrain.coastSites().filter(function(p){return Math.abs(wrap(p.lon-view.lon))*Math.max(.2,Math.cos(view.lat*Math.PI/180))<W/zoom+p.radius&&Math.abs(p.lat-view.lat)<H/zoom+p.radius;}).slice(0,48):[],cs=[];coastal.forEach(function(p){cs.push(p.lon,p.lat,p.radius,p.type);});gl.uniform1i(u.uCoastCount,coastal.length);if(cs.length)gl.uniform4fv(u['uCoastSites[0]'],new Float32Array(cs));var cfx=FX.terrainCoast||{};gl.uniform3f(u.uCoastLook,cfx.beachDegrees||.085,cfx.shallowDegrees||.22,cfx.clearDegrees||.85);
     var micro=G.Terrain?G.Terrain.microSites():[],mc=[];micro.slice(0,8).forEach(function(p){mc.push(p.lon,p.lat,p.radius,p.freshRadius);});gl.uniform1i(u.uMicroCount,Math.min(8,micro.length));if(mc.length)gl.uniform4fv(u['uMicroSites[0]'],new Float32Array(mc));gl.uniform1f(u.uOasisGreen,G.BALANCE.terrainLevels.oasisGreen);
     var op = Wt && Wt.optics, absorption = fxv(op, 'absorption', [.24,.065,.028]), baked = G.OceanBaked;
@@ -1520,7 +1587,7 @@ void main(){
   function seasonKey(){var d=G.Game&&G.Game.state&&G.Game.state.date;return d?d.m+':'+(d.d<=G.BALANCE.waterways.floodDays?1:0):'';}
   function cacheKey(view, canvasWidth) {
     var fx = G.FX || {};
-    return JSON.stringify(fx.terrain || {}) + JSON.stringify(fx.terrainWorld || {}) + JSON.stringify(fx.terrainBiomes || {}) + JSON.stringify(fx.terrainCoast || {}) + '|' + (view.quality == null ? 1 : view.quality) + '|' + seasonKey() + '|' + (view.mode || 0) + '|' + canvasWidth/(view.cssWidth || canvasWidth);
+    return JSON.stringify(fx.terrain || {}) + JSON.stringify(fx.terrainWorld || {}) + JSON.stringify(fx.terrainBiomes || {}) + JSON.stringify(fx.terrainCoast || {}) + '|' + (view.quality == null ? 1 : view.quality) + '|' + (view.mode || 0) + '|' + canvasWidth/(view.cssWidth || canvasWidth) + '|' + seasonKey();
   }
   var ZOOM_KEEP = 2;
   Renderer.prototype._covers = function (c, lon, lat, zoom, W, H, key, slack) {
@@ -1550,7 +1617,10 @@ void main(){
       c.lon = wrap(view.lon + lx / zoom); c.lat = view.lat + ly / zoom; c.zoom = zoom; c.key = key; c.ready = false; c.hydroReady=false;
     }
     var front = this.caches[0], back = this.caches[1], j = this.job;
-    if (!this._covers(front, view.lon, view.lat, zoom, W, H, key, 1)) {
+    // 날짜만 넘겼다면 기존 그림 위에서 새 계절을 여러 프레임에 걸쳐 그린다.
+    var seasonChanged = front && front.ready && front.key !== key &&
+      front.key.slice(0, front.key.lastIndexOf('|')) === key.slice(0, key.lastIndexOf('|'));
+    if (!this._covers(front, view.lon, view.lat, zoom, W, H, seasonChanged ? front.key : key, 1)) {
       // 뒤에서 그리던 판이 이 자리를 덮으면 마저 그려 쓰고, 아니면 여기서 한 번에 새로 그린다
       if (j && back.zoom === zoom && back.key === key) {
         back.ready = true; var okBack = this._covers(back, view.lon, view.lat, zoom, W, H, key, 1); back.ready = false;
@@ -1570,7 +1640,7 @@ void main(){
       // 확대·해상도가 바뀐 판(늘여 쓰는 중)은 확대가 멈추면 새로, 아니면 여유의 40%를 쓰면 진행 방향으로 앞선 판을
       var stale = front.zoom !== zoom || front.w !== cw || front.h !== ch;
       var used = Math.max(Math.abs(wrap(view.lon - front.lon)) * zoom / Math.max(1, mX), Math.abs(view.lat - front.lat) * zoom / Math.max(1, mY));
-      if ((stale && this._zoomStill >= 3) || (!stale && used > 0.4)) { plan(back); this.job = { i: 0, n: stripsFor(cw, ch) }; }
+      if (seasonChanged || (stale && this._zoomStill >= 3) || (!stale && used > 0.4)) { plan(back); this.job = { i: 0, n: stripsFor(cw, ch) }; }
     }
     return this.caches[0];
   };
@@ -1673,8 +1743,7 @@ void main(){
     if(!count||this.lost||gl.isContextLost())return false;
     var wet=this._weatherOptics;
     if(!wet){
-      var vertex=compile(gl,gl.VERTEX_SHADER,WEATHER_LENS_VS), program=link(gl,vertex,WEATHER_LENS_FS);
-      gl.deleteShader(vertex);checkLinked(gl,program);
+      var program=this.weatherProgram;
       wet=this._weatherOptics={program:program,vao:gl.createVertexArray(),buffer:gl.createBuffer(),tex:gl.createTexture(),
         frame:gl.getUniformLocation(program,'uFrame'),backdrop:gl.getUniformLocation(program,'uBackdrop')};
       gl.bindVertexArray(wet.vao);gl.bindBuffer(gl.ARRAY_BUFFER,wet.buffer);

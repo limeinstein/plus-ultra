@@ -5,7 +5,8 @@
      저장: s.disc[id].mon = {done, res} · s.disc[id].monBlock = 다시 다가갈 수 있는 날
    ■ G.Elves — 북방의 숲(elf.zone)에서 엘프 자매 20명(js/data/elfsisters.js) 가운데 하나가 우연히 길을 막는다. 세계수 가까이일수록 자주. 엘프마다 말이 다르고, 자매가 얽히면(먼저 진 자매·배에 탄 자매) 대사가 더 붙는다.
      이긴 엘프는 back 확률로 elf.backDays(30)일 뒤 다시 나타나 「그때와는 달리 너를 따라가고 싶다」며 한 번 더 겨루고 → 이기면 동료
-     저장: s.elves = {met, beat, back: {id: 날}, joined, declined, last}
+     사건이 끝나면 만 10년간 새로 나타나지 않는다. 다시 겨루기로 했으면 그 이야기는 이어진다.
+     저장: s.elves = {met, beat, back: {id: 날}, joined, declined, last, lastFinished}
    ■ G.Guardian — 힘센 짐승의 새끼·알(r_<발견>_baby, G.GUARDIANS)을 지니고 뭍에 있으면, 그 짐승이 사는 곳에서 range° 안이면
      spawnDist° 밖에서 「?」가 나타나 하루 speed°로 쫓아온다(멈춰 서 있어도). 가까워지면 거대한 짐승의 모습이 보이고, 따라잡히면
      새끼를 놓아준다 · 피한다(탈것·운용술) · 맞서 싸운다(거대한 짐승과 육상전 — js/games/landwar.js e.giant)
@@ -63,18 +64,19 @@
   // ================================================================ 엘프 — 엘프 자매 20명 가운데 (js/data/elfsisters.js · 대사 js/data/creaturelines.js G.ELVES)
   var E = G.Elves = {};
   function ES() { var s = S(); return s.elves || (s.elves = { met: {}, beat: {}, back: {}, joined: {}, declined: {}, last: -999 }); }
-  E.recruitCalm = function () {
-    var s = S(); if (!s) return false;
-    var es = ES(), years = G.BALANCE.elfRecruitCalmYears;
-    var joined = Object.keys(es.joined || {}).reduce(function (latest, id) {
-      return Math.max(latest, es.joined[id]);
-    }, -Infinity);
-    if (!Number.isFinite(joined)) return false;
-    var recruited = U.addDays(s.date, joined - s.day);
-    recruited.y += years;
-    recruited.d = Math.min(recruited.d, U.daysInMonth(recruited.y, recruited.m));
-    return U.dateNum(s.date) < U.dateNum(recruited);
+  E.encounterCalm = function () {
+    var s = S(), es = s && s.elves;
+    if (!es) return false;
+    // 옛 일지의 영입과 합류 거절도 사건을 끝낸 날로 본다.
+    var finished = Math.max(es.lastFinished == null ? -Infinity : es.lastFinished,
+      ...Object.values(es.joined || {}), ...Object.values(es.declined || {}));
+    if (!Number.isFinite(finished)) return false;
+    var until = U.addDays(s.date, finished - s.day);
+    until.y += G.BALANCE.elfEncounterCalmYears;
+    until.d = Math.min(until.d, U.daysInMonth(until.y, until.m));
+    return U.dateNum(s.date) < U.dateNum(until);
   };
+  E.mateAway = function (m) { return (m.elfSister || m.elf) && E.encounterCalm(); };
   E.get = function (id) { return (G.ELVES || []).concat(G.LEGACY_ELVES || []).filter(function (e) { return e.id === id && G.MATE[id]; })[0] || null; };
   function md(e) { return G.MATE[e.id] || {}; }
   E.nameOf = function (e) { return String(md(e).name || e.id).replace(/\s*\(.*\)\s*$/, ''); };
@@ -92,7 +94,7 @@
   }
   /** 아직 만나지 않았고 배에도 없는 엘프 하나 (없으면 null) — 술집에서 이미 맞은 엘프는 빠진다 */
   E.fresh = function () {
-    if (E.recruitCalm()) return null;
+    if (E.encounterCalm()) return null;
     var es = ES(), L = (G.ELVES || []).filter(function (e) { return G.MATE[e.id] && es.met[e.id] == null && es.joined[e.id] == null && !aboard(e.id); });
     return L.length ? U.pick(L) : null;
   };
@@ -132,7 +134,7 @@
   }
   /** 엘프와 겨룬다 — mode: 'random'(숲에서 우연히) | 'disc'(세계수·엘프 바위 앞) → 'win' | 'lose' | 'back' | 'sister'(자매가 설득했다) */
   E.duel = async function (e, mode, place) {
-    if (!e || E.recruitCalm()) return null;
+    if (!e || E.encounterCalm()) return null;
     return elfShots(async function (shots) {
     var es = ES(), s = S(), who = E.speaker(e), nm = E.nameOf(e), sid = E.sister(e);
     es.met[e.id] = s.day; es.last = s.day;
@@ -163,27 +165,33 @@
         await UI.say(common('dare', e), who);
         await shots.stop();
       }, function (proxy) { return shots.show(proxy ? 'support' : 'duel', e, proxy && proxy.id); });
-    if (c.res === 'back') { await UI.say(common('lose', e), who); return 'back'; }
+    if (c.res === 'back') {
+      await UI.say(common('lose', e), who);
+      if (mode === 'random') es.lastFinished = s.day;
+      return 'back';
+    }
     if (c.res === 'win') {
       await UI.say(e.win, who);
       es.beat[e.id] = s.day;
       G.Fame.add('bt', K().winFame);
       G.State.log('세계수를 지키는 엘프 ' + nm + U.jx(nm, '와/과') + ' 겨루어 이겼다.');
       if (U.chance(e.back == null ? 0.7 : e.back)) es.back[e.id] = s.day + K().elf.backDays;
+      else es.lastFinished = s.day;
       if (mode === 'random' && U.chance(K().elf.gift)) giveItem('cr_elf_arrowhead');
       return 'win';
     }
     await UI.say(common('lose', e), who);
     if (s.fleet) s.fleet.fatigue = Math.min(100, (s.fleet.fatigue || 0) + 8);
+    if (mode === 'random') es.lastFinished = s.day;
     return 'lose';
     });
   };
   /** 이긴 엘프가 돌아왔는가 */
-  E.due = function () { var s = S(); if (!s || E.recruitCalm()) return null; var es = ES(); for (var id in es.back) if (s.day >= es.back[id] && es.joined[id] == null && !aboard(id) && E.get(id)) return id; return null; };
+  E.due = function () { var s = S(); if (!s || E.encounterCalm()) return null; var es = ES(); for (var id in es.back) if (s.day >= es.back[id] && es.joined[id] == null && !aboard(id) && E.get(id)) return id; return null; };
   E.pending = function () { return !!(S() && E.due()); };
   /** 30일 뒤: 「그때와는 달리 너를 따라가고 싶다」 — 한 번 더 겨루고, 이기면 동료가 된다 */
   E.comeBack = async function (id, place) {
-    if (E.recruitCalm()) return;
+    if (E.encounterCalm()) return;
     var e = E.get(id), es = ES(), s = S(); if (!e) return;
     return elfShots(async function (shots) {
     var who = E.speaker(e), nm = E.nameOf(e), sid = E.sister(e);

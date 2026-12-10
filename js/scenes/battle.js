@@ -663,14 +663,14 @@
     ctx.fillStyle = b.flag ? (me ? '#e2b04a' : '#d8503a') : 'rgba(10,14,24,.72)'; ctx.fill();
     ctx.lineWidth = b.flag ? 2 : 1.2; ctx.strokeStyle = b.flag ? '#fff2cc' : (me ? '#b8d0a0' : '#ffb0a0'); ctx.stroke();
     ctx.fillStyle = b.flag ? '#2a1606' : (me ? '#e8f0d8' : '#ffd0c4'); ctx.textAlign = 'center';
-    var f0 = ctx.font; ctx.font = '800 ' + (b.flag ? 14 : 12) + 'px ' + getComputedStyle(document.body).fontFamily; ctx.fillText(String(b.no || ''), x0 + r, y); ctx.font = f0;
+    var f0 = ctx.font; ctx.font = '800 ' + (b.flag ? 14 : 12) + 'px ' + battleFont; ctx.fillText(String(b.no || ''), x0 + r, y); ctx.font = f0;
     // 이름
     ctx.textAlign = 'left'; ctx.fillStyle = me ? '#f2e7cc' : '#ffb0a0'; ctx.fillText(txt, x0 + r * 2 + 6, y);
     // 기함 표
     if (tagW) {
       var tx = x0 + r * 2 + 6 + tw + 6;
       ctx.fillStyle = me ? 'rgba(226,176,74,.9)' : 'rgba(216,80,58,.9)'; ctx.fillRect(tx, y - 13, tagW, 17);
-      ctx.fillStyle = '#1a0e04'; var f1 = ctx.font; ctx.font = '800 11px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'center'; ctx.fillText(b.monster ? '괴물' : '기함', tx + tagW / 2, y); ctx.font = f1;
+      ctx.fillStyle = '#1a0e04'; var f1 = ctx.font; ctx.font = '800 11px ' + battleFont; ctx.textAlign = 'center'; ctx.fillText(b.monster ? '괴물' : '기함', tx + tagW / 2, y); ctx.font = f1;
     }
     ctx.textAlign = 'center';
   }
@@ -1131,7 +1131,6 @@
       bt.onclick = function () { if (!UI.busy() && !st.busy) giveFormation(id); };
       el.formationBtns[id] = bt;
     });
-    el.cmdList = U.el('div', 'ord-list'); el.cmd.appendChild(el.cmdList);
     var grid = U.el('div', 'ord-grid');
     el.cmdBtns = {};
     ORDERS.forEach(function (o) {
@@ -1141,6 +1140,7 @@
       grid.appendChild(bt); el.cmdBtns[o.id] = bt;
     });
     el.cmd.appendChild(grid);
+    el.cmdList = U.el('div', 'ord-list'); el.cmd.appendChild(el.cmdList);
     el.cmdList.addEventListener('click', function (e) {
       var row = e.target.closest('[data-no]'); if (!row || UI.busy() || st.busy) return; e.stopPropagation();
       var b = st.ships.filter(function (x) { return x.side === 'me' && x.no === +row.getAttribute('data-no'); })[0];
@@ -1204,7 +1204,7 @@
       var c0 = toScreen(b.crane.T.x, b.crane.T.y);
       ctx.strokeStyle = 'rgba(255,214,120,.25)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(c0[0], c0[1], b.crane.R * SCALE, b.crane.th - 0.3, b.crane.th + 0.3); ctx.stroke();
     }
-    var f0 = ctx.font; ctx.font = '700 12px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'center';
+    var f0 = ctx.font; ctx.font = '700 12px ' + battleFont; ctx.textAlign = 'center';
     var w = ctx.measureText(nm).width + 12, lk = labelK();
     ctx.save(); ctx.translate(p[0], p[1] + halfH(b) + VIEW().labelGap + 12); ctx.scale(lk, lk);
     ctx.fillStyle = 'rgba(10,14,24,.62)'; ctx.fillRect(-w / 2, 16 - 12, w, 17);
@@ -3045,9 +3045,9 @@
       // 단위 배율에서 그려 멀리 보아도 숫자가 작아지지 않고 연기에 묻히지 않는다.
       ctx.translate(base[0], yy); ctx.scale(dk, dk); ctx.globalAlpha = fade;
       if (feelOn()) ctx.rotate((mineS ? 1 : -1) * 0.055 * Math.max(0, 1 - ux2 * 3));
-      ctx.font = '900 ' + size + 'px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+      ctx.font = '900 ' + size + 'px ' + battleFont; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
       var txt = '−' + Math.max(1, Math.round(f.val));
-      ctx.shadowColor = mineS ? '#ff3924' : '#ff9b24'; ctx.shadowBlur = f.big ? 16 : 7;
+      ctx.shadowColor = mineS ? '#ff3924' : '#ff9b24'; ctx.shadowBlur = battleSpeed() > 1 ? NK.fastNumberBlur : f.big ? 16 : 7;
       ctx.lineWidth = 7; ctx.strokeStyle = '#24150e'; ctx.strokeText(txt, 0, 0);
       var ink = ctx.createLinearGradient(0, -size, 0, 4);
       ink.addColorStop(0, '#fffce6'); ink.addColorStop(0.4, mineS ? '#ffb7a0' : '#fff2b8'); ink.addColorStop(1, mineS ? '#ff5241' : f.big ? '#ff9e32' : '#ffc75d');
@@ -3055,10 +3055,10 @@
       var caption = f.burn ? '연소' : f.dragonFire ? '화염탄 명중' : f.big ? '강타!' : '명중';
       if (f.hits > 1) caption += ' ×' + f.hits;
       if (f.gun && G.CANNON[f.gun]) caption = G.CANNON[f.gun].name + ' · ' + caption;
-      ctx.font = '800 14px ' + getComputedStyle(document.body).fontFamily; ctx.lineWidth = 4;
+      ctx.font = '800 14px ' + battleFont; ctx.lineWidth = 4;
       ctx.strokeText(caption, 0, -size - 5); ctx.fillStyle = mineS ? '#ffd0c3' : '#fff1c5'; ctx.fillText(caption, 0, -size - 5);
       if (f.crew > 0) {
-        ctx.font = '700 15px ' + getComputedStyle(document.body).fontFamily; var ct = '선원 −' + f.crew;
+        ctx.font = '700 15px ' + battleFont; var ct = '선원 −' + f.crew;
         ctx.lineWidth = 4; ctx.strokeText(ct, 0, 21); ctx.fillStyle = '#e9dfc9'; ctx.fillText(ct, 0, 21);
       }
     } else if (f.kind === 'muzzle') {
@@ -3088,7 +3088,7 @@
       ctx.fillStyle = g3; ctx.beginPath(); ctx.arc(q[0], q[1], 16 * f.s, 0, 7); ctx.fill();
     } else if (f.kind === 'float') {
       ctx.globalCompositeOperation = 'source-over';
-      ctx.font = '700 ' + (f.size || 26) + 'px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'center';
+      ctx.font = '700 ' + (f.size || 26) + 'px ' + battleFont; ctx.textAlign = 'center';
       var yy = q[1] - u * 30; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,12,6,' + a * 0.8 + ')'; ctx.strokeText(f.text, q[0], yy);
       ctx.fillStyle = 'rgba(' + f.col + ',' + a + ')'; ctx.fillText(f.text, q[0], yy);
     }
@@ -3202,8 +3202,10 @@
     if (el.gunnery._html !== html) { el.gunnery._html = html; el.gunnery.innerHTML = html; }
     el.gunnery.title = '부채꼴은 사거리와 사격 방향, 차오르는 면과 호는 장전 진행도입니다. 점선 원은 약한 근접·추격 사격 범위입니다.';
   }
+  var battleFont;
   function renderScene() {
     var s = S(), r = G.Game.renderer;
+    battleFont = getComputedStyle(document.body).fontFamily;
     var zk = (st.vz || 1) * (1 + (st.zoomK || 0));   // 화면 배율(st.vz) × 큰 명중·침몰 때 살짝 다가옴 (바다와 배를 같은 배율로)
     var bw = G.Rain ? G.Rain.weather({ cloud: 0.12, storm: 0.32 }) : { cloud: 0.12, storm: 0.32 };
     if (r) r.draw({ lon: st.center.lon + st.cx / GEO_SCALE, lat: st.center.lat - st.cy / GEO_SCALE, zoom: GEO_SCALE * zk, battleZoom: GEO_SCALE, time: st.t, wind: [Math.cos(st.wind.dir) * st.wind.spd, Math.sin(st.wind.dir) * st.wind.spd], cloud: bw.cloud, cloudOpacity: bw.cloudOpacity, edge: 0.0, mode: 1, dusk: 0, storm: bw.storm, quality: 1, cssWidth: 1600, origin: [st.center.lon, st.center.lat] });
@@ -3215,7 +3217,8 @@
     ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.setLineDash([10, 14]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c0[0], c0[1], ARENA * SCALE, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     // 항적·물보라 (배가 지나간 바다에 남는다)
     var toW = function (x, y) { return toScreen(x, -y); };
-    st.ships.forEach(function (b) { if (b.fx && !b.fled) G.SeaFX.draw(b.fx, ctx, toW, 1, b.len); });
+    var fast = battleSpeed() > 1, wakePoints = fast ? BFX.fastWakeDrawPoints : 0;
+    st.ships.forEach(function (b) { if (b.fx && !b.fled) G.SeaFX.draw(b.fx, ctx, toW, 1, b.len, wakePoints); });
     var guide = gunneryGuide();
     drawGunneryGuide(ctx, guide, zk);
     refreshGunneryReadout(guide);
@@ -3270,7 +3273,7 @@
       ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(-w / 2, -18, w, 9);
       ctx.fillStyle = b.side === 'me' ? '#5b9a5d' : '#c0463a'; ctx.fillRect(-w / 2 + 1, -17, (w - 2) * Math.max(0, b.hp / b.maxHp), 3.5);
       ctx.fillStyle = '#d9c9a6'; ctx.fillRect(-w / 2 + 1, -12.5, (w - 2) * Math.min(1, b.crew / Math.max(1, b.crew0)), 3);
-      ctx.font = '600 13px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'center';
+      ctx.font = '600 13px ' + battleFont; ctx.textAlign = 'center';
       drawShipTag(ctx, b, 0, -24);
       if (b.fireBurn) { ctx.font = '700 12px sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#24150e'; ctx.fillStyle = '#ffc16c'; var burning = '연소 ' + Math.ceil(b.fireBurn.left) + '초'; ctx.strokeText(burning, 0, 11); ctx.fillText(burning, 0, 11); }
       ctx.restore();
@@ -3312,7 +3315,7 @@
       var a = 1 - f.t / f.life;
       if (f.kind === 'smoke') { var p = toScreen(f.x + f.vx * f.t, f.y + f.vy * f.t); ctx.fillStyle = 'rgba(230,230,225,' + a * 0.55 + ')'; ctx.beginPath(); ctx.arc(p[0], p[1], f.r + f.t * 14, 0, 7); ctx.fill(); }
       if (f.kind === 'hit') { var q = toScreen(f.x, f.y); ctx.fillStyle = 'rgba(255,170,60,' + a + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], 6 + f.t * 20, 0, 7); ctx.fill(); }
-      if (IMPACT_KINDS[f.kind] && f.kind !== 'dsmoke') impactFx(ctx, f, a);
+      if (IMPACT_KINDS[f.kind]) impactFx(ctx, f, a);
       if (f.kind === 'splash') splashColumn(ctx, toScreen(f.x, f.y), f);
       if (f.kind === 'waterSprite' && !G.FX.waterSplash.types[f.style].under) { var wp = toScreen(f.x, f.y); G.WaterSplash.draw(ctx, f, wp[0], wp[1]); }
     });
@@ -3325,7 +3328,7 @@
         return !terrainBlocked(st.cx + (x - 800) / (SCALE * zk), st.cy + (y - 450) / (SCALE * zk), null);
       }, null, focus);
     }
-    drawBattleChart();
+    if (!fast || (st.pf || 0) % BFX.chartDrawEvery === 0) drawBattleChart();
     // HUD texts
     var me = st.ships.filter(function (b) { return b.side === 'me' && b.alive; }), en = st.ships.filter(function (b) { return b.side === 'en' && b.alive; });
     UI.hud.set('me', '아군 ' + me.length + '척 · 선원 ' + U.sum(me, function (b) { return b.crew; }));

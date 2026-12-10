@@ -1,7 +1,7 @@
 /* 항해 선박 36종의 실시간 3D. 한 그래픽 장치에서 보이는 선종을 재사용한다. */
 (function(G){
   'use strict';
-  var P=G.Ship3D={},rt=null,failure=null,failedTypes={};
+  var P=G.Ship3D={},rt=null,failure=null,failedTypes={},warmTarget=null;
   function cfg(){return G.FX.ship3d;}
   function clamp(x,a,b){return Math.max(a,Math.min(b,x));}
   function release(root,keptTextures){
@@ -203,6 +203,30 @@
     if(rt.smallFrames>=c.bufferShrinkFrames){rt.renderer.setSize(rt.neededPixels,rt.neededPixels,false);rt.buffer=rt.neededPixels;rt.smallFrames=0;}
     trimModels(rt,Math.max(0,c.idleModels||0));rt.inFrame=false;
   };
+  // 항구의 같은 함선과 같은 조명으로 먼저 그린다. 항해를 시작한 뒤 첫 돛·그림자 셰이더를 기다리지 않는다.
+  P.prewarmVoyage=function(ship,index){
+    if(!P.canRender(ship.type)||!P.beginFrame())return;
+    var r=rt;
+    try{
+      var spec=G.Art.shipLook(ship.type,{sails:ship.sails,sailColor:ship.sailColor,sailShape:ship.sailShape,
+        sailDesign:ship.sailDesign,sailInk:ship.sailInk,flag:'#1d3f7a'});
+      if(!select(r,ship.type,spec))return;
+      var model=r.models[r.modelKey],c=cfg();
+      var small=c.shadows&&!(model.voyageReady&1), normal=!(model.voyageReady&(c.shadows?2:1));
+      if(!small&&!normal)return;
+      spec.voyageLight={cloud:.3};spec.noWake=true;
+      if(!warmTarget){warmTarget=document.createElement('canvas');warmTarget.width=warmTarget.height=1;}
+      var ctx=warmTarget.getContext('2d'),scale=G.Game.overlayScale||1;
+      ctx.setTransform(scale,0,0,scale,0,0);
+      // 작은 주변 선박은 그림자 없는 셰이더를 쓴다. 첫 조우에도 같은 재질 프로그램을 바로 쓴다.
+      if(small)P.draw(ctx,0,0,0,c.shadowMinLen-1,spec,0);
+      if(normal){
+        spec.sid='f'+index;
+        var len=index?G.FX.ship.followSize:G.Scenes.sea.shipPx();
+        P.draw(ctx,0,0,0,c.shadows?Math.max(c.shadowMinLen,len):len,spec,0);
+      }
+    }finally{P.endFrame();}
+  };
   // 상세 감상 화면도 항해와 같은 생성·묶음·자원 해제 경로를 사용한다.
   P.buildInspection=function(id){
     if(!P.supports(id))throw new Error('지원하지 않는 선박');
@@ -259,7 +283,10 @@
     }
     // 큰 배에 맞춰 확보한 버퍼를 재사용한다. 배마다 캔버스를 줄였다 늘리면 GPU가 앞선 그림을 기다리며 멈칫한다.
     // 작은 배는 필요한 영역에 같은 해상도로 그려 잘라 옮긴다(돛·망루의 픽셀 밀도는 그대로).
-    if(pixels>r.buffer||(!r.inFrame&&pixels!==r.buffer)){r.renderer.setSize(pixels,pixels,false);r.buffer=pixels;}
+    if(pixels>r.buffer||(!r.inFrame&&pixels!==r.buffer)){
+      var capacity=r.inFrame?Math.min(c.maxBuffer,Math.ceil(pixels/c.bufferReserve)*c.bufferReserve):pixels;
+      r.renderer.setSize(capacity,capacity,false);r.buffer=capacity;
+    }
     r.neededPixels=Math.max(r.neededPixels||0,pixels);
     r.renderer.setViewport(0,0,pixels,pixels);r.renderer.setScissor(0,0,pixels,pixels);r.renderer.setScissorTest(true);
     if(r.view!==view){
@@ -268,6 +295,7 @@
     }
     r.sun.castShadow=selfShadow;r.waterShadow.visible=projected;
     animate(r,spec,t||0);r.yaw.rotation.y=angle;r.renderer.render(r.scene,r.camera);
+    if(light)model.voyageReady=(model.voyageReady||0)|(projected?2:1);
     contactShadow(ctx,x,y,angle,len,spec,r.ship.s,c,projected);
     if(key){
       if(!k){k=reuse[key]={cv:document.createElement('canvas')};

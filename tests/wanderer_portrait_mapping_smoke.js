@@ -88,4 +88,19 @@ assert.strictEqual(G.Img.pick(G.Art.portraitKeys(G.Art.mateSpec(maria.id))), rel
 assert.strictEqual(reloaded.name, '마리아 호날두');
 assert.strictEqual(reloaded.g, 'f');
 
+// 같은 고장의 고유 원화가 모두 배정된 옛 일지에서도 발견 대화에 예비 초상 한 쌍을 쓴다.
+const exhausted = {
+  id: 'wd_1494_exhausted', name: '마이클 제라드', g: 'm', wd: true, nat: 'EN',
+  type: 'nav', role: 'sailor', style: 'ne', st: [50, 50, 50, 50], sk: {}, drawPortrait: true,
+  face: null, halfKey: null, zones: [], home: null
+};
+G.Game.state.wander.defs[exhausted.id] = exhausted;
+G.Wander.apply();
+const borrowedFace = G.Img.pick(G.Art.portraitKeys(G.Art.mateSpec(exhausted.id)));
+assert(G.Wander.facePool('ne', 'm', 'nav').includes(borrowedFace));
+assert.strictEqual(G.Img.pick(G.Img.chain.mateHalf(exhausted.id)), borrowedFace + '_half');
+assert.strictEqual(exhausted.face, null, '예비 원화를 고유 초상으로 일지에 저장하지 않는다');
+G.Wander.apply();
+assert.strictEqual(G.Img.pick(G.Art.portraitKeys(G.Art.mateSpec(exhausted.id))), borrowedFace);
+
 console.log('통과 — 철새 얼굴 후보 ' + keys.size + '쌍, 누락 0쌍, 옛 합성 묶음·남성 얼굴 교정, 같은 ID 재로딩, 여성 얼굴·무릎상 일치');

@@ -217,9 +217,15 @@
   }
 
   /** 그리기: ctx(화면 px, 1600x900 기준), toScreen(lon,lat)->[x,y], zoom(px/세상 단위), shipPx(배 그림 길이 px) */
-  FXS.draw = function (F, ctx, toScreen, zoom, shipPx) {
+  FXS.draw = function (F, ctx, toScreen, zoom, shipPx, maxPoints) {
     if (F.voyage && W().sea) return drawSeaWake(F, ctx, toScreen, zoom, shipPx || 38, W().sea);
     var Wk = WF(F), T = F.trail, life = Wk.life, n = T.length, profile = F.profile || FXS.profile(F.type);
+    // 빠른 해전에서 촘촘해진 중간 점은 건너뛴다. 물길의 시작과 끝, 길이와 수명은 그대로 쓴다.
+    if (maxPoints && n > maxPoints) {
+      var full = T, span = (n - 1) / (maxPoints - 1);
+      T = Array.from({length: maxPoints}, function (_, i) { return full[Math.round(i * span)]; });
+      n = T.length;
+    }
     var sPx = shipPx || 38, lk = Math.sqrt(sPx / 38);              // 배 그림이 클수록 선도 조금 굵게 (길이의 제곱근)
     var Lw = sPx / zoom, halfW = Lw * 0.17, kz = Wk.kz != null ? Wk.kz : Lw / 0.345;   // 세상 좌표의 선체 길이·반폭 (배 그림이 실제보다 크면 그만큼 파문도 넓게)
     var refV = F.ref || 1.1;

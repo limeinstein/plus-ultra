@@ -187,7 +187,7 @@
       dmsg.forEach(function (m) { if (m && m.text) UI.toast(m.text, m.icon || 'calendar', m.history ? 5200 : 3400); });
     }
     if (G.Game.timeStopped()) return;
-    await UI.fade(function () {
+    await G.Game.launch('출항할 바다를 준비하는 중…', function () {
       if (S() !== s || G.Game.timeStopped()) return;
       s.flags.departed = true;
       if (G.CrewAuto) G.CrewAuto.refresh();

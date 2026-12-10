@@ -707,7 +707,7 @@
       homeDrop: 0.25, homeStock: 0.8, farRise: 0.12, farStock: 0.3, backDrop: 0.18, backStock: 0.5, backRise: 0.08,
       inland: 0.5, minMult: 0.55, maxMult: 1.5, near: 5, seaChance: 0.1 },
     rainNoticeDays: 30,
-    elfRecruitCalmYears: 10,
+    elfEncounterCalmYears: 10,
     landCost: { base: 5, perMan: 1, thirsty: 0.5, unpaidFatigue: 6, desert: 0.25, water: [4, 8] },
     // 지도 조작: 커서를 캐릭터 둘레에 둔 때는 방향이 없는 것으로 친다. 멈춘 배의 탐색은 하루를 쓰고 망루 탐지 범위를 넓힌다.
     //   cityPickPx = 바다 지도에서 도시 표식을 누른 것으로 치는 반지름(그림·이름표도 함께), portLandPx = 항구 둘레 뭍을 누르면 그 항구로 가는 반지름(px)

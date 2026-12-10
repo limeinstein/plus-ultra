@@ -465,7 +465,7 @@
     var pool = G.MateMove ? G.MateMove.here(c.id) : G.MATES.filter(function (m) { return m.reg.indexOf(c.region) >= 0; });
     return pool.filter(function (m) {
       if (s.mates.some(function (x) { return x.id === m.id; }) || s.flags['gone_' + m.id]) return false;
-      if (G.MateDismiss && G.MateDismiss.returning(m.id)) return true;
+      if (G.MateDismiss && G.MateDismiss.returning(m.id)) return !(G.Elves && G.Elves.mateAway(m));
       // 해가 맞고, 그 사람이 활약한 바닷길이 알려진 뒤에야 나타난다
       return G.Frontier ? G.Frontier.mateReady(m, y) : (y >= m.y[0] && y <= m.y[1]);
     });
@@ -593,6 +593,7 @@
   T.hireMate = async function (c, m, who) {
     var s = S(), cm = comm(m);
     var storyCast = G.Story && G.Story.isFreeCast && G.Story.isFreeCast(m);
+    if (G.Elves && G.Elves.mateAway(m)) return false;
     if (storyCast && (!c || T.candidates(c).indexOf(m) < 0)) return false;
     if (m.pirateRecruit && (!c || T.candidates(c).indexOf(m) < 0)) return false;
     if ((m.chinaRotation || m.japanRotation || m.koreaRotation || m.windsaltRotation || m.monsoonRotation || m.africanRotation || m.steppeRotation) && (!G.Frontier.mateReady(m) || s.flags['gone_' + m.id] || s.mates.some(function (x) { return x.id === m.id; }))) return false;
@@ -609,6 +610,7 @@
       await UI.say(warn.text, G.Cabins.warnSpeaker());
       if (!await UI.confirm('그래도 ' + U.j(m.name, '을/를') + ' 고용하겠습니까?', '고용한다', '그만둔다')) return false;
     }
+    if (G.Elves && G.Elves.mateAway(m)) return false;
     if (storyCast && (S() !== s || T.candidates(c).indexOf(m) < 0)) return false;
     R.tidyCaptains();
     var role = G.ROLES.map(function (r) { return r.id; }).filter(function (rid) { return !s.mates.some(function (x) { return x.role === rid; }); })[0] || 'none';

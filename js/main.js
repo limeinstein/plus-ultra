@@ -109,17 +109,14 @@
   Game.ensureGeo = function () {
     if (Game.geoReady) return Promise.resolve();
     if (Game._geoPromise) return Game._geoPromise;
-    Game._geoPromise = new Promise(function (resolve) {
-      setTimeout(function () {
-        G.Geo.init();
-        if (G.Disc && G.Disc.spread) G.Disc.spread();   // 붙어 있는 발견물을 조금씩 떼어 놓는다 (systems/discovery.js)
-        setTimeout(function () {
-          if (G.Nav) G.Nav.init();
-          Game.geoReady = true;
-          resolve();
-        }, 10);
-      }, 30);
-    });
+    Game._geoPromise = (async function () {
+      await sleepFrame();
+      await G.Geo.initAsync();
+      if (G.Disc && G.Disc.spread) G.Disc.spread();   // 붙어 있는 발견물을 조금씩 떼어 놓는다 (systems/discovery.js)
+      await sleepFrame();
+      if (G.Nav) G.Nav.init();
+      Game.geoReady = true;
+    })().catch(function (err) { Game._geoPromise = null; throw err; });
     return Game._geoPromise;
   };
   Game.compileRenderer = function () {
@@ -153,7 +150,13 @@
   // ---------------------------------------------------------------- 미리 준비 (불러오는 그림이 떠 있는 동안)
   /* 게임을 시작·이어하기·불러오기 할 때 바다·탐험이 바로 움직이도록 미리 해 둔다 (js/ui/loader.js 가 그동안 그림을 띄운다):
      지도 → 이 저장의 화질로 캔버스 크기 맞추기 → 바다 셰이더 컴파일 → 지금 자리(항구라면 그 앞바다)의 육지 판 → 배·탐험대·사건 그림 */
-  function sleepFrame() { return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 0); }); }); }
+  function sleepFrame() {
+    return new Promise(function (resolve) {
+      // 숨은 창에서 화면 갱신이 멎어도 일지 불러오기나 출항 준비를 끝낸다.
+      var timer = setTimeout(function () { cancelAnimationFrame(frame); resolve(); }, 50);
+      var frame = requestAnimationFrame(function () { clearTimeout(timer); setTimeout(resolve, 0); });
+    });
+  }
   /** 그 자리의 바다(또는 탐험) 화면 — 장면의 첫 화면과 같은 모양 */
   Game.warmView = function (s, kind) {
     s = s || Game.state; if (!s || !s.loc) return null;
@@ -181,7 +184,10 @@
     if (await Game.prepareRenderer()) {
       try {
         var v = Game.warmView(s), renderer = Game.renderer;
-        if (v && !renderer.prepared(v)) { renderer.prewarm(v); await renderer.finish(); }
+        if (v && !renderer.prepared(v)) {
+          while (!renderer.prewarm(v, true)) { await renderer.finish(); await sleepFrame(); }
+          await renderer.finish();
+        }
       } catch (e) { console.warn('[준비] 바다 그림:', e); }
     }
     if (LD) LD.text('배와 탐험대를 꾸리는 중…');
@@ -189,6 +195,12 @@
     if (G.EventFx) { G.EventFx.preload('sea'); G.EventFx.preload('land'); }
     if (G.Party && G.Party.preloadSprites) G.Party.preloadSprites((s.loc && s.loc.mount && s.loc.mount.id) || 'walk');
     if (G.Img && G.Img.prefetchCrew) G.Img.prefetchCrew();
+    if (G.Ship3D && fl && (s.loc.mode === 'city' || s.loc.mode === 'sea')) {
+      for (var i = 0; i < fl.ships.length && Game.state === s; i++) {
+        await sleepFrame();
+        try { G.Ship3D.prewarmVoyage(fl.ships[i], i); } catch (e) { console.warn('[준비] 선박 그림:', e); }
+      }
+    }
     await art;
   };
   /** 첫 장면이 화면에 나왔나: 도시는 배경이 그려졌을 때, 바다·탐험은 몇 장면을 그린 뒤 */
@@ -202,7 +214,7 @@
           ? (G.Town && G.Town.active() && !G.Town.hidden()) || (still && !still.classList.contains('img-wait'))
           : n > 3;
         if (ok || performance.now() - t0 > (ms || 8000)) return res();
-        requestAnimationFrame(check);
+        sleepFrame().then(check);
       })();
     });
   };
@@ -224,20 +236,24 @@
   /** 도시에 머무는 동안 그 항구 앞바다의 육지 판을 한 줄씩 그려 둔다 (출항·성문 밖 탐험이 멈칫하지 않게) */
   var pwTok = 0;
   Game.prewarmCity = function (c) {
-    if (!Game.renderer || !Game.state || !c) return;
-    var tok = ++pwTok, v = Game.warmView(Game.state, 'sea');
-    if (!v) return;
+    if (!Game.state || !c) return;
+    var tok = ++pwTok, state = Game.state, v = Game.warmView(state, 'sea'), ship = 0;
+    if (!v || document.hidden) return;
+    function active() { return tok === pwTok && !launchPreparing && Game.sceneName === 'city' && Game.state === state && state.loc.city === c.id; }
     function schedule() {
       if (window.requestIdleCallback) window.requestIdleCallback(step);
       else setTimeout(step, 30);
     }
     function step(deadline) {
-      if (tok !== pwTok || launchPreparing || Game.sceneName !== 'city' || Game.state.loc.city !== c.id || !Game.renderer) return;
+      if (!active() || !Game.renderer) return;
       if (deadline && deadline.timeRemaining() < 4) { schedule(); return; }
-      var done = false; try { done = Game.renderer.prewarm(v, true); } catch (e) { return; }
-      if (!done) schedule();
+      try {
+        if (!Game.renderer.prewarm(v, true)) { Game.renderer.finish().then(schedule); return; }
+        if (G.Ship3D && ship < state.fleet.ships.length) { G.Ship3D.prewarmVoyage(state.fleet.ships[ship], ship); ship++; schedule(); }
+      } catch (e) { console.warn('[준비] 항구 앞바다:', e); }
     }
-    schedule();
+    // 비동기로 연결 중인 셰이더에 곧장 LINK_STATUS를 묻지 않는다. 드라이버가 끝낼 때까지 도시 조작은 이어진다.
+    Game.prepareRenderer().then(function (ok) { if (ok && active()) schedule(); });
   };
 
   // ---------------------------------------------------------------- scenes

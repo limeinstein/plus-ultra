@@ -241,105 +241,111 @@
     }
     return base;
   }
-  function chunk(cx,cy){
+  function* chunk(cx,cy){
     var f=fx();
     var out=[],N=Math.round(2/f.treeCell),cell=2/N,coastFx=G.FX.terrainCoast;
     var dfx=G.FX.terrainBiomes,style=dfx.vegetation,plains=dfx.plains,rocks=dfx.rocks;
     var tall=plains.tall,grainPlaces=cropCenters(cx,cy,tall);
     var stonehenge=G.DISC&&G.DISC.stonehenge, clearing=G.FX.mapRuins.stonehengeClearing;
     if(stonehenge&&(Math.abs(stonehenge.lon-(cx*2+1))>1+clearing[0]||Math.abs(stonehenge.lat-(cy*2+1))>1+clearing[1]))stonehenge=null;
-    for(var j=0;j<N;j++)for(var i=0;i<N;i++){
-      var ix=cx*N+i,iy=cy*N+j,k=hash(ix,iy),lon=G.Geo.wrapLon((ix+.15+hash(ix+31,iy)*.70)*cell),lat=(iy+.15+hash(ix,iy+71)*.70)*cell;
-      if(lat<-82||lat>82)continue;
-      var b=G.Terrain.biome(lon,lat),bank=false,oasis=Infinity,nearSpring=false;
-      if(b===13){
-        var q=G.Hydro.at(lon,lat);
-        oasis=G.Terrain.oasisDistance(lon,lat);
-        nearSpring=oasis<G.BALANCE.terrainLevels.oasisGreen+style.oasisFringe;
-        bank=nearSpring||q&&q.signed<.12;
+    for(var j=0;j<N;j++){
+      yield;
+      for(var i=0;i<N;i++){
+        var ix=cx*N+i,iy=cy*N+j,k=hash(ix,iy),lon=G.Geo.wrapLon((ix+.15+hash(ix+31,iy)*.70)*cell),lat=(iy+.15+hash(ix,iy+71)*.70)*cell;
+        if(lat<-82||lat>82)continue;
+        var b=G.Terrain.biome(lon,lat),bank=false,oasis=Infinity,nearSpring=false;
+        if(b===13){
+          var q=G.Hydro.at(lon,lat);
+          oasis=G.Terrain.oasisDistance(lon,lat);
+          nearSpring=oasis<G.BALANCE.terrainLevels.oasisGreen+style.oasisFringe;
+          bank=nearSpring||q&&q.signed<.12;
+        }
+        var forest=b>=1&&b<=6||b===14,grove=G.Geo.vnoise(lon*2+11,lat*2+4);
+        var density=forest?clamp((grove-.30)*3,0,.92):nearSpring?style.oasisTreeDensity:b===13&&bank?.48:0;
+        if(isOpenLand(b)&&plains.treeChance[b]){
+          var edge=plains.treeClump;
+          density=plains.treeChance[b]*clamp((grove-edge[0])/(edge[1]-edge[0]),0,1);
+        }
+        // 같은 군락 안의 공터. 채도가 다른 색을 섞지 않고 수형과 밀도로 표현한다.
+        density*=.65+.35*G.Geo.vnoise(lon*7+2,lat*7+8);
+        if(stonehenge){
+          var distance=Math.hypot((lon-stonehenge.lon)/clearing[0],(lat-stonehenge.lat)/clearing[1]);
+          density*=clamp((distance-.78)/.22,0,1);
+        }
+        if(b===1)density*=f.tropicalDensity;
+        var coast=G.Terrain.coastAt(lon,lat),shore=G.Geo.sdf(lon,lat)/(4096/360),coastPalm=coast.strength>.12&&Math.abs(lat)<30&&shore>coastFx.palmBand[0]&&shore<coastFx.palmBand[1];
+        if(coastPalm)density=Math.max(density,coastFx.palmDensity);
+        if(k>density*f.forestDensity)continue;
+        var t=G.Terrain.sample(lon,lat),lim=G.Terrain.heightLimits(lat).tree;
+        var mangrove=b===14&&t.elevation<30&&shore>-.10,nav=mangrove&&G.Hydro.at(lon,lat);
+        if(t.elevation>lim||t.lake||shore<(coast.strength>.1?coastFx.coastTreeMargin:.035)&&!mangrove||nav&&nav.route&&nav.signed<.025)continue;
+        if(t.elevation>600&&G.Terrain.slope(lon,lat,t.elevation)>.58)continue;
+        if(grainPlaces.length&&shore>.075&&t.elevation<tall.cropHighest&&(isOpenLand(b)||b===4||b===5)&&cropAt(lon,lat,grainPlaces,tall)&&G.Terrain.slope(lon,lat,t.elevation)<tall.cropSlope)continue;
+        var species=G.Terrain.species(lon,lat),roll=hash(ix+93,iy);
+        if(!bank&&!coastPalm&&hash(ix,iy+97)<style.groveMix){
+          var patch=G.Geo.vnoise(lon*style.groveFrequency+43,lat*style.groveFrequency-26);
+          roll=clamp(.5+(patch-.5)*1.7,0,1);
+        }
+        var form=mixedForm(species.form,t,lon,lat,shore,coastPalm,bank,oasis,roll,style);
+        var age=hash(ix+29,iy),range=age<style.youngShare?style.young:age>style.oldStart?style.old:style.mature;
+        var size=(range[0]+hash(ix+121,iy)*(range[1]-range[0]))*(style.treeScale[form]||1)*(b===1?f.tropicalScale:1);
+        out.push({lon:lon,lat:lat,id:'tree-'+form+'-'+(hash(ix+77,iy)>0.5?1:0),
+          form:species.form===form?species.id:form,size:size,priority:hash(ix,iy+19)});
       }
-      var forest=b>=1&&b<=6||b===14,grove=G.Geo.vnoise(lon*2+11,lat*2+4);
-      var density=forest?clamp((grove-.30)*3,0,.92):nearSpring?style.oasisTreeDensity:b===13&&bank?.48:0;
-      if(isOpenLand(b)&&plains.treeChance[b]){
-        var edge=plains.treeClump;
-        density=plains.treeChance[b]*clamp((grove-edge[0])/(edge[1]-edge[0]),0,1);
-      }
-      // 같은 군락 안의 공터. 채도가 다른 색을 섞지 않고 수형과 밀도로 표현한다.
-      density*=.65+.35*G.Geo.vnoise(lon*7+2,lat*7+8);
-      if(stonehenge){
-        var distance=Math.hypot((lon-stonehenge.lon)/clearing[0],(lat-stonehenge.lat)/clearing[1]);
-        density*=clamp((distance-.78)/.22,0,1);
-      }
-      if(b===1)density*=f.tropicalDensity;
-      var coast=G.Terrain.coastAt(lon,lat),shore=G.Geo.sdf(lon,lat)/(4096/360),coastPalm=coast.strength>.12&&Math.abs(lat)<30&&shore>coastFx.palmBand[0]&&shore<coastFx.palmBand[1];
-      if(coastPalm)density=Math.max(density,coastFx.palmDensity);
-      if(k>density*f.forestDensity)continue;
-      var t=G.Terrain.sample(lon,lat),lim=G.Terrain.heightLimits(lat).tree;
-      var mangrove=b===14&&t.elevation<30&&shore>-.10,nav=mangrove&&G.Hydro.at(lon,lat);
-      if(t.elevation>lim||t.lake||shore<(coast.strength>.1?coastFx.coastTreeMargin:.035)&&!mangrove||nav&&nav.route&&nav.signed<.025)continue;
-      if(t.elevation>600&&G.Terrain.slope(lon,lat,t.elevation)>.58)continue;
-      if(grainPlaces.length&&shore>.075&&t.elevation<tall.cropHighest&&(isOpenLand(b)||b===4||b===5)&&cropAt(lon,lat,grainPlaces,tall)&&G.Terrain.slope(lon,lat,t.elevation)<tall.cropSlope)continue;
-      var species=G.Terrain.species(lon,lat),roll=hash(ix+93,iy);
-      if(!bank&&!coastPalm&&hash(ix,iy+97)<style.groveMix){
-        var patch=G.Geo.vnoise(lon*style.groveFrequency+43,lat*style.groveFrequency-26);
-        roll=clamp(.5+(patch-.5)*1.7,0,1);
-      }
-      var form=mixedForm(species.form,t,lon,lat,shore,coastPalm,bank,oasis,roll,style);
-      var age=hash(ix+29,iy),range=age<style.youngShare?style.young:age>style.oldStart?style.old:style.mature;
-      var size=(range[0]+hash(ix+121,iy)*(range[1]-range[0]))*(style.treeScale[form]||1)*(b===1?f.tropicalScale:1);
-      out.push({lon:lon,lat:lat,id:'tree-'+form+'-'+(hash(ix+77,iy)>0.5?1:0),
-        form:species.form===form?species.id:form,size:size,priority:hash(ix,iy+19)});
     }
     var DN=Math.ceil(2/dfx.decorCell),dc=2/DN;
-    for(var j=0;j<DN;j++)for(var i=0;i<DN;i++){
-      var ix=cx*DN+i,iy=cy*DN+j,lon=G.Geo.wrapLon((ix+.12+hash(ix+4,iy)*.76)*dc),lat=(iy+.12+hash(ix,iy+8)*.76)*dc,k=hash(ix+51,iy+31);
-      var t=G.Terrain.sample(lon,lat),s=G.Geo.sdf(lon,lat)/(4096/360);if(t.lake||s<.025||Math.abs(lat)>82)continue;
-      var slope=t.elevation>450||isOpenLand(t.biome)||grainPlaces.length?G.Terrain.slope(lon,lat,t.elevation):0,kind=null,size=0,opacity=1;
-      var grain=grainPlaces.length&&s>.075&&slope<tall.cropSlope&&t.elevation<tall.cropHighest&&
-        (isOpenLand(t.biome)||t.biome===4||t.biome===5)&&cropAt(lon,lat,grainPlaces,tall);
-      var b=tall.miscanthusBox,grove=G.Geo.vnoise(lon*2+11,lat*2+4);
-      var easternMeadow=lon>=b[0]&&lon<=b[1]&&lat>=b[2]&&lat<=b[3]&&(isOpenLand(t.biome)||t.biome===4||t.biome===5);
-      var rocky=rockDetail(t,lon,lat,s,slope,k,rocks);
-      var river=s<plains.reedBand[1]&&G.Hydro.at(lon,lat);
-      var wetBank=s>plains.reedBand[0]&&s<plains.reedBand[1]&&
-        (river&&river.signed>plains.reedBand[0]&&river.signed<plains.reedBand[1]||G.Terrain.nearLake(lon,lat));
-      var plantCover=clamp((grove-.25)/.42,0,1),plantOpacity=tall.opacity[0]+plantCover*(tall.opacity[1]-tall.opacity[0]);
-      // 사막의 암반은 실제 경사 음영과 지정 경관에서만 드러낸다.
-      if(t.biome!==13&&t.elevation>800&&slope>.30&&s>dfx.ridgeWorld*.55&&k<dfx.ridgeChance){
-        var rock=G.Terrain.rockForm(lon,lat,t.elevation);
-        if(rock!=='snowridge'){kind=rock;size=dfx.ridgeWorld*(.8+hash(ix,iy+43)*.4);}
-      }
-      else if(t.biome===13&&lon>-118&&lon<-103&&lat>22&&lat<35&&k<dfx.cactusChance){kind='cactus';size=dfx.shrubWorld*1.6;}
-      else if(grain&&k<tall.cropChance*(.64+.36*plantCover)){
-        kind=grain;size=tall.cropWidth*(.72+hash(ix+69,iy)*.27);opacity=plantOpacity;
-      }
-      else if(rocky){kind=rocky;size=rocks.width[kind]*(.73+.40*hash(ix+27,iy));}
-      else if(wetBank&&t.biome!==11&&t.elevation<G.Terrain.heightLimits(lat).tree&&k<tall.reedChance*(.58+.42*plantCover)){
-        kind='reed-tall';size=tall.reedWidth*(.72+hash(ix+31,iy)*.32);opacity=plantOpacity;
-      }
-      else if(easternMeadow&&grove>.29&&grove<.64&&t.elevation<G.Terrain.heightLimits(lat).tree&&k<tall.miscanthusChance*(.62+.38*plantCover)){
-        kind='miscanthus';size=tall.miscanthusWidth*(.66+hash(ix+36,iy)*.35);opacity=plantOpacity;
-      }
-      else if(t.biome===11&&t.elevation<G.Terrain.heightLimits(lat).tree&&k<dfx.shrubChance){kind=G.Terrain.snowCover(lon,lat,t.biome)>.5?'snowshrub':'shrub';size=dfx.shrubWorld;}
-      else if((t.biome===1||t.biome===2)&&t.elevation<G.Terrain.heightLimits(lat).tree&&k<dfx.shrubChance){kind=k<dfx.shrubChance*.45?'fern':'broadleaf';size=dfx.shrubWorld*1.4;}
-      else if(t.biome>=4&&t.biome<=6&&slope<dfx.stoneMinSlope&&t.elevation<G.Terrain.heightLimits(lat).tree&&k<style.forestUnderstory){
-        if(grove>.32&&grove<.59){kind=t.biome===6?'shrub':k<style.forestUnderstory*.45?'fern':'shrub';size=dfx.shrubWorld*(.7+.6*hash(ix,iy+17));}
-      }
-      else if(t.biome===14&&k<dfx.shrubChance){kind='reeds';size=dfx.shrubWorld;}
-      else if(isOpenLand(t.biome)&&t.elevation<G.Terrain.heightLimits(lat).snow&&k<dfx.grassChance){
-        var clump=G.Geo.vnoise(lon*4+31,lat*4+9),edges=plains.grassClump;
-        var cover=clamp((clump-edges[0])/(edges[1]-edges[0]),0,1);
-        if(k<dfx.grassChance*(plains.grassMin+(1-plains.grassMin)*cover)){
-          kind='grass';size=dfx.grassWorld*(.48+cover*.46);opacity=plains.grassOpacity[0]+cover*(plains.grassOpacity[1]-plains.grassOpacity[0]);
+    for(var j=0;j<DN;j++){
+      yield;
+      for(var i=0;i<DN;i++){
+        var ix=cx*DN+i,iy=cy*DN+j,lon=G.Geo.wrapLon((ix+.12+hash(ix+4,iy)*.76)*dc),lat=(iy+.12+hash(ix,iy+8)*.76)*dc,k=hash(ix+51,iy+31);
+        var t=G.Terrain.sample(lon,lat),s=G.Geo.sdf(lon,lat)/(4096/360);if(t.lake||s<.025||Math.abs(lat)>82)continue;
+        var slope=t.elevation>450||isOpenLand(t.biome)||grainPlaces.length?G.Terrain.slope(lon,lat,t.elevation):0,kind=null,size=0,opacity=1;
+        var grain=grainPlaces.length&&s>.075&&slope<tall.cropSlope&&t.elevation<tall.cropHighest&&
+          (isOpenLand(t.biome)||t.biome===4||t.biome===5)&&cropAt(lon,lat,grainPlaces,tall);
+        var b=tall.miscanthusBox,grove=G.Geo.vnoise(lon*2+11,lat*2+4);
+        var easternMeadow=lon>=b[0]&&lon<=b[1]&&lat>=b[2]&&lat<=b[3]&&(isOpenLand(t.biome)||t.biome===4||t.biome===5);
+        var rocky=rockDetail(t,lon,lat,s,slope,k,rocks);
+        var river=s<plains.reedBand[1]&&G.Hydro.at(lon,lat);
+        var wetBank=s>plains.reedBand[0]&&s<plains.reedBand[1]&&
+          (river&&river.signed>plains.reedBand[0]&&river.signed<plains.reedBand[1]||G.Terrain.nearLake(lon,lat));
+        var plantCover=clamp((grove-.25)/.42,0,1),plantOpacity=tall.opacity[0]+plantCover*(tall.opacity[1]-tall.opacity[0]);
+        // 사막의 암반은 실제 경사 음영과 지정 경관에서만 드러낸다.
+        if(t.biome!==13&&t.elevation>800&&slope>.30&&s>dfx.ridgeWorld*.55&&k<dfx.ridgeChance){
+          var rock=G.Terrain.rockForm(lon,lat,t.elevation);
+          if(rock!=='snowridge'){kind=rock;size=dfx.ridgeWorld*(.8+hash(ix,iy+43)*.4);}
         }
-      }
-      if(kind&&data.sprites['detail-'+kind+'-0']){
-        var layouts=rocks.width[kind]?rocks.layoutScale:null;
-        var variants=layouts?layouts.length:2;
-        var variant=Math.floor(hash(ix+92,iy)*variants),id='detail-'+kind+'-'+variant;
-        if(!data.sprites[id])id='detail-'+kind+'-0';
-        else if(layouts)size*=layouts[variant];
-        out.push({lon:lon,lat:lat,id:id,form:kind,size:1,worldSize:size,opacity:opacity,priority:hash(ix+13,iy+19)});
+        else if(t.biome===13&&lon>-118&&lon<-103&&lat>22&&lat<35&&k<dfx.cactusChance){kind='cactus';size=dfx.shrubWorld*1.6;}
+        else if(grain&&k<tall.cropChance*(.64+.36*plantCover)){
+          kind=grain;size=tall.cropWidth*(.72+hash(ix+69,iy)*.27);opacity=plantOpacity;
+        }
+        else if(rocky){kind=rocky;size=rocks.width[kind]*(.73+.40*hash(ix+27,iy));}
+        else if(wetBank&&t.biome!==11&&t.elevation<G.Terrain.heightLimits(lat).tree&&k<tall.reedChance*(.58+.42*plantCover)){
+          kind='reed-tall';size=tall.reedWidth*(.72+hash(ix+31,iy)*.32);opacity=plantOpacity;
+        }
+        else if(easternMeadow&&grove>.29&&grove<.64&&t.elevation<G.Terrain.heightLimits(lat).tree&&k<tall.miscanthusChance*(.62+.38*plantCover)){
+          kind='miscanthus';size=tall.miscanthusWidth*(.66+hash(ix+36,iy)*.35);opacity=plantOpacity;
+        }
+        else if(t.biome===11&&t.elevation<G.Terrain.heightLimits(lat).tree&&k<dfx.shrubChance){kind=G.Terrain.snowCover(lon,lat,t.biome)>.5?'snowshrub':'shrub';size=dfx.shrubWorld;}
+        else if((t.biome===1||t.biome===2)&&t.elevation<G.Terrain.heightLimits(lat).tree&&k<dfx.shrubChance){kind=k<dfx.shrubChance*.45?'fern':'broadleaf';size=dfx.shrubWorld*1.4;}
+        else if(t.biome>=4&&t.biome<=6&&slope<dfx.stoneMinSlope&&t.elevation<G.Terrain.heightLimits(lat).tree&&k<style.forestUnderstory){
+          if(grove>.32&&grove<.59){kind=t.biome===6?'shrub':k<style.forestUnderstory*.45?'fern':'shrub';size=dfx.shrubWorld*(.7+.6*hash(ix,iy+17));}
+        }
+        else if(t.biome===14&&k<dfx.shrubChance){kind='reeds';size=dfx.shrubWorld;}
+        else if(isOpenLand(t.biome)&&t.elevation<G.Terrain.heightLimits(lat).snow&&k<dfx.grassChance){
+          var clump=G.Geo.vnoise(lon*4+31,lat*4+9),edges=plains.grassClump;
+          var cover=clamp((clump-edges[0])/(edges[1]-edges[0]),0,1);
+          if(k<dfx.grassChance*(plains.grassMin+(1-plains.grassMin)*cover)){
+            kind='grass';size=dfx.grassWorld*(.48+cover*.46);opacity=plains.grassOpacity[0]+cover*(plains.grassOpacity[1]-plains.grassOpacity[0]);
+          }
+        }
+        if(kind&&data.sprites['detail-'+kind+'-0']){
+          var layouts=rocks.width[kind]?rocks.layoutScale:null;
+          var variants=layouts?layouts.length:2;
+          var variant=Math.floor(hash(ix+92,iy)*variants),id='detail-'+kind+'-'+variant;
+          if(!data.sprites[id])id='detail-'+kind+'-0';
+          else if(layouts)size*=layouts[variant];
+          out.push({lon:lon,lat:lat,id:id,form:kind,size:1,worldSize:size,opacity:opacity,priority:hash(ix+13,iy+19)});
+        }
       }
     }
     // 한 구역의 수목을 한 번 정해 두면 줌이나 이웃 구역의 밀도가 달라져도 같은 나무가 남는다.
@@ -472,22 +478,29 @@
     if(style!==chunkStyle){A.invalidate();chunkStyle=style;}
     var key=[left,right,bottom,top].join(':');
     if(!last||last.key!==key){
-      var pending=[],tiles=[];
+      var pending=[],tiles=[],unfinished=last&&last.pending[0];
       for(var y=bottom;y<=top;y++)for(var x=left;x<=right;x++){
         var cx=((x+90)%180+180)%180-90, id=cx+':'+y, saved=chunks.get(id);
         if(saved){chunks.delete(id);chunks.set(id,saved);if(saved.plants.length)tiles.push(saved);}
-        else pending.push({x:cx,y:y,id:id,distance:Math.hypot(x*2+1-cam.lon,y*2+1-cam.lat)});
+        else pending.push({x:cx,y:y,id:id,work:unfinished&&unfinished.id===id?unfinished.work:null,
+          distance:Math.hypot(x*2+1-cam.lon,y*2+1-cam.lat)});
       }
-      pending.sort(function(a,b){return a.distance-b.distance;});
+      pending.sort(function(a,b){return Number(!!b.work)-Number(!!a.work)||a.distance-b.distance;});
       last={key:key,tiles:tiles,pending:pending,keep:Math.max(160,(right-left+1)*(top-bottom+1))};
       while(chunks.size>last.keep)chunks.delete(chunks.keys().next().value);
     }
     var buildStart=performance.now();
+    // 밀림 한 칸을 통째로 만들면 한 프레임을 다 쓴다. 나무와 풀이 놓일 줄을 나눠 같은 순서로 계산한다.
     while(last.pending.length){
-      var cell=last.pending.shift(),tile=chunk(cell.x,cell.y);
-      chunks.set(cell.id,tile);
-      if(chunks.size>last.keep)chunks.delete(chunks.keys().next().value);
-      if(tile.plants.length)last.tiles.push(tile);
+      var cell=last.pending[0];
+      if(!cell.work)cell.work=chunk(cell.x,cell.y);
+      var part=cell.work.next();
+      if(part.done){
+        last.pending.shift();
+        chunks.set(cell.id,part.value);
+        if(chunks.size>last.keep)chunks.delete(chunks.keys().next().value);
+        if(part.value.plants.length)last.tiles.push(part.value);
+      }
       if(performance.now()-buildStart>f.chunkBudgetMs)break;
     }
     stats.buildMs=performance.now()-buildStart;stats.pendingChunks=last.pending.length;

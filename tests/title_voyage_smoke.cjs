@@ -6,6 +6,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
 const root = path.join(__dirname, '..');
+const entry = process.env.TITLE_ENTRY ? path.resolve(process.env.TITLE_ENTRY) : path.join(root, 'index.html');
 const target = process.env.OUT || path.join(root, 'artifacts', 'title-voyage');
 const timeout = 240000;
 const boot = () => G.Game.sceneName === 'title' && document.querySelector('.title-wrap .loading.done') && getComputedStyle(document.querySelector("#boot-loader")).display === "none";
@@ -28,7 +29,7 @@ const art = () => {
       localStorage.setItem('pu.lang', lang || 'ko');
       if (size) localStorage.setItem('pu.uiSize', size);
     }, {size,lang});
-    await page.goto(pathToFileURL(path.join(root, 'index.html')).href, {waitUntil: 'domcontentloaded', timeout});
+    await page.goto(pathToFileURL(entry).href, {waitUntil: 'domcontentloaded', timeout});
     await page.waitForFunction(boot, null, {timeout, polling: 250});
     return page;
   }
@@ -97,10 +98,13 @@ const art = () => {
           const {left, top, width: viewW, height: viewH} = canvas.getBoundingClientRect();
           const protectedParts = document.querySelectorAll('.title-menu button, .title-tools button:not([hidden]), .title-bottom button, .title-bottom a, .title-compass-clock');
           const alphaAt = (x, y) => pixels[((height - 1 - y) * width + x) * 4 + 3];
-          let area = 0, wetControls = 0, foam = 0;
+          let area = 0, wetControls = 0, foam = 0, clearWater = 0, invalidColors = 0;
           for (let i = 0; i < pixels.length; i += 4) {
-            if (pixels[i + 3] > 30) area++;
-            if (pixels[i] > 222 && pixels[i + 1] > 235 && pixels[i + 3] > 100) foam++;
+            const [r, g, b, alpha] = pixels.subarray(i, i + 4);
+            if (alpha > 30) area++;
+            if (alpha > 100 && r > alpha * .87 && g > alpha * .92) foam++;
+            if (alpha > 30 && alpha < 145 && b - r > alpha * .16) clearWater++;
+            if (Math.max(r, g, b) > alpha + 1) invalidColors++;
           }
           for (const part of protectedParts) {
             const rect = part.getBoundingClientRect();
@@ -110,7 +114,7 @@ const art = () => {
               }
             }
           }
-          return {area, wetControls, foam};
+          return {area, wetControls, foam, clearWater, invalidColors, premultiplied: gl.getContextAttributes().premultipliedAlpha};
         }
         try {
           at(0);
@@ -122,6 +126,8 @@ const art = () => {
       const [firstWash, arriving, highWater, leaving, lastWash, beachStart, beachEnd, nextWave] = surfCheck;
       assert(highWater.area > 1.35 * arriving.area && arriving.area > 0 && highWater.area > 1.35 * leaving.area);
       assert(highWater.foam > 100 && highWater.wetControls === 0);
+      assert(highWater.clearWater > 1000, '얕은 물 아래로 모래 결이 비친다');
+      assert(surfCheck.filter(frame => frame.area).every(frame => frame.premultiplied && frame.invalidColors === 0), '색과 알파를 같은 형식으로 합성한다');
       assert(firstWash.area > 0 && lastWash.area > 0);
       assert.equal(beachStart.area + beachEnd.area, 0);
       assert(nextWave.area > 0);

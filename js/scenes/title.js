@@ -4,7 +4,7 @@
   var U = G.U, UI = G.UI;
   var T = {};
   G.Scenes.title = T;
-  T.version = '0.388';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
+  T.version = '0.389';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
   var activeWrap = null, voyage = null, surf = null, clockTimer = 0;
   var sand = G.FX.title.sand;
   var bootPending = false;   // 처음 열 때의 불러오는 그림이 아직 준비 단계를 밟는 중 (타이틀을 떠나면 바로 걷는다 — T.exit)
@@ -149,26 +149,19 @@
     bNew.classList.add('disabled'); bLoad.dataset.wait = '1'; if (bCont) bCont.classList.add('disabled');
     var ld = wrap.querySelector('.loading');
     // 보조 저장소(IndexedDB)의 일지도 읽은 뒤에 이어하기·불러오기를 정한다 (localStorage가 지워졌어도 남아 있을 수 있다)
-    /* 해도·저장·표지를 읽으면 단추를 켠다. 셰이더는 항해를 시작하기 전까지 뒤에서 준비한다. */
+    /* 저장 목록과 표지가 준비되면 메뉴부터 연다. 해도와 셰이더는 항해를 시작하기 전에 준비한다. */
     var LD = G.Loader, boot = !!(LD && LD.shown()), stepMs = (G.FX && G.FX.loader && G.FX.loader.titleWaitMs) || 20000;
-    function step(t) { if (bootPending && LD) LD.text(t); return LD && LD.frames ? LD.frames(2) : Promise.resolve(); }
     function cap(p, ms) { return Promise.race([p, new Promise(function (r) { setTimeout(r, ms); })]); }
     var shaders, cover;
     if (boot) {
       bootPending = true; window.PU_BOOT_DONE = true;
       var bc = document.querySelector('#boot-loader .bl-count'); if (bc) bc.textContent = '';
-      LD.text('해도와 수로를 준비하는 중…');
+      LD.text('첫 화면을 꾸미는 중…');
       shaders = Game.compileRenderer();
       cover = cap(sandReady, stepMs);
     }
-    Promise.all([Game.ensureGeo(), G.State.ready, document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 2500); })]) : null]).then(async function () {
+    Promise.all([G.State.ready, document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 2500); })]) : null, cover]).then(function () {
       if (activeWrap !== wrap) return;
-      if (boot && bootPending) {
-        if (shaders) Game.prepareRenderer();
-        else { await step('바다를 그리는 중…'); await Game.prepareRenderer(); }
-        try { if (bootPending && cover) { LD.text('첫 화면을 꾸미는 중…'); await cover; } } catch (e) { console.warn(e); }
-        if (activeWrap !== wrap) return;
-      }
       ld.classList.add('done');
       surf = G.TitleSurf.mount(wrap);
       if (!bCont && G.State.latestAutoSlot()) { bCont = btn('Continue', 'sail', cont, 'navy'); menu.insertBefore(bCont, menu.firstChild); bNew.classList.remove('navy'); }
@@ -176,7 +169,12 @@
       if (bStory) bStory.classList.remove('disabled');
       bNew.classList.remove('disabled'); if (bCont) bCont.classList.remove('disabled');
       bLoad.classList.remove('disabled');      // 일지가 없어도 「파일에서 불러오기」는 할 수 있다
-      if (LD && (!boot || bootPending)) LD.hide();   // 모든 준비가 끝난 뒤에 오프닝을 보인다 (그새 타이틀을 떠났으면 이미 걷었다)
+      if (LD && (!boot || bootPending)) {
+        LD.hide().then(function () {
+          if (shaders && activeWrap === wrap) return Game.prepareRenderer();
+          return Game.ensureGeo();
+        }).catch(function (e) { console.warn('[준비] 해도:', e); });
+      }
       bootPending = false;
       // 시크릿·InPrivate 창이면 창을 닫을 때 일지가 모두 지워진다 — 한 번 알린다 (베타 피드백 2026-11-06 「다음 날 일지가 사라진다」)
       if (!T.privWarned && G.State.privateWindow) G.State.privateWindow().then(function (priv) {
@@ -206,13 +204,13 @@
     var slot = await UI.choose('항해 일지 불러오기', opts, { width: 760, text: text });
     if (slot == null) return;
     if (slot === 'export') { await T.exportMenu(); return; }
+    await G.Game.ensureGeo();
     var S;
     if (slot === 'file') {
       try { var got = await G.State.importFile(); if (!got) return; S = got.state; }
       catch (e) { UI.alert('불러오지 못했습니다: ' + U.esc(e && e.message || e)); return; }
     } else S = await G.State.loadAsync(slot);
     if (!S) { UI.alert('불러오지 못했습니다.'); return; }
-    await G.Game.ensureGeo();
     G.Game.state = S;
     G.Game.resume();
   };

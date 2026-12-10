@@ -17,7 +17,8 @@
           reach: 520, slope: 118, fadeAtEdge: .035,
           shoal: 300, openFrom: .54, openWidth: .49,
           dryGap: 38, dryShoulder: 138, dryPadding: 15,
-          sprayReach: 29, maxShoreY: 1024
+          sprayReach: 29, maxShoreY: 1024,
+          opacity: { shallow: .13, deep: .65, glint: .08, foam: .82 }
         },
         travel: {
           shipLength: 160, turnSeconds: 2.8, entrySeconds: 1.4, waterClearance: 65, offscreenDepth: 1.55,
@@ -192,6 +193,10 @@
     terrainBiomes:{tileDegrees:.72,materialBlend:.42,decorCell:.16,detailMaxPx:260,
       ridgeChance:.012,ridgeWorld:.24,stoneMinSlope:.24,shrubChance:.48,shrubWorld:.060,grassChance:.31,grassWorld:.040,
       cactusChance:.23,snowRockSlope:[.50,1.36],duneRelief:3.4,sandRipple:.035,duneTileDegrees:1.27,duneNormal:2.85,
+      snowDrift:{warp:1.16,edgeDetail:.34,basin:.15,biomeFade:.58,
+        pileWidth:.17,pileHeight:.075,contactWidth:.045,contactShade:.19,
+        grainScale:57,grainStrength:.16,edgeGrain:.11,
+        dustSeason:[.16,.52],dustScale:27,dustOpacity:.29},
       plains:{tileDegrees:.49,materialBlend:.86,bankReach:.176,bankGrass:.66,
         treeChance:{7:.15,9:.08,12:.20},treeClump:[.53,.79],grassClump:[.36,.76],reedBand:[.026,.10],grassMin:.14,
         grassOpacity:[.61,.85],
@@ -210,7 +215,10 @@
       }},
     terrainCoast:{beachDegrees:.085,shallowDegrees:.22,clearDegrees:.85,palmBand:[.09,.34],palmDensity:.55,coastTreeMargin:.085},
     snowfall:{ lightCount:245, heavyCount:1100, fall:[105,535], drift:[105,710], radius:[.75,4.2],
-      gustInterval:[.28,.86], veil:[.046,.19] },
+      gustInterval:[.28,.86], veil:[.046,.19],
+      ground:{zoom:[140,285],cell:.48,sweep:.46,cycle:[3.0,4.8],flakes:24,span:.25,scatter:.068,
+        opacity:.68,streak:[2.0,9.2],width:1.42,gustPeriod:5.4,gustSpeed:.46,gustTurn:.16,
+        mist:[.54,.115],mistOpacity:.43} },
     rainLook:{ lightCount:154, heavyCount:940, gustInterval:[.32,.92], fall:[740,2350], opacity:[.18,.63] },
     weatherGlass:{ cloudOpacity:.10, stormShade:.29, focus:[190,128], focusOpacity:.19,
       rain:{ count:85, rate:47, life:[.9,2.8], size:[2.4,31], opacity:.91,
@@ -904,6 +912,7 @@
       day: 3.0,           // 물보라의 '하루' = 3초 (바다 장면의 항적·물보라 수치를 그대로 쓰기 위한 환산)
       ref: 105,           // 물보라 세기 기준 속력 (px/하루 — 보통 배 속력 35px/초)
       wakeSpacing: 5,     // 항적 점 간격 (px)
+      fastWakeDrawPoints: 24, chartDrawEvery: 2,
       ghost: { minHalf: 24, padding: 1.1, tint: 'rgba(96,214,188,0.5)', alpha: 0.72, pulse: 0.08, pulseSpeed: 1.6, glow: 0.14, sail: '#8fbcae', flag: '#5c7f74' }   // 유령 보선의 빛·투명도 (전투 규칙과 별도)
     },
     impact: {             // 해전의 타격감 (초·px) — 히트스톱(잠깐 멈춤)·화면 흔들림·번쩍임·백병전 넉백. 설정 「화면 흔들림·번쩍임」을 끄면 흔들림과 번쩍임만 빠진다
@@ -945,7 +954,7 @@
       scale: 1.15, maxScale: 1.9, shakeK: 1.25, mistAlpha: 0.38, rays: 15, max: 36 },
     ghostShip: { alpha: 0.88, depth: 1.5, waterline: 0.08, sailTint: '#8eb9aa', filter: 'grayscale(1) sepia(0.4) hue-rotate(90deg)', mist: 0.22, drains: 14 },
     cannonImpact: {        // 포의 실제 성능은 base.js, 아래 값은 그림에만 쓴다.
-      maxFx: 650, busyFx: 380, busyBudget: 0.3,
+      maxFx: 650, busyFx: 380, busyBudget: 0.3, fastNumberBlur: 0,
       blastLife: 0.14, flameLife: 0.56, smokeLife: 2.8, smokeRise: 30, smokeGrow: 24,
       blastRadius: 32, flameRadius: 24, smokeRadius: 17, smokePuffs: 4,
       debris: 10, sparks: 12, embers: 5, impactPower: 0.16, maxPower: 1.45,
@@ -1171,6 +1180,7 @@
   // 그린 스프라이트 시트 (js/art/sprites.js · images/sprites/ — tools/sprite_repack.py 가 만든다)
   // 육상전 동작·화약 연출. 병력·위력·사거리 판정과는 분리한다. 시간은 초, 거리는 전장 px.
   G.FX.landwar = {
+    autoMotionRate: 1.7, autoTurnGapMs: 400,
     resolution: 2, attackLife: 0.96, release: 0.30, recoilHold: 0.16, reloadAt: 0.68, recovery: 0.24, deathTilt: 1.3,
     chargeLife: 0.86, chargeContact: 0.40, chargeReach: 0.88, meleeReach: 0.64,
     gunFlight: 0.25, bowFlight: 0.60, cannonFlight: 0.70, volleyGap: 0.055,
@@ -1180,8 +1190,18 @@
     sparkSpeed: [55, 210], sparkLife: [0.4, 0.9], debrisLife: 0.9, debrisGravity: 420, dustLife: 0.8,
     debris: 14, sparks: 18, dustPuffs: 12, maxFx: 210, textureSize: 96,
     infantryGap: 26, artilleryGap: 58, beastGap: 42, strideFps: 7, chargeFps: 11, gaitBob: 2.4, chargeDustGap: 0.075,
+    motion: { footStride: 27, mountStride: 43, stepPhase: .17, rowPhase: .21, stepLift: 1.6,
+      stopSpeed: 9, backSpeed: 12, braceAt: .76, braceTilt: .12, stepTilt: .07, runTilt: .15, returnLift: 2,
+      meleeHold: .10, meleeFollow: .24, rankFollow: .025, settle: .16, hurtLife: .34, hurtLean: .26,
+      advance: { cut: 6, thrust: 10, heavy: 8 }, contactGap: { cut: 49, thrust: 63, heavy: 39, min: 22 },
+      recoil: { gun: 5, cannon: 12, throw: 3 },
+      aim: { gun: .54, cannon: .34, bow: .66, throw: .42 } },
+    groundFire: { life: 6.6, radius: 34, limit: 7, overlap: 27, growth: 1.3, fade: 2.4, spread: .24,
+      wind: .44, fuel: { grass: .78, steppe: .84, forest: 1.24, jungle: .88, mountain: .63, desert: .34 } },
     terrain: { // 지형 그림 전용. 땅의 시작선·원근·물살·수풀 밀도를 한곳에서 조정한다.
       groundY: 118, resolution: 2, textureSize: 128,
+      floor: { horizon: 94, frameBleed: 20, sourceShift: .045, frameBands: 60, minScale: .33, width: 512, fade: 54, opacity: .57,
+        trackWidth: .19, relief: .14, clusters: 14, rockSize: [4, 18] },
       stream: { segments: 96, width: [7, 42], foregroundBleed: 28, headFade: 0.06, bank: 13,
         flowSpeed: 0.14, textureSpeed: 32, textureOpacity: 0.55, ripples: 52, stones: 18, reeds: 30, foam: 9 },
       hill: { width: 192, height: 37, tufts: 95, stones: 12 },
@@ -1277,6 +1297,9 @@
   // 자연재해 그림창 (js/art/disasterfx.js): 크기·위치는 사건 그림과 같게, shake = 지진 때 화면이 흔들리는 초
   G.FX.disaster = { on: true, w: 640, h: 280, bottom: 205, shake: 1.6 };
   G.FX.movingDisaster = { pathDays:1.75, funnel:[70,205], eye:.12, spin:{ tornado:14.2, hurricane:1.68 }, ring:'#ffc386', warning:'#ffe1ae' };
+  // 육상전과 산불이 함께 쓰는 불꽃·불빛·그을음. 번지는 거리와 피해는 각 장면에서 따로 정한다.
+  G.FX.groundFire = { tongues: 9, smoke: 6, sparks: 6, stamp: 72, flameVariants: 6, wind: .62, tiny: 12,
+    hot: [255,249,181], warm: [255,155,48], edge: [201,46,9], ember: '#ffe2a3' };
   G.FX.groundDisaster = { route:'#ffc88b', label:'#ffe3b8', ember:'#ffae53',
     quake:{ lift:1.38, sink:.22, slip:.68, opening:.31, shoulder:2.15, maxWidth:48, samples:48, grains:94,
       dust:{ spacing:36, limit:10, rise:.47, drift:.87, opacity:.70,
@@ -1350,6 +1373,7 @@
     sailRopeRadius: .19, reefRopeLength: 1.25, sailWrinkle: .32,
     idleModels: 3,            // 화면에서 사라진 선종은 최근 3종만 보관. 보이는 배는 같은 모형을 재사용한다.
     bufferShrinkFrames: 8, bufferShrinkRatio: .72, // 축소 뒤 전체 함대가 작은 버퍼에 들어가는 상태가 8프레임 이어지면 한 번만 축소
+    bufferReserve: 64,       // 타격 확대나 다른 함선으로 넘어갈 때 그리는 판에 픽셀 여유를 둔다.
     reuseMs: 33, reuseTurn: 0.02, // 항해: 같은 배는 이 ms 동안(뱃머리가 이 rad 넘게 돌지 않으면) 먼저 그린 3D 그림을 다시 쓴다 — 0이면 매 프레임 새로 (항해 버벅임 2026-11-01)
     reuseBudget: 2, reuseMax: 120, // 한 프레임에 새로 그리는 배는 기함 말고 이만큼까지, 나머지는 이 ms까지 먼저 그린 그림으로 (차례로 돌아가며 그린다)
     pirateSailTint: '#444b59' // 옛 선박 감상 화면의 호환값. 실제 해적선은 아래 두 도색을 쓴다.

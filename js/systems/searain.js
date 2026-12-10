@@ -215,6 +215,90 @@
   };
   RN.vis = function () { return vis; };
   RN.snowVis = function () { return snowVis; };
+  var groundSnowMist = null;
+  function groundSnowMistArt() {
+    if (groundSnowMist) return groundSnowMist;
+    var canvas = document.createElement('canvas');
+    canvas.width = 160; canvas.height = 48;
+    var ctx = canvas.getContext('2d');
+    // 한 덩어리의 안개처럼 보이지 않도록 옅고 길쭉한 눈가루 줄기를 겹친다.
+    [[43,29,41,8],[64,21,49,9],[89,25,56,10],[110,16,38,8],[126,24,31,7]].forEach(function (wisp) {
+      ctx.save();
+      ctx.translate(wisp[0],wisp[1]);
+      ctx.scale(wisp[2],wisp[3]);
+      var glow = ctx.createRadialGradient(0,0,0,0,0,1);
+      glow.addColorStop(0,'rgba(204,228,245,.57)');
+      glow.addColorStop(.52,'rgba(222,239,249,.22)');
+      glow.addColorStop(1,'rgba(222,239,249,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(-1,-1,2,2);
+      ctx.restore();
+    });
+    groundSnowMist = canvas;
+    return canvas;
+  }
+  /** 쌓여 있던 잔눈이 바람에 들려 나무와 탐험대 뒤의 지면을 스친다. */
+  RN.drawGroundSnow = function (ctx, cam, toScreen, t, windDir) {
+    var f = G.FX.snowfall.ground, season = G.BALANCE.terrainLevels.seasonalSnow;
+    var latitude = Math.abs(cam.lat), reachY = 450 / cam.zoom + f.cell;
+    if (!G.Terrain.ready || latitude + reachY < season.latitude || cam.zoom <= f.zoom[0]) return;
+    var month = G.Game.state.date.m;
+    if (cam.lat < 0) month = (month + 5) % 12 + 1;
+    var cover = G.FX.terrainBiomes.snowDrift.dustSeason;
+    var snow = smooth((season.cover[month - 1] - cover[0]) / (cover[1] - cover[0]));
+    var visibility = snow * smooth((cam.zoom - f.zoom[0]) / (f.zoom[1] - f.zoom[0]));
+    if (visibility < .01) return;
+    var reachX = 800 / cam.zoom + f.cell;
+    var frequency = Math.PI * 2 / f.gustPeriod;
+    var gustPhase = t * frequency, surge = .5 - .5 * Math.cos(gustPhase);
+    var windTime = t - f.gustSpeed * Math.sin(gustPhase) / frequency;
+    var direction = windDir + f.gustTurn * Math.sin(gustPhase);
+    var east = Math.cos(direction), south = Math.sin(direction);
+    var haze = smooth((surge - .25) / .65);
+    var mistWidth = f.mist[0] * cam.zoom, mistHeight = f.mist[1] * cam.zoom;
+    var minX = Math.floor((cam.lon - reachX) / f.cell), maxX = Math.ceil((cam.lon + reachX) / f.cell);
+    var minY = Math.floor((cam.lat - reachY) / f.cell), maxY = Math.ceil((cam.lat + reachY) / f.cell);
+    ctx.save();
+    ctx.strokeStyle = '#e7f4ff';
+    ctx.lineWidth = f.width;
+    ctx.lineCap = 'round';
+    for (var y = minY; y < maxY; y++) for (var x = minX; x < maxX; x++) {
+      var tile = Math.round(G.Geo.wrapLon(x * f.cell) / f.cell);
+      var rng = U.makeRng(Math.imul(tile, 73856093) ^ Math.imul(y, 19349663));
+      var phase = fraction(windTime / U.lerp(f.cycle[0], f.cycle[1], rng()) + rng());
+      var gust = Math.sin(phase * Math.PI);
+      var alpha = visibility * gust * gust * f.opacity * (1 - .7 * Math.max(vis, snowVis));
+      if (alpha < .025) continue;
+      var travel = (phase - .5) * f.sweep;
+      var lon = G.Geo.wrapLon((tile + U.lerp(.2, .8, rng())) * f.cell + east * travel);
+      var lat = (y + U.lerp(.2, .8, rng())) * f.cell - south * travel;
+      if (Math.abs(lat) < season.latitude || Math.abs(lat) > 89.9) continue;
+      var biome = G.Terrain.biome(lon, lat);
+      if ((biome !== 6 && biome !== 11) || G.Geo.sdf(lon, lat) <= 0 || G.Terrain.isLake(lon, lat)) continue;
+      var origin = toScreen(lon, lat);
+      var snowAt = alpha * U.lerp(.36, 1, G.Terrain.snowCover(lon, lat, biome));
+      if (snowAt * haze > .032) {
+        ctx.save();
+        ctx.globalAlpha = snowAt * haze * f.mistOpacity;
+        ctx.translate(origin[0],origin[1]);
+        ctx.rotate(direction);
+        ctx.drawImage(groundSnowMistArt(),-mistWidth * .63,-mistHeight / 2,mistWidth,mistHeight);
+        ctx.restore();
+      }
+      ctx.globalAlpha = snowAt * U.lerp(.42,1,surge);
+      ctx.beginPath();
+      for (var i = 0; i < f.flakes; i++) {
+        var along = (rng() - .5) * f.span * cam.zoom;
+        var across = (rng() - .5 + .31 * Math.sin(windTime * 4 + rng() * Math.PI * 2)) * f.scatter * cam.zoom;
+        var px = origin[0] + east * along - south * across, py = origin[1] + south * along + east * across;
+        var length = U.lerp(f.streak[0], f.streak[1], rng()) * U.lerp(.72,1.58,surge);
+        ctx.moveTo(px - east * length, py - south * length);
+        ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
   /** waterAt(x,y)는 빗방울 고리의 수면 판정, focus는 조종 중인 배나 탐험대의 화면 좌표다. */
   RN.draw = function (ctx, t, windDir, storm, waterAt, where, focus) {
     var lv=RN.level(where), target=lv>=2?1:lv ? .55 : 0, snow=RN.snowing(where);

@@ -818,7 +818,9 @@
       for (var i = 0; i < L.length; i++) {
         var a = L[i];
         for (var j = i + 1; j < L.length; j++) {
-          var b = L[j], dd = Geo.dist(a.lon, a.lat, b.lon, b.lat);
+          var b = L[j];
+          if (Math.abs(a.lat - b.lat) >= P.min) continue;   // 위도만으로 이미 멀면 경도와 거리를 계산할 필요가 없다.
+          var dd = Geo.dist(a.lon, a.lat, b.lon, b.lat);
           if (dd >= P.min) continue;
           any = true;
           var ang = angOf(a, b), need = P.min - dd + 0.004, ma = mob(a), mb = mob(b);
@@ -826,7 +828,9 @@
           else push(a, ang + Math.PI, need * ma / (ma + mb));
         }
         for (var k = 0; k < cities.length; k++) {
-          var c = cities[k], dc = Geo.dist(a.lon, a.lat, c.lon, c.lat);
+          var c = cities[k];
+          if (Math.abs(a.lat - c.lat) >= P.city) continue;
+          var dc = Geo.dist(a.lon, a.lat, c.lon, c.lat);
           if (dc >= P.city) continue;
           any = true; push(a, angOf(c, a), P.city - dc + 0.004);
         }

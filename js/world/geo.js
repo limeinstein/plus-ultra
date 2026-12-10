@@ -148,15 +148,15 @@
   }
 
   // ---------------------------------------------------------------- init
-  Geo.init = function () {
+  Geo.init = function (decoded) {
     var D = G.WORLD_DATA;
     W = D.W; H = D.H; CW = D.CW; CH = D.CH;
     TEX_PER_DEG = W / 360;
     Geo.W = W; Geo.H = H; Geo.TEX_PER_DEG = TEX_PER_DEG;
     var t0 = performance.now();
-    var landBits = G.unpackB64(G.TERRAIN_DETAIL ? G.TERRAIN_DETAIL.land : D.land, W * H / 8);
-    var rivBits = G.unpackB64(D.river, W * H / 8);
-    climTex = G.unpackB64(D.climate, CW * CH * 4);
+    var landBits = decoded ? decoded[0] : G.unpackB64(G.TERRAIN_DETAIL ? G.TERRAIN_DETAIL.land : D.land, W * H / 8);
+    var rivBits = decoded ? decoded[1] : G.unpackB64(D.river, W * H / 8);
+    climTex = decoded ? decoded[2] : G.unpackB64(D.climate, CW * CH * 4);
     var land = new Uint8Array(W * H);
     var i, b;
     for (i = 0; i < landBits.length; i++) {
@@ -197,7 +197,18 @@
     Geo.landMask = land;
     Geo.timing = { unpack: t1 - t0, edt: t2 - t1, pack: performance.now() - t2 };
     Geo.ready = true;
-    if (G.Terrain) G.Terrain.init();
+    if (G.Terrain) G.Terrain.init(decoded && decoded[3]);
+  };
+  Geo.initAsync = async function () {
+    if (Geo.ready) return;
+    var D = G.WORLD_DATA, unpack = G.unpackB64Async;
+    var decoded = await Promise.all([
+      unpack(G.TERRAIN_DETAIL ? G.TERRAIN_DETAIL.land : D.land, D.W * D.H / 8),
+      unpack(D.river, D.W * D.H / 8),
+      unpack(D.climate, D.CW * D.CH * 4),
+      G.Terrain && G.Terrain.decode()
+    ]);
+    if (!Geo.ready) Geo.init(decoded);
   };
 
   /** 강 하구 잇기: 강 자료의 줄기가 바다 몇 칸 앞에서 끊긴 곳(예: 테주강·리스본)이 있어, 강물이 땅 한가운데서 멈춘 것처럼 보인다.

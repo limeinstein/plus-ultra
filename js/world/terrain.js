@@ -371,11 +371,16 @@
     return {data:new Float32Array(out),rect:[lo,la,spanX,spanY],count:out.length/8};
   };
   H.stats=function(){return {segments:segments.length,buckets:Object.keys(grid).length,routes:routes.length};};
-  T.init=function(){
+  T.decode=function(){
+    var D=G.TERRAIN_DETAIL,P=G.TERRAIN_PATCHES;
+    return D&&Promise.all([G.unpackB64Async(D.tex,D.W*D.H*4),
+      P&&G.unpackB64Async(P.data,P.side*P.side*2*P.areas.length)]);
+  };
+  T.init=function(decoded){
     if(T.ready||!G.TERRAIN_DETAIL)return;
     var D=G.TERRAIN_DETAIL,geo=G.Geo;
-    detail={W:D.W,H:D.H,raw:G.unpackB64(D.tex,D.W*D.H*4)};
-    var P=G.TERRAIN_PATCHES;if(P)patches={side:P.side,areas:P.areas,raw:G.unpackB64(P.data,P.side*P.side*2*P.areas.length)};
+    detail={W:D.W,H:D.H,raw:decoded?decoded[0]:G.unpackB64(D.tex,D.W*D.H*4)};
+    var P=G.TERRAIN_PATCHES;if(P)patches={side:P.side,areas:P.areas,raw:decoded?decoded[1]:G.unpackB64(P.data,P.side*P.side*2*P.areas.length)};
     original={sdf:geo.sdf,sdfRaw:geo.sdfRaw,isSea:geo.isSea,climate:geo.climate,terrain:geo.terrain};
     var noisy=original.sdf;original.sdf=function(lon,lat){return T.nearLake(lon,lat)?original.sdfRaw(lon,lat):noisy(lon,lat);};
     // 옛 isSea 함수도 Geo.sdf를 참조하므로 그대로 붙잡으면 새 강을 바다로 오인한다.

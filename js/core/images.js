@@ -908,13 +908,13 @@
       두 사람 다 무릎상이 있으면 대화창이 서 있는 모습으로 크게 바뀐다 (js/ui/ui.js dialogShell) */
   K.mateHalf = function (id) {
     var d = G.MATE && G.MATE[id];
-    if (d && d.drawPortrait) return [];
     if (d && d.wd && !d.ret && d.face) return [d.face + '_half'];
     if (d && d.witch && d.face) return [d.face + '_half'];
     var out = K.halfOf(K.mate(id));
     if (d && d.wantedFace && I.has(d.wantedFace)) return K.matchedHalf([d.wantedFace]);
     // 얼굴을 먼저 교정해야 옛 저장의 잘못된 무릎상이 앞에서 선택되지 않는다.
     var spec = G.Art && G.Art.mateSpec ? G.Art.mateSpec(id) : null;
+    if (d && d.drawPortrait && spec && G.Art.portraitKeys) return K.matchedHalf(G.Art.portraitKeys(spec));
     // 철새처럼 빌린 얼굴은 저장된 짝을 먼저 쓴다. 단, 옛 묶음 합성 무릎상과
     // 얼굴과 다른 잘못된 저장값은 건너뛰고 아래의 실제 얼굴 사슬에서 다시 고른다.
     if (d && d.halfKey && !/^portraits\/pools\//.test(d.halfKey) && (!(d.wd || d.native) || !d.face || d.halfKey === d.face + '_half')) out.push(d.halfKey);

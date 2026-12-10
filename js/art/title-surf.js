@@ -50,6 +50,7 @@
     uniform sampler2D uShore;
     uniform vec2 uStage;
     uniform float uMaxY, uTime, uSurge, uSpray;
+    uniform vec4 uOpacity;
 
     float hash(vec2 p) {
       vec3 q = fract(vec3(p.xyx) * .1031);
@@ -95,7 +96,7 @@
       float glint = pow(.5 + .5 * light, 12.) * (.18 + .57 * grain + .25 * detail);
       vec3 water = mix(vec3(.53, .76, .67), vec3(.095, .57, .63), deep);
       water += (swell - .5) * vec3(.18, .15, .12) + glint * vec3(.18, .20, .17);
-      float wet = smoothstep(-3., 6., edge) * (.14 + .63 * deep + glint * .10);
+      float wet = smoothstep(-3., 6., edge) * (mix(uOpacity.x, uOpacity.y, deep) + glint * uOpacity.z);
 
       float foam = 0.;
       if (depth < 180.) {
@@ -122,14 +123,15 @@
         wet = max(wet, bead * scatter * .34);
       }
 
-      foam = clamp(foam, 0., .95);
-      float alpha = wet * (1. - foam) + foam;
-      vec3 rgb = (water * wet * (1. - foam) + vec3(.95, .99, .985) * foam) / max(alpha, .001);
-      gl_FragColor = vec4(rgb, alpha);
+      foam = clamp(foam, 0., 1.) * uOpacity.w;
+      float waterAlpha = wet * (1. - foam);
+      vec3 rgb = clamp(water, 0., 1.) * waterAlpha + vec3(.95, .99, .985) * foam;
+      gl_FragColor = vec4(rgb, waterAlpha + foam);
     }`;
 
   function gpuPainter(canvas) {
-    var gl = canvas.getContext('webgl', { alpha: true, antialias: false, depth: false, premultipliedAlpha: false });
+    // 브라우저가 백사장과 합성할 때 쓰는 형식대로 색에 알파를 곱해 내보낸다.
+    var gl = canvas.getContext('webgl', { alpha: true, antialias: false, depth: false, premultipliedAlpha: true });
     if (!gl) return null;
     var program = gl.createProgram();
     [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]].forEach(function (src) {
@@ -146,7 +148,7 @@
     }
     gl.useProgram(program);
     var uniforms = {};
-    ['uShore', 'uStage', 'uMaxY', 'uTime', 'uSurge', 'uSpray'].forEach(function (key) {
+    ['uShore', 'uStage', 'uMaxY', 'uTime', 'uSurge', 'uSpray', 'uOpacity'].forEach(function (key) {
       uniforms[key] = gl.getUniformLocation(program, key);
     });
     var buffer = gl.createBuffer(), aCorner = gl.getAttribLocation(program, 'aCorner');
@@ -166,6 +168,7 @@
     gl.uniform2f(uniforms.uStage, W, H);
     gl.uniform1f(uniforms.uMaxY, K.maxShoreY);
     gl.uniform1f(uniforms.uSpray, K.sprayReach);
+    gl.uniform4f(uniforms.uOpacity, K.opacity.shallow, K.opacity.deep, K.opacity.glint, K.opacity.foam);
     gl.viewport(0, 0, canvas.width, canvas.height);
     return function (points, t, surge) {
       if (gl.isContextLost()) return;
@@ -186,8 +189,8 @@
     var ctx = canvas.getContext('2d');
     ctx.scale(canvas.width / W, canvas.height / H);
     var water = ctx.createLinearGradient(0, K.reach, 0, H);
-    water.addColorStop(0, 'rgba(145,212,194,.34)');
-    water.addColorStop(1, 'rgba(52,168,169,.62)');
+    water.addColorStop(0, 'rgba(145,212,194,' + K.opacity.shallow + ')');
+    water.addColorStop(1, 'rgba(52,168,169,' + K.opacity.deep + ')');
     return function (points, t, surge) {
       ctx.clearRect(0, 0, W, H);
       var edge = new Path2D(), bubbles = new Path2D();

@@ -133,6 +133,9 @@
   };
   /** 항해사가 술집에 나타날 수 있는가 (해·개척 단계) */
   F.mateReady = function (m, year) {
+    return !(G.Elves && G.Elves.mateAway(m)) && mateReady(m, year);
+  };
+  function mateReady(m, year) {
     if (m.pirateRecruit) return true;    // 나포 뒤 이 일지에 등록된 해적
     var y = year || S().date.y;
     var fromStory = G.Story && G.Story.freeRecruit && G.Story.freeRecruit(m, y);
@@ -147,7 +150,7 @@
     if (m.steppeRotation && !G.SteppeCrew.active(m.id, y, S().seed)) return false;
     if (G.SeaFolk && G.SeaFolk.rivalBusy && G.SeaFolk.rivalBusy(m.name)) return false;          // 아직 발견을 다투는 경쟁자 (js/data/rivals.js) — 다 끝나면 고용할 수 있다
     return !m.after || m.after.every(F.known);
-  };
+  }
 
   // ---------------------------------------------------------------- 소식
   function namesOf(ids) { return ids.map(function (id) { return G.DISC[id].name; }); }
@@ -174,7 +177,8 @@
   }
   function matesNow() {
     var s = S(), y = s.date.y, out = {};
-    G.MATES.forEach(function (m) { if (F.mateReady(m, y)) out[m.id] = 1; });
+    // 잠시 자리를 비운 엘프가 돌아올 때마다 처음 나타났다는 소문을 내지 않는다.
+    G.MATES.forEach(function (m) { if (mateReady(m, y)) out[m.id] = 1; });
     return out;
   }
   var lastTickState, lastTickKey;
