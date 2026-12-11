@@ -2,7 +2,7 @@
    「대항해시대3의 잉카 제국 멸망 이벤트를 바탕으로 대사와 내용을 살짝 변주한, 플레이어가 주도하는 아즈텍 제국 멸망 이벤트. 남자 동료 후보 한 명 —
     마지막에 모두 살려 달라고 애걸할 때 혼자 당당한 아즈텍 황태자. 금을 채우는 장면에서는 배에 빈 자리가 있으면 금을 가득 채울 수 있다.」
    사건은 js/systems/aztecrise.js. 코르테스가 이끄는 이야기(js/systems/aztec.js)와는 따로다 — 제독이 먼저 끝내면 그 이야기는 열리지 않는다.
-   얼굴 그림: images/portraits/history/<id>.webp (384×384) · <id>_half.webp — 주문서 images/legend-events/AZTECRISE_PROMPT.md. 없으면 역할·양식으로 그린 얼굴.
+   얼굴 그림: images/portraits/history/<id>.webp (384×384) · <id>_half.webp (1024×1536). 원화·제작 기록: art_sources/aztecrise-20261211/README.md.
    ※ 익스틀릴소치틀이 트라파로 내쫓겨 공물을 셌다는 것, 치말포포카를 「황태자」로 부른 것은 지어낸 설정이다(아즈텍의 왕위는 대를 물리지 않고 뽑았다). */
 (function (G) {
   'use strict';

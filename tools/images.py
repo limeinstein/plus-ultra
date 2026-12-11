@@ -19,6 +19,9 @@ DISC_CATS = ['geo', 'nature', 'ruin', 'treasure', 'creature', 'people', 'trade']
 # 기존 원본을 보존하면서 검증된 교체본을 게임의 기존 키로 사용한다.
 # scan() 뒤에 적용해야 manifest 재생성·웹 빌드에서도 연결이 되돌아가지 않는다.
 PREFERRED_FILES = {
+    # 황태자는 동료가 된 뒤에도 궁에서 만난 때와 같은 얼굴과 무릎상을 쓴다.
+    'portraits/mates/az_chimal': 'portraits/history/chimalpopoca.webp',
+    'portraits/mates/az_chimal_half': 'portraits/history/chimalpopoca_half.webp',
     'interiors/einstein': 'interiors/landmarks/skydoor.webp',
     'items/einstein_violin': 'items/violin.webp',
     # Claude 작업본의 함포 ID도 이관본과 같은 불랑기포·대통 원화를 쓴다.
@@ -49,6 +52,18 @@ PREFERRED_FILES = {
     'portraits/mates/nc_okran': 'portraits/mates/nc_okran_ref20261106.webp',
     'portraits/mates/nc_okran_half': 'portraits/mates/nc_okran_ref20261106_half.webp',
 }
+
+# 같은 잉카 인물이 사건·궁정·옛 동료 명부에서도 한 쌍의 초상을 쓴다.
+INCA_PORTRAITS = {
+    'history/curaocllo': ('mates/h_curaocllo',),
+    'mates/h_rumi': ('history/rumi', 'mates/h_ruminahui'),
+    'history/huascar': ('sponsors/regional/in_inca_huascar',),
+    'history/quizquiz': ('mates/h_quizquiz',),
+}
+for source, aliases in INCA_PORTRAITS.items():
+    for alias in aliases:
+        for suffix in ('', '_half'):
+            PREFERRED_FILES['portraits/' + alias + suffix] = 'portraits/' + source + suffix + '.webp'
 
 # 데위와 참고 사진 다섯 장으로 그린 여해적의 게임 표시본.
 PREFERRED_FILES.update({
@@ -355,8 +370,21 @@ def valid_keys(d):
          'outcomes/native_campfire': '육상 탐험 · 주민과 함께하는 캠프파이어'}
     k['exteriors/einstein'] = '아인슈타인의 문'
     k['interiors/einstein'] = '아인슈타인의 서재'
+    for source, aliases in INCA_PORTRAITS.items():
+        for person in (source, *aliases):
+            k['portraits/' + person] = '태양의 술 장식 · 얼굴상'
+            k['portraits/' + person + '_half'] = '태양의 술 장식 · 무릎상'
+    for shot, title in re.findall(r"withPic\('(incasun_[^']+)', '([^']+)'", read('js/systems/incasun.js')):
+        k['legend-events/' + shot] = title
     for shot, title in re.findall(r"withShot\('(einstein_[^']+)', '([^']+)'", read('js/systems/einstein.js')):
         k.setdefault('legend-events/' + shot, title)
+    for person, name in re.findall(r"^    (\w+): \{ name: '([^']+)'", read('js/data/aztecrise.js'), re.M):
+        k['portraits/history/' + person] = name + ' 얼굴상'
+        k['portraits/history/' + person + '_half'] = name + ' 무릎상'
+    for shot, title in re.findall(r"withPic\('(aztecrise_[^']+)', '([^']+)'", read('js/systems/aztecrise.js')):
+        k.setdefault('legend-events/' + shot, title)
+    k['portraits/mates/az_chimal'] = '동료 치말포포카 얼굴상'
+    k['portraits/mates/az_chimal_half'] = '동료 치말포포카 무릎상'
     for person, name in (('dorothy', '도로시'), ('edison', '토마스 에디슨')):
         k['portraits/legendary/' + person] = name + ' 얼굴상'
         k['portraits/legendary/' + person + '_half'] = name + ' 무릎상'
@@ -609,11 +637,32 @@ def scan():
                 dups.append((key, found[key], rel))
                 continue
             found[key] = unicodedata.normalize('NFC', rel)
+    # 제독별 아들 그림은 같은 성장 원화를 공유한다. 이전 가족 저장의 10세 키도 받는다.
+    found.update(regional_son_files(found))
     for key, rel in PREFERRED_FILES.items():
         if not os.path.isfile(os.path.join(IMG, rel.replace('/', os.sep))):
             raise FileNotFoundError('우선 교체 그림이 없습니다: ' + rel)
         found[key] = rel
     return found, dups
+
+
+def regional_son_files(found):
+    aliases = {}
+    for key in found:
+        if not key.startswith('portraits/player-child/') or key.endswith('_f'):
+            continue
+        look = key.rsplit('/', 1)[1]
+        for ages, folder, suffix in [((5, 10), 'player-child', '_child'), ((15,), 'player-teen', '_teen'),
+                                     ((20,), 'player', ''), ((40,), 'player-aged', '_old')]:
+            face, knee = f'portraits/{folder}/{look}', f'characters/player_half_{look}{suffix}'
+            if face in found and knee in found:
+                for age in ages:
+                    alias = f'portraits/family/{look}/son_age{age}'
+                    if alias not in found:
+                        aliases[alias] = found[face]
+                    if alias + '_half' not in found:
+                        aliases[alias + '_half'] = found[knee]
+    return aliases
 
 
 def write_manifest(found):
@@ -626,6 +675,8 @@ def write_manifest(found):
 
 
 def is_valid(key, keys):
+    if key.startswith(('portraits/player-child/', 'portraits/player-teen/')):
+        return True
     if key.startswith(('arslan/cuts/', 'crossings/', 'portraits/npc/ar_', 'portraits/mates/ar_', 'song/band/', 'discoveries/joseon/')):
         return True
     family_age = re.match(r'^portraits/family/(?:[a-z0-9_]+/)?(?:son|daughter)_age(?:5|10|15|20|40)(?:_v[1-5])?(?:_half)?$', key)

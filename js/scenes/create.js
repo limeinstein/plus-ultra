@@ -109,6 +109,7 @@
     p = { name: '', given: '', surname: '', nation: 'PT', job: 'explorer', age: 22, birth: { m: 4, d: 12 }, diff: 'normal', face: 1, g: 'm',
       skipIntro: G.State.introSeen() || !!(G.Game.state && G.Game.state.flags && G.Game.state.flags.prologue) };
     setName(U.pick(names('PT')));
+    natLook();
     reset(false);
     render();
   };
@@ -138,13 +139,14 @@
     h += '<div class="col" style="width:430px"><div class="sect parch ornament-corners"><h4>국적</h4><div class="opt-row cr-nat">' +
       G.NATION_ORDER.map(function (k) { return opt('nat', k, G.NATIONS[k].label, p.nation === k); }).join('') + '</div>' +
       '<div class="muted cr-natdesc" style="margin-top:8px;font-size:16px;line-height:1.5">' + natOf().desc + '</div></div>' +
-      '<div class="sect parch ornament-corners" style="flex:1"><h4>직업</h4><div class="opt-row">' +
+      '<div class="sect parch ornament-corners cr-career"><h4>직업</h4><div class="opt-row">' +
       G.JOBS.map(function (j) { return opt('job', j.id, j.name, p.job === j.id); }).join('') + '</div>' +
       '<div style="margin-top:10px;font-size:17px;line-height:1.55">' + G.JOBS.filter(function (j) { return j.id === p.job; })[0].desc + '</div>' +
       (G.Career ? '<div class="muted" style="margin-top:6px;font-size:14px">잠재 특성의 실마리: ' + U.esc(G.Career.hint(p.job)) + '</div>' : '') +
-      '<div class="sep"></div><h4 style="border:0;margin-bottom:6px">난이도</h4><div class="opt-row">' +
+      '<div class="sep"></div><h4 class="cr-difficulty">난이도' +
+      (p.diff === 'hell' ? '<button type="button" class="btn small" id="hellrules">헬 규칙 보기</button>' : '') + '</h4><div class="opt-row">' +
       opt('diff', 'easy', '쉬움', p.diff === 'easy') + opt('diff', 'normal', '보통', p.diff === 'normal') + opt('diff', 'original', '엄격 규칙', p.diff === 'original') + opt('diff', 'hell', '헬', p.diff === 'hell') + '</div>' +
-      '<div class="muted" style="margin-top:6px;font-size:15px;line-height:1.5">' + { easy: '출항·성문 출입에 1일(입항은 바로), 소지금 5000닢. 가볍게 즐기는 항해.', normal: '출항·성문 출입에 3일(입항은 바로). 균형 잡힌 모험.', original: '출항·성문 출입에 10일(입항은 바로), 저장은 자국 항구의 여관에서만. 옛 항해자의 고난 그대로.', hell: '소지금 1000닢, 자동 저장 없음(모국·작위를 받은 나라의 여관에서만 저장). 해적·도적이 많고 세며, 일기토·미니게임에서 지거나 해전에 지면 대부분 죽는다. 부하도 죽고, 반란을 일으키며, 월급이 비싸다. 계약을 어기면 옥에 갇힌다. 이렇게 죽으면 대를 잇지 못하고 그대로 끝난다.' }[p.diff] + '</div>' +
+      '<div class="muted" style="margin-top:6px;font-size:15px;line-height:1.5">' + { easy: '출항·성문 출입에 1일(입항은 바로), 소지금 5000닢. 가볍게 즐기는 항해.', normal: '출항·성문 출입에 3일(입항은 바로). 균형 잡힌 모험.', original: '출항·성문 출입에 10일(입항은 바로), 저장은 자국 항구의 여관에서만. 옛 항해자의 고난 그대로.', hell: '자동 저장 없음. 패배로 죽으면 대를 이을 수 없습니다.' }[p.diff] + '</div>' +
       '<label style="display:block;margin-top:14px;font-size:16px"><input type="checkbox" id="skipintro"' + (p.skipIntro ? ' checked' : '') + '> 시작 안내 건너뛰기</label>' +
       '</div></div>';
     // column 3
@@ -183,6 +185,8 @@
     box.querySelector('#face').onclick = function () { stepFace(1); };
     box.querySelector('#faceprev').onclick = function () { stepFace(-1); };
     box.querySelector('#faceall').onclick = chooseFace;
+    var growth = box.querySelector('#lookgrowth');
+    if (growth) growth.onclick = function () { showGrowth(growth.dataset.look); };
     var fullEl = box.querySelector('#fullnm b');
     function onName() { p.given = box.querySelector('#nm').value; p.surname = box.querySelector('#sn').value; p.name = fullName(p.given, p.surname); if (fullEl) fullEl.textContent = p.name; }
     ['#nm', '#sn'].forEach(function (q) {
@@ -195,6 +199,14 @@
     });
     box.querySelector('#rn').onclick = function () { setName(U.pick(names())); render(); };
     box.querySelector('#skipintro').onchange = function (e) { p.skipIntro = e.target.checked; };
+    var hellRules = box.querySelector('#hellrules');
+    if (hellRules) hellRules.onclick = function () {
+      UI.window({ title: '헬 난이도 규칙', width: 620,
+        html: '<p><b>출항과 저장</b>　' + G.BALANCE.hell.gold + '닢으로 시작합니다. 자동 저장은 꺼지며 모국이나 작위를 받은 나라의 여관에서만 일지를 쓸 수 있습니다.</p>' +
+          '<p><b>전투와 죽음</b>　해적과 도적이 더 자주 나타나고 강해집니다. 해전·일기토·미니게임에서 패배하면 죽을 위험이 크며, 이때는 대를 이을 수 없습니다.</p>' +
+          '<p><b>부하와 선원</b>　부하도 죽을 수 있고 급료가 오릅니다. 선원은 더 쉽게 반란을 일으킵니다.</p>' +
+          '<p><b>계약</b>　계약을 어기면 감옥에 갇힙니다.</p>', buttons: [{ label: '닫는다', value: null }] });
+    };
     box.querySelector('#bm').onchange = function (e) { p.birth.m = +e.target.value; p.birth.d = Math.min(p.birth.d, U.daysInMonth(1460, p.birth.m)); rollStats(); render(); };
     box.querySelector('#bd').onchange = function (e) { p.birth.d = +e.target.value; rollStats(); render(); };
     box.querySelector('#age').onchange = function (e) { p.age = +e.target.value; reset(false); render(); };
@@ -297,11 +309,31 @@
       };
     });
   }
-  /** 고른 얼굴의 생김새 이름 — 그 얼굴로 거리를 걷고(characters/<이름>/walk_*) 일기토도 그 모습(duel/fighters/<이름>), 40세부터 수염 난 모습 */
+  /** 성장 초상은 시작 나이를 바꾸지 않고 얼굴과 무릎을 나란히 살펴볼 수 있다. */
+  function showGrowth(id) {
+    var ages = G.FX.heroPortraitAge;
+    var win = UI.window({ title: G.Img.heroName(id) + ' · 성장 모습', icon: 'people', width: 1000,
+      html: '<div class="create-growth-gallery"></div>', buttons: [{ label: '닫는다', value: null }] });
+    var grid = win.content.querySelector('.create-growth-gallery');
+    [ages.child, ages.teen, ages.adult, ages.middle, ages.elderly].forEach(function (age) {
+      var entry = document.createElement('figure'), label = document.createElement('figcaption');
+      label.textContent = age + '세'; entry.appendChild(label); grid.appendChild(entry);
+      var hero = { look: id };
+      [G.Img.chain.heroPortrait(hero, age), G.Img.chain.heroHalf(hero, age)].forEach(function (chain, i) {
+        var img = document.createElement('img');
+        img.alt = label.textContent + (i ? ' 무릎상' : ' 얼굴상');
+        entry.appendChild(img);
+        G.Img.load(G.Img.pick(chain)).then(function (loaded) { if (loaded) img.src = loaded.src; });
+      });
+    });
+  }
+  /** 고른 얼굴의 이름과 성장 모습 */
   function lookLine() {
     var faces = G.Img.heroFaces(p.g);
     if (!faces.length) return '';
     var i = ((p.face % faces.length) + faces.length) % faces.length, id = faces[i].slice('portraits/player/'.length);
+    if (G.Img.REGIONAL_HERO_NAMES[id]) return '<div class="look-name"><b>' + U.esc(G.Img.heroName(id)) +
+      '</b> <button class="btn small" id="lookgrowth" data-look="' + id + '">성장 모습 보기</button></div>';
     return '<div class="look-name"><b>' + U.esc(G.Img.heroName(id)) + '</b> <span class="muted">' + (i + 1) + '/' + faces.length + '</span>' +
       (p.g === 'f' ? (G.Img.has('portraits/player-aged/' + id) ? '<small class="muted">' + (p.age >= 40 ? '40대 모습' : '마흔이 되면 40대 모습으로 바뀝니다') + '</small>' : '')   // 여성 생김새는 40대 그림이 있을 때만 알린다
         : '<small class="muted">' + (p.age >= 40 ? '40대 모습 — 수염이 난 얼굴' : '마흔이 되면 수염 난 40대 모습으로 바뀝니다') + '</small>') + '</div>';

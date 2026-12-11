@@ -1,5 +1,11 @@
 # images — 그림 교체 폴더
 
+지역 복식 제독 열 명은 5·15·20·40·70세의 투명 얼굴상(512×512)과 무릎상(1024×1536)을 씁니다. 마을에서는 `characters/<외형 ID>/motion/`, 일기토에서는 `duel/fighters/`와 `duel/fighters_ext/`, 필살기에서는 `duel/cutins/<외형 ID>.gif`를 읽습니다. [외형별 성장과 동작 보기](../art_sources/regional-players-20261211/index.html)
+
+「하나의 갈대의 해」에서는 치말포포카·익스틀릴소치틀·공물 관리·메시카 귀족·늙은 귀족의 투명 얼굴상(384×384)과 무릎상(1024×1536)을 씁니다. 동료가 된 치말포포카도 같은 원화를 쓰며, 트라파 공물 창고부터 궁의 뜰까지 여섯 장면은 `legend-events/aztecrise_*.webp`(1881×836)입니다. [초상과 사건 그림 모아 보기](../art_sources/aztecrise-20261211/preview.jpg)
+
+「태양의 술 장식」은 쿠라 오클로·와스카르·키스키스의 `portraits/history/` 초상과 루미냐위의 `portraits/mates/h_rumi` 초상을 씁니다. 얼굴상은 448×448, 같은 인물의 `_half.webp`는 1024×1536 투명 무릎상입니다. 툼베스부터 두 결말까지의 사건 그림은 `legend-events/incasun_*.webp` 일곱 장이며 각각 1881×836입니다. [초상 모아 보기](../art_sources/incasun-20261211/portraits.jpg) · [사건 그림 모아 보기](../art_sources/incasun-20261211/events.jpg)
+
 아인슈타인의 문 사건은 `legend-events/einstein_welcome.webp`, `einstein_lina.webp`, `einstein_farewell.webp` 세 장을 차례로 보여 줍니다. 모두 1881×836이며 마지막은 문틈에서 혀를 내민 얼굴입니다. 대화에서는 기존 `portraits/history/albert_einstein` 얼굴상과 무릎상을 씁니다. [세 장면 모아 보기](../art_sources/einstein-event-20261211/preview.jpg)
 
 도로시와 토마스 에디슨의 얼굴상은 `portraits/legendary/dorothy.webp`와 `edison.webp`(448×448), 무릎상은 같은 이름의 `_half.webp`(1024×1536)입니다. 다섯 사건 장면은 `legend-events/dorothy_{house,shoes,home}.webp`와 `legend-events/edison_{storeroom,hidden}.webp`(1881×836)입니다. [그림 아홉 장 모아 보기](../art_sources/dorothy-edison-20261211/preview.jpg)

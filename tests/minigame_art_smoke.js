@@ -6,17 +6,16 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
-const OUT = path.join(ROOT, 'tmp/minigame-art');
+const OUT = process.env.OUT || path.join(ROOT, 'tmp/minigame-art');
 fs.mkdirSync(OUT, { recursive: true });
 (async function () {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader'] });
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1080 } });
     const errors = [], shots = [];
     page.on('pageerror', e => { errors.push(e.message); console.error('브라우저 오류:', e.message); });
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     await page.goto(pathToFileURL(path.join(ROOT, process.env.PAGE || 'index.html')).href, { timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.UI && G.Games.pz.sphinx);
     await page.evaluate(async () => {
@@ -32,10 +31,15 @@ fs.mkdirSync(OUT, { recursive: true });
       G.FX.minigames.poker = { shuffleMs: 1, dealMs: 1, discardMs: 1 };
       await Promise.all(['props', 'ruins', 'sphinx', 'poker', 'fishing', 'boat'].map(n => G.Img.load('minigames/' + n)));
     });
+    async function checkPictures() {
+      await page.waitForFunction(() => !G.Img.busy());
+      const missing = await page.evaluate(() => G.Img.list('').filter(key => !G.Img.has(key) && !(G.PORTRAIT_REJECTED_HALVES || {})[key]));
+      if (missing.length) throw new Error('촬영 그림 누락 ' + missing.join(', '));
+    }
     async function open(kind, level = 1) {
       await page.evaluate(({ kind, level }) => {
         const d = { id: 'knossos', name: '그림 점검', pw: level };
-        if (kind === 'poker') G.Games.poker(G.CITY_DATA[0]);
+        if (kind === 'poker') G.Games.poker(G.CITY_DATA[0], 'draw');
         else if (kind === 'fishing') G.Fishing.open();
         else G.Games.puzzle(d, kind, level);
       }, { kind, level });
@@ -44,6 +48,7 @@ fs.mkdirSync(OUT, { recursive: true });
     async function shot(kind, name) {
       await page.waitForTimeout(100);
       const file = path.join(OUT, kind + '.png');
+      await checkPictures();
       await page.locator('.win').last().screenshot({ path: file });
       shots.push({ kind, name, file });
     }
@@ -66,21 +71,26 @@ fs.mkdirSync(OUT, { recursive: true });
     assert.strictEqual(await page.locator('.peg').nth(2).getAttribute('data-stack'), '1');
     await quit();
     await open('balance');
-    await page.locator('.gem').nth(0).click();
-    await page.locator('.gem').nth(1).click(); await page.locator('.gem').nth(1).click();
+    const gem2 = page.locator('.gem[data-i="1"]');
+    await page.keyboard.press('1');
+    assert.strictEqual(await page.locator('.balance-suspension.L .gem[data-i="0"]').count(), 1);
+    await gem2.click(); await gem2.click();
+    assert.strictEqual(await page.locator('.balance-suspension.R .gem[data-i="1"]').count(), 1);
     await page.getByRole('button', { name: '단다', exact: true }).click();
     assert.match(await page.locator('.bstat').textContent(), /남은 횟수 2/);
-    await shot('balance', '천칭'); await quit();
+    await shot('balance', '천칭');
+    await page.waitForFunction(() => document.querySelectorAll('.gem-rack .gem').length === 9);
+    await quit();
     await open('grail');
     await page.keyboard.press('1'); await page.keyboard.press('2');
+    await page.waitForFunction(() => document.querySelector('.vessel .amt')?.textContent === '3 / 8되');
     assert.deepStrictEqual(await page.locator('.vessel .amt').allTextContents(), ['3 / 8되', '5 / 5되', '0 / 3되']);
     await shot('grail', '성배의 물'); await quit();
     await open('maze');
-    const before = await page.locator('.rm.me').getAttribute('data-k');
-    const dir = await page.locator('.rm.me').evaluate(el => ['n', 'e', 's', 'w'].findIndex(x => !el.classList.contains('w' + x)));
-    await page.keyboard.press(['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'][dir]);
-    assert.notStrictEqual(await page.locator('.rm.me').getAttribute('data-k'), before);
-    await shot('maze', '미궁 64'); await quit();
+    const before = await page.locator('.exp-room.current').getAttribute('data-room');
+    await page.locator('.exp-room.near:enabled:not(:has(.trap))').first().click();
+    assert.notStrictEqual(await page.locator('.exp-room.current').getAttribute('data-room'), before);
+    await shot('maze', '다층 미궁'); await quit();
     await open('cube');
     const cubeBefore = await page.locator('.cboard .c3, .cboard .cube').evaluate(el => el.parentNode.dataset.k);
     for (const key of ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft']) {
@@ -93,7 +103,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await page.locator('.sphinx-ch button').first().click();
     assert.match(await page.locator('.pz-stat').textContent(), /옳다|틀렸다/); await quit();
     await open('poker');
-    await page.waitForFunction(() => document.querySelectorAll('.me .pcard:not(.slot)').length === 5 && !document.querySelector('.win .foot .btn').disabled);
+    await page.getByRole('button', { name: '교환', exact: true }).waitFor();
     const faceSizes = await page.evaluate(async () => Promise.all(G.Img.list('minigames/cards/').map(async k => {
       const im = await G.Img.load(k); return [k, im && im.naturalWidth, im && im.naturalHeight];
     })));
@@ -101,14 +111,14 @@ fs.mkdirSync(OUT, { recursive: true });
     faceSizes.forEach(x => assert.deepStrictEqual(x.slice(1), [280, 392], x[0]));
     assert.strictEqual(await page.locator('.pcard.back').count(), 5);
     await page.locator('.me .pcard').first().click();
-    assert.strictEqual(await page.locator('.pcard.held').count(), 1);
-    const heldCard = await page.locator('.me .pcard').first().getAttribute('data-card');
+    assert.strictEqual(await page.locator('.pcard[aria-pressed="true"]').count(), 1);
+    const heldCard = await page.locator('.me .pcard').first().getAttribute('aria-label');
     await shot('poker', '포카');
     await page.getByRole('button', { name: '교환', exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('.pcard.back').length === 0);
-    assert.strictEqual(await page.locator('.me .pcard').first().getAttribute('data-card'), heldCard, '홀드한 카드는 교환하지 않는다');
+    assert.strictEqual(await page.locator('.me .pcard').first().getAttribute('aria-label'), heldCard.replace(' 히든', ' 공개'), '유지한 카드는 교환하지 않는다');
     assert.strictEqual(await page.locator('.pcard.slot').count(), 0, '빈자리만 새 카드로 채운다');
-    await quit();
+    await page.locator('.poker-actions').getByRole('button', { name: '확인', exact: true }).click();
     await open('fishing');
     await page.waitForFunction(() => G.Fishing._st.pow > 0.2);
     await shot('fishing', '바다 낚시');
@@ -119,13 +129,21 @@ fs.mkdirSync(OUT, { recursive: true });
     await page.keyboard.down('Space');
     assert.strictEqual(await page.evaluate(() => G.Fishing._st.ph), 'reel');
     await page.waitForTimeout(120);
-    await page.locator('.win').last().screenshot({ path: path.join(OUT, 'fishing-reel.png') });
+    await checkPictures();
+      await page.locator('.win').last().screenshot({ path: path.join(OUT, 'fishing-reel.png') });
     await page.keyboard.up('Space');
     await page.waitForFunction(() => G.Fishing._st.ph === 'aim', null, { timeout: 6000 }); await quit();
     // 가장 많은 보석·원반·입방체가 있는 난이도에서도 화면이 넘치지 않는지 확인한다.
     for (const kind of ['hanoi', 'balance', 'grail', 'maze', 'cube', 'sphinx']) {
       await open(kind, 3);
+      if (kind === 'balance') {
+        await page.keyboard.press('0');
+        await page.keyboard.press('q');
+        await page.keyboard.press('Shift+9');
+        assert.deepStrictEqual(await page.locator('.balance-suspension.L .gem').allTextContents(), ['10', '11', '27']);
+      }
       assert.strictEqual(await page.locator('.win .content').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, kind + ' 가로 넘침');
+      await checkPictures();
       await page.locator('.win').last().screenshot({ path: path.join(OUT, kind + '-hard.png') });
       await quit();
     }
@@ -133,7 +151,7 @@ fs.mkdirSync(OUT, { recursive: true });
     const review = await browser.newPage({ viewport: { width: 1640, height: 1100 }, deviceScaleFactor: 1 });
     await review.setContent('<html lang="ko"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;padding:32px;background:#181d1c;color:#f7e6c2;font:18px Georgia,serif}h1{margin:0 0 8px;font-size:30px}p{color:#bfae8c;margin:0 0 24px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}figure{margin:0;background:#222a27;border:1px solid #68563c;border-radius:6px;overflow:hidden}figcaption{padding:12px 18px;font-size:22px}img{display:block;width:100%;height:500px;object-fit:contain;background:#25231c}</style><h1>미니게임 · 새 그래픽</h1><p>석재 · 금속 · 목재의 질감을 건물 외관과 맞춘 게임 화면</p><div class="grid">' + shots.map(s => '<figure><figcaption>' + s.name + '</figcaption><img src="data:image/png;base64,' + fs.readFileSync(s.file).toString('base64') + '"></figure>').join('') + '</div></html>');
     await review.locator('img').evaluateAll(ims => Promise.all(ims.map(im => im.decode())));
-    await review.screenshot({ path: path.join(ROOT, 'docs/art/minigame-preview.png'), fullPage: true });
+    await review.screenshot({ path: process.env.OUT ? path.join(OUT, 'minigame-preview.png') : path.join(ROOT, 'docs/art/minigame-preview.png'), fullPage: true });
     console.log('미니게임 8종 · 기본/최고 난이도 · 실제 조작 · file:// 그림 · 콘솔 오류 0 확인');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

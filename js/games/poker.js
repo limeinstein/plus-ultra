@@ -1,4 +1,4 @@
-/* 술집 손님과 하는 한국식 7포커 */
+/* 술집 손님과 하는 한국식 7포커와 한 번 교환하는 5포커 */
 (function (G) {
   'use strict';
   var U = G.U, UI = G.UI, A = G.Art, K = G.BALANCE.poker;
@@ -47,7 +47,7 @@
       return true;
     });
   }
-  function evalFive(cards) {
+  function evalFive(cards, draw) {
     var groups = groupsOf(cards);
     var flush = cards.every(function (c) { return c.s === cards[0].s; });
     var top = groups.length === HAND_SIZE ? straightTop(cards) : undefined;
@@ -56,19 +56,26 @@
       var order = cards.slice().sort(function (a, b) {
         return ((top - a.r + RANKS.length) % RANKS.length) - ((top - b.r + RANKS.length) % RANKS.length);
       });
-      var result = score(flush ? (mountain ? 9 : 8) : 4, [mountain ? ACE + 1 : back ? ACE : top], order);
+      // 5포커는 끝 숫자로만 비교한다. 7포커에서는 마운틴 다음이 백 스트레이트다.
+      var rank = draw ? top : mountain ? ACE + 1 : back ? ACE : top;
+      var result = score(flush ? (mountain ? 9 : 8) : 4, [rank], order);
       result.wrap = top < FIVE;
-      if (mountain && !flush) result.title = '마운틴';
-      if (back) result.title = flush ? '백 스트레이트 플러시' : '백 스트레이트';
+      if (!draw && mountain && !flush) result.title = '마운틴';
+      if (!draw && back) result.title = flush ? '백 스트레이트 플러시' : '백 스트레이트';
       return result;
     }
     return flush ? score(5, groups.map(function (group) { return group[0].r; }), cards.slice().sort(byCard)) : groupScore(groups);
   }
-  function cmp(a, b) {
+  function cmpRanks(a, b) {
     for (var i = 0; i < Math.max(a.length, b.length); i++) {
       var rank = (a[i] || 0) - (b[i] || 0);
       if (rank) return rank;
     }
+    return 0;
+  }
+  function cmp(a, b) {
+    var difference = cmpRanks(a, b);
+    if (difference) return difference;
     // 족보와 숫자가 같을 때, 족보를 만든 카드부터 같은 숫자의 무늬를 비교한다.
     if (a.cards && b.cards) for (var j = 0; j < Math.min(a.cards.length, b.cards.length); j++) {
       var suit = suitPower(a.cards[j]) - suitPower(b.cards[j]);
@@ -111,6 +118,7 @@
       ' aria-label="' + label + (visibility === 'hidden' ? ' 히든' : ' 공개') + '">' +
       (art ? '<img class="pcard-art" src="' + U.esc(art) + '" alt="">' :
         '<span class="r">' + RANKS[c.r] + '</span><span class="s">' + SUITS[c.s] + '</span><span class="rb">' + RANKS[c.r] + '</span>') +
+      (opt.holdable ? '<span class="pcard-tag" hidden>유지</span>' : '') +
       (opt.open || !opt.showVisibility ? '' : '<span class="pcard-tag">히든</span>') + '</' + element + '>';
   }
 
@@ -141,28 +149,31 @@
     return options.find(function (option) { return option.id === id; }) ||
       options.find(function (option) { return option.id === 'quarter' || option.id === 'all-in'; }) || options[0];
   }
-  function canEnter(ante, gold) { return gold >= ante * K.entryMultiple; }
-
-  G.Games.poker = async function (city) {
+  G.Games.poker = async function (city, mode) {
     var s = G.Game.state, p = s.player, CS = G.Scenes.city;
+    var draw = mode === 'draw', game = draw ? '5포커' : '7포커';
+    var required = draw ? 1 : K.entryMultiple;
+    var rules = draw ? '다섯 장 중 남길 카드를 누르고 나머지를 한 번 교환합니다. 이기거나 지면 처음 건 판돈만큼 금화가 오갑니다. ' +
+      'K-A-2-3-4도 스트레이트이며, 족보와 숫자가 모두 같으면 무승부입니다.' :
+      '기본 판돈의 ' + required + '배가 있어야 참가합니다. 3장 중 1장을 버리고 1장을 공개합니다. 4~7구에서 네 차례 베팅하며, 7구는 히든입니다. 끝까지 남으면 6장 중 가장 센 5장으로 승부합니다. 올인이 성립하면 남은 카드가 자동으로 나옵니다.<br>' +
+      '마운틴 › 백 스트레이트 › 일반 스트레이트 순이며 K-A-2-3-4처럼 돌아가는 패도 인정합니다. 숫자가 같으면 ♠ › ♦ › ♥ › ♣ 순입니다.';
     // 상대의 대사는 도시의 말로 들린다. 카드와 베팅 단추는 언제나 읽을 수 있다.
     var opp = { name: NAMES[EN], portrait: A.withImg(A.npcSpec('poker' + city.id + (s.day % 5), 'sailor', G.Img.folkStyle(city)), G.Img.chain.npc('gambler', city)),
       lang: CS && CS.langLv ? CS.langLv(city) : 3, li: CS && CS.langLi ? CS.langLi(city) : null };
     if (G.Hell && !(await G.Hell.warn('poker'))) return;   // 헬: 지면 죽는다 — 먼저 묻는다 (js/systems/hell.js)
     await G.Img.preload(FACE_KEYS.map(function (key) { return [key]; }), 0, true);
-    await UI.say(U.pick(['운이 좋아 보이는군. 7포커로 한 판 어떻소?', '거기, 이쪽으로 오게. 7포커나 하세.']), opp);
+    await UI.say(U.pick(['운이 좋아 보이는군. ' + game + '로 한 판 어떻소?', '거기, 이쪽으로 오게. ' + game + '나 하세.']), opp);
     for (;;) {
       var bets = K.antes.map(function (ante) {
-        return { label: U.num(ante) + '닢', right: '최소 ' + U.num(ante * K.entryMultiple) + '닢', value: ante, icon: 'coin', disabled: !canEnter(ante, p.gold) };
+        return { label: U.num(ante) + '닢', right: draw ? null : '최소 ' + U.num(ante * required) + '닢', value: ante, icon: 'coin', disabled: p.gold < ante * required };
       });
-      var bet = await UI.choose('7포커 기본 판돈 · 소지금 ' + U.num(p.gold) + '닢',
+      var bet = await UI.choose(game + (draw ? ' 판돈' : ' 기본 판돈') + ' · 소지금 ' + U.num(p.gold) + '닢',
         bets.concat([{ label: '그만둔다', value: 0, icon: 'boot' }]), { width: 520,
-          text: '<span class="muted">기본 판돈의 ' + K.entryMultiple + '배가 있어야 참가합니다. 3장 중 1장을 버리고 1장을 공개합니다. 4~7구에서 네 차례 베팅하며, 7구는 히든입니다. 끝까지 남으면 6장 중 가장 센 5장으로 승부합니다. 올인이 성립하면 남은 카드가 자동으로 나옵니다.<br>' +
-            '마운틴 › 백 스트레이트 › 일반 스트레이트 순이며 K-A-2-3-4처럼 돌아가는 패도 인정합니다. 숫자가 같으면 ♠ › ♦ › ♥ › ♣ 순입니다.</span>' });
+          text: '<span class="muted">' + rules + '</span>' });
       if (!bet) { await UI.say('쳇, 재미없군.', opp); return; }
-      if (!K.antes.includes(bet) || !canEnter(bet, p.gold)) continue;
+      if (!K.antes.includes(bet) || p.gold < bet * required) continue;
       if (G.Audio) G.Audio.sfx('bet');
-      var delta = await round(bet, p.gold);
+      var delta = draw ? await drawRound(bet) : await studRound(bet, p.gold);
       p.gold += delta;
       if (delta > 0 && G.Audio) G.Audio.sfx(delta >= 1000 ? 'prize' : 'coin');
       G.Game.refreshHud();
@@ -173,23 +184,121 @@
     }
   };
 
-  async function round(ante, bankroll) {
-    var cards = [[], []], d = deck(), stack = [bankroll - ante, bankroll - ante], pot = ante * 2;
-    var street = '초기 배분', first = null, picking = false, reveal = null;
-    var win = UI.window({ title: '7포커 · 기본 판돈 ' + U.num(ante) + '닢', icon: 'dice', width: 840, closable: false, pauseScene: true, html:
-      '<div class="poker"><div class="poker-status"><b class="poker-street"></b><span class="poker-pot"></span><span class="poker-stack"></span></div>' +
+  function openTable(title, statusHtml) {
+    var win = UI.window({ title: title, icon: 'dice', width: 840, closable: false, pauseScene: true, html:
+      '<div class="poker">' + statusHtml +
       '<div class="poker-table"><div class="poker-name">술집 손님</div><div class="row en"></div>' +
       '<div class="poker-mid"><div class="poker-deck" aria-hidden="true"><b></b><b></b><b></b></div><div class="plog center" role="status"></div></div>' +
       '<div class="poker-name">나</div><div class="row me"></div></div><div class="poker-actions"></div></div>' });
+    win.el.classList.add('poker-window');
+    if (G.MinigameArt) G.MinigameArt.mount(win.content, 'poker');
+    return win;
+  }
+  function play(key) { if (G.Audio) G.Audio.sfx(key); }
+  function pause(ms) {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? Promise.resolve() : new Promise(function (done) { setTimeout(done, ms); });
+  }
+
+  function dealerKeeps(hand) {
+    if (evalFive(hand, true)[0] >= 4) return new Set(hand);
+    var groups = groupsOf(hand), pairs = groups.filter(function (group) { return group.length > 1; });
+    if (pairs.length) return new Set([].concat.apply([], pairs));
+    for (var suit = 0; suit < SUITS.length; suit++) {
+      var suited = hand.filter(function (card) { return card.s === suit; });
+      if (suited.length === HAND_SIZE - 1) return new Set(suited);
+    }
+    var high = groups[0][0];
+    return new Set(high.r >= RANKS.indexOf('J') ? [high] : []);
+  }
+
+  async function drawRound(bet) {
+    var d = deck(), hands = [Array(HAND_SIZE).fill(null), Array(HAND_SIZE).fill(null)];
+    var win = openTable('5포커 · 판돈 ' + U.num(bet) + '닢', '');
+    var el = win.content, pile = el.querySelector('.poker-deck'), log = el.querySelector('.plog');
+    var rows = SIDES.map(function (side) { return el.querySelector('.row.' + side); });
+    var actions = el.querySelector('.poker-actions'), fx = G.FX.minigames.poker;
+    function render(side, pick, revealed) {
+      rows[side].innerHTML = hands[side].map(function (card, i) {
+        if (!card) return '<div class="pcard slot" aria-hidden="true"></div>';
+        return cardHtml(card, { side: side, index: i, hidden: side === EN && !revealed, revealed: revealed, pick: pick, holdable: pick });
+      }).join('');
+    }
+    async function fillEmpty() {
+      pile.classList.add('active');
+      for (var i = 0; i < HAND_SIZE; i++) {
+        for (var side of [EN, ME]) {
+          if (hands[side][i]) continue;
+          var card = hands[side][i] = d.pop();
+          rows[side].children[i].outerHTML = cardHtml(card, { side: side, index: i, hidden: side === EN, deal: true });
+          play('card');
+          await pause(fx.dealMs);
+        }
+      }
+      pile.classList.remove('active');
+    }
+    function action(label) {
+      var button = U.el('button', 'btn small navy', label);
+      actions.appendChild(button);
+      return new Promise(function (done) { button.onclick = function () { button.remove(); done(); }; });
+    }
+    try {
+      render(ME); render(EN);
+      log.textContent = '카드를 섞는 중…';
+      pile.classList.add('active', 'shuffling');
+      play('shuffle');
+      await pause(fx.shuffleMs);
+      pile.classList.remove('shuffling');
+      log.textContent = '한 장씩 패를 나누는 중…';
+      await fillEmpty();
+      render(ME, true);
+      var keep = [new Set(), dealerKeeps(hands[EN])];
+      log.textContent = '남길 카드를 누르고 「교환」을 누르십시오. 다시 누르면 선택이 풀립니다.';
+      U.$$('button.pcard', rows[ME]).forEach(function (button, i) {
+        button.onclick = function () {
+          var card = hands[ME][i], held = !keep[ME].has(card);
+          if (held) keep[ME].add(card); else keep[ME].delete(card);
+          button.setAttribute('aria-pressed', String(held));
+          button.querySelector('.pcard-tag').hidden = !held;
+          play('click');
+        };
+      });
+      await action('교환');
+      render(ME); render(EN);
+      if (keep[ME].size < HAND_SIZE || keep[EN].size < HAND_SIZE) {
+        log.textContent = '교환할 패를 거두는 중…';
+        hands.forEach(function (hand, side) {
+          hand.forEach(function (card, i) {
+            if (keep[side].has(card)) return;
+            rows[side].children[i].classList.add('leaving');
+            hand[i] = null;
+          });
+        });
+        play('card');
+        await pause(fx.discardMs);
+        render(ME); render(EN);
+        log.textContent = '빈자리에 새 패를 나누는 중…';
+        await fillEmpty();
+      }
+      render(ME, false, true); render(EN, false, true);
+      play('reveal');
+      var mine = evalFive(hands[ME], true), enemy = evalFive(hands[EN], true);
+      var result = Math.sign(cmpRanks(mine, enemy));
+      log.textContent = '나 ' + handName(mine) + ' · 상대 ' + handName(enemy) + ' · ' +
+        (result > 0 ? '나의 승리' : result < 0 ? '술집 손님의 승리' : '무승부');
+      await action('확인');
+      return bet * result;
+    } finally { win.close(); }
+  }
+
+  async function studRound(ante, bankroll) {
+    var cards = [[], []], d = deck(), stack = [bankroll - ante, bankroll - ante], pot = ante * 2;
+    var street = '초기 배분', first = null, picking = false, reveal = null;
+    var win = openTable('7포커 · 기본 판돈 ' + U.num(ante) + '닢',
+      '<div class="poker-status"><b class="poker-street"></b><span class="poker-pot"></span><span class="poker-stack"></span></div>');
     var el = win.content, pile = el.querySelector('.poker-deck'), actions = el.querySelector('.poker-actions');
     var rows = SIDES.map(function (side) { return el.querySelector('.row.' + side); });
     var status = el.querySelector('.poker-status'), log = el.querySelector('.plog');
-    var fx = G.FX.minigames.poker, reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    win.el.classList.add('poker-window');
-    if (G.MinigameArt) G.MinigameArt.mount(el, 'poker');
-
-    function play(key) { if (G.Audio) G.Audio.sfx(key); }
-    function pause(ms) { return reduced ? Promise.resolve() : new Promise(function (done) { setTimeout(done, ms); }); }
+    var fx = G.FX.minigames.poker;
     function setLog(message) { log.textContent = message; }
     function updateStatus() {
       status.querySelector('.poker-street').textContent = street + (first === null ? '' : ' · 선공 ' + NAMES[first]);

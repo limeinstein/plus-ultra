@@ -227,7 +227,7 @@
         splashSize:7, splashLife:[.12,.24], splashCount:10 },
       snow:{ count:46, life:[2.8,5.9], size:[24,102], opacity:.82, meltSize:[.51,.68], meltTravel:[88,410] } },
     // 제독 얼굴상·무릎상: 40세부터 중년, 70세부터 노년 그림을 쓴다.
-    heroPortraitAge: { middle: 40, elderly: 70 },
+    heroPortraitAge: { child: 5, teen: 15, adult: 20, middle: 40, elderly: 70 },
     // 마을·항해·육상 상단: 갈색 일체형 황동 틀. 글씨 크기는 기존 HUD 자동 맞춤과 함께 쓴다.
     topHud: { height: 54, top: 4, inset: 8, font: 17, labelFont: 12, cellPad: 11, icon: 18, medal: 46,
       compactFont: 15, compactPad: 7, minFont: 13, minPad: 5 },

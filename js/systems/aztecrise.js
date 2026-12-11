@@ -16,7 +16,7 @@
         아즈텍 황제 후원자 자리는 빈다. 코르테스 이야기의 소식·장(章)은 닫힌다(s.aztec.side = 'player').
    ■ 저장: s.aztecRise = { met, cool, refused, ally, allyDay, azPrev, god, wave1, won, wonAt, wonDay, omen, vault: 'loaded'|'later', gold,
                            prince: 'mate'|'free'|'gone', freeDay, final, lapsed, told: {} }
-   ■ 장면 그림 (없으면 건너뜀): images/legend-events/aztecrise_*.webp — images/legend-events/AZTECRISE_PROMPT.md */
+   ■ 장면 그림: images/legend-events/aztecrise_*.webp 여섯 장. 원화·제작 기록: art_sources/aztecrise-20261211/README.md */
 (function (G) {
   'use strict';
   var U = G.U, UI = G.UI, R = G.R;

@@ -97,6 +97,7 @@
       m ? { label: '여급과 이야기', icon: 'heart', sub: m.name, onClick: function () { return T.maid(c, m); } }
         : (G.Img && G.Img.pick(G.Img.chain.maidCity(c)) ? { label: '여급과 이야기', icon: 'heart', onClick: function () { return T.servant(c); } } : null),
       { label: '7포커를 권한다', icon: 'dice', onClick: function () { return G.Games.poker(c); } },
+      { label: '5포커를 권한다', icon: 'dice', onClick: function () { return G.Games.poker(c, 'draw'); } },
       { label: '부하편성', icon: 'people', sub: S().mates.length + '명', onClick: function () { return T.organize(); } },
       G.MateTalk ? G.MateTalk.menuItem(c) : null,
       G.FamEv && G.FamEv.aboardWife('tavern') ? { label: G.R.heroFemale() ? '남편과 한잔한다' : '아내와 한잔한다', icon: 'heart', sub: G.FamEv.aboardWife('tavern').name + (G.Wives && G.Wives.aboard().length > 1 ? ' 차례' : ''), dim: !G.FamEv.canWifeDate(), onClick: function () { if (!G.FamEv.canWifeDate()) { UI.toast(G.FamEv.aboardWife('tavern').name + U.jx(G.FamEv.aboardWife('tavern').name, '와/과') + '는 며칠 전에도 함께했다. ' + (G.FamEv.wifeDateWait ? G.FamEv.wifeDateWait() + '일 뒤에 다시.' : '조금 뒤에 다시.'), 'heart'); return; } return G.FamEv.wifeDate(c); } } : null

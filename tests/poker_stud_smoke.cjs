@@ -1,4 +1,4 @@
-/* 술집의 7포커 배분·베팅·금화 정산 — node tests/poker_stud_smoke.cjs */
+/* 술집의 7포커 베팅과 5포커 교환·금화 정산 — node tests/poker_stud_smoke.cjs */
 'use strict';
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -15,7 +15,6 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
     await page.addInitScript(() => { localStorage.setItem('pu.lang', 'ko'); });
     await page.goto(pathToFileURL(path.resolve(__dirname, '..', 'index.html')).href, { timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game.sceneName === 'title', null, { timeout: 90000 });
@@ -193,8 +192,55 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
     await action('done').waitFor();
     assert.equal(await log.textContent(), '나 원페어 · 상대 하이카드 · 나의 승리');
     await finish(25000);
+
+    const openDraw = page.getByText('5포커를 권한다', { exact: true });
+    await page.evaluate(() => { G.Game.state.player.gold = 99; });
+    await openDraw.click();
+    assert.equal(await choices.first().getAttribute('aria-disabled'), 'true');
+    await choices.last().click();
+    await page.evaluate(() => { G.Game.state.player.gold = 100; });
+    await openDraw.click();
+    assert.equal(await choices.first().getAttribute('aria-disabled'), null);
+    assert.equal(await choices.nth(1).getAttribute('aria-disabled'), 'true');
+
+    async function drawHand(myRanks, replacements, held, expectedResult, expectedGold, again) {
+      // 상대는 클럽 2~6 스트레이트 플러시를 유지한다.
+      await page.evaluate(({ myRanks, replacements }) => {
+        window.pokerTestOrder = myRanks.flatMap((rank, i) => [[3, i], [0, rank]]).concat(replacements);
+      }, { myRanks, replacements });
+      await choices.first().click();
+      const exchange = page.getByRole('button', { name: '교환', exact: true });
+      await exchange.waitFor();
+      assert.equal(await mine.count(), 5);
+      assert.equal(await page.locator('.en .pcard.back').count(), 5);
+      const before = await mine.evaluateAll(cards => cards.map(c => c.getAttribute('aria-label').split(' ')[0]));
+      await mine.first().click();
+      await mine.first().click();
+      assert.equal(await mine.first().getAttribute('aria-pressed'), 'false');
+      for (const i of held) await mine.nth(i).click();
+      assert.equal(await page.locator('.me .pcard-tag:visible').count(), held.length);
+      await exchange.click();
+      const done = page.locator('.poker-actions').getByRole('button', { name: '확인', exact: true });
+      await done.waitFor();
+      assert.equal(await page.locator('.en .pcard.back').count(), 0);
+      assert.equal(await mine.count(), 5);
+      assert.equal(await enemy.count(), 5);
+      const after = await mine.evaluateAll(cards => cards.map(c => c.getAttribute('aria-label').split(' ')[0]));
+      before.forEach((card, i) => assert.equal(after[i] === card, held.includes(i)));
+      assert.ok((await log.textContent()).endsWith(expectedResult));
+      await done.click();
+      const next = page.getByRole('button', { name: again ? '한 판 더' : '그만둔다', exact: true });
+      await next.waitFor();
+      assert.equal(await gold(), expectedGold);
+      await next.click();
+    }
+    await drawHand([8, 9, 10, 11, 5], [[0, 12]], [0, 1, 2, 3], '나의 승리', 200, true);
+    await drawHand([6, 7, 8, 9, 10], [[0, 12], [0, 0], [0, 1], [0, 2], [0, 3]], [], '술집 손님의 승리', 100, true);
+    await drawHand([0, 1, 2, 3, 4], [], [0, 1, 2, 3, 4], '무승부', 100, false);
+    await open.waitFor();
+    await openDraw.waitFor();
     assert.deepEqual(errors, []);
-    console.log('통과: 술집 진입·4배 참가금·4~7구 선공·팟 리밋·체크·기권·올인 자동 배분·정산·화면 배치·콘솔 오류 0');
+    console.log('통과: 술집의 두 포커 메뉴, 7포커 베팅·정산, 5포커 유지·교환·승패·무승부·재경기, 콘솔 오류 0');
   } finally {
     await browser.close();
   }

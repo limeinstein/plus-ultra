@@ -26,14 +26,19 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
 (async function () {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined,
-    args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
-  // 글꼴 CDN(fonts.googleapis.com)은 시험 환경에서 막혀 있을 수 있어 뺀다
-  page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text() + ' ' + ((m.location() || {}).url || ''))) errors.push('console: ' + m.text()); });
+  // 페이지에서 발생한 콘솔 오류도 함께 확인한다.
+  page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   try {
-    await page.goto(GAME);
+    async function checkPictures() {
+      await page.waitForFunction(() => !G.Img.busy());
+      const missing = await page.evaluate(() => G.Img.list('').filter(key => !G.Img.has(key) && !(G.PORTRAIT_REJECTED_HALVES || {})[key]));
+      if (missing.length) throw new Error('촬영 그림 누락 ' + missing.join(', '));
+    }
+    await page.goto(GAME, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
     const named = await page.evaluate(looks => looks.map(([id, name]) => ({ id,
       face: G.Img.has('portraits/mates/' + id), half: G.Img.has('portraits/mates/' + id + '_half'),
@@ -78,12 +83,14 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     // 거리에서 실제 걷는 중인 강희 — 전용 프레임의 크기·발밑 위치를 눈으로 확인하는 장면
     await page.evaluate(() => { if (G.Town.active()) window.__heroWalkTrip = G.Town.focusOn('gate'); });
     await page.waitForTimeout(260);
+    await checkPictures();
     await page.screenshot({ path: path.join(OUT, '0_town_walk.png') });
     await page.waitForTimeout(1400);
 
     // 2) 수첩 제독 쪽
     await page.evaluate(() => { G.Info.open('admiral'); });
     await page.waitForTimeout(2500);
+    await checkPictures();
     await page.screenshot({ path: path.join(OUT, '1_info_admiral.png') });
     await page.keyboard.press('Escape');
     await page.evaluate(() => { document.querySelectorAll('.win .x, .win .close').forEach(b => b.click && b.click()); });
@@ -92,6 +99,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     // 3) 일기토 — 지금 있는 그림으로
     await page.evaluate(() => { G.Game.state.settings.res = 0.35; G.Games.duel({ name: '해적 두목', look: 'pirate', str: 60, skill: 2 }, { place: 'deck' }); });
     await page.waitForTimeout(3000);
+    await checkPictures();
     await page.screenshot({ path: path.join(OUT, '2_duel_now.png') });
 
     // 4) 이강희 시트가 생겼다고 치고(main_admiral 색을 돌린 가짜) — 그 시트를 고르고 그리는지
@@ -114,11 +122,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     });
     ok(r2.hero === 'ganghui' && r2.pick === 'ganghui', '시트가 있으면 일기토 시트 = ganghui');
     await page.waitForTimeout(3000);
+    await checkPictures();
     await page.screenshot({ path: path.join(OUT, '3_duel_with_sheet.png') });
 
     // 5) 옛 저장 파일: look·img 없이 얼굴 번호만 — 얼굴로 생김새를 알아낸다
     const r3 = await page.evaluate(() => {
-      const faces = G.Img.list('portraits/player/'), gi = faces.indexOf('portraits/player/ganghui'), ai = faces.indexOf('portraits/player/admiral');
+      const gi = 7, ai = 0;   // 외형을 따로 저장하기 전 남성 제독 목록에서의 번호
       const old = { portrait: { seed: 'player' + gi + 'PT' } }, adm = { portrait: { seed: 'player' + ai + 'PT' } }, none = { portrait: { seed: 'x' } };
       return { g: G.Img.heroLook(old), a: G.Img.heroLook(adm), n: G.Img.heroLook(none) };
     });

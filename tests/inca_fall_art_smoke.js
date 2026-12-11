@@ -13,23 +13,26 @@ try {
 const ROOT = path.resolve(__dirname, '..');
 const FIGURES = [
   'pizarro', 'almagro', 'luque', 'hpizarro', 'desoto', 'valverde', 'felipillo',
-  'atahualpa', 'manco', 'curaocllo', 'villacumu', 'tupacamaru', 'toledo'
+  'atahualpa', 'manco', 'curaocllo', 'villacumu', 'tupacamaru', 'toledo',
+  'huascar', 'rumi', 'quizquiz'
 ];
 const EVENTS = [
   'inca_gallo_line', 'inca_cajamarca', 'inca_ransom_room',
-  'inca_coricancha', 'inca_sacsayhuaman', 'inca_ollantaytambo'
+  'inca_coricancha', 'inca_sacsayhuaman', 'inca_ollantaytambo',
+  'incasun_tumbes', 'incasun_cusco_field', 'incasun_prophecy', 'incasun_fringe',
+  'incasun_fall', 'incasun_cajamarca', 'incasun_saved'
 ];
 
 (async function () {
   const browser = await chromium.launch({
     executablePath: process.env.BROWSER_EXE || undefined,
-    args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files']
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files']
   });
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
-    if (message.type() === 'error' && !/fonts\.(googleapis|gstatic)|Failed to load resource/.test(message.text())) errors.push(message.text());
+    if (message.type() === 'error') errors.push(message.text());
   });
   try {
     await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
@@ -51,6 +54,13 @@ const EVENTS = [
       }
       return {
         decoded,
+        samePortrait: [['curaocllo', 'h_curaocllo'], ['rumi', 'h_rumi'],
+          ['rumi', 'h_ruminahui'], ['quizquiz', 'h_quizquiz']].every(([history, mate]) => {
+          const key = G.Img.pick(G.Art.portraitKeys(G.Art.mateSpec(mate)));
+          const half = G.Hist.speaker(history).half[0];
+          return key && G.Img.file(key) === G.Img.file('portraits/history/' + history)
+            && G.Img.file(key + '_half') === G.Img.file(half);
+        }),
         femaleLeader: G.HIST_FIG.curaocllo && G.HIST_FIG.curaocllo.g,
         incaFigureIncluded: G.INCA_FIGS.includes('curaocllo'),
         historyFirstKeys: figures.map(id => G.Hist.faceKeys(id)[0])
@@ -58,6 +68,7 @@ const EVENTS = [
     }, { figures: FIGURES, events: EVENTS });
     assert.strictEqual(result.femaleLeader, 'f');
     assert.strictEqual(result.incaFigureIncluded, true);
+    assert.strictEqual(result.samePortrait, true, '사건과 동료 명부에서 같은 얼굴과 무릎상');
     assert.deepStrictEqual(result.historyFirstKeys, FIGURES.map(id => 'portraits/history/' + id));
     for (const image of result.decoded) {
       if (image.key.endsWith('_half')) assert.deepStrictEqual([image.width, image.height], [1024, 1536], image.key);

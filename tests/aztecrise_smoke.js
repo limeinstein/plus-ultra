@@ -42,6 +42,11 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       // ---- 자료
       out.mate = G.MATE.az_chimal && { name: G.MATE.az_chimal.name, eventOnly: !!G.MATE.az_chimal.eventOnly, sk: Object.keys(G.MATE.az_chimal.sk).length, st: G.MATE.az_chimal.st.slice() };
       out.figs = ['ixtlil', 'chimalpopoca', 'ar_calpixqui', 'ar_noble', 'ar_noble2'].every(id => G.HIST_FIG[id]);
+      const princeFace = 'portraits/history/chimalpopoca';
+      out.princePortrait = ['', '_half'].every(suffix => {
+        const historyKey = princeFace + suffix, mateKey = 'portraits/mates/az_chimal' + suffix;
+        return G.Img.has(historyKey) && G.Img.has(mateKey) && G.Img.file(historyKey) === G.Img.file(mateKey);
+      });
       out.items = !!(G.ITEM.az_omen_mirror && G.ITEM.az_tlapa_tally);
 
       // ---- 문
@@ -150,6 +155,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     console.log(JSON.stringify(r, null, 1));
     ok(r.mate && r.mate.eventOnly && r.mate.sk >= 5, '동료 자료: 치말포포카 · 사건으로만 · 특기 5가지 이상 (' + JSON.stringify(r.mate) + ')');
     ok(r.figs && r.items, '인물 5 · 기념품 2');
+    ok(r.princePortrait, '황태자와 동료 치말포포카의 얼굴상·무릎상이 같은 원화를 쓴다');
     ok(r.tavern === false, '술집에는 나오지 않는다');
     ok(!r.gEarly && r.gOpen && !r.gLate && !r.gWrongCity && !r.gCortesSide, '트라파의 문: 1515.7~1519.4.20 · 코르테스 편이면 닫힘');
     ok(r.backCool && r.coolBlocks && r.coolEnds, '물러나면 30일 쉼');
@@ -179,6 +185,12 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     await cp.goto(pathToFileURL(path.join(ROOT, 'catalog.html')).href, { waitUntil: 'load', timeout: 120000 });
     await cp.waitForTimeout(1500);
     const inCat = await cp.evaluate(() => !!(window.G && G.MATE && G.MATE.az_chimal));
+    const sceneArt = await cp.evaluate(async () => {
+      const scenes = G.CATALOG_SCENES.filter(e => e.key.startsWith('legend-events/aztecrise_'));
+      const pictures = await Promise.all(scenes.map(e => G.Img.load(e.key)));
+      return scenes.length === 6 && pictures.every(im => im && im.naturalWidth === 1881 && im.naturalHeight === 836);
+    });
+    ok(sceneArt, '도감의 여섯 장면에서 1881×836 그림을 읽음');
     ok(inCat && cerr.length === 0, '도감(catalog.html) 로드 · 동료 자료 ' + (cerr.length ? cerr.join(' / ') : ''));
     ok(errors.length === 0, '콘솔 오류 0 ' + (errors.length ? errors.slice(0, 5).join(' / ') : ''));
   } catch (e) { console.error(e); fail++; }

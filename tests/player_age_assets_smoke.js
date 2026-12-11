@@ -11,24 +11,28 @@ const LOOKS = ['navigator_white', 'armored_navigator', 'sea_dog', 'muscle_swords
 function ok(v, msg) { if (!v) throw new Error(msg); }
 function exists(rel) { ok(fs.existsSync(path.join(ROOT, rel)), rel + ' 파일'); }
 
-for (const id of LOOKS) {
-  exists('images/portraits/player/' + id + '.png');
-  exists('images/portraits/player-aged/' + id + '.png');
-  exists('images/characters/player_half_' + id + '.png');
-  exists('images/characters/player_half_' + id + '_old.png');
-  for (let i = 1; i <= 8; i++) exists('images/characters/' + id + '/walk_' + i + '.webp');
-  exists('images/duel/fighters/' + id + '.png');
-}
-for (const id of ['admiral', 'ganghui']) exists('images/portraits/player-aged/' + id + '.png');
-exists('images/characters/player_half_old.png');
-exists('images/characters/player_half_ganghui_old.png');
-
 const sandbox = { window: { G: {} }, console, setTimeout, clearTimeout, URL: { revokeObjectURL() {} } };
 sandbox.G = sandbox.window.G;
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'images/manifest.js'), 'utf8'), sandbox);
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/core/images.js'), 'utf8'), sandbox);
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/data/seafx.js'), 'utf8'), sandbox);
 const G = sandbox.G, p = { look: 'navigator_white', portrait: { img: ['portraits/player/navigator_white'] } };
+function asset(key) {
+  ok(G.Img.has(key), key + ' 등록');
+  exists('images/' + G.Img.file(key));
+}
+for (const id of LOOKS) {
+  asset('portraits/player/' + id);
+  asset('portraits/player-aged/' + id);
+  asset('characters/player_half_' + id);
+  asset('characters/player_half_' + id + '_old');
+  for (let i = 1; i <= 8; i++) asset('characters/' + id + '/walk_' + i);
+  asset('duel/fighters/' + id);
+}
+for (const id of ['admiral', 'ganghui']) asset('portraits/player-aged/' + id);
+asset('characters/player_half_old');
+asset('characters/player_half_ganghui_old');
+
 G.Game = { state: { player: p } };
 let age = 39;
 G.R = { age: () => age };

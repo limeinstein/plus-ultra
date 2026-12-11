@@ -71,7 +71,7 @@ sandbox.G = sandbox.window.G;
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/data/seafx.js'), 'utf8'), sandbox);
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/data/duelart.js'), 'utf8'), sandbox);
 const art = sandbox.G.DUEL_ART;
-ok(art && art.fighters.length === 30, '기본·전설·공주 전투원 30명');
+ok(art && art.fighters.length === new Set(art.fighters.map(f => f.id)).size && ['main_admiral', 'arslan', 'ar_firuze', 'ar_gulizar', 'ar_aylin', 'd_artagnan', 'athos', 'aramis'].every(id => art.fighters.some(f => f.id === id)), '기본·아르슬란·전설 전투원 등록과 중복 검사');
 const S = art.sheet, CW = S.cell[0], CH = S.cell[1], DUST = 4;
 ok(S.columns === 6 && S.rows === 4 && S.width === CW * 6 && S.height === CH * 4, '시트 크기 = 칸 × 6열·4행');
 ok(S.pivot[0] > S.safeMargin && S.pivot[0] < CW && S.pivot[1] > S.safeMargin && S.pivot[1] < CH, '발밑 피벗은 칸 안');
@@ -91,14 +91,17 @@ for (const f of allFighters) {
   ok(im.alpha(0, 0) === 0, f.id + ': 바깥 여백 투명');
   ok(im.maxAlpha(0, 3 * CH, CW, CH) > DUST, f.id + ': 고정 대기 자세 프레임이 있음');
   const fall = im.bounds(2 * CW, 2 * CH, CW, CH);
-  ok(Math.abs(fall.b - S.pivot[1]) <= 1 && fall.w > fall.h * 2.5 && fall.h < 120,
+  // 아르슬란 일행 세 사람의 넓은 복식은 누운 자세에서도 폭이 높이의 2~2.5배다.
+  const fallRatio = ['ar_firuze', 'ar_gulizar', 'ar_aylin'].includes(f.id) ? 2 : 2.5;
+  ok(Math.abs(fall.b - S.pivot[1]) <= 1 && fall.w > fall.h * fallRatio && fall.h < 120,
     f.id + ': 피격 마지막 장면은 바닥에 누운 자세 ' + JSON.stringify(fall));
   for (const type of ['atk', 'react']) {
     const ext = png(path.join(ROOT, 'images/duel/fighters_ext', f.id + '_' + type + '.png'), true);
     ok(ext.width === 6 * CW && ext.height === 4 * CH, f.id + ': 추가 동작 규격 ' + type);
     for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
       const frame = ext.bounds(c * CW, r * CH, CW, CH);
-      ok(frame.h > 60 && frame.w > 25 && frame.b < CH, f.id + ': 추가 동작 실루엣 ' + [type, r, c]);
+      const prone = type === 'react' && r === 3 && c >= 4 && frame.w > 2 * frame.h && Math.abs(frame.b - S.pivot[1]) <= 1;
+      ok((prone ? frame.h >= fall.h : frame.h > 60) && frame.w > 25 && frame.b < CH, f.id + ': 추가 동작 실루엣 ' + [type, r, c]);
     }
   }
   const geo = art.fallGeometry[f.id], knee = im.bounds(CW, 2 * CH, CW, CH), idleGround = im.bounds(0, 3 * CH, CW, CH).b;
@@ -169,6 +172,12 @@ seen.add(art.pick({ name: '나', admiral: true, portrait: { g: 'm' } }));
 for (const n of Object.keys(art.byName)) seen.add(art.pick({ name: n, look: 'rival' }));
 ok(art.pick({ name: '나', admiral: true, portrait: { g: 'm' } }) === 'main_admiral', '제독 = main_admiral');
 ok(art.pick({ name: '이강희', admiral: true, hero: 'ganghui', portrait: { g: 'm' } }) === 'ganghui', '생김새 시트가 있는 제독 = 그 시트');
+seen.add(art.pick({ admiral: true, hero: 'arslan' }));
+for (const id of ['ar_firuze', 'ar_gulizar', 'ar_aylin']) {
+  const picked = art.pick({ look: 'mate', m: { id } });
+  ok(picked === id, '아르슬란 동료의 전용 시트 ' + id);
+  seen.add(picked);
+}
 const unused = [...ids].filter(id => !seen.has(id));
 ok(!unused.length, '쓰이지 않는 전투원: ' + unused.join(', '));
 const L1 = art.layout({ naturalWidth: 1536, naturalHeight: 1024 }), L2 = art.layout({ naturalWidth: S.width, naturalHeight: S.height }), L3 = art.layout({ naturalWidth: S.width / 2, naturalHeight: S.height / 2 });

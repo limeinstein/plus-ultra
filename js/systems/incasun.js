@@ -19,7 +19,7 @@
      역사대로(history): 아무것도 바꾸지 않고 incafall.js가 이어 간다.
    ■ 저장: s.incaSun = { t1, cool, side: 'prince'|'emperor'|'none', a2, coya, fate: 'ally'|'betray', emp, a3, rumi, end: 'fall'|'saved'|'history',
                           why, endDay, owner, told: {} }
-   ■ 장면 그림 (없으면 건너뜀): images/legend-events/incasun_*.webp — images/legend-events/INCA_PROMPT.md 「태양의 술 장식」 */
+   ■ 장면 그림 (없으면 건너뜀): images/legend-events/incasun_*.webp — art_sources/incasun-20261211/README.md */
 (function (G) {
   'use strict';
   var U = G.U, UI = G.UI, R = G.R;

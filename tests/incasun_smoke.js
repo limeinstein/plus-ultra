@@ -21,7 +21,17 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       await G.Game.ensureGeo();
       const out = {}, said = [], asked = [], toasts = [];
       let pick = {}, battle = [], fights = [];
-      G.UI.say = async (t, w) => { said.push(((w && w.name) || '') + '|' + t); };
+      const scenes = new Set();
+      G.UI.say = async (t, w) => {
+        said.push(((w && w.name) || '') + '|' + t);
+        const frames = document.querySelectorAll('.famscene .fs-clip > img');
+        const image = frames[frames.length - 1];
+        const key = image && image.src.match(/\/(incasun_[a-z_]+)\.webp(?:[?#]|$)/);
+        if (key && !scenes.has(key[1])) {
+          await image.decode();
+          if (image.naturalWidth === 1881 && image.naturalHeight === 836) scenes.add(key[1]);
+        }
+      };
       G.UI.ask = async (q, opts) => { asked.push({ q, opts: opts.map(o => o.label) }); const key = Object.keys(pick).find(k => q.indexOf(k) >= 0); const want = key && opts.find(o => o.value === pick[key]); return (want || opts[0]).value; };
       G.UI.toast = (t) => { toasts.push(t); };
       G.Scenes.land.landBattle = async (name, n, b, o) => { fights.push({ name, n, kind: o && o.kind, leader: o && o.leader }); return battle.length ? battle.shift() : 'win'; };
@@ -127,10 +137,12 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       // 소문
       s = fresh('PT', 1529, 1, 1, 210); const rum = G.EVENT_RUMORS.find(x => x.id === 'incasun'); out.rumor = rum && rum.text(s).length;
       out.version = G.VERSION || null;
+      out.scenes = Array.from(scenes).sort();
       return out;
     });
     console.log(JSON.stringify(r, null, 1).slice(0, 6000));
     const d = r.data;
+    ok(r.scenes.join(' ') === 'incasun_cajamarca incasun_cusco_field incasun_fall incasun_fringe incasun_prophecy incasun_saved incasun_tumbes', '두 결말까지 실제 대화 액자에 사건 그림 일곱 장 표시');
     ok(d.coya === 'f' && d.rumi === 'm' && d.figs, '자료: 여자 동료 쿠라 오클로 · 남자 동료 루미냐위 · 인물 셋');
     ok(d.coyaSk >= 5 && d.rumiSk >= 5, '사건 동료 베테랑 특기 5가지 이상');
     ok(!d.tavern || (!d.tavern[0] && !d.tavern[1]), '술집에는 나오지 않는다');

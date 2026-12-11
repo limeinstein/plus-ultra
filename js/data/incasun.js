@@ -2,13 +2,13 @@
    쿠라 오클로는 쿠스코에서 손잡는 코야, 루미냐위는 카하마르카 승리 뒤 영입할 수 있는 장군이다.
    - 쿠라 오클로 (h_curaocllo, 여): 쿠스코의 결전(2장) 뒤에 — 얼굴은 이미 있는 portraits/history/curaocllo(+_half)를 쓴다.
    - 루미냐위 (h_rumi, 남): 카하마르카에서 피사로를 물리친 뒤(3장) — 얼굴 portraits/mates/h_rumi (없으면 안데스 군인 얼굴을 코드로 그림).
-     그림 주문: images/legend-events/INCA_PROMPT.md 「태양의 술 장식」 */
+     초상과 장면 원화 제작 기록: art_sources/incasun-20261211/README.md */
 (function (G) {
   'use strict';
   var F = G.HIST_FIG = G.HIST_FIG || {};
   var L = {
     huascar: { name: '와스카르', title: '사파 잉카 · 쿠스코의 열두째 잉카', st: 'an', role: 'king', born: 1503, look: '20대 후반, 창백하고 날카로운 얼굴, 이마에 붉은 술 장식(마스카파이차), 금실 운쿠, 의심 많은 눈' },
-    rumi: { name: '루미냐위', title: '「돌의 눈」 · 아타우알파의 장군', st: 'an', role: 'soldier', mate: 'h_rumi', born: 1490, look: '40대, 한쪽 눈에 흰 막이 낀 단단한 얼굴(「돌의 눈」), 짧게 깎은 머리, 누비 솜 갑옷, 별 모양 청동 곤봉' },
+    rumi: { name: '루미냐위', title: '「돌의 눈」 · 아타우알파의 장군', st: 'an', role: 'soldier', mate: 'h_rumi', born: 1490, look: '40대, 한쪽 눈이 흐린 단단한 얼굴, 긴 검은 머리에 묶은 깃털, 한 어깨에 두른 짙은 갈색 망토, 청록색 귀걸이와 별 모양 청동 곤봉' },
     quizquiz: { name: '키스키스', title: '아타우알파의 장군', st: 'an', role: 'soldier', born: 1485, look: '40대 후반, 거친 얼굴, 깃털 투구, 누비 갑옷, 긴 창' }
   };
   Object.keys(L).forEach(function (id) { if (!F[id]) { L[id].id = id; F[id] = L[id]; } });

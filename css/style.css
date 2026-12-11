@@ -1695,6 +1695,8 @@ html:not([data-lang="ko"]) .create .statrow.cr-stat { grid-template-columns: 96p
 .create .cr-bonus { margin-top: 8px; font-size: 14px; line-height: 1.5; }
 .create .cr-bonus b { color: var(--ink); }
 .create .cr-admiral > .sect { flex: 1; overflow-y: auto; }
+.create .cr-career { flex: 1; overflow-y: auto; }
+.create .cr-difficulty { display: flex; align-items: center; justify-content: space-between; border: 0; margin-bottom: 6px; }
 .create input[type=text] { min-width: 0; }
 /* 그림을 받는 동안 (js/core/images.js) — 코드 그림을 먼저 내보이지 않고 은은한 바탕으로 기다린다 */
 canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rgba(140,110,70,.28) 50%, rgba(60,44,28,.35) 70%); background-size: 220% 100%; animation: imgwait 1.4s linear infinite; }
@@ -2928,3 +2930,8 @@ body.osa-sepia #scene, body.osa-sepia #world, body.osa-sepia #overlay, body.osa-
 
 /* 그래픽 가속이 꺼진 PC(소프트웨어 그리기)에서는 CSS 움직임 합성이 브라우저 CPU를 크게 쓴다 — 움직임을 거의 없앤다 (QA 2026-12-05, main.js가 html에 .low-motion을 붙인다) */
 html.low-motion *, html.low-motion *::before, html.low-motion *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
+.create-growth-gallery{display:grid;grid-template-columns:repeat(5,minmax(110px,1fr));gap:8px;overflow:auto}
+.create-growth-gallery figure{margin:0;text-align:center}
+.create-growth-gallery figcaption{font-weight:700}
+.create-growth-gallery img{display:block;margin:4px auto;width:100%;aspect-ratio:2/3;object-fit:contain}
+.create-growth-gallery img:first-of-type{width:65%;aspect-ratio:1}

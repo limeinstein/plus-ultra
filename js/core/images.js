@@ -582,7 +582,14 @@
     black_hunter_f: '검은 머리 여성 사냥꾼', gold_surveyor_f: '금발 여성 측량사'
     // 이름 있는 인물 16명(레오나르두 드 발렌사 …)은 20대·40대 얼굴이 없어 항구의 부하 후보로 옮겼다 (js/data/storycrew.js)
   };
-  I.heroName = function (id) { return I.HERO_NAMES[id] || id; };
+  I.REGIONAL_HERO_NAMES = {
+    eng_log: '잉글랜드 항해 기록관', tortuga_f: '토르투가 슬루프 선장',
+    ottoman_pilot: '오스만 해도 제작자', ste_marie_log: '생트마리 항해 상인',
+    lisboa_pilot: '포르투갈 왕실 항해사', djerba_f: '제르바 연안 길잡이',
+    castilla_f: '에스파냐 궁정 사절', newfoundland_f: '뉴펀들랜드 사략선장',
+    joseon_courier: '조선 수군 전령', voc_pilot: '네덜란드 동인도 항해사'
+  };
+  I.heroName = function (id) { return I.REGIONAL_HERO_NAMES[id] || I.HERO_NAMES[id] || id; };
   /** 생김새의 성별 — 여성 생김새는 여기 적거나 파일 이름을 _f 로 끝낸다 (portraits/player/<이름>_f). 그 밖은 남성.
       제독 만들기는 고른 성별의 생김새만 보여 준다 (I.heroFaces) */
   I.HERO_SEX = { jessica: 'f', soyoung: 'f' };
@@ -596,10 +603,14 @@
     }
     var ages = (G.FX && G.FX.heroPortraitAge) || { middle: 40, elderly: 70 };
     if (age != null && age >= ages.elderly) return 'elderly';
+    if (age != null && I.REGIONAL_HERO_NAMES[I.heroLook(p)]) {
+      if (age < ages.teen) return 'child';
+      if (age < ages.adult) return 'teen';
+    }
     return age != null && age >= ages.middle ? 'middle' : 'young';
   };
   /** 옛 호출 호환: 중년·노년 모두 젊은 얼굴을 벗어난 단계다. */
-  I.heroOld = function (p, age) { return I.heroAgeStage(p, age) !== 'young'; };
+  I.heroOld = function (p, age) { var st = I.heroAgeStage(p, age); return st === 'middle' || st === 'elderly'; };
   /** 뒤를 이은 자녀(2대부터)의 가족 그림 정보 {sex, folder, variant} — 저장된 player.heir, 옛 저장은 초상에 붙은 가족 그림 이름에서 알아낸다. 1대 제독은 null */
   I.heirKid = function (p) {
     if (!p) { var s = G.Game && G.Game.state; p = s && s.player; }
@@ -654,6 +665,7 @@
     var hc = heirChain(p, false, age); if (hc) return hc.concat([young]);
     var story = G.StoryArt && G.StoryArt.player(p, false, age); if (story && story.length) return story.concat([middle, young]);
     var stage = I.heroAgeStage(p, age);
+    if (stage === 'child' || stage === 'teen') return ['portraits/player-' + stage + '/' + id, young];
     if (stage === 'elderly') return ['portraits/player-elderly/' + id, middle, young];
     return stage === 'middle' ? [middle, young] : [young];
   };
@@ -686,6 +698,7 @@
     var hc = heirChain(p, true, age); if (hc) return hc.concat([young]);   // 뒤를 이은 자녀의 전신상
     var story = G.StoryArt && G.StoryArt.player(p, true, age); if (story && story.length) return story.concat([middle, young]);
     var stage = I.heroAgeStage(p, age);
+    if (stage === 'child' || stage === 'teen') return [young + '_' + stage, young];
     if (stage === 'elderly') return [young + '_elderly', middle, young];
     return stage === 'middle' ? [middle, young] : [young];
   };
@@ -1008,7 +1021,10 @@
     var want = sex === 'f' ? 'f' : 'm';
     var all = I.list('portraits/player/').filter(function (k) { return I.heroLookSex(k.slice('portraits/player/'.length)) === want; }), both = all.filter(function (k) { return I.has('portraits/player-aged/' + k.slice('portraits/player/'.length)); });
     // 나이별 초상을 가진 새 여성 외형이 추가되어도 제시카·소영을 선택 목록에 남긴다.
-    return want === 'f' ? all : both.length ? both : all;
+    var faces = want === 'f' ? all : both.length ? both : all;
+    // 얼굴 번호만 기록한 초기 일지를 위해 새 생김새는 기존 선택지 뒤에 붙인다.
+    return faces.filter(function (k) { return !I.REGIONAL_HERO_NAMES[k.slice(FACE.length)]; })
+      .concat(faces.filter(function (k) { return I.REGIONAL_HERO_NAMES[k.slice(FACE.length)]; }));
   };
   K.player = function (face, sex) { var l = I.heroFaces(sex); return l.length ? [l[((face || 0) % l.length + l.length) % l.length]] : []; };
   /** 아이 그림: 저장된 자녀 외형 변형(son_age10_v1…v5, daughter_age10_v1…v5)을 먼저 고른다.
