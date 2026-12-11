@@ -35,13 +35,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.screenshot({ path: path.join(OUT, 'boot.png'), timeout: 120000 });
     ok(boot && boot.on && boot.z >= 10000 && /loading-world\.anim\.webp$/.test(boot.src), '처음 열 때 스크립트보다 먼저 불러오는 그림(도는 지구)이 화면 맨 위에 뜬다');
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.Game.geoReady, null, { timeout: 120000 });
-    // 타이틀 단추를 먼저 쓰고, 항해로 들어갈 때 GPU 준비가 완료된다. 병렬 확장이 없으면 타이틀에서 기다린다.
+    // 병렬 확장이 없어도 메뉴부터 쓰고, 항해를 열 때 GPU 준비를 끝낸다.
     await page.waitForFunction(() => !G.Loader.shown(), null, { timeout: 120000 });
     await page.waitForFunction(() => getComputedStyle(document.getElementById('boot-loader')).display === 'none', null, { timeout: 20000 }).catch(() => {});
     const title = await page.evaluate(() => ({ disp: getComputedStyle(document.getElementById('boot-loader')).display, at: window.__atHide }));
     ok(title.disp === 'none' && title.at && title.at.btn >= 3, '타이틀이 열리면 단추를 쓸 수 있다 (단추 ' + (title.at && title.at.btn) + '개 · 셰이더 준비 ' + title.at.warmed + ')');
-    if (process.env.NO_PARALLEL_GL) ok(title.at.warmed, '병렬 컴파일 확장 없이도 로딩 중 셰이더를 준비한다');
-    await page.locator('.title-menu button').filter({ hasText: '새로운 항해' }).click();
+    await page.getByRole('button', { name: 'New Voyage', exact: true }).click();
     await page.waitForFunction(() => G.Game.sceneName === 'create');
 
     // ② 이어하기: 바다 위 저장 — 그림이 뜬 채 준비하고, 첫 바다 장면은 판을 새로 그리지 않는다
@@ -112,11 +111,18 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       s.date.m = s.date.m % 12 + 1;
       const full0 = r.stats.full;
       r.draw(view);
-      return { finished, before, after, seasonRebuilds: r.stats.full - full0 };
+      const seasonRebuilds = r.stats.full - full0;
+      const oldKey = r.caches[0].key, full1 = r.stats.full;
+      s.date.m = s.date.m % 12 + 1;
+      r.draw(view);
+      const held = r.caches[0].key === oldKey;
+      for (let i = 0; i < 20 && r.caches[0].key === oldKey; i++) r.draw(view);
+      return { finished, before, after, seasonRebuilds, held, refreshed: r.caches[0].key !== oldKey && r.stats.full === full1 };
     });
     console.log(JSON.stringify({ partialDeparture }));
     ok(!partialDeparture.finished && partialDeparture.after.full === partialDeparture.before.full && partialDeparture.after.hydro === partialDeparture.before.hydro, '앞바다를 한 줄만 준비한 뒤 출항해도 그 지형과 수로를 이어 그린다');
     ok(partialDeparture.seasonRebuilds === 1, '계절이 바뀌면 기존 수로와 지형 판을 다시 그린다');
+    ok(partialDeparture.held && partialDeparture.refreshed, '완성된 지형 판은 계절이 바뀌어도 뒤 판을 나눠 그린 후 교체한다');
 
     // ④ 장면 바꾸는 검은 막이 길면 작게 띄우고, 끝나면 걷는다
     const fade = await page.evaluate(async () => {

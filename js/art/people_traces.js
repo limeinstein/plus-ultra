@@ -122,7 +122,7 @@
   }
 
   function put(ctx, person, x, y, size, face, phase, alpha, plan, run) {
-    if (x < -size || x > 1600 + size || y < -size || y > 900 + size || alpha < .025) return;
+    if (x < -size || x > G.Viewport.width + size || y < -size || y > G.Viewport.height + size || alpha < .025) return;
     ctx.save(); ctx.globalAlpha *= alpha;
     ctx.fillStyle = F.ground; ctx.globalAlpha *= .22;
     ctx.beginPath(); ctx.ellipse(x,y,size * .22,size * .055,0,0,TAU); ctx.fill();

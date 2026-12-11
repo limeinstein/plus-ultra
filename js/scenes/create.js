@@ -114,6 +114,7 @@
   };
 
   function render() {
+    var previous = UI.screen().querySelector('.create'), scroll = previous ? previous.scrollTop : 0;
     UI.clearScreen();
     var zod = G.zodiacOf(p.birth.m, p.birth.d);
     var box = U.el('div', 'create');
@@ -172,6 +173,7 @@
     h += '</div><div class="cr-error warn-text" role="status" style="margin-top:8px;font-size:15px">' + buildError() + '</div></div><div class="flex" style="justify-content:flex-end;gap:12px"><button class="btn" id="back">' + G.icon('back') + '타이틀로</button><button class="btn navy" id="go" style="min-width:260px">' + G.icon('ship') + '출항 준비 완료</button></div></div>';
     box.innerHTML = h;
     UI.add(box);
+    if (scroll) box.scrollTop = scroll;
     // portrait
     var pv = box.querySelector('#pv');
     pv.appendChild(A.portraitCanvas(playerSpec(), 174));

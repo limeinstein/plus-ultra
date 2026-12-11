@@ -32,6 +32,7 @@ const chinese = lang === 'zh-Hans' || lang === 'zh-Hant';
     }
     const study = await page.evaluate(async () => {
       const { SongStory: song, State, Game, CITY_DATA, MATE } = G;
+      await Game.ensureGeo();
       const s = song.start();
       s.song.prologue = 1;
       const lisbon = CITY_DATA[0], porto = CITY_DATA.find(c => c.id !== lisbon.id && c.region === lisbon.region && c.lang === lisbon.lang && c.port);
@@ -137,24 +138,64 @@ const chinese = lang === 'zh-Hans' || lang === 'zh-Hant';
     assert.deepEqual(concert, { learned: true, stopped: true, once: true });
 
     await page.evaluate(() => {
-      window.introResult = G.SongStory.play([{ recording: 'night' }]).then(() => { window.introContinued = true; });
+      const s = G.SongStory.start();
+      s.song.pro = G.SONG.prologue.stages.findIndex(stage => stage.id === 'night');
+      s.settings.res = .35;
+      G.Game.go('city', { cityId: G.SONG.home, load: true });
+    });
+    await page.waitForFunction(() => G.Town.active() && !G.Scenes.city.isBusy());
+    await page.evaluate(() => {
+      G.Town.redraw();
+      window.introContinued = false;
+      G.Scenes.city.visit('tavern').then(() => { window.introContinued = G.SongStory.stage()?.id !== 'night'; });
     });
     await page.waitForFunction(() => activeSong.id === 'song-night' && activeSong.audio.currentTime > 0.15, null, { polling: 100 });
     await page.evaluate(() => { const at = G.SingAlong.lines(G.SONG_RECORDINGS.night).find(line => /내 목소리 먼저 보내리/.test(line.text)); activeSong.audio.currentTime = at.t0 + 0.5; });
-    await page.waitForFunction(line => document.querySelector('.song-singalong.boxed.on .sa-cur')?.textContent === line, await songText('내 목소리 먼저 보내리'), { polling: 100, timeout: 5000 });
+    await page.waitForFunction(line => document.querySelector('.song-event-lines .song-singalong.on .sa-cur')?.textContent === line, await songText('내 목소리 먼저 보내리'), { polling: 100, timeout: 5000 });
+    const checkCaptionBounds = async () => {
+      const bounds = await page.evaluate(() => {
+        const box = document.querySelector('.song-recording-layer .song-shot').getBoundingClientRect();
+        const caption = document.querySelector('.song-event-lines .sa-cur').getBoundingClientRect();
+        const skip = document.querySelector('.song-event-skip').getBoundingClientRect();
+        return { below: caption.top - box.bottom, offset: (caption.left + caption.right - box.left - box.right) / 2,
+          bottomGap: innerHeight - skip.bottom, rightGap: innerWidth - skip.right,
+          separateWindow: !!document.querySelector('.song-recording-layer .win'),
+          heading: getComputedStyle(document.querySelector('.song-event-lines .sa-head')).display, busy: G.UI.busy() };
+      });
+      assert(bounds.below >= 0 && Math.abs(bounds.offset) < 2 && bounds.bottomGap >= 0 && bounds.rightGap >= 0 &&
+        !bounds.separateWindow && bounds.heading === 'none' && bounds.busy, JSON.stringify(bounds));
+    };
+    await checkCaptionBounds();
+    if (process.env.SHOT_DIR) {
+      fs.mkdirSync(process.env.SHOT_DIR, { recursive: true });
+      await page.waitForFunction(() => !G.Img.busy());
+      assert.deepEqual(await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k))), []);
+      await page.screenshot({path:path.join(process.env.SHOT_DIR,'hansando-night.png')});
+    }
+    await page.setViewportSize({width:640,height:360});
+    await page.evaluate(() => G.Game.setUiSize('max'));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await checkCaptionBounds();
     await (await button('노래 건너뛰기')).click();
     await page.waitForFunction(() => introContinued && activeSong.audio.paused && !activeSong.audio.getAttribute('src'), null, { polling: 100 });
-    if (chinese) {
-      await page.evaluate(() => {
-        G.Audio.trackAudio = () => null;
-        window.fallbackSong = G.SongStory.recordedScene('night');
-      });
-      const lyrics = page.locator('.song-recording-lyrics');
-      assert.equal(await lyrics.getAttribute('open'), '');
-      assert.doesNotMatch(await lyrics.innerText(), /[가-힣]/);
-      await (await button('이야기를 이어간다')).click();
-      await page.evaluate(() => window.fallbackSong);
-    }
+    assert.equal(await page.locator('.song-recording-layer, .song-shot').count(), 0);
+    // 끝까지 불렀을 때는 입력 없이 이어진다. 사건 그림이 없는 재생 경로도 확인한다.
+    await page.evaluate(() => { window.songEnded = false; G.SongStory.recordedScene('night').then(() => { window.songEnded = true; }); });
+    await page.waitForFunction(() => activeSong.audio.currentTime > 0 && Number.isFinite(activeSong.audio.duration));
+    await page.evaluate(() => { activeSong.audio.currentTime = activeSong.audio.duration - .25; });
+    await page.waitForFunction(() => songEnded && activeSong.audio.paused && !document.querySelector('.song-recording-layer'));
+    await page.evaluate(() => {
+      G.Audio.trackAudio = () => null;
+      window.fallbackSong = G.SongStory.recordedScene('night');
+    });
+    const lyrics = page.locator('.song-recording-lyrics');
+    assert.equal(await lyrics.getAttribute('open'), '');
+    if (chinese) assert.doesNotMatch(await lyrics.innerText(), /[가-힣]/);
+    await page.keyboard.press('Tab');
+    assert(await lyrics.locator('summary').evaluate(el => el === document.activeElement));
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await page.evaluate(() => window.fallbackSong);
     const output=process.env.OUT||path.join(__dirname,'../artifacts/song_recordings_smoke.cjs');fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'browser-checks.json'),JSON.stringify({...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),study,tracks,concert,intro:'건너뛰기 뒤 이야기를 계속함',errors},null,2));
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ study, tracks, concert, singAlong, intro: '건너뛰기 뒤 이야기를 계속함', errors }, null, 2));

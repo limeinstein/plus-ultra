@@ -49,10 +49,10 @@
     return Math.max(cap[0], Math.min(cap[1], 1 + add));
   };
   C.bonus = function (key) { return C.factor(key) - 1; };
-  C.skillNames = function (x) { return x.sk.map(function (id) { return G.SKILL_BY_ID[id].name + ' LV3'; }).join(' + '); };
+  C.skillNames = function (x) { return x.sk.map(function (id) { return G.SKILL_BY_ID[id].name + ' 3단계'; }).join(' + '); };
   C.html = function () {
     var a = C.active();
-    if (!a.length) return '<p class="muted" style="margin:6px 0 0">제독 본인이 서로 맞는 특기 세 가지를 LV3까지 익히면 숨은 능력이 드러납니다.</p>';
+    if (!a.length) return '<p class="muted" style="margin:6px 0 0">제독 본인이 서로 맞는 특기 세 가지를 3단계까지 익히면 숨은 능력이 드러납니다.</p>';
     return '<div class="skill-combos">' + a.map(function (x) {
       return '<div class="card" title="' + G.U.esc(C.skillNames(x)) + '"><b>' + G.U.esc(x.name) + '</b><small>' + G.U.esc(x.desc) + '</small></div>';
     }).join('') + '</div>';

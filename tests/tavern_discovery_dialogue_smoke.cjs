@@ -110,6 +110,10 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       check(said.at(-1).who === colon && said.at(-1).text === rewritten &&
         G.Disc.hintSrcs(trade.id).includes('rival'), '경쟁 항해사의 계획과 수첩의 대상이 맞는다');
       const cairo = G.CITY_DATA[79];
+      // 기자의 피라미드는 사카라 조사 뒤에 열리는 연쇄 발견이다. 카이로 주인의 말로 현장 단서를 보강한다.
+      const giza = G.DISC.giza;
+      giza.need.forEach(id => { s.disc[id] = { me: true, found: 16000101 }; });
+      check(G.Disc.finishStudy(giza, giza.chainSource), '기자의 피라미드를 조사할 현장 단서');
       UI.confirm = async () => false;
       await TR.tellSpecial(cairo, { name: '술집 주인' });
       check(said.some(x => x.who === '술집 주인' && /큰 무덤/.test(x.text) && /탐험대/.test(x.text)) &&

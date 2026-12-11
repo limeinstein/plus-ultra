@@ -34,13 +34,13 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
     const btns = await page.evaluate(() => G.StorySelect.list().map(m => m.id));
     ok(btns.includes('song'), '?song=1 미리 보기: 이야기 고르기 지도에 소영 — ' + btns.join(' · '));
-    await page.locator('.title-menu .btn').filter({ hasText: '이야기 모드' }).click();
+    await page.locator('.title-menu .btn:not(.disabled)').filter({ hasText: 'Story Mode' }).click();
     await page.waitForSelector('.ss-card', { timeout: 60000 });
-    const e0 = await page.evaluate(() => ({ page: document.querySelector('.ss-stage').dataset.page, arrow: !!document.querySelector('.ss-arrow'), card: Array.from(document.querySelectorAll('.ss-card')).filter(c => c.dataset.page === 'ea').map(c => c.textContent) }));
+    const e0 = await page.evaluate(() => ({ page: document.querySelector('.ss-stage').dataset.page, arrow: !!document.querySelector('.ss-roster-arrow:not([hidden])'), card: Array.from(document.querySelectorAll('.ss-card')).filter(c => c.dataset.page === 'ea').map(c => c.textContent) }));
     ok(e0.page === 'world' && !e0.arrow && e0.card.join() === '김소영', '이야기 고르기: 처음엔 세계 지도 · 지역 단추 없이 소영도 보임');
     for (let k = 0; k < 6 && await page.evaluate(() => document.querySelector('.ss-stage').dataset.page !== 'ea'); k++) await page.keyboard.press('ArrowRight');   // 유럽의 주인공을 다 지나면 동쪽 바다로
     await page.waitForTimeout(900);
-    const e1 = await page.evaluate(() => ({ page: document.querySelector('.ss-stage').dataset.page, on: (document.querySelector('.ss-card.on') || {}).textContent, kr: !!(G.StorySelect._labels || {})['ea:조선'] }));
+    const e1 = await page.evaluate(() => ({ page: document.querySelector('.ss-stage').dataset.page, on: (document.querySelector('.ss-card.on') || {}).textContent, kr: !!document.querySelector('.ss-port.on[data-story="song"]') }));
     ok(e1.page === 'ea' && e1.on === '김소영' && e1.kr, '→ 키로 소영 선택 — 동아시아 지도·소개가 함께 열림');
     await page.evaluate(() => document.querySelector('.ss-card[data-story="photo"]').click()); await page.waitForTimeout(200);
     ok(await page.evaluate(() => document.querySelector('.ss-stage').dataset.page === 'eu'), '마테우스 초상으로 유럽에 돌아옴');
@@ -81,12 +81,14 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     const h1 = await goIn('home');
     ok(h1.pro === 2 && !h1.cur && h1.next === 'harbor' && ['도현 아저씨', '어린 소영', '소영의 어머니'].every(n => h1.who.includes(n)) && h1.shots - n2.shots === 3 && !h1.shotOn, '② 자택: 지도와 끝맺지 못한 노래 — ' + h1.said + '줄 · 이벤트 샷 3장(이야기·노래·빈방) → 다음은 항구');
     const h2 = await goIn('harbor');
-    ok(h2.pro === 3 && !h2.cur && h2.next === 'tavern' && h2.who.includes('박월담') && h2.mates === 'sy_hwanggyu' && h2.last.cast === 2, '③ 항구: 황규의 품삯 꾸러미 · 새 갓을 쓴 선비 — ' + h2.said + '줄 → 다음은 술집');
+    ok(h2.pro === 3 && !h2.cur && h2.next === 'tavern' && h2.who.includes('박월담') && h2.mates === 'sy_hwanggyu' &&
+      h2.last.painted && h2.last.key === 'song/cuts/woldam_pier', '③ 항구: 황규의 품삯 꾸러미 · 새 갓을 쓴 선비 원화 — ' + h2.said + '줄 → 다음은 술집');
     const h3 = await goIn('tavern');
     ok(h3.pro === 4 && !h3.cur && h3.next === 'mansion' && h3.last.cast === 1 && /밤 부두/.test(h3.last.title) &&
       h3.who.includes('박월담') && h3.who.includes('황규'), '④ 술집에서 부두로: 소영의 독창 · 박월담과 황규의 약속 — ' + h3.said + '줄');
     const h4 = await goIn('mansion');
-    ok(h4.pro === 5 && !h4.done && !h4.cur && h4.next === 'harbor' && h4.mates === 'sy_hwanggyu,sy_woldam' && h4.who.includes('사또 임처사'), '⑤ 한산 관아: 사또의 조건 · 박월담이 일행이 됨 — ' + h4.said + '줄 → 다음은 항구');
+    ok(h4.pro === 5 && !h4.done && !h4.cur && h4.next === 'harbor' && h4.mates === 'sy_hwanggyu,sy_woldam' && h4.who.includes('사또 임처사') &&
+      h4.last.painted && h4.last.key === 'song/cuts/imcheosa_audience', '⑤ 한산 관아: 사또와의 첫 만남 원화 · 박월담이 일행이 됨 — ' + h4.said + '줄 → 다음은 항구');
     const h5 = await goIn('harbor');
     ok(h5.pro === 6 && h5.done && h5.cur === 'harbor' && !h5.shotOn, '⑥ 항구: 물마루호 — 도입부 끝, 그대로 항구 메뉴(출항 준비)');
     await page.evaluate(() => { SAID.length = 200; G.Scenes.city.leave(); });

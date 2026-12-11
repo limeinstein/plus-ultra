@@ -11,31 +11,31 @@
 
   // ---------------------------------------------------------------- stage scaling
   function fit() {
-    var s = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
-    if (!(s > 0.02)) s = 0.02;   // 창이 아직 0 크기(숨은 탭·막 열린 창)일 때 — zoom 0·나누기 0을 막는다. 크기가 생기면 resize로 다시 맞춘다
+    var w = window.innerWidth, h = window.innerHeight, view = G.Viewport;
+    if (!w || !h) return;   // 숨은 창의 마지막 유효한 크기를 보존한다.
+    var s = Math.min(w / 1600, h / 900);
     Game.scale = s;
-    var left = Math.round((window.innerWidth - 1600 * s) / 2), top = Math.round((window.innerHeight - 900 * s) / 2);
-    // 선명한 렌더링 (2026-10-18): transform: scale은 글씨를 1600×900 크기로 그린 뒤 늘려 27인치 FHD·QHD에서 획이 뭉개진다.
-    // CSS zoom은 글씨를 화면의 실제 크기로 다시 짜서 그린다. zoom을 쓰면 left/top도 zoom배가 되므로 나눠 둔다. (js/ui/display.js)
+    view.width = Math.round(w / s); view.height = Math.round(h / s);
+    view.cx = view.width / 2; view.cy = view.height / 2;
+    stage.style.width = w / s + 'px'; stage.style.height = h / s + 'px';
+    // 두 모드 모두 가로·세로 배율이 같다. 선명 모드는 실제 크기로 글씨를 다시 그린다.
     var sharp = G.Display && G.Display.render() === 'sharp';
     Game.renderMode = sharp ? 'sharp' : 'classic';
     if (sharp) {
       stage.style.transform = ''; stage.style.zoom = s;
-      stage.style.left = (left / s).toFixed(3) + 'px'; stage.style.top = (top / s).toFixed(3) + 'px';
     } else {
       stage.style.zoom = ''; stage.style.transform = 'scale(' + s + ')';
-      stage.style.left = left + 'px'; stage.style.top = top + 'px';
     }
     document.documentElement.classList.toggle('stage-sharp', !!sharp);
     fitUi(s);
     resizeCanvases();
+    if (G.Town && G.Town.redraw) G.Town.redraw();
     if (G.Display) G.Display.applyFont();
   }
 
   // ---------------------------------------------------------------- 글씨·창 크기 (UI QA 2026-10-11 #1)
-  /* 무대(1600×900)를 화면에 맞춰 통째로 줄이면 작은 화면(1280×720 노트북·휴대폰)에서 글씨가 너무 작아진다.
-     그래서 UI 층(#ui)만 따로 키운다: UI 층을 (1600/z)×(900/z) 크기로 짜고 CSS zoom z배로 키워 무대를 그대로 채운다.
-     그림 캔버스(바다·거리·해전)는 그대로 · 창·메뉴·글씨만 커진다. 고른 크기는 이 브라우저(기기)에만 남긴다 (저장 파일과 무관) */
+  /* 창·메뉴·글씨는 UI 층의 배율로 키운다. 그 배율만큼 배치 너비와 높이를 나누면 그림과 같은 영역을 채운다.
+     고른 크기는 이 브라우저에만 기억한다. */
   var UI_SIZES = { auto: 0, small: 0.9, normal: 1, large: 1.15, xlarge: 1.3, max: 1.45 };   // 이름표는 js/ui/display.js D.SIZES
   Game.UI_SIZES = UI_SIZES;
   Game.uiSizePref = function () {
@@ -63,9 +63,10 @@
     Game.uiZoom = z;
     if (!ui) return;
     ui.style.setProperty('--unz', (1 / z).toFixed(4));   // 1600×900에 맞춰 짠 온 화면 판(캐릭터 만들기)은 원래 크기로 되돌린다
+    ui.style.setProperty('--create-portrait-zoom', Game.uiW() / 560);   // 세로 창의 제독 작성지는 한 단으로 읽는다.
     if (z > 1.001 || z < 0.999) {
       ui.style.zoom = z;
-      ui.style.width = (1600 / z).toFixed(2) + 'px'; ui.style.height = (900 / z).toFixed(2) + 'px';
+      ui.style.width = parseFloat(stage.style.width) / z + 'px'; ui.style.height = parseFloat(stage.style.height) / z + 'px';
       ui.style.right = 'auto'; ui.style.bottom = 'auto';
     } else {
       ui.style.zoom = ''; ui.style.width = ''; ui.style.height = ''; ui.style.right = ''; ui.style.bottom = '';
@@ -74,20 +75,22 @@
     if (UI.fitHud) UI.fitHud();
   }
   /** UI 층의 너비·높이 (UI 좌표) — 창·그림 상자를 가운데에 놓을 때 1600·900 대신 쓴다 */
-  Game.uiW = function () { return 1600 / (Game.uiZoom || 1); };
-  Game.uiH = function () { return 900 / (Game.uiZoom || 1); };
+  Game.uiW = function () { return G.Viewport.width / (Game.uiZoom || 1); };
+  Game.uiH = function () { return G.Viewport.height / (Game.uiZoom || 1); };
   function worldResolution() { return Game.state && Game.state.settings ? (Game.state.settings.res || 1) : 1; }
   function resizeCanvases() {
     var s = Game.scale || 1, dpr = window.devicePixelRatio || 1;
     var q = appliedResolution = worldResolution();
-    var k = Math.min(2, s * dpr) * q;
-    var w = Math.round(1600 * k), h = Math.round(900 * k);
-    if (w > 2880) { h = Math.round(h * 2880 / w); w = 2880; }
-    if (worldCanvas.width !== w) { worldCanvas.width = w; worldCanvas.height = h; }
-    var ok = Math.min(2, s * dpr);
-    var ow = Math.round(1600 * ok), oh = Math.round(900 * ok);
-    if (overlayCanvas.width !== ow) { overlayCanvas.width = ow; overlayCanvas.height = oh; }
-    Game.overlayScale = ow / 1600;
+    var v = G.Viewport, longest = Math.max(v.width, v.height);
+    var k = Math.min(2, s * dpr);
+    function size(canvas, density) {
+      var w = Math.max(1, Math.round(v.width * density)), h = Math.max(1, Math.round(v.height * density));
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+    }
+    size(worldCanvas, Math.min(k * q, 2880 / longest));
+    size(overlayCanvas, Math.min(k, 3200 / longest));
+    Game.overlayScale = overlayCanvas.width / v.width;
   }
   Game.canvases = function () { return { world: worldCanvas, overlay: overlayCanvas, scene: sceneCanvas }; };
   Game.showLayers = function (world, overlay, scene) {
@@ -98,6 +101,7 @@
   /** draw a full-screen painting onto the scene canvas */
   Game.setScene = function (img) {
     Game._sceneSrc = img || null;
+    if (sceneCanvas.width !== 1600) sceneCanvas.width = 1600;
     var ctx = sceneCanvas.getContext('2d');
     ctx.clearRect(0, 0, 1600, 900);
     if (img) ctx.drawImage(img, 0, 0, 1600, 900);
@@ -167,7 +171,7 @@
     }
     if (lon == null || lat == null) return null;
     var res = s.settings && s.settings.res;
-    return { lon: lon, lat: lat, zoom: land ? G.FX.party.zoom.start : G.FX.ship.zoom.start, time: 0, wind: [0.5, 0.3], cloud: 0.3, edge: 0.75, mode: 0, quality: land ? 1 : (res && res < 1 ? 0.5 : 1), cssWidth: 1600 };
+    return { lon: lon, lat: lat, zoom: land ? G.FX.party.zoom.start : G.FX.ship.zoom.start, time: 0, wind: [0.5, 0.3], cloud: 0.3, edge: 0.75, mode: 0, quality: land ? 1 : (res && res < 1 ? 0.5 : 1), cssWidth: G.Viewport.width };
   };
   /** 게임 상태가 정해진 뒤 첫 장면 전에 (Loader 가 떠 있는 동안) */
   Game.prepare = async function (s) {
@@ -487,13 +491,6 @@
         if (G.Town && G.Town.redraw) G.Town.redraw();
       });
     });
-    // 휴대폰을 세로로 들면 가로로 돌리라고 알린다 (css #rotate-hint · 누르면 닫힌다)
-    if (!document.getElementById('rotate-hint')) {
-      var rh = document.createElement('div'); rh.id = 'rotate-hint';
-      rh.innerHTML = '<div class="rh-ic">⟲</div><div>화면을 가로로 돌려 주십시오</div><small>이 게임은 가로 화면(16:9)에 맞춰져 있습니다 · 누르면 그대로 계속합니다</small>';
-      rh.addEventListener('click', function () { rh.classList.add('off'); });
-      document.body.appendChild(rh);
-    }
     fit();
     window.addEventListener('resize', fit);
     Game.go('title');

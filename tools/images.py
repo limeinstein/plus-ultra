@@ -281,6 +281,7 @@ def game_data():
             d['discoveries'].append({'id': did, 'name': name, 'cat': cat})
     # 중국·인도·중동 47곳과 신규 민족 36곳의 GIF도 실제 게임 이름으로 점검한다.
     for rel, funcs in (
+        ('js/data/amerdisc_20261211.js', (('mirage', 'ruin'), (r'A\.nat', 'nature'))),
         ('js/data/eastdisc.js', (('nat', 'nature'), ('ruin', 'ruin'))),
         ('js/data/folkdisc.js', (('tribe', 'people'), ('people', 'people'))),
     ):
@@ -413,6 +414,7 @@ def valid_keys(d):
         k['city-styles/' + s] = '같은 양식 도시 공통 풍경 · ' + label
         for t in TIMES:
             k['city-styles/%s_%s' % (s, t)] = '같은 양식 도시 공통 풍경(%s) · %s' % ('해질녘' if t == 'golden' else '저녁', label)
+    k['interiors/landmarks/skydoor'] = '허공의 문 · 순백의 서재'
     for kind, label in d['interiors']:
         k['interiors/' + kind] = '건물 내부 · ' + label
         for cu, cl in d['cultures']:
@@ -543,7 +545,7 @@ def valid_keys(d):
         for person in people:
             for suffix in ('', '_half'):
                 k['portraits/' + prefix + person + suffix] = '이야기 인물 · 전용 초상'
-    for cut in ('prologue', 'qufu', 'longmen', 'todaiji', 'lisbon', 'atlantis', 'malindi', 'hook', 'jina', 'gyeonwoo', 'jiknyeo', 'tarzan', 'rochefort', 'hook_piano'):
+    for cut in ('prologue', 'woldam_pier', 'imcheosa_audience', 'qufu', 'longmen', 'todaiji', 'lisbon', 'atlantis', 'malindi', 'hook', 'jina', 'gyeonwoo', 'jiknyeo', 'tarzan', 'rochefort', 'hook_piano'):
         k['song/cuts/' + cut] = '바닷길 노래 · 사건 원화'
     for region in ('kr', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'):
         k['song/concerts/' + region] = '바닷길 노래 · 네 사람의 지역별 공연'
@@ -613,7 +615,7 @@ def write_manifest(found):
 
 
 def is_valid(key, keys):
-    if key.startswith(('arslan/cuts/', 'crossings/', 'portraits/npc/ar_', 'portraits/mates/ar_', 'song/band/')):
+    if key.startswith(('arslan/cuts/', 'crossings/', 'portraits/npc/ar_', 'portraits/mates/ar_', 'song/band/', 'discoveries/joseon/')):
         return True
     family_age = re.match(r'^portraits/family/(?:[a-z0-9_]+/)?(?:son|daughter)_age(?:5|10|15|20|40)(?:_v[1-5])?(?:_half)?$', key)
     return key in keys or family_age or key.startswith(('map-cities/', 'map-ruins/', 'map-ruin-additions/', 'map-nature/', 'map-settlements/', 'portraits/story-player/', 'gold/cuts/', 'jhook/cuts/', 'portraits/player/', 'portraits/player-aged/', 'portraits/player-elderly/', 'portraits/player-ages-20261123/', 'portraits/courtiers/', 'portraits/building-managers/', 'portraits/gardeners/', 'interiors/royal-gardens/', 'landmarks/', 'map-discoveries/', 'characters/',

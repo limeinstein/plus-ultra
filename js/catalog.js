@@ -883,7 +883,7 @@
     if (!H) return '';
     const a = (url, t) => url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(t) + '</a>' : esc(t);
     const rows = [];
-    if (H.whc) rows.push(['UNESCO 세계유산', a(H.whc.url, (H.whc.no ? '#' + H.whc.no + ' ' : '') + (H.whc.name || '')) + (H.whc.year ? ' · ' + H.whc.year + '년 등재' : '') + (H.whc.crit ? ' · 기준 ' + esc(H.whc.crit) : '') + (H.whc.states ? ' · ' + esc(H.whc.states) : '') + (H.whc.danger ? ' · 위험에 처한 유산' : '')]);
+    if (H.whc) rows.push(['UNESCO 세계유산', a(H.whc.url, (H.whc.no ? '#' + H.whc.no + ' ' : '') + (H.whc.name || '')) + (H.whc.year ? ' · ' + H.whc.year + '년 등재' : '') + (H.whc.crit ? ' · 기준 ' + esc(String(H.whc.crit).split(/\s*[,·]\s*/).map(function (x) { var m = /^[cn]?(\d+)$/i.exec(x.trim()); return m && ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'][+m[1]] || x.trim(); }).join('·')) : '') + (H.whc.states ? ' · ' + esc(H.whc.states) : '') + (H.whc.danger ? ' · 위험에 처한 유산' : '')]);
     if (H.record) rows.push([H.whc ? '세계유산 기록' : H.legend ? '전설의 배경' : '오늘날의 기록', esc(H.record)]);
     (H.lore || []).forEach(t => rows.push(['이야기', esc(t)]));
     if (H.bio) rows.push(['생물 (GBIF)', a(H.bio.url, H.bio.sci) + [H.bio.ko, H.bio.en, H.bio.family, H.bio.records ? '관찰 기록 ' + num(H.bio.records) + '건' : '', H.bio.extinct ? '멸종' : ''].filter(Boolean).map(x => ' · ' + esc(x)).join('')]);

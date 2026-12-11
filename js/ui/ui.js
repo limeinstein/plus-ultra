@@ -1761,7 +1761,7 @@
   };
 
   // ---------------------------------------------------------------- command menu (right side)
-  /** items: [{label, icon, sub, dim, exit, onClick}]. opts.shortcuts: 바로가기, opts.building: 실내 명령판, opts.cityName: 명패의 도시 이름. */
+  /** items: [{label, icon, sub, tipOnly, dim, exit, onClick}]. tipOnly인 설명은 ⓘ에 둔다. opts.shortcuts: 바로가기, opts.building: 실내 명령판, opts.cityName: 명패의 도시 이름. */
   UI.cmdMenu = function (title, sub, items, opts) {
     var m = U.el('div', 'cmdmenu wood brass-frame' + (items.filter(Boolean).length > 9 ? ' many' : ''));
     if (opts && opts.building) m.classList.add('building-menu');
@@ -1803,7 +1803,7 @@
     items.forEach(function (it) {
       if (!it) return;
       // 설명(sub): 짧은 수치·상태(「20·20일 · 자재 10」 「물건 값 131%」 「저장 가능」 따위)는 버튼 안 오른쪽에, 긴 설명은 버튼을 키우지 않게 풍선 도움말로
-      var subTxt = it.sub != null ? String(it.sub).replace(/<[^>]*>/g, '').trim() : '', inline = subTxt && subInline(subTxt, opts);
+      var subTxt = it.sub != null ? String(it.sub).replace(/<[^>]*>/g, '').trim() : '', inline = subTxt && !it.tipOnly && subInline(subTxt, opts);
       var d = U.el('div', 'cmd' + (it.dim ? ' dim' : '') + (it.exit ? ' exit' : ''), G.icon(it.icon || 'chev') + '<span>' + it.label + '</span>' + (inline ? '<span class="sub">' + it.sub + '</span>' : ''));
       if (shortcuts) {
         var shortcut = it.exit ? 'Escape' : shortcuts.charAt(shortcutIndex++);
@@ -1814,7 +1814,11 @@
         }
       }
       if (subTxt && !inline) makeTip(d, subTxt, it.label);
-      d.onclick = function () { hideTip(); if (UI.busy()) return; it.onClick && it.onClick(); };
+      d.onclick = function (e) {
+        if (e && e.target.classList.contains('tipdot')) { showTip(d); return; }
+        hideTip();
+        if (!UI.busy() && it.onClick) it.onClick();
+      };
       d.addEventListener('mouseenter', function () { if (!m._fitted) fitCmdMenu(m); showTip(d); });   // 설명 없는 버튼에 오르면 앞 풍선을 거둔다
       d.addEventListener('mouseleave', function () { if (tipFor === d) hideTip(); });
       box.appendChild(d);
@@ -1849,7 +1853,7 @@
     }
     return false;
   }
-  /** 넘치는 버튼: ① 오른쪽 작은 글을 두 줄로 ② 글을 조금 줄이고 ③ 그래도 넘치면 작은 글을 풍선 도움말로 옮긴다 (성문 「탐험을 떠난다 / 탈것을 고른다」) */
+  /** 넘치는 버튼은 작은 글을 두 줄로 접고, 글을 조금 줄여도 넘치면 작은 글을 도움말로 옮긴다. */
   function fitCmdMenu(m) {
     if (!m.isConnected || !m.offsetWidth) return;   // 아직 안 보이는 메뉴는 처음 마우스를 올릴 때 다시 잰다
     m._fitted = true;

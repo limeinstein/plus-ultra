@@ -89,12 +89,25 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
         G.Game.fit();
         const orders = document.querySelector('.ordpanel'), chart = document.querySelector('.battle-chart');
         const last = orders.querySelector('[data-no="7"]');
+        const retreat = [...orders.querySelectorAll('.ord-btn')].find(b => b.textContent.trim() === '물러나기');
+        const retreatRect = retreat.getBoundingClientRect();
+        const labels = [...orders.querySelectorAll('.ord-label')];
+        const overflow = labels.filter(label => {
+          const bounds = label.parentElement.getBoundingClientRect(), range = document.createRange();
+          range.selectNodeContents(label);
+          return [...range.getClientRects()].some(r => r.left < bounds.left || r.right > bounds.right ||
+            r.top < bounds.top || r.bottom > bounds.bottom);
+        }).map(label => label.textContent);
         return { ordersBottom: orders.getBoundingClientRect().bottom, chartTop: chart.getBoundingClientRect().top,
-          lastBottom: last.getBoundingClientRect().bottom, buttons: orders.querySelectorAll('.formation-btn').length,
+          lastBottom: last.getBoundingClientRect().bottom, buttons: orders.querySelectorAll('.formation-btn').length, labelCount: labels.length, overflow,
+          retreatBottom: retreatRect.bottom, retreatHeight: retreatRect.height, scrollTop: orders.scrollTop,
           width: window.innerWidth, head: orders.querySelector('.formation-controls').getBoundingClientRect().height,
           list: orders.querySelector('.ord-list').getBoundingClientRect().height };
       });
       assert(layout.ordersBottom <= layout.chartTop && layout.lastBottom <= layout.ordersBottom && layout.buttons === 5, JSON.stringify(layout));
+      assert.equal(layout.labelCount, 7);
+      assert.deepEqual(layout.overflow, [], '명령 글자가 단추 안에 모두 보인다');
+      assert(layout.retreatHeight > 0 && layout.retreatBottom <= layout.ordersBottom && layout.scrollTop === 0, '물러나기는 스크롤 없이 전부 보인다 ' + JSON.stringify(layout));
     }
 
     const forms = await page.evaluate(() => {

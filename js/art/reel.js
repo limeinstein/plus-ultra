@@ -13,10 +13,10 @@
   function I() { return G.Img; }
   /** 이 발견물의 장면 판 키 (없으면 null) */
   R.key = function (d) {
-    var k = d && ('discovery-sheets/' + d.id);
+    var k = d && I() && ('discovery-sheets/' + I().discoveryId(d.id));
     if (!k || !I() || !I().has(k)) return null;
     // 설치형 게임에 GIF 팩을 깔았으면(G.PREFER_GIF — desktop/gifpack) 장면 판 대신 원본 GIF로 돌린다
-    if (G.PREFER_GIF && I().isAnim(I().pick(['discoveries/' + d.id]))) return null;
+    if (G.PREFER_GIF && I().isAnim(I().pick(I().chain.discovery(d)))) return null;
     return k;
   };
   R.has = function (d) { return !!R.key(d); };
@@ -47,7 +47,7 @@
   /** 곧 볼지도 모르는 발견물: 기다리지 않고 받기만 시작한다. 여러 번 불러도 한 번만 받는다 */
   R.prefetch = function (d) {
     var k = R.key(d); if (k && !R.now(k) && !ready[k]) R.load(k);
-    if (d && I() && I().prefetchKeys) I().prefetchKeys(['discovery-ends/' + d.id]);   // 발견 카드·신기루의 마지막 장면 그림 (아티팩트판은 묶음에 있다)
+    if (d && I() && I().prefetchKeys) I().prefetchKeys(['discovery-ends/' + I().discoveryId(d.id)]);
   };
 
   /** 한 순간(p: 0~1)의 그림을 ctx에 그린다 — 장면 사이는 겹쳐서 */

@@ -478,10 +478,12 @@
     var n = e && (e.name || ''), m = String(e && e.message || e || '');
     if (/Quota|quota|exceed/i.test(n + m)) {
       var r = ST.storageReport();
-      return '브라우저 저장 공간이 가득 찼습니다 (이 주소에서 Loop of Good Hope 일지 ' + man(r.ours) + '자 · 같은 github.io의 다른 페이지 ' + man(r.others) + '자' + (r.top.length ? ' — 가장 큰 것: ' + r.top[0][0] : '') + ')';
+      if (r.top.length) console.warn('[저장] 가장 큰 항목:', r.top[0][0]);   // 저장소 열쇠 이름은 화면에 내지 않는다 (2026-12-11 QA)
+      return '브라우저 저장 공간이 가득 찼습니다 (이 주소에서 Loop of Good Hope 일지 ' + man(r.ours) + '자 · 같은 사이트의 다른 페이지 ' + man(r.others) + '자)';
     }
     if (/Security|denied|access/i.test(n + m)) return '이 브라우저(사생활 보호 창·앱 안 브라우저 등)가 저장을 막고 있습니다';
-    return '브라우저 저장소에 쓰지 못했습니다 (' + (n || m).slice(0, 60) + ')';
+    console.warn('[저장] 브라우저 저장소 오류:', n || m);   // 오류 이름(영어)은 콘솔에만
+    return '브라우저 저장소에 쓰지 못했습니다';
   }
   /** 예전 형식(압축 안 함)으로 남은 일지를 압축해 자리를 만든다 */
   function repackOld() {
@@ -528,7 +530,7 @@
   };
   function saveFailed(e) {
     console.error(e);
-    ST.lastError = '일지를 만들지 못했습니다: ' + (e && e.message);
+    ST.lastError = '일지를 만들지 못했습니다';   // 오류 원문은 위 console.error
     return { ok: false, where: null, msg: ST.lastError };
   }
   function writeSave(slot, data, meta) {
@@ -541,7 +543,7 @@
     return idbPut(slot, rec).then(function (ok2) {
       if (!err) { ST.lastError = ''; return { ok: true, where: 'browser', msg: '', meta: meta, slot: slot }; }
       ST.lastError = why(err);
-      if (ok2) return { ok: true, where: 'backup', msg: ST.lastError + ' — 대신 보조 저장소(IndexedDB)에 기록했습니다.', meta: meta, slot: slot };
+      if (ok2) return { ok: true, where: 'backup', msg: ST.lastError + ' — 대신 보조 저장소에 기록했습니다.', meta: meta, slot: slot };
       if (mem[slot] === rec) delete mem[slot];
       return { ok: false, where: null, msg: ST.lastError + '. 「일지를 파일로 내려받기」로 남겨 두십시오.' };
     });

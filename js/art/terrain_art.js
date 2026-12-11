@@ -144,7 +144,7 @@
     var look=G.FX.huangshanMist,zoom=cam.zoom;
     if(!look||zoom<=look.minZoom)return;
     var p=toScreen(look.center[0],look.center[1]),pad=zoom;
-    if(p[0]<-pad||p[0]>1600+pad||p[1]<-pad||p[1]>900+pad)return;
+    if(p[0]<-pad||p[0]>G.Viewport.width+pad||p[1]<-pad||p[1]>G.Viewport.height+pad)return;
     if(!mistTexture)mistTexture=cloudBank();
     var visible=clamp((zoom-look.minZoom)/(look.fullZoom-look.minZoom),0,1);
     ctx.save();
@@ -470,7 +470,8 @@
   A.draw=function(ctx,cam,toScreen,actor){
     foliageView=null;wildlifeView=null;
     var f=fx();if(!data||!G.Terrain.ready||!f.enabled||cam.zoom<=f.farZoom){stats.trees=0;stats.candidates=0;stats.visibleChunks=0;stats.drawMs=0;stats.pendingChunks=0;return;}
-    var now=performance.now(),margin=f.forestCacheMargin,fade=clamp((cam.zoom-f.farZoom)/(f.nearZoom-f.farZoom),0,1),sx=(1800+margin*2)/cam.zoom,sy=(1100+margin*2)/cam.zoom;
+    var width=G.Viewport.width,height=G.Viewport.height;
+    var now=performance.now(),margin=f.forestCacheMargin,fade=clamp((cam.zoom-f.farZoom)/(f.nearZoom-f.farZoom),0,1),sx=(width+200+margin*2)/cam.zoom,sy=(height+200+margin*2)/cam.zoom;
     fade=fade*fade*(3-2*fade);
     var left=Math.floor((cam.lon-sx/2)/2),right=Math.floor((cam.lon+sx/2)/2);
     var bottom=Math.max(-41,Math.floor((cam.lat-sy/2-f.reliefMax-f.treeWorld*3)/2)),top=Math.min(40,Math.floor((cam.lat+sy/2)/2));
@@ -504,14 +505,14 @@
       if(performance.now()-buildStart>f.chunkBudgetMs)break;
     }
     stats.buildMs=performance.now()-buildStart;stats.pendingChunks=last.pending.length;
-    var cacheKey=last.key+':'+last.tiles.length,anchor=plate&&toScreen(plate.lon,plate.lat);
+    var cacheKey=[last.key,last.tiles.length,width,height].join(':'),anchor=plate&&toScreen(plate.lon,plate.lat);
     var ratio=plate?cam.zoom/plate.zoom:1;
     var dx=plate?anchor[0]-plate.anchor[0]*ratio:0,dy=plate?anchor[1]-plate.anchor[1]*ratio:0;
     // 확대 애니메이션 동안은 완성된 숲 판을 지면에 맞춰 옮긴다. 화면 끝이 드러나거나 확대가 끝나면 원화로 다시 그린다.
-    var reuse=plate&&plate.complete&&cam.zoomT&&ratio!==1&&ratio<=f.forestZoomReuse&&ratio>=1/f.forestZoomReuse&&
-      dx-margin*ratio<=0&&dy-margin*ratio<=0&&dx+(1600+margin)*ratio>=1600&&dy+(900+margin)*ratio>=900;
+    var reuse=plate&&plate.width===width&&plate.height===height&&plate.complete&&cam.zoomT&&ratio!==1&&ratio<=f.forestZoomReuse&&ratio>=1/f.forestZoomReuse&&
+      dx-margin*ratio<=0&&dy-margin*ratio<=0&&dx+(width+margin)*ratio>=width&&dy+(height+margin)*ratio>=height;
     if(!reuse&&(!plate||plate.key!==cacheKey||plate.zoom!==cam.zoom||Math.abs(dx)>margin*.6||Math.abs(dy)>margin*.6)){
-      var canvas=plate?plate.canvas:document.createElement('canvas'),w=1600+margin*2,h=900+margin*2;
+      var canvas=plate?plate.canvas:document.createElement('canvas'),w=width+margin*2,h=height+margin*2;
       if(canvas.width!==w)canvas.width=w;
       if(canvas.height!==h)canvas.height=h;
       var pc=canvas.getContext('2d');pc.setTransform(1,0,0,1,0,0);pc.clearRect(0,0,w,h);
@@ -532,10 +533,10 @@
         var p=toScreen(r.lon,r.lat),w=Math.min(r.width*cam.zoom,G.FX.terrainBiomes.detailMaxPx);
         var id=A.formationId(r),m=A.metrics(id,w);if(!m)return;
         var x=p[0]-w/2,y=p[1]-m.height*.93;
-        if(x+w>=-margin&&x<=1600+margin&&y+m.height>=-margin&&y<=900+margin)
+        if(x+w>=-margin&&x<=width+margin&&y+m.height>=-margin&&y<=height+margin)
           formations.push(r);
       });
-      plate={canvas:canvas,key:cacheKey,zoom:cam.zoom,lon:cam.lon,lat:cam.lat,anchor:toScreen(cam.lon,cam.lat),trees:count,formations:formations,tiles:views,complete:!last.pending.length};
+      plate={canvas:canvas,width:width,height:height,key:cacheKey,zoom:cam.zoom,lon:cam.lon,lat:cam.lat,anchor:toScreen(cam.lon,cam.lat),trees:count,formations:formations,tiles:views,complete:!last.pending.length};
       stats.candidates=candidates;stats.visibleChunks=views.length;stats.plateBuilds=(stats.plateBuilds||0)+1;dx=dy=0;ratio=1;
     }
     if(plate.key===cacheKey&&!last.pending.length)plate.complete=true;
@@ -552,8 +553,10 @@
       if(wildlifeView)wildlifeView.rocks.push({id:id,x:x,y:y,w:w,h:m.height,foot:p[1],opacity:1});
     });
     if(ap){
-      if(!scratch){scratch=document.createElement('canvas');scratch.width=1600;scratch.height=900;}
-      var sc=scratch.getContext('2d');sc.clearRect(0,0,1600,900);sc.drawImage(plate.canvas,dx-margin*ratio,dy-margin*ratio,plate.canvas.width*ratio,plate.canvas.height*ratio);
+      if(!scratch)scratch=document.createElement('canvas');
+      if(scratch.width!==width)scratch.width=width;
+      if(scratch.height!==height)scratch.height=height;
+      var sc=scratch.getContext('2d');sc.clearRect(0,0,width,height);sc.drawImage(plate.canvas,dx-margin*ratio,dy-margin*ratio,plate.canvas.width*ratio,plate.canvas.height*ratio);
       var fadeActor=sc.createRadialGradient(ap[0],ap[1],25,ap[0],ap[1],95);fadeActor.addColorStop(0,'rgba(0,0,0,.78)');fadeActor.addColorStop(1,'rgba(0,0,0,0)');
       sc.globalCompositeOperation='destination-out';sc.fillStyle=fadeActor;sc.fillRect(ap[0]-95,ap[1]-95,190,190);sc.globalCompositeOperation='source-over';
       ctx.drawImage(scratch,0,0);
@@ -567,7 +570,7 @@
     // 건널 수 있는 도시의 다리·나루도 통행 판정에 등록된 위치를 쓴다.
     ctx.save();ctx.globalAlpha*=fade;ctx.lineCap='round';G.Hydro.routes().forEach(function(r){r.crossings.forEach(function(c){
       if(!G.Hydro.crossingOpen(c))return;
-      var p=toScreen(c.lon,c.lat);if(p[0]<-500||p[0]>2100||p[1]<-500||p[1]>1400)return;
+      var p=toScreen(c.lon,c.lat);if(p[0]<-500||p[0]>width+500||p[1]<-500||p[1]>height+500)return;
       var art=crossingBanks(r,c);if(!art)return;
       var a=toScreen(art.banks[0][0],art.banks[0][1]),b=toScreen(art.banks[1][0],art.banks[1][1]),dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy),pier=Math.min(.18,f.ferryPierLength/Math.max(.01,art.span));
       // 넓은 강은 물 위의 긴 막대 다리 대신 두 물가에 붙은 나루를 그린다.

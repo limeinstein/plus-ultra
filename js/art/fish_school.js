@@ -235,7 +235,7 @@
   function swimmer(ctx, toScreen, data, s, lon, lat, angle, size, zoom, time, alpha, finScale) {
     if (alpha <= 0) return;
     var p = toScreen(lon, lat), length = size * s.size;
-    if (p[0] < -length || p[0] > 1600 + length || p[1] < -length || p[1] > 900 + length) return;
+    if (p[0] < -length || p[0] > G.Viewport.width + length || p[1] < -length || p[1] > G.Viewport.height + length) return;
     var margin = F.shore + length / (2 * zoom) * (4096 / 360);
     var water = 1 - U.smooth(-margin * 3, -margin, G.Geo.sdf(lon, lat));
     if (water <= 0 || G.Geo.seaIce(lon, lat)) return;

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import base64
+import json
 import math
 import random
 import re
+import subprocess
 import zlib
 from pathlib import Path
 
@@ -170,9 +172,17 @@ def paper_texture(seed: int, size: tuple[int, int] = (RW, RH)) -> Image.Image:
     return out
 
 
-def map_bounds(route: list[tuple[float, float]], zoom_out: float) -> tuple[float, float, float, float]:
+def map_bounds(route: list[tuple[float, float]], zoom_out: float, local=False) -> tuple[float, float, float, float]:
     xs = [p[0] for p in route]
     ys = [p[1] for p in route]
+    if local:
+        if max(xs) - min(xs) >= 350:
+            return xs[0] - 180, xs[0] + 180, -80, 80
+        span = min(360, max(9, (max(xs) - min(xs)) * 1.18, (max(ys) - min(ys)) * W / H * 1.5) * lerp(1, 1.22, zoom_out))
+        half_y = span * H / W / 2
+        cx = (min(xs) + max(xs)) / 2
+        cy = max(-90 + half_y, min(90 - half_y, (min(ys) + max(ys)) / 2))
+        return cx - span / 2, cx + span / 2, cy - half_y, cy + half_y
     if max(xs) - min(xs) >= 330:
         span_x = 360.0
     else:
@@ -380,8 +390,11 @@ def zoom_frame(image: Image.Image, amount: float, seed: int) -> Image.Image:
     return out.convert("RGB")
 
 
-def animation(src: Image.Image, did: str, world3: Image.Image, ship: Image.Image) -> tuple[list[Image.Image], list[int]]:
-    cfg = ROUTES[did]
+def animation(src, did, world3, ship, route=None):
+    local = route is not None
+    cfg = dict(ROUTES[did])
+    if local:
+        cfg["route"] = route
     seed = sum((i + 1) * ord(c) for i, c in enumerate(did))
     frames: list[Image.Image] = []
     durations = [500, 500, 500, 380] + [380] * 17 + [360] * 3 + [400]
@@ -393,8 +406,25 @@ def animation(src: Image.Image, did: str, world3: Image.Image, ship: Image.Image
         frames.append(frame.resize((W, H), Image.Resampling.LANCZOS))
 
     # 2) 풍경 위로 양피지 고지도가 스며든다.
-    close_bounds = map_bounds(cfg["route"], 0)
-    close_map = render_map(world3, close_bounds, seed)
+    def chart(bounds):
+        base = render_map(world3, bounds, seed)
+        if local:
+            x, y = project(*route[0], bounds)
+            ImageDraw.Draw(base).ellipse((x-6, y-6, x+6, y+6), fill="#f6d68e", outline="#603b20", width=3)
+        return base
+
+    def draw_route(base, bounds, amount):
+        result = base.convert("RGBA")
+        result.alpha_composite(route_layer(cfg["route"], bounds, amount))
+        if local and did == "circum":
+            # 반대편 지면 가장자리로 나간 선을 이어 그려 귀항점이 출항점과 겹치게 한다.
+            wrapped = [(x + 360, y) for x, y in route]
+            result.alpha_composite(route_layer(wrapped, bounds, amount))
+        return result.convert("RGB")
+
+    marks = dict(cfg, route=[route[0]]) if local and did == "circum" else cfg
+    close_bounds = map_bounds(cfg["route"], 0, local)
+    close_map = chart(close_bounds)
     scene = crop_scene(src, did, 1)
     for i in range(4):
         a = ease((i + 1) / 4)
@@ -404,27 +434,25 @@ def animation(src: Image.Image, did: str, world3: Image.Image, ship: Image.Image
     # 3) 출발지에서 발견지까지 항로가 젖은 잉크로 자라난다.
     for i in range(10):
         amount = ease((i + 1) / 10)
-        frame = Image.alpha_composite(close_map.convert("RGBA"), route_layer(cfg["route"], close_bounds, amount)).convert("RGB")
+        frame = draw_route(close_map, close_bounds, amount)
         frames.append(frame.resize((W, H), Image.Resampling.LANCZOS))
 
     # 4) 목적지의 잉크 점이 번지고, 그 위에 카락 표식이 선다.
-    routed = Image.alpha_composite(close_map.convert("RGBA"), route_layer(cfg["route"], close_bounds, 1)).convert("RGB")
-    frames.append(finish_marks(routed, cfg, close_bounds, .42, 0, ship).resize((W, H), Image.Resampling.LANCZOS))
-    frames.append(finish_marks(routed, cfg, close_bounds, 1, 0, ship).resize((W, H), Image.Resampling.LANCZOS))
-    frames.append(finish_marks(routed, cfg, close_bounds, 1, 1, ship).resize((W, H), Image.Resampling.LANCZOS))
+    routed = draw_route(close_map, close_bounds, 1)
+    for dot, marker in ((.42, 0), (1, 0), (1, 1)):
+        frames.append(finish_marks(routed, marks, close_bounds, dot, marker, ship).resize((W, H), Image.Resampling.LANCZOS))
 
     # 5) 카락과 항로를 남긴 채 지도를 서서히 줌 아웃한다.
     for i in range(4):
         u = ease((i + 1) / 4)
-        bounds = map_bounds(cfg["route"], u)
-        base = render_map(world3, bounds, seed)
-        base = Image.alpha_composite(base.convert("RGBA"), route_layer(cfg["route"], bounds, 1)).convert("RGB")
-        frame = finish_marks(base, cfg, bounds, 1, 1, ship)
+        bounds = map_bounds(cfg["route"], u, local)
+        base = draw_route(chart(bounds), bounds, 1)
+        frame = finish_marks(base, marks, bounds, 1, 1, ship)
         frame = zoom_frame(frame, u, seed)
         frames.append(frame.resize((W, H), Image.Resampling.LANCZOS))
 
     assert len(frames) == 25
-    return frames, durations
+    return frames, durations, frame
 
 
 def shared_palette(frames: list[Image.Image]) -> Image.Image:
@@ -434,21 +462,42 @@ def shared_palette(frames: list[Image.Image]) -> Image.Image:
     return sheet.convert("P", palette=Image.Palette.ADAPTIVE, colors=64)
 
 
-def build_one(did: str, src: Image.Image, world3: Image.Image, ship: Image.Image) -> Path:
-    frames, durations = animation(src, did, world3, ship)
+def build_one(did, src, world3, ship, home=None, route=None):
+    frames, durations, final = animation(src, did, world3, ship, route)
     palette = shared_palette(frames)
     pal = [frame.quantize(palette=palette, dither=Image.Dither.FLOYDSTEINBERG) for frame in frames]
-    OUT.mkdir(parents=True, exist_ok=True)
-    dst = OUT / f"{did}.gif"
+    key = f"joseon/{home}/{did}" if home else did
+    dst = OUT / f"{key}.gif"
+    dst.parent.mkdir(parents=True, exist_ok=True)
     pal[0].save(dst, save_all=True, append_images=pal[1:], duration=durations, loop=0, disposal=1, optimize=True)
-    ENDS.mkdir(parents=True, exist_ok=True)
-    frames[-1].save(ENDS / f"{did}.jpg", "JPEG", quality=90, optimize=True)
+    end = ENDS / f"{key}.jpg"
+    end.parent.mkdir(parents=True, exist_ok=True)
+    (final if home else frames[-1]).save(end, "JPEG", quality=90, optimize=True)
     return dst
+
+
+def joseon_courses(ids):
+    script = """
+global.window = global;
+for (const file of ['base', 'cities', 'song', 'joseonroutes']) require('./js/data/' + file + '.js');
+const routes = {};
+for (const home of [G.NATIONS.KR.home, G.SONG.home]) {
+    routes[home] = Object.fromEntries(process.argv.slice(1).map(id => [id, G.JoseonRoutes.points(home, id)]));
+}
+process.stdout.write(JSON.stringify(routes));
+"""
+    homes = json.loads(subprocess.check_output(["node", "-e", script, *ids], cwd=ROOT))
+    for courses in homes.values():
+        for route in courses.values():
+            for prev, point in zip(route, route[1:]):
+                point[0] = prev[0] + (point[0] - prev[0] + 180) % 360 - 180
+    return homes
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="쉼표로 구분한 지리 발견물 ID")
+    ap.add_argument("--joseon", action="store_true", help="한양·한산도 출발 해도를 만든다")
     args = ap.parse_args()
     wanted = set(args.only.split(",")) if args.only else None
     rows = [(did, name) for did, name in geo_rows() if wanted is None or did in wanted]
@@ -464,6 +513,18 @@ def main() -> None:
         src = raw.convert("RGB")
     world3 = repeat_world(load_land_mask())
     ship = carrack_icon()
+    if args.joseon:
+        from importlib.util import spec_from_file_location, module_from_spec
+        spec = spec_from_file_location("sheets", ROOT / "tools/ruin_gifs/sheets.py")
+        sheets = module_from_spec(spec)
+        spec.loader.exec_module(sheets)
+        for home, courses in joseon_courses([did for did, _ in rows]).items():
+            for did, route in courses.items():
+                build_one(did, src, world3, ship, home, route)
+                sheets.build(did, True, source_dir=OUT / "joseon" / home,
+                             output_dir=ROOT / "images/discovery-sheets/joseon" / home)
+                print(f"{home} {did}", flush=True)
+        return
     for n, (did, name) in enumerate(rows, 1):
         dst = build_one(did, src, world3, ship)
         print(f"[{n:02d}/{len(rows):02d}] {did:<12} {name:<10} {dst.stat().st_size / 1024:.0f} KB")

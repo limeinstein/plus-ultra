@@ -1,6 +1,7 @@
 /* 탐험 지도 위 균열, 낙석, 범람, 산불과 용암. 실제 피해 위치를 같은 좌표에 그린다. */
 (function (G) {
   'use strict';
+  var viewport = G.Viewport;
   var U=G.U, A=G.GroundDisasterFx={};
   function F() { return G.FX.groundDisaster; }
   function frac(x) { return x-Math.floor(x); }
@@ -155,7 +156,7 @@
     var width=size*(.39+1.25*spread),height=size*(.20+.57*spread);
     var density=U.smooth(0,.18,age)*(1-U.smooth(.26,1,age));
     var x=at[0]+cos*drift,y=at[1]+sin*drift*.31-rise;
-    if(x+width<0||x-width>1600||y+height<0||y-height>900)return;
+    if(x+width<0||x-width>viewport.width||y+height<0||y-height>viewport.height)return;
     ctx.save();ctx.translate(x,y);ctx.rotate(sin*.32);ctx.scale(cos<0?-1:1,1);
     ctx.globalAlpha=U.clamp(opacity*c.opacity*density,0,1);
     ctx.drawImage(dustStamp(tone,Math.floor(jitter(seed)*4)),-width*.37,-height*.55,width,height);
@@ -185,13 +186,13 @@
   function faultTexture(ctx,plates) {
     var canvases=G.Game&&G.Game.renderer&&G.Game.canvases(), world=canvases&&canvases.world;
     if(!world||ctx.canvas!==canvases.overlay)return null;
-    var minX=1600,minY=900,maxX=0,maxY=0;
+    var minX=viewport.width,minY=viewport.height,maxX=0,maxY=0;
     plates.forEach(function(p){
       p.shoulder.concat(p.original).forEach(function(v){
         minX=Math.min(minX,v[0]);minY=Math.min(minY,v[1]);maxX=Math.max(maxX,v[0]);maxY=Math.max(maxY,v[1]);
       });
     });
-    var kx=world.width/1600,ky=world.height/900;
+    var kx=world.width/viewport.width,ky=world.height/viewport.height;
     var x=Math.max(0,Math.floor((minX-4)*kx)), y=Math.max(0,Math.floor((minY-4)*ky));
     var w=Math.min(world.width,Math.ceil((maxX+4)*kx))-x, h=Math.min(world.height,Math.ceil((maxY+4)*ky))-y;
     if(w<1||h<1)return null;
@@ -454,7 +455,7 @@
     var wind=G.FX.groundFire.wind*(downwind<0?-1:1);
     f.cells.forEach(function(cell,i){
       var p=toScreen(cell.x,cell.y),r=cell.r*z, age=f.age-f.warning-cell.delay;
-      if(p[0]+r*4<0||p[0]-r*4>1600||p[1]+r<0||p[1]-r*5>900)return;
+      if(p[0]+r*4<0||p[0]-r*4>viewport.width||p[1]+r<0||p[1]-r*5>viewport.height)return;
       if(age<0){
         ctx.setLineDash([4,6]);ctx.lineWidth=1;ctx.strokeStyle='rgba(255,189,108,.53)';
         ctx.beginPath();ctx.ellipse(p[0],p[1],r*.92,r*.74,0,.3,3.8);ctx.stroke();ctx.setLineDash([]);
@@ -515,13 +516,13 @@
     var fullness=U.smooth(c.start,c.full,age), opacity=A.ashDensity(e)*visibility*c.opacity;
     if(opacity<=.005)return;
     var rise=Math.pow(fullness,.62), span=Math.pow(fullness,1.42);
-    var w=U.lerp(180,3550+Math.abs(p[0]-800),span), h=U.lerp(165,2050,rise);
+    var w=U.lerp(180,3550+Math.abs(p[0]-viewport.cx),span), h=U.lerp(165,2050,rise);
     var windX=Math.cos(wind), windY=Math.sin(wind);
     ctx.save();
     for(var i=0;i<3;i++){
       var layer=i/2, width=w*(.81+layer*.27), height=h*(.61+layer*.38);
       var drift=age*(9+layer*13)*windX, lift=age*(12+layer*6);
-      var x=U.lerp(p[0],800,rise*.63)+drift+(layer-.5)*width*.19;
+      var x=U.lerp(p[0],viewport.cx,rise*.63)+drift+(layer-.5)*width*.19;
       var low=U.lerp(p[1]+64,1170,span)-lift+age*9*windY;
       ctx.globalAlpha=opacity*(.61+.29*layer);
       ctx.drawImage(ashSheet((i+f.seed%3)%3),x-width*.5,low-height,width,height);
@@ -634,7 +635,7 @@
     var GD=G.GroundDisaster;
     if(!GD.open(e))return;
     var p=toScreen(e.lon,e.lat), extent=e.field.extent*zoom+160;
-    if(p[0]+extent<0||p[0]-extent>1600||p[1]+extent<0||p[1]-extent>900)return;
+    if(p[0]+extent<0||p[0]-extent>viewport.width||p[1]+extent<0||p[1]-extent>viewport.height)return;
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
     var quakeTop=Infinity;
     if(e.kind==='quake')quakeTop=faults(ctx,e,toScreen,zoom);

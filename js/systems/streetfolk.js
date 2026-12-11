@@ -215,7 +215,7 @@
   };
   /** 머리 위 말풍선 (지나가며 들리는 말) */
   function drawMurmur(ctx, f, cam) {
-    var x = f.x - cam; if (x < -200 || x > 1800) return;
+    var x = f.x - cam; if (x < -200 || x > ctx.canvas.width + 200) return;
     var k = K().murmur || {}, every = k.every || 9, show = k.show || 3.4, m = f.murmur, ph = m.t - Math.floor(m.t / every) * every;
     var a = Math.min(1, ph / 0.35, (show - ph) / 0.5); if (a <= 0) return;
     var h = (f.frames ? (k0().imgH || 158) * (f.spec.child ? 0.78 : 1) : f.spec.h) * f.sc;

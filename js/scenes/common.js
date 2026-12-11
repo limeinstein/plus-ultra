@@ -31,11 +31,16 @@
     if (!p.length && !ph) return '';
     return '<div class="real-credit">' + (p.length ? '자료: ' + p.join(' · ') + (H.desc || H.record ? ' — 한국어 글은 이를 바탕으로 새로 씀' : '') : '') + (p.length && ph ? '<br>' : '') + ph + '</div>';
   };
+  /** 세계유산 등재 기준: 자료의 「c1, c3」 → 「i·iii」 (유네스코 표기 · 설명글의 「기준 i·iv」와 같은 꼴, 2026-12-11 QA) */
+  SC.whcCrit = function (c) {
+    var R = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+    return String(c || '').split(/\s*[,·]\s*/).map(function (x) { var m = /^[cn]?(\d+)$/i.exec(x.trim()); return m && R[+m[1]] || x.trim(); }).filter(Boolean).join('·');
+  };
   /** 발견물의 실제 모습: 세계유산 등재·생물 분류·소장품 — 발견 카드와 수첩에서 쓴다 */
   SC.realInfo = function (H) {
     if (!H) return '';
     var tags = [], out = '';
-    if (H.whc) tags.push('<span class="tag whc">UNESCO 세계유산' + (H.whc.year ? ' · ' + H.whc.year + '년 등재' : '') + '</span>' + (H.whc.crit ? '<span class="tag">기준 ' + U.esc(H.whc.crit) + '</span>' : '') + (H.whc.danger ? '<span class="tag warn-text">위험에 처한 유산</span>' : ''));
+    if (H.whc) tags.push('<span class="tag whc">UNESCO 세계유산' + (H.whc.year ? ' · ' + H.whc.year + '년 등재' : '') + '</span>' + (H.whc.crit ? '<span class="tag">기준 ' + U.esc(SC.whcCrit(H.whc.crit)) + '</span>' : '') + (H.whc.danger ? '<span class="tag warn-text">위험에 처한 유산</span>' : ''));
     if (H.bio) tags.push('<span class="tag"><i>' + U.esc(H.bio.sci) + '</i></span>' + (H.bio.family ? '<span class="tag">' + U.esc(H.bio.family) + '</span>' : '') + (H.bio.records ? '<span class="tag">관찰 기록 ' + U.num(H.bio.records) + '건</span>' : '') + (H.bio.extinct ? '<span class="tag warn-text">멸종</span>' : ''));
     if (H.sea) tags.push('<span class="tag">바다 기록 ' + U.num(H.sea.records || 0) + '건' + (H.sea.depth ? ' · 깊이 ' + H.sea.depth[0] + '–' + H.sea.depth[2] + 'm' : '') + '</span>');
     if (H.obj) tags.push('<span class="tag">' + U.esc(H.obj.museum) + ' 소장</span>');
@@ -130,7 +135,7 @@
     function delta(n) { return (n > 0 ? '+' : '') + n; }
     var impactHtml = impact ? '<div class="disc-impact ' + impact.key + '"><div class="di-title">' + G.icon(impact.icon || 'star') + '<b>발견의 여파 · ' + U.esc(impact.name) + '</b></div><div class="di-line">' + U.esc(impact.line) + '</div><div class="di-stats"><span>피로 ' + delta(impact.fatigue) + '</span><span>규율 ' + delta(impact.discipline) + '</span></div></div>' : '';
     var mir = G.Disc.isMirageFind && G.Disc.isMirageFind(d);   // 미래의 건물을 신기루로 본 발견
-    var html = '<div class="disc-card' + (mir ? ' mirage-find' : '') + '"><div class="disc-head">' + (mir ? 'MIRAGE' : 'DISCOVERY') + '</div><div class="art"></div>' +
+    var html = '<div class="disc-card' + (mir ? ' mirage-find' : '') + '"><div class="disc-head">' + (mir ? '신기루' : '발견') + '</div><div class="art"></div>' +
       '<div class="dname">' + U.esc(d.name) + '</div>' +
       '<div class="center"><span class="tag">' + (G.DISC_CATS[d.cat] || '') + '</span> <span class="tag">' + (d.how === 'trade' ? '교역품' : G.Disc.regName(d) || '') + '</span> <span class="tag">' + (G.Disc.valueTag ? G.Disc.valueTag(d) : '가치 ' + U.num(d.val)) + '</span>' + (mir ? ' <span class="tag mirage-tag">신기루 · ' + d.built + '년에 세워진다</span>' : '') + '</div>' +
       '<div class="desc">' + U.esc(d.desc) + '</div>' + (mir ? '<div class="desc mirage-note">눈앞에 떠오른 것은 아직 세상에 없는 ' + (d.cat === 'ruin' ? '건물' : '모습') + '이다. 아지랑이처럼 일렁이다 이내 흩어질 것이다. 손에 넣을 것은 없고, 신기루를 본 기록만 남는다.</div>' : '') + SC.folkInfo(d) + impactHtml + SC.realInfo(d.real) +
@@ -161,7 +166,7 @@
     var chain = G.Img.chain.discovery(d), picked = G.Img.pick(chain), file = picked && G.Img.file(picked);
     var gif = file && G.Img.isAnim(picked) ? picked : null;
     if (!sheet && !gif) return null;
-    var end = G.Img.file('discovery-ends/' + d.id) ? 'discovery-ends/' + d.id : null;
+    var end = G.Img.pick(['discovery-ends/' + G.Img.discoveryId(d.id)]);
     return { sheet: sheet, gif: gif, end: end };
   }
   SC.hasReveal = function (d) { return !!revealKeys(d); };

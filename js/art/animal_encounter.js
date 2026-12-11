@@ -209,7 +209,7 @@
   function drawAnimal(ctx, view, d, p, angle, t, opt) {
     if (opt.alpha < .015) return;
     var q = screen(view, p), c = cfg(), size = opt.size, motion = opt.motion || 'idle';
-    if (q[0] < -size || q[0] > 1600 + size || q[1] < -size || q[1] > 900 + size) return;
+    if (q[0] < -size || q[0] > G.Viewport.width + size || q[1] < -size || q[1] > G.Viewport.height + size) return;
     var sp = G.Sprites, id = 'cb_' + d.id;
     var maneless = opt.pride && opt.pride.role !== 'male';
     var native = (motion === 'charge' || opt.ancient || d.id === 'lion' || G.AnimalMotion.originalFlight(d)) &&
@@ -636,7 +636,7 @@
     if (G.Game.sceneName !== 'city' || G.Game.state.loc !== loc || !art(d)) return;
     var c = cfg().pet, city = loc.city;
     var anchor = G.Town && G.Town.welcomeAnchor(), direction = 1;
-    if (anchor && (anchor[0] > 1600 - c.reach - c.near || (anchor[0] > c.reach + c.near && anchor[2] < 0))) direction = -1;
+    if (anchor && (anchor[0] > G.Viewport.width - c.reach - c.near || (anchor[0] > c.reach + c.near && anchor[2] < 0))) direction = -1;
     var canvas = document.createElement('canvas'), size = 540, height = 260;
     canvas.width = size; canvas.height = height;
     canvas.className = 'pet-welcome';
@@ -651,7 +651,7 @@
           canvas.remove(); resolve(); return;
         }
         var at = G.Town && G.Town.welcomeAnchor();
-        var x = at ? at[0] : 800, y = at ? at[1] - c.streetDepth : 740;
+        var x = at ? at[0] : G.Viewport.cx, y = at ? at[1] - c.streetDepth : G.Viewport.height * 740 / 900;
         canvas.style.left = (x - size / 2) + 'px'; canvas.style.top = (y - height + 22) + 'px';
         var arrive = kind === 'dog' ? 1.03 : kind === 'cat' ? 1.36 : .96;
         var u = ease(age / arrive), greet = age > arrive, pose = petPose(kind, age, greet, u > .57);

@@ -178,7 +178,7 @@
       var tier = Math.min(4, Math.round(4 * strength * FXS.fade(age, W())));
       if (!tier) continue;
       var p = project(q.x, q.y), x = p[0], y = p[1];
-      if (x < -length || x > 1600 + length || y < -length || y > 900 + length) continue;
+      if (x < -length || x > G.Viewport.width + length || y < -length || y > G.Viewport.height + length) continue;
       var nx = q.px, ny = -q.py, fx = q.py, fy = q.px;
       var width = beam * (look.width + age * look.spread) * (.45 + .55 * strength) * profile.foam;
       var extent = Math.max(length * look.patchLength, (F.cfg && F.cfg.spacing || W().spacing) * zoom * 1.55);

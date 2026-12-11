@@ -171,7 +171,7 @@
       '<div><h4 style="margin:0 0 8px">특기 <small class="muted">(동료 포함 실효 수준 · <span class="pips pips-key"><i class="on own"></i></span> 제독 본인 · <span class="pips pips-key"><i class="on"></i></span> 동료로 올린 것)</small></h4>' +
       '<p class="muted">제독은 부관·경리·통역과 지내며 특기와 말을 조금씩 배웁니다.</p><div class="skillgrid" style="grid-template-columns:1fr 1fr">' +
       G.SKILLS.map(function (sk) { var own = p.sk[sk.id] || 0, eff = R.skill(sk.id); return '<div class="flex" style="font-size:16px;gap:6px" title="' + sk.desc + '"><span style="width:70px">' + sk.name + '</span>' + pipsOwn(own, eff) + '</div>'; }).join('') + '</div></div></div>' +
-      '<div class="sep"></div><h4 style="margin:0 0 8px">숨은 능력 <small class="muted">(제독 본인의 LV3 특기 조합)</small></h4>' + (G.SkillCombos ? G.SkillCombos.html() : '') +
+      '<div class="sep"></div><h4 style="margin:0 0 8px">숨은 능력 <small class="muted">(제독 본인의 3단계 특기 조합)</small></h4>' + (G.SkillCombos ? G.SkillCombos.html() : '') +
       '<div class="sep"></div><h4 style="margin:0 0 8px">언어</h4><div style="display:flex;flex-wrap:wrap;gap:6px 18px;font-size:16px">' +
       G.LANGS.map(function (l, i) { var own = p.lg[i] || 0, eff = R.lang(i); if (!eff) return ''; return '<span>' + l + ' ' + pipsOwn(own, eff) + (eff > own ? '<small class="muted"> 통역</small>' : '') + '</span>'; }).join('') + '</div>' +
       interpBook() + '</div></div>';
@@ -398,7 +398,7 @@
     var open = G.DISCOVERIES.filter(function (d) { return !G.Disc.foundByMe(d.id) && G.Disc.available(d); }).length;
     var h = '<div class="frboard"><div class="fr-title">개척 현황 <small class="muted">— 지금 단서를 들을 수 있는 미발견 발견물 ' + open + '곳. 앞 단계가 알려질수록 더 먼 곳, 더 무거운 발견물의 단서가 열립니다. 칸에 마우스를 올리면 다음 조건이 보입니다.</small></div>';
     ['home', 'east', 'west'].forEach(function (road) {
-      var fs = G.FRONTIERS.filter(function (f) { return f.road === road; });
+      var fs = G.Frontier.steps().filter(function (f) { return f.road === road; });
       h += '<div class="fr-row"><span class="fr-road">' + G.ROADS[road] + '</span><div class="fr-chips">' +
         fs.map(function (f, i) {
           var st = G.Frontier.status(f.id);

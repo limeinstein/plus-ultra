@@ -173,19 +173,23 @@
   };
   /** 한 도시에서 쓸 그림을 미리 받는다. level 'near' = 거리 배경과 건물 겉모습(항구에 다가갈 때),
       'in'(기본) = 건물 안·마을 사람·여급·후원자·그 지역 동료 얼굴까지(도시에 들어갔을 때) */
-  var cityAsked = {};
+  /* 예전에는 한 번 물은 도시를 다시 묻지 않아, 오래 놀다 그림 캐시에서 빠진 거리 그림을 다시 다가가도 받지 않았다.
+     이제는 CITY_RECHECK_MS 마다 다시 보고, 캐시에 없는 그림만 줄에 넣는다(있는 것·받는 중인 것은 I.prefetchKeys 가 건너뜀) (2026-12-11) */
+  var cityAsked = {}, CITY_RECHECK_MS = 20000;
   I.prefetchCity = function (c, level) {
     if (!c || !I.count()) return 0;
     level = level || 'in';
-    var tag = c.id + ':' + level;
-    if (cityAsked[tag]) return 0;
-    cityAsked[tag] = 1;
+    var tag = c.id + ':' + level, t = now();
+    if (cityAsked[tag] && t - cityAsked[tag] < CITY_RECHECK_MS) return 0;
+    cityAsked[tag] = t;
     var keys = [];
     function add(chain) { var k = I.pick(chain); if (k) keys.push(k); }
     add(K.bg(c));
     I.INTERIORS.forEach(function (b) { add(K.exterior(b[0], c)); });
+    // 거리를 열 때 쓰는 나머지 그림(길바닥·볼거리·제독의 걷기·뛰기·문 들어가기 동작)도 다가가는 동안 받아 둔다 (js/scenes/town.js T.streetKeys)
+    if (G.Town && G.Town.streetKeys) { try { G.Town.streetKeys(c).forEach(function (k) { keys.push(k); }); } catch (e) { /* 시험용 가짜 도시 등 */ } }
     if (level === 'in') {
-      cityAsked[c.id + ':near'] = 1;
+      cityAsked[c.id + ':near'] = t;
       I.NPCS.forEach(function (n) { add(K.npc(n[0], c)); add(K.npcHalf(n[0], c)); });
       I.INTERIORS.forEach(function (b) { add(K.interior(b[0], c)); });
       (G.SPONSORS || []).forEach(function (sp) { if (sp.city === c.id) I.list('portraits/sponsors/' + sp.id).forEach(function (k) { keys.push(k); }); });
@@ -1014,7 +1018,11 @@
   };
   /** 자택 장면 그림 (js/art/homeart.js) — images/events/home/<이름> */
   K.homeEvent = function (name) { return ['events/home/' + name]; };
-  K.discovery = function (d) { return ['discoveries/' + d.id, 'discovery-cats/' + d.cat]; };
+  I.discoveryId = function (id) {
+    var routes = G.JoseonRoutes, home = routes && routes.home(G.Game && G.Game.state);
+    return home != null && routes.has(id) ? 'joseon/' + home + '/' + id : id;
+  };
+  K.discovery = function (d) { return ['discoveries/' + I.discoveryId(d.id), 'discovery-cats/' + d.cat]; };
   K.ship = function (id) { return ['ships/' + id]; };
   K.effect = function (id) { return ['effects/' + id]; };
   /** 육상전 지형별 초광폭 배경 */

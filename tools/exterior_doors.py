@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # 정면 그림의 돌계단 위 문턱을 직접 맞춘다.
 DOOR_OVERRIDES = {
+    'landmarks/skydoor': [0.499, 0.975],
     'exteriors/front/court1580/kr_clinic': [0.5, 0.848],
     'exteriors/front/court1580/kr_east': [0.5, 0.812],
     'exteriors/front/court1580/kr_interpret': [0.5, 0.837],

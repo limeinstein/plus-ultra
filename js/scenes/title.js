@@ -4,7 +4,7 @@
   var U = G.U, UI = G.UI;
   var T = {};
   G.Scenes.title = T;
-  T.version = '0.390';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
+  T.version = '0.391';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
   var activeWrap = null, voyage = null, surf = null, clockTimer = 0;
   var sand = G.FX.title.sand;
   var bootPending = false;   // 처음 열 때의 불러오는 그림이 아직 준비 단계를 밟는 중 (타이틀을 떠나면 바로 걷는다 — T.exit)
@@ -89,6 +89,7 @@
     var sandReady = G.Img.load('title-sand').then(function (image) {
       if (activeWrap !== wrap || !image) return;
       beach.style.backgroundImage = 'url("' + image.currentSrc + '")';
+      wrap.style.setProperty('--title-sand-art', beach.style.backgroundImage);
       beach.classList.add('art-ready');
     });
     preview.onclick = function () {
@@ -208,7 +209,11 @@
     var S;
     if (slot === 'file') {
       try { var got = await G.State.importFile(); if (!got) return; S = got.state; }
-      catch (e) { UI.alert('불러오지 못했습니다: ' + U.esc(e && e.message || e)); return; }
+      catch (e) {   // 우리가 던진 한국어 사유만 보인다 — JSON·파일 읽기 오류 원문(영어)은 콘솔에 (2026-12-11 QA)
+        console.warn('[불러오기]', e);
+        var why = String(e && e.message || '');
+        UI.alert('불러오지 못했습니다: ' + U.esc(/[가-힣]/.test(why) ? why : '항해 일지 파일이 아니거나 내용이 손상되었습니다')); return;
+      }
     } else S = await G.State.loadAsync(slot);
     if (!S) { UI.alert('불러오지 못했습니다.'); return; }
     G.Game.state = S;

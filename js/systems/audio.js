@@ -605,6 +605,23 @@
     }, 50);
     deckOn = nextIdx;
   }
+  /* 새 파일 곡은 실제로 소리가 나기 시작한(playing) 뒤에 겹쳐 넘긴다 — 느린 연결에서 새 곡을 받는 동안 앞 곡이 먼저 줄어
+     잠깐 소리가 비던 것. 받는 동안은 앞 곡이 그대로 흐른다. 앞 곡이 없거나 이미 겹쳐 넘기는 중이거나, waitPlayMs(기본 6초)가
+     넘으면 예전처럼 바로 넘긴다. 파일·음질은 그대로 (2026-12-11) */
+  var swapToken = 0;
+  function fadeWhenPlaying(el, idx) {
+    var my = ++swapToken, from = deckOn;
+    var oldLive = from >= 0 && from !== idx && decks[from] && !decks[from].paused;
+    if (!oldLive || fadeTimer || (!el.paused && el.readyState >= 3)) { fadeTo(idx); return; }
+    var done = false, timer = 0;
+    function go() {
+      if (done) return; done = true;
+      el.removeEventListener('playing', go); clearTimeout(timer);
+      if (my === swapToken) fadeTo(idx);
+    }
+    el.addEventListener('playing', go);
+    timer = setTimeout(go, MT().waitPlayMs || 6000);
+  }
   /* 잠깐 다른 곡(주점의 코드 음악 등)으로 바뀔 때는 거리 곡을 내리지 않고 멈춰만 둔다 — 건물에서 나오면 그 자리에서 이어 튼다.
      (예전에는 나올 때마다 곡 파일을 처음부터 다시 읽어, 큰 파일·한 파일짜리 판에서 화면이 잠깐 멎었다) */
   var parked = null;
@@ -612,6 +629,8 @@
     if (deckOn < 0 || !fileTrack || !decks[deckOn]) { stopFile(); return; }
     var idx = deckOn, el = decks[idx], v0 = el.volume, F = Math.max(0.05, MT().fade || 1.8), t0 = Date.now();
     parked = { track: fileTrack, idx: idx };
+    swapToken++;                                   // 받는 중이던 새 곡이 있으면 그만둔다
+    decks.forEach(function (d, i) { if (d && i !== idx && !d.paused) d.pause(); });
     fileTrack = null; pendingPlay = null; deckOn = -1;
     if (fadeTimer) clearInterval(fadeTimer);
     fadeTimer = setInterval(function () {
@@ -624,7 +643,7 @@
     if (fileTrack === t) return;
     genStop();
     if (parked && parked.track === t && decks[parked.idx] && decks[parked.idx].getAttribute('src')) {   // 멈춰 둔 거리 곡을 이어서
-      var pi = parked.idx; parked = null; fileTrack = t;
+      var pi = parked.idx; parked = null; fileTrack = t; swapToken++;
       tryPlay(decks[pi]); fadeTo(pi);
       return;
     }
@@ -640,11 +659,11 @@
     };
     el.src = src(t); el.volume = 0; el.currentTime = 0;
     tryPlay(el);
-    fadeTo(idx);
+    fadeWhenPlaying(el, idx);
   }
   function stopFile() {
     if (deckOn < 0 && !fileTrack) return;
-    fileTrack = null; pendingPlay = null;
+    fileTrack = null; pendingPlay = null; swapToken++;
     fadeTo(-1);
   }
   /** 장면 음악: 고장에 맞는 파일 곡이나 코드 음악 */

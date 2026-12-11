@@ -19,13 +19,14 @@
     };
   }
 
-  function shoreline(points, elapsed, run, dryZones) {
+  function shoreline(points, elapsed, run, dryZones, left, width) {
     for (var i = 0; i < points.length; i++) {
-      var x = (i + .5) * W / points.length;
+      var x = left + (i + .5) * width / points.length;
       var crest = Math.sin(x * .011 + elapsed * .74) * 14 +
         Math.sin(x * .028 - elapsed * .91) * 7 + Math.sin(x * .061 + elapsed * 1.2) * 3;
       // 물이 깊어지는 오른쪽 빈 모래밭으로 큰 물결이 먼저 번진다.
-      var coast = K.reach - K.slope * (x / W - .5) + K.shoal * (1 - ease((x / W - K.openFrom) / K.openWidth));
+      var position = Math.max(0, Math.min(1, x / W));
+      var coast = K.reach - K.slope * (position - .5) + K.shoal * (1 - ease((position - K.openFrom) / K.openWidth));
       var shore = H + (coast - H) * run + crest * Math.min(1, run * 5);
       dryZones.forEach(function (zone) {
         var distance = Math.max(zone.left - K.dryPadding - x, x - zone.right - K.dryPadding, 0);
@@ -165,12 +166,11 @@
     var texels = new Uint8Array(K.samples * 4);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, K.samples, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, texels);
     gl.uniform1i(uniforms.uShore, 0);
-    gl.uniform2f(uniforms.uStage, W, H);
     gl.uniform1f(uniforms.uMaxY, K.maxShoreY);
     gl.uniform1f(uniforms.uSpray, K.sprayReach);
     gl.uniform4f(uniforms.uOpacity, K.opacity.shallow, K.opacity.deep, K.opacity.glint, K.opacity.foam);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    return function (points, t, surge) {
+    return function (points, t, surge, width) {
       if (gl.isContextLost()) return;
       for (var i = 0; i < points.length; i++) {
         var y = Math.round(Math.max(0, Math.min(1, points[i] / K.maxShoreY)) * 65535);
@@ -178,6 +178,7 @@
         texels[i * 4 + 1] = y & 255;
       }
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, K.samples, 1, gl.RGBA, gl.UNSIGNED_BYTE, texels);
+      gl.uniform2f(uniforms.uStage, width, H);
       gl.uniform1f(uniforms.uTime, t);
       gl.uniform1f(uniforms.uSurge, surge);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -187,16 +188,16 @@
 
   function canvasPainter(canvas) {
     var ctx = canvas.getContext('2d');
-    ctx.scale(canvas.width / W, canvas.height / H);
     var water = ctx.createLinearGradient(0, K.reach, 0, H);
     water.addColorStop(0, 'rgba(145,212,194,' + K.opacity.shallow + ')');
     water.addColorStop(1, 'rgba(52,168,169,' + K.opacity.deep + ')');
-    return function (points, t, surge) {
-      ctx.clearRect(0, 0, W, H);
+    return function (points, t, surge, width) {
+      ctx.setTransform(canvas.width / width, 0, 0, canvas.height / H, 0, 0);
+      ctx.clearRect(0, 0, width, H);
       var edge = new Path2D(), bubbles = new Path2D();
       edge.moveTo(0, points[0]);
       points.forEach(function (y, i) {
-        var x = (i + .5) * W / points.length;
+        var x = (i + .5) * width / points.length;
         edge.lineTo(x, y);
         var spray = Math.sin(i * 43.2 + t * 4);
         if (spray > .4) {
@@ -206,9 +207,9 @@
           bubbles.ellipse(x, drop, r, r * .68, 0, 0, Math.PI * 2);
         }
       });
-      edge.lineTo(W, points[points.length - 1]);
+      edge.lineTo(width, points[points.length - 1]);
       var area = new Path2D(edge);
-      area.lineTo(W, H + K.sprayReach);
+      area.lineTo(width, H + K.sprayReach);
       area.lineTo(0, H + K.sprayReach);
       area.closePath();
       ctx.fillStyle = water;
@@ -237,7 +238,7 @@
     }
     canvas.className = 'title-surf';
     canvas.setAttribute('aria-hidden', 'true');
-    return { canvas: canvas, draw: function (points, t, surge) { if (paint) paint(points, t, surge); } };
+    return { canvas: canvas, draw: function (points, t, surge, width) { if (paint) paint(points, t, surge, width); } };
   }
 
   G.TitleSurf = {
@@ -248,6 +249,7 @@
       var controls = Array.from(wrap.querySelectorAll('.title-menu, .title-tools, .title-bottom button, .title-bottom a'));
       var motion = window.matchMedia('(prefers-reduced-motion: reduce)');
       var points = new Float32Array(K.samples), started = null, paintedAt = -Infinity;
+      var widePoints = new Float32Array(K.samples);
       var cycle = K.rise + K.retreat + K.rest;
       function reset() {
         started = null;
@@ -283,10 +285,14 @@
         });
         var rising = phase < K.rise;
         var run = ease(rising ? phase / K.rise : 1 - (phase - K.rise) / K.retreat);
-        shoreline(points, elapsed % (cycle * 100), run, [menu, inStage(clock, bounds)]);
         surface.canvas.hidden = false;
+        var width = W * surface.canvas.getBoundingClientRect().width / bounds.width;
+        var zones = [menu, inStage(clock, bounds)], t = elapsed % (cycle * 100);
+        shoreline(points, t, run, zones, 0, W);
+        var extended = width > W + 1;
+        if (extended) shoreline(widePoints, t, run, zones, (W - width) / 2, width);
         surface.canvas.style.opacity = ease(run / K.fadeAtEdge);
-        surface.draw(points, elapsed % (cycle * 100), rising ? 1 : .33);
+        surface.draw(extended ? widePoints : points, t, rising ? 1 : .33, width);
         travel.draw(phase, points, Math.floor(elapsed / cycle), menu.top);
       }
       return { update: update, reset: reset };

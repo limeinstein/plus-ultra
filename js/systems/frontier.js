@@ -7,6 +7,9 @@
   G.Frontier = F;
   function S() { return G.Game.state; }
   var START = 1480;
+  F.steps = function () {
+    return G.JoseonRoutes && G.JoseonRoutes.home(S()) != null ? G.JoseonRoutes.frontiers() : G.FRONTIERS;
+  };
 
   /** 알려진 해: 내가 찾았으면 찾은 해, 경쟁자가 발표했으면 발표한 해. 아직이면 null */
   function knownYear(id) {
@@ -21,7 +24,7 @@
   function key(s) { return s.day + ':' + s.date.y + ':' + s.stats.found + ':' + Object.keys(s.disc).length; }
   function compute() {
     var s = S(), y = s.date.y, out = {};
-    G.FRONTIERS.forEach(function (f) {
+    F.steps().forEach(function (f) {
       var o = { f: f, lv: 0, found: 0, lightFound: 0, since: null, t2: false, t3: false, first: null };
       f.ids.forEach(function (id) {
         var st = s.disc[id];
@@ -95,7 +98,7 @@
   F.hot = function (d) {
     var m = d && G.DISC_FRONT[d.id]; if (!m) return false;
     var o = F.state(m.f);
-    return (m.t === 0 && o.lv >= 1) || (m.t === 'G' && o.lv === 2);
+    return (m.t === 0 && o.lv >= 1) || (m.t === 'G' && (o.lv === 2 || (!o.f.gate && !F.known(d.id))));
   };
   /** 단서를 얻을 수 있는가: 들을 수 있는 것, 또는 그 단계에 소문이 돌 때 경쟁자 본인에게서 듣는 관문 이야기 */
   F.canHint = function (d, src) {
@@ -110,16 +113,21 @@
     var m = G.DISC_FRONT[d.id];
     return sr === 'rival' && !!m && F.state(m.f).lv >= 1;
   };
-  /** 이 도시(리스본·세비야)에서 지금 들을 수 있는 큰 항로 단서 — 앞선 발견이 알려졌고, 아직 모르고, 경쟁자도 발표하지 않은 것 */
+  /** 모항과 현재 항구에 맞춰, 앞선 발견이 알려진 항로 중 아직 듣지 않은 단서를 고른다. */
   F.leads = function (cityId) {
     var s = S();
-    if (!G.GEO_LEADS || (G.LEAD_CITIES || []).indexOf(cityId) < 0) return [];
+    var c = G.CITY_DATA[cityId], leads = G.GEO_LEADS;
+    if (G.JoseonRoutes && G.JoseonRoutes.home(s) != null && c && c.port && G.subRegion(c) === '조선') {
+      leads = G.JoseonRoutes.leads;
+    } else if ((G.LEAD_CITIES || []).indexOf(cityId) < 0) return [];
     var road = (G.LEAD_ROAD || {})[cityId];
-    return G.GEO_LEADS.filter(function (l) {
+    var ready = leads.filter(function (l) {
       var d = G.DISC[l.disc], st = s.disc[l.disc];
       if (!d || s.hints[l.disc] || (st && st.me)) return false;
       return l.after.every(F.known);
-    }).sort(function (a, b) {
+    });
+    if (G.JoseonRoutes && leads === G.JoseonRoutes.leads) return ready;
+    return ready.sort(function (a, b) {
       // 이 도시의 길이 먼저, 그다음 막 열린(앞선 발견이 많은) 이야기가 먼저
       return ((b.road === road) - (a.road === road)) || (b.after.length - a.after.length);
     });
@@ -202,7 +210,7 @@
     var prev = s.front.fr;
     G.FRONTIERS.forEach(function (f) {
       var o = all[f.id], p = prev[f.id] || { lv: 0, t2: false, t3: false };
-      var m = msgFor(f, o, p);
+      var m = msgFor(o.f, o, p);
       if (m) { m.history = true; m.frontier = f.id; out.push(m); }
     });
     s.front.fr = snapshot(all);
@@ -268,7 +276,7 @@
   F.goals = function () {
     var out = [];
     ['east', 'west'].forEach(function (road) {
-      var fs = G.FRONTIERS.filter(function (f) { return f.road === road; });
+      var fs = F.steps().filter(function (f) { return f.road === road; });
       for (var i = 0; i < fs.length; i++) {
         var o = F.state(fs[i].id);
         if (o.lv >= 1 && o.lv < 3) { out.push({ road: road, st: F.status(fs[i].id) }); break; }

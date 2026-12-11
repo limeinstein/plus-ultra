@@ -370,7 +370,7 @@
   GD.draw = function (ctx, toScreen, zoom, t, ff) {
     if (!C) return;
     var s = S(), l = s.loc, p = toScreen(C.lon, C.lat), dist = G.Geo.dist(l.lon, l.lat, C.lon, C.lat), k = K().guardian;
-    if (p[0] < -200 || p[0] > 1800 || p[1] < -200 || p[1] > 1100) return;
+    if (p[0] < -200 || p[0] > G.Viewport.width + 200 || p[1] < -200 || p[1] > G.Viewport.height + 200) return;
     var g = GD.spec(C.disc), SP = G.Sprites, seen = dist < k.nearR && SP && SP.ready && SP.ready(g.sheet);
     ctx.save();
     // 흙먼지

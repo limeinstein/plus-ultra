@@ -297,7 +297,7 @@
       var count = pieces.length;
       scene.parts.forEach(function (part,i) {
         var q = toScreen(part.p[0],part.p[1]), pad = F.screenPad;
-        if (q[0] < -pad || q[0] > 1600+pad || q[1] < -pad || q[1] > 900+pad) return;
+        if (q[0] < -pad || q[0] > G.Viewport.width+pad || q[1] < -pad || q[1] > G.Viewport.height+pad) return;
         var size = U.clamp(F.pieceWorld*zoom,F.piecePx[0],F.piecePx[1]) * part.size;
         pieces.push({ part:part, colors:scene.colors, x:q[0], y:q[1], size:size, alpha:alpha,
           submerged:scene.submerged, dust:i < F.dust.pieces });

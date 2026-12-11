@@ -1212,6 +1212,7 @@ void main(){
   var WEATHER_LENS_VS = `#version 300 es
 layout(location=0) in vec4 aPos;
 layout(location=1) in vec4 aWater;
+uniform vec2 uViewSize;
 const vec2 corners[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(-1,1),vec2(1,-1),vec2(1,1));
 out vec2 vLocal;
 flat out vec4 vWater;
@@ -1221,12 +1222,12 @@ void main(){
   vWater=aWater; vSize=aPos.zw;
   float s=sin(aWater.y), c=cos(aWater.y);
   vec2 p=aPos.xy+mat2(c,s,-s,c)*(vLocal*vSize);
-  gl_Position=vec4(p*vec2(2.0/1600.0,-2.0/900.0)+vec2(-1,1),0,1);
+  gl_Position=vec4(p*(vec2(2.0,-2.0)/uViewSize)+vec2(-1,1),0,1);
 }`;
   var WEATHER_LENS_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uBackdrop;
-uniform vec2 uFrame;
+uniform vec2 uFrame, uViewSize;
 in vec2 vLocal;
 flat in vec4 vWater;
 flat in vec2 vSize;
@@ -1241,7 +1242,7 @@ void main(){
   vec2 uv=gl_FragCoord.xy/uFrame;
   // 눈은 여기저기에서 빛을 흩어 놓아, 붙은 자리의 지도 윤곽을 부드럽게 흐린다.
   if(vWater.z>=.20){
-    vec2 offset=vec2(5.4/1600.0,5.4/900.0)*(1.0-radius*.46);
+    vec2 offset=(5.4/uViewSize)*(1.0-radius*.46);
     vec3 frost=texture(uBackdrop,uv).rgb*.30;
     frost+=texture(uBackdrop,uv+offset*vec2(1,-.84)).rgb*.24;
     frost+=texture(uBackdrop,uv+offset*vec2(-1,-.52)).rgb*.23;
@@ -1251,7 +1252,7 @@ void main(){
   }
   float s=sin(vWater.y), c=cos(vWater.y);
   vec2 bend=mat2(c,s,-s,c)*(p*min(vSize,vec2(26.0,32.0))*(.16+.62*radius));
-  vec3 color=texture(uBackdrop,uv+bend*vec2(1.0/1600.0,-1.0/900.0)).rgb;
+  vec3 color=texture(uBackdrop,uv+bend*(vec2(1.0,-1.0)/uViewSize)).rgb;
   float rim=smoothstep(.68,.93,radius), light=dot(p,vec2(-.57,-.82));
   color*=1.0-.24*rim*smoothstep(.05,.9,-light);
   color=mix(color,vec3(.81,.91,.96),.23*rim*smoothstep(.53,.86,light));
@@ -1745,7 +1746,7 @@ void main(){
     if(!wet){
       var program=this.weatherProgram;
       wet=this._weatherOptics={program:program,vao:gl.createVertexArray(),buffer:gl.createBuffer(),tex:gl.createTexture(),
-        frame:gl.getUniformLocation(program,'uFrame'),backdrop:gl.getUniformLocation(program,'uBackdrop')};
+        viewSize:gl.getUniformLocation(program,'uViewSize'),frame:gl.getUniformLocation(program,'uFrame'),backdrop:gl.getUniformLocation(program,'uBackdrop')};
       gl.bindVertexArray(wet.vao);gl.bindBuffer(gl.ARRAY_BUFFER,wet.buffer);
       for(var i=0;i<2;i++){
         gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,i*16);gl.vertexAttribDivisor(i,1);
@@ -1763,6 +1764,7 @@ void main(){
     gl.useProgram(wet.program);gl.bindVertexArray(wet.vao);gl.bindBuffer(gl.ARRAY_BUFFER,wet.buffer);
     gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,count*8),gl.DYNAMIC_DRAW);
     gl.uniform1i(wet.backdrop,0);gl.uniform2f(wet.frame,w,h);
+    gl.uniform2f(wet.viewSize,G.Viewport.width,G.Viewport.height);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArraysInstanced(gl.TRIANGLES,0,6,count);
     gl.disable(gl.BLEND);

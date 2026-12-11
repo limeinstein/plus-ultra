@@ -20,7 +20,8 @@ assert ids == [
 source = ROOT / "tools" / "geo_gifs" / "sources" / "ship_sighting.png"
 assert source.exists(), source
 
-for did in ids:
+keys = ids + [f"joseon/{home}/{did}" for home in (190, 229) for did in ids]
+for did in keys:
     gif = ROOT / "images" / "discoveries" / f"{did}.gif"
     end = ROOT / "images" / "discovery-ends" / f"{did}.jpg"
     sheet = ROOT / "images" / "discovery-sheets" / f"{did}.webp"
@@ -41,8 +42,20 @@ for did in ids:
         assert sum(ImageStat.Stat(ImageChops.difference(first, mapped)).mean) / 3 > 15, did
         assert sum(ImageStat.Stat(ImageChops.difference(mapped, last)).mean) / 3 > 5, did
     with Image.open(end) as im:
-        assert im.size == (576, 256), (did, im.size)
+        assert im.size == ((1152, 512) if "/" in did else (576, 256)), (did, im.size)
+        if "/" in did:
+            diff = ImageChops.difference(last, im.convert("RGB").resize(last.size, Image.Resampling.LANCZOS))
+            assert max(ImageStat.Stat(diff).mean) < 8, (did, "마지막 그림")
     with Image.open(sheet) as im:
         assert im.size == (3456, 1024), (did, im.size)
+        if "/" in did:
+            with Image.open(gif) as animation:
+                for cell in range(24):
+                    x, y = cell % 6 * 576, cell // 6 * 256
+                    animation.seek(round(cell * 24 / 23))
+                    # 팔레트의 점무늬와 WebP 압축 차이를 줄인 뒤 같은 순서의 그림인지 비교한다.
+                    actual = im.crop((x, y, x+576, y+256)).convert("RGB").resize((144, 64))
+                    diff = ImageChops.difference(animation.convert("RGB").resize(actual.size), actual)
+                    assert max(ImageStat.Stat(diff).mean) < 4, (did, cell)
 
-print(f"OK: {len(ids)} geography GIFs, final frames and runtime sheets")
+print(f"OK: {len(keys)} geography GIFs, final frames and runtime sheets")

@@ -20,7 +20,8 @@ async function open(browser, vp, opt) {
   page.on('pageerror', e => page.errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL|ERR_FILE_NOT_FOUND|ERR_FAILED|_blob/.test(m.text())) page.errors.push(m.text()); });
   await page.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
+  await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' &&
+    document.querySelector('.title-wrap .loading.done') && !G.Loader.busy(), null, { timeout: 120000 });
   return { ctx, page };
 }
 const NEWGAME = async () => {
@@ -55,16 +56,22 @@ const STAGE_RECT = (sel) => {
         ok(c.hudFit, '1024×768 도시: 윗줄 상태 표시가 다 보인다 (윗줄 맞춤 ' + (c.hz || '1') + ')');
         ok(c.winIn, '1024×768: 수첩 창이 화면 안에 들어온다');
         // 바다: 아래 단추줄과 해도·바람 판이 겹치지 않는다
-        const s = await page.evaluate(async () => {
+        await page.evaluate(() => {
           document.querySelectorAll('.modal-back .win .title .x').forEach(x => x.click());
           if (G.SEA_RISK) { G.SEA_RISK.pirate = 0; G.SEA_RISK.storm = 0; }
-          G.Game.go('sea', { depart: 0 }); await new Promise(r => setTimeout(r, 2500));
+          G.Game.go('sea', { depart: 0 });
+        });
+        await page.waitForFunction(() => G.Game.sceneName === 'sea' && !G.Loader.shown() &&
+          document.querySelector('.sailbar .sb-wing')?.getBoundingClientRect().width > 0);
+        const s = await page.evaluate(() => {
           const R = s => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); };
           const a = R('.sailbar'), m = R('.minimap'), wb = R('.windbox');
           const hit = (p, q) => p && q && p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
-          return { mm: hit(a, m), wb: hit(a, wb), have: !!(a && m && wb) };
+          // 양 날개 위쪽은 바람 판을 위해 비워 둔 공간이다. 실제 단추와 가운데 다이얼을 잰다.
+          const controls = [...document.querySelectorAll('.sailbar .sb-wing, .sailbar .speedctl')];
+          return { mm: hit(a, m), wb: controls.some(el => hit(el.getBoundingClientRect(), wb)), have: !!(a && m && wb && controls.length) };
         });
-        ok(s.have && !s.mm && !s.wb, '1024×768 바다: 아래 단추줄이 작은 해도·바람 판과 겹치지 않는다');
+        ok(s.have && !s.mm && !s.wb, '1024×768 바다: 아래 단추줄이 작은 해도·바람 판과 겹치지 않는다 ' + JSON.stringify(s));
       }
       errs.push(...page.errors); await ctx.close();
     }
@@ -82,20 +89,19 @@ const STAGE_RECT = (sel) => {
         document.querySelector('[data-dsz="auto"]').click(); await new Promise(r => setTimeout(r, 300));
         return { opts, z1, saved, fit, z2: G.Game.uiZoom, note: (document.querySelector('[data-dsz]').closest('div').parentNode.innerText || '').slice(0, 80) };
       }, NEWGAME.toString());
-      ok(r.opts.join(',') === 'DEFAULT,작게,보통,조금 크게,크게,아주 크게', '설정에 「글자 크기」 ' + r.opts.join('·'));
+      ok(r.opts.join(',') === '자동,작게,보통,조금 크게,크게,아주 크게', '설정에 「글자 크기」 ' + r.opts.join('·'));
       ok(r.z1 === 1.45 && r.saved === 'max' && r.fit, '「최대」 → 145%, 이 기기에 기억, 윗줄도 맞춰 줄어든다');
       ok(r.z2 === 1.2, '「자동」(1600×900 · DPR 1) → 120%');
       errs.push(...page.errors); await ctx.close();
     }
-    // ---- 1 (c) 휴대폰: 1600px 무대가 화면을 넓히지 않는다 · 세로로 들면 돌리라는 안내
+    // ---- 1 (c) 휴대폰을 돌려도 창을 채우며 메뉴를 바로 누를 수 있다.
     {
       const { ctx, page } = await open(browser, { width: 844, height: 390 }, { isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-      const r = await page.evaluate(() => ({ iw: innerWidth, sw: document.documentElement.scrollWidth, z: G.Game.uiZoom, hint: getComputedStyle(document.getElementById('rotate-hint')).display }));
+      const r = await page.evaluate(() => ({ iw: innerWidth, sw: document.documentElement.scrollWidth, z: G.Game.uiZoom }));
       ok(r.iw === 844 && r.sw <= 844, '휴대폰 가로 844×390: 화면이 넓어지지 않는다 (innerWidth ' + r.iw + ') · 글씨 ' + Math.round(r.z * 100) + '%');
-      ok(r.hint === 'none', '가로로 들면 「돌려 주십시오」 안내가 없다');
       await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300);
-      const p = await page.evaluate(() => getComputedStyle(document.getElementById('rotate-hint')).display);
-      ok(p === 'flex', '세로로 들면 「화면을 가로로 돌려 주십시오」 안내');
+      await page.getByRole('button', { name: 'New Voyage', exact: true }).click();
+      ok(await page.evaluate(() => G.Game.sceneName === 'create'), '세로로 돌린 뒤 새 항해를 시작한다');
       errs.push(...page.errors); await ctx.close();
     }
     // ---- 2·3·4 (1600×900)
@@ -122,7 +128,18 @@ const STAGE_RECT = (sel) => {
         for (let i = 0; i < 60 && !document.querySelector('.cmdmenu .cmd.exit'); i++) await new Promise(r => setTimeout(r, 200));
         await new Promise(r => setTimeout(r, 300));
         out.many = !!document.querySelector('.cmdmenu.many');
-        out.broken = [...document.querySelectorAll('.cmdmenu .cmd > span:not(.sub)')].filter(sp => { const lh = parseFloat(getComputedStyle(sp).lineHeight) || parseFloat(getComputedStyle(sp).fontSize) * 1.3; return sp.getClientRects().length > 1 || sp.offsetHeight > lh * 1.5; }).map(sp => sp.innerText);
+        out.broken = [];
+        for (const label of document.querySelectorAll('.cmdmenu .cmd > span:not(.sub):not(.tipdot):not(.cmd-key)')) {
+          const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            const node = walker.currentNode;
+            for (const word of node.textContent.matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
+              if (range.getClientRects().length > 1) out.broken.push(word[0]);
+            }
+          }
+        }
         // 4 두 사람 대화
         G.UI.say = window._say; G.UI.ask = window._ask;
         return out;
@@ -140,13 +157,18 @@ const STAGE_RECT = (sel) => {
         await new Promise(r => setTimeout(r, 700));
         out.ask = [...document.querySelectorAll('.dlg-stage > .actor-name')].map(a => a.innerText.replace('▸ ', '').trim() + ':' + (a.classList.contains('speaking') ? 'S' : a.classList.contains('quiet') ? 'q' : '?'));
         const sp = document.querySelector('.dlg-stage > .actor-name.speaking'), qu = document.querySelector('.dlg-stage > .actor-name.quiet');
-        out.op = sp && qu ? [getComputedStyle(sp).opacity, getComputedStyle(qu).opacity] : null;
+        function nameTone(el) {
+          const style = getComputedStyle(el);
+          const brightness = /brightness\(([\d.]+)\)/.exec(style.filter);
+          return { opacity: Number(style.opacity), brightness: brightness ? Number(brightness[1]) : 1 };
+        }
+        out.tones = sp && qu ? [nameTone(sp), nameTone(qu)] : null;
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await p2;
         return out;
       });
       ok(d.say.some(x => /:S$/.test(x) && x.indexOf('시험') < 0) && d.say.includes('시험:q'), '4 부하가 말할 때: 부하 이름표만 밝고 제독은 흐리다 ' + JSON.stringify(d.say));
       ok(d.ask.some(x => x === '시험:S') && d.ask.some(x => /:q$/.test(x)), '4 제독이 물을 때: 제독 이름표가 밝다 ' + JSON.stringify(d.ask));
-      ok(d.op && +d.op[0] > +d.op[1], '4 듣는 사람 이름표는 흐리다 (불투명도 ' + (d.op || []).join(' > ') + ')');
+      ok(d.tones && (d.tones[0].opacity > d.tones[1].opacity || d.tones[0].brightness > d.tones[1].brightness), '4 말하는 사람 이름표가 듣는 사람보다 밝다 ' + JSON.stringify(d.tones));
       errs.push(...page.errors); await ctx.close();
     }
     ok(!errs.length, '콘솔 오류 없음 ' + errs.slice(0, 3).join(' | '));

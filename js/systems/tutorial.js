@@ -150,7 +150,7 @@
   /** 튜토리얼 표시를 지운다 (상태는 그대로 — 본 게임이 된다) */
   TU.end = function () {
     var s = S(); if (!s || !s.tut) { restoreData(); render(); return; }
-    delete s.tut; restoreData(); render();
+    delete s.tut; restoreData(); render(); glow();
     try { G.State.save(D.slot); } catch (e) { console.error(e); }   // 튜토리얼 칸에 「끝냈다」를 남긴다 (다음에 「이어서 한다」를 묻지 않게)
   };
   /** 안내 상자의 「튜토리얼 끝내기」 */
@@ -184,7 +184,7 @@
   function ui() { return document.getElementById('ui'); }
   function render() {
     var t = T(), root = ui(); if (!root) return;
-    if (!t || scene() === 'title') { if (box) { box.remove(); box = null; shown = ''; } root.classList.remove('tut-on'); return; }
+    if (!t || scene() === 'title') { if (box) { box.remove(); box = null; shown = ''; } return; }
     var st = step(), s = S();
     var goal = st.goal || '';
     if (st.id === 'library' && !C().current()) goal = '거리에서 <b>도서관</b>으로 들어가 「열람」을 고른다';
@@ -211,7 +211,6 @@
         '<span class="tb-btns">' + (helm ? '<a data-act="helm" class="tb-helm">루카에게 키를 맡긴다</a>' : '') + (again ? '<a data-act="again">다시 듣기</a>' : '') + (SKIP[st.id] ? '<a data-act="skip">이 단계 건너뛰기</a>' : '') + '<a data-act="quit">튜토리얼 끝내기</a></span></div>' +
         (goal ? '<div class="tb-g">' + G.icon('check') + '<span>' + G.T(goal) + '</span></div>' : '');   // G.T: 굵은 글(<b>)이 섞인 줄을 통째로 옮긴다 — 조각으로 옮기면 말 차례가 틀어진다
     }
-    root.classList.add('tut-on');
   }
   var GLOW_SEL = '.cmd, .choice, .btn, .hire-row, tr.click, .todo .tr';
   function labelOf(el) {
@@ -233,19 +232,23 @@
     if (st.id === 'sail' || st.id === 'auto') want.push('세우타 쪽으로 바닷길 따라', '세우타 쪽으로 곧장 침로', '세빌리아로 자동항해');
     if (st.id === 'depart') want = t.f.prep_depart ? ['항구', '출항', '출항한다'] : ['항구', '출항 준비', '결정', '출항한다'];
     if (st.id === 'auto' && t.f.prep_auto) drop('출항 준비');
+    if (st.id === 'port') want.push(G.CITY_DATA[D.port].name + ' 입항');
     return want;
   }
   /** 빛나게 할 단추 글을 지금 언어로 (화면 글자는 js/core/i18n.js가 이미 옮겨 두었다 — 2026-11-12 영어 QA) */
   function tw(x) { if (!G.I18N || G.I18N.isKo()) return x; var t = G.I18N.tr(x, true); return (t != null ? t : G.N(x)).trim(); }
   function glow() {
     var root = ui(); if (!root) return;
-    var t = T(), st = step(), want = t && st ? wants(t, st) : [];
+    var t = T(), st = step(), want = t && st && scene() !== 'title' ? wants(t, st) : [];
+    var cur = st && inCity() && C().current(), target = cur && STREET[st.id];
+    var leave = target && (cur.kind !== target.kind || (target.arg != null && cur.arg !== target.arg));
     // 창·물음이 떠 있으면 그 창 안의 단추만 (밑에 깔린 메뉴까지 함께 빛나 헷갈리지 않게)
     var backs = root.querySelectorAll('.modal-back:not(.catch)'), top = backs.length ? backs[backs.length - 1] : null;   // 말만 하는 대화창(.catch)은 고를 것이 없으니 밑의 메뉴를 그대로
     var els = root.querySelectorAll(GLOW_SEL);
     for (var i = 0; i < els.length; i++) {
       var el = els[i], on = false;
-      if (want.length && !el.classList.contains('exit') && !el.closest('.tutbox') && (!top || top.contains(el))) {
+      if (!top && leave && el.classList.contains('exit')) on = true;
+      else if (want.length && !el.matches('.exit, .disabled, .dis, :disabled') && !el.closest('.tutbox') && (!top || top.contains(el))) {
         var lb = labelOf(el), loose = el.classList.contains('choice') || el.tagName === 'TR' || el.classList.contains('tr');
         var head = el.classList.contains('btn') && !el.classList.contains('ghost');
         for (var k = 0; k < want.length && !on; k++) { var wk = tw(want[k]); on = loose ? lb.indexOf(wk) >= 0 : head ? lb.indexOf(wk) === 0 : lb === wk; }
@@ -295,20 +298,29 @@
   }
 
   // ================================================================ 막기: 순서에 없는 건물
+  var LIBRARY = { kind: 'library', city: D.home }, TAVERN = { kind: 'tavern', city: D.home },
+    DUKE = { kind: 'mansion', arg: D.sponsor, city: D.home }, GATE = { kind: 'gate', city: D.port },
+    HARBOR = { kind: 'harbor' }, BUY = { kind: 'trade', city: D.port }, SELL = { kind: 'trade', city: D.home };
+  var STREET = {
+    prologue: LIBRARY, library: LIBRARY, tavern: TAVERN, hire: TAVERN, roles: TAVERN,
+    sponsor: DUKE, depart: HARBOR, sail: HARBOR, cabin: HARBOR, battle: HARBOR, port: HARBOR,
+    gate: GATE, landwar: GATE, find: GATE, 'return': GATE,
+    buy: BUY, auto: HARBOR, sell: SELL, report: DUKE, inn: { kind: 'inn', city: D.home }
+  };
+  /** 지금 거리에서 갈 곳. 저택은 후원자까지 맞아야 한다. */
+  TU.streetTarget = function (c) {
+    var st = step(), target = st && STREET[st.id];
+    if (!target || !c || !inCity(c.id) || C().current()) return null;
+    return target.city == null || target.city === c.id ? target : null;
+  };
   function allowed(kind, arg) {
-    var st = step(), s = S(); if (!st) return true;
-    var sp = 'mansion:' + D.sponsor, here = s.loc.city;
-    var A = {
-      prologue: ['library'], library: ['library'], tavern: ['tavern'], hire: ['tavern'], roles: ['tavern'],
-      sponsor: [sp], depart: ['harbor'], sail: ['harbor'], cabin: ['harbor'], battle: ['harbor'], port: ['harbor'],
-      gate: ['gate'], landwar: ['gate'], find: ['gate'], 'return': ['gate'],
-      buy: ['trade'], auto: ['harbor', 'trade'], sell: ['trade'], report: [sp], inn: ['inn']
-    }[st.id];
-    if (!A) return true;
-    // 길을 잘못 들어 다른 도시에 들어왔으면 항구만
-    var home = here === D.home, port = here === D.port;
-    if (!home && !port) return kind === 'harbor' || kind === 'gate';
-    return A.indexOf(kind) >= 0 || A.indexOf(kind + ':' + arg) >= 0;
+    var st = step(), target = st && STREET[st.id];
+    if (!target) return true;
+    // 길을 잘못 들어 다른 도시에 들어왔으면 항구와 성문만 열어 둔다.
+    var here = S().loc.city;
+    if (here !== D.home && here !== D.port) return kind === 'harbor' || kind === 'gate';
+    if (st.id === 'auto' && kind === 'trade') return true;
+    return kind === target.kind && (target.arg == null || target.arg === arg);
   }
   function blockLine(kind) {
     var st = step(), s = S();

@@ -279,12 +279,16 @@
     reset(); var s = S(), mode = G.Game.sceneName, visible = s && s.loc && /^(sea|land|city)$/.test(mode);
     var ui = document.getElementById('ui'); if (!ui) return;
     if (!canvas) {
-      canvas = document.createElement('canvas'); canvas.id = 'bird-flocks'; canvas.width = 1600; canvas.height = 900;
-      canvas.style.cssText = 'width:1600px;height:900px;pointer-events:none'; ui.parentNode.insertBefore(canvas, ui);
+      canvas = document.createElement('canvas'); canvas.id = 'bird-flocks'; ui.parentNode.insertBefore(canvas, ui);
     }
-    var ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, 1600, 900);
     canvas.style.display = visible ? 'block' : 'none';
     if (!visible) { flocks = []; watching(ui, false); return; }
+    var overlay = G.Game.canvases().overlay;
+    if (canvas.width !== overlay.width) canvas.width = overlay.width;
+    if (canvas.height !== overlay.height) canvas.height = overlay.height;
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(canvas.width / G.Viewport.width, 0, 0, canvas.height / G.Viewport.height, 0, 0);
+    ctx.clearRect(0, 0, G.Viewport.width, G.Viewport.height);
     flocks = flocks.filter(function (f) { return f.t <= f.limit && f.mode === mode; });
     var blocked = G.UI.busy() || ui.classList.contains('talking') || ui.querySelector('.dlg-stage, .dlg, .reveal:not(.report)')
       || (G.Loader && G.Loader.shown()) || (mode === 'city' && G.Town.active() && G.Town.hidden());

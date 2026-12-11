@@ -112,7 +112,7 @@
       rulebook.append(row);
     }
     rules.querySelector('summary').textContent = G.T('점수·규칙');
-    rule('주사위가 멈추면 윗면의 눈으로 득점합니다. D4는 위쪽 꼭짓점을 읽습니다. 받아쳤다면 악기 배율을 곱해 1점 단위로 올림합니다.');
+    rule('주사위가 멈추면 윗면의 눈으로 득점합니다. 4면 주사위는 위쪽 꼭짓점을 읽습니다. 받아쳤다면 악기 배율을 곱해 1점 단위로 올림합니다.');
     rule('주사위끼리 부딪치면 서로를 향한 면에만 1을 더합니다. 그 면이 위로 와서 멈추면 늘어난 눈으로 득점합니다.');
     rule('점선 칸의 숫자는 굴러가는 중에 위를 향한 눈입니다. 멈추면 테두리가 실선으로 바뀝니다.');
     rule('붉은 0은 숫자 면과 별개인 꽝입니다. 구제되지 않고 멈추면 공연이 끝납니다. 환호 관객은 {points}점마다 1명, 꽝마다 한 번 {chance}% 확률로 손을 뻗습니다.', { points: K.cheerPer, chance: K.cheerSave * 100 });
@@ -157,7 +157,7 @@
       const blankRisk = Number((K.blankChance[type] * 100).toFixed(1));
       const unlock = K.unlocks[type];
       const locked = unlock && !unlock.some((level, i) => history[i] >= level);
-      const details = G.T('D{type} · 눈 1–{type} · 꽝 {risk}%', { type, risk: blankRisk });
+      const details = G.T('{type}면 주사위 · 눈 1–{type} · 꽝 {risk}%', { type, risk: blankRisk });
       const requirement = unlock ? G.T('사교 명성 {fame} · 공연 {shows}회 · 누적 관객 {crowd}명 중 하나', {
         fame: G.U.num(unlock[0]), shows: unlock[1], crowd: G.U.num(unlock[2])
       }) : '';
@@ -168,12 +168,12 @@
       button.setAttribute('aria-disabled', Boolean(locked));
       button.dataset.sides = type;
       const label = document.createElement('span');
-      label.textContent = 'D' + type;
+      label.textContent = G.T('{type}면', { type });
       const risk = document.createElement('small');
       risk.textContent = blankRisk + '%';
       button.append(canvas, label, risk);
       button.onclick = () => {
-        if (locked) { say('D{type} 해금 · {requirement}', { type, requirement }); return; }
+        if (locked) { say('{type}면 주사위 해금 · {requirement}', { type, requirement }); return; }
         sides = type;
         status.textContent = details;
         refresh();

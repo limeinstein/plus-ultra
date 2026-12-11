@@ -24,7 +24,7 @@
   LS.list = function () { return list; };
 
   /** 화면에 보이는 바다의 넓이(°): 가운데 lon·lat, 반폭·반높이 */
-  function viewBox(v) { return { lon: v.lon, lat: v.lat, hw: 800 / v.zoom, hh: 450 / v.zoom }; }
+  function viewBox(v) { return { lon: v.lon, lat: v.lat, hw: G.Viewport.cx / v.zoom, hh: G.Viewport.cy / v.zoom }; }
   function inView(b, lon, lat, m) { return Math.abs(G.Geo.wrapLon(lon - b.lon)) < b.hw * (m || 1) && Math.abs(lat - b.lat) < b.hh * (m || 1); }
 
   function spawnOne(b, party, nearParty) {

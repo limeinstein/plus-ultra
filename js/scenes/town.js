@@ -55,7 +55,7 @@
   var SIZE = { harbor: 405, shipyard: 385, trade: 360, market: 320, tavern: 345, inn: 352, church: 425,
     library: 365, restaurant: 350, palace: 430, mansion: 372, guild: 362, home: 340, house2: 310, gate: 372, inspector: 372, govhall: 445, museum: 380, gallery: 390, zoo: 360, tower: 400, company: 400, factory: 360, exchange: 410, lairhq: 380 };
   // 거리에 늘어서는 차례 (왼쪽 = 바다 쪽, 오른쪽 = 성문 쪽)
-  var ORDER = ['harbor', 'shipyard', 'trade', 'market', 'tavern', 'restaurant', 'inn', 'guild', 'library', 'museum', 'gallery', 'church', 'mansion', 'inspector', 'palace', 'zoo', 'tower', 'company', 'factory', 'exchange', 'lairhq', 'govhall', 'house2', 'home', 'gate'];
+  var ORDER = ['harbor', 'skydoor', 'shipyard', 'trade', 'market', 'tavern', 'restaurant', 'inn', 'guild', 'library', 'museum', 'gallery', 'church', 'mansion', 'inspector', 'palace', 'zoo', 'tower', 'company', 'factory', 'exchange', 'lairhq', 'govhall', 'house2', 'home', 'gate'];
   // 도시마다 거리 한쪽에 서 있는 볼거리 (발견물이면 눌러서 설명을 본다 — T.inspect)
   // 아직 전용 그림이 없는 건물은 비슷한 건물 그림을 좌우로 뒤집어 쓴다
   var SUBSTITUTE = { house2: 'home', inspector: 'mansion', govhall: 'palace', restaurant: 'inn', museum: 'library', gallery: 'library', zoo: 'mansion', tower: 'gate', company: 'guild', factory: 'trade', exchange: 'mansion', lairhq: 'mansion' };   // lairhq: 해적 본부 (js/systems/pirate_lair.js)   // 특허 회사의 본부·상관·거래소 (js/systems/company.js)   // 런던 탑(js/systems/tudor.js)은 성문 그림   // 전용 그림이 없으면 닮은 건물을 뒤집어 쓴다
@@ -205,8 +205,7 @@
       });
     }
     I.chain.heroWalk().forEach(function (k) { chains.push([k]); });
-    I.chain.heroRun().forEach(function (k) { chains.push([k]); });
-    ['walk', 'run', 'back', 'idle', 'stride_walk', 'stride_run'].forEach(function (kind) { chains.push(I.chain.heroMotion(kind)); });
+    ['walk', 'idle', 'stride_walk'].forEach(function (kind) { chains.push(I.chain.heroMotion(kind)); });   // 뛰기·뒷모습은 laterChains — 거리를 띄운 뒤 받는다
     buildings.forEach(function (b) {
       var homeTier = b.kind === 'home' && G.HomeBuilding ? G.HomeBuilding.tier() : 0;
       var homeKind = b.kind === 'home' && G.HomeBuilding ? G.HomeBuilding.baseKind(homeTier, c) : b.kind;
@@ -217,11 +216,35 @@
     chains.push([groundKey(groundStyle(c).id)]);             // 지역 길바닥 그림
     return chains;
   }
+  /* 거리를 열 때 기다리지 않는 제독 동작 — 뛰기·뒷모습(문으로 들어가기)·뛰는 보폭. 첫 화면에서는 서 있거나 걷는 모습만 보이므로
+     거리를 먼저 띄우고 뒤에서 받아, 다 받으면 그 자리에서 바꿔 끼운다(거리를 다시 짓지 않는다). 받기 전에는 예전처럼 걷는 그림으로 대신한다.
+     그림 해상도는 그대로 — 기다리는 범위만 줄였다 (2026-12-11 입항 로딩 줄이기) */
+  function laterChains() {
+    var out = I.chain.heroRun().map(function (k) { return [k]; });
+    ['run', 'back', 'stride_run'].forEach(function (kind) { out.push(I.chain.heroMotion(kind)); });
+    return out;
+  }
+  function loadLater(c) {
+    var list = laterChains().filter(function (ch) { var k = I.pick(ch); return k && !I.get(k); });
+    if (!list.length) return;
+    Promise.all(list.map(I.resolve)).then(function () {
+      if (!st || st.city !== c) return;                 // 그 사이 다른 도시로 갔다
+      st.heroMotion = heroMotionAtlases();
+      st.runFrames = I.chain.heroRun().map(function (k) { return I.get(k); }).filter(Boolean);
+      st.dirty = true;
+    });
+  }
+  /** 항구에 다가갈 때 미리 받을 거리 그림 (js/core/images.js prefetchCity 'near') — 거리를 열 때 기다리는 것과 뒤에서 받는 것 모두 */
+  T.streetKeys = function (c) {
+    var buildings = G.Scenes.city.buildings(c), landmarks = landmarksFor(c, buildings);
+    return streetChains(c, buildings, landmarks).concat(laterChains()).map(function (ch) { return I.pick(ch); }).filter(Boolean);
+  };
   /** 도시의 거리를 준비한다. buildings: G.Scenes.city.buildings(c) */
   T.open = function (c, buildings) {
     var landmarks = landmarksFor(c, buildings), load = preloadStreet(streetChains(c, buildings, landmarks));
     return load.wait.then(function () {
       build(c, buildings, landmarks, load.ready);
+      loadLater(c);
       // 늦게 읽힌 원화도 조립할 때까지 보존해, 그림 캐시가 비워져도 다시 세운다.
       if (load.pending()) {
         var mine = st;
@@ -239,7 +262,10 @@
   T.close = function () { finishHeroGesture(); if (G.Audio && G.Audio.travel) { G.Audio.travel('townstep', 0); G.Audio.travel('run', 0); } st = null; };
   T.active = function () { return !!st; };
   T.runtime = function () { return st; };   // 시험용
-  T.welcomeAnchor = function () { return st && !st.hidden ? [st.hero.x - st.cam, GROUND + 34, st.hero.dir] : null; };
+  T.welcomeAnchor = function () {
+    var k = G.Viewport.height / H;
+    return st && !st.hidden ? [(st.hero.x - st.cam) * k, (GROUND + 34) * k, st.hero.dir] : null;
+  };
   T.city = function () { return st && st.city; };
   T.hidden = function (v) {
     if (st && v != null) {
@@ -413,6 +439,7 @@
   }
 
   function build(c, buildings, landmarks, ready) {
+    W = Math.max(1, Math.round(H * G.Viewport.width / G.Viewport.height));
     finishHeroGesture();
     var rng = rngOf(c);
     var backdrop = loadedArt(I.chain.bg(c), ready);
@@ -429,7 +456,8 @@
         var art = loadedArt(exterior.chain, ready), key = art && art.key, img = art && art.img;
         var flip = key && exterior.direct.indexOf(key) < 0 && b.kind !== 'govhall';
         var landmark = b.site && art && streetLandmark(b.site).includes(key);
-        if (landmark) h = Math.round(Math.min(Math.max(h, LANDMARK_HEIGHT[b.site] || LANDMARK_MIN_H), MARK_MAXW * img.naturalHeight / img.naturalWidth));
+        if (b.kind === 'skydoor') h = G.FX.skyDoor.streetHeight;
+        else if (landmark) h = Math.round(Math.min(Math.max(h, LANDMARK_HEIGHT[b.site] || LANDMARK_MIN_H), MARK_MAXW * img.naturalHeight / img.naturalWidth));
         var cv = img ? prescale(img, h, flip) : fallback(drawingKind, c, h, rng);
         if (!cv) return;
         // 그림 아래의 빈칸을 잘라 바닥선에 붙인다 (js/data/exteriorfoot.js — tools/exterior_foot.py): 아가데스 천막처럼 아래가 비면 떠 보였다
@@ -482,6 +510,7 @@
       var it = r.it;
       it.x = x;
       it.base = GROUND + Math.round((rng() - 0.5) * 8);
+      if (it.kind === 'skydoor') it.base -= G.FX.skyDoor.clearance;
       // 서로 닿지 않을 만큼만 띄워 다닥다닥 붙여 세운다
       it.lift = (ni++ % 2) ? 36 : 0;           // 이름표가 이웃과 겹치지 않도록 한 칸씩 올린다
       x += it.w + GAP + Math.round(rng() * GAP_VAR);
@@ -526,16 +555,16 @@
     // 배경을 화면 크기에 맞춰 한 번만 확대해 둔다
     st.bgW = Math.max(W, Math.round(W + PARALLAX * (st.streetW - W)));
     if (st.bg) {
-      var scale = st.bgW / (st.bg.naturalWidth || st.bg.width);
-      var dh = Math.round((st.bg.naturalHeight || st.bg.height) * scale);
-      var cv = A.canvas(st.bgW, Math.max(H, dh)), cx = cv.getContext('2d');
+      var iw = st.bg.naturalWidth || st.bg.width, ih = st.bg.naturalHeight || st.bg.height;
+      var scale = Math.max(st.bgW / iw, H / ih), dw = Math.round(iw * scale), dh = Math.round(ih * scale);
+      var cy = Math.round((dh - H) * 0.45);
+      var cv = A.canvas(st.bgW, H), cx = cv.getContext('2d');
       try { cx.filter = 'blur(2.5px)'; } catch (e) { /* 지원 안 하면 그냥 또렷하게 */ }
-      cx.drawImage(st.bg, -4, -4, st.bgW + 8, dh + 8);
+      cx.drawImage(st.bg, (st.bgW - dw) / 2 - 4, -cy - 4, dw + 8, dh + 8);
       cx.filter = 'none';
-      var hz = cx.createLinearGradient(0, 0, 0, Math.max(H, dh));
+      var hz = cx.createLinearGradient(0, -cy, 0, dh - cy);
       hz.addColorStop(0, 'rgba(255,250,238,.10)'); hz.addColorStop(0.62, 'rgba(255,246,228,.30)'); hz.addColorStop(1, 'rgba(252,238,214,.42)');
       cx.fillStyle = hz; cx.fillRect(0, 0, cv.width, cv.height);
-      st.bgY = Math.round(-(dh - H) * 0.45);
       st.bgCv = cv;
     }
     st.items.forEach(function (it) {
@@ -1168,6 +1197,12 @@
   // ---------------------------------------------------------------- 그리기
   T.update = function (dt) {
     if (!st || st.hidden) return;
+    var target = G.Tutorial && G.Tutorial.streetTarget(st.city);
+    var guide = target ? T.item(target.kind, target.arg) : null;
+    if (guide !== st.guide) {
+      st.guide = guide; st.guideAt = performance.now(); st.dirty = true;
+      if (guide) T.lookAt(target.kind, target.arg);
+    }
     st.t += dt;
     if (G.Audio && G.Audio.amb && Date.now() >= (st.ambAt || 0)) { st.ambAt = Date.now() + 300; G.Audio.amb({ harbor: 1 }); }   // 항구 바위에 찰싹이는 물결 (건물에 들어가면 사라진다)
     var moved = false;
@@ -1188,7 +1223,10 @@
       hero.walking = false; hero.running = false; hero.keyRun = null; moved = true;   // 손을 떼면 선다
     }
     var near = itemAtHero();
-    if (near !== st.near) { st.near = near; moved = true; }
+    if (near !== st.near) {
+      st.near = near; moved = true;
+      if (near && near.kind && G.Scenes.city.warm) G.Scenes.city.warm(near.kind, near.arg, near.site);   // 들어가기 전에 그 건물 안 그림을 먼저 받는다
+    }
     if (hero.to != null) {
       // 멀리 갈수록 빨리 걷는다 (어느 건물이든 1초 안팎에 닿도록)
       // 뛰는 그림이 있으면: 가까운 건물은 걸어서, 먼 건물은 뛰어서 간다
@@ -1259,6 +1297,13 @@
      거리 사람·제독·이름표·하늘빛만 매번 그린다 (거리 사람이 걸어 다녀도 무겁지 않게) */
   function draw() {
     var ctx = G.Game.sceneCtx();
+    var width = Math.max(1, Math.round(H * G.Viewport.width / G.Viewport.height));
+    if (W !== width) {
+      st.cam += (W - width) / 2; st.camTo += (W - width) / 2;
+      W = width; st.cam = clampCam(st.cam); st.camTo = clampCam(st.camTo);
+      st.base = null; prepare();
+    }
+    if (ctx.canvas.width !== W) ctx.canvas.width = W;
     var cam = st.cam;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     var hv = st.hover && !st.hover.spec ? st.hover : null;     // 거리 사람에 마우스를 올린 것은 바탕을 바꾸지 않는다
@@ -1275,7 +1320,7 @@
     // 배경 (미리 확대해 둔 그림에서 필요한 부분만 잘라 붙인다)
     if (st.bgCv) {
       var sx = Math.round(cam * PARALLAX);
-      ctx.drawImage(st.bgCv, sx, -st.bgY, W, H, 0, 0, W, H);
+      ctx.drawImage(st.bgCv, sx, 0, W, H, 0, 0, W, H);
     } else { ctx.fillStyle = '#c8d4dc'; ctx.fillRect(0, 0, W, H); }
     // 앞쪽 길 (건물이 이 위에 선다)
     var gy = WALK_TOP, tw = st.ground.width;
@@ -1317,7 +1362,8 @@
       if (x + it.w < -60 || x > W + 60) return;
       ctx.save();
       ctx.fillStyle = 'rgba(40,26,12,.22)';
-      ctx.beginPath(); ctx.ellipse(x + it.w / 2, it.base + 8, it.w * 0.42, 15, 0, 0, 7); ctx.fill();
+      var shadowBase = it.kind === 'skydoor' ? it.base + G.FX.skyDoor.clearance : it.base;
+      ctx.beginPath(); ctx.ellipse(x + it.w / 2, shadowBase + 8, it.w * 0.42, 15, 0, 0, 7); ctx.fill();
       ctx.restore();
       ctx.drawImage(it.cv, x, it.base - it.h);
       if (hover === it || st.focus === it || st.near === it) {
@@ -1337,12 +1383,14 @@
     drawHero(ctx, cam);
     folks.forEach(function (f) { if (f.y > heroY) G.StreetFolk.draw(ctx, f, cam, st.hover === f); });
     // 건물 위의 상시 이름표는 그리지 않는다. 오른쪽 건물 메뉴와 문 앞의 입장 안내를 쓴다.
-    // 새로 선 건물: 금빛 테두리 빛과 반짝이 (T.highlight)
-    if (st.fresh && performance.now() < st.fresh.until) {
-      var ft0 = (performance.now() - st.fresh.t0) / 1000;
+    // 이야기나 개척에서 짚어 준 건물과 튜토리얼의 다음 건물에 같은 금빛을 쓴다.
+    var now = performance.now(), fresh = st.fresh && now < st.fresh.until ? st.fresh : null;
+    if (fresh || st.guide) {
       st.items.forEach(function (it) {
-        if (st.fresh.kinds.indexOf(it.kind) < 0) return;
+        var guided = it === st.guide;
+        if (!guided && (!fresh || fresh.kinds.indexOf(it.kind) < 0)) return;
         var x = it.x - cam; if (x + it.w < -60 || x > W + 60) return;
+        var ft0 = (now - (guided ? st.guideAt : fresh.t0)) / 1000;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.18 + 0.12 * Math.sin(ft0 * 4);

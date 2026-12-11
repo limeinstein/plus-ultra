@@ -6,18 +6,21 @@
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
 const ROOT = path.resolve(__dirname, '..');
-const VERBOSE = !!process.env.VERBOSE, SHOTS = process.env.SHOTS || '/tmp/tut_shots';
-require('fs').mkdirSync(SHOTS, { recursive: true });
+const VERBOSE = !!process.env.VERBOSE, SHOTS = process.env.SHOTS;
+if (SHOTS) require('fs').mkdirSync(SHOTS, { recursive: true });
 let passed = 0;
 function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓ ' + msg); }
 (async function () {
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
+  const graphics = process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu'] : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'];
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', ...graphics, '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const errors = [];
   page.on('pageerror', e => errors.push('PAGEERR ' + e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.addInitScript(() => {
     // 시험 도우미. 그림 칠하기(rAF)는 시험이 박자를 정한다 — 도시에서는 제 박자로, 바다·뭍·해전에서는 드물게(느린 swiftshader)
     const TT = window.TT = { log: [], raf: [], slow: false, n: 0 };
@@ -44,7 +47,6 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
         if (r) return r;
         if (Date.now() - t0 > max) throw new Error('시간 초과: ' + (o.what || cond.toString().slice(0, 80)) + ' | 단계 ' + G.Tutorial.step() + ' | 장면 ' + G.Game.sceneName + ' | 창: ' + TT.text().slice(0, 120));
         const k = TT.kind();
-        if (k === 'say' && TT.hold && TT.hold.test(TT.text())) { TT.held = true; await sleep(80); continue; }   // 화면을 찍는 동안 대화창을 붙들어 둔다
         if (k === 'say') { TT.log.push(TT.text().slice(0, 160)); TT.enter(); await sleep(15); continue; }
         if (k === 'ask') {
           const txt = TT.text(); let done = false;
@@ -67,22 +69,34 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       // 그 건물에 들어서면 부하들이 설명한다(teachAt) — 다 들을 때까지
       await TT.until(() => { const t = G.Game.state.tut; if (!t) return true; const st = G.TUTORIAL.steps[t.step]; if (!t.f['in_' + st.id]) return true; return !(st.teach && st.teachAt === kind && !t.f['t_' + st.id] && G.Scenes.city.current() && G.Scenes.city.current().kind === kind) && !G.UI.busy() && !G.Tutorial.busy(); }, { what: '설명 ' + kind }); };
     TT.menu = async (label) => { await TT.until(() => !G.UI.busy() && !G.Scenes.city.isBusy() && !G.Tutorial.busy() && TT.find(label).some(e => e.classList.contains('cmd')), { what: 'menu ' + label }); TT.find(label).filter(e => e.classList.contains('cmd') && e.querySelector('span').textContent.trim() === label)[0].click(); await sleep(60); };
+    TT.exit = async () => {
+      const city = G.Scenes.city;
+      await TT.until(() => !G.UI.busy() && !city.isBusy() && !G.Tutorial.busy() && (!city.current() || document.querySelector('.cmd.exit')), { what: '거리로 나오기' });
+      if (city.current()) document.querySelector('.cmd.exit').click();
+      await TT.until(() => !city.current() && !city.isBusy(), { what: '거리' });
+    };
     TT.stepIs = id => G.Tutorial.step() === id;
     TT.sea = () => G.Scenes.sea.runtime();
   });
   const ev = (fn, arg) => page.evaluate(fn, arg);
+  async function capture(name) {
+    if (!SHOTS) return;
+    await page.waitForFunction(() => !G.Img.busy());
+    const missing = await ev(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]));
+    if (!missing.length) await page.screenshot({ path: path.join(SHOTS, name) });
+  }
   try {
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, {waitUntil:'domcontentloaded', timeout:120000});
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.Tutorial && G.Tutorial.begin, null, { timeout: 90000 });
     await ev(async () => { await G.Game.ensureGeo(); if (G.Nav && G.Nav.init) G.Nav.init(); });
     const titleBtn = await ev(() => [...document.querySelectorAll('.title-menu .btn')].map(b => b.textContent.trim()).join('|'));
-    ok(/첫 항해 \(튜토리얼\)/.test(titleBtn), '타이틀에 「첫 항해 (튜토리얼)」 단추: ' + titleBtn);
+    ok(titleBtn.split('|').includes('Tutorial'), '타이틀에 「Tutorial」 단추: ' + titleBtn);
     ok(await ev(() => !!G.DISC.herc_cave && G.BOOKS.some(b => b.id === 'b_mela') && G.Geo.isLand(G.DISC.herc_cave.lon, G.DISC.herc_cave.lat)), '자료: 책 b_mela · 발견물 herc_cave(뭍 위)');
 
     let r;
     // FROM=gate: 앞부분(0~9단계)을 건너뛰고, 지난번에 떠 둔 9단계 뒤의 상태에서 이어 본다 (고칠 때 빨리 보려고)
-    const SNAP = path.join(SHOTS, 'state_after_9.json'), fs = require('fs');
-    if (process.env.FROM === 'gate' && fs.existsSync(SNAP)) {
+    const SNAP = SHOTS && path.join(SHOTS, 'state_after_9.json'), fs = require('fs');
+    if (process.env.FROM === 'gate' && SNAP && fs.existsSync(SNAP)) {
       await ev(async data => { G.UI.fade = async fn => { fn(); }; G.Game.state = G.State.deserialize(data); G.Game.resume(); await TT.sleep(500); }, fs.readFileSync(SNAP, 'utf8'));
       console.log('  (9단계 뒤의 상태에서 이어 본다)');
     } else {
@@ -118,7 +132,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
     ok(r.teach && !r.tipList && /다시 듣기/.test(r.box) && r.again === 2, '설명은 부하가 말로 한다(루카: 서가·책등 색·읽는 조건) · 안내판에는 할 일만 · 「다시 듣기」 (' + r.again + '줄 다시)');
     ok(/첫 항해/.test(r.box0) && /도서관이 먼저/.test(r.blocked) && /거리$/.test(r.blocked), '0 프롤로그: 안내 상자 · 다른 건물은 루카가 말린다 (' + r.blocked.slice(0, 60) + ')');
     ok(/열람/.test(r.glow), '빛나는 단추: ' + r.glow);
-    await page.screenshot({ path: SHOTS + '/01_library.png' });
+    await capture('01_library.png');
 
     // ---- 1 도서관: 멜라의 『지지』
     r = await ev(async () => {
@@ -136,7 +150,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
     // ---- 2 술집 · 3 고용 · 4 역할
     r = await ev(async () => {
       const C = G.Scenes.city, s = G.Game.state, o = {};
-      await TT.menu('도서관을 나온다').catch(() => {});
+      await TT.exit();
       await TT.until(() => !!s.tut.f.in_tavern && !G.UI.busy() && !G.Tutorial.busy(), { what: '술집 단계 여는 대사' });
       await TT.visit('tavern');
       await TT.menu('술을 마신다');
@@ -175,12 +189,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
     ok(r.drink && r.maid && /lacosa/.test(r.cands) && /arana/.test(r.cands), '2 술집: 술을 마시고 여급과 이야기 → 명부에 라 코사·아라나 (' + r.cands + ')');
     ok(/lacosa:none:70/.test(r.mates) && /arana:none:70/.test(r.mates) && r.fame === '0/0', '3 고용: 필요 명성 면제, 둘 다 대기·충성 70 (' + r.mates + ')');
     ok(/lacosa:surveyor/.test(r.role) && /arana:none/.test(r.role) && r.said, '4 역할: 라 코사 측량사, 아라나 대기 (' + r.role + ') · 빛나는 것: ' + r.glow);
-    await page.screenshot({ path: SHOTS + '/04_roles_done.png' });
+    await capture('04_roles_done.png');
 
     // ---- 5 후원자: 메디나셀리 공작과 계약 → 출항
     r = await ev(async () => {
       const C = G.Scenes.city, s = G.Game.state, o = {};
-      await TT.menu('술집을 나온다');
+      await TT.exit();
       // 다른 저택은 루카가 말린다
       const n0 = TT.log.length; C.visit('palace'); await TT.sleep(80); await TT.until(() => !G.UI.busy() && !G.Tutorial.busy(), {});
       o.other = TT.log.slice(n0).join('/').slice(0, 60);   // 말하는 사람 이름이 길어도 (루카 카타네오)
@@ -192,7 +206,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       await TT.until(() => TT.stepIs('depart') && !!s.tut.f.in_depart && !G.UI.busy() && !G.Tutorial.busy(), { what: '출항 단계 여는 대사' });
       o.contract = s.contract.sponsor + ':' + s.contract.disc + ':' + s.contract.advance + ':' + s.contract.reward;
       o.call = TT.log.some(x => /이제부터 저도 제독이라 부르겠습니다/.test(x));
-      await TT.menu(/저택/.test(document.querySelector('.cmd.exit') ? document.querySelector('.cmd.exit').textContent : '') ? document.querySelector('.cmd.exit span').textContent.trim() : '저택을 나온다');
+      await TT.exit();
       await TT.visit('harbor');
       // 출항 준비: 40일치
       await TT.menu('출항 준비');
@@ -200,7 +214,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
     });
     ok(/세르다 저택/.test(r.other) && r.in === 'mansion' && /^es_medinaceli:herc_cave:/.test(r.contract) && r.call, '5 후원자: 공작과 계약 (' + r.contract + '), 「제독」이라 부르기 시작 · 다른 나리는 다음에 (' + r.other + ')');
     await page.waitForTimeout(600);
-    await page.screenshot({ path: SHOTS + '/05_prep.png' });
+    await capture('05_prep.png');
 
     r = await ev(async () => {
       const C = G.Scenes.city, s = G.Game.state, o = {};
@@ -275,14 +289,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       return o;
     });
     ok(r.route && r.said && r.found === 0 && r.fad, '9 입항: 세우타(' + r.day + '일째, ' + r.track.join(' ') + ') · 세빌리아–세우타 항로 열림 · 다른 발견 없음 · 지브롤터 덧장면 ' + (r.strait ? '봄' : '안 봄'));
-    await page.screenshot({ path: SHOTS + '/09_ceuta.png' });
+    await capture('09_ceuta.png');
 
-    fs.writeFileSync(SNAP, await ev(() => G.State.serialize()));
+    if (SNAP) fs.writeFileSync(SNAP, await ev(() => G.State.serialize()));
     }
 
     // ---- 10 성문 → 뭍 · 11 육상전(지면 다시) · 12 발견
-    await ev(() => { TT.hold = /다가갈수록 표식이 좁아지오/; TT.held = false; });
-    const shot = page.waitForFunction(() => TT.held, null, { timeout: 200000 }).then(async () => { await page.waitForTimeout(900); await page.screenshot({ path: SHOTS + '/10_land_talk.png' }); await page.evaluate(() => { TT.hold = null; }); }).catch(() => page.evaluate(() => { TT.hold = null; }));
     r = await ev(async () => {
       const C = G.Scenes.city, L = G.Scenes.land, o = {}, s = G.Game.state;
       await TT.until(() => !!s.tut.f.in_gate && !G.UI.busy() && !C.isBusy() && !G.Tutorial.busy(), { what: '성문 단계 여는 대사' });
@@ -320,20 +332,19 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       o.days = s.loc.days; o.glow = [...document.querySelectorAll('.tut-glow')].map(e => e.textContent.trim()).join(',');
       return o;
     });
-    await shot;
     if (VERBOSE) console.log(JSON.stringify(r));
     ok(/뭍으로 갑니다/.test(r.blocked) && r.teach && /당나귀(와| \d+필과) 떠난다.*빛남/.test(r.go) && r.land, '10 성문: 탈것 창에서 ' + r.go + ' → 뭍 · 라 코사·아라나가 걷기·「?」·야영을 일러 준다');
     ok(r.calls === '9:mountain,5:mountain' && r.gold > 0, '11 육상전: 도적 9명 — 지면 「약하게 하고 다시」(5명) → 승리 (대원 ' + r.crew + ', 금화 +' + r.gold + ')');
     ok(/^true:1:\d+:false$/.test(r.found) && +r.found.split(':')[2] > 0 && r.said === '111111', '12 발견: 헤라클레스의 동굴 (그 자리에서 명성 +' + r.found.split(':')[2] + ', 보고는 아직) · 대사 ' + r.said + ' · 뭍에서 ' + r.days + '일');
-    ok(/출발지로 돌아간다/.test(r.glow), '13 귀환: 빛나는 단추 ' + r.glow);
-    await page.screenshot({ path: SHOTS + '/12_found.png' });
+    ok(/출발지 복귀/.test(r.glow), '13 귀환: 빛나는 단추 ' + r.glow);
+    await capture('12_found.png');
 
     // ---- 13 귀환 → 14 산호 구입
     r = await ev(async () => {
       const C = G.Scenes.city, L = G.Scenes.land, o = {}, s = G.Game.state;
       const back = async () => {
         const st = L.runtime(); if (G.Game.sceneName !== 'land' || !st || G.UI.busy() || st.busy) return;
-        if (st.paused && !st.path) { const b = TT.find('도시로 돌아간다')[0] || TT.find('출발지로 돌아간다')[0]; if (b) b.click(); L.update(0.05); await TT.sleep(30); return; }
+        if (st.paused && !st.path) { const b = TT.find('도시 복귀')[0] || TT.find('출발지 복귀')[0]; if (b) b.click(); L.update(0.05); await TT.sleep(30); return; }
         st.paused = false; st.speed = 1; L.update(0.05);
       };
       await TT.until(() => G.Game.sceneName === 'city' && s.loc.city === 84, { what: '세우타로 귀환', step: back, wait: 4, ms: 120000, pref: [[/걸어서 돌아갑니다/, '돌아간다']] });
@@ -341,7 +352,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       await TT.until(() => TT.stepIs('buy') && !!s.tut.f.in_buy && !G.UI.busy() && !G.Tutorial.busy(), { what: '구입 단계 여는 대사' });
       o.day = s.day;
       await TT.visit('trade');
-      o.teach = TT.log.some(x => /산호가 유행/.test(x)) && TT.log.some(x => /카라벨은 백일흔 통/.test(x));
+      o.teach = TT.log.some(x => /산호가 유행/.test(x)) && TT.log.some(x => /「적재」 줄을 보시오/.test(x));
       G.UI.number = async q => Math.min(18, q.max);
       const gold0 = s.player.gold;
       await TT.menu('구입');
@@ -361,7 +372,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
     // ---- 15 자동항해 → 16 판매
     r = await ev(async () => {
       const C = G.Scenes.city, SEA = G.Scenes.sea, o = {}, s = G.Game.state;
-      document.querySelector('.cmd.exit').click(); await TT.sleep(80);
+      await TT.exit();
       // 교역소 다음은 항구: 다른 곳은 말린다
       const n0 = TT.log.length; C.visit('gate'); await TT.sleep(80); await TT.until(() => !G.UI.busy() && !G.Tutorial.busy(), {});
       o.blocked = TT.log.slice(n0).join('/').slice(0, 24);
@@ -395,16 +406,16 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
     // ---- 17 보고 → 18 여관 저장 → 에필로그
     r = await ev(async () => {
       const C = G.Scenes.city, o = {}, s = G.Game.state;
-      document.querySelector('.cmd.exit').click(); await TT.sleep(80);
+      await TT.exit();
       await TT.visit('mansion', 'es_medinaceli');
       await TT.until(() => !!s.tut.f.dukeBack && !G.UI.busy() && !C.isBusy() && !G.Tutorial.busy(), { what: '공작 알현(보고)' });
       const gold0 = s.player.gold, fame0 = s.player.fame;
       await TT.menu('보고');
       await TT.until(() => TT.stepIs('inn') && !!s.tut.f.in_inn && !G.UI.busy() && !C.isBusy() && !G.Tutorial.busy(), { what: '보고 → 여관 단계', ms: 60000 });
       o.report = !s.contract + ':' + !!s.disc.herc_cave.reported + ':' + (s.player.gold - gold0) + ':' + (s.player.fame - fame0);
-      document.querySelector('.cmd.exit').click(); await TT.sleep(80);
+      await TT.exit();
       await TT.visit('inn');
-      o.teach = TT.log.some(x => /일지는 다섯 권이고/.test(x));
+      o.teach = TT.log.some(x => /여관 일지 다섯 권 중 하나/.test(x));
       await TT.menu('기능');
       await TT.until(() => !s.tut, { what: '일지 기록 → 에필로그 → 이어 가기', ms: 60000, win: [[/첫 항해를 마치다/, '이 항해를 이어 간다'], [/항해 일지에 기록/, '여관 일지 1'], [/기능/, '항해 일지 기록']] });
       await TT.until(() => !G.UI.busy(), {});
@@ -413,7 +424,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       o.after = !s.tut + ':' + G.Game.sceneName + ':' + !document.querySelector('.tutbox') + ':' + G.MATE.lacosa.fame + ':' + G.SEA_RISK.pirate;
       const m1 = G.State.meta('journal1'), ma = G.State.latestAutoSlot(), m4 = G.State.meta(4);
       o.saves = (m1 ? m1.name : '-') + '|' + (ma ? ma : '-') + '|' + (m4 ? 'tut4' : '-');
-      const st1 = await G.State.loadAsync('journal1'); o.saved = !!(st1 && st1.tut && st1.tut.f.saved);
+      const st1 = await G.State.loadAsync('journal1'); o.saved = !!(st1 && !st1.tut && st1.player.name === s.player.name);
       // 끝난 뒤에는 아무것도 막지 않는다
       const n9 = TT.log.length; C.visit('tavern'); await TT.sleep(900);
       o.free = (C.current() || G.UI.busy() || C.isBusy()) && !TT.log.slice(n9).some(x => /루카 카타네오/.test(x)) ? 'tavern' : '';
@@ -428,7 +439,6 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
   } catch (e) { console.error('✗', e.message); process.exitCode = 1; }
   finally {
     console.log((await page.evaluate(() => TT.log.slice(-3).join('\n') + '\n상태 step ' + (G.Game.state.tut ? G.Game.state.tut.step : '끝') + ' day ' + G.Game.state.day + ' loc ' + JSON.stringify(G.Game.state.loc).slice(0, 120) + ' npcs ' + (G.Game.sceneName === 'sea' ? G.Scenes.sea.runtime().npcs.map(n => n.kind + (n.tut ? '*' : '') + ':' + G.Geo.dist(G.Game.state.loc.lon, G.Game.state.loc.lat, n.lon, n.lat).toFixed(2) + ':' + n.hostile + ':' + (n.cooldown || 0) + ':' + !!n.fled).join(' ') + ' paused ' + G.Scenes.sea.runtime().paused + ' busy ' + G.Scenes.sea.runtime().busy + ' path ' + !!G.Scenes.sea.runtime().path + ' tutbusy ' + G.Tutorial.busy() + ' modal ' + document.querySelectorAll('#ui .modal-back').length + ' overlay ' + [...document.getElementById('ui').children].map(e => e.className.slice(0, 18) + ':' + e.children.length).join(',') : '')).catch(e => e.message)).slice(0, 1500));
-    await page.screenshot({ path: '/tmp/tut_last.png' }).catch(() => {});
     console.log(errors.length ? '콘솔 오류: ' + errors.slice(0, 6).join(' | ') : '(콘솔 오류 없음)');
     await browser.close();
   }

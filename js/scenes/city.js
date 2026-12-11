@@ -41,6 +41,27 @@
     var keys = G.Img.chain.interior(kind, c, variant);
     return site ? ['interiors/landmarks/' + site].concat(keys) : keys;
   };
+  /** 건물 안 그림과 그 건물에 나오는 사람의 그림 (C.visit 가 들어가기 전에 기다리는 목록과 같다) */
+  function buildingChains(kind, arg, site) {
+    var B = C.B[kind], c = C.city();
+    if (!B || !c || !G.Img.count()) return [];
+    var ikind = (typeof B.paint === 'function' ? B.paint(c, arg) : B.paint) || kind, ivar = B.variant ? B.variant(c, arg) : '';
+    var homeTier = ikind === 'home' && G.HomeBuilding ? G.HomeBuilding.tier() : 0;
+    var drawingKind = ikind === 'home' && G.HomeBuilding ? G.HomeBuilding.roomKind(homeTier) : ikind;
+    var pre = [C.interiorKeys(drawingKind, c, drawingKind === ikind ? ivar : '', site)];
+    if (B.preload) { var ex = B.preload(c, arg); if (ex) pre = pre.concat(ex); }
+    return pre;
+  }
+  /** 곧 들어갈 건물의 그림을 미리 받는다. now: 바로 받기 시작(건물을 골랐다), 아니면 미리 받기 줄 맨 앞에(거리에서 건물 앞에 섰다).
+      그림 크기·화질은 그대로, 받는 순서만 당긴다 (2026-12-11) */
+  C.warm = function (kind, arg, site, now) {
+    try {
+      var pre = buildingChains(kind, arg, site);
+      if (!pre.length) return;
+      if (now) G.Img.preload(pre, 0, true);
+      else G.Img.prefetchKeys(pre.map(function (ch) { return G.Img.pick(ch); }).filter(Boolean), true);
+    } catch (e) { /* 미리 받기는 덤 — 실패해도 들어갈 때 다시 받는다 */ }
+  };
   C.interior = function (kind, c, variant, site) {
     var homeTier = kind === 'home' && G.HomeBuilding ? G.HomeBuilding.tier() : 0;
     var drawingKind = kind === 'home' && G.HomeBuilding ? G.HomeBuilding.roomKind(homeTier) : kind;
@@ -94,6 +115,7 @@
   // ---------------------------------------------------------------- buildings
   // 도시 발견물과 실제 출입구를 한 자리로 쓴다. 궁궐 이름이 지정돼 있으면 그 전각의 주인만 연결한다.
   var landmarks = {
+    skydoor: { kind: 'skydoor', icon: 'book' },
     alhambra: { kind: 'palace' },
     forbidden: { kind: 'palace' },
     topkapi: { kind: 'palace' },
@@ -106,10 +128,27 @@
     ds_716: { kind: 'palace', name: '창덕궁', palace: '창덕궁' },
     greatlib: { kind: 'library' },
     wisdom: { kind: 'library', name: '바그다드 지혜의 집' },
-    ds_720: { kind: 'mansion', name: '졸정원 저택' },
+    ds_720: { kind: 'mansion', icon: 'mansion', name: '졸정원 저택' },
     ds_700: { kind: 'gate', name: '홀슈텐 성문' }
   };
-  var landmarkRoles = { palace: '왕궁', library: '도서관', mansion: '저택', gate: '성문' };
+  var landmarkRoles = { palace: '왕궁', library: '도서관', mansion: '저택', gate: '성문', skydoor: '서재' };
+  C.B.skydoor = {
+    title: '순백의 서재', paint: 'library', exitLabel: '문을 열고 거리로 나간다',
+    menu: function (c) {
+      return [{ label: '서재를 둘러본다', icon: 'book', onClick: function () {
+        var win = UI.window({ title: '순백의 서재', icon: 'book', clickAny: true, parch: false,
+          width: Math.round(576 * G.FX.reveal.scale), html: '<div class="disc-card"></div>',
+          buttons: [{ label: '돌아간다', value: 1 }] });
+        win.el.classList.add('story-cut-win');
+        var art = G.Img.make(C.interiorKeys('library', c, '', 'skydoor'), 1152, 512,
+          function () { return A.interior('library', c, ''); });
+        art.className = 'disc-build-gif';
+        art.setAttribute('aria-label', '흰 책장 앞 탁자에 라임을 얹은 파란 칵테일 한 잔이 놓여 있다.');
+        win.content.firstElementChild.appendChild(art);
+        return win.result;
+      } }];
+    }
+  };
   function bindLandmarks(c, buildings) {
     Object.keys(landmarks).forEach(function (id) {
       var d = G.DISC[id], place = landmarks[id], D = G.Disc;
@@ -117,8 +156,8 @@
       var b = buildings.find(function (row) {
         return row.kind === place.kind && !row.site && (!place.palace || row.name === place.palace);
       });
-      if (place.kind === 'mansion') {
-        b = { kind: place.kind, icon: 'mansion' };
+      if (place.icon) {
+        b = { kind: place.kind, icon: place.icon };
         buildings.push(b);
       }
       if (!b) return;
@@ -558,6 +597,7 @@
     var due = deadlineEntry(c, kind, arg, B);
     if (!due.here && due.names.length && !(await UI.confirm('오늘이 마지막 날인 일이 있습니다.<br>' + due.names.map(U.esc).join('<br>') + '<br>이 건물에 들어가면 하루가 지납니다.', '들어간다', '돌아간다'))) { busy = false; return; }
     cur = { kind: kind, arg: arg, site: site, name: venue && venue.name, B: B, t: ++token };
+    C.warm(kind, arg, site, true);      // 문까지 걸어가는 동안 건물 안 그림을 받는다 (아래 preload 는 그대로 — 이미 받는 중이면 짧게 끝난다)
     UI.clearScreen();
     if (G.Town.active() && !G.Town.hidden()) { await G.Town.focusOn(kind, arg, site); G.Town.hidden(true); }
     if (G.Audio) G.Audio.sfx('door');
@@ -654,7 +694,7 @@
     var c = C.city(), B = cur.B, arg = cur.arg;
     UI.clearScreen();
     var items = B.menu(c, arg).filter(Boolean).map(function (it) {
-      return { label: it.label, icon: it.icon, sub: it.sub, dim: it.dim, onClick: function () { C.run(it.onClick); } };
+      return { label: it.label, icon: it.icon, sub: it.sub, tipOnly: it.tipOnly, dim: it.dim, onClick: function () { C.run(it.onClick); } };
     });
     var title = buildingTitle(B, c, arg);
     items.push({ label: B.exitLabel || U.j(title, '을/를') + ' 나온다', icon: 'boot', exit: true, onClick: function () { C.run(function () { return C.leave(); }); } });
@@ -677,7 +717,7 @@
     busy = true;
     var t = cur ? cur.t : -1;
     try { await fn(); }
-    catch (e) { console.error(e); UI.toast('오류: ' + e.message, 'info'); }
+    catch (e) { console.error(e); UI.toast('뜻밖의 문제로 하던 일을 마치지 못했습니다', 'info'); }   // 오류 원문(영어)은 콘솔에만 (2026-12-11 QA)
     finally {
       busy = false;
       if (G.Game.scene === C) {

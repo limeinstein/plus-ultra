@@ -128,6 +128,8 @@
     const text = Object.fromEntries(lines.map((ko, i) => [ko, phrases[i]]));
     G.I18N.add(language, { text });
   }
+  // 주사위 단추: 한국어는 「6면」, 다른 말은 예전처럼 「D6」 (2026-12-11 한국어 QA)
+  ['en', 'ja', 'zh-Hans', 'zh-Hant', 'vi', 'es', 'pt', 'de', 'fr'].forEach(function (language) { G.I18N.add(language, { text: { '{type}면': 'D{type}' } }); });
   G.I18N.add('en', { text: {
     '공연 시작': 'Start show',
     '공연 준비': 'Get ready',
@@ -138,11 +140,11 @@
     '꽝 구제 특화': 'High rescue chance',
     '득점과 구제의 절충': 'Scoring and rescue',
     '득점 ×{rate} · 꽝 구제 {rescue}%': 'Score ×{rate} · Rescue {rescue}%',
-    'D{type} · 눈 1–{type} · 꽝 {risk}%': 'D{type} · 1–{type} · {risk}% blank chance',
+    '{type}면 주사위 · 눈 1–{type} · 꽝 {risk}%': 'D{type} · 1–{type} · {risk}% blank chance',
     '사교 명성 {fame} · 공연 {shows}회 · 누적 관객 {crowd}명 중 하나': 'Any one of: {fame} social fame, {shows} shows, or {crowd} total attendees',
-    'D{type} 해금 · {requirement}': 'Unlock D{type} · {requirement}',
+    '{type}면 주사위 해금 · {requirement}': 'Unlock D{type} · {requirement}',
     '해금 진행 · 사교 명성 {fame} / 공연 {shows}회 / 누적 관객 {crowd}명': 'Unlock progress · {fame} social fame / {shows} shows / {crowd} total attendees',
-    '주사위가 멈추면 윗면의 눈으로 득점합니다. D4는 위쪽 꼭짓점을 읽습니다. 받아쳤다면 악기 배율을 곱해 1점 단위로 올림합니다.':
+    '주사위가 멈추면 윗면의 눈으로 득점합니다. 4면 주사위는 위쪽 꼭짓점을 읽습니다. 받아쳤다면 악기 배율을 곱해 1점 단위로 올림합니다.':
       'Score the upward face when a die settles. Read the top corner on a D4. For a tapped die, apply the instrument bonus and round up to a whole point.',
     '주사위끼리 부딪치면 서로를 향한 면에만 1을 더합니다. 그 면이 위로 와서 멈추면 늘어난 눈으로 득점합니다.':
       'When dice hit each other, add 1 to each face involved in the hit. A face scores its increased value if it lands upwards.',

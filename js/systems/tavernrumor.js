@@ -36,10 +36,17 @@
     return hot || (d.how !== 'trade' && d.cat !== 'trade' && d.cat !== 'treasure');
   }
 
+  function homeWaters(c) {
+    return G.JoseonRoutes && G.JoseonRoutes.home(S()) != null && G.EAST_ASIA.indexOf(c.region) >= 0 &&
+      !G.Frontier.known('china') && !G.Frontier.known('zipang');
+  }
+
   /** 소문 후보: 아직 찾지 않았고, 들을 수 있고, 주점이 말할 갈래(이야기)이고, 이 도시에서 너무 멀지 않은 것 */
   TR.candidates = function (c, src) {
     var fame = S().player.fame, maxD = fame < 300 ? 1 : fame < 1500 ? 2 : fame < 3500 ? 3 : 5;
+    var nearby = homeWaters(c);
     return G.DISCOVERIES.filter(function (d) {
+      if (nearby && G.EAST_ASIA.indexOf(d.reg) < 0) return false;
       if (!ordinary(d) || !TR.canTell(d, src)) return false;
       if (d.id === 'mu' || d.id === 'antpeople') return fame > 5000;
       return (G.Frontier && G.Frontier.hot(d)) || G.REGION_DIST[c.region][d.reg] <= maxD;
@@ -74,7 +81,11 @@
     var s = S(), n = num(B().n, 3), days = num(B().days, 30);
     var all = s.tavernRumor || (s.tavernRumor = {}), p = all[c.id];
     if (!p || s.day - p.d >= days || s.day < p.d) p = all[c.id] = { d: s.day, ids: [] };
-    p.ids = p.ids.filter(function (id) { return ordinary(G.DISC[id]) && !G.Disc.foundByMe(id); });
+    var nearby = homeWaters(c);
+    p.ids = p.ids.filter(function (id) {
+      var d = G.DISC[id];
+      return ordinary(d) && (!nearby || G.EAST_ASIA.indexOf(d.reg) >= 0) && !G.Disc.foundByMe(id);
+    });
     if (p.ids.length < n) fill(c, p, n);
     return p;
   };
@@ -186,7 +197,8 @@
   }
   TR.clue = function (c, d, voice, m, written) {
     var polite = voice === 'maid' || (m && m.tone === 'polite');
-    var main = written || SPOKEN[d.id] || (d.how === 'trade' ? d.desc0 || d.desc : G.Disc.hintText(d));
+    var local = G.JoseonRoutes && G.JoseonRoutes.home(S()) != null && G.JoseonRoutes.hints[d.id];
+    var main = written || local || SPOKEN[d.id] || (d.how === 'trade' ? d.desc0 || d.desc : G.Disc.hintText(d));
     var route = TR.route(c, d, polite);
     if (!written && !SPOKEN[d.id] && d.discStoryNew && main && d.how !== 'trade') {
       main = (polite ? '항해 기록에는 이렇게 적혀 있어요. ' : '항해 기록에는 이렇게 적혀 있네. ') + '「' + main + '」';

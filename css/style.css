@@ -37,12 +37,12 @@ svg.ic { width: 1.1em; height: 1.1em; flex: 0 0 auto; vertical-align: -0.15em; }
 .win .title svg.ic { width: 24px; height: 24px; color: var(--brass-hi); }
 html, body { margin: 0; height: 100%; background: #07050a; overflow: hidden; }
 body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: var(--cream); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; user-select: none; }
-#stage { position: fixed; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0; overflow: hidden; background: #0b0806; }
+#stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; overflow: hidden; background: #0b0806; }
 /* ↑ fixed: 휴대폰 브라우저가 1600px 무대를 보고 화면(레이아웃 뷰포트)을 넓혀 일부만 보여 주던 것을 막는다 (UI QA 2026-10-11 #1) */
 #stage > canvas { position: absolute; left: 0; top: 0; }
-#world { width: 1600px; height: 900px; }
-#overlay { width: 1600px; height: 900px; pointer-events: none; }
-#scene { width: 1600px; height: 900px; }
+#world, #overlay, #scene, #bird-flocks { width: 100%; height: 100%; }
+#overlay, #bird-flocks { pointer-events: none; }
+#scene { object-fit: cover; }
 .layer { position: absolute; inset: 0; }
 #ui { position: absolute; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
@@ -487,12 +487,22 @@ html:not([data-lang="ko"]) .title-chapter span { font-size: 17px; }
 
 /* 흰 모래에 팬 자국과 그 안에 놓인 단추 */
 .title-beach, .title-tools button[hidden] { display: none; }
-.title-sand { background: #ece7df; color: #473a2e; }
+.title-sand { container-type: size; overflow: hidden; background: #ece7df; color: #473a2e; }
 .title-sand::before, .title-sand .title-logo, .title-sand .title-chapters,
 .title-sand .title-caption, .title-sand .title-vignette { display: none; }
-.title-sand .title-beach { display: block; position: absolute; inset: 0; isolation: isolate; pointer-events: none;
+.title-sand .title-beach { display: block; position: absolute; top: 0; left: 50%; translate: -50% 0;
+  height: 100%; aspect-ratio: 16 / 9; isolation: isolate; z-index: 1; pointer-events: none;
   background: center / 100% 100% no-repeat; }
+/* 넓어진 양옆은 원화 가장자리의 모래와 물가를 거울처럼 이어 그린다. */
+.title-sand::before, .title-sand::after { content: ''; display: block; position: absolute; inset: 0 auto 0 0;
+  width: max(0px, calc(50% - 800cqh / 9)); border: 0; pointer-events: none; transform: scaleX(-1);
+  background: var(--title-sand-art) left center / max(calc(1600cqh / 9), 500%) 100% no-repeat; }
+.title-sand::after { left: auto; right: 0; background-position: right center; }
+.title-sand .title-main, .title-sand .title-bottom { z-index: 2; }
 .title-surf { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@media (min-aspect-ratio: 16/9) {
+  .title-sand .title-surf { left: 50%; width: max(100%, 100cqw); translate: -50% 0; }
+}
 .title-travel { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .title-surf[hidden], .title-travel[hidden] { display: none; }
 .title-beach-name { position: absolute; top: 10%; left: 50%; margin: 0; translate: -50% 0;
@@ -514,7 +524,7 @@ html:not([data-lang="ko"]) .title-chapter span { font-size: 17px; }
 .title-hand { position: absolute; inset: 0; width: 100%; height: 100%;
   filter: drop-shadow(0 1px 1px #28180b9e) drop-shadow(0 0 1px #f5e4c99c); }
 .title-clock-time { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.title-sand .title-main { top: 8%; bottom: 8%; width: 20%; gap: 14px; }
+.title-sand .title-main { top: 8%; bottom: 8%; width: min(22%, calc(320px * var(--unz, 1))); gap: 14px; }
 .title-sand .title-menu { gap: 11px; }
 .title-sand .title-row { display: contents; }
 .title-sand .title-tools { position: static; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
@@ -548,6 +558,16 @@ html:not([data-lang="ko"]) .title-chapter span { font-size: 17px; }
 .title-sand .title-bottom :is(.title-version, .title-credits, .title-beta-center) {
   color: #594737; text-shadow: none; font-family: Georgia, serif; }
 .title-sand .title-beta-center { background: transparent; border-color: #9f876b8c; }
+@media (orientation: portrait) {
+  .title-sand { background: #ece7df var(--title-sand-art) right top / auto 170%; }
+  .title-sand::before, .title-sand::after { display: none; }
+  .title-sand .title-beach { height: min(49%, 118cqw); mask-image: linear-gradient(#000 90%, transparent); }
+  .title-sand .title-main { inset: 50% 5% 9%; width: auto; gap: 1.5cqh; }
+  .title-sand .title-menu, .title-sand .title-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1cqh 2cqw; }
+  .title-sand .title-main :is(.title-menu .btn, .title-tools button) { min-height: 5.2cqh; padding: .3em .5em; font-size: min(3.6cqw, 2.6cqh); }
+  .title-sand .title-main .title-tools button:is(.title-preview, .title-lang) { min-height: 5.2cqh; font-size: min(3.4cqw, 2.5cqh); }
+  .title-sand .title-bottom :is(.title-version, .title-credits, .title-beta-center) { font-size: 3cqw; }
+}
 #ui:has(> .title-sand) > .toasts:not(.hp-moved) { left: auto; right: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .title-sand .title-main :is(.title-menu .btn, .title-tools button), .title-sand .title-button-face { transition: none; }
@@ -568,7 +588,7 @@ html:not([data-lang="ko"]) #ui { word-break: normal; overflow-wrap: break-word; 
 .loading.done { opacity: 0; visibility: hidden; }
 
 /* ---------------------------------------------------------------- character creation */
-.create { position: absolute; left: 60px; top: 70px; width: 1480px; height: 780px; display: flex; gap: 22px; z-index: 12; }
+.create { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 1480px; height: 780px; display: flex; gap: 22px; z-index: 12; }
 .create .col { display: flex; flex-direction: column; gap: 14px; }
 .create .sect { padding: 16px 20px; }
 .create h4 { margin: 0 0 10px; font-size: 20px; color: var(--ink); letter-spacing: .06em; border-bottom: 1px solid rgba(90,65,35,.35); padding-bottom: 6px; }
@@ -787,7 +807,7 @@ button.pcard { cursor: pointer; }
 .cmdmenu.many .cmd.exit { grid-column: 1 / -1; }
 .battlepanel { position: absolute; left: 18px; top: 66px; width: 300px; padding: 12px 14px; z-index: 14; font-size: 15px; color: var(--cream); }
 .battlepanel { max-height: calc(100% - 180px); overflow-y: auto; }
-.battle-chart { position: absolute; right: 18px; bottom: 94px; width: calc(240px * var(--unz, 1)); padding: 10px; z-index: 14; color: var(--cream); }
+.battle-chart { width: calc(240px * var(--unz, 1)); padding: 10px; color: var(--cream); }
 .battle-chart .fp-h { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 6px; }
 .battle-chart small, .battle-chart .chart-status { font-size: 12px; color: #d8c79d; }
 .battle-chart canvas { position: static !important; display: block; width: 100%; height: auto; aspect-ratio: 1; cursor: crosshair; }
@@ -1780,6 +1800,36 @@ canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rg
 /* 가족 사건 그림 (js/systems/familyevent.js) — 대화창 위에 576×256 그림을 크게, 천천히 다가간다 */
 .famscene { position: absolute; z-index: 12; padding: 10px; pointer-events: none !important; opacity: 0; transform: translateY(6px); transition: opacity .3s ease, transform .3s ease; }
 .famscene.on { opacity: 1; transform: none; }
+/* 한산도 밤 부두의 가사는 사건 액자 바로 아래에 놓는다. */
+#ui:has(.song-recording-layer) > #screen { visibility: hidden; }
+.song-recording-layer {
+  position: absolute; inset: 0; pointer-events: auto; container-type: size;
+  display: flex; flex-direction: column; align-items: center; color: #fff5dc;
+}
+.song-recording-layer > .song-shot {
+  position: relative; left: auto !important; top: auto !important; margin-top: var(--shot-top); flex: none;
+  box-sizing: border-box; width: min(var(--shot-width), 96%, calc((100cqh - var(--shot-top) - 118px) * 2.25));
+}
+.song-recording-layer .fs-clip { width: 100% !important; height: auto !important; aspect-ratio: 9/4; }
+.song-recording-layer .fs-clip > * { width: 100% !important; height: 100% !important; }
+.song-event-captions {
+  display: grid; grid-template-columns: 1fr minmax(0, 4fr) 1fr; gap: 10px; min-height: 0;
+  width: min(96%, var(--shot-width, 1028px)); margin: 10px 0 12px; text-align: center;
+}
+.song-event-captions:only-child { margin-top: auto; max-height: 42%; }
+.song-event-lines { grid-column: 2; min-height: 0; overflow: auto; }
+.song-event-lines > .song-singalong { position: static; width: auto; transform: none; padding: 0; background: none; --sa-pending: #fff8e8; }
+.song-event-lines .song-singalong :is(.sa-head, .sa-bar) { display: none; }
+.song-event-lines .song-singalong .sa-line { white-space: normal; text-wrap: balance; }
+.song-event-lines .song-singalong .sa-next { color: #f1e5cf; }
+.song-event-lines .sa-next, .song-event-lines > [role=status], .song-event-lines details, .song-event-skip {
+  text-shadow: 0 1px 3px #160e09, 0 0 5px #160e09, 1px 1px 2px #160e09;
+}
+.song-event-skip {
+  align-self: start; justify-self: end; padding: 6px 4px; background: none; border: 0;
+  font: inherit; font-size: 16px; color: #fff0cf; text-decoration: underline; text-underline-offset: .25em; cursor: pointer;
+}
+.song-event-skip:focus-visible { outline: 1px solid #ead09a; outline-offset: 2px; }
 .famscene .fs-clip { overflow: hidden; border: 1px solid #0c0806; box-shadow: inset 0 0 0 1px rgba(227,198,141,.2); }
 .famscene img { display: block; object-fit: cover; transform-origin: 50% 55%; animation: famscene-drift 18s ease-out forwards; }
 @keyframes famscene-drift { from { transform: scale(1); } to { transform: scale(1.06); } }
@@ -1810,24 +1860,69 @@ canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rg
 .famebar b { text-align: right; font-variant-numeric: tabular-nums; }
 /* 자연재해 (js/art/disasterfx.js): 지진 때 지도·바다 화면이 흔들린다 */
 /* 지진·해일 흔들림은 CSS로 화면 요소를 옮기지 않는다 — 탐험·항해 화면이 그릴 때 카메라만 옮긴다 (js/art/quakefx.js) */
-/* 해전 함대 명령판 (js/scenes/battle.js — 기함을 뺀 배들에게 학익진·일제 공격·포격전·호위…) */
-.ordpanel { position: absolute; right: 18px; top: 66px; width: 336px; padding: 10px 12px; z-index: 14; font-size: 14px; color: var(--cream); }
-.ordpanel { display: flex; flex-direction: column; max-height: calc(100% - 215px - 240px * var(--unz, 1)); overflow-y: auto; }
+/* 해전 함대 명령판 — 해도 위의 황동 나침반과 좌우 세 쌍의 명령. */
+#ui .battle-command-column {
+  position: absolute; right: 18px; top: 66px; bottom: 94px; z-index: 14; width: var(--ord-width); max-width: calc(100% - 36px);
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: end; align-items: start; gap: 7px; pointer-events: none; container: battle-commands / size;
+}
+.battle-command-column > * { pointer-events: auto; }
+html:is(:lang(de), :lang(en), :lang(es), :lang(fr), :lang(pt), :lang(vi)) #ui .battle-command-column { width: var(--ord-latin-width); }
+/* 높이가 모자라면 해도와 설명을 나란히 놓아 위쪽의 명령 일곱 개를 모두 보여 준다. */
+@container battle-commands (max-height: 620px) {
+  .battle-chart { display: grid; grid-template-columns: minmax(0, 1fr) min(52%, 240px * var(--unz, 1)); align-items: center; gap: 4px 8px; width: 100%; }
+  .battle-chart canvas { grid-area: 1 / 2 / 3 / 3; }
+  .battle-chart .fp-h { display: block; align-self: end; margin: 0; }
+  .battle-chart .fp-h small { display: block; }
+  .battle-chart .chart-status { align-self: start; margin: 0; }
+}
+.ordpanel {
+  width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; overflow-y: auto;
+  padding: 8px 12px; border: 3px double #bbad72; border-radius: 14px; color: #f7eacc; font-size: 14px;
+  background: linear-gradient(100deg, #102e2cd9, #1d403ce8), var(--ord-chart, none) center / cover, #183831;
+  box-shadow: inset 0 0 12px #051d21, 0 4px 8px #07161caa; scrollbar-color: #a29469 #183833; scrollbar-width: thin;
+}
 .ordpanel > :not(.ord-list) { flex: none; }
-.ordpanel .fp-h { display: flex; gap: 6px; align-items: center; color: var(--brass-hi); font-size: 16px; margin-bottom: 7px; flex-wrap: wrap; }
-.ordpanel .fp-h small { font-size: 12.5px; }
-.ord-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
-.formation-controls { margin-bottom: 8px; padding-bottom: 7px; border-bottom: 1px solid rgba(215,179,111,.33); }
+.ordpanel .fp-h { display: flex; gap: 8px; align-items: baseline; justify-content: center; flex-wrap: wrap; padding-bottom: 6px; border-bottom: 1px solid #b2a47585; text-align: center; }
+.ordpanel .fp-h b { font-size: 19px; }
+.ordpanel .fp-h small { min-width: 0; font-size: 12.5px; color: #e5d6af; }
+.ord-grid {
+  position: relative; isolation: isolate; display: grid; align-items: center;
+  grid-template-columns: minmax(0, 1fr) var(--ord-hub) minmax(0, 1fr);
+  grid-template-areas: "crane follow focus" "gun follow guard" "free follow retreat";
+  gap: 5px; padding: 7px 0;
+}
+.ord-grid::before { content: ""; position: absolute; z-index: -1; pointer-events: none; inset: 12% 16.5%; border: 1px solid #d7bf7488; border-radius: 50%; box-shadow: 0 0 0 4px #c6b16c18; }
+.formation-controls { padding: 4px 0; border-bottom: 1px solid #a69b6e66; }
 .formation-head { display: flex; justify-content: space-between; align-items: center; min-height: 26px; margin-bottom: 4px; }
 .formation-head .btn.small { font-size: 12px; padding: 2px 6px; }
 .formation-head .btn[hidden] { display: none; }
 .formation-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
-.formation-grid .btn.small { min-width: 0; min-height: 25px; padding: 4px 1px; font-size: 12px; white-space: nowrap; }
+.formation-grid .btn.small { min-width: 0; min-height: 25px; padding: 3px 1px; font-size: 12px; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; background: #24433b; border-color: #867e59; }
 .formation-grid .btn.on { color: #fff2cd; background: #685029; box-shadow: inset 0 0 0 1px #e4c27d; }
 .ordpanel .ord-row[data-no] { width: 100%; min-height: 0; border: 0; color: inherit; font: inherit; line-height: 1.12; text-align: left; }
-.ord-btn { justify-content: flex-start; white-space: nowrap; font-size: 13.5px; min-height: 32px; padding: 4px 8px; gap: 5px; position: relative; }
-.ord-btn.on { background: linear-gradient(#b8892e, #7d5918); color: #fff6dc; box-shadow: inset 0 0 0 1px #ffe2a0; }
-.ord-list { margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; min-height: 38px; overflow-y: auto; }
+.ord-grid .ord-btn {
+  min-width: 0; min-height: 33px; padding: 4px 6px; border: 1px solid #ad9f6c; border-radius: 35px;
+  background: linear-gradient(#32534a, #193a35); color: #f4e8c8; box-shadow: none;
+  font-size: 16px; font-weight: 700; line-height: 1.2; letter-spacing: 0; text-align: center;
+}
+.ord-label { max-width: 100%; min-width: 0; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.ord-grid [data-order="follow"] {
+  grid-area: follow; flex-direction: column; gap: 3px; min-height: 88px; padding: 5px 3px 8px;
+  border-radius: 48%; font-size: 14px; background: radial-gradient(circle at 50% 30%, #274c46, #162e2a);
+}
+.ord-rose { display: block; width: var(--ord-rose-size); max-width: 90%; aspect-ratio: 1; color: #eacb85; }
+.ord-rose img, .ord-rose svg.ic { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ord-grid [data-order="crane"] { grid-area: crane; }
+.ord-grid [data-order="focus"] { grid-area: focus; }
+.ord-grid [data-order="gun"] { grid-area: gun; }
+.ord-grid [data-order="guard"] { grid-area: guard; }
+.ord-grid [data-order="free"] { grid-area: free; }
+.ord-grid [data-order="retreat"] { grid-area: retreat; }
+.ord-grid .ord-btn.on { background: #e8d7a7; color: #302b19; border-color: #edcd85; box-shadow: inset 0 0 0 1px #edcd85; }
+.ord-grid [data-order="follow"].on { background: radial-gradient(circle at 50% 30%, #274c46, #162e2a); color: #f8e4ac; }
+.ord-grid .ord-btn.off { border-style: dashed; border-color: #82907b; background: #263e39; color: #bdc4b6; }
+.ord-grid .ord-btn:focus-visible { outline: 2px solid #ffebae; outline-offset: 1px; }
+.ord-list { margin-top: 6px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 3px; min-height: 38px; overflow-y: auto; }
 .ord-row { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 6px; align-items: center; min-width: 0; padding: 3px 6px; border-radius: 4px; cursor: pointer; background: rgba(0,0,0,.18); }
 .ord-row:hover { background: rgba(255,230,170,.12); }
 .ord-row.sel { background: rgba(255,214,120,.25); box-shadow: inset 0 0 0 1px rgba(255,230,170,.7); }
@@ -1835,9 +1930,14 @@ canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rg
 .ord-row b, .ord-row .right { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ord-row .right { grid-column: 2; color: #ffd98a; font-size: 11px; }
 .ord-row .shipno { grid-row: span 2; width: 20px; height: 20px; line-height: 20px; font-size: 12px; }
-.ord-hint { font-size: 12.5px; margin-top: 6px; line-height: 1.45; }
-.ordpanel .ord-btn.off { opacity: .38; filter: grayscale(.8); }   /* 기함 혼자일 때 학익진·호위 */
+.ordpanel .ord-hint { font-size: 12px; margin-top: 2px; padding-top: 5px; border-top: 1px solid #a69b6e88; line-height: 1.35; text-align: center; color: #e0ddc6; }
 .ordpanel.solo .ord-list:empty { display: none; }
+@container battle-commands (max-height: 620px) {
+  .ord-list { gap: 2px 3px; }
+  .ord-row { grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 3px; padding: 1px 3px; align-items: center; }
+  .ord-row .shipno { grid-row: 1; width: 18px; height: 18px; line-height: 18px; }
+  .ord-row .right { grid-column: 3; max-width: 6em; }
+}
 /* 시대 수요 (js/systems/era.js): 교역소 꼬리표·수첩 교역 */
 .tag.era-up { background: #2f6b3a; color: #eaf7e4; }
 .tag.era-down { background: #7a4a3a; color: #fbe9e2; }
@@ -1864,14 +1964,8 @@ canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rg
   padding: 9px 16px 10px; border: 2px solid #7a5a2e; box-shadow: 0 6px 22px rgba(0,0,0,.45); font-size: 16px; line-height: 1.5; color: var(--ink, #2b2118); }
 #ui:has(.status-strip):not(.talking) .tutbox { left: 58%; }
 .tutbox .tb-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 16px; }
-/* 대화 중(무릎상이 서 있을 때)에는 얼굴을 가리지 않게 왼쪽 위 도시 이름판 자리로 비켜 작게(그동안 이름판은 숨김) — 대화가 끝나면 다시 가운데 위로 */
-#ui.talking.tut-on .city-banner, #ui.talking.tut-on .status-strip { visibility: hidden; }
-#ui.talking .tutbox { left: 22px; top: 96px; transform: none; width: 340px; max-width: 340px; padding: 7px 12px 8px; font-size: 14px; line-height: 1.45; opacity: .95; transition: opacity .2s; }
-#ui.talking .tutbox .tb-h { flex-wrap: wrap; gap: 4px 8px; font-size: 14px; }
-#ui.talking .tutbox .tb-h b { font-size: 15px; }
-#ui.talking .tutbox .tb-btns { margin-left: 0; width: 100%; gap: 2px 10px; flex-wrap: wrap; }   /* 「로코에게 키를 맡긴다」까지 넷이면 340px 상자 밖으로 삐져나갔다 */
-#ui.talking .tutbox .tb-g { font-size: 14px; }
-#ui.talking .tutbox .tb-g svg { width: 16px; height: 16px; margin-top: 2px; }
+/* 대사와 초상을 보여 주는 동안 안내판을 접고 대화가 끝나면 같은 자리에 다시 보인다. */
+#ui.talking .tutbox, #ui:has(.modal-back .dlg) .tutbox { display: none; }
 .tutbox .tb-h b { font-size: 18px; }
 .tutbox .tb-n { font-size: 13px; padding: 1px 8px; background: #1e3552; color: #f3e2bd; border-radius: 10px; white-space: nowrap; }
 .tutbox .tb-btns { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px 12px; white-space: nowrap; }
@@ -2006,12 +2100,6 @@ html[data-lang="en"] .cmd.tut-glow::after, html[data-lang="en"] .choice.tut-glow
 .ui-zoomed .hud { overflow: hidden; }
 .ui-zoomed .hud .cell { padding: 0 10px; }
 .ui-zoomed .hud .cell.two { padding: 0 8px; }
-/* 휴대폰을 세로로 들면: 가로로 돌리라고 알린다 (누르면 닫힘) */
-#rotate-hint { position: fixed; inset: 0; z-index: 100000; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-  background: rgba(7,5,10,.94); color: var(--cream); font-family: var(--serif); font-size: 20px; text-align: center; padding: 24px; line-height: 1.6; }
-#rotate-hint .rh-ic { font-size: 54px; line-height: 1; }
-#rotate-hint small { color: var(--cream-dim); font-size: 15px; }
-@media (orientation: portrait) and (pointer: coarse) { #rotate-hint:not(.off) { display: flex; } }
 /* 한국어는 낱말 중간에서 줄을 바꾸지 않는다 (「정보를 듣/는다」 같은 꺾임 — 3번). 아주 긴 낱말만 어디서든 꺾는다 */
 #ui { word-break: keep-all; overflow-wrap: anywhere; }
 
@@ -2024,7 +2112,7 @@ html[data-lang="en"] .cmd.tut-glow::after, html[data-lang="en"] .choice.tut-glow
 .cmd .sub { white-space: nowrap; }
 .cmdmenu.many .cmd .sub { white-space: normal; }
 /* 한 칸 메뉴: 이름은 한 줄로 두고, 오른쪽 작은 글이 길면 그쪽을 줄바꿈 (「아이와 함께」가 세로로 쪼개지던 것) */
-.cmdmenu:not(.many) .cmd > span:not(.sub) { flex: 0 1 auto; min-width: min(7.5em, 62%); }
+.cmdmenu:not(.many) .cmd > span:not(.sub):not(.tipdot) { flex: 0 1 auto; min-width: min(7.5em, 62%); }
 .cmdmenu:not(.many) .cmd > .sub { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: right; line-height: 1.25; }
 
 /* 4 두 사람 대화: 지금 말하는 사람의 이름표를 밝게, 듣는 사람은 흐리게 */
@@ -2034,6 +2122,12 @@ html[data-lang="en"] .cmd.tut-glow::after, html[data-lang="en"] .choice.tut-glow
 .dlg-stage > .actor-name.speaking::before { content: '▸ '; color: var(--gold); }
 /* 1600×900에 맞춰 짠 온 화면 판(캐릭터 만들기)은 UI 층을 키워도 원래 크기로 (넘치지 않게) */
 .ui-zoomed .create { zoom: var(--unz, 1); }
+@media (orientation: portrait) {
+  #screen > .create { inset: 0; translate: none; width: auto; height: auto; zoom: var(--create-portrait-zoom);
+    display: flex; flex-direction: column; gap: 14px; overflow-y: auto; padding: 16px; background: var(--wood-800); }
+  #screen > .create > .col { flex: none !important; width: 100% !important; }
+  #screen > .create .cr-skills .skillgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 /* 글씨·창 크기를 키우면 UI 층이 좁아진다: 바다의 아래 단추줄과 작은 해도·바람 판이 겹치지 않게 해도·바람 판을 단추줄 위로,
    항해 중 알림은 상태줄과 겹치지 않게 상태줄 아래 왼쪽으로 */
 .ui-zoomed .minimap, .ui-zoomed .windbox { bottom: var(--sea-bar-top, 94px); }
@@ -2314,6 +2408,20 @@ html[data-font="nanumgothic"] body, html[data-font="notosans"] body { letter-spa
 .cmdmenu.building-menu:not(.many) .cmd.tight { height: auto; min-height: 44px; padding-block: 5px; }
 .cmdmenu.building-menu:not(.many) .cmd.tight > span:not(.sub):not(.tipdot) {
   flex-shrink: 1; white-space: normal; overflow-wrap: anywhere; line-height: 1.2;
+}
+/* ⓘ와 번호는 오른쪽에 나란히 둔다. */
+.building-menu .cmd.has-shortcut.has-tip { padding-right: 50px; }
+.building-menu .cmd.has-shortcut > .tipdot {
+  right: 24px; top: 50%; transform: translateY(-50%); padding: 5px 4px; color: var(--room-detail);
+}
+/* 나중에 「여기」 표가 붙어도 명령과 표에는 각자 칸이 있고, 짧은 수치·상태는 그 아래에 온전히 보인다. */
+.cmdmenu.building-menu:not(.many) .cmd.tut-glow {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 2px;
+  height: auto; min-height: 44px; padding-block: 5px;
+}
+.cmdmenu.building-menu:not(.many) .cmd.tut-glow::after { grid-column: 3; grid-row: 1; }
+.cmdmenu.building-menu:not(.many) .cmd.tut-glow > .sub {
+  grid-column: 2 / -1; grid-row: 2; margin: 0; max-width: none; white-space: normal; text-align: left;
 }
 /* 어린 맏아들을 기다리는 세월 (js/systems/family.js F.regency) */
 .regency { text-align: center; padding: 6px 4px 2px; }

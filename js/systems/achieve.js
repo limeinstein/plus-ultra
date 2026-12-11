@@ -373,7 +373,7 @@
     else if (a.everyReg || a.oneReg) ids = my.map(function (d) { return d.id; });
     // 값진 것부터 (같은 값이면 원래 차례)
     if (!a.ids) ids.sort(function (x, y) { return ((G.DISC[y] || {}).val || 0) - ((G.DISC[x] || {}).val || 0); });
-    return ids.filter(function (id) { return G.Img && G.Img.file('discoveries/' + id); }).slice(0, n || 3);
+    return ids.filter(function (id) { return G.Img && G.Img.file('discoveries/' + G.Img.discoveryId(id)); }).slice(0, n || 3);
   }
   function show(img, title, objectPosition) { return G.FamEv && G.FamEv.showPic ? G.FamEv.showPic({ img: img, title: title, noStand: true, objectPosition: objectPosition }) : null; }
   /** 업적 전용 그림. 사건 자료가 지정한 그림을 우선하고, 업적별 고해상도 그림을 그 다음으로 쓴다. */
@@ -407,7 +407,7 @@
     var fixedShot = achievementPic(a, ev), rb = ribbon(a), shots = fixedShot ? [] : pics(a, 3), pc = null, k = 0;
     function next() {   // 줄이 바뀔 때마다 다음 발견물 그림으로 (그림이 다 떨어지면 마지막 것을 그대로)
       if (fixedShot) { if (!pc) pc = show(fixedShot.img, fixedShot.title, fixedShot.position); return; }
-      if (k < shots.length) { var id = shots[k++]; pc = show('discoveries/' + id, (G.DISC[id] || {}).name || a.name); }
+      if (k < shots.length) { var id = shots[k++]; pc = show('discoveries/' + G.Img.discoveryId(id), (G.DISC[id] || {}).name || a.name); }
     }
     try {
       next();

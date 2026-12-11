@@ -1,6 +1,7 @@
 /* Sea scene: sailing over the procedural world, daily voyage processing, encounters. */
 (function (G) {
   'use strict';
+  var viewport = G.Viewport;
   var U = G.U, UI = G.UI, R = G.R, A = G.Art;
   var SEA = {};
   G.Scenes.sea = SEA;
@@ -221,10 +222,10 @@
   SEA.refreshHud = refreshHud;
 
   // ================================================================ input
-  function stagePos(e) { var r = G.Game.canvases().overlay.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 1600, (e.clientY - r.top) / r.height * 900]; }
+  function stagePos(e) { return viewport.point(e, G.Game.canvases().overlay); }
   // st.qo: 이번 장면을 그릴 때 쓴 해일 흔들림(화면 px, js/art/quakefx.js) — 카메라(st.cam)에는 더하지 않고 그리기·클릭 변환에만
-  function toWorld(x, y) { var o = st.qo, lon = st.cam.lon + (x - (o ? o[0] : 0) - 800) / st.cam.zoom, lat = st.cam.lat - (y - (o ? o[1] : 0) - 450) / st.cam.zoom; return G.Terrain ? G.Terrain.unproject(lon, lat) : [lon, lat]; }
-  function toScreen(lon, lat) { var o = st.qo, rise = G.Terrain ? G.Terrain.lift(lon, lat) : 0; return [800 + G.Geo.wrapLon(lon - st.cam.lon) * st.cam.zoom + (o ? o[0] : 0), 450 - (lat + rise - st.cam.lat) * st.cam.zoom + (o ? o[1] : 0)]; }
+  function toWorld(x, y) { var o = st.qo, lon = st.cam.lon + (x - (o ? o[0] : 0) - viewport.cx) / st.cam.zoom, lat = st.cam.lat - (y - (o ? o[1] : 0) - viewport.cy) / st.cam.zoom; return G.Terrain ? G.Terrain.unproject(lon, lat) : [lon, lat]; }
+  function toScreen(lon, lat) { var o = st.qo, rise = G.Terrain ? G.Terrain.lift(lon, lat) : 0; return [viewport.cx + G.Geo.wrapLon(lon - st.cam.lon) * st.cam.zoom + (o ? o[0] : 0), viewport.cy - (lat + rise - st.cam.lat) * st.cam.zoom + (o ? o[1] : 0)]; }
   SEA.toScreen = function (lon, lat) { return toScreen(lon, lat); };
   /* 마우스 따라가기 (기본 끔 · 수첩 옆 단추나 Shift로 켬/끔, G.Ctrl)
      · 끔: 마우스를 옮겨도 배는 그대로 — 바다를 누르면 그곳까지 간다
@@ -1434,7 +1435,7 @@
       var NP = npcViewPx(), nk = NP / 30, margin = Math.max(50, NP * 3);
       st.npcs.forEach(function (n) {
         var p = toScreen(n.lon, n.lat);
-        if (p[0] < -margin || p[0] > 1600 + margin || p[1] < -margin || p[1] > 900 + margin) return;
+        if (p[0] < -margin || p[0] > viewport.width + margin || p[1] < -margin || p[1] > viewport.height + margin) return;
         n.rideShips = n.rideShips || [];
         for (var j = 0; j < Math.min(3, n.n); j++) {
           var nw = rideWave(n.lon - j * 22 * nk / z, n.lat - j * 12 * nk / z, n.heading, NP);
@@ -1461,7 +1462,7 @@
   /** 이 자리의 파도가 미는 흔들림 (G.FX.ride.sea 배율을 곱한 값) — 배 그림 길이 lenPx의 선체 위 다섯 점 */
   function rideWave(lon, lat, heading, lenPx) {
     var WV = G.Waves, RD = G.FX.ride, K = RD.sea, z = st.cam ? st.cam.zoom : FXS().zoom.start, r = G.Game.renderer;
-    var pxD = z * (r && r.canvas ? r.canvas.width / 1600 : 1);
+    var pxD = z * (r && r.canvas ? r.canvas.width / viewport.width : 1);
     var wind = st.windVis ? [Math.cos(st.windVis.dir) * st.windVis.spd, Math.sin(st.windVis.dir) * st.windVis.spd] : [0.5, 0.3];
     var Lb = Math.min(lenPx / z, 0.45 * WV.seaSwell()), cst = WV.coast(lon, lat), t = st.t;
     var h = WV.hull(function (x, y) { return WV.sea(x, y, t, wind, pxD, cst); }, lon, lat, heading, Lb, Lb * 0.5);
@@ -2315,7 +2316,7 @@
     // 해일 흔들림: 이번 장면에서만 카메라를 옮겨 그린다 (st.cam은 그대로). 바다 셰이더는 어디든 그리므로 가장자리가 비지 않는다
     st.qo = G.Quake ? G.Quake.camera() : null;
     var qx = st.qo ? st.qo[0] : 0, qy = st.qo ? st.qo[1] : 0;
-    if (r) r.draw({ lon: st.cam.lon - qx / st.cam.zoom, lat: st.cam.lat + qy / st.cam.zoom, zoom: st.cam.zoom, time: st.t, wind: [Math.cos(st.windVis.dir) * st.windVis.spd, Math.sin(st.windVis.dir) * st.windVis.spd], cloud: wp.cloud, cloudOpacity: wp.cloudOpacity, edge: 0.75, mode: 0, dusk: 0, storm: wp.storm, quality: s.settings.res && s.settings.res < 1 ? 0.5 : 1, cssWidth: 1600, clouds: clouds });
+    if (r) r.draw({ lon: st.cam.lon - qx / st.cam.zoom, lat: st.cam.lat + qy / st.cam.zoom, zoom: st.cam.zoom, time: st.t, wind: [Math.cos(st.windVis.dir) * st.windVis.spd, Math.sin(st.windVis.dir) * st.windVis.spd], cloud: wp.cloud, cloudOpacity: wp.cloudOpacity, edge: 0.75, mode: 0, dusk: 0, storm: wp.storm, quality: s.settings.res && s.settings.res < 1 ? 0.5 : 1, cssWidth: viewport.width, clouds: clouds });
     // 기함·동행선·주변 함대를 한 장치로 그리며 이번 화면에서 쓰는 선종을 보관한다.
     if (G.Ship3D) G.Ship3D.beginFrame();
     try { drawOverlay(wp); } finally { if (G.Ship3D) G.Ship3D.endFrame(); }
@@ -2509,13 +2510,13 @@
     st.marks.forEach(function (m) {
       if (fish && fish.is(m.d)) { fishClues.push({ d: m.d, at: m }); return; }
       var mp = toScreen(m.lon, m.lat);
-      if ((mp[0] < -200 || mp[0] > 1800 || mp[1] < -200 || mp[1] > 1100) && !G.Disc.isPlant(m.d)) return;
+      if ((mp[0] < -200 || mp[0] > viewport.width + 200 || mp[1] < -200 || mp[1] > viewport.height + 200) && !G.Disc.isPlant(m.d)) return;
       G.Explore.drawMarker(ctx, m, mp, m.r * z, st.t, fontFam());
     });
     // 해일: 잔물결 → 화면을 가로지르는 큰 물결 (모든 배 그림 아래)
     var tsu = G.Quake && G.Quake.active('tsunami');
     if (tsu) G.Quake.drawSea(ctx, [toScreen(l.lon, l.lat)], { qo: st.qo, key: Math.round(st.cam.lon * st.cam.zoom / 3) + ',' + Math.round(st.cam.lat * st.cam.zoom / 3) + ',' + Math.round(st.cam.zoom),   // 뭍 판은 카메라가 3px 넘게 움직일 때만 새로
-      land: function (x, y) { return G.Geo.isLand(st.cam.lon + (x - 800) / st.cam.zoom, st.cam.lat - (y - 450) / st.cam.zoom); } });
+      land: function (x, y) { return G.Geo.isLand(st.cam.lon + (x - viewport.cx) / st.cam.zoom, st.cam.lat - (y - viewport.cy) / st.cam.zoom); } });
     var nearbyFish = G.AnimalTracking && G.AnimalTracking.draw(ctx, toScreen, 'sea', l.lon, l.lat, st.t);
     // 가까운 떼가 이미 보이면 망루와 계약 단서의 추정 위치에 같은 떼를 겹쳐 그리지 않는다.
     fishClues.forEach(function (clue) {
@@ -2531,7 +2532,7 @@
     st.npcs.forEach(function (n) {
       if (G.ShipSprite && n.ships) G.ShipSprite.want(n.ships, true);
       var NP = npcViewPx(), margin = Math.max(50, NP * 3);
-      var p = toScreen(n.lon, n.lat); if (p[0] < -margin || p[0] > 1600 + margin || p[1] < -margin || p[1] > 900 + margin) return;
+      var p = toScreen(n.lon, n.lat); if (p[0] < -margin || p[0] > viewport.width + margin || p[1] < -margin || p[1] > viewport.height + margin) return;
       var kk = NPC_KIND[n.kind];
       for (var j = 0; j < Math.min(3, n.n); j++) {
         var nty = n.ships && n.ships[j], nlook = nty ? A.shipLook(nty, { flag: kk.flag, cross: false }) : { sails: ['sq', 'sq', 'lat'], hull: kk.hull, sail: kk.sail, flag: kk.flag };
@@ -2724,12 +2725,12 @@
     ctx.textAlign = 'left';
     // 도시 밖 유적·자연 경관은 제독이 직접 발견한 뒤부터 작은 투명 모형으로 남는다.
     if (G.DiscoveryIcon) G.DiscoveryIcon.visible().forEach(function (d) {
-      var layout=G.DiscoveryIcon.screen(d,toScreen,1,st.cam.zoom,0,[0,0,1600,900]);
+      var layout=G.DiscoveryIcon.screen(d,toScreen,1,st.cam.zoom,0,[0,0,viewport.width,viewport.height]);
       if(layout)G.DiscoveryIcon.draw(ctx,d,layout.x,layout.y,{zoom:st.cam.zoom,layout:layout});
     });
     knownCities().forEach(function (c) {
       var p = toScreen(c.lon, c.lat), pad = G.CityIcon.cullPadding ? G.CityIcon.cullPadding(c, st.cam.zoom) : 130;
-      if (p[0] < -pad || p[0] > 1600 + pad || p[1] < -pad || p[1] > 900 + pad) return;
+      if (p[0] < -pad || p[0] > viewport.width + pad || p[1] < -pad || p[1] > viewport.height + pad) return;
       var visited = s.visited && s.visited[c.id], fl = G.CityInfo.flags(c, refPort);
       var mark = G.CityIcon.draw(ctx, c, p[0], p[1], { visited: visited, auto: fl.auto, zoom: st.cam.zoom });
       st.cityMarks[c.id] = mark;

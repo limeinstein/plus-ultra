@@ -15,6 +15,7 @@
    ■ 조정값: G.BALANCE.rain과 travelWeather, G.FX.snowfall */
 (function (G) {
   'use strict';
+  var viewport = G.Viewport;
   var U = G.U, UI = G.UI, R = G.R;
   var RN = G.Rain = {};
   G.BALANCE = G.BALANCE || {};
@@ -240,7 +241,7 @@
   /** 쌓여 있던 잔눈이 바람에 들려 나무와 탐험대 뒤의 지면을 스친다. */
   RN.drawGroundSnow = function (ctx, cam, toScreen, t, windDir) {
     var f = G.FX.snowfall.ground, season = G.BALANCE.terrainLevels.seasonalSnow;
-    var latitude = Math.abs(cam.lat), reachY = 450 / cam.zoom + f.cell;
+    var latitude = Math.abs(cam.lat), reachY = viewport.cy / cam.zoom + f.cell;
     if (!G.Terrain.ready || latitude + reachY < season.latitude || cam.zoom <= f.zoom[0]) return;
     var month = G.Game.state.date.m;
     if (cam.lat < 0) month = (month + 5) % 12 + 1;
@@ -248,7 +249,7 @@
     var snow = smooth((season.cover[month - 1] - cover[0]) / (cover[1] - cover[0]));
     var visibility = snow * smooth((cam.zoom - f.zoom[0]) / (f.zoom[1] - f.zoom[0]));
     if (visibility < .01) return;
-    var reachX = 800 / cam.zoom + f.cell;
+    var reachX = viewport.cx / cam.zoom + f.cell;
     var frequency = Math.PI * 2 / f.gustPeriod;
     var gustPhase = t * frequency, surge = .5 - .5 * Math.cos(gustPhase);
     var windTime = t - f.gustSpeed * Math.sin(gustPhase) / frequency;
@@ -326,7 +327,7 @@
     ctx.restore();
   };
   function drawRain(ctx,windDir,storm,waterAt,where,dt){
-    var W=1600,H=900;
+    var W=viewport.width,H=viewport.height;
     // 빗방울 고리: 프레임 수가 아니라 초당 수로 만들고, 육지에는 생기지 않는다.
     if(where!=='land'||waterAt)ringCarry += vis * (34 + 42 * vis) * dt;
     var nr = Math.floor(ringCarry); ringCarry -= nr;
@@ -361,7 +362,7 @@
     var cfg=G.FX.rainLook, heavy=glassRain;
     if(!drops){
       var rng=U.makeRng(Math.random()*4294967296), bands=[[],[],[],[],[]];
-      for(var i=0;i<cfg.heavyCount;i++)bands[i%bands.length].push({x:rng()*1800-100,y:rng()*1050-90,speed:.65+rng()*.8,len:.6+rng()*.85});
+      for(var i=0;i<cfg.heavyCount;i++)bands[i%bands.length].push({x:rng()*(viewport.width+200)-100,y:rng()*(viewport.height+150)-90,speed:.65+rng()*.8,len:.6+rng()*.85});
       drops={rng:rng,bands:bands,wait:0,gust:0,target:0,shift:0,targetShift:0};
     }
     var field=drops, r=field.rng;
@@ -378,8 +379,8 @@
       for(var k=0;k<n;k++){
         var d=group[k], travel=fall*d.speed*dt, len=length*d.len;
         d.y+=travel;d.x+=travel*slant;
-        if(d.y>960){d.y=-75-r()*70;d.x=r()*1800-100;d.speed=.65+r()*.8;d.len=.6+r()*.85;}
-        if(d.x>1700)d.x-=1800;else if(d.x< -100)d.x+=1800;
+        if(d.y>viewport.height+60){d.y=-75-r()*70;d.x=r()*(viewport.width+200)-100;d.speed=.65+r()*.8;d.len=.6+r()*.85;}
+        if(d.x>viewport.width+100)d.x-=viewport.width+200;else if(d.x< -100)d.x+=viewport.width+200;
         ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-len*slant,d.y-len);
       }
       ctx.stroke();
@@ -399,7 +400,7 @@
     var cfg=G.FX.snowfall, heavy=glassSnow;
     if(!flakes){
       var rng=U.makeRng(Math.random()*4294967296), bands=[[],[],[],[]];
-      for(var i=0;i<cfg.heavyCount;i++)bands[i%4].push({x:rng()*1800-100,y:rng()*1030-90,
+      for(var i=0;i<cfg.heavyCount;i++)bands[i%4].push({x:rng()*(viewport.width+200)-100,y:rng()*(viewport.height+130)-90,
         speed:.64+rng()*.84,size:.58+rng()*.91,spin:rng()*Math.PI*2});
       flakes={rng:rng,bands:bands,wait:0,gust:0,target:0,shift:0,targetShift:0};
     }
@@ -407,11 +408,11 @@
     stepGust(field,cfg.gustInterval,dt);
     if(heavy>.02){
       // 시야 전체를 옅게 흐리고, 진행 방향을 판단할 수 있도록 조종 대상 근처에서 농도를 낮춘다.
-      var x=focus?focus[0]:800, y=focus?focus[1]:450, haze=ctx.createRadialGradient(x,y,45,x,y,790);
+      var x=focus?focus[0]:viewport.cx, y=focus?focus[1]:viewport.cy, haze=ctx.createRadialGradient(x,y,45,x,y,790);
       haze.addColorStop(0,'rgba(215,230,240,'+cfg.veil[0]+')');
       haze.addColorStop(.48,'rgba(211,227,238,'+U.lerp(cfg.veil[0],cfg.veil[1],.55)+')');
       haze.addColorStop(1,'rgba(208,225,237,'+cfg.veil[1]+')');
-      ctx.globalAlpha=heavy*(.77+.23*field.gust);ctx.fillStyle=haze;ctx.fillRect(0,0,1600,900);
+      ctx.globalAlpha=heavy*(.77+.23*field.gust);ctx.fillStyle=haze;ctx.fillRect(0,0,viewport.width,viewport.height);
     }
     var drift=Math.cos(windDir||0)*U.lerp(cfg.drift[0],cfg.drift[1],heavy*(.64+.36*field.gust))+heavy*field.shift*285;
     var density=U.lerp(cfg.lightCount,cfg.heavyCount*(.71+.29*field.gust),heavy)*Math.min(1,snowVis/.55);
@@ -424,8 +425,8 @@
         var p=group[j], swirl=Math.sin(glassTime*(3+v*3)+p.spin);
         var vx=(drift+swirl*(28+135*heavy))*(.40+.60*v)*p.speed;
         p.x+=vx*dt;p.y+=fall*p.speed*dt;
-        if(p.y>970){p.y=-55-r()*50;p.x=r()*1800-100;p.speed=.64+r()*.84;}
-        if(p.x>1700)p.x-=1800;else if(p.x< -100)p.x+=1800;
+        if(p.y>viewport.height+70){p.y=-55-r()*50;p.x=r()*(viewport.width+200)-100;p.speed=.64+r()*.84;}
+        if(p.x>viewport.width+100)p.x-=viewport.width+200;else if(p.x< -100)p.x+=viewport.width+200;
         var w=U.lerp(cfg.radius[0],cfg.radius[1],v)*p.size*(.77+.23*swirl), length=w*(1+heavy*(.35+1.27*v));
         var rot=Math.atan2(fall*p.speed,vx);
         ctx.moveTo(p.x+Math.cos(rot)*length,p.y+Math.sin(rot)*length);
@@ -472,7 +473,7 @@
     return U.lerp(cfg.focusOpacity,1,smooth((dx*dx+dy*dy)*.7));
   }
   function drawGlass(ctx,focus,dt,windDir,raining) {
-    var cfg=G.FX.weatherGlass, fx=focus?focus[0]:800, fy=focus?focus[1]:450;
+    var cfg=G.FX.weatherGlass, fx=focus?focus[0]:viewport.cx, fy=focus?focus[1]:viewport.cy;
     if(!glassOptics)glassOptics={count:0,optics:new Float32Array((cfg.rain.count*5+160+cfg.snow.count*2)*8)};
     var batch=glassOptics;batch.count=0;
     if(glassRain>=.02)collectRainLenses(batch,cfg.rain,dt,Math.cos(windDir||0),raining,fx,fy);
@@ -511,7 +512,7 @@
     var beads=wet.drops;
     for(var i=beads.length-1;i>=0;i--){
       var d=beads[i];d.age+=dt;
-      if(!d.spent&&d.age<d.life&&d.y<900+d.size){
+      if(!d.spent&&d.age<d.life&&d.y<viewport.height+d.size){
         if(d.age>d.pin&&d.size>=cfg.glideSize){
           var oldY=d.y, oldX=d.x, slope=wind*.046+d.slope;
           d.vy=Math.min(cfg.maxFall,d.vy+cfg.gravity*(.64+d.size/cfg.size[1])*dt);
@@ -548,7 +549,7 @@
   }
   function rainImpact(wet,cfg) {
     var rng=wet.rng, size=U.lerp(cfg.size[0],cfg.size[1],Math.pow(rng(),1.66));
-    var x=rng()*1600, y=rng()*900;
+    var x=rng()*viewport.width, y=rng()*viewport.height;
     if(size<cfg.splashSize){leaveBead(wet,cfg,x,y,size);return;}
     var specks=[], life=U.lerp(cfg.splashLife[0],cfg.splashLife[1],rng()), start=rng()*Math.PI*2;
     var n=Math.round(cfg.splashCount*(.48+.52*rng()));
@@ -608,7 +609,7 @@
     if(!snowGlass)snowGlass=makeSnowGlass(cfg);
     for(var i=0;i<snowGlass.length;i++){
       var p=snowGlass[i], cycle=glassTime/p.life+p.offset, phase=fraction(cycle), turn=Math.floor(cycle);
-      var x=fraction(p.x+turn*.618034)*1600, y=fraction(p.y+turn*.414214)*900;
+      var x=fraction(p.x+turn*.618034)*viewport.width, y=fraction(p.y+turn*.414214)*viewport.height;
       var focus=glassFocus(x,y,fx,fy), gain=cfg.opacity*glassSnow*focus;
       var appear=smooth(phase/.087), melt=smooth((phase-.32)/.56);
       var size=p.size*(.51+.49*appear)*(1-.67*melt)*U.lerp(.68,1,focus), frost=gain*appear*(1-melt);

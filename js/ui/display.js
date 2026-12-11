@@ -22,9 +22,9 @@
   }
 
   // ---------------------------------------------------------------- 글자 크기 (main.js의 UI_SIZES와 같은 열쇠)
-  /* auto = DEFAULT. 숫자는 창·글씨 배율 (1 = 1600×900 화면에서 짠 그대로) */
+  /* auto = 자동. 숫자는 창·글씨 배율 (1 = 1600×900 화면에서 짠 그대로) */
   D.SIZES = [
-    { id: 'auto', label: 'DEFAULT', note: '모니터 크기에 맞춤' },
+    { id: 'auto', label: '자동', note: '모니터 크기에 맞춤' },
     { id: 'small', label: '작게', k: 0.9 },
     { id: 'normal', label: '보통', k: 1 },
     { id: 'large', label: '조금 크게', k: 1.15 },
@@ -36,7 +36,7 @@
   /* css: Google Fonts 주소 (고를 때만 읽는다) · stack: --serif 에 넣을 글꼴 묶음 */
   var GF = 'https://fonts.googleapis.com/css2?family=';
   D.FONTS = [
-    { id: 'auto', label: 'DEFAULT', note: '모니터에 맞춰 나눔명조·본명조 가운데 고른다' },
+    { id: 'auto', label: '자동', note: '모니터에 맞춰 나눔명조·본명조 가운데 고른다' },
     { id: 'nanum', label: '나눔명조', note: '옛 책 같은 기본 글꼴', stack: "'Nanum Myeongjo', 'Noto Serif KR', 'Batang', '바탕', 'AppleMyungjo', serif" },
     { id: 'notoserif', label: '본명조', note: '획이 고르고 또렷한 명조', css: GF + 'Noto+Serif+KR:wght@400;500;700&display=swap', stack: "'Noto Serif KR', 'Nanum Myeongjo', 'Batang', '바탕', serif", weight: 500 },
     { id: 'gowun', label: '고운바탕', note: '굵고 부드러운 명조', css: GF + 'Gowun+Batang:wght@400;700&display=swap', stack: "'Gowun Batang', 'Nanum Myeongjo', 'Batang', serif" },
@@ -92,9 +92,9 @@
       return '<div class="opt' + (lang === l.id ? ' on' : '') + (ok ? '' : ' dim') + '" data-dlang="' + l.id + '" translate="no" title="' + (ok ? l.label : l.label + ' — 번역 준비 중 · in preparation') + '">' + l.label + (ok ? '' : ' <small>…</small>') + '</div>';
     }).join('') + '</div><small class="muted">이 기기에만 기억합니다. 바뀐 언어는 다시 그리는 화면부터 보입니다.</small></div>' : '';
     return langRow + '<div>글자 크기</div><div><div class="opt-row">' + D.SIZES.map(function (o) { return opt('data-dsz', o.id, size === o.id, o.label, o.note || Math.round(o.k * 100) + '%'); }).join('') + '</div>' +
-      '<small class="muted">지금 ' + Math.round((g.uiZoom || 1) * 100) + '% — DEFAULT는 모니터 크기와 화소 밀도에 맞춰 정합니다. 창·메뉴도 함께 커지고 작아집니다 (이 기기에만 기억)</small></div>' +
+      '<small class="muted">지금 ' + Math.round((g.uiZoom || 1) * 100) + '% — 자동은 모니터 크기와 화소 밀도에 맞춰 정합니다. 창·메뉴도 함께 커지고 작아집니다 (이 기기에만 기억)</small></div>' +
       (now.ko ? '<div>글꼴</div><div><small class="muted">「' + now.label + '」 글꼴을 씁니다 (한국어 글꼴: ' + now.ko.label + ')</small></div>' : '<div>글꼴</div><div><div class="opt-row">' + D.FONTS.map(function (f) { return opt('data-dfont', f.id, font === f.id, f.id === 'auto' ? f.label : '<span style="font-family:' + esc(f.stack).replace(/"/g, '&quot;') + '">' + f.label + '</span>', f.note); }).join('') + '</div>' +
-      '<small class="muted">지금 「' + now.label + '」 — ' + (font === 'auto' ? '화면이 촘촘하면 나눔명조, 27인치 FHD·QHD처럼 성기면 획이 고른 본명조를 씁니다' : esc(now.note)) + '</small></div>') +
+      '<small class="muted">지금 「' + now.label + '」 — ' + (font === 'auto' ? '화면이 촘촘하면 나눔명조, 27인치 일반 모니터처럼 성기면 획이 고른 본명조를 씁니다' : esc(now.note)) + '</small></div>') +
       (D.zoomOk() ? '<div>글씨 렌더링</div><div><div class="opt-row">' + opt('data-dren', 'sharp', ren === 'sharp', '선명하게') + opt('data-dren', 'classic', ren === 'classic', '예전 방식') + '</div>' +
         '<small class="muted">선명하게: 글씨를 모니터의 실제 크기로 다시 그립니다 (기본) · 예전 방식: 화면을 통째로 늘립니다</small></div>' : '');
   };

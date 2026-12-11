@@ -1,6 +1,7 @@
 /* Land exploration: an expedition party walks inland from a port gate or a landing point. */
 (function (G) {
   'use strict';
+  var viewport = G.Viewport;
   var U = G.U, UI = G.UI, R = G.R, A = G.Art;
   var CAMP_DRY_MESSAGE = '물 위에서는 야영할 수 없습니다. 마른 땅으로 이동하십시오.';
   var L = {};
@@ -247,12 +248,12 @@
     UI.hud.set('mount', mt.id === 'walk' ? '도보' : M.get(mt.id).name + ' ×' + sp.toFixed(1) + ' <small class="suit ' + su.cls + '">' + su.mark + '</small>', mt.id !== 'walk' && su.cls === 'bad');
     UI.hud.set('gold', H.gold());
   }
-  function pos(e) { var r = G.Game.canvases().overlay.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 1600, (e.clientY - r.top) / r.height * 900]; }
+  function pos(e) { return viewport.point(e, G.Game.canvases().overlay); }
   L.refreshHud=refreshHud;
   // st.qo: 이번 장면을 그릴 때 쓴 지진 흔들림(화면 px, js/art/quakefx.js). 카메라(st.cam)에는 더하지 않고 그리기·클릭 변환에만 넣는다
-  function toScreen(lon, lat) { var o = st.qo, rise = G.Terrain ? G.Terrain.lift(lon, lat) : 0; return [800 + G.Geo.wrapLon(lon - st.cam.lon) * st.cam.zoom + (o ? o[0] : 0), 450 - (lat + rise - st.cam.lat) * st.cam.zoom + (o ? o[1] : 0)]; }
+  function toScreen(lon, lat) { var o = st.qo, rise = G.Terrain ? G.Terrain.lift(lon, lat) : 0; return [viewport.cx + G.Geo.wrapLon(lon - st.cam.lon) * st.cam.zoom + (o ? o[0] : 0), viewport.cy - (lat + rise - st.cam.lat) * st.cam.zoom + (o ? o[1] : 0)]; }
   L.toScreen = toScreen;
-  function toWorld(x, y) { var o = st.qo, lon = st.cam.lon + (x - (o ? o[0] : 0) - 800) / st.cam.zoom, lat = st.cam.lat - (y - (o ? o[1] : 0) - 450) / st.cam.zoom; return G.Terrain ? G.Terrain.unproject(lon, lat) : [lon, lat]; }
+  function toWorld(x, y) { var o = st.qo, lon = st.cam.lon + (x - (o ? o[0] : 0) - viewport.cx) / st.cam.zoom, lat = st.cam.lat - (y - (o ? o[1] : 0) - viewport.cy) / st.cam.zoom; return G.Terrain ? G.Terrain.unproject(lon, lat) : [lon, lat]; }
   // 편대의 표시 위치만 확인한다. 선장의 실제 이동·지형 판정과는 별개다.
   function expeditionGround(x, y) { var p = toWorld(x, y); return walkable(p[0], p[1]); }
   function dryCampGround(lon, lat) {
@@ -1035,6 +1036,8 @@
       if (v === 'hunt' && G.Maria && G.Game.scene === L && S().loc.mode === 'land') { await G.Maria.onCamp(v, l.lon, l.lat); refreshHud(); }
       // 시에라리온 동쪽 정글에서 사냥하면 — 짐승 떼를 이끄는 사내, 타잔 (js/systems/tarzan.js)
       if (v === 'hunt' && G.Tarzan && G.Game.scene === L && S().loc.mode === 'land') { await G.Tarzan.onCamp(v, l.lon, l.lat); refreshHud(); }
+      // 모뉴먼트 록스를 찾은 뒤 빨간 구두를 지니고 그 근처에서 야영하면 — 회오리바람이 실어 온 소녀 도로시 (js/systems/dorothy.js)
+      if (v && G.Dorothy && G.Game.scene === L && S().loc.mode === 'land') { await G.Dorothy.onCamp(v, l.lon, l.lat); refreshHud(); }
       // 같은 곳을 맴돌며 야영하면 윌슨·표류기 (js/systems/castaway.js)
       if (v && G.Castaway && G.Game.scene === L && S().loc.mode === 'land') { await G.Castaway.afterCamp(); refreshHud(); }
     } catch (e) { console.error(e); }
@@ -1323,7 +1326,7 @@
     st.qo = G.Quake ? G.Quake.camera() : null;
     var qx = st.qo ? st.qo[0] : 0, qy = st.qo ? st.qo[1] : 0;
     var clear={cloud:.25,storm:0}, weather=G.Rain?G.Rain.weather(clear,'land'):clear;
-    if (r) r.draw({ lon: st.cam.lon - qx / st.cam.zoom, lat: st.cam.lat + qy / st.cam.zoom, zoom: st.cam.zoom, time: st.t, wind: [0.4, 0.2], cloud: weather.cloud, cloudOpacity: weather.cloudOpacity, edge: 0.6, mode: 0, dusk: 0, storm: weather.storm, quality: 1, cssWidth: 1600 });
+    if (r) r.draw({ lon: st.cam.lon - qx / st.cam.zoom, lat: st.cam.lat + qy / st.cam.zoom, zoom: st.cam.zoom, time: st.t, wind: [0.4, 0.2], cloud: weather.cloud, cloudOpacity: weather.cloudOpacity, edge: 0.6, mode: 0, dusk: 0, storm: weather.storm, quality: 1, cssWidth: viewport.width });
     var cv = G.Game.canvases().overlay, ctx = cv.getContext('2d'), k = G.Game.overlayScale || 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(k, 0, 0, k, 0, 0);
     var ff = fontFam();
@@ -1343,7 +1346,7 @@
     if (st.wildlifeCharge) G.AnimalEncounter.drawCharge(ctx, wildlife, st.wildlifeCharge, st.t);
     // 직접 발견한 도시 밖 유적·자연 경관의 발치를 지도 지면에 맞춘다.
     if (G.DiscoveryIcon) G.DiscoveryIcon.visible().forEach(function (d) {
-      var layout=G.DiscoveryIcon.screen(d,toScreen,1.15,st.cam.zoom,0,[0,0,1600,900]);
+      var layout=G.DiscoveryIcon.screen(d,toScreen,1.15,st.cam.zoom,0,[0,0,viewport.width,viewport.height]);
       if(!layout)return;
       var p=[layout.x,layout.y];
       var mark = G.DiscoveryIcon.draw(ctx, d, p[0], p[1], { scale: 1.15, zoom: st.cam.zoom, layout:layout });
@@ -1356,7 +1359,7 @@
     st.cityMarks = {};
     knownInland().forEach(function (c) {
       var p = toScreen(c.lon, c.lat), pad = G.CityIcon.cullPadding ? G.CityIcon.cullPadding(c, st.cam.zoom) : 130;
-      if (p[0] < -pad || p[0] > 1600 + pad || p[1] < -pad || p[1] > 900 + pad) return;
+      if (p[0] < -pad || p[0] > viewport.width + pad || p[1] < -pad || p[1] > viewport.height + pad) return;
       var mark = G.CityIcon.draw(ctx, c, p[0], p[1], { zoom: st.cam.zoom, scale: 1.15, visited: s.visited && s.visited[c.id] });
       ctx.font = '700 17px ' + ff;
       var tw = labelW[c.id] || (labelW[c.id] = ctx.measureText(c.name).width);
@@ -1383,7 +1386,7 @@
     if (!st.marks || (st.f || 0) % 20 === 0 || st.marksVer !== G.Explore.ver) { st.marks = G.Explore.markers(l.lon, l.lat, 'land'); st.marksVer = G.Explore.ver; }
     st.marks.forEach(function (m) {
       var mp = toScreen(m.lon, m.lat);
-      if ((mp[0] < -300 || mp[0] > 1900 || mp[1] < -300 || mp[1] > 1200) && !G.Disc.isPlant(m.d)) return;
+      if ((mp[0] < -300 || mp[0] > viewport.width + 300 || mp[1] < -300 || mp[1] > viewport.height + 300) && !G.Disc.isPlant(m.d)) return;
       G.Explore.drawMarker(ctx, m, mp, m.r * st.cam.zoom, st.t, ff);
     });
     if (G.Guardian && !st.wildlifeCharge) G.Guardian.draw(ctx, toScreen, st.cam.zoom, st.t, ff);   // 쫓아오는 「?」 · 가까워지면 거대한 짐승의 모습

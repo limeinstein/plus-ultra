@@ -1,5 +1,17 @@
 # images — 그림 교체 폴더
 
+조선에서 출발한 항해의 지리 발견 16종은 `discoveries/joseon/<모항 번호>/<발견 ID>.gif`를 씁니다.
+한양은 190, 「바닷길 노래」의 한산도는 229입니다. 마지막 그림과 재생 시트도
+`discovery-ends`와 `discovery-sheets` 아래 같은 이름을 씁니다.
+
+이야기 선택 수첩은 `ui/storyselect/chart-world.webp`의 쪽빛 세계 항해도, `chart-eu.webp`의 유럽 채색 지도, `chart-ea.webp`의 동아시아 수묵 지도를 읽습니다. 세 장은 게임 지형의 같은 경위도 범위를 본떠 그렸습니다. `setting-<이야기 ID>.webp`는 초상 뒤에 놓는 직업 배경입니다.
+
+같은 폴더의 `figures.webp`는 투명한 13열×5행 시트입니다. 위부터 마테우스·제시카·아드리안·아르슬란·김소영이고, 한 칸은 110×160입니다. 첫 열은 각 제독의 거리 보행 시트에서 정지 칸을 가져왔습니다. 나머지 열은 거리 인사 동작이며, 아르슬란은 전용 원화로 손을 가슴에 대고 허리를 숙입니다.
+
+Claude 작업본에 추가된 함포와 신기전 화차, 사건 물품은 `items/`의 256×256 투명 WebP를 쓴다. 이관본에서는 암보이나 소지품 3점에 새 그림이 표시된다. [미리보기·제작 기록](../art_sources/claude-item-art-20261210/README.md)
+
+조선소 개별·일괄 개조는 `items/naval_gun_<함포 ID>.webp`를, 주력 포탄과 추천 포탄은 `items/naval_ammo_<포탄 ID>.webp`를 읽습니다. 함포 23종과 포탄 17종은 256×256 투명 WebP입니다. [데미캐논포 원화·고증 자료](../art_sources/naval-demicannon-20261209/README.md) · [조선소 26문 장착 화면](../artifacts/naval-item-art-20261209/shipyard-demicannon.png)
+
 비밀 승선 뒤 입항할 때 왕족 13명이 `events/ball/princes/<동료 ID>.webp` 사건 그림을 띄운다. 입항 장면은 플레이어의 시점에서, 무도회 귓속말 `dance_whisper.webp`는 두 사람의 뒷모습으로 그렸다. 모두 1881×836 RGB다. [무도회와 입항 장면 14장](../art_sources/ball-prince-stories-20261207/preview.jpg) · [원화와 생성 지시](../art_sources/ball-prince-stories-20261207/PROMPTS.md).
 
 마녀 19명 추가 초상(2026-12-07)은 `portraits/witches/<동료 ID>.webp`와 `_half.webp`를 쓴다. 기존 마녀 11명은 얼굴을 구별했고, 새 마녀 8명은 제 얼굴을 갖고 시작한다. 얼굴상 448×448, 무릎상 1024×1536의 투명 WebP다. [첫 10명](../art_sources/witch-portraits-expanded-20261207/preview-1.jpg) · [나머지 9명](../art_sources/witch-portraits-expanded-20261207/preview-2.jpg) · [내장 ImageGen 제작 지시와 원화](../art_sources/witch-portraits-expanded-20261207/prompts.json).
@@ -130,7 +142,8 @@
 
 | 그림 | 파일 이름 | 권장 크기 |
 |---|---|---|
-| 타이틀 화면 | `title.jpg` | 1600×900 |
+| 시작 화면 | `title-sand.webp` | 1672×941. 글자 세 줄과 나침반 장미를 그립니다. 움직이는 바늘은 게임이 표시합니다. |
+| 항해 미리보기 표지 | `title.webp` | 1600×900 |
 | 거리 배경 (도시 화면) | `bg-styles/ib_port_a.jpg` 항구 · `bg-styles/ib_inland_a.jpg` 내륙 (여러 장이면 _a, _b …) | 1600×900 |
 | 거리 배경 — 한 도시만 | `backgrounds/도시번호.jpg` | 1600×900 |
 | 추가 도시 거리 배경 | `backgrounds/286.jpg`~`297.jpg` — 소주·하문·상해·독도·시베리아 5곳·우르가·후허호토·에도. 기존 그림을 참고해 내장 ImageGen으로 제작. 제작 지시문은 `tools/backgrounds/additional-prompts.json` | 1600×900 |

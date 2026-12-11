@@ -18,9 +18,11 @@
   /** 아래 단추줄 바로 위 (UI 좌표의 bottom 값) */
   HP.barTop = function () {
     var bar = document.querySelector('#ui .sailbar');
-    if (!bar || !bar.offsetHeight) return 94;
-    var b = parseFloat(getComputedStyle(bar).bottom) || 18;
-    return Math.round(b + bar.offsetHeight + GAP);
+    if (!bar) return 94;
+    // 장면 전환 중 명령판이 잠시 가려져도 방금 배치한 다이얼만큼은 비워 둔다.
+    var style = getComputedStyle(bar), height = bar.offsetHeight || parseFloat(style.getPropertyValue('--sb-height'));
+    var b = parseFloat(style.bottom) || parseFloat(style.getPropertyValue('--sb-bottom')) || 18;
+    return height ? Math.round(b + height + GAP) : 94;
   };
   /** 판 하나를 놓는다 (기억한 자리 → 없으면 기본 자리) */
   function place(p) {

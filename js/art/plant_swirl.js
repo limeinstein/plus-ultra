@@ -262,7 +262,7 @@
       var motion = flower ? F.petals : F;
       var halfW = Math.ceil(size * F.travel / 2 + F.leafMax);
       var halfH = Math.ceil(size * ((F.spread + Math.abs(motion.rise)) / 2 + motion.sway) + F.leafMax);
-      if (p[0] < -halfW || p[0] > 1600 + halfW || p[1] < -halfH || p[1] > 900 + halfH) return;
+      if (p[0] < -halfW || p[0] > G.Viewport.width + halfW || p[1] < -halfH || p[1] > G.Viewport.height + halfH) return;
       var place = location(d);
       var offset = (G.U.strHash(d.id) >>> 0) % 100 / 100 * F.seconds;
       var style = appearance(place.region, place.terrain, flower ? null : localForms(d, place), flower);

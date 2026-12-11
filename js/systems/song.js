@@ -292,6 +292,14 @@
   SS.humEnd = function () { if (humStop) { try { humStop(); } catch (e) { /* */ } humStop = null; } };
 
   function recording(id) { return G.SONG_RECORDINGS && G.SONG_RECORDINGS[id]; }
+  /** 음원이 아직 없는 곡을 부를 때 대신 틀 소영의 음원 하나 — G.SONG_RECORDINGS 가운데 무작위(바로 앞에 튼 것은 피한다).
+      곡 이름은 그대로 남긴다: 그 곡의 음원이 생기면 js/data/song.js concert.regions[…].recording 만 채우면 된다. */
+  var lastStandIn = null;
+  function standInRecording() {
+    var ids = Object.keys(G.SONG_RECORDINGS || {});
+    if (ids.length > 1 && lastStandIn) ids = ids.filter(function (id) { return id !== lastStandIn; });
+    return ids.length ? (lastStandIn = ids[Math.floor(Math.random() * ids.length)]) : null;
+  }
   function lyricsPanel(track) {
     return '<details class="song-recording-lyrics"><summary>가사 보기</summary><div>' +
       track.lyrics.map(function (verse) {
@@ -331,25 +339,53 @@
     var AU = G.Audio, prev = AU && AU.want;
     if (AU && AU.stop) AU.stop();
     css();
-    var win = UI.window({ title: track.title, icon: 'star', width: 640, clickAny: false,
-      html: '<div class="song-recording-status" role="status">밤 부두에서 부르는 소영의 노래</div><div class="song-singalong-host"></div>',
-      buttons: [{ label: '노래 건너뛰기', value: 'skip', cls: 'navy' }] });
-    var media, sing = G.SingAlong ? G.SingAlong.mount(win.content.querySelector('.song-singalong-host'), track, { boxed: true }) : null;
+    // 투명한 입력 층에 기존 사건 그림과 자막을 함께 놓는다. 재생 중 거리 조작은 잠시 막는다.
+    var layer = U.el('div', 'song-recording-layer'), captions = U.el('div', 'song-event-captions');
+    var host = U.el('div', 'song-event-lines'), skip = U.el('button', 'song-event-skip');
+    skip.type = 'button'; skip.textContent = G.T('노래 건너뛰기');
+    var shot = curShot && !curShot.stopped && curShot.box, parent = shot && shot.parentNode;
+    var next = shot && shot.nextSibling, focus = document.activeElement;
+    if (parent) {
+      layer.style.setProperty('--shot-top', shot.offsetTop + 'px');
+      layer.style.setProperty('--shot-width', shot.offsetWidth + 'px');
+      layer.appendChild(shot);
+    }
+    captions.appendChild(host); captions.appendChild(skip); layer.appendChild(captions);
+    UI.modalRoot().appendChild(layer);
+    var finish, finished = new Promise(function (resolve) { finish = resolve; });
+    skip.onclick = function () { finish(); }; skip.focus({ preventScroll: true });
+    var unkey = UI.pushKey(function (e) {
+      if (G.Keys.is(e, 'cancel') || ((G.Keys.is(e, 'confirm') || G.Keys.is(e, 'confirmAlt')) && !host.contains(e.target))) {
+        if (!e.repeat) finish();
+        return true;
+      }
+      if (e.key === 'Tab') {
+        var summary = host.querySelector('summary');
+        (summary && document.activeElement === skip ? summary : skip).focus();
+        return true;
+      }
+      return false;
+    });
+    var media, sing;
     function failed() {
       if (sing) { sing.dispose(); sing = null; }
-      win.content.querySelector('.song-recording-status').textContent = '노래를 재생하지 못했습니다. 가사를 본 뒤 이야기를 이어갈 수 있습니다.';
-      win.content.insertAdjacentHTML('beforeend', lyricsPanel(track));   // 소리가 없으면 노랫말 전체를 펼쳐 둔다
-      win.content.querySelector('.song-recording-lyrics').open = true;
-      win.el.querySelector('.foot button').textContent = '이야기를 이어간다';
+      host.innerHTML = '<div role="status">' + U.esc(G.T('노래를 재생하지 못했습니다. 가사를 본 뒤 이야기를 이어갈 수 있습니다.')) + '</div>' + lyricsPanel(track);
+      host.querySelector('details').open = true;
+      skip.textContent = G.T('이야기를 이어간다');
     }
     try {
-      media = playRecording(id, function () { win.close(null); }, failed);
+      sing = G.SingAlong && G.SingAlong.mount(host, track, { compact: true });
+      media = playRecording(id, finish, failed);
       if (!media) failed();
-      else if (sing) sing.bind(media.audio);   // 싱어롱 자막: 지금 부르는 줄을 밝힌다
-      await win.result;
+      else if (sing) sing.bind(media.audio);
+      await finished;
     } finally {
+      unkey();
       if (sing) sing.dispose();
       if (media) media.stop();
+      if (parent && shot.parentNode === layer) parent.insertBefore(shot, next && next.parentNode === parent ? next : null);
+      layer.remove();
+      if (focus && focus.isConnected) focus.focus({ preventScroll: true });
       if (AU && prev && AU.music && !AU.want) AU.music(prev, true);
     }
   };
@@ -600,7 +636,10 @@
     var o = {}, sh = SHOTS[b.id] || {}, k; for (k in sh) o[k] = sh[k];
     if (b.at === 'concert' && ctx.city) { var art = ctx.concertArt || SS.concertArt(ctx.city); if (art) return { img: art, title: o.title || ctx.city.name }; }   // 공연 뒤 사건: 방금 쓴 무대 원화 위에서
     if (!o.title) o.title = ctx.city ? ctx.city.name : b.at === 'sea' ? '바다 위에서' : '';
-    if (b.at === 'find' && ctx.disc && !o.bg) o.bg = ['discovery-ends/' + ctx.disc, 'discoveries/' + ctx.disc];
+    if (b.at === 'find' && ctx.disc && !o.bg) {
+      var artId = G.Img.discoveryId(ctx.disc);
+      o.bg = ['discovery-ends/' + artId, 'discoveries/' + artId];
+    }
     if (b.at === 'sea' && !o.bg && !o.place) o.bg = ['cabins/deck', 'battle/rough-sea'];
     return o;
   }
@@ -733,7 +772,8 @@
     if (mk && !t.marks[d.id]) {
       t.marks[d.id] = today();
       if (STONE.indexOf(d.id) >= 0) await actSix();
-      try { await playScene(mk, { title: d.name + ' — 지도를 고쳐 쓰다', bg: ['discovery-ends/' + d.id, 'discoveries/' + d.id], light: 'gold' }, {}); } catch (e) { console.error(e); }
+      var artId = G.Img.discoveryId(d.id);
+      try { await playScene(mk, { title: d.name + ' — 지도를 고쳐 쓰다', bg: ['discovery-ends/' + artId, 'discoveries/' + artId], light: 'gold' }, {}); } catch (e) { console.error(e); }
       try { await SS.shotEnd(); } catch (e) { console.error(e); }
       UI.toast('「' + d.name + '」 — 도현 아저씨의 지도를 고쳐 썼다.', 'scroll', 5200);
       G.State.log('「' + d.name + '」 — 도현 아저씨의 지도를 고쳐 썼다.');
@@ -1131,6 +1171,13 @@
     var tempo = east ? 76 : region === 3 || region === 10 ? 112 : 96;
     return { east: east, tempo: tempo, beat: 60 / tempo, bar: 240 / tempo };
   };
+  /** 고른 곡의 이름 (공연 무대·싱어롱 자막의 제목) */
+  function songTitle(v, rinfo) {
+    if (v === 'full') return D.song.name;
+    if (v === 'half') return D.song.unfinished;
+    if (v === 'kr') return D.concert.regions.kr.song;
+    return rinfo.song;
+  }
   /** 부를 노래의 소절 넷 — 무대 위에 한 줄씩 뜬다 */
   function lyricLines(v, c, rinfo) {
     var K = D.concert, split = function (t) { return String(t).split(/\s*\/\s*/); };
@@ -1162,6 +1209,11 @@
     var live = !!event || guests.length > 0 || players.some(function (x) { return ['bass', 'djembe', 'guitar', 'violin'].indexOf(x.part) >= 0; });
     var rk = regionKey(c), sk = songKey(c), rinfo = K.regions[sk] || K.regions.kr;
     var recordingId = (v === 'learn' || v === String(sk)) && rinfo.recording, track = recording(recordingId);
+    // 음원이 없는 곡(고향 노래·바닷길 노래·음원 없는 고장 노래)은 소영의 음원 하나를 대신 튼다. 제목은 고른 곡 그대로 둔다.
+    if (!track && !quick()) {
+      recordingId = standInRecording(); track = recording(recordingId);
+      if (track) track = Object.assign({}, track, { title: songTitle(v, rinfo), standIn: recordingId });
+    }
     // 관객·사례
     var musicSum = U.sum(players, function (x) { return (G.MATE[x.id].sk || {}).music || 0; }) + (s.player.sk.music || 0);
     var fameK = 1 + Math.min(0.8, (s.player.fame || 0) / 4000);

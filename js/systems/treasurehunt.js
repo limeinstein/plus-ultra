@@ -408,7 +408,7 @@
     var fx = G.FX.treasure, radius = U.clamp(zoom * fx.scale, fx.mapRadius[0], fx.mapRadius[1]);
     nearbySites(lon, lat).forEach(function (site) {
       var q = site.map, p = toScreen(q.tlon, q.tlat);
-      if (p[0] < -radius || p[0] > 1600 + radius || p[1] < -radius || p[1] > 900 + radius) return;
+      if (p[0] < -radius || p[0] > G.Viewport.width + radius || p[1] < -radius || p[1] > G.Viewport.height + radius) return;
       var gold = 1 - U.smooth(site.radius * .6, site.reach, site.distance);
       drawX(ctx, p[0], p[1], radius, fx.flat, q.seed || U.strHash(q.key), gold);
     });

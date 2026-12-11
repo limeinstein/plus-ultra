@@ -25,6 +25,8 @@
       if (D.studied(d)) return d.chainStudy + (d.how === 'sea' && d.chainStudy.indexOf('「탐색」') < 0 ? ' 그 해역에서 배를 세우고 「탐색」을 하자.' : '');
       return G.chainLine(d.id) + (d.chainSource === 'tavern' ? ' 술집에서 「탐험 단서를 수소문한다」를 골라 보자.' : ' 도서관에서 「발견 기록 대조」를 해 보자.');
     }
+    var routes = G.JoseonRoutes;
+    if (d && routes && routes.home(S()) != null && routes.hints[d.id]) return routes.hints[d.id];
     return d && G.SeaMonsters && G.SeaMonsters.is(d.id) ? G.SeaMonsters.hintText(d) : (d && d.hint) || '';
   };
   /** 발견물이 있는 고장 이름 (보이는 이름만). 문화권(reg)에는 태평양·오세아니아 갈래가 없어
@@ -266,6 +268,15 @@
   };
   D.homeParts = function (d) {
     var K = G.BALANCE && G.BALANCE.homeFame, sp = D.homeSphere();
+    var routes = G.JoseonRoutes, home = routes && routes.home(S());
+    if (home != null && d && routes.has(d.id)) {
+      var points = routes.points(home, d.id), distance = 0, rule = G.BALANCE.joseonRouteFame;
+      for (var i = 1; i < points.length; i++) {
+        var a = points[i - 1], b = points[i];
+        distance += G.Geo.dist(a[0], a[1], b[0], b[1]);
+      }
+      return { sphere: sp, port: home, k: Math.min(rule.max, rule.base + distance * rule.perDegree) };
+    }
     if (!K || !sp || !d || d.reg == null || (K.skip && K.skip[d.cat])) return { sphere: sp, k: 1 };
     var k = K[sp] && K[sp][d.reg];
     return { sphere: sp, k: k == null ? 1 : k };
@@ -449,7 +460,8 @@
     var bp = D.bioParts(d);   // 먼 땅의 희귀한 생물일수록 명성이 더 오른다 (G.BALANCE.bioFame)
     if (bp.k >= 1.15) setTimeout(function () { UI.toast((bp.distK >= 0.15 && bp.rare >= 0.15 ? '고향에서 먼 땅의 희귀한 생물' : bp.distK >= bp.rare ? '고향에서 먼 땅의 생물' : '희귀한 생물') + ' — 명성 ×' + bp.k.toFixed(2), 'star', 4800); }, 1300);
     var hp = D.homeParts(d), hName = G.BALANCE.homeFame && G.BALANCE.homeFame.names ? G.BALANCE.homeFame.names[hp.sphere] : '';   // 고향 문화권에서 이미 아는 것인가, 처음 듣는 것인가 (G.BALANCE.homeFame)
-    if (hp.k <= 0.9) setTimeout(function () { UI.toast((hName || '고향') + '에서는 이미 널리 알려진 것이라 — 명성 ×' + hp.k.toFixed(2), 'scroll', 4800); }, 1700);
+    if (hp.port != null) setTimeout(function () { UI.toast(G.CITY_DATA[hp.port].name + '에서 이은 뱃길의 길이 — 명성 ×' + hp.k.toFixed(2), 'scroll', 4800); }, 1700);
+    else if (hp.k <= 0.9) setTimeout(function () { UI.toast((hName || '고향') + '에서는 이미 널리 알려진 것이라 — 명성 ×' + hp.k.toFixed(2), 'scroll', 4800); }, 1700);
     else if (hp.k >= 1.1) setTimeout(function () { UI.toast((hName || '고향') + ' 사람들은 들어 본 적 없는 먼 문명의 것 — 명성 ×' + hp.k.toFixed(2), 'star', 4800); }, 1700);
     if (G.Birds) G.Birds.record(d, foundFame);
     if (G.DiscoveryProofs) G.DiscoveryProofs.markFound(d.id, st);
@@ -984,8 +996,9 @@
     // special geography conditions
     function sp(id) { if (!D.foundByMe(id) && D.needMet(G.DISC[id]) && (findK >= 1 || U.chance(findK))) hits.push(G.DISC[id]); }
     if (lat < -34.2 && lon > 16 && lon < 30) sp('capegood');
-    if (lon > -86 && lon < -60 && lat > 10 && lat < 27 && s.flags.fromEurope) sp('westroute');
-    if (lon > 72 && lon < 78 && lat > 8 && lat < 20 && s.flags.viaCape) sp('indiaroute');
+    var joseon = G.JoseonRoutes && G.JoseonRoutes.home(s) != null;
+    if (lon > -86 && lon < -60 && lat > 10 && lat < 27 && (s.flags.fromEurope || joseon)) sp('westroute');
+    if (lon > 72 && lon < 78 && lat > 8 && lat < 20 && (s.flags.viaCape || joseon)) sp('indiaroute');
     if (lat < -62) { sp('antarctic'); if (lon > -75 && lon < -45) sp('antpeople'); }
     if (!G.AnimalTracking && lat < -40 && lon > -20 && lon < 110 && U.chance(0.02)) sp('albatross');
     if (!G.AnimalTracking && G.Geo.dist(lon, lat, 43.3, -11.7) < 1.5 && U.chance(0.05)) sp('coelacanth');

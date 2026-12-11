@@ -248,7 +248,7 @@
     if (cf.title) {
       var t = so.t, a = U.clamp((t - 0.5) / 0.8, 0, 1) * U.clamp((cf.sendoffSec - 0.6 - t) / 1.2, 0, 1);
       if (a > 0) {
-        var fam = getComputedStyle(document.body).fontFamily, cx = 800, cy = 132;
+        var fam = getComputedStyle(document.body).fontFamily, cx = G.Viewport.cx, cy = 132;
         ctx.save(); ctx.globalAlpha = a;
         var g2 = ctx.createLinearGradient(cx - 420, 0, cx + 420, 0);
         g2.addColorStop(0, 'rgba(12,18,30,0)'); g2.addColorStop(0.2, 'rgba(12,18,30,.55)'); g2.addColorStop(0.8, 'rgba(12,18,30,.55)'); g2.addColorStop(1, 'rgba(12,18,30,0)');

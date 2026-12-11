@@ -5,6 +5,7 @@
 (function (G) {
   'use strict';
   G.FX = {
+    skyDoor: { streetHeight: 250, clearance: 34 }, // 거리에서 문틀의 높이와 문턱 아래 빈 공간
     title: {                    // 타이틀 전용. 거리와 좌표는 1600×900 무대, 시간은 실제 초
       fps: 24, dwell: 9, fade: .55, refraction: 3.6, strip: 5,
       chartOpacity: .64, broadsideEvery: 4.8,
@@ -257,15 +258,15 @@
         paper: [1452, 729, 205, 44], navy: [1378, 186, 144, 48], paperFill: [1543, 593, 20, 16], navyFill: [1340, 619, 24, 18],
         compass: [1269, 568, 188, 186], round: [1396, 113, 65, 65], readout: [1468, 109, 84, 77] } },
     storySelect: { width: 1540, height: 840, slots: 5, infoWidth: 36,
-      // 선택 카드·소개 초상의 머리 높이와 정수리 자리. 원본 그림은 그대로 쓴다.
-      portraits: { headHeight: 0.58, top: 0.01, frames: {
-        'portraits/player/navigator_white': { centerX: 0.43, top: 0, height: 0.43 },
-        'portraits/player/noble_scholar': { centerX: 0.54, top: 0, height: 0.43 },
-        'portraits/story-player/adrian': { centerX: 0.50, top: 0.01, height: 0.65 },
-        'portraits/player/jessica': { centerX: 0.49, top: 0.09, height: 0.59, source: 'characters/player_half_jessica' },
-        'characters/player_half_jessica': { centerX: 0.525, top: 0.008, height: 0.16 },
-        'portraits/player/soyoung': { centerX: 0.48, top: 0.055, height: 0.60 }
-      } },
+      // 모든 초상의 눈높이와 얼굴 크기는 액자의 높이를 기준으로 맞춘다.
+      portraits: { eyeLine: .38, faceHeight: .36,
+        // 고개를 돌린 세 사람은 볼과 머리 윤곽까지 본 중심을 쓴다. 얼굴 상자 왼쪽 0, 오른쪽 1.
+        centerInFace: { jhook: .65, arslan: .42, song: .35 } },
+      pieces: { rows: ['photo', 'jhook', 'gold', 'arslan', 'song'], columns: 13,
+        greetMs: 1150, nearRadius: .34,
+        // 항구점에서 말을 띄울 거리(말의 키 단위). 가까운 항구도 따로 누를 수 있다.
+        world: { photo: [-1.30, .79], jhook: [-.92, .02], gold: [.55, .06], arslan: [.89, .85] },
+        eu: { photo: [-.1, .52], jhook: [-.78, .08], gold: [.95, -.06] } },
       map: { width: 1440, height: 660, worldHeight: 540, step: 2,
         // 화면 표식만 보정한다. 도시·교역·항해 좌표는 그대로 둔다.
         // 리스본 강변: https://imovel.patrimoniocultural.gov.pt/detalhes.php?code=70275
@@ -899,6 +900,10 @@
       anchor: [800, 560], free: [350, 100, 1220, 790], pad: 150, label: 0.92,
       cull: 1.8, labelGap: 32, chartSize: 288, chartGrid: 96,
       combatMax: 1.35, combatPad: 28, combatHull: [0.75, 1.35, 0.65] // 교전 보기: 선체 옆·돛 위·이름표 아래 여유
+    },
+    battleOrders: { // 해전 명령판의 폭, 가운데 단추 비율, 나침반 그림 크기
+      width: 336, latinWidth: 412, hubPercent: 28, roseSize: 48,
+      chart: 'ui/storyselect/chart-world', rose: 'chart/compass'
     },
     battleGunnery: { // 기함 사거리 안의 장전 게이지 (쉬움·보통)
       loading: '#e7bd72', ready: '#89e5c6', held: '#a9b1b8',

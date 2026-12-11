@@ -697,7 +697,7 @@
       if (e.parent || !e.known) return;
       if (e.wind) { drawMoving(ctx, e, toScreen, zoom, t, ff, used); return; }
       var p = toScreen(e.lon, e.lat), rr = e.r * zoom;
-      if (p[0] + rr < -50 || p[0] - rr > 1650 || p[1] + rr < -50 || p[1] - rr > 950) return;
+      if (p[0] + rr < -50 || p[0] - rr > G.Viewport.width + 50 || p[1] + rr < -50 || p[1] - rr > G.Viewport.height + 50) return;
       var col = K(e.kind).color, g = ctx.createRadialGradient(p[0], p[1], rr * 0.1, p[0], p[1], rr);
       g.addColorStop(0, 'rgba(' + col + ',.42)'); g.addColorStop(0.45, 'rgba(' + col + ',.2)'); g.addColorStop(1, 'rgba(' + col + ',0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, 7); ctx.fill();
@@ -726,7 +726,7 @@
     var best, strength=0, location, proximity, pad=G.FX.groundDisaster.volcano.front.edge;
     T.act.forEach(function(e){
       if(e.kind!=='volcano'||!G.GroundDisaster.open(e))return;
-      var p=toScreen(e.lon,e.lat), outside=Math.max(-p[0],p[0]-1600,-p[1],p[1]-900,0);
+      var p=toScreen(e.lon,e.lat), outside=Math.max(-p[0],p[0]-G.Viewport.width,-p[1],p[1]-G.Viewport.height,0);
       var near=1-U.smooth(0,pad,outside), density=fx.ashDensity(e)*near;
       if(density>strength){best=e;strength=density;location=p;proximity=near;}
     });
@@ -748,7 +748,7 @@
         for (var i = 0; i < cand.length; i++) if (G.Geo.isSea(e.lon + cand[i][0], e.lat + cand[i][1], 0.2)) { lon = e.lon + cand[i][0]; lat = e.lat + cand[i][1]; break; }
       }
       var p = toScreen(lon, lat);
-      if (p[0] < -200 || p[0] > 1800 || p[1] < -200 || p[1] > 1100) return;
+      if (p[0] < -200 || p[0] > G.Viewport.width + 200 || p[1] < -200 || p[1] > G.Viewport.height + 200) return;
       var wet = (e.kind === 'quake' || e.kind === 'landslide') && G.Geo.isSea(lon, lat);   // 바다 밑 지진은 흙먼지 그림 없이 이름만 (해일 그림이 따로 뜬다)
       if (!wet && !G.DisasterFx.sprite(ctx, e.kind, p[0], p[1] + 8, size, t, 0.88)) return;
       if (e.parent) return;

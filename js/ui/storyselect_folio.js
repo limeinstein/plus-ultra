@@ -1,5 +1,5 @@
 /* 고지도 주인공 선택 UI. 이야기 등록·공개 조건·시작 함수는 storyselect.js의 최신 자료를 그대로 읽는다.
-   생성 원화는 땅의 질감으로만 쓴다. 해안선과 핀을 같은 경위도 투영으로 그려 항구가 밀리지 않게 한다. */
+   항해도 세 장은 게임 해안선을 본떠 그렸다. 말 받침에서 실제 출발 항구까지 가는 선을 잇는다. */
 (function (G) {
   'use strict';
   var SL = G.StorySelect, U = G.U, UI = G.UI, cache = {};
@@ -15,53 +15,25 @@
   function region(m) { return m.page || (G.CITY_DATA[m.city].lon >= 90 ? 'ea' : 'eu'); }
   function anchor(m) { var a = fx().map.anchors[m.id], c = G.CITY_DATA[m.city]; return a || [c.lon, c.lat]; }
   SL.PAGES = PAGES; SL.px = point;
-  function noise(x, y) { return ((Math.imul(x + 23, 374761393) ^ Math.imul(y + 17, 668265263)) >>> 0) / 4294967295; }
 
-  /** 외곽은 항상 실제 지형. 원화에서는 산맥의 선과 종이색만 가져온다. */
+  /** 같은 경위도 범위의 채색 항해도와 수묵 지도를 펼친다. 원화가 없으면 게임 지형으로 그린다. */
   SL.mapCanvas = function (pid) {
     if (cache[pid]) return cache[pid];
-    var p = page(pid), z = size(p), w = z[0], h = z[1], f = fx().map, step = f.step;
+    var p = page(pid), z = size(p), w = z[0], h = z[1], f = fx().map;
     var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    var ctx = cv.getContext('2d'), art = G.Img.get('ui/storyselect/map-' + pid), pixels = null;
-    if (art) {
-      try { ctx.drawImage(art, 0, 0, w, h); pixels = ctx.getImageData(0, 0, w, h).data; }
-      catch (e) { /* 다른 배포 주소의 그림을 읽지 못해도 실제 지형과 표식은 그린다. */ }
+    var ctx = cv.getContext('2d'), chart = G.Img.get('ui/storyselect/chart-' + pid);
+    if (chart) {
+      ctx.drawImage(chart, 0, 0, w, h); cache[pid] = cv; return cv;
     }
-    var sea = ctx.createLinearGradient(0, 0, 0, h); sea.addColorStop(0, f.sea[0]); sea.addColorStop(1, f.sea[1]);
-    ctx.fillStyle = sea; ctx.fillRect(0, 0, w, h);
-    var cols = Math.ceil(w / step), rows = Math.ceil(h / step), mask = new Uint8Array(cols * rows);
-    for (var gy = 0; gy < rows; gy++) for (var gx = 0; gx < cols; gx++) {
-      var x = gx * step, y = gy * step, lon = p.lon0 + (x + step / 2) / w * (p.lon1 - p.lon0), lat = p.lat1 - (y + step / 2) / h * (p.lat1 - p.lat0);
-      if (!G.Geo.isLand(lon, lat)) continue;
-      mask[gy * cols + gx] = 1;
-      var shade = (noise(gx, gy) - .5) * 14, color = [f.land[0] + shade, f.land[1] + shade, f.land[2] + shade];
-      var i = (y * w + x) * 4;
-      // 원화의 바다색은 뭍 안으로 가져오지 않는다. 어긋난 해안은 실제 지형의 종이색으로 메운다.
-      if (pixels && pixels[i] > pixels[i + 1] * 1.08 && pixels[i] > pixels[i + 2] * 1.16) color = [pixels[i], pixels[i + 1], pixels[i + 2]];
-      ctx.fillStyle = 'rgb(' + color.map(function (v) { return v | 0; }).join(',') + ')'; ctx.fillRect(x, y, step, step);
+    var ink = pid === 'ea', step = f.step;
+    ctx.fillStyle = ink ? '#cbd1c6' : f.sea[0]; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = ink ? '#ece7d5' : 'rgb(' + f.land.join(',') + ')';
+    for (var y = 0; y < h; y += step) for (var x = 0; x < w; x += step) {
+      var lon = p.lon0 + (x + step / 2) / w * (p.lon1 - p.lon0);
+      var lat = p.lat1 - (y + step / 2) / h * (p.lat1 - p.lat0);
+      if (G.Geo.isLand(lon, lat)) ctx.fillRect(x, y, step, step);
     }
-    // 실제 해안에만 얇은 동판 선을 긋는다.
-    ctx.fillStyle = '#65492699';
-    for (var yy = 1; yy < rows - 1; yy++) for (var xx = 1; xx < cols - 1; xx++) {
-      var k = yy * cols + xx;
-      if (mask[k] && (!mask[k - 1] || !mask[k + 1] || !mask[k - cols] || !mask[k + cols])) ctx.fillRect(xx * step, yy * step, step, 1);
-    }
-    // 세계 원화가 없어도 실제 고도 자료를 따라 낮은 산맥을 새긴다.
-    if (!pixels) {
-      for (var ry = 10; ry < h - 10; ry += 11) for (var rx = 10; rx < w - 10; rx += 13) {
-        if (!mask[Math.floor(ry / step) * cols + Math.floor(rx / step)]) continue;
-        var lo = p.lon0 + rx / w * (p.lon1 - p.lon0), la = p.lat1 - ry / h * (p.lat1 - p.lat0), elevation = G.Geo.climate(lo, la).e;
-        if (elevation < .34 || noise(rx, ry) < .45) continue;
-        var peak = 3 + elevation * 9; ctx.strokeStyle = '#84613577'; ctx.lineWidth = .7;
-        ctx.beginPath(); ctx.moveTo(rx - 4, ry + 3); ctx.lineTo(rx, ry - peak); ctx.lineTo(rx + 5, ry + 3); ctx.moveTo(rx, ry - peak); ctx.lineTo(rx + 1, ry + 2); ctx.stroke();
-      }
-    }
-    // 가는 방위선. 국명과 표식은 이 위의 실제 글자와 단추다.
-    ctx.strokeStyle = '#cda96533'; ctx.lineWidth = .65;
-    [[w * .11, h * .24], [w * .79, h * .73]].forEach(function (c) {
-      for (var n = 0; n < 16; n++) { var a = n * Math.PI / 8; ctx.beginPath(); ctx.moveTo(c[0] - Math.cos(a) * w, c[1] - Math.sin(a) * w); ctx.lineTo(c[0] + Math.cos(a) * w, c[1] + Math.sin(a) * w); ctx.stroke(); }
-    });
-    cache[pid] = cv; return cv;
+    return cv;
   };
 
   function art(el, kind, key, rect) {
@@ -78,28 +50,33 @@
       art(el, kind, 'ui/storyselect/button-' + kind + '-ornate', fx().art[kind]);
     });
   }
-  function portrait(m, large) {
-    var f = fx().portraits, frame = f && f.frames[m.face];
-    // 아래 여유가 있는 원본을 쓰면 얼굴을 줄여도 어깨가 이름표까지 이어진다.
-    var chain = frame && frame.source ? [frame.source, m.face] : [m.face];
-    return G.Img.make(chain, large ? 360 : 220, large ? 300 : 240, function () { var c = document.createElement('canvas'); c.width = 220; c.height = 240; return c; }, {
-      fit: 'contain', fx: .5, fy: .4,
-      post: function (ctx, w, h, key) {
-        var f = fx().portraits, frame = f && f.frames[key], im = frame && G.Img.get(key);
-        if (!im) return;
-        // 얼굴의 실제 크기로 배율을 정하고 정수리를 같은 높이에 놓는다.
-        var scale = h * f.headHeight / (im.naturalHeight * frame.height);
-        // 카드에서는 어깨 아래가 이름표 뒤까지 이어지도록 원본의 아래끝도 채운다.
-        if (!large) scale = Math.max(scale, h * (1 - f.top) / (im.naturalHeight * (1 - frame.top)));
+  function addPortrait(el, m) {
+    var setting = 'ui/storyselect/setting-' + m.id;
+    if (G.Img.has(setting)) {
+      var bg = new Image(); bg.className = 'ss-setting'; bg.alt = ''; bg.draggable = false;
+      bg.src = G.Img.src(setting); el.appendChild(bg);
+    }
+    // 넓은 카드·좁은 카드·소개 액자 모두 같은 그림을 높이에 맞춰 그린다.
+    var face = G.Img.make([m.half, m.face], 540, 360, function () { return document.createElement('canvas'); }, {
+      fit: 'contain', post: function (ctx, w, h, key) {
+        var marks = (G.PORTRAIT_FACES || {})[key], im = G.Img.get(key);
+        if (!marks || !im) return;
+        var f = fx().portraits, drawnH = h * f.faceHeight / marks.box[3], drawnW = drawnH * im.naturalWidth / im.naturalHeight;
+        var center = f.centerInFace[m.id], eyeY = (marks.eyes[1] + marks.eyes[3]) / 2;
+        var centerX = center == null ? (marks.eyes[0] + marks.eyes[2]) / 2 : marks.box[0] + center * marks.box[2];
         ctx.clearRect(0, 0, w, h);
-        ctx.drawImage(im, w / 2 - im.naturalWidth * frame.centerX * scale, h * f.top - im.naturalHeight * frame.top * scale, im.naturalWidth * scale, im.naturalHeight * scale);
+        ctx.drawImage(im, w / 2 - drawnW * centerX, h * f.eyeLine - drawnH * eyeY, drawnW, drawnH);
       }
     });
+    el.appendChild(face);
   }
   SL.open = async function () {
     await G.State.ready; await G.Game.ensureGeo();
     var modes = SL.list(); if (!modes.length) return;
-    await Promise.all(['world', 'eu', 'ea'].map(function (id) { return G.Img.has('ui/storyselect/map-' + id) ? G.Img.load('ui/storyselect/map-' + id) : null; }));
+    var sheetKey = 'ui/storyselect/figures';
+    await Promise.all(['world', 'eu', 'ea'].map(function (id) { return 'ui/storyselect/chart-' + id; }).concat(sheetKey)
+      .filter(function (key) { return G.Img.has(key); }).map(function (key) { return G.Img.load(key); }));
+    var sheet = G.Img.get(sheetKey), greetingTimer = 0;
     var f = fx(), slots = f.slots, sel = -1, focused = 0, rosterPage = 0, picked = null;
     var win = UI.window({ title: '이야기 모드', width: f.width, height: f.height, parch: false, clickAny: false,
       html: '<div class="ss-stage ss-atlas"><header class="ss-head"><button type="button" class="btn ss-return">‹ 타이틀로</button><h2 class="ss-plaque">이야기 모드</h2></header>' +
@@ -135,21 +112,67 @@
         var card = U.el('button', 'ss-card' + (idx === sel ? ' on' : '')); card.type = 'button'; card.dataset.story = m.id; card.dataset.page = region(m);
         card.setAttribute('aria-pressed', idx === sel ? 'true' : 'false'); card.setAttribute('aria-label', m.hero + ' — ' + m.title);
         art(card, 'panel', 'ui/storyselect/parchment-panel', f.art.panel);
-        var face = U.el('span', 'ss-face'); face.appendChild(portrait(m, false)); card.appendChild(face);
+        var face = U.el('span', 'ss-face'); addPortrait(face, m); card.appendChild(face);
         card.appendChild(U.el('span', 'nm ss-plaque', U.esc(m.hero)));
         card.onclick = (function (i) { return function () { show(i); }; })(idx);
+        card.onpointerenter = (function (id) { return function () { lightPiece(id); }; })(m.id);
+        card.onpointerleave = function () { lightPiece(null); };
         card.onfocus = (function (i) { return function () { focused = i; }; })(idx); roster.appendChild(card);
       }
       prev.hidden = next.hidden = modes.length <= slots; prev.disabled = rosterPage === 0; next.disabled = rosterPage === Math.ceil(modes.length / slots) - 1;
       stage.dataset.rosterPage = String(rosterPage + 1); decorate(stage);
+    }
+    function lightPiece(id) {
+      Array.prototype.forEach.call(map.querySelectorAll('.ss-port'), function (el) {
+        el.classList.toggle('near', el.dataset.story === id);
+      });
+    }
+    // 지도와 게임 창이 축소된 만큼 접근 거리도 줄인다.
+    map.onpointermove = function (e) {
+      if (e.pointerType === 'touch') return;
+      var closest = null, best = Infinity;
+      Array.prototype.forEach.call(map.querySelectorAll('.ss-port'), function (el) {
+        var r = el.getBoundingClientRect();
+        var x = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+        var y = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+        var d = Math.hypot(x, y);
+        if (d <= r.height * f.pieces.nearRadius && d < best) { closest = el; best = d; }
+      });
+      lightPiece(closest && closest.dataset.story);
+    };
+    map.onpointerleave = function () { lightPiece(null); };
+    function drawPiece(marker, col) {
+      var cv = marker.querySelector('canvas'); if (!cv || !sheet) return;
+      var w = sheet.naturalWidth / f.pieces.columns, h = sheet.naturalHeight / f.pieces.rows.length;
+      var ctx = cv.getContext('2d'); ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(sheet, col * w, Number(marker.dataset.row) * h, w, h, 0, 0, cv.width, cv.height);
+    }
+    function cancelGreeting() {
+      clearTimeout(greetingTimer);
+      var old = map.querySelector('.greeting');
+      if (old) { old.classList.remove('greeting'); drawPiece(old, 0); }
+    }
+    function greet(marker, done) {
+      cancelGreeting(); marker.classList.add('greeting');
+      var times = G.FX.townHeroGestures.keyTimes, reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var step = reduced ? times.length - 4 : 0;
+      function advance() {
+        if (!marker.isConnected) return;
+        if (step >= times.length) { cancelGreeting(); if (done) done(); return; }
+        drawPiece(marker, step + 1);
+        var delay = reduced ? f.pieces.greetMs * .25 : f.pieces.greetMs * ((times[step + 1] || 1) - times[step]);
+        step = reduced ? times.length : step + 1;
+        greetingTimer = setTimeout(advance, delay);
+      }
+      advance();
     }
     function renderMap(pid) {
       var p = page(pid), z = size(p); stage.dataset.page = pid; map.innerHTML = '';
       var cv = document.createElement('canvas'); cv.width = z[0]; cv.height = z[1]; cv.className = 'ss-map ss-map-art';
       cv.dataset.projection = pid; cv.getContext('2d').drawImage(SL.mapCanvas(pid), 0, 0); map.appendChild(cv);
       // 국명은 원화·버튼과 분리해서 배치한다.
-      var labels = pid === 'world' ? [['북아메리카',-110,47],['남아메리카',-62,-16],['유럽',18,52],['아프리카',20,7],['아시아',94,46],['오세아니아',138,-24]] :
-        pid === 'eu' ? [['영국',-3,54],['포르투갈',-8.1,41],['에스파냐',-2.6,39.7],['네덜란드',7.7,53.5],['오스만',32.6,39.2]] : [['조선',127.5,38.5]];
+      var labels = pid === 'world' ? [['북아메리카',-110,47],['남아메리카',-62,-16],['유럽',32,61],['아프리카',20,7],['아시아',94,46],['오세아니아',138,-24]] :
+        pid === 'eu' ? [['영국',-2,55.7],['포르투갈',-8.1,41.9],['에스파냐',-2.6,39.7],['네덜란드',4.8,53.5],['오스만',35,38.6]] : [['조선',125.9,40.2]];
       labels.forEach(function (a) {
         var pt = point(p, a[1], a[2]), label = U.el('span', 'ss-country', U.esc(a[0])); label.style.left = pt[0] / z[0] * 100 + '%'; label.style.top = pt[1] / z[1] * 100 + '%'; map.appendChild(label);
         SL._labels = SL._labels || {}; SL._labels[pid + ':' + a[0]] = [pt[0], pt[1]];
@@ -157,35 +180,51 @@
       modes.forEach(function (m, index) {
         if (pid !== 'world' && region(m) !== pid) return;
         var a = anchor(m), pt = point(p, a[0], a[1]), city = G.CITY_DATA[m.city];
-        var marker = U.el('button', 'ss-port' + (index === sel ? ' on' : ''), '<svg viewBox="0 0 24 40" aria-hidden="true"><path d="M12 39C10 29 1 22 1 13a11 11 0 0 1 22 0c0 9-9 16-11 26Z"/><circle cx="12" cy="13" r="6"/><path class="ss-pin-cross" d="M12 3v20M2 13h20"/></svg><i class="ss-pin-tip"></i><span>' + U.esc(city.name) + '</span>');
-        marker.type = 'button'; marker.dataset.story = m.id; marker.dataset.lon = a[0]; marker.dataset.lat = a[1];
+        var row = f.pieces.rows.indexOf(m.id), offset = (f.pieces[pid] || {})[m.id] || [0, 0];
+        var marker = U.el('button', 'ss-port' + (index === sel ? ' on' : ''));
+        marker.type = 'button'; marker.dataset.story = m.id; marker.dataset.lon = a[0]; marker.dataset.lat = a[1]; marker.dataset.row = row;
         marker.style.left = pt[0] / z[0] * 100 + '%'; marker.style.top = pt[1] / z[1] * 100 + '%';
-        marker.setAttribute('aria-label', city.name + ' — ' + m.hero); marker.onclick = function () { show(index); };
-        if (pid === 'world') {
-          marker.classList.add('ss-world-port');
-          var end = { photo: [-25, 60], jhook: [-25, -8], gold: [65, 12] }[m.id];
-          if (end) marker.insertAdjacentHTML('afterbegin', '<svg class="ss-callout" viewBox="0 0 24 40" aria-hidden="true"><path d="M12 40L' + end[0] + ' ' + end[1] + '"/></svg>');
+        marker.style.setProperty('--dx', offset[0] + 'em'); marker.style.setProperty('--dy', offset[1] + 'em');
+        marker.setAttribute('aria-label', city.name + ' — ' + m.hero);
+        marker.innerHTML = '<i class="ss-pin-tip" aria-hidden="true"></i><b class="ss-port-name">' + U.esc(city.name) + '</b>';
+        if (offset[0] || offset[1]) {
+          marker.insertAdjacentHTML('afterbegin', '<svg class="ss-leader" viewBox="0 0 100 100" aria-hidden="true"><line x1="0" y1="0" x2="' + (-100 * offset[0]) + '" y2="' + (-100 * offset[1]) + '"/></svg>');
         }
+        if (row >= 0 && sheet) {
+          var figure = document.createElement('canvas'); figure.className = 'ss-figure';
+          figure.width = sheet.naturalWidth / f.pieces.columns; figure.height = sheet.naturalHeight / f.pieces.rows.length;
+          figure.setAttribute('aria-hidden', 'true'); marker.appendChild(figure); drawPiece(marker, 0);
+        } else {
+          var cameo = new Image(); cameo.className = 'ss-figure'; cameo.alt = '';
+          if (G.Img.has(m.face)) cameo.src = G.Img.src(m.face); marker.appendChild(cameo);
+        }
+        marker.onclick = function (e) {
+          if (pid === 'world' && e.detail) greet(marker, function () { show(index, 'ss-port', false); });
+          else show(index, 'ss-port');
+        };
         map.appendChild(marker);
       });
       map.setAttribute('aria-label', pid === 'world' ? '주인공들의 출발지를 표시한 세계 지도' : pid === 'ea' ? '동아시아 지도' : '유럽 지도');
     }
-    function show(i, focusKind) {
+    function show(i, focusKind, salute) {
+      cancelGreeting();
       var active = document.activeElement;
       if (!focusKind && active && stage.contains(active)) focusKind = active.classList.contains('ss-port') ? 'ss-port' : active.classList.contains('ss-card') ? 'ss-card' : null;
       sel = focused = i; var m = modes[i]; rosterPage = Math.floor(i / slots); stage.classList.add('inf'); stage.dataset.story = m.id; info.hidden = false;
       info.innerHTML = '<div class="ss-person"><div class="ss-portrait"></div><div class="ss-heading"><div class="ss-plaque ss-name">' + U.esc(m.hero) + '</div><h3>' + U.esc(m.title) + '</h3><div class="ss-year">' + U.esc(m.year) + '</div></div></div>' +
         '<div class="ss-tag">' + U.esc(m.sub || m.tag) + '</div><div class="ss-copy" tabindex="0" data-native-scroll aria-label="이야기 소개"><p class="ss-synopsis">' + U.esc(m.synopsis) + '</p><p class="ss-party"><b>함께 떠나는 사람</b><br>' + U.esc(m.party) + '</p></div>' +
         '<div class="ss-actions"><button type="button" class="btn navy ss-go">이 이야기로 시작</button><button type="button" class="btn ss-back">다른 사람을 고른다</button></div>';
-      art(info, 'panel', 'ui/storyselect/parchment-panel', f.art.panel); info.querySelector('.ss-portrait').appendChild(portrait(m, true));
+      art(info, 'panel', 'ui/storyselect/parchment-panel', f.art.panel); addPortrait(info.querySelector('.ss-portrait'), m);
       info.querySelector('.ss-go').onclick = start; info.querySelector('.ss-back').onclick = closeInfo;
       renderMap(region(m)); renderRoster();
       if (focusKind) focusStory(focusKind);
+      var chosen = map.querySelector('.ss-port.on');
+      if (chosen && salute !== false) greet(chosen);
     }
-    function closeInfo() { sel = -1; info.hidden = true; info.innerHTML = ''; stage.classList.remove('inf'); delete stage.dataset.story; renderMap('world'); renderRoster(); focusStory('ss-card'); }
-    function turn(step) { var n = Math.max(0, Math.min(Math.ceil(modes.length / slots) - 1, rosterPage + step)); if (n !== rosterPage) { rosterPage = n; focused = n * slots; renderRoster(); focusStory('ss-card'); } }
+    function closeInfo() { cancelGreeting(); sel = -1; info.hidden = true; info.innerHTML = ''; stage.classList.remove('inf'); delete stage.dataset.story; renderMap('world'); renderRoster(); focusStory('ss-card'); }
+    function turn(step) { cancelGreeting(); var n = Math.max(0, Math.min(Math.ceil(modes.length / slots) - 1, rosterPage + step)); if (n !== rosterPage) { rosterPage = n; focused = n * slots; renderRoster(); focusStory('ss-card'); } }
     function start() { if (sel < 0 || picked) return; picked = modes[sel]; win.close('go'); }
     stage.querySelector('.ss-return').onclick = function () { win.close(null); }; prev.onclick = function () { turn(-1); }; next.onclick = function () { turn(1); };
-    renderMap('world'); renderRoster(); focusStory('ss-card'); var v = await win.result; if (v === 'go' && picked) await SL.begin(picked);
+    renderMap('world'); renderRoster(); focusStory('ss-card'); var v = await win.result; cancelGreeting(); if (v === 'go' && picked) await SL.begin(picked);
   };
 })(window.G = window.G || {});

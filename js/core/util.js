@@ -4,6 +4,13 @@
   var U = {};
   G.U = U;
 
+  // 무대 좌표를 지도·그림·입력이 함께 쓴다. 파일판의 독립 그림 예제는 기본 크기로 열린다.
+  var view = G.Viewport = { width: 1600, height: 900, cx: 800, cy: 450 };
+  view.point = function (event, canvas) {
+    var r = canvas.getBoundingClientRect();
+    return [(event.clientX - r.left) * view.width / r.width, (event.clientY - r.top) * view.height / r.height];
+  };
+
   // ---------------------------------------------------------------- RNG (mulberry32)
   U.makeRng = function (seed) {
     var a = seed >>> 0;

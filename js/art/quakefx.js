@@ -11,6 +11,7 @@
    조정값: G.FX.quake (없으면 아래 기본값) */
 (function (G) {
   'use strict';
+  var viewport = G.Viewport;
   var TAU = Math.PI * 2;
   var clockFn = null;   // 시험용: G.Quake._clock(fn)로 시계를 바꿔 끼우면 장면 빠르기와 상관없이 1/120초씩 짚어 볼 수 있다
   function now() { return clockFn ? clockFn() : (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000; }
@@ -172,7 +173,7 @@
         var rng = rngOf(e.seed + 7);
         e.dustAnchors = [];
         for (var i = 0; i < 9; i++) {
-          var spot = toWorld(800 + (rng() - .5) * 470, 460 + (rng() - .5) * 325);
+          var spot = toWorld(viewport.cx + (rng() - .5) * 470, viewport.cy + 10 + (rng() - .5) * 325);
           var terrain = G.Geo.terrain(spot[0], spot[1]);
           if (terrain !== 'sea') e.dustAnchors.push({ spot: spot, start: e.C.pre * (.68 + rng() * .75),
             angle: rng() * TAU, size: 27 + rng() * 38, tone: fx.dustTone(terrain) });
@@ -218,7 +219,7 @@
     act.forEach(function (e) {
       if (e.kind !== 'tsunami') return;
       var w = waveAt(e, t), C = e.C; if (!w || !w.amp) { e.pushV = 0; return; }
-      var lx = (x - 800) * w.dx + (y - 450) * w.dy - w.s, ly = -(x - 800 - w.dx * w.s) * w.dy + (y - 450 - w.dy * w.s) * w.dx;
+      var lx = (x - viewport.cx) * w.dx + (y - viewport.cy) * w.dy - w.s, ly = -(x - viewport.cx - w.dx * w.s) * w.dy + (y - viewport.cy - w.dy * w.s) * w.dx;
       var u = lx - bendOf(e, ly, t), pf = profile(u, w.W), A = w.amp * e.power;
       var lift = Math.max(0, pf.h) * A;
       // 밀림: 물마루가 지나간 만큼 물결 쪽으로 밀렸다가(그림만) 잦아들며 제자리로
@@ -241,11 +242,12 @@
   function landMask(o) {
     if (!o || !o.land) return null;
     if (!mask) { mask = document.createElement('canvas'); mask.width = MW; mask.height = MH; mctx = mask.getContext('2d'); }
-    if (maskKey !== o.key) {
-      maskKey = o.key;
+    var key = o.key + '|' + viewport.width + 'x' + viewport.height;
+    if (maskKey !== key) {
+      maskKey = key;
       var img = mctx.createImageData(MW, MH), d = img.data;
       for (var j = 0; j < MH; j++) for (var i = 0; i < MW; i++) {
-        var sea = !o.land((i + 0.5) * 1600 / MW, (j + 0.5) * 900 / MH), q = (j * MW + i) * 4;
+        var sea = !o.land((i + 0.5) * viewport.width / MW, (j + 0.5) * viewport.height / MH), q = (j * MW + i) * 4;
         d[q] = d[q + 1] = d[q + 2] = 255; d[q + 3] = sea ? 255 : 0;
       }
       mctx.putImageData(img, 0, 0);
@@ -256,8 +258,10 @@
     prune();
     var t = now(), list = act.filter(function (e) { return e.kind === 'tsunami'; });
     if (!list.length) return;
-    if (!layer) { layer = document.createElement('canvas'); layer.width = 800; layer.height = 450; lctx = layer.getContext('2d'); }
-    var L = lctx; L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, 800, 450); L.setTransform(0.5, 0, 0, 0.5, 0, 0);
+    if (!layer) { layer = document.createElement('canvas'); lctx = layer.getContext('2d'); }
+    if (layer.width !== Math.ceil(viewport.cx)) layer.width = Math.ceil(viewport.cx);
+    if (layer.height !== Math.ceil(viewport.cy)) layer.height = Math.ceil(viewport.cy);
+    var L = lctx; L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, layer.width, layer.height); L.setTransform(0.5, 0, 0, 0.5, 0, 0);
     list.forEach(function (e) {
       var w = waveAt(e, t), p = phaseOf(e, t), fade = endFade(e, t), r = rngOf(e.seed + 3);
       L.save();
@@ -266,7 +270,7 @@
       if (trem > 0.02) {
         L.lineWidth = 1.6;
         for (var i = 0; i < 56; i++) {
-          var x = r() * 1600, y = r() * 900, ph = r() * 10, rr = 6 + ((t * 1.8 + ph) % 1) * 24;
+          var x = r() * viewport.width, y = r() * viewport.height, ph = r() * 10, rr = 6 + ((t * 1.8 + ph) % 1) * 24;
           L.strokeStyle = 'rgba(225,240,250,' + (0.3 * trem * (1 - ((t * 1.8 + ph) % 1))).toFixed(3) + ')';
           L.beginPath(); L.ellipse(x + noise1(t * 6 + ph, 61) * 1.5, y, rr, rr * 0.45, 0, 0, TAU); L.stroke();
         }
@@ -274,7 +278,7 @@
       }
       if (w && w.amp > 0.01) {
         var ang = Math.atan2(w.dy, w.dx), A = Math.min(1, w.amp * e.power * 1.1), W = w.W;
-        L.translate(800 + w.dx * w.s, 450 + w.dy * w.s); L.rotate(ang);
+        L.translate(viewport.cx + w.dx * w.s, viewport.cy + w.dy * w.s); L.rotate(ang);
         // 물마루는 곧은 줄이 아니다: 길이 방향으로 크게 휘고(meander), 잘게 일렁인다
         var bend = function (yy) { return bendOf(e, yy, t); };
         // 단면(진행 방향 x): 뒤쪽 긴 비탈(밝은 물) → 물마루(흰 거품) → 앞 물벽(맑은 청록, 아래로 갈수록 어둡게) → 깊은 골 → 잔잔
@@ -326,8 +330,8 @@
     if (M) {
       var qo = (o && o.qo) || [0, 0];
       L.save(); L.setTransform(0.5, 0, 0, 0.5, 0, 0); L.globalCompositeOperation = 'destination-in'; L.imageSmoothingEnabled = true;
-      L.drawImage(M, qo[0], qo[1], 1600, 900); L.restore();
+      L.drawImage(M, qo[0], qo[1], viewport.width, viewport.height); L.restore();
     }
-    ctx.drawImage(layer, 0, 0, 1600, 900);
+    ctx.drawImage(layer, 0, 0, viewport.width, viewport.height);
   };
 })(window.G = window.G || {});
