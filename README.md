@@ -3,6 +3,7 @@
 ## 실행과 개발 시작
 
 - 게임은 이 폴더의 `index.html`, 도감은 `catalog.html`을 브라우저에서 엽니다. 로컬 실행에는 빌드가 필요 없습니다.
+- 웹판은 예전 공개 시험 주소로 돌아갔습니다. [정식판](https://limeinstein.github.io/plus-ultra/) · [베타판](https://limeinstein.github.io/plus-ultra/beta/) · [베타 테스트 사이트](https://limeinstein.github.io/plus-ultra/beta/center/)
 - Codex와 Claude의 공통 작업 기준은 [AGENTS.md](AGENTS.md), 이관과 확인 기록은 [WORK_STATUS.md](WORK_STATUS.md)에 있습니다. Claude는 [CLAUDE.md](CLAUDE.md)에서 같은 기준을 읽습니다.
 - 자산이나 구조를 바꾼 뒤 `python tools/check_local_workspace.py`로 필수 경로를 확인하세요. 필요한 개발 도구와 시험 명령은 작업 상태 문서에 적었습니다.
 - 브라우저에 저장한 항해 일지는 폴더 경로를 바꾸면 다르게 보일 수 있습니다. 원래 게임에서 설정의 **일지를 파일로도**를 켜고 일지를 기록한 뒤, 새 게임 폴더에서 **항해 일지 불러오기 → 파일에서 불러오기**로 `.json` 일지를 여세요.

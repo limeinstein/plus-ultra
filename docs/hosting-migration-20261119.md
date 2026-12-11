@@ -1,4 +1,12 @@
-# 공개 테스트 종료와 업데이트 주소
+# 공개 테스트 주소 변경 이력
+
+## 2026-12-11 2차 베타를 위한 주소 복원
+
+- 2차 베타 테스트는 2026년 12월 12일(한국 시간)부터 진행한다. [정식판](https://limeinstein.github.io/plus-ultra/) · [베타판](https://limeinstein.github.io/plus-ultra/beta/) · [베타 테스트 사이트](https://limeinstein.github.io/plus-ultra/beta/center/)
+- `limeinstein/plus-ultra`의 `.github/workflows/pages.yml`이 main·beta의 커밋을 고정하고 정식판과 베타판을 함께 게시한다. `/plus-ultra/source.txt`의 두 SHA로 게시본을 확인한다.
+- `/loop-good-hope/`에 쓰던 주요 진입 주소는 각각의 `/plus-ultra/` 페이지로 안내한다. 같은 GitHub Pages 출처를 사용한다.
+
+## 2026-11-21 1차 베타 종료 당시
 
 - 기존 정식·베타 주소의 종료 시각: 2026-11-21 00:00:00 +09:00.
 - 기존 `/plus-ultra/`, `/plus-ultra/beta/`는 종료 안내를 표시하며 새 주소로 보내지 않는다.
