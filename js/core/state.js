@@ -523,6 +523,7 @@
   /** 저장: 결과 {ok, where:'browser'|'backup'|null, msg} — 브라우저 저장소가 막혀도 IndexedDB에 남으면 ok */
   ST.saveAsync = function (slot) {
     if (battleSaveBlocked()) return Promise.resolve({ ok: false, where: null, msg: '백병전이나 해전 결과를 처리하는 중에는 잠시 저장할 수 없습니다.' });
+    if (slot === 0 && G.Hell && G.Hell.on()) return Promise.resolve({ ok: false, where: null, msg: '헬 난이도에서는 자동 저장을 할 수 없습니다.' });
     if (slot === 0) return queueAutoSave();
     persist();
     try { return writeSave(slot, packed(ST.serialize()), metaNow()); }
@@ -588,6 +589,7 @@
   /** 자동 저장은 요청을 맡기면 true. 다른 칸은 브라우저 저장소에 바로 기록한 뒤 돌려준다. */
   ST.save = function (slot) {
     if (battleSaveBlocked()) return false;
+    if (slot === 0 && G.Hell && G.Hell.on()) return false;
     ST.saveAsync(slot).then(reportAutoSave);
     if (slot === 0) return true;
     return !!lsGet(KEY + slot + '_meta') || !!mem[slot];
@@ -629,6 +631,7 @@
     var game = G.Game, S = game && game.state, scene = game && game.sceneName;
     if (!S || !S.player || scene === 'title' || scene === 'create' || (S.settings && S.settings.autosave === false)) return false;
     if (battleSaveBlocked()) return false;
+    if (G.Hell && G.Hell.on(S)) return false;
     return reportAutoSave(await queueAutoSave());
   };
   /** 지금 사건·대화 한가운데인가 — 창이 떠 있거나(G.UI.busy) 도시 건물 일을 치르는 중(G.Scenes.city.isBusy) */

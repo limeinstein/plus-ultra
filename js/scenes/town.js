@@ -55,7 +55,7 @@
   var SIZE = { harbor: 405, shipyard: 385, trade: 360, market: 320, tavern: 345, inn: 352, church: 425,
     library: 365, restaurant: 350, palace: 430, mansion: 372, guild: 362, home: 340, house2: 310, gate: 372, inspector: 372, govhall: 445, museum: 380, gallery: 390, zoo: 360, tower: 400, company: 400, factory: 360, exchange: 410, lairhq: 380 };
   // 거리에 늘어서는 차례 (왼쪽 = 바다 쪽, 오른쪽 = 성문 쪽)
-  var ORDER = ['harbor', 'skydoor', 'shipyard', 'trade', 'market', 'tavern', 'restaurant', 'inn', 'guild', 'library', 'museum', 'gallery', 'church', 'mansion', 'inspector', 'palace', 'zoo', 'tower', 'company', 'factory', 'exchange', 'lairhq', 'govhall', 'house2', 'home', 'gate'];
+  var ORDER = ['harbor', 'skydoor', 'einstein', 'shipyard', 'trade', 'market', 'tavern', 'restaurant', 'inn', 'guild', 'library', 'museum', 'gallery', 'church', 'mansion', 'inspector', 'palace', 'zoo', 'tower', 'company', 'factory', 'exchange', 'lairhq', 'govhall', 'house2', 'home', 'gate'];
   // 도시마다 거리 한쪽에 서 있는 볼거리 (발견물이면 눌러서 설명을 본다 — T.inspect)
   // 아직 전용 그림이 없는 건물은 비슷한 건물 그림을 좌우로 뒤집어 쓴다
   var SUBSTITUTE = { house2: 'home', inspector: 'mansion', govhall: 'palace', restaurant: 'inn', museum: 'library', gallery: 'library', zoo: 'mansion', tower: 'gate', company: 'guild', factory: 'trade', exchange: 'mansion', lairhq: 'mansion' };   // lairhq: 해적 본부 (js/systems/pirate_lair.js)   // 특허 회사의 본부·상관·거래소 (js/systems/company.js)   // 런던 탑(js/systems/tudor.js)은 성문 그림   // 전용 그림이 없으면 닮은 건물을 뒤집어 쓴다
@@ -181,7 +181,7 @@
   function streetExterior(kind, c, arg, site) {
     var direct = I.chain.exterior(kind, c, arg);
     if (site) direct = streetLandmark(site).concat(direct);
-    if (I.extStyle(c) && A.cultureOf && A.cultureOf(c) !== 'europe') {
+    if (kind !== 'einstein' && I.extStyle(c) && A.cultureOf && A.cultureOf(c) !== 'europe') {
       // 고장 양식이 있는 도시에서는 유럽 공통 외관을 건너뛴다.
       direct = direct.filter(function (key) { return key !== 'exteriors/' + kind && key !== 'exteriors/front/' + kind; });
     }
@@ -456,7 +456,8 @@
         var art = loadedArt(exterior.chain, ready), key = art && art.key, img = art && art.img;
         var flip = key && exterior.direct.indexOf(key) < 0 && b.kind !== 'govhall';
         var landmark = b.site && art && streetLandmark(b.site).includes(key);
-        if (b.kind === 'skydoor') h = G.FX.skyDoor.streetHeight;
+        if (b.site === 'skydoor') h = G.FX.skyDoor.streetHeight;
+        else if (b.kind === 'einstein') h = G.FX.skyDoor.portHeight;
         else if (landmark) h = Math.round(Math.min(Math.max(h, LANDMARK_HEIGHT[b.site] || LANDMARK_MIN_H), MARK_MAXW * img.naturalHeight / img.naturalWidth));
         var cv = img ? prescale(img, h, flip) : fallback(drawingKind, c, h, rng);
         if (!cv) return;
@@ -510,7 +511,7 @@
       var it = r.it;
       it.x = x;
       it.base = GROUND + Math.round((rng() - 0.5) * 8);
-      if (it.kind === 'skydoor') it.base -= G.FX.skyDoor.clearance;
+      if (it.site === 'skydoor') it.base -= G.FX.skyDoor.clearance;
       // 서로 닿지 않을 만큼만 띄워 다닥다닥 붙여 세운다
       it.lift = (ni++ % 2) ? 36 : 0;           // 이름표가 이웃과 겹치지 않도록 한 칸씩 올린다
       x += it.w + GAP + Math.round(rng() * GAP_VAR);
@@ -1362,7 +1363,7 @@
       if (x + it.w < -60 || x > W + 60) return;
       ctx.save();
       ctx.fillStyle = 'rgba(40,26,12,.22)';
-      var shadowBase = it.kind === 'skydoor' ? it.base + G.FX.skyDoor.clearance : it.base;
+      var shadowBase = it.site === 'skydoor' ? it.base + G.FX.skyDoor.clearance : it.base;
       ctx.beginPath(); ctx.ellipse(x + it.w / 2, shadowBase + 8, it.w * 0.42, 15, 0, 0, 7); ctx.fill();
       ctx.restore();
       ctx.drawImage(it.cv, x, it.base - it.h);

@@ -606,16 +606,24 @@
     if (!p || !(p.generation > 1)) return null;
     if (p.heir) return p.heir;
     var keys = [].concat((p.portrait && p.portrait.img) || []), m = null;
-    keys.some(function (x) { m = /^portraits\/family\/(?:([a-z_]+)\/)?(son|daughter).*?(?:_v([1-5]))?(?:_half)?$/.exec(String(x)); return !!m; });
+    keys.some(function (x) { m = /^portraits\/family\/(?:([a-z_]+)\/)?(son|daughter).*?(?:_v(\d+))?(?:_half)?$/.exec(String(x)); return !!m; });
     return m ? { sex: m[2] === 'daughter' ? 'f' : 'm', folder: m[1] || '', variant: +(m[3] || 0) } : null;
   };
-  /** 뒤를 이은 자녀가 제독이 되었을 때의 얼굴·무릎상(half) 후보 — 저장된 age15·age20·age40 변형 → 지역·생김새별 그림 → 기본.
+  function daughterGrowthKey(sex, variant, age, half) {
+    if (sex !== 'f' || !G.KID_LOOK || !G.KID_LOOK.daughterGrowth[variant]) return null;
+    var stage = G.FAMILY_LOOK.daughterStages[0][1];
+    G.FAMILY_LOOK.daughterStages.forEach(function (entry) { if (age >= entry[0]) stage = entry[1]; });
+    return 'portraits/family/daughter_age' + stage + '_v' + variant + (half ? '_half' : '');
+  }
+  /** 뒤를 이은 자녀가 제독이 되었을 때의 얼굴·무릎상(half) 후보 — 자기 성장 초상 → 지역·생김새별 그림 → 기본.
       아들·딸 모두 스무 살부터 age20, 마흔부터 age40을 쓴다. 해당 그림이 없으면 앞 나이 그림으로 내려간다. */
   function heirChain(p, half, age) {
     var hk = I.heirKid(p); if (!hk) return null;
     if (age == null) { var s = G.Game && G.Game.state; if (!p) p = s && s.player; age = s && p === s.player && G.R && G.R.age ? G.R.age() : null; }
     var b = hk.sex === 'f' ? 'daughter' : 'son', sf = half ? '_half' : '', P = 'portraits/family/', out = [], v = +(hk.variant || 0);
     var stage = age != null && age >= 40 ? 40 : age != null && age >= 20 ? 20 : 15;
+    var growth = daughterGrowthKey(hk.sex, v, age == null ? stage : age, half);
+    if (growth) out.push(growth);
     var familyKey = I.familyPortrait(hk.artFamily, hk.sex, stage, half);
     if (familyKey) out.push(familyKey);
     if (v >= 1 && v <= 5) out.push(P + b + '_age' + stage + '_v' + v + sf);
@@ -750,6 +758,7 @@
     var own = 'portraits/mates/' + id;
     var story = G.StoryArt && G.StoryArt.mate ? G.StoryArt.mate(id) : null;
     var d = G.MATE && G.MATE[id];
+    if (d && d.sib && d.portraitVariant && d.born) return [daughterGrowthKey(d.g, d.portraitVariant, G.Family.kidAge(d), false), own];
     if (d && d.witch && d.face) return [d.face];
     if (d && d.wantedFace && I.has(d.wantedFace)) return [d.wantedFace, own];
     return story && I.has(story) ? [story, own] : [own];
@@ -912,6 +921,7 @@
       두 사람 다 무릎상이 있으면 대화창이 서 있는 모습으로 크게 바뀐다 (js/ui/ui.js dialogShell) */
   K.mateHalf = function (id) {
     var d = G.MATE && G.MATE[id];
+    if (d && d.sib && d.portraitVariant && d.born) return K.matchedHalf(K.mate(id));
     if (d && d.wd && !d.ret && d.face) return [d.face + '_half'];
     if (d && d.witch && d.face) return [d.face + '_half'];
     var out = K.halfOf(K.mate(id));
@@ -1004,9 +1014,11 @@
   /** 아이 그림: 저장된 자녀 외형 변형(son_age10_v1…v5, daughter_age10_v1…v5)을 먼저 고른다.
       변형이 없으면 portraits/family/<고장·제독 생김새>/son_age10(_half) → 기본 나이 그림 → 자녀 기본 그림.
       half = 무릎상(대화창 위에 서는 모습). 고르는 규칙은 js/systems/homelife.js (G.FAMILY_LOOK) */
-  K.kid = function (sex, order, stage, region, half, variant) {
+  K.kid = function (sex, order, stage, region, half, variant, age) {
     var b = sex === 'f' ? 'daughter' : 'son', sf = half ? '_half' : '', P = 'portraits/family/', out = [];
     if (stage) {
+      var growth = daughterGrowthKey(sex, variant, age == null ? stage : age, half);
+      if (growth) out.push(growth);
       if (variant >= 1 && variant <= 5) {
         out.push(P + b + '_age' + stage + '_v' + variant + sf);
       }

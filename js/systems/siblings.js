@@ -130,7 +130,7 @@
           var sx = k.sex === 'f' ? 'f' : 'm', v = H.variant(k), key = k.lookFolder ? 'r:' + k.lookFolder : v;
           var opts = H.lookOptions ? H.lookOptions(k) : null;
           if (!opts) opts = [1, 2, 3, 4, 5].map(function (x) { return { v: x }; });
-          if (usedV[sx][key]) {
+          if (usedV[sx][key] && !(sx === 'f' && G.KID_LOOK.daughterGrowth[v])) {
             var free = opts.filter(function (o) { return !usedV[sx][o.folder ? 'r:' + o.folder : o.v]; })[0];
             if (free) {
               k.portraitVariant = free.v || 0;
@@ -200,6 +200,11 @@
     var d = { id: id, name: k.name, g: k.sex === 'f' ? 'f' : 'm', sib: true, st: stv, sk: sk, lg: lg, fame: 0, wage: wage, y: [k.born.y, 9999], reg: [],
       desc: fill(D().hire.desc, k), story: fill(D().hire.story, k), style: hc.style || 'ib', role: role, face: face, halfKey: half, home: p.home, bornY: k.born.y };
     if (G.MateSkills && G.MateSkills.wander) { try { G.MateSkills.wander(d); } catch (e) { /* 특기는 아이 때 익힌 만큼 */ } }
+    if (k.sex === 'f' && G.KID_LOOK.daughterGrowth[k.portraitVariant]) {
+      d.born = k.born;
+      d.portraitVariant = k.portraitVariant;
+      d.halfKey = null; // 동생 항해사의 무릎상은 대화할 때 생일을 보고 고른다.
+    }
     T.defs[id] = d;
     return d;
   };

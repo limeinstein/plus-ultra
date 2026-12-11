@@ -25,7 +25,8 @@
   };
   R.mateWage = function (id, assigned) {
     var w = R.mateBaseWage(id, assigned) * ((G.BALANCE.commerce || {}).mateWageK || 1), S = R.S(), home = S && S.player && G.CITY_DATA[R.seat ? R.seat() : S.player.home];
-    return home && w > 0 ? Math.round(w * R.priceLevel(home, 'wage')) : w;   // 물가: 본거지의 품삯 (js/data/pricelevel.js)
+    w = home && w > 0 ? Math.round(w * R.priceLevel(home, 'wage')) : w;   // 물가: 본거지의 품삯 (js/data/pricelevel.js)
+    return G.Hell ? G.Hell.wage(w) : w;   // 헬: 1000 이하 +1000 · 넘으면 ×3 (js/systems/hell.js)
   };
 
   // ---------------------------------------------------------------- city helpers
@@ -494,7 +495,7 @@
   R.maxKinds = function () { return 3 + R.S().fleet.ships.length * 2; };
   // 보급 선수상의 덕은 항해일수 표시와 실제 식량·물 소모에 똑같이 적용한다.
   R.supplyUseK = function (fleet) { var cap = (G.BALANCE || {}).figSupplyCap || 0; return 1 - Math.min(cap, Math.max(0, R.fleetBonus('supply', fleet))); };
-  R.dailyUse = function (crew, fleet) { var k = (G.BALANCE && G.BALANCE.ration) || 0.025, cb = G.SkillCombos ? G.SkillCombos.factor('supplyUse') : 1; return Math.max(0.4, (crew == null ? R.S().fleet.crew : crew) * k * cb * R.supplyUseK(fleet)); };
+  R.dailyUse = function (crew, fleet) { var k = (G.BALANCE && G.BALANCE.ration) || 0.025, cb = G.SkillCombos ? G.SkillCombos.factor('supplyUse') : 1; return Math.max(0.4, (crew == null ? R.S().fleet.crew : crew) * k * cb * R.supplyUseK(fleet) * (G.Hell ? G.Hell.k('ration') : 1)); };
   /** 교역품 가운데 먹고 마실 수 있는 것: 식량이 떨어지면 곡식·어육·고기·유제품을, 물이 떨어지면 맥주·포도주를 먹고 마신다
       (상하기 쉬운 것부터). 1통 = 식량·물 1통 */
   R.PROVISION = { food: ['fish', 'beef', 'dairy', 'potato', 'maize', 'wheat', 'rice', 'beans'], water: ['beer', 'wine'] };

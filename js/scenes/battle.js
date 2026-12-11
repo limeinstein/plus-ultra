@@ -330,6 +330,7 @@
       var crew = Math.round(t.crew[1] * (npc.crewK ? npc.crewK * U.rf(0.9, 1.05) : npc.kind === 'pirate' ? (pc[0] + pc[1] * fameK) * U.rf(0.85, 1.15) : U.rf(0.45, 0.8)));
       var gunK = npc.gunK || (npc.kind === 'merchant' ? 0.3 : npc.kind === 'pirate' ? Math.min(0.9, U.rf(0.4, 0.6) + 0.3 * fameK) : U.rf(0.5, 0.9));   // npc.crewK·gunK: 큰 해전의 선원·포문 비율
       list.push({ type: t.id, name: (npc.names && npc.names[i]) || pname + (i + 1) + '호', hp: t.hp, maxHp: t.hp, crew: crew, crewMax: t.crew[1], guns: { type: gun, n: Math.max(1, Math.round(t.ports * gunK)) }, sails: t.sails.slice() });
+      if (npc.kind === 'pirate' && G.Hell && !npc.tut) G.Hell.pirateShip(list[list.length - 1], t);   // 헬: 선원·포문·내구가 는다 (js/systems/hell.js)
     }
     return list;
   }
@@ -2284,6 +2285,7 @@
     }
     // 몸값과 패배 안내를 기다리는 사이 장면이나 일지가 바뀔 수 있다.
     if (S() !== s) return;
+    if ((res === 'lose' || res === 'flaglost') && G.Hell) G.Hell.battleLost(finishing.npc);
     if (res !== 'win' && G.Princess) G.Princess.afterBattle(finishing.npc, res, finishing.ships, null);
     if (res !== 'win' && G.Company) G.Company.afterBattle(finishing.npc, res, finishing.ships, null);   // 귀환 선단을 노린 습격에 지면 회사선을 잃는다
     if (res !== 'win' && finishing.npc.great && G.Rel) G.Rel.afterBattle(finishing.npc, res, null);   // 큰 해전에서 물러났다   // 사라진 왕녀: 놓친 함대는 며칠 뒤에 다시

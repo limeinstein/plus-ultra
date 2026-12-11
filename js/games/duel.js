@@ -1250,6 +1250,7 @@
         else if (res === 'lose') { if (me.pose !== 'down') pose(me, how === 'captured' || how === 'persuaded' ? 'kneel' : 'down', downDuration() * (fast ? 0.5 : 1)); cheer[1] = 3; banner('패배...'); }
         else banner('물러섰다');
         if (!me.m && me.admiral) p.hp = U.clamp(Math.round(100 * me.hp / me.maxHp), 5, 100);
+        if (res === 'lose' && G.Hell) G.Hell.lost('duel', me.m || null);   // 헬: 일기토에서 지면 싸운 사람이 죽는다 (js/systems/hell.js)
         if (!me.m && me.admiral && G.Growth) G.Growth.duel(res);   // 제독이 직접 칼을 맞댄 일기토만 경험이 된다 (js/systems/growth.js)
         say(res === 'win' ? '<span class="good-text">' + ({ ko: U.esc(en.name) + U.jx(en.name, '이/가') + ' 쓰러졌다!', capture: U.esc(en.name) + U.jx(en.name, '을/를') + ' 사로잡았다!', persuade: U.esc(en.name) + U.jx(en.name, '이/가') + ' 칼을 거두었다!', rout: U.esc(en.name) + U.jx(en.name, '이/가') + ' 달아났다!' }[how]) + '</span>'
           : res === 'lose' ? '<span class="warn-text">' + (me.m ? U.esc(me.name) + U.jx(me.name, '이/가') : '제독이') + ' 쓰러지고 말았다...</span>' : '싸움을 피해 물러섰다.');

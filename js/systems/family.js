@@ -202,7 +202,10 @@
   /** 태어난 순서대로 같은 어머니의 아들·딸 그림을 정해 저장한다. 쌍둥이도 각자 순번이 있다. */
   F.registerBirth = function (k) {
     S().player.kids.push(k);
-    if (G.HomeLife) k.artFamily = G.HomeLife.portraitFamily(k);
+    if (G.HomeLife) {
+      k.artFamily = G.HomeLife.portraitFamily(k);
+      if (k.sex === 'f' && !G.Img.familyPortrait(k.artFamily, 'f', 10, false)) G.HomeLife.variant(k, true);
+    }
   };
   /** 출생 소식에 붙는 한 줄: 누구를 닮았나 · 타고난 재주 · 늦둥이 */
   F.inheritNote = function (k) {

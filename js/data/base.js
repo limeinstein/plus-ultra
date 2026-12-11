@@ -276,6 +276,10 @@
 
   // 밸런스 조정값 (2026-09-27 밸런스 패치) — 쓰는 곳은 괄호 안
   G.BALANCE = {
+    einstein: {
+      ivy: ['harvard', 'yale', 'princeton', 'columbia', 'upenn', 'brown', 'dartmouth', 'cornell'],
+      affMin: 20, fame: 60   // 동행 항해사의 호감 기준과 바이올린을 받을 때의 사교 명성
+    },
     storyBattleRetry: 30,   // 물러난 이야기 해전에 다시 도전할 수 있기까지 (일)
     poker: {
       antes: [100, 500, 1000, 5000], entryMultiple: 4,
@@ -657,6 +661,15 @@
     // 해적 세기가 가득 차는 명성(예전 4000 — 첫해에 이미 가득 찼다), 해적선 수가 한 척 느는 명성 간격(예전 1200), 해적선 한 척을 꺾은 명성(예전 25)
     pirateFame: 8000, pirateCountFame: 2000, pirateFameGain: 40,
     supplyWarn: { critical: 7, toastGap: 10, toastDays: 15 },   // 항해 중 보급 경고: 창은 한 항해에 한 번 + 급할 때(남은 보급 critical일 아래) 한 번, 그 사이는 크게 벌어졌을 때만 귀퉁이 알림 (2026-10-25)
+    // 사건 동료 솜씨 올리기 (js/systems/eventmates.js — 2026-12-11 사용자 요청): vet = 베테랑 — 특기가 적어도 min가지(모자라면 가까운 특기를 lv단계로 새로) · extra = 표시가 없어도 사건 동료로 치는 사람
+    //   능력치 +: beauty 미형 여성(성인 여성) · warrior 군인·검객(군인, 검술 3, 검술 2 이상 선장) · genius 천재형(tone genius 또는 geniusIds) — 겹치면 큰 쪽 한 번, cap까지. 아이·늙은 사람은 능력치 그대로
+    //   storyCrew = 술집의 이야기 속 동료(G.STORY_CREW)도 · greatTier = 이 지명도(3 명사·4 전설) 이상인 역사 속 위인도 같은 규칙으로 · geniusInt = 이 지력 이상이면 천재형 · warriorWords = 소개글에 이 말이 있으면 군인·검객(검술·포술·사격술 3도)
+    //   only = 따로 정한 사람: all 단계로 except 를 뺀 모든 특기
+    //   kinds = 사람마다 갈래를 정함(이순신은 천재형만) · set = 올린 뒤 능력치를 그 값으로 못박음(정약용·갈릴레오 지력 91)
+    eventMates: { vet: { min: 5, lv: 2 }, extra: ['leonardo', 'gutenberg', 'lucrezia_medici'], storyCrew: true, greatTier: 3, cap: 100,
+      beauty: { cha: 10, str: 10 }, warrior: { mar: 10, str: 10 }, genius: { int: 10 }, geniusIds: ['leonardo', 'gutenberg', 'edison', 'zhuge_liang', 'newton'], geniusInt: 88, warriorWords: '장군|제독|장수|무장|무사|검객|검사|병사|군인|기사단|해적',
+      only: { zhuge_liang: { all: 3, except: ['cook', 'art', 'music', 'sword'] } },
+      kinds: { h_yisunsin: ['genius'] }, set: { h_jeongyagyong: { int: 91 }, galileo: { int: 91 } } },
     sailingEstimate: { sampleDegrees: 3, minSpeed: 0.15, routeFactor: 1.15, approachDays: 0.6, observedWeight: 0.35 }, // 도착 예상: 구간별 바람 · 선회와 항구 접근 · 최근 실제 속력
     // 명성 칭호: 첫 이름은 0부터, 나머지는 같은 순서의 문턱 이상부터. 규칙·승급 알림·가이드북이 함께 쓴다.
     fameTitles: [5000, 20000, 60000, 150000, 400000, 650000, 1000000, 1500000, 2000000],
@@ -898,7 +911,7 @@
     strand: { farDeg: 3, keepDays: 730, findR: 1.0, warn: [365, 90, 30] },
     // 난이도별로 흐르는 날 (2026-11-11 피드백 — 대항해시대 3의 「입항 10일」이 가혹했다): 배로 입항할 때는 흐르지 않고,
     // 성문으로 걸어 들어올 때와 출항할 때(출항 준비) 흐른다. js/scenes/city.js C.arrival · js/city/harbor.js H.depart (R.portDays)
-    portDays: { easy: 1, normal: 3, original: 10 },
+    portDays: { easy: 1, normal: 3, original: 10, hell: 10 },
     songStudy: { visits: 3, days: 90, seaRange: 12, landRange: 20 },   // 바닷길 노래: 입항 횟수와 항해·육상 탐험 일수, 가장 가까운 고장까지의 각거리
     concertDice: {
       drops: [{ fame: 2500, count: 8, batch: 5 }, { fame: 1000, count: 7, batch: 4 },
@@ -1230,4 +1243,33 @@
     mounts:{walk:[.58,.22,.035],porter:[.66,.30,.02],horse:[.86,.58,.02],elephant:[.94,.74,.012],
       wagon:[.28,.035,.13],donkey:[.58,.30,.05],camel:[.60,.34,.045],llama:[.58,.32,.04],yak:[.68,.43,.025],reindeer:[.48,.18,.05]},
     shipDraft:{galleon:4.4,lgalleon:5.2,carrack:4.5,lcarrack:5.4,shipline:5.6}, shipWidthSafety:2.2, shipTurnSafety:2.6 };
+
+  /* 헬 난이도 (2026-12-11 사용자 요청) — 규칙은 js/systems/hell.js (G.Hell). settings.diff === 'hell'일 때만 쓴다 */
+  G.BALANCE.hell = {
+    gold: 1000,              // 처음 소지금 (보통 3000)
+    // 해적: 나타나는 빈도 · 떼의 배 수(+) · 선원·포문·내구 배수 (선원·포문은 정원·포문 수를 넘지 않는다)
+    pirateRate: 1.5, pirateShips: 1, pirateShipMax: 6, pirateCrew: 1.35, pirateGuns: 1.25, pirateHp: 1.25,
+    // 육상 공격자: 뭍의 우연한 만남 빈도 · 적 머릿수 · 부대의 힘(pow)
+    landEvent: 1.6, landN: 1.4, landPow: 1.25,
+    sneak: 0.6,              // 잠입 가망 ×
+    costK: 3,                // 교섭 비용 × (성문 수비대장 교섭·해적 통행료·도적에게 주는 돈·반란 교섭금)
+    // 반란: 선원 반란 조건을 느슨하게 · 충성이 낮은 부하가 들고일어난다(바다에서 하루마다)
+    mutiny: { discipline: 25, fatigue: 65, chanceK: 2 },
+    rebelLoyal: 35, rebelChance: 0.03, rebelCooldown: 30, rebelCrew: 0.25,
+    mateDeath: 0.1,          // 바다에서 선원이 죽은 날, 부하마다 죽을 가능성
+    retireYears: 30,         // 이만큼 넘게 함께한 부하는 항구에 들어올 때마다 한 사람씩 배에서 내린다 (2026-12-11)
+    leaveYears: 20,          // 늙어 내리는(몸이 상한) 부하·죽는 부하 사건(G.MateLeave): 이만큼 함께한 부하부터 — 한 해·평생 횟수·사이 날·선실 제한 없이
+    // 죽음: 미니게임(유적 장치·포카·낚시)·일기토에서 지면 · 뭍에서 혼자 남으면 · 해전에서 지면 battleDeath만큼
+    deadly: { duel: true, puzzle: true, poker: true, fishing: true },
+    battleDeath: 0.8,
+    wage: { line: 1000, add: 1000, mul: 3 },   // 부하 월급: 1000 이하면 +1000, 1000 넘으면 ×3
+    disaster: 3,             // 자연재해(지진·해일·홍수·산사태·화산·폭풍) 피해 ×
+    affK: 3,                 // 연애: 호감(하트)을 올리는 데 드는 노력 × (얻는 호감 ÷)
+    jail: { sponsor: [60, 120], errand: [30, 60], quest: [20, 45], fame: 0.1 },   // 계약을 못 지키면 옥살이(일) · 명성을 잃는 비율
+    // 덧붙인 어려움
+    stormRate: 1.3,          // 폭풍 빈도 ×
+    ration: 1.25,            // 식량·물 소비 ×
+    scurvy: 0.7,             // 괴혈병이 시작되는 날 ×
+    noAwe: true              // 거대한 보선의 위용에도 해적이 물러서지 않는다
+  };
 })(window.G = window.G || {});

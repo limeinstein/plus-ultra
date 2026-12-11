@@ -80,14 +80,15 @@
   /** 이 부하가 이별을 겪을 수 있나 — 배수(0이면 아니다) */
   MLV.weight = function (m) {
     var s = S(), k = K(), d = G.MATE[m.id]; if (!d || d.sib || m.devoted || isWife(m.id) || storyMate(m.id)) return 0;
-    if (m.role === 'captain' || MLV.inCabin(m)) return 0;
+    var hell = G.Hell && G.Hell.on();   // 헬: 선실·선장·위기 뒤 쉼 제한 없이, leaveYears(20)년부터 (js/systems/hell.js · 2026-12-11)
+    if (!hell && (m.role === 'captain' || MLV.inCabin(m))) return 0;
     if (G.HeirPlan && G.HeirPlan.pledged(m)) return 0;                             // 후계를 맡기로 약속한 부하는 그날까지 떠나지 않는다 (js/systems/heirplan.js)                          // 기함의 선실에 들었거나 다른 배의 선장이면 아니다 (2026-10-29)
-    if (m.leaveCd && s.day < m.leaveCd) return 0;
+    if (!hell && m.leaveCd && s.day < m.leaveCd) return 0;
     if (st().pend.some(function (x) { return x.id === m.id; })) return 0;
     // 부부는 함께 떠나니(MLV.follow) — 짝이 떠나지 않기로 한 사람(후계를 위한 약속 · 후견 · 붙잡힌 사람)이거나 짝의 이별이 이미 정해졌으면 둘 다 남는다 (2026-11-01)
     var sp = MLV.spouseOf(m.id), sr = sp ? row(sp) : null;
     if (sr && (sr.devoted || storyMate(sp) || (G.HeirPlan && G.HeirPlan.pledged(sr)) || (sr.leaveCd && s.day < sr.leaveCd) || st().pend.some(function (x) { return x.id === sp; }))) return 0;
-    if (MLV.years(m) < k.longYears) return 0;                                      // 40년 넘게 함께한 노장만
+    if (MLV.years(m) < (hell ? (G.BALANCE.hell.leaveYears || k.longYears) : k.longYears)) return 0;   // 40년 넘게 함께한 노장만 (헬은 20년)
     var w = R().age() >= k.oldAge ? k.bothK : 1;
     if (MLV.past(d)) w *= k.pastK;
     return w;
@@ -99,6 +100,7 @@
   MLV.newMonth = function () {
     var s = S(), k = K(), o = st();
     if (!s || !s.mates || !s.mates.length || tut() || s.regency) return [];
+    if (G.Hell && G.Hell.on()) return hellMonth();   // 헬: 횟수·사이 날·나이 제한 없이 (js/systems/hell.js)
     if (o.n >= k.perYear) return [];
     var L = life(); if (L.n >= (k.lifeMax || 3)) return [];                        // 이 제독이 80세가 될 때까지 모두 3번
     if (o.last != null && s.day - o.last < (k.gapDays || 0)) return [];            // 사건 사이는 3년 넘게
@@ -117,6 +119,22 @@
     });
     return [];
   };
+
+  /** 헬: 겪을 수 있는 부하마다 따로 굴려, 늙어 내리는(health)·죽는(death) 사건을 정한다 — 한 해·평생 횟수, 사건 사이 날, 제독 나이 제한 없음.
+      사건은 MLV.tick이 한 번에 하나씩 띄운다. 다른 일로 떠나는(other) 이별은 30년 하선(G.Hell)이 맡는다 */
+  function hellMonth() {
+    var s = S(), k = K(), o = st();
+    MLV.track();
+    MLV.order().forEach(function (x) {
+      if (!U.chance(Math.min(1, k.monthly * x.w))) return;
+      var m = x.m, kw = { death: MLV.eventMate(m) ? 0 : k.kinds.death * (MLV.past(G.MATE[m.id]) ? 2 : 1), health: k.kinds.health };
+      var kind = U.weighted(Object.keys(kw), function (z) { return kw[z]; });
+      var e = { id: m.id, kind: kind };
+      if (kind === 'health') e.line = U.ri(0, D().health.lines.length - 1);
+      o.pend.push(e); o.n++; o.last = s.day;
+    });
+    return [];
+  }
 
   // ---------------------------------------------------------------- 글
   function row(id) { return S().mates.filter(function (m) { return m.id === id; })[0] || null; }
@@ -271,6 +289,9 @@
     G.State.log(fill(L.log, id, Object.assign({ why: whyT, yrs: yrs }, extra || {})));
   }
 
+  MLV.leaveNow = leave;           // 헬 난이도의 부하 죽음·반란 (js/systems/hell.js)
+  MLV.storyMate = storyMate;
+
   // ---------------------------------------------------------------- 사건
   MLV.play = async function (e) {
     var UI = G.UI, s = S(), d = G.MATE[e.id], m = row(e.id), k = K();
@@ -326,7 +347,7 @@
   // ---------------------------------------------------------------- 화면 틈에 (main.js loop)
   function ready() {
     var s = S(), g = G.Game, UI = G.UI;
-    if (!s || !s.player || UI.busy() || MLV.running === s) return false;
+    if (!s || !s.player || UI.busy() || MLV.running === s || (G.Hell && G.Hell.running === s)) return false;   // 헬의 하선·죽음 창과 겹치지 않게
     if (['city', 'sea', 'land'].indexOf(g.sceneName) < 0 || tut()) return false;
     if (G.Life && G.Life.running === s) return false;
     var rt = g.scene && g.scene.runtime ? g.scene.runtime() : null;

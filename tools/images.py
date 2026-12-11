@@ -19,6 +19,8 @@ DISC_CATS = ['geo', 'nature', 'ruin', 'treasure', 'creature', 'people', 'trade']
 # 기존 원본을 보존하면서 검증된 교체본을 게임의 기존 키로 사용한다.
 # scan() 뒤에 적용해야 manifest 재생성·웹 빌드에서도 연결이 되돌아가지 않는다.
 PREFERRED_FILES = {
+    'interiors/einstein': 'interiors/landmarks/skydoor.webp',
+    'items/einstein_violin': 'items/violin.webp',
     # Claude 작업본의 함포 ID도 이관본과 같은 불랑기포·대통 원화를 쓴다.
     'items/naval_gun_bullanggi': 'items/naval_gun_bulrangi.webp',
     'items/naval_gun_ozutsu': 'items/naval_gun_oozutsu.webp',
@@ -351,6 +353,15 @@ def valid_keys(d):
     """게임이 찾는 모든 키 → 설명"""
     k = {'title': '항해 미리보기 표지', 'title-sand': '타이틀 흰 모래와 나침반', 'characters/player': '거리를 걷는 제독',
          'outcomes/native_campfire': '육상 탐험 · 주민과 함께하는 캠프파이어'}
+    k['exteriors/einstein'] = '아인슈타인의 문'
+    k['interiors/einstein'] = '아인슈타인의 서재'
+    for shot, title in re.findall(r"withShot\('(einstein_[^']+)', '([^']+)'", read('js/systems/einstein.js')):
+        k.setdefault('legend-events/' + shot, title)
+    for person, name in (('dorothy', '도로시'), ('edison', '토마스 에디슨')):
+        k['portraits/legendary/' + person] = name + ' 얼굴상'
+        k['portraits/legendary/' + person + '_half'] = name + ' 무릎상'
+        for shot, title in re.findall(r"pc = pic\('([^']+)', '([^']+)'\)", read('js/systems/' + person + '.js')):
+            k['legend-events/' + shot] = title
     for name, label in (('sneak_open', '잠입 시작'), ('sneak_ok', '잠입 성공'), ('sneak_fail', '잠입 실패'),
                         ('negotiate_open', '교섭 시작'), ('win', '교섭 성공'), ('lose', '교섭 실패'),
                         ('propose_open', '청혼 시작'), ('propose', '청혼 성공'),
@@ -618,6 +629,8 @@ def is_valid(key, keys):
     if key.startswith(('arslan/cuts/', 'crossings/', 'portraits/npc/ar_', 'portraits/mates/ar_', 'song/band/', 'discoveries/joseon/')):
         return True
     family_age = re.match(r'^portraits/family/(?:[a-z0-9_]+/)?(?:son|daughter)_age(?:5|10|15|20|40)(?:_v[1-5])?(?:_half)?$', key)
+    if re.fullmatch(r'portraits/family/daughter_age(?:5|15|20|30|70)_v[6-9](?:_half)?', key):
+        return True
     return key in keys or family_age or key.startswith(('map-cities/', 'map-ruins/', 'map-ruin-additions/', 'map-nature/', 'map-settlements/', 'portraits/story-player/', 'gold/cuts/', 'jhook/cuts/', 'portraits/player/', 'portraits/player-aged/', 'portraits/player-elderly/', 'portraits/player-ages-20261123/', 'portraits/courtiers/', 'portraits/building-managers/', 'portraits/gardeners/', 'interiors/royal-gardens/', 'landmarks/', 'map-discoveries/', 'characters/',
                                           'items/', 'item-kinds/', 'goods/', 'good-kinds/', 'figureheads/', 'relics/', 'relic-kinds/',
                                           'discovery-ends/', 'discovery-sheets/', 'duel/', 'street-folk/', 'npc-walk/', 'guide/', 'masterworks/'))  # 유물 사진은 tools/heritage, 유적 GIF 마지막 장면은 tools/ruin_gifs/end_frames.py

@@ -5,7 +5,7 @@
 (function (G) {
   'use strict';
   G.FX = {
-    skyDoor: { streetHeight: 250, clearance: 34 }, // 거리에서 문틀의 높이와 문턱 아래 빈 공간
+    skyDoor: { streetHeight: 250, clearance: 34, portHeight: 94 }, // 리스본에 떠 있는 문과 다른 항구에 서는 문
     title: {                    // 타이틀 전용. 거리와 좌표는 1600×900 무대, 시간은 실제 초
       fps: 24, dwell: 9, fade: .55, refraction: 3.6, strip: 5,
       chartOpacity: .64, broadsideEvery: 4.8,

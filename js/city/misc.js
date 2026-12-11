@@ -28,7 +28,7 @@
       { label: '기능', icon: 'gear', sub: INN.canSave(c) ? '저장 가능' : '', onClick: function () { return INN.func(c); } }
     ];
   };
-  INN.canSave = function (c) { var d = S().settings.diff; return d !== 'original' || R.isHomeNation(c); };
+  INN.canSave = function (c) { var d = S().settings.diff; if (d === 'hell' && G.Hell) return G.Hell.canSave(c); return d !== 'original' || R.isHomeNation(c); };   // 헬: 모국·작위를 받은 나라의 여관에서만
   INN.stay = async function (c) {
     var s = S(), cost = R.innCost(c), limit = Math.min(60, G.Game.daysUntilStop());
     if (!limit) return;
@@ -175,7 +175,7 @@
   }
   INN.func = async function (c) {
     var v = await UI.choose('기능', [
-      { label: '항해 일지 기록 (저장)', value: 'save', icon: 'save', disabled: !INN.canSave(c), right: INN.canSave(c) ? '' : '모국의 여관에서만' },
+      { label: '항해 일지 기록 (저장)', value: 'save', icon: 'save', disabled: !INN.canSave(c), right: INN.canSave(c) ? '' : S().settings.diff === 'hell' ? '모국·작위를 받은 나라의 여관에서만' : '모국의 여관에서만' },
       { label: '항해 일지 불러오기', value: 'load', icon: 'book' },
       { label: '설정', value: 'menu', icon: 'gear' }
     ], { width: 520 });

@@ -139,7 +139,7 @@
         '<span class="muted">그릇에는 눈금이 없습니다. 따를 그릇을 누르고, 받을 그릇을 누르면 넘치기 직전까지 붓습니다. 숫자 1·2·3 키로도 됩니다. (' + limit + '번 이내)</span></div>' +
         '<div class="grail-stage"><div class="grail-row"></div><canvas class="grail-stream" aria-hidden="true"></canvas></div><div class="pz-stat" aria-live="polite"></div>',
         buttons: [{ id: 'restart', label: '처음부터', value: 'r', cls: 'navy', onClick: function () { reset(); return false; } },
-          { id: 'giveUp', label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { if (pouring || done) return false; resolve(false); } }],
+          { id: 'giveUp', label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { if (pouring || done) return false; GM.pzGaveUp = true; resolve(false); } }],
         onKey: function (e) { var i = { 1: 0, 2: 1, 3: 2 }[e.key]; if (i != null) { click(i); return true; } return false; } });
       var stage = win.content.querySelector('.grail-stage'), canvas = stage.querySelector('canvas');
       var row = stage.querySelector('.grail-row'), stat = win.content.querySelector('.pz-stat'), msg = '';
@@ -297,7 +297,7 @@
         '옆 칸에 적힌 표시가 <b>그 칸으로 굴렸을 때 문장이 향할 곳</b>입니다. 옆 칸을 누르거나 방향키(W·A·S·D)로 굴리십시오. (' + limit + '번 이내)</span></div>' +
         '<div class="cube-wrap"><div class="cboard" style="--cube-columns:' + n + '"></div><div class="cube-side"></div></div><div class="pz-stat"></div>',
         buttons: [{ label: '한 수 무르기', value: 'u', cls: 'ghost', onClick: function () { undo(); return false; } },
-          { label: '처음부터', value: 'r', cls: 'navy', onClick: function () { reset(); return false; } }, { label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { resolve(false); } }],
+          { label: '처음부터', value: 'r', cls: 'navy', onClick: function () { reset(); return false; } }, { label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { GM.pzGaveUp = true; resolve(false); } }],
         onKey: function (e) {
           var m = { ArrowUp: 0, w: 0, W: 0, ArrowRight: 1, d: 1, D: 1, ArrowDown: 2, s: 2, S: 2, ArrowLeft: 3, a: 3, A: 3 }[e.key];
           if (m != null) { roll(m); return true; }
@@ -445,7 +445,7 @@
     return new Promise(function (resolve) {
       var win = UI.window({ title: T('스핑크스의 수수께끼', lv), icon: 'eye', width: 860, closable: false, html:
         '<div class="mg-sphinx-scene" role="img" aria-label="유적의 문을 지키는 스핑크스"></div><div class="pz-intro">' + intro + '</div><div class="sphinx-top"><span class="qn"></span><span class="tm"></span></div><div class="sphinx-q"></div><div class="sphinx-ch"></div><div class="pz-stat"></div>',
-        buttons: [{ label: '물러난다', value: 'g', cls: 'ghost', onClick: function () { stop(); resolve(false); } }],
+        buttons: [{ label: '물러난다', value: 'g', cls: 'ghost', onClick: function () { GM.pzGaveUp = true; stop(); resolve(false); } }],
         onKey: function (e) { var i = { 1: 0, 2: 1, 3: 2, 4: 3 }[e.key]; if (i != null) { pick(i); return true; } return false; } });
       var c = win.content, qBox = c.querySelector('.sphinx-q'), chBox = c.querySelector('.sphinx-ch'), stat = c.querySelector('.pz-stat'), tm = c.querySelector('.tm');
       if (G.MinigameArt) G.MinigameArt.mount(c, 'sphinx');

@@ -131,7 +131,7 @@
     ds_720: { kind: 'mansion', icon: 'mansion', name: '졸정원 저택' },
     ds_700: { kind: 'gate', name: '홀슈텐 성문' }
   };
-  var landmarkRoles = { palace: '왕궁', library: '도서관', mansion: '저택', gate: '성문', skydoor: '서재' };
+  var landmarkRoles = { palace: '왕궁', library: '도서관', mansion: '저택', gate: '성문', skydoor: '서재', einstein: '서재' };
   C.B.skydoor = {
     title: '순백의 서재', paint: 'library', exitLabel: '문을 열고 거리로 나간다',
     menu: function (c) {
@@ -202,7 +202,15 @@
     });   // 유럽 궁정의 왕명으로 세운 박물관·미술관·동물원 (js/city/museum.js)
     out.push({ kind: 'gate', name: '성문', icon: 'gate' });
     if (c.id === (R.seat ? R.seat() : s.player.home)) out.push({ kind: 'home', name: c.colony != null ? '총독 관저' : '자택', icon: 'house' });   // 작위에 따라 모양이 바뀌어도 이름은 「자택」(사용자 요청 2026-10-24) · 가족이 개척 도시의 총독 관저로 옮겼으면 고향 집은 비어 있다
-    return bindLandmarks(c, out);
+    bindLandmarks(c, out);
+    if (f.harbor && G.Einstein && G.Einstein.here(c)) {
+      // 리스본에서는 발견물의 문과 문턱을 그대로 써서 같은 자리에 문이 둘 생기지 않는다.
+      var oldDoor = out.findIndex(function (b) { return b.site === 'skydoor'; });
+      var door = oldDoor < 0 ? {} : out.splice(oldDoor, 1)[0];
+      door.kind = 'einstein'; door.icon = 'gate'; door.name = G.Einstein.doorName();
+      out.splice(1, 0, door);
+    }
+    return out;
   };
 
   C.mansionName = function (sp) {
@@ -257,6 +265,7 @@
       if (G.Quix && G.Quix.pending()) await G.Quix.check();      // 돈키호테와 산초의 산티아고 순례 (js/systems/quixote.js)
       if (G.Sim && G.Sim.pending()) await G.Sim.check();         // 공양미 삼백 석 — 심청 (js/systems/simcheong.js)
       if (G.IncaFall && G.IncaFall.pending()) await G.IncaFall.check();   // 잉카 제국의 멸망 — 파나마·카하마르카·쿠스코 (js/systems/incafall.js)
+      if (G.AztecRise && G.AztecRise.pending()) await G.AztecRise.check();   // 하나의 갈대의 해 — 제독이 이끄는 아즈텍의 멸망: 트라파·테노치티틀란 (js/systems/aztecrise.js)
       if (G.Aztec && G.Aztec.pending()) await G.Aztec.check();
       if (G.Macao && G.Macao.pending()) await G.Macao.check();   // 포르투갈의 마카오 거점 — 광주·오문 (js/systems/macao.js)
       if (G.Odawara && G.Odawara.pending()) await G.Odawara.check();   // 히데요시의 일본 통일 — 사카이·에도 (js/systems/odawara.js)
@@ -621,7 +630,7 @@
     if (site && !G.Disc.foundByMe(site)) {
       try { await G.Disc.find(G.DISC[site], 'city'); } catch (e) { console.error(e); }
     }
-    if (kind !== 'gate') { try { await C.findInside(c, kind); } catch (e) { console.error(e); } }
+    if (kind !== 'gate' && kind !== 'einstein') { try { await C.findInside(c, kind); } catch (e) { console.error(e); } }
     if (G.Osa) { try { await G.Osa.enter(c, kind); } catch (e) { console.error(e); } }   // 모항에서 소꿉친구의 특기 장면 (요리→항구, 의학→여관 …)
     var ok = true;
     // 이야기 모드 「바닷길 노래」의 도입부: 건물에 들어설 때 그 자리의 장면이 일어난다. false 면 장면만 보고 거리로 (js/systems/song.js SS.enter)
@@ -812,6 +821,7 @@
       if (v === 'talk') {
         if (C.langLv(c) === 0) { await C.mate('말이 통하지 않아서 교섭할 수 없습니다.'); continue; }
         var cost = Math.round(chk.bribe * (1.15 - R.skill('speech') * 0.1));
+        if (G.Hell) cost = G.Hell.cost(cost);   // 헬: 교섭 비용 ×
         var ok = await UI.confirm('수비대장에게 금화 ' + U.num(cost) + '닢을 건네고 교섭하겠습니까?', '건넨다', '그만둔다');
         if (!ok) continue;
         if (s.player.gold < cost) { await C.mate('제독, 금화가 모자랍니다!'); continue; }

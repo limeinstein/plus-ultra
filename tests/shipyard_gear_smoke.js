@@ -11,9 +11,10 @@ try { ({ chromium } = require('playwright')); }
 catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
 const ROOT = path.resolve(__dirname, '..');
 (async () => {
-  const b = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
+  const b = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
+  try {
   const page = await b.newPage({ viewport: { width: 1600, height: 900 } });
-  const errs = []; page.on('pageerror', e => errs.push('PAGEERR ' + e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load|net::|fonts|ERR_FILE/.test(m.text())) errs.push('CONSOLE ' + m.text()); });
+  const errs = []; page.on('pageerror', e => errs.push('PAGEERR ' + e.message)); page.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
   await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
   await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.G && G.Game && G.Scenes && G.Scenes.city && G.Scenes.city.B.shipyard, null, { polling: 100, timeout: 90000 });
@@ -34,7 +35,7 @@ const ROOT = path.resolve(__dirname, '..');
     const got = NEW.filter(d => rel.some(f => f.relic === d && G.DISC[d] && G.RELICS[d].some(r => r.id === f.id && r.kind === 'fig')));
     ok(got.length === 33, '발견에 딸려 오는 선수상 33가지 더 (모두 ' + rel.length + '가지): ' + got.length);
     ok(G.RELIC.r_narwhal && G.RELIC.r_narwhal.kind !== 'fig' && G.RELIC.r_narwhal2 && G.RELIC.r_narwhal2.kind === 'fig', '예전 유물 id는 그대로 (r_narwhal) · 새 선수상은 뒤에 번호 (r_narwhal2) — 옛 저장과 맞음');
-    ok(rel.every(f => ['spd', 'hp', 'luck', 'storm', 'monster', 'morale', 'battle'].some(k => f[k] > 0)), '모든 유물 선수상에 덕이 하나 이상');
+    ok(rel.every(f => G.FigFx.ORDER.some(k => f[k] > 0)), '모든 유물 선수상에 덕이 하나 이상');
 
     // 2) 조선 기술 2등급 도시의 조선소
     const city = G.CITY_DATA.find(c => c && c.port && c.region === 1 && SH.techBase(c) === 2);
@@ -58,9 +59,11 @@ const ROOT = path.resolve(__dirname, '..');
     }
     let m = await gunMenu();
     const lockedNames = m.rows.filter(r => r.dis).map(r => r.t.split(' ')[0]);
-    ok(m.rows.length === 23 && lockedNames.length === 19, '북유럽 2등급 조선소: 기술·지역 잠금 — ' + lockedNames.join('·'));
+    const localN = G.CANNONS.filter(g => !g.yards || g.yards.indexOf('north') >= 0).length;
+    ok(m.rows.length === localN && localN === 9 && lockedNames.length === 5, '북유럽 2등급 조선소: 그 지역 대포 ' + m.rows.length + '종만 보이고 기술 잠금 — ' + lockedNames.join('·'));
+    ok(!m.rows.some(r => /천자총통|홍이포|불랑기포|페드레로|오스만|란타카/.test(r.t)), '다른 지역 대포(천자총통·홍이포·페드레로 등)는 목록에 없다');
     ok(/기술 투자/.test(m.text) && /캐로네이드포/.test(m.text), '잠긴 대포는 「기술 투자」로 풀린다고 알려 준다');
-    ok(!m.rows.find(r => /페리에/.test(r.t)).dis && m.rows.find(r => /페드레로/.test(r.t)).dis && m.rows.find(r => /중카논/.test(r.t)).dis, '페리에포는 열려 있고 페드레로포는 지역, 중카논포는 기술 잠금');
+    ok(!m.rows.find(r => /페리에/.test(r.t)).dis && !m.rows.find(r => /페드레로/.test(r.t)) && m.rows.find(r => /중카논/.test(r.t)).dis, '페리에포는 열려 있고 페드레로포는 안 보이고, 중카논포는 기술 잠금');
     await closeAll(); await Promise.race([m.p.catch(() => {}), sleep(1500)]); await closeAll();
 
     // 3) 기술 투자로 5등급 → 모두 풀린다, 캐로네이드 6문
@@ -68,7 +71,7 @@ const ROOT = path.resolve(__dirname, '..');
     SH.techInvest(city, 70000);
     ok(SH.tech(city) === 5, '기술 투자 7만 닢 → 조선 기술 ' + SH.tech(city) + '등급');
     m = await gunMenu();
-    ok(m.rows.length === 23 && m.rows.filter(r => !r.dis).length === 9, '북유럽 5등급 조선소: 취급 대포 9종 장착 가능');
+    ok(m.rows.length === 9 && m.rows.filter(r => !r.dis).length === 9, '북유럽 5등급 조선소: 취급 대포 9종 모두 장착 가능');
     await click('캐로네이드포');
     await sleep(150);
     const num = document.querySelector('.modal-back input[type=number], .modal-back input');
@@ -88,8 +91,23 @@ const ROOT = path.resolve(__dirname, '..');
     const city0 = city; G.Game.go('city', { cityId: low.id }); await sleep(300);
     const p4 = Y.refit(low); await click('산 가브리엘'); await click('대포'); await sleep(120);
     const car = choices().find(x => /캐로네이드/.test(x.textContent)), hc = choices().find(x => /중카논/.test(x.textContent));
-    ok(car && !car.classList.contains('dis') && hc && hc.classList.contains('dis'), low.name + '(1등급): 지금 단 캐로네이드는 고를 수 있고(줄이기·떼기만) 중카논은 잠김');
+    const lowRows = choices().map(x => x.textContent.replace(/\s+/g, ' '));
+    ok(car && !car.classList.contains('dis') && (!hc || hc.classList.contains('dis')) && lowRows.length === Y._gunList(low, ['carronade']).length, low.name + '(1등급): 지금 단 캐로네이드는 다른 지역 포라도 보이고(줄이기·떼기만), 나머지는 그 지역 대포 ' + (lowRows.length - 1) + '종만');
     await closeAll(); await Promise.race([p4.catch(() => {}), sleep(1500)]); await closeAll();
+
+    // 4-1) 베네치아(지중해) 조선소: 동아시아·인도·북유럽 전용 대포는 안 보인다
+    const ven = G.CITY_DATA[29];
+    G.Game.go('city', { cityId: ven.id }); await sleep(300);
+    const pv = Y.refit(ven); await click('산 가브리엘'); await click('대포'); await sleep(120);
+    const venRows = choices().map(x => x.textContent.replace(/\s+/g, ' '));
+    const venWant = G.CANNONS.filter(g => !g.yards || g.yards.indexOf('med') >= 0).map(g => g.name);
+    ok(venRows.length === venWant.length + 1 && venWant.every(n => venRows.some(t => t.indexOf(n) >= 0)) && !venRows.some(t => /천자총통|지자총통|불랑기포|홍이포|호준포|오오즈츠|란타카|구자라트|오스만|스와힐리|팔코넷|중카논|데미캘버린/.test(t)),
+      '베네치아: 지중해 대포 ' + venWant.length + '종 + 지금 단 캐로네이드만 — ' + venRows.map(t => t.split(' ')[0]).join('·'));
+    await closeAll(); await Promise.race([pv.catch(() => {}), sleep(1500)]); await closeAll();
+    const pb = Y._batch.guns(ven, [sh]); await sleep(150);
+    const batRows = choices().map(x => x.textContent);
+    ok(batRows.length === venWant.length && !batRows.some(t => /천자총통|캐로네이드|홍이포/.test(t)), '베네치아 대포 일괄 변경: 지중해 대포 ' + batRows.length + '종만');
+    await closeAll(); await Promise.race([pb.catch(() => {}), sleep(1500)]); await closeAll();
 
     // 5) 선수상: 1등급 조선소는 기술 선수상이 없고, 5등급 조선소는 여러 철에 걸쳐 2~5등급 선수상이 나온다
     async function figRows(c) {
@@ -116,6 +134,7 @@ const ROOT = path.resolve(__dirname, '..');
   // 6) 해전: kill 배율이 포탄에 실려 선원 피해에 곱해진다
   const bsrc = fs.readFileSync(path.join(ROOT, 'js/scenes/battle.js'), 'utf8');
   out.push((/kill: c\.kill \|\| 1/.test(bsrc) && /\(k\.kill \|\| 1\)/.test(bsrc) ? '✓ ' : '✗ ') + '해전: 페드레로·캐로네이드의 kill 배율이 선원 피해에 곱해진다');
-  console.log(out.join('\n')); console.log(errs.slice(0, 5).join('\n') || '✓ 콘솔 오류 없음'); await b.close();
+  console.log(out.join('\n')); console.log(errs.slice(0, 5).join('\n') || '✓ 콘솔 오류 없음'); 
   process.exitCode = out.some(x => x[0] === '✗') || errs.length ? 1 : 0;
+  } finally { await b.close(); }
 })();

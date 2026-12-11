@@ -148,6 +148,7 @@
     // 상대의 대사는 도시의 말로 들린다. 카드와 베팅 단추는 언제나 읽을 수 있다.
     var opp = { name: NAMES[EN], portrait: A.withImg(A.npcSpec('poker' + city.id + (s.day % 5), 'sailor', G.Img.folkStyle(city)), G.Img.chain.npc('gambler', city)),
       lang: CS && CS.langLv ? CS.langLv(city) : 3, li: CS && CS.langLi ? CS.langLi(city) : null };
+    if (G.Hell && !(await G.Hell.warn('poker'))) return;   // 헬: 지면 죽는다 — 먼저 묻는다 (js/systems/hell.js)
     await G.Img.preload(FACE_KEYS.map(function (key) { return [key]; }), 0, true);
     await UI.say(U.pick(['운이 좋아 보이는군. 7포커로 한 판 어떻소?', '거기, 이쪽으로 오게. 7포커나 하세.']), opp);
     for (;;) {
@@ -165,6 +166,7 @@
       p.gold += delta;
       if (delta > 0 && G.Audio) G.Audio.sfx(delta >= 1000 ? 'prize' : 'coin');
       G.Game.refreshHud();
+      if (delta < 0 && G.Hell && G.Hell.lost('poker')) { await UI.say('…돈이 없으면 목숨으로 갚아야지. 밤길 조심하게.', opp); return; }
       var message = delta > 0 ? '이겼다! 금화 ' + U.num(delta) + '닢을 땄다.' :
         delta < 0 ? '이번 판에 금화 ' + U.num(-delta) + '닢을 잃었다.' : '무승부.';
       if (!(await UI.confirm(message + ' 한 판 더 하겠습니까?', '한 판 더', '그만둔다'))) return;

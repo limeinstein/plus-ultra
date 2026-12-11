@@ -155,6 +155,7 @@
       if (!late && k.advance > 0) { var back = Math.min(s.player.gold, k.advance); s.player.gold -= back; if (back) UI.toast('선금 ' + U.num(back) + '닢을 돌려주었다.', 'coin'); }
       G.State.log('작은 일거리 「' + E.name(k) + '」' + U.jx(E.name(k), '을/를') + ' 끝내지 못했다.');
       s.contract = null;
+      if (G.Hell) await G.Hell.breach('errand', E.name(k));   // 헬: 맡은 일을 못 하면 옥에 갇힌다
       return;
     }
     var reward = k.reward, fame = t.fame || 0;

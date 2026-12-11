@@ -127,12 +127,14 @@
     else if (l.mode === 'land' && l.base && l.base.type === 'ship') { if (dist(l.base.lon, l.base.lat, wave.lon, wave.lat) <= wave.r) { where = '탐험대가 배를 대 둔 해안'; k = 0.8; } }
     if (!where) return;
     var sd = cf.ship || [0.08, 0.3], navK = 1 - R.skill('nav') * 0.08, sunk = [];
+    if (G.Hell) k *= G.Hell.k('disaster');   // 헬: 자연재해 피해 ×3
     f.ships.forEach(function (sh) {
       sh.hp -= sh.maxHp * U.rf(sd[0], sd[1]) * wave.sev / 2 * k * navK;
       if (sh.hp <= 0) { if (G.Ships && G.Ships.unsinkable && G.Ships.unsinkable(sh)) sh.hp = 1; else sunk.push(sh); }
     });
     sunk.forEach(function (sh) { if (f.ships.length <= 1 || sh === f.ships[0]) { sh.hp = 1; return; } f.ships.splice(f.ships.indexOf(sh), 1); G.State.log(sh.name + '호가 해일에 부서져 가라앉았다.'); });
-    var lost = l.mode === 'land' ? 0 : Math.round(f.crew * U.rf(0, 0.04) * wave.sev * k);
+    var lost = l.mode === 'land' ? 0 : Math.round(f.crew * Math.min(0.5, U.rf(0, 0.04) * wave.sev * k));
+    if (G.Hell && lost > 0 && l.mode === 'sea') G.Hell.crewDied(lost, 'storm');
     f.crew = Math.max(1, f.crew - lost);
     if (G.Scenes.city && G.Scenes.city.B && G.Scenes.city.B.harbor && G.Scenes.city.B.harbor.trimCrew) G.Scenes.city.B.harbor.trimCrew();
     var txt = where + '에 해일이 들이쳤다! 배들이 크게 상했다.' + (sunk.length ? ' ' + sunk.map(function (x) { return x.name; }).join('·') + '호가 가라앉았다.' : '') + (lost ? ' 선원 ' + lost + '명이 휩쓸려 갔다.' : '');
@@ -442,7 +444,7 @@
     var tk = 1;
     if (kind === 'flood' && (terr === 'mountain' || terr === 'desert')) tk = 0.4;
     if (kind === 'landslide' && terr !== 'mountain' && terr !== 'forest' && terr !== 'jungle') tk = 0.5;
-    var kk = ev.sev * (0.35 + 0.65 * close) * tk * mit * (prepared ? (cf.flee || 0.3) : 1);
+    var kk = ev.sev * (0.35 + 0.65 * close) * tk * mit * (prepared ? (cf.flee || 0.3) : 1) * (G.Hell ? G.Hell.k('disaster') : 1);   // 헬: 자연재해 피해 ×3
     var res = { dead: 0, mounts: 0, hurt: [], gold: 0, days: 0, fat: 0 };
     // 대원
     var dead = Math.round(l.party * U.rf(LS[0], LS[1]) * kk);

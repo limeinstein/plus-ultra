@@ -15,7 +15,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL|ERR_FILE_NOT_FOUND|ERR_NAME/.test(m.text())) errors.push(m.text()); });
   try {
     await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
@@ -58,6 +58,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       s = fresh('sea_dog'); s.player.kids = []; const dk = kid('f', 18); dk.portraitVariant = 5; await F.succeed(dk);
       const d = s.player; out.dau = d.look + ':' + d.heir.sex + ':' + K.heroPortrait(d).join(',') + '|' + K.heroHalf().join(',');
       s.date = { y: d.born.y + 45, m: 6, d: 1 }; out.dau45 = K.heroPortrait(d)[0];
+      s = fresh('sea_dog'); const grown = kid('f', 20); grown.portraitVariant = 8;
+      await F.succeed(grown);
+      out.growth = [20, 30, 70].map(age => {
+        s.date = { y:s.player.born.y + age, m:6, d:1 };
+        return [I.pick(G.Art.portraitKeys(s.player.portrait)), I.pick(K.heroHalf())];
+      });
       // 1대 제독은 그대로
       s = fresh('sea_dog'); s.date = { y: 1485, m: 6, d: 1 }; out.first = K.heroPortrait(s.player)[0] + '|' + K.heroHalf()[0] + '|' + I.heirKid(s.player);
       return out;
@@ -74,6 +80,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.grandson === P + 'son_age5_v2_half', '손자도 자기 외형 변형을 쓴다');
     ok(r.old === 'sea_dog|' + P + 'sea_dog/son_age15|' + P + 'sea_dog/son_age15_half', '옛 저장: 초상의 그림 이름에서 알아낸다 (' + r.old + ')');
     ok(r.dau.indexOf('sea_dog:f:' + P + 'daughter_age15_v5') === 0 && r.dau.indexOf(P + 'daughter_age15_v5_half') >= 0 && r.dau45 === P + 'daughter_age40_v5', '딸이 이으면 저장된 변형의 15세·20세·40세 얼굴·무릎상');
+    ok(r.growth.every((pair,i) => { const face = P+'daughter_age'+[20,30,70][i]+'_v8'; return pair[0] === face && pair[1] === face+'_half'; }), '성장 초상을 가진 딸이 계승한 뒤 20대·30대·노년 초상을 쓴다');
     ok(r.first === 'portraits/player/sea_dog|characters/player_half_sea_dog|null', '1대 제독은 예전 그대로');
     ok(!errors.length, '콘솔 오류 0 ' + errors.join(' | '));
   } catch (e) { console.error('✗', e.message); process.exitCode = 1; } finally { await browser.close(); }

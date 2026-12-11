@@ -658,7 +658,7 @@
       if (st.herbs > 0) st.herbs--;
       if (st.fastDays > 0) st.fastDays--;
       // random encounters (지형마다 다른 사건이 먼저 일어날 수 있다)
-      if (U.chance(0.1) && (!G.Pace || G.Pace.ok()) && !(G.Tutorial && G.Tutorial.quiet && G.Tutorial.quiet())) {   // 앞 사건과 실제 시간 간격(G.Pace)
+      if (U.chance(0.1 * (G.Hell ? G.Hell.k('landEvent') : 1)) && (!G.Pace || G.Pace.ok()) && !(G.Tutorial && G.Tutorial.quiet && G.Tutorial.quiet())) {   // 헬: 뭍의 만남이 잦다   // 앞 사건과 실제 시간 간격(G.Pace)
         if (G.JourneyEv && await G.JourneyEv.landDay(terr, { dailyCost: function () { return dailyCost(terr); }, refresh: refreshHud })) { /* 하늘과 날씨의 드문 사건 — 별똥별·메뚜기떼·혹서·혹한… (js/systems/journeyev.js) */ }
         else {
           var tk = 'terr:' + terr, te = U.chance(0.55) && (!G.Pace || G.Pace.ok(tk, { noGap: true })) && await terrainEvent(terr);
@@ -720,7 +720,7 @@
       await UI.say('도적 떼가 길을 막아섰다! "가진 것을 모두 내놓아라!"', {});
       var v2 = await UI.ask('어떻게 할까?', [{ label: '싸운다', value: 1 }, { label: '돈을 준다', value: 0 }], G.Scenes.mateSpeaker('first'));
       if (v2) await landBattle('도적 떼', foeSize(0.4, 0.9, 10), false, { kind: 'bandit' });
-      else { var lost = Math.min(s.player.gold, Math.round(150 + s.player.gold * 0.08)); s.player.gold -= lost; UI.toast('도적에게 금화 ' + U.num(lost) + '닢을 주었다.', 'coin'); }   // 바다의 통행료처럼 150 + 가진 돈의 8%
+      else { var lost = Math.min(s.player.gold, G.Hell ? G.Hell.cost(Math.round(150 + s.player.gold * 0.08)) : Math.round(150 + s.player.gold * 0.08)); s.player.gold -= lost; UI.toast('도적에게 금화 ' + U.num(lost) + '닢을 주었다.', 'coin'); }   // 바다의 통행료처럼 150 + 가진 돈의 8%
     } else if (r < 0.85) {
       await UI.say('맑은 샘을 발견했다! 물을 가득 채우고 잠시 쉬었다.', {});
       s.fleet.water += R.dailyUse() * 5; s.fleet.fatigue = Math.max(0, s.fleet.fatigue - 10);
@@ -854,6 +854,7 @@
   async function landBattle(enemyName, n, beasts, o) {
     var s = S(), l = s.loc; o = o || {};
     var kind = o.kind || (beasts ? 'beast' : /원주민/.test(enemyName) ? 'native' : 'bandit');
+    if (G.Hell && !o.giant) n = G.Hell.landN(n);   // 헬: 육상 공격자가 더 많다 (힘은 js/games/landwar.js)
     if (kind === 'beast') {
       var guard = o.giant && G.Guardian && G.Guardian.chaser();
       var ids = o.giant ? [o.giant.sheet.replace(/^cb_/, '')] : G.EventFx ? G.EventFx.beastsHere().slice().reverse() : [];
@@ -1290,6 +1291,7 @@
     return '탐험 ' + (l.days || 0) + '일 · 새 발견 ' + found + '건' + (seen > 0 ? ' · 본 것 ' + seen + '곳' : '') + (lost > 0 ? ' · 잃은 대원 ' + lost + '명' : ' · 모두 무사') + (l.spent ? ' · 경비 금화 ' + U.num(l.spent) + '닢' : '');
   }
   async function returnToBase(wiped) {
+    if (wiped && G.Hell && G.Hell.alone()) return;   // 헬: 탐험대가 다 쓰러져 혼자 남으면 죽는다 (js/systems/hell.js)
     var s = S(), b = s.loc && s.loc.base, mt = MT();
     // 그사이 제독이 바뀌었거나(전멸·대물림) 이미 탐험을 마쳤으면 돌아갈 기지가 없다 — 예전엔 b.type에서 TypeError (2026-11-19 동식물 QA)
     if (!b || !s.loc || s.loc.mode !== 'land') return;

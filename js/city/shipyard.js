@@ -513,6 +513,10 @@
     if (!c) return true;
     return (!g.yards || g.yards.indexOf(gunYard(c)) >= 0) && (!g.nations || g.nations.indexOf(R.cityOwner(c)) >= 0);
   }
+  /** 이 조선소 대포 목록: 그 지역 대포만 보인다 — 다른 지역 대포는 배에 지금 달린 것(keep)만 남긴다 (2026-12-11) */
+  function gunList(c, keep) {
+    return G.CANNONS.filter(function (g) { return gunAtYard(c, g) || (keep && keep.indexOf(g.id) >= 0); });
+  }
   function gunLock(c, g) {
     if (!gunAtYard(c, g)) return (g.nations || g.yards.map(function (key) { return G.NAVAL_YARDS[key]; })).join('·') + ' 조선소에서 장착';
     return g.lv > SH().tech(c) ? '조선 기술 ' + g.lv + '등급 필요' : '';
@@ -572,7 +576,8 @@
   }
   async function batchGuns(c, ships) {
     var s = S();
-    var ty = await UI.choose('대포 일괄 변경 — ' + ships.length + '척', G.CANNONS.map(function (g) {
+    if (!gunList(c).length) { await C.say(keeper(), '이 조선소에서는 부어 다는 대포가 없네.'); return; }
+    var ty = await UI.choose('대포 일괄 변경 — ' + ships.length + '척', gunList(c).map(function (g) {
       var lock = gunLock(c, g);
       return { label: gunLabel(g), right: lock || '1문 ' + gp(g) + '닢 · 사정 ' + g.range + ' · 위력 ' + g.dmg + ' · 무게 ' + g.load,
         value: g.id, desc: gunDesc(g), icon: 'cannon', thumb: navalArt('gun', g.id), cls: 'yard-naval-choice', disabled: !!lock };
@@ -647,6 +652,7 @@
     await batchDone('삭구를 개량했다', done, skipped);
   }
   Y._batch = { sails: batchSails, guns: batchGuns, rig: batchRig, gunCost: gunCost };   // 시험용
+  Y._gunList = gunList;   // 시험용
 
   /** 이 조선소에서 부어 달 수 있는 대포인가 — 조선 기술 등급(기술 투자로 오른다)이 대포의 lv 이상이어야 한다 */
   Y.gunOk = function (c, g) { return !gunLock(c, g); };
@@ -660,7 +666,7 @@
     var s = S(), tech = SH().tech(c);
     var more = G.CANNONS.filter(function (g) { return g.lv > tech && gunAtYard(c, g); });
     var cap0 = R.shipCargoCap(sh), n0 = Math.min(sh.ports, sh.guns.n || 4);
-    var ty = await UI.choose('대포 종류', G.CANNONS.map(function (g) {
+    var ty = await UI.choose('대포 종류', gunList(c, [sh.guns.type]).map(function (g) {
       var lock = gunLock(c, g), ok = !lock, mine = g.id === sh.guns.type;
       return { label: gunLabel(g, mine),
         right: (ok || mine ? '1문 ' + gp(g) + '닢 · 사정 ' + g.range + ' · 위력 ' + g.dmg + ' · 무게 ' + g.load : lock) + ' · <span title="' + n0 + '문을 달 때의 적재량">적재 ' + U.num(capIf(sh, { guns: { type: g.id, n: n0 } })) + '통</span>',

@@ -174,6 +174,7 @@
     if (!s.questDone) s.questDone = {};
     s.questDone[q.key] = 'fail';
     G.State.log('조합 의뢰를 포기했다 — ' + q.title);
+    if (G.Hell && G.Hell.queueBreach('quest', q.title)) UI.toast('헬 — 조합이 관헌에 알렸다. 도시에 들어가면 붙잡힌다.', 'skull', 5500);
   };
 
   /** 의뢰가 차지한 짐칸 */
@@ -210,6 +211,7 @@
         G.Fame.add(G.Fame.questCat(q.kind), -q.fame);
         note('scroll', q.city + ' 조합이 의뢰를 거둬들였다 — ' + q.title + ' (기한을 넘긴 지 ' + grace(q) + '일, 명성 −' + q.fame + ')', q);
         G.State.log(q.city + ' 조합이 기한을 넘긴 의뢰를 거둬들였다 — ' + q.title);
+        if (G.Hell && G.Hell.queueBreach('quest', q.title)) note('skull', '헬 — 조합이 관헌에 알렸다. 다음에 도시에 들어가면 「' + q.title + '」' + U.jx(q.title, '을/를') + ' 저버린 죄로 붙잡힌다.', q);
       }
     });
     return [];

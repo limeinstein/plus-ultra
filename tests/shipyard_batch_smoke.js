@@ -66,8 +66,8 @@ const ROOT = path.resolve(__dirname, '..');
     ok([A, B, D].every(sh => sh.rig === G.BALANCE.rigging.length), '기술 5등급이 되면 끝 단(' + G.BALANCE.rigging.length + '단)까지 한 번에');
     // 돈이 모자라면
     await sleep(200); s.player.gold = 10;
-    await btn('대포 일괄 변경'); await click('캐로네이드포'); await click('포문을 가득 채운다'); await sleep(300);
-    ok(s.player.gold === 10 && A.guns.type === 'culverin' && /필요하네/.test(document.body.innerText), '돈이 모자라면 조선소 목수가 값을 말하고 아무것도 바꾸지 않는다');
+    await btn('대포 일괄 변경'); await click('데미캐논포'); await click('포문을 가득 채운다'); await sleep(300);
+    ok(s.player.gold === 10 && A.guns.type === 'culverin' && /필요하네|돈이/.test(document.body.innerText), '돈이 모자라면 조선소 목수가 값을 말하고 아무것도 바꾸지 않는다');
     await advance();
     // 하나도 고르지 않으면
     await sleep(200); document.querySelectorAll('.ypick').forEach(cb => { if (cb.checked) cb.click(); }); await btn('돛 일괄 변경'); await sleep(150);

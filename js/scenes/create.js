@@ -143,8 +143,8 @@
       '<div style="margin-top:10px;font-size:17px;line-height:1.55">' + G.JOBS.filter(function (j) { return j.id === p.job; })[0].desc + '</div>' +
       (G.Career ? '<div class="muted" style="margin-top:6px;font-size:14px">잠재 특성의 실마리: ' + U.esc(G.Career.hint(p.job)) + '</div>' : '') +
       '<div class="sep"></div><h4 style="border:0;margin-bottom:6px">난이도</h4><div class="opt-row">' +
-      opt('diff', 'easy', '쉬움', p.diff === 'easy') + opt('diff', 'normal', '보통', p.diff === 'normal') + opt('diff', 'original', '엄격 규칙', p.diff === 'original') + '</div>' +
-      '<div class="muted" style="margin-top:6px;font-size:15px;line-height:1.5">' + { easy: '출항·성문 출입에 1일(입항은 바로), 소지금 5000닢. 가볍게 즐기는 항해.', normal: '출항·성문 출입에 3일(입항은 바로). 균형 잡힌 모험.', original: '출항·성문 출입에 10일(입항은 바로), 저장은 자국 항구의 여관에서만. 옛 항해자의 고난 그대로.' }[p.diff] + '</div>' +
+      opt('diff', 'easy', '쉬움', p.diff === 'easy') + opt('diff', 'normal', '보통', p.diff === 'normal') + opt('diff', 'original', '엄격 규칙', p.diff === 'original') + opt('diff', 'hell', '헬', p.diff === 'hell') + '</div>' +
+      '<div class="muted" style="margin-top:6px;font-size:15px;line-height:1.5">' + { easy: '출항·성문 출입에 1일(입항은 바로), 소지금 5000닢. 가볍게 즐기는 항해.', normal: '출항·성문 출입에 3일(입항은 바로). 균형 잡힌 모험.', original: '출항·성문 출입에 10일(입항은 바로), 저장은 자국 항구의 여관에서만. 옛 항해자의 고난 그대로.', hell: '소지금 1000닢, 자동 저장 없음(모국·작위를 받은 나라의 여관에서만 저장). 해적·도적이 많고 세며, 일기토·미니게임에서 지거나 해전에 지면 대부분 죽는다. 부하도 죽고, 반란을 일으키며, 월급이 비싸다. 계약을 어기면 옥에 갇힌다. 이렇게 죽으면 대를 잇지 못하고 그대로 끝난다.' }[p.diff] + '</div>' +
       '<label style="display:block;margin-top:14px;font-size:16px"><input type="checkbox" id="skipintro"' + (p.skipIntro ? ' checked' : '') + '> 시작 안내 건너뛰기</label>' +
       '</div></div>';
     // column 3
@@ -342,7 +342,7 @@
     }
     await G.Game.ensureGeo();
     var T = test ? G.BALANCE.testChar : null;
-    var S = G.State.newGame({ name: p.name, nation: p.nation, job: p.job, age: p.age, birth: p.birth, st: p.st, sk: p.sk, lg: p.lg, diff: p.diff, g: p.g, byNation: true, gold: T ? T.gold : p.diff === 'easy' ? 5000 : 3000, ships: T ? T.ships : null });
+    var S = G.State.newGame({ name: p.name, nation: p.nation, job: p.job, age: p.age, birth: p.birth, st: p.st, sk: p.sk, lg: p.lg, diff: p.diff, g: p.g, byNation: true, gold: T ? T.gold : p.diff === 'easy' ? 5000 : p.diff === 'hell' ? ((G.BALANCE.hell || {}).gold || 1000) : 3000, ships: T ? T.ships : null });
     if (T) S.player.luck = T.luck;
     S.player.given = p.given; S.player.surname = p.surname;      // 부를 때는 S.player.name(붙인 이름)을 그대로 쓴다
     S.player.portrait = playerSpec();

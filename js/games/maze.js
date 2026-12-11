@@ -155,7 +155,7 @@
         '<div class="maze-expedition"><section class="maze-overview" aria-label="전체 층 지도"><h3>전체 층</h3><ol class="maze-overview-floors"></ol></section>' +
         '<div class="maze-expedition-map"><div class="maze-expedition-board"></div><div class="maze-admiral" aria-hidden="true"><span></span><i class="maze-party-icon">' + G.icon('people') + '</i></div></div><div class="maze-expedition-side"></div></div><div class="maze-expedition-status" role="status"></div>',
       buttons: [{ id: 'action', label: '조사한다', cls: 'navy', onClick: function () { void act(); return false; } },
-        { label: '탐색을 멈춘다', value: false, cls: 'ghost', onClick: function () { return !busy; } }],
+        { label: '탐색을 멈춘다', value: false, cls: 'ghost', onClick: function () { if (busy) return false; GM.pzGaveUp = true; return true; } }],
       onKey: function (e) {
         var direction = MOVE[String(e.key).length === 1 ? e.key.toLowerCase() : e.key];
         if (direction == null || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return false;

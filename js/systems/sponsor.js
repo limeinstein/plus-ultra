@@ -958,6 +958,7 @@
     UI.toast(SP.holderName(sp) + U.jx(SP.holderName(sp), '이/가') + ' 노여워한다 — ' + angerDays + '일 동안 새 모험을 제안할 수 없다 (사죄의 선물로 풀 수 있다)', 'seal', 6500);
     s.contract = null;
     G.Game.refreshHud();
+    if (G.Hell) await G.Hell.breach(k.small ? 'errand' : 'sponsor', name);   // 헬: 계약을 못 지키면 옥에 갇힌다 (js/systems/hell.js)
   };
 
   // ---------------------------------------------------------------- report

@@ -205,7 +205,8 @@
       }
       function toAim() { st.ph = 'aim'; st.t = 0; st.hook = null; st.hold = false; }
       /** 고기를 놓쳤다 — 진귀한 물고기였다면 그렇다고 알려 준다 (헛걸음인지 아닌지 알 수 있게) */
-      function lost(t, ms) { var rare = st.hook && st.hook.rare; say(t + (rare ? ' …방금 그건 보통 고기가 아니었다! 커다란 그림자가 깊은 곳으로 사라졌다.' : ''), rare ? 6 : ms); toAim(); }
+      function lost(t, ms) { var rare = st.hook && st.hook.rare; say(t + (rare ? ' …방금 그건 보통 고기가 아니었다! 커다란 그림자가 깊은 곳으로 사라졌다.' : ''), rare ? 6 : ms); toAim();
+        if (G.Hell && G.Hell.lost('fishing')) setTimeout(quit, 1400); }   // 헬: 놓치면 죽는다 (js/systems/hell.js)
       function zone() {
         var dd = st.hook ? st.hook.diff : 1, z = dd === 1 ? [0.18, 0.86] : dd === 2 ? [0.28, 0.8] : [0.36, 0.76];
         var k = ops * 0.02; return [z[0] - k, z[1] + k];

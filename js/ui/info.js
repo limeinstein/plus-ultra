@@ -666,12 +666,12 @@
     G.Keys.ensure(st);
     G.State.rememberSettings(st);
     var kl = function (a) { return G.Keys.label(a, st); };
-    var diffName = { easy: '쉬움', normal: '보통', original: '엄격 규칙' }[st.diff] || st.diff;
+    var diffName = { easy: '쉬움', normal: '보통', original: '엄격 규칙', hell: '헬' }[st.diff] || st.diff;
     el.innerHTML = '<div class="flex" style="gap:12px">' +
       (st.diff === 'easy' ? '<button class="btn navy" data-act="save">항해 일지 기록</button>' : '') +
       '<button class="btn" data-act="title">타이틀로 돌아가기</button>' + (G.Credits ? '<button class="btn ghost" data-act="credits">만든 사람들 · 출처</button>' : '') + '</div><div class="sep"></div>' +
       '<div class="kv" style="grid-template-columns:160px 1fr;align-items:center">' +
-      '<div>난이도</div><div>' + diffName + ' <small class="muted">(' + (st.diff === 'original' ? '저장은 모국 도시의 여관에서만' : st.diff === 'easy' ? '어디서나 저장 가능' : '저장은 여관에서') + ')</small></div>' +
+      '<div>난이도</div><div>' + diffName + ' <small class="muted">(' + (st.diff === 'hell' ? '자동 저장 없음 · 저장은 모국·작위를 받은 나라의 여관에서만' : st.diff === 'original' ? '저장은 모국 도시의 여관에서만' : st.diff === 'easy' ? '어디서나 저장 가능' : '저장은 여관에서') + ')</small></div>' +
       '<div>효과음</div><div><input type="range" min="0" max="100" data-k="sound" value="' + Math.round((st.sound != null ? st.sound : 0.5) * 100) + '"></div>' +
       '<div>음악</div><div><input type="range" min="0" max="100" data-k="music" value="' + Math.round((st.music != null ? st.music : 0.35) * 100) + '"></div>' +
       (UI.fs && UI.fs.can() ? '<div>전체 화면</div><div><div class="opt-row"><div class="opt' + (UI.fs.on() ? ' on' : '') + '" data-fs="1">켬</div><div class="opt' + (UI.fs.on() ? '' : ' on') + '" data-fs="0">끔</div></div>' +

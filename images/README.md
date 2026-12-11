@@ -1,5 +1,9 @@
 # images — 그림 교체 폴더
 
+아인슈타인의 문 사건은 `legend-events/einstein_welcome.webp`, `einstein_lina.webp`, `einstein_farewell.webp` 세 장을 차례로 보여 줍니다. 모두 1881×836이며 마지막은 문틈에서 혀를 내민 얼굴입니다. 대화에서는 기존 `portraits/history/albert_einstein` 얼굴상과 무릎상을 씁니다. [세 장면 모아 보기](../art_sources/einstein-event-20261211/preview.jpg)
+
+도로시와 토마스 에디슨의 얼굴상은 `portraits/legendary/dorothy.webp`와 `edison.webp`(448×448), 무릎상은 같은 이름의 `_half.webp`(1024×1536)입니다. 다섯 사건 장면은 `legend-events/dorothy_{house,shoes,home}.webp`와 `legend-events/edison_{storeroom,hidden}.webp`(1881×836)입니다. [그림 아홉 장 모아 보기](../art_sources/dorothy-edison-20261211/preview.jpg)
+
 조선에서 출발한 항해의 지리 발견 16종은 `discoveries/joseon/<모항 번호>/<발견 ID>.gif`를 씁니다.
 한양은 190, 「바닷길 노래」의 한산도는 229입니다. 마지막 그림과 재생 시트도
 `discovery-ends`와 `discovery-sheets` 아래 같은 이름을 씁니다.
@@ -183,6 +187,7 @@ Claude 작업본에 추가된 함포와 신기전 화차, 사건 물품은 `item
 | 국가별 항해사 후보·후원자 760장 | `portraits/pools/mates/국가/f/01.webp`, `portraits/pools/sponsors/국가/m/01.webp`. 국가 19종×항해사·후원자×여·남×10명 | 512×512, 투명 배경 |
 | 제독 얼굴 | `portraits/player/아무이름.png` — 여러 장 넣으면 제독을 만들 때 "얼굴" 버튼으로 고름 | 512×512 |
 | 자녀 | `portraits/family/daughter_age5.png` · `_age10` · `_age15` · `_age20` (3~7살·8~12살·13~19살·20살부터), `son_…` 같은 꼴. 아들·딸 외형 변형은 `son_age5_v1`…`v5`, `daughter_age5_v1`…`v5`처럼 붙이며 이름·생일로 한 변형을 정해 성장해도 유지한다. 무릎상은 끝에 `_half` (대화창 위에 서는 모습, 1024×1536 투명). 지역·제독 생김새별 옛 그림은 변형 그림이 없거나 구형 저장을 읽을 때의 대체 경로로 남는다. 그마저 없으면 폴더 없는 그림 → `daughter_<몇째>.png` → `daughter.png` | 얼굴상 512×512, 무릎상 1024×1536 |
+| 딸 성장 초상 4종 | `portraits/family/daughter_age5_v6.webp`부터 `v9`까지. 어린 시절·청소년기·20대·30대·노년의 그림 번호는 각각 5·15·20·30·70이며, 무릎상에는 `_half`가 붙는다. 출생할 때 정한 외형을 가족 대화와 계승 뒤에도 쓴다. [원화와 연령별 파일](../art_sources/daughters-growth-20261211/README.md) | 얼굴상 512×512, 무릎상 1024×1536 |
 | 자택 장면 | `events/home/<이름>.webp` — 아이와 보내는 시간·집안일의 배경(아이 무릎상이 그 앞 가운데에 선다 → **가운데는 비우고 볼거리는 왼쪽·오른쪽에**, 사람은 그리지 않는다). 이름: yard(마당의 대야와 장난감 배) · harbor(해 질 녘 부두) · drawing(그림 그리는 탁자) · shell(조개 목걸이) · night(밤의 아이 방) · swords(목검과 허수아비) · duel(진검) · chart(서재의 해도) · pier(새벽 낚시) · book(책과 깃펜) · market(장난감 좌판) · chess(난롯가 체스판) · stars(밤하늘과 사분의) · ledger(장부와 금화) · window(바다가 보이는 창) · dinner(저녁상) · easel(화가의 이젤) · cake(생일 과자) · vase(깨진 꽃병) · bed(앓아누운 침대) · barrel(부두의 식량 통) · height(문설주의 키 금). 없으면 고향의 건물 안·도시 그림에 빛깔을 입혀 쓴다 (`js/art/homeart.js` `HA.SCENES`) | 900×520 |
 
 얼굴상은 어깨·옷이 그림 아래 가장자리까지 이어져야 합니다. 아래 투명 여백이 16px 이상 남는 옛 얼굴상은

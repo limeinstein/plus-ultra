@@ -1,7 +1,7 @@
 /* 토마스 에디슨 (동명이인) — 뉴욕 술집 창고의 폭발 (2026-12-11) — js/data/edison.js · js/systems/edison.js
    · 웨스트오렌지 연구소를 못 찾았으면 뉴욕 술집 주인이 한 번 귀띔만
    · 찾았으면 뉴욕 술집에 들어설 때 쫓기는 젊은이 — 넘기면 coolDays 뒤 다시, 숨겨 주면 이름을 밝히고 청한다
-   · 사양하면 coolDays 뒤 같은 술집에서 다시 청하고, 태우면 동료 (지력 98 · 특기 아홉 가지 3)
+   · 사양하면 coolDays 뒤 같은 술집에서 다시 청하고, 태우면 동료 (보정 지력 100 · 특기 아홉 가지 3)
    node tests/edison_smoke.js */
 'use strict';
 const path = require('path');
@@ -67,7 +67,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       return out;
     });
     console.log(JSON.stringify(r, null, 1));
-    ok(r.mate && r.mate.int === 98 && Object.keys(r.mate.sk).length === 9 && Object.values(r.mate.sk).every(v => v === 3) && r.mate.eventOnly, '동료 자료: 지력 98 · 특기 아홉 가지 3 · 사건으로만 (품삯 ' + (r.mate && r.mate.wage) + ')');
+    ok(r.mate && r.mate.int === 100 && Object.keys(r.mate.sk).length === 9 && Object.values(r.mate.sk).every(v => v === 3) && r.mate.eventOnly, '동료 자료: 보정 지력 100 · 특기 아홉 가지 3 · 사건으로만 (품삯 ' + (r.mate && r.mate.wage) + ')');
     ok(r.voice, '고유 말투가 있다');
     ok(r.otherCity === false && r.hint1 === 1 && r.hint2 === 0, '연구소를 못 찾았으면 뉴욕 술집 주인의 귀띔 한 번만');
     ok(r.give.cool === 30 && r.give.met === 1 && !r.give.joined && !r.give.again, '넘기면 동료가 안 되고 30일 동안 다시 없다');

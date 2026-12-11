@@ -733,7 +733,7 @@
   async function goFish() {
     if (st.busy) return;
     st.busy++; st.paused = true; st.vel = [0, 0]; refreshBar();
-    try { await G.Fishing.open({ storm: st.storm > 0 }); } catch (e) { console.error(e); }
+    try { if (!G.Hell || await G.Hell.warn('fishing')) await G.Fishing.open({ storm: st.storm > 0 }); } catch (e) { console.error(e); }   // 헬: 놓치면 죽는다 — 먼저 묻는다
     st.busy = Math.max(0, st.busy - 1); refreshHud();
   }
   async function tryLand() {
@@ -797,7 +797,7 @@
   }
   function risk() { return G.SEA_RISK || { pirate: 1, storm: 1, tollBase: 200, tollRate: 0.12, pleadMax: 0 }; }
   /** 해적 통행료: 기본 + 가진 돈의 일정 비율 */
-  function tollOf() { var k = risk(); return Math.round(k.tollBase + S().player.gold * k.tollRate); }
+  function tollOf() { var k = risk(), t = Math.round(k.tollBase + S().player.gold * k.tollRate); return G.Hell ? G.Hell.cost(t) : t; }   // 헬: 교섭 비용 ×
   SEA.tollOf = tollOf;
   /** 가진 것이 적으면(소지금 + 금고가 한도 이하) 해적에게 사정해 빠져나올 수 있다 */
   function canPlead() { var p = S().player; return (p.gold + (p.bank || 0) + cargoWorth()) <= risk().pleadMax; }
@@ -817,7 +817,8 @@
     var s = S();
     return pirateRate(lon, lat) * (s.settings.diff === 'easy' ? 0.6 : 1) * (G.Escort ? G.Escort.pirateK() : 1) * (G.Court && G.Court.pirateK ? G.Court.pirateK() : 1) *
       (G.PirateAct ? G.PirateAct.kAt(lon, lat) : 1) *   // 지리상 발견과 보고가 쌓인 바다부터 해적이 점점 늘어난다 (js/systems/pirate_activity.js)
-      (G.Squads ? G.Squads.pirateK(lon, lat) : 1);      // 우리 해적단이 도는 바다에서는 해적이 덜 덤빈다 (js/systems/squads.js)
+      (G.Squads ? G.Squads.pirateK(lon, lat) : 1) *     // 우리 해적단이 도는 바다에서는 해적이 덜 덤빈다 (js/systems/squads.js)
+      (G.Hell ? G.Hell.k('pirateRate') : 1);            // 헬: 해적이 더 자주 (js/systems/hell.js)
   }
   SEA.pirateChance = pirateChance;
   SEA.spawnNpcsForTest = function () { spawnNpcs(); };   // 시험용 (tests/privateer_smoke.js)
@@ -829,12 +830,13 @@
     var limit = kind === 'pirate' ? Math.min(b.fleetSize, 4 + large, 1 + Math.floor(s.player.fame / b.pirateCountFame), own + 1)
       : kind === 'navy' ? Math.min(b.fleetSize, Math.max(3, own)) : 3;
     var n = U.ri(1, Math.max(1, limit));
+    if (kind === 'pirate' && G.Hell) n = G.Hell.pirateN(n);
     var nation = kind === 'navy' ? G.Ships.navyNation(zone, year) : null;
     var K = kind === 'pirate' ? pirateK() : Math.min(1, s.player.fame / (b.pirateFame || 4000));
     var ships = G.Ships.enemyTypes(kind, zone, nation, n, K, year);
     var npc = { id: Math.random().toString(36).slice(2), kind: kind, lon: lon, lat: lat, heading: U.rf(0, 6.28), n: n, K: K, spd: U.rf(0.9, 1.4), life: U.ri(6, 14), hostile: NPC_KIND[kind].hostile || (kind === 'navy' && s.player.notoriety > 40), nation: nation, zone: zone, ships: ships };
     if (kind === 'navy' && npc.hostile && n === b.fleetSize) npc.tactic = 'charge';   // 대함대는 기함 접현을 엄호한다
-    if (kind === 'pirate' && n <= 2 && f0 && G.Ships.has(f0, 'awe')) { npc.hostile = false; npc.awed = true; }
+    if (kind === 'pirate' && n <= 2 && f0 && G.Ships.has(f0, 'awe') && !(G.Hell && G.Hell.on() && G.BALANCE.hell.noAwe)) { npc.hostile = false; npc.awed = true; }
     return npc;
   }
   function addNpc(npc) {
@@ -1810,6 +1812,7 @@
       // wind of the day
       st.wind = R.wind(l.lon, l.lat, s.date, st.dayCount);
       if (st.calm > 0) st.calm--;
+      var crew0 = f.crew;
       var fed = f.food > 0 && f.water > 0;
       if (rationShare > 0) {
         var use = R.dailyUse() * rationShare;
@@ -1876,6 +1879,7 @@
           if (!st.scurvyWarned) { msgs.push({ icon: 'skull', text: '괴혈병이 번지고 있다! 선원이 하나둘 쓰러진다...' }); st.scurvyWarned = true; }
         }
       }
+      if (G.Hell && f.crew < crew0) G.Hell.crewDied(crew0 - f.crew, 'crew');
       // rats
       var ratL = BAL.ratLoss || [0.1, 0.25];
       if (rationShare > 0 && f.food > 10 && U.chance(BAL.rat != null ? BAL.rat : 0.015)) {
@@ -2047,7 +2051,7 @@
   }
   SEA.search = searchSea;
   /** 괴혈병이 번지기 시작하는 날 (출항 뒤): 의술·과학이 늦춘다 */
-  function scurvyOnset() { var B = G.BALANCE || {}; return (B.scurvyOnset || 40) + R.medSkill() * (B.scurvyMed || 0) + R.skill('sci') * (B.scurvySci || 0); }
+  function scurvyOnset() { var B = G.BALANCE || {}; return ((B.scurvyOnset || 40) + R.medSkill() * (B.scurvyMed || 0) + R.skill('sci') * (B.scurvySci || 0)) * (G.Hell ? G.Hell.k('scurvy') : 1); }
   SEA.scurvyOnset = scurvyOnset;
   /** 식량이 갑자기 줄거나 선원이 늘었을 때 보급 경고를 다시 할 수 있게 한다 */
   SEA.rearmSupplyWarn = function () { if (st) st.warnedFor = null; };
@@ -2087,7 +2091,7 @@
     var s = S(), l = s.loc, f = s.fleet;
     if (st.stormDays > 0) return;
     var FFX = G.FigFx;   // 선수상: 하한(전설 「고요한 바다」는 더 낮게)·저주 (js/systems/figfx.js)
-    var p = stormChance(l.lon, l.lat, s.date.m) * Math.max(FFX ? FFX.stormFloor() : ((G.BALANCE && G.BALANCE.stormFloor) || 0), (1 - R.fleetBonus('storm') * 3) * (blessed() ? 0.75 : 1)) * (s.settings.diff === 'easy' ? 0.6 : 1) * (st.stormRisk > 0 ? 2.6 : 1) * (FFX ? FFX.stormMul() : 1);
+    var p = stormChance(l.lon, l.lat, s.date.m) * Math.max(FFX ? FFX.stormFloor() : ((G.BALANCE && G.BALANCE.stormFloor) || 0), (1 - R.fleetBonus('storm') * 3) * (blessed() ? 0.75 : 1)) * (s.settings.diff === 'easy' ? 0.6 : 1) * (st.stormRisk > 0 ? 2.6 : 1) * (FFX ? FFX.stormMul() : 1) * (G.Hell ? G.Hell.k('stormRate') : 1);
     if (U.chance(p) && (!G.Pace || G.Pace.ok('storm', { noGap: true }))) {
       st.stormPending = true; if (G.Pace) G.Pace.mark('storm');
     } else if (U.chance(0.012) && Math.abs(l.lat) < 12 && (!G.Pace || G.Pace.ok('calm', { noGap: true }))) { if (G.Pace) G.Pace.mark('calm', { quiet: true }); st.calm = U.ri(2, 5); msgs.push({ icon: 'wind', text: '바람이 멎었다. 무풍지대다...' }); if (G.EventFx) G.EventFx.flash('sun', 3.2); }
@@ -2104,22 +2108,23 @@
       // 폭풍 피해는 배마다 그 배 선장의 항해술로 줄인다 (기함의 항해술은 신호로 다른 배에도 절반만큼 미친다)
       var navF = R.skill('nav');
       var dmgOf = function (sh) { var nv = Math.max(R.shipSkill(sh, 'nav'), navF * 0.5); return U.clamp(1 - nv * 0.22 - Math.min((G.BALANCE && G.BALANCE.stormDmgCut) || 1, R.fleetBonus('storm') * 2), 0.2, 1) * (st.stormGuard > 0 ? 0.5 : 1); };
-      var dmgK = dmgOf(f.ships[0]);
+      var dmgK = dmgOf(f.ships[0]), hellK = G.Hell ? G.Hell.k('disaster') : 1;   // 헬: 자연재해 피해 ×3
       var lostCrew = 0, sunk = [];
       var offS = G.Ships.offshore(s.loc.lon, s.loc.lat), saved = [];
       f.ships.forEach(function (sh) {
         var stormK = G.SkillCombos ? G.SkillCombos.factor('stormDamage') : 1;
-        var dm = sh.maxHp * U.rf(0.06, 0.24) * dmgOf(sh) * (1 - R.fleetBonus('hp')) * G.Ships.stormK(sh, offS) * stormK;
+        var dm = sh.maxHp * U.rf(0.06, 0.24) * dmgOf(sh) * (1 - R.fleetBonus('hp')) * G.Ships.stormK(sh, offS) * stormK * hellK;
         sh.hp -= dm;
         if (sh.hp <= 0 && G.Ships.unsinkable(sh)) { sh.hp = 1; saved.push(sh); }
         if (sh.hp <= 0) sunk.push(sh);
       });
-      lostCrew = Math.round(f.crew * U.rf(0, 0.06) * dmgK);
+      lostCrew = Math.round(f.crew * Math.min(0.5, U.rf(0, 0.06) * dmgK * hellK));
       if (G.FigFx) lostCrew = G.FigFx.crewLoss(lostCrew);   // 전설 「어머니의 품」
       f.crew = Math.max(0, f.crew - lostCrew);
       if (f.crew <= 0 && !st.deathCause) st.deathCause = 'disaster';
+      if (G.Hell && lostCrew > 0) G.Hell.crewDied(lostCrew, 'storm');   // 헬: 선원이 죽은 날 부하도
       f.fatigue = Math.min(100, f.fatigue + 12);
-      var lostFood = Math.round(f.food * U.rf(0, 0.1) * dmgK); f.food -= lostFood; if (lostFood) st.warnedFor = null;
+      var lostFood = Math.round(f.food * Math.min(0.6, U.rf(0, 0.1) * dmgK * hellK)); f.food -= lostFood; if (lostFood) st.warnedFor = null;
       sunk.forEach(function (sh) {
         if (f.ships.length <= 1) { sh.hp = 1; return; }
         f.ships.splice(f.ships.indexOf(sh), 1);
@@ -2135,11 +2140,15 @@
     }
     // mutiny — 지칠 대로 지치고 규율이 무너졌을 때만, 한 번 일어나면 한동안은 없다 (G.BALANCE.mutiny)
     var MU = (G.BALANCE && G.BALANCE.mutiny) || { discipline: 15, fatigue: 80, chance: 0.06, cooldown: 40 };
+    if (G.Hell) MU = G.Hell.mutiny(MU);   // 헬: 더 쉽게 들고일어난다
     if (f.discipline < MU.discipline && f.fatigue > MU.fatigue && s.day >= (f.mutinyAt || 0) && U.chance(MU.chance)) {
       f.mutinyAt = s.day + (MU.cooldown || 40);
       await mutiny();
       refreshHud();
     }
+    // 헬: 충성이 낮은 부하가 반란을 일으킨다 (js/systems/hell.js)
+    var rebel = G.Hell && f.crew > 0 ? G.Hell.rebelToday() : null;
+    if (rebel) { try { await G.Hell.mateMutiny(rebel); } catch (e) { console.error(e); } refreshHud(); }
     // 배에 탄 아내와의 한때 (js/systems/familyevent.js)
     if (G.FamEv && (!G.Pace || G.Pace.ok('family'))) { try { if (await G.FamEv.atSea()) { if (G.Pace) G.Pace.mark('family'); refreshHud(); } } catch (e) { console.error(e); } }
     // 배에 함께 탄 아이의 하루 — 나이·성별·성격마다 (js/systems/kidvoyage.js)
@@ -2194,7 +2203,7 @@
       return;
     }
     // 교섭: 돈을 나누어 주거나, 가까운 항구로 가겠다고 약속하거나, 말로 달랜다
-    var pay = f.crew * 5, port = nearestPortName();
+    var pay = G.Hell ? G.Hell.cost(f.crew * 5) : f.crew * 5, port = nearestPortName();
     var feastCost = Math.ceil(R.dailyUse() * G.BALANCE.crewCare.feastFood);
     var t = await UI.ask('무엇을 내걸고 교섭할까?', [
       { label: '술과 돈을 나누어 준다 (금화 ' + U.num(pay) + '닢)', value: 'pay', dis: s.player.gold <= 0 },

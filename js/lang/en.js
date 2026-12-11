@@ -4576,6 +4576,7 @@
       "난이도": "Difficulty",
       "쉬움": "Easy",
       "엄격 규칙": "Strict",
+      "헬": "Hell",
       "시작 안내 건너뛰기": "Skip the opening guide",
       "보너스": "Bonus",
       "다시 굴리기": "Reroll",

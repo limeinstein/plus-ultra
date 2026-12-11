@@ -90,7 +90,12 @@
     var fn = GM.pz[k] || GM.pz.hanoi;
     if (G.Game && G.Game.state && !lv) G.Game.state.pzDay = G.Game.state.day;   // 쉬는 날(PUZZLE_REST)을 센다
     if (G.State && G.Game && G.Game.state) G.State.log('「' + d.name + '」의 장치: ' + GM.PUZZLE_NAME[k] + ' (난이도 ' + v + ')');
-    return fn(d, v);
+    // 헬: 풀지 못하면 죽는다 — 「포기한다」(GM.pzGaveUp)는 무사 (js/systems/hell.js)
+    GM.pzGaveUp = false;
+    var hellOn = G.Hell && G.Hell.deadly('puzzle');
+    if (hellOn) UI.toast('헬 — 장치를 풀지 못하면 목숨을 잃는다. 「포기한다」로 물러나면 무사하다.', 'skull', 6000);
+    var pr = fn(d, v);
+    return hellOn ? Promise.resolve(pr).then(function (ok) { if (!ok && !GM.pzGaveUp) G.Hell.lost('puzzle'); return ok; }) : pr;
   };
   function title(name, lv) { return '유적의 장치 — ' + name + ' ' + GM.stars(lv); }
   GM.pzTitle = title;
@@ -106,7 +111,7 @@
         '<div class="hanoi hanoi-threaded' + (d && d.id === 'snowqueen' ? ' ice' : '') + '"><canvas aria-hidden="true"></canvas><div class="hanoi-pegs">' + pegs.map(function (_, i) {
           return '<button type="button" class="peg" data-i="' + i + '" data-label="' + (i + 1) + (i === 2 ? ' · 도착' : '') + '"></button>';
         }).join('') + '</div></div><div class="hstat center" aria-live="polite" style="font-size:18px;margin-top:8px"></div>',
-        buttons: [{ label: '포기한다', value: 'give', cls: 'ghost', onClick: function () { resolve(false); } }],
+        buttons: [{ label: '포기한다', value: 'give', cls: 'ghost', onClick: function () { GM.pzGaveUp = true; resolve(false); } }],
         onKey: function (e) { var i = { 1: 0, 2: 1, 3: 2 }[e.key]; if (i != null) { click(i); return true; } return false; } });
       var box = win.content.querySelector('.hanoi'), stat = win.content.querySelector('.hstat'), done = false;
       win.el.classList.add('hanoi-win');
@@ -163,7 +168,7 @@
         buttons: [{ id: 'weighButton', label: '단다', value: 'w', cls: 'navy', onClick: function () { weigh(); return false; } }, { label: '고른다', value: 'p', onClick: function () {
           if (!done) { phase = 'pick'; if (weighTimer != null) finishWeigh(); else draw(); }
           return false;
-        } }, { label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { done = true; clearTimeout(weighTimer); resolve(false); } }],
+        } }, { label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { done = true; clearTimeout(weighTimer); GM.pzGaveUp = true; resolve(false); } }],
         onKey: function (ev) {
           var target = ev.target;
           if (ev.isComposing || ev.ctrlKey || ev.altKey || ev.metaKey ||

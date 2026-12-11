@@ -85,7 +85,8 @@
     var ff = (s.flags.sneakFail || {})[c.id];
     if (ff != null && s.day - ff <= num(b.alertDays, 30)) parts.push(['얼마 전 들킨 일로 경계가 삼엄하다', num(b.alert, -0.15)]);
     var p = 0; parts.forEach(function (x) { p += x[1]; });
-    p = Math.max(num(b.min, 0.05), Math.min(num(b.max, 0.95), p));
+    if (G.Hell) p = G.Hell.sneak(p, parts);   // 헬: 잠입 가망이 준다 (js/systems/hell.js)
+    p = Math.max(num(b.min, 0.05) * (G.Hell && G.Hell.on() ? 0.4 : 1), Math.min(num(b.max, 0.95), p));
     return { p: p, parts: parts, dz: dz, tips: tips };
   };
 

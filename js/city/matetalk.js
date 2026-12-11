@@ -103,7 +103,7 @@
     // 무기·갑옷은 예전처럼 충성만, 호감은 소모한 호감용 선물에서만 오른다.
     if (gv > 0 && (result.consumed || gd.kind === 'weapon' || gd.kind === 'armor')) {
       R.setLoyal(m, lo0 + (opp || !f ? Math.max(cf.giftLoyalMin || 3, Math.round(gv * (cf.giftLoyal == null ? 0.6 : cf.giftLoyal))) : 2));
-      if (result.consumed && MT.loveable(d)) m.aff = Math.min(100, af0 + gv + R.skill('craft'));   // 호감은 애정선이 있는 부하에게만 (여성 제독은 남성 부하의 남자 선물로)
+      if (result.consumed && MT.loveable(d)) m.aff = Math.min(100, af0 + (G.Hell ? G.Hell.aff(gv + R.skill('craft')) : gv + R.skill('craft')));   // 호감은 애정선이 있는 부하에게만 (여성 제독은 남성 부하의 남자 선물로)
     }
     var note = result.consumed ? '선물로 사용했다' : '소지품으로 보관한다';
     if (m.loyal > lo0) note += ' · 충성 +' + (m.loyal - lo0);
@@ -132,7 +132,7 @@
     function ask(t, ch) { return UI.ask(t, ch, speaker(d, 'warm', true)); }
     var turn = 0;
     var love = MT.loveable(d), wedH = !!(G.Husbands && G.Husbands.is(d.id));   // 애정선이 있는 부하 · 이미 남편인 부하
-    function gainAff(n) { if (love) m.aff = Math.min(100, (m.aff || 0) + n); }
+    function gainAff(n) { if (love) m.aff = Math.min(100, (m.aff || 0) + (G.Hell ? G.Hell.aff(n) : n)); }
     for (;;) {
       var bio = G.Bio && G.Bio.find(d.name);
       var opts = [{ label: '요즘 어떤가', value: 'chat' }, { label: '살아온 이야기', value: 'life' }];

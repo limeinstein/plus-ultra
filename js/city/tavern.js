@@ -951,7 +951,7 @@
         // 술집을 나갔다 들어오면 하루가 흘러 호감을 또 올릴 수 있던 것 — 이번 입항(R.sameStay)에도 한 번으로 (QA 2026-10-23). 이미 마셨으면 술값을 받지 않는다
         var today = U.dateNum(s.date); if (st.last === today || (st.lastPv != null && st.lastPv === R.stayNo())) { await say('오늘은 벌써 많이 마셨어요. 또 와 주세요.', 'warm'); continue; }
         s.player.gold -= pr;
-        st.last = today; st.lastPv = R.stayNo(); var gain = 2 + likeBonus(like);
+        st.last = today; st.lastPv = R.stayNo(); var gain = 2 + likeBonus(like); if (G.Hell) gain = G.Hell.aff(gain);   // 헬: 하트가 세 배 더디다
         st.aff = Math.min(100, st.aff + gain);
         await say(U.pick(['고마워요! 건배!', '어머, 저한테요? 잘 마실게요.', '당신이랑 마시니까 더 맛있네요.']), 'happy');
       } else if (v === 'talk') {
@@ -969,7 +969,7 @@
         var gi = await UI.choose('선물', gifts.map(function (it, i) { return { label: G.ITEM[it.id].name + (G.RELIC && G.RELIC[it.id] ? ' <span class="tag">유물</span>' : ''), right: '♥' + G.ITEM[it.id].gv, value: i, icon: 'heart', thumb: G.Img.itemSrc(it) }; }), { width: 460 });
         if (gi == null) continue;
         var it = gifts[gi]; R.removeItemObject(it);
-        st.aff = Math.min(100, st.aff + G.ITEM[it.id].gv + likeBonus(like) + R.skill('craft'));
+        st.aff = Math.min(100, st.aff + (G.Hell ? G.Hell.aff(G.ITEM[it.id].gv + likeBonus(like) + R.skill('craft')) : G.ITEM[it.id].gv + likeBonus(like) + R.skill('craft')));
         await say(U.pick(['어머, 이렇게 고운 걸 저에게요? 정말 고마워요!', '예뻐라! 소중히 간직할게요.']), 'happy');
       } else if (v === 'wed') {
         if (!R.hasItem('ring')) { UI.toast('청혼하려면 약속 반지가 필요합니다.', 'ring'); continue; }

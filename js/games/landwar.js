@@ -152,6 +152,7 @@
     var P0 = Math.max(1, opt.party);
     var here = s.loc || {}, LA = ART(), regKey = LA ? LA.regionOf(here.lon || 0, here.lat || 0) : null, reg = LA && regKey ? LA.regions[regKey] : null;
     var mine = formMine(P0, guns), foes = formFoe(e, regKey), Fk = FOES[e.kind] || FOES.bandit;
+    if (G.Hell && !opt.practice) G.Hell.landFoes(foes);   // 헬: 적 부대의 힘 ×
     var enemyTier = U.clamp(Math.floor(Math.max(0, (e.n || 0) - 1) / 25), 0, 3);   // 1~25 · 26~50 · 51~75 · 76명 이상
     var foe0 = U.sum(foes, function (u) { return u.n; });
     var phase = 'form', over = false, busy = false, auto = false, skipping = false, sel = null, turnNo = 0, turnsDone = 0;

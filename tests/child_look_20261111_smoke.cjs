@@ -115,6 +115,60 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
    return {count,assets:assets.size};
   });
   assert.deepEqual(births,{count:40,assets:80});
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({migrated:rows.length-1,compatiblePreserved:true,familyPortraits:loaded,fairyBirths:births,errors}));
+  // 전용 어머니 초상이 없는 출생 순번에서 네 성장 초상을 실제로 배정받는다.
+  const growth = await p.evaluate(async () => {
+   const s = G.Game.state, H = G.HomeLife, F = G.Family, I = G.Img, found = {};
+   for (const mother of ['cinderella', 'm_lis', 'm_1550_hs']) {
+    s.player.wife = mother;
+    for (let day = 1; day <= 28; day++) {
+     s.player.kids = [{sex:'f', name:'언니', mother, born:{y:1555,m:2,d:1}}];
+     const child = {name:'', unnamed:true, sex:'f', mother, born:{y:1560,m:3,d:day}};
+     F.registerBirth(child);
+     F.setKidName(child, '별');
+     if (child.portraitVariant >= 6) found[child.portraitVariant] = JSON.parse(JSON.stringify(child));
+    }
+   }
+   const checked = new Set();
+   for (const [variant, child] of Object.entries(found)) {
+    s.player.kids = [child];
+    const heir = {generation:2, heir:{sex:'f', variant:+variant, artFamily:child.artFamily}};
+    for (const [age, stage] of [[5,5],[12,5],[13,15],[19,15],[20,20],[29,20],[30,30],[40,30],[69,30],[70,70]]) {
+     s.date = {y:child.born.y + age, m:3, d:child.born.d};
+     const sp = H.speaker(child);
+     for (const half of [false,true]) {
+      const want = 'portraits/family/daughter_age' + stage + '_v' + variant + (half ? '_half' : '');
+      const actual = I.pick(half ? sp.half : G.Art.portraitKeys(sp.portrait));
+      const captain = I.pick(half ? I.chain.heroHalf(heir,age) : I.chain.heroPortrait(heir,age));
+      if (actual !== want || captain !== want) throw Error([age, want, actual, captain].join(' / '));
+      if (checked.has(want)) continue;
+      const im = await I.load(want);
+      if (!im || im.naturalWidth !== (half ? 1024 : 512) || im.naturalHeight !== (half ? 1536 : 512) || !G.PORTRAIT_FACES[want]) throw Error(want);
+      checked.add(want);
+     }
+    }
+   }
+   const child = found[9];
+   if (!child) throw Error('한복 성장 초상 출생 누락');
+   s.date = {y:child.born.y+20,m:3,d:child.born.d};
+   const sister = G.Siblings.makeDef(child);
+   G.Siblings.apply();
+   s.date.y += 50;
+   const elderKey = 'portraits/family/daughter_age70_v9';
+   const sisterFace = I.pick(G.Art.portraitKeys(G.Art.mateSpec(sister.id))), sisterHalf = I.pick(I.chain.mateHalf(sister.id));
+   if (sisterFace !== elderKey || sisterHalf !== elderKey+'_half') throw Error('동생 항해사의 노년 초상 '+JSON.stringify([sisterFace,sisterHalf,sister.id,sister.portraitVariant,sister.born,I.chain.mate(sister.id)]));
+   window.growthSpeaker = H.speaker(child);
+   return checked.size;
+  });
+  assert.equal(growth, 40);
+  for (const stand of [true,false]) {
+   await p.evaluate(stand => { window.growthSpeech = G.UI.say('잘 다녀왔어요.', {...window.growthSpeaker, noStand:!stand}); }, stand);
+   await p.waitForSelector(stand ? '.dlg-actor.active.tall' : '.dlg .pframe canvas');
+   await p.waitForFunction(() => !G.Img.busy());
+   await p.waitForTimeout(await p.evaluate(() => G.FX.dialogPanel.advanceMs + 50));
+   await p.locator('.dlg').click();
+   await p.locator('.dlg').waitFor({state:'detached',timeout:5000});
+   await p.evaluate(() => window.growthSpeech);
+  }
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({migrated:rows.length-1,compatiblePreserved:true,familyPortraits:loaded,fairyBirths:births,growthPortraits:growth,errors}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -284,6 +284,7 @@
   // ---------------------------------------------------------------- 효과
   function addLove(L, n) {
     if (!L || !n) return;
+    if (G.Hell) n = G.Hell.aff(n);   // 헬: 하트가 세 배 더디다
     if (L.male) { var mate = (S().mates || []).filter(function (x) { return x.id === L.id; })[0]; if (mate) mate.aff = Math.min(100, (mate.aff || 0) + n); }
     else if (L.kind === 'lover') { var st = S().maids[L.id] || (S().maids[L.id] = { aff: 0, met: 0 }); st.aff = Math.min(100, (st.aff || 0) + n); }
     else if (L.kind === 'wife2' && L.w) L.w.love = Math.min(100, (L.w.love == null ? 70 : L.w.love) + n);

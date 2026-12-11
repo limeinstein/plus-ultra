@@ -3,7 +3,7 @@
 
    저장 상태 (옛 저장에는 없다 — 쓸 때 만든다)
    · 아이: k.edu['해:h:할 일'] = 올해 했다, k.playDay = 마지막으로 함께한 날, k.aim = 꿈(str·int·mar·cha), k.once = {한 번뿐인 일},
-           k.portraitVariant = 자녀 외형 변형(1~5, 이름·생일로 정해져 성장해도 유지)
+           k.portraitVariant = 자녀 외형 번호(1~5, 딸은 성장 초상 6~9도 사용)
            k.touch = 아버지와 함께한 횟수(할 일·집에서 생긴 일마다 1 — 옛 저장은 지금까지 한 일 수로 시작). 딸은 50번을 넘으면 왕실이 탐내는 신부감 (js/systems/kidwed.js)
    · 제독: p.keeps = [{id, kid, y}] 추억의 물건, p.homeEvt = 집에서 일이 생긴 마지막 날, p.homeSeen = 집에 마지막으로 들른 날,
            p.homeGap = {dinner: 날, portrait: 해} */
@@ -113,13 +113,23 @@
     var n = k.sib ? k.sibOrder : children.indexOf(k) + 1;
     return 'from_' + mother + (n > 1 ? '_' + n : '');
   };
-  /** 자녀마다 이름·생일에서 안정적으로 정한 외형 변형(1~5, 0 = 지역 그림 k.lookFolder). 성장해도 그대로.
+  /** 자녀마다 안정적으로 정한 외형 번호(0 = 지역 그림 k.lookFolder). 성장해도 그대로.
       딸은 어머니의 생김새에 맞는 그림 가운데서 고른다(HL.lookOptions). 옛 저장의 아이도 처음 보일 때 —
       이미 고른 그림이 어머니와 맞으면 그대로 두고, 맞지 않으면(백설공주의 딸이 흑인 등) 맞는 그림으로 바꾼다 */
-  HL.variant = function (k) {
+  HL.variant = function (k, newborn) {
     if (!k) return 0;
     if (k.lookOk === LOOKV) return k.lookFolder ? 0 : (+k.portraitVariant || 0);
+    if (k.sex === 'f' && KL().daughterGrowth[k.portraitVariant]) return +k.portraitVariant;
     var opts = HL.lookOptions(k);
+    if (newborn && k.sex === 'f') {
+      var looks = KL(), mom = k.mother || S().player.wife, want = HL.personLook(mom);
+      var regions = regionsOf(mom).concat(fatherRegions());
+      opts = opts || Object.keys(looks.variant.f).map(function (id) { return { v: +id }; });
+      Object.keys(looks.daughterGrowth).forEach(function (id) {
+        var look = looks.daughterGrowth[id];
+        if ((!want || fits(look, want)) && (!look.region || regions.indexOf(look.region) >= 0)) opts.push({ v: +id });
+      });
+    }
     if (opts) {
       var cur = +k.portraitVariant, keep = opts.filter(function (o) { return k.lookFolder ? o.folder === k.lookFolder : (o.v && o.v === cur); })[0];
       var pick = keep || opts[seedHash(k) % opts.length];
@@ -135,7 +145,7 @@
   };
   /** 아이 그림 후보 (half = 무릎상) */
   HL.chain = function (k, half) {
-    var st = HL.stage(k) || 5, v = HL.variant(k), out = G.Img.chain.kid(k.sex, order(k), st, HL.folder(k), half, v);   // 아기는 가장 어린 그림
+    var st = HL.stage(k) || 5, v = HL.variant(k), out = G.Img.chain.kid(k.sex, order(k), st, HL.folder(k), half, v, F().kidAge(k));
     // 지역 그림은 15살까지뿐 — 스무 살부터는 생김새가 맞는 공용 변형의 어른 그림, 없으면 그 지역 15살 그림 (아무 얼굴로 물러나지 않게)
     if (!v && k.lookFolder && st > 15) {
       var P = 'portraits/family/', b = k.sex === 'f' ? 'daughter' : 'son', sf = half ? '_half' : '', more = [];
