@@ -101,7 +101,9 @@
     return { lon0: cx - span / 2, lon1: cx + span / 2, lat0: Math.max(-75, cy - hs / 2), lat1: Math.min(80, cy + hs / 2) };
   }
   function drawMap(cv, area) {
-    var box = boxFor(area), base = G.Info.chartCanvas(MW, MH, box), ctx = cv.getContext('2d');
+    var box = boxFor(area), ctx = cv.getContext('2d');
+    box.layers = G.DiscoverySign.paperLayers(cv, MW, MH);
+    var base = G.Info.chartCanvas(MW, MH, box);
     ctx.drawImage(base, 0, 0);
     function px(lon, lat) { return [(lon - box.lon0) / (box.lon1 - box.lon0) * MW, (box.lat1 - lat) / (box.lat1 - box.lat0) * MH]; }
     var H = FM.homes(), f = FM.st();
@@ -155,7 +157,7 @@
         (top ? chip(FM.rivalColor(top.r)) + esc(FM.rivalName(top.r, true)) + ' ' + pct(top.v / sh.total * 100) : '<span class="muted">—</span>') + ' · ' + txt('현지 ' + pct(sh.local / sh.total * 100)) + '</small></td><td class="num">' + (FM.portIncome(x.cid) ? '+' + num(FM.portIncome(x.cid)) : '—') + '</td><td><small style="color:#8a1c1c">' +
         aim.map(function (r) { return esc(FM.rivalName(r, true)); }).join('·') + '</small></td><td><button type="button" class="btn small" data-invest="' + x.cid + '">투자</button></td></tr>';
     }).join('');
-    return bar0 + '<canvas class="fb-map" width="' + MW + '" height="' + MH + '" style="width:100%;max-width:' + MW + 'px;display:block;border:1px solid #6a5232"></canvas>' + legend +
+    return bar0 + '<div style="max-width:' + MW + 'px;border:1px solid #6a5232"><canvas class="fb-map" width="' + MW + '" height="' + MH + '" style="width:100%;display:block"></canvas></div>' + legend +
       '<table class="tbl" style="width:100%;font-size:15px"><tr><th>항구</th><th>우리 몫</th><th>단계</th><th>가장 센 경쟁사</th><th class="num">상관 수익/달</th><th>노리는 회사</th><th></th></tr>' + (rows || '<tr><td colspan="7" class="muted">이 지역에서는 아직 다투는 항구가 없다 — 상선대를 보내거나 장사하면 생긴다.</td></tr>') + '</table>';
   }
 

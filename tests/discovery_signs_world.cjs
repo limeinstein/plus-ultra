@@ -13,7 +13,7 @@ async function run() {
     args: ['--allow-file-access-from-files', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
   });
   try {
-    const page = await browser.newPage({viewport:{width:960,height:540}});
+    const page = await browser.newPage({viewport:process.env.SHOT_DIR ? {width:1280,height:720} : {width:960,height:540}});
     page.setDefaultTimeout(120000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -58,13 +58,17 @@ async function run() {
         const data = pixels(G.DISC.malacca,false,(i+.5)*f.seconds/f.frames);
         if ([alpha(data,.46,.32),alpha(data,.47,.745),alpha(data,.09,.51),alpha(data,.5,.985)].some(a=>a>15))
           throw Error('안개 여백 '+i);
-        if ([alpha(data,.27,.30),alpha(data,.68,.19),alpha(data,.48,.626),alpha(data,.47,.844)].some(a=>a<32))
+        if ([alpha(data,.27,.30),alpha(data,.68,.19),alpha(data,.48,.626),alpha(data,.47,.844)].some(a=>a<32*f.blinkMin))
           throw Error('연기의 굽이·점 '+i);
         const peak=data.reduce((max,n,j)=>j%4===3?Math.max(max,n):max,0);
-        if (peak<130 || peak>220) throw Error('반투명 농도 '+peak);
+        if (peak<130*f.blinkMin || peak>220) throw Error('반투명 농도 '+peak);
       }
       const a=pixels(G.DISC.malacca,false,0), b=pixels(G.DISC.malacca,false,1.5);
       if (a.filter((n,i)=>i%4===3&&Math.abs(n-b[i])>8).length<200) throw Error('연기 흐름');
+      const density = data => data.reduce((sum,n,i)=>sum+(i%4===3?n:0),0);
+      const bright = density(a), dim = density(pixels(G.DISC.malacca,false,f.blinkSeconds/2));
+      const again = density(pixels(G.DISC.malacca,false,f.blinkSeconds));
+      if (dim/bright < .25 || dim/bright > .6 || again/bright < .85) throw Error('연기 물음표의 깜박임');
       return {discoveries:G.DISCOVERIES.length, colors:colors.size, frames:f.frames};
     });
     async function picture(name) {
@@ -93,7 +97,7 @@ async function run() {
         const m = G.Explore.markers(s.loc.lon,s.loc.lat,scene)[0];
         Object.assign(st.cam,{lon:m.lon,lat:m.lat+G.Terrain.lift(m.lon,m.lat),zoom,zoomT:0});
         Object.assign(st,{t:12,paused:true,busy:1,mouse:null});
-        // 정지 중에도 다음 update가 실제로 장면을 다시 그리게 한다.
+        // 정지 상태(짝수 장면)와 창을 기다리는 상태(세 번째 장면) 양쪽에서 다시 그린다.
         window.paint = () => {st.rframe=5; G.Scenes[scene].update(0);};
       },{scene,id,zoom});
       for (let i=0;i<30;i++) {
@@ -109,7 +113,8 @@ async function run() {
           return draw.apply(this,arguments);
         };
         try {paint();} finally {sign.draw = draw;}
-        if (!point) throw Error('화면에 빠진 문양 ' + id);
+        if (!point) throw Error('화면에 빠진 연기 ' + id + ' / ' + G.Game.sceneName + ' / ' +
+          (G.Scenes[scene].runtime().marks || []).map(m => m.d.id).join(','));
         const ctx = G.Game.canvases().overlay.getContext('2d'), k = G.Game.overlayScale || 1;
         const read = () => ctx.getImageData((point[0]-18)*k,(point[1]-18)*k,36*k,36*k).data;
         const shown = read();
@@ -144,10 +149,26 @@ async function run() {
     });
     assert(chart.includes('malacca'));
     await picture('chart');
+    const paper = await page.evaluate(() => {
+      return ['.chartview','.minimap'].map(selector => {
+        const layers = document.querySelector(selector+' .discovery-map-layers');
+        const mist = layers.querySelector('.discovery-map-mist'), ground = layers.querySelector('.discovery-map-ground');
+        const front = layers.firstElementChild, rect = front.getBoundingClientRect(), mr = mist.getBoundingClientRect();
+        const anim = mist.getAnimations()[0];
+        if (!anim || !rect.width || Math.abs(rect.width-mr.width)>1 || Math.abs(rect.height-mr.height)>1) throw Error('해도 연기 판 '+selector);
+        anim.pause();
+        const opacity = time => { anim.currentTime=time; return Number(getComputedStyle(mist).opacity); };
+        const bright = opacity(0), dim = opacity(G.FX.discoverySign.blinkSeconds*500);
+        anim.play();
+        return {bright,dim,ground:getComputedStyle(ground).opacity,front:getComputedStyle(front).opacity};
+      });
+    });
+    assert(paper.every(p=>p.bright===1 && p.dim>.25 && p.dim<.6 && p.ground==='1' && p.front==='1'));
     const found = await page.evaluate(() => {
       const s=G.Game.state, api=document.querySelector('.chartview')._cv;
       s.disc.malacca = {found:true,me:true};
       api.redraw();
+      if (!document.querySelector('.chartview .discovery-map-mist').hidden) throw Error('발견 뒤 남은 깜박임');
       return api.marks().length + G.Explore.markers(s.loc.lon,s.loc.lat,'sea').length;
     });
     assert.equal(found,0);

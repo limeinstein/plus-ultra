@@ -108,6 +108,7 @@ uniform vec4 uCloudForm; // 구름 모양: 바람 방향으로 늘어남, 구름
 out vec4 outColor;
 const float TPD = 4096.0/360.0;
 uniform vec4 uBeachSwash; // 밀려오는 주기, 차오르는 끝, 물러나는 끝, 해변 너비
+uniform vec2 uTideFlat; // 간석지에서 큰 물이 드나드는 무대 시간과 최대 물막 너비 배수
 float beachRun(vec2 ll){
   float phase=fract(uTime/uBeachSwash.x+.08*sin(radians(ll.x)*79.0+ll.y*.73)+.04*sin(ll.y*2.7-radians(ll.x)*51.0));
   return phase<uBeachSwash.y?smoothstep(0.0,uBeachSwash.y,phase):
@@ -163,12 +164,10 @@ vec2 elevationStep(vec2 ll){
   for(int i=0;i<uPatchCount;i++){vec4 r=uPatchRects[i];vec2 q=vec2((ll.x-r.x)/r.z,(ll.y-r.y)/r.w);if(any(lessThan(q,vec2(0.0)))||any(greaterThan(q,vec2(1.0))))continue;float edge=smoothstep(0.0,.08,min(min(q.x,q.y),min(1.0-q.x,1.0-q.y)));return mix(coarse,r.zw/uPatchSide,edge);}
   return coarse;
 }
-vec4 terrainCell(vec2 ll){ivec2 p=ivec2(floor(uvOf(ll)*uDetailSize));p.x=(p.x+int(uDetailSize.x))%int(uDetailSize.x);p.y=clamp(p.y,0,int(uDetailSize.y)-1);return texelFetch(uTerrainDetail,p,0);}
-float biomeAt(vec2 ll){return floor(terrainCell(ll).b*255.0+.5);}
 vec4 biomeWeights(float b){return b==13.0?vec4(1,0,0,0):b==11.0?vec4(0,0,0,1):b>=1.0&&b<=6.0||b==14.0?vec4(0,1,0,0):vec4(0,0,1,0);}
-vec4 biomeBlend(vec2 ll, out float snowBiome, out float savannaBiome){
+vec4 biomeBlend(vec2 ll, out float snowBiome, out float savannaBiome, out float mangroveBiome){
   vec2 p=uvOf(ll)*uDetailSize-.5;ivec2 c=ivec2(floor(p));vec2 t=fract(p);vec4 w=vec4(0.0);
-  snowBiome=0.0;savannaBiome=0.0;
+  snowBiome=0.0;savannaBiome=0.0;mangroveBiome=0.0;
   for(int j=0;j<2;j++)for(int i=0;i<2;i++){
     ivec2 q=c+ivec2(i,j);q.x=(q.x+int(uDetailSize.x))%int(uDetailSize.x);q.y=clamp(q.y,0,int(uDetailSize.y)-1);
     float b=floor(texelFetch(uTerrainDetail,q,0).b*255.0+.5);
@@ -176,6 +175,7 @@ vec4 biomeBlend(vec2 ll, out float snowBiome, out float savannaBiome){
     w+=biomeWeights(b)*weight;
     if(b==6.0||b==11.0)snowBiome+=weight;
     if(b==7.0||b==9.0)savannaBiome+=weight;
+    if(b==14.0)mangroveBiome+=weight;
   }
   return w;
 }
@@ -301,9 +301,8 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   float alpine = uDetailOn * (1.0 - smoothstep(.72, 1.0, length(alpineLocal / uAlpineArea.zw)));
   float alpineRidge = 0.0;
   float alpineValley = 0.0;
-  float biome = uDetailOn>.5 ? biomeAt(ll) : 0.0;
-  float snowBiome = 0.0, savannaBiome = 0.0;
-  vec4 bio = uDetailOn>.5 ? biomeBlend(ll,snowBiome,savannaBiome) : vec4(0.0);
+  float snowBiome=0.0, savannaBiome=0.0, mangroveBiome=0.0;
+  vec4 bio=uDetailOn>.5 ? biomeBlend(ll,snowBiome,savannaBiome,mangroveBiome) : vec4(0.0);
   vec2 gE = vec2(textureLod(uClim, uv+cu, 0.0).b - textureLod(uClim, uv-cu, 0.0).b, textureLod(uClim, uv-cv, 0.0).b - textureLod(uClim, uv+cv, 0.0).b) / 0.7031;
   float lod = clamp((pxD - 40.0)/80.0, 0.0, 1.0) * uT1.w;
   float lat = ll.y;
@@ -542,16 +541,23 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   cw=max(cw,uCoastLook.x*TPD*coast.x);
   float rockyK = smoothstep(0.44, 0.58, ct) * (1.0 - cliffK);
   rockyK = max(rockyK, cold*0.6*(1.0 - cliffK));
+  // 휴양지의 백사장에는 뒤에 그리는 바위 무늬가 모래를 덮지 않게 한다. 화산 해변에는 현무암을 남긴다.
+  float sandySite=coast.y==5.0||coast.y==1.0?1.0:coast.y==2.0?.76:coast.y==3.0?.49:.25;
+  rockyK*=1.0-coast.x*sandySite;
   float beachK = (1.0 - cliffK) * (1.0 - rockyK) * (1.0 - sn) * step(0.14, cl.r);
   beachK=mix(beachK,1.0-cliffK,coast.x*.9);
   float mangK = beachK * smoothstep(0.70, 0.80, cl.r) * smoothstep(0.58, 0.72, M) * smoothstep(0.45, 0.6, fbm(p*2.0 + 9.0, 2));
-  if(uDetailOn>.5&&biome==14.0){beachK*=.15;mangK=1.0;}
+  // 해안 숲은 네 이웃 칸의 비율로 모래에 스민다. 작은 섬에도 반듯한 격자 자국이 생기지 않는다.
+  beachK*=mix(1.0,.15,mangroveBiome);
+  mangK=mix(mangK,1.0,mangroveBiome);
   float bw = cw * (0.7 + 0.9*fbm(p*4.0 + 1.0, 2));
   float beach = smoothstep(bw, bw*0.55, s) * beachK * (1.0 - mangK);
   if (beach > 0.001) {
     vec3 bs = mix(vec3(0.86,0.78,0.60), vec3(0.80,0.72,0.55), vnoise(p*30.0));
-    vec3 resortSand=coast.y==4.0?vec3(.58,.55,.47):coast.y==3.0?vec3(.81,.75,.60):vec3(.91,.86,.73);
-    bs=mix(bs,resortSand*(.97+.06*gnoise(p*170.0)),coast.x);
+    vec3 resortSand=coast.y==5.0?vec3(.67,.48,.35):coast.y==4.0?vec3(.58,.55,.47):coast.y==3.0?vec3(.81,.75,.60):vec3(.91,.86,.73);
+    float sandGrain=gnoise(p*170.0);
+    float sandRib=sin(p.x*163.0+p.y*94.0+4.0*vnoise(p*23.0));
+    bs=mix(bs,resortSand*(.96+.055*sandGrain+.018*sandRib),coast.x);
     bs = mix(bs, bs*vec3(0.80,0.80,0.82), smoothstep(bw*0.35, 0.0, s));
     col = mix(col, bs, beach*0.9);
   }
@@ -580,7 +586,7 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
     if(uGroundLook.x>.5){
       vec2 uvGround=ll/uGroundLook.y;
       vec3 surface=texture(uGround,vec3(uvGround,4)).rgb*bio.x+texture(uGround,vec3(uvGround,1)).rgb*bio.w+texture(uGround,vec3(uvGround,0)).rgb*(bio.y+bio.z);
-      if(biome==14.0)surface=mix(surface,texture(uGround,vec3(uvGround,5)).rgb,.4);
+      if(mangroveBiome>0.0)surface=mix(surface,texture(uGround,vec3(uvGround,5)).rgb,.4*mangroveBiome);
       surface=mix(surface,texture(uGround,vec3(uvGround,3)).rgb,wRock);
       float litter=bio.y*smoothstep(.38,.72,gfbm(p*5.0+11.0,2))*.36;surface=mix(surface,texture(uGround,vec3(uvGround,2)).rgb,litter);
       float landMask=(1.0-sn)*(1.0-beach)*(1.0-rockyShore)*(1.0-cliffFace);
@@ -920,6 +926,7 @@ vec3 waterCol(vec2 ll, vec2 p, float d, vec2 gS, float rivD, vec4 cl, float pxT,
     vec3 sandBed=beachMood.y==4.0?vec3(.45,.49,.40):vec3(.72,.76,.58);
     vec3 transparentShore=mix(sandBed,vec3(.12,.55,.59),smoothstep(0.0,uCoastLook.y,distance));
     transparentShore=mix(transparentShore,vec3(.045,.29,.42),smoothstep(uCoastLook.y,uCoastLook.z,distance));
+    if(beachMood.y==5.0)transparentShore=mix(vec3(.56,.42,.30),vec3(.22,.39,.40),smoothstep(0.0,uCoastLook.z,distance));
     col=mix(col,transparentShore,beachMood.x*shallow*.78);
     vis=max(vis,shallow*beachMood.x*.72);
   }
@@ -1000,7 +1007,7 @@ vec3 waterCol(vec2 ll, vec2 p, float d, vec2 gS, float rivD, vec4 cl, float pxT,
     foam *= .70 + .30*smoothstep(.06,.6,ocean.z + gaps*.32);
     foam += (1.0 - lineOK) * smoothstep(0.7, 0.0, d) * 0.22 * (0.6 + 0.4*gaps);
     // 모래와 맞닿은 본래 수면의 거품도 해변 물막과 함께 걷힌다. 먼 바다의 너울은 계속 간다.
-    float swashBand=(1.0-smoothstep(.35,1.25,d))*smoothstep(55.0,138.0,pxD);
+    float swashBand=(1.0-smoothstep(.35,1.25,d))*smoothstep(45.0,125.0,uLandZoom);
     float sandy=max((1.0-smoothstep(.44,.58,ct))*smoothstep(.14,.25,cl.r),beachMood.x);
     foam*=mix(1.0,smoothstep(.0,.55,beachRun(ll)),swashBand*sandy);
     // 절벽 아래 물은 그늘
@@ -1137,18 +1144,22 @@ uniform float uCacheZ;
 uniform vec2 uCacheSize;
 vec3 wetBeach(vec3 scene,vec2 ll,vec2 p,float distance,float zoom){
   float run=beachRun(ll);
-  if(run<=0.0)return scene;
+  if(run<=0.0||uBeachSwash.w<=0.0)return scene;
   vec2 mood=coastMood(ll);
   vec4 climate=texture(uClim,uvOf(ll));
   float sand=max((1.0-smoothstep(.44,.58,coastType(p)))*smoothstep(.14,.25,climate.r),mood.x);
   float reach=uBeachSwash.w*mix(.27,1.0,mood.x)*mix(.55,1.0,sand);
+  if(mood.y==5.0){
+    float tide=.5-.5*cos(uTime*6.2831853/uTideFlat.x);
+    reach*=mix(1.0,mix(.65,uTideFlat.y,tide),mood.x);
+  }
   if(distance < -reach*2.3 || distance > reach*1.16 || sand<.02)return scene;
   float grain=vnoise(p*155.0+vec2(0.,-uTime*.28));
   float inlet=vnoise(p*34.0+vec2(uTime*.12,0.));
   float front=reach*(mix(-1.15,1.0,run)+(.21*inlet+.07*grain-.14)*run);
   float depth=(front-distance)/reach;
   float face=smoothstep(-.10,.09,depth),join=smoothstep(-2.3,-.64,distance/reach);
-  float opacity=smoothstep(0.,.24,run)*sand*join*smoothstep(55.,138.,zoom);
+  float opacity=smoothstep(0.,.24,run)*sand*join*smoothstep(45.,125.,zoom);
   if(face*opacity<=.001)return scene;
   // 낮은 물막은 원래 수면·모래 색을 비치게 하고, 앞자락에서만 물거품 망이 흰빛으로 부서진다.
   float glint=pow(.5+.5*sin(depth*28.0+inlet*7.0+uTime),8.0)*grain;
@@ -1227,9 +1238,9 @@ void main(){
       if(freshMix>0.0)cw=mix(cw,freshWater(ll,hyd,max(-sn,0.0),lake,cl.g),freshMix);
       col = mix(cw, land.rgb, land.a);
     } else col = land.rgb;
-    if(pxD>55.0 && abs(coast)<uBeachSwash.w*2.3*TPD && abs(sn-coast)<.012*TPD &&
+    if(uLandZoom>45.0 && abs(coast)<uBeachSwash.w*uTideFlat.y*2.3*TPD && abs(sn-coast)<.012*TPD &&
        (uDetailOn<.5 || (textureLod(uTerrainDetail,uv,0.0).a<=96.0/255.0 && oasisDistance(ll)>.18))){
-      col=wetBeach(col,ll,p,coast/TPD,pxD);
+      col=wetBeach(col,ll,p,coast/TPD,uLandZoom);
     }
   }
   // 구름 그림자와 구름 (화면 가장자리에 짙고, 배가 있는 가운데는 맑게)
@@ -1343,7 +1354,7 @@ void main(){
 
   UNIFORMS=UNIFORMS.concat(['uAlpineArea','uAlpineElevations','uAlpineShape','uAlpineMeadow','uAlpineRock','uAlpineSnow']);
   UNIFORMS=UNIFORMS.concat(['uCoastSites[0]','uCoastCount','uCoastLook','uMicroSites[0]','uMicroCount','uOasisGreen','uBiomeRelief','uSandRipple','uDuneTexture','uReliefIterations','uNeighborRadius','uNoiseOctaves','uPackIce']);
-  UNIFORMS.push('uBeachSwash');
+  UNIFORMS.push('uBeachSwash','uTideFlat');
   UNIFORMS.push('uSnowDrift','uSnowPile','uSnowGrain','uSnowDust');
 
   /* 두 패스:
@@ -1542,6 +1553,7 @@ void main(){
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texOcean); gl.uniform1i(u.uOcean, 3);
     gl.uniform2f(u.uRes, W, H);
     gl.uniform1f(u.uZoom, zoom);
+    gl.uniform1f(u.uLandZoom,view.zoom);
     gl.uniform1f(u.uQuality, view.quality == null ? 1 : view.quality);
     var FX = G.FX || {}, T = FX.terrain, Wt = FX.water;
     var peak=G.Terrain&&G.Terrain.formationFor('matterhorn'), alpine=FX.alpineLandscape;
@@ -1571,6 +1583,7 @@ void main(){
     var coastal=G.Terrain?G.Terrain.coastSites().filter(function(p){return Math.abs(wrap(p.lon-view.lon))*Math.max(.2,Math.cos(view.lat*Math.PI/180))<W/zoom+p.radius&&Math.abs(p.lat-view.lat)<H/zoom+p.radius;}).slice(0,48):[],cs=[];coastal.forEach(function(p){cs.push(p.lon,p.lat,p.radius,p.type);});gl.uniform1i(u.uCoastCount,coastal.length);if(cs.length)gl.uniform4fv(u['uCoastSites[0]'],new Float32Array(cs));var cfx=FX.terrainCoast||{};gl.uniform3f(u.uCoastLook,cfx.beachDegrees||.085,cfx.shallowDegrees||.22,cfx.clearDegrees||.85);
     var titleSurf=FX.title.sand.surf,cycle=titleSurf.rise+titleSurf.retreat+titleSurf.rest;
     gl.uniform4f(u.uBeachSwash,cfx.swashSeconds,titleSurf.rise/cycle,(titleSurf.rise+titleSurf.retreat)/cycle,cfx.swashDegrees);
+    gl.uniform2f(u.uTideFlat,cfx.tideSeconds,cfx.tideReach);
     var micro=G.Terrain?G.Terrain.microSites():[],mc=[];micro.slice(0,8).forEach(function(p){mc.push(p.lon,p.lat,p.radius,p.freshRadius);});gl.uniform1i(u.uMicroCount,Math.min(8,micro.length));if(mc.length)gl.uniform4fv(u['uMicroSites[0]'],new Float32Array(mc));gl.uniform1f(u.uOasisGreen,G.BALANCE.terrainLevels.oasisGreen);
     var op = Wt && Wt.optics, absorption = fxv(op, 'absorption', [.24,.065,.028]), baked = G.OceanBaked;
     gl.uniform4f(u.uOptics, fxv(op,'ior',1.333), fxv(op,'transmission',.76), fxv(op,'specular',.5), fxv(op,'roughness',.22));
@@ -1628,7 +1641,6 @@ void main(){
     gl.useProgram(this.progLand);
     gl.bindVertexArray(this.vao);
     this._common(u, view, c.w, c.h, c.zoom);
-    gl.uniform1f(u.uLandZoom, view.zoom);
     gl.uniform2f(u.uForestZoom, G.FX.terrainWorld.farZoom, G.FX.terrainWorld.nearZoom);
     gl.uniform1f(u.uMode, view.mode || 0);
     gl.uniform2f(u.uCenter, c.lon, c.lat);

@@ -460,6 +460,15 @@
     st.vz = st.cameraMode === 'overview' ? overviewZoom() : st.viewZoom;
     st.holdFire = !!st.holdFire; st.arena = ARENA;
     updateCamera(0, true);
+    // 빈 곳을 확대해 둔 해전 일지는 첫 화면에 살아 있는 양쪽 함대를 다시 담는다.
+    if (arg.battle && st.cameraMode === 'chart') {
+      var field = freeView();
+      var inView = st.ships.some(function (b) {
+        var p = screenPoint(b);
+        return b.alive && !b.fled && p[0] >= field[0] && p[0] <= field[2] && p[1] >= field[1] && p[1] <= field[3];
+      });
+      if (!inView) { st.cameraMode = 'combat'; updateCamera(0, true); }
+    }
     st.terrain = terrainInfo();
     if (G.Img && G.Img.has('battle/rough-sea')) {
       var here = st;
@@ -1330,8 +1339,8 @@
   };
   /** 기본은 양쪽 함대의 돛·이름표까지 보이는 교전 보기. 기함 확대·전장 전체는 별도로 고른다. */
   function freeView() {
-    var f = VIEW().free;
-    return [f[0], f[1], f[2] + viewport.width - 1600, f[3] + viewport.height - 900];
+    var f = VIEW().free, z = G.Game.uiZoom || 1;
+    return [f[0] * z, f[1] * z, viewport.width - (1600 - f[2]) * z, viewport.height - (900 - f[3]) * z];
   }
   function overviewZoom() { var f = freeView(); return Math.min(f[2] - f[0], f[3] - f[1]) / (ARENA * 2 + VIEW().pad * 2); }
   function combatFrame() {
@@ -1346,10 +1355,8 @@
   }
   function zoomView(k) {
     if (!st) return;
-    if (st.cameraMode === 'combat') {
-      var V = VIEW(); st.chartFocus = [st.cx + (V.anchor[0] - 800) / st.vz, st.cy + (V.anchor[1] - 450) / st.vz];
-      st.cameraMode = 'chart'; st.viewZoom = st.vz;
-    }
+    // 교전 중 휠·두 손가락 확대는 기함을 따라간다. 해도에서 직접 고른 지점만 고정한다.
+    if (st.cameraMode === 'combat') { st.cameraMode = 'ship'; st.viewZoom = st.vz; }
     if (st.cameraMode === 'overview') st.cameraMode = 'ship';
     st.viewZoom = U.clamp((st.viewZoom || VIEW().close) * k, VIEW().min, VIEW().max);
   }

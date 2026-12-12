@@ -1508,7 +1508,7 @@
     ctx.strokeStyle = '#765932'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, w - 8, h - 8);
     return { cv: cv, px: function (lon, lat) { return [(lon + 180) / 360 * w, (N - lat) / (N - Sx) * h]; } };
   }
-  SS.mapCanvas = function (w, h) {
+  SS.mapCanvas = function (w, h, host) {
     var m = landCanvas(w, h), ctx = m.cv.getContext('2d'), s = S(), t = T();
     var font = '"Nanum Myeongjo", "Noto Serif KR", serif';
     function label(tx, x, y, col, size) { ctx.font = '700 ' + (size || 12) + 'px ' + font; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(245,236,214,.92)'; ctx.strokeText(tx, x, y); ctx.fillStyle = col; ctx.fillText(tx, x, y); }
@@ -1517,8 +1517,19 @@
     var pts = (D.marks || []).map(function (mk) { var d = G.DISC[mk[0]]; if (!d) return null; var pos = d.lon != null ? d : G.CITY_DATA[d.city]; return { id: mk[0], d: d, p: m.px(pos.lon, pos.lat), found: G.Disc.foundByMe(mk[0]) }; }).filter(Boolean);
     ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(120,40,30,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(hp[0], hp[1]);
     pts.filter(function (x) { return x.found; }).forEach(function (x) { ctx.lineTo(x.p[0], x.p[1]); }); ctx.stroke(); ctx.setLineDash([]);
+    var mist = ctx;
+    if (host) {
+      host.style.maxWidth = w + 'px';
+      m.cv.style.width = '100%'; m.cv.style.height = 'auto';
+      host.appendChild(m.cv);
+      var layers = G.DiscoverySign.paperLayers(m.cv, w, h);
+      layers.ground.drawImage(m.cv, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      mist = layers.mist;
+      mist.canvas.hidden = pts.every(function (x) { return x.found; });
+    }
     pts.forEach(function (x) {
-      if (!x.found) { G.DiscoverySign.draw(ctx, x.d, x.p[0], x.p[1], G.FX.discoverySign.chartMin); return; }
+      if (!x.found) { G.DiscoverySign.draw(mist, x.d, x.p[0], x.p[1], G.FX.discoverySign.chartMin); return; }
       ctx.beginPath(); ctx.arc(x.p[0], x.p[1], 5, 0, 7); ctx.fillStyle = '#8a1c10'; ctx.fill();
       label(x.d.name.split(' ')[0], x.p[0], x.p[1] - 9, '#5a160c', 11);
     });
@@ -1554,7 +1565,7 @@
       '<h4 style="margin:0 0 8px">도현 아저씨의 지도 <small class="muted">찾은 곳은 소영의 글씨로 고쳐 쓴다</small></h4>' +
       '<table class="tbl"><tr><th>곳</th><th>아저씨의 메모 · 소영의 글씨</th><th></th></tr>' + rows + '</table></div></div>';
     var piano = el.querySelector('[data-song-piano]'); if (piano) piano.onclick = function () { SS.cut('hook_piano'); };
-    try { var box = el.querySelector('.song-map'), cv = SS.mapCanvas(560, 300); cv.style.width = '560px'; cv.style.height = '300px'; cv.style.borderRadius = '6px'; cv.style.boxShadow = '0 2px 10px rgba(0,0,0,.35)'; box.appendChild(cv); } catch (e) { console.error(e); }
+    try { SS.mapCanvas(560, 300, el.querySelector('.song-map')); } catch (e) { console.error(e); }
   };
 
   // ================================================================ 게임 함수 감싸기

@@ -3,6 +3,7 @@
   'use strict';
   var F = G.FX.discoverySign, sign = G.DiscoverySign = {};
   var size = F.tile, frames = [], sheets = new Map(), palettes = new Map();
+  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   var profile, grain = new Float32Array(64 * 64), rng = G.U.makeRng(73129);
   for (var i = 0; i < grain.length; i++) grain[i] = rng();
 
@@ -119,6 +120,30 @@
     var extent = paperSize || (G.Disc.isPlant(d) ? F.plant : F.world);
     var phase = paper ? 0 : (time || 0) / F.seconds;
     var frame = Math.floor((phase % 1)*F.frames);
+    var alpha = ctx.globalAlpha;
+    if (!paper && !(reducedMotion && reducedMotion.matches)) {
+      var wave = (1 + Math.cos(2 * Math.PI * (time || 0) / F.blinkSeconds)) / 2;
+      ctx.globalAlpha = alpha * (F.blinkMin + (1 - F.blinkMin) * wave);
+    }
     ctx.drawImage(tile(key,paper,frame), x-extent/2, y-extent/2, extent, extent);
+    ctx.globalAlpha = alpha;
+  };
+
+  // 정지해 있는 해도는 종이와 지명 사이의 연기 판만 흐려진다. 확대하거나 창을 닫을 때 별도 타이머가 필요 없다.
+  sign.paperLayers = function (front, w, h) {
+    var stack = document.createElement('div');
+    stack.className = 'discovery-map-layers';
+    stack.style.setProperty('--mist-period', F.blinkSeconds + 's');
+    stack.style.setProperty('--mist-low', F.blinkMin);
+    front.replaceWith(stack);
+    stack.appendChild(front);
+    function layer(name) {
+      var cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      cv.className = name; cv.setAttribute('aria-hidden','true');
+      stack.appendChild(cv);
+      return cv.getContext('2d');
+    }
+    return { ground:layer('discovery-map-ground'), mist:layer('discovery-map-mist') };
   };
 })(window.G = window.G || {});

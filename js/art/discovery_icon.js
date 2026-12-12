@@ -240,7 +240,12 @@
     if (r) return modelMetrics(r,modelWidth(r,scale,zoom,nature(d)?G.FX.natureLandmark:G.FX.mapRuins));
     if(zoom&&G.Terrain){
       if(d.id==='siwa'&&G.Terrain.microSites().length)return{width:24,height:24,radius:14,top:-12,base:12};
-      var formation=G.Terrain.formationFor(d.id);if(formation&&G.TerrainArt){var w=Math.min(G.FX.terrainBiomes.detailMaxPx,zoom*formation.width),fm=G.TerrainArt.metrics(G.TerrainArt.formationId(formation),w);if(fm)return{width:w,height:fm.height,radius:Math.max(w,fm.height)*.46,top:-fm.height*.93,base:fm.height*.07};}
+      var formation=G.Terrain.formationFor(d.id);
+      if(formation&&G.TerrainArt){
+        var w=Math.min(G.FX.terrainBiomes.detailMaxPx,zoom*formation.width);
+        var fm=G.TerrainArt.metrics(G.TerrainArt.formationId(formation),w),foot=G.TerrainArt.formationFoot(formation);
+        if(fm)return{width:w,height:fm.height,radius:Math.max(w,fm.height)*.46,top:-fm.height*foot,base:fm.height*(1-foot)};
+      }
     }
     if(zoom&&G.TerrainArt&&G.TerrainArt.has(d.id)){
       var wide=Math.min(G.FX.terrainWorld.landmarkMax,Math.max(BASE,zoom*.36))*scale;
@@ -271,7 +276,7 @@
     return {lon:x,lat:y};
   }
   function shoreFor(d){
-    if(!G.Terrain||!G.Geo.ready||!(d.resort||d.id==='waikiki'||d.id==='joatinga'))return null;
+    if(!G.Terrain||!G.Geo.ready||!(d.resort||d.id==='waikiki'||d.id==='joatinga'||G.COAST_ART_TYPES.tidal.indexOf(d.id)>=0))return null;
     var named=G.LANDSCAPE_BEACH_POINTS[d.id];
     if(named)return {lon:named[0],lat:named[1]};
     if(!shoreSites){
@@ -306,13 +311,19 @@
       var width=zoom?Math.min(zoom*(formation?formation.width:G.FX.natureLandmark.peakWidth),G.FX.terrainBiomes.detailMaxPx):
         chartWidth;
       var art=G.TerrainArt.metrics(id,width);
-      if(art)return {point:formation?[formation.lon,formation.lat]:[d.lon,d.lat],formationSprite:id,
+      var foot=G.TerrainArt.formationFoot(formation);
+      if(art)return {point:formation?[formation.lon,formation.lat]:[d.lon,d.lat],formationSprite:id,islandGrove:!!(formation&&formation.islandGrove),
         metrics:{width:width,height:art.height,left:-width/2,right:width/2,
-          top:-art.height*.93,base:art.height*.07,radius:Math.max(width,art.height)*.46}};
+          top:-art.height*foot,base:art.height*(1-foot),radius:Math.max(width,art.height)*.46}};
     }
     if(zoom&&G.Terrain){
       var surface=G.NatureWater&&G.NatureWater.layout(d,zoom);
       if(surface)return surface;
+      var grove=G.LANDSCAPE_GROVES[d.id];
+      if(grove){
+        var w=grove.span*zoom,h=w*.68;
+        return {point:[d.lon,d.lat],ground:true,grove:true,metrics:{width:w,height:h,left:-w/2,right:w/2,top:-h*.75,base:h*.25,radius:w*.44}};
+      }
       var spring=d.id==='siwa'&&G.Terrain.microSites()[0],ground=spring||shoreFor(d);
       if(ground){
         var span=(spring?2*spring.radius:G.FX.natureLandmark.shorePickWidth)*zoom,half=span/2;
@@ -382,19 +393,25 @@
   function drawModel(ctx, d, r, im, m, x, y, opts, scale) {
     var px = x + m.left, py = y + m.top, cx = px + m.width*.5;
     ctx.save();
-    var landNature=nature(d)&&d.how!=='sea'&&d.how!=='special', p=landNature?null:DI.position(d);
-    if (opts.zoom && (landNature || d.how === 'land' && (!G.Geo || !G.Geo.sdf || G.Geo.sdf(p[0],p[1]) >= 0))) {
-      // 외곽은 투명이고, 건축물 아래에만 부드러운 접지 그림자를 남긴다.
+    if (nature(d)&&(d.mirage50||d.alwaysMirage)&&G.Disc&&G.Disc.mirageNow(d)&&G.Mirage)ctx.globalAlpha*=G.Mirage.mapAlpha(d);
+    var buildingOnLand=!nature(d)&&d.how==='land',p=buildingOnLand&&DI.position(d);
+    if (opts.zoom && buildingOnLand && (!G.Geo || !G.Geo.sdf || G.Geo.sdf(p[0],p[1]) >= 0)) {
+      // 건축물은 발치에 그림자를 둔다. 자연 경관은 원화 속 바닥 음영이 지도 땅색으로 이어진다.
       var radius = m.width*.37, depth = Math.max(2,m.width*.087), sy = y+Math.max(0,m.base)*.56;
       var shade = ctx.createRadialGradient(0,0,0,0,0,1);
-      shade.addColorStop(0,'rgba(27,30,23,'+(landNature?G.FX.natureLandmark.shadowOpacity:G.FX.mapRuins.shadowOpacity)+')');
+      shade.addColorStop(0,'rgba(27,30,23,'+G.FX.mapRuins.shadowOpacity+')');
       shade.addColorStop(1,'rgba(27,30,23,0)');
       ctx.save(); ctx.translate(cx,sy); ctx.scale(radius,depth); ctx.fillStyle=shade;
       ctx.fillRect(-1,-1,2,2); ctx.restore();
     }
-    if (nature(d)&&(d.mirage50||d.alwaysMirage)&&G.Disc&&G.Disc.mirageNow(d)&&G.Mirage&&G.Mirage.mapAlpha)ctx.globalAlpha*=G.Mirage.mapAlpha(d);
     ctx.imageSmoothingEnabled = true;
-    if(opts.zoom&&nature(d))ctx.drawImage(terrainPicture(d,r,im),px,py,m.width,m.height);
+    if(opts.zoom&&nature(d)){
+      ctx.drawImage(terrainPicture(d,r,im),px,py,m.width,m.height);
+      if(G.TerrainArt){
+        G.TerrainArt.drawLocalWater(ctx,d.id,px,py,m.width,m.height,opts.time||0);
+        G.TerrainArt.drawFrost(ctx,d,opts.layout,x,y);
+      }
+    }
     else ctx.drawImage(im,r[1],r[2],r[3],r[4],px,py,m.width,m.height);
     if (opts.selected) {
       ctx.strokeStyle='rgba(242,215,145,.9)'; ctx.lineWidth=Math.max(1.2,1.7*scale); ctx.setLineDash([3,3]);
@@ -414,8 +431,14 @@
     if(view&&(view.volcano||view.ground))return met;
     if(view&&view.formationSprite){
       var rect=[x+met.left,y+met.top,met.width,met.height];
-      var drawTerrain=function(target){G.TerrainArt.drawFormation(target,view.formationSprite,rect[0],rect[1],rect[2],rect[3],opts.zoom?(opts.time||0):null);};
-      if(opts.zoom&&d.how==='land')G.TerrainArt.withForeground(ctx,rect,y,drawTerrain);
+      var drawTerrain=function(target){
+        target.save();
+        if((d.mirage50||d.alwaysMirage)&&G.Disc&&G.Disc.mirageNow(d)&&G.Mirage)target.globalAlpha*=G.Mirage.mapAlpha(d);
+        G.TerrainArt.drawFormation(target,view.formationSprite,rect[0],rect[1],rect[2],rect[3],opts.zoom?(opts.time||0):null);
+        if(opts.zoom)G.TerrainArt.drawFrost(target,d,view,x,y);
+        target.restore();
+      };
+      if(opts.zoom&&(d.how==='land'||view.islandGrove))G.TerrainArt.withForeground(ctx,rect,y,drawTerrain);
       else drawTerrain(ctx);
       return met;
     }
@@ -458,10 +481,63 @@
   }
   DI.draw = function(ctx,d,x,y,opts){
     var met=drawSymbol(ctx,d,x,y,opts);
-    if(opts&&opts.zoom&&opts.layout&&G.NatureWeather)G.NatureWeather.draw(ctx,d,x,y,opts.layout,opts.zoom,opts.time||0);
+    var profile=opts&&opts.zoom&&opts.layout&&G.NatureWeather&&G.NatureWeather.profile(d);
+    if(profile&&profile.kind!=='karstMist'&&!opts.layout.marker&&!opts.layout.hidden&&opts.zoom>G.FX.natureAir.minZoom){
+      var weather=function(target){G.NatureWeather.draw(target,d,x,y,opts.layout,opts.zoom,opts.time||0);};
+      if(d.how==='land'&&!opts.layout.marker&&G.TerrainArt){
+        var w=met.width,h=met.height;
+        G.TerrainArt.withForeground(ctx,[x+met.left-w*.40,y+met.top-h*.23,w*1.80,h*1.53],y+met.base,weather);
+      }else weather(ctx);
+    }
     return met;
   };
 
+  var hitBytes=new Map();
+  function nearPicture(key,m,rx,ry,pad){
+    var mask=G.NATURE_HIT_SHAPES&&G.NATURE_HIT_SHAPES[key];if(!mask)return true;
+    var bytes=hitBytes.get(key);
+    if(!bytes){bytes=atob(mask[2]);hitBytes.set(key,bytes);}
+    var w=mask[0],h=mask[1],sx=m.width/w,sy=m.height/h,stride=Math.ceil(w/8);
+    var x0=Math.max(0,Math.floor((rx-pad)/sx)),x1=Math.min(w-1,Math.floor((rx+pad)/sx));
+    var y0=Math.max(0,Math.floor((ry-pad)/sy)),y1=Math.min(h-1,Math.floor((ry+pad)/sy));
+    for(var y=y0;y<=y1;y++)for(var x=x0;x<=x1;x++){
+      if(!(bytes.charCodeAt(y*stride+(x>>3))&(128>>(x%8))))continue;
+      var dx=Math.max(0,x*sx-rx,rx-(x+1)*sx),dy=Math.max(0,y*sy-ry,ry-(y+1)*sy);
+      if(dx*dx+dy*dy<=pad*pad)return true;
+    }
+    return false;
+  }
+  function nearNature(d,view,rx,ry,pad,zoom){
+    var m=view.metrics;
+    if(view.marker)return true;
+    if(view.ground||view.seaSurface){
+      var u=(rx-m.width/2)/(m.width/2+pad),v=(ry-m.height/2)/(m.height/2+pad);
+      if(u*u+v*v>1)return false;
+      if(view.grove||view.seaSurface&&!view.seaSurface.mask)return true;
+      var point=view.point,zx=point[0]+(m.left+rx)/zoom,zy=point[1]+G.Terrain.lift(point[0],point[1])-(m.top+ry)/zoom;
+      var at=G.Terrain.unproject(G.Geo.wrapLon(zx),zy),limit=pad/zoom;
+      if(view.ground){
+        if(d.id==='siwa')return G.Terrain.oasisDistance(at[0],at[1])<=limit;
+        return Math.abs(G.Geo.baseSdf(at[0],at[1]))/G.Geo.TEX_PER_DEG<=limit+G.FX.terrainCoast.swashDegrees;
+      }
+      if(view.seaSurface.kind==='lake'){
+        if(G.Terrain.isLake(at[0],at[1]))return true;
+        return G.Terrain.isLake(at[0]+limit,at[1])||G.Terrain.isLake(at[0]-limit,at[1])||
+          G.Terrain.isLake(at[0],at[1]+limit)||G.Terrain.isLake(at[0],at[1]-limit);
+      }
+      if(G.LANDSCAPE_RIVERS[d.id]){
+        var river=G.Hydro.at(at[0],at[1]);return !!river&&river.signed<=limit;
+      }
+      return G.Geo.baseSdf(at[0],at[1])/G.Geo.TEX_PER_DEG<=limit;
+    }
+    var key=view.formationSprite||d.id;
+    if(view.volcano){
+      var site=view.chartVolcano||G.VolcanoArt.landmark(d.id,zoom),skin=site&&G.VolcanoArt.skin(site);
+      if(skin)key=skin.sprite;
+      else return Math.hypot((rx-m.width/2)/(m.width/2+pad),(ry-m.height*.54)/(m.height*.58+pad))<=1;
+    }
+    return nearPicture(key,m,rx,ry,pad);
+  }
   DI.at = function (list, toScreen, x, y, scale, zoom, chartZoom, margin) {
     var pad=margin==null?3:margin;
     var best = null, bd = Infinity;
@@ -473,6 +549,7 @@
       var dd = (cx-x)*(cx-x)+(cy-y)*(cy-y), hit = Math.max(14,m.radius+pad);
       var inside = m.left == null ? dd <= hit*hit :
         x >= p[0]+m.left-pad && x <= p[0]+m.right+pad && y >= p[1]+m.top-pad && y <= p[1]+m.base+pad;
+      if(inside&&(zoom||chartZoom)&&nature(d))inside=nearNature(d,view,x-p[0]-m.left,y-p[1]-m.top,pad,zoom||chartZoom);
       if (inside && dd < bd) { best = d; bd = dd; }
     });
     return best;

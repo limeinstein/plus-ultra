@@ -139,6 +139,7 @@
     host.appendChild(wrap);
     var cv = wrap.querySelector('canvas'), ctx = cv.getContext('2d'), info = wrap.querySelector('.cv-info');
     cv.style.width = '100%'; cv.style.height = 'auto'; cv.style.display = 'block';
+    var layers = G.DiscoverySign.paperLayers(cv, W, H);
     var fit = CV.exploredView(W, H);
     var view = !opts.center && !opts.span ? fit : { lon: opts.center ? opts.center[0] : (here ? U.clamp(here.lon, -150, 150) : 0), lat: opts.center ? opts.center[1] : (here ? here.lat : 20), span: opts.span || fit.span };
     var drawnMarks = [], hoverMark = null;   // 단서 문양에 마우스를 올리면 이름, 누르면 단서.
@@ -182,6 +183,7 @@
       if (dead) return;
       var b = box(), zoom = CITY.zoom;
       var cityScale = U.clamp(Math.pow(zoom.span / view.span, zoom.power), zoom.min, zoom.max);
+      ctx = layers.ground;
       ctx.save(); terrain(); G.ChartArt.finish(ctx, W, H);
       // 항로 경험 (열린 항로 진한 선, 익히는 중 점선)
       // 바닷길은 한 그리기에 몇 개씩만 찾고(한 개에 수십 ms), 남으면 곧 다시 그린다
@@ -214,7 +216,10 @@
         var mark = G.DiscoveryIcon.draw(ctx,d,p[0],p[1],{scale:landmarkScale,selected:d===hoverDisc,layout:layout,pending:pendingLandmarkImage});
         if (d === hoverDisc) landmarkLabels.push([d, p, mark.radius]);
       });
-      drawnMarks = I.chartMarks(ctx, chartLandmarkPx, fs, view.span, W, H, here, {}) || [];
+      ctx.restore();
+      ctx = cv.getContext('2d');
+      ctx.save(); ctx.clearRect(0, 0, W, H);
+      drawnMarks = I.chartMarks(ctx, chartLandmarkPx, fs, view.span, W, H, here, {layers:layers}) || [];
       var labels = [], selectedMark = null, positionMarked = false;
       cityMarks = [];
       var cityMargin = CITY.radii[3] * cityScale + CITY.ringGap * 3;

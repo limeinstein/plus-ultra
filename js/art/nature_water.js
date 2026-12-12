@@ -4,10 +4,10 @@
   var A=G.NatureWater={},tau=Math.PI*2,cache=new Map(),rafts=[];
   function frac(x){return x-Math.floor(x);}
   A.layout=function(d,zoom){
-    var site=G.LANDSCAPE_SEAS[d.id];
+    var lake=G.LANDSCAPE_LAKE_POINTS[d.id],site=lake?G.FX.natureSea.lake:G.LANDSCAPE_RIVERS[d.id]||G.LANDSCAPE_SEAS[d.id];
     if(!site||!zoom)return null;
     var w=Math.min(G.FX.natureSea.maxWidth,site.span*zoom),h=w*site.aspect;
-    return {point:[d.lon,d.lat],seaSurface:site,metrics:{left:-w/2,right:w/2,top:-h/2,base:h/2,width:w,height:h,radius:w*.46}};
+    return {point:lake||site.point||[d.lon,d.lat],seaSurface:site,metrics:{left:-w/2,right:w/2,top:-h/2,base:h/2,width:w,height:h,radius:w*.46}};
   };
   function vortex(ctx,p,w,h){
     var arms=G.FX.natureSea.vortexArms;
@@ -47,6 +47,52 @@
     }
     ctx.restore();
   }
+  // 투명한 모래톱·여밭·깊은 구멍만 그린다. 그 사이로 원래 지도의 파도가 계속 비친다.
+  var beds=new Map();
+  function seabed(site){
+    var id=site.bed||site.kind;
+    if(beds.has(id))return beds.get(id);
+    var c=document.createElement('canvas');c.width=G.FX.natureSea.bedSamples;c.height=Math.round(c.width*site.aspect);
+    var ctx=c.getContext('2d'),img=ctx.createImageData(c.width,c.height),noise=G.Geo.vnoise,smooth=G.U.smooth;
+    for(var y=0;y<c.height;y++)for(var x=0;x<c.width;x++){
+      var u=2*(x+.5)/c.width-1,v=2*(y+.5)/c.height-1,coarse=noise(u*5+31,v*5+8),grain=noise(u*34+9,v*32+5);
+      var mottled=.72+.28*grain,rad=Math.hypot(u,v),strength=0,color;
+      if(id==='bluehole'){
+        var rim=rad+.054*(coarse-.5)+.023*Math.sin(Math.atan2(v,u)*7);
+        var depth=1-smooth(.51,.67,rim),ledge=1-smooth(.11,.27,Math.abs(rim-.68));
+        strength=.87*depth+.69*ledge*(1-depth);
+        color=[(16+100*ledge)*(1-.64*depth),(61+138*ledge)*(1-.45*depth),97+53*ledge];
+      }else if(id==='ridge'){
+        var crest=v+u*.43+.14*Math.sin(u*4)+.16*(coarse-.5);
+        var flank=Math.exp(-crest*crest*7)*(1-smooth(.58,1,Math.abs(u)));
+        strength=flank*(.58+.22*grain);
+        var light=smooth(-.17,.05,crest)-smooth(.05,.38,crest);
+        color=[27+63*light,82+89*light,92+64*light];
+      }else{
+        var a=u*.91+v*.42,b=v*.91-u*.42,belt;
+        if(id==='atolls'){
+          var one=Math.hypot((a+.34)*2.2,(b+.11)*2.7),two=Math.hypot((a-.42)*3.5,(b-.12)*3.2);
+          belt=Math.min(Math.abs(one-.67),Math.abs(two-.58))*.66;
+        }else if(id==='shelf')belt=Math.abs(b-.17*Math.sin(a*5)+.08*Math.cos(a*8))*.68;
+        else belt=Math.abs(b+.24*Math.sin(a*3.8)+.10*Math.sin(a*7));
+        belt+=(coarse-.5)*(id==='shoal'?.15:.30);
+        var edge=1-smooth(.08,.40,Math.abs(belt)),border=1-smooth(.68,1,rad);
+        var patch=smooth(.22,.65,.68*coarse+.32*grain);
+        if(id==='shoal')patch*=smooth(.10,.60,.52+.48*Math.sin(a*22+coarse*5));
+        strength=border*edge*(.25+.65*patch);
+        color=id==='shoal'?[145+73*patch,162+43*patch,109+34*patch]:
+          [56+119*patch,148+42*patch,141-48*patch+34*grain];
+      }
+      var i=(y*c.width+x)*4;
+      img.data[i]=color[0]*mottled;img.data[i+1]=color[1]*mottled;img.data[i+2]=color[2]*mottled;img.data[i+3]=255*strength;
+    }
+    ctx.putImageData(img,0,0);beds.set(id,c);return c;
+  }
+  function bedWater(ctx,p,w,h,site){
+    var bed=seabed(site);ctx.drawImage(bed,-w/2,-h/2,w,h);
+    // 빛은 바닥에 고정되지 않고 물결을 따라 끊겼다가 돌아온다.
+    ctx.save();ctx.globalAlpha*=.74;sheen(ctx,p,w,h,false);ctx.restore();
+  }
   function raft(n){
     if(rafts[n])return rafts[n];
     var c=document.createElement('canvas');c.width=94;c.height=52;var ctx=c.getContext('2d'),rng=G.U.makeRng(31+n*781);
@@ -82,25 +128,90 @@
       ctx.beginPath();ctx.moveTo(x+w*.021*Math.sin(a),y-height);ctx.quadraticCurveTo(x+w*.019,y-height*.4,x,y);ctx.stroke();
     }
   }
-  function waterMask(d,view,zoom){
-    var m=view.metrics,width=m.width/zoom,key=d.id+'-'+Math.round(width*256);
-    if(cache.has(key))return cache.get(key);
-    var size=G.FX.natureSea.maskSamples,c=document.createElement('canvas');
-    c.width=size;c.height=Math.round(size*m.height/m.width);
-    var ctx=c.getContext('2d'),img=ctx.createImageData(c.width,c.height),lift=G.Terrain.lift(d.lon,d.lat);
-    for(var y=0;y<c.height;y++)for(var x=0;x<c.width;x++){
-      var lon=G.Geo.wrapLon(d.lon+((x+.5)/c.width-.5)*width);
-      var lat=d.lat+lift+(.5-(y+.5)/c.height)*m.height/zoom;
-      var water=-G.Geo.sdf(lon,lat)/G.Geo.TEX_PER_DEG;
-      img.data[(y*c.width+x)*4+3]=255*G.U.smooth(.0005,width/size*2,water);
+  function tidalFront(ctx,p,w,h){
+    var x=(p-.5)*w,fade=Math.sin(p*Math.PI),step=h/24,front=[];
+    for(var i=-15;i<=15;i++){
+      var y=i*step,span=y/h;
+      var edge=x+w*(.08-.21*span*span+.017*Math.sin(12*span+p*tau)+.011*Math.cos(35*span-p*tau));
+      front.push([edge,y]);
     }
-    ctx.putImageData(img,0,0);
-    if(cache.size>=16)cache.delete(cache.keys().next().value);
-    cache.set(key,c);return c;
+    var light=ctx.createLinearGradient(x-w*.26,0,x+w*.10,0);
+    light.addColorStop(0,'rgba(111,155,143,0)');light.addColorStop(.74,'rgba(198,213,188,.33)');light.addColorStop(1,'rgba(248,244,224,.64)');
+    ctx.save();ctx.globalAlpha*=fade;
+    ctx.fillStyle=light;ctx.beginPath();ctx.moveTo(x-w*.27,front[0][1]);
+    front.forEach(function(pt){ctx.lineTo(pt[0],pt[1]);});ctx.lineTo(x-w*.27,front[front.length-1][1]);ctx.fill();
+    ctx.lineCap='round';
+    for(var j=1;j<front.length;j++){
+      var a=front[j-1],b=front[j],broken=.5+.5*Math.sin(j*1.61+p*tau);
+      ctx.strokeStyle='rgba(244,243,216,'+(.29+.59*broken)+')';ctx.lineWidth=Math.max(.73,w*(.004+.008*broken));
+      ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+      if(j%3){ctx.lineWidth=Math.max(.5,w*.003);ctx.strokeStyle='rgba(232,237,215,.45)';
+        ctx.beginPath();ctx.moveTo(a[0]-w*.021,a[1]+step*.3);ctx.lineTo(b[0]-w*(.026+.013*broken),b[1]);ctx.stroke();}
+    }
+    ctx.restore();
+  }
+  function current(ctx,p,w,h,view){
+    var site=view.seaSurface,flow=site.toward;
+    if(!flow){
+      var q=G.Hydro.at(view.point[0],view.point[1]);if(!q)return;
+      flow=site.kind==='bore'?[-q.flow[0],-q.flow[1]]:q.flow;
+    }
+    ctx.save();ctx.rotate(Math.atan2(-flow[1],flow[0]));
+    var reach=Math.max(w,h);
+    if(site.kind!=='river'){tidalFront(ctx,p,reach,reach);ctx.restore();return;}
+    for(var i=0;i<15;i++){
+      var seed=frac(i*.618034),t=frac(p+seed),fade=Math.sin(t*Math.PI);
+      var x=(t-.5)*reach,y=(frac(i*.754878)-.5)*reach;
+      if(i<3){
+        x=(t-.5)*reach*.25;y=(i-1)*h*.032;
+      }
+      ctx.strokeStyle='rgba(170,205,194,'+(.28*fade)+')';
+      ctx.lineWidth=Math.max(.6,w*.005);ctx.lineCap='round';
+      ctx.beginPath();
+      ctx.moveTo(x-w*.053,y);ctx.quadraticCurveTo(x,y+h*.018*Math.sin(t*tau),x+w*.061,y-h*.009);
+      ctx.stroke();
+    }ctx.restore();
+  }
+  function maskKey(view){
+    return [view.point[0],view.point[1],view.seaSurface.span,view.seaSurface.aspect,G.FX.natureSea.maskSamples].join(',');
+  }
+  A.makeMask=function(d,view,measure){
+    var site=view.seaSurface,width=site.span,height=width*site.aspect;
+    var size=G.FX.natureSea.maskSamples,c=document.createElement('canvas');
+    c.width=size;c.height=Math.round(size*site.aspect);
+    var ctx=c.getContext('2d'),img=ctx.createImageData(c.width,c.height),key=maskKey(view);
+    var ready=!measure&&G.NATURE_WATER_MASKS&&G.NATURE_WATER_MASKS[d.id];
+    if(ready&&ready[0]===key){
+      var bytes=atob(ready[1]),offset=3;
+      for(var i=0;i<bytes.length;i+=2){
+        var count=bytes.charCodeAt(i),value=bytes.charCodeAt(i+1);
+        for(var j=0;j<count;j++,offset+=4)img.data[offset]=value;
+      }
+    }else{
+      var center=view.point,lift=G.Terrain.lift(center[0],center[1]);
+      for(var y=0;y<c.height;y++)for(var x=0;x<c.width;x++){
+        var lon=G.Geo.wrapLon(center[0]+((x+.5)/c.width-.5)*width);
+        var lat=center[1]+lift+(.5-(y+.5)/c.height)*height;
+        var at=G.Terrain.unproject(lon,lat),wet;
+        if(site.kind==='lake')wet=Number(G.Terrain.isLake(at[0],at[1]));
+        else if(G.LANDSCAPE_RIVERS[d.id]){
+          var channel=G.Hydro.at(at[0],at[1]);
+          wet=channel?G.U.smooth(.0001,width/size,-channel.signed):0;
+        }else wet=G.U.smooth(.0005,width/size*2,-G.Geo.baseSdf(at[0],at[1])/G.Geo.TEX_PER_DEG);
+        img.data[(y*c.width+x)*4+3]=255*wet;
+      }
+    }
+    ctx.putImageData(img,0,0);return {key:key,canvas:c};
+  };
+  function waterMask(d,view){
+    // 확대 상한에서도 같은 물가 판의 가운데를 쓴다.
+    if(!cache.has(d.id))cache.set(d.id,A.makeMask(d,view,false).canvas);
+    return cache.get(d.id);
   }
   var buffer;
   A.draw=function(ctx,d,x,y,view,zoom,time){
     var m=view.metrics,site=view.seaSurface,kind=site.kind,p=frac(time/G.FX.natureSea.periods[kind]);
+    if((kind==='lake'||kind==='river'||kind==='bore')&&G.Hydro.season(null,view.point[0],view.point[1]).frozen)return;
     var alpha=ctx.globalAlpha;
     if((d.alwaysMirage||d.mirage50)&&G.Disc.mirageNow(d)&&G.Mirage)alpha*=G.Mirage.mapAlpha(d);
     if(!alpha)return;
@@ -109,6 +220,8 @@
       if(kind==='vortex')vortex(target,p,m.width,m.height);
       else if(kind==='weed')weed(target,p,m.width,m.height);
       else if(kind==='curtain')curtain(target,p,m.width,m.height);
+      else if(kind==='river'||kind==='bore'||kind==='estuary')current(target,p,m.width,m.height,view);
+      else if(kind==='bluehole'||kind==='shoal'||kind==='reef'||kind==='ridge')bedWater(target,p,m.width,m.height,site);
       else sheen(target,p,m.width,m.height,kind==='glow');
       target.restore();
     }
@@ -118,7 +231,8 @@
       var w=Math.max(1,Math.ceil(m.width)),h=Math.max(1,Math.ceil(m.height));
       if(buffer.width!==w)buffer.width=w;if(buffer.height!==h)buffer.height=h;
       var layer=buffer.getContext('2d');layer.clearRect(0,0,w,h);draw(layer,w/2,h/2);
-      layer.globalCompositeOperation='destination-in';layer.drawImage(waterMask(d,view,zoom),0,0,w,h);
+      var mask=waterMask(d,view),ratio=Math.min(1,m.width/(zoom*site.span)),sw=mask.width*ratio,sh=mask.height*ratio;
+      layer.globalCompositeOperation='destination-in';layer.drawImage(mask,(mask.width-sw)/2,(mask.height-sh)/2,sw,sh,0,0,w,h);
       layer.globalCompositeOperation='source-over';ctx.drawImage(buffer,x+m.left,y+m.top,m.width,m.height);
     }else draw(ctx,x,y);
     ctx.restore();

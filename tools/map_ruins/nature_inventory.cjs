@@ -21,7 +21,10 @@ const out=path.join(root,'artifacts/nature-landmarks-20261127');
         Object.entries(G.NATURE_LANDMARKS).forEach(([id,r])=>{
           const d=G.DISC[id];
           if(d.how==='sea'||d.how==='special')return;
-          if(reuse&&G.NatureLandmark.bakedPoint(d,r)){out[id]=G.NATURE_FOOTINGS[id];return;}
+          const existing=reuse&&G.NatureLandmark.bakedPoint(d,r);
+          if(existing&&G.NatureLandmark.verify(existing,r,G.NATURE_FOOTINGS[id][4],1)){
+            out[id]=G.NATURE_FOOTINGS[id];return;
+          }
           const fit=G.NatureLandmark.scan(d,r);
           if(!fit.dry)errors.push(id);
           else out[id]=[d.lon,d.lat,...fit.point,fit.width,...r.slice(3,7)];

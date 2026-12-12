@@ -159,6 +159,7 @@
     var mm = U.el('div', 'minimap parch brass-frame', '<div class="lbl">해도</div><canvas width="568" height="388"></canvas>');
     mm.onclick = function () { SEA.chart(); };
     hudEl.mini = UI.add(mm).querySelector('canvas');
+    hudEl.miniLayers = G.DiscoverySign.paperLayers(hudEl.mini, hudEl.mini.width / 2, hudEl.mini.height / 2);
     // wind box
     var wb = U.el('div', 'windbox wood brass-frame', '<canvas width="260" height="260" style="width:130px;height:130px"></canvas><div class="wtxt"></div>');
     hudEl.windbox = UI.add(wb); hudEl.wind = wb.querySelector('canvas'); hudEl.wtxt = wb.querySelector('.wtxt');
@@ -2331,7 +2332,7 @@
     if (G.Ship3D) G.Ship3D.beginFrame();
     try { drawOverlay(wp); } finally { if (G.Ship3D) G.Ship3D.endFrame(); }
     if ((st.frame2 = (st.frame2 || 0) + 1) % 6 === 0) { drawWind(); refreshButtons(); }
-    if (st.lastMini < 0 || (st.t - (st.lastMiniT || 0) >= FXS().miniRefresh && st.lastMiniLoc && Math.hypot(G.Geo.wrapLon(l.lon - st.lastMiniLoc[0]), l.lat - st.lastMiniLoc[1]) >= FXS().miniMove)) drawMini();
+    if (st.lastMini < 0 || st.miniMarksVer !== G.Explore.ver || (st.t - (st.lastMiniT || 0) >= FXS().miniRefresh && st.lastMiniLoc && Math.hypot(G.Geo.wrapLon(l.lon - st.lastMiniLoc[0]), l.lat - st.lastMiniLoc[1]) >= FXS().miniMove)) drawMini();
   }
   /** 경로가 남은 거리(°) */
   function pathLeft() {
@@ -2816,6 +2817,7 @@
     if (!hudEl.mini) return;
     var s = S(), l = s.loc, P = FXS();
     st.lastMini = st.dayCount;
+    st.miniMarksVer = G.Explore.ver;
     st.lastMiniT = st.t; st.lastMiniLoc = [l.lon, l.lat];
     var W = 284, H = 194, w = 40, h = w * 388 / 568;
     var box = { lon0: l.lon - w / 2, lon1: l.lon + w / 2, lat0: l.lat - h / 2, lat1: l.lat + h / 2 };
@@ -2832,10 +2834,11 @@
     cx.fillStyle = 'rgb(' + paper[0] + ',' + paper[1] + ',' + paper[2] + ')'; cx.fillRect(0, 0, W, H);   // 옮겨 그려 비는 가장자리는 종이 빛
     cx.drawImage(mt.cv, Math.round(mdx / w * W), Math.round(-mdy / h * H));
     G.ChartArt.finish(cx, W, H);
-    G.Info.chartOverlay(cx, W, H, box, { labels: false, ship: l });
+    G.Info.chartOverlay(cx, W, H, box, { labels: false, ship: l, layers:hudEl.miniLayers });
     var g2 = cx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.7);   // 가장자리 그늘 (G.Info.chartCanvas와 같다)
     g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(90,60,20,.35)'); cx.fillStyle = g2; cx.fillRect(0, 0, W, H);
     var ctx = hudEl.mini.getContext('2d');
+    ctx.clearRect(0, 0, hudEl.mini.width, hudEl.mini.height);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(cv, 0, 0, 568, 388);
   }

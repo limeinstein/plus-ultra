@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
   var air=G.NatureWeather={}, profiles=Object.create(null), textures=Object.create(null);
-  var tau=Math.PI*2;
+  var tau=Math.PI*2,windState,windScene,windEpoch=0;
   Object.keys(G.LANDSCAPE_AIR).forEach(function(kind){
     G.LANDSCAPE_AIR[kind].split(' ').forEach(function(id){
       var seed=G.U.strHash(id)>>>0;
@@ -36,16 +36,16 @@
       kind=kind==='winterLake'?'lakeSnow':'snow';
     }else if(kind==='duneLagoon'||kind==='salt'){
       weight=kind==='salt'?(month<=3||month===12?.08:.67):(month<=5?.14:.70);
-      kind='sand';
+      if(kind==='duneLagoon')kind='sand';
     }
-    if(kind==='sand'&&level)weight=0;
+    if((kind==='sand'||kind==='salt')&&level)weight=0;
     if(kind==='snow'||kind==='lakeSnow')weight*=snowing?1+level*.18:level?.46:1;
     if(kind==='mist'||kind==='lakeMist')weight*=1+Math.min(level,2)*.10;
     return {kind:kind,weight:weight};
   }
-  function banks(ctx,kind,look,p,w,h,time,alpha){
+  function banks(ctx,kind,look,p,w,h,time,alpha,sources){
     var cloud=texture(kind,look);
-    var lifting=kind==='spray'||kind==='steam', sweep=kind==='sand'||kind==='snow'||kind==='lakeSnow';
+    var lifting=kind==='spray'||kind==='steam', sweep=!!G.FX.natureAir.particles[kind];
     for(var i=0;i<3;i++){
       var t=fraction(time/look.seconds*(1+i*.17)+p.phase+i/3);
       var life=Math.sin(Math.PI*t),lane=i-1;
@@ -54,23 +54,54 @@
       if(kind==='tableCloud')yy+=h*.22*t*t;
       var wide=w*look.span*(lifting?.52+t*.36:.62+.19*life);
       var high=h*look.height*(lifting?.57+t*.92:.78+.37*life);
+      if(sources){
+        var source=sources[i],spill=kind==='tableCloud'?.24:0;
+        wide=w*source[2]*(.65+.51*t);high=h*source[3]*(.66+.48*life);
+        xx=w*(source[0]+p.wind*t*look.drift);
+        yy=h*(source[1]+spill*t*t-(lifting?.18:.065)*t-(p.north||0)*.075*t);
+      }
       ctx.globalAlpha=alpha*look.alpha*life*life;
       ctx.drawImage(cloud,xx-wide/2,yy-high/2,wide,high);
     }
   }
-  function grains(ctx,kind,look,p,w,h,time,alpha){
-    var fx=G.FX.natureAir,snow=kind!=='sand',count=fx.particles[kind];
-    ctx.fillStyle=snow?'#eef7fc':'#e2bf81';
+  function grains(ctx,kind,look,p,w,h,time,alpha,sources){
+    var fx=G.FX.natureAir,snow=kind==='snow'||kind==='lakeSnow',count=fx.particles[kind];
+    ctx.fillStyle=look.grainColor;
     // 낱알은 자취의 양 끝에서 투명해져 주기가 넘어가도 갑자기 나타나지 않는다.
     for(var i=0;i<count;i++){
       var seed=fraction(p.phase+i*.61803398875),row=fraction(i*.754877666+p.phase);
       var phase=fraction(time/look.seconds*(.66+seed*.7)+seed*13);
       var xx=w*(.5+p.wind*((phase-.5)*(.54+row*.49)+(seed-.5)*.22));
       var yy=h*(look.level+(row-.5)*(snow?.38:.19)+(snow?.12:.032)*Math.sin(phase*tau+seed*7));
+      if(sources){
+        var source=sources[i%sources.length];
+        xx=w*(source[0]+(seed-.5)*source[2]*.52+p.wind*phase*source[2]*.73);
+        yy=h*(source[1]+(row-.5)*source[3]*.73+.048*Math.sin(phase*tau+seed*7)-(p.north||0)*.13*phase);
+      }
       var radius=Math.min(1.6,Math.max(.38,w*(.0027+row*.002)));
       ctx.globalAlpha=alpha*(snow?fx.snowOpacity:fx.grainOpacity)*Math.sin(Math.PI*phase)*(.28+.64*seed);
       ctx.beginPath();ctx.ellipse(xx,yy,radius*(snow?1.4:1.78),radius*(snow?.72:.49),p.wind*(snow?-.25:-.08),0,tau);ctx.fill();
     }
+  }
+  function localWind(p,d,s,where,time){
+    if(windState!==s||windScene!==where){windState=s;windScene=where;windEpoch++;}
+    if(p.epoch!==windEpoch||p.lastTime>time){
+      p.epoch=windEpoch;p.lastDate=null;p.turn=null;p.timeShift=0;p.speed=0;
+    }
+    var dateKey=s.date.y*372+s.date.m*31+s.date.d;
+    if(p.lastDate!==dateKey){
+      var wind=G.R.wind(d.lon,d.lat,s.date,0),speed=.78+wind.spd*.49;
+      p.eastGoal=Math.cos(wind.dir);p.northGoal=Math.sin(wind.dir);
+      if(p.lastDate==null){p.wind=p.eastGoal;p.north=p.northGoal;}
+      else{p.turn=time;p.eastStart=p.wind;p.northStart=p.north;}
+      p.timeShift+=time*((p.speed||speed)-speed);p.speed=speed;p.lastDate=dateKey;
+    }
+    if(p.turn!=null){
+      var t=G.U.smooth(0,G.FX.natureAir.windTurnSeconds,time-p.turn);
+      p.wind=G.U.lerp(p.eastStart,p.eastGoal,t);p.north=G.U.lerp(p.northStart,p.northGoal,t);
+      if(t>=1)p.turn=null;
+    }
+    p.lastTime=time;return time*p.speed+p.timeShift;
   }
   air.draw=function(ctx,d,x,y,view,zoom,time){
     var p=air.profile(d),fx=G.FX.natureAir;
@@ -81,22 +112,14 @@
     var active=weather(p,d,s&&s.date?s.date.m:5,rain?rain.level(where):0,rain&&rain.snowing(where));
     var kind=active.kind,look=fx.bands[kind];
     if(!look||!active.weight)return;
-    if(s&&s.date&&G.R){
-      var dateKey=s.date.y*372+s.date.m*31+s.date.d;
-      if(p.lastDate!==dateKey){
-        var wind=G.R.wind(d.lon,d.lat,s.date,0);
-        var speed=.78+wind.spd*.49;
-        p.timeShift=(p.timeShift||0)+time*((p.speed||speed)-speed);
-        p.lastDate=dateKey;p.wind=Math.cos(wind.dir);p.speed=speed;
-      }
-      time=time*p.speed+p.timeShift;
-    }
+    if(s&&s.date&&G.R)time=localWind(p,d,s,where,time);
     if((d.mirage50||d.alwaysMirage)&&G.Disc.mirageNow(d)&&G.Mirage)fade*=G.Mirage.mapAlpha(d);
     var alpha=ctx.globalAlpha*fade*active.weight;
     if(alpha<.01)return;
     ctx.save();ctx.translate(x+m.left,y+m.top);
-    banks(ctx,kind,look,p,m.width,m.height,time,alpha);
-    if(fx.particles[kind])grains(ctx,kind,look,p,m.width,m.height,time,Math.min(1,alpha));
+    var sources=G.LANDSCAPE_AIR_SOURCES[d.id];
+    banks(ctx,kind,look,p,m.width,m.height,time,alpha,sources);
+    if(fx.particles[kind])grains(ctx,kind,look,p,m.width,m.height,time,Math.min(1,alpha),sources);
     ctx.restore();
   };
 })(window.G=window.G||{});

@@ -605,6 +605,10 @@
   /** 해도 위의 도시·표식·배 (작은 지도용 — 이름은 labels:true일 때만) */
   I.chartOverlay = function (ctx, w, h, box, opts) {
     var s = S(), lon0 = box.lon0, lon1 = box.lon1, lat0 = box.lat0, lat1 = box.lat1;
+    if (opts.layers) {
+      opts.layers.ground.drawImage(ctx.canvas, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+    }
     var currentCity = !opts.ship && s.loc.mode === 'city' ? G.CITY_DATA[s.loc.city] : null, positionMarked = false;
     function px(lon, lat) { return [(lon - lon0) / (lon1 - lon0) * w, (lat1 - lat) / (lat1 - lat0) * h]; }
     var fs = Math.max(9, Math.round(w / 110));
@@ -634,14 +638,17 @@
   I.chartMarks = function (ctx, px, fs, spanLon, w, h, shipPos, opts) {
     var s = S(), drawn = [];   // 해도에서 가리키거나 누를 문양의 중심.
     opts = opts || {};
+    var mist = opts.layers && opts.layers.mist;
+    if (mist) mist.clearRect(0, 0, w, h);
     if (!opts.noMarks && G.Explore && shipPos) {
       G.Explore.markers(shipPos.lon, shipPos.lat, 'sea').forEach(function (m) {
         var p = px(m.lon, m.lat); if (p[0] < -20 || p[0] > w + 20 || p[1] < -20 || p[1] > h + 20) return;
         drawn.push({ m: m, x: p[0], y: p[1] });
         var f = G.FX.discoverySign;
-        G.DiscoverySign.draw(ctx, m.d, p[0], p[1], U.clamp(fs * f.chartScale, f.chartMin, f.chartMax));
+        G.DiscoverySign.draw(mist || ctx, m.d, p[0], p[1], U.clamp(fs * f.chartScale, f.chartMin, f.chartMax));
       });
     }
+    if (mist) mist.canvas.hidden = drawn.length === 0;
     if (s.contract && !opts.noTarget && s.contract.task && s.contract.task.kind === 'survey' && !s.contract.task.done) {
       var sv = px(s.contract.task.lon, s.contract.task.lat);
       ctx.strokeStyle = 'rgba(30,80,150,.85)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(sv[0], sv[1], 12, 0, 7); ctx.stroke(); ctx.setLineDash([]);

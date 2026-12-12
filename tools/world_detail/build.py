@@ -1,6 +1,6 @@
 """ETOPO·RESOLVE·Natural Earth를 file://용 지형 자료로 묶는다."""
 from pathlib import Path
-import json,zlib,base64,re,zipfile
+import json,zlib,base64,zipfile
 import numpy as np
 import rasterio
 from rasterio.enums import Resampling
@@ -8,6 +8,7 @@ from rasterio.features import rasterize
 from rasterio.transform import from_bounds
 import shapefile
 from scipy import ndimage
+from enclosed_lakes import caspian, original_land
 
 ROOT=Path(__file__).resolve().parents[2]; OUT=ROOT/'artifacts/world-detail-20261125'; CACHE=OUT/'sources'
 W,H=4096,2048
@@ -47,9 +48,10 @@ for p,s in features(shp('ne_10m_lakes.zip')):
 lake=rasterize(lakes,out_shape=(H,W),transform=from_bounds(-180,-90,180,90,W,H),fill=0,dtype='uint8')
 
 # 기존 바다·해협·항구의 외곽선은 보존하고 내륙의 호수만 10m 축척 자료로 교체한다.
-world=(ROOT/'js/data/world_data.js').read_text(encoding='utf-8')
-blob=re.search(r'land:\s*"([A-Za-z0-9+/=]+)"',world).group(1)
-old=np.unpackbits(np.frombuffer(zlib.decompress(base64.b64decode(blob)),dtype=np.uint8),bitorder='little').reshape(H,W)
+old=original_land(H,W)
+region,mask,caspian_meta=caspian(old)
+lake[region][mask]=1
+lake_meta.append(caspian_meta)
 labels,num=ndimage.label(old==0)
 ocean_id=labels[int((90-30)/180*H),int((-30+180)/360*W)]
 # wrap 경계에서 끊긴 태평양·극해도 바다로 둔다.

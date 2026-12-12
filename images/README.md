@@ -14,7 +14,21 @@
 
 하롱베이와 팡아 만의 해무·잔물결은 탐험·항해 화면에서 움직입니다. 원화의 바위 밑동이 바뀌면 `js/data/seafx.js`의 `karstBays`에서 각 섬의 수면 너비와 반사광이 닿는 선(`water`, `lips`)도 맞춰 주세요.
 
-성산일출봉·마푸아 바에아·카프리·세이셸·갈라파고스의 투명 지도 원화는 `terrain/`의 `seongsan-coast`, `mapuavaea-coast`, `capri-coast`, `seychelles-coast`, `galapagos-coast` WebP입니다. 수르트세이를 포함한 여섯 곳의 물결은 `js/data/landscapes.js`의 `LANDSCAPE_WATERLINES`에 기록한 해안선을 따라 움직입니다. 주기와 물이 오가는 폭은 `js/data/seafx.js`의 `shoreSurf`에서 조정합니다.
+탐험 지도 이름표는 투명 원화의 실루엣과 실제 호수·강·해안선에서 마우스까지의 거리를 따릅니다. 지도 원화나 그림의 가장자리를 바꾸면 `python tools/map_ruins/bake_hit_shapes.py`로 `js/data/nature_hit_shapes.js`를 다시 만듭니다.
+
+겨울에 눈이 쌓이는 열두 곳은 `terrain/nature-frost.webp`에서 각 지형의 나뭇가지와 마른 바위 부분만 겹쳐 그립니다. 열려 있는 호수의 물빛은 그대로 비칩니다. 원화를 교체한 뒤 `python tools/map_ruins/bake_nature_frost.py`를 실행하면 새 그림에 맞는 눈덧칠을 얻습니다.
+
+자발 샴스의 석회암 절벽, 야를룽의 강 골짜기, 우유니의 소금껍질, 비니쿤카의 광물 능선은 `terrain/jebel-shams-limestone.webp`, `terrain/yarlung-gorge.webp`, `terrain/uyuni-salt-crust.webp`, `terrain/vinicunca-mineral-ridge.webp`를 씁니다. 물안개와 모래바람의 시작점은 `js/data/landscapes.js`의 각 그림 좌표에 맞춥니다. 원화가 바뀌면 `python tools/map_ruins/bake_hit_shapes.py`로 이름표가 반응하는 윤곽을 다시 만듭니다.
+
+마욘·아라라트·에트나·클류쳅스카야 같은 화산은 `js/data/seafx.js`의 `groundDisaster.volcano.summitArt`에서 지도 원화와 분화구 중심을 연결합니다. `center`는 왼쪽 위에서 잰 가로·세로 비율입니다. 캄차카의 베지먄니와 하와이의 마우나로아는 실제로 이웃한 화산이라 각각 `nearbyArt`의 원화와 좌표를 씁니다.
+
+카스피 해의 갈대·암반은 `terrain/caspian-shore.webp`, 페리토 모레노 빙벽과 얼음 조각은 `terrain/perito-icefront.webp`입니다. 각 원화에서 물에 해당하는 부분을 투명하게 두면 지도의 수면이 그 사이로 보입니다. 후지산의 `fuji-snow-cone`와 `fuji-summer-cone`는 똑같은 크기와 분화구 좌표를 공유합니다.
+
+성산일출봉·마푸아 바에아·카프리·세이셸·갈라파고스의 투명 지도 원화는 `terrain/`의 `seongsan-coast`, `mapuavaea-coast`, `capri-coast`, `seychelles-coast`, `galapagos-coast` WebP입니다. 쿡 제도의 세 모래섬은 `cook-motus`, 자이언츠 코즈웨이의 현무암 계단은 `causeway-basalt`, 그랜드뱅크스의 빙산은 `grandbanks-ice`를 씁니다. 물거품이 닿는 선은 `js/data/landscapes.js`의 `LANDSCAPE_WATERLINES`에 원화 너비와 높이의 비율로 기록합니다. 파도의 주기는 `js/data/seafx.js`의 `terrainCoast.swashSeconds`, 각 바위에서 물이 오가는 폭은 `shoreSurf.sites`에서 조정합니다.
+
+설산·절벽·화산호의 원화는 `terrain/` 아래에 있습니다. 백두산 천지와 한라산 백록담은 `baekdu-cheonji`와 `hallasan-baengnokdam`, 금강산은 `geumgang-peaks`, 몽블랑·아이거·돌로미티·엘브루스는 `mont-blanc`, `eiger-north`, `dolomites-towers`, `elbrus-domes`입니다. 원화 크기와 발치 좌표는 `LANDSCAPE_SPRITES`와 `LANDSCAPE_FORMATIONS`에 있습니다. 화산호는 실제 분화구에 맞춰 `js/art/volcano.js`에서 그립니다.
+
+사막·골짜기·습지의 원화도 같은 방식으로 교체합니다. `namib-dunes`와 `taklamakan-dunes`는 모래 능선, `jiuzhaigou-valley`와 `plitvice-cascades`는 숲속 호수와 폭포, `ngorongoro-caldera`와 `danakil-salts`는 초원 분지와 소금 광천입니다. 안개·눈·모래가 생기는 위치는 `LANDSCAPE_AIR_SOURCES`의 정규화 좌표로 맞춥니다. 강·호수·산호초의 물결은 `js/art/nature_water.js`에서 지도의 수면 안에 그립니다. 물길 자료나 발견물의 물가 좌표가 달라지면 `node tools/map_ruins/bake_water.cjs`로 물가 경계를 다시 계산할 수 있습니다.
 
 지역 복식 제독 열 명은 5·15·20·40·70세의 투명 얼굴상(512×512)과 무릎상(1024×1536)을 씁니다. 마을에서는 `characters/<외형 ID>/motion/`, 일기토에서는 `duel/fighters/`와 `duel/fighters_ext/`, 필살기에서는 `duel/cutins/<외형 ID>.gif`를 읽습니다. [외형별 성장과 동작 보기](../art_sources/regional-players-20261211/index.html)
 

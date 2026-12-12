@@ -13,7 +13,7 @@
  G.COAST_ART_TYPES={
   volcanic:['galapagos','santorini','madeira','azores','hawaii','jeju'],
   cove:['capri','sicily','phuket','palawan','stlucia','seychelles','joatinga'],
-  temperate:['skye','goldenisles'],
+  temperate:['skye','goldenisles'],tidal:['fundy'],
   white:['maldives','boracay','bahamas','borabora','cookisles','fiji','tahiti','okinawa','waikiki']
  };
  // 기존 오아시스 발견 위치에 붙이는 게임용 샘의 세부 지형. 반경은 화면 가독성을 위한 설정이다.
@@ -34,6 +34,56 @@
  ]};
  // 지역별 봉우리의 투명 원화.
  G.LANDSCAPE_SPRITES=[
+  {id:'detail-bezymianny-0',src:'images/terrain/bezymianny-dome.webp',w:256,h:162},
+  {id:'detail-maunaloa-0',src:'images/terrain/mauna-loa-caldera.webp',w:256,h:147},
+  {id:'detail-klyuchevskaya-0',src:'images/terrain/klyuchevskaya-summit.webp',w:256,h:152},
+  {id:'detail-mayon-0',src:'images/terrain/mayon-summit.webp',w:256,h:135},
+  {id:'detail-ararat-0',src:'images/terrain/ararat-massif.webp',w:256,h:123},
+  {id:'detail-etna-0',src:'images/terrain/etna-summit.webp',w:256,h:130},
+  {id:'detail-vesuvius-0',src:'images/terrain/vesuvius-somma.webp',w:256,h:123},
+  {id:'detail-stromboli-0',src:'images/terrain/stromboli-sciara.webp',w:256,h:144},
+  {id:'detail-krakatau-0',src:'images/terrain/krakatau-jungle.webp',w:256,h:122},
+  {id:'detail-santorini-0',src:'images/terrain/santorini-caldera.webp',w:256,h:152},
+  {id:'detail-kilauea-0',src:'images/terrain/kilauea-caldera.webp',w:256,h:90},
+  {id:'detail-aso-0',src:'images/terrain/aso-nakadake.webp',w:256,h:94},
+  {id:'detail-jebelshams-0',src:'images/terrain/jebel-shams-limestone.webp',w:256,h:129},
+  {id:'detail-yarlung-0',src:'images/terrain/yarlung-gorge.webp',w:256,h:147},
+  {id:'detail-uyuni-0',src:'images/terrain/uyuni-salt-crust.webp',w:256,h:129},
+  {id:'detail-vinicunca-0',src:'images/terrain/vinicunca-mineral-ridge.webp',w:256,h:130},
+  {id:'detail-aconcagua-0',src:'images/terrain/aconcagua-south-face.webp',w:218,h:182},
+  {id:'detail-belukha-0',src:'images/terrain/belukha-twin-peaks.webp',w:218,h:185},
+  {id:'detail-grandcanyon-0',src:'images/terrain/grand-canyon-gorge.webp',w:218,h:181},
+  {id:'detail-everest-0',src:'images/terrain/everest-pyramid.webp',w:218,h:204},
+  {id:'detail-machapuchare-0',src:'images/terrain/machapuchare-fishtail.webp',w:218,h:174},
+  {id:'detail-zhangjiajie-0',src:'images/terrain/zhangjiajie-pillars.webp',w:212,h:218},
+  {id:'detail-yosemite-0',src:'images/terrain/yosemite-valley.webp',w:218,h:189},
+  {id:'detail-aztlan-0',src:'images/terrain/aztlan-lake-islet.webp',w:210,h:146},
+  {id:'detail-kuangsi-0',src:'images/terrain/kuangsi-terraces.webp',w:212,h:199},
+  {id:'detail-lushan-0',src:'images/terrain/lushan-falls.webp',w:210,h:198},
+  {id:'detail-moraine-0',src:'images/terrain/moraine-valley.webp',w:218,h:198},
+  {id:'detail-prismatic-0',src:'images/terrain/prismatic-spring.webp',w:218,h:196},
+  {id:'detail-redwood-0',src:'images/terrain/redwood-grove.webp',w:218,h:205},
+  {id:'wonder-vihren',src:'images/terrain/vihren-ridge.webp',w:218,h:179},
+  {id:'wonder-kilimanjaro',src:'images/terrain/kilimanjaro-kibo.webp',w:218,h:104},
+  {id:'wonder-kailash',src:'images/terrain/kailash-face.webp',w:218,h:184},
+  {id:'wonder-torrespaine',src:'images/terrain/torres-paine-towers.webp',w:209,h:179},
+  {id:'wonder-yulong',src:'images/terrain/yulong-snow-ridge.webp',w:218,h:173},
+  {id:'wonder-kinabalu',src:'images/terrain/kinabalu-granite.webp',w:218,h:204},
+  {id:'detail-socotra-0',src:'images/terrain/socotra-dragon-trees.webp',w:218,h:177},
+  {id:'detail-fuji-0',src:'images/terrain/fuji-snow-cone.webp',w:218,h:154},
+  {id:'detail-fuji-1',src:'images/terrain/fuji-summer-cone.webp',w:218,h:154},
+  {id:'detail-damavand-0',src:'images/terrain/damavand-ridge.webp',w:218,h:188},
+  {id:'detail-eyjafjalla-0',src:'images/terrain/eyjafjalla-icecap.webp',w:218,h:155},
+  {id:'detail-lengai-0',src:'images/terrain/lengai-ash-flanks.webp',w:218,h:178},
+  {id:'detail-rwenzori-0',src:'images/terrain/rwenzori-stanley.webp',w:720,h:387},
+  {id:'detail-gangotri-0',src:'images/terrain/gangotri-gaumukh.webp',w:720,h:340},
+  {id:'detail-perito-0',src:'images/terrain/perito-icefront.webp',w:720,h:453},
+  {id:'detail-caspian-0',src:'images/terrain/caspian-shore.webp',w:720,h:423},
+  {id:'detail-jiuzhaigou-0',src:'images/terrain/jiuzhaigou-valley.webp',w:720,h:378},
+  {id:'detail-plitvice-0',src:'images/terrain/plitvice-cascades.webp',w:720,h:369},
+  {id:'detail-ngorongoro-0',src:'images/terrain/ngorongoro-caldera.webp',w:720,h:314},
+  {id:'detail-danakil-0',src:'images/terrain/danakil-salts.webp',w:720,h:319},
+  {id:'detail-cookmotus-0',src:'images/terrain/cook-motus.webp',w:720,h:186},
   {id:'detail-geumgang-0',src:'images/terrain/geumgang-peaks.webp',w:720,h:357},
   {id:'detail-tsingy-0',src:'images/terrain/tsingy-blades.webp',w:720,h:359},
   {id:'detail-drakensberg-0',src:'images/terrain/drakensberg-cliffs.webp',w:720,h:360},
@@ -67,8 +117,15 @@
   {id:'detail-huangshan-0',src:'images/terrain/huangshan.webp',w:479,h:462},
   {id:'detail-huangshan-1',src:'images/terrain/huangshan-west.webp',w:384,h:304}
  ];
+ // 북쪽 숲과 산골 호수의 마른 바위·수관 부분. 눈이 덮인 실제 지도 위에만 겹친다.
+ var frostSites=['asbyrgi','gullfoss','lenapillars','tianchi','craterlake','moraine','ds_377','ds_650','ds_631','ds_647','aconcagua','belukha'];
+ G.LANDSCAPE_FROST={key:'terrain/nature-frost',width:640,height:432,parts:frostSites.map(function(id,i){
+   return ['frost-'+id,(i%4)*160,Math.floor(i/4)*144,160,144];
+ })};
  // 원화에서 물이 닿는 윤곽. 각 줄은 좌우 끝의 가로 비율과 같은 간격으로 읽은 세로 비율이다.
  G.LANDSCAPE_WATERLINES={
+  'detail-cookmotus-0':[[.019,.722,.621,.696,.75,.793,.825,.852,.874,.895,.911,.927,.938,.954,.965,.97,.981,.987,.987,.992,.992,.992,.987,.981,.976,.97,.96,.949,.938,.927],
+    [.661,.988,.632,.653,.685,.723,.761,.798,.809,.766,.728,.696,.675,.659,.626],[.408,.654,.234,.239,.245,.255,.255,.261,.261,.255,.255,.255]],
   'detail-icebergs-0':[[.061,.937,.564,.566,.578,.585,.575,.694,.708,.712,.729,.745,.74,.735,.742,.749,.752,.752,.749,.747,.752,.74,.74,.742,.742,.74,.722,.717,.715,.708,.705,.696,.684,.68,.677,.677,.671],
     [.295,.545,.928,.949,.961,.979,.993,.984,.968,.965,.954,.935],[.051,.227,.833,.842,.863,.87,.858,.84,.833,.814],[.707,.866,.872,.886,.903,.898,.893,.877,.865]],
   'detail-causeway-0':[[.65,.9013,.883,.897,.88,.88,.883,.897,.918,.918,.907,.911,.904,.897,.869,.845]],
@@ -80,10 +137,32 @@
   'detail-galapagos-0':[[.008,.269,.473,.481,.561,.549,.523,.494,.489,.477,.443,.418],[.242,.424,.156,.186,.19,.186,.165,.156,.143],[.205,.982,.717,.717,.743,.869,.899,.89,.899,.865,.899,.924,.928,.983,1.0,.958,.949,.949,.899,.882,.861,.857,.873,.857,.852,.768,.722,.717,.743,.747,.646,.603,.451]]
  };
  G.LANDSCAPE_FORMATIONS=[
+  {id:'jebel-shams-limestone',discovery:'jebelshams',lon:57.26,lat:23.24,kind:'jebelshams',width:.33,foot:.69,afterDiscovery:true},
+  {id:'yarlung-gorge',discovery:'yarlung',lon:94.982,lat:29.59,kind:'yarlung',width:.33,foot:.72,afterDiscovery:true},
+  {id:'uyuni-salt-crust',discovery:'uyuni',lon:-67.49,lat:-20.13,kind:'uyuni',width:.39,foot:.6,afterDiscovery:true},
+  {id:'vinicunca-mineral-ridge',discovery:'vinicunca',lon:-71.3,lat:-13.87,kind:'vinicunca',width:.32,foot:.65,afterDiscovery:true},
+  {id:'aconcagua-south-face',discovery:'aconcagua',lon:-70.011,lat:-32.733,kind:'aconcagua',width:.35,foot:.66,afterDiscovery:true},
+  {id:'belukha-twin-peaks',discovery:'belukha',lon:86.59,lat:49.81,kind:'belukha',width:.32,foot:.64,afterDiscovery:true},
+  {id:'rwenzori-stanley',discovery:'ds_643',lon:29.95167,lat:.38583,kind:'rwenzori',width:.43,afterDiscovery:true},
+  {id:'gangotri-gaumukh',discovery:'gangotri',lon:79.08,lat:30.93,kind:'gangotri',width:.37,afterDiscovery:true},
+  {id:'perito-icefront',discovery:'peritomoreno',lon:-73.025,lat:-50.332,kind:'perito',width:.32,afterDiscovery:true,lakeFront:true},
+  {id:'caspian-shore',discovery:'ds_632',lon:49.876,lat:40.212,kind:'caspian',width:.31,afterDiscovery:true,lakeFront:true},
+  {id:'aztlan-islet',discovery:'aztlan',lon:-112.52988,lat:41.0033,kind:'aztlan',width:.24,foot:.79,afterDiscovery:true},
+  {id:'kuangsi-terraces',discovery:'kuangsi',lon:101.85644,lat:19.70622,kind:'kuangsi',width:.25,afterDiscovery:true},
+  {id:'lushan-falls',discovery:'lushan',lon:115.94283,lat:29.77761,kind:'lushan',width:.28,afterDiscovery:true},
+  {id:'prismatic-spring',discovery:'prismatic',lon:-110.9309,lat:44.70427,kind:'prismatic',width:.24,afterDiscovery:true},
+  {id:'moraine-valley',discovery:'moraine',lon:-116.276,lat:51.188,kind:'moraine',width:.30,afterDiscovery:true},
+  {id:'redwood-grove',discovery:'redwood',lon:-124,lat:41.207,kind:'redwood',width:.22,afterDiscovery:true},
+  {id:'socotra-grove',discovery:'socotra',lon:54.00746,lat:12.57439,kind:'socotra',width:.21,afterDiscovery:true,islandGrove:true},
+  {id:'jiuzhaigou-valley',discovery:'ds_377',lon:103.9,lat:33.2,kind:'jiuzhaigou',width:.39,afterDiscovery:true},
+  {id:'plitvice-cascades',discovery:'ds_650',lon:15.61604,lat:44.88045,kind:'plitvice',width:.40,afterDiscovery:true},
+  {id:'ngorongoro-caldera',discovery:'ds_387',lon:35.38385,lat:-3.22904,kind:'ngorongoro',width:.42,afterDiscovery:true},
+  {id:'danakil-salts',discovery:'ds_644',lon:40.3,lat:14.2417,kind:'danakil',width:.43,afterDiscovery:true},
+  {id:'cook-motus',discovery:'cookisles',lon:-159.78,lat:-18.86,kind:'cookmotus',width:.42,afterDiscovery:true},
   {id:'geumgang-peaks',discovery:'ds_379',lon:128.30398,lat:38.71081,kind:'geumgang',width:.40,afterDiscovery:true},
   {id:'tsingy-blades',discovery:'ds_645',lon:44.75,lat:-18.66667,kind:'tsingy',width:.35,afterDiscovery:true},
   {id:'drakensberg-cliffs',discovery:'ds_646',lon:29.53333,lat:-29.36667,kind:'drakensberg',width:.48,afterDiscovery:true},
-  {id:'pamir-plateau',discovery:'ds_631',lon:71.99975,lat:39.00194,kind:'pamir',width:.53,afterDiscovery:true},
+  {id:'pamir-plateau',discovery:'ds_631',lon:71.99975,lat:39.00194,kind:'pamir',width:.53,foot:.63,afterDiscovery:true},
   {id:'grandbanks-ice',discovery:'icebergs',lon:-50,lat:47.5,kind:'icebergs',width:.34,afterDiscovery:true},
   {id:'gibraltar-rock',discovery:'gibraltar',lon:-5.43,lat:36.202,kind:'gibraltar',width:.32,afterDiscovery:true,headland:true},
   {id:'geiranger-walls',discovery:'ds_396',lon:6.07227,lat:62.49238,kind:'geiranger',width:.38,afterDiscovery:true},
@@ -96,19 +175,18 @@
   {id:'yandang-peaks',discovery:'yandang',lon:121.07,lat:28.38,kind:'yandang',width:.37,afterDiscovery:true},
   {id:'eiger-north',discovery:'ds_649',lon:8.00529,lat:46.57761,kind:'eiger',width:.42,afterDiscovery:true},
   {id:'dolomites-towers',discovery:'ds_648',lon:12.16306,lat:46.61306,kind:'dolomites',width:.44,afterDiscovery:true},
-  {id:'elbrus-domes',discovery:'ds_647',lon:42.43787,lat:43.35254,kind:'elbrus',width:.49,afterDiscovery:true},
+  {id:'elbrus-domes',discovery:'ds_647',lon:42.43787,lat:43.35254,kind:'elbrus',width:.49,foot:.53,afterDiscovery:true},
   {id:'seorak-ridge',lon:128.465,lat:38.125,kind:'granite',width:.50},
   {id:'seorak-spur',lon:128.38,lat:38.20,kind:'granite',variant:1,width:.28},
   {id:'fuji',discovery:'fuji',lon:138.7183,lat:35.35657,kind:'volcano',width:.78},
   {id:'matterhorn',discovery:'matterhorn',lon:7.658,lat:45.976,kind:'matterhorn',width:.44},
-  {id:'everest',discovery:'everest',lon:86.925,lat:27.988,kind:'snowridge',width:.72},
-  {id:'machapuchare',discovery:'machapuchare',lon:83.947,lat:28.497,kind:'snowridge',variant:1,width:.62},
-  {id:'zhangjiajie',discovery:'zhangjiajie',lon:110.43,lat:29.32,kind:'pillar',width:.64},
+  {id:'everest',discovery:'everest',lon:86.925,lat:27.988,kind:'everest',width:.46},
+  {id:'machapuchare',discovery:'machapuchare',lon:83.947,lat:28.497,kind:'machapuchare',width:.40},
+  {id:'zhangjiajie',discovery:'zhangjiajie',lon:110.43,lat:29.32,kind:'zhangjiajie',width:.39},
   {id:'huangshan-west',lon:117.845,lat:30.26,kind:'huangshan',variant:1,width:.39},
   {id:'huangshan',discovery:'huangshan',lon:118.17,lat:30.13,kind:'huangshan',width:.58},
-  {id:'yosemite-wall',discovery:'yosemite',lon:-119.63,lat:37.74,kind:'wall',width:.62},
-  {id:'canyon-wall',discovery:'canyon',lon:-112.1,lat:36.2,kind:'sandstone',width:.63},
-  {id:'canyon-spur',lon:-112.5,lat:36.2,kind:'sandstone',width:.45},
+  {id:'yosemite-wall',discovery:'yosemite',lon:-119.63,lat:37.74,kind:'yosemite',width:.42},
+  {id:'canyon-wall',discovery:'canyon',lon:-112.1,lat:36.2,kind:'grandcanyon',width:.49},
   {id:'halong-islets',discovery:'halong',lon:107.29,lat:20.64,kind:'halong',width:.39},
   {id:'phangnga-islets',discovery:'phangnga',lon:98.69,lat:7.855,kind:'phangnga',width:.35},
   {id:'mont-blanc',discovery:'ds_400',lon:6.865,lat:45.83278,kind:'montblanc',width:.54},
@@ -131,16 +209,38 @@
  G.LANDSCAPE_CRATERS={ds_380:{id:306040,lon:126.6441,lat:33.3894,shape:1,elevation:1947}};
  // 산기슭이 투명하게 풀리는 지형 원화. 고유한 산세와 정상의 눈을 그대로 쓴다.
  G.LANDSCAPE_PEAKS=['vihren','kilimanjaro','kailash','torrespaine','yulong','kinabalu'];
- // 피지의 발견 반경 안에서 게임 해안선의 모래가 시작되는 지점.
- G.LANDSCAPE_BEACH_POINTS={fiji:[177.4,-17.63]};
+ // 이투리의 지형은 지도에 자라는 실제 우림 수관이다. 낮은 안개가 그 나무들 사이를 지난다.
+ G.LANDSCAPE_GROVES={ds_642:{span:.35,biome:1}};
  // 넓은 바다에서 일어나는 현상은 지도 수면 자체에 그린다. 폭은 지도의 도 단위다.
  G.LANDSCAPE_SEAS={
-  maelstrom:{kind:'vortex',span:.34,aspect:.61,mask:true},
-  corryvreckan:{kind:'vortex',span:.22,aspect:.64,mask:true},
+  bluehole:{kind:'bluehole',span:.31,aspect:.75,mask:true},
+  reef:{kind:'reef',span:.46,aspect:.68,mask:true,bed:'barrier'},
+  tubbataha:{kind:'reef',span:.43,aspect:.70,mask:true,bed:'atolls'},
+  rasmohammed:{kind:'reef',span:.35,aspect:.66,mask:true,bed:'shelf'},
+  ramsetu:{kind:'shoal',span:.46,aspect:.59,mask:true},
+  azoresridge:{kind:'ridge',point:[-27.79610,38.81582],span:.42,aspect:.68,mask:true},
+  qiantang:{kind:'estuary',point:[120.73088,30.21206],span:.26,aspect:.72,mask:true,toward:[-1,.13]},
+  maelstrom:{kind:'vortex',point:[12.898,67.724],span:.34,aspect:.61,mask:true},
+  corryvreckan:{kind:'vortex',point:[-5.888,56.198],span:.22,aspect:.64,mask:true},
   milkysea:{kind:'glow',span:.39,aspect:.59},
   sargasso:{kind:'weed',span:.43,aspect:.65},
   aurora:{kind:'curtain',span:.42,aspect:.58},
   blacksea:{kind:'swell',span:.42,aspect:.67}
+ };
+ // 게임의 물가와 실제 호수 표본에서 고른 지점. 탐험대가 조사하는 반경 안에 있다.
+ G.LANDSCAPE_BEACH_POINTS={jeju:[126.3462,33.4048],borabora:[-151.524,-16.584],fiji:[177.4,-17.63]};
+ G.LANDSCAPE_LAKE_POINTS={
+  baikal:[105.2,51.938],deadsea:[35.5897,31.4638],dongting:[112.938,29.312],
+  ds_633:[58.41,44.88],ds_636:[35.5571,32.7874],ds_641:[14.4745,13.1898],khovsgol:[100.234,50.546],
+  lakevan:[42.6678,38.7588],manasarovar:[81.528,30.596],namtso:[90.938,30.774],
+  qinghaihu:[99.976,37.264],titicaca:[-69.4467,-16.0117],toba:[98.6408,2.8899]
+ };
+ G.LANDSCAPE_RIVERS={
+  amazon:{point:[-60.02849,-3.30824],kind:'river',span:.55,aspect:.65,mask:true},
+  sanxia:{point:[109.59483,31],kind:'river',span:.35,aspect:.70,mask:true},
+  ds_386:{point:[22.864,-19.448],kind:'river',span:.49,aspect:.76,mask:true},
+  ds_640:{point:[30.64912,8.11852],kind:'river',span:.48,aspect:.73,mask:true},
+  ds_394:{point:[-49.36738,.07966],kind:'bore',span:.46,aspect:.71,mask:true}
  };
  // 경관의 성격에 따라 바람이 일어나는 높이와 물안개의 근원을 정한다.
  // 같은 위도의 화산·호수·사막도 서로 다른 물질을 날리므로 지역 이름이나 위도만으로 고르지 않는다.
@@ -150,12 +250,99 @@
   winterLake:'baikal khovsgol manasarovar moraine namtso qinghaihu tianchi oymyakon lenapillars',
   sand:'atacama barringer bayanzag deathvalley delicatearch ds_385 ds_629 ds_644 elsentasarkhai gobi huoyan jebelshams khongoryn mingsha mojave monument rubalkhali sahara sinai siwa uluru wadirum whitedesert',
   duneLagoon:'lencois', salt:'uyuni',
-  mist:'adamspeak amazon asbyrgi avalon cedars ds_377 ds_386 ds_387 ds_640 ds_642 emeishan everglades guatavita guilin huashan kinabalu pantanal penglai putuo redwood roraima sanxia shilin tor trangan wuyishan yandang yarlung yosemite zhangjiajie',
+  mist:'adamspeak amazon asbyrgi avalon cedars ds_377 ds_386 ds_387 ds_640 ds_642 emeishan everglades guatavita guilin huashan kinabalu pantanal penglai putuo redwood roraima sanxia shilin taishan tor trangan wuyishan yandang yarlung yosemite zhangjiajie',
   tableCloud:'ds_389',seaFog:'ds_396 icebergs skye ultimathule',
   spray:'angelfalls ds_388 ds_650 gullfoss huangguoshu hukou iguazu jogfalls kuangsi lushan nachi niagara orkhonfalls',
-  steam:'kamgeysers oldfaithful pamukkale prismatic',
+  steam:'bromo kamgeysers oldfaithful pamukkale prismatic',
   lakeMist:'craterlake dallake dongting flowers lakevan toba xihu',
   // 이 세 곳은 바위를 앞뒤로 감싸는 전용 안개가 이미 있다.
   karstMist:'halong huangshan phangnga'
  };
+ // 사진 속 봉우리·모래 능선·폭포 아래에 맞춘 바람의 시작점과 가로·세로 퍼짐.
+ G.LANDSCAPE_AIR_SOURCES={
+  bromo:[[.47,.44,.17,.16],[.48,.32,.21,.18],[.53,.23,.27,.19]],
+  taishan:[[.28,.69,.38,.15],[.56,.57,.41,.16],[.68,.74,.39,.14]],
+  angelfalls:[[.48,.72,.30,.27],[.58,.75,.31,.29],[.50,.82,.45,.19]],
+  gullfoss:[[.39,.40,.32,.19],[.55,.81,.36,.22],[.66,.84,.32,.20]],
+  huangguoshu:[[.32,.71,.35,.25],[.48,.68,.39,.26],[.62,.60,.32,.27]],
+  hukou:[[.31,.65,.37,.24],[.52,.63,.42,.28],[.70,.67,.39,.26]],
+  iguazu:[[.29,.55,.31,.27],[.53,.65,.30,.22],[.71,.80,.29,.22]],
+  jogfalls:[[.37,.67,.26,.22],[.50,.69,.31,.24],[.57,.75,.31,.23]],
+  nachi:[[.47,.75,.27,.24],[.57,.75,.25,.22],[.52,.80,.35,.18]],
+  niagara:[[.32,.63,.33,.30],[.53,.61,.39,.31],[.69,.59,.34,.31]],
+  orkhonfalls:[[.40,.62,.29,.20],[.48,.63,.30,.23],[.55,.66,.31,.20]],
+  jebelshams:[[.22,.54,.42,.16],[.56,.35,.54,.16],[.74,.65,.44,.17]],
+  yarlung:[[.27,.79,.39,.13],[.49,.56,.34,.19],[.62,.29,.29,.16]],
+  uyuni:[[.24,.65,.48,.11],[.48,.76,.57,.10],[.72,.58,.47,.09]],
+  vinicunca:[[.65,.14,.50,.17],[.46,.32,.45,.16],[.29,.58,.41,.15]],
+  kuangsi:[[.50,.39,.38,.29],[.43,.71,.42,.31],[.67,.85,.33,.26]],
+  lushan:[[.5,.55,.33,.32],[.56,.85,.38,.34],[.24,.79,.31,.28]],
+  prismatic:[[.43,.41,.37,.32],[.59,.44,.36,.34],[.52,.59,.33,.29]],
+  yosemite:[[.22,.79,.37,.22],[.52,.65,.43,.26],[.74,.50,.32,.24]],
+  zhangjiajie:[[.27,.66,.51,.28],[.50,.49,.57,.24],[.73,.56,.42,.22]],
+  redwood:[[.28,.69,.5,.25],[.48,.59,.57,.24],[.69,.76,.43,.24]],
+  everest:[[.48,.16,.53,.22],[.63,.29,.48,.25],[.40,.45,.50,.22]],
+  machapuchare:[[.34,.18,.47,.22],[.69,.16,.48,.22],[.53,.44,.48,.18]],
+  ds_643:[[.45,.14,.51,.19],[.72,.15,.45,.19],[.58,.44,.53,.21]],
+  gangotri:[[.37,.25,.45,.15],[.62,.35,.49,.17],[.77,.22,.34,.18]],
+  peritomoreno:[[.28,.22,.48,.18],[.55,.18,.54,.17],[.72,.31,.42,.16]],
+  ds_377:[[.31,.64,.48,.23],[.55,.52,.44,.22],[.68,.72,.56,.18]],
+  ds_650:[[.23,.68,.30,.28],[.48,.84,.34,.35],[.74,.70,.33,.30]],
+  ds_387:[[.27,.48,.62,.20],[.53,.49,.56,.20],[.69,.59,.43,.19]],
+  ds_644:[[.22,.50,.48,.17],[.64,.61,.68,.18],[.47,.86,.59,.15]],
+  ds_389:[[.25,.32,.50,.37],[.53,.23,.77,.44],[.73,.40,.46,.33]],
+  ds_385:[[.68,.15,.53,.25],[.44,.43,.57,.22],[.37,.78,.77,.18]],
+  ds_629:[[.27,.46,.54,.26],[.61,.31,.55,.24],[.47,.76,.86,.20]],
+  ds_400:[[.44,.23,.62,.23],[.63,.33,.44,.25],[.26,.48,.47,.19]],
+  ds_647:[[.37,.18,.53,.23],[.61,.22,.43,.22],[.46,.54,.59,.20]],
+  ds_649:[[.69,.15,.46,.22],[.50,.32,.54,.22],[.31,.48,.44,.16]],
+  ds_388:[[.28,.58,.44,.37],[.52,.62,.45,.47],[.70,.66,.36,.32]]
+ };
+ // 원화에서 실제로 물이 보이는 곳의 중심과 가로·세로 반지름. 얼음과 돌에 반사광이 걸리지 않는다.
+ G.LANDSCAPE_POOL_LIGHTS={
+  chilika:[[.46,.37,.105,.021],[.68,.46,.068,.018],[.32,.10,.052,.012]],
+  pergusa:[[.42,.47,.14,.051],[.61,.44,.102,.040],[.49,.59,.113,.027]],
+  pinklake:[[.45,.43,.13,.034],[.63,.56,.14,.047],[.47,.64,.105,.029]],
+  angelfalls:[[.52,.84,.035,.015]],
+  gullfoss:[[.66,.90,.095,.016],[.50,.48,.075,.016]],
+  huangguoshu:[[.46,.83,.13,.038],[.62,.88,.096,.021]],
+  hukou:[[.52,.85,.12,.019],[.69,.85,.094,.021]],
+  iguazu:[[.62,.89,.068,.021],[.53,.71,.035,.016]],
+  jogfalls:[[.66,.858,.041,.024],[.70,.92,.048,.018]],
+  nachi:[[.49,.861,.103,.035],[.56,.819,.052,.019]],
+  niagara:[[.45,.84,.112,.032],[.63,.78,.071,.023]],
+  orkhonfalls:[[.59,.676,.091,.03],[.69,.747,.045,.015]],
+  'detail-yarlung-0':[[.146,.945,.031,.012],[.319,.812,.021,.009],[.445,.606,.012,.008]],
+  'detail-uyuni-0':[[.30,.34,.058,.015],[.25,.362,.034,.011]],
+  'detail-kuangsi-0':[[.53,.427,.12,.021],[.365,.763,.107,.024],[.548,.855,.103,.025]],
+  'detail-lushan-0':[[.593,.902,.070,.022],[.720,.905,.044,.013]],
+  'detail-moraine-0':[[.50,.69,.135,.057],[.59,.759,.10,.032],[.39,.641,.055,.020]],
+  'detail-prismatic-0':[[.483,.452,.121,.043],[.41,.474,.042,.016]],
+  'detail-grandcanyon-0':[[.46,.678,.029,.042],[.553,.875,.034,.034],[.557,.511,.022,.027]],
+  'detail-yosemite-0':[[.707,.866,.047,.012],[.79,.924,.038,.013]],
+  'detail-jiuzhaigou-0':[[.49,.59,.17,.045],[.54,.72,.14,.047],[.36,.77,.075,.029]],
+  'detail-plitvice-0':[[.51,.46,.10,.027],[.79,.82,.095,.038],[.56,.91,.071,.029]],
+  'detail-danakil-0':[[.26,.57,.081,.027],[.40,.43,.053,.017],[.59,.74,.080,.025]],
+  'detail-ngorongoro-0':[[.74,.367,.071,.017]],
+  'detail-perito-0':[[.62,.76,.084,.034],[.44,.86,.065,.021],[.79,.67,.052,.027]],
+  'detail-caspian-0':[[.66,.52,.19,.058],[.59,.70,.18,.054],[.71,.82,.12,.039]]
+ };
+ // 물줄기별로 윗단과 떨어지는 자리를 잇는다. 마지막 값은 원화 너비에 대한 물줄기의 반폭이다.
+ G.LANDSCAPE_FALLS={
+  angelfalls:[[.526,.106,.514,.75,.016],[.553,.118,.552,.74,.012]],
+  gullfoss:[[.28,.246,.337,.397,.013],[.414,.231,.462,.389,.018],[.465,.572,.508,.799,.015],[.615,.526,.650,.791,.02],[.691,.523,.702,.787,.017]],
+  huangguoshu:[[.164,.356,.163,.697,.008],[.300,.342,.32,.695,.015],[.434,.381,.473,.695,.019],[.537,.371,.515,.642,.016],[.674,.331,.649,.517,.015],[.789,.333,.796,.475,.011]],
+  hukou:[[.313,.184,.369,.509,.019],[.421,.217,.488,.590,.023],[.596,.187,.576,.55,.018],[.73,.173,.679,.493,.020]],
+  iguazu:[[.179,.331,.214,.536,.010],[.317,.281,.338,.555,.013],[.391,.274,.406,.545,.012],[.527,.189,.534,.369,.016],[.567,.493,.526,.664,.016],[.756,.569,.711,.782,.017]],
+  jogfalls:[[.388,.288,.380,.635,.014],[.499,.324,.499,.69,.023],[.528,.327,.530,.697,.013]],
+  nachi:[[.574,.211,.516,.747,.02],[.591,.213,.547,.741,.013]],
+  niagara:[[.239,.328,.30,.568,.017],[.401,.242,.426,.526,.021],[.538,.208,.544,.441,.018],[.666,.217,.657,.446,.017],[.770,.26,.732,.508,.021]],
+  orkhonfalls:[[.40,.226,.437,.576,.013],[.459,.232,.494,.609,.011]],
+  'detail-kuangsi-0':[[.49,.197,.50,.366,.017],[.59,.195,.60,.35,.012],[.280,.534,.279,.68,.013],[.446,.553,.420,.70,.019],[.634,.649,.615,.801,.014],[.75,.678,.734,.786,.012]],
+  'detail-lushan-0':[[.537,.246,.512,.532,.014],[.507,.554,.508,.80,.012],[.603,.604,.595,.855,.012],[.255,.533,.245,.748,.014]],
+  'detail-yosemite-0':[[.817,.171,.812,.294,.008],[.818,.319,.794,.431,.007],[.755,.446,.738,.491,.005]],
+  'detail-plitvice-0':[[.232,.51,.211,.64,.009],[.327,.54,.310,.73,.012],[.444,.57,.48,.85,.011],[.620,.53,.651,.78,.013],[.717,.53,.742,.70,.009]],
+  'detail-victoria-0':[[.24,.28,.24,.40,.018],[.35,.30,.344,.46,.019],[.47,.32,.469,.54,.013],[.57,.34,.558,.60,.018],[.68,.36,.677,.55,.016]]
+ };
+ G.LANDSCAPE_FALL_TINT={hukou:'#f3d6ac'};
 })(window.G=window.G||{});

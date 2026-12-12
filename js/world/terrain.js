@@ -68,8 +68,9 @@
   T.oasisDistance=function(lon,lat){var a=T.microSites(),best=4;for(var i=0;i<a.length;i++){var r=a[i],dx=wrap(lon-r.lon)*Math.cos(lat*degrees)/1.15,dy=(lat-r.lat)*1.2;best=Math.min(best,Math.hypot(dx,dy)-r.radius);}return best;};
   T.coastSites=function(){
     if(coastSites)return coastSites;var types=G.COAST_ART_TYPES||{};
-    coastSites=(G.DISCOVERIES||[]).filter(function(d){return d.resort||d.id==='waikiki'||d.id==='joatinga';}).map(function(d){
+    coastSites=(G.DISCOVERIES||[]).filter(function(d){return d.resort||d.id==='waikiki'||d.id==='joatinga'||(types.tidal||[]).indexOf(d.id)>=0;}).map(function(d){
       var type=1;if((types.cove||[]).indexOf(d.id)>=0)type=2;else if((types.volcanic||[]).indexOf(d.id)>=0)type=4;else if((types.temperate||[]).indexOf(d.id)>=0||Math.abs(d.lat)>35)type=3;
+      if((types.tidal||[]).indexOf(d.id)>=0)type=5;
       return{id:d.id,name:d.name,lon:d.lon,lat:d.lat,radius:Math.min(1.1,Math.max(.4,(d.r||.5)*1.25)),type:type};
     });coastSites.forEach(function(r){var xr=r.radius/Math.max(.12,Math.cos(r.lat*degrees));for(var y=Math.floor(r.lat-r.radius);y<=Math.floor(r.lat+r.radius);y++)for(var x=Math.floor(r.lon-xr);x<=Math.floor(r.lon+xr);x++){var key=Math.floor(wrap(x+.01))+':'+y;(coastGrid[key]||(coastGrid[key]=[])).push(r);}});return coastSites;
   };
@@ -196,6 +197,7 @@
     for(var i=0;i<list.length;i++){var b=list[i].box;if(lon>=b[0]-.1&&lon<=b[2]+.1&&lat>=b[1]-.1&&lat<=b[3]+.1)return list[i];}
     return {name:'호수'};
   }
+  T.lakeAt=lakeInfo;
   var noWaterway='이 함대가 통과할 수 있는 이어진 수로가 없습니다.';
   H.sailBlock=function(lon,lat,profile,ctx,channel){
     var q=H.at(lon,lat),lake=T.isLake(lon,lat);

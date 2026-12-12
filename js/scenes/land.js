@@ -1270,7 +1270,10 @@
   /** 뭍이면 그 자리, 물 위면 가장 가까운 뭍 (한 걸음이라도 걸을 수 있게 물가에서 조금 더 안쪽) — 못 찾으면 그 자리 */
   function landPoint(lon, lat) {
     if (walkable(lon, lat)) return [lon, lat];
-    for (var r = 0.01; r <= 1.2; r += 0.01) {
+    // 옛 일지에서 큰 호수 한가운데에 서 있더라도 그 호수의 가까운 기슭으로 복귀한다.
+    var lake = G.Terrain && G.Terrain.isLake(lon, lat) && G.Terrain.lakeAt(lon, lat);
+    var box = lake && lake.box, limit = box ? Math.max(1.2, Math.hypot(box[2]-box[0], box[3]-box[1])) : 1.2;
+    for (var r = 0.01; r <= limit; r += r < 1.2 ? 0.01 : 1/G.Geo.TEX_PER_DEG) {
       var best = null;
       for (var a = 0; a < 32; a++) {
         var h = a / 32 * 6.283, x = lon + Math.cos(h) * r, y = lat + Math.sin(h) * r;
