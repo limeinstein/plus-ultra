@@ -75,7 +75,14 @@
   };
   T.coastAt=function(lon,lat){if(!coastSites)T.coastSites();var best={strength:0,type:0},sites=coastGrid[Math.floor(wrap(lon))+':'+Math.floor(lat)]||[];for(var i=0;i<sites.length;i++){var r=sites[i],dx=wrap(lon-r.lon)*Math.cos(lat*degrees),dy=lat-r.lat,k=clamp(1-Math.hypot(dx,dy)/r.radius,0,1);k=k*k*(3-2*k);if(k>best.strength)best={strength:k,type:r.type,id:r.id};}return best;};
   T.rockForm=function(lon,lat,elevation){var p=G.LANDSCAPE_PROFILES||[];for(var i=0;i<p.length;i++){var b=p[i].box;if(lon>=b[0]&&lon<=b[1]&&lat>=b[2]&&lat<=b[3])return p[i].rock;}var h=elevation==null?T.sample(lon,lat).elevation:elevation;return h>G.BALANCE.terrainLevels.snow[Math.abs(lat)>55?0:Math.abs(lat)>35?1:2]?'snowridge':'granite';};
-  T.formationFor=function(id){return(G.LANDSCAPE_FORMATIONS||[]).find(function(r){return r.discovery===id;});};
+  var formationsByDiscovery;
+  T.formationFor=function(id){
+    if(!formationsByDiscovery){
+      formationsByDiscovery=Object.create(null);
+      (G.LANDSCAPE_FORMATIONS||[]).forEach(function(r){if(r.discovery)formationsByDiscovery[r.discovery]=r;});
+    }
+    return formationsByDiscovery[id];
+  };
   T.landClass=function(lon,lat){
     var d=T.sample(lon,lat),c=original.climate(lon,lat),h=d.elevation,b=d.biome;
     if(c.ice>.6||h>4200&&Math.abs(lat)>55)return 'ice';
@@ -92,8 +99,8 @@
     if(b===12)return 'grass';
     return original.terrain(lon,lat);
   };
-  T.species=function(lon,lat){
-    var d=T.sample(lon,lat),p=G.REGIONAL_VEGETATION||[],choices=[];
+  T.species=function(lon,lat,sample){
+    var d=sample||T.sample(lon,lat),p=G.REGIONAL_VEGETATION||[],choices=[];
     for(var i=0;i<p.length;i++){var r=p[i],b=r.box;if(lon>=b[0]&&lon<=b[1]&&lat>=b[2]&&lat<=b[3]&&r.biomes.indexOf(d.biome)>=0){if(r.id==='palm'){var q=H.at(lon,lat);if(!q||q.signed>rules().freshRadius)continue;}choices.push(r);}}
     if(choices.length)return choices[Math.floor(hash(Math.floor(lon*20),Math.floor(lat*20))*choices.length)%choices.length];
     var form=d.biome===6||d.biome===3||d.biome===5&&d.elevation>500?'pine':d.biome===1?'tropical':(d.biome===7||d.biome===9)&&lon>-20&&lon<55?'acacia':'oak';

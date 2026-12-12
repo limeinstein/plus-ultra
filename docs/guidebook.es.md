@@ -684,7 +684,7 @@ La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce �
 | 8 | Seguir al ratón | Igual que en el mar |
 
 - Pulsa el suelo para caminar al punto. Flechas: marcha continua en esa dirección. Teclado numérico 1–9: ocho rumbos.
-- Los «?» tenues son hallazgos detectados por exploradores. El área se estrecha al acercarse. Colores: geografía celeste, naturaleza verde, ruinas naranja, tesoros oro, fauna roja, personas morado.
+- Cuando los exploradores avistan una pista, la bruma forma un signo de interrogación. Su tono depende del hallazgo. Al acercarte, la zona de búsqueda se reduce.
 - Al terminar, las monturas quedan en el establo si vuelves a ciudad. Si vuelves al barco, se venden al poblado costero por el 30%.
 
 ### Acampar

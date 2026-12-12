@@ -136,6 +136,19 @@
         compact:[.60,.48,.36,.27],compactRings:[0,2,4,6,9,13],foot:[.45,.21],margin:.08} },
     mapRuins: { width:[32,43,57], close:[43,56,69], chart:[24,30,35], zoomStart:165, zoomEnd:480,
       shoreStep:.025, shoreBands:8, shadowOpacity:.19, stonehengeClearing:[.22,.15] },
+    // 단서 안개의 크기와 농도. 색마다 그늘진 연기와 빛을 받은 연기를 한 쌍으로 둔다.
+    discoverySign: { world:53, plant:40, chartScale:2.35, chartMin:23, chartMax:31, tile:96,
+      frames:20, seconds:4.6, worldAlpha:.83, chartAlpha:.9, paperTone:.34,
+      colors:{ geo:['#797e88','#fff8e9'], water:['#567e98','#e5faff'], nature:['#648081','#e2f6e6'],
+        ruin:['#967867','#fff0d8'], treasure:['#a58b58','#fff1bf'], creature:['#956f6d','#ffe7dd'],
+        people:['#81718b','#f4e6fd'], trade:['#8c826b','#f7edd6'], leaf:['#65866c','#e0f2c8'],
+        guardian:['#a86154','#ffdcc9'] } },
+    greatWall: {
+      unit: .12, ruined: 1, intact: 8, // 위도 1도를 거리 단위로 삼아 같은 길이로 나눈다.
+      width: .019, height: .020, ruinHeight: .003, detailZoom: 290,
+      corner: .032, bendTolerance: .018, joinGap: .005, towerEvery: 7, towerGap: .48, towerWidth: .076,
+      ridgeWidth: .23, ridgeSample: .13, ridgeRelief: [80, 380], reliefOpacity: .32, masonryRepeat: .086
+    },
     treasure: { ink:[70,43,28], gold:[245,187,66], paperRadius:16, mapRadius:[15,22], scale:.039, flat:.76,
       glow:'#ffc251', glowBlur:8, digSeconds:2.1, digSize:26 },
     peopleTraces: { reach:[1.35,2.6], lead:1.1, settle:.62, zoom:[55,135], height:[18,48], humanWorld:.126,
@@ -173,6 +186,10 @@
       }
     },
     natureLandmark: { worldWidth:[.12,.165,.215], chart:[24,30,35],
+      blend:{cacheSize:40, land:{inset:.076,base:.13,blur:.024,top:.27,knee:.67},
+        sea:{inset:.089,base:.15,blur:.031,top:.14,knee:.60},
+        sand:{inset:.13,base:.20,blur:.039,top:.12,knee:.52}},
+      hoverMargin:8, foliageOpacity:.85, foliageSummit:.14,foliageSlope:.48,shoreReach:.24,shorePickWidth:.33,shoreInset:.008,peakWidth:.40,
       shadowOpacity:.16, bankMargin:.18, sampleStep:.023, markerMin:12, worldMarkerMin:3, fitWidth:.33,
       widths:[.96,.72,.54,.42,.33,.26,.20,.15,.10,.07,.04], local:[.08,.17,.28],
       search:[.05,.10,.17,.25,.34,.45,.59,.76,.95,1.18,1.45,1.75,2.10,2.55,3.05,3.65,4.35,5.1] },
@@ -188,9 +205,54 @@
     alpineLandscape: { radius:[1.60,.78], valleyWidth:.115, meadowCeiling:1730,
       rockFrom:1770, snowFrom:1800, snowTo:2370, ridgeRelief:.075, bareFaces:.57,
       meadow:[.39,.48,.24], limestone:[.47,.49,.50], snow:[.88,.93,.97] },
+    natureSea:{maxWidth:270,maskSamples:80,vortexArms:7,weedRafts:16,auroraRays:66,
+      periods:{vortex:14,glow:12,weed:9,curtain:19,swell:7.2}},
+    natureAir: { fadeWidth:[15,64], minZoom:65,fullZoom:170,season:[1,1,.7,.22,0,0,0,0,.08,.35,.75,1],
+      // 높이는 지형 원화의 위에서 아래로 잰 비율이다. 폭과 이동 거리도 해당 지형에 비례한다.
+      bands:{
+        mist:{color:[210,226,228],height:.26,span:1.04,level:.67,drift:.15,seconds:16,alpha:.55},
+        tableCloud:{color:[231,235,230],height:.23,span:1.08,level:.27,drift:.20,seconds:13,alpha:.77},
+        seaFog:{color:[200,215,220],height:.27,span:1.36,level:.72,drift:.22,seconds:18,alpha:.57},
+        lakeMist:{color:[205,229,230],height:.18,span:.94,level:.78,drift:.12,seconds:19,alpha:.40},
+        spray:{color:[209,239,245],height:.29,span:.71,level:.79,drift:.10,seconds:5.8,alpha:.70},
+        steam:{color:[222,235,231],height:.42,span:.56,level:.47,drift:.13,seconds:7.2,alpha:.64},
+        sand:{color:[216,179,121],height:.14,span:1.14,level:.83,drift:.23,seconds:6.8,alpha:.64},
+        snow:{color:[225,238,247],height:.17,span:.79,level:.28,drift:.24,seconds:5.6,alpha:.67},
+        lakeSnow:{color:[216,229,237],height:.12,span:.89,level:.72,drift:.27,seconds:7.2,alpha:.60}
+      },particles:{sand:29,snow:34,lakeSnow:23},grainOpacity:.70,snowOpacity:.81 },
     huangshanMist: { center:[118.17,30.13], minZoom:120, fullZoom:260, drift:.019,
       // 각 줄은 중심 상대 좌표, 너비·높이, 짙기다. 아래 골짜기와 중턱에서 따로 흐른다.
       banks:[[-.24,-.08,.94,.24,.79],[.12,-.17,.67,.18,.67],[-.42,-.23,.54,.16,.66],[.25,-.02,.71,.19,.66]] },
+    karstBays: { waveSeconds:2.8, reach:.115, contactInset:.025, crestOpacity:.90,
+      reflectionDepth:.14, lapHeight:.026, sideDrift:.009, contactSpan:.84,
+      mistSeconds:11.2, drift:.12, fadeWidth:[16,65],
+      // 바위마다 수면 중심·반너비·기울기를 원화 비율로 잡는다. 안개는 바위 뒤와 앞을 따로 지난다.
+      sites:{
+        'detail-halong-0':{water:[[.17,.743,.168,-.056],[.565,.533,.223,-.008],[.886,.756,.097,-.024],[.39,.960,.088,-.032],[.679,.961,.112,-.018]],
+          lips:[[.741,.762,.756,.747,.725,.706,.672],[.516,.547,.556,.550,.537,.528,.525],[.747,.756,.769,.766,.750,.741,.725],
+            [.963,.963,.966,.959,.959,.931,.922],[.934,.944,.966,.959,.944,.953,.938]],
+          back:[[.50,.41,1.35,.54,.83],[.25,.69,.94,.37,.66]],
+          front:[[.52,.63,1.28,.36,.76],[.23,.82,.76,.25,.58],[.79,.34,.57,.20,.41]]},
+        'detail-phangnga-0':{water:[[.236,.968,.223,-.006],[.548,.849,.077,-.004],[.688,.861,.034,-.005],[.853,.981,.042,-.012]],
+          lips:[[.975,.984,.975,.960,.972,.975,.966],[.848,.851,.854,.854,.854,.851,.851],
+            [.863,.866,.866,.866,.866,.866,.863],[.997,.997,.997,.997,.997,.997,.994]],
+          back:[[.49,.39,1.38,.54,.82],[.69,.68,.94,.40,.73]],
+          front:[[.44,.61,1.18,.34,.81],[.75,.75,.78,.27,.63],[.17,.34,.61,.22,.46]]}
+      } },
+    surtsey: { vent:[.51,.22], steamSeconds:3.6, puffs:7, rise:.92, drift:.13, steamWidth:[.045,.20], steamAlpha:.43 },
+    shoreSurf: { fadeWidth:[16,64], packetWidth:.38, textureScale:470,
+      // 물결이 오가는 거리와 물거품 띠의 폭은 지형 그림의 너비에 대한 비율이다.
+      sites:{
+        'detail-causeway-0':{reach:.021,band:.025,strength:.84},
+        'detail-icebergs-0':{reach:.024,band:.023,strength:.59},
+        'detail-surtsey-0':{reach:.068,band:.073,strength:.96},
+        'detail-seongsan-0':{reach:.045,band:.052,strength:.84},
+        'detail-mapuavaea-0':{reach:.065,band:.075,strength:.98},
+        'detail-capri-0':{reach:.031,band:.038,strength:.74},
+        'detail-seychelles-0':{reach:.063,band:.062,strength:.76},
+        'detail-galapagos-0':{reach:.043,band:.052,strength:.88}
+      } },
+    tongaBlowhole:{vent:[.584,.443],height:.23,width:.09,drops:24,opacity:.84},
     terrainBiomes:{tileDegrees:.72,materialBlend:.42,decorCell:.16,detailMaxPx:260,
       ridgeChance:.012,ridgeWorld:.24,stoneMinSlope:.24,shrubChance:.48,shrubWorld:.060,grassChance:.31,grassWorld:.040,
       cactusChance:.23,snowRockSlope:[.50,1.36],duneRelief:3.4,sandRipple:.035,duneTileDegrees:1.27,duneNormal:2.85,
@@ -208,13 +270,36 @@
         width:{slab:.105,talus:.103,erratic:.095,cobbles:.065},banks:[.033,.080],
         bankChance:.10, tundraChance:.05, looseChance:.075, outcropChance:.050, plainChance:.013, outcropSlope:.090},
       vegetation:{
+        // 아프리카 열대 초원. 같은 풀밭 안에서도 덤불 밭과 풀이 낮은 빈터가 이어진다.
+        savanna:{bounds:[-17.8,-35,42.8,17], patchEdge:[.32,.72], grassFrequency:4.2,
+          treeChance:[.007,.047],shrubChance:[.010,.074],grassChance:[.080,.345],
+          treeWidth:[.150,.130,.088],treeRootX:[.50,.30,.43],shadowSize:[.68,.15],shrubWidth:[.076,.088,.066],
+          dryWidth:[.094,.077,.106,.086],wetWidth:[.083,.108],floorOpacity:[.70,.94],
+          bank:.16,bankGap:.012,bankReach:.28,groundTint:[1.15,1.06,.83,.68]},
+        // 열대 저지대의 습윤 활엽수림. 아마존은 기존 분포와 수종을 이어 쓴다.
+        rainforest:{latitude:23.5,highland:1200,canopyDensity:.66,
+          bank:.14,bankGap:.012,bankReach:.19,minTreeWidth:.050,palmShare:.28,bankPalmShare:.46,
+          bankFloor:.40,forestFloor:[.057,.28],emergentCell:4,rootCoverShare:.63,rootCoverWidth:.53,rootOffset:[.24,.08],
+          // [그림 이름, 잎 단서에 쓰는 수형, 지도 너비]. 숲 바닥과 중간층은 따로 섞는다.
+          floor:[['detail-grass-amazon','grass',.083],['detail-fern-amazon','fern',.098],
+            ['detail-bankleaves-amazon','broadleaf',.108],['detail-fanpalm-amazon','fanpalm',.090],
+            ['detail-grass-1','grass',.072],['detail-broadleaf-amazon','broadleaf',.085]],
+          crowns:[['tree-crown-amazon','tropical',.153],['tree-tropical-0','tropical',.120],
+            ['tree-brush-amazon','broadleaf',.121],['tree-layered-amazon','tropical',.149],['tree-tropical-1','tropical',.126]],
+          palms:[['tree-palmgrove-amazon','palm',.122],['tree-fanpalm-0','fanpalm',.100],['tree-palm-1','palm',.105]],
+          emergents:[['tree-emergent-0','emergent',.169],['tree-fig-amazon','tropical',.156]],
+          amazon:{center:[-63,-4],radius:[16,10.5],
+            palms:[['tree-palmgrove-amazon','palm',.122],['tree-acai-amazon','palm',.105]],
+            emergents:[['tree-kapok-amazon','kapok',.177],['tree-fig-amazon','tropical',.156]]},
+          trailInk:'238,202,138',trailAlpha:.86,routeEdge:'rgba(35,32,19,.88)',routeWidth:4},
         groveMix:.72, groveFrequency:1.35, junglePalm:.15, jungleHigh:.38, fanPalm:.34,
         desertShrubTree:.48, oasisFringe:.042, oasisTreeDensity:.70, wetWillow:.64, willowBank:[.036,.17], willowElevation:1100,
         firShare:.51, birchShare:.21, birchSlopeStart:550, beechShare:.46, forestUnderstory:.32,
         treeScale:{beech:1.02,birch:.76,fir:.65,willow:1.0,kapok:1.13,fanpalm:.72,tamarisk:.64},
         young:[.52,.75], mature:[.79,1.13], old:[1.16,1.35], youngShare:.19, oldStart:.88
       }},
-    terrainCoast:{beachDegrees:.085,shallowDegrees:.22,clearDegrees:.85,palmBand:[.09,.34],palmDensity:.55,coastTreeMargin:.085},
+    terrainCoast:{beachDegrees:.085,shallowDegrees:.22,clearDegrees:.85,palmBand:[.09,.34],palmDensity:.55,coastTreeMargin:.085,
+      swashSeconds:7.2,swashDegrees:.034},
     snowfall:{ lightCount:245, heavyCount:1100, fall:[105,535], drift:[105,710], radius:[.75,4.2],
       gustInterval:[.28,.86], veil:[.046,.19],
       ground:{zoom:[140,285],cell:.48,sweep:.46,cycle:[3.0,4.8],flakes:24,span:.25,scatter:.068,
@@ -1310,6 +1395,12 @@
       dust:{ spacing:36, limit:10, rise:.47, drift:.87, opacity:.70,
         soil:[154,123,90], sand:[189,151,103], stone:[148,136,118], frost:[190,187,175] } },
     volcano:{ minZoom:68, fullZoom:132, scale:.144, maxRadius:70, terrainCache:36, ventHeight:3.75,
+      craterLakes:{
+        305060:{bowl:.45,water:['#2d6678','#70aaad'],rock:[131,132,125],snow:.55,
+          sprite:'detail-baekdu-0',center:[.516,.284],lakeRadius:[.22,.13],frost:.88},
+        306040:{bowl:.25,water:['#48695c','#809376'],rock:[110,119,78],snow:0,
+          sprite:'detail-hallasan-0',center:[.37,.187],lakeRadius:[.053,.047],frost:.70}
+      },
       projectiles:74, ash:[18,18,21], ashLayers:15, bursts:[0,.62,1.52],
       front:{ start:.78, full:4.2, clear:7.4, opacity:.84, edge:390 } },
     sediment:'#699897', wetSand:'#8d8472', waterFoam:'#d7eee8', lava:'#f56a2a', lavaHot:'#ffe59b' };

@@ -75,6 +75,7 @@ uniform float uInlandFeather;
 uniform highp sampler2DArray uGround;
 uniform vec3 uGroundLook; // 사용, 반복 거리, 재질 비중
 uniform vec4 uPlainLook; // 풀결 크기, 평지 재질 비중, 강변 초지 폭, 강변 풀의 영향
+uniform vec4 uSavannaBounds, uSavannaTint; // 아프리카 초원의 범위와 마른 풀빛
 uniform vec4 uSeasonSnow; // 위도, 북반구 피복, 남반구 피복, 잡음 배율
 uniform float uSnowFeather;
 uniform vec4 uSnowDrift;
@@ -106,6 +107,12 @@ uniform vec2 uCloudDir;  // 구름이 흘러가는 방향 (= 바람이 부는 �
 uniform vec4 uCloudForm; // 구름 모양: 바람 방향으로 늘어남, 구름길(줄), 크기, 쌘구름(뭉게뭉게 솟은 정도)
 out vec4 outColor;
 const float TPD = 4096.0/360.0;
+uniform vec4 uBeachSwash; // 밀려오는 주기, 차오르는 끝, 물러나는 끝, 해변 너비
+float beachRun(vec2 ll){
+  float phase=fract(uTime/uBeachSwash.x+.08*sin(radians(ll.x)*79.0+ll.y*.73)+.04*sin(ll.y*2.7-radians(ll.x)*51.0));
+  return phase<uBeachSwash.y?smoothstep(0.0,uBeachSwash.y,phase):
+    1.0-smoothstep(uBeachSwash.y,uBeachSwash.z,phase);
+}
 const vec3 SUN = vec3(-0.55, 0.50, 0.67);
 const vec2 SUNXY = vec2(-0.7399, 0.6727);
 
@@ -159,15 +166,16 @@ vec2 elevationStep(vec2 ll){
 vec4 terrainCell(vec2 ll){ivec2 p=ivec2(floor(uvOf(ll)*uDetailSize));p.x=(p.x+int(uDetailSize.x))%int(uDetailSize.x);p.y=clamp(p.y,0,int(uDetailSize.y)-1);return texelFetch(uTerrainDetail,p,0);}
 float biomeAt(vec2 ll){return floor(terrainCell(ll).b*255.0+.5);}
 vec4 biomeWeights(float b){return b==13.0?vec4(1,0,0,0):b==11.0?vec4(0,0,0,1):b>=1.0&&b<=6.0||b==14.0?vec4(0,1,0,0):vec4(0,0,1,0);}
-vec4 biomeBlend(vec2 ll, out float snowBiome){
+vec4 biomeBlend(vec2 ll, out float snowBiome, out float savannaBiome){
   vec2 p=uvOf(ll)*uDetailSize-.5;ivec2 c=ivec2(floor(p));vec2 t=fract(p);vec4 w=vec4(0.0);
-  snowBiome=0.0;
+  snowBiome=0.0;savannaBiome=0.0;
   for(int j=0;j<2;j++)for(int i=0;i<2;i++){
     ivec2 q=c+ivec2(i,j);q.x=(q.x+int(uDetailSize.x))%int(uDetailSize.x);q.y=clamp(q.y,0,int(uDetailSize.y)-1);
     float b=floor(texelFetch(uTerrainDetail,q,0).b*255.0+.5);
     float weight=(i==0?1.0-t.x:t.x)*(j==0?1.0-t.y:t.y);
     w+=biomeWeights(b)*weight;
     if(b==6.0||b==11.0)snowBiome+=weight;
+    if(b==7.0||b==9.0)savannaBiome+=weight;
   }
   return w;
 }
@@ -294,8 +302,8 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   float alpineRidge = 0.0;
   float alpineValley = 0.0;
   float biome = uDetailOn>.5 ? biomeAt(ll) : 0.0;
-  float snowBiome = 0.0;
-  vec4 bio = uDetailOn>.5 ? biomeBlend(ll,snowBiome) : vec4(0.0);
+  float snowBiome = 0.0, savannaBiome = 0.0;
+  vec4 bio = uDetailOn>.5 ? biomeBlend(ll,snowBiome,savannaBiome) : vec4(0.0);
   vec2 gE = vec2(textureLod(uClim, uv+cu, 0.0).b - textureLod(uClim, uv-cu, 0.0).b, textureLod(uClim, uv-cv, 0.0).b - textureLod(uClim, uv+cv, 0.0).b) / 0.7031;
   float lod = clamp((pxD - 40.0)/80.0, 0.0, 1.0) * uT1.w;
   float lat = ll.y;
@@ -588,6 +596,11 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
         vec3 green=texture(uGround,vec3(uvPlain,7)).rgb;
         vec3 earth=texture(uGround,vec3(uvPlain*.78,9)).rgb;
         vec3 grassColor=mix(dry,green,smoothstep(.20,.65,moisture));
+        // 강가의 푸른 띠와 낮은 땅의 흙빛을 남기고, 열린 건조 초지에는 짚빛 풀결을 잇는다.
+        vec2 edge=min(ll-uSavannaBounds.xy,uSavannaBounds.zw-ll);
+        float straw=savannaBiome*smoothstep(0.0,1.0,min(edge.x,edge.y))*(1.0-floodplain)*uSavannaTint.a;
+        grassColor=mix(grassColor,dry*uSavannaTint.rgb,straw);
+        grassAmount=mix(grassAmount,1.0,straw*pat);
         vec3 ground=mix(earth,grassColor,grassAmount)*(.98+.067*hB.x);
         col=mix(col,ground,openPlain*uPlainLook.y);
       }
@@ -986,6 +999,10 @@ vec3 waterCol(vec2 ll, vec2 p, float d, vec2 gS, float rivD, vec4 cl, float pxT,
     foam*=mix(1.0,1.0-smoothstep(.02,.18,d),beachMood.x*.85);
     foam *= .70 + .30*smoothstep(.06,.6,ocean.z + gaps*.32);
     foam += (1.0 - lineOK) * smoothstep(0.7, 0.0, d) * 0.22 * (0.6 + 0.4*gaps);
+    // 모래와 맞닿은 본래 수면의 거품도 해변 물막과 함께 걷힌다. 먼 바다의 너울은 계속 간다.
+    float swashBand=(1.0-smoothstep(.35,1.25,d))*smoothstep(55.0,138.0,pxD);
+    float sandy=max((1.0-smoothstep(.44,.58,ct))*smoothstep(.14,.25,cl.r),beachMood.x);
+    foam*=mix(1.0,smoothstep(.0,.55,beachRun(ll)),swashBand*sandy);
     // 절벽 아래 물은 그늘
     col *= 1.0 - 0.18*smoothstep(0.8, 0.0, d)*smoothstep(0.6, 0.75, ct);
     col = mix(col, vec3(0.93,0.96,0.96), clamp(foam*uW1.w, 0.0, 0.9));
@@ -1118,6 +1135,30 @@ uniform sampler2D uCache;
 uniform vec2 uCacheC;
 uniform float uCacheZ;
 uniform vec2 uCacheSize;
+vec3 wetBeach(vec3 scene,vec2 ll,vec2 p,float distance,float zoom){
+  float run=beachRun(ll);
+  if(run<=0.0)return scene;
+  vec2 mood=coastMood(ll);
+  vec4 climate=texture(uClim,uvOf(ll));
+  float sand=max((1.0-smoothstep(.44,.58,coastType(p)))*smoothstep(.14,.25,climate.r),mood.x);
+  float reach=uBeachSwash.w*mix(.27,1.0,mood.x)*mix(.55,1.0,sand);
+  if(distance < -reach*2.3 || distance > reach*1.16 || sand<.02)return scene;
+  float grain=vnoise(p*155.0+vec2(0.,-uTime*.28));
+  float inlet=vnoise(p*34.0+vec2(uTime*.12,0.));
+  float front=reach*(mix(-1.15,1.0,run)+(.21*inlet+.07*grain-.14)*run);
+  float depth=(front-distance)/reach;
+  float face=smoothstep(-.10,.09,depth),join=smoothstep(-2.3,-.64,distance/reach);
+  float opacity=smoothstep(0.,.24,run)*sand*join*smoothstep(55.,138.,zoom);
+  if(face*opacity<=.001)return scene;
+  // 낮은 물막은 원래 수면·모래 색을 비치게 하고, 앞자락에서만 물거품 망이 흰빛으로 부서진다.
+  float glint=pow(.5+.5*sin(depth*28.0+inlet*7.0+uTime),8.0)*grain;
+  vec3 film=mix(scene*.80,uW1.rgb+vec3(.18,.20,.11),.42)+glint*.085;
+  vec3 cell=voro(p*106.0+vec2(inlet*1.4,uTime*.32-depth*.9));
+  float lace=(1.0-smoothstep(.018,.20,cell.y-cell.x))*smoothstep(.28,.65,inlet);
+  float cap=(1.0-smoothstep(.035,.24,abs(depth-.085)))*(.42+.49*grain);
+  float foam=cap+.42*lace*(1.0-smoothstep(.18,.96,depth));
+  return mix(scene,mix(film,vec3(.91,.96,.94),clamp(foam,0.0,.92)),opacity*face);
+}
 void main(){
   vec2 frag = gl_FragCoord.xy;
   vec2 ll = uCenter + (frag - uRes*0.5) / uZoom;
@@ -1186,6 +1227,10 @@ void main(){
       if(freshMix>0.0)cw=mix(cw,freshWater(ll,hyd,max(-sn,0.0),lake,cl.g),freshMix);
       col = mix(cw, land.rgb, land.a);
     } else col = land.rgb;
+    if(pxD>55.0 && abs(coast)<uBeachSwash.w*2.3*TPD && abs(sn-coast)<.012*TPD &&
+       (uDetailOn<.5 || (textureLod(uTerrainDetail,uv,0.0).a<=96.0/255.0 && oasisDistance(ll)>.18))){
+      col=wetBeach(col,ll,p,coast/TPD,pxD);
+    }
   }
   // 구름 그림자와 구름 (화면 가장자리에 짙고, 배가 있는 가운데는 맑게)
   vec2 sc = frag / uRes; float edge = min(min(sc.x, 1.0 - sc.x)*1.5, min(sc.y, 1.0 - sc.y));
@@ -1294,10 +1339,11 @@ void main(){
   var UNIFORMS = ['uGeo', 'uClim', 'uRes', 'uCenter', 'uZoom', 'uTime', 'uWind', 'uCloud', 'uEdge', 'uMode', 'uDusk', 'uStorm', 'uQuality', 'uBattleOrigin', 'uBattleZoom', 'uSurface', 'uSheen', 'uCoastSurface', 'uWaterSun',
     'uT0', 'uT1', 'uLandZoom', 'uForestZoom', 'uLandLook', 'uRiverBank', 'uEstuaryMix', 'uLandProjection', 'uReliefCell', 'uReliefMax', 'uW0', 'uW1', 'uW2', 'uW3', 'uW4', 'uW5', 'uCache', 'uCacheC', 'uCacheZ', 'uCacheSize', 'uCloudK', 'uCloudDir', 'uCloudForm'];
 
-  UNIFORMS = UNIFORMS.concat(['uOcean', 'uOptics', 'uAbsorption', 'uOceanFlow', 'uOceanTime','uTerrainDetail','uDetailSize','uDetailOn','uHydro','uHydroRect','uHydroOn','uCalendar','uTerrainPatches','uPatchRects[0]','uPatchLayers[0]','uTreeLevels','uSnowLevels','uLatitudeBands','uPatchCount','uPatchSide','uInlandRects[0]','uInlandCount','uInlandFeather','uGround','uGroundLook','uPlainLook','uSeasonSnow','uSnowFeather']);
+  UNIFORMS = UNIFORMS.concat(['uOcean', 'uOptics', 'uAbsorption', 'uOceanFlow', 'uOceanTime','uTerrainDetail','uDetailSize','uDetailOn','uHydro','uHydroRect','uHydroOn','uCalendar','uTerrainPatches','uPatchRects[0]','uPatchLayers[0]','uTreeLevels','uSnowLevels','uLatitudeBands','uPatchCount','uPatchSide','uInlandRects[0]','uInlandCount','uInlandFeather','uGround','uGroundLook','uPlainLook','uSavannaBounds','uSavannaTint','uSeasonSnow','uSnowFeather']);
 
   UNIFORMS=UNIFORMS.concat(['uAlpineArea','uAlpineElevations','uAlpineShape','uAlpineMeadow','uAlpineRock','uAlpineSnow']);
   UNIFORMS=UNIFORMS.concat(['uCoastSites[0]','uCoastCount','uCoastLook','uMicroSites[0]','uMicroCount','uOasisGreen','uBiomeRelief','uSandRipple','uDuneTexture','uReliefIterations','uNeighborRadius','uNoiseOctaves','uPackIce']);
+  UNIFORMS.push('uBeachSwash');
   UNIFORMS.push('uSnowDrift','uSnowPile','uSnowGrain','uSnowDust');
 
   /* 두 패스:
@@ -1509,6 +1555,10 @@ void main(){
     var plains=bg.plains;
     if(plains)gl.uniform4f(u.uPlainLook,plains.tileDegrees,plains.materialBlend,plains.bankReach,plains.bankGrass);
     else gl.uniform4f(u.uPlainLook,1,0,1,0);
+    var savanna=bg.vegetation&&bg.vegetation.savanna;
+    if(savanna){
+      gl.uniform4fv(u.uSavannaBounds,savanna.bounds);gl.uniform4fv(u.uSavannaTint,savanna.groundTint);
+    }
     var snowRock=bg.snowRockSlope||[.65,1.55];gl.uniform3f(u.uBiomeRelief,bg.duneRelief||3.4,snowRock[0],snowRock[1]);
     gl.uniform1f(u.uSandRipple,bg.sandRipple||.035);
     gl.uniform2f(u.uDuneTexture,bg.duneTileDegrees||.85,bg.duneNormal||3.0);
@@ -1519,6 +1569,8 @@ void main(){
     gl.uniform3f(u.uSnowGrain,snowDrift.grainScale,snowDrift.grainStrength,snowDrift.edgeGrain);
     gl.uniform4f(u.uSnowDust,snowDrift.dustSeason[0],snowDrift.dustSeason[1],snowDrift.dustScale,snowDrift.dustOpacity);
     var coastal=G.Terrain?G.Terrain.coastSites().filter(function(p){return Math.abs(wrap(p.lon-view.lon))*Math.max(.2,Math.cos(view.lat*Math.PI/180))<W/zoom+p.radius&&Math.abs(p.lat-view.lat)<H/zoom+p.radius;}).slice(0,48):[],cs=[];coastal.forEach(function(p){cs.push(p.lon,p.lat,p.radius,p.type);});gl.uniform1i(u.uCoastCount,coastal.length);if(cs.length)gl.uniform4fv(u['uCoastSites[0]'],new Float32Array(cs));var cfx=FX.terrainCoast||{};gl.uniform3f(u.uCoastLook,cfx.beachDegrees||.085,cfx.shallowDegrees||.22,cfx.clearDegrees||.85);
+    var titleSurf=FX.title.sand.surf,cycle=titleSurf.rise+titleSurf.retreat+titleSurf.rest;
+    gl.uniform4f(u.uBeachSwash,cfx.swashSeconds,titleSurf.rise/cycle,(titleSurf.rise+titleSurf.retreat)/cycle,cfx.swashDegrees);
     var micro=G.Terrain?G.Terrain.microSites():[],mc=[];micro.slice(0,8).forEach(function(p){mc.push(p.lon,p.lat,p.radius,p.freshRadius);});gl.uniform1i(u.uMicroCount,Math.min(8,micro.length));if(mc.length)gl.uniform4fv(u['uMicroSites[0]'],new Float32Array(mc));gl.uniform1f(u.uOasisGreen,G.BALANCE.terrainLevels.oasisGreen);
     var op = Wt && Wt.optics, absorption = fxv(op, 'absorption', [.24,.065,.028]), baked = G.OceanBaked;
     gl.uniform4f(u.uOptics, fxv(op,'ior',1.333), fxv(op,'transmission',.76), fxv(op,'specular',.5), fxv(op,'roughness',.22));

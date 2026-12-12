@@ -34,11 +34,13 @@ def base(path):
 
 
 def main():
+    from images import PREFERRED_FILES
     table = {}
     for fn in sorted(os.listdir(SRC)):
         name, ext = os.path.splitext(fn)
         if ext.lower() in ('.webp', '.png', '.jpg', '.jpeg', '.avif'):
-            table[name] = base(os.path.join(SRC, fn))
+            rel = PREFERRED_FILES.get('landmarks/' + name, 'landmarks/' + fn)
+            table[name] = base(os.path.join(ROOT, 'images', rel))
     body = ',\n'.join('  %s: %s' % (json.dumps(k), json.dumps(v)) for k, v in table.items())
     text = ('/* 자동 생성 (python tools/landmark_base.py) — 볼거리 그림 아래 테두리: 그림 너비 %d칸마다 알파가 뚜렷한 가장 아랫줄의 높이 비율(0~1, 없으면 null).\n'
             '   거리(js/scenes/town.js)가 이 아래를 길바닥으로 채워 조감 그림이 떠 보이지 않게 한다. 픽셀을 못 읽는 file://에서만 쓴다. */\n'

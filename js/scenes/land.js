@@ -47,7 +47,7 @@
       var lt = st.trail[st.trail.length - 1]; if (lt && G.Geo.dist(lt[0], lt[1], s.loc.lon, s.loc.lat) > 0.3) st.trail = [];
       if (!st.pfx) { st.pfx = G.Party.newFx(); st.unit = {}; st.gph = 0; st.gdist = 0; st.gather = 1; st.face = 1; }
     }
-    st.alive = true; st.busy = 0; st.keys = {}; st.dir = null;
+    st.alive = true; st.busy = 0; st.keys = {}; st.dir = null; st.mouse = null;
     if(G.Rain)G.Rain.resume('land');
     buildUI();
     // 스코틀랜드의 작은 섬에 상륙: 견습 아이가 피터를 찾아 사라진다 (js/systems/peterpan.js)
@@ -311,8 +311,8 @@
     if (e.button !== 0 || UI.busy() || st.busy) return;
     var p = pos(e), w = toWorld(p[0], p[1]);
     var c = cityAt(p[0], p[1]); if (c) w = landPoint(c.lon, c.lat);   // 도시 자리가 물가의 물 위인 곳(말라카·브레멘)은 성문 앞 뭍으로 걸어간다 — 도시를 눌렀는데 「물입니다」가 뜨지 않게 (QA 2026-10-31)
-    var landmark = !c && landmarkAt(p[0], p[1]); if (landmark) w = [landmark.lon, landmark.lat];
-    var mk = !c && !landmark && G.Explore.markerAt(st.marks || [], toScreen, p[0], p[1]);
+    var mk = !c && G.Explore.markerAt(st.marks || [], toScreen, p[0], p[1]);
+    var landmark = !c && !mk && landmarkAt(p[0], p[1]); if (landmark) w = landmark.point;
     if (mk) w = [mk.lon, mk.lat];
     if (!c && !landmark && !mk && followOn()) { st.path = null; st.goCity = null; st.followArmed = true; st.pointerWalk = false; pointerWalk(p); return; }   // 마우스 따라가기: 누른 쪽으로 걷기 시작
     if (!walkable(w[0], w[1])) { UI.toast('그곳은 물입니다. 육지를 클릭하십시오.', 'land'); return; }
@@ -354,7 +354,15 @@
     });
     return best;
   }
-  function landmarkAt(x, y) { return G.DiscoveryIcon ? G.DiscoveryIcon.at(G.DiscoveryIcon.visible(), toScreen, x, y, 1.15, st.cam.zoom) : null; }
+  function pointLandmarks() {
+    return G.DiscoveryIcon.visible().filter(function (d) { return d.id !== 'greatwall'; });
+  }
+  function landmarkAt(x, y, margin) {
+    var d = G.DiscoveryIcon && G.DiscoveryIcon.at(pointLandmarks(), toScreen, x, y, 1.15, st.cam.zoom, 0, margin);
+    if (d) return { place: d, point: G.DiscoveryIcon.layout(d,1.15,st.cam.zoom).point };
+    var point = G.GreatWall.hit(x, y, margin == null ? 3 : margin);
+    return point && { place: G.DISC.greatwall, point: point };
+  }
   function cityNear() { var s = S(), l = s.loc, best = null, bd = 0.3; G.CITY_DATA.forEach(function (c) { if (Math.abs(c.lat - l.lat) >= bd || !R.cityExists(c)) return; var d = G.Geo.dist(l.lon, l.lat, c.lon, c.lat); if (d < bd) { bd = d; best = c; } }); return best; }
   function atBase() { var s = S(), l = s.loc, b = l.base; return G.Geo.dist(l.lon, l.lat, b.lon, b.lat) < (b.type === 'ship' ? 0.45 : 0.3); }
   function promptWait() { return ((((G.BALANCE || {}).cityEntryPrompt || {}).cooldownMs) || 5000); }
@@ -1332,11 +1340,13 @@
     var cv = G.Game.canvases().overlay, ctx = cv.getContext('2d'), k = G.Game.overlayScale || 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(k, 0, 0, k, 0, 0);
     var ff = fontFam();
+    G.GreatWall.drawRelief(ctx, st.cam, toScreen, viewport);
     if (G.Rain) G.Rain.drawGroundSnow(ctx, st.cam, toScreen, st.t, Math.atan2(.2,.4));
     if (G.RuinTraces) G.RuinTraces.draw(ctx, toScreen, 'land', l.lon, l.lat, st.cam.zoom, st.t, weather);
     var soilTrail=G.TerrainArt&&G.TerrainArt.drawSoilTrail(ctx,st.trail,st.cam,toScreen,st.t);
-    var cover = G.TerrainArt && G.TerrainArt.draw(ctx, st.cam, toScreen, l);
+    var cover = G.TerrainArt && G.TerrainArt.draw(ctx, st.cam, toScreen, l, st.t);
     if(G.VolcanoArt)G.VolcanoArt.map(ctx,st.cam,toScreen);
+    G.GreatWall.draw(ctx, st.cam, toScreen, viewport);
     // base marker
     var bp = toScreen(l.base.lon, l.base.lat);
     if (G.LandSea) G.LandSea.draw(ctx, toScreen, st.cam.zoom, st.t, ff);   // 바다를 오가는 배들 (내 배보다 아래)
@@ -1347,13 +1357,10 @@
     if (G.PeopleTraces) G.PeopleTraces.draw(ctx, toScreen, l.lon, l.lat, st.cam.zoom, st.t, !!cover);
     if (st.wildlifeCharge) G.AnimalEncounter.drawCharge(ctx, wildlife, st.wildlifeCharge, st.t);
     // 직접 발견한 도시 밖 유적·자연 경관의 발치를 지도 지면에 맞춘다.
-    if (G.DiscoveryIcon) G.DiscoveryIcon.visible().forEach(function (d) {
+    if (G.DiscoveryIcon) pointLandmarks().forEach(function (d) {
       var layout=G.DiscoveryIcon.screen(d,toScreen,1.15,st.cam.zoom,0,[0,0,viewport.width,viewport.height]);
       if(!layout)return;
-      var p=[layout.x,layout.y];
-      var mark = G.DiscoveryIcon.draw(ctx, d, p[0], p[1], { scale: 1.15, zoom: st.cam.zoom, layout:layout });
-      ctx.font = '600 14px ' + ff; var key = 'disc:' + d.id, tw = labelW[key] || (labelW[key] = ctx.measureText(d.name).width), lx = p[0] + (mark.right == null ? mark.radius : mark.right) + 3;
-      ctx.fillStyle = 'rgba(20,14,8,.58)'; ctx.fillRect(lx, p[1] - 10, tw + 9, 19); ctx.fillStyle = '#f2e7cc'; ctx.textAlign = 'left'; ctx.fillText(d.name, lx + 4, p[1] + 4);
+      G.DiscoveryIcon.draw(ctx, d, layout.x, layout.y, { scale: 1.15, zoom: st.cam.zoom, layout:layout, time:st.t });
     });
     if(G.TerrainArt)G.TerrainArt.drawMountainMist(ctx,st.cam,toScreen,st.t);
     // 내륙 도시도 항해와 같은 투명 문화권 모형으로 표시한다.
@@ -1377,7 +1384,7 @@
       var rng = U.makeRng(U.strHash(ct.id)), zk = G.Disc.clueK(ct.id, 'zone'); var zc = toScreen(cp.lon + (rng() - 0.5) * 1.2 * zk, cp.lat + (rng() - 0.5) * 1.2 * zk);
       if (G.Disc.isPlant(ct)) {
         if (!s.marks || !s.marks[ct.id]) G.PlantSwirl.draw(ctx, ct, zc, 1.3 * zk * st.cam.zoom, st.t, G.FX.plantSwirl.contractAlpha);
-      } else {
+      } else if (!s.marks || !s.marks[ct.id]) {
         ctx.strokeStyle = 'rgba(200,40,30,.6)'; ctx.setLineDash([8, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(zc[0], zc[1], 1.3 * zk * st.cam.zoom, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       }
     }
@@ -1389,22 +1396,33 @@
     st.marks.forEach(function (m) {
       var mp = toScreen(m.lon, m.lat);
       if ((mp[0] < -300 || mp[0] > viewport.width + 300 || mp[1] < -300 || mp[1] > viewport.height + 300) && !G.Disc.isPlant(m.d)) return;
-      G.Explore.drawMarker(ctx, m, mp, m.r * st.cam.zoom, st.t, ff);
+      G.Explore.drawMarker(ctx, m, mp, m.r * st.cam.zoom, st.t);
     });
     if (G.Guardian && !st.wildlifeCharge) G.Guardian.draw(ctx, toScreen, st.cam.zoom, st.t, ff);   // 쫓아오는 「?」 · 가까워지면 거대한 짐승의 모습
     // 지나온 길도 발자국과 같이 사라진다. 편대가 따라갈 경로 기록은 지우지 않는다.
+    var jungleTrail=G.TerrainArt&&G.TerrainArt.rainforestTrailAt(l.lon,l.lat);
     ctx.lineWidth = 2; ctx.setLineDash([3, 6]);
     var lastP = null, lastSoil = false;
     st.trail.forEach(function (t) {
       var p=toScreen(t[0],t[1]),fade=G.Party.trackFade(t[2]==null?Infinity:st.t-t[2]);
-      if(fade&&lastP&&!(soilTrail&&lastSoil&&t[3])&&Math.abs(p[0]-lastP[0])+Math.abs(p[1]-lastP[1])<80){ctx.strokeStyle='rgba(90,40,20,'+(.3*fade).toFixed(3)+')';ctx.beginPath();ctx.moveTo(lastP[0],lastP[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();}lastP=p;lastSoil=t[3];
+      if(fade&&lastP&&!(soilTrail&&lastSoil&&t[3])&&Math.abs(p[0]-lastP[0])+Math.abs(p[1]-lastP[1])<80){
+        ctx.strokeStyle='rgba('+(jungleTrail?jungleTrail.trailInk:'90,40,20')+','+((jungleTrail?jungleTrail.trailAlpha:.3)*fade).toFixed(3)+')';
+        ctx.beginPath();ctx.moveTo(lastP[0],lastP[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();
+      }
+      lastP=p;lastSoil=t[3];
     });ctx.setLineDash([]);
     var mt = MT(), terrNow = G.Geo.terrain(l.lon, l.lat), psz = (G.FX && G.FX.party && G.FX.party.size) || 1;
     var tp = [toScreen(l.lon, l.lat)];tp[0][2]=st.t;
     for (var ti = st.trail.length - 1; ti >= 0 && tp.length < 220; ti--) { var q = toScreen(st.trail[ti][0], st.trail[ti][1]), pv = tp[tp.length - 1]; if (Math.abs(q[0] - pv[0]) + Math.abs(q[1] - pv[1]) > 40) break; q[2]=st.trail[ti][2];tp.push(q); }
     if (!G.ExpeditionTracks || G.FX.sprites.expedition.formation.enabled === false) G.Party.drawTracks(ctx, tp.slice(0, 140), mt.id, terrNow, psz, st.t);
     // destination
-    if (st.path) { var dp = toScreen(st.path[0], st.path[1]), pp0 = toScreen(l.lon, l.lat); ctx.strokeStyle = 'rgba(255,245,220,.8)'; ctx.setLineDash([6, 7]); ctx.beginPath(); ctx.moveTo(pp0[0], pp0[1]); ctx.lineTo(dp[0], dp[1]); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(dp[0], dp[1], 8, 0, 7); ctx.stroke(); }
+    if (st.path) {
+      var dp=toScreen(st.path[0],st.path[1]),pp0=toScreen(l.lon,l.lat);
+      ctx.save();ctx.setLineDash([6,7]);ctx.beginPath();ctx.moveTo(pp0[0],pp0[1]);ctx.lineTo(dp[0],dp[1]);
+      if(jungleTrail){ctx.strokeStyle=jungleTrail.routeEdge;ctx.lineWidth=jungleTrail.routeWidth;ctx.stroke();}
+      ctx.strokeStyle='rgba(255,245,220,.8)';ctx.lineWidth=2;ctx.stroke();
+      ctx.setLineDash([]);ctx.beginPath();ctx.arc(dp[0],dp[1],8,0,7);ctx.stroke();ctx.restore();
+    }
     // 흔들리는 땅 위에서 탐험대는 조금 늦게 따라가 휘청인다 (그림만 — 실제 자리·발밑 먼지 자리는 그대로)
     if (st.qo && G.Quake) { var stg = G.Quake.stagger(st.qo); tp = tp.map(function (q) { return [q[0] + stg[0], q[1] + stg[1]]; }); }
     // 발밑 먼지와 대원들 뒤에, 조종하는 대장의 발표시를 한 번 그린다.
@@ -1436,6 +1454,19 @@
     });
     if(G.Disaster)G.Disaster.drawVolcanicAsh(ctx,toScreen,Math.atan2(.2,.4));
     if(G.Rain)G.Rain.draw(ctx,st.t,Math.atan2(.2,.4),false,null,'land',pp);
+    if(st.mouse&&!UI.busy()){
+      var clue=G.Explore.markerAt(st.marks||[],toScreen,st.mouse[0],st.mouse[1]);
+      var landmark=!clue&&landmarkAt(st.mouse[0],st.mouse[1],G.FX.natureLandmark.hoverMargin);
+      var place=landmark && landmark.place;
+      if(clue||place){
+        var labelText=clue?G.Explore.markerTip(clue):place.name;
+        ctx.font='600 14px '+ff;ctx.textAlign='left';
+        var textWidth=ctx.measureText(labelText).width+10;
+        var tx=U.clamp(st.mouse[0]+12,0,viewport.width-textWidth),ty=U.clamp(st.mouse[1]-26,0,viewport.height-21);
+        ctx.fillStyle='rgba(20,14,8,.82)';ctx.fillRect(tx,ty,textWidth,21);
+        ctx.fillStyle='#f2e7cc';ctx.fillText(labelText,tx+5,ty+15);
+      }
+    }
     // status
     if ((st.f = (st.f || 0) + 1) % 8 === 0 && el.status) {
       refreshFollow();

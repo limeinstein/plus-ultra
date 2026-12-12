@@ -1,10 +1,13 @@
-/* 해도의 ? 표식 (2026-10-26 사용자 요청): 술집에서 들은 미확인 발견물 — 마우스를 올리면 이름, 누르면 단서와 「수첩 단서에서 보기」 */
+/* 해도의 단서 문양에 마우스를 올리면 이름, 누르면 술집의 소문과 「수첩 단서에서 보기」가 뜬다. */
 'use strict';
 const assert = require('assert');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+let playwright;
+try { playwright = require('playwright'); }
+catch { playwright = require('../tools/procedural_art/node_modules/playwright-core'); }
+const { chromium } = playwright;
 
 const ROOT = path.resolve(__dirname, '..');
 const SHOTS = process.env.SHOT_DIR || '';
@@ -12,17 +15,17 @@ const SHOTS = process.env.SHOT_DIR || '';
 (async function () {
   const browser = await chromium.launch({
     executablePath: process.env.BROWSER_EXE || undefined,
-    args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files']
+    args: ['--use-angle=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files']
   });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
-    if (message.type() === 'error' && !/fonts\.(googleapis|gstatic)|Failed to load resource/.test(message.text())) errors.push(message.text());
+    if (message.type() === 'error') errors.push(message.text());
   });
   async function shot(name) { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name), timeout: 150000 }); } }
   try {
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, {waitUntil:'domcontentloaded',timeout:120000});
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.ChartView && !G.Scenes.title.bootPending, null, { timeout: 120000 });
     const setup = await page.evaluate(async () => {
       await G.Game.ensureGeo();
@@ -30,8 +33,10 @@ const SHOTS = process.env.SHOT_DIR || '';
       const s = G.Game.state; s.settings.sound = 0; s.settings.music = 0;
       const home = G.CITY_DATA[s.player.home];
       // 리스본 술집에서 들은 소문: 가까운 바다·뭍의 발견물 하나
-      const d = G.DISCOVERIES.filter(x => (x.how === 'sea' || x.how === 'land') && G.Disc.available(x) && !G.Disc.foundByMe(x.id)).sort((a, b) => G.Geo.dist(home.lon, home.lat, a.lon, a.lat) - G.Geo.dist(home.lon, home.lat, b.lon, b.lat))[3];
-      G.Disc.addHint(d.id, 'tavern:' + home.id);
+      const nearby = G.DISCOVERIES.filter(x => (x.how === 'sea' || x.how === 'land') && G.Disc.available(x) && !G.Disc.foundByMe(x.id));
+      nearby.sort((a, b) => G.Geo.dist(home.lon, home.lat, a.lon, a.lat) - G.Geo.dist(home.lon, home.lat, b.lon, b.lat));
+      const d = nearby.find(x => G.Disc.addHint(x.id, 'tavern:' + home.id));
+      if (!d) throw Error('리스본 술집에서 기록할 수 있는 단서가 없습니다.');
       s.marks = s.marks || {}; s.marks[d.id] = { t: s.day, mode: 'rumor', u: 1.2 }; G.Explore.ver++;
       const m = G.Explore.markers(home.lon, home.lat, 'sea').find(x => x.d.id === d.id);
       return { id: d.id, name: d.name, tip: G.Explore.markerTip(m), info: G.Explore.markerInfo(m) };
@@ -48,7 +53,7 @@ const SHOTS = process.env.SHOT_DIR || '';
       const cv = document.querySelector('.chartview canvas'), r = cv.getBoundingClientRect();
       return { x: r.left + q.x / cv.width * r.width, y: r.top + q.y / cv.height * r.height, n: api.marks().length };
     }, setup.id);
-    assert(pos, '해도에 ? 표식이 그려졌다');
+    assert(pos, '해도에 단서 문양이 그려졌다');
     await page.mouse.move(pos.x - 30, pos.y - 30);
     await page.mouse.move(pos.x, pos.y);
     await page.waitForTimeout(400);

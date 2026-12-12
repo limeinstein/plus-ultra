@@ -96,19 +96,22 @@
   /** 표식 하나 그리기 (sea/land 오버레이 공용).
       추정 범위를 선으로 두르지 않고, 발견물 갈래의 빛깔을 머금은 옅은 먼지가
       낮게 들썩이게 한다. 범위가 아주 커도 화면을 덮지 않도록 퍼짐과 농도를 제한한다. */
-  X.drawMarker = function (ctx, m, p, rpx, t, ff) {
+  X.drawMarker = function (ctx, m, p, rpx, t) {
     if (S() && G.Disc.foundByMe(m.d.id)) return;
-    var ruin = G.RuinTraces && G.RuinTraces.is(m.d);
     if (G.PlantSwirl && G.Disc.isPlant(m.d)) {
       G.PlantSwirl.draw(ctx, m.d, p, rpx, t);
-      return;
+    } else if (!(G.FishSchool && G.FishSchool.is(m.d)) && !(G.RuinTraces && G.RuinTraces.is(m.d))) {
+      drawDust(ctx, m, p, rpx, t);
     }
+    G.DiscoverySign.draw(ctx, m.d, p[0], p[1], null, t);
+  };
+  function drawDust(ctx, m, p, rpx, t) {
     var spread = U.clamp(rpx, 24, 170), seed = U.strHash('dust:' + m.d.id), TAU = Math.PI * 2;
     ctx.save();
     ctx.translate(p[0], p[1]);
 
     // 큰 보풀 같은 구름. 각 조각의 자리와 속도는 발견물마다 고정되어 화면이 지글거리지 않는다.
-    for (var i = 0; !ruin && i < 12; i++) {
+    for (var i = 0; i < 12; i++) {
       var n = Math.sin(seed * 0.00013 + i * 91.731) * 43758.5453, q = n - Math.floor(n);
       var n2 = Math.sin(seed * 0.00019 + i * 47.117 + 2.3) * 24634.6345, q2 = n2 - Math.floor(n2);
       var ang = q * TAU, ring = Math.sqrt(q2) * spread * 0.78;
@@ -123,7 +126,7 @@
     }
 
     // 드문 먼지 알갱이가 천천히 떠올라 구름이 숨 쉬는 듯 보이게 한다.
-    for (var j = 0; !ruin && j < 9; j++) {
+    for (var j = 0; j < 9; j++) {
       var h = Math.sin(seed * 0.00017 + j * 73.513 + 1.7) * 19341.173, u = h - Math.floor(h);
       var h2 = Math.sin(seed * 0.00023 + j * 29.417 + 5.1) * 31857.219, v = h2 - Math.floor(h2);
       var life = (t * (0.055 + (j % 4) * 0.012) + u) % 1;
@@ -133,17 +136,9 @@
       ctx.fillStyle = m.col; ctx.beginPath(); ctx.arc(dx, dy, 0.8 + v * 1.8, 0, TAU); ctx.fill();
     }
 
-    // 클릭할 자리는 잃지 않되, 표식 자체도 먼지 속에 묻히도록 작고 부드럽게 남긴다.
-    var bob = ruin ? 0 : Math.sin(t * 1.35 + seed * 0.001) * 1.8;
-    var core = ctx.createRadialGradient(0, bob, 1, 0, bob, 18);
-    core.addColorStop(0, 'rgba(20,14,8,.62)'); core.addColorStop(0.58, 'rgba(20,14,8,.34)'); core.addColorStop(1, 'rgba(20,14,8,0)');
-    ctx.globalAlpha = 1; ctx.fillStyle = core; ctx.beginPath(); ctx.arc(0, bob, 18, 0, TAU); ctx.fill();
-    ctx.globalAlpha = 0.68; ctx.fillStyle = m.col; ctx.font = '800 16px ' + ff; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('?', 0, bob + 1);
-    ctx.textBaseline = 'alphabetic';
     ctx.restore();
-  };
-  /** 표식이 무엇인지 (2026-10-26 사용자 요청 — 해도의 ?에 마우스를 올리면 어떤 발견물의 단서인지):
+  }
+  /** 표식에 마우스를 올렸을 때 보여 줄 단서:
       { name: 발견물 이름(수첩 「단서」와 같은 이름), cat: 갈래, src: 어디서 들었나(술집의 소문·망루…), hint: 단서 글, dist } */
   X.markerInfo = function (m) {
     var s = S(), d = m.d, mk = marks()[d.id] || {};

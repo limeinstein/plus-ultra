@@ -1,6 +1,7 @@
 /* 실제 미궁 창으로 일반 칸, 세 기회, 전리품, 방향 시트를 검사한다. */
 'use strict';
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -30,12 +31,13 @@ function route(floor, from, to) {
     const errors = [];
     page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
     page.on('console', event => { if (event.type() === 'error') errors.push(event.text()); });
-    await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.addInitScript(() => {
+      const raf = requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = fn => fn.name === 'loop' ? 0 : raf(fn);
+    });
     await page.goto(pathToFileURL(path.resolve(__dirname, '../index.html')).href, { timeout: 120000 });
     await page.waitForFunction(() => window.G?.Game?.sceneName === 'title' && G.Games?.mazeLayout, null, { timeout: 120000 });
     const generated = await page.evaluate(() => {
-      const raf = requestAnimationFrame.bind(window);
-      window.requestAnimationFrame = fn => fn.name === 'loop' ? 0 : raf(fn);
       G.Scenes.title.exit();
       const s = G.State.newGame({ name: '미궁 점검', nation: 'PT', job: 'explorer', age: 25, birth: { m: 3, d: 2 },
         st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
@@ -84,6 +86,106 @@ function route(floor, from, to) {
     assert.deepEqual([...foeRange].sort(), [0, 1]);
     assert.deepEqual([...trapRange].sort(), [0, 1, 2]);
     assert.deepEqual([...foesSeen].sort(), ['goblin', 'raider']);
+
+    // 실제 발견물로 들어가 배정 횟수와 계단을 센다. 재방문은 같은 일지를 불러온 뒤 거꾸로 돈다.
+    for (const [diff, expected] of Object.entries({
+      easy: [2, 2, 3, 4], normal: [2, 3, 4, 5], original: [3, 3, 4, 5], hell: [3, 4, 4, 5, 6]
+    })) {
+      const result = await page.evaluate(async diff => {
+        const original = G.Game.state, fresh = G.State.serialize();
+        const sites = G.DISCOVERIES.filter(d => G.Games.puzzleDue(d) === 'maze');
+        async function visit(d) {
+          const done = G.Games.puzzle(d);
+          const win = document.querySelector('.maze-expedition-win');
+          const overview = win.querySelector('.maze-overview-floors');
+          const count = overview.children.length;
+          if (overview.querySelectorAll('.up').length !== count - 1 || overview.querySelectorAll('.down').length !== count - 1 ||
+              overview.querySelectorAll('.exit').length !== 1 || win.querySelector('.maze-intro').textContent.includes('계단') !== (count > 1))
+            throw Error(d.id + ' 층별 계단·탈출구·안내');
+          win.querySelector('.foot .ghost').click();
+          await done;
+          return count;
+        }
+        try {
+          G.Game.state = G.State.deserialize(fresh);
+          G.Game.state.settings.diff = diff;
+          const first = {};
+          for (const d of sites) first[d.id] = await visit(d);
+          const save = await G.State.saveAsync(1);
+          if (!save.ok) throw Error(save.msg);
+          G.Game.state = await G.State.loadAsync(1);
+          const again = {};
+          for (const d of sites.reverse()) again[d.id] = await visit(d);
+          return { first, again };
+        } finally {
+          G.Game.state = original;
+        }
+      }, diff);
+      const depths = Object.values(result.first);
+      assert.ok(depths.every(n => n >= 1 && n <= 6) && depths.includes(1));
+      assert.deepEqual(depths.filter(n => n > 1).sort(), expected, diff);
+      assert.deepEqual(result.again, result.first, diff + ' 저장 후 재방문');
+    }
+
+    // v3의 5층과 v1·2의 6층은 변경 전 방·상자·통로까지 같아야 한다.
+    const oldMaps = await page.evaluate(() => [1, 2, 3].map(v => JSON.stringify(G.Games.mazeLayout('knossos', 3, v))));
+    const hashes = oldMaps.map(map => createHash('sha256').update(map).digest('hex'));
+    assert.deepEqual(hashes, ['92de9ef9f049b56349d7870014250221e541dc1eade37d09e907e1c40da91820',
+      '92de9ef9f049b56349d7870014250221e541dc1eade37d09e907e1c40da91820', '08fc2dd93a7cdc71c445eec7a9be72691795fcb807274c6b836cae7135e45dbe']);
+    const migrated = await page.evaluate(() => {
+      const original = G.Game.state;
+      try {
+        G.Game.state = G.State.deserialize(G.State.serialize());
+        const s = G.Game.state, gm = G.Games;
+        const sites = G.DISCOVERIES.filter(d => gm.puzzleKind(d) === 'maze');
+        const logs = s.flags.ruinMazes = {};
+        // 완료한 5층, 진행 중인 6층과 2층, 장치 기록 없이 이미 발견한 유적.
+        const old = [{ version: 3, depth: 5 }, { version: 2, depth: 6 }, { version: 1, depth: 2 }].map(({ version, depth }) => {
+          const lv = depth === 2 ? 1 : 3;
+          const site = sites.find(d => !logs['$' + d.id] && gm.mazeLayout(d.id, lv, version).length === depth);
+          logs['$' + site.id] = { version, level: lv, floor: depth - 1, complete: version === 3 };
+          return site.id;
+        });
+        const found = sites.find(d => !old.includes(d.id));
+        s.disc[found.id] = { me: true, found: 14810101 };
+        const counts = sites.map(d => gm.mazeLayout(d.id, gm.puzzleLevel(d)).length);
+        return { counts, old: old.map(id => gm.mazeLayout(id, 1).length), found: gm.mazeLayout(found.id, 1).length };
+      } finally {
+        G.Game.state = original;
+      }
+    });
+    assert.deepEqual(migrated.counts.filter(n => n > 1).sort(), [2, 3, 5, 6]);
+    assert.deepEqual(migrated.old, [5, 6, 2]);
+    assert.equal(migrated.found, 1);
+
+    // 직전 쉬움 일지의 6층 끝방에서 재개한다. 미방문 5층만 새 표에 맞춰 재배정한다.
+    const resumed = await page.evaluate(async () => {
+      const original = G.Game.state;
+      try {
+        const s = G.Game.state = G.State.deserialize(G.State.serialize());
+        s.settings.diff = 'easy';
+        const gm = G.Games, sites = G.DISCOVERIES.filter(d => gm.puzzleKind(d) === 'maze');
+        const [six, five, twoA, twoB] = sites.map(d => '$' + d.id);
+        s.flags.ruinMazeDepths = { [six]: 6, [five]: 5, [twoA]: 2, [twoB]: 2 };
+        const lv = gm.puzzleLevel(sites[0]), exit = G.BALANCE.ruinMaze.tiers[lv - 1].width - 1;
+        s.flags.ruinMazes = { [six]: { version: 4, level: lv, floor: 5, pos: exit, attempts: 2,
+          visited: Array.from({ length: 6 }, () => ({ [exit]: true })), claimed: {}, defeated: {} } };
+        const done = gm.puzzle(sites[0]);
+        const win = document.querySelector('.maze-expedition-win');
+        const floor = win.querySelector('.maze-expedition-board').dataset.floor;
+        const atExit = win.querySelector('.exp-room.current').dataset.room === String(exit);
+        win.querySelector('.foot .ghost').click();
+        await done;
+        const counts = sites.map(d => gm.mazeLayout(d.id, gm.puzzleLevel(d)).length);
+        return { floor, atExit, counts };
+      } finally {
+        G.Game.state = original;
+      }
+    });
+    assert.equal(resumed.floor, '6');
+    assert.ok(resumed.atExit);
+    assert.deepEqual(resumed.counts.slice(2, 4), [2, 2]);
+    assert.deepEqual(resumed.counts.filter(n => n > 1).sort(), [2, 2, 3, 6]);
 
     const win = page.locator('.maze-expedition-win'), stage = win.locator('.maze-expedition-board');
     const action = win.locator('.foot .navy'), actor = win.locator('.maze-admiral');
@@ -142,6 +244,36 @@ function route(floor, from, to) {
       fs.mkdirSync(process.env.OUT, { recursive: true });
       await win.screenshot({ path: path.join(process.env.OUT, filename + '.png') });
     }
+    const voyages = await page.evaluate(() => {
+      window.beforeMazeVisit = G.Game.state;
+      G.Game.state = G.State.deserialize(G.State.serialize());
+      G.Game.state.settings.diff = 'hell';
+      const gm = G.Games;
+      const plans = G.DISCOVERIES.filter(d => gm.puzzleKind(d) === 'maze').map(d => ({
+        id: d.id, lv: gm.puzzleLevel(d), floors: gm.mazeLayout(d.id, gm.puzzleLevel(d))
+      }));
+      return [1, 5, 6].map(n => plans.find(p => p.floors.length === n));
+    });
+    for (const plan of voyages) {
+      await open(plan);
+      for (const [i, f] of plan.floors.entries()) {
+        assert.equal(await stage.getAttribute('data-floor'), String(i + 1));
+        if (plan.floors.length === 1) await fill(f, f.entry);
+        else await walk(f, f.entry, f.exit);
+        assert.match(await action.textContent(), i + 1 === plan.floors.length ? /탈출/ : /위층/);
+        if (i + 1 < plan.floors.length || plan.floors.length === 1) await action.click();
+      }
+      if (plan.floors.length === 1) {
+        await page.waitForFunction(() => window.mazeResult === true);
+      } else {
+        await page.getByRole('button', { name: '탐색을 멈춘다' }).click();
+        await open(plan);
+        assert.equal(await stage.getAttribute('data-floor'), String(plan.floors.length));
+        assert.equal(await stage.locator('.current').getAttribute('data-room'), String(plan.floors.at(-1).exit));
+        await page.getByRole('button', { name: '탐색을 멈춘다' }).click();
+      }
+    }
+    await page.evaluate(() => { G.Game.state = window.beforeMazeVisit; delete window.beforeMazeVisit; });
     const retry = generated.find(p => p.lv === 1 && p.floors.length === 2 && p.floors[0].rooms.some(r => r.event === 'trap') &&
       p.floors[1].required.length > route(p.floors[1], p.floors[1].entry, p.floors[1].exit).length + 1);
     await open(retry);
@@ -354,7 +486,7 @@ function route(floor, from, to) {
       await page.getByRole('button', { name: '탐색을 멈춘다' }).click();
     }
     assert.deepEqual(errors, []);
-    console.log('옛 미궁 225종과 새 미궁 45종 · 10~12칸 · 층간 왕복과 기록 유지 · 6층 완주 · 사상자 ' + (30 - failed.party) + '명 · 실제 전투 · 크레타 미노타우로스와 다른 유적 약탈꾼 · 상자 · 탐험대 아이콘·그림자 · 오류 0');
+    console.log('네 난이도 전체 미궁의 층수 배정·저장 복원 · 1층 완주와 5·6층 재진입 · 옛 배치 v1~3 일치 · 옛 미궁 225종과 새 미궁 45종 · 6층 완주 · 사상자 ' + (30 - failed.party) + '명 · 실제 전투·상자·탐험대 표시 · 오류 0');
   } finally {
     await browser.close();
   }

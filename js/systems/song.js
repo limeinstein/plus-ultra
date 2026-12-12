@@ -1518,8 +1518,9 @@
     ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(120,40,30,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(hp[0], hp[1]);
     pts.filter(function (x) { return x.found; }).forEach(function (x) { ctx.lineTo(x.p[0], x.p[1]); }); ctx.stroke(); ctx.setLineDash([]);
     pts.forEach(function (x) {
-      ctx.beginPath(); ctx.arc(x.p[0], x.p[1], 5, 0, 7); ctx.fillStyle = x.found ? '#8a1c10' : 'rgba(60,45,30,.4)'; ctx.fill();
-      label(x.found ? x.d.name.split(' ')[0] : '?', x.p[0], x.p[1] - 9, x.found ? '#5a160c' : '#5b4630', x.found ? 11 : 15);
+      if (!x.found) { G.DiscoverySign.draw(ctx, x.d, x.p[0], x.p[1], G.FX.discoverySign.chartMin); return; }
+      ctx.beginPath(); ctx.arc(x.p[0], x.p[1], 5, 0, 7); ctx.fillStyle = '#8a1c10'; ctx.fill();
+      label(x.d.name.split(' ')[0], x.p[0], x.p[1] - 9, '#5a160c', 11);
     });
     ctx.beginPath(); ctx.arc(hp[0], hp[1], 6, 0, 7); ctx.fillStyle = '#1e3552'; ctx.fill(); label('한산도', hp[0] + 2, hp[1] + 18, '#1e3552', 12);
     if (t && t.flags && t.flags.metMateus != null) { var lp = m.px(G.CITY_DATA[0].lon, G.CITY_DATA[0].lat); ctx.fillStyle = '#b0306a'; ctx.font = '16px serif'; ctx.textAlign = 'center'; ctx.fillText('♥', lp[0], lp[1] + 5); label('다시 올 곳', lp[0], lp[1] + 20, '#8a2050', 11); }

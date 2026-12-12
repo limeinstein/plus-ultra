@@ -290,13 +290,15 @@
     // click on a city marker?
     var hit = cityAt(p[0], p[1]);
     if (hit) { setCityTarget(hit); return; }
-    var landmark = landmarkAt(p[0], p[1]);
+    var mk = G.Explore.markerAt(st.marks || [], toScreen, p[0], p[1]);
+    var landmark = !mk && landmarkAt(p[0], p[1]);
     if (landmark) {
+      var site=G.DiscoveryIcon.layout(landmark,1,st.cam.zoom).point;
       if (landmark.how === 'land') {
         UI.toast('「' + landmark.name + '」 가까운 해안으로 향합니다.', 'boot', 3200);
-        var shore = G.Nav.nearestSea(landmark.lon, landmark.lat, 6); if (shore) { setTarget(shore[0], shore[1], null); return; }
+        var shore = G.Nav.nearestSea(site[0], site[1], 6); if (shore) { setTarget(shore[0], shore[1], null); return; }
       }
-      setTarget(landmark.lon, landmark.lat, null); return;
+      setTarget(site[0], site[1], null); return;
     }
     var npc = npcAt(p[0], p[1]);
     if (npc) { approachNpc(npc); return; }
@@ -309,7 +311,6 @@
         return;
       }
     }
-    var mk = G.Explore.markerAt(st.marks || [], toScreen, p[0], p[1]);
     if (mk) {
       if (mk.d.how === 'land') { UI.toast('해안 가까이 가서 상륙하면 조사할 수 있습니다.', 'boot', 3200); var sea = G.Nav.nearestSea(mk.lon, mk.lat, 6); if (sea) { setTarget(sea[0], sea[1], null); return; } }
       setTarget(mk.lon, mk.lat, null); return;
@@ -626,7 +627,7 @@
     });
     return best;
   }
-  function landmarkAt(x, y) { return G.DiscoveryIcon ? G.DiscoveryIcon.at(G.DiscoveryIcon.visible(), toScreen, x, y, 1, st.cam.zoom) : null; }
+  function landmarkAt(x, y, margin) { return G.DiscoveryIcon ? G.DiscoveryIcon.at(G.DiscoveryIcon.visible(), toScreen, x, y, 1, st.cam.zoom, 0, margin) : null; }
   function npcAt(x, y) {
     var best = null, bd = Math.pow(npcViewPx() * 0.6, 2);
     st.npcs.forEach(function (n) { var p = toScreen(n.lon, n.lat); var d = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y); if (d < bd) { bd = d; best = n; } });
@@ -764,7 +765,7 @@
         var o = RT.origin(), open = RT.isOpen(o, c.id);
         return [{ label: open ? c.name + U.jx(c.name, '으로/로') + ' 자동항해' : c.name + ' 쪽으로 바닷길 따라', icon: open ? 'anchor' : 'map', fn: function () { win.close('go'); setTimeout(function () { setCityTarget(c); }, 30); } }];
       },
-      // ? 표식(단서)을 누르면: 그쪽으로 간다 (뭍의 발견이면 가까운 바다로) — js/ui/chartview.js showMark
+      // 단서 문양을 누르면 그쪽으로 간다. 뭍의 발견이면 가까운 바다로 간다.
       markAction: function (m) {
         return { label: m.d.how === 'land' ? '가까운 해안으로 간다' : '이 단서 쪽으로 간다', fn: function (mm) {
           win.close('go');
@@ -2470,7 +2471,7 @@
     var s = S(), l = s.loc, z = st.cam.zoom;
     var fish = G.FishSchool, fishClues = [];
     if (G.RuinTraces) G.RuinTraces.draw(ctx, toScreen, 'sea', l.lon, l.lat, z, st.t, weather);
-    if(G.TerrainArt)G.TerrainArt.draw(ctx,st.cam,toScreen,l);
+    if(G.TerrainArt)G.TerrainArt.draw(ctx,st.cam,toScreen,l,st.t);
     if(G.VolcanoArt)G.VolcanoArt.map(ctx,st.cam,toScreen);
     drawCities(ctx);
     // 작은 일거리 — 해도 작성 목표 해역
@@ -2491,7 +2492,7 @@
         if (!s.marks || !s.marks[ct.id]) fishClues.push({ d: ct, at: zone, opacity: G.FX.fishSchool.contractAlpha });
       } else if (G.Disc.isPlant(ct)) {
         if (!s.marks || !s.marks[ct.id]) G.PlantSwirl.draw(ctx, ct, zc, zr * z, st.t, G.FX.plantSwirl.contractAlpha);
-      } else {
+      } else if (!s.marks || !s.marks[ct.id]) {
         ctx.strokeStyle = 'rgba(200,40,30,.55)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
         ctx.beginPath(); ctx.arc(zc[0], zc[1], zr * z, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       }
@@ -2514,13 +2515,13 @@
         ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.stroke(); ctx.setLineDash([]);
       }
     }
-    // 망루가 본 것 (가까울수록 원이 좁혀진다)
+    // 망루가 본 것. 가까워질수록 단서의 안개가 실제 자리로 모인다.
     if ((st.frame3 = (st.frame3 || 0) + 1) % 20 === 1 || !st.marks || st.marksVer !== G.Explore.ver) { st.marks = G.Explore.markers(l.lon, l.lat, 'sea'); st.marksVer = G.Explore.ver; }
     st.marks.forEach(function (m) {
-      if (fish && fish.is(m.d)) { fishClues.push({ d: m.d, at: m }); return; }
+      if (fish && fish.is(m.d)) fishClues.push({ d: m.d, at: m });
       var mp = toScreen(m.lon, m.lat);
       if ((mp[0] < -200 || mp[0] > viewport.width + 200 || mp[1] < -200 || mp[1] > viewport.height + 200) && !G.Disc.isPlant(m.d)) return;
-      G.Explore.drawMarker(ctx, m, mp, m.r * z, st.t, fontFam());
+      G.Explore.drawMarker(ctx, m, mp, m.r * z, st.t);
     });
     // 해일: 잔물결 → 화면을 가로지르는 큰 물결 (모든 배 그림 아래)
     var tsu = G.Quake && G.Quake.active('tsunami');
@@ -2629,12 +2630,13 @@
       var hc = cityAt(st.mouse[0], st.mouse[1]) || shorePortAt(st.mouse[0], st.mouse[1]);
       if (hc) { var og = G.Routes.origin(); tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, hc.name + ' · ' + G.R.cityOwner(hc) + ' · ' + G.CityIcon.label(hc) + (!hc.port ? ' (내륙 도시)' : og != null && og !== hc.id ? (G.Routes.isOpen(og, hc.id) ? ' — 클릭: 자동항해' : ' — 클릭: 바닷길 따라 (' + G.Routes.label(og, hc.id).split(' · ')[1] + ')') : G.Routes.autoOff() && hc.port ? ' — 클릭: 바닷길 따라 (자동항해는 다음 항구에서)' : ' — 클릭하면 바닷길을 따라 이곳으로 향합니다')); }
       else {
-        var hd = landmarkAt(st.mouse[0], st.mouse[1]);
+        var hm = G.Explore.markerAt(st.marks || [], toScreen, st.mouse[0], st.mouse[1]);
+        var hd = !hm && landmarkAt(st.mouse[0], st.mouse[1],G.FX.natureLandmark.hoverMargin);
         if (hd) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, hd.name + ' · 발견한 ' + (hd.cat === 'ruin' ? '유적' : '자연 경관') + ' — 클릭하면 가까이 향합니다');
         else {
           var hn = npcAt(st.mouse[0], st.mouse[1]);
           if (hn) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, (hn.squad ? hn.label : hn.kind === 'pirate' ? G.Ships.pirateLabel(hn.zone) : hn.label || (hn.nation || '') + ' ' + NPC_KIND[hn.kind].name) + ' ' + hn.n + '척' + (hn.ships ? ' (' + hn.ships.map(function (id) { return G.SHIP[id].name; }).join('·') + ')' : '') + (hn.awed ? ' — 우리 배를 보고 달아난다' : hn.hostile ? '' : ' — 클릭하면 신호를 보냅니다'));
-          else { var hm = G.Explore.markerAt(st.marks || [], toScreen, st.mouse[0], st.mouse[1]); if (hm) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, (G.Explore.markerTip ? G.Explore.markerTip(hm) : '망루가 본 것 (' + G.DISC_CATS[hm.d.cat] + ') · 약 ' + hm.dist.toFixed(1) + '°') + ' — 클릭하면 향합니다'); }
+          else if (hm) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, G.Explore.markerTip(hm) + ' — 클릭하면 향합니다');
         }
       }
     }
@@ -2735,8 +2737,9 @@
     // 도시 밖 유적·자연 경관은 제독이 직접 발견한 뒤부터 작은 투명 모형으로 남는다.
     if (G.DiscoveryIcon) G.DiscoveryIcon.visible().forEach(function (d) {
       var layout=G.DiscoveryIcon.screen(d,toScreen,1,st.cam.zoom,0,[0,0,viewport.width,viewport.height]);
-      if(layout)G.DiscoveryIcon.draw(ctx,d,layout.x,layout.y,{zoom:st.cam.zoom,layout:layout});
+      if(layout)G.DiscoveryIcon.draw(ctx,d,layout.x,layout.y,{zoom:st.cam.zoom,layout:layout,time:st.t});
     });
+    if(G.TerrainArt)G.TerrainArt.drawMountainMist(ctx,st.cam,toScreen,st.t);
     knownCities().forEach(function (c) {
       var p = toScreen(c.lon, c.lat), pad = G.CityIcon.cullPadding ? G.CityIcon.cullPadding(c, st.cam.zoom) : 130;
       if (p[0] < -pad || p[0] > viewport.width + pad || p[1] < -pad || p[1] > viewport.height + pad) return;

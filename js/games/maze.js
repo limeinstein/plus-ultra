@@ -1,4 +1,4 @@
-/* 유적의 다층 미궁. 필수 방은 선택 방을 밟지 않아도 모두 이어진다. */
+/* 유적의 미궁. 필수 방은 선택 방을 밟지 않아도 모두 이어진다. */
 (function (G) {
   'use strict';
   var GM = G.Games, U = G.U, UI = G.UI, K = G.BALANCE.ruinMaze;
@@ -9,7 +9,7 @@
   var NAMES = { trap: '함정 방', goblin: '황금 고블린', minotaur: '미노타우로스', raider: '약탈꾼', gold: '금화 상자', item: '물건 상자', up: '위층 계단', down: '아래층 계단', exit: '탈출구' };
   var FOES = ['goblin', 'minotaur', 'raider'], ENCOUNTERS = FOES.concat('trap');
   var LANDMARKS = ['up', 'down', 'exit'];
-  var LAYOUT_VERSION = 3;
+  var LAYOUT_VERSION = 4;
   var CRETE = ['knossos', 'minotaur'];
 
   function floorPlan(tier, n, enemy, shuffle, legacy) {
@@ -72,13 +72,66 @@
     return { width: n, entry: entry, exit: exit, rooms: rooms, required: cells.filter(function (i) { return !optional.has(i); }) };
   }
 
-  function baseLayout(id, lv, legacy) {
-    var tier = K.tiers[lv - 1], rng = U.makeRng(U.strHash('ruin-maze:' + (legacy ? 1 : LAYOUT_VERSION) + ':' + id + ':' + lv) >>> 0);
-    function shuffle(a) {
-      for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)), temp = a[i]; a[i] = a[j]; a[j] = temp; }
-      return a;
+  function layoutRng(id, lv, version) {
+    return U.makeRng(U.strHash('ruin-maze:' + (version < 3 ? 1 : version) + ':' + id + ':' + lv));
+  }
+  function oldFloorCount(tier, rng) {
+    return tier.oldFloors[0] + Math.floor(rng() * (tier.oldFloors[1] - tier.oldFloors[0] + 1));
+  }
+  function savedMaze(id) {
+    var s = G.Game && G.Game.state, logs = s && s.flags && s.flags.ruinMazes;
+    var run = logs && logs['$' + id];
+    return run && [1, 2, 3, LAYOUT_VERSION].includes(run.version) && K.tiers[run.level - 1] ? run : null;
+  }
+  function expeditionFloors(id) {
+    var s = G.Game && G.Game.state;
+    if (!s) return 1;
+    var flags = s.flags || (s.flags = {});
+    var depths = K.floorsByDifficulty[s.settings && s.settings.diff] || K.floorsByDifficulty.normal;
+    var schedule = depths.join(',');
+    if (!flags.ruinMazeDepths || flags.ruinMazeSchedule !== schedule) {
+      var previous = flags.ruinMazeDepths || {}, logs = flags.ruinMazes || {};
+      var plan = {}, remaining = depths.slice(), extra = 0;
+      function takeDepth(n) {
+        var i = remaining.indexOf(n);
+        if (i < 0) return false;
+        remaining.splice(i, 1);
+        return true;
+      }
+      // 들어간 곳은 지도를 보존한다. 새 표의 같은 층수부터 한 자리씩 차감한다.
+      Object.keys(logs).forEach(function (key) {
+        var id = key.slice(1), run = savedMaze(id);
+        if (!run) return;
+        var n = run.version < 4 ? oldFloorCount(K.tiers[run.level - 1], layoutRng(id, run.level, run.version)) : previous[key] || 1;
+        if (n === 1) return;
+        plan[key] = n;
+        if (!takeDepth(n)) extra++;
+      });
+      // 예전 6층처럼 새 표에 자리가 없는 미궁은 남은 가장 깊은 자리부터 대신한다.
+      remaining.splice(Math.max(0, remaining.length - extra));
+      var sites = G.DISCOVERIES.filter(function (d) {
+        return GM.puzzleKind(d) === 'maze' && !logs['$' + d.id] && !(s.disc && s.disc[d.id] && s.disc[d.id].me);
+      });
+      var rng = U.makeRng(U.strHash('maze-sites:' + s.seed));
+      U.shuffle(sites, rng);
+      var unassigned = sites.filter(function (d) {
+        var key = '$' + d.id;
+        if (!takeDepth(previous[key])) return true;
+        plan[key] = previous[key];
+        return false;
+      });
+      unassigned.slice(0, remaining.length).forEach(function (d, i) { plan['$' + d.id] = remaining[i]; });
+      flags.ruinMazeDepths = plan;
+      flags.ruinMazeSchedule = schedule;
     }
-    var count = tier.floors[0] + Math.floor(rng() * (tier.floors[1] - tier.floors[0] + 1));
+    return flags.ruinMazeDepths['$' + id] || 1;
+  }
+
+  function baseLayout(id, lv, version) {
+    var legacy = version < 3, tier = K.tiers[lv - 1];
+    var rng = layoutRng(id, lv, version);
+    function shuffle(a) { return U.shuffle(a, rng); }
+    var count = version < 4 ? oldFloorCount(tier, rng) : expeditionFloors(id);
     var encounters = legacy ? shuffle(Array.from({ length: count }, function (_, i) { return i; })) : [];
     var width = legacy ? K.legacyWidths[lv - 1] : tier.width;
     return Array.from({ length: count }, function (_, i) {
@@ -97,7 +150,7 @@
     // 이미 걷던 길과 보물 위치를 보존하도록 방을 만든 뒤 사건만 추린다.
     var rng = U.makeRng(U.strHash('maze-encounters:' + id + ':' + lv) >>> 0);
     var odds = K.encountersByFloors[floors.length];
-    var foeCount = rng() * 100 < odds.foe ? 1 : 0;
+    var foeRoll = rng() * 100;
     var trapRoll = rng() * 100;
     var trapCount = odds.traps.filter(function (threshold) { return trapRoll >= threshold; }).length;
     var foes = [], traps = [];
@@ -111,7 +164,7 @@
       for (var i = 0; i < count && rooms.length; i++) rooms.splice(Math.floor(rng() * rooms.length), 1);
       rooms.forEach(function (r) { r.event = ''; });
     }
-    if (legacy) choose(foes, foeCount);
+    if (legacy) choose(foes, foeRoll < odds.foe ? 1 : 0);
     choose(traps, trapCount);
     floors.forEach(function (floor) {
       floor.required = floor.rooms.filter(function (r) { return !ENCOUNTERS.includes(r.event); }).map(function (r) { return r.id; });
@@ -119,8 +172,10 @@
     return floors;
   }
   GM.mazeLayout = function (id, lv, version) {
-    var legacy = version === 1 || version === 2;
-    return limitEncounters(baseLayout(id, lv, legacy), id, lv, legacy);
+    var run = !version && savedMaze(id);
+    if (run) { lv = run.level; version = run.version; }
+    version = version || LAYOUT_VERSION;
+    return limitEncounters(baseLayout(id, lv, version), id, lv, version < 3);
   };
   GM.mazeMonsterResult = function (id) {
     var logs = G.Game.state.flags && G.Game.state.flags.ruinMazes;
@@ -130,11 +185,11 @@
   GM.pz.maze = function (d, lv) {
     var s = G.Game.state, flags = s.flags || (s.flags = {});
     var logs = flags.ruinMazes || (flags.ruinMazes = {}), key = '$' + d.id;
-    var run = logs[key], busy = false, pendingTrap = null, message = '';
-    var saved = run && [1, 2, LAYOUT_VERSION].includes(run.version) && K.tiers[run.level - 1];
-    if (saved) lv = run.level;
-    var legacy = saved && run.version < LAYOUT_VERSION, floors = baseLayout(d.id, lv, legacy);
-    if (!saved) {
+    var run = savedMaze(d.id), busy = false, pendingTrap = null, message = '';
+    if (run) lv = run.level;
+    var version = run ? run.version : LAYOUT_VERSION, legacy = version < 3;
+    var floors = baseLayout(d.id, lv, version);
+    if (!run) {
       run = logs[key] = { version: LAYOUT_VERSION, level: lv, attempts: K.attempts, claimed: {}, defeated: {}, visited: [] };
       enter(0, floors[0].entry);
     } else if (run.version === 1) {
@@ -150,9 +205,11 @@
     if (run.complete) return Promise.resolve(true);
     limitEncounters(floors, d.id, lv, legacy);
 
-    var win = UI.window({ title: GM.pzTitle('다층 미궁', lv), icon: 'gate', width: 860, closable: false,
-      html: '<p class="maze-intro">계단으로 층을 오갈 수 있습니다. 모든 층의 일반 칸을 지나 마지막 층의 탈출구로 나가십시오. 전투와 함정 방은 건너뛸 수 있습니다.</p>' +
-        '<div class="maze-expedition"><section class="maze-overview" aria-label="전체 층 지도"><h3>전체 층</h3><ol class="maze-overview-floors"></ol></section>' +
+    var multi = floors.length > 1, name = multi ? '다층 미궁' : '미궁';
+    var intro = multi ? '계단으로 층을 오갈 수 있습니다. 모든 층의 일반 칸을 지나 마지막 층의 탈출구로 나가십시오.' : '일반 칸을 모두 지나 탈출구로 나가십시오.';
+    var win = UI.window({ title: GM.pzTitle(name, lv), icon: 'gate', width: 860, closable: false,
+      html: '<p class="maze-intro">' + intro + ' 전투와 함정 방은 건너뛸 수 있습니다.</p>' +
+        '<div class="maze-expedition"><section class="maze-overview" aria-label="전체 층 지도"><h3>' + (multi ? '전체 층' : '미궁 지도') + '</h3><ol class="maze-overview-floors"></ol></section>' +
         '<div class="maze-expedition-map"><div class="maze-expedition-board"></div><div class="maze-admiral" aria-hidden="true"><span></span><i class="maze-party-icon">' + G.icon('people') + '</i></div></div><div class="maze-expedition-side"></div></div><div class="maze-expedition-status" role="status"></div>',
       buttons: [{ id: 'action', label: '조사한다', cls: 'navy', onClick: function () { void act(); return false; } },
         { label: '탐색을 멈춘다', value: false, cls: 'ghost', onClick: function () { if (busy) return false; GM.pzGaveUp = true; return true; } }],
@@ -273,13 +330,13 @@
       drawOverview();
       var total = floors.reduce(function (sum, plan) { return sum + plan.required.length; }, 0);
       var exhibit = pendingTrap != null ? 'trap' : activeEvent(current);
-      side.innerHTML = '<div class="exp-floor">' + (run.floor + 1) + '층 <small>/ ' + floors.length + '층</small></div>' +
-        '<div class="exp-count">이 층 <b>' + (f.required.length - unseen) + ' / ' + f.required.length + '</b></div>' +
-        '<div class="exp-count">전체 <b>' + (total - totalMissing()) + ' / ' + total + '</b></div>' +
+      side.innerHTML = '<div class="exp-floor">' + (run.floor + 1) + '층' + (multi ? ' <small>/ ' + floors.length + '층</small>' : '') + '</div>' +
+        '<div class="exp-count">' + (multi ? '이 층' : '탐색한 칸') + ' <b>' + (f.required.length - unseen) + ' / ' + f.required.length + '</b></div>' +
+        (multi ? '<div class="exp-count">전체 <b>' + (total - totalMissing()) + ' / ' + total + '</b></div>' : '') +
         '<div class="exp-count">남은 기회 <b>' + run.attempts + ' / ' + K.attempts + '</b></div>' +
         '<div class="padbtns"><span></span><button class="btn small" data-m="0" aria-label="위">↑</button><span></span><button class="btn small" data-m="3" aria-label="왼쪽">←</button><button class="btn small" data-m="2" aria-label="아래">↓</button><button class="btn small" data-m="1" aria-label="오른쪽">→</button></div>' +
         (encounterArt[exhibit] ? '<div class="exp-exhibit"><span aria-hidden="true" class="exp-event-art ' + exhibit + '"></span><b>' + NAMES[exhibit] + '</b></div>' :
-          '<div class="exp-legend">⇧ ⇩ 계단 · ▣ 탈출구<br>' + G.icon('chest') + ' 금화 · 물건 상자</div>');
+          '<div class="exp-legend">' + (multi ? '⇧ ⇩ 계단 · ' : '') + '▣ 탈출구<br>' + G.icon('chest') + ' 금화 · 물건 상자</div>');
       var actLabel = actionLabel();
       win.action.hidden = !actLabel;
       win.action.disabled = busy;
@@ -317,7 +374,7 @@
       var event = activeEvent(room());
       if (event === 'exit') {
         var unseen = totalMissing();
-        message = unseen ? '아직 일반 칸 ' + unseen + '곳을 지나지 않았다. 지금 나가면 1층부터 다시 시작한다.' : '모든 층의 일반 칸을 지났다. 이제 탈출할 수 있다.';
+        message = unseen ? '아직 일반 칸 ' + unseen + '곳을 지나지 않았다. 지금 나가면 1층부터 다시 시작한다.' : '일반 칸을 모두 지났다. 이제 탈출할 수 있다.';
       } else if (event === 'up' || event === 'down') message = NAMES[event] + '이 보인다.';
       else if (event === 'trap') message = '함정을 밟지 않고 가장자리로 지나왔다.';
       else if (event) message = (run.defeated[token(next)] ? '남겨 둔 전리품' : NAMES[event]) + '이 보인다.';
@@ -406,7 +463,7 @@
         var unseen = totalMissing();
         if (unseen) { await fail('일반 칸 ' + unseen + '곳을 빠뜨렸다.'); return; }
         run.complete = true;
-        G.State.log('「' + d.name + '」 다층 미궁 돌파 · ' + floors.length + '층의 일반 칸을 모두 탐색했다.');
+        G.State.log('「' + d.name + '」 ' + name + ' 돌파 · ' + floors.length + '층의 일반 칸을 모두 탐색했다.');
         UI.toast('미궁 ' + floors.length + '층을 모두 돌파했다!', 'gate');
         win.close(true); return;
       } else if (event === 'gold') reward(r, floor().gold);

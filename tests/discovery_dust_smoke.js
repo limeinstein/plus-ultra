@@ -19,7 +19,7 @@ const GAME = pathToFileURL(path.join(ROOT, process.env.PAGE || 'index.html')).hr
     args: ['--no-sandbox', '--allow-file-access-from-files'] });
   try {
     const page = await browser.newPage({ viewport: { width: 1120, height: 650 } });
-    await page.goto(GAME);
+    await page.goto(GAME, {waitUntil:'domcontentloaded', timeout:120000});
     await page.waitForFunction(() => window.G && G.Explore && G.U, null, { timeout: 90000 });
     const stats = await page.evaluate(() => {
       const sample = (t, cat, id) => {
@@ -29,13 +29,20 @@ const GAME = pathToFileURL(path.join(ROOT, process.env.PAGE || 'index.html')).hr
         const stroke = ctx.stroke.bind(ctx), dash = ctx.setLineDash.bind(ctx);
         ctx.stroke = function () { strokes++; return stroke(); };
         ctx.setLineDash = function (v) { if (v.length) dashes++; return dash(v); };
-        G.Explore.drawMarker(ctx, { d: { id, cat }, col: G.Explore.catColor(cat) }, [180, 140], 130, t, 'sans-serif');
+        const d = { id, cat };
+        G.Explore.drawMarker(ctx, { d, col: G.Explore.catColor(cat) }, [180, 140], 130, t, 'sans-serif');
+        // 중심의 안개 물음표와 바깥 먼지가 겹친 픽셀은 먼지 농도 측정에서 뺀다.
+        const mask = document.createElement('canvas');
+        mask.width = cv.width; mask.height = cv.height;
+        const maskCtx = mask.getContext('2d');
+        G.DiscoverySign.draw(maskCtx, d, 180, 140, null, t);
+        const sign = maskCtx.getImageData(0, 0, cv.width, cv.height).data;
         const px = ctx.getImageData(0, 0, cv.width, cv.height).data;
         let visible = 0, outerMax = 0, sum = 0;
         for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
           const a = px[(y * cv.width + x) * 4 + 3];
           if (a) visible++;
-          if (Math.hypot(x - 180, y - 140) > 24) outerMax = Math.max(outerMax, a);
+          if (Math.hypot(x - 180, y - 140) > 24 && !sign[(y * cv.width + x) * 4 + 3]) outerMax = Math.max(outerMax, a);
           sum += a;
         }
         return { cv, px, visible, outerMax, sum, strokes, dashes };

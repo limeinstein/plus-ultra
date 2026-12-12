@@ -141,7 +141,7 @@
     cv.style.width = '100%'; cv.style.height = 'auto'; cv.style.display = 'block';
     var fit = CV.exploredView(W, H);
     var view = !opts.center && !opts.span ? fit : { lon: opts.center ? opts.center[0] : (here ? U.clamp(here.lon, -150, 150) : 0), lat: opts.center ? opts.center[1] : (here ? here.lat : 20), span: opts.span || fit.span };
-    var drawnMarks = [], hoverMark = null;   // ? 표식 (I.chartMarks가 그린 것) — 마우스를 올리면 이름, 누르면 단서 (2026-10-26)
+    var drawnMarks = [], hoverMark = null;   // 단서 문양에 마우스를 올리면 이름, 누르면 단서.
     var crisp = null, crispKey = '', idleT = null, hover = null, hoverDisc = null, sel = opts.select != null ? G.CITY_DATA[opts.select] : null, seaSel = null, dead = false;
     var landmarkImages = new Set(), landmarkRedraw = null, cityMarks = [];
     function pendingLandmarkImage(key) {
@@ -204,7 +204,6 @@
       if (more) setTimeout(function () { if (!dead) draw(); }, 40);
       if (G.Treaty) G.Treaty.drawChart(ctx, function (lon, lat) { return px(lon, lat, b); }, W, H);   // 토르데시야스·사라고사 선
       var fs = 13, font = getComputedStyle(document.body).fontFamily;
-      drawnMarks = I.chartMarks(ctx, function (lon, lat) { return px(lon, lat, b); }, fs, view.span, W, H, here, {}) || [];
       // 제독이 직접 발견한 도시 밖 유적·자연 경관만 지도에 남긴다.
       var landmarkScale = discoveryScale(), landmarkLabels = [];
       var chartLandmarkPx=function(lon,lat){return px(lon,lat,b);};
@@ -215,6 +214,7 @@
         var mark = G.DiscoveryIcon.draw(ctx,d,p[0],p[1],{scale:landmarkScale,selected:d===hoverDisc,layout:layout,pending:pendingLandmarkImage});
         if (d === hoverDisc) landmarkLabels.push([d, p, mark.radius]);
       });
+      drawnMarks = I.chartMarks(ctx, chartLandmarkPx, fs, view.span, W, H, here, {}) || [];
       var labels = [], selectedMark = null, positionMarked = false;
       cityMarks = [];
       var cityMargin = CITY.radii[3] * cityScale + CITY.ringGap * 3;
@@ -250,7 +250,7 @@
         if (x + tw > W) x = p[0] - L[2] - 5 - tw;
         ctx.fillStyle = 'rgba(30,20,12,.82)'; ctx.fillRect(x, y - 10, tw, 20); ctx.fillStyle = '#f2e7cc'; ctx.fillText(d.name, x + 5, y + 1);
       });
-      // ? 표식에 마우스를 올렸으면 어떤 발견물의 단서인지
+      // 단서 문양을 가리키면 발견물 이름을 띄운다.
       if (hoverMark && !G.Disc.foundByMe(hoverMark.m.d.id) && G.Explore && G.Explore.markerTip) {
         var hm = drawnMarks.filter(function (q) { return q.m.d === hoverMark.m.d; })[0] || hoverMark;
         var tt = G.Explore.markerTip(hm.m), sub = '누르면 단서를 봅니다', tw2 = Math.max(ctx.measureText(tt).width, ctx.measureText(sub).width) + 14, tx = hm.x + 14, ty = hm.y - 32;
@@ -300,7 +300,7 @@
       });
       return best;
     }
-    /** ? 표식을 눌렀을 때: 단서 이름·갈래·어디서 들었나·단서 글 · 「수첩 단서에서 보기」 */
+    /** 단서 문양을 누르면 출처와 내용을 읽고 수첩으로 갈 수 있다. */
     function showMark(q) {
       if (G.Disc.foundByMe(q.m.d.id)) return;
       var o = G.Explore.markerInfo(q.m), dw = here ? U.dirName(Math.atan2(q.m.lat - here.lat, G.Geo.wrapLon(q.m.lon - here.lon))) : '';
@@ -316,9 +316,9 @@
       var gb = info.querySelector('[data-a="go"]'); if (gb) gb.onclick = function () { if (!G.Disc.foundByMe(o.id)) act.fn(q.m); };
       draw();
     }
-    function landmarkAt(x, y) {
+    function landmarkAt(x, y, margin) {
       var b = box(), scale = discoveryScale();
-      return G.DiscoveryIcon ? G.DiscoveryIcon.at(landmarks(),function(lon,lat){return px(lon,lat,b);},x,y,scale,0,W/view.span) : null;
+      return G.DiscoveryIcon ? G.DiscoveryIcon.at(landmarks(),function(lon,lat){return px(lon,lat,b);},x,y,scale,0,W/view.span,margin) : null;
     }
 
     // ------------------------------------------------ 도시 요약
@@ -398,15 +398,16 @@
         if (drag.moved) { view.lon = drag.lon - dx / W * view.span; view.lat = drag.lat + dy / H * latSpan(); clampView(); cv.style.cursor = 'grabbing'; draw(); }
         return;
       }
-      var hc = cityAt(p[0], p[1]), hd = hc ? null : landmarkAt(p[0], p[1]), hq = hc || hd ? null : markAt(p[0], p[1]);
+      if(e.target!==cv)return;
+      var hc = cityAt(p[0], p[1]), hq = hc ? null : markAt(p[0], p[1]), hd = hc || hq ? null : landmarkAt(p[0], p[1],G.FX.natureLandmark.hoverMargin);
       var mkChanged = (hq ? hq.m.d : null) !== (hoverMark ? hoverMark.m.d : null);
       if (hc !== hover || hd !== hoverDisc || mkChanged) { hover = hc; hoverDisc = hd; hoverMark = hq; cv.style.cursor = hc || hd || hq ? 'pointer' : 'grab'; draw(); }
     }
     function onUp(e) {
       if (!drag) return;
-      var d = drag; drag = null; cv.style.cursor = hover || hoverDisc ? 'pointer' : 'grab';
+      var d = drag; drag = null; cv.style.cursor = hover || hoverDisc || hoverMark ? 'pointer' : 'grab';
       if (d.moved) return;
-      var p = evPos(e), c = cityAt(p[0], p[1]), dsc = c ? null : landmarkAt(p[0], p[1]), mq = c || dsc ? null : markAt(p[0], p[1]);
+      var p = evPos(e), c = cityAt(p[0], p[1]), mq = c ? null : markAt(p[0], p[1]), dsc = c || mq ? null : landmarkAt(p[0], p[1]);
       if (c) showCity(c); else if (mq && G.Explore && G.Explore.markerInfo) showMark(mq); else if (dsc && G.Scenes && G.Scenes.discoveryCard) G.Scenes.discoveryCard(dsc, 0); else { var w = toWorld(p[0], p[1]); showSea(w[0], w[1]); }
     }
     window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
@@ -426,6 +427,7 @@
     mo.observe(document.body, { childList: true, subtree: true });
     cv.style.cursor = 'grab';
     clampView(); draw();
+    if(G.TerrainArt)G.TerrainArt.ready.then(function(){if(!dead)draw();});
     G.ChartArt.preload().then(function () { if (!dead) { crisp = null; CV.invalidate(); draw(); } });
     if (sel) showCity(sel);
     var api = { el: wrap, redraw: draw, view: view, select: showCity, marks: function () { return drawnMarks; }, showMark: showMark };

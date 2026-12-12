@@ -1,5 +1,21 @@
 # images — 그림 교체 폴더
 
+아프리카의 열대 초원 식생은 `terrain/savanna-foliage.webp`(768×1024, 투명 WebP)를 씁니다. 아카시아와 관목은 각각 세 가지, 마른 풀은 네 가지, 물가 풀은 두 가지입니다. 그림 영역은 `js/data/landscapes.js`의 `G.SAVANNA_FOLIAGE`, 군락 밀도와 수종별 크기는 `js/data/seafx.js`의 `terrainBiomes.vegetation.savanna`에 있습니다.
+
+만리장성의 탐험 지도 그림은 `terrain/greatwall.webp`(512×576, 투명 WebP)입니다. 위쪽 256×256 네 칸에는 평지붕 망루·기와지붕 망루·관목이 난 바위 능선·무너진 성벽을 담았습니다. 맨 아래에는 성벽에 이어 붙이는 밝은 기단석과 회벽돌 재질이 있습니다. 산비탈의 음영 `terrain/greatwall-relief.webp`는 `tools/world_detail/greatwall_relief.py`가 NOAA ETOPO 2022 고도에서 만듭니다.
+
+아마존 저지대의 식생은 `terrain/amazon-foliage.webp`(768×1024, 투명 WebP)에서 읽습니다. 1~2줄에는 카폭나무·덩굴 무화과나무·아사이야자와 부채야자·넓은잎 풀·고사리가 있습니다. 3~4줄에는 낮게 퍼진 수관, 두 층으로 자란 덤불, 낮은 야자 군락, 가는 풀 무리, 키가 다른 활엽수 두 그루, 강둑 풀이 있습니다. 각 그림의 영역은 `js/data/landscapes.js`의 `G.AMAZON_FOLIAGE`에 있습니다.
+
+다른 열대 저지대의 습윤 활엽수림도 이 그림판의 수관과 숲 바닥을 씁니다. 지역별 나무와 야자, 큰 나무의 배합은 `js/data/seafx.js`의 `terrainBiomes.vegetation.rainforest`에서 조정합니다.
+
+하롱 만의 지도 그림은 `terrain/halong-islets.webp`(640×320, 투명 WebP)입니다. 석회암 섬 다섯 개 사이에 바다가 비칩니다. 탐험·항해·해도의 위치와 너비는 `js/data/landscapes.js`의 `halong-islets`에서 조정합니다.
+
+팡아 만의 바위섬은 `terrain/phangnga-islets.webp`, 몽블랑의 빙하는 `terrain/mont-blanc.webp`, 데빌스 타워의 돌기둥은 `terrain/devils-tower.webp`를 씁니다. 수르트세이는 `terrain/surtsey.webp` 위에 분화구 수증기와 해안의 물거품을 따로 그립니다. 네 그림 모두 투명 WebP입니다.
+
+하롱베이와 팡아 만의 해무·잔물결은 탐험·항해 화면에서 움직입니다. 원화의 바위 밑동이 바뀌면 `js/data/seafx.js`의 `karstBays`에서 각 섬의 수면 너비와 반사광이 닿는 선(`water`, `lips`)도 맞춰 주세요.
+
+성산일출봉·마푸아 바에아·카프리·세이셸·갈라파고스의 투명 지도 원화는 `terrain/`의 `seongsan-coast`, `mapuavaea-coast`, `capri-coast`, `seychelles-coast`, `galapagos-coast` WebP입니다. 수르트세이를 포함한 여섯 곳의 물결은 `js/data/landscapes.js`의 `LANDSCAPE_WATERLINES`에 기록한 해안선을 따라 움직입니다. 주기와 물이 오가는 폭은 `js/data/seafx.js`의 `shoreSurf`에서 조정합니다.
+
 지역 복식 제독 열 명은 5·15·20·40·70세의 투명 얼굴상(512×512)과 무릎상(1024×1536)을 씁니다. 마을에서는 `characters/<외형 ID>/motion/`, 일기토에서는 `duel/fighters/`와 `duel/fighters_ext/`, 필살기에서는 `duel/cutins/<외형 ID>.gif`를 읽습니다. [외형별 성장과 동작 보기](../art_sources/regional-players-20261211/index.html)
 
 「하나의 갈대의 해」에서는 치말포포카·익스틀릴소치틀·공물 관리·메시카 귀족·늙은 귀족의 투명 얼굴상(384×384)과 무릎상(1024×1536)을 씁니다. 동료가 된 치말포포카도 같은 원화를 쓰며, 트라파 공물 창고부터 궁의 뜰까지 여섯 장면은 `legend-events/aztecrise_*.webp`(1881×836)입니다. [초상과 사건 그림 모아 보기](../art_sources/aztecrise-20261211/preview.jpg)

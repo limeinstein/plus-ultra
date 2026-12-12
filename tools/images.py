@@ -53,6 +53,12 @@ PREFERRED_FILES = {
     'portraits/mates/nc_okran_half': 'portraits/mates/nc_okran_ref20261106_half.webp',
 }
 
+# 미국 대학·연구소·분필 바위는 기존 발견 키로 새 거리·지도 그림을 읽는다.
+for site in ('harvard', 'columbia', 'upenn', 'brown', 'mit'):
+    PREFERRED_FILES[f'landmarks/{site}'] = f'exteriors/landmarks/{site}.webp'
+for site in ('yale', 'princeton', 'dartmouth', 'cornell', 'stanford', 'jhu', 'westorange', 'monumentrocks'):
+    PREFERRED_FILES[f'map-discoveries/completion/{site}'] = f'map-discoveries/completion/america-20261212/{site}.webp'
+
 # 같은 잉카 인물이 사건·궁정·옛 동료 명부에서도 한 쌍의 초상을 쓴다.
 INCA_PORTRAITS = {
     'history/curaocllo': ('mates/h_curaocllo',),
@@ -594,6 +600,8 @@ def valid_keys(d):
     for person in ('sy_hook', 'sy_malindi', 'sy_imcheosa_mask'):
         for suffix in ('', '_half'):
             k['portraits/mates/' + person + suffix] = '바닷길 노래 · 동료 초상'
+    k['terrain/amazon-foliage'] = '탐험 지도 · 아마존 수목과 숲 바닥 식생'
+    k['terrain/savanna-foliage'] = '탐험 지도 · 아프리카 사바나의 아카시아·관목·풀'
     for terrain, label in (('grass', '초원'), ('steppe', '스텝'), ('desert', '사막'), ('forest', '숲'), ('jungle', '밀림'),
                            ('mountain', '산악'), ('snow', '설원'), ('tundra', '툰드라'), ('ice', '빙원')):
         k['landwar/backgrounds/' + terrain] = '육상전 지형 배경 · ' + label

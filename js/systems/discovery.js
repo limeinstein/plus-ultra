@@ -790,9 +790,11 @@
     var P = D.SPREAD, Geo = G.Geo, wrap = Geo.wrapLon || function (v) { return v; };
     var L = G.DISCOVERIES.filter(function (d) { return (d.how === 'land' || d.how === 'sea') && Number.isFinite(d.lat) && Number.isFinite(d.lon); });
     var centers = {}, townPoints = [];
+    var craters = G.LANDSCAPE_CRATERS || {};
     G.DISCOVERIES.forEach(function (d) {
       if (!Number.isFinite(d.lon) || !Number.isFinite(d.lat) || ['land', 'sea', 'city'].indexOf(d.how) < 0) return;
       d.lat0 = d.lat; d.lon0 = d.lon;
+      if (craters[d.id]) { d.lon = craters[d.id].lon; d.lat = craters[d.id].lat; }
       var land = d.how !== 'sea';
       var town = d.how === 'city' && (G.CITY_DATA || [])[d.city], pt;
       function free(x, y) { return !townPoints.some(function (p) { return Geo.dist(x, y, p[0], p[1]) < P.townSpacing; }); }
@@ -834,11 +836,15 @@
           if (Math.abs(a.lat - b.lat) >= P.min) continue;   // 위도만으로 이미 멀면 경도와 거리를 계산할 필요가 없다.
           var dd = Geo.dist(a.lon, a.lat, b.lon, b.lat);
           if (dd >= P.min) continue;
+          if (craters[a.id] && craters[b.id]) continue;
           any = true;
           var ang = angOf(a, b), need = P.min - dd + 0.004, ma = mob(a), mb = mob(b);
+          if (craters[a.id]) { push(b, ang, need); continue; }
+          if (craters[b.id]) { push(a, ang + Math.PI, need); continue; }
           if (!push(b, ang, need * mb / (ma + mb))) push(a, ang + Math.PI, need);
           else push(a, ang + Math.PI, need * ma / (ma + mb));
         }
+        if (craters[a.id]) continue;
         for (var k = 0; k < cities.length; k++) {
           var c = cities[k];
           if (Math.abs(a.lat - c.lat) >= P.city) continue;

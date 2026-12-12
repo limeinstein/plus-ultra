@@ -688,7 +688,7 @@ Fatigue from getting soaked differs by sea — within 25° latitude, showers act
 | 8 | Follow the mouse | Same as at sea |
 
 - Click the ground to walk there. Arrow keys keep walking in that direction; numpad 1–9 gives eight directions.
-- A faint "?" on the map is a discovery your scouts have noticed. The area narrows as you get closer. Colors: geography sky blue · nature green · ruins orange · treasure gold · creatures red · people purple.
+- When scouts spot a clue, wisps of mist gather into a question mark. Its tint depends on the discovery. The search area narrows as you approach.
 - When the expedition ends, mounts are left at the gate stables if you come back to the city, or handed over to a coastal village for 30% of their price if you go back to the ship.
 
 ### Camp

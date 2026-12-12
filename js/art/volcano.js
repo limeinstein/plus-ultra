@@ -8,7 +8,12 @@
     {width:1.05,height:.61,bowl:.36,slope:1.33},
     {width:1.16,height:.36,bowl:.28,slope:1.1}
   ];
-  var discoveries={fuji:283030,vesuvius:211020,hawaii:332010,krakatau:262000};
+  var discoveries=G.LANDSCAPE_VOLCANOES, scenic=G.LANDSCAPE_CRATERS;
+  var sites=G.VOLCANOES.concat(Object.values(scenic));
+  var siteIds={},discoveryFor={};
+  sites.forEach(function(v){siteIds[v.id]=v;});
+  Object.keys(discoveries).forEach(function(id){discoveryFor[discoveries[id]]=id;});
+  Object.keys(scenic).forEach(function(id){discoveryFor[scenic[id].id]=id;});
   var rock={
     desert:[132,103,77],steppe:[112,100,72],grass:[94,92,71],forest:[76,88,62],
     jungle:[65,83,58],mountain:[99,96,86],tundra:[110,109,105],snow:[137,142,145],ice:[141,151,155]
@@ -24,8 +29,8 @@
     return Math.min(c.maxRadius,zoom*c.scale*scale);
   };
   A.landmark=function(id,zoom){
-    var number=discoveries[id];
-    return number&&zoom>conf().minZoom?G.volcanoSite(number):null;
+    if(!zoom)return null;
+    return scenic[id]||siteIds[discoveries[id]];
   };
   function color(rgb,luminance,alpha){
     var shade=rgb.map(function(n){return Math.round(U.clamp(n*luminance,0,255));});
@@ -65,20 +70,22 @@
   function build(site){
     var canvas=document.createElement('canvas');canvas.width=304;canvas.height=232;
     var ctx=canvas.getContext('2d'), rng=U.makeRng(site.id), land=lithology(site);
-    var profile=profiles[site.shape], count=59, ring=[], faces=[], ridge=[], rockTone=[];
+    var profile=profiles[site.shape], lake=conf().craterLakes[site.id], bowl=lake?lake.bowl:profile.bowl;
+    if(lake)land.core=lake.rock;
+    var count=59, ring=[], faces=[], ridge=[], rockTone=[];
     var seed=rng()*12, direction=rng()*TAU, oval=site.shape===3?.48:.72+rng()*.31;
     for(var i=0;i<count;i++){
       ridge.push((rng()-.5)*.17+.10*Math.sin(i*.53+seed));rockTone.push(.92+rng()*.16);
     }
     // 분화구 안쪽에서 흙과 숲이 있는 산기슭까지 이은 바위 능선.
-    var bands=[profile.bowl*.53,profile.bowl,U.lerp(profile.bowl,.60,.47),.60,.78,.97,1.32];
+    var bands=[bowl*(lake ? .75 : .53),bowl,U.lerp(bowl,.60,.47),.60,.78,.97,1.32];
     bands.forEach(function(r,k){
       var verts=[];
       for(var i=0;i<count;i++){
         var a=i*TAU/count+.09*Math.sin(k*.8+i*.32), slump=Math.cos(a-direction), jag=ridge[i];
         var w=r*profile.width*(1+jag*(k===0?1.1:.67)+.18*Math.sin(a*3+seed)+.11*slump);
         var z=k===0?-.075+ridge[i]*.25:
-          -profile.height*(1-Math.pow(Math.max(0,1-(r-profile.bowl)/(1.18-profile.bowl)),profile.slope));
+          -profile.height*(1-Math.pow(Math.max(0,1-(r-bowl)/(1.18-bowl)),profile.slope));
         if(k>0)z+=(.17+.38*Math.sin(Math.PI*r))*jag;
         verts.push([Math.cos(a)*w+(k>1?.17*slump*r:0),Math.sin(a)*w*oval,z]);
       }
@@ -96,9 +103,10 @@
         if(j===1)light*=.76;
         var blend=U.smooth(1,6,j);
         var rgb=land.core.map(function(v,i){return U.lerp(v,land.ground[i],blend);});
-        if(land.snow&&j<=5){
+        if((land.snow||lake&&lake.snow)&&j<=5){
           var snow=U.clamp(.40+.29*Math.sin(n*.58+seed)+.15*rng()-(j-2)*.15,0,.64);
           if(j===1)snow*=.18;
+          if(lake)snow*=lake.snow;
           rgb=rgb.map(function(v,i){return U.lerp(v,[200,205,205][i],snow);});
         }
         faces.push({pts:[a,b,d,c], shade:rgb, light:light+.27,
@@ -130,23 +138,79 @@
       ctx.lineTo(x+h*1.5,y+h*.33);ctx.fill();
     }
     grain(ctx,canvas.width,canvas.height,site.id+901);
+    if(lake){
+      var water=ctx.createLinearGradient(0,68,0,99);
+      water.addColorStop(0,lake.water[0]);water.addColorStop(1,lake.water[1]);
+      path(ctx,basin);ctx.fillStyle=water;ctx.fill();
+    }
     return canvas;
   }
+  function pictureFor(v){
+    var picture=cache.get(v.id);
+    if(!picture){
+      picture=build(v);
+      if(cache.size>=conf().terrainCache)cache.delete(cache.keys().next().value);
+      cache.set(v.id,picture);
+    }
+    return picture;
+  }
+  var craterPictures=new Map();
+  A.metrics=function(site,r){
+    var lake=conf().craterLakes[site.id],w=r*2.5;
+    var size=lake&&G.TerrainArt&&G.TerrainArt.metrics(lake.sprite,w);
+    if(!size)return {width:w,height:r*1.7,left:-w/2,right:w/2,top:-r*.18,base:r*1.52,radius:r};
+    var h=size.height,left=-w*lake.center[0],top=-h*lake.center[1];
+    return {width:w,height:h,left:left,right:left+w,top:top,base:top+h,radius:r};
+  };
+  function craterPicture(v,wintry){
+    var lake=conf().craterLakes[v.id];
+    if(!lake||!G.TerrainArt)return null;
+    var month=G.Game&&G.Game.state&&G.Game.state.date?G.Game.state.date.m:5;
+    var season=wintry?Math.round(G.FX.natureAir.season[month-1]*4):0,key=v.id+'-'+season;
+    if(craterPictures.has(key))return craterPictures.get(key);
+    var w=360,size=G.TerrainArt.metrics(lake.sprite,w);if(!size)return null;
+    var c=document.createElement('canvas');c.width=w;c.height=Math.round(size.height);
+    var ctx=c.getContext('2d');
+    if(!G.TerrainArt.sprite(ctx,lake.sprite,0,0,c.width,c.height))return null;
+    if(season){
+      var dust=document.createElement('canvas');dust.width=w;dust.height=c.height;
+      var snow=dust.getContext('2d'),image=snow.createImageData(w,c.height);
+      for(var y=0;y<c.height;y++)for(var x=0;x<w;x++){
+        var u=x/w,t=y/c.height,dx=(u-lake.center[0])/lake.lakeRadius[0],dy=(t-lake.center[1])/lake.lakeRadius[1];
+        var n=G.Geo.vnoise(u*34,t*17)*.62+G.Geo.vnoise(u*93,t*41)*.38;
+        var ridge=Math.abs(u-lake.center[0])*.72+t*.83;
+        var cover=U.smooth(.03,.31,season*.17-ridge+(n-.5)*.41)*U.smooth(.92,1.20,Math.hypot(dx,dy));
+        var k=(y*w+x)*4;image.data[k]=219+n*28;image.data[k+1]=229+n*18;image.data[k+2]=235+n*15;
+        image.data[k+3]=255*cover*lake.frost;
+      }
+      snow.putImageData(image,0,0);ctx.globalCompositeOperation='source-atop';ctx.drawImage(dust,0,0);
+    }
+    craterPictures.set(key,c);return c;
+  }
+  A.drawChart=function(ctx,site,x,y,radius){
+    var relief=craterPicture(site,false);
+    if(relief){var m=A.metrics(site,radius);ctx.drawImage(relief,x+m.left,y+m.top,m.width,m.height);return;}
+    var im=pictureFor(site),s=radius/77;
+    ctx.drawImage(im,x-152*s,y-84*s,im.width*s,im.height*s);
+  };
   A.map=function(ctx,cam,toScreen){
     var c=conf();
-    if(!G.Geo.ready||cam.zoom<=c.minZoom)return;
-    ctx.save();ctx.globalAlpha*=U.smooth(c.minZoom,c.fullZoom,cam.zoom);
+    if(!G.Geo.ready)return;
+    var opacity=U.smooth(c.minZoom,c.fullZoom,cam.zoom);
+    ctx.save();
     var viewX=910/cam.zoom,viewY=630/cam.zoom;
-    for(var i=0;i<G.VOLCANOES.length;i++){
-      var v=G.VOLCANOES[i];
+    for(var i=0;i<sites.length;i++){
+      var v=sites[i];
       if(Math.abs(v.lat-cam.lat)>viewY||Math.abs(G.Geo.wrapLon(v.lon-cam.lon))>viewX)continue;
-      var at=toScreen(v.lon,v.lat), r=A.radius(v,cam.zoom)/77, picture=cache.get(v.id);
-      if(!picture){
-        picture=build(v);
-        if(cache.size>=c.terrainCache)cache.delete(cache.keys().next().value);
-        cache.set(v.id,picture);
-      }
-      ctx.drawImage(picture,at[0]-152*r,at[1]-84*r,picture.width*r,picture.height*r);
+      var known=discoveryFor[v.id]&&G.Disc&&G.Disc.foundByMe(discoveryFor[v.id]);
+      if(!opacity&&!known)continue;
+      ctx.globalAlpha=known?1:opacity;
+      var at=toScreen(v.lon,v.lat),radius=A.radius(v,cam.zoom),r=radius/77;
+      var relief=craterPicture(v,true),picture=relief||pictureFor(v),m=relief&&A.metrics(v,radius);
+      var rect=m?[at[0]+m.left,at[1]+m.top,m.width,m.height]:[at[0]-152*r,at[1]-84*r,picture.width*r,picture.height*r];
+      G.TerrainArt.withForeground(ctx,rect,at[1]+r*55,function(target){
+        target.drawImage(picture,rect[0],rect[1],rect[2],rect[3]);
+      });
     }
     ctx.restore();
   };

@@ -11,6 +11,27 @@ from pack import ROOT, SIDE, GUTTER, COLS, normalize, read_image, source_tile
 from pack_missing import register
 
 
+# 원본 그림판의 이웃 칸에서 들어온 띠만 잘라낸다. 값은 정규화한 칸에서 보존할 첫 줄과 끝 줄이다.
+MAP_ROWS = {
+    'aztlan': (72, None), 'baikal': (0, 187), 'bermuda': (0, 175),
+    'cedars': (28, None), 'cerrorico': (54, None), 'fuji': (0, 154),
+    'hukou': (55, None), 'jebelshams': (24, None), 'kuangsi': (0, 199),
+    'lakevan': (36, None), 'lushan': (20, None), 'qiantang': (38, None),
+    'rasmohammed': (24, None), 'roraima': (36, None), 'sanxia': (40, None),
+    'torrespaine': (39, None), 'tubbataha': (0, 172), 'vinicunca': (44, None),
+    'whitedesert': (25, None),
+}
+
+
+def clean_rect(site, entry):
+    if site not in MAP_ROWS:
+        return entry
+    key, x, y, width, height, ax, ay, tier, origin = entry
+    top, bottom = MAP_ROWS[site]
+    bottom = height if bottom is None else min(height, bottom)
+    return [key, x, y + top, width, bottom - top, ax, round(ay - top / width, 5), tier, origin]
+
+
 def finish(image):
     alpha=image.getchannel('A')
     core=alpha.filter(ImageFilter.MinFilter(3))
@@ -91,7 +112,7 @@ def main(out):
             sheet.paste(image,(x,y))
             h=image.height/image.width
             ax,ay=min(.86,max(.14,anchor[0])),min(h*.97,max(h*.50,anchor[1]))
-            entries[site]=[key,x,y,image.width,image.height,round(ax,5),round(ay,5),set_tier(rows[site],image),origin]
+            entries[site]=clean_rect(site,[key,x,y,image.width,image.height,round(ax,5),round(ay,5),set_tier(rows[site],image),origin])
         sheet.save(target/f'{group}.webp',quality=89,method=4,alpha_quality=100)
         paths[key]=f'{key}.webp'
     body=',\n'.join(f'  {json.dumps(site)}: {json.dumps(value,separators=(",",":"))}' for site,value in sorted(entries.items()))

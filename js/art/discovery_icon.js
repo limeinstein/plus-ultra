@@ -253,57 +253,131 @@
     return { width: w, height: h, radius: Math.max(12, Math.max(w, h) * 0.46), top: -h / 2, base: h / 2 };
   };
 
-  DI.layout = function(d,scale,zoom,chartZoom){
-    var volcano=!chartZoom&&G.VolcanoArt&&G.VolcanoArt.landmark(d.id,zoom);
-    if(volcano){
-      var radius=G.VolcanoArt.radius(volcano,zoom);
-      return {point:[volcano.lon,volcano.lat],volcano:true,
-        metrics:{width:radius*2.5,height:radius*1.7,left:-radius*1.25,right:radius*1.25,
-          top:-radius*.18,base:radius*1.52,radius:radius}};
+  var shoreSites=null,peaks=new Set(G.LANDSCAPE_PEAKS||[]);
+  function beachPoint(site){
+    var cfg=G.FX.natureLandmark,geo=G.Geo,coast=geo.baseSdf||geo.sdf;
+    var x=site.lon,y=site.lat,step=cfg.shoreInset,unit=geo.TEX_PER_DEG;
+    // 해변 원과 같은 모래띠 안에서 실제 물가의 뭍 쪽을 찾는다. 작은 섬 가운데의 평평한 표본도 처리한다.
+    var best=Math.abs(coast(x,y)/unit-step);
+    for(var stride=cfg.shoreReach/2;stride>=step/4&&best>step/4;stride/=2){
+      var cx=x,cy=y;
+      for(var i=0;i<12;i++){
+        var a=i*Math.PI/6,lon=geo.wrapLon(cx+stride*Math.cos(a)),lat=cy+stride*Math.sin(a);
+        if(geo.dist(site.lon,site.lat,lon,lat)>cfg.shoreReach||G.Terrain.isLake(lon,lat))continue;
+        var error=Math.abs(coast(lon,lat)/unit-step);
+        if(error<best){best=error;x=lon;y=lat;}
+      }
     }
-    var formation=zoom&&!chartZoom&&G.Terrain&&G.Terrain.formationFor(d.id);
-    if(formation&&formation.spriteOnDiscovery&&G.TerrainArt){
-      var id=G.TerrainArt.formationId(formation);
-      var width=Math.min(zoom*formation.width,G.FX.terrainBiomes.detailMaxPx);
+    return {lon:x,lat:y};
+  }
+  function shoreFor(d){
+    if(!G.Terrain||!G.Geo.ready||!(d.resort||d.id==='waikiki'||d.id==='joatinga'))return null;
+    var named=G.LANDSCAPE_BEACH_POINTS[d.id];
+    if(named)return {lon:named[0],lat:named[1]};
+    if(!shoreSites){
+      shoreSites={};
+      G.Terrain.coastSites().forEach(function(site){
+        if(Math.abs(G.Geo.sdf(site.lon,site.lat))/G.Geo.TEX_PER_DEG<=G.FX.natureLandmark.shoreReach)shoreSites[site.id]=site;
+      });
+    }
+    var site=shoreSites[d.id];
+    if(!site)return null;
+    if(!site.pick)shoreSites[d.id]={pick:beachPoint(site)};
+    return shoreSites[d.id].pick;
+  }
+  // 실제 지형을 그리는 층과 같은 발치·원화를 써서 발견 뒤에도 산이 둘이 되지 않게 한다.
+  function terrainLayout(d,scale,zoom,chartZoom){
+    if(!nature(d))return null;
+    var volcano=G.VolcanoArt&&G.VolcanoArt.landmark(d.id,zoom||chartZoom);
+    var formation=G.Terrain&&G.Terrain.formationFor(d.id),peak=peaks.has(d.id),chartWidth;
+    if(chartZoom&&(volcano||formation||peak)){
+      var symbol=modelLayout(d,scale,0,chartZoom);
+      symbol.point=volcano?[volcano.lon,volcano.lat]:formation?[formation.lon,formation.lat]:symbol.point;
+      if(symbol.marker||symbol.hidden)return symbol;
+      chartWidth=symbol.metrics.width;
+    }
+    if(volcano){
+      var radius=chartZoom?chartWidth/2.5:G.VolcanoArt.radius(volcano,zoom);
+      return {point:[volcano.lon,volcano.lat],volcano:true,chartVolcano:chartZoom?volcano:null,
+        metrics:G.VolcanoArt.metrics(volcano,radius)};
+    }
+    if(G.TerrainArt&&(zoom||chartZoom)&&(peak||formation)){
+      var id=formation?G.TerrainArt.formationId(formation):'wonder-'+d.id;
+      var width=zoom?Math.min(zoom*(formation?formation.width:G.FX.natureLandmark.peakWidth),G.FX.terrainBiomes.detailMaxPx):
+        chartWidth;
       var art=G.TerrainArt.metrics(id,width);
-      if(art)return {point:[formation.lon,formation.lat],formationSprite:id,
+      if(art)return {point:formation?[formation.lon,formation.lat]:[d.lon,d.lat],formationSprite:id,
         metrics:{width:width,height:art.height,left:-width/2,right:width/2,
           top:-art.height*.93,base:art.height*.07,radius:Math.max(width,art.height)*.46}};
     }
+    if(zoom&&G.Terrain){
+      var surface=G.NatureWater&&G.NatureWater.layout(d,zoom);
+      if(surface)return surface;
+      var spring=d.id==='siwa'&&G.Terrain.microSites()[0],ground=spring||shoreFor(d);
+      if(ground){
+        var span=(spring?2*spring.radius:G.FX.natureLandmark.shorePickWidth)*zoom,half=span/2;
+        return {point:[ground.lon,ground.lat],ground:true,metrics:{width:span,height:span,left:-half,right:half,top:-half,base:half,radius:half}};
+      }
+    }
+    return null;
+  }
+  function modelLayout(d,scale,zoom,chartZoom){
     var r=nature(d);
     if(!r)return {point:DI.position(d),metrics:DI.metrics(d,scale,zoom)};
     var visual=G.NatureLandmark.place(d,r,modelWidth(r,scale||1,zoom,G.FX.natureLandmark),zoom,chartZoom);
     var m=visual.marker?{width:5,height:5,left:-2.5,right:2.5,top:-2.5,base:2.5,radius:3}:modelMetrics(r,visual.width);
     return {point:visual.point,metrics:m,marker:visual.marker,hidden:visual.hidden};
+  }
+  DI.layout = function(d,scale,zoom,chartZoom){
+    return terrainLayout(d,scale||1,zoom,chartZoom)||modelLayout(d,scale,zoom,chartZoom);
   };
 
   DI.screen = function(d,toScreen,scale,zoom,chartZoom,box){
     // 멀리 벗어난 경관의 육지 검사는 화면에 들어올 때까지 미룬다.
     var r=nature(d), fixed=r&&G.NatureLandmark.bakedPoint(d,r), z=zoom||chartZoom||0;
-    var p=fixed?toScreen(fixed[0],fixed[1]):toScreen(d.lon,d.lat);
+    var view=terrainLayout(d,scale||1,zoom,chartZoom);
+    var point=view?view.point:fixed||[d.lon,d.lat],p=toScreen(point[0],point[1]);
     var pad=120;
     if(r&&zoom){
       var extent=modelMetrics(r,modelWidth(r,scale||1,zoom,G.FX.natureLandmark));
       pad=Math.max(pad,-extent.left,extent.right,-extent.top,extent.base);
-      var formation=G.Terrain&&G.Terrain.formationFor(d.id);
-      if(formation&&formation.spriteOnDiscovery&&G.TerrainArt){
-        var art=G.TerrainArt.metrics(G.TerrainArt.formationId(formation),Math.min(zoom*formation.width,G.FX.terrainBiomes.detailMaxPx));
-        if(art)pad=Math.max(pad,art.width/2,art.height);
-      }
     }
-    if(r&&!fixed&&d.how!=='sea'&&d.how!=='special'){
+    if(view)pad=Math.max(pad,view.metrics.width,view.metrics.height);
+    if(!view&&r&&!fixed&&d.how!=='sea'&&d.how!=='special'){
       var f=G.FX.natureLandmark, local=f.local[f.local.length-1];
       var needsBank=G.Geo&&G.Geo.ready&&(G.Geo.sdf(d.lon,d.lat)<f.bankMargin||G.Terrain.isLake(d.lon,d.lat));
       pad+=z*(local+(needsBank?f.search[f.search.length-1]:0));
     }
     if(p[0]<box[0]-pad||p[0]>box[2]+pad||p[1]<box[1]-pad||p[1]>box[3]+pad)return null;
-    var view=DI.layout(d,scale,zoom,chartZoom);
+    view=view||modelLayout(d,scale,zoom,chartZoom);
     if(view.hidden)return null;
-    if(!fixed||view.volcano||view.formationSprite)p=toScreen(view.point[0],view.point[1]);
+    if(!fixed&&!view.ground&&!view.volcano&&!view.formationSprite)p=toScreen(view.point[0],view.point[1]);
     var size=view.metrics, left=size.left==null?-size.width/2:size.left, right=size.right==null?size.width/2:size.right;
     if(p[0]+right<box[0]-12||p[0]+left>box[2]+12||p[1]+size.base<box[1]-12||p[1]+size.top>box[3]+12)return null;
     view.x=p[0];view.y=p[1];return view;
   };
+
+  var blendedModels=new Map();
+  // 지면을 함께 그렸던 옛 원화는 발치만 주변 땅·바다에 스며들게 한다. 정상과 수관의 선은 그대로 살린다.
+  function terrainPicture(d,r,im){
+    var saved=blendedModels.get(d.id);
+    if(saved&&saved.image===im)return saved.canvas;
+    var f=G.FX.natureLandmark.blend,profile=G.NatureWeather&&G.NatureWeather.profile(d);
+    var look=profile&&(profile.kind==='sand'||profile.kind==='salt'||profile.kind==='duneLagoon')?f.sand:d.how==='sea'||d.how==='special'?f.sea:f.land;
+    var canvas=document.createElement('canvas'),matte=document.createElement('canvas');
+    var w=r[3],h=r[4];canvas.width=matte.width=w;canvas.height=matte.height=h;
+    var art=canvas.getContext('2d'),mask=matte.getContext('2d');
+    art.drawImage(im,r[1],r[2],w,h,0,0,w,h);
+    mask.filter='blur('+Math.max(1,w*look.blur)+'px)';
+    mask.drawImage(canvas,w*look.inset,0,w*(1-2*look.inset),h*(1-look.base));
+    mask.filter='none';
+    var crest=mask.createLinearGradient(0,h*look.top,0,h*look.knee);
+    crest.addColorStop(0,'#fff');crest.addColorStop(1,'rgba(255,255,255,0)');
+    mask.fillStyle=crest;mask.fillRect(0,0,w,h);
+    art.globalCompositeOperation='destination-in';art.drawImage(matte,0,0);
+    if(blendedModels.size>=f.cacheSize)blendedModels.delete(blendedModels.keys().next().value);
+    blendedModels.set(d.id,{image:im,canvas:canvas});return canvas;
+  }
 
   function drawModel(ctx, d, r, im, m, x, y, opts, scale) {
     var px = x + m.left, py = y + m.top, cx = px + m.width*.5;
@@ -320,7 +394,8 @@
     }
     if (nature(d)&&(d.mirage50||d.alwaysMirage)&&G.Disc&&G.Disc.mirageNow(d)&&G.Mirage&&G.Mirage.mapAlpha)ctx.globalAlpha*=G.Mirage.mapAlpha(d);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(im,r[1],r[2],r[3],r[4],px,py,m.width,m.height);
+    if(opts.zoom&&nature(d))ctx.drawImage(terrainPicture(d,r,im),px,py,m.width,m.height);
+    else ctx.drawImage(im,r[1],r[2],r[3],r[4],px,py,m.width,m.height);
     if (opts.selected) {
       ctx.strokeStyle='rgba(242,215,145,.9)'; ctx.lineWidth=Math.max(1.2,1.7*scale); ctx.setLineDash([3,3]);
       ctx.beginPath();ctx.ellipse(cx,y+Math.max(0,m.base)*.4,m.width*.48,Math.max(4,m.width*.12),0,0,Math.PI*2);ctx.stroke();
@@ -330,18 +405,34 @@
   }
 
   /** 발견물 좌표에 발치를 맞춰 투명 미니어처를 그린다. */
-  DI.draw = function (ctx, d, x, y, opts) {
+  function drawSymbol(ctx, d, x, y, opts) {
     opts = opts || {};
     var p = d && POS[d.id], scale = opts.scale || 1, view=opts.layout;
     var met = view?view.metrics:DI.metrics(d, scale, opts.zoom);
-    if(view&&view.volcano)return met;
-    if(view&&view.formationSprite&&G.TerrainArt.sprite(ctx,view.formationSprite,x+met.left,y+met.top,met.width,met.height))return met;
+    if(view&&view.seaSurface){G.NatureWater.draw(ctx,d,x,y,view,opts.zoom,opts.time||0);return met;}
+    if(view&&view.chartVolcano){G.VolcanoArt.drawChart(ctx,view.chartVolcano,x,y,met.radius);return met;}
+    if(view&&(view.volcano||view.ground))return met;
+    if(view&&view.formationSprite){
+      var rect=[x+met.left,y+met.top,met.width,met.height];
+      var drawTerrain=function(target){G.TerrainArt.drawFormation(target,view.formationSprite,rect[0],rect[1],rect[2],rect[3],opts.zoom?(opts.time||0):null);};
+      if(opts.zoom&&d.how==='land')G.TerrainArt.withForeground(ctx,rect,y,drawTerrain);
+      else drawTerrain(ctx);
+      return met;
+    }
     if(view&&view.marker){
       ctx.save();ctx.fillStyle=opts.selected?'#f9d889':'#d3b980';ctx.strokeStyle='#473922';ctx.lineWidth=1;
       ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();return met;
     }
     var r = model(d), art = r && G.Img && G.Img.get(r[0]);
-    if (art) return drawModel(ctx, d, r, art, met, x, y, opts, scale);
+    if (art) {
+      if(opts.zoom&&nature(d)&&d.how==='land'&&G.TerrainArt){
+        G.TerrainArt.withForeground(ctx,[x+met.left,y+met.top,met.width,met.height],y+met.base,function(target){
+          drawModel(target,d,r,art,met,x,y,opts,scale);
+        });
+        return met;
+      }
+      return drawModel(ctx,d,r,art,met,x,y,opts,scale);
+    }
     if (r) { request(r[0]); if(opts.pending)opts.pending(r[0]); }
     if(nature(d))return met;
     if(opts.zoom&&G.Terrain&&(G.Terrain.formationFor(d.id)||d.id==='siwa'&&G.Terrain.microSites().length))return met;
@@ -364,18 +455,24 @@
     }
     ctx.restore();
     return met;
+  }
+  DI.draw = function(ctx,d,x,y,opts){
+    var met=drawSymbol(ctx,d,x,y,opts);
+    if(opts&&opts.zoom&&opts.layout&&G.NatureWeather)G.NatureWeather.draw(ctx,d,x,y,opts.layout,opts.zoom,opts.time||0);
+    return met;
   };
 
-  DI.at = function (list, toScreen, x, y, scale, zoom, chartZoom) {
+  DI.at = function (list, toScreen, x, y, scale, zoom, chartZoom, margin) {
+    var pad=margin==null?3:margin;
     var best = null, bd = Infinity;
     (list || DI.visible()).forEach(function (d) {
-      var view=DI.screen(d,toScreen,scale,zoom,chartZoom,[x,y,x,y]);
+      var view=DI.screen(d,toScreen,scale,zoom,chartZoom,[x-pad,y-pad,x+pad,y+pad]);
       if(!view)return;
       var p=[view.x,view.y], m=view.metrics, cy=p[1]+(m.top+m.base)/2;
       var cx = m.left == null ? p[0] : p[0]+(m.left+m.right)/2;
-      var dd = (cx-x)*(cx-x)+(cy-y)*(cy-y), hit = Math.max(14,m.radius+3);
+      var dd = (cx-x)*(cx-x)+(cy-y)*(cy-y), hit = Math.max(14,m.radius+pad);
       var inside = m.left == null ? dd <= hit*hit :
-        x >= p[0]+m.left-3 && x <= p[0]+m.right+3 && y >= p[1]+m.top-3 && y <= p[1]+m.base+3;
+        x >= p[0]+m.left-pad && x <= p[0]+m.right+pad && y >= p[1]+m.top-pad && y <= p[1]+m.base+pad;
       if (inside && dd < bd) { best = d; bd = dd; }
     });
     return best;

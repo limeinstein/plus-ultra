@@ -686,7 +686,7 @@ La fatigue due à l’humidité dépend de la mer : à moins de 25° de latitude
 | 8 | Suivi de la souris | Comme en mer |
 
 - Cliquer au sol fait marcher jusqu’au point. Les flèches maintiennent une direction ; le pavé numérique 1–9 offre huit caps.
-- Le ? flou marque une découverte repérée par les éclaireurs ; l’aire se resserre en approchant. Géographie : bleu ciel ; nature : vert ; ruines : orange ; trésor : or ; êtres vivants : rouge ; peuples : violet.
+- Quand les éclaireurs repèrent un indice, un point d’interrogation se dessine dans la brume. Sa teinte dépend de la découverte. La zone de recherche se resserre à mesure que vous approchez.
 - En fin d’expédition, les montures retournées en ville restent à l’écurie. Au retour au navire, elles sont cédées au village côtier pour 30 % de leur prix.
 
 ### Camper

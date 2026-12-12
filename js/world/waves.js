@@ -23,6 +23,16 @@
     return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
   }
   WV.vnoise = vnoise;
+  // 지도 수면과 바위섬에 같은 물결이 도달한다. 밀려옴·물러남·쉼의 비율은 타이틀 백사장에서 가져온다.
+  WV.shorePhase=function(lon,lat,time){
+    var t=time/G.FX.terrainCoast.swashSeconds+.08*Math.sin(lon*Math.PI/180*79+lat*.73)+.04*Math.sin(lat*2.7-lon*Math.PI/180*51);
+    return t-Math.floor(t);
+  };
+  WV.shoreRun=function(phase){
+    var f=G.FX.title.sand.surf,total=f.rise+f.retreat+f.rest,sec=(phase-Math.floor(phase))*total;
+    if(sec>=f.rise+f.retreat)return 0;
+    return sec<f.rise?smooth(0,f.rise,sec):1-smooth(f.rise,f.rise+f.retreat,sec);
+  };
   function smooth(e0, e1, x) { var t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); }
   function waveK() { var w = G.FX && G.FX.water; return w && w.wave != null ? w.wave : 1; }
   function roughK() { var w = G.FX && G.FX.water; return w && w.rough != null ? w.rough : 1; }

@@ -105,7 +105,7 @@
     });
     win.el.insertBefore(tabs, win.content);
     function show(k) { lastTab = PAGES[k] ? k : 'admiral'; lastTabOf = S(); win.el.dataset.tab = lastTab; win.content.innerHTML = ''; win.content.scrollTop = 0; (PAGES[k] || PAGES.admiral)(win.content, win); }
-    win.goTab = function (k) { U.$$('.tab', tabs).forEach(function (x) { x.classList.toggle('on', x.dataset.k === k); }); show(k); };   // 해도의 ? 표식 → 「단서」 (I.showHint)
+    win.goTab = function (k) { U.$$('.tab', tabs).forEach(function (x) { x.classList.toggle('on', x.dataset.k === k); }); show(k); };   // 해도의 단서 문양 → 「단서」 (I.showHint)
     show(tab);
     return win.result;
   };
@@ -440,7 +440,7 @@
       var kind = d.chainStudy ? (G.Disc.studied(d) ? '현장 단서' : d.chainSource === 'tavern' ? '술집 수소문' : '기록 대조 필요') : G.CLUE && G.CLUE_NAME[G.Disc.clue(d)];
       return '<div class="hint-item" data-hid="' + id + '"><div class="flex"><span class="nm">' + d.name + '</span><span class="tag">' + G.DISC_CATS[d.cat] + '</span>' + (kind ? '<span class="tag">' + kind + '</span>' : '') + (st && st.rival ? '<span class="tag warn-text">' + U.esc(st.rival) + ' 선점</span>' : '') + (G.Disc.hintLv(id) > 1 ? '<span class="tag good-text">단서 ' + G.Disc.hintLv(id) + '겹</span>' : '') + '<span class="right muted" style="font-size:14px">' + G.Disc.hintSrcs(id).map(srcName).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' · ') + '</span></div><div class="tx">' + U.esc(G.Disc.hintText(d)) + '</div></div>';
     }).join('');
-    // 해도의 ? 표식에서 「단서 보기」로 왔으면 그 단서로 내려가 잠깐 빛낸다 (I.focusHint)
+    // 해도에서 「단서 보기」로 왔으면 그 단서로 내려가 잠깐 빛낸다 (I.focusHint)
     var fid = I.focusHint; I.focusHint = null;
     var it = fid && el.querySelector('.hint-item[data-hid="' + fid + '"]');
     if (it) { it.classList.add('hl'); setTimeout(function () { try { it.scrollIntoView({ block: 'center' }); } catch (e) { /* 옛 브라우저 */ } }, 30); }
@@ -451,7 +451,7 @@
     if (win && win.goTab) { win.goTab('hints'); return null; }
     return I.open('hints');
   };
-  I.srcName = function (src) { return srcName(src); };   // 해도의 ? 표식이 어디서 들은 단서인지 (js/systems/explore.js X.markerInfo)
+  I.srcName = function (src) { return srcName(src); };   // 해도에 표시할 단서 출처 (js/systems/explore.js X.markerInfo)
   function srcName(src) {
     if (!src) return '';
     var p = String(src).split(':');
@@ -630,19 +630,16 @@
       ctx.beginPath(); ctx.arc(sp[0], sp[1], 5, 0, 7); ctx.fill(); ctx.stroke();
     }
   };
-  /** 망루·정찰대가 본 것(? 표식)과 계약 목표 부근 (px: 경위도 → 화면) */
+  /** 망루·정찰대가 본 연기 물음표와 계약 목표 부근을 해도에 그린다. */
   I.chartMarks = function (ctx, px, fs, spanLon, w, h, shipPos, opts) {
-    var s = S(), drawn = [];   // 그린 ? 표식과 화면 자리 (해도에서 마우스를 올리면 이름 — js/ui/chartview.js)
+    var s = S(), drawn = [];   // 해도에서 가리키거나 누를 문양의 중심.
     opts = opts || {};
     if (!opts.noMarks && G.Explore && shipPos) {
       G.Explore.markers(shipPos.lon, shipPos.lat, 'sea').forEach(function (m) {
         var p = px(m.lon, m.lat); if (p[0] < -20 || p[0] > w + 20 || p[1] < -20 || p[1] > h + 20) return;
         drawn.push({ m: m, x: p[0], y: p[1] });
-        var rr = Math.max(5, m.r / spanLon * w);
-        ctx.strokeStyle = 'rgba(40,70,120,.75)'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]);
-        ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = 'rgba(30,53,82,.9)'; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(5, fs * 0.6), 0, 7); ctx.fill();
-        ctx.fillStyle = '#f2e7cc'; ctx.textAlign = 'center'; ctx.fillText('?', p[0], p[1] + fs * 0.35); ctx.textAlign = 'left';
+        var f = G.FX.discoverySign;
+        G.DiscoverySign.draw(ctx, m.d, p[0], p[1], U.clamp(fs * f.chartScale, f.chartMin, f.chartMax));
       });
     }
     if (s.contract && !opts.noTarget && s.contract.task && s.contract.task.kind === 'survey' && !s.contract.task.done) {
@@ -651,7 +648,8 @@
     }
     if (s.contract && !opts.noTarget) {
       var dd = G.DISC[s.contract.disc], at = G.Disc.position(dd);
-      if (dd && at && dd.how !== 'trade' && !(at.lat === 0 && at.lon === 0) && G.Disc.hasHint(dd.id)) {
+      if (dd && at && dd.how !== 'trade' && !(at.lat === 0 && at.lon === 0) && G.Disc.hasHint(dd.id) &&
+          !drawn.some(function (q) { return q.m.d.id === dd.id; })) {
         var tp = px(at.lon, at.lat);
         ctx.strokeStyle = 'rgba(176,30,30,.8)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(tp[0], tp[1], 14, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       }

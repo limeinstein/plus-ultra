@@ -384,11 +384,7 @@
       var fr = SP.at(g.sheet, 0, 'walk', t, 8), face = G.Geo.wrapLon(l.lon - C.lon) < 0, kk = Math.min(0.42, 26 * (g.k || 2) / 150);
       SP.draw(ctx, g.sheet, 0, fr, p[0], p[1] + 8, kk, face);   // 지도에는 글자를 쓰지 않는다 — 이름은 알림으로만
     } else {
-      var pulse = 1 + Math.sin(t * 6) * 0.12, bob = Math.sin(t * 9) * 2;
-      ctx.fillStyle = 'rgba(90,14,8,.6)'; ctx.beginPath(); ctx.arc(p[0], p[1] + bob, 17 * pulse, 0, 7); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,120,90,.9)'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#ffe0d0'; ctx.font = '900 20px ' + ff; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('?', p[0], p[1] + bob + 1); ctx.textBaseline = 'alphabetic';
+      G.DiscoverySign.draw(ctx, G.DISC[C.disc], p[0], p[1], null, t, 'guardian');
     }
     ctx.restore();
   };

@@ -688,7 +688,7 @@ Mệt mỏi do ướt sũng khác nhau tùy vùng biển — trong vòng 25° v�
 | 8 | Đi theo chuột | Giống trên biển |
 
 - Bấm vào mặt đất để đi đến đó. Phím mũi tên giữ hướng đi liên tục; bàn phím số 1–9 cho tám hướng.
-- Dấu «?» mờ trên bản đồ là phát hiện mà đội trinh sát đã để ý. Đến càng gần thì vùng càng hẹp lại. Màu sắc: địa lý xanh trời · thiên nhiên xanh lá · di tích cam · bảo vật vàng · sinh vật đỏ · con người tím.
+- Khi trinh sát phát hiện manh mối, những làn sương mỏng tụ lại thành hình dấu hỏi. Màu sương thay đổi theo loại phát hiện. Càng đến gần, vùng tìm kiếm càng thu hẹp.
 - Khi kết thúc thám hiểm, thú cưỡi được gửi ở chuồng cổng thành nếu bạn trở về thành, hoặc giao cho một làng ven biển với 30% giá nếu bạn trở về tàu.
 
 ### Cắm trại

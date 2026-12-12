@@ -287,10 +287,13 @@
       patron: { bluffChance: 0.08, callChance: 0.45, expensiveCall: 0.25 }
     },
     ruinMaze: {
-      tiers: [{ width: 10, floors: [2, 3], deadEnds: 2 }, { width: 11, floors: [3, 5], deadEnds: 3 }, { width: 12, floors: [4, 6], deadEnds: 4 }],
+      // 한 항해에서 다층으로 나오는 미궁마다 배정할 층수. 나머지는 1층이다.
+      floorsByDifficulty: { easy: [2, 2, 3, 4], normal: [2, 3, 4, 5], original: [3, 3, 4, 5], hell: [3, 4, 4, 5, 6] },
+      tiers: [{ width: 10, oldFloors: [2, 3], deadEnds: 2 }, { width: 11, oldFloors: [3, 5], deadEnds: 3 }, { width: 12, oldFloors: [4, 6], deadEnds: 4 }],
       legacyWidths: [4, 5, 6],
       // 옛 미궁의 적 확률과 전체 미궁의 함정 수를 정하는 누적 확률 (%).
       encountersByFloors: {
+        1: { traps: [80] },
         2: { foe: 20, traps: [65, 95] },
         3: { foe: 30, traps: [55, 90] },
         4: { foe: 40, traps: [40, 80] },
