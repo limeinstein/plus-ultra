@@ -558,12 +558,15 @@
     var sc = MT().scenes[name]; if (!sc) return null;
     var s = S0(), l = s && s.loc, t = null;
     try {
-      if (name === 'town' && AU.place && sc.byPlace && sc.byPlace[AU.place]) t = ok(sc.byPlace[AU.place]);      // 주점·왕궁 안
-      else if (name === 'town' && l && l.city != null) {
-        var c = G.CITY_DATA[l.city];
-        if (!AU.place && G.Fest && G.Fest.active(c)) t = ok(sc.festival) || 'gen:festival';                   // 귀환 잔치 중인 거리
-        else if (!AU.place && AU.homecoming && isHome(s, l.city)) t = ok(sc.home);                             // 바다에서 고향으로 돌아왔다
-        if (!t && c && sc.fn) t = ok(sc.fn(c));
+      if (name === 'town') {
+        var c = l && l.city != null ? G.CITY_DATA[l.city] : null;
+        if (AU.place) t = ok(sc.byPlace && sc.byPlace[AU.place]);
+        else if (c && G.Fest && G.Fest.active(c)) t = ok(sc.festival) || 'gen:festival';
+        else if (c && AU.homecoming && isHome(s, c.id)) t = ok(sc.home);
+        if (!t && c && sc.fn) {
+          var region = sc.fn(c);
+          t = ok(region) || ok(sc.regionFallback && sc.regionFallback[region]);
+        }
       } else if (name === 'sea' && l && l.lon != null) {
         if (s.bgm && s.bgm.wedSail) t = ok(sc.wed);
         if (!t && sc.fn) t = ok(sc.fn(l.lon, l.lat));
@@ -715,6 +718,7 @@
     kind = kind || null;
     if (AU.place === kind) return;
     AU.place = kind;
+    if (kind) AU.homecoming = false;   // 귀항곡은 첫 건물에 들어갈 때 끝난다. 나오면 그 도시의 거리 곡을 튼다.
     if (!quiet && AU.want === 'town') AU.music('town', true);
   };
   /** 지금 들리는 곡 (파일 이름 · 'gen:이름') — 시험·도감용 */

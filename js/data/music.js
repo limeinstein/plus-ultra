@@ -4,7 +4,7 @@
 
    고르는 차례 — 장면마다 (자세한 갈래는 아래 함수들):
      title(첫 화면·제독 만들기)   : 항해(태평양)
-     town(도시)  : 건물 안이면 byPlace(주점·왕궁) → 귀환 잔치·고향 귀항이면 「귀환」 → 도시의 고장(cityRegion) → def
+     town(도시)  : 건물 전용곡(주점·왕궁) → 귀환 잔치 또는 고향 도착 때의 「귀환」 → 도시의 고장(cityRegion) → 고장별 대체곡 → def
      sea(항해)   : 결혼 뒤 첫 항해 → 전설의 대륙 둘레(단서를 얻었거나 찾은 곳) → 바다(ocean) → def
      land(육상 탐험): 전설의 대륙 둘레 → 세계의 대형 사막 → 북유럽·시베리아 → 동아시아 → 지역별 탐험 곡 → def
      battle(해전) · duel(일기토) · landwar(육상전) · 잠깐 곡(moments: 미니 게임 · 전설의 대륙 발견 · 세계 일주 귀환)
@@ -160,7 +160,7 @@
     geoRegion: geoRegion, cityRegion: cityRegion, ocean: ocean, landTrack: landTrack, nearLegend: nearLegend, majorDesert: majorDesert,
     scenes: {
       title:   { def: '항해(태평양)' },
-      town:    { def: '이베리아', byPlace: { tavern: '주점', palace: '왕궁' }, festival: '귀환', home: '귀환', fn: function (c) { return cityRegion(c); } },
+      town:    { def: '이베리아', byPlace: { tavern: '주점', palace: '왕궁' }, festival: '귀환', home: '귀환', fn: cityRegion, regionFallback: { '조선': 'gen:korea' } },
       sea:     { def: '항해(대서양)', wed: '결혼 후 첫 항해', fn: function (lon, lat) { return nearLegend(lon, lat) ? '무대륙 아틀란티스' : ocean(lon, lat); }, hold: 2 },   // hold: 이 날수만큼 연달아 다른 곳이어야 곡을 바꾼다
       land:    { def: '탐험(평지 초원 탐험)', fn: landTrack, hold: 3 },
       battle:  { def: '해상 전투' },

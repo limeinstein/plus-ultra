@@ -23,10 +23,20 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       const el = [...document.querySelectorAll('[data-g="diff"], .opt')].filter(x => /헬/.test(x.textContent))[0];
       if (el) el.click();
       await new Promise(r => setTimeout(r, 300));
-      return { has: !!el, desc: /자동 저장 없음/.test(document.body.textContent) };
+      const panel = document.querySelector('.cr-career'), rules = document.querySelector('#hellrules');
+      const skip = document.querySelector('#skipintro'), bottom = panel.getBoundingClientRect().bottom;
+      const within = skip.getBoundingClientRect().bottom <= bottom + 1 && bottom <= innerHeight + 1;
+      if (rules) rules.click();
+      const win = document.querySelector('.win'), details = win && win.querySelector('.content').textContent;
+      if (win) win.querySelector('.foot button').click();
+      return { has: !!el, desc: /자동 저장 없음/.test(panel.textContent), within,
+        details: /작위/.test(details) && /반란/.test(details) && /감옥/.test(details),
+        closed: !document.querySelector('.win') && !!panel.querySelector('[data-v="hell"].on') };
     });
     ok(create.has, '만들기 화면 난이도에 「헬」');
     ok(create.desc, '헬을 고르면 설명이 나온다');
+    ok(create.within, '헬 요약과 시작 안내가 작성지 안에 보인다');
+    ok(create.details && create.closed, '헬 규칙을 열고 닫아도 난이도 선택이 유지된다');
 
     const r = await page.evaluate(async () => {
       const out = {}, UI = G.UI;

@@ -11,6 +11,7 @@
   'use strict';
   var E = G.ACHV_EVENTS = {};
   function e(id, sk, n, m, p, more) { var o = { sk: sk, n: [].concat(n), m: m, p: p || null }; for (var k in more || {}) o[k] = more[k]; E[id] = o; }
+  E.alliedports = { pic: 'achievement-events/fame_tr_20000' };   // 외국 항구에서 악수를 나누는 장면
   e('family_cruise', 'first', [
     '키를 잡은 손을 아내가 거들고, 자식과 형제들이 돛과 해도를 나눠 맡았다. 낯선 고용인 없이 가족끼리 바다를 누빈 항해일이 어느덧 아흔 날에 닿았다.',
     '갑판에서 서로 부르는 이름에는 직책보다 정이 먼저 묻어난다. 함께 겪은 파도와 저녁노을이 가족의 긴 여행 이야기가 되었다.'
