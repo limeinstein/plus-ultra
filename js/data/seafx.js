@@ -139,6 +139,7 @@
     // 단서 안개의 크기와 농도. 색마다 그늘진 연기와 빛을 받은 연기를 한 쌍으로 둔다.
     discoverySign: { world:53, plant:40, chartScale:2.35, chartMin:23, chartMax:31, tile:96,
       frames:20, seconds:4.6, worldAlpha:.83, chartAlpha:.9, paperTone:.34, blinkSeconds:2.4, blinkMin:.4,
+      chartRing:{radius:.64, feather:.115, drift:.065, opacity:.84},
       colors:{ geo:['#797e88','#fff8e9'], water:['#567e98','#e5faff'], nature:['#648081','#e2f6e6'],
         ruin:['#967867','#fff0d8'], treasure:['#a58b58','#fff1bf'], creature:['#956f6d','#ffe7dd'],
         people:['#81718b','#f4e6fd'], trade:['#8c826b','#f7edd6'], leaf:['#65866c','#e0f2c8'],
@@ -623,7 +624,8 @@
     wantedBoard: { paperMax: 216, paperMin: 78, gap: 10, windowHeight: 740, frameSpace: 150, frameWidth: 120, cardRatio: 1.75, tilt: [-3, 1.5, -2, 2.5, -2.5], portraitFocus: 0.25 },
     wantedReveal: { near: 1.4, scanSeconds: 0.5, flyMs: 1080, inkMs: 1460, hoverMs: 2200, leaveMs: 560, roam: 1.8 },
     loop: {
-      maxDt: 0.1,         // 한 장면에서 흐르는 가장 긴 시간(초). 이보다 오래 멈췄으면 그만큼만 움직인다
+      maxDt: 0.1,         // 한 번의 이동·충돌 계산에 쓰는 가장 긴 시간(초)
+      landFrameLimit: 0.5, // 이 안에서 늦어진 탐험 프레임은 작은 걸음으로 나누고 한 번 그린다
       maxFps: 60         // 고주사율 화면에서도 초당 최대 60번 갱신. 해상도·날짜·음악의 빠르기는 그대로
     },
     terrain: {

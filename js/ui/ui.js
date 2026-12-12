@@ -661,7 +661,7 @@
   /** 낯선 말을 하는 화자는 늘 얼굴을 보인다 — 초상이 없으면 지금 도시(없으면 그 말의 고장) 양식의 마을 사람 얼굴을 만든다 */
   var LI_STYLE = ['ib', 'ib', 'it', 'ne', 'ru', 'is', 'pe', 'cn', 'in', 'st', 'af', 'az', 'se', 'jp', 'kr', 'na'];
   function withFace(opts) {
-    if (!opts || opts.portrait || opts.li == null || opts.noFace) return opts;
+    if (!opts || opts.portrait || opts.li == null || opts.noFace || isPlayer(opts)) return opts;
     var S = G.Game && G.Game.state, c = S && S.loc && S.loc.mode === 'city' ? G.CITY_DATA[S.loc.city] : null;
     var style = c && c.lang === opts.li ? c.style : LI_STYLE[opts.li] || 'ib', o = {}, k;
     for (k in opts) o[k] = opts[k];
@@ -940,11 +940,16 @@
     return (topMemo[key] = t);
   }
   UI.figureTop = figureTop;   // 시험용
-  /** 이 말하는 사람이 제독 자신인가 (초상·리그 이름·이름으로) */
+  /** 같은 이름의 등장인물은 자기 초상과 이야기를 쓴다. */
   function isPlayer(who) {
     var S = G.Game && G.Game.state, p = S && S.player;
-    return !!(p && who && (who.rigId === 'player' || (who.portrait && who.portrait === p.portrait) || (who.name && who.name === p.name)));
+    if (!p || !who) return false;
+    if (who === p || who.rigId === 'player') return true;
+    if (who.rigId || who.portrait !== p.portrait) return false;
+    // 옛 제독 대사는 초상이 비었어도 portrait 필드를 넘긴다. 이름만 있는 역사 인물과 구분한다.
+    return !!who.portrait || (who.name === p.name && Object.prototype.hasOwnProperty.call(who, 'portrait'));
   }
+  UI.isPlayerSpeaker = isPlayer;
   function halfKeyOf(who) {
     if (!who || who.noHalf || !G.Img || !G.Img.pick) return null;
     // 검수에서 제외된 몸통을 다른 사람의 무릎상으로 우회하지 않는다.

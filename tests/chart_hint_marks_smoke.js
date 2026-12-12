@@ -51,7 +51,9 @@ const SHOTS = process.env.SHOT_DIR || '';
       api.view.lon = d.lon; api.view.lat = d.lat; api.view.span = 24; api.redraw();
       const q = api.marks().find(x => x.m.d.id === id); if (!q) return null;
       const cv = document.querySelector('.chartview canvas'), r = cv.getBoundingClientRect();
-      return { x: r.left + q.x / cv.width * r.width, y: r.top + q.y / cv.height * r.height, n: api.marks().length };
+      // 가운데 글자보다 바깥의 연기 테를 가리키고 눌러도 같은 단서를 연다.
+      const ring = q.radius * G.FX.discoverySign.chartRing.radius / G.DiscoverySign.chartRadius(1);
+      return { x: r.left + (q.x + ring) / cv.width * r.width, y: r.top + q.y / cv.height * r.height, n: api.marks().length };
     }, setup.id);
     assert(pos, '해도에 단서 문양이 그려졌다');
     await page.mouse.move(pos.x - 30, pos.y - 30);

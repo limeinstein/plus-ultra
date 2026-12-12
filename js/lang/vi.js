@@ -116,6 +116,7 @@
       "아군과 적 함대가 함께 보이도록 배율을 맞춥니다.": "Chỉnh tỉ lệ để thấy cả hai hạm đội.",
       "전장 해도: 파란 점은 아군, 붉은 점은 적군. 클릭하면 해당 위치를 살핍니다.": "Hải đồ chiến trường: chấm xanh là quân ta, chấm đỏ là quân địch. Nhấp để xem vị trí ấy.",
       "부채꼴은 사거리와 사격 방향, 차오르는 면과 호는 장전 진행도입니다. 점선 원은 약한 근접·추격 사격 범위입니다.": "Hình quạt là tầm bắn và hướng bắn, phần tô dần và cung tròn là tiến độ nạp đạn. Vòng tròn chấm là tầm bắn yếu khi cận chiến và truy kích.",
+      "퇴각 대기 · 재개하면 이동합니다.": "Đang chờ rút lui. Tiếp tục để di chuyển.",
       "목테수마의 아우로 이스타팔라파의 군주. 1520년 「슬픈 밤」에 에스파냐 사람들을 도시에서 몰아낸 뒤 황제가 되었으나, 여든 날 만에 천연두로 세상을 떠났다.": "Em trai Moctezuma, vua Iztapalapa. Sau khi đuổi người Tây Ban Nha khỏi thành trong “Đêm buồn” năm 1520, ông trở thành hoàng đế, nhưng chỉ tám mươi ngày sau đã mất vì đậu mùa.",
       "쿠바 총독 벨라스케스가 명을 어긴 코르테스를 붙잡으라고 보낸 대장. 1520년 셈포알라에서 밤에 습격을 받아 한쪽 눈을 잃고 사로잡혔다. 뒷날 플로리다 원정에서 바다에 사라졌다.": "Chỉ huy do thống đốc Cuba Velázquez phái đi bắt Cortés vì trái lệnh. Năm 1520, bị tập kích ban đêm ở Cempoala, ông mất một mắt rồi bị bắt. Về sau ông mất tích trên biển trong chuyến thám hiểm Florida.",
       "코르테스의 부장. 금빛 머리 때문에 원주민들이 「태양」이라 불렀다. 1520년 톡스카틀 축제 때 대신전에서 춤추던 귀족들을 죽여 도시의 봉기를 불렀다. 뒷날 과테말라를 정복했다.": "Phó tướng của Cortés. Vì mái tóc vàng, người bản địa gọi ông là “Mặt Trời”. Năm 1520, trong lễ Toxcatl, ông giết các quý tộc đang múa ở Đại Thần điện, khiến thành phố nổi dậy. Về sau ông chinh phục Guatemala.",

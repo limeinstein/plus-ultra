@@ -11,7 +11,7 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
 const ROOT = path.resolve(__dirname, '..');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
-  const opt = { args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] };
+  const opt = { args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] };
   if (process.env.BROWSER_EXE) opt.executablePath = process.env.BROWSER_EXE;
   const browser = await chromium.launch(opt);
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -45,7 +45,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     return { alive: b.alive, seized: !!b.seized, sunk: !!b.sunk, crew: b.crew, hp: b.hp };
   }, name);
   try {
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 180000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
 
     // 1) 포격으로 선원 0 → 빼앗김 → 이기면 되찾는다

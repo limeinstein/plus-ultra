@@ -444,6 +444,7 @@
       "아군과 적 함대가 함께 보이도록 배율을 맞춥니다.": "Zooms so both fleets are in view.",
       "전장 해도: 파란 점은 아군, 붉은 점은 적군. 클릭하면 해당 위치를 살핍니다.": "Battle chart: blue dots are ours, red dots are the enemy. Click to look at that spot.",
       "부채꼴은 사거리와 사격 방향, 차오르는 면과 호는 장전 진행도입니다. 점선 원은 약한 근접·추격 사격 범위입니다.": "The fan shows range and firing arc; the filling area and arc show reloading. The dotted circle is the range of weak close-in and chase fire.",
+      "퇴각 대기 · 재개하면 이동합니다.": "Retreat queued. Resume to move.",
       "육상 탐험": "Land expedition",
       "지역": "Region",
       "가치": "Value",

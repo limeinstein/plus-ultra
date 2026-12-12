@@ -5,7 +5,7 @@
   var C = {};
   G.Scenes.create = C;
 
-  /* 나라 — 에스파냐·포르투갈·잉글랜드·네덜란드·오스만·조선 (자료: G.NATIONS — js/data/base.js, 2026-11-24 사용자 요청).
+  /* 제독이 고를 나라와 표시 순서는 js/data/base.js에 둔다.
      이름(남·여, 성은 같은 나라 집안의 것)·고향·모국어·첫 배가 나라마다 다르다 */
   function natOf(nat) { return G.NATIONS[nat || p.nation] || G.NATIONS.PT; }
   function names(nat) { var n = natOf(nat).names; return n[p && p.g === 'f' ? 'f' : 'm'] || n.m; }

@@ -129,16 +129,24 @@
     return {half:w,progress:progress,width:s.nav?r.width[0]+(r.width[1]-r.width[0])*progress:Math.max(8,25*(8-r.rank)),depth:depth,turn:turn};
   }
   H.at=function(lon,lat,route){
-    var ids=grid[key(lon,lat)],best=null,bd=1e9;
+    var ids=grid[key(lon,lat)],best=null,bd=.20,point,shape;
     if(!ids)return null;
+    var cosLat=Math.max(.12,Math.cos(lat*degrees));
     for(var i=0;i<ids.length;i++){
       var s=segments[ids[i]];if(route&&s.r!==route)continue;
+      // 같은 지도 칸 안에서도 강기슭에 닿을 수 없는 선분은 투영하지 않는다.
+      var reach=(s.nav?s.r.displayHalf:s.r.half)+.20,dy=lat-s.a[1];
+      if(dy<Math.min(0,s.dy)-reach||dy>Math.max(0,s.dy)+reach)continue;
+      var dx=wrap(lon-s.a[0])*cosLat,vx=s.dx*cosLat;
+      if(dx<Math.min(0,vx)-reach||dx>Math.max(0,vx)+reach)continue;
       var p=project(s,lon,lat),v=section(s,p.t),sd=p.distance-v.half;
-      if(sd<bd&&sd<.20){bd=sd;best={id:s.r.id||'',name:s.r.name||'개울',route:s.nav&&!s.r.strait?s.r:null,strait:!!s.r.strait,segment:s,index:s.index,t:p.t,point:p.point,
-        signed:sd,half:v.half,width:v.width,depth:v.depth,turn:v.turn,progress:v.progress,
-        flow:[-s.dx/Math.hypot(s.dx,s.dy),-s.dy/Math.hypot(s.dx,s.dy)]};}
+      if(sd<bd){bd=sd;best=s;point=p;shape=v;}
     }
-    return best;
+    if(!best)return null;
+    var len=Math.hypot(best.dx,best.dy);
+    return {id:best.r.id||'',name:best.r.name||'개울',route:best.nav&&!best.r.strait?best.r:null,strait:!!best.r.strait,
+      segment:best,index:best.index,t:point.t,point:point.point,signed:bd,half:shape.half,width:shape.width,
+      depth:shape.depth,turn:shape.turn,progress:shape.progress,flow:[-best.dx/len,-best.dy/len]};
   };
   /** 실제 강줄기를 따라 범람 구간을 잘라 온다. 바다에 닿는 부분은 육상 범람에서 뺀다. */
   H.floodReach=function(lon,lat,reach){

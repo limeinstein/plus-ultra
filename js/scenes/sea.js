@@ -33,8 +33,8 @@
     if (arg.depart != null) {
       var c = G.CITY_DATA[arg.depart];
       var dock = c.dock || [c.lat, c.lon];
-      var start = G.Nav.nearestSea(dock[1], dock[0], 12) || [dock[1], dock[0]];
-      s.loc = { mode: 'sea', lon: start[0], lat: start[1], heading: s.loc.heading || Math.PI, from: c.id };
+      s.loc = { mode: 'sea', lon: dock[1], lat: dock[0], heading: s.loc.heading != null ? s.loc.heading : Math.PI, from: c.id };
+      unstick(true);
       s.fleet.daysOut = 0;
       s.fleet.scurvy = Math.min(s.fleet.scurvy || 0, 10);     // 항구에서 신선한 먹을거리를 싣고 나간다
       s.sailNo = (s.sailNo || 0) + 1;                       // 출항 횟수 — 항해사에게 들을 이야기가 다시 생긴다 (js/city/tavern.js T.mateInfo)
@@ -58,7 +58,7 @@
       st.paused = true;
       // 상륙했다가 배로 돌아왔다: 내리기 전의 침로·손키·속도를 털고, 배가 뭍에 걸려 있거나 뱃머리가 뭍을 보고 있으면 물 쪽으로 (QA 2026-10-21 「상륙했다가 배가 껴 있다」)
       if (arg.fromLand) clearHelm();
-      if (arg.fromLand || !sailWater(s.loc.lon, s.loc.lat, 0.2)) unstick(!!arg.fromLand);
+      if (arg.fromLand || arg.fresh || !sailWater(s.loc.lon, s.loc.lat, 0.2)) unstick(!!(arg.fromLand || arg.fresh));
       // 해전을 마치고 돌아왔을 때 자동항해 중이던 항구가 있으면 그대로 이어 간다 (예전에는 멈춘 채 다시 눌러야 했다)
       if (arg.resume && st.path && st.target && st.target.city && ((st.autoOn && !G.Routes.autoOff()) || st.pilot)) {
         st.paused = false; st.vel = [0, 0]; st.stopping = false; st.prog = null;
@@ -94,13 +94,14 @@
   function unstick(always) {
     var l = S().loc, moved = false;
     if (!sailWater(l.lon, l.lat, 0.2)) {
-      var w = deepWater(l.lon, l.lat) || G.Nav.nearestSea(l.lon, l.lat, 4);
-      if (w) { l.lon = G.Geo.wrapLon(w[0]); l.lat = w[1]; moved = true; }
+      // 얼어붙거나 흘수가 맞지 않는 수로에 있는 배는 뭍에 걸린 배가 아니다.
+      var river = G.Hydro && G.Hydro.ready && G.Hydro.at(l.lon, l.lat);
+      if (G.Terrain && G.Terrain.isLake(l.lon, l.lat) || river && river.route && G.Hydro.isWater(river, l.lon, l.lat)) return false;
+      var w = deepWater(l.lon, l.lat, true) || G.Nav.nearestSea(l.lon, l.lat, 4);
+      if (w && sailWater(w[0], w[1], 0.2)) { l.lon = G.Geo.wrapLon(w[0]); l.lat = w[1]; moved = true; }
     }
     if (!always && !moved) return false;
-    // 뱃길 그물(G.Nav)에서 배가 선 칸이 지나갈 수 없는 칸이면(물가에 바짝 댄 배) 곧게 이어진 가까운 물칸으로 띄운다 — 그대로면 바다를 눌러도 뱃길을 못 찾는다
-    var np = G.Nav.nearestSea(l.lon, l.lat, 6, null, true);
-    if (np && (Math.abs(np[0] - l.lon) > 1e-6 || Math.abs(np[1] - l.lat) > 1e-6) && sailWater(np[0], np[1], 0.2)) { l.lon = G.Geo.wrapLon(np[0]); l.lat = np[1]; moved = true; }
+    // 뱃길은 배의 실제 자리에서 찾는다. 승선할 때 이미 뜬 배를 섬 건너편 격자로 옮기지 않는다.
     // 뱃머리 앞이 물인가 (0.06°·0.15°·0.3°)
     function run(h) { var c = Math.cos(h), sn = Math.sin(h), d = 0; for (var r = 0.03; r <= 1.0001; r += 0.03) { if (!sailWater(l.lon + c * r, l.lat + sn * r, 0.2)) break; d = r; } return d; }
     if (run(l.heading || 0) >= 0.3) return moved;
@@ -111,9 +112,6 @@
       if (score > bd) { bd = score; best = h; }
     }
     if (best != null && run(best) > 0) { l.heading = best; if (st.pose) { st.pose.roll = 0; st.pose.pitch = 0; } return true; }
-    // 둘레가 모두 막혔다(지형 자료가 거친 좁은 물): 가까운 넓은 물로 옮긴다
-    var far = G.Nav.nearestSea(l.lon, l.lat, 4);
-    if (far && (Math.abs(far[0] - l.lon) > 1e-6 || Math.abs(far[1] - l.lat) > 1e-6)) { l.lon = G.Geo.wrapLon(far[0]); l.lat = far[1]; return true; }
     return moved;
   }
   SEA.unstick = unstick;
@@ -463,7 +461,7 @@
     var path = (G.Nav.seaPath || G.Nav.path)(s.loc.lon, s.loc.lat, lon, lat);
     if (!path) {
       if (G.Hydro && G.Hydro.lastReason) { stopBlockedCourse(G.Hydro.lastReason); return false; }
-      if (auto) { stopBlockedCourse('그곳까지 가는 바닷길을 찾을 수 없습니다.'); return false; }
+      if (auto || !G.Nav.clear([s.loc.lon, s.loc.lat], [lon, lat])) { stopBlockedCourse('그곳까지 가는 바닷길을 찾을 수 없습니다.'); return false; }
       setCourse(lon, lat, city); return true;                   // 수로 제한이 없는 바다에서만 곧장 침로
     }
     // make path longitudes relative to the ship
@@ -1361,7 +1359,7 @@
       var rad = river ? U.clamp(river.half * 0.5, cfg.waypoint[0], cfg.waypoint[1]) : Math.max(0.07, (st.lastStep || 0) * 1.2);
       var next = st.path[st.pathI + 1];
       if (!next && st.target && st.target.city) rad = Math.max(rad, river ? cfg.waypoint[1] : 0.15);
-      if (d < rad && (!river || !next || d <= cfg.endReach || G.Hydro.clear(from, next, profile))) {
+      if (d < rad && (!next || d <= cfg.endReach || G.Nav.clear([l.lon, l.lat], next))) {
         st.pathI++; st.repath = 0; st.xt = 0;
         if (st.pathI >= st.path.length) { arrived(); return; }
         continue;   // 새 길목의 방향을 이 걸음부터 쓴다. 이전 침로로 만의 물가를 향하지 않는다
@@ -1720,7 +1718,7 @@
     }
     if (tg.city && dockDist(tg.city) < 0.6) { arrived(); return; }
     if (p.n <= 2) {
-      var deep = deepWater(l.lon, l.lat) || G.Nav.nearestSea(l.lon, l.lat, 4);
+      var deep = deepWater(l.lon, l.lat);
       if (deep && sailWater(deep[0], deep[1], 0.2)) { l.lon = G.Geo.wrapLon(deep[0]); l.lat = deep[1]; }
       var np = (G.Nav.pathTight || G.Nav.path)(l.lon, l.lat, tg.lon, tg.lat);
       if (np && np.length > 1) { var keepN = p.n; st.path = np; st.pathI = 1; st.repath = 0; st.xt = 0; st.tackSide = -(st.tackSide || 1); st.noTack = 1; st.prog = { path: np, left: pathLeft(), exp: 0, t: 0, n: keepN }; return; }
@@ -1758,16 +1756,14 @@
     for (var d = Math.max(dist, 0.01); d <= 0.1; d += 0.01) if (sailWater(lon + c * d, lat + sn * d, 0.2)) return true;
     return false;
   }
-  /** 곁에 있는 깊은 물 (물길로 이어진 곳만, 0.2° 안) */
-  function deepWater(lon, lat) {
+  /** 물 위에서는 이어진 깊은 물만 고른다. 옛 부두가 뭍에 걸쳤을 때만 가장 가까운 물로 다시 띄운다. */
+  function deepWater(lon, lat, aground) {
     if (sailWater(lon, lat, 0.9)) return null;
     for (var r = 0.03; r <= 0.2001; r += 0.03) {
       for (var a = 0; a < 16; a++) {
         var h = a / 16 * Math.PI * 2, x = lon + Math.cos(h) * r, y = lat + Math.sin(h) * r;
-        if (!sailWater(x, y, 0.9)) continue;
-        var wet = true;
-        for (var t = 1; t < 6 && wet; t++) if (!sailWater(lon + (x - lon) * t / 6, lat + (y - lat) * t / 6, 0)) wet = false;
-        if (wet) return [G.Geo.wrapLon(x), y];
+        if (!sailWater(x, y, aground ? 0.2 : 0.9)) continue;
+        if (aground || G.Nav.clear([lon, lat], [x, y])) return [G.Geo.wrapLon(x), y];
       }
     }
     return null;

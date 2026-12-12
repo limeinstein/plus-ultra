@@ -43,7 +43,7 @@
   };
   /** 지금 이 도시를 다스리는 식민 세력 (없으면 null) */
   CS.codeNow = function (c) {
-    if (c.colony != null) { var e = G.Colony && G.Colony.of(c); return e ? (codeOf(e.owner) || (e.nat === 'ES' ? 'ES' : 'PT')) : null; }
+    if (c.colony != null) { var e = G.Colony && G.Colony.of(c); return e ? (codeOf(e.owner) || e.nat || 'PT') : null; }
     return codeOf(R.cityOwner(c));
   };
   /** 자리 잡은 주인: stay달 동안 같은 세력이면 그 기호('-' = 식민지가 아님), 흔들리는 중이면 undefined */
@@ -83,7 +83,7 @@
     var N = G.COLONY_NATION[code] || {}, cls = region(c);
     if (a.only && a.only !== code) return false;
     if (a.cath && !N.cath) return false;
-    if (a.prot && N.cath) return false;
+    if (a.prot && (N.cath || N.faith)) return false;
     if (a.silver && !(c.goods || []).some(function (g) { return g === 'silver' || g === 'gold'; })) return false;
     if (a.trade && !c.port) return false;
     return a.where.indexOf('any') >= 0 || a.where.indexOf(cls) >= 0;
@@ -96,7 +96,8 @@
   }
   function personName(rng, code, sur) {
     var P = G.COLONY_NAMES[code] || G.COLONY_NAMES.PT;
-    return pick(rng, P.given) + ' ' + (sur || pick(rng, P.sur));
+    var given = pick(rng, P.given), family = sur || pick(rng, P.sur);
+    return code === 'KR' ? family + given : given + ' ' + family;
   }
   /** 이 무리의 후원자들 — 언제 지어도 같은 사람들 */
   CS.build = function (g) {
@@ -121,7 +122,7 @@
         holders[holders.length - 1][1] = Math.max(holders[holders.length - 1][0] + 0.01, end);
       }
       var o = { id: 'csp_' + g.seq + '_' + i, title: c.name + ' ' + a.title, type: a.type, city: c.id, bld: 'mansion', pw: a.pw, wealth: a.wealth,
-        lang: N.lang, rel: 'C', taste: a.taste.slice(), holders: holders, style: N.style, colonial: g.code };
+        lang: N.lang, rel: N.faith || 'C', taste: a.taste.slice(), holders: holders, style: N.style, colonial: g.code };
       if (N.sp) o.nation = N.sp;
       if (a.place) o.place = c.name + ' ' + a.place;
       return o;

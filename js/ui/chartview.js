@@ -297,11 +297,11 @@
       return best;
     }
     function markAt(x, y) {
-      var best = null, bd = 16 * 16;
+      var best = null, bd = Infinity;
       drawnMarks.forEach(function (q) {
         if (G.Disc.foundByMe(q.m.d.id)) return;
         var d = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y);
-        if (d < bd) { bd = d; best = q; }
+        if (d <= q.radius * q.radius && d < bd) { bd = d; best = q; }
       });
       return best;
     }

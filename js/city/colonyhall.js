@@ -10,8 +10,8 @@
 
   /** 감찰관 — 본국의 귀족 (도시마다 같은 얼굴) */
   function inspector(c) {
-    var A = G.Art, sp = { name: '감찰관 ' + inspectorName(c), lang: 3 };
-    try { sp.portrait = A.withImg(A.npcSpec('insp' + c.id, 'noble', 'ib', 'm'), G.Img.chain.npc('butler', c)); sp.rigId = 'npc:insp' + c.id; } catch (err) { /* 그림이 없어도 말은 한다 */ }
+    var A = G.Art, nation = G.COLONY_NATION[e(c).nat], sp = { name: '감찰관 ' + inspectorName(c), lang: C.langLv(c), li: c.lang };
+    try { sp.portrait = A.withImg(A.npcSpec('insp' + c.id, 'noble', nation ? nation.style : 'ib', 'm'), G.Img.chain.npc('butler', c)); sp.rigId = 'npc:insp' + c.id; } catch (err) { /* 그림이 없어도 말은 한다 */ }
     return sp;
   }
   function inspectorName(c) {
@@ -19,6 +19,10 @@
     var first = pt ? ['주앙', '페드루', '루이스', '디오구', '안토니우'] : ['후안', '페드로', '루이스', '디에고', '안토니오'];
     var last = pt ? ['드 멜루', '다 시우바', '드 소자', '코우티뉴', '드 카스트루'] : ['데 멘도사', '데 톨레도', '데 아빌라', '데 구스만', '데 벨라스코'];
     var h = Math.abs(U.strHash('insp' + c.id));
+    if (x && x.nat !== 'ES' && !pt && G.COLONY_NAMES[x.nat]) {
+      var pool = G.COLONY_NAMES[x.nat], given = pool.given[h % pool.given.length], family = pool.sur[(h >>> 3) % pool.sur.length];
+      return x.nat === 'KR' ? family + given : given + ' ' + family;
+    }
     return first[h % first.length] + ' ' + last[(h >> 3) % last.length];
   }
   /** 총독부의 서기관 */
@@ -76,9 +80,9 @@
   // ---------------------------------------------------------------- 개척 현황
   async function status(c) {
     var x = e(c), s = S(); if (!x) return;
-    var site = CO.site(x.key) || {}, St = G.COLONY_STAGES, BN = G.COLONY_BUILD_NAMES;
+    var site = CO.site(x.key) || {}, St = G.COLONY_STAGES;
     var rows = St.map(function (st, i) {
-      var done = x.stage >= i, list = (i === 1 ? ['harbor', 'trade', 'tavern', 'inn'] : st.builds).map(function (k) { return BN[k] || k; }).join(' · ');
+      var done = x.stage >= i, list = CO.listName(i === 1 ? ['harbor', 'trade', 'tavern', 'inn'] : st.builds, c);
       return '<div class="cs-row' + (done ? ' done' : '') + (x.stage === i ? ' now' : '') + '"><div class="cs-step">' + (done ? '✓' : i) + '</div><div><b>' + st.name + '</b><br><small>' + list + '</small></div></div>';
     }).join('');
     var need = x.need ? '<b>' + G.GOOD[x.need.good].name + ' ' + x.need.qty + '통</b> (실은 것 ' + (s.fleet.cargo[x.need.good] ? s.fleet.cargo[x.need.good].q : 0) + '통) — 항구에서 넘깁니다' : x.stage < 4 ? '다음 청을 헤아리는 중' : '모든 건물이 섰습니다';

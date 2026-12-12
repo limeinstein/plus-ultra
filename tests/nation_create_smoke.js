@@ -1,4 +1,4 @@
-/* 제독의 국적 여섯 (tests/nation_create_smoke.js) — node tests/nation_create_smoke.js   2026-11-24
+/* 제독의 국적 일곱 (tests/nation_create_smoke.js) — node tests/nation_create_smoke.js
    ① 제독 만들기: 국적 단추 여섯(에스파냐·포르투갈·잉글랜드·네덜란드·오스만·조선) → 그 나라의 이름·모국어, 성별을 바꾸면 그 나라의 여성 이름
    ② 새 게임: 고향·첫 배·첫 부관·아는 고장·나라 이름·모국어·자국 판정이 나라마다 (G.NATIONS — js/data/base.js)
    ③ 규칙: 자국 승급(잉글랜드·네덜란드·오스만·조선) · 외교의 나라 열쇠 · 이슬람 항구 · 제 나라 회사 · 아이 이름 · 점령지의 깃발
@@ -19,7 +19,6 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
-    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
     await page.addInitScript(() => {
       const raf = requestAnimationFrame.bind(window);
       window.requestAnimationFrame = cb => cb.name === 'loop' ? 0 : raf(cb);
@@ -31,6 +30,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     // ---------------------------------------------------------------- ① ② 만들기 화면 → 새 게임
     console.log('① ② 제독 만들기 → 새 게임');
     const WANT = {
+      FR: { home: '보르도', lang: '로망스어', l2: '스페인어', ship: 'caravel', mate: 'rocco', name: '프랑스' },
       ES: { home: '세빌리아', lang: '스페인어', l2: '포르투갈어', ship: 'caravel', mate: 'rocco', name: '에스파냐' },
       PT: { home: '리스본', lang: '포르투갈어', l2: '스페인어', ship: 'caravel', mate: 'rocco', name: '포르투갈' },
       EN: { home: '런던', lang: '게르만어', l2: '로망스어', ship: 'caravel', mate: 'rocco', name: '잉글랜드' },
@@ -69,7 +69,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       }
       return out;
     });
-    ok(made.order.join(',') === 'ES,PT,EN,NL,OT,KR', '국적 단추 여섯, 차례대로: ' + made.labels.join(' · '));
+    ok(made.order.join(',') === 'ES,PT,EN,NL,OT,KR,FR', '국적 단추 일곱, 차례대로: ' + made.labels.join(' · '));
     ok(made.sex, '성별 단추(남성·여성)가 있다');
     for (const k of Object.keys(WANT)) {
       const o = made.nat[k], w = WANT[k];
@@ -97,7 +97,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         o.top = o.realm ? G.Court.fullName(G.Court.title(G.COURT.realms[o.realm], 8)) : '';
         o.rel = String(G.Rel.mine());
         o.faith = R.heroFaith();
-        o.alex = entry('알렉산드리아'); o.mecca = entry('메카');
+        o.alex = entry('알렉산드리아'); o.cairo = entry('카이로'); o.mecca = entry('메카');
         o.kids = G.Family.names('m')[0] + '·' + G.Family.names('f')[0];
         o.crown = R.myCrown(); o.owner = R.myOwnerName(1480) + '→' + R.myOwnerName(1750);
         o.co = ['포르투갈', '카스티야', '잉글랜드', '네덜란드'].filter(n => R.isMyCompany(n)).join(',');
@@ -182,11 +182,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       return out;
     });
     ok(r.ES.realm === 'ES' && r.PT.realm === 'PT' && r.PT.ladder.indexOf('피달구>') === 0, '포르투갈·에스파냐의 작위 사다리는 그대로: ' + r.PT.ladder);
-    ok(['EN', 'NL', 'OT', 'KR'].every(k => r[k].realm === k && r[k].ladder.split('>').length === 8), '잉글랜드·네덜란드·오스만·조선 자국 승급 여덟 단계');
+    ok(['EN', 'NL', 'OT', 'KR', 'FR'].every(k => r[k].realm === k && r[k].ladder.split('>').length === 8), '잉글랜드·네덜란드·오스만·조선·프랑스 자국 승급 여덟 단계');
     for (const [key, passed] of Object.entries(r.dutch)) ok(passed, '네덜란드 시의회 의뢰와 승급 — ' + key);
     ok(r.ES.rel === 'ES' && r.PT.rel === 'PT' && r.EN.rel === 'EN' && r.NL.rel === 'NL' && r.OT.rel === 'OT' && r.KR.rel === 'null', '외교의 나라 열쇠: ES·PT·EN·NL·OT, 조선은 유럽 외교 밖');
     ok(r.OT.faith === 'I' && r.OT.alex === 'ok' && r.OT.mecca === 'ok', '오스만 제독은 이슬람 항구·성지에 그냥 들어간다');
-    ok(r.PT.alex === 'islam' && r.PT.mecca === 'holy' && r.KR.alex === 'islam' && r.EN.mecca === 'holy', '다른 나라 제독은 예전처럼 막힌다: ' + r.PT.alex + '·' + r.PT.mecca);
+    ok(r.FR.rel === 'FR' && r.FR.alex === 'ok' && r.PT.alex === 'ok' && r.KR.alex === 'ok', '맘루크의 교역항 알렉산드리아에 입항할 수 있다');
+    ok(r.PT.cairo === 'islam' && r.KR.cairo === 'islam' && r.PT.mecca === 'holy' && r.EN.mecca === 'holy', '내륙 카이로와 성지 메카의 출입 조건');
     ok(r.PT.kids === '주앙·마리아' && r.ES.kids === '후안·마리아' && r.EN.kids === '존·메리' && r.KR.kids === '재현·서연', '아이 이름: ' + ['PT', 'EN', 'NL', 'OT', 'KR'].map(k => r[k].kids).join(' / '));
     ok(r.ES.owner === '카스티야→에스파냐' && r.EN.owner === '잉글랜드→영국' && r.KR.owner === '조선→조선' && r.OT.crown === '오스만 궁정' && r.PT.crown === '포르투갈 왕실', '점령지의 깃발·포상하는 조정: ' + r.ES.owner + ' · ' + r.EN.owner + ' · ' + r.KR.crown);
     ok(r.PT.co === '포르투갈' && r.ES.co === '카스티야' && r.EN.co === '잉글랜드' && r.NL.co === '네덜란드' && r.KR.co === '', '제 나라 회사: 잉글랜드 → ' + r.EN.co + ' · 네덜란드 → ' + r.NL.co);

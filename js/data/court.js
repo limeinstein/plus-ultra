@@ -59,6 +59,10 @@
   ];
   /* 제독 만들기에서 고른 나라의 승급 사다리.
      realm.home: 그 나라 사람으로 만든 제독(R.myNation)에게 ranks를 준다 — 이야기 모드의 주인공은 예전처럼 명예 작위(honor) */
+  var FR = [
+    ['종사', 'Écuyer', 'Demoiselle', 1, '나리'], ['기사', 'Chevalier', 'Dame', 2, '경'], ['남작', 'Baron', 'Baronne', 3, '각하'], ['자작', 'Vicomte', 'Vicomtesse', 4, '각하'],
+    ['백작', 'Comte', 'Comtesse', 5, '각하'], ['후작', 'Marquis', 'Marquise', 6, '각하'], ['공작', 'Duc', 'Duchesse', 7, '각하'], ['공작 겸 귀족원 의원', 'Duc et pair', 'Duchesse et pair', 8, '각하']
+  ];
   var EN = [
     ['에스콰이어', 'Esquire', 'Gentlewoman', 1, '나리'], ['기사', 'Knight', 'Dame', 2, '경'], ['남작', 'Baron', 'Baroness', 3, '각하'], ['자작', 'Viscount', 'Viscountess', 4, '각하'],
     ['백작', 'Earl', 'Countess', 5, '각하'], ['후작', 'Marquess', 'Marchioness', 6, '각하'], ['공작', 'Duke', 'Duchess', 7, '각하'],
@@ -91,7 +95,7 @@
     ES: { name: '에스파냐', sponsors: ['es_crown', 'es_aragon'], nation: 'ES', kind: 'eu', lands: ['카스티야', '아라곤', '에스파냐', '시칠리아'], ranks: ES,
       honor: [['산티아고 기사단 기사', 'Caballero de Santiago', 'Dama de Santiago', 1, '나리'], ['명예 이달고', 'Hidalgo de privilegio', 'Hidalga de privilegio', 2, '나리'], ['카스티야 명예 남작', 'Barón honorario', 'Baronesa honoraria', 3, '각하']],
       foes: TURK.concat([['그라나다 왕국', 0, 1492], ['프랑스', 1494, 1559], ['잉글랜드', 1585, 1604]]), dens: BARBARY, ladies: ['카스티야의 후아나 왕녀', '아라곤의 카탈리나 왕녀', '카스티야의 마리아 왕녀', '아라곤의 이사벨 왕녀'] },
-    FR: { name: '프랑스', sponsors: ['fr_king'], kind: 'eu', lands: ['프랑스'],
+    FR: { name: '프랑스', sponsors: ['fr_king'], home: 'FR', kind: 'eu', lands: ['프랑스'], ranks: FR,
       honor: [['생미셸 기사단 기사', "Chevalier de l'Ordre de Saint-Michel", "Dame de l'Ordre de Saint-Michel", 1, '나리'], ['남작', 'Baron', 'Baronne', 3, '각하'], ['백작', 'Comte', 'Comtesse', 5, '각하']],
       foes: [['카스티야', 1494, 1559], ['잉글랜드', 0, 1560], ['오스만 제국', 0, 1525]], dens: BARBARY, ladies: ['발루아의 클로드 왕녀', '앙굴렘의 마르그리트 왕녀', '발루아의 르네 왕녀'] },
     EN: { name: '잉글랜드', sponsors: ['en_king'], home: 'EN', kind: 'eu', lands: ['잉글랜드', '영국'], ranks: EN,

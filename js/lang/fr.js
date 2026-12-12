@@ -118,6 +118,7 @@
       "아군과 적 함대가 함께 보이도록 배율을 맞춥니다.": "Ajuste le zoom pour montrer les deux flottes.",
       "전장 해도: 파란 점은 아군, 붉은 점은 적군. 클릭하면 해당 위치를 살핍니다.": "Carte du combat : points bleus pour les alliés, rouges pour les ennemis. Cliquez pour examiner un endroit.",
       "부채꼴은 사거리와 사격 방향, 차오르는 면과 호는 장전 진행도입니다. 점선 원은 약한 근접·추격 사격 범위입니다.": "Le secteur montre la portée et la direction du tir ; le remplissage et l’arc indiquent le rechargement. Le cercle pointillé montre la portée des tirs faibles de proximité et de poursuite.",
+      "퇴각 대기 · 재개하면 이동합니다.": "Retraite en attente. Reprenez la partie pour faire route.",
       "인물": "Personnages",
       "이벤트": "Événements",
       "업적": "Succès",

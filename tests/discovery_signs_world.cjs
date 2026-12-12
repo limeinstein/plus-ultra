@@ -47,13 +47,28 @@ async function run() {
       function alpha(data,u,v) { return data[(Math.floor(v*96)*96+Math.floor(u*96))*4+3]; }
       // 모든 발견물이 작은 해도에서도 표시되며, 가운데 구멍·줄기와 점 사이·바깥쪽은 투명하다.
       for (const d of G.DISCOVERIES) {
-        ctx.clearRect(0,0,32,32);
-        G.DiscoverySign.draw(ctx,d,16,16,26);
-        const dot = ctx.getImageData(15,25,1,1).data;
+        ctx.clearRect(0,0,96,96);
+        G.DiscoverySign.drawChart(ctx,d,48,48,G.DiscoverySign.chartRadius(26));
+        const dot = ctx.getImageData(47,57,1,1).data;
         if (dot[3]<45) throw Error('작은 해도의 점 '+d.id);
         colors.add(dot.slice(0,3).join(','));
       }
       if (colors.size<8) throw Error('발견물 갈래색 '+colors.size);
+      for (const glyphSize of [f.chartMin, f.chartMax]) {
+        ctx.clearRect(0,0,96,96);
+        G.DiscoverySign.drawChart(ctx,G.DISC.malacca,48,48,G.DiscoverySign.chartRadius(glyphSize));
+        const chart = ctx.getImageData(0,0,96,96).data;
+        const sample = (angle,r) => {
+          const x = Math.floor(48+Math.cos(angle)*r*glyphSize), y = Math.floor(48+Math.sin(angle)*r*glyphSize);
+          return chart[(y*96+x)*4+3];
+        };
+        for (let i=0;i<24;i++) {
+          const angle = 2*Math.PI*i/24, r = f.chartRing.radius;
+          if (Math.max(sample(angle,r-.02),sample(angle,r),sample(angle,r+.02))<18) throw Error('끊긴 연기 테 '+i);
+          if (sample(angle,r+.14)>3) throw Error('테 바깥 여백 '+i);
+        }
+        if (sample(0,.42)>5 || sample(Math.PI,.42)>5) throw Error('연기 테와 물음표 사이의 여백');
+      }
       for (let i=0;i<f.frames;i++) {
         const data = pixels(G.DISC.malacca,false,(i+.5)*f.seconds/f.frames);
         if ([alpha(data,.46,.32),alpha(data,.47,.745),alpha(data,.09,.51),alpha(data,.5,.985)].some(a=>a>15))

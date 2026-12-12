@@ -262,6 +262,7 @@
 
   // ---------------------------------------------------------------- scenes
   Game.go = function (name, arg) {
+    lastLandFrame = false;
     if (Game.scene && Game.scene.exit) Game.scene.exit(name);   // 바다↔해전처럼 장면 사이에 이어져야 하는 날씨·소리를 위해 다음 장면을 알려 준다
     UI.clearScreen();
     Game.sceneName = name;
@@ -271,7 +272,8 @@
   };
   Game.onKey = function (e) { return Game.scene && Game.scene.onKey ? Game.scene.onKey(e) === true : false; };
 
-  var last = 0, frameClock = {};
+  var last = 0, frameClock = {}, lastLandFrame = false;
+  document.addEventListener('visibilitychange', function () { lastLandFrame = false; });
   function LP() { return (G.FX && G.FX.loop) || { maxDt: 0.1 }; }
   // 144Hz에서도 60번을 고르게 나눈다. 지난 실제 시간은 loop의 dt로 모두 넘겨 날짜·이동 속도를 유지한다.
   // 늦은 장면을 한꺼번에 따라 그리지 않으며, 미니게임의 독립된 그림 반복에도 같은 기준을 쓴다.
@@ -284,13 +286,17 @@
   function loop(t) {
     if (!Game.frameDue(frameClock, t)) { requestAnimationFrame(loop); return; }
     var raw = (t - last) / 1000 || 0; last = t;
-    if (launchPreparing) { requestAnimationFrame(loop); return; }
+    if (launchPreparing) { lastLandFrame = false; requestAnimationFrame(loop); return; }
     var K = LP(), dt = Math.min(K.maxDt, Math.max(0, raw));   // 오래 멈췄던 장면(탭 전환·무거운 일) 뒤에 배가 순간 이동하지 않게
     Game.time += dt;
     // 느린 프레임에서도 사용자가 고른 해상도를 유지한다. 버퍼 크기 왕복으로 생기는 끊김도 피한다.
     var pausedScene = UI.scenePaused && UI.scenePaused();
+    var landFrame = Game.sceneName === 'land' && !pausedScene && !document.hidden;
+    // 장면 전환·탭 복귀·긴 중단은 건너뛰되, 연속된 보행 중에는 느린 화면 때문에 걸음을 잃지 않는다.
+    var sceneDt = landFrame && lastLandFrame && raw > dt && raw <= K.landFrameLimit ? raw : dt;
+    lastLandFrame = landFrame;
     if (!pausedScene && Game.scene && Game.scene.update) {
-      try { Game.scene.update(dt); } catch (e) { console.error(e); }
+      try { Game.scene.update(sceneDt); } catch (e) { console.error(e); }
     }
     if (!pausedScene && G.Birds) { try { G.Birds.update(dt); } catch (e) { console.error(e); } }
     if (G.EraEnd && Game.state) { try { G.EraEnd.tick(); } catch (e) { console.error(e); } }   // 1701년 1월 1일 대항해시대의 끝 — 수명·이별보다 먼저 (js/systems/eraend.js)

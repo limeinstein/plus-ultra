@@ -3,6 +3,9 @@
   'use strict';
   var F = G.FX.discoverySign, sign = G.DiscoverySign = {};
   var size = F.tile, frames = [], sheets = new Map(), palettes = new Map();
+  var ring = F.chartRing, ringField;
+  var ringPad = Math.ceil(size * (ring.radius + ring.feather + ring.drift - .5));
+  var chartTileSize = size + 2 * ringPad;
   var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   var profile, grain = new Float32Array(64 * 64), rng = G.U.makeRng(73129);
   for (var i = 0; i < grain.length; i++) grain[i] = rng();
@@ -77,6 +80,33 @@
     return F.colors[d.cat] ? d.cat : 'geo';
   }
 
+  // 원래 크기의 물음표 바깥에 연기를 두른다. 안팎의 가장자리와 짙은 마디가 조금씩 어긋난다.
+  function chartMist() {
+    if (ringField) return ringField;
+    var side = chartTileSize, field = new Uint8Array(side * side * 2), core = mist(0);
+    for (var row = 0; row < size; row++) {
+      field.set(core.subarray(row * size * 2, (row + 1) * size * 2), ((row + ringPad) * side + ringPad) * 2);
+    }
+    for (var y = 0; y < side; y++) for (var x = 0; x < side; x++) {
+      var u = (x + .5 - side / 2) / size, v = (y + .5 - side / 2) / size;
+      var offset = Math.hypot(u, v) - ring.radius;
+      if (Math.abs(offset) >= ring.feather + ring.drift) continue;
+      var cloud = noise(u * 5 + 17, v * 5 + 29);
+      var curl = noise(u * 19 + 2 * cloud, v * 19 - 2 * cloud);
+      var ridge = offset - ring.drift * (.65 * cloud + .35 * curl - .5);
+      var width = ring.feather * (.36 + .44 * cloud + .20 * curl);
+      var across = ridge / width, edge = Math.max(0, 1 - Math.abs(across));
+      var wisp = Math.max(0, 1 - Math.abs(across - .82 + .40 * curl) * 3);
+      edge = Math.max(edge * edge * (3 - 2 * edge), wisp * (.08 + .32 * cloud));
+      if (!edge) continue;
+      var idx = (y * side + x) * 2;
+      field[idx] = Math.round(255 * ring.opacity * edge * (.16 + .54 * cloud + .30 * curl));
+      field[idx + 1] = Math.round(255 * (.25 + .50 * cloud + .25 * curl));
+    }
+    ringField = field;
+    return field;
+  }
+
   function palette(key, paper) {
     var id = key + (paper ? '/paper' : '');
     if (palettes.has(id)) return palettes.get(id);
@@ -92,20 +122,21 @@
     gradient.addColorStop(0, colors[0]); gradient.addColorStop(1, colors[1]);
     ctx.fillStyle = gradient; ctx.fillRect(0,0,256,1);
     var ramp = ctx.getImageData(0,0,256,1).data;
-    // 밝은 해도 종이에서는 그을음색을 섞어, 테두리 없이도 작은 물음표를 읽을 수 있게 한다.
+    // 밝은 해도 종이에서는 그을음색을 섞어 작은 연기 자국도 읽을 수 있게 한다.
     if (paper) for (var i = 0; i < ramp.length; i++) if (i%4 !== 3) ramp[i] *= F.paperTone;
     palettes.set(id, ramp);
     return ramp;
   }
 
-  function tile(key, paper, frame) {
-    var id = key + '/' + (paper ? 'paper' : frame);
+  function tile(key, paper, frame, ringed) {
+    var id = key + '/' + (ringed ? 'chart' : paper ? 'paper' : frame);
     if (sheets.has(id)) return sheets.get(id);
     var cv = document.createElement('canvas');
-    cv.width = cv.height = size;
-    var ctx = cv.getContext('2d'), image = ctx.createImageData(size,size);
-    var field = mist(frame), colors = palette(key,paper), opacity = paper ? F.chartAlpha : F.worldAlpha;
-    for (var i = 0; i < size*size; i++) {
+    var side = ringed ? chartTileSize : size;
+    cv.width = cv.height = side;
+    var ctx = cv.getContext('2d'), image = ctx.createImageData(side,side);
+    var field = ringed ? chartMist() : mist(frame), colors = palette(key,paper), opacity = paper ? F.chartAlpha : F.worldAlpha;
+    for (var i = 0; i < side*side; i++) {
       var dest = i*4, src = field[i*2+1]*4;
       image.data[dest] = colors[src]; image.data[dest+1] = colors[src+1]; image.data[dest+2] = colors[src+2];
       image.data[dest+3] = field[i*2]*opacity;
@@ -114,6 +145,11 @@
     sheets.set(id,cv);
     return cv;
   }
+
+  sign.chartRadius = function (glyphSize) { return glyphSize * chartTileSize / (2 * size); };
+  sign.drawChart = function (ctx, d, x, y, radius) {
+    ctx.drawImage(tile(tone(d), true, 0, true), x - radius, y - radius, 2 * radius, 2 * radius);
+  };
 
   sign.draw = function (ctx, d, x, y, paperSize, time, tint) {
     var paper = !!paperSize, key = tint || tone(d);

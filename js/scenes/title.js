@@ -4,7 +4,7 @@
   var U = G.U, UI = G.UI;
   var T = {};
   G.Scenes.title = T;
-  T.version = '0.396';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
+  T.version = '0.397';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
   var activeWrap = null, voyage = null, surf = null, clockTimer = 0;
   var sand = G.FX.title.sand;
   var bootPending = false;   // 처음 열 때의 불러오는 그림이 아직 준비 단계를 밟는 중 (타이틀을 떠나면 바로 걷는다 — T.exit)

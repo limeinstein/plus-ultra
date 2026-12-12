@@ -118,6 +118,7 @@
       "아군과 적 함대가 함께 보이도록 배율을 맞춥니다.": "Ajusta a ampliação para mostrar ambas as frotas.",
       "전장 해도: 파란 점은 아군, 붉은 점은 적군. 클릭하면 해당 위치를 살핍니다.": "Carta de combate: pontos azuis são aliados e vermelhos são inimigos. Clique para observar esse local.",
       "부채꼴은 사거리와 사격 방향, 차오르는 면과 호는 장전 진행도입니다. 점선 원은 약한 근접·추격 사격 범위입니다.": "O setor mostra o alcance e a direção de tiro; a área e o arco que se preenchem mostram o recarregamento. O círculo tracejado indica o alcance dos tiros fracos de proximidade e perseguição.",
+      "퇴각 대기 · 재개하면 이동합니다.": "Retirada em espera. Retome o jogo para partir.",
       "인물": "Pessoas",
       "이벤트": "Acontecimentos",
       "업적": "Conquistas",

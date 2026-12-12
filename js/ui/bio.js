@@ -84,7 +84,7 @@
   };
   /** 대화창의 이름표·초상에 붙인다 (누르면 이야기) */
   B.tag = function (el, who) {
-    if (!el || !who || !who.name || who.noBio || !B.has(who.name)) return;
+    if (!el || !who || !who.name || who.noBio || UI.isPlayerSpeaker(who) || !B.has(who.name)) return;
     el.setAttribute('data-bio', who.name);
     el.classList.add('has-bio');
     el.title = '누르면 ' + who.name + '의 이야기';

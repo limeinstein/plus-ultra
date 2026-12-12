@@ -357,8 +357,8 @@
   function pointLandmarks() {
     return G.DiscoveryIcon.visible().filter(function (d) { return d.id !== 'greatwall'; });
   }
-  function landmarkAt(x, y, margin) {
-    var d = G.DiscoveryIcon && G.DiscoveryIcon.at(pointLandmarks(), toScreen, x, y, 1.15, st.cam.zoom, 0, margin);
+  function landmarkAt(x, y, margin, visible) {
+    var d = G.DiscoveryIcon && G.DiscoveryIcon.at(visible || pointLandmarks(), toScreen, x, y, 1.15, st.cam.zoom, 0, margin);
     if (d) return { place: d, point: G.DiscoveryIcon.layout(d,1.15,st.cam.zoom).point };
     var point = G.GreatWall.hit(x, y, margin == null ? 3 : margin);
     return point && { place: G.DISC.greatwall, point: point };
@@ -411,11 +411,45 @@
   // ---------------------------------------------------------------- loop
   L.update = function (dt) {
     if (!st || !st.alive) return;
+    var here = st, steps = Math.max(1, Math.ceil(dt / G.FX.loop.maxDt));
+    var stepDt = dt / steps, frame = here.rframe = (here.rframe || 0) + 1;
+    var idle = here.busy > 0 || UI.busy();
+    function current() { return st === here && here.alive && here.rframe === frame; }
+    function drawFrame() {
+      if (!current()) return;
+      var quake = G.Quake && G.Quake.active();
+      if (idle && frame % 3 !== 0 && !quake) return;              // 대화 중에는 20fps (땅이 흔들리는 동안은 매 장면)
+      if (here.paused && !idle && frame % 2 !== 0 && !quake) return; // 멈춰 있을 때는 30fps
+      render();
+      if (here.wildlifeCharge && here.t >= here.wildlifeCharge.until) finishCharge(true);
+    }
+    function advance() {
+      while (steps > 0 && current()) {
+        steps--;
+        var result = stepLand(stepDt);
+        if (!result) return;
+        if (result !== true && steps > 0) {
+          // 평소의 하루 정산 뒤에는 남은 걸음까지 그린다. 대화로 다음 차례까지 기다리면 그 자리에서 그친다.
+          var timer = setTimeout(function () { timer = null; drawFrame(); }, 0);
+          result.then(function () {
+            if (timer === null) return;
+            clearTimeout(timer);
+            if (document.hidden || here.paused || here.busy || UI.busy()) drawFrame();
+            else advance();
+          }).catch(function (e) { console.error(e); });
+          return;
+        }
+      }
+      drawFrame();
+    }
+    advance();
+  };
+  function stepLand(dt) {
     watchBusy();
     var s = S(), l = s.loc;
     if (!l || l.mode !== 'land' || !l.base) return;   // 장면을 바꾸는 사이(도시로 들어가는 중·불러오기) 한 장면만큼 위치가 뭍이 아닐 수 있다
     st.t += dt;
-    var px0 = l.lon, py0 = l.lat, daysMoved = 0;
+    var px0 = l.lon, py0 = l.lat, daysMoved = 0, day;
     var weatherDays = !st.busy && !UI.busy() ? dt * (st.paused ? 1 : st.speed) / DAY_SEC : 0;
     if (!st.paused && !st.busy && !UI.busy()) pointerTurn(dt);
     if (!st.paused && !st.busy && !UI.busy() && (st.path || st.dir)) {
@@ -463,7 +497,7 @@
         if (st.trail.length > 400) st.trail.shift();
       }
       st.dayAcc += days;
-      if (st.dayAcc >= 1) { st.dayAcc -= 1; runDay(); }
+      if (st.dayAcc >= 1) { st.dayAcc -= 1; day = runDay(); }
     }
     if (G.Disaster && s.loc === l && weatherDays && G.Disaster.travelStep(weatherDays, px0, py0, daysMoved > 0 && (l.lon !== px0 || l.lat !== py0))) refreshHud();
     if ((l.lon !== px0 || l.lat !== py0) && G.Hydro&&G.Hydro.ready) G.Hydro.movedLand(s,[px0,py0],[l.lon,l.lat]);
@@ -490,14 +524,8 @@
     }
     // 화면 속 바다의 배들 (경쟁자의 탐험 함대·상선·함대·해적 — 그림만, js/systems/landsea.js)
     if (G.LandSea) { try { G.LandSea.step({ lon: st.cam.lon, lat: st.cam.lat, zoom: st.cam.zoom }, daysMoved, dt, st.dayAcc, [l.lon, l.lat]); } catch (e) { console.error(e); } }
-    st.rframe = (st.rframe || 0) + 1;
-    var idle = st.busy > 0 || UI.busy();
-    var quake = G.Quake && G.Quake.active();
-    if (idle && st.rframe % 3 !== 0 && !quake) return;              // 대화 중에는 20fps (땅이 흔들리는 동안은 매 장면)
-    if (st.paused && !idle && st.rframe % 2 !== 0 && !quake) return; // 멈춰 있을 때는 30fps
-    render();
-    if (st.wildlifeCharge && st.t >= st.wildlifeCharge.until) finishCharge(true);
-  };
+    return day || true;
+  }
   /* 걸음 리듬: 간 거리(화면 px)를 걸음 폭으로 나눠 걸음 주기를 돌린다 — 빨리 가면 걸음도 빨라지지만 FX.party.maxStepHz를 넘지 않는다.
      멈추면 대원들이 모이고(gather), 짐승은 풀을 뜯는다. 발밑에서는 지형마다 먼지·눈·풀잎이 인다 */
   var STRIDE = { walk: 20, porter: 20, donkey: 22, horse: 40, camel: 46, llama: 24, yak: 30, wagon: 34, elephant: 50, reindeer: 36 };
@@ -1360,9 +1388,11 @@
     if (G.PeopleTraces) G.PeopleTraces.draw(ctx, toScreen, l.lon, l.lat, st.cam.zoom, st.t, !!cover);
     if (st.wildlifeCharge) G.AnimalEncounter.drawCharge(ctx, wildlife, st.wildlifeCharge, st.t);
     // 직접 발견한 도시 밖 유적·자연 경관의 발치를 지도 지면에 맞춘다.
+    var visibleLandmarks = [];
     if (G.DiscoveryIcon) pointLandmarks().forEach(function (d) {
       var layout=G.DiscoveryIcon.screen(d,toScreen,1.15,st.cam.zoom,0,[0,0,viewport.width,viewport.height]);
       if(!layout)return;
+      visibleLandmarks.push(d);
       G.DiscoveryIcon.draw(ctx, d, layout.x, layout.y, { scale: 1.15, zoom: st.cam.zoom, layout:layout, time:st.t });
     });
     if(G.TerrainArt)G.TerrainArt.drawMountainMist(ctx,st.cam,toScreen,st.t);
@@ -1459,7 +1489,7 @@
     if(G.Rain)G.Rain.draw(ctx,st.t,Math.atan2(.2,.4),false,null,'land',pp);
     if(st.mouse&&!UI.busy()){
       var clue=G.Explore.markerAt(st.marks||[],toScreen,st.mouse[0],st.mouse[1]);
-      var landmark=!clue&&landmarkAt(st.mouse[0],st.mouse[1],G.FX.natureLandmark.hoverMargin);
+      var landmark=!clue&&landmarkAt(st.mouse[0],st.mouse[1],G.FX.natureLandmark.hoverMargin,visibleLandmarks);
       var place=landmark && landmark.place;
       if(clue||place){
         var labelText=clue?G.Explore.markerTip(clue):place.name;

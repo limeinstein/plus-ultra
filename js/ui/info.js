@@ -641,11 +641,11 @@
     var mist = opts.layers && opts.layers.mist;
     if (mist) mist.clearRect(0, 0, w, h);
     if (!opts.noMarks && G.Explore && shipPos) {
+      var f = G.FX.discoverySign, radius = G.DiscoverySign.chartRadius(U.clamp(fs * f.chartScale, f.chartMin, f.chartMax));
       G.Explore.markers(shipPos.lon, shipPos.lat, 'sea').forEach(function (m) {
-        var p = px(m.lon, m.lat); if (p[0] < -20 || p[0] > w + 20 || p[1] < -20 || p[1] > h + 20) return;
-        drawn.push({ m: m, x: p[0], y: p[1] });
-        var f = G.FX.discoverySign;
-        G.DiscoverySign.draw(mist || ctx, m.d, p[0], p[1], U.clamp(fs * f.chartScale, f.chartMin, f.chartMax));
+        var p = px(m.lon, m.lat); if (p[0] < -radius || p[0] > w + radius || p[1] < -radius || p[1] > h + radius) return;
+        drawn.push({ m: m, x: p[0], y: p[1], radius:radius });
+        G.DiscoverySign.drawChart(mist || ctx, m.d, p[0], p[1], radius);
       });
     }
     if (mist) mist.canvas.hidden = drawn.length === 0;

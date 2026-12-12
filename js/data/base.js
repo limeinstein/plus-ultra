@@ -115,7 +115,7 @@
      이야기 모드의 주인공(제시카·아드리안·소영)은 그 이야기의 규칙을 그대로 따른다 — R.myNation()이 null (js/core/rules.js). */
   var EU_KNOWN = { all: [0, 2], ports: [1], more: [78, 79, 81, 82, 83, 85] };
   var EU_REVEAL = [[-12, 38, 9], [0, 40, 9], [12, 38, 8], [24, 37, 7], [-2, 50, 7], [-16, 30, 7]];
-  G.NATION_ORDER = ['ES', 'PT', 'EN', 'NL', 'OT', 'KR'];
+  G.NATION_ORDER = ['ES', 'PT', 'EN', 'NL', 'OT', 'KR', 'FR'];
   G.NATIONS = {
     ES: { look: { f: 'castilla_f' }, name: '에스파냐', short: '에스파냐', label: '에스파냐 (세빌리아)', home: 7, lang: 0, lang2: 1, faith: 'C', culture: 'med',
       desc: '레콩키스타를 마무리하는 카스티야와 아라곤의 연합 왕국. 모국어 스페인어, 포르투갈어도 조금 한다.',
@@ -129,6 +129,13 @@
       known: EU_KNOWN, reveal: EU_REVEAL,
       names: { m: ['주앙 다 시우바', '디오구 페헤이라', '페르낭 소아르스', '가브리엘 코스타', '루이스 멘드스', '안토니우 카르발류'],
         f: ['이네스 다 시우바', '베아트리스 페헤이라', '카타리나 소아르스', '레오노르 코스타', '필리파 멘드스', '마리아나 카르발류'] } },
+    FR: { name: '프랑스', short: '프랑스', label: '프랑스 (보르도)', home: 18, lang: 2, lang2: 0, faith: 'C', culture: 'eu',
+      desc: '가론강을 따라 포도주와 소금을 실은 배들이 대서양으로 나간다. 보르도에서 출항해 파리의 왕실을 찾을 수 있다.',
+      lands: ['프랑스', '프랑스 동인도 회사'], owner: [[0, '프랑스']], crown: '프랑스 왕실', rel: 'FR', ship: '벨 에투알',
+      known: { all: EU_KNOWN.all, ports: EU_KNOWN.ports, more: EU_KNOWN.more.concat([14]) }, reveal: EU_REVEAL.concat([[-2, 46, 7]]),
+      names: { m: ['에티엔 모로', '장 르클레르', '루이 뒤발', '피에르 가르니에'],
+        f: ['잔 모로', '클레르 르클레르', '마리 뒤발', '루이즈 가르니에'] },
+      kids: { m: ['장', '루이', '피에르', '에티엔'], f: ['잔', '클레르', '마리', '루이즈'] } },
     EN: { look: { m: 'eng_log', f: 'newfoundland_f' }, name: '잉글랜드', short: '잉글랜드', label: '잉글랜드 (런던)', home: 38, lang: 3, lang2: 2, faith: 'C', culture: 'eu',
       desc: '장미 전쟁이 저물어 가는 북쪽의 섬나라. 양모와 모직물을 싣고 북해와 대서양으로 나선다. 모국어 게르만어, 로망스어도 조금 한다.',
       lands: ['잉글랜드', '영국', '영국 동인도 회사'], owner: [[0, '잉글랜드'], [1707, '영국']], crown: '잉글랜드 왕실', rel: 'EN', ship: '세인트 조지',
@@ -330,7 +337,7 @@
     // sepSteps·minSeparation: 해안이 좁아 자리가 없을 때 간격을 이 비율로 차례로 줄이되 이 끝까지만 · spacing·rowGap·perRow: 줄의 배 간격·두 줄 사이·한 줄 척수 · startJitter: 자리마다 흩뜨림(px)
     // boardDelay·boardAfterFire: 해전이 시작되고 boardDelay초, 첫 포성 뒤로 boardAfterFire초(멈춤을 뺀 해전 시간)가 지나기 전에는 적이 갈고리를 걸지 않고 포격전부터 한다
     fleetSize: 7,
-    navalField: { startMargin: 120, radius: 3200, separation: 1700, merchantSeparation: 550, minSeparation: 850, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 7, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 10, boardAfterFire: 5 },
+    navalField: { startMargin: 120, radius: 3200, escapeClearance: 120, tacticRadius: 0.75, separation: 1700, merchantSeparation: 550, minSeparation: 850, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 7, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 10, boardAfterFire: 5 },
     // 포격 기본 피해와 같은 배에 연이어 명중했을 때의 피해 감쇠. 압박은 해전 시간이 흐르면 풀린다.
     navalGunnery: { damage: 0.66, rangeBase: 90, rangeStep: 55, pressureScale: 0.085, pressureRecovery: 0.055, rigCap: 0.38, rigSeconds: 10, mastBreak: 0.23, mastDrag: 0.12, burnSeconds: 10, burnK: 0.22 },
     navalFormation: { gap: 170, pace: 0.70, catchup: 0.38, settle: 25, lag: 110, lead: 1.8, wingDepth: 0.24 },

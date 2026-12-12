@@ -39,10 +39,14 @@ with rasterio.open(CACHE/'etopo2022-60s.tif') as src:
  elev_meta={'crs':str(src.crs),'transform':list(src.transform),'size':[src.width,src.height],'resampling':'bilinear'}
 print('ELEVATION',int(elevation.min()),int(elevation.max()),flush=True)
 
-lakes=[]; lake_meta=[]
+lakes=[]; lake_meta=[]; tidal=[]
 for p,s in features(shp('ne_10m_lakes.zip')):
  if str(p.get('featurecla','')).lower()=='reservoir':continue
  lakes.append((s.__geo_interface__,1))
+ # 비스툴라 석호의 두 부분은 물가를 그릴 때만 쓰고 담수 호수에서는 뺀다.
+ if p.get('name') in ('Kaliningradskiy Zaliv','Zalew Wislany'):
+  tidal.append((s.__geo_interface__,1))
+  continue
  if s.bbox[2]-s.bbox[0]>.15 or s.bbox[3]-s.bbox[1]>.15:
   lake_meta.append({'name':p.get('name') or '', 'box':list(s.bbox)})
 lake=rasterize(lakes,out_shape=(H,W),transform=from_bounds(-180,-90,180,90,W,H),fill=0,dtype='uint8')
@@ -59,6 +63,8 @@ ocean_ids=np.unique(np.concatenate([labels[:,0],labels[:,-1],labels[0,:],labels[
 ocean_ids=ocean_ids[ocean_ids!=0]
 ocean=np.isin(labels,ocean_ids)
 land=((old!=0)|~ocean).astype(np.uint8); land[lake!=0]=0
+if tidal:
+ lake[rasterize(tidal,out_shape=(H,W),transform=from_bounds(-180,-90,180,90,W,H),fill=0,dtype='uint8')!=0]=0
 changed=int(np.sum(old!=land));print('LAKE_BOUNDARY_CELLS',changed,flush=True)
 
 rivers=[]; names=[]
