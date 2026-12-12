@@ -26,7 +26,11 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       const all = G.DISCOVERIES.filter(d => D.isBuilding(d) && D.isFuture(d));
       const early = all.filter(d => !d.mirageFrom && !d.openY && !d.alwaysMirage);
       out.count = all.length; out.early = early.length;
-      const d = early[0] || all[0], city = d.city;
+      s.date = { y: 1490, m: 1, d: 1 };
+      const futurePort = G.DISC.liberty;
+      out.closedPort = !G.R.cityExists(G.CITY_DATA[futurePort.city]) && !D.inTown(futurePort) &&
+        !D.cityBuildings(futurePort.city).includes(futurePort);
+      const d = early.find(x => G.R.cityExists(G.CITY_DATA[x.city]) && !x.chainStudy), city = d.city;
       out.d = d.id + '@' + G.CITY_DATA[city].name;
       s.loc = { mode: 'city', city, lon: G.CITY_DATA[city].lon, lat: G.CITY_DATA[city].lat };
       // 1485년: 소문·단서(built)도, 거리·메뉴(cityBuildings)에도 없다 — 입항을 백 번 해도
@@ -46,6 +50,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       s.mirageVisit = { v: s.portVisit, c: { [city]: 0 } }; out.hiddenOk = !D.inTown(d) && !D.cityBuildings(city).includes(d);
       // 신기루가 아닌 도시 건물(이미 세워진 것)은 늘 있다
       const real = G.DISCOVERIES.find(x => D.isBuilding(x) && !D.isFuture(x) && (!x.built || x.built <= 1490) && !x.openY && !x.mirageFrom && D.needMet(x));
+      if (real) s.hints[real.id] = { src: 'book:test' };
       out.real = real ? (s.loc.city = real.city, s.mirageVisit = { v: s.portVisit, c: { [real.city]: 0 } }, D.cityBuildings(real.city).includes(real)) : 'none';
       // 1610년부터 나오는 신기루 50은 그대로 (1609년엔 없음)
       const m50 = all.find(x => x.mirageFrom === 1610);
@@ -58,6 +63,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     ok(r.y85.built === false && r.y85.seen === 0, '1485년까지는 입항을 백 번 해도 나오지 않는다 (소문·단서도)');
     ok(r.built90 && r.rate > 0.08 && r.rate < 0.12, '1486년부터는 입항할 때 10% 확률 — 3000번 입항에 ' + (r.rate * 100).toFixed(1) + '%');
     ok(r.same, '한 번 입항한 동안에는 결과가 바뀌지 않는다');
+    ok(r.closedPort, '1490년에는 개항 전인 뉴욕에 자유의 여신상이 나오지 않는다');
     ok(r.shownOk && r.hiddenOk, '떴을 때만 메뉴·거리에 서고 눌러서 찾을 수 있다');
     ok(r.real === true || r.real === 'none', '신기루가 아닌 도시 건물은 늘 그대로 있다');
     ok(r.m50a === false && r.m50b === true, '1610년부터 나오는 신기루 50은 그대로');

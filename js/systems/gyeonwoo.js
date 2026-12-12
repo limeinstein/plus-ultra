@@ -110,7 +110,7 @@
       if (G.Fame) G.Fame.add('so', b.fame || 0);
       if (G.Audio) G.Audio.sfx('cheer');
       var onlyJiknyeo = G.Arslan && G.Arslan.refuses(G.MATE.gyeonwoo);
-      var wage = (onlyJiknyeo ? 0 : G.MATE.gyeonwoo.wage) + G.MATE.jiknyeo.wage;
+      var wage = (onlyJiknyeo ? 0 : G.R.mateWage('gyeonwoo')) + G.R.mateWage('jiknyeo');
       var yes = onlyJiknyeo ? '직녀를 맞이한다 (월급 금화 {wage}닢)' : D.joinYes;
       var v = await UI.ask(D.joinAsk, [{ label: yes.replace('{wage}', U.num(wage)), value: 'yes' }, { label: D.joinNo, value: 'no' }], who('c'));
       if (v === 'yes') {

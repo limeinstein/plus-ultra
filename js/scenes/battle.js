@@ -231,17 +231,22 @@
     len = len || 90;
     if (!st.nav) st.nav = {};
     if (st.nav[len]) return st.nav[len];
-    var C = NAV.cell, R0 = ARENA + 320, W = Math.ceil(R0 * 2 / C), free = new Uint8Array(W * W), ref = { len: len };
-    for (var j = 0; j < W; j++) for (var i = 0; i < W; i++) free[j * W + i] = terrainBlocked(-R0 + (i + 0.5) * C, -R0 + (j + 0.5) * C, ref) ? 0 : 1;
-    return st.nav[len] = { W: W, R0: R0, C: C, free: free };
+    var C = NAV.cell, R0 = ARENA + 320, W = Math.ceil(R0 * 2 / C);
+    return st.nav[len] = { W: W, R0: R0, C: C, len: len, free: new Int8Array(W * W) };
+  }
+  // 명령을 받은 순간 모든 칸을 훑지 않고, 길찾기가 방문한 칸만 선체 폭별로 기억한다.
+  function navFree(N, x, y) {
+    var i = y * N.W + x;
+    if (!N.free[i]) N.free[i] = terrainBlocked(-N.R0 + (x + .5) * N.C, -N.R0 + (y + .5) * N.C, N) ? -1 : 1;
+    return N.free[i] > 0;
   }
   function navCell(N, x, y) { return [U.clamp(Math.floor((x + N.R0) / N.C), 0, N.W - 1), U.clamp(Math.floor((y + N.R0) / N.C), 0, N.W - 1)]; }
   function nearFree(N, c) {
-    if (N.free[c[1] * N.W + c[0]]) return c;
+    if (navFree(N, c[0], c[1])) return c;
     for (var r = 1; r < 8; r++) for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
       var x = c[0] + dx, y = c[1] + dy; if (x < 0 || y < 0 || x >= N.W || y >= N.W) continue;
-      if (N.free[y * N.W + x]) return [x, y];
+      if (navFree(N, x, y)) return [x, y];
     }
     return null;
   }
@@ -278,18 +283,19 @@
       }
       for (var d = 0; d < 8; d++) {
         var nx = cx + DX[d], ny = cy + DY[d]; if (nx < 0 || ny < 0 || nx >= W || ny >= W) continue;
-        var ni = ny * W + nx; if (!N.free[ni] || seen[ni]) continue;
-        if (d >= 4 && (!N.free[cy * W + nx] || !N.free[ny * W + cx])) continue;
+        var ni = ny * W + nx; if (seen[ni] || !navFree(N, nx, ny)) continue;
+        if (d >= 4 && (!navFree(N, nx, cy) || !navFree(N, cx, ny))) continue;
         var cost = DC[d], remaining;
         if (retreatFrom) {
           var wx = -N.R0 + (nx + 0.5) * N.C, wy = -N.R0 + (ny + 0.5) * N.C;
           var radius = Math.hypot(wx, wy);
-          if (radius > ARENA || !lineClear(probe, wx, wy)) continue;
+          if (radius > ARENA) continue;
           // 같은 길이면 적에게 다가가기보다 현재 간격을 유지하는 물길을 먼저 고른다.
           cost *= 1 + Math.max(0, 1 - Math.hypot(wx - retreatFrom.x, wy - retreatFrom.y) / separation);
           remaining = Math.max(0, (ARENA - radius) / N.C - 1);
         } else remaining = Math.hypot(nx - t0[0], ny - t0[1]);
         var ng = g[cur] + cost; if (ng >= g[ni]) continue;
+        if (retreatFrom && !lineClear(probe, wx, wy)) continue;
         g[ni] = ng; came[ni] = cur;
         hpush(ng + remaining, ni);
       }
@@ -319,12 +325,23 @@
     while (r.i < r.pts.length - 1 && ((!retreat && Math.hypot(r.pts[r.i][0] - b.x, r.pts[r.i][1] - b.y) < 45) || lineClear(b, r.pts[r.i + 1][0], r.pts[r.i + 1][1]))) r.i++;
     return r.pts[r.i];
   }
+  function escapePath(b, foe) {
+    var away = Math.atan2(b.y - foe.y, b.x - foe.x), field = G.BALANCE.navalField;
+    var beyond = 1 + field.escapeClearance / ARENA, steps = field.escapeFanSteps;
+    // 먼저 적 반대편, 이어 양옆의 열린 바다를 살핀다. 모두 막히면 굽은 물길을 찾는다.
+    for (var i = 0; i <= 2 * steps; i++) {
+      var offset = Math.ceil(i / 2) * Math.PI / (2 * steps);
+      var a = away + (i % 2 ? offset : -offset), ux = Math.cos(a), uy = Math.sin(a);
+      var dot = b.x * ux + b.y * uy, reach = Math.sqrt(Math.max(0, dot * dot + ARENA * ARENA - b.x * b.x - b.y * b.y)) - dot;
+      var goal = [(b.x + reach * ux) * beyond, (b.y + reach * uy) * beyond];
+      if (!st.terrain.hasLand || lineClear(b, goal[0], goal[1])) return [goal];
+    }
+    return navPath(b, 0, 0, foe);
+  }
   function retreatGoal(b, foe) {
     if (b.detour && st.t < b.detour.until) return [b.x + Math.cos(b.detour.a) * 200, b.y + Math.sin(b.detour.a) * 200];
     if (!b.escapeRoute) {
-      var a = Math.atan2(b.y - foe.y, b.x - foe.x), reach = ARENA * 2 + G.BALANCE.navalField.escapeClearance;
-      var goal = [b.x + reach * Math.cos(a), b.y + reach * Math.sin(a)];
-      var points = st.terrain.hasLand ? navPath(b, 0, 0, foe) : [goal];
+      var points = escapePath(b, foe);
       b.escapeRoute = { pts: points || [], i: 0 };
       if (!points && b === st.myFlag) UI.toast('퇴각로가 육지에 막혔습니다! 해안을 돌아 열린 바다로 빠져나가십시오.', 'anchor');
     }
@@ -526,7 +543,7 @@
     if (!arg.battle && npc.tacticNote) setTimeout(function () { if (st === entered && !st.over) UI.toast(npc.tacticNote, 'skull', 6500); }, 5600);   // 이름난 해적의 전술 (js/systems/corsairs.js)   // 큰 해전의 대포 이야기 (무적함대: 우리는 멀리, 저들은 세게)
     if (G.Audio) G.Audio.music('battle');
     var foe = npc.label || (npc.monster ? G.SEA_MONSTER_ART[npc.monster].name : npc.kind === 'pirate' ? '해적' : npc.kind === 'navy' ? ((npc.nation ? npc.nation + ' ' : '') + '함대') : '상선단');
-    UI.toast(arg.battle ? '저장한 해전을 이어갑니다.' : foe + U.jx(foe, '과/와') + ' 전투가 시작되었다! ' + (st.terrain.hasLand ? '주변 섬과 해안은 통과할 수 없습니다. ' : '') + '방향키로 기함을 몰고 Space로 세웁니다. 바다를 클릭해 움직이고, 적함을 클릭하면 공격합니다.', 'cannon', 5600);
+    UI.toast(arg.battle ? '저장한 해전을 이어갑니다.' : foe + U.jx(foe, '과/와') + ' 전투가 시작되었다!' + (st.terrain.hasLand ? ' 주변 섬과 해안은 통과할 수 없습니다.' : ''), 'cannon', 5600);
   };
   B.exit = function (next) { if (st && st.unkey) st.unkey(); if (G.Ship3D && next !== 'sea') G.Ship3D.dispose(); var root = document.getElementById('ui'); if (root) root.classList.remove('at-battle'); if (G.Rain && next !== 'sea') G.Rain.leave(); st = null; battleState = null; ghostCv = null; };
   B.debug = function () { return st; };
@@ -561,6 +578,7 @@
         if (b.order === 'parallel' || b.order === 'manual' || b.order === 'formation') setShipOrder(b, b.flag ? null : 'guard');
         b.escapeRoute = null; b.detour = null; b.stk = null;
         b.board = null; b.boardIntent = false; b.steer = null; b.halt = false;
+        if (!st.paused) think(b, 0);
       });
       UI.toast(st.paused ? '퇴각 대기 · 재개하면 이동합니다.' : '퇴각! 전장 가장자리로 벗어나십시오.', 'boot');
       refreshOrders();
@@ -655,7 +673,7 @@
   }
   function holdFleet() {
     if (!flagship() || st.busy || st.over) return;
-    st.retreat = false;
+    cancelFleetRetreat();
     st.ships.filter(commandable).forEach(function (b) {
       setShipOrder(b, b.order === 'formation' ? 'formation' : 'parallel');
       b.tactic = null;
@@ -666,7 +684,7 @@
   }
   function steerCommand(a) {
     var fs = flagship(); if (!fs || st.busy || st.over) return;
-    st.retreat = false;
+    cancelFleetRetreat();
     if (st.fleetControl) {
       st.formationAnchor = null;
       st.ships.filter(commandable).forEach(function (b) {
@@ -757,7 +775,7 @@
     if (mine && (!hit || md <= bd)) { selectShip(mine === st.sel ? null : mine); return; }
     var sel = st.sel && commandable(st.sel) ? st.sel : null;
     if (!hit && terrainBlocked(w[0], w[1], sel || fs)) { UI.toast('그곳은 육지라 배가 갈 수 없습니다.', 'anchor', 2200); return; }
-    st.retreat = false;
+    cancelFleetRetreat();
     st.clickMark = { x: w[0], y: w[1], t: st.t || 0, foe: !!hit };
     if (st.fleetControl) { steerCommand(Math.atan2(w[1] - fs.y, w[0] - fs.x)); return; }
     if (sel && !sel.flag) {
@@ -939,6 +957,15 @@
   function FO() { return (G.BALANCE && G.BALANCE.fleetOrders) || {}; }
   function commandable(b) { return b.side === 'me' && b.alive && !b.ally && !b.escort; }
   function allies() { return st ? st.ships.filter(function (b) { return commandable(b) && !b.flag; }) : []; }
+  function cancelFleetRetreat() {
+    if (!st.retreat) return;
+    st.retreat = false;
+    st.ships.forEach(function (b) {
+      if (b.side !== 'me' || !b.alive || b.order === 'retreat') return;
+      b.escapeRoute = null; b.moveTo = null; b.detour = null; b.stk = null; b.navT = 0;
+      if (b.flag && !b.tactic) b.halt = true;
+    });
+  }
   function setShipOrder(b, id, o) {
     o = o || {};
     b.order = id; b.otarget = o.target || null; b.hold = o.at || null; b.escapeRoute = null;
@@ -952,10 +979,9 @@
     var list = st.sel && st.sel.alive ? [st.sel] : allies();
     if (!list.length) { soloOrder(id); return; }
     if (!st.sel) { st.formation = null; st.formationAnchor = null; st.fleetControl = false; }
-    if (st.retreat && id !== 'retreat') st.retreat = false;            // 전체 퇴각을 거두고 다시 싸운다
+    if (id !== 'retreat') cancelFleetRetreat();
     list.forEach(function (b) { setShipOrder(b, id); });
-    var foes = st.ships.filter(function (b) { return b.side === 'en' && targetable(b); });
-    if (foes.length) list.forEach(function (b) { think(b, 0); }); // 다음 이동 전에 새 명령을 반영
+    list.forEach(function (b) { think(b, 0); });
     var od = ORDERS.filter(function (x) { return x.id === id; })[0];
     var who = list.length === 1 && st.sel ? list[0].no + '번 ' + shipLabel(list[0]) : '함대';
     UI.toast(who + ' — ' + (od ? od.name : id) + '!' + (id === 'crane' ? ' 날개를 펴 적을 감쌉니다.' : id === 'focus' ? ' 한 적에게 일제히 덤빕니다.' : id === 'gun' ? ' 멀리서 포로만 싸웁니다.' : ''), od ? od.icon : 'flag', 2200);
@@ -967,7 +993,8 @@
   function solo() { return !allies().length; }
   function dropTactic(fs) {
     if (!fs || !fs.tactic) return;
-    fs.tactic = null; fs.close = 1; fs.boardIntent = false;
+    fs.tactic = null;
+    setShipOrder(fs, fs.order);
     UI.toast('직접 조종 — 기함 전술을 풉니다.', 'ship', 1600);
     if (st) { st.ordersSig = null; refreshOrders(); }
   }
@@ -975,13 +1002,13 @@
     var fs = flagship(); if (!fs) return;
     if (id === 'crane' || id === 'guard') { UI.toast((id === 'crane' ? '학익진' : '기함 호위') + '은 함께 싸울 배가 있어야 합니다 (함대 2척 이상).', 'flag', 2600); return; }
     if (id === 'retreat') { el.flee.click(); return; }
-    if (st.retreat) st.retreat = false;
+    cancelFleetRetreat();
     if (id === 'follow') { if (fs.tactic) dropTactic(fs); else UI.toast('직접 조종 중입니다. 방향키로 몰거나 바다·적함을 클릭하십시오.', 'ship', 2200); return; }
     flagFormationOrder(fs);
     if (fs.order === 'parallel') setShipOrder(fs, 'manual');
     fs.tactic = id; fs.steer = null; fs.halt = false; fs.moveTo = null; fs.target = null; fs.boardIntent = false;
     fs.board = null; fs.crane = null; fs.route = null; fs.detour = null; fs.stk = null; fs.face = null; fs.navT = 0;
-    if (st.ships.some(function (b) { return b.side === 'en' && targetable(b); })) think(fs, 0);
+    think(fs, 0);
     UI.toast('기함 — ' + SOLO[id] + '!' + (id === 'gun' ? ' 사정거리 끝에서 포로만 싸우고, 적이 다가오면 물러납니다.' : id === 'focus' ? ' 적 기함에 바짝 붙어 쏘고, 선원이 넉넉하면 올라탑니다.' : ' 가까운 적과 알아서 싸웁니다.') + ' (직접 몰면 풀림)', id === 'gun' ? 'cannon' : id === 'focus' ? 'target' : 'sword', 2600);
     if (st.paused) el.pause.click();
     st.ordersSig = null; refreshOrders();
@@ -1007,7 +1034,7 @@
     if (id && !FORMATIONS[id]) return;
     st.formation = id;
     st.formationAnchor = null;
-    if (id) { st.retreat = false; dropTactic(flagship()); }
+    if (id) { cancelFleetRetreat(); dropTactic(flagship()); }
     if (flagship().order === 'parallel') flagship().order = 'manual';
     allies().forEach(function (b) {
       if (id || b.order === 'formation' || b.order === 'parallel') setShipOrder(b, id ? 'formation' : 'guard');
@@ -1064,16 +1091,19 @@
   /** 함대가 노릴 적: 기함이 노리는 적 → 적 기함 → 우리 기함에 가장 가까운 적 */
   function mainTarget(foes) {
     var fs = flagship();
-    if (fs && fs.target && fs.target.alive) return fs.target;
-    if (st.enFlag && st.enFlag.alive) return st.enFlag;
+    if (fs && targetable(fs.target)) return fs.target;
+    if (targetable(st.enFlag)) return st.enFlag;
     var ref = fs || allies()[0]; if (!ref) return foes[0];
     return foes.slice().sort(function (p, q) { return Math.hypot(p.x - ref.x, p.y - ref.y) - Math.hypot(q.x - ref.x, q.y - ref.y); })[0];
+  }
+  function nearBroadside(heading, bearing) {
+    return bearing + (U.angDiff(bearing, heading) > 0 ? Math.PI / 2 : -Math.PI / 2);
   }
   /** 정한 자리에서 속력을 줄여 현측을 내민다. 자리를 지나쳐 빙빙 돌지 않는다. */
   function slotGoal(b, slot, aim, dirSign) {
     var a = Math.atan2(aim[1] - b.y, aim[0] - b.x);
     if (has(b, 'bow') && !has(b, 'dragon')) b.face = a;
-    else { var left = a + Math.PI / 2, right = a - Math.PI / 2; b.face = Math.abs(U.angDiff(b.heading, left)) < Math.abs(U.angDiff(b.heading, right)) ? left : right; }
+    else b.face = nearBroadside(b.heading, a);
     return slot;
   }
   function allyThink(b, foes, near) {
@@ -1182,7 +1212,11 @@
     G.Img.load(art.chart).then(function (img) {
       if (img && panel.isConnected) panel.style.setProperty('--ord-chart', 'url("' + img.src + '")');
     });
-    var head = U.el('div', 'fp-h', '<b>함대 명령</b><small data-k="who">— 기함을 뺀 배 모두</small>');
+    var controls = ['A 함대 조타 · S 대기 · 1~7 함선 선택 · 방향키 조타',
+      '방향키로 기함을 몰고 Space로 세웁니다. 바다를 클릭해 움직이고, 적함을 클릭하면 공격합니다.',
+      st.npc.monster || st.npc.monsters ? '괴물에게 백병전·일기토 불가' : 'B: 백병전',
+      'F: 아군 포격 켬/끔 · P: 일시정지 · 휠: 확대 · +/−: 배속'];
+    var head = U.el('div', 'fp-h', '<b>함대 명령</b>' + UI.helpButton('함대 명령', controls) + '<small data-k="who">— 기함을 뺀 배 모두</small>');
     el.cmd.appendChild(head); el.cmdWho = head.querySelector('[data-k=who]');
     el.formation = U.el('div', 'formation-controls');
     var fHead = el.formation.appendChild(U.el('div', 'formation-head', '<b>이동 진형</b>'));
@@ -1234,7 +1268,7 @@
     var fs0 = flagship(), one = solo(), flagTactics = one || (fs0 && st.sel === fs0);
     var sig = (st.sel ? st.sel.no : 0) + '|' + (st.formation || '') + '|' + !!st.fleetControl + '|' + (flagTactics ? 'flag:' + (fs0 && fs0.tactic || '') : '') + '|' + mine.map(function (b) { return b.no + ':' + (b.alive ? b.order + !!b.halt + (b.otarget ? b.otarget.no : '') + '/' + (b.mastsLost || 0) : b.sunk ? 's' : 'x'); }).join(',');
     var waiting = st.paused && st.retreat;
-    if (waiting) sig += '|retreat-paused';
+    if (st.retreat) sig += waiting ? '|retreat-paused' : '|retreat';
     if (sig === st.ordersSig) return;
     st.ordersSig = sig;
     el.cmd.classList.toggle('solo', one);
@@ -1244,13 +1278,14 @@
       var active = st.formation === id, bt = el.formationBtns[id];
       bt.classList.toggle('on', active); bt.setAttribute('aria-pressed', String(active));
     });
-    el.cmdHint.textContent = waiting ? '퇴각 대기 · 재개하면 이동합니다.' : 'A 함대 조타 · S 대기 · 1~7 함선 선택 · 방향키 조타';
+    el.cmdHint.hidden = !waiting;
+    el.cmdHint.textContent = waiting ? '퇴각 대기 · 재개하면 이동합니다.' : '';
     if (flagTactics) {
       // 기함 혼자: 기함 전술 (학익진·호위는 배가 2척 이상일 때)
       el.cmdWho.textContent = '— 기함 전술';
     }
     if (!flagTactics || st.fleetControl) el.cmdWho.textContent = st.fleetControl ? '— 함대 조타' : st.sel ? '— ' + st.sel.no + '번 ' + shipLabel(st.sel) + '에게만' : '— 기함을 뺀 배 모두';
-    var cur = st.sel ? [st.sel] : mine.filter(function (b) { return b.alive; });
+    var cur = st.sel ? [st.sel] : allies();
     var tac = fs0 && fs0.tactic;
     ORDERS.forEach(function (o) {
       var bt = el.cmdBtns[o.id], label = o.name, tip = o.tip;
@@ -1263,13 +1298,13 @@
       } else {
         active = cur.length > 0 && cur.every(function (b) { return b.order === o.id; });
       }
+      if (st.retreat) active = o.id === 'retreat';
       bt.lastElementChild.textContent = label;
       bt.title = tip;
       bt.classList.toggle('off', off);
       bt.classList.toggle('on', active);
       bt.setAttribute('aria-disabled', String(off)); // 잠긴 명령을 눌러도 필요한 함선 수는 안내한다.
-      if (flagTactics && o.id === 'retreat') bt.removeAttribute('aria-pressed');
-      else bt.setAttribute('aria-pressed', String(active));
+      bt.setAttribute('aria-pressed', String(active));
     });
     el.cmdList.innerHTML = mine.map(function (b) {
       var tx = !b.alive ? (b.sunk ? '침몰' : b.fled ? '이탈' : b.seized ? '빼앗김' : '상실') : (ORDER_NAME[b.order] || '') + (b.otarget ? ' · ' + b.otarget.name : '') + (b.mastsLost ? ' · 마스트 −' + b.mastsLost : '');
@@ -1437,7 +1472,7 @@
     return st.holdFire;
   };
   function buildBattleChart(column) {
-    var box = U.el('div', 'battle-chart wood brass-frame', '<div class="fp-h">전장 해도 <small>클릭: 그곳 보기</small></div><canvas></canvas><div class="chart-status"></div>');
+    var box = U.el('div', 'battle-chart wood brass-frame', '<div class="fp-h">전장 해도' + UI.helpButton('전장 해도', '전장 해도: 파란 점은 아군, 붉은 점은 적군. 클릭하면 해당 위치를 살핍니다.') + '</div><canvas></canvas><div class="chart-status"></div>');
     column.appendChild(box); el.chart = box.querySelector('canvas'); el.chart.width = el.chart.height = VIEW().chartSize;
     el.chart.setAttribute('aria-label', '전장 해도: 파란 점은 아군, 붉은 점은 적군. 클릭하면 해당 위치를 살핍니다.');
     el.chartStatus = box.querySelector('.chart-status');
@@ -1507,7 +1542,21 @@
     }
     var escaping = b.side === 'me' && (st.retreat || b.order === 'retreat');
     var foes = st.ships.filter(function (o) { return o.side !== b.side && (escaping ? o.alive : targetable(o)); });
-    if (!foes.length) return;
+    if (!foes.length) {
+      if (b.side === 'me' && (b.tactic || b.order) === 'focus') {
+        // 적이 잠수해도 퇴각을 거두고 마지막으로 보인 위치의 포격 거리까지 접근한다.
+        var monster = st.ships.find(function (o) { return o.side === 'en' && o.alive && o.monster; });
+        var pos = monster && (monster.monsterPhase === 'submerged' ? monster.lastSeen : [monster.x, monster.y]);
+        b.target = null; b.boardIntent = false; b.face = b.heading;
+        b.moveTo = [b.x, b.y]; // 예전 일지에 잠수 위치가 없으면 그 자리에서 기다린다.
+        if (pos) {
+          var dx = b.x - pos[0], dy = b.y - pos[1], d = Math.hypot(dx, dy);
+          var k = Math.min(1, gunRange(b) * FO().focusR / (d || 1));
+          b.moveTo = slotGoal(b, [pos[0] + dx * k, pos[1] + dy * k], pos);
+        }
+      }
+      return;
+    }
     var near = foes.slice().sort(function (p, q) { return Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y); })[0];
     if (b.side === 'me') {
       if (escaping) { b.moveTo = retreatGoal(b, near); b.target = null; return; }
@@ -1691,12 +1740,16 @@
       if (b.board === t || (b.boardIntent && b.side === 'me') || chase) goal = [t.x, t.y];
       else if (d > rng * 0.85) goal = foeAI ? rakeApproach(b, t, d, rng) : [t.x, t.y];
       else if (has(b, 'ram') || (has(b, 'bow') && !has(b, 'dragon'))) goal = [t.x, t.y];      // 뱃머리를 적에게 겨눈다 (충파·뱃머리 포)
-      else { var side = U.angDiff(ang, b.heading) > 0 ? 1 : -1; if (foeAI) side = loadedSide(b, side); goal = [b.x + Math.cos(ang - side * Math.PI / 2) * 100, b.y + Math.sin(ang - side * Math.PI / 2) * 100]; }
+      else {
+        var bearing = foeAI ? ang - loadedSide(b, U.angDiff(ang, b.heading) > 0 ? 1 : -1) * Math.PI / 2 : nearBroadside(b.heading, ang);
+        goal = [b.x + Math.cos(bearing) * 100, b.y + Math.sin(bearing) * 100];
+      }
       if (foeAI && b.board !== t) goal = spread(b, goal);
     }
     var v = speedOf(b), ctl = G.BALANCE.navalControl, own = b.side === 'me';
     if (fleetPace != null) v = Math.min(v, fleetPace);
     var escaping = own && (st.retreat || b.order === 'retreat');
+    var orderedTurn = escaping || own && (b.tactic || b.order) === 'focus';
     if (goal && !escaping && !b.halt && b.steer == null) goal = navGoal(b, goal);   // 퇴각은 이미 구한 물길을 따른다
     if (b.halt || (escaping && !goal)) v = 0;
     else if (goal) {
@@ -1717,15 +1770,16 @@
         if (dm < 20) { b.moveTo = null; b.halt = true; v = 0; } else v *= Math.min(1, Math.max(0.35, dm / slowR));
       } else if (b.moveTo && dd < 20) { b.moveTo = null; v = 0; }
       var diff = U.angDiff(b.heading, want);
-      var turn = (own ? ctl.turn : 0.7) * b.turn * dt;
+      var turn = (orderedTurn ? ctl.orderTurn : own ? ctl.turn : 0.7) * b.turn * dt;
       b.heading += U.clamp(diff, -turn, turn);
-      if (own) v *= Math.max(ctl.turnSlow, Math.cos(diff)); // 돌아서는 동안 전진을 줄여 클릭한 자리로 선회
+      if (own) v *= Math.max(orderedTurn ? 0 : ctl.turnSlow, Math.cos(diff)); // 반대 명령이면 먼저 감속하며 뱃머리를 돌린다.
     } else v *= 0.35;
     // 관성: 앞뒤 속력은 천천히 붙고 줄며, 뱃머리를 돌려도 진행 방향은 뒤늦게 따라온다 (옆 미끄러짐)
     var hx = Math.cos(b.heading), hy = Math.sin(b.heading), h0 = b.prevH == null ? b.heading : b.prevH;
     if (!b.vel) b.vel = [hx * v * 0.6, hy * v * 0.6];
     var along = b.vel[0] * hx + b.vel[1] * hy, latv = -b.vel[0] * hy + b.vel[1] * hx;
-    along += (v - along) * (1 - Math.exp(-dt / (v > along ? (own ? ctl.accel : BFX.accel) : (own ? ctl.decel : BFX.decel))));
+    var decel = orderedTurn ? ctl.orderBrake : own ? ctl.decel : BFX.decel;
+    along += (v - along) * (1 - Math.exp(-dt / (v > along ? (own ? ctl.accel : BFX.accel) : decel)));
     latv *= Math.exp(-dt / (own ? ctl.lateral : BFX.lateral));
     b.vel = [hx * along - hy * latv, hy * along + hx * latv];
     if (motion) {
@@ -1781,8 +1835,8 @@
     var dist = Math.hypot(b.x, b.y);
     if (dist > ARENA) {
       var ux = b.x / dist, uy = b.y / dist;
-      if (!st.retreat && b.side === 'me' && (b.tactic === 'gun' || b.order === 'gun')) {
-        // 가장자리에서 포격 명령을 받은 첫 순간에도 남은 관성만으로 이탈하지 않는다.
+      if (!escaping && own && ((b.tactic || b.order) === 'gun' || (b.tactic || b.order) === 'focus')) {
+        // 가장자리에서 포격전이나 일제 공격으로 전환하면 남은 관성만으로 이탈하지 않는다.
         b.x = ox; b.y = oy;
         var outward = Math.max(0, b.vel[0] * ux + b.vel[1] * uy);
         b.vel[0] -= outward * ux; b.vel[1] -= outward * uy;
@@ -2061,7 +2115,7 @@
     var foes = st.ships.filter(function (o) { return o.side === 'en' && targetable(o) && !o.monster; });
     if (!foes.length) return;
     var target = [ship.otarget, ship.target, mainTarget(foes)].find(function (o) { return foes.indexOf(o) >= 0; }) || foes[0];
-    st.retreat = false;
+    cancelFleetRetreat();
     if (ship.flag) {
       flagFormationOrder(ship);
       if (ship.order === 'parallel') setShipOrder(ship, 'manual');
@@ -2531,7 +2585,8 @@
     }
     fill();
     var win = UI.window({ title: '나포한 배의 짐', icon: 'sack', width: 820, closable: false,
-      html: '<div class="muted" style="font-size:16px;margin-bottom:8px">나포한 배' + (caps.length > 1 ? ' ' + caps.length + '척' : '') + '에 실려 있던 것입니다. 옮겨 실을 만큼 정하십시오(◀ ▶ 단추나 키보드 ←→로 하나씩, Shift는 10씩 · ↑↓로 줄을 고릅니다). 싣지 않은 것은 배와 함께 두고 갑니다. 교역품은 품목 ' + maxKinds + '종까지, 선원은 탈 자리(' + seatLeft + '명)만큼.</div>' +
+      help: '옮겨 실을 만큼 정하십시오(◀ ▶ 단추나 키보드 ←→로 하나씩, Shift는 10씩 · ↑↓로 줄을 고릅니다).',
+      html: '<div class="muted" style="font-size:16px;margin-bottom:8px">나포한 배 ' + caps.length + '척 · 교역품 한도 ' + maxKinds + '종 · 선원 자리 ' + seatLeft + '명. 싣지 않은 것은 배와 함께 두고 갑니다.</div>' +
         '<div class="ph-quick flex" style="gap:8px;margin-bottom:8px"><button class="btn small" data-q="fill">자리만큼 싣는다</button><button class="btn small" data-q="none">아무것도 싣지 않는다</button></div>' +
         '<table class="tbl ph-tbl"></table><div class="ph-info" style="margin-top:10px;font-size:17px"></div>',
       buttons: [{ label: '옮겨 싣는다', value: 'ok', cls: 'navy' }] });
@@ -2568,7 +2623,7 @@
       })(380);
     }
     function build() {
-      tbl.innerHTML = '<tr><th>실린 것</th><th class="num">있는 양</th><th style="width:48%">옮겨 싣기 <small class="muted">◀ ▶ · 키보드 ←→</small></th><th class="num">싣는 양</th></tr>' + items.map(function (x, i) {
+      tbl.innerHTML = '<tr><th>실린 것</th><th class="num">있는 양</th><th style="width:48%">옮겨 싣기</th><th class="num">싣는 양</th></tr>' + items.map(function (x, i) {
         var unit = x.kind === 'crew' ? '명' : '통', note = x.noKind ? ' <small class="warn-text">품목 칸이 가득</small>' : x.kind === 'crew' && x.max < x.q ? ' <small class="muted">탈 자리 ' + x.max + '명</small>' : x.kind === 'good' && G.Cargo && G.Cargo.wt(x.id) !== 1 ? ' <small class="muted">무게 ' + G.Cargo.wt(x.id) + '</small>' : '';
         var dis = x.max ? '' : ' disabled';
         return '<tr data-row="' + i + '"><td>' + G.icon(x.icon) + ' ' + U.esc(x.name) + note + '</td><td class="num">' + U.num(x.q) + unit + '</td>' +
@@ -3454,7 +3509,7 @@
       }).join('') + '<div class="fp-h" style="margin-top:8px">' + G.icon('flag') + (st.npc.monsters ? '해상 괴물 <small class="cream-muted">— 전원 처치 · 잠수 중 공격 불가</small>' : st.npc.monster ? '해상 괴물 <small class="cream-muted">— 잠수 중 공격 불가</small>' : '적 함대 <small class="cream-muted">— 1번 기함을 무찌르면 승리</small>') + '</div>' + st.ships.filter(function (b) { return b.side === 'en'; }).map(function (b) {
         if (b.monster) return '<div class="fp-ship en"><div class="flex"><b>' + U.esc(b.name) + '</b><span class="right cream-muted">괴물</span></div><div class="cream-muted" style="font-size:14px">' + (b.alive ? G.SeaMonsters.phaseLabel(b) : '처치') + '</div>' + UI.bar(b.hp, b.maxHp, 'red dark') + '<small>내구 ' + Math.ceil(Math.max(0, b.hp)) + ' / ' + b.maxHp + '</small></div>';
         return '<div class="fp-ship en"><div class="flex"><span class="shipno en' + (b.flag ? ' flag' : '') + '">' + b.no + '</span><b>' + U.esc(b.name) + '</b>' + (b.flag ? '<span class="flagtag en">' + (b.monster ? '괴물' : '기함') + '</span>' : '') + '<span class="right cream-muted">' + (b.monster ? (b.alive ? G.SeaMonsters.phaseLabel(b) : '처치') : b.alive ? '선원 ' + b.crew : b.sunk ? '침몰' : b.captured ? '나포' : b.fled ? '달아남' : '상실') + '</span></div>' + UI.bar(b.hp, b.maxHp, 'red dark') + '</div>';
-      }).join('') + '<div class="cream-muted" style="font-size:14px;margin-top:6px">A: 함대 조타 · S: 함대 대기 · 1~7: 함선 선택 · 방향키: 조타 · 클릭: 이동 또는 공격 · ' + ((st.npc.monster || st.npc.monsters) ? '괴물에게 백병전·일기토 불가 · ' : 'B: 백병전 · ') + 'F: 아군 포격 켬/끔 · P: 일시정지 · 휠: 확대 · +/−: 배속' + (st.terrain && st.terrain.hasLand ? '<br><b>섬·해안은 통과할 수 없으며, 막힌 쪽으로는 퇴각할 수 없습니다.</b>' : '') + '</div>';
+      }).join('') + (st.terrain && st.terrain.hasLand ? '<div class="cream-muted" style="font-size:14px;margin-top:6px">섬·해안은 통과할 수 없으며, 막힌 쪽으로는 퇴각할 수 없습니다.</div>' : '');
     }
   }
 })(window.G = window.G || {});

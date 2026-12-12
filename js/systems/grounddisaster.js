@@ -272,7 +272,8 @@
         s.fleet.fatigue=U.clamp(fatigue+c.fatigue*scale,0,100);
         s.fleet.discipline=U.clamp(discipline-c.discipline*scale,0,100);
         f.hit=true;f.wait=C().contact;
-        var text=e.name+' 피해 · 피로 +'+Math.round(s.fleet.fatigue-fatigue)+' · 규율 −'+Math.round(discipline-s.fleet.discipline)+(e.kind==='quake'&&!moving?' · 정지로 피해 반감':'');
+        var lost=G.Disaster.contactCrewLoss(e.kind,scale);
+        var text=e.name+' 피해'+(lost?' · 선원 −'+lost+'명':'')+' · 피로 +'+Math.round(s.fleet.fatigue-fatigue)+' · 규율 −'+Math.round(discipline-s.fleet.discipline)+(e.kind==='quake'&&!moving?' · 정지로 피해 반감':'');
         G.UI.toast(text,G.DISASTER_KINDS[e.kind].icon,3700);G.State.log(text);
         hit=true;break;
       }

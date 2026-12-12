@@ -9,6 +9,18 @@
      { ask: 물음, by: 묻는 사람, opts: [[단추 글, [이어지는 대사…]], …] } = 고르는 대답 */
 (function (G) {
   'use strict';
+  /** 이야기 동료마다 합류 장면을 모은다. 자유 항해 시작일부터 만나는 동료는 빈 목록을 쓴다. */
+  G.storyMateJoins = function (mode) {
+    var joins = Object.create(null);
+    (mode.mates || []).forEach(function (m) { joins[m.id] = []; });
+    (mode.beats || []).forEach(function (beat) {
+      (beat.then && beat.then.join || []).forEach(function (id) {
+        (joins[id] || (joins[id] = [])).push(beat);
+      });
+    });
+    (mode.mates0 || mode.start && mode.start.mates || []).concat(mode.joinLater || []).forEach(function (id) { joins[id] = []; });
+    return joins;
+  };
   var ST = G.STORY = {
     id: 'photo',
     title: '아버지의 사진',

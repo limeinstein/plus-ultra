@@ -5,6 +5,7 @@
   var W = 1600, H = 900;
 
   function cultureOf(city) {
+    if (city.colonyNation) return G.COLONY_ART[city.colonyNation].culture;
     var s = city.style;
     if (s === 'is' || s === 'pe' || s === 'sw' || (s === 'af' && city.rel === 'I')) return 'islam';
     if (s === 'cn' || s === 'kr' || s === 'jp') return 'eastasia';

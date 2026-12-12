@@ -42,6 +42,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.day = [h1, h2, h3];
       // 개인 작품
       const paris = G.CITY_DATA.filter(c => c.name === '파리')[0].id;
+      for (const id of ['monalisa', 'lastsupper', 'notredame']) s.hints[id] = { src: 'book:test' };
       s.date = { y: 1505, m: 1, d: 1 };
       out.city1505 = D.checkCity(paris).map(d => d.id);
       out.leo1505 = D.checkPerson('leonardo').map(d => d.id);

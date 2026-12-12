@@ -27,7 +27,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     const r = await page.evaluate(() => {
       const D = G.Disc, s = G.Game.state, out = {};
       s.date = { y: 1500, m: 6, d: 1 }; s.mates = []; s.player.sk = {};   // 기술 0 — 기본 확률을 본다
-      const okD = d => D.built(d) && D.needMet(d) && !D.foundByMe(d.id) && !D.taken(d.id) && !s.hints[d.id] && !d.bookOnly && !(G.TombDuel && G.TombDuel.blocked(d));
+      const okD = d => d.cat === 'nature' && !D.clueRequired(d) && D.built(d) && D.needMet(d) && !D.foundByMe(d.id) && !D.taken(d.id) && !s.hints[d.id] && !d.bookOnly && !(G.TombDuel && G.TombDuel.blocked(d));
       const land = G.DISCOVERIES.filter(d => d.how === 'land' && okD(d))[0];
       const sea = G.DISCOVERIES.filter(d => d.how === 'sea' && okD(d))[0];
       out.ids = [land && land.id, sea && sea.id];

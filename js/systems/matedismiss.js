@@ -58,7 +58,7 @@
       !(G.MatePower && G.MatePower.blocked(d));
     if (canReturn) {
       var r = { count: (old ? old.count : 0) + 1, day: s.day, city: c.id, available: true,
-        wage: Math.max((d.wage || 0) + K().rehireMin, wage + Math.max(K().rehireMin, Math.ceil(wage * K().rehireRate))) };
+        wage: Math.max(G.R.mateHireBase(d) + K().rehireMin, wage + Math.max(K().rehireMin, Math.ceil(wage * K().rehireRate))) };
       r.kept = {};
       ['sk', 'skg', 'skd', 'skw', 'lgx', 'aff', 'ev', 'vtale', 'taleHeard', 'hurt', 'items'].forEach(function (k) { if (m[k] != null) r.kept[k] = U.clone(m[k]); });
       (s.mateDismiss || (s.mateDismiss = {}))[m.id] = r;

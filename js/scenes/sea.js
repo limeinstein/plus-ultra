@@ -2013,7 +2013,11 @@
       if (ds.length && G.Pace) G.Pace.mark();   // 발견도 큰 사건 — 뒤의 우연한 사건을 늦춘다
       var lefts = G.Disc.leftHere('sea', l.lon, l.lat);
       for (var li = 0; li < lefts.length; li++) await G.Disc.pickupLeft(lefts[li]);
-      if (G.Disc.foundByMe('circum') === false && s.circ && s.circ.done && !s.circ.told) { s.circ.told = true; UI.toast('지구를 한 바퀴 돌았다! 모항에 돌아가면 세계일주가 완성된다.', 'globe', 5000); }
+      if (!G.Disc.foundByMe('circum') && s.circ && s.circ.done && !s.circ.told) {
+        s.circ.told = true;
+        UI.toast(G.Disc.hasFieldClue(G.DISC.circum) ? '지구를 한 바퀴 돌았다! 모항에 돌아가면 세계일주가 완성된다.' :
+          '지구를 한 바퀴 돌았다! 세계일주 단서를 얻고 모항에서 항로를 확인하자.', 'globe', 5000);
+      }
       // 선원들의 휴식 사건은 위기 판정 전에 처리한다. 이미 회복했다면 피로 위기를 일으키지 않는다.
       if (G.CrewPets) { await G.CrewPets.daily(); await G.CrewPets.interactionDaily(); }
       // crises
@@ -2118,7 +2122,7 @@
       });
       lostCrew = Math.round(f.crew * Math.min(0.5, U.rf(0, 0.06) * dmgK * hellK));
       if (G.FigFx) lostCrew = G.FigFx.crewLoss(lostCrew);   // 전설 「어머니의 품」
-      f.crew = Math.max(0, f.crew - lostCrew);
+      lostCrew = G.Disaster.loseCrew(lostCrew, 0);
       if (f.crew <= 0 && !st.deathCause) st.deathCause = 'disaster';
       if (G.Hell && lostCrew > 0) G.Hell.crewDied(lostCrew, 'storm');   // 헬: 선원이 죽은 날 부하도
       f.fatigue = Math.min(100, f.fatigue + 12);

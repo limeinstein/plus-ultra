@@ -119,7 +119,7 @@
   DM.onLines = function (cityId) {
     return Object.keys(M()).filter(function (id) {
       var d = G.DISC && G.DISC[id], m = DM.cur(id);
-      return d && m && m.on && d.city === cityId && !found(id) && G.Disc.needMet(d) && !(G.Disc.isBuilding && G.Disc.isBuilding(d)) && (!G.Disc.built || G.Disc.built(d));
+      return d && m && m.on && d.city === cityId && !found(id) && G.Disc.hasFieldClue(d) && G.Disc.needMet(d) && !(G.Disc.isBuilding && G.Disc.isBuilding(d)) && (!G.Disc.built || G.Disc.built(d));
     }).map(function (id) { return tx(DM.cur(id).on); });
   };
 
@@ -192,7 +192,7 @@
     if (ola) C.lookAt = async function (id) {
       try {
         var d = G.DISC[id], m = DM.cur(id), c = C.city && C.city();
-        if (d && m && m.on && c && d.city === c.id && !found(id) && !UI.busy() && !(C.isBusy && C.isBusy()) && G.Disc.isBuilding(d) && (G.Disc.inTown ? G.Disc.inTown(d) : G.Disc.built(d))) await UI.say(tx(m.on), {});
+        if (d && m && m.on && c && d.city === c.id && !found(id) && G.Disc.hasFieldClue(d) && !UI.busy() && !(C.isBusy && C.isBusy()) && G.Disc.isBuilding(d) && (G.Disc.inTown ? G.Disc.inTown(d) : G.Disc.built(d))) await UI.say(tx(m.on), {});
       } catch (e) { console.error(e); }
       return ola.apply(this, arguments);
     };

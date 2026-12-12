@@ -16,6 +16,23 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # 정면 그림의 돌계단 위 문턱을 직접 맞춘다.
 DOOR_OVERRIDES = {
+    'exteriors/front/colonies/govhall_EN': [0.500, 0.904],
+    'exteriors/front/colonies/govhall_FR': [0.493, 0.934],
+    'exteriors/front/colonies/govhall_KR': [0.500, 0.882],
+    'exteriors/front/colonies/govhall_NL': [0.500, 0.927],
+    'exteriors/front/colonies/govhall_OT': [0.495, 0.922],
+    'exteriors/front/colonies/govhall_PT': [0.495, 0.920],
+    'exteriors/front/colonies/EN_tavern': [0.492, 0.949],
+    'exteriors/front/colonies/ES_market': [0.495, 0.902],
+    'exteriors/front/colonies/FR_inn': [0.497, 0.920],
+    'exteriors/front/colonies/KR_tavern': [0.683, 0.878],
+    'exteriors/front/colonies/NL_trade': [0.192, 0.949],
+    'exteriors/front/colonies/OT_restaurant': [0.391, 0.933],
+    'exteriors/front/colonies/PT_guild': [0.500, 0.956],
+    'exteriors/front/colonies/harbor': [0.475, 0.873],
+    'exteriors/front/colonies/inn': [0.497, 0.949],
+    'exteriors/front/colonies/inspector': [0.411, 0.943],
+    'exteriors/front/colonies/trade': [0.371, 0.954],
     'landmarks/skydoor': [0.499, 0.975],
     'exteriors/front/court1580/kr_clinic': [0.5, 0.848],
     'exteriors/front/court1580/kr_east': [0.5, 0.812],

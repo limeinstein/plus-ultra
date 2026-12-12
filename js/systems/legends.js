@@ -57,7 +57,7 @@
   };
   /** 부하로 맞을지 묻는다 */
   function offer(ids, c, q) {
-    var s = S(), wage = U.sum(ids, function (id) { return G.MATE[id].wage; });
+    var wage = U.sum(ids, R.mateWage);
     return UI.confirm((q || '') + (q ? '\n' : '') + ids.map(function (id) { return G.MATE[id].name; }).join('·') + U.jx(G.MATE[ids[ids.length - 1]].name, '을/를') + ' 부하로 맞이하겠습니까? (월급 금화 ' + U.num(wage) + '닢)', '부하로 맞이한다', '다음에').then(function (ok) {
       if (!ok) return false;
       ids.forEach(function (id) { LG.join(id, c); });

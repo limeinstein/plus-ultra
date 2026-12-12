@@ -192,6 +192,11 @@
       cityAsked[c.id + ':near'] = t;
       I.NPCS.forEach(function (n) { add(K.npc(n[0], c)); add(K.npcHalf(n[0], c)); });
       I.INTERIORS.forEach(function (b) { add(K.interior(b[0], c)); });
+      if (c.colonyNation && G.Colony) {
+        var facilities = G.Colony.facilities(c);
+        if (facilities.inspector) add(K.interior('inspector', c));
+        if (facilities.govhall) add(K.interior('govhall', c));
+      }
       (G.SPONSORS || []).forEach(function (sp) { if (sp.city === c.id) I.list('portraits/sponsors/' + sp.id).forEach(function (k) { keys.push(k); }); });
       var tm = G.MaidSwap ? G.MaidSwap.at(c.id) : G.baseMaidAt ? G.baseMaidAt(c.id) : (G.MAIDS || []).filter(function (m) { return m.city === c.id; })[0];   // 그 술집에서 지금 일하는 여급
       if (tm) { add(K.maid(tm.id, c)); add(K.maidHalf(tm.id, c)); }
@@ -452,7 +457,10 @@
   I.EXT_NEXT = { china: 'korea', tropic: 'seasia', korea: 'china', japan: 'china', steppe: 'china',
     espana: 'iberia', ottoman: 'arabia', masai: 'africa', inca: 'aztec',
     plains: 'woodland', pueblo: 'woodland', woodland: 'tropic', kraal: 'masai', tent: 'africa' };
-  I.extStyle = function (c) { return (c && I.EXT_BY_CITY[c.id]) || (c && I.EXT_BY_STYLE[c.style]) || null; };
+  I.extStyle = function (c) {
+    var colony = c && c.colonyNation && G.COLONY_ART[c.colonyNation];
+    return colony ? colony.exterior : (c && I.EXT_BY_CITY[c.id]) || (c && I.EXT_BY_STYLE[c.style]) || null;
+  };
   I.CULTURES = [['europe', '유럽'], ['islam', '이슬람권'], ['eastasia', '동아시아'], ['south', '인도·동남아시아'], ['native', '아프리카·아메리카 토착']];
   I.INTERIORS = [['harbor', '항구'], ['trade', '교역소'], ['shipyard', '조선소'], ['tavern', '술집'], ['restaurant', '식당'], ['inn', '여관'], ['market', '시장'], ['church', '교회·사원'], ['library', '도서관'], ['museum', '박물관'], ['gallery', '미술관'], ['zoo', '동물원'], ['palace', '왕궁'], ['mansion', '저택'], ['guild', '조합'], ['gate', '성문'], ['home', '자택']];
   I.NPCS = [['trader', '교역소 주인'], ['vendor', '시장 상인'], ['harbormaster', '항구 관리인'], ['innkeeper', '여관 안주인'], ['tavernkeeper', '술집 주인'],
@@ -519,7 +527,15 @@
     out.push(base, 'bg-styles/' + c.style);
     return out;
   };
-  /** building seen from the street: this very building, then the city, the culture, and the common one */
+  /** 개척 도시에서 따로 그린 건물. 거리와 실내가 같은 이름을 쓴다. */
+  function colonyBuilding(kind, c) {
+    if (!c.colonyNation) return '';
+    if (kind === 'govhall') return 'govhall_' + c.colonyNation;
+    if (kind === G.COLONY_ART[c.colonyNation].building) return c.colonyNation + '_' + kind;
+    if (kind === 'harbor' || kind === 'trade' || kind === 'inn' || kind === 'inspector') return kind;
+    return '';
+  }
+  /** 거리에서 보이는 건물의 그림 후보. */
   K.exterior = function (kind, c, variant) {
     var site = G.FaithVenues && G.FaithVenues.art('exteriors',kind,c,variant);
     var out = site ? [site] : [];
@@ -527,6 +543,8 @@
     var venue = G.CourtHistory && G.CourtHistory.venue && G.CourtHistory.venue(kind, c, variant);
     if (venue && venue.profile) out.push('exteriors/' + (venue.folder || 'court1580') + '/' + venue.profile);
     out.push('exteriors/' + kind + '@' + c.id);
+    var colony = colonyBuilding(kind, c);
+    if (colony && !(kind === 'govhall' && c.colonyNation === 'ES')) out.push('exteriors/front/colonies/' + colony);
     if (venue && !venue.profile && venue.role !== kind) {
       var style = I.extStyle(c);
       if (style) out.push('exterior-styles/' + style + '/' + venue.role);
@@ -540,6 +558,7 @@
     out.push('exteriors/' + kind + '_' + cul(c), 'exteriors/' + kind);
     // 거리 정면 그림이 있는 건물은 같은 건물의 기존 외관보다 먼저 쓴다.
     return out.flatMap(function (key) {
+      if (key.indexOf('exteriors/front/') === 0) return [key];
       var front = 'exteriors/front/' + key.slice(key.indexOf('/') + 1);
       return I.has(front) ? [front, key] : [key];
     });
@@ -723,6 +742,8 @@
     var venue = G.CourtHistory && G.CourtHistory.venue && G.CourtHistory.venue(kind, c, variant);
     if (venue && venue.profile) out.push('interiors/' + (venue.folder || 'court1580') + '/' + venue.profile);
     out.push('interiors/' + kind + '@' + c.id);
+    var colony = colonyBuilding(variant === 'colony_inspector' ? 'inspector' : variant === 'colony_govhall' ? 'govhall' : kind, c);
+    if (colony) out.push('interiors/colonies/' + colony);
     if (venue && !venue.profile && venue.role !== kind) out.push('interiors/' + venue.role + '_' + cul(c));
     out.push('interiors/' + kind + '_' + cul(c), 'interiors/' + kind);
     return out;

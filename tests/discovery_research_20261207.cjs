@@ -45,12 +45,24 @@ const root = path.resolve(__dirname, '..');
       ok(!lb.menu(c).some(entry => entry.label === '발견 기록 대조'), '빈 대조 메뉴');
       ok(!G.Scenes.city.B.tavern.menu(c).some(entry => entry && entry.label === '탐험 단서를 수소문한다'), '빈 술집 수소문 메뉴');
       const seen = new Set();
+      // 원작 초반 항해 기록과 대조한 항목은 새 그룹의 후속 고리로 잠그지 않는다.
+      const preserved = new Set(('abusimbel agamemnon alhambra ankh aurora capegood carnac colosseum crocodile delphi djenne ds_747 ' +
+        'excalibur giralda giza grail hippo ifehead jeronimos kings knossos luxor mandrill minotaur montstmichel mycenae nessie ' +
+        'ostrich pamukkale papyrus parthenon petra poitiers polarbear porcupine pyramid rosetta rusch saintsernin santiago ' +
+        'sphinx startower stmartintours stonehenge t_ambergris t_ivory thebes troll troy warthog welwitschia').split(' '));
       for (const chain of G.RESEARCH_CHAINS) {
         const ids = chain.root.concat(chain.ids);
-        ok(ids.length >= 3 && ids.length <= 10, '그룹 발견물 수 ' + chain.name);
+        ok(chain.regional ? ids.length >= 2 && ids.length <= 4 : ids.length >= 3 && ids.length <= 10, '그룹 발견물 수 ' + chain.name);
         ids.forEach(id => { ok(!seen.has(id), '그룹 간 중복 ' + id); seen.add(id); });
         for (const [index, id] of chain.ids.entries()) {
           const d = G.DISC[id];
+          if (chain.regional) {
+            ok(!preserved.has(id) && !D.isFuture(d), '초반·신기루 발견 보존 ' + id);
+            ok(D.regName(d) === D.regName(G.DISC[ids[0]]), '답사의 지역 일치 ' + id);
+            s.disc[ids[index]] = { rival: '경쟁자', found: 14800101 };
+            ok(!D.chainUnlocked(d), '경쟁자 발표로 현장 개방 ' + id);
+            delete s.disc[ids[index]];
+          }
           ok(d.need.length === 1 && d.need[0] === ids[index], '앞 고리 연결 ' + id);
           ok(!D.available(d) && !D.needMet(d), '처음부터 잠김 ' + id);
           ok(!D.hintText(d) && !D.studyReady(d), '잠긴 단서 내용 숨김 ' + id);
@@ -73,6 +85,8 @@ const root = path.resolve(__dirname, '..');
       document.querySelector('[data-tab="hints"] .x').click();
       delete s.hints[hw.id];
       delete s.disc.muyeol;
+      ok(!await D.find(G.DISC.muyeol, 'land'), '현장 단서 없이 첫 무덤 발견');
+      ok(D.addHint('muyeol', 'contract:test'), '첫 무덤의 계약 단서');
       await D.find(G.DISC.muyeol, 'land');
       ok(D.hasHint(hw.id) && D.studyReady(hw) && !D.needMet(hw) && D.hintText(hw).includes('발견 기록 대조'), '앞선 발견으로 실마리만 열림');
       await G.Scenes.city.lookAt(hw.id);
@@ -124,21 +138,36 @@ const root = path.resolve(__dirname, '..');
       ok(D.checkLand(sk.lon, sk.lat).hits.includes(sk), '대조 후 토함산 탐색');
       await D.find(sk, 'land');
       ok(D.foundByMe(sk.id) && !D.studyReady(sk), '완료 기록 및 재대조 방지');
-      ok(G.CHAINS.length === 11 && G.RESEARCH_CHAINS.length === 40, '전설 업적과 새 연계 자료');
+      ok(G.CHAINS.length === 11 && G.RESEARCH_CHAINS.filter(ch => !ch.regional).length === 40 &&
+        G.RESEARCH_CHAINS.filter(ch => ch.regional).length === 200, '전설 업적과 기존·신규 연계 자료');
       const legendaryDone = G.Achieve.chainsDone().length;
       const shelf = document.createElement('div');
       G.Achieve.page(shelf);
       ok(shelf.querySelectorAll('.ch-row').length === 11, '업적 탭의 사슬 수');
       G.Info.open('hints');
-      ok(document.querySelector('.research-routes').textContent.includes('1 / 40그룹 완료'), '단서 탭의 연계 진행');
+      ok(document.querySelector('.research-routes').textContent.includes('1 / 240그룹 완료'), '단서 탭의 연계 진행');
       document.querySelector('[data-tab="hints"] .x').click();
       s.date = { y: 1699, m: 5, d: 1 };
+      G.DiscMove.apply(); // 날짜를 건너뛴 만큼 허물어진 건물과 옮겨 간 유물의 현재 자리도 맞춘다.
+      // 지역 답사에 포함된 동물 인사와 주민 영입 창은 건너뛰고 실제 발견·증거 기록을 검사한다.
+      G.Banter.play = G.FolkJoin.afterFind = G.Disc.takeRelic = async () => {};
+      // 시와의 현장 발견이 백사막의 실마리를 준다. 술집에서 확인하기 전에는 그 자리에 가도 못 찾는다.
+      const oasis = G.DISC.siwa, desert = G.DISC.whitedesert;
+      ok(await D.find(oasis, 'land') && D.hasHint(desert.id), '오아시스 조사로 백사막 실마리');
+      ok(!D.checkLand(desert.lon, desert.lat, { search: true }).hits.includes(desert), '수소문 전 백사막');
+      ok(D.finishStudy(desert, 'tavern'), '백사막의 현장 단서 확인');
+      delete s.discDay;
+      ok(D.checkLand(desert.lon, desert.lat, { search: true }).hits.includes(desert) && await D.find(desert, 'land'), '현장에서 백사막 발견');
+      delete s.disc[oasis.id]; // 옛 일지에는 뒤쪽 발견만 기록돼 있을 수도 있다.
+      s = G.Game.state = G.State.deserialize(G.State.serialize());
+      ok(D.foundByMe(desert.id) && !await D.find(desert, 'land'), '옛 단독 발견 유지와 중복 보상 차단');
       for (const chain of G.RESEARCH_CHAINS) {
         chain.root.forEach(id => { s.disc[id] = { me: true, found: 14800101 }; });
         for (const id of chain.ids) {
           const d = G.DISC[id];
           if (D.foundByMe(id)) continue;
           ok(D.finishStudy(d, d.chainSource), '단서 확인 ' + id);
+          if (id === 'constbaths') ok(D.hintText(d) === d.hint && d.hint.includes('광장'), '허물어진 로마 욕장의 현장 단서');
           s.player.items = [];
           await D.find(d, 'special');
           ok(D.foundByMe(id), '발견 기록 ' + id);
@@ -147,12 +176,14 @@ const root = path.resolve(__dirname, '..');
       ok(G.Achieve.chainsDone().length === legendaryDone, '연계 완성이 전설 업적에 합산됨');
       return G.RESEARCH_CHAINS.map(chain => chain.root.length + chain.ids.length);
     });
-    assert.equal(result.length, 40);
+    assert.equal(result.length, 240);
     assert.equal(Math.max(...result), 10);
     await page.goto(pathToFileURL(path.join(root, 'catalog.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    assert.equal(await page.evaluate(() => G.RESEARCH_CHAINS.filter(ch => ch.regional &&
+      ch.ids.every((id, i) => G.DISC[id].need[0] === (i ? ch.ids[i - 1] : ch.root[0]))).length), 200);
     assert.match(await page.evaluate(() => G.frontierText(G.DISC.seokguram)), /불국사 발견 → 도서관에서 기록 대조 → 현장 조사/);
     assert.deepEqual(errors, []);
-    console.log('PASS: 연계 발견 40그룹, 발견물 ' + result.reduce((sum, n) => sum + n, 0) + '개, 도서관·술집·현장 조사, 옛 일지, 업적 분리, 콘솔 오류 0');
+    console.log('PASS: 연계 발견 ' + result.length + '그룹, 발견물 ' + result.reduce((sum, n) => sum + n, 0) + '개, 도서관·술집·현장 조사, 옛 일지, 업적 분리, 콘솔 오류 0');
   } finally {
     await browser.close();
   }

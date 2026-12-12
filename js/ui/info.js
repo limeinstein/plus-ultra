@@ -383,7 +383,7 @@
         all.map(function (d) {
           var st = s.disc[d.id] || {};
           var nmTag = d.aka ? '<div class="muted" style="font-size:13px">' + U.esc(d.aka) + (S().nameBy && S().nameBy[d.id] === 'me' ? ' — 제독이 이름을 붙임' : '') + '</div>' : '';
-          if (st.me) return '<div class="card" data-d="' + d.id + '"><b>' + U.esc(d.name) + '</b>' + nmTag + '<div class="muted" style="font-size:14px">' + (st.reported ? '보고 완료' : st.announced ? '발표 완료' : '미보고') + (G.RELICS && G.RELICS[d.id] ? ' · 유물 ' + G.RELICS[d.id].length : '') + (st.left && st.left.length ? ' · 두고 온 것 있음' : '') + treatyTag(d, st) + '</div></div>';
+          if (st.me) return '<div class="card" data-d="' + d.id + '"><b>' + U.esc(d.name) + '</b>' + nmTag + '<div class="muted" style="font-size:14px">' + (st.reported ? '보고 완료' : st.announced ? '발표 완료' : G.Disc.requiresReportContract(d) ? '미보고 · 후원자 계약 전용' : '미보고') + (G.RELICS && G.RELICS[d.id] ? ' · 유물 ' + G.RELICS[d.id].length : '') + (st.left && st.left.length ? ' · 두고 온 것 있음' : '') + treatyTag(d, st) + '</div></div>';
           if (st.rival) return '<div class="card off" title="' + U.esc(st.rival) + ' 발견"><b>' + U.esc(d.name) + '</b>' + nmTag + '<div class="muted" style="font-size:14px">' + U.esc(st.rival) + ' 발견</div></div>';
           return '<div class="card off"><b>？？？</b></div>';
         }).join('') + '</div>';

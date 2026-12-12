@@ -144,7 +144,8 @@
     20: ['b_polo', 'b_mandeville', 'b_grandes', 'b_jandun', 'b_pigafetta'],           // 리옹 — 인쇄의 도시
     22: ['b_morte', 'b_mandeville', 'b_legenda', 'b_grandes', 'b_polo'],              // 브뤼즈 — 그뤼트후제 문고, 캑스턴의 첫 인쇄
     25: ['b_martyr', 'b_cortes', 'b_munster', 'b_grandes', 'b_herberstein'],          // 브뤼셀 — 부르고뉴 공작 문고
-    24: ['b_northpass', 'b_munster', 'b_pigafetta', 'b_raleigh', 'b_southland', 'b_orta', 'b_barros'],   // 암스테르담 — 지도 출판
+    24: ['b_beowulf', 'b_chaucer', 'b_jandun',   // 암스테르담 — 첫 항해에 읽는 잉글랜드와 파리 이야기
+      'b_northpass', 'b_munster', 'b_pigafetta', 'b_raleigh', 'b_southland', 'b_orta', 'b_barros'],   // 지도 출판
     26: ['b_pliny', 'b_vitruvius', 'b_toscanelli', 'b_polo', 'b_dante', 'b_ptolemy'],   // 밀라노 — 스포르차 문고(파비아)
     34: ['b_aeneid', 'b_pliny', 'b_suetonius', 'b_dante', 'b_legenda'],               // 나폴리 — 아라곤 왕실 문고
     41: ['b_beowulf', 'b_morte', 'b_chaucer', 'b_legenda', 'b_brendan'],               // 요크 — 대성당 장서

@@ -13,7 +13,7 @@
      월식(어디서나, 드물게): 과학을 아는 사람이 있으면 월식 시각으로 경도를 재 해도가 열리고 탐험 명성 +10, 없으면 규율 −6
      혹서기(더운 바다·사막·밀림의 여름): 물이 빨리 준다(바다 — 물 감소 / 뭍 — 물 값) · 피로 +8, 운용술이 덜어 준다
      혹한기(높은 위도의 겨울·설원): 피로 +8, 의학을 아는 사람이 없으면 선원 0~2명이 앓아 눕는다
-     용오름(따뜻한 바다): 배 한 척이 내구력 5~12%를 잃는다(가라앉지는 않는다) — 항해술 3이면 키를 돌려 피한다
+     용오름(따뜻한 바다): 배 한 척이 내구력 5~12%를 잃고 선원이 휩쓸릴 수 있다. 항해술 3이면 키를 돌려 피한다.
      쓰나미(지진이 잦은 바다의 먼바다, 아주 드물게): 먼바다라 배 밑으로 큰 너울이 지나갈 뿐 — 피로 +4, 해안이 걱정이다
      메뚜기떼(아프리카·아라비아·인도의 사막·초원·스텝): 대원의 식량을 갉아먹는다 — 물자를 다시 사는 금화 · 피로 +6
      오아시스: 원래 있던 사막의 오아시스 사건(js/scenes/land.js)에 그림만 띄운다 (JE.during('oasis'))
@@ -224,11 +224,10 @@
       log('혹서를 견뎠다.');
     },
     extreme_cold: async function (where, terr, ctx) {
-      var s = S(), f = s.fleet, med = skill('med'), l = loc();
+      var f = S().fleet, med = skill('med');
       await say(where === 'sea' ? '칼바람에 진눈깨비가 섞여 몰아친다. 밧줄이 얼어 손바닥에 들러붙고, 돛에 고드름이 매달린다. 혹한이다.' : '살을 에는 칼바람에 눈발이 날린다. 혹한이다. 대원들이 모포를 뒤집어쓰고 모닥불에 바싹 붙는다.');
       f.fatigue = Math.min(100, f.fatigue + 8);
-      var sick = med.lv ? 0 : Math.max(0, Math.min(U.ri(0, 2), f.crew - 1, where === 'land' && l.party ? l.party - 1 : 99));
-      if (sick) { f.crew -= sick; if (where === 'land' && l.party) l.party = Math.max(1, l.party - sick); }
+      var sick = med.lv ? 0 : G.Disaster.loseCrew(U.ri(0, 2), 1);
       toast('혹한기 — 피로 +8' + (sick ? ' · 선원 ' + sick + '명이 동상과 고뿔로 쓰러졌다' : med.lv ? ' · ' + med.who + U.jx(med.who, '이/가') + ' 동상을 돌봐 아무도 쓰러지지 않았다' : ''), sick ? 'skull' : 'people');
       log('혹한을 견뎠다.' + (sick ? ' 선원 ' + sick + '명을 잃었다.' : ''));
     },
@@ -241,11 +240,14 @@
         log('용오름을 만났지만 ' + nav.who + U.jx(nav.who, '이/가') + ' 키를 돌려 피했다.');
         return;
       }
-      var sh = U.pick(f.ships), k = U.rf(0.05, 0.12) * (1 - nav.lv * 0.2), dm = Math.round(sh.maxHp * k);
+      var exposure = 1 - nav.lv * 0.2;
+      var sh = U.pick(f.ships), k = U.rf(0.05, 0.12) * exposure, dm = Math.round(sh.maxHp * k);
       sh.hp = Math.max(1, sh.hp - dm);
+      var lost = G.Disaster.contactCrewLoss('waterspout', exposure);
+      var crewNote = lost ? ' · 선원 −' + lost + '명' : '';
       await say('물기둥이 ' + sh.name + '호의 고물을 스치고 지나갔다! 돛이 찢기고 활대가 부러졌다.');
-      toast('용오름 — ' + sh.name + '호 내구력 −' + dm + ' (항해술 3이면 피할 수 있다)', 'wind');
-      log('용오름에 ' + sh.name + '호가 부서졌다.');
+      toast('용오름 — ' + sh.name + '호 내구력 −' + dm + crewNote + ' (항해술 3이면 피할 수 있다)', 'wind');
+      log('용오름에 ' + sh.name + '호가 손상됐다.' + crewNote);
     },
     tsunami: async function () {
       var s = S(), f = s.fleet;

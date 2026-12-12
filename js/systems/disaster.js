@@ -38,6 +38,29 @@
   function dayOf(y, m, d) { return U.dayIndex({ y: y, m: m, d: d }); }
   function today() { return U.dayIndex(S().date); }
 
+  function exposedCrew(s) {
+    return s.loc.mode === 'land' ? Math.min(s.fleet.crew, s.loc.party || 0) : s.fleet.crew;
+  }
+  // 육상의 대원도 함대 선원에 포함된다. 실제로 잃은 수를 정산·기록·그림에 함께 쓴다.
+  D.loseCrew = function (requested, survivors) {
+    var s = S(), lost = Math.min(requested, Math.max(0, exposedCrew(s) - survivors));
+    if (!(lost > 0)) return 0;
+    s.fleet.crew -= lost;
+    if (s.loc.mode === 'land') s.loc.party -= lost;
+    if (G.DisasterFx) G.DisasterFx.crewLoss(lost);
+    return lost;
+  };
+  D.contactCrewLoss = function (kind, strength) {
+    var s = S(), c = cfg(), crew = exposedCrew(s), sailing = s.loc.mode === 'sea';
+    var guard = Math.max(.25, 1 - R.skill('ops') * c.mitig.ops - R.skill('med') * c.mitig.med);
+    var rate = c.contactCrew[kind] * strength * guard * (G.Hell ? G.Hell.k('disaster') : 1);
+    var loss = Math.min(Math.round(crew * rate), Math.ceil(crew * c.maxLoss));
+    if (sailing && G.FigFx) loss = G.FigFx.crewLoss(loss);
+    var lost = D.loseCrew(loss, 1);
+    if (sailing && lost && G.Hell) G.Hell.crewDied(lost, 'storm');
+    return lost;
+  };
+
   // 시장 사건 (js/core/rules.js EVENTS) — 재해가 덮친 도시
   var MKT = { quake: '지진 피해', volcano: '화산재', landslide: '산사태 피해', tsunami: '해일 피해', flood: '홍수 피해', fire: '산불 피해' };
   if (R && R.MARKET_EVENTS) {
@@ -133,9 +156,8 @@
       if (sh.hp <= 0) { if (G.Ships && G.Ships.unsinkable && G.Ships.unsinkable(sh)) sh.hp = 1; else sunk.push(sh); }
     });
     sunk.forEach(function (sh) { if (f.ships.length <= 1 || sh === f.ships[0]) { sh.hp = 1; return; } f.ships.splice(f.ships.indexOf(sh), 1); G.State.log(sh.name + '호가 해일에 부서져 가라앉았다.'); });
-    var lost = l.mode === 'land' ? 0 : Math.round(f.crew * Math.min(0.5, U.rf(0, 0.04) * wave.sev * k));
+    var lost = l.mode === 'land' ? 0 : D.loseCrew(Math.round(f.crew * Math.min(0.5, U.rf(0, 0.04) * wave.sev * k)), 1);
     if (G.Hell && lost > 0 && l.mode === 'sea') G.Hell.crewDied(lost, 'storm');
-    f.crew = Math.max(1, f.crew - lost);
     if (G.Scenes.city && G.Scenes.city.B && G.Scenes.city.B.harbor && G.Scenes.city.B.harbor.trimCrew) G.Scenes.city.B.harbor.trimCrew();
     var txt = where + '에 해일이 들이쳤다! 배들이 크게 상했다.' + (sunk.length ? ' ' + sunk.map(function (x) { return x.name; }).join('·') + '호가 가라앉았다.' : '') + (lost ? ' 선원 ' + lost + '명이 휩쓸려 갔다.' : '');
     out.push({ icon: 'skull', text: txt });
@@ -312,7 +334,8 @@
     f.discipline = U.clamp(f.discipline - rule.discipline * k, 0, 100);
     var sailing = s.loc.mode === 'sea';
     if (sailing) f.ships.forEach(function (ship) { if (ship.hp > 0) ship.hp = Math.max(1, ship.hp - ship.maxHp * rule.hull * k); });
-    var txt = e.name + '에 휘말렸다. ' + (sailing ? '선체 손상 · ' : '') + '피로 증가 · 규율 저하. 위험 범위 밖으로 벗어나십시오.';
+    var lost = D.contactCrewLoss(e.kind, k);
+    var txt = e.name + '에 휘말렸다. ' + (lost ? '선원 −' + lost + '명 · ' : '') + (sailing ? '선체 손상 · ' : '') + '피로 증가 · 규율 저하. 위험 범위 밖으로 벗어나십시오.';
     UI.toast(txt, 'wind', 4200);G.State.log(txt);
   }
   /** 키·마우스 조작을 계속 받으며, 현재 걸음과 재해의 움직임을 같은 시간 구간에서 검사한다. */
@@ -450,7 +473,7 @@
     var dead = Math.round(l.party * U.rf(LS[0], LS[1]) * kk);
     if (!dead && kk > 0.5 && l.party > 3 && U.chance(0.5)) dead = 1;
     dead = Math.min(dead, Math.ceil(l.party * (cf.maxLoss || 0.35)), Math.max(0, l.party - 1));   // 한 번에 잃는 대원은 많아야 maxLoss
-    l.party -= dead; f.crew = Math.max(0, f.crew - dead); res.dead = dead;
+    res.dead = D.loseCrew(dead, 1);
     // 짐승 (물·재·흙에 약하다)
     var mt = ctx.mount ? ctx.mount() : null;
     if (mt && mt.id !== 'walk' && mt.n > 0) {

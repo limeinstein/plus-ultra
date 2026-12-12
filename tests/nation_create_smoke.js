@@ -54,7 +54,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         const o = out.nat[k] = {};
         o.on = opt('nat', k).classList.contains('on');
         o.nameM = q('#nm').value + ' ' + q('#sn').value; o.inM = G.NATIONS[k].names.m.indexOf(o.nameM) >= 0;
-        o.desc = q('.cr-natdesc').textContent === G.NATIONS[k].desc;
+        const help = document.getElementById(opt('nat', k).getAttribute('aria-describedby'));
+        o.desc = help.hidden && help.textContent === G.NATIONS[k].desc;
         opt('sex', 'f').click();
         o.nameF = q('#nm').value + ' ' + q('#sn').value; o.inF = G.NATIONS[k].names.f.indexOf(o.nameF) >= 0;
         o.called = q('#fullnm b').textContent;
@@ -197,5 +198,5 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(!errors.length, '콘솔 오류 0 ' + errors.slice(0, 3).join(' | '));
     console.log('nation_create_smoke: 모두 통과');
   } catch (e) { console.error('실패: ' + e.message); if (errors.length) console.error(errors.slice(0, 5).join('\n')); process.exitCode = 1; }
-  await browser.close();
+  finally { await browser.close(); }
 })();

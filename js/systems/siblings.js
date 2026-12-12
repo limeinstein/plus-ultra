@@ -240,7 +240,7 @@
     var d = (k.mateId && st().defs[k.mateId]) || SB.makeDef(k);
     k.mateId = d.id; register(d);
     await UI.say(fill(D().hire.ask, k), SB.speaker(k));
-    if (!(await UI.confirm(U.esc(k.name) + U.jx(k.name, '을/를') + ' 항해사로 데려가겠습니까?<br><span class="muted">월급 금화 ' + U.num(d.wage) + '닢 (가족이라 절반) · 함께 항해하는 형제 ' + SB.aboard().length + '/' + c0.maxHire + '</span>', '데려간다', '다음에'))) return false;
+    if (!(await UI.confirm(U.esc(k.name) + U.jx(k.name, '을/를') + ' 항해사로 데려가겠습니까?<br><span class="muted">월급 금화 ' + U.num(G.R.mateWage(d.id)) + '닢 (가족이라 절반) · 함께 항해하는 형제 ' + SB.aboard().length + '/' + c0.maxHire + '</span>', '데려간다', '다음에'))) return false;
     if (!G.Legend || !G.Legend.join(d.id, c)) return false;
     k.wasAboard = true;
     await lines(D().hire.yes.map(function (t) { return 'k:' + t; }), k);

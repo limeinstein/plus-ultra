@@ -169,6 +169,7 @@
     while (b.phaseTime + 1e-8 >= durations[b.monsterPhase]) {
       b.phaseTime = Math.max(0, b.phaseTime - durations[b.monsterPhase]); b.monsterPhase = next[b.monsterPhase];
       b.chargeStage = 'wait'; b.chargeTime = 0;
+      if (b.monsterPhase === 'submerged') b.lastSeen = [b.x, b.y]; // 물속에 있는 동안 함대는 잠수한 자리까지만 안다.
       if (api.effect && (b.monsterPhase === 'dive' || b.monsterPhase === 'emerge')) api.effect(b.monsterPhase);
       if (b.monsterPhase === 'dive') {
         st.ships.forEach(function (o) { if (o.target === b) { o.target = null; o.boardIntent = false; } });

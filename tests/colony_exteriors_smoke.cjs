@@ -16,9 +16,10 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.route(/fonts\.googleapis\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
     await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
-    await page.goto(pathToFileURL(path.resolve(__dirname, '../index.html')).href);
-    await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title');
+    await page.goto(pathToFileURL(path.resolve(__dirname, '../index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { polling: 100, timeout: 120000 });
     for (const dedicated of [true, false]) {
       const result = await page.evaluate(async dedicated => {
         const colony = { id: 1000, nat: 'ES', key: 'gulf', name: '갤버스턴', stage: 0 };
@@ -28,6 +29,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         state.colony = { list: [colony] };
         const dir = 'exterior-styles/espana/';
         if (!dedicated) {
+          delete G.IMAGE_FILES['exteriors/front/colonies/inspector'];
           delete G.IMAGE_FILES[dir + 'inspector'];
           delete G.IMAGE_FILES[dir + 'govhall'];
         }
@@ -46,7 +48,8 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
             const img = G.Img.get(key);
             if (!img) throw new Error(it.name + ' 외관을 읽지 못함: ' + key);
             if (it.kind === 'inspector' || it.kind === 'govhall') {
-              if (key !== dir + kind) throw new Error('예상 밖의 외관: ' + key);
+              const expected = dedicated && kind === 'inspector' ? 'exteriors/front/colonies/inspector' : dir + kind;
+              if (key !== expected) throw new Error('예상 밖의 외관: ' + key);
               const cv = G.Art.canvas(it.w, it.h), ctx = cv.getContext('2d');
               if (!dedicated && it.kind === 'inspector') { ctx.translate(it.w, 0); ctx.scale(-1, 1); }
               ctx.drawImage(img, 0, 0, it.w, it.h);

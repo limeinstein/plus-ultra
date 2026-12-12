@@ -1395,6 +1395,7 @@
   };
   // 자연재해 그림창 (js/art/disasterfx.js): 크기·위치는 사건 그림과 같게, shake = 지진 때 화면이 흔들리는 초
   G.FX.disaster = { on: true, w: 640, h: 280, bottom: 205, shake: 1.6 };
+  G.FX.disaster.crewNumber = { durationMs: 1450, rise: 42, above: 48, edge: 83, top: 158, largeAt: 5 };
   G.FX.movingDisaster = { pathDays:1.75, funnel:[70,205], eye:.12, spin:{ tornado:14.2, hurricane:1.68 }, ring:'#ffc386', warning:'#ffe1ae' };
   // 육상전과 산불이 함께 쓰는 불꽃·불빛·그을음. 번지는 거리와 피해는 각 장면에서 따로 정한다.
   G.FX.groundFire = { tongues: 9, smoke: 6, sparks: 6, stamp: 72, flameVariants: 6, wind: .62, tiny: 12,

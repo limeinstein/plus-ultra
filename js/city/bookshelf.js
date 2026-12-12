@@ -418,7 +418,7 @@
     }
     function plate(i) {
       var p = api.content.querySelector('.bplate'), tag = api.content.querySelector('.btag');
-      if (i < 0 || !reals[i]) { p.innerHTML = '<span class="muted">책에 가까이 가면 제목과 지은이가 보입니다. 눌러서 펼쳐 봅니다. (방향키로 고르고 Enter)</span>'; tag.classList.add('hidden'); return; }
+      if (i < 0 || !reals[i]) { p.textContent = ''; tag.classList.add('hidden'); return; }
       var it = reals[i], b = it.b, st = it.st || LB.shelfState(b), e = el(i);
       tag.innerHTML = '<b>' + U.esc(b.name) + '</b><span>' + U.esc(b.author || '지은이 모름') + '</span>';
       tag.className = 'btag ' + (st.kind === 'again' ? 'open' : st.kind);
@@ -447,7 +447,8 @@
       hover = -1; refresh();
     }
     // reals는 줄 순서(위 칸 왼쪽부터)로 쌓였고 data-i도 같은 순서다 — 방향키 ←→는 이 순서를 따른다
-    api = UI.window({ title: c.name + ' ' + (place || '도서관') + ' — 서가', icon: 'book', width: 1240, parch: false, html: '', onKey: function (e) {
+    api = UI.window({ title: c.name + ' ' + (place || '도서관') + ' — 서가', icon: 'book', width: 1240, parch: false, html: '',
+      help: '책에 가까이 가면 제목과 지은이가 보입니다. 눌러서 펼쳐 봅니다. (방향키로 고르고 Enter)', onKey: function (e) {
       if (busy) return false;
       if (G.Keys.is(e, 'left')) { move(-1, 0); return true; }
       if (G.Keys.is(e, 'right')) { move(1, 0); return true; }

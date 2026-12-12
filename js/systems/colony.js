@@ -81,6 +81,9 @@
     c.port = 1; c.region = site.area; c.lang = nation.lang; c.rel = nation.faith;
     c.size = e.stage >= 3 ? 2 : 1; c.style = 'co'; c.nation = e.owner || nation.owner[0][1];
     c.founded = 0; c.flags = ''; c.colony = e.id; c.bgRef = site.ref;
+    c.colonyNation = G.COLONY_ART[e.nat] ? e.nat : (site.nat || 'ES');
+    c.bgKey = 'backgrounds/colonies/' + (e.stage >= 3 ? 'town_' + c.colonyNation :
+      e.stage >= 1 ? 'shore_' + (site.shore || 'green') : 'shore_pioneer');
     c.goods = e.stage >= 1 ? (site.goods || []).filter(function (g) { return G.GOOD && G.GOOD[g]; }) : [];
     return c;
   }

@@ -89,7 +89,7 @@
   };
   async function recruit(a) {
     var b=row(a);
-    var v=await UI.ask(a.name+'의 이름을 선원 명부에 올릴까? 월급 '+U.num(G.MATE[a.id].wage)+'닢.',[
+    var v=await UI.ask(a.name+'의 이름을 선원 명부에 올릴까? 월급 '+U.num(G.R.mateWage(a.id))+'닢.',[
       {label:a.name+U.jx(a.name,'을/를')+' 동료로 맞는다',value:'hire'},{label:'다음에 맞는다',value:'later'}],who(a));
     if (v !== 'hire') { b.next=S().day+K().retryDays; await say(a,event(a).wait); return; }
     if (b.hired || member(a.id)) return;

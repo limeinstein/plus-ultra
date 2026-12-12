@@ -145,15 +145,14 @@
       });
       return dates[beat.id];
     }
-    (mode.beats || []).forEach(function (beat) {
-      var join = beat.then && beat.then.join;
-      if (!join) return;
-      var date = earliest(beat);
-      join.forEach(function (id) {
+    var joins = G.storyMateJoins(mode);
+    Object.keys(joins).forEach(function (id) {
+      joins[id].forEach(function (beat) {
+        var date = earliest(beat);
         if (!joined[id] || U.dateNum(date) < U.dateNum(joined[id].date)) joined[id] = { date: date, ports: Array.isArray(beat.where) ? beat.where : [] };
       });
+      if (!joined[id]) joined[id] = { date: start, ports: [] };
     });
-    (mode.mates0 || mode.start && mode.start.mates || []).concat(mode.joinLater || []).forEach(function (id) { joined[id] = { date: start, ports: [] }; });
     return joined;
   }
   function registerCast(mode, heroId, years, face, half, st, sk, lg, ports) {
@@ -166,8 +165,7 @@
       face: face, halfKey: half, desc: mode.synopsis || '아버지가 남긴 사진을 따라 리스본에서 바다로 나선 항해사.' };
     hero.wage = G.taleWage ? G.taleWage(hero) : 90;
     if (!G.MATE[heroId]) { G.MATES.push(hero); G.MATE[heroId] = hero; }
-    var ids = [heroId].concat((mode.mates || []).map(function (m) { return m.id; }), Object.keys(joined));
-    new Set(ids).forEach(function (id) {
+    [heroId].concat(Object.keys(joined)).forEach(function (id) {
       var d = G.MATE[id];
       if (!d || d.noWander) return;
       var arrival = joined[id] || { date: start, ports: [] };

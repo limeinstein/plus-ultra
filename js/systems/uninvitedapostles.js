@@ -78,7 +78,10 @@
     var pc=picture(b.highFiveSeen?E().highfive:E().reconciliation);
     try{
       if(!firstOffer)await UI.say('세 사람은 깨진 돛대 곁에서 제독의 답을 기다린다. 봉인은 이미 닫혔고, 이번에는 무기 대신 저마다의 이름을 내놓았다.',{});
-      var v=await UI.ask('암펠리오스·글라우코스·멜란티오스를 동료로 맞을까? 월급은 각각 '+K().wage+'닢.',[
+      var wages=G.UNINVITED_APOSTLES.filter(function(id){return !ever(id);}).map(function(id){
+        return G.T('{name} — 월급 금화 {wage}닢', {name:G.MATE[id].name,wage:U.num(G.R.mateWage(id))});
+      });
+      var v=await UI.ask('암펠리오스·글라우코스·멜란티오스를 동료로 맞을까?\n'+wages.join('\n'),[
         {label:'세 사람의 이름을 선원 명부에 적는다',value:'join'},{label:'당장은 답하지 않는다',value:'later'}]);
       if(v!=='join'){b.next=S().day+K().deferDays;await UI.say('암펠리오스가 빈 잔을 거두고, 글라우코스는 해도를 말아 넣는다. 멜란티오스는 열쇠를 잠근 채 기다리겠다고 고개를 끄덕였다.',{});return true;}
       for(var i=0;i<G.UNINVITED_APOSTLES.length;i++){

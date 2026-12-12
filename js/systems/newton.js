@@ -58,9 +58,8 @@
   async function offer(line) {
     var b = st(); if (row() || gone() || today() >= K().death) return false;
     b.offerAt = today();
-    var m = G.MATE[ID];
     await play([[ID, line]]);
-    var ok = await UI.confirm('아이작 뉴턴을 동료로 맞이하겠습니까? (월급 금화 ' + U.num(m.wage) + '닢)', '동료로 맞이한다', '다음에');
+    var ok = await UI.confirm('아이작 뉴턴을 동료로 맞이하겠습니까? (월급 금화 ' + U.num(R.mateWage(ID)) + '닢)', '동료로 맞이한다', '다음에');
     if (!ok) { await play([[ID, '…그렇소. 나는 혼자 일하는 데 익숙하오.']]); return false; }
     var nm = G.Legend && G.Legend.join ? G.Legend.join(ID, G.CITY_DATA[K().london]) : null;
     if (!nm && !row()) { var s = S(); s.mates.push({ id: ID, role: 'none', joined: today(), loyal: 80 }); }

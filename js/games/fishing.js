@@ -77,7 +77,7 @@
     var out = [];
     var ids = (G.FISH_DISCS || []).concat(Object.keys(G.FISH_EXTRA || {}));
     ids.forEach(function (id) {
-      var d = G.DISC && G.DISC[id]; if (!d || G.Disc.foundByMe(id)) return;
+      var d = G.DISC && G.DISC[id]; if (!d || G.Disc.foundByMe(id) || !G.Disc.hasFieldClue(d)) return;
       var f = d.fish || (G.FISH_EXTRA || {})[id]; if (!f || !inBox(f, lon, lat)) return;
       out.push({ d: d, f: f });
     });

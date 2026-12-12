@@ -89,7 +89,7 @@
   function hpWith(t, wid) { return Math.round(t.hp * (G.TIMBER[wid] ? G.TIMBER[wid].hp : 1)); }
 
   Y.enter = async function (c) { await C.say(keeper(), c.lair ? '수리할 배를 보여 주십시오. 여기서 고쳐 다시 바다에 띄울 수 있습니다.' : C.hail(c, 'shipyard', ['어서 오게. 배가 필요한가?', '우리 조선소의 배는 튼튼하기로 소문났지.', '수리할 배가 있으면 맡겨 주게.'])); };
-  Y.sub = function (c) { return c && c.lair ? '손상된 배를 고칩니다' : '배를 사고팔고 고칩니다'; };
+  Y.help = function (c) { return c && c.lair ? '손상된 배를 고칩니다' : '배를 사고팔고 고칩니다'; };
   Y.menu = function (c) {
     var dmg = S().fleet.ships.some(function (s) { return s.hp < s.maxHp; });
     var repair = { label: '수리', icon: 'tools', sub: dmg ? '손상 있음' : '', onClick: function () { return Y.repair(c); } };
@@ -118,12 +118,11 @@
   function shipCardHtml(c, id, lw) {
     var t = G.SHIP[id], lock = Y.locked(c, id), foreign = SH().cityYards(c).indexOf(t.cult) < 0;
     return '<div class="shipcard' + (lock ? ' locked' : ' click') + '" data-id="' + id + '"' + (lock ? '' : ' style="cursor:pointer"') + '><div class="pic" data-t="' + id + '"></div><div>' +
-      '<div class="flex"><b style="font-size:22px">' + t.name + '</b><span class="muted" style="margin-left:10px;font-size:15px">' + t.feat + '</span><span class="right big-num">' + U.num(Y.priceOf(c, id)) + '<small style="font-size:15px">닢</small></span></div>' +
+      '<div class="flex"><b style="font-size:22px">' + t.name + '</b>' + UI.helpButton(t.name, [t.feat, t.desc, '누르면 이 배의 역사와 게임 설정을 봅니다', '화물·보급·급료 준비, 실제 비용은 항로·선원에 따라 다릅니다']) + '<span class="right big-num">' + U.num(Y.priceOf(c, id)) + '<small style="font-size:15px">닢</small></span></div>' +
       '<div class="traits"><span class="trait lvchip">' + t.lv + '등급</span>' + SH().traitChips(t) + '<span class="cult">' + G.SHIP_CULT[t.cult] + '의 배' + (foreign ? ' · 이 고장 배가 아님(값 +20%)' : '') + '</span></div>' +
-      '<div class="muted" style="margin:4px 0 8px;font-size:16px">' + t.desc + '</div>' +
       '<div class="kv" style="font-size:16px;grid-template-columns:auto 1fr auto 1fr auto 1fr"><div>적재량</div><div>' + t.cap + '통 <small class="muted" title="처음 다는 사커 대포의 무게를 뺀 실제 짐칸">(짐칸 ' + newShipCap(t) + ')</small></div><div>내구력</div><div>' + hpWith(t, lw) + (hpWith(t, lw) !== t.hp ? ' <small class="muted">(기본 ' + t.hp + ')</small>' : '') + '</div><div>선원</div><div>' + t.crew[0] + '~' + t.crew[1] + '명</div>' +
       '<div>포문</div><div>' + t.ports + '문</div><div>돛</div><div>' + t.sails.map(function (k) { return { sq: '사각', lat: '삼각', bat: '살돛' }[k]; }).join('·') + '</div><div>속도</div><div>' + stars(t.spd) + '</div>' + upwindCell(t) + (t.oar ? '<div>노</div><div>' + stars(t.oar + 0.35) + '</div>' : '') + cabinCell(id) + '</div>' +
-      '<div class="muted small">' + G.icon('scroll') + ' 누르면 이 배의 역사와 게임 설정을 봅니다 · 권장 여유자금 약 ' + U.num(Math.round(Y.priceOf(c, id) * G.BALANCE.commerce.operatingReserve)) + '닢 (화물·보급·급료 준비, 실제 비용은 항로·선원에 따라 다릅니다)</div>' +
+      '<div class="muted small">권장 여유자금 약 ' + U.num(Math.round(Y.priceOf(c, id) * G.BALANCE.commerce.operatingReserve)) + '닢</div>' +
       (lock ? '<div class="warn-text" style="margin-top:6px">' + G.icon('seal') + lock + '</div>' : '') +
       '</div></div>';
   }

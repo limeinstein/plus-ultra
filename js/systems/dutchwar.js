@@ -318,7 +318,7 @@
   /** 동료로 맞을지 묻는다 — 미루면 암스테르담에서 기다린다 */
   async function offer(id) {
     var b = st(), m = G.MATE[id];
-    var ok = await UI.confirm(m.name + U.jx(m.name, '을/를') + ' 동료로 맞이하겠습니까? (월급 금화 ' + U.num(m.wage) + '닢)', '동료로 맞이한다', '다음에');
+    var ok = await UI.confirm(m.name + U.jx(m.name, '을/를') + ' 동료로 맞이하겠습니까? (월급 금화 ' + U.num(R.mateWage(id)) + '닢)', '동료로 맞이한다', '다음에');
     if (!ok) {
       b.offer = id;
       await play([[id, id === 'halina' ? '흥, 생각할 시간이 필요하다는 거죠? 좋아요. 이 항구에서 기다릴게요. 너무 늦으면 혼자 배를 사서 나갈 거예요.' : '서두르지 않으셔도 돼요. 저는 이 도시에서 기다릴게요. 겨울은 길거든요.']]);

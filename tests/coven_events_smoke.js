@@ -37,10 +37,21 @@ fs.mkdirSync(out, { recursive: true });
       const s = G.Game.state, C = G.Coven, E = G.COVEN_EVENTS, ids = G.MATES.filter(d => d.witch).map(d => d.id);
       const female = G.MATES.find(d => d.g === 'f' && !d.witch && !d.wd);
       window.covenIds = ids;
-      ok(ids.slice(0, 16).every((id, i) => {
-        const key = 'portraits/witches/witch_' + String(i + 1).padStart(2, '0');
-        return G.MATE[id].face === key && G.Img.has(key) && G.Img.has(key + '_face') && G.Img.has(key + '_half') && G.Img.pick(G.Img.chain.mateHalf(id)) === key + '_half';
-      }), '첫 16명 마녀의 전용 얼굴·표정·무릎상 연결');
+      const numbered = { w_celestina: 1, w_morgan: 2, w_circe: 3, w_medea: 4, w_babayaga: 5, w_befana: 6,
+        w_shipton: 7, w_bellezza: 8, w_waterhouse: 13, w_sampson: 12, w_gostanza: 15, w_bien: 16 };
+      const portraits = new Set();
+      for (const id of ids) {
+        const number = numbered[id];
+        const key = id === G.BALL_WITCH.id ? 'portraits/legendary/' + id :
+          'portraits/witches/' + (number ? 'witch_' + String(number).padStart(2, '0') : id);
+        ok(G.MATE[id].face === key && G.Img.pick(G.Img.chain.mate(id)) === key &&
+          G.Img.pick(G.Img.chain.mateHalf(id)) === key + '_half' && (!number || G.Img.has(key + '_face')), id + ' 전용 초상 연결');
+        const file = G.Img.file(key);
+        ok(!portraits.has(file), id + ' 전용 얼굴 구분');
+        portraits.add(file);
+        const face = await G.Img.load(key), half = await G.Img.load(key + '_half');
+        ok(face.naturalWidth === face.naturalHeight && half.naturalWidth === 1024 && half.naturalHeight === 1536, id + ' 얼굴·무릎상 읽기');
+      }
       function set(n) { s.mates = ids.slice(0, n).map(id => ({ id, role: 'none', loyal: 70 })); s.mates.push({ id: 'rocco', role: 'first', loyal: 70 }); }
       function only(e) { s.coven = { seen: {} }; E.forEach(x => { if (x !== e) s.coven.seen[x.id] = s.day; }); }
       s.player.gold = 10000;
@@ -78,7 +89,8 @@ fs.mkdirSync(out, { recursive: true });
       ok(ids.slice(0, 16).every(id => G.R.mateWage(id) === 0) && G.wageNote(ids[0]) === '품삯 없음', '16명: 마녀만 무급·표시 일치');
       s.fleet.crew = 0; s.player.bank = 0; s.player.gold = 10000;
       G.World.newMonth(); ok(s.player.gold === 10000 - manWage, '실제 월급에서 마녀만 제외');
-      s.mates.splice(0, 1); ok(G.R.mateWage(ids[1]) === G.MATE[ids[1]].wage, '15명으로 줄면 원래 급료 복원');
+      s.mates.splice(0, 1); const witch = G.MATE[ids[1]];
+      ok(G.R.mateWage(witch.id) === G.veteranWage(witch, witch.wage), '15명으로 줄면 원래 급료 복원');
       set(16); s.player.gold = 10000; s.fleet.fatigue = 50; s.fleet.discipline = 50; s.player.luck = 50; s.coven = { seen: {} };
       const savedSay = G.UI.say, savedAlert = G.UI.alert;
       G.UI.say = async () => {}; G.UI.alert = async () => {};

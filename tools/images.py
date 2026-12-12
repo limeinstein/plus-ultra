@@ -448,6 +448,18 @@ def valid_keys(d):
     # 지역별 건물 겉모습 묶음
     for kind, label in [('inspector', '감찰관 저택'), ('govhall', '총독부')]:
         k['exterior-styles/espana/' + kind] = '개척 도시 건물 겉모습 · ' + label
+    for shore, label in [('pioneer', '첫 상륙지'), ('green', '온대 해안'), ('tropical', '열대 해안'), ('dry', '건조 해안')]:
+        k['backgrounds/colonies/shore_' + shore] = '개척지 풍경 · ' + label
+    colony_rooms = {'harbor': '항구 사무소', 'trade': '교역소', 'inn': '여관', 'inspector': '감찰관 저택'}
+    for code, country, kind in [('ES', '에스파냐', 'market'), ('PT', '포르투갈', 'guild'), ('NL', '네덜란드', 'trade'),
+                                ('EN', '영국', 'tavern'), ('FR', '프랑스', 'inn'), ('OT', '오스만', 'restaurant'), ('KR', '조선', 'tavern')]:
+        k['backgrounds/colonies/town_' + code] = '개척 항구 풍경 · ' + country
+        colony_rooms['govhall_' + code] = country + ' 총독부'
+        colony_rooms[code + '_' + kind] = country + ' ' + dict(d['interiors'])[kind]
+    for name, label in colony_rooms.items():
+        k['interiors/colonies/' + name] = '개척 도시 실내 · ' + label
+        if name != 'govhall_ES':
+            k['exteriors/front/colonies/' + name] = '개척 도시 건물 겉모습 · ' + label
     for es, elab in d.get('extstyles', []):
         for kind, label in d['interiors']:
             k['exterior-styles/%s/%s' % (es, kind)] = '건물 겉모습 · %s (%s)' % (label, elab)

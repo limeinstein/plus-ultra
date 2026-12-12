@@ -5,6 +5,8 @@ const {pathToFileURL}=require('node:url');
 const {chromium}=require('../tools/procedural_art/node_modules/playwright-core');
 const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'artifacts/discovery-proofs-20261201');
 const plan=JSON.parse(fs.readFileSync(path.join(ROOT,'tools/discovery_proofs_20261201/plan.json'),'utf8'));
+const before=JSON.parse(fs.readFileSync(path.join(ROOT,'tools/discovery_proofs_20261201/before.json'),'utf8'));
+const auditedIds=[...new Set([...before.rows.map(d=>d.id),...plan.rows.map(row=>row.disc)])];
 const skipArt=process.argv.includes('--skip-art'),onlyArt=process.argv.includes('--only-art');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.BROWSER_EXE||'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -17,14 +19,21 @@ const skipArt=process.argv.includes('--skip-art'),onlyArt=process.argv.includes(
   await page.addInitScript(()=>{localStorage.clear();localStorage.setItem('pu.lang','ko');window.requestAnimationFrame=cb=>cb.name==='loop'?0:setTimeout(()=>cb(performance.now()),16);});
   await page.goto(pathToFileURL(path.join(ROOT,'index.html')).href,{waitUntil:'domcontentloaded',timeout:120000});
   await page.waitForFunction(()=>window.G&&G.Game&&G.Game.sceneName==='title',null,{timeout:120000});
-  report.inventory=await page.evaluate(()=>({total:G.DISCOVERIES.length,missing:G.DISCOVERIES.filter(d=>!d.evidence&&!G.Disc.relicsOf(d.id).length).map(d=>d.id),items:G.ITEMS.length,unique:new Set(G.ITEMS.map(i=>i.id)).size}));
-  assert.equal(report.inventory.total,plan.audited);assert.deepEqual(report.inventory.missing,[]);
+  // 12월 1일 조사한 각 항목이 현재 도감에 남아 있고 증거를 지급하는지 확인한다.
+  assert.equal(auditedIds.length,plan.audited);
+  report.inventory=await page.evaluate(ids=>({
+    total:G.DISCOVERIES.length,
+    missing:ids.filter(id=>!G.DISC[id]||(!G.DISC[id].evidence&&!G.Disc.relicsOf(id).length)),
+    items:G.ITEMS.length,unique:new Set(G.ITEMS.map(i=>i.id)).size
+  }),auditedIds);
+  assert.deepEqual(report.inventory.missing,[]);
   assert.equal(report.inventory.items,report.inventory.unique);
   if(!onlyArt){
    report.acquisition=await page.evaluate(async rows=>{
     G.Scenes.title.exit();await G.Loader.hide();G.UI.clearScreen();await G.Game.ensureGeo();
     G.State.newGame({name:'증거품 검사',nation:'PT',job:'explorer',age:24,birth:{m:1,d:1},st:{str:60,int:60,mar:60,cha:60},sk:{},lg:[],diff:'normal'});
     const s=G.Game.state;s.settings.res=.35;s.flags.relicTip=1;s.date={y:1699,m:3,d:21};
+    G.DiscMove.apply();
     G.UI.say=async()=>{};G.UI.toast=()=>{};G.U.sleep=async()=>{};G.Game.refreshHud=()=>{};
     G.Scenes.discoveryCard=async()=>{};G.Scenes.discoveryReveal=async()=>true;G.Scenes.discoveryVoices=async()=>{};G.Scenes.city.news=async()=>{};
     for(const [name,method] of [['Names','offer'],['FolkJoin','afterFind'],['Achieve','afterFind'],['Banter','play'],['Mirage','vanish'],['OlympianApostles','afterFind']])if(G[name])G[name][method]=async()=>{};
@@ -33,6 +42,7 @@ const skipArt=process.argv.includes('--skip-art'),onlyArt=process.argv.includes(
       const d=G.DISC[row.disc];delete s.disc[d.id];s.player.items=[];
       for(const id of d.need||[])s.disc[id]={me:true,found:16990320};
       if(d.needRelic)s.player.items.push({id:d.needRelic});
+      if(d.chainStudy||G.Disc.clueRequired(d))s.hints[d.id]={src:'book:test',studied:!!d.chainStudy};
       ok(await G.Disc.find(d,'special'),'발견 실패:'+d.id);
       const got=G.Disc.proofItems(d.id);
       ok(got.some(it=>row.mode==='evidence'?it.kind==='evidence'&&it.name===row.name:it.id===row.id),'증거품 실제 획득:'+d.id);

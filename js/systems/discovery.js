@@ -22,7 +22,10 @@
   D.hintText = function (d) {
     if (d && d.chainStudy && !songClue(d)) {
       if (!D.chainUnlocked(d)) return '';
-      if (D.studied(d)) return d.chainStudy + (d.how === 'sea' && d.chainStudy.indexOf('「탐색」') < 0 ? ' 그 해역에서 배를 세우고 「탐색」을 하자.' : '');
+      if (D.studied(d)) {
+        var place = d.moved && d.hint || d.chainStudy; // 허물어진 건물은 지금 남은 터로 안내한다.
+        return place + (d.how === 'sea' && place.indexOf('「탐색」') < 0 ? ' 그 해역에서 배를 세우고 「탐색」을 하자.' : '');
+      }
       return G.chainLine(d.id) + (d.chainSource === 'tavern' ? ' 술집에서 「탐험 단서를 수소문한다」를 골라 보자.' : ' 도서관에서 「발견 기록 대조」를 해 보자.');
     }
     var routes = G.JoseonRoutes;
@@ -196,6 +199,14 @@
   D.isFuture = function (d) { return !!(d && d.built && (d.alwaysMirage || d.built >= (MC().future || 1700))); };   // alwaysMirage: 세운 해와 상관없이 늘 신기루로 본다 (아메리카의 대학 — js/data/amer1630.js)
   /** 지금은 아직 세워지지 않은 미래의 건물인가 (그 해가 지나면 여느 발견물) */
   D.mirageNow = function (d) { return D.isFuture(d) && (d.alwaysMirage || S().date.y < d.built); };
+  /** 신기루 발견물은 기존 방식으로 만난다. 바다 괴물의 목격담도 전설 단서다. */
+  D.clueRequired = function (d) {
+    return !!d && !D.isFuture(d) && (G.tasteHit(G.BALANCE.discoveryClueKinds, d) || !!(G.SEA_MONSTERS && G.SEA_MONSTERS[d.id]));
+  };
+  D.hasFieldClue = function (d) {
+    if (d && d.chainStudy && !D.needMet(d)) return false;
+    return !D.clueRequired(d) || D.hasHint(d.id) || songClue(d);
+  };
   /** 신기루로 본 발견인가 (이미 찾았으면 찾을 때의 기록, 아니면 지금 해) */
   D.isMirageFind = function (d) { var st = d && S().disc[d.id]; return st && st.me ? !!st.mirage : D.mirageNow(d); };
   D.mirageK = function (d) { return D.isMirageFind(d) ? (MC().futureK || 0.2) : 1; };
@@ -366,6 +377,7 @@
      배를 세우고 주변을 탐색할수록 잘 찾는다. 단서가 한 겹이라도 있으면 예전처럼 반경에 들면 찾는다. 조정값 G.BALANCE.noClueFind */
   function NCF() { return (G.BALANCE && G.BALANCE.noClueFind) || { on: true, sea: 0.15, land: 0.18, skill: 0.04, mark: 0.12, center: 0.15, search: 0.25, max: 0.6 }; }
   D.noClueChance = function (d, mode, dist, r, search) {
+    if (!D.hasFieldClue(d)) return 0;
     if (G.AnimalTracking && G.AnimalTracking.is(d)) return 1; // 흔적 끝의 동물을 직접 마주쳤으면 놓치지 않는다.
     var K = NCF(); if (K.on === false || !d || S().hints[d.id]) return 1;
     var lv = mode === 'sea' ? R.skill('survey') : R.skill('hist') + (d.cat === 'creature' || d.cat === 'nature' ? R.skill('sci') * 0.5 : 0);
@@ -373,7 +385,7 @@
       + (r > 0 ? K.center * Math.max(0, 1 - dist / r) : 0) + (search ? K.search : 0);
     return Math.max(0.05, Math.min(K.max, p));
   };
-  D.noClueRoll = function (d, mode, dist, r, search) { var p = D.noClueChance(d, mode, dist, r, search); return p >= 1 || U.chance(p); };
+  D.noClueRoll = function (d, mode, dist, r, search) { var p = D.noClueChance(d, mode, dist, r, search); return p >= 1 || (p > 0 && U.chance(p)); };
   /** 데이터에 impact를 따로 적으면 그것을 우선하고, 없으면 발견 갈래와 설명으로 정한다. */
   D.impactKind = function (d) {
     if (d.impact && IMPACT[d.impact]) return d.impact;
@@ -417,7 +429,7 @@
 
   /** player discovers d (object). returns promise after showing the event */
   D.find = async function (d, how) {
-    if (!D.chainUnlocked(d) || ((d.needEquinox || d.chainStudy) && !D.needMet(d))) return false;
+    if (!D.hasFieldClue(d) || !D.chainUnlocked(d) || ((d.needEquinox || d.chainStudy) && !D.needMet(d))) return false;
     if (G.VoyagePlans) G.VoyagePlans.state();
     var s = S();
     var st = s.disc[d.id] || (s.disc[d.id] = {});
@@ -907,7 +919,8 @@
       // 찾아 두고 아직 알리지 않았다: 경쟁자가 발표하기 전에 알리라고 일러 준다
       if (left > 0 && left <= 8 && mine && !s.flags['warnf_' + d.id]) {
         s.flags['warnf_' + d.id] = 1;
-        out.push({ icon: 'hourglass', history: true, text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」의 발견을 곧 발표한다고 한다. 제독이 먼저 찾아 두었지만, 그보다 먼저 후원자에게 알리거나 항구에서 발표하지 않으면 공도 사례도 반쪽이 된다. 남은 때는 ' + U.howLong(left * 30) + '이다.' });
+        var reportTo = D.requiresReportContract(d) ? '계약한 후원자에게 보고' : '후원자에게 알리거나 항구에서 발표';
+        out.push({ icon: 'hourglass', history: true, text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」의 발견을 곧 발표한다고 한다. 제독이 먼저 찾아 두었지만, 그보다 먼저 ' + reportTo + '하지 않으면 공도 사례도 반쪽이 된다. 남은 때는 ' + U.howLong(left * 30) + '이다.' });
       }
       if (U.dateNum(s.date) >= rivalDate) {
         st = s.disc[d.id] || (s.disc[d.id] = {});
@@ -933,10 +946,19 @@
     return out;
   };
 
-  /** announce (발표) at a harbor/palace without a sponsor: fame only */
+  D.requiresReportContract = function (d) { return d.cat === 'geo' && !G.INTERESTS.myth.has(d); };
+  function pendingReport(d) {
+    var st = S().disc[d.id];
+    return !!(st && st.me && !st.reported && !st.announced);
+  }
+  D.canAnnounce = function (d) { return !!d && !D.requiresReportContract(d) && pendingReport(d); };
+  D.unreported = function () { return G.DISCOVERIES.filter(pendingReport); };
+  D.freeReports = function () { return G.DISCOVERIES.filter(D.canAnnounce); };
+
+  /** 계약 없이 항구에서 발표하면 명성을 얻는다. */
   D.announce = function (id, mul) {
     var s = S(), d = G.DISC[id], st = s.disc[id];
-    if (!st || !st.me || st.reported || st.announced) return 0;
+    if (!D.canAnnounce(d)) return 0;
     st.announced = true;
     var fame = D.isLate(id) ? Math.round(D.fameFor(d) * 0.9 * D.LATE_FAME) : Math.round(D.fameFor(d) * (st.rival ? 0.35 : 0.9));
     // 증거(해도·지도, 유물)를 내보이면 제값, 없으면 덜 믿는다. 해도·지도는 왕실 해도소에 넘기고, 유물은 제독이 갖는다
@@ -951,11 +973,6 @@
     if (G.VoyagePlans) G.VoyagePlans.first(d);
     G.State.log('「' + d.name + '」의 ' + (D.isChartSurvey(id) ? '항로 재조사 결과를' : '발견을') + ' 발표했다. (명성 +' + fame + (D.isLate(id) ? ', 늦은 발표라 절반' : '') + (kept.length ? ', 유물 ' + kept.map(function (it) { return R.itemName(it); }).join('·') + U.jx(R.itemName(kept[kept.length - 1]), '은/는') + ' 제독의 것' : '') + ')');
     return fame;
-  };
-
-  /** discoveries owned by player, not yet reported/announced */
-  D.unreported = function () {
-    var s = S(); return G.DISCOVERIES.filter(function (d) { var st = s.disc[d.id]; return st && st.me && !st.reported && !st.announced; });
   };
 
   // ---------------------------------------------------------------- checks while moving
@@ -1000,7 +1017,7 @@
       hits.push(d);
     });
     // special geography conditions
-    function sp(id) { if (!D.foundByMe(id) && D.needMet(G.DISC[id]) && (findK >= 1 || U.chance(findK))) hits.push(G.DISC[id]); }
+    function sp(id) { var d = G.DISC[id]; if (!D.foundByMe(id) && D.hasFieldClue(d) && D.needMet(d) && (findK >= 1 || U.chance(findK))) hits.push(d); }
     if (lat < -34.2 && lon > 16 && lon < 30) sp('capegood');
     var joseon = G.JoseonRoutes && G.JoseonRoutes.home(s) != null;
     if (lon > -86 && lon < -60 && lat > 10 && lat < 27 && (s.flags.fromEurope || joseon)) sp('westroute');
@@ -1037,15 +1054,15 @@
     var m = d && d.by && G.MATE && G.MATE[d.by], s = S(); if (!m) return false;
     var y = s.date.y; return y >= m.y[0] && y <= m.y[1] && !s.flags['gone_' + m.id];
   };
+  D.artistWorking = function (d) { return D.artistAround(d) && S().date.y >= (d.byFrom || 0); };
   /** 그 사람을 만났을 때 찾는 작품들 — 작업을 시작한 해부터 */
   D.checkPerson = function (mateId) {
-    var y = S().date.y;
-    return G.DISCOVERIES.filter(function (d) { return d.by === mateId && !D.foundByMe(d.id) && y >= (d.byFrom || 0) && D.artistAround(d); });
+    return G.DISCOVERIES.filter(function (d) { return d.by === mateId && !D.foundByMe(d.id) && D.artistWorking(d) && D.hasFieldClue(d); });
   };
   /** 도시 안 건물 발견물(유적·건축): 들어가는 것만으로는 안 찾고, 그 건물(거리의 볼거리나 메뉴의 이름)을 눌러야 찾는다 */
   D.isBuilding = function (d) { return d && d.how === 'city' && d.cat === 'ruin'; };
   D.cityBuildings = function (cityId) {
-    return G.DISCOVERIES.filter(function (d) { return D.isBuilding(d) && d.city === cityId && !D.foundByMe(d.id) && D.inTown(d); });
+    return G.DISCOVERIES.filter(function (d) { return D.isBuilding(d) && d.city === cityId && !D.foundByMe(d.id) && D.inTown(d) && D.hasFieldClue(d); });
   };
   D.checkCity = function (cityId, kind) {
     if (!discoveryCityExists(cityId)) return [];
@@ -1056,7 +1073,7 @@
       if (d.by && D.artistAround(d)) return false;              // 작가가 살아 있으면 그 사람을 만나서 (D.checkPerson)
       if ((d.needHint || d.how !== 'city') && !S().hints[d.id]) return false;        // 동물: 이야기를 듣고 나서야 거리에서 알아본다
       if (!D.built(d)) { if (G.Mirage && D.mirageRoll(cityId)) G.Mirage.see(d); return false; }   // 신기루 — 입항할 때 cityChance 확률로
-      return true;
+      return D.hasFieldClue(d);
     });
   };
   /** 이 도시에서 찾을 수 있는 발견물의 장면 판을 미리 받는다 (입항하기 전에 — 도시에 들어서는 동안 받아진다) */
@@ -1065,7 +1082,7 @@
     G.DISCOVERIES.forEach(function (d) { if ((G.Animals ? G.Animals.townAt(d, cityId) : d.how === 'city' && d.city === cityId) && !D.foundByMe(d.id) && D.built(d)) G.Reel.prefetch(d); });
   };
   D.checkTrade = function (goodId, city) {
-    return G.DISCOVERIES.filter(function (d) { return d.how === 'trade' && d.good === goodId && d.regions.indexOf(city.region) >= 0 && !D.foundByMe(d.id); });
+    return G.DISCOVERIES.filter(function (d) { return d.how === 'trade' && d.good === goodId && d.regions.indexOf(city.region) >= 0 && !D.foundByMe(d.id) && D.hasFieldClue(d); });
   };
 
   // ---------------------------------------------------------------- circumnavigation tracking

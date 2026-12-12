@@ -89,6 +89,16 @@
     { key: 'godavari', nat: 'FR', shore: 'tropical', area: 5, name: '인도 고다바리 삼각주 — 고다바리강 어귀', place: '고다바리강 어귀', lat: 16.76, lon: 82.33, dock: [16.86, 82.41], ref: 157,
       goods: ['rice', 'cottoncloth', 'dye'], desc: '강물이 여러 갈래로 갈라지는 벵골만 연안에 면포와 쌀이 모인다.' }
   ];
+  /* 성장한 항구의 양식과 나라마다 따로 그린 생활 건물. */
+  G.COLONY_ART = {
+    ES: { exterior: 'espana', culture: 'europe', building: 'market' },
+    PT: { exterior: 'iberia', culture: 'europe', building: 'guild' },
+    NL: { exterior: 'france', culture: 'europe', building: 'trade' },
+    EN: { exterior: 'france', culture: 'europe', building: 'tavern' },
+    FR: { exterior: 'france', culture: 'europe', building: 'inn' },
+    OT: { exterior: 'ottoman', culture: 'islam', building: 'restaurant' },
+    KR: { exterior: 'korea', culture: 'eastasia', building: 'tavern' }
+  };
   /* 단계마다 서는 건물 (kind는 거리·메뉴에서 쓰는 건물 이름) */
   G.COLONY_STAGES = [
     { name: '개척지', builds: ['harbor'] },

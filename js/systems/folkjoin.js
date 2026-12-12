@@ -172,7 +172,7 @@
       await UI.say(d.name + U.j(d.name, '을/를').slice(d.name.length) + ' 뒤로하고 돌아서는데, ' + who + ' ' + (def.g === 'f' ? '젊은 여자' : '젊은 남자') + ' 하나가 숨을 몰아쉬며 뒤따라온다.', {});
       await UI.say('나는 ' + def.name + U.jx(def.name, '이라고/라고') + ' 해요. 당신들의 커다란 배를 보았어요. 저 배를 타고 바다 끝까지 가 보고 싶어요.\f' + line, sp);
     }
-    var v = await UI.ask(def.name + '(' + who + ' · ' + def.typeName + ')' + U.jx(def.name, '을/를') + ' 동료로 맞을까? (월급 금화 ' + U.num(def.wage) + '닢)', [
+    var v = await UI.ask(def.name + '(' + who + ' · ' + def.typeName + ')' + U.jx(def.name, '을/를') + ' 동료로 맞을까? (월급 금화 ' + U.num(R.mateWage(def)) + '닢)', [
       { label: '함께 가자 — 동료로 맞는다', value: 1, icon: 'people' },
       { label: '고향에 남으라고 달랜다', value: 0, icon: 'home' }
     ], me);

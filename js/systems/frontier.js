@@ -79,7 +79,7 @@
     if (!d) return false;
     if (d.mirageFrom && S().date.y < d.mirageFrom) return false;   // 신기루로도 아직 보이지 않는 해 (js/data/miragedisc.js 1610 · amer1630.js 대학 1650)
     if (d.openY && S().date.y < d.openY) return false;                                           // 미스터리 유적: 그 해(1600년)가 되어야 증거가 나온다 (js/data/mysterydisc.js)
-    if (d.built && S().date.y < d.built && !(G.Mirage && G.Mirage.active(d))) return false;      // 아직 세워지지 않은 건물 (1600년부터는 신기루로 소문이 돈다)
+    if (awaitsConstruction(d)) return false;
     if (d.need && !d.need.every(function (id) { return G.Disc.foundByMe(id); })) return false;   // 발견의 연쇄
     if (d.needRelic && !(G.Disc.hasRelic && G.Disc.hasRelic(d.needRelic))) return false;         // 그 유물(사신도)을 손에 넣어야 열린다 (js/data/frontiers.js G.NEED_RELIC)
     if (G.Disc.taken && G.Disc.taken(d.id)) return true;                                         // 세상에 알려진 곳도 직접 재조사할 수 있다
@@ -100,12 +100,16 @@
     var o = F.state(m.f);
     return (m.t === 0 && o.lv >= 1) || (m.t === 'G' && (o.lv === 2 || (!o.f.gate && !F.known(d.id))));
   };
+  // 작가가 만드는 중인 작품은 전시장에 걸리기 전에도 단서를 듣고 작가를 만날 수 있다.
+  function awaitsConstruction(d) {
+    return d && d.built && S().date.y < d.built && !G.Disc.artistWorking(d) && !(G.Mirage && G.Mirage.active(d));
+  }
   /** 단서를 얻을 수 있는가: 들을 수 있는 것, 또는 그 단계에 소문이 돌 때 경쟁자 본인에게서 듣는 관문 이야기 */
   F.canHint = function (d, src) {
     if (d && d.chainStudy && !G.Disc.chainUnlocked(d)) return false;
     if (d && d.mirageFrom && S().date.y < d.mirageFrom) return false;
     if (d && d.openY && S().date.y < d.openY) return false;                                       // 미스터리 유적: 1600년 전에는 어떤 길로도 단서가 없다
-    if (d && d.built && S().date.y < d.built && !(G.Mirage && G.Mirage.active(d))) return false;   // 아직 없는 건물은 책·유물로도 단서가 나오지 않는다 (신기루 때는 된다)
+    if (awaitsConstruction(d)) return false;
     if (F.available(d)) return true;
     var sr = String(src || '');
     if (sr === 'rival') { var rl = F.rivalLeft(d); if (rl != null && rl > 0 && rl <= RB().talk) return true; }   // 경쟁자 본인이 털어놓는 계획

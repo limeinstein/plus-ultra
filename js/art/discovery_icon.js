@@ -451,7 +451,7 @@
       if(opts.zoom&&nature(d)&&d.how==='land'&&G.TerrainArt){
         G.TerrainArt.withForeground(ctx,[x+met.left,y+met.top,met.width,met.height],y+met.base,function(target){
           drawModel(target,d,r,art,met,x,y,opts,scale);
-        });
+        },y);
         return met;
       }
       return drawModel(ctx,d,r,art,met,x,y,opts,scale);
@@ -486,7 +486,7 @@
       var weather=function(target){G.NatureWeather.draw(target,d,x,y,opts.layout,opts.zoom,opts.time||0);};
       if(d.how==='land'&&!opts.layout.marker&&G.TerrainArt){
         var w=met.width,h=met.height;
-        G.TerrainArt.withForeground(ctx,[x+met.left-w*.40,y+met.top-h*.23,w*1.80,h*1.53],y+met.base,weather);
+        G.TerrainArt.withForeground(ctx,[x+met.left-w*.40,y+met.top-h*.23,w*1.80,h*1.53],y+met.base,weather,y);
       }else weather(ctx);
     }
     return met;

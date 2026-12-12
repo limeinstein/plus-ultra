@@ -106,7 +106,7 @@
   LE.invite = async function (again) {
     var l = st(), s = S(), who = G.Sponsor.speaker(sp());
     var v = await UI.ask(again ? '레오나르도에게 함께 항해하자고 청할까?' : '레오나르도를 배에 태울까?', [
-      { label: '태운다 — 동료로 맞는다 (급료 ' + ((G.MATE.leonardo && G.MATE.leonardo.wage) || 0) + '닢/달)', value: 'yes' },
+      { label: '태운다 — 동료로 맞는다 (급료 ' + R.mateWage('leonardo') + '닢/달)', value: 'yes' },
       { label: again ? '아직은 아니다' : '정중히 사양한다 — 저택에 머물러 달라', value: 'no' }], who);
     if (v !== 'yes') {
       if (!again) { l.declined = 1; await UI.say('…아쉽군요. 하지만 이해합니다. 저는 여기서 기다리겠습니다. 언젠가 제 발명품이 당신의 항해에 쓸모가 있기를 바랍니다. 우리 우정이 깊어지거든, 제가 만든 것을 보내 드리지요.', who); }

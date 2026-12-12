@@ -15,16 +15,25 @@
   };
   // 제독의 행운(s.player.luck, 기본 50): 50을 넘는 만큼 바다의 나쁜 일을 피할 가능성이 오른다 (99면 +0.098 — 여신상 하나쯤). 마녀의 저주(js/systems/coven.js)·가족 사건이 올린다
   R.playerLuck = function () { var p = R.S() && R.S().player, l = p && p.luck != null ? p.luck : 50; return Math.max(0, l - 50) / 500; };
+  /** 서약이나 재고용 약정을 맺기 전의 기본 월급. */
+  R.mateHireBase = function (d) {
+    var s = R.S(), base = d.wage || 0;
+    if (!base && s && G.Story && G.Story.isFreeCast(d) && !G.Story.isCampaign(s)) base = G.taleWage(d, true);
+    return G.veteranWage(d, base);
+  };
   // 별동 함대에 배치될 동료는 그 기록을 넘긴다. 제독 함대의 마녀 모임 혜택은 함께 탈 때만 받는다.
-  R.mateBaseWage = function (id, assigned) {
-    var d = G.MATE[id], s = R.S(), m = assigned || (s && (s.mates || []).filter(function (x) { return x.id === id; })[0]);
+  R.mateBaseWage = function (mate, assigned) {
+    // 명부에 올리기 전인 고장 사람은 인물 자료로도 고용 월급을 조회한다.
+    var d = mate && typeof mate === 'object' ? mate : G.MATE[mate], s = R.S();
     if (!d) return 0;
+    var id = d.id, m = assigned || (s && (s.mates || []).filter(function (x) { return x.id === id; })[0]);
     if (m && m.devoted) return G.BALANCE.mateDismiss.devotionWage;
-    var base = !assigned && G.Coven && G.Coven.freeWage(id) ? 0 : (d.wage || 0);
+    var base = R.mateHireBase(d);
+    if (!assigned && G.Coven && G.Coven.freeWage(id)) base = 0;
     return G.MateDismiss && s ? G.MateDismiss.wage(id, base) : base;
   };
-  R.mateWage = function (id, assigned) {
-    var w = R.mateBaseWage(id, assigned) * ((G.BALANCE.commerce || {}).mateWageK || 1), S = R.S(), home = S && S.player && G.CITY_DATA[R.seat ? R.seat() : S.player.home];
+  R.mateWage = function (mate, assigned) {
+    var w = R.mateBaseWage(mate, assigned) * ((G.BALANCE.commerce || {}).mateWageK || 1), S = R.S(), home = S && S.player && G.CITY_DATA[R.seat ? R.seat() : S.player.home];
     w = home && w > 0 ? Math.round(w * R.priceLevel(home, 'wage')) : w;   // 물가: 본거지의 품삯 (js/data/pricelevel.js)
     return G.Hell ? G.Hell.wage(w) : w;   // 헬: 1000 이하 +1000 · 넘으면 ×3 (js/systems/hell.js)
   };

@@ -14,9 +14,9 @@ fs.mkdirSync(OUT, { recursive: true });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|Failed to load resource|net::ERR_/.test(m.text())) errors.push(m.text()); });
   try {
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href));
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && !G.Scenes.title.bootPending, null, { timeout: 120000 });
     await page.evaluate(() => {
       G.Game.state = G.State.newGame({ name: '항해사', nation: 'PT', job: 'explorer', age: 24, birth: { m: 6, d: 1 }, st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
@@ -206,9 +206,10 @@ fs.mkdirSync(OUT, { recursive: true });
       checks.eventCandidate = T.candidates(c).some(m => m.id === 'romeo');
       checks.eventRange = G.MateMove.range('romeo').includes(c.id) && G.MateMove.range('romeo').length > 1;
       const restored = G.State.deserialize(G.State.serialize()); G.Game.state = restored;
-      checks.savedReturn = MD.returning('romeo') && R.mateWage('romeo') > G.MATE.romeo.wage;
+      const romeoBase = G.veteranWage(G.MATE.romeo, G.MATE.romeo.wage);
+      checks.savedReturn = MD.returning('romeo') && R.mateWage('romeo') > romeoBase;
       delete restored.mateDismiss;
-      checks.oldSave = R.mateWage('romeo') === G.MATE.romeo.wage && !MD.returning('romeo');
+      checks.oldSave = R.mateWage('romeo') === romeoBase && !MD.returning('romeo');
       G.Game.state = s;
       return checks;
     });

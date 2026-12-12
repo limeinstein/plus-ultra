@@ -22,6 +22,7 @@ const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'artifacts/dis
       G.State.newGame({ name: '발견 획득 검사', nation: 'PT', job: 'explorer', age: 24, birth: { m: 1, d: 1 },
         st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
       const s = G.Game.state; s.settings.res = .35; s.flags.relicTip = 1; s.date = { y: 1699, m: 3, d: 21 };
+      G.DiscMove.apply();
       // 각 발견의 고유 선택·전투는 이 검사의 범위가 아니다. 실제 획득과 보상 함수는 그대로 둔다.
       G.UI.say = async () => {}; G.UI.toast = () => {}; G.U.sleep = async () => {};
       G.Scenes.discoveryCard = async () => {}; G.Scenes.discoveryVoices = async () => {};
@@ -41,6 +42,7 @@ const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'artifacts/dis
         for (const id of d.need || []) s.disc[id] = { me: true, found: 16990320 };
         if (d.needRelic) s.player.items.push({ id: d.needRelic });
         if (d.chainStudy) check(G.Disc.finishStudy(d, d.chainSource), '연계 발견 단서 확인:' + d.id);
+        if (G.Disc.clueRequired(d) && !s.hints[d.id]) s.hints[d.id] = { src: 'book:test' };
         const prior = s.stats.found;
         check(await G.Disc.find(d, 'special'), '획득 실패:' + d.id);
         check(G.Disc.foundByMe(d.id) && s.disc[d.id].evidence && s.stats.found === prior + 1, '발견 기록:' + d.id);

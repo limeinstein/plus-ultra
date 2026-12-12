@@ -30,7 +30,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         return s;
       };
       window.__rows = (id) => G.Game.state.mates.filter(m => m.id === id).length;
-      window.__wageOf = (ids) => ids.reduce((a, id) => a + G.MATE[id].wage, 0);
+      window.__wageOf = (ids) => ids.reduce((a, id) => a + G.R.mateWage(id), 0);
       window.__open = function () { window.__done = false; G.Scenes.city.B.tavern.organize().then(() => { window.__done = true; }); };
     });
     const win = '.modal-back';

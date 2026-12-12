@@ -243,7 +243,8 @@
     return new Promise(function (resolve) {
       var html = '<div class="lwar"><div class="lw-stage"><canvas width="' + W + '" height="' + H + '"></canvas><div class="lw-pop" hidden></div><div class="lw-tip" hidden></div></div>' +
         '<div class="lw-bar"><div class="lw-log"></div><div class="lw-btns"></div></div></div>';
-      var win = UI.window({ title: '육상전 — ' + e.name, icon: 'sword', width: 1080, html: html, closable: false, pauseScene: true });
+      var win = UI.window({ title: '육상전 — ' + e.name, icon: 'sword', width: 1080, html: html, closable: false, pauseScene: true,
+        help: ['우리 부대를 눌러 종류와 지휘관을 바꾼다 · 준비가 되면 「전투 개시」', '우리 부대를 눌러 명령 · Space 진행', '적 부대를 누르면 목표 · 빈 곳을 누르면 닫는다'] });
       var el = win.content, cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), btns = el.querySelector('.lw-btns'), logEl = el.querySelector('.lw-log');
       // 함선처럼 크게 그린 뒤 줄여 보여 준다. 전장과 클릭 좌표는 기존 1000×440이다.
       var pixelRatio = Math.max(1, LFX.resolution);
@@ -719,8 +720,8 @@
           }
         });
       }
-      /** 위 왼쪽: 차례·인원 · 아래 가운데: 무엇을 하면 되는지 */
-      function drawHud(t) {
+      /** 전장의 차례·인원과 지금 적용 중인 전술 */
+      function drawHud() {
         if (over) return;
         ctx.textAlign = 'left'; ctx.font = fontOf(700, 14);
         var txt;
@@ -734,12 +735,6 @@
         var tl = formTactics().map(function (x) { return x; });
         if (rallyE) tl.push('응원 ×' + rallyE.k); if (shieldE) tl.push('방패 ×' + shieldE.k); if (curse) tl.push('적 약화'); if (silenceT > 0) tl.push('적 특기 봉쇄 ' + silenceT);
         if (tl.length) { ctx.font = fontOf(700, 12); var tt = '전술 · ' + tl.join(' · '), ttw = ctx.measureText(tt).width + 20; ctx.fillStyle = 'rgba(60,40,10,.66)'; rrect(10, 40, ttw, 21, 10); ctx.fill(); ctx.fillStyle = '#ffe2a0'; ctx.fillText(tt, 20, 55); }
-        var hint = phase === 'form' ? (sel ? '' : '우리 부대를 눌러 종류와 지휘관을 바꾼다 · 준비가 되면 「전투 개시」')
-          : busy ? '' : sel ? '적 부대를 누르면 목표 · 빈 곳을 누르면 닫는다' : '우리 부대를 눌러 명령 · Space 진행';
-        if (hint) {
-          ctx.textAlign = 'right'; ctx.font = fontOf(700, 14); var hw = ctx.measureText(hint).width + 24, al = 0.8 + 0.2 * Math.sin(t * 3);
-          ctx.globalAlpha = al; ctx.fillStyle = 'rgba(16,12,8,.62)'; rrect(W - 10 - hw, 10, hw, 26, 13); ctx.fill(); ctx.fillStyle = '#fff0c8'; ctx.fillText(hint, W - 22, 28); ctx.globalAlpha = 1;
-        }
       }
       function draw() {
         var t = (performance.now() - t0) / 1000;
@@ -780,7 +775,7 @@
         if (finalRes === 'win') { ctx.fillStyle = 'rgba(255,214,120,' + (0.1 + 0.04 * Math.sin(t * 2)) + ')'; ctx.fillRect(0, 0, W, H); }
         else if (finalRes === 'lose') { ctx.fillStyle = 'rgba(30,30,40,.35)'; ctx.fillRect(0, 0, W, H); }
         drawScreenFx();
-        drawHud(t);
+        drawHud();
       }
       function banner(text, life) { fxS = fxS.filter(function (e) { return e.kind !== 'banner'; }); fxS.push({ kind: 'banner', text: text, t: 0, life: life || 1.3 }); }
       function flashScreen(col, a, life) { fxS.push({ kind: 'flashS', col: col, a: a, t: 0, life: life || 0.3 }); }
@@ -1379,7 +1374,7 @@
           if (s2) { var c2 = canSkill(u); var st2 = tile(row, '★', s2.name.length > 4 ? s2.name.slice(0, 4) + '…' : s2.name, !!u.useSk, function () { toggleSkill(u); unitBar(); }, !c2.ok && !u.useSk, '특기 «' + s2.name + '» ' + s2.cost + '칸 (지금 ' + (u.g || 0) + ') — ' + s2.desc + (c2.ok ? '' : c2.why ? ' · ' + c2.why : '')); st2.classList.add('lp-sk'); if (c2.ok) st2.classList.add('ready'); }
           popEl.appendChild(row);
           var ml = matchLine(u), tg = o.target && o.target.n > 0 ? '목표 <b>' + o.target.name + '</b>' : '';
-          popEl.appendChild(U.el('div', 'lp-note', (tg ? tg + ' · ' : '') + (ml || '') + (!tg && !ml ? '적 부대를 누르면 목표가 된다' : '')));
+          if (tg || ml) popEl.appendChild(U.el('div', 'lp-note', [tg, ml].filter(Boolean).join(' · ')));
         }
         placePop();
       }

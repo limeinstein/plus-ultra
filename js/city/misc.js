@@ -283,7 +283,7 @@
   MK.enter = async function (c) { var cur = C.current(); if (cur) { cur.mk = null; cur.mkBuyDeals = 0; } await C.say(vendor(), C.hail(c, 'market', ['자네, 보는 눈이 있군. 좋은 물건이 많다네.', '구경하고 가게! 먼 나라에서 온 물건도 있다네.', '팔고 싶은 물건이 있으면 어디 보여주게!']));
     var lt = MK.legendTalk ? MK.legendTalk(c) : null; if (lt) await C.say(vendor(), lt);   // 전설의 갑옷 자랑·소문
   };
-  MK.sub = function () { return '무기·도구·장신구 · 약 0~1개(' + G.BALANCE.marketMedicineDays + '일마다 입고) · 악기 최대 ' + G.BALANCE.marketInstrumentMax + '종(' + G.BALANCE.marketInstrumentDays + '일마다 교체)'; };
+  MK.help = function () { return '무기·도구·장신구 · 약 0~1개(' + G.BALANCE.marketMedicineDays + '일마다 입고) · 악기 최대 ' + G.BALANCE.marketInstrumentMax + '종(' + G.BALANCE.marketInstrumentDays + '일마다 교체)'; };
   MK.menu = function (c) {
     return [
       { label: '구입', icon: 'coin', onClick: function () { return MK.buy(c); } },
@@ -432,13 +432,13 @@
         '<input type="number" class="mq" data-k="' + k + '" min="1" max="' + have + '" value="' + have + '"' + (have > 1 ? '' : ' disabled') + '> <small class="muted">/ ' + have + '</small></td>' +
         '<td class="num mk-sub" data-k="' + k + '">' + U.num(val * have) + '닢</td></tr>';
     }).join('');
-    var html = '<div class="muted" style="margin-bottom:8px">팔 물건을 고르십시오. 「전체 선택」 뒤 남길 것만 끄면 됩니다. ' + (G.ItemPin ? '물건 앞 ' + G.icon('pin') + '을 눌러 고정하면 「전체 선택」에서 빠집니다. ' : '') + ' 여러 개 가진 물건은 막대를 끌어 몇 개 팔지 정합니다. 먼 곳의 진귀한 유물일수록 값을 잘 쳐 줍니다.</div>' +
-      '<div class="ck-bar"></div><div class="ck-scroll"><table class="tbl mksell"><tr><th></th><th>물건</th><th class="num">1개 값</th><th class="num">팔 수량</th><th class="num">받을 돈</th></tr>' + rows + '</table></div>' +
+    var html = '<div class="ck-bar"></div><div class="ck-scroll"><table class="tbl mksell"><tr><th></th><th>물건</th><th class="num">1개 값</th><th class="num">팔 수량</th><th class="num">받을 돈</th></tr>' + rows + '</table></div>' +
       '<div class="mk-sum" style="margin-top:10px;font-size:18px"></div>';
     var out = null;
     function qOf(el, k) { var f = el.querySelector('input.mq[data-k="' + k + '"]'), x = list[k], have = R.itemQty(x.it); return U.clamp(Math.floor(+(f && f.value) || have), 1, have); }
     function picks(el) { return U.$$('input.mpick', el).filter(function (b) { return b.checked; }).map(function (b) { var k = +b.dataset.k; return { x: list[k], q: qOf(el, k), val: mkSell(list[k].it) }; }); }
     var win = UI.window({ title: '매각 — ' + c.name + ' 시장', icon: 'sack', width: 900, html: html,
+      help: '팔 물건을 고르십시오. 「전체 선택」 뒤 남길 것만 끄면 됩니다. ' + (G.ItemPin ? '물건 앞의 핀을 눌러 고정하면 「전체 선택」에서 빠집니다. ' : '') + '여러 개 가진 물건은 막대를 끌어 몇 개 팔지 정합니다. 먼 곳의 진귀한 유물일수록 값을 잘 쳐 줍니다.',
       buttons: [{ label: '고른 것을 판다', value: 'go', cls: 'green', icon: 'sack', onClick: function (w) { out = picks(w.content); if (!out.length) { UI.toast('팔 물건을 하나 이상 고르십시오 (줄을 누르거나 「전체 선택」).', 'sack'); return false; } } }, { label: '돌아간다', value: null }],
       onBuild: function (el) {
         var sum = el.querySelector('.mk-sum');
@@ -514,7 +514,7 @@
     var site=G.FaithVenues.place('church',c,arg);
     if(site){
       var d=site.discovery && G.DISC[site.discovery];
-      if(d && d.city===c.id && G.Disc.isBuilding(d) && G.Disc.inTown(d) && !G.Disc.foundByMe(d.id))await G.Disc.find(d,'city');
+      if(d && d.city===c.id && G.Disc.isBuilding(d) && G.Disc.inTown(d) && !G.Disc.foundByMe(d.id) && G.Disc.hasFieldClue(d))await G.Disc.find(d,'city');
       var greetings={B:'먼 길 오셨습니다. 편히 앉아 쉬어 가십시오.',I:'평화가 함께하기를. 여행자여, 이곳에서 잠시 쉬어 가시오.',Y:'샬롬. 여행길은 평안하셨습니까? 이쪽에 자리하시지요.',H:'오신 것을 환영하오. 신전에 들어서기 전에 신을 벗어 주시오.',C:'주님의 평화가 함께하기를. 오늘은 무엇을 도와드릴까요?',O:'평안히 오셨습니까? 기도하실 자리를 안내해 드리겠습니다.',K:'예를 갖추어 들어오십시오. 오늘 의례에 관해 알고 싶은 것이 있습니까?',N:'손님이시여, 이곳의 예에 따라 안으로 드시오.'};
       await C.say(priest(c),greetings[G.FaithVenues.faith(site)]);
       C.current().prayed=false;return;
@@ -1249,8 +1249,7 @@
     }
     function html() {
       var stor = R.storage(), used = R.slotsUsed(), over = used > R.ITEM_MAX, vis = shownItems(), filters = storedFilters(), stored = storedRows();
-      return '<div class="muted" style="margin-bottom:8px">맡긴 물건은 몇 개든 둘 수 있고 소지품 칸을 차지하지 않습니다. 아직 보고·발표하지 않은 발견의 <b>증거</b>는 칸을 차지하지 않으니 들고 다니십시오 — 보고·발표하면 그때부터 칸을 차지합니다.' + (IP ? ' 물건 앞 ' + G.icon('pin') + '을 누르면 <b>고정</b> — 「모두 맡긴다」와 시장의 「전체 선택」에서 빠집니다.' : '') + '</div>' +
-        '<div style="display:flex;gap:18px;align-items:flex-start">' +
+      return '<div style="display:flex;gap:18px;align-items:flex-start">' +
         '<div style="flex:1;min-width:0"><h4 style="margin:0 0 6px">소지품 <span class="' + (over ? 'warn-text' : 'muted') + '">' + used + '/' + R.ITEM_MAX + '</span>' + (over ? ' <small class="warn-text">넘침 — 맡겨 주십시오</small>' : '') + '</h4>' + chips() +
         '<div class="st-scroll st-p" style="max-height:36vh;overflow:auto"><table class="tbl">' +
         (vis.length ? vis.map(function (x) { return row(x.it, x.i, 'p'); }).join('') : '<tr><td class="muted">' + (p.items.length ? '이 종류의 물건이 없다' : '비어 있다') + '</td></tr>') + '</table></div>' +
@@ -1258,10 +1257,12 @@
         '<div style="flex:1;min-width:0"><h4 style="margin:0 0 6px">보관함 <span class="muted">' + stor.length + '점</span></h4>' + filters +
         '<div style="margin:6px 0"><button class="btn small" data-storage-all>보이는 것 선택</button> <button class="btn small" data-storage-none>선택 해제</button></div><div class="st-scroll st-s" style="max-height:28vh;overflow:auto"><table class="tbl">' +
         (stored.length ? stored.map(function (x) { return row(x.it, x.i, 's'); }).join('') : '<tr><td class="muted">맡긴 물건이 없다</td></tr>') + '</table></div>' +
-        '<div class="muted st-take-summary" style="margin:8px 0"></div><button class="btn green" data-storage-take>고른 수량 꺼내기</button>' +
-        '<div class="muted" style="font-size:13px;margin-top:5px">같은 일반 물건은 한 칸에 합칩니다. 유물처럼 개별 상태가 있는 물건은 각각 칸이 필요합니다.</div></div></div>';
+        '<div class="muted st-take-summary" style="margin:8px 0"></div><button class="btn green" data-storage-take>고른 수량 꺼내기</button></div></div>';
     }
     var win = UI.window({ title: (HM.title(c)) + ' — 보관함', icon: 'chest', width: 1020, html: html(), buttons: [{ label: '닫기', value: 1 }],
+      help: ['맡긴 물건은 몇 개든 둘 수 있고 소지품 칸을 차지하지 않습니다. 발견의 증거는 보고·발표한 뒤부터 칸을 차지합니다.',
+        '같은 일반 물건은 한 칸에 합칩니다. 유물처럼 개별 상태가 있는 물건은 각각 칸이 필요합니다.',
+        IP && '물건 앞의 핀을 눌러 고정하면 「모두 맡긴다」와 시장의 「전체 선택」에서 빠집니다.'],
       onBuild: function (el, w) {
         function box() { return w.content || el.querySelector('.content') || el; }
         function wire() {

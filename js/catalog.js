@@ -192,6 +192,13 @@
   });
   const skillTxt = sk => Object.keys(sk || {}).map(k => (G.SKILL_BY_ID[k] || {}).name + ' ' + sk[k]).join(' · ');
   const langTxt = lg => Object.keys(lg || {}).sort((a, b) => lg[b] - lg[a]).map(k => KO ? G.LANGS[k] + ' ' + G.LANG_LV[lg[k]] : TR(G.LANGS[k]) + ' ' + TR(G.LANG_LV[lg[k]]).toLowerCase()).join(', ');
+  const storyCast = new Set([G.STORY, G.SONG, G.JHOOK, G.GOLD, G.ARSLAN].filter(Boolean).flatMap(mode => Object.keys(G.storyMateJoins(mode))));
+  function wageText(m) {
+    const story = G.veteranWage(m, m.wage || 0);
+    if (story || m.noWander || !storyCast.has(m.id)) return num(story) + '닢';
+    const hire = G.veteranWage(m, G.taleWage(m, true));
+    return TR('자유 항해') + ' ' + num(hire) + '닢 · ' + TR('이야기') + ' 0닢';
+  }
   G.MATES.forEach(m => {
     const spec = A.mateSpec(m.id);
     const portraitKey = m.witch && m.face ? m.face : 'portraits/mates/' + m.id;
@@ -206,7 +213,7 @@
           ['능력치', G.STATS.map((s, i) => s.name + ' ' + m.st[i]).join(' · ')], ['특기', skillTxt(m.sk)], ['어학', langTxt(m.lg)],
           ['만나는 곳', m.eventOnly ? '관련 이야기의 진행을 통해 합류' : (G.MATE_RANGE && G.MATE_RANGE[m.id] ? (!ENGLISH ? G.MATE_RANGE[m.id].zones.map(z => G.MATE_ZONES[z].name).join('·') + ' 도시의 술집·여관 — 한 달에 한 번 이웃 도시로 옮기거나 머묾 (처음: ' + G.CITY_DATA[G.MATE_RANGE[m.id].home].name + ')' : 'Taverns and inns in ' + G.MATE_RANGE[m.id].zones.map(z => TR(G.MATE_ZONES[z].name)).join(' · ') + ' cities — moves to a neighboring city or stays once a month (starts in ' + G.cityName(G.MATE_RANGE[m.id].home) + ')') : m.reg.map(r => G.REGIONS[r]).join(', ') + '의 술집')],
           ['만날 수 있는 때', period + (m.after ? (nm => ' · ' + nm + G.U.jx(nm, '이/가') + ' 알려진 뒤')(m.after.map(id => G.DISC[id] ? G.DISC[id].name : id).join('·')) : '')],
-          ['필요한 명성', m.eventOnly ? '이야기의 합류 조건에 따름' : num(m.fame)], ['월급', num(m.wage) + '닢']
+          ['필요한 명성', m.eventOnly ? '이야기의 합류 조건에 따름' : num(m.fame)], ['월급', wageText(m)]
         ],
         files: [{ key: portraitKey, kind: 'png', note: '이 동료의 초상' }]
       })

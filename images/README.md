@@ -1,5 +1,7 @@
 # images — 그림 교체 폴더
 
+개척 도시의 거리 전경은 `backgrounds/colonies/`에서 읽습니다. 첫 상륙지는 `shore_pioneer`, 1~2단계는 후보지의 해안 환경, 3~4단계는 `town_국가코드`를 씁니다. 거리의 정면 건물은 `exteriors/front/colonies/`에 높이 520px의 투명 WebP로, 같은 건물의 실내는 `interiors/colonies/`에 1536×864 WebP로 넣습니다. 새 정면 원화의 문턱은 `tools/exterior_doors.py`에서 맞춥니다. [건물별 제작 요청과 파일 목록](../art_sources/colony-towns-20261212/prompts.json)
+
 아프리카의 열대 초원 식생은 `terrain/savanna-foliage.webp`(768×1024, 투명 WebP)를 씁니다. 아카시아와 관목은 각각 세 가지, 마른 풀은 네 가지, 물가 풀은 두 가지입니다. 그림 영역은 `js/data/landscapes.js`의 `G.SAVANNA_FOLIAGE`, 군락 밀도와 수종별 크기는 `js/data/seafx.js`의 `terrainBiomes.vegetation.savanna`에 있습니다.
 
 만리장성의 탐험 지도 그림은 `terrain/greatwall.webp`(512×576, 투명 WebP)입니다. 위쪽 256×256 네 칸에는 평지붕 망루·기와지붕 망루·관목이 난 바위 능선·무너진 성벽을 담았습니다. 맨 아래에는 성벽에 이어 붙이는 밝은 기단석과 회벽돌 재질이 있습니다. 산비탈의 음영 `terrain/greatwall-relief.webp`는 `tools/world_detail/greatwall_relief.py`가 NOAA ETOPO 2022 고도에서 만듭니다.

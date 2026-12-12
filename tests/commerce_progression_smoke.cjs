@@ -58,8 +58,9 @@ fs.mkdirSync(OUT, {recursive:true});
       ok(R.buildProject(casa,'production'),'생산시설 건설');ok(R.stockRate(casa,'ambergris')>base&&R.stockCapacity(casa,'ambergris')>cap,'생산 투자 효과');
       ok(R.buildProject(casa,'warehouse'),'상관 건설');ok(R.buildProject(casa,'distribution')&&R.satCap(casa,'guns')>demand,'판로 투자 효과');
       for(let i=0;i<6;i++)R.buildProject(casa,'production');ok(R.projectLv(casa,'production')===3&&!R.buildProject(casa,'production'),'시설 한도');
-      const WK=B.commerce.mateWageK;const mate=G.MATES.find(m=>m.wage>0&&!m.rival);ok(R.mateWage(mate.id)===mate.wage*WK,'동료 급료 배수');
-      s.mateDismiss={[mate.id]:{count:1,wage:mate.wage+10}};ok(R.mateWage(mate.id)===(mate.wage+10)*WK,'재고용 급료 중복 배율 방지');
+      const WK=B.commerce.mateWageK, mate=G.MATES.find(m=>m.wage>0&&!m.rival), initial=G.veteranWage(mate,mate.wage);
+      ok(R.mateWage(mate.id)===initial*WK,'동료 급료 배수');
+      s.mateDismiss={[mate.id]:{count:1,wage:initial+10}};ok(R.mateWage(mate.id)===(initial+10)*WK,'재고용 급료 중복 배율 방지');
       s.mates=[{id:mate.id,loyal:80,role:'crew'}];const wage=G.Cabins.totalWages(),cash=s.player.gold;G.World.newMonth();ok(s.player.gold===cash-wage,'실제 월말 급료 결제와 안내 일치');
       const saved={say:UI.say,alert:UI.alert,toast:UI.toast,confirm:UI.confirm,choose:UI.choose,ask:UI.ask,refresh:G.Game.refreshHud,onFame:G.Achieve.onFame};
       G.Achieve.onFame=()=>{}; // 헌납 결제 검사는 별도 업적 하사금과 분리한다.

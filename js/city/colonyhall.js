@@ -31,6 +31,7 @@
   // ---------------------------------------------------------------- 감찰관 저택
   var IN = { title: '감찰관 저택', icon: 'mansion', paint: 'mansion', exitLabel: '저택을 나온다' };
   C.B.inspector = IN;
+  IN.variant = function () { return 'colony_inspector'; };
   IN.enter = async function (c) { await UI.say(U.pick(['어서 오시오, 제독. 본국에 보낼 보고서를 쓰던 참이었소.', '제독이로군. 도시가 하루가 다르게 자라고 있소.']), inspector(c)); };
   IN.sub = function (c) { return inspector(c).name + ' · 본국 감찰'; };
   IN.menu = function (c) {
@@ -43,6 +44,7 @@
   // ---------------------------------------------------------------- 총독부
   var GV = { title: '총독부', icon: 'crown', paint: 'palace', exitLabel: '총독부를 나온다' };
   C.B.govhall = GV;
+  GV.variant = function () { return 'colony_govhall'; };
   GV.enter = async function (c) {
     var x = e(c), s = S();
     if (x && !x.gov) {

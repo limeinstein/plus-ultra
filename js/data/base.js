@@ -85,14 +85,21 @@
     { id: 'first', name: '부관' }, { id: 'nav', name: '항해사' }, { id: 'surveyor', name: '측량사' }, { id: 'interp', name: '통역' }, { id: 'purser', name: '경리' }
   ];
 
-  /** 이야기 부하의 품삯: 특기 합이 높은 사람만 받는다 (QA 2026-10-23 — 급료 0인데 게임에서 가장 강하던 것). G.BALANCE.taleWage */
-  G.taleWage = function (m) {
+  /** 이야기에서 무급으로 합류하는 동료도 자유 항해에서 고용하면 특기 합에 따라 품삯을 받는다. */
+  G.taleWage = function (m, hired) {
     var K = (G.BALANCE && G.BALANCE.taleWage) || { from: 11, base: 20, per: 11, max: 250 }, n = 0, k;
     for (k in (m.sk || {})) n += m.sk[k] || 0;
-    return n >= K.from ? Math.min(K.max, Math.round((K.base + K.per * n) / 5) * 5) : 0;
+    if (!hired && n < K.from) return 0;
+    return Math.min(K.max, Math.round((K.base + K.per * n) / 5) * 5);
+  };
+  /** 고용할 때 갖춘 특기 수로 베테랑 품삯을 정한다. */
+  G.veteranWage = function (m, base) {
+    var vet = G.BALANCE.eventMates.vet, sk = m.sk || {};
+    return base > 0 && Object.keys(sk).filter(function (k) { return sk[k] > 0; }).length >= vet.min
+      ? Math.round(base * vet.wageK) : base;
   };
   /** 합류 알림에 붙일 품삯 한 마디 */
-  G.wageNote = function (id) { var m = G.MATE && G.MATE[id], w = G.R && G.R.mateWage ? G.R.mateWage(id) : (m && m.wage); return w ? '월 품삯 ' + w + '닢' : '품삯 없음'; };
+  G.wageNote = function (id) { var m = G.MATE && G.MATE[id], w = G.R && G.R.mateWage ? G.R.mateWage(id) : (m && G.veteranWage(m, m.wage)); return w ? '월 품삯 ' + w + '닢' : '품삯 없음'; };
   G.JOBS = [
     { id: 'explorer', name: '탐험가', desc: '항해와 측량에 능하다. 처음 시작하는 제독에게 권한다.', skills: { nav: 2, survey: 2, ops: 1 } },
     { id: 'digger', name: '발굴자', desc: '역사와 웅변에 밝아 유적을 찾는 데 강하다.', skills: { hist: 2, speech: 2 } },
@@ -337,12 +344,13 @@
     // sepSteps·minSeparation: 해안이 좁아 자리가 없을 때 간격을 이 비율로 차례로 줄이되 이 끝까지만 · spacing·rowGap·perRow: 줄의 배 간격·두 줄 사이·한 줄 척수 · startJitter: 자리마다 흩뜨림(px)
     // boardDelay·boardAfterFire: 해전이 시작되고 boardDelay초, 첫 포성 뒤로 boardAfterFire초(멈춤을 뺀 해전 시간)가 지나기 전에는 적이 갈고리를 걸지 않고 포격전부터 한다
     fleetSize: 7,
-    navalField: { startMargin: 120, radius: 3200, escapeClearance: 120, tacticRadius: 0.75, separation: 1700, merchantSeparation: 550, minSeparation: 850, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 7, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 10, boardAfterFire: 5 },
+    navalField: { startMargin: 120, radius: 3200, escapeClearance: 120, escapeFanSteps: 6, tacticRadius: 0.75, separation: 1700, merchantSeparation: 550, minSeparation: 850, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 7, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 10, boardAfterFire: 5 },
     // 포격 기본 피해와 같은 배에 연이어 명중했을 때의 피해 감쇠. 압박은 해전 시간이 흐르면 풀린다.
     navalGunnery: { damage: 0.66, rangeBase: 90, rangeStep: 55, pressureScale: 0.085, pressureRecovery: 0.055, rigCap: 0.38, rigSeconds: 10, mastBreak: 0.23, mastDrag: 0.12, burnSeconds: 10, burnK: 0.22 },
     navalFormation: { gap: 170, pace: 0.70, catchup: 0.38, settle: 25, lag: 110, lead: 1.8, wingDepth: 0.24 },
     // speed: 해전의 배 속력 배수 (2026-11-02 사용자 요청 「해전의 배의 속도감을 높여줘」 — 양쪽 모두, 바다 장면 항해와는 별개)
-    navalControl: { turn: 1.1, accel: 0.8, decel: 1, lateral: 0.22, turnSlow: 0.35, slowRadius: 100, speed: 1.4 },
+    navalControl: { turn: 1.1, accel: 0.8, decel: 1, lateral: 0.22, turnSlow: 0.35, slowRadius: 100, speed: 1.4,
+      orderTurn: 3.6, orderBrake: 0.18 }, // 후퇴·일제 공격 때 선회율(라디안/초)과 이전 진행 방향을 감속하는 시간(초)
     // 적의 생각 (js/scenes/battle.js enemyBrain · rakeApproach · loadedSide · spread — 2026-11-05)
     //   표적 점수 = 거리/사거리 + 남은 내구×hpW + 이미 노리는 동료 수×crowdW − 기함이면 flagW − 지금 표적이면 stickW (작을수록 고른다), retarget초마다
     //   guardHp: 제 기함이 이만큼 아래로 부서지면 guardR 안의 배가 기함을 때리는 배를 막는다 · boardHp: 이만큼 아래로 부서진 배에는 갈고리를 건다
@@ -676,7 +684,7 @@
     //   storyCrew = 술집의 이야기 속 동료(G.STORY_CREW)도 · greatTier = 이 지명도(3 명사·4 전설) 이상인 역사 속 위인도 같은 규칙으로 · geniusInt = 이 지력 이상이면 천재형 · warriorWords = 소개글에 이 말이 있으면 군인·검객(검술·포술·사격술 3도)
     //   only = 따로 정한 사람: all 단계로 except 를 뺀 모든 특기
     //   kinds = 사람마다 갈래를 정함(이순신은 천재형만) · set = 올린 뒤 능력치를 그 값으로 못박음(정약용·갈릴레오 지력 91)
-    eventMates: { vet: { min: 5, lv: 2 }, extra: ['leonardo', 'gutenberg', 'lucrezia_medici'], storyCrew: true, greatTier: 3, cap: 100,
+    eventMates: { vet: { min: 5, lv: 2, wageK: 1.5 }, extra: ['leonardo', 'gutenberg', 'lucrezia_medici'], storyCrew: true, greatTier: 3, cap: 100,
       beauty: { cha: 10, str: 10 }, warrior: { mar: 10, str: 10 }, genius: { int: 10 }, geniusIds: ['leonardo', 'gutenberg', 'edison', 'zhuge_liang', 'newton'], geniusInt: 88, warriorWords: '장군|제독|장수|무장|무사|검객|검사|병사|군인|기사단|해적',
       only: { zhuge_liang: { all: 3, except: ['cook', 'art', 'music', 'sword'] } },
       kinds: { h_yisunsin: ['genius'] }, set: { h_jeongyagyong: { int: 91 }, galileo: { int: 91 } } },
@@ -689,7 +697,7 @@
     duelArmor: { k: 60, cap: 0.4 },   // 일기토 방어: 피해 × (1 − 방어/(방어+k)), 최대 cap까지만 줄인다 (예전: 방어×0.5를 빼서 방어 30이면 피해가 절반 넘게 줄던 것)
     sailingSpeedK: 1.4,   // 바다에서 돛과 노로 나아가는 속력 배수
     oarK: 0.8,   // 노 젓는 속력 배수 (코라코라·소조 같은 노배가 돛배보다 빠르던 것 — QA 2026-10-23)
-    taleWage: { from: 11, base: 20, per: 11, max: 250 },   // 이야기 부하: 특기 합이 from 이상이면 품삯 = base + per×특기 합 (최대 max, 5닢 단위)
+    taleWage: { from: 11, base: 20, per: 11, max: 250 },   // 품삯 = base + per×특기 합 (최대 max, 5닢 단위). from은 이야기에서 합류할 때만 적용
     // 식량·물이 떨어진 날 쓰러지는 선원의 비율 [최소, 최대]
     starve: [0.03, 0.07],
     // 모든 것을 잃고 고향에서 다시 시작할 때 받는 배 (잃은 기함이 더 싼 배였으면 그 배)
@@ -968,6 +976,8 @@
     bookEarly: { from: 1580, after: 1700 },
     // 거절해도 다시 찾아오는 사건(돈키호테·심청·포카혼타스·무굴 디우의 포술장)이 다시 묻기까지의 날 수 — 첫 거절 뒤 30일, 두 번째 90일, 세 번째 1년, 그 뒤로는 5년마다 (js/core/util.js U.reaskDays)
     reask: [30, 90, 365, 1825],
+    // 유적에는 역사 유적과 건축물이 함께 든다. 미신·종교는 도감 갈래를 가로지르는 관심사다.
+    discoveryClueKinds: ['geo', 'ruin', 'treasure', 'myth', 'faith'],
     noClueFind: { on: true, sea: 0.15, land: 0.18, skill: 0.04, mark: 0.12, center: 0.15, search: 0.25, max: 0.6 },
     birdRevisit: { years: 2, fameK: 0.10, radius: 0.65 }, // 조류·나비: 마지막 관찰로부터 2년 뒤 현장 재방문마다 최초 발견 명성의 10%
     chartSurvey: { max: 4 }, // 재탐사: 윤곽 → 강 → 산 → 지형. 시야 밖으로 나갔다 돌아와야 한 번 더 센다.
@@ -1030,6 +1040,8 @@
       flee: 0.3, hurt: 0.35, maxLoss: 0.35, mitig: { ops: 0.08, med: 0.06 },
       detect: { quake: 0.03, volcano: 0.35, landslide: 0.25, tsunami: 0.25, flood: 0.4, sci: 0.12, survey: 0.1, hist: 0.1, nav: 0.05, histBonus: 0.2 },
       tsuInland: 0.3, seaCoast: 0.6, ship: [0.08, 0.3], cityDays: [60, 150], relief: 120, stayFatigue: 1.2,
+      // 재해에 직접 닿았을 때 위험에 놓인 선원 중 잃는 몫. 세기·거리·대처와 운용술·의학을 반영한다.
+      contactCrew: { quake: .055, landslide: .08, flood: .045, fire: .065, volcano: .095, tornado: .07, hurricane: .06, waterspout: .045 },
       ground: { warn: .92, contact: 1.35, sample: .022,
         quake: { warning: 1.05, life: 5.1, width: .057, reach: .95, fatigue: 14, discipline: 6, still: .5 },
         landslide: { warning: 1.05, life: 5.8, width: .065, reach: .78, speed: .52, rocks: 19, rate: .032, fatigue: 17, discipline: 7 },

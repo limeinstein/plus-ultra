@@ -573,7 +573,7 @@
         await sayAll(v === 'dance' ? Ln.witchDanceWin : v === 'talk' ? Ln.witchTalkWin : Ln.witchDuelWin, witchSp('happy'));
         fame(80, ctx.out, '마녀의 소동을 멋지게 넘겼다');
         await say(Ln.witchJoin, witchSp('shy'));
-        var ok = BL.autoJoin != null ? BL.autoJoin : await UI().confirm(fill(Ln.witchJoinAsk, { witch: G.BALL_WITCH.name }) + ' (월급 금화 ' + U.num(G.MATE[G.BALL_WITCH.id].wage) + '닢)', '동료로 맞는다', '다음에');
+        var ok = BL.autoJoin != null ? BL.autoJoin : await UI().confirm(fill(Ln.witchJoinAsk, { witch: G.BALL_WITCH.name }) + ' (월급 금화 ' + U.num(G.R.mateWage(G.BALL_WITCH.id)) + '닢)', '동료로 맞는다', '다음에');
         if (ok && G.Legend && G.Legend.join) {
           var j = G.Legend.join(G.BALL_WITCH.id, c);
           if (j) { j.loyal = 85; w.joined = true; ctx.out.push(G.BALL_WITCH.name + ' — 동료가 되었다'); G.State.log('무도회에 쳐들어온 ' + G.BALL_WITCH.name + U.jx(G.BALL_WITCH.name, '이/가') + ' 제독에게 감명받아 동료가 되었다.'); }

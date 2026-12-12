@@ -32,6 +32,7 @@
     var find = G.Disc && G.Disc.find;
     if (find && !find._moment) {
       var g = function (d) {
+        if (!G.Disc.hasFieldClue(d)) return find.apply(this, arguments);
         var legend = d && (d.id === 'mu' || /atlantis/i.test(d.id) || /아틀란티스|무 대륙|무 제국/.test(d.name || ''));
         var fanfare = legend || (d && d.cat === 'geo' && !(G.Disc.foundByMe && G.Disc.foundByMe(d.id)));
         if (!legend) { if (fanfare && G.Audio && G.Audio.jingle) G.Audio.jingle('discovery'); return find.apply(this, arguments); }

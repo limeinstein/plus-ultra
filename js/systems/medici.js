@@ -377,7 +377,7 @@
     var sp = id === LUCREZIA.id ? luc('happy') : { name: d.name, portrait: G.Art.mateSpec(id), half: G.Img.chain.mateHalf(id), lang: 3, special: true };
     await UI.say(line, sp);
     if (before) await before();
-    var ok = await UI.confirm(d.name + U.jx(d.name, '을/를') + ' 부하로 맞이하겠습니까? (월급 금화 ' + U.num(d.wage) + '닢)', '부하로 맞이한다', '다음에');
+    var ok = await UI.confirm(d.name + U.jx(d.name, '을/를') + ' 부하로 맞이하겠습니까? (월급 금화 ' + U.num(G.R.mateWage(id)) + '닢)', '부하로 맞이한다', '다음에');
     if (ok && G.Legend && G.Legend.join) { G.Legend.join(id, c); return true; }
     return false;
   }

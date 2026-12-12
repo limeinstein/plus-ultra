@@ -185,9 +185,16 @@ fs.mkdirSync(out,{recursive:true});
         const site=G.LANDSCAPE_FORMATIONS.find(f=>G.TerrainArt.formationId(f)===sprite),d=G.DISC[site.discovery];
         const surf=G.FX.shoreSurf.sites[sprite];
         if(icon.visible().includes(d)||!site.afterDiscovery)problems.push([d.id,'발견 전 해안 외관']);
-        for(const zoom of [80,330,700]){
+        const zooms=d.id==='mapuavaea'?[80,330,G.FX.party.zoom.max,1600,G.FX.ship.zoom.max]:[80,330,700];
+        for(const zoom of zooms){
           const view=icon.layout(d,1,zoom),m=view.metrics;
           if(view.formationSprite!==sprite)problems.push([d.id,'물가 원화 누락',zoom]);
+          if(d.id==='mapuavaea'){
+            const vent=G.FX.tongaBlowhole.vent,land=(u,v)=>G.Geo.isLand(
+              site.lon+(m.left+u*m.width)/zoom,site.lat+G.Terrain.lift(site.lon,site.lat)-(m.top+v*m.height)/zoom);
+            if(!land(...vent)||![.12,.30,.5,.70,.88].every(u=>land(u,.38)&&land(u,.52)))
+              problems.push([d.id,'통가타푸에 붙은 분수구와 바위 뒷면',zoom]);
+          }
           for(const edge of edges){
             for(let j=2;j<edge.length;j++){
               const u=edge[0]+(edge[1]-edge[0])*(j-2)/(edge.length-3);
@@ -338,7 +345,8 @@ fs.mkdirSync(out,{recursive:true});
       ['land','ds_388',0,450,'victoria-close'],['land','ds_378',190,450,'baekdu-close'],
       ['land','ds_400',0,420,'mont-blanc-close'],['land','niagara',0,330,'niagara-close'],
       ['land','halong',0,560,'halong-land'],['sea','ds_396',38,420,'fjord-sea'],
-      ['sea','phuket',38,300,'phuket-sea'],['sea','halong',0,560,'halong-sea']]){
+      ['sea','phuket',38,300,'phuket-sea'],['sea','halong',0,560,'halong-sea'],
+      ['land','mojave',0,700,'mojave-cactus']]){
       const shot=await page.evaluate(async({scene,id,from,zoom})=>{
         const s=G.Game.state,d=G.DISC[id],icon=G.DiscoveryIcon;
         s.disc[id]={found:true,me:true};
@@ -380,7 +388,27 @@ fs.mkdirSync(out,{recursive:true});
             }
           }finally{proto.fillText=text;}
         }
-        return {id,name:d.name,scene,zoom,drawn,width:mark?.width,marker:view.marker||false,labels};
+        let cactus;
+        if(id==='mojave'){
+          // 같은 사막 경관을 선인장보다 앞·뒤에 놓아, 실제 줄기와 팔이 가리는 불투명 화소를 센다.
+          const terrain=G.TerrainArt,foreground=terrain.withForeground,sc=G.Game.scene;
+          const [x,y]=sc.toScreen(...view.point),m=view.metrics,w=Math.ceil(m.width),h=Math.ceil(m.height);
+          function pixels(behindCactus){
+            const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+            const ctx=cv.getContext('2d',{willReadFrequently:true});
+            ctx.translate(-x-m.left,-y-m.top);
+            if(!behindCactus)terrain.withForeground=(ctx,rect,foot,draw)=>foreground(ctx,rect,foot,draw,Infinity);
+            try{icon.draw(ctx,d,x,y,{scale:1.15,layout:view,zoom,time:st.t});}
+            finally{terrain.withForeground=foreground;}
+            return ctx.getImageData(0,0,w,h).data;
+          }
+          const back=pixels(true),front=pixels(false);let trunk=0,clear=0;
+          for(let i=3;i<front.length;i+=4)if(front[i]>210){
+            if(back[i]<30)trunk++;else if(Math.abs(front[i]-back[i])<3)clear++;
+          }
+          cactus={trunk,clear};if(trunk<20||clear<trunk)throw Error('선인장 앞뒤가 뒤바뀜 '+JSON.stringify(cactus));
+        }
+        return {id,name:d.name,scene,zoom,drawn,width:mark?.width,marker:view.marker||false,labels,cactus};
       },{scene,id,from,zoom});
       assert(shot.drawn>0,filename);
       if(id==='halong')assert.deepEqual(shot.labels,[0,1,0],filename+' 이름표');

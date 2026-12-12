@@ -278,7 +278,8 @@
       var c = st.city, buildings = back && G.Scenes.city.buildings(c);
       var courtChanged = back && st.patronStreet !== patronStreet(c, buildings);
       var homeChanged = back && G.HomeBuilding && st.homeTier !== G.HomeBuilding.tier();
-      if (courtChanged || homeChanged) {
+      var colonyChanged = back && c.colonyNation && (st.bgKey !== c.bgKey || buildings.length !== st.buildingCount);
+      if (courtChanged || homeChanged || colonyChanged) {
         var old = st, landmarks = landmarksFor(c, buildings);
         var load = preloadStreet(streetChains(c, buildings, landmarks));
         load.done.then(function () {
@@ -526,6 +527,7 @@
     });
     st = {
       patronStreet: patronStreet(c, buildings),
+      bgKey: c.bgKey, buildingCount: buildings.length,
       city: c, items: items, marks: marks,
       streetW: streetW, homeTier: G.HomeBuilding ? G.HomeBuilding.tier() : 0,
       bg: backdrop ? backdrop.img : cityBackdrop(c), ground: ground, groundStyle: ground._style, hidden: false,

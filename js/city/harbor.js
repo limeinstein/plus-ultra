@@ -26,7 +26,8 @@
     UI.toast(sp.name + ': ' + line, 'anchor', 2600);
     if (G.SeaMonsters) await G.SeaMonsters.tell(c, sp, false);
   };
-  H.sub = function () { return S().loc.via === 'land' ? '함대는 다른 곳에 있습니다' : '부관이 출항 준비를 돕습니다'; };
+  H.sub = function () { return S().loc.via === 'land' ? '함대는 다른 곳에 있습니다' : ''; };
+  H.help = function () { return '부관이 출항 준비를 돕습니다'; };
   function monthlyWages(crew) { return G.Cabins.wages() + G.World.crewWage(crew); }
   function wageText(w) { return '한 달 ' + U.num(w) + '닢 · 1년 ' + U.num(12 * w) + '닢'; }
   H.wagePlan = function () {
@@ -36,7 +37,7 @@
       '급료는 달이 바뀔 때 지급하며 정박 중에도 나갑니다. 도크에서 배를 고르면 맡긴 뒤의 급료를 비교할 수 있습니다.', '급료 계획');
   };
   H.menu = function (c) {
-    var s = S(), unrep = G.Disc.unreported().length;
+    var s = S(), unrep = G.Disc.freeReports().length;
     var colonyItems = G.Colony ? G.Colony.harborItems(c) : [];
     var monsoon = G.Monsoon && G.Monsoon.rim(c) ? { label: '계절풍 형편', icon: 'wind', sub: G.Monsoon.NAME[G.Monsoon.portNote(c).phase], onClick: function () { return H.monsoon(c); } } : null;
     var town = { label: '마을정보', icon: 'map', onClick: function () { return H.townInfo(c); } };
@@ -535,7 +536,7 @@
     }
     function rowMax(k) { return Math.max(cur[k], capacity([k])); }
     var html = (opts.need ? '<div class="woodnote" style="margin-bottom:10px">' + G.icon('ship') + ' 교역품을 더 실으려면 짐칸 <b>' + opts.need + '통</b>이 더 있어야 합니다. 식량·물·자재를 줄이면 그만큼 자리가 나고, 줄인 것은 이 항구 보급값의 ' + Math.round(refund * 100) + '%에 되팝니다.</div>' : '') +
-      '<div class="muted" style="font-size:16px;margin-bottom:10px">승원 ' + f.crew + '명 · 짐칸 ' + U.num(R.fleetCap()) + '통 (교역품 ' + U.num(R.cargoQty()) + '통) — 식량·물·자재를 따로 정합니다. <b>지금보다 줄이면</b> 내려서 보급값의 ' + Math.round(refund * 100) + '%에 되팔고, 그 자리에 교역품을 더 실을 수 있습니다.</div>' +
+      '<div class="muted" style="font-size:16px;margin-bottom:10px">승원 ' + f.crew + '명 · 짐칸 ' + U.num(R.fleetCap()) + '통 (교역품 ' + U.num(R.cargoQty()) + '통)</div>' +
       '<div class="sup-total" style="padding:8px 10px;margin-bottom:10px;font-size:15px;background:rgba(90,60,30,.08)"></div>' +
       '<div class="sup-both" style="margin-bottom:10px;padding:8px 10px;border-radius:6px;background:rgba(90,60,30,.08)"><b>' + G.icon('calendar') + ' 식량·물 함께</b> <span class="muted" style="font-size:14px">(며칠 항해할 만큼)</span><br>' +
         '<input type="range" class="b-rng" style="width:230px;vertical-align:middle"> <input type="number" class="b-num num-in" style="width:70px"> 일분 ' +
@@ -545,7 +546,9 @@
         '<td><input type="range" min="0" max="' + rowMax(r[0]) + '" value="' + want[r[0]] + '" style="width:200px"> <input type="number" class="num-in" min="0" value="' + want[r[0]] + '" style="width:74px"> ' + r[3] + '</td>' +
         '<td><button class="btn small q" data-q="max">최대</button> <button class="btn small q" data-q="cur">그대로</button> <button class="btn small q" data-q="zero">비움</button></td></tr>'; }).join('') + '</table>' +
       '<div class="sup-info" style="margin-top:10px;font-size:17px"></div><div class="sup-cargo" style="margin-top:8px;font-size:15px"></div>';
-    var win = UI.window({ title: '보급 — ' + c.name, icon: 'bread', width: 900, html: html, buttons: [{ label: '그만둔다', value: null }, { label: '맞춘다', value: 'ok', cls: 'navy' }] });
+    var win = UI.window({ title: '보급 — ' + c.name, icon: 'bread', width: 900, html: html,
+      help: '식량·물·자재를 따로 정합니다. 지금보다 줄이면 내려서 보급값의 ' + Math.round(refund * 100) + '%에 되팔고, 그 자리에 교역품을 더 실을 수 있습니다.',
+      buttons: [{ label: '그만둔다', value: null }, { label: '맞춘다', value: 'ok', cls: 'navy' }] });
     var el = win.content, info = el.querySelector('.sup-info');
     // 식량·물을 같은 날수로 한꺼번에: 짐칸·소지금에 맞게 둘을 함께 줄인다 (지금보다 적게 하면 내린다)
     var bMax = Math.max(Math.min(cur.food, cur.water), capacity(['food', 'water']));
@@ -823,6 +826,7 @@
   // ---------------------------------------------------------------- announce
   /** 발표할 발견을 체크해서 고른다. 「전부 발표」는 현재 목록 전체를 바로 돌려준다. */
   H.pickAnnouncements = function (list) {
+    list = list.filter(G.Disc.canAnnounce);
     var rows = list.map(function (d) {
       var pf = G.Disc.proofItems(d.id).filter(function (it) { return !it.evidence; });
       var q = d.name + ' ' + (G.DISC_CATS[d.cat] || '') + ' ' + (G.regionLabelAt ? G.regionLabelAt(d.reg, d.lon, d.lat) : '');   // 찾기 칸: 이름·갈래·지역
@@ -858,6 +862,7 @@
 
   /** 선택한 발견들을 발표한다. 단건은 기존 발표 연출을, 복수는 한 장의 결과 요약을 쓴다. */
   H.announceSelected = async function (c, ids) {
+    ids = ids.filter(function (id, i) { return ids.indexOf(id) === i && G.Disc.canAnnounce(G.DISC[id]); });
     var s = S(), many = ids.length > 1;
     if (!ids.length) return { count: 0, fame: 0 };
     var contracted = s.contract && ids.indexOf(s.contract.disc) >= 0;
@@ -865,7 +870,7 @@
     var broke = contracted ? G.SPONSOR[s.contract.sponsor] : null, total = 0, kept = [], noProof = [], late = [], surveys = [], big = null;
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i], d = G.DISC[id];
-      if (!d || G.Disc.unreported().indexOf(d) < 0) continue;
+      if (!G.Disc.canAnnounce(d)) continue;
       var pitch = !many && G.Pitch ? await G.Pitch.run({ d: d, sp: null, mode: 'announce', city: c }) : null;
       var fame = G.Disc.announce(id, pitch ? pitch.fk : 1), la = G.Disc.lastAnnounce || {};
       if (pitch) await pitch.close();
@@ -898,8 +903,8 @@
   };
 
   H.announce = async function (c) {
-    var list = G.Disc.unreported();
-    if (!list.length) { await C.mate('발표할 발견이 없습니다. 후원자와 계약한 발견은 후원자에게 보고하십시오.'); return; }
+    var list = G.Disc.freeReports();
+    if (!list.length) { await C.mate('항구에서 발표할 발견이 없습니다. 지리·항로 발견은 후원자와 계약을 맺고 그 후원자에게 보고하십시오.'); return; }
     var ids = list.length === 1 ? [list[0].id] : await H.pickAnnouncements(list);
     if (!ids || !ids.length) return;
     await H.announceSelected(c, ids);

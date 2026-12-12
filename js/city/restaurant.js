@@ -41,9 +41,10 @@
       var p = CF.price(c, x), tasted = s.coffee && s.coffee.tasted && s.coffee.tasted[x.id];
       var key = 'drinks/' + x.id, img = G.Img && G.Img.has(key) ? G.Img.src(key) : null;
       return { value: x, thumb: img, icon: img ? null : 'mug',
-        label: '<b>' + U.esc(x.name) + '</b>' + (tasted ? '' : ' <small class="good-text">처음 맛본다</small>') + '<br><small class="muted">' + U.esc(x.desc) + '</small>',
-        right: U.num(p) + '닢', disabled: already || s.player.gold < p, desc: x.desc };
-    }), { width: 790, icon: 'mug', text: already ? '이번에 이 도시에 들러서는 이미 한 잔 마셨습니다. 다음에 들르면 다시 마실 수 있습니다.' : '커피를 이 고장에 들여온 제독이 직접 한 잔 마시면 사람들 사이에 이름이 오르내립니다. 처음 맛보는 커피는 이야깃거리가 더 됩니다. (식사와는 따로, 들를 때마다 한 잔)' });
+        label: '<b>' + U.esc(x.name) + '</b>' + (tasted ? '' : ' <small class="good-text">처음 맛본다</small>') + UI.helpButton(x.name, x.desc),
+        right: U.num(p) + '닢', disabled: already || s.player.gold < p };
+    }), { width: 790, icon: 'mug', text: already ? '이번에 이 도시에 들러서는 이미 한 잔 마셨습니다. 다음에 들르면 다시 마실 수 있습니다.' : '',
+      help: '커피를 이 고장에 들여온 제독이 직접 한 잔 마시면 사람들 사이에 이름이 오르내립니다. 처음 맛보는 커피는 이야깃거리가 더 됩니다. (식사와는 따로, 들를 때마다 한 잔)' });
     if (!d) return;
     var r = CF.drink(c, d);
     if (r === 'used') { await C.say(owner(), '오늘은 벌써 한 잔 하셨지요. 너무 많이 드시면 밤에 잠을 못 이루십니다.'); return; }
@@ -61,9 +62,10 @@
     var d = await UI.choose(c.name + ' 식당 차림표', ds.map(function (x) {
       var p = price(c, x);
       return { value: x, thumb: thumb(x), icon: thumb(x) ? null : 'bread',
-        label: '<b>' + U.esc(x.name) + '</b>' + (tasted(x) ? '' : ' <small class="good-text">처음 맛본다</small>') + '<br><small class="muted">' + U.esc(x.desc) + '</small>',
-        right: U.num(p) + '닢', disabled: already || S().player.gold < p, desc: x.desc };
-    }), { width: 790, icon: 'bread', text: already ? '이번에 이 도시에 들러서는 이미 한 끼를 먹었습니다. 다음에 들르면 다시 맛볼 수 있습니다.' : '이 고장의 대표 음식을 한 끼 먹으면 항해 피로가 줄고, 선원들의 규율이 오르며, 사교 명성도 살짝 오릅니다. 「처음 맛본다」가 붙은 음식은 덤이 붙습니다 (피로 −' + firstK().rest + ' · 규율 +' + firstK().disc + ' · 사교 명성 +' + (G.Fame ? G.Fame.mul('so', firstK().so) : firstK().so) + ' 더).' });
+        label: '<b>' + U.esc(x.name) + '</b>' + (tasted(x) ? '' : ' <small class="good-text">처음 맛본다</small>') + UI.helpButton(x.name, x.desc),
+        right: U.num(p) + '닢', disabled: already || S().player.gold < p };
+    }), { width: 790, icon: 'bread', text: already ? '이번에 이 도시에 들러서는 이미 한 끼를 먹었습니다. 다음에 들르면 다시 맛볼 수 있습니다.' : '',
+      help: '이 고장의 대표 음식을 한 끼 먹으면 항해 피로가 줄고, 선원들의 규율이 오르며, 사교 명성도 살짝 오릅니다. 「처음 맛본다」가 붙은 음식은 덤이 붙습니다 (피로 −' + firstK().rest + ' · 규율 +' + firstK().disc + ' · 사교 명성 +' + (G.Fame ? G.Fame.mul('so', firstK().so) : firstK().so) + ' 더).' });
     if (!d) return;
     await T.eat(c, d);
   };

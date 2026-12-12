@@ -351,6 +351,7 @@
         joinMate('marina', 60);
       }
       if (G.DISC && G.DISC.moctezuma && G.Disc && !G.Disc.foundByMe('moctezuma') && !(s.disc.moctezuma && s.disc.moctezuma.rival)) {
+        hint('moctezuma');   // 황제가 직접 깃털관의 유래를 들려주었다.
         try { await G.Disc.find(G.DISC.moctezuma, 'special'); } catch (e) { console.error(e); }
         UI.toast('「목테수마의 깃털관」 — 코르테스가 발표하기 전(1520년 8월)에 보고하면 제독의 이름으로 남는다', 'scroll', 7000);
       }

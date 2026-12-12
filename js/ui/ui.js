@@ -209,6 +209,7 @@
     modalRoot = U.el('div', 'layer'); modalRoot.style.pointerEvents = 'none'; modalRoot.style.zIndex = 60; root.appendChild(modalRoot);
     toastEl = U.el('div', 'toasts'); root.appendChild(toastEl);
     fadeEl = U.el('div', 'fade-black'); root.appendChild(fadeEl);
+    initHelp();
     // 창이 열리고 닫히거나 바다·도시가 바뀌면 떠 있는 알림도 그 장면의 자리로 옮긴다 (알림 정리 2026-11-01)
     if (window.MutationObserver) { var zmo = new MutationObserver(function () { if (UI.foldNotices) UI.foldNotices(); if (UI.noticeZone && toastEl.children.length) UI.noticeZone(); }); zmo.observe(modalRoot, { childList: true }); zmo.observe(root, { attributes: true, attributeFilter: ['class'] }); zmo.observe(toastEl, { childList: true }); }
     if (G.HudPin) G.HudPin.pin(toastEl, 'notices', '알림', { reset: false, layout: noticeLayout, enabled: noticeMovable });
@@ -225,6 +226,82 @@
       if (routeKey(cancel) || UI.busy()) e.preventDefault();
     });
   };
+  // 설명 원문을 항목과 함께 두어 번역과 화면 읽기가 같은 글을 쓴다.
+  var helpNumber = 0;
+  UI.helpAttrs = function (id) { return ' data-help aria-describedby="' + id + '"'; };
+  UI.helpText = function (id, lines) {
+    return '<span class="ui-help-source" hidden id="' + id + '">' + [].concat(lines).filter(Boolean).map(function (s) { return '<span>' + U.esc(s) + '</span>'; }).join('\n') + '</span>';
+  };
+  UI.helpButton = function (label, lines, id) {
+    id = id || 'ui-help-' + (++helpNumber);
+    return '<button type="button" class="ui-help-button" aria-label="' + U.esc(G.I18N.tx(label) + ' · ' + G.T('설명')) + '"' + UI.helpAttrs(id) + '>ⓘ</button>' +
+      (lines == null ? '' : UI.helpText(id, lines));
+  };
+  function initHelp() {
+    var tip = U.el('div', 'ui-help-tip'), anchor = null, pinned = false, leaveTimer;
+    tip.setAttribute('role', 'tooltip'); tip.hidden = true; document.body.appendChild(tip);
+    function trigger(el) { return el && el.closest && el.closest('[data-help]'); }
+    function close() {
+      clearTimeout(leaveTimer); observer.disconnect(); size.disconnect(); tip.hidden = true; anchor = null; pinned = false;
+    }
+    var observer = new MutationObserver(function () {
+      if (!anchor) return;
+      var front = modalRoot.lastElementChild;
+      if (!anchor.isConnected || !anchor.getClientRects().length || (front && !front.contains(anchor))) close();
+    });
+    function place() {
+      if (!anchor) return;
+      var r = anchor.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.classList.toggle('scrolls', tip.scrollHeight > tip.clientHeight);
+      tip.style.left = U.clamp(r.left + (r.width - w) / 2, 6, innerWidth - w - 6) + 'px';
+      var y = r.bottom + 5;
+      if (y + h > innerHeight - 6) y = r.top - h - 5;
+      tip.style.top = U.clamp(y, 6, innerHeight - h - 6) + 'px';
+    }
+    var size = new ResizeObserver(place);
+    function show(el) {
+      clearTimeout(leaveTimer);
+      if (el === anchor) return;
+      close();
+      var source = document.getElementById(el.getAttribute('aria-describedby'));
+      if (!source) return;
+      anchor = el; tip.textContent = source.textContent; tip.hidden = false;
+      place(); size.observe(tip); size.observe(el);
+      // 전투 수치가 갱신될 때마다 풍선을 재지 않고, 단추의 부모가 교체되거나 창이 바뀔 때만 살핀다.
+      for (var parent = el.parentElement; parent && parent !== document.body; parent = parent.parentElement)
+        observer.observe(parent, { childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+      observer.observe(modalRoot, { childList: true });
+    }
+    document.addEventListener('pointerover', function (e) {
+      if (e.pointerType === 'touch') return;
+      var el = trigger(e.target);
+      if (el) show(el);
+      if (tip.contains(e.target)) clearTimeout(leaveTimer);
+    });
+    document.addEventListener('pointerout', function (e) {
+      if (!anchor || pinned || e.pointerType === 'touch') return;
+      if ((anchor.contains(e.target) || tip.contains(e.target)) && !anchor.contains(e.relatedTarget) && !tip.contains(e.relatedTarget))
+        leaveTimer = setTimeout(close, 120);
+    });
+    root.addEventListener('focusin', function (e) { var el = trigger(e.target); if (el) show(el); });
+    root.addEventListener('focusout', function (e) { if (anchor === e.target) close(); });
+    document.addEventListener('pointerdown', function (e) {
+      if (anchor && !anchor.contains(e.target) && !tip.contains(e.target)) close();
+    }, true);
+    root.addEventListener('click', function (e) {
+      var el = e.target.closest('.ui-help-button'); if (!el) return;
+      e.stopPropagation();
+      if (anchor === el && pinned) close(); else { show(el); pinned = true; }
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (anchor && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+      else if (e.target.matches && e.target.matches('.ui-help-button') && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) e.target.click();
+      }
+    }, true);
+    document.addEventListener('scroll', function (e) { if (anchor && e.target !== tip) close(); }, true);
+    window.addEventListener('resize', close);
+  }
   /* 수첩 단축키 (2026-10-30): 창이 하나도 없고, 지금 장면의 「수첩」 단추가 보일 때만 — 그 단추를 누른 것과 같다
      (바다·뭍은 단추가 멈춤을 맡는다). 장면이 따로 쓰는 보조 키(M 해도·L 상륙·F 낚시)보다 설정한 키가 먼저다.
      수첩 탭 키(nb_<탭>)는 그 탭으로 연다. 수첩이 열려 있을 때의 닫기·탭 넘기기는 수첩 창(js/ui/info.js I.open)이 받는다 */
@@ -1490,7 +1567,7 @@
     if (opts.width) w.style.width = opts.width + 'px';
     if (opts.height) w.style.height = opts.height + 'px';
     var h = '';
-    if (opts.title != null) h += '<div class="title">' + (opts.icon ? G.icon(opts.icon) : '') + '<span>' + opts.title + '</span>' + (opts.closable === false ? '' : '<span class="x" title="닫기">✕</span>') + '</div>';
+    if (opts.title != null) h += '<div class="title">' + (opts.icon ? G.icon(opts.icon) : '') + '<span>' + opts.title + '</span>' + (opts.help ? UI.helpButton(opts.title, opts.help) : '') + (opts.closable === false ? '' : '<span class="x" title="닫기">✕</span>') + '</div>';
     h += '<div class="content ' + (opts.parch === false ? '' : 'parch') + '"></div>';
     if (opts.buttons && opts.buttons.length) h += '<div class="foot"></div>';
     w.innerHTML = h;
@@ -1515,7 +1592,7 @@
     var openedAt = Date.now();     // 막 연 창은 잠깐(0.4초) 누름을 받지 않는다 — 앞 창을 두 번 눌러(더블클릭) 새 창까지 넘겨 버리지 않게
     var selected = null;
     // 설정 창의 새 항목(글자 크기·글꼴·조작 감도…)도 방향키로 고르게 — .opt-row 안의 선택지 전체 (QA 2026-10-23)
-    function candidates() { return Array.prototype.slice.call(w.querySelectorAll('.choice:not(.dis), button:not([disabled]):not(.disabled), .opt[data-res], .opt[data-uisz], .opt[data-as], .opt[data-sh], .opt[data-bt], .opt[data-km], .opt[data-ms], .opt-row .opt:not(.dis), .tab')); }
+    function candidates() { return Array.prototype.slice.call(w.querySelectorAll('.choice:not(.dis), button:not([disabled]):not(.disabled):not(.ui-help-button), .opt[data-res], .opt[data-uisz], .opt[data-as], .opt[data-sh], .opt[data-bt], .opt[data-km], .opt[data-ms], .opt-row .opt:not(.dis), .tab')); }
     function moveSelection(step) { selected = selectKeyItem(candidates(), selected && selected.isConnected ? selected : w.querySelector('.kbd-focus'), step); return selected; }
     function pressSolo() { if (closed || Date.now() - openedAt < 400) return; if (solo.onClick) { var r = solo.onClick(api); if (r === false) return; } api.close(solo.value); }
     var unkey = pushKey(function (e) {
@@ -1583,7 +1660,7 @@
     opts = opts || {};
     var list = options.map(function (o, i) { return typeof o === 'string' ? { label: o, value: i } : o; });
     var html = (opts.text ? '<div style="font-size:19px;margin-bottom:12px;line-height:1.55">' + opts.text + '</div>' : '') + (opts.head || '') + '<div class="choices' + (opts.cls ? ' ' + opts.cls : '') + '"></div>';
-    var win = UI.window({ title: title, icon: opts.icon, width: opts.width || 520, html: html, closable: opts.cancel !== false, clear: opts.clear });
+    var win = UI.window({ title: title, icon: opts.icon, width: opts.width || 520, html: html, help: opts.help, closable: opts.cancel !== false, clear: opts.clear });
     var ch = win.content.querySelector('.choices');
     list.forEach(function (o, i) {
       var lead = o.thumb ? '<img class="choice-thumb" src="' + o.thumb + '" alt="">' : (o.icon ? G.icon(o.icon) : '');
@@ -1783,7 +1860,7 @@
     if (opts && opts.top != null) m.style.top = opts.top + 'px';
     if (opts && opts.left != null) { m.style.left = opts.left + 'px'; m.style.right = 'auto'; }
     var city = opts && opts.cityName ? ' <span class="cmd-city">' + U.esc(opts.cityName) + '</span>' : '';
-    m.innerHTML = (town ? '' : '<h3>' + title + city + (sub ? '<small>' + sub + '</small>' : '') + '</h3>') + '<div class="items"></div>';
+    m.innerHTML = (town ? '' : '<h3>' + title + city + (opts && opts.help ? UI.helpButton(title, opts.help) : '') + (sub ? '<small>' + sub + '</small>' : '') + '</h3>') + '<div class="items"></div>';
     var box = m.querySelector('.items');
     // 도움말 풍선은 메뉴마다 하나 — 메뉴 상자 바깥(메뉴가 오른쪽이면 왼쪽)에 띄워 버튼·튜토리얼 「여기」 표·두 칸 메뉴의 옆 칸을 가리지 않는다
     var tip = U.el('div', 'cmd-tip'), tipFor = null;

@@ -177,11 +177,11 @@
     return new Promise(function (resolve) {
       var html = '<div class="rduel">' +
         '<div class="rd-top"><div class="rd-side me"><div class="pp"></div><div class="info"><div class="nm"></div><div class="bar hp"><i></i><b></b></div><div class="bar sp"><i></i><b></b></div><div class="sub"></div></div></div>' +
-        '<div class="rd-mid"><div class="rd-round"></div><div class="rd-rps">찌르기 <span>→</span> 베기 <span>→</span> 치기 <span>→</span> 찌르기<small>화살표 쪽을 이긴다</small></div></div>' +
+        '<div class="rd-mid"><div class="rd-round"></div></div>' +
         '<div class="rd-side en"><div class="info"><div class="nm"></div><div class="bar hp"><i></i><b></b></div><div class="bar sp"><i></i><b></b></div><div class="sub"></div></div><div class="pp"></div></div></div>' +
         '<div class="rd-arena"><div class="rd-stage"><canvas width="' + W + '" height="' + H + '"></canvas><img class="rd-motion" alt="" aria-hidden="true"><div class="rd-cut-flash"></div><div class="rd-cut-title"><b></b><small></small></div></div><div class="rd-stance"></div></div>' +
         '<div class="rd-log"></div>' +
-        '<div class="rd-ctrl"><div class="rd-moves"><div class="lbl">다음 수 <span class="intent"></span></div><div class="row"></div></div><div class="rd-techs"><div class="lbl">기술 <small>기세를 쓴다</small></div><div class="grid"></div></div><div class="rd-sys"></div></div></div>';
+        '<div class="rd-ctrl"><div class="rd-moves"><div class="lbl">다음 수' + UI.helpButton('다음 수', [G.T('찌르기') + ' → ' + G.T('베기') + ' → ' + G.T('치기') + ' → ' + G.T('찌르기'), '화살표 쪽을 이긴다']) + '<span class="intent"></span></div><div class="row"></div></div><div class="rd-techs"><div class="lbl">기술' + UI.helpButton('기술', '기세를 쓴다') + '</div><div class="grid"></div></div><div class="rd-sys"></div></div></div>';
       var win = UI.window({ title: '일기토', icon: 'sword', width: 1120, html: html, closable: false, pauseScene: true });
       win.el.classList.add('duel-win');
       var el = win.content, cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), motionEl = el.querySelector('.rd-motion'), cutTitleEl = el.querySelector('.rd-cut-title'), cutFlashEl = el.querySelector('.rd-cut-flash');
@@ -1313,9 +1313,11 @@
           '<div><b>' + U.esc(en.name) + '</b> 무력 ' + en.might + ' · 검술 ' + en.sword + ' · 공격 ' + bt(en.atk, en.atkB) + ' · 방어 ' + bt(en.def, en.defB) + ' · 장기 ' + MOVE[en.style] + '</div></div><div class="st-row"></div>';
         var row = box.querySelector('.st-row');
         Object.keys(STANCE).forEach(function (k, i) {
-          var S2 = STANCE[k], b = U.el('button', 'btn st-btn' + (k === 'allout' ? ' red' : k === 'guard' ? ' navy' : ''), '<b>' + (i + 1) + '. ' + S2.name + '</b><small>' + S2.en + '</small><span>' + S2.desc + '</span>');
+          var S2 = STANCE[k], cell = U.el('div', 'st-option', UI.helpButton(S2.name, [S2.en, S2.desc], 'stance-help-' + k));
+          var b = U.el('button', 'btn st-btn' + (k === 'allout' ? ' red' : k === 'guard' ? ' navy' : ''), '<b>' + (i + 1) + '. ' + S2.name + '</b>' + (k === 'allout' ? '<small>물러설 수 없다</small>' : ''));
+          b.dataset.help = ''; b.setAttribute('aria-describedby', 'stance-help-' + k);
           b.onclick = function () { chooseStance(k); };
-          row.appendChild(b);
+          cell.prepend(b); row.appendChild(cell);
         });
       }
       function chooseStance(k) {

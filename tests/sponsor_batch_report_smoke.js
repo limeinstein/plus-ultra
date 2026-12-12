@@ -15,7 +15,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href)));
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href));
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
     const r = await page.evaluate(async () => {
       await G.Game.ensureGeo();
@@ -23,8 +23,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       UI.say = async () => {}; UI.toast = () => {}; UI.alert = async () => {}; G.Game.refreshHud = () => {};
       const sp = G.SPONSOR.pt_king;
       // 같은 상태를 두 번 만든다: ① 한 건씩 ② 일괄
-      const ids = G.DISCOVERIES.filter(d => d.how !== 'trade' && d.pw <= 3 && !d.rival && d.lat !== 0).slice(0, 4).map(d => d.id);
-      const lateId = G.DISCOVERIES.find(d => d.rival && d.how !== 'trade' && d.pw <= 3).id;
+      const ids = G.DISCOVERIES.filter(d => !G.Disc.requiresReportContract(d) && d.how !== 'trade' && d.pw <= 3 && !d.rival && d.lat !== 0).slice(0, 4).map(d => d.id);
+      const lateId = G.DISCOVERIES.find(d => !G.Disc.requiresReportContract(d) && d.rival && d.how !== 'trade' && d.pw <= 3).id;
       function fresh() {
         const s = G.Game.state = G.State.newGame({ name: '주앙', nation: 'PT', job: 'explorer', age: 24, birth: { m: 3, d: 2 }, st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
         s.player.fame = 99999; s.sponsors.pt_king = { trust: 60, met: 3, done: 1, fail: 0, anger: 0 };

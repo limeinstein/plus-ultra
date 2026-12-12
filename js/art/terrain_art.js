@@ -36,8 +36,10 @@
       coverCells(left,top,w/s,h/s,function(key){
         var list=tile.grid.get(key);
         if(list)list.forEach(function(p){
-          if(seen.has(p)||oy+p.foot*s<=it.y+look.footGap||p.x>=right||p.x+p.w<=left||p.y>=bottom||p.y+p.h<=top)return;
-          seen.add(p);plants.push({id:p.id,x:ox+p.x*s,y:oy+p.y*s,w:p.w*s,h:p.h*s,foot:oy+p.foot*s,opacity:p.opacity});
+          var solid=it.landmark&&p.form==='cactus',foot=oy+p.foot*s;
+          var minFoot=solid?it.groundY:it.y+look.footGap;
+          if(seen.has(p)||foot<=minFoot||p.x>=right||p.x+p.w<=left||p.y>=bottom||p.y+p.h<=top)return;
+          seen.add(p);plants.push({id:p.id,x:ox+p.x*s,y:oy+p.y*s,w:p.w*s,h:p.h*s,foot:foot,opacity:p.opacity,solid:solid});
         });
       });
     });
@@ -46,7 +48,9 @@
     var scale=G.Game&&G.Game.overlayScale||1,sw=Math.ceil(w*scale),sh=Math.ceil(h*scale);
     var unit=prepareLayer(unitCanvas,sw,sh,scale,l,t),leaves=prepareLayer(plantsCanvas,sw,sh,scale,l,t);
     draw(unit);
+    var stems=[];
     plants.sort(function(a,b){return a.foot-b.foot;}).forEach(function(prop){
+      if(prop.solid){stems.push(prop);return;}
       leaves.globalAlpha=prop.opacity;A.sprite(leaves,prop.id,prop.x,prop.y,prop.w,prop.h);
     });
     if(it.landmark||it.camp||it.onFoot===false){
@@ -65,6 +69,11 @@
     unit.globalCompositeOperation=it.landmark?'destination-out':'source-atop';
     unit.globalAlpha=fade*(it.landmark?G.FX.natureLandmark.foliageOpacity:shade);
     unit.drawImage(plantsCanvas,0,0,sw,sh,0,0,sw,sh);
+    // 밑동이 앞에 있는 선인장은 줄기와 팔의 실제 윤곽만큼 경관과 그 위의 모래바람을 가린다.
+    if(stems.length){
+      unit.setTransform(scale,0,0,scale,-l*scale,-t*scale);
+      stems.forEach(function(p){unit.globalAlpha=fade*p.opacity;A.sprite(unit,p.id,p.x,p.y,p.w,p.h);});
+    }
     if(it.leader){
       // 짙은 잎에서도 대장의 자세를 읽을 수 있도록 몸 바깥에만 얇은 가장자리를 남긴다.
       leaves.setTransform(1,0,0,1,0,0);leaves.globalAlpha=1;leaves.globalCompositeOperation='source-over';leaves.clearRect(0,0,sw,sh);
@@ -82,10 +91,10 @@
   }
   function isOpenLand(biome){return biome>=7&&biome<=10||biome===12;}
   // 산기슭보다 앞에 뿌리를 내린 나무만 본래 숲 판에서 비쳐 보인다.
-  A.withForeground=function(ctx,rect,foot,draw){
+  A.withForeground=function(ctx,rect,foot,draw,groundY){
     if(!depthView){draw(ctx);return;}
     var v=depthView;
-    coverMember(ctx,{landmark:true,y:foot},rect,draw,v.tiles,v.dx,v.dy,v.ratio,v.fade);
+    coverMember(ctx,{landmark:true,y:foot,groundY:groundY==null?foot:groundY},rect,draw,v.tiles,v.dx,v.dy,v.ratio,v.fade);
   };
   function rockDetail(t,lon,lat,shore,slope,roll,look){
     if(t.biome===13)return null;

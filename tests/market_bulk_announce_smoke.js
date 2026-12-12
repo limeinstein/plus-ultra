@@ -50,7 +50,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const menuNoPurser = (() => { s.mates.forEach(m => { m.role = 'none'; }); return MK.menu(c).filter(Boolean).map(x => x.label); })();
 
       // ③ 발표 선택 창에서 임의 복수와 전부를 각각 고를 수 있다.
-      const ds = G.DISCOVERIES.filter(d => d.id !== 'westroute' && d.id !== 'indiaroute' && d.id !== 'circum' && d.pw < 3).slice(0, 3);
+      const ds = G.DISCOVERIES.filter(d => !G.Disc.requiresReportContract(d) && d.pw < 3).slice(0, 3);
       ds.forEach(d => { s.disc[d.id] = { me: true, found: s.day || 1 }; });
       const pickP = H.pickAnnouncements(ds);
       const boxes = Array.from(document.querySelectorAll('input[data-disc]')); boxes[0].click(); boxes[2].click();

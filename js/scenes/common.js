@@ -115,7 +115,7 @@
     }
     return '<div class="relic-strip"><div class="rs-head">' + (relics ? '손에 넣은 유물 — 발견의 증거가 됩니다' : '이 발견의 유물') + '</div><div class="rs-row">' +
       list.map(function (r) { var ob = r.real && r.real.obj; return '<div class="rs-item" data-relic="' + r.id + '"><b>' + U.esc(r.name) + '</b><small>' + where(r) + '</small>' + (ob ? '<small class="rs-museum">' + U.esc(ob.museum) + '</small>' : '') + '</div>'; }).join('') + '</div>' +
-      (relics ? '<div class="rs-note">후원자에게 보고하면 증거로 바치고, 항구에서 스스로 발표하면 제독의 것이 됩니다.</div>' : '') + '</div>';
+      (relics ? '<div class="rs-note">' + (G.Disc.requiresReportContract(d) ? '이 발견은 후원자와 계약을 맺고 보고할 때 증거를 제출합니다.' : '후원자에게 보고하면 증거로 바치고, 항구에서 스스로 발표하면 제독의 것이 됩니다.') + '</div>' : '') + '</div>';
   };
   /** 민족 발견물의 풍속 칸 — 노래·춤·악기·음식·무예 (js/data/folkdisc.js) */
   SC.folkInfo = function (d) {

@@ -13,6 +13,30 @@
   var DF = G.DisasterFx = {};
   var NOOP = { stop: function () { return Promise.resolve(); }, alive: false };
   function C() { return (G.FX && G.FX.disaster) || {}; }
+  // 피해 순간의 기함·탐험대 위에 인원수를 띄운다. 잇따라 맞으면 각 숫자를 한 줄씩 남긴다.
+  DF.crewLoss = function (lost) {
+    var screen = G.UI.screen(), game = G.Game, loc = game.state.loc;
+    if (!screen || !(lost > 0)) return;
+    var look = C().crewNumber, w = UIW(), h = UIH(), zoom = game.uiZoom || 1;
+    var p = game.sceneName === loc.mode && game.scene.toScreen ? game.scene.toScreen(loc.lon, loc.lat) : null;
+    var x = p ? p[0] / zoom : w / 2, y = p ? p[1] / zoom : h / 2;
+    var stack = screen.querySelector('.crew-loss-numbers');
+    if (!stack) {
+      stack = G.U.el('div', 'crew-loss-numbers');
+      stack.style.setProperty('--loss-duration', look.durationMs + 'ms');
+      stack.style.setProperty('--loss-rise', -look.rise + 'px');
+      screen.appendChild(stack);
+    }
+    stack.style.left = G.U.clamp(x, look.edge, w - look.edge) + 'px';
+    stack.style.top = G.U.clamp(y - look.above, look.top, h - look.edge) + 'px';
+    var row = G.U.el('div', 'crew-loss-number' + (lost >= look.largeAt ? ' heavy' : ''));
+    row.append(G.U.el('small', '', '선원'), G.U.el('b', '', '−' + G.U.num(lost)), G.U.el('small', '', '명'));
+    stack.appendChild(row);
+    setTimeout(function () {
+      row.remove();
+      if (!stack.childElementCount) stack.remove();
+    }, look.durationMs);
+  };
   function spriteImage(kind) {
     var spec = G.DISASTER_SPRITES && G.DISASTER_SPRITES[kind], I = G.Img;
     if (!spec || !I) return null;

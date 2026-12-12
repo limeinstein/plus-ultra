@@ -150,7 +150,7 @@
         ' 한 통 사서' + end(' 살펴보게.', ' 살펴보세요.');
     }
     if (d.how === 'city') {
-      if (d.by && D.artistAround(d) && S().date.y >= (d.byFrom || 0)) {
+      if (D.artistWorking(d)) {
         var maker = G.MATE[d.by];
         if (S().mates.some(function (m) { return m.id === d.by; })) return '일행인 ' + U().j(maker.name, '이/가') + ' 도시에서 그 작품을 보여 줄' + end(' 걸세.', ' 거예요.');
         return '작품을 보려면 만든 사람인 ' + U().j(maker.name, '을/를') + ' 만나 이야기해' + end(' 보게.', ' 보세요.');

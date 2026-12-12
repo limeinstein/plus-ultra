@@ -116,9 +116,21 @@
 
   function render() {
     var previous = UI.screen().querySelector('.create'), scroll = previous ? previous.scrollTop : 0;
+    var focus = document.activeElement, restore = '';
+    if (previous && previous.contains(focus) && focus.matches(':focus-visible')) {
+      if (focus.dataset.g) restore = '[data-g="' + focus.dataset.g + '"][data-v="' + focus.dataset.v + '"]';
+      else if (focus.id === 'age') restore = '#age';
+    }
     UI.clearScreen();
     var zod = G.zodiacOf(p.birth.m, p.birth.d);
     var box = U.el('div', 'create');
+    var next = knowNext(), ageHelp = [
+      '(젊을수록 체력·무력, 나이 들수록 지력·매력과 보너스 점수)',
+      G.T('나이 보너스 — 능력 점수') + ' ' + statPoints() + ' ' + G.T('· 특기 점수') + ' ' + agePoints(),
+      G.I18N.tx('지식(지력 ' + p.st.int + ') 보너스 — 특기 점수') + ' +' + knowPoints() +
+        (next ? ' ' + G.I18N.tx('(지력 ' + next.at + '이면 +' + next.pts + ')') : '')
+    ];
+    var capHelp = '특기 한도 ' + R.skillCap(p.st.int) + '개 · 어학 한도 ' + R.langCap(p.st.int) + '개 (지력에 따라)';
     var h = '';
     // column 1
     h += '<div class="col cr-admiral" style="width:330px"><div class="sect parch ornament-corners">' +
@@ -132,21 +144,20 @@
       '<div class="muted" id="fullnm" style="margin-top:4px;font-size:15px">불리는 이름: <b style="color:var(--ink)">' + U.esc(p.name) + '</b></div>' +
       '<div style="margin-top:8px"><label>생일</label><div class="flex"><select id="bm">' + mOpts() + '</select><span>월</span><select id="bd">' + dOpts() + '</select><span>일</span></div>' +
       '<div class="muted" style="margin-top:6px;font-size:16px">' + zod.name + ' — ' + { str: '체력', int: '지력', mar: '무력', cha: '매력' }[zod.stat] + '에 보너스</div></div>' +
-      '<div style="margin-top:8px"><label>나이 <b style="color:var(--ink)">' + p.age + '세</b> <span class="muted" style="font-size:14px">(젊을수록 체력·무력, 나이 들수록 지력·매력과 보너스 점수)</span></label><input type="range" id="age" min="18" max="40" value="' + p.age + '"></div>' +
-      '<div class="cr-bonus muted">나이 보너스 — 능력 점수 <b>' + statPoints() + '</b> · 특기 점수 <b>' + agePoints() + '</b><br>지식(지력 ' + p.st.int + ') 보너스 — 특기 점수 <b>+' + knowPoints() + '</b>' + (knowNext() ? ' <small>(지력 ' + knowNext().at + '이면 +' + knowNext().pts + ')</small>' : '') + '</div>' +
+      '<div style="margin-top:8px"><label for="age">나이 <b style="color:var(--ink)">' + p.age + '세</b></label>' +
+      UI.helpButton('나이', ageHelp, 'cr-age-help') + '<input type="range" id="age" min="18" max="40" value="' + p.age + '" aria-describedby="cr-age-help"></div>' +
       '</div></div>';
     // column 2
-    h += '<div class="col" style="width:430px"><div class="sect parch ornament-corners"><h4>국적</h4><div class="opt-row cr-nat">' +
-      G.NATION_ORDER.map(function (k) { return opt('nat', k, G.NATIONS[k].label, p.nation === k); }).join('') + '</div>' +
-      '<div class="muted cr-natdesc" style="margin-top:8px;font-size:16px;line-height:1.5">' + natOf().desc + '</div></div>' +
-      '<div class="sect parch ornament-corners cr-career"><h4>직업</h4><div class="opt-row">' +
-      G.JOBS.map(function (j) { return opt('job', j.id, j.name, p.job === j.id); }).join('') + '</div>' +
-      '<div style="margin-top:10px;font-size:17px;line-height:1.55">' + G.JOBS.filter(function (j) { return j.id === p.job; })[0].desc + '</div>' +
-      (G.Career ? '<div class="muted" style="margin-top:6px;font-size:14px">잠재 특성의 실마리: ' + U.esc(G.Career.hint(p.job)) + '</div>' : '') +
-      '<div class="sep"></div><h4 class="cr-difficulty">난이도' +
+    h += '<div class="col" style="width:430px"><div class="sect parch ornament-corners"><h4>국적' + UI.helpButton('국적', null, 'cr-nat-' + p.nation) + '</h4><div class="opt-row cr-nat">' +
+      G.NATION_ORDER.map(function (k) { return opt('nat', k, G.NATIONS[k].label, p.nation === k, G.NATIONS[k].desc); }).join('') + '</div></div>' +
+      '<div class="sect parch ornament-corners cr-career"><h4>직업' + UI.helpButton('직업', null, 'cr-job-' + p.job) + '</h4><div class="opt-row">' +
+      G.JOBS.map(function (j) { return opt('job', j.id, j.name, p.job === j.id, G.Career ? [j.desc, G.Career.hint(j.id)] : j.desc); }).join('') + '</div>' +
+      '<div class="sep"></div><h4 class="cr-difficulty"><span>난이도' + UI.helpButton('난이도', null, 'cr-diff-' + p.diff) + '</span>' +
       (p.diff === 'hell' ? '<button type="button" class="btn small" id="hellrules">헬 규칙 보기</button>' : '') + '</h4><div class="opt-row">' +
-      opt('diff', 'easy', '쉬움', p.diff === 'easy') + opt('diff', 'normal', '보통', p.diff === 'normal') + opt('diff', 'original', '엄격 규칙', p.diff === 'original') + opt('diff', 'hell', '헬', p.diff === 'hell') + '</div>' +
-      '<div class="muted" style="margin-top:6px;font-size:15px;line-height:1.5">' + { easy: '출항·성문 출입에 1일(입항은 바로), 소지금 5000닢. 가볍게 즐기는 항해.', normal: '출항·성문 출입에 3일(입항은 바로). 균형 잡힌 모험.', original: '출항·성문 출입에 10일(입항은 바로), 저장은 자국 항구의 여관에서만. 옛 항해자의 고난 그대로.', hell: '자동 저장 없음. 패배로 죽으면 대를 이을 수 없습니다.' }[p.diff] + '</div>' +
+      opt('diff', 'easy', '쉬움', p.diff === 'easy', '출항·성문 출입에 1일(입항은 바로), 소지금 5000닢. 가볍게 즐기는 항해.') +
+      opt('diff', 'normal', '보통', p.diff === 'normal', '출항·성문 출입에 3일(입항은 바로). 균형 잡힌 모험.') +
+      opt('diff', 'original', '엄격 규칙', p.diff === 'original', '출항·성문 출입에 10일(입항은 바로), 저장은 자국 항구의 여관에서만. 옛 항해자의 고난 그대로.') +
+      opt('diff', 'hell', '헬', p.diff === 'hell', '자동 저장 없음. 패배로 죽으면 대를 이을 수 없습니다.') + '</div>' +
       '<label style="display:block;margin-top:14px;font-size:16px"><input type="checkbox" id="skipintro"' + (p.skipIntro ? ' checked' : '') + '> 시작 안내 건너뛰기</label>' +
       '</div></div>';
     // column 3
@@ -155,10 +166,10 @@
     h += '<div class="col" style="flex:1"><div class="sect parch ornament-corners"><div class="flex"><h4 style="flex:1">능력치</h4><span style="font-size:16px;margin-right:10px">보너스 <b style="color:' + (sPts - sUsed ? '#1e3552' : '#6a5a40') + '">' + (sPts - sUsed) + '</b> / ' + sPts + '</span><button class="btn small" id="roll">' + G.icon('dice') + '다시 굴리기</button></div>';
     G.STATS.forEach(function (s) {
       var bn = p.bon[s.id] || 0;
-      h += '<div class="statrow cr-stat"><span>' + s.name + '</span>' + UI.bar(p.st[s.id], 100) + '<b style="text-align:right">' + p.st[s.id] + (bn ? '<small class="cr-bon">+' + bn + '</small>' : '') + '</b>' +
+      h += '<div class="statrow cr-stat"><span>' + s.name + (s.id === 'int' ? UI.helpButton(s.name, capHelp) : '') + '</span>' + UI.bar(p.st[s.id], 100) + '<b style="text-align:right">' + p.st[s.id] + (bn ? '<small class="cr-bon">+' + bn + '</small>' : '') + '</b>' +
         '<button class="btn mini" data-st="' + s.id + '" data-d="-1">−</button><button class="btn mini" data-st="' + s.id + '" data-d="1">＋</button></div>';
     });
-    h += '<div class="muted" style="font-size:15px;margin-top:4px">특기 한도 ' + R.skillCap(p.st.int) + '개 · 어학 한도 ' + R.langCap(p.st.int) + '개 (지력에 따라)</div></div>';
+    h += '</div>';
     h += '<div class="sect parch ornament-corners cr-skills" style="flex:1"><div class="flex"><h4 style="flex:1">특기 · 어학</h4><span style="font-size:18px">남은 점수 <b style="color:' + (pts - used < 0 ? '#8a2a1e' : '#1e3552') + '">' + (pts - used) + '</b> / ' + pts + ' <small class="muted">(나이 ' + agePoints() + ' + 지식 ' + knowPoints() + ')</small></span></div>' +
       '<div class="skillgrid">';
     var b = baseSkills();
@@ -210,7 +221,7 @@
     box.querySelector('#bm').onchange = function (e) { p.birth.m = +e.target.value; p.birth.d = Math.min(p.birth.d, U.daysInMonth(1460, p.birth.m)); rollStats(); render(); };
     box.querySelector('#bd').onchange = function (e) { p.birth.d = +e.target.value; rollStats(); render(); };
     box.querySelector('#age').onchange = function (e) { p.age = +e.target.value; reset(false); render(); };
-    box.querySelector('#age').oninput = function (e) { var l = box.querySelector('#age').previousElementSibling.querySelector('b'); if (l) l.textContent = e.target.value + '세'; };
+    box.querySelector('#age').oninput = function (e) { box.querySelector('label[for="age"] b').textContent = e.target.value + '세'; };
     box.querySelector('#roll').onclick = function () { rollStats(); render(); };
     U.$$('[data-g]', box).forEach(function (el) {
       el.onclick = function () {
@@ -267,9 +278,14 @@
     });
     box.querySelector('#back').onclick = function () { G.Game.go('title'); };
     box.querySelector('#go').onclick = start;
+    if (restore) box.querySelector(restore).focus({ preventScroll: true });
   }
   function pips(v, base) { var s = ''; for (var i = 1; i <= 3; i++) s += '<i class="' + (i <= base ? 'base' : i <= v ? 'on' : '') + '"></i>'; return s; }
-  function opt(g, v, label, on) { return '<div class="opt' + (on ? ' on' : '') + '" data-g="' + g + '" data-v="' + v + '">' + label + '</div>'; }
+  function opt(g, v, label, on, help) {
+    var id = 'cr-' + g + '-' + v;
+    return '<button type="button" class="opt' + (on ? ' on' : '') + '" data-g="' + g + '" data-v="' + v + '" aria-pressed="' + on + '"' +
+      (help ? UI.helpAttrs(id) : '') + '>' + U.esc(label) + '</button>' + (help ? UI.helpText(id, help) : '');
+  }
   function mOpts() { var s = ''; for (var m = 1; m <= 12; m++) s += '<option value="' + m + '"' + (m === p.birth.m ? ' selected' : '') + '>' + m + '</option>'; return s; }
   function dOpts() { var s = ''; for (var d = 1; d <= U.daysInMonth(1460, p.birth.m); d++) s += '<option value="' + d + '"' + (d === p.birth.d ? ' selected' : '') + '>' + d + '</option>'; return s; }
   function playerSpec() {

@@ -47,7 +47,13 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         }
         const first = F.leads(home).map(l => l.disc);
         check(first[0] === (eu ? 'capegood' : 'zipang'), start + ' 첫 항로');
-        check(hits('indiaroute') === !eu && hits('westroute') === !eu, start + ' 출항지별 해상 발견');
+        for (const id of ['indiaroute', 'westroute']) {
+          check(!D.hasHint(id) && !hits(id), start + ' 단서 전 해상 발견 차단 ' + id);
+          s.hints[id] = { src: 'book:test' };
+          delete s.discDay;
+          check(hits(id) === !eu, start + ' 단서를 갖춘 뒤 출항지별 해상 발견 ' + id);
+          delete s.hints[id];
+        }
         if (eu) {
           check(!F.leads(G.NATIONS.KR.home).length && F.state('china').lv === 0, '유럽 단서 단계');
           check(D.homeK(G.DISC.zipang) === G.BALANCE.homeFame.eu[9], '유럽 명성');
@@ -82,8 +88,8 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         loaded.disc.china = { me: true, found: 14800501 };
         check(F.leads(home).some(l => l.disc === 'malacca') && F.state('malacca').lv >= 1, '중국 뒤 말라카');
         loaded.player.items.push({ id: 'evidence', kind: 'evidence', disc: 'china', evidence: true, name: G.DISC.china.evidence });
-        const reward = Math.round(D.fameFor(G.DISC.china) * 0.9);
-        check(D.announce('china') === reward && D.announce('china') === 0, '조선 항로 명성 발표와 중복 방지');
+        const fameBefore = loaded.player.fame;
+        check(D.announce('china') === 0 && !loaded.disc.china.announced && D.hasProof('china') && loaded.player.fame === fameBefore, '조선 항로는 계약 보고 전까지 해도와 명성을 보존한다');
         const d = G.DISC.circum, key = I.discoveryId(d.id), L = await G.Reel.load(G.Reel.key(d));
         check(L && L.n === 24, '세계일주 시트');
         const canvas = document.body.appendChild(document.createElement('canvas'));

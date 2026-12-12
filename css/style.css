@@ -44,6 +44,20 @@ body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: v
 #overlay, #bird-flocks { pointer-events: none; }
 #scene { object-fit: cover; }
 .layer { position: absolute; inset: 0; }
+.crew-loss-numbers { position: absolute; z-index: 85; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; pointer-events: none; user-select: none; }
+.crew-loss-number { display: flex; align-items: baseline; gap: .08em; white-space: nowrap; font: 900 46px/1 Georgia, serif; font-variant-numeric: tabular-nums; color: #ffe6ba; -webkit-text-stroke: 3px #321611; paint-order: stroke fill; text-shadow: 0 2px 1px #240d08, 0 0 7px #8a321d; transform-origin: center bottom; animation: crew-loss-rise var(--loss-duration) ease-out both; }
+.crew-loss-number small { font: 800 .4em/1 sans-serif; }
+.crew-loss-number.heavy { font-size: 58px; color: #ffad7c; }
+@keyframes crew-loss-rise {
+  0% { transform: scale(.84); }
+  13% { transform: translateY(-5px) scale(1.15); }
+  65% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(var(--loss-rise)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crew-loss-number { animation: crew-loss-fade var(--loss-duration) linear both; }
+}
+@keyframes crew-loss-fade { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }
 #ui { position: absolute; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
 .hidden { display: none !important; }
@@ -336,7 +350,16 @@ body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: v
 /* 국적 단추는 두 칸으로 놓고 소개 글 아래에 직업을 고를 자리를 남긴다. */
 .create .cr-nat { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
 .create .cr-nat .opt { padding: 3px 8px; font-size: 17px; text-align: center; white-space: nowrap; }
-.create .cr-natdesc { min-height: 4.5em; }
+.ui-help-button { display: inline-grid; place-items: center; vertical-align: middle; width: 1.6em; height: 1.6em; margin-inline-start: .25em;
+  border: 0; padding: 0; border-radius: 50%; background: transparent; color: inherit; font: bold 16px/1 var(--serif); cursor: help; }
+.ui-help-button:hover, .ui-help-button:focus-visible { outline: 1px solid currentColor; }
+.choice.dis .ui-help-button { pointer-events: auto; }
+.ui-help-source[hidden] { display: none !important; }
+.ui-help-tip { position: fixed; z-index: 99999; pointer-events: none; width: max-content; max-width: min(26em, calc(100vw - 12px)); max-height: calc(100vh - 12px);
+  overflow: auto; padding: .6em .85em; border: 1px solid var(--brass); border-radius: 5px; background: var(--wood-800); color: var(--cream);
+  box-shadow: var(--shadow); white-space: pre-line; overflow-wrap: anywhere; font: 400 clamp(14px, 1.1vw, 18px)/1.55 var(--serif); }
+.create button.opt { font-family: inherit; line-height: inherit; }
+.ui-help-tip.scrolls { pointer-events: auto; }
 /* 아이콘 자리에 그림 (G.icon({src})) — 알림·바다 소식의 얼굴·물건 */
 img.ic.ic-pic { width: 34px; height: 34px; object-fit: contain; border-radius: 6px; background: radial-gradient(circle, rgba(255,248,224,.9), rgba(180,143,87,.35)); flex: 0 0 auto; }
 .toast img.ic.ic-pic { width: 44px; height: 44px; flex: 0 0 44px; }
@@ -1509,9 +1532,6 @@ button.pcard { cursor: pointer; }
 .rduel .rd-side .sub { font-size: 13px; color: var(--ink-soft); margin-top: 3px; }
 .rduel .rd-mid { text-align: center; }
 .rduel .rd-round { font-family: var(--latin); font-size: 22px; color: #7a2a1e; letter-spacing: .08em; }
-.rduel .rd-rps { font-size: 14px; color: var(--ink-soft); }
-.rduel .rd-rps span { color: #7a2a1e; font-weight: 800; }
-.rduel .rd-rps small { display: block; font-size: 12px; }
 .rduel .rd-arena { position: relative; display: flex; justify-content: center; aspect-ratio: 1060 / 380; min-height: 0; background: #271d14; }
 .rduel .rd-stage { position: relative; height: 100%; max-width: 100%; aspect-ratio: 1060 / 380; }
 .rduel .rd-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border: 2px solid #7a5c33; box-shadow: 0 0 0 1px #2a1f16; }
@@ -1558,7 +1578,8 @@ button.pcard { cursor: pointer; }
 .rduel .st-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 10px 12px; height: auto; white-space: normal; line-height: 1.35; }
 .rduel .st-btn b { font-size: 18px; }
 .rduel .st-btn small { font-size: 12px; opacity: .8; font-style: italic; }
-.rduel .st-btn span { font-size: 13px; opacity: .92; }
+.rduel .st-option { display: flex; align-items: center; }
+.rduel .st-option .st-btn { flex: 1; align-self: stretch; justify-content: center; }
 .rduel .rd-log { min-height: 48px; font-size: 16px; line-height: 1.5; }
 .rduel .rd-log .old { color: var(--ink-soft); font-size: 14px; }
 .rduel .rd-ctrl { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; }
@@ -1703,10 +1724,7 @@ button.pcard { cursor: pointer; }
 .create .statrow.cr-stat { grid-template-columns: 70px 1fr 64px 30px 30px; gap: 6px; }
 html:not([data-lang="ko"]) .create .statrow.cr-stat { grid-template-columns: 96px 1fr 64px 30px 30px; }   /* Intelligence 같은 긴 낱말이 쪼개지지 않게 (2026-11-12 영어 QA) */
 .create .statrow .cr-bon { font-size: 12px; color: #2e6a3a; margin-left: 2px; }
-.create .cr-bonus { margin-top: 8px; font-size: 14px; line-height: 1.5; }
-.create .cr-bonus b { color: var(--ink); }
-.create .cr-admiral > .sect { flex: 1; overflow-y: auto; }
-.create .cr-career { flex: 1; overflow-y: auto; }
+.create .cr-admiral > .sect, .create .cr-career { overflow-y: auto; }
 .create .cr-difficulty { display: flex; align-items: center; justify-content: space-between; border: 0; margin-bottom: 6px; }
 .create input[type=text] { min-width: 0; }
 /* 그림을 받는 동안 (js/core/images.js) — 코드 그림을 먼저 내보이지 않고 은은한 바탕으로 기다린다 */

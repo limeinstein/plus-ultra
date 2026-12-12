@@ -21,7 +21,7 @@
   C.timeOfDay = function () { var d = S().day % 7; return d === 5 ? 'golden' : d === 6 ? 'dusk' : 'day'; };
   C.viewKeys = function (c) { return G.Img.chain.city(c, C.timeOfDay()); };
   C.view = function (c) {
-    var t = C.timeOfDay(), owner = R.cityOwner(c), k = c.id + ':' + t + ':' + owner;
+    var t = C.timeOfDay(), owner = R.cityOwner(c), k = c.id + ':' + t + ':' + owner + ':' + (c.bgKey || '');
     if (viewCache[k]) return viewCache[k];
     var winter = (c.lat > 45 && (S().date.m >= 12 || S().date.m <= 2));
     var cv = G.Img.make(C.viewKeys(c), 1600, 900, function () { return A.cityScene(c, { time: t, flag: C.nationColor(owner), snow: winter && c.lat > 55 }); }, { post: timeTint(t) });
@@ -424,7 +424,8 @@
       if (sp && sp.city === c.id && G.Errand.done(s.contract)) UI.toast('후원자 ' + G.Sponsor.holderName(sp) + '에게 「' + G.Errand.name(s.contract) + '」' + U.jx(G.Errand.name(s.contract), '을/를') + ' 보고할 수 있습니다.', 'seal', 5000);
     }
     // circumnavigation completion
-    if (s.circ && s.circ.done && !s.circ.reported && c.id === s.player.home && G.Sponsor && G.Sponsor.circumReturn) await G.Sponsor.circumReturn(c);
+    if (c.id === s.player.home && G.Sponsor && ((s.circ && s.circ.done && !s.circ.reported) ||
+        (s.flags.circAwaitClue && G.Disc.hasFieldClue(G.DISC.circum)))) await G.Sponsor.circumReturn(c);
     if (s.settings.autosave !== false) G.State.save(0);
   };
 
@@ -527,7 +528,10 @@
       if (un) {
         var here = G.SPONSORS.filter(function (x) { return x.city === c.id && G.Sponsor.present(x) && !G.Sponsor.isRivalNation(x); });
         if (here.length) out.push({ kind: here[0].bld === 'palace' ? 'palace' : 'mansion', arg: R.bldArg(here[0]), icon: 'star', text: '알리지 않은 발견 ' + un + '건 — ' + G.Sponsor.holderName(here[0]) + '에게 이야기해 볼 만하다' });
-        else if (f.harbor) out.push({ kind: 'harbor', icon: 'flag', text: '알리지 않은 발견 ' + un + '건 — 항구에서 발표할 수 있다' });
+        else if (f.harbor) {
+          var portReports = G.Disc.freeReports().length;
+          if (portReports) out.push({ kind: 'harbor', icon: 'flag', text: '알리지 않은 발견 ' + portReports + '건 — 항구에서 발표할 수 있다' });
+        }
       }
       // 교역: 배당과 남는 장사
       var iv = R.investTick(c);
@@ -627,7 +631,7 @@
     }
     G.Game.setScene(C.interior(ikind, c, ivar, site));
     if (G.Audio && G.Audio.setPlace) G.Audio.setPlace(kind);     // 건물의 곡: 주점·왕궁 — 겹쳐 쌓이지 않는다
-    if (site && !G.Disc.foundByMe(site)) {
+    if (site && !G.Disc.foundByMe(site) && G.Disc.hasFieldClue(G.DISC[site])) {
       try { await G.Disc.find(G.DISC[site], 'city'); } catch (e) { console.error(e); }
     }
     if (kind !== 'gate' && kind !== 'einstein') { try { await C.findInside(c, kind); } catch (e) { console.error(e); } }
@@ -667,6 +671,7 @@
       if (worship && !G.Disc.mirageNow(d)) return C.visit('church', worship.id);
     }
     if (G.Disc.foundByMe(id)) { UI.toast('「' + d.name + '」 — 이미 찾은 곳이다.', 'star'); return; }
+    if (!G.Disc.hasFieldClue(d)) { UI.toast('이곳을 조사하려면 먼저 단서를 얻어야 합니다.', 'scroll'); return; }
     if (!G.Disc.isBuilding(d) || d.city !== c.id || !(G.Disc.inTown ? G.Disc.inTown(d) : G.Disc.built(d))) return;   // 신기루는 이번 입항에 떴을 때만
     busy = true;
     try {
@@ -707,7 +712,7 @@
     });
     var title = buildingTitle(B, c, arg);
     items.push({ label: B.exitLabel || U.j(title, '을/를') + ' 나온다', icon: 'boot', exit: true, onClick: function () { C.run(function () { return C.leave(); }); } });
-    UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true, building: true, cityName: c.name });
+    UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true, building: true, cityName: c.name, help: B.help && B.help(c, arg) });
     if (B.panel) { var pn = B.panel(c, arg); if (pn) UI.add(pn); }
     // 어느 건물에서든 구석의 책 아이콘으로 수첩을 열고, 닫으면 이 메뉴로 돌아온다.
     var notebook = U.el('button', 'btn bld-notebook', G.icon('book'));
