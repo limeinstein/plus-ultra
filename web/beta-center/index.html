@@ -150,7 +150,7 @@
       <div class="section-heading">
         <p class="kicker">VOYAGE RELEASE LOG</p>
         <h2 id="releases-title">배포 이력</h2>
-        <p>오늘 반영한 기능과 수정 사항을 공개한 항해 기록입니다. 가장 최근 변경부터 확인할 수 있습니다.</p>
+        <p>오늘부터 7일 전까지의 배포를 최신순으로 보여 줍니다. 더 오래된 기록은 이전 배포 이력에서 펼쳐 보세요.</p>
       </div>
       <div class="release-list">
         <details open><summary><span>VERSION 0.397</span><time>2026.12.12</time></summary><ul><li>보르도에서 프랑스 제독으로 출발할 수 있습니다. 일곱 나라가 서로 다른 개척지 31곳을 두고, 프랑스는 파리 왕궁에서, 네덜란드는 암스테르담 시 참사회에서 의뢰를 받습니다. 옛 일지에 세운 도시는 원래 터에 남습니다.</li><li>쾨니히스베르크에서 발트해로 나가는 물길과 살로니카의 항구 입구를 열었습니다. 한양·한산도에서 나가사키로 갈 때는 쓰시마를 돌아가고, 좁은 만에서는 부두에서 앞바다까지 이어진 길을 찾습니다.</li><li>육상 탐험에서 화면이 초당 다섯 번만 갱신되어도 걸음과 날짜가 배속에 맞게 진행됩니다. 일시정지하거나 대화가 열리면 탐험대가 멈춥니다.</li><li>수첩 해도와 작은 해도의 발견 단서에 둥근 연기 테를 더했습니다. 수첩 해도에서 테를 가리키거나 눌러 술집에서 들은 소문을 다시 읽을 수 있습니다.</li><li>해전에서 선원을 여러 배에 나눠 태워도 총인원이 보존됩니다. 양쪽 마지막 배가 함께 가라앉거나 충파로 선원이 사라졌을 때 전투가 끝까지 정산됩니다. 해협에서는 육지를 돌아 퇴각하고, 일시정지 중 내린 퇴각 명령은 재개하면 실행됩니다.</li><li>제독과 이름이 같은 역사 인물도 대화 이름표를 누르면 그 인물의 열전을 볼 수 있습니다.</li></ul></details>
@@ -2255,6 +2255,33 @@
     <div><a href="../">베타판</a><a href="https://github.com/limeinstein/plus-ultra/issues?q=is%3Aissue+label%3Abeta-feedback" target="_blank" rel="noopener">GitHub 게시판</a></div>
   </footer>
 
+  <script>
+    (function () {
+      'use strict';
+      var list = document.querySelector('#releases .release-list');
+      // 배포일은 한국 날짜다. 7일 전 당일에 나온 버전도 목록에 둔다.
+      var day = 24 * 60 * 60 * 1000;
+      var koreaOffset = 9 * 60 * 60 * 1000;
+      var cutoff = new Date(Date.now() + koreaOffset - 7 * day).toISOString().slice(0, 10);
+      var older = Array.from(list.children).filter(function (entry) {
+        var label = entry.querySelector('summary');
+        var date = label && label.textContent.match(/\d{4}[-.]\d{2}[-.]\d{2}/);
+        return date && date[0].replace(/\./g, '-') < cutoff;
+      });
+      if (!older.length) return;
+
+      var archive = document.createElement('details');
+      archive.className = 'release-archive';
+      var summary = document.createElement('summary');
+      summary.textContent = '이전 배포 이력 (' + older.length + '건)';
+      archive.appendChild(summary);
+      older.forEach(function (entry) {
+        entry.open = false;
+        archive.appendChild(entry);
+      });
+      list.appendChild(archive);
+    })();
+  </script>
   <script src="feedback.js?v={{ASSET_HASH}}"></script>
   <script src="telemetry.js?v={{ASSET_HASH}}"></script>
   <script src="voyage-stats.js?v={{ASSET_HASH}}"></script>

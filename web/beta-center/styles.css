@@ -182,7 +182,8 @@ h1 em { color: var(--gold-bright); font-style: normal; }
 .release-list summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 1.3rem .2rem; }
 .release-list summary::-webkit-details-marker { display: none; }
 .release-list summary::after { content: "+"; color: var(--gold-bright); font: 400 1.5rem "Cinzel", serif; }
-.release-list details[open] summary::after { content: "−"; }
+.release-list details[open] > summary::after { content: "−"; }
+.release-archive > summary { color: var(--gold-bright); font-weight: 700; }
 .release-list summary > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem 1rem; }
 .release-list summary b { color: var(--gold-bright); font: 700 1rem "Cinzel", serif; letter-spacing: .1em; }
 .release-list summary small { color: var(--muted); }
