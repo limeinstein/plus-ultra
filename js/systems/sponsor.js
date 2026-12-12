@@ -916,7 +916,7 @@
       if (s.fleet.ships.length >= G.MAX_SHIPS) await UI.say(L('loanFull'), who);
       else {
         var lv = await UI.ask(L('loanOffer', { ship: G.SHIP[lt].name }), [{ label: '빌린다', value: 1 }, { label: '괜찮습니다', value: 0 }], who);
-        if (lv) { loanShip = R.newShip(lt, U.pick(G.SHIP_NAMES), G.Ships.localWood(G.CITY_DATA[sp.city]).id); loanShip.loan = sp.id; s.fleet.ships.push(loanShip); if (G.ShipSprite) G.ShipSprite.want([lt]); }
+        if (lv) { loanShip = R.newShip(lt, G.ShipNames ? G.ShipNames.suggest(G.CITY_DATA[sp.city]) : U.pick(G.SHIP_NAMES), G.Ships.localWood(G.CITY_DATA[sp.city]).id); loanShip.loan = sp.id; s.fleet.ships.push(loanShip); if (G.ShipSprite) G.ShipSprite.want([lt]); }
       }
     }
     var due = U.addDays(s.date, o.years * 365);

@@ -1,5 +1,9 @@
 # images — 그림 교체 폴더
 
+조선 자택 잔치의 해외 손님은 `portraits/mates/`의 `fc_wen`(육문연), `fj_shin`(아라이 신노스케), `fv_an`(응우옌 반 안), `fi_qais`(미르자 카이스)를 씁니다. 얼굴상은 448×448이고 같은 이름의 `_half.webp`가 1024×1536 무릎상입니다. [해외 손님 초상 모아 보기](../art_sources/joseon-feast-foreign-20261213/preview.jpg)
+
+조선 자택 잔치의 이도겸·조무현·정해람·송현우는 `portraits/mates/fg_*`, 도깨비는 `portraits/legendary/dokkaebi`에서 읽습니다. 얼굴상은 448×448, 같은 이름의 `_half.webp`는 1024×1536 투명 무릎상입니다. [다섯 쌍 모아 보기](../art_sources/joseon-feast-20261213/preview.jpg)
+
 개척 도시의 거리 전경은 `backgrounds/colonies/`에서 읽습니다. 첫 상륙지는 `shore_pioneer`, 1~2단계는 후보지의 해안 환경, 3~4단계는 `town_국가코드`를 씁니다. 거리의 정면 건물은 `exteriors/front/colonies/`에 높이 520px의 투명 WebP로, 같은 건물의 실내는 `interiors/colonies/`에 1536×864 WebP로 넣습니다. 새 정면 원화의 문턱은 `tools/exterior_doors.py`에서 맞춥니다. [건물별 제작 요청과 파일 목록](../art_sources/colony-towns-20261212/prompts.json)
 
 아프리카의 열대 초원 식생은 `terrain/savanna-foliage.webp`(768×1024, 투명 WebP)를 씁니다. 아카시아와 관목은 각각 세 가지, 마른 풀은 네 가지, 물가 풀은 두 가지입니다. 그림 영역은 `js/data/landscapes.js`의 `G.SAVANNA_FOLIAGE`, 군락 밀도와 수종별 크기는 `js/data/seafx.js`의 `terrainBiomes.vegetation.savanna`에 있습니다.

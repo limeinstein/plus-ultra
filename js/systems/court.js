@@ -795,6 +795,7 @@
       (t.kind === 'garden' ? '<br>' + G.CITY_DATA[sp.city].name + ' 왕궁의 왕실 정원에 바친 식물이 자랍니다. 왕궁에 들르면 「왕실 정원」에서 볼 수 있습니다.' : '') +
       (t.exSo ? '<br>제독이 바친 ' + t.exN + (t.kind === 'zoo' || t.kind === 'garden' ? '종' : '점') + U.jx(t.exN + (t.kind === 'zoo' || t.kind === 'garden' ? '종' : '점'), '이/가') + (t.kind === 'garden' ? ' 정원에 심어져' : ' 전시되어') + ' 사교 명성 <b>+' + t.exSo + '</b>' : '') + more, '서임');
     UI.toast(awarded + ' 받았다!', 'crown', 6500);
+    if (G.TitleHome) await G.TitleHome.onTitle(sp, realm);
     G.Game.refreshHud();
     if (s.settings.autosave !== false && G.State.save) G.State.save(0);
   }

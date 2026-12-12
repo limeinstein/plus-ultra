@@ -59,4 +59,33 @@
   G.PORTRAIT_LAYOUT[aztecPrinceMate] = G.PORTRAIT_LAYOUT[aztecPrinceFace];
   G.PORTRAIT_FACES[aztecPrinceMate] = G.PORTRAIT_FACES[aztecPrinceFace];
   G.PORTRAIT_FACES[aztecPrinceMate + "_half"] = G.PORTRAIT_FACES[aztecPrinceFace + "_half"];
+  // 조선 잔치에 나오는 도령과 도깨비의 얼굴상 영역
+  Object.assign(G.PORTRAIT_LAYOUT, {
+    "portraits/mates/fg_lee": {source: "portraits/mates/fg_lee_half", rect: [0.24414062, 0.015625, 0.44726562, 0.29817708], dialogBottom: 1},
+    "portraits/mates/fg_jo": {source: "portraits/mates/fg_jo_half", rect: [0.30566406, 0.02278646, 0.48242188, 0.32161458], dialogBottom: 1},
+    "portraits/mates/fg_jeong": {source: "portraits/mates/fg_jeong_half", rect: [0.20410156, 0.01888021, 0.49804688, 0.33203125], dialogBottom: 1},
+    "portraits/mates/fg_song": {source: "portraits/mates/fg_song_half", rect: [0.27441406, 0.01822917, 0.41796875, 0.27864583], dialogBottom: 1},
+    "portraits/legendary/dokkaebi": {source: "portraits/legendary/dokkaebi_half", rect: [0.3125, 0.01627604, 0.52539062, 0.35026042], dialogBottom: 1}
+  });
+  // 조선 잔치에 오는 해외 손님 네 명의 얼굴상 영역
+  Object.assign(G.PORTRAIT_LAYOUT, {
+    "portraits/mates/fc_wen": {source: "portraits/mates/fc_wen_half", rect: [0.28710938, 0.01822917, 0.42480469, 0.28320312], dialogBottom: 1},
+    "portraits/mates/fj_shin": {source: "portraits/mates/fj_shin_half", rect: [0.29980469, 0.02604167, 0.38574219, 0.25716146], dialogBottom: 1},
+    "portraits/mates/fv_an": {source: "portraits/mates/fv_an_half", rect: [0.22949219, 0.01888021, 0.45410156, 0.30273438], dialogBottom: 1},
+    "portraits/mates/fi_qais": {source: "portraits/mates/fi_qais_half", rect: [0.29785156, 0.02669271, 0.421875, 0.28125], dialogBottom: 1}
+  });
+  // 조선 자택 잔치에 참석하는 여성 손님의 얼굴상 영역
+  Object.assign(G.PORTRAIT_LAYOUT, {
+    "portraits/maids/fk_seo": {"source": "portraits/maids/fk_seo_half","rect": [0.31347656,0.00911458,0.41796875,0.27864583],"dialogBottom": 1},
+    "portraits/maids/fk_han": {"source": "portraits/maids/fk_han_half","rect": [0.16601562,0.01236979,0.53125,0.35416667],"dialogBottom": 1},
+    "portraits/maids/fk_yun": {"source": "portraits/maids/fk_yun_half","rect": [0.31640625,0.00846354,0.47851562,0.31901042],"dialogBottom": 1},
+    "portraits/maids/fk_kwon": {"source": "portraits/maids/fk_kwon_half","rect": [0.28125,0.0078125,0.453125,0.30208333],"dialogBottom": 1},
+    "portraits/maids/fk_min": {"source": "portraits/maids/fk_min_half","rect": [0.2578125,0.0078125,0.453125,0.30208333],"dialogBottom": 1},
+    "portraits/maids/fc_wanting": {"source": "portraits/maids/fc_wanting_half","rect": [0.29492188,0.00846354,0.39941406,0.26627604],"dialogBottom": 1},
+    "portraits/maids/fc_yuee": {"source": "portraits/maids/fc_yuee_half","rect": [0.25195312,0.00846354,0.43457031,0.28971354],"dialogBottom": 1},
+    "portraits/maids/fj_ayame": {"source": "portraits/maids/fj_ayame_half","rect": [0.31542969,0.00846354,0.43261719,0.28841146],"dialogBottom": 1},
+    "portraits/maids/fj_orin": {"source": "portraits/maids/fj_orin_half","rect": [0.26171875,0.00130208,0.48339844,0.32226562],"dialogBottom": 1},
+    "portraits/maids/fi_chandra": {"source": "portraits/maids/fi_chandra_half","rect": [0.27636719,0.0078125,0.40820312,0.27213542],"dialogBottom": 1},
+    "portraits/maids/fv_lan": {"source": "portraits/maids/fv_lan_half","rect": [0.28613281,0.00325521,0.43164062,0.28776042],"dialogBottom": 1}
+  });
 })(window.G = window.G || {});

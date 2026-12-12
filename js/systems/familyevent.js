@@ -217,6 +217,8 @@
     if (!root || (!ev.canvas && (!ev.img || !I || !I.file(ev.img)))) return { stop: function () { return Promise.resolve(); } };   // ev.canvas: 꾸린 장면 (js/art/eventshot.js)
     if (curPic) curPic.stop();
     var fx = (G.FX && G.FX.famScene) || { w: 1008, top: 74 }, w = fx.w || 1008, h = Math.round(w * 256 / 576);
+    // 잔치처럼 원화가 더 좁은 장면은 대화창 위 높이를 유지하고 액자의 폭을 맞춘다.
+    if (ev.aspectRatio > 0) w = Math.min(w, Math.round(h * ev.aspectRatio));
     var box = document.createElement('div');
     box.className = 'famscene wood brass-frame';
     box.style.cssText = 'left:' + Math.round((UIW() - w - 20) / 2) + 'px;top:' + (fx.top || 74) + 'px';
