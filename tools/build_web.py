@@ -115,6 +115,29 @@ def build_page(page, name, out_html, title, desc, esbuild, manifest_rel):
     return js_rel, css_rel
 
 
+def beta_image_base(image_base, out, repo):
+    """두 커밋의 images 트리가 같으면 정식판이 이미 쓰는 고정 그림 주소를 공유한다."""
+    stable_manifest = os.path.join(os.path.dirname(os.path.abspath(out)), 'images', 'manifest.js')
+    current = re.fullmatch(r'(https?://.+/)([0-9a-f]{40})/images/', image_base)
+    if not current or not os.path.isfile(stable_manifest):
+        return image_base
+    with open(stable_manifest, encoding='utf-8') as f:
+        previous = re.search(r'^G\.IMAGE_BASE = ("[^"\n]+");$', f.read(), re.M)
+    if not previous:
+        return image_base
+    stable = json.loads(previous.group(1))
+    match = re.fullmatch(re.escape(current[1]) + r'([0-9a-f]{40})/images/', stable)
+    if not match or stable == image_base:
+        return image_base
+    # 얕은 체크아웃에서도 두 커밋의 디렉터리 해시로 모든 파일의 이름과 내용을 대조할 수 있다.
+    try:
+        trees = subprocess.run(['git', 'rev-parse', current[2] + ':images', match[1] + ':images'],
+                               cwd=repo, capture_output=True, text=True, check=True).stdout.splitlines()
+    except (OSError, subprocess.CalledProcessError):
+        return image_base
+    return stable if len(trees) == 2 and trees[0] == trees[1] else image_base
+
+
 def build_beta_center():
     """공개 시험판 안내와 GitHub Issues 피드백 게시판을 /beta/center/에 넣는다."""
     html = pages.read(os.path.join('web', 'beta-center', 'index.html'))
@@ -207,7 +230,8 @@ def main():
                     tick()
         mjs, _ = pages.manifest_js(found, embed=False)
         if IMAGE_BASE:
-            mjs += 'G.IMAGE_BASE = ' + json.dumps(IMAGE_BASE) + ';\n'
+            base = beta_image_base(IMAGE_BASE, OUT, pages.ROOT) if CHANNEL == 'beta' else IMAGE_BASE
+            mjs += 'G.IMAGE_BASE = ' + json.dumps(base) + ';\n'
             mjs += 'G.IMAGE_LOCAL = ' + json.dumps(sorted(bundled_images), ensure_ascii=False) + ';\n'
         keep.add(os.path.normpath(os.path.join(OUT, 'images/manifest.js')))
         emit('images/manifest.js', mjs)
