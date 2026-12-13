@@ -349,6 +349,8 @@
     navalField: { startMargin: 120, radius: 3200, escapeClearance: 120, escapeFanSteps: 6, tacticRadius: 0.75, separation: 1700, merchantSeparation: 550, minSeparation: 850, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 7, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 10, boardAfterFire: 5 },
     // 포격 기본 피해와 같은 배에 연이어 명중했을 때의 피해 감쇠. 압박은 해전 시간이 흐르면 풀린다.
     navalGunnery: { damage: 0.66, rangeBase: 90, rangeStep: 55, pressureScale: 0.085, pressureRecovery: 0.055, rigCap: 0.38, rigSeconds: 10, mastBreak: 0.23, mastDrag: 0.12, burnSeconds: 10, burnK: 0.22 },
+    // 아군이 적의 정뒤에서 좌우 45도 안으로 들어가면 직접 공격이 치명타가 된다.
+    navalRearHit: { halfAngle: Math.PI / 4, damage: 1.5 },
     // 기함의 합주단이 아군 일제사격마다 연주할 확률. 첫 연주만 해전 시간으로 seconds 동안 이어진다.
     navalMusic: { minPlayers: 3, chance: 0.05, seconds: 10, cannonPower: 2, speed: 1.5 },
     navalFormation: { gap: 170, pace: 0.70, catchup: 0.38, settle: 25, lag: 110, lead: 1.8, wingDepth: 0.24 },
