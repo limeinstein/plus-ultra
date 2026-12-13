@@ -59,7 +59,7 @@
     var role = G.ROLES.map(function (r) { return r.id; }).filter(function (rid) { return !s.mates.some(function (x) { return x.role === rid; }); })[0] || 'none';
     var nm = { id: id, role: role, ev: 1, joined: today(), loyal: loyal || 60, from: cityNow() };
     if (role === 'none') { var free = s.fleet.ships.slice(1).filter(function (x) { return !R.captain(x); })[0]; if (free) { nm.role = 'captain'; nm.ship = free.uid; } }
-    s.mates.push(nm);
+    G.State.recruitMate(s, nm, 'event');
     if (G.CrewAuto) G.CrewAuto.refresh();
     log(U.j(m.name, '이/가') + ' 동료가 되었다.');
     UI.toast(m.name + ' 동료가 되었다. (' + (R.roleName ? R.roleName(nm) : nm.role) + ')', 'people', 5000);

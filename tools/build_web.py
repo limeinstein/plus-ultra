@@ -122,6 +122,7 @@ def build_beta_center():
     js = pages.read(os.path.join('web', 'beta-center', 'feedback.js'))
     telemetry = pages.read(os.path.join('web', 'beta-center', 'telemetry.js'))
     voyage_stats = pages.read(os.path.join('web', 'beta-center', 'voyage-stats.js'))
+    recruits = pages.read(os.path.join('web', 'beta-center', 'recruits.js'))
     map_path = os.path.join(pages.ROOT, 'web', 'beta-center', 'world-map-medieval.png')
     with open(map_path, 'rb') as f:
         world_map = f.read()
@@ -129,7 +130,7 @@ def build_beta_center():
     match = re.search(r"T\.version\s*=\s*'([0-9]+\.[0-9]{3})'", title_js)
     if not match:
         raise SystemExit('베타 센터에 쓸 게임 버전을 찾지 못했습니다.')
-    stamp = pages.short_hash((css + '\n' + js + '\n' + telemetry + '\n' + voyage_stats).encode('utf-8') + world_map)
+    stamp = pages.short_hash('\n'.join([css, js, telemetry, voyage_stats, recruits]).encode('utf-8') + world_map)
     html = html.replace('{{VERSION}}', match.group(1)).replace('{{ASSET_HASH}}', stamp)
     telemetry = telemetry.replace('{{VERSION}}', match.group(1))
     files = {
@@ -138,6 +139,7 @@ def build_beta_center():
         'center/feedback.js': js,
         'center/telemetry.js': telemetry,
         'center/voyage-stats.js': voyage_stats,
+        'center/recruits.js': recruits,
         'center/world-map-medieval.png': world_map,
     }
     for rel, content in files.items():

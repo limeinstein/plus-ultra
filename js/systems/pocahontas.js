@@ -153,7 +153,7 @@
         { label: '함께 가자', value: 1, icon: 'people' }, { label: '아직은 이르다', value: 0 }], me());
       if (ok) {
         var nm = G.Legend && G.Legend.join ? G.Legend.join(ID, c) : null;
-        if (!nm) { var s = S(); s.mates.push({ id: ID, role: 'none', joined: U.dateNum(s.date), loyal: 85, from: c ? c.id : null }); }
+        if (!nm) { var s = S(); G.State.recruitMate(s, { id: ID, role: 'none', joined: U.dateNum(s.date), loyal: 85, from: c ? c.id : null }, 'event'); }
         p.done = 1;
         await play([['POCA', '고마워요! 아버지께는 바닷가 마을 사람들 편에 말을 남길게요. 이제부터 나는 당신 배의 사람이에요.', 'happy']]);
         G.State.log('포카혼타스가 동료가 되었다. 두 세계 사이의 말을 옮기겠다고 한다.');

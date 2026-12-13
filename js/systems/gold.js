@@ -234,7 +234,7 @@
       if (!G.MATE[id] || aboard(id)) return;
       delete s.flags['gone_' + id];
       var nm = G.Legend && G.Legend.join ? G.Legend.join(id, c) : null;
-      if (!nm) { nm = { id: id, role: 'none', joined: U.dateNum(s.date), loyal: 88, ev: 1 }; s.mates.push(nm); UI.toast(G.MATE[id].name + ' 동료가 되었다.', 'people', 3600); }
+      if (!nm) { nm = { id: id, role: 'none', joined: U.dateNum(s.date), loyal: 88, ev: 1 }; G.State.recruitMate(s, nm, 'event'); UI.toast(G.MATE[id].name + ' 동료가 되었다.', 'people', 3600); }
       nm.loyal = Math.max(nm.loyal || 0, 88);
     });
     if (th.leave) th.leave.forEach(function (id) {   // 동료가 떠난다 (납치된 엘리너르 · 달아난 피터르)

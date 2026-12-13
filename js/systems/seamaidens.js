@@ -37,7 +37,7 @@
   }
   async function join(id, key, logText) {
     var s = S(), nm = G.Legend && G.Legend.join ? G.Legend.join(id, null) : null;
-    if (!nm) { s.mates.push({ id: id, role: 'none', joined: U.dateNum(s.date), loyal: 85 }); }
+    if (!nm) { G.State.recruitMate(s, { id: id, role: 'none', joined: U.dateNum(s.date), loyal: 85 }, 'event'); }
     (s[key] = s[key] || {}).done = s.day;
     G.State.log(logText);
     if (G.Achieve && G.Achieve.afterHire) { try { await G.Achieve.afterHire(id); } catch (e) { console.error(e); } }

@@ -133,7 +133,7 @@
       if (pc) { await pc.stop(); pc = null; }
       var fee = takeBananas(k.fee || 3);
       var nm = G.Legend && G.Legend.join ? G.Legend.join(ID, G.CITY_DATA[K().city != null ? K().city : 145]) : null;
-      if (!nm) { nm = { id: ID, role: 'none', joined: U.dateNum(s.date), loyal: 85 }; s.mates.push(nm); }
+      if (!nm) { nm = { id: ID, role: 'none', joined: U.dateNum(s.date), loyal: 85 }; G.State.recruitMate(s, nm, 'event'); }
       nm.loyal = Math.max(nm.loyal || 0, 85);
       nm.mg = { days: 0 };
       o.done = s.day; o.crush = w.id; o.riddle = RIDDLES.indexOf(rd);

@@ -493,7 +493,7 @@
     r.sailed = true;
     var ties = princeTies(p), tie = ties[id] || (ties[id] = {});
     tie.stage = 'aboard';
-    s.mates.push({ id: id, role: 'none', joined: U.dateNum(s.date), loyal: k.loyal, aff: k.aboardAff, from: s.loc.from });
+    G.State.recruitMate(s, { id: id, role: 'none', joined: U.dateNum(s.date), loyal: k.loyal, aff: k.aboardAff, from: s.loc.from }, 'event');
     G.State.log(l.short + U.jx(l.short, '이/가') + ' 왕실 몰래 배에 올라 함께 항해하게 되었다.');
     await say(l.prince.work, who);
     UI().toast(l.short + ' 합류 · 다른 항구에 닿으면 둘만의 이야기가 이어진다', 'heart', 5000);

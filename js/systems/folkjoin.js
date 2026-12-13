@@ -185,7 +185,7 @@
     }
     if (recruit) register(def);
     var nm = G.Legend && G.Legend.join ? G.Legend.join(def.id, null) : null;
-    if (!nm) { s.mates.push({ id: def.id, role: 'none', joined: U.dateNum(s.date), loyal: 80 }); G.State.log(def.name + U.jx(def.name, '이/가') + ' 동료가 되었다.'); }
+    if (!nm) { G.State.recruitMate(s, { id: def.id, role: 'none', joined: U.dateNum(s.date), loyal: 80 }, 'event'); G.State.log(def.name + U.jx(def.name, '이/가') + ' 동료가 되었다.'); }
     st().joined.push(def.id);
     await UI.say(U.pick(['고마워요! 바다가 어떤 얼굴을 하고 있는지, 이제 내 눈으로 보겠어요.', '약속할게요. 당신들이 길을 잃지 않게, 내가 아는 것을 다 쓰겠어요.']), sp);
     if (G.Game.refreshHud) G.Game.refreshHud();

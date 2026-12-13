@@ -47,7 +47,7 @@
     var role = G.ROLES.map(function (r) { return r.id; }).filter(function (rid) { return !s.mates.some(function (x) { return x.role === rid; }); })[0] || 'none';
     var nm = { id: id, role: role, ev: 1, joined: U.dateNum(s.date), loyal: K().loyal || 80, from: c ? c.id : (s.loc && s.loc.city != null ? s.loc.city : s.player.home) };
     if (role === 'none') { var free = s.fleet.ships.slice(1).filter(function (x) { return !R.captain(x); })[0]; if (free) { nm.role = 'captain'; nm.ship = free.uid; } }
-    s.mates.push(nm);
+    G.State.recruitMate(s, nm, 'event');
     if (G.CrewAuto) G.CrewAuto.refresh();   // 기함의 빈 방이나 다른 배 자리에 능력에 맞게 (js/systems/crewauto.js)
     delete s.flags['gone_' + id];
     G.State.log(U.j(m.name, '이/가') + ' 동료가 되었다.');

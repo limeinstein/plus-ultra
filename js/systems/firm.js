@@ -791,7 +791,7 @@
       var room = s.mates.length < (G.MAX_MATES || 8);
       if (room) {
         delete s.flags['gone_' + r.boss];
-        s.mates.push({ id: r.boss, role: 'none', joined: s.day, loyal: 70 });
+        G.State.recruitMate(s, { id: r.boss, role: 'none', joined: s.day, loyal: 70 }, 'event');
         boss = { name: r.bossName, joined: true };
       } else {
         if (branch != null) f.branch[branch].boss = r.boss;

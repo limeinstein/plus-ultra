@@ -109,7 +109,7 @@
     es.joined[e.id] = s.day; delete es.back[e.id];
     if (!aboard(e.id)) {
       if (G.Legend && G.Legend.join) G.Legend.join(e.id);
-      else { s.mates.push({ id: e.id, role: 'none', joined: U.dateNum(s.date), loyal: 85 }); UI.toast(E.nameOf(e) + ' 동료가 되었다.', 'people', 3600); }
+      else { G.State.recruitMate(s, { id: e.id, role: 'none', joined: U.dateNum(s.date), loyal: 85 }, 'event'); UI.toast(E.nameOf(e) + ' 동료가 되었다.', 'people', 3600); }
     }
     var nm = s.mates.filter(function (m) { return m.id === e.id; })[0]; if (nm) nm.loyal = Math.max(nm.loyal || 0, 88);
     if (!quiet) G.State.log('세계수의 엘프 ' + E.nameOf(e) + U.jx(E.nameOf(e), '이/가') + ' 「그때와는 달리, 너를 따라가고 싶다」며 동료가 되었다.');

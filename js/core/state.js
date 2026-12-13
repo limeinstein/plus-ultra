@@ -5,6 +5,12 @@
   var ST = {};
   G.State = ST;
 
+  // 실제 영입에서만 호출한다. 시작 일행 배치와 분함대 복귀는 영입에 포함하지 않는다.
+  ST.recruitMate = function (s, row, source) {
+    s.mates.push(row);
+    if (G.RecruitPoll) G.RecruitPoll.hired(s, row, source);
+  };
+
   var CHART_W = 720, CHART_H = 360; // 0.5 degree cells
   ST.CHART_W = CHART_W; ST.CHART_H = CHART_H;
 

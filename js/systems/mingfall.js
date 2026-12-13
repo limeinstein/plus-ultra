@@ -267,7 +267,7 @@
       { label: '아직은 이르다', value: 0 }], me());
     if (v) {
       var nm = G.Legend && G.Legend.join ? G.Legend.join(ID, c) : null;
-      if (!nm) { var s = S(); s.mates.push({ id: ID, role: 'none', joined: U.dateNum(s.date), loyal: K.loyal, from: c ? c.id : null }); nm = s.mates[s.mates.length - 1]; }
+      if (!nm) { var s = S(); G.State.recruitMate(s, { id: ID, role: 'none', joined: U.dateNum(s.date), loyal: K.loyal, from: c ? c.id : null }, 'event'); nm = s.mates[s.mates.length - 1]; }
       nm.loyal = Math.max(nm.loyal || 0, K.loyal);
       b.joined = today();
       var so = G.Fame && G.Fame.add ? G.Fame.add('so', K.fameJoin) : 0;

@@ -29,7 +29,7 @@ let browser;
   if (LOCAL) {
     await page.route(PAGE + '*', route => {
       const file = path.basename(new URL(route.request().url()).pathname);
-      if (!['feedback.js', 'telemetry.js', 'voyage-stats.js', 'styles.css', 'world-map-medieval.png'].includes(file)) return route.abort();
+      if (!['feedback.js', 'telemetry.js', 'voyage-stats.js', 'recruits.js', 'styles.css', 'world-map-medieval.png'].includes(file)) return route.abort();
       return route.fulfill({ path: path.join(path.dirname(CENTER), file) });
     });
     await page.route(PAGE, route => route.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(CENTER, 'utf8').replace(/\{\{VERSION\}\}/g, VERSION).replace(/\{\{ASSET_HASH\}\}/g, 'qa') }));
@@ -58,6 +58,7 @@ let browser;
   });
   await page.route('https://plus-ultra-telemetry.luminary121284.chatgpt.site/api/event', route =>
     route.fulfill({ status: 202, contentType: 'application/json', body: '{"accepted":true}' }));
+  await page.route('**/api/recruits', route => route.fulfill({ json: { participants: 0, ranking: [] } }));
   await page.route('https://plus-ultra-telemetry.luminary121284.chatgpt.site/api/presence', route => {
     if (route.request().method() === 'POST') presence = route.request().postDataJSON();
     return route.fulfill({ status: 202, contentType: 'application/json', body: '{"accepted":true,"online":1}' });

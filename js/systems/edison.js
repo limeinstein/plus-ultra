@@ -107,7 +107,7 @@
       return false;
     }
     var nm = G.Legend && G.Legend.join ? G.Legend.join(ID, c) : null;
-    if (!nm && !row()) { s.mates.push({ id: ID, role: 'none', ev: 1, joined: U.dateNum(s.date), loyal: K().loyal || 85 }); nm = row(); }
+    if (!nm && !row()) { G.State.recruitMate(s, { id: ID, role: 'none', ev: 1, joined: U.dateNum(s.date), loyal: K().loyal || 85 }, 'event'); nm = row(); }
     if (!nm) return false;
     if (K().loyal) nm.loyal = Math.max(nm.loyal || 0, K().loyal);
     e.done = s.day;

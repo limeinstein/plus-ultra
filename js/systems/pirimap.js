@@ -222,7 +222,7 @@
     var v = await UI.ask('레일라 피리자데', [{ label: '함께 가자 — 동료로 맞는다', value: 'join' }, { label: '이스탄불로 돌려보낸다', value: 'home' }], who('leyla'));
     if (v === 'join' && G.MATE.leyla && !row('leyla')) {
       var nm = G.Legend && G.Legend.join ? G.Legend.join('leyla', null) : null;
-      if (!nm) { nm = { id: 'leyla', role: 'none', joined: today(), loyal: K0.loyal }; s.mates.push(nm); }
+      if (!nm) { nm = { id: 'leyla', role: 'none', joined: today(), loyal: K0.loyal }; G.State.recruitMate(s, nm, 'event'); }
       nm.loyal = Math.max(nm.loyal || 0, K0.loyal || 80);
       if (G.Achieve && G.Achieve.afterHire) { try { G.Achieve.afterHire('leyla'); } catch (e) { console.error(e); } }
       b.joined = true;

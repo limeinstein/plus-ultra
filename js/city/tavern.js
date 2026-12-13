@@ -618,7 +618,7 @@
     var nm = { id: m.id, role: role, joined: U.dateNum(s.date), loyal: 40 + cm.lv * 10, from: c.id };   // from: 처음 만난 도시 (둘째 부인의 집 — wives.js)
     if (m.pirateRecruit) nm.loyal = Math.max(nm.loyal, G.BALANCE.wanted.recruit.loyalty);
     if (role === 'none') { var free = s.fleet.ships.slice(1).filter(function (x) { return !R.captain(x); })[0]; if (free) { nm.role = 'captain'; nm.ship = free.uid; } }   // 빈 배가 있으면 선장으로
-    s.mates.push(nm); role = nm;
+    G.State.recruitMate(s, nm, 'tavern'); role = nm;
     if (G.MateDismiss) G.MateDismiss.hired(nm);
     if (G.CrewAuto) G.CrewAuto.refresh();   // 기함의 빈 방이나 다른 배 자리에 능력에 맞게 (js/systems/crewauto.js)
     G.State.log(U.j(m.name, '이/가') + ' 동료가 되었다.');

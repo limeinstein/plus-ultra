@@ -266,6 +266,7 @@
     if (Game.scene && Game.scene.exit) Game.scene.exit(name);   // 바다↔해전처럼 장면 사이에 이어져야 하는 날씨·소리를 위해 다음 장면을 알려 준다
     UI.clearScreen();
     Game.sceneName = name;
+    if (G.RecruitPoll && Game.state && ['city', 'sea', 'land', 'battle'].indexOf(name) >= 0) G.RecruitPoll.played();
     if (G.ShipSprite) G.ShipSprite.want(G.ShipSprite.fleetTypes(), true);   // 3D를 쓸 수 없을 때만 대체 배 그림을 미리 푼다
     Game.scene = Game.scenes[name];
     if (Game.scene && Game.scene.enter) Game.scene.enter(arg);

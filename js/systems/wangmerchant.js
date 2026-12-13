@@ -250,7 +250,7 @@
     } finally { if (pc) await pc.stop(); }
     var c = G.CITY_DATA[nearPort()];
     var nm = G.Legend && G.Legend.join ? G.Legend.join('jina', c) : null;
-    if (!nm) { nm = { id: 'jina', role: 'none', joined: today(), loyal: 82 }; s.mates.push(nm); }
+    if (!nm) { nm = { id: 'jina', role: 'none', joined: today(), loyal: 82 }; G.State.recruitMate(s, nm, 'event'); }
     nm.loyal = Math.max(nm.loyal || 0, 82);
     o.jina = s.day;
     G.State.log('금봉호와 세 번째 거래를 마친 날, 마대인의 딸 지나가 장부 너머의 세상을 보겠다며 따라나섰다.');

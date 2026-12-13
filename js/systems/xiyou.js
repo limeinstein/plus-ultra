@@ -58,7 +58,7 @@
   function joinMate(id) {
     if (row(id) || gone(id) || !G.MATE[id]) return false;
     var nm = G.Legend && G.Legend.join ? G.Legend.join(id, G.CITY_DATA[cityNow()] || null) : null;
-    if (!nm && !row(id)) { nm = { id: id, role: 'none', joined: today(), loyal: K().loyal || 85 }; S().mates.push(nm); }
+    if (!nm && !row(id)) { nm = { id: id, role: 'none', joined: today(), loyal: K().loyal || 85 }; G.State.recruitMate(S(), nm, 'event'); }
     if (nm) nm.loyal = Math.max(nm.loyal || 0, K().loyal || 85);
     if (G.Achieve && G.Achieve.afterHire) { try { G.Achieve.afterHire(id); } catch (e) { console.error(e); } }
     return true;

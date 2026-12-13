@@ -59,7 +59,7 @@
   function foodNeed(days) { return Math.ceil(R.dailyUse() * days); }
   function join(id) {
     var s = S(), nm = G.Legend && G.Legend.join ? G.Legend.join(id, null) : null;
-    if (!nm) { nm = { id: id, role: 'none', joined: today(), loyal: K().loyal }; s.mates.push(nm); }
+    if (!nm) { nm = { id: id, role: 'none', joined: today(), loyal: K().loyal }; G.State.recruitMate(s, nm, 'event'); }
     nm.loyal = Math.max(nm.loyal || 0, K().loyal || 80);
     if (G.Achieve && G.Achieve.afterHire) { try { G.Achieve.afterHire(id); } catch (e) { console.error(e); } }
     return nm;

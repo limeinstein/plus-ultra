@@ -326,7 +326,7 @@
     }
     b.offer = null;
     var nm = G.Legend && G.Legend.join ? G.Legend.join(id, G.CITY_DATA[K().city]) : null;
-    if (!nm && !row(id)) { var s = S(); s.mates.push({ id: id, role: 'none', joined: U.dateNum(s.date), loyal: 85 }); }
+    if (!nm && !row(id)) { var s = S(); G.State.recruitMate(s, { id: id, role: 'none', joined: U.dateNum(s.date), loyal: 85 }, 'event'); }
     b.joined = id;
     await play([[id, id === 'halina' ? '좋아요, 제독님. 개미의 곳간을 바다에 짓는 거예요. 그 첫 장부는 내가 쓸게요!' : '그럼, 왕의 바다로 가요. 큰 개미집이 얼마나 넓은지, 함께 보러요.']]);
     return true;

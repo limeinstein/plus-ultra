@@ -172,7 +172,7 @@
       if (pc) { await pc.stop(); pc = null; }
       await narrate('말을 알아들었을 리 없다. 그런데도 사내는 숨을 고르더니— 본능처럼, 천천히 고개를 끄덕였다. 늙은 유인원이 그의 등을 한 번 두드리고 밀림 속으로 돌아간다. 사자가 길게 한 번 울었다.');
       var nm = G.Legend && G.Legend.join ? G.Legend.join(ID, G.CITY_DATA[SIERRA]) : null;
-      if (!nm) { nm = { id: ID, role: 'none', joined: U.dateNum(s.date), loyal: 85 }; s.mates.push(nm); }
+      if (!nm) { nm = { id: ID, role: 'none', joined: U.dateNum(s.date), loyal: 85 }; G.State.recruitMate(s, nm, 'event'); }
       nm.loyal = Math.max(nm.loyal || 0, 85);
       nm.tz = { days: 0, learned: 0, list: [] };
       o.done = s.day;

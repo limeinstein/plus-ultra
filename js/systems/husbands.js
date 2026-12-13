@@ -108,7 +108,7 @@
   H.wedGuest = function (id) {
     var s = S(), p = P(), d = G.MATE[id]; if (!d || !R.heroFemale(p) || H.is(id) || !H.canMarry()) return 0;
     var m = row(id);
-    if (!m) { m = { id: id, role: 'none', joined: U.dateNum(s.date), loyal: K().wedLoyal || 95, from: s.loc ? s.loc.city : null }; s.mates.push(m); }
+    if (!m) { m = { id: id, role: 'none', joined: U.dateNum(s.date), loyal: K().wedLoyal || 95, from: s.loc ? s.loc.city : null }; G.State.recruitMate(s, m, 'event'); }
     var no = nextNo();
     (p.husbands || (p.husbands = [])).push({ id: id, wed: s.day, no: no });
     s.flags['wed_' + id] = 1;

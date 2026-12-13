@@ -75,7 +75,7 @@
   function join(id, cityId) {
     var s = S(), c = G.CITY_DATA[cityId];
     var nm = G.Legend && G.Legend.join ? G.Legend.join(id, c) : null;
-    if (!nm) { nm = { id: id, role: 'none', joined: today(), loyal: K().loyal }; s.mates.push(nm); }
+    if (!nm) { nm = { id: id, role: 'none', joined: today(), loyal: K().loyal }; G.State.recruitMate(s, nm, 'event'); }
     nm.loyal = Math.max(nm.loyal || 0, K().loyal || 80);
     known[id] = true;
     if (G.Achieve && G.Achieve.afterHire) { try { G.Achieve.afterHire(id); } catch (e) { console.error(e); } }
