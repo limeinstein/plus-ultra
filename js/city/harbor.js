@@ -8,6 +8,7 @@
 
   var H = { title: '항구', icon: 'anchor', paint: 'harbor', exitLabel: '마을로 돌아간다' };
   C.B.harbor = H;
+  H.resident = function (c) { return c.outpost ? null : C.npc('harbormaster', '항구 관리인'); };
 
   H.enter = async function (c) {
     var sp = G.Scenes.mateSpeaker('first');

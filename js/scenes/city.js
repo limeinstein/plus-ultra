@@ -90,8 +90,10 @@
   C.npc = function (id, title) {
     var c = C.city();
     var local=G.FaithVenues.speaker(id,c,G.FaithVenues.currentArg(c));
-    return { name: local ? local.title : title, rigId: 'npc:' + c.id + ':' + (local ? local.id : id), portrait: A.townSpec(id, c), half: G.Img.chain.npcHalf(id, c),
+    var who = { name: local ? local.title : title, rigId: 'npc:' + c.id + ':' + (local ? local.id : id), portrait: A.townSpec(id, c), half: G.Img.chain.npcHalf(id, c),
       layout: 'duo', side: 'right', partner: playerSpeaker(), emotion: 'neutral', lang: C.langLv(c), li: C.langLi(c) };
+    if (G.Residents) G.Residents.identify(who, id, c, local);
+    return who;
   };
   C.say = function (who, text) { return UI.say(text, who); };
   /** 건물에 들어설 때의 인사: 작위가 있으면 유럽·이슬람 도시에서는 공손하게 (G.Court.hail), 아니면 lines에서 하나 */
@@ -462,6 +464,15 @@
       var role = landmarkRoles[b.kind];
       return { label: b.name, icon: b.icon, sub: b.site && !b.name.includes(role) ? role : '', onClick: function () { C.visit(b.kind, b.arg); } };
     });
+    // 성문이 없는 해적섬에 걸어서 들렀으면 입장 전 탐험대로 바로 돌아간다.
+    if (c.lair && s.loc.via === 'land' && s.landReturn) items.push({
+      label: '탐험대로 돌아간다', icon: 'tent', onClick: async function () {
+        if (busy || G.Game.timeStopped()) return;
+        busy = true;
+        try { await UI.fade(function () { G.Game.go('land', { resumeFrom: c.id }); }); }
+        finally { busy = false; }
+      }
+    });
     if (G.Governors && G.Governors.canFound(c)) items.push({
       label: c.colony != null ? '총독부 대리 임명' : '총독부 설립', icon:'crown',
       sub: G.U.num(G.BALANCE.colonySp.officeCost) + '닢', onClick: function () { return G.Governors.permit(c); }
@@ -722,9 +733,12 @@
       return { label: it.label, icon: it.icon, sub: it.sub, tipOnly: it.tipOnly, dim: it.dim, onClick: function () { C.run(it.onClick); } };
     });
     var title = buildingTitle(B, c, arg);
+    var host = B.resident && B.resident(c, arg);
+    if (host && host.courtshipSex) items.push(G.Residents.talkCommand(c, host));
     items.push({ label: B.exitLabel || U.j(title, '을/를') + ' 나온다', icon: 'boot', exit: true, onClick: function () { C.run(function () { return C.leave(); }); } });
     UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true, building: true, cityName: c.name, help: B.help && B.help(c, arg) });
     if (B.panel) { var pn = B.panel(c, arg); if (pn) UI.add(pn); }
+    if (host) UI.add(G.Residents.panel(host, host.name, function () { return G.Residents.talk(c, host); }));
     // 어느 건물에서든 구석의 책 아이콘으로 수첩을 열고, 닫으면 이 메뉴로 돌아온다.
     var notebook = U.el('button', 'btn bld-notebook', G.icon('book'));
     notebook.type = 'button';

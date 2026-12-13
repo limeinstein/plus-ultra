@@ -10,6 +10,7 @@
   /** 여관 주인이 남자인가 — 그림이 남자면 말투도 남자 말투 (피드백 2026-11-11: 프랑스 여관의 남자 주인이 「어머」 하며 여자 말투) */
   function innMan() { return G.Img.npcGender('innkeeper', C.city()) === 'm'; }
   function innWife() { return C.npc('innkeeper', innMan() ? '여관 주인' : '여관 안주인'); }
+  INN.resident = innWife;
   /** 같은 뜻을 안주인 말투(f)와 주인 말투(m)로 */
   function innLine(f, m) { return innMan() ? m : f; }
   INN.enter = async function (c) {
@@ -188,6 +189,7 @@
   var MK = { title: '시장', icon: 'sack', paint: 'market', exitLabel: '시장을 나온다' };
   C.B.market = MK;
   function vendor() { return C.npc('vendor', '상인'); }
+  MK.resident = vendor;
   /** 이 도시 시장에 나와 있는 전설의 갑옷 (아직 아무도 사 가지 않은 것) */
   MK.legends = function (c) {
     var s = S(), sold = s.legendSold || {};
@@ -504,6 +506,7 @@
   CH.variant = function(c,arg){return arg || '';};
   CH.exitLabel = '밖으로 나온다';
   C.B.church = CH;
+  CH.resident = priest;
   function tribal(c) { return !!(c.flags && c.flags.indexOf('T') >= 0); }   // 아프리카 부족 마을의 사당 (js/data/tribes.js)
   function priest(c) {
     var g = G.Img.npcGender('priest', c);
@@ -551,16 +554,22 @@
     var s = S(), p = s.player;
     var need = 100 - p.hp, sick = s.fleet.sick || 0;
     if (need <= 0 && !sick) { await C.say(priest(c), '당신은 건강해 보이는군요.'); return; }
-    var cost = Math.round(need * 6 + sick * 15);
-    if (!(await UI.confirm('치료비로 금화 ' + U.num(cost) + '닢을 헌금하겠습니까?', '헌금한다', '그만둔다'))) return;
+    var who = priest(c), offer = G.Residents.healOffer(who);
+    var cost = offer ? 0 : Math.round(need * 6 + sick * 15);
+    if (offer) {
+      if (!(await C.ask(who, '자주 찾아주셨으니 오늘은 제가 돌봐 드릴게요. 아픈 선원들도 데려오세요.', [
+        { label: '무료로 치료받는다', value: true }, { label: '그만둔다', value: false }]))) return;
+      offer.freeHeal = false;
+    } else if (!(await UI.confirm('치료비로 금화 ' + U.num(cost) + '닢을 헌금하겠습니까?', '헌금한다', '그만둔다'))) return;
     if (p.gold < cost) { UI.toast('소지금이 모자랍니다.', 'coin'); return; }
     p.gold -= cost; p.hp = 100; s.fleet.sick = 0;
-    await C.say(priest(c), '이제 한결 나아졌소. 여행 중에도 몸조심하시오.');
+    await C.say(who, offer ? '이제 안심하셔도 돼요. 다음 항해에서도 몸조심하세요.' : '이제 한결 나아졌소. 여행 중에도 몸조심하시오.');
   };
 
   // ================================================================ 도서관 (library)
   var LB = { title: function (c) { return R.libraryName(c); }, icon: 'book', paint: 'library' };  // 나가는 말은 건물 이름을 따라 (「첨성대를 나온다」)
   C.B.library = LB;
+  LB.resident = librarian;
   function librarian(c) { return C.npc('librarian', '사서'); }
   /** 이 도시 도서관에 지금 꽂혀 있는 책 (이미 간행된 것만) */
   LB.books = function (c) { var y = S().date.y; return G.BOOKS.filter(function (b) { return b.libs.indexOf(c.id) >= 0 && (b.y || 0) <= y; }); };
@@ -643,6 +652,7 @@
   // ================================================================ 조합 (guild: training)
   var GU = { title: function(c){return G.FaithVenues.name('guild',c,null,'조합');}, icon: 'seal', paint: 'guild' };
   C.B.guild = GU;
+  GU.resident = master;
   function master(c) { return C.npc('guildmaster', '조합장'); }
   GU.enter = async function (c) { await C.say(master(c), G.FaithVenues.place('guild',c)?'책을 펴고 앉으시게. 글을 배우러 왔는가, 아니면 맡을 일을 찾는가?':C.hail(c, 'guild', ['제독, 조합에 무슨 일이십니까? 훌륭한 선원이 되고 싶다면 여기서 수행하고 가게.'])); };
   GU.sub = function (c) {
@@ -798,16 +808,20 @@
   // ================================================================ 성문 (gate: land expedition)
   var GT = { title: '성문', icon: 'gate', paint: 'gate', exitLabel: '마을로 돌아간다' };
   C.B.gate = GT;
+  GT.resident = function (c) {
+    if (c.outpost) return null;
+    var style = G.Img.folkStyle(c), key = 'portraits/npc-roles/' + style + '/soldier';
+    var guard = C.npc('gatekeeper', '수위');
+    guard.portrait = A.withImg(A.npcSpec('gate' + c.id, 'soldier', style, 'm'), [key]);
+    guard.half = [key + '_half'];
+    return guard;
+  };
   GT.enter = async function (c) {
     if (c.outpost) {   // 사람이 살지 않는 섬(독도): 위병 대신 부관이 섬 위로 오르는 바윗길을 안내한다 (2026-10-31)
       await C.mate(U.pick(['제독, 이 섬에는 성벽도 위병도 없습니다. 배를 댄 바위에서 섬 꼭대기로 오르는 이 바윗길이 성문 노릇을 하지요. 짐승은 데려갈 수 없으니 걸어서 오릅시다.', '바위가 가파르고 미끄럽습니다. 갈매기 떼만 사는 섬이니, 걸어서 천천히 오르시지요.']));
       return;
     }
-    var style = G.Img.folkStyle(c), key = 'portraits/npc-roles/' + style + '/soldier';
-    // 유럽 공통 위병보다 이 고장의 실제 병사 그림을 쓴다. 얼굴상과 무릎상도 반드시 같은 사람이다.
-    var guard = C.npc('gatekeeper', '수위');
-    guard.portrait = A.withImg(A.npcSpec('gate' + c.id, 'soldier', style, 'm'), [key]);
-    guard.half = [key + '_half'];
+    var guard = GT.resident(c);
     var of = G.Mounts.offers(c, S().date.y).map(function (id) { return G.Mounts.get(id).name; });
     await C.say(guard, C.hail(c, 'gate', ['성 밖은 위험하다. 조심해서 다녀오게.', '어디로 가려는가? 성 밖에는 도적과 들짐승이 많다네.', '탐험이라도 떠나려는가?']) + (of.length ? ' 성문 옆 마구간에서 ' + of.join('·') + U.jx(of[of.length - 1], '을/를') + ' 구할 수 있지.' : ''));
   };

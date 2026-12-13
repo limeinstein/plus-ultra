@@ -42,6 +42,7 @@
   var MU = { title: function (c, arg) { return realmName(arg) ? realmName(arg) + ' 왕립 박물관' : '왕립 박물관'; }, icon: 'bust',
     paint: function () { return G.Img && G.Img.has('interiors/museum') ? 'museum' : 'library'; } };
   C.B.museum = MU;
+  MU.resident = function (c) { return curator(c, 'museum'); };
   MU.enter = async function (c, arg) {
     var rec = recOf('museum', c, arg), p = S().player;
     await C.say(curator(c, 'museum'), rec ? '늦지는 않으셨군요, ' + p.name + ' 제독. 보물은 제가 빠짐없이 정리해 두었습니다. 제독을 기다린 건 아니고, 전시 기록을 다시 확인하던 참이었습니다.' : '조용히 관람해 주십시오. 딱히 제독을 기다린 것은 아닙니다.');
@@ -64,6 +65,7 @@
   var GA = { title: function (c, arg) { return realmName(arg) ? realmName(arg) + ' 왕립 미술관' : '왕립 미술관'; }, icon: 'palette',
     paint: function () { return G.Img && G.Img.has('interiors/gallery') ? 'gallery' : 'library'; } };
   C.B.gallery = GA;
+  GA.resident = function (c) { return curator(c, 'gallery'); };
   GA.enter = async function (c, arg) {
     var rec = recOf('gallery', c, arg), p = S().player;
     await C.say(curator(c, 'gallery'), rec ? p.name + ' 제독, 작품과 액자의 간격은 손가락 두 마디로 맞췄습니다. 제독께서 바치신 명작은 제가 정한 순서대로만 관람해 주십시오.' : '전시실에서는 정해진 동선과 간격을 지켜 주십시오.');
@@ -85,6 +87,7 @@
   var ZO = { title: function (c, arg) { return realmName(arg) ? realmName(arg) + ' 왕립 동물원' : '왕립 동물원'; }, icon: 'horse',
     paint: function () { return G.Img && G.Img.has('interiors/zoo') ? 'zoo' : 'mansion'; } };
   C.B.zoo = ZO;
+  ZO.resident = function (c) { return curator(c, 'zoo'); };
   ZO.enter = async function (c, arg) {
     var p = S().player;
     await C.say(curator(c, 'zoo'), '어서 오세요, ' + p.name + ' 제독! 저, 오늘도 새벽부터 먹이를 챙겼어요. 제독께서 알려 주신 짐승들이 저를 알아보는 것 같아요! 아이들도 매일 구경하러 와요.');

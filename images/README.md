@@ -1,5 +1,7 @@
 # images — 그림 교체 폴더
 
+난파선 26척의 인양 GIF는 `discoveries/`, 마지막 장면과 게임용 재생 시트는 `discovery-ends/`, `discovery-sheets/`에서 읽습니다. 산타 마리아호·플로르 데 라 마르호·안티키테라 난파선·노아의 방주는 각 폴더의 `shipwrecks/`에 새 인양 장면이 있고, 기존 발견 기록도 열어볼 수 있습니다. 배에서 떼어 낸 선수상은 조선소와 수첩에서 같은 `figureheads/bow_<발견 ID>.webp`를 씁니다.
+
 조선 자택 잔치의 해외 손님은 `portraits/mates/`의 `fc_wen`(육문연), `fj_shin`(아라이 신노스케), `fv_an`(응우옌 반 안), `fi_qais`(미르자 카이스)를 씁니다. 얼굴상은 448×448이고 같은 이름의 `_half.webp`가 1024×1536 무릎상입니다. [해외 손님 초상 모아 보기](../art_sources/joseon-feast-foreign-20261213/preview.jpg)
 
 조선 자택 잔치의 이도겸·조무현·정해람·송현우는 `portraits/mates/fg_*`, 도깨비는 `portraits/legendary/dokkaebi`에서 읽습니다. 얼굴상은 448×448, 같은 이름의 `_half.webp`는 1024×1536 투명 무릎상입니다. [다섯 쌍 모아 보기](../art_sources/joseon-feast-20261213/preview.jpg)

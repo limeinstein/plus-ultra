@@ -77,7 +77,7 @@
   /** 남성 부하에게 청혼한다 (js/city/matetalk.js). true = 혼인함 */
   H.propose = async function (d, m, say) {
     var s = S(), p = P(), L = D();
-    if (!R.heroFemale(p) || !H.loveable(d) || !row(d.id)) return false;
+    if (!R.heroFemale(p) || !H.loveable(d) || R.isClergy(d) || !row(d.id)) return false;
     if (H.is(d.id)) { UI.toast('이미 남편입니다.', 'ring'); return false; }
     if (!H.canMarry()) { UI.toast('남편은 ' + H.max() + '명까지 맞을 수 있습니다.', 'ring', 4500); return false; }
     var pr = G.Romance && G.Romance.pairOf ? G.Romance.pairOf(d.id) : null;   // 다른 부하와 연인·부부인 사람 (js/systems/romance.js)
@@ -106,7 +106,7 @@
   /** 무도회에서 청혼을 받아들인 귀공자를 남편으로 맞는다 (js/systems/ball.js · js/data/ballgents.js) — 반지 없이, 부하로 배에 오른다.
       몇째 남편인지 돌려준다 (0 = 맞지 못했다) */
   H.wedGuest = function (id) {
-    var s = S(), p = P(), d = G.MATE[id]; if (!d || !R.heroFemale(p) || H.is(id) || !H.canMarry()) return 0;
+    var s = S(), p = P(), d = G.MATE[id]; if (!d || R.isClergy(d) || !R.heroFemale(p) || H.is(id) || !H.canMarry()) return 0;
     var m = row(id);
     if (!m) { m = { id: id, role: 'none', joined: U.dateNum(s.date), loyal: K().wedLoyal || 95, from: s.loc ? s.loc.city : null }; G.State.recruitMate(s, m, 'event'); }
     var no = nextNo();

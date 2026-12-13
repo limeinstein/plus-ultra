@@ -58,7 +58,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       s = fresh('sea_dog'); s.player.kids = []; const dk = kid('f', 18); dk.portraitVariant = 5; await F.succeed(dk);
       const d = s.player; out.dau = d.look + ':' + d.heir.sex + ':' + K.heroPortrait(d).join(',') + '|' + K.heroHalf().join(',');
       s.date = { y: d.born.y + 45, m: 6, d: 1 }; out.dau45 = K.heroPortrait(d)[0];
-      s = fresh('sea_dog'); const grown = kid('f', 20); grown.portraitVariant = 8;
+      s = fresh('sea_dog'); const grown = kid('f', 20);
+      grown.portraitVariant = 5; grown.artFamily = 'from_cinderella'; grown.daughterPortrait = 8;
       await F.succeed(grown);
       out.growth = [20, 30, 70].map(age => {
         s.date = { y:s.player.born.y + age, m:6, d:1 };

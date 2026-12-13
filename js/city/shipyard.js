@@ -6,6 +6,7 @@
   var Y = { title: function (c) { return c && c.lair ? '선박 수리소' : '조선소'; }, icon: 'hammer', paint: 'shipyard' };
   C.B.shipyard = Y;
   function keeper() { return C.npc('shipwright', '조선소 목수'); }
+  Y.resident = keeper;
 
   var SH = function () { return G.Ships; };
   var HANSA = [44, 45, 46, 56, 57, 58, 65], DUTCH = [22, 23, 24], ENGLAND = [38, 39, 40];

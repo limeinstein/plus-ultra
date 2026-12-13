@@ -220,6 +220,12 @@
     { id: 'kisk', name: '누징가 은쿠우', g: 'm', st: [66, 55, 64, 58], sk: { ops: 2, sword: 1 }, lg: { 10: 3, 1: 1 }, fame: 300, wage: 60, y: [1480, 1580], reg: [3], desc: '콩고 왕국의 귀족. 아프리카 오지의 길을 잘 안다.' }
   ];
   G.MATE = {}; G.MATES.forEach(function (m) { G.MATE[m.id] = m; });
+  // 인물 설정에서 성직·수행을 맡은 항해사. 신학 능력이나 초상 복식은 성직을 뜻하지 않는다.
+  G.CLERGY_IDS = new Set([
+    'aguilar', 'xavier', 'urdaneta', 'anselmo', 'ds_tekle', 'elf_unna', 'xy_misu',
+    'h_kimsiseup', 'h_hyujeong', 'h_samyeong', 'h_ikkyu', 'h_sesshu', 'h_juanaines',
+    'h_kabir', 'h_nanak', 'h_chaitanya', 'h_kalijaga', 'h_gunungjati', 'h_hamzahfansuri', 'h_jami', 'h_shaarani'
+  ]);
   // 요리·음악 (부가 기술) — 이야기에 맞는 동료에게: 시인·극작가는 노래를, 상인·약초 의사는 향신료와 끼니를 안다
   var CARE_SK = {
     ariosto: { music: 3 }, camoes: { music: 2 }, shakespeare: { music: 2 }, leonardo: { music: 1 }, galileo: { music: 1 }, kepler: { music: 1 },

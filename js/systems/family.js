@@ -113,8 +113,14 @@
     var taken = function (n) { return n === F.given(p) || p.kids.some(function (o) { return o !== k && !o.unnamed && F.given(o) === n; }); };
     var pool = U.shuffle(F.names(k.sex).filter(function (n) { return !taken(n); })).slice(0, 4);
     if (!pool.length) pool = F.names(k.sex).slice(0, 4);
-    var v = await UI.choose((k.sex === 'f' ? '딸' : '아들') + '의 이름' + (sur ? ' · 성 「' + sur + '」' : ''),
-      pool.map(function (n) { return { label: F.fullName(n, sur), value: n, icon: 'heart' }; }).concat([{ label: '직접 짓는다', value: '_', icon: 'scroll' }]), { width: 460, cancel: false });
+    var opts = pool.map(function (n) { return { label: F.fullName(n, sur), value: n, icon: 'heart' }; });
+    opts.push({ label: '직접 짓는다', value: '_', icon: 'scroll' });
+    if (k.sex === 'f' && G.HomeLife) opts.push({ label: '성장 초상 고르기', value: '_portrait', icon: 'heart' });
+    var v;
+    do {
+      v = await UI.choose((k.sex === 'f' ? '딸' : '아들') + '의 이름' + (sur ? ' · 성 「' + sur + '」' : ''), opts, { width: 460, cancel: false });
+      if (v === '_portrait') await G.HomeLife.chooseDaughterPortrait(k);
+    } while (v === '_portrait');
     if (v === '_' || !v) v = (await UI.prompt('아이의 이름' + (sur ? ' (성: ' + sur + ')' : ''), pool[0], 10)) || pool[0];
     return F.setKidName(k, v);
   };

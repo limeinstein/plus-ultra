@@ -19,6 +19,7 @@
 
   var T = { title: '식당', icon: 'bread', paint: 'restaurant', exitLabel: '식당을 나온다' };
   C.B.restaurant = T;
+  T.resident = owner;
   T.sub = function (c) {
     var ds = G.CUISINE.dishes(c);
     var cafe = G.Coffee ? G.Coffee.menu(c).length : 0;

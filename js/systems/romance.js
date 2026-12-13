@@ -30,6 +30,7 @@
     return !!((a && a.minor) || (b && b.minor) || (a && b && a.sib && b.sib) || (G.Ball && G.Ball.princeLover(m)));
   }
   RM.unfit = unfit;
+  function clergyPair(p) { return G.R.isClergy(G.MATE[p.m]) || G.R.isClergy(G.MATE[p.f]); }
   /** 제독과 minYears(3년) 넘게 함께 항해한 부하인가 — joined(yyyymmdd)가 0이면 처음부터 함께한 부하(게임 날수로 센다) */
   RM.veteran = function (id) {
     var s = S(), m = mateRow(id), y = K().minYears == null ? 3 : K().minYears; if (!s || !m) return false;
@@ -106,7 +107,8 @@
         s.fleet.discipline = Math.min(100, (s.fleet.discipline || 0) + b.discipline);
         // 혼례 조건을 채운 날에는 무작위 다툼보다 혼례를 먼저 연다.
         // 다툼을 먼저 뽑으면 충분히 오래 사귄 연인의 혼례가 운에 따라 계속 밀릴 수 있었다.
-        if (p.stage === 'lover' && !p.due && p.heat >= b.steps.wed && day - (p.since || day) >= b.wedDays) p.due = 'wed';
+        if (p.due === 'wed' && clergyPair(p)) p.due = null;
+        if (p.stage === 'lover' && !p.due && p.heat >= b.steps.wed && day - (p.since || day) >= b.wedDays && !clergyPair(p)) p.due = 'wed';
         if (!st.done && !p.due && day >= (p.cd || 0) && U.chance(b.quarrel * (nr ? 1 : 2))) p.due = 'quarrel';
       } else if (!p.due && NEXT[p.stage] && p.heat >= b.steps[NEXT[p.stage]]) p.due = NEXT[p.stage];
     });
@@ -233,6 +235,7 @@
     }
   };
   EV.wed = async function (p) {
+    if (clergyPair(p)) return;
     var Ln = L().wed, s = S(), b = K(), cost = b.wedCost[0] + b.wedCost[1] * s.fleet.ships.length;
     await narr(p, Ln.n); await sayM(p, Ln.m); await sayF(p, Ln.f);
     var v = await choose(p, Ln.ch, { cost: U.num(cost) });
@@ -258,7 +261,7 @@
     var list = Object.keys(st.pairs).map(function (k) { return st.pairs[k]; }).filter(function (p) {
       if (!p.due || p.apart || !mateRow(p.m) || !mateRow(p.f) || s.day < (p.cd || 0) || unfit(p.m, p.f)) return false;
       if (!RM.veteran(p.m) || !RM.veteran(p.f)) return false;
-      return p.due !== 'wed' || where === 'city';
+      return p.due !== 'wed' || (where === 'city' && !clergyPair(p));
     });
     list.sort(function (a, b) { return b.heat - a.heat; });
     return list[0] || null;

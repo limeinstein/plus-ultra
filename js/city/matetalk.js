@@ -146,8 +146,8 @@
       var w2 = G.Wives && G.Wives.of(d.id);     // 둘째 부인으로 함께 다니는 사람 (js/systems/wives.js)
       opts.push({ label: '선물한다', value: 'gift' });   // 수첩의 물건 전달과 같은 창
       // 여성 제독은 여성 부하에게 청혼하지 않는다 (2026-11-23). 옛 저장에서 이미 둘째 부인인 사람의 「집으로 보낸다」는 남긴다
-      if (!f && love && !wedH && G.R.heroFemale()) opts.push({ label: '청혼한다', value: 'wed', dis: !((m.aff || 0) >= (cf.wedAff || 90)) });   // 여성 제독 → 남성 부하 (남편 — js/systems/husbands.js)
-      if (f && !noLove && (w2 || !G.R.heroFemale())) opts.push(w2 ? { label: '집으로 보낸다', value: 'w2home' } : { label: '청혼한다', value: 'wed', dis: !((m.aff || 0) >= (cf.wedAff || 90)) });
+      if (!f && love && !wedH && G.R.heroFemale() && !R.isClergy(d)) opts.push({ label: '청혼한다', value: 'wed', dis: !((m.aff || 0) >= (cf.wedAff || 90)) });
+      if (f && !noLove && (w2 || (!G.R.heroFemale() && !R.isClergy(d)))) opts.push(w2 ? { label: '집으로 보낸다', value: 'w2home' } : { label: '청혼한다', value: 'wed', dis: !((m.aff || 0) >= (cf.wedAff || 90)) });
       opts.push({ label: '그만둔다', value: null });
       var v = await ask(turn++ ? ((VO() && VO().again(d)) || U.pick(f ? ['또 무슨 이야기를 할까요?', '더 하실 말씀 있으세요?', '다른 건요, 제독?'] : ['또 무슨 이야기를 할까?', '더 할 말이 있소?', '다른 용건은 없소, 제독?'])) : ((VO() && VO().greet(d, m)) || greet(d, m, f)), opts);
       if (!v) return;
@@ -208,6 +208,7 @@
         G.Wives.settle(wv, !here);
         return;
       } else if (v === 'wed') {
+        if (R.isClergy(d)) continue;
         if (G.R.heroFemale()) { if (!f && love && G.Husbands && await G.Husbands.propose(d, m, say)) return; continue; }   // 여성 제독: 남성 부하를 남편으로 (부하로 남는다)
         var taken = G.Romance ? G.Romance.blocksWed(d.id) : '';   // 다른 부하와 연인·부부인 사람 (js/systems/romance.js)
         if (taken) { await say(taken, 'shy'); continue; }

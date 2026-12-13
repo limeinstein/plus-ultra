@@ -261,15 +261,16 @@
   O.won = function () {
     var o = st(); o.stage = 3; o.lovedY = S().date.y; O.gain(20, 1);
     G.State.log('소꿉친구 ' + def().name + U.jx(def().name, '과/와') + ' 서로 마음을 확인했다.');
-    UI.toast('소꿉친구와 마음이 닿았다 — 다음에 ' + home().name + '에 돌아오면 ' + (O.heirFemale() ? '함께 떠나기로 했다' : '혼례를 올린다'), 'heart', 6000);
+    UI.toast('소꿉친구와 마음이 닿았다 — 다음에 ' + home().name + '에 돌아오면 ' + (O.heirFemale() || R().isClergy(def()) ? '함께 떠나기로 했다' : '혼례를 올린다'), 'heart', 6000);
     return true;
   };
-  /** 끝: 아들 제독 — 혼례 · 딸 제독 — 함대에 오른다 */
+  /** 종교인 친구와 딸 제독의 친구는 함대에 오른다. */
   O.ending = async function () {
     var o = st(), ps = pers(), s = S(), p = P(), d = def(); if (!ps || !d) return false;
     mark();
-    if (O.heirFemale()) {
-      await O.run(ps.join);
+    if (O.heirFemale() || R().isClergy(d)) {
+      if (R().isClergy(d)) await UI.say('혼인은 할 수 없어도 네 곁에서 항해하고 싶어. 내 짐도 배에 실어 줄래?', friendSp('warm'));
+      else await O.run(ps.join);
       var row = G.Legend && G.Legend.join ? G.Legend.join(d.id, home()) : null;
       if (row) { delete row.ev; row.loyal = 100; row.kin = 'osa'; }
       o.stage = 4; o.done = 'join';

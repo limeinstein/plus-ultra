@@ -55,16 +55,8 @@
     var m = maidOf(c);
     var chain = m ? G.Img.chain.maidHalf(m.id, c) : G.Img.chain.maidCityHalf(c);
     var key = G.Img.pick(chain); if (!key) return null;
-    var wrap = U.el('div', 'tavern-maid');
-    var fig = U.el('div', 'fig'); wrap.appendChild(fig);
-    if (G.PortraitRig) G.PortraitRig.mount(fig, { chain: chain, profile: 'half', side: 'right', state: 'idle', alt: m ? m.name : '여급' });
-    else {
-      var im = new Image(); im.alt = m ? m.name : '여급'; im.decoding = 'async'; im.src = G.Img.src(key); fig.appendChild(im);
-    }
-    wrap.appendChild(U.el('div', 'tag', m ? '여급 ' + U.esc(m.name) : '여급'));
-    wrap.title = (m ? m.name : '여급') + '에게 말을 건다';
-    wrap.onclick = function () { C.run(function () { return m ? T.maid(c, m) : T.servant(c); }); };
-    return wrap;
+    var who = m ? T.maidSpeaker(m) : T.servantSpeaker(c);
+    return G.Residents.panel(who, m ? '여급 ' + m.name : '여급', function () { return m ? T.maid(c, m) : T.servant(c); }, true);
   };
 
   T.enter = async function (c) {
@@ -942,7 +934,7 @@
         G.MaidTip ? { label: '사례하고 소식을 묻는다' + (G.MaidTip.canAsk(st) ? '' : ' (호감이 더 있어야)'), value: 'tip', dis: !G.MaidTip.canAsk(st) } : null,
         G.MateKnow ? { label: '항해사의 행방을 부탁한다' + (G.MateKnow.seekSub(m) ? ' (' + G.MateKnow.seekSub(m) + ')' : ''), value: 'seek' } : null,   // 만났거나 인연이 있던 항해사 — 20일쯤 (js/systems/mateknow.js)   // 상선대·군함대·해적·철새의 행방 (js/systems/maidtip.js)
         sisW ? { label: sisW.name + '의 안부를 전한다', value: 'sis' } : null,
-        G.R.heroFemale() ? null : { label: '청혼한다', value: 'wed', dis: !(st.aff >= 90) }, { label: '돌아간다', value: null }].filter(Boolean));   // 여성 제독은 여급에게 청혼하지 않는다 (2026-11-23)
+        G.R.heroFemale() || R.isClergy(m) ? null : { label: '청혼한다', value: 'wed', dis: !(st.aff >= 90) }, { label: '돌아간다', value: null }].filter(Boolean));
       if (!v) return;
       if (v === 'tip') { await G.MaidTip.ask(c, m, st, say); continue; }
       if (v === 'sis') { await G.MaidSwap.sisTalk(c, m, st, say); continue; }
@@ -974,6 +966,7 @@
         st.aff = Math.min(100, st.aff + (G.Hell ? G.Hell.aff(G.ITEM[it.id].gv + likeBonus(like) + R.skill('craft')) : G.ITEM[it.id].gv + likeBonus(like) + R.skill('craft')));
         await say(U.pick(['어머, 이렇게 고운 걸 저에게요? 정말 고마워요!', '예뻐라! 소중히 간직할게요.']), 'happy');
       } else if (v === 'wed') {
+        if (R.isClergy(m)) continue;
         if (!R.hasItem('ring')) { UI.toast('청혼하려면 약속 반지가 필요합니다.', 'ring'); continue; }
         if (G.R.heroFemale()) continue;
         if (s.player.wife) { if (G.Wives) { if (await G.Wives.proposeMaid(c, m, say)) return; continue; } UI.toast('이미 결혼했습니다.', 'ring'); continue; }   // 본처가 있으면 둘째 부인으로

@@ -2,7 +2,9 @@
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('../procedural_art/node_modules/playwright-core');
-const ROOT=path.resolve(__dirname,'../..'), plan=JSON.parse(fs.readFileSync(path.join(__dirname,'plan.json'),'utf8'));
+const ROOT=path.resolve(__dirname,'../..');
+const planArg=process.argv.find(arg=>arg.startsWith('--plan='));
+const plan=JSON.parse(fs.readFileSync(planArg ? path.resolve(planArg.slice(7)) : path.join(__dirname,'plan.json'),'utf8'));
 const only=process.argv.find(a=>a.startsWith('--region='));
 function url(p){return pathToFileURL(path.join(ROOT,p)).href;}
 (async()=>{

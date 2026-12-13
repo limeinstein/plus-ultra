@@ -58,7 +58,7 @@
   D.hasHint = function (id) { return !!S().hints[id] && D.chainUnlocked(G.DISC[id]); };
   /** 단서의 갈래: 'talk'(주점·교역소·후원자의 이야기) · 'book'(도서관 사료) — js/data/clues.js */
   D.clue = function (d) { return d && G.CLUE && G.CLUE[d.id] || 'talk'; };
-  var TALK_SRC = /^(tavern|trade|sponsor)(:|$)/, BOOK_SRC = /^book(:|$)/;
+  var TALK_SRC = /^(tavern|trade|sponsor|resident)(:|$)/, BOOK_SRC = /^book(:|$)/;
   /** 이 출처(src 또는 'tavern'·'trade'·'sponsor'·'book')에서 이 발견의 단서가 나올 수 있는가.
       그 밖의 출처(계약·큰 항로·유물·연쇄·유산·부하·원주민·항해 소식…)는 갈래와 상관없다.
       지금 온 세상이 떠드는 이야기(맛보기·차례가 된 관문)는 어디서나 들린다. */

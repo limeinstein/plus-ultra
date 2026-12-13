@@ -27,10 +27,10 @@
   G.KID_LOOK = {
     // 태어날 때 정하는 다섯 단계 성장 초상. 기존 일지는 처음 열어도 원래 그림을 쓴다.
     daughterGrowth: {
-      6: { skin: ['white'], hair: ['blond'] }, // 하늘색 드레스와 진주
-      7: { skin: ['white'], hair: ['brown'] }, // 자줏빛 벨벳 망토
-      8: { skin: ['white'], hair: ['brown'] }, // 꽃무늬 보닛과 연두 리본
-      9: { skin: ['asian'], hair: ['black'], region: 'korea' } // 꽃수를 놓은 한복
+      6: { name: '하늘색 드레스', skin: ['white'], hair: ['blond'] },
+      7: { name: '자줏빛 망토', skin: ['white'], hair: ['brown'] },
+      8: { name: '꽃무늬 보닛', skin: ['white'], hair: ['brown'] },
+      9: { name: '꽃수 한복', skin: ['asian'], hair: ['black'], region: 'korea' }
     },
     // 공용 변형 그림 (images/portraits/family/<daughter|son>_age<N>_v<1~5>) — 그림을 보고 단 생김새. 한 그림이 여러 갈래에 들 수 있다
     variant: {

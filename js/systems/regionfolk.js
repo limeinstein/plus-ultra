@@ -86,6 +86,12 @@
     return W ? W.name : (D().pools[pk] || {}).name || '';
   }
 
+  /** 도시 주민에게 그 고장의 이름을 한 번 지어 준다. */
+  RF.residentName = function (c, sex) {
+    var pick = D().byLang[c.lang], pk = pick && pick(zonesOf(c.id)[0], c);
+    return nameFrom(pk || 'ES', sex, c.id);
+  };
+
   // ---------------------------------------------------------------- 한 사람
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   RF.make = function (z, home) {

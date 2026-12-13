@@ -122,8 +122,13 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
     s.player.wife = mother;
     for (let day = 1; day <= 28; day++) {
      s.player.kids = [{sex:'f', name:'언니', mother, born:{y:1555,m:2,d:1}}];
-     const child = {name:'', unnamed:true, sex:'f', mother, born:{y:1560,m:3,d:day}};
-     F.registerBirth(child);
+     s.date = {y:1560,m:3,d:day};
+     s.player.preg = G.Wives.newPreg('main', s.day, 1);
+     s.player.preg.sex = 'f';
+     s.day++;
+     F.daily();
+     const child = s.player.kids[1];
+     if (!child || child.sex !== 'f') throw Error('둘째 딸 출산');
      F.setKidName(child, '별');
      if (child.portraitVariant >= 6) found[child.portraitVariant] = JSON.parse(JSON.stringify(child));
     }
@@ -169,6 +174,67 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
    await p.locator('.dlg').waitFor({state:'detached',timeout:5000});
    await p.evaluate(() => window.growthSpeech);
   }
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({migrated:rows.length-1,compatiblePreserved:true,familyPortraits:loaded,fairyBirths:births,growthPortraits:growth,errors}));
+  // 별채에서 태어난 첫딸의 이름 창과 자택 메뉴를 실제로 눌러 선택·복원을 확인한다.
+  await p.evaluate(() => {
+   const s = G.Game.state, W = G.Wives;
+   s.date = {y:1520,m:6,d:1};
+   s.player.surname = ''; s.player.kids = []; s.player.preg = null; s.player.wife = 'rapunzel';
+   const wife = {id:'cinderella',kind:'mate',house:true,city:s.player.home};
+   s.player.wives2 = [wife];
+   wife.preg = W.newPreg(wife.id, s.day, 1); wife.preg.sex = 'f'; s.day++;
+   W.daily();
+   const k = s.player.kids[0];
+   if (!k || k.sex !== 'f' || k.artFamily !== 'from_cinderella') throw Error('별채 첫딸 출산');
+   window.naming = G.Family.chooseKidName(k);
+  });
+  const choose = label => p.locator('.choice:visible').filter({hasText:label}).click();
+  await choose('성장 초상 고르기');
+  await p.waitForFunction(() => {
+   const pics = [...document.querySelectorAll('.choices .choice-thumb')];
+   return pics.length === 4 && pics.every(im => im.complete && im.naturalWidth === 512);
+  });
+  await choose('꽃수 한복');
+  await p.locator('.choice:visible').first().click();
+  await p.evaluate(() => window.naming);
+  const reloaded = await p.evaluate(() => {
+   const s = G.Game.state, k = s.player.kids[0];
+   if (k.unnamed || !k.name || !G.State.save(1)) throw Error('이름 또는 일지 저장');
+   const saved = G.State.load(1); G.Game.state = saved;
+   saved.date.y += 10;
+   const child = saved.player.kids[0], sp = G.HomeLife.speaker(child);
+   window.homeMenu = G.HomeLife.kidMenu(child);
+   return [child.name === k.name, G.Img.pick(G.Art.portraitKeys(sp.portrait)), G.Img.pick(sp.half)];
+  });
+  const base = 'portraits/family/';
+  assert.deepEqual(reloaded,[true,base+'daughter_age5_v9',base+'daughter_age5_v9_half']);
+  await choose('성장 초상 고르기');
+  await choose('자줏빛 망토');
+  await choose('성장 초상 고르기');
+  await p.keyboard.press('Escape');
+  await choose('성장 초상 고르기');
+  assert.match(await p.locator('.choice:visible').filter({hasText:'자줏빛 망토'}).innerText(), /선택 중/);
+  await choose('자동 배정');
+  await p.locator('.choice:visible').filter({hasText:'성장 초상 고르기'}).waitFor();
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => window.homeMenu);
+  assert.deepEqual(await p.evaluate(() => {
+   const k = G.Game.state.player.kids[0];
+   return [G.Img.pick(G.HomeLife.chain(k,false)), G.Img.pick(G.HomeLife.chain(k,true))];
+  }), [base+'from_cinderella/daughter_age10',base+'from_cinderella/daughter_age10_half']);
+  const twins = await p.evaluate(() => {
+   const s = G.Game.state, I = G.Img, H = G.HomeLife;
+   const mother = G.MAIDS.find(m => {
+    const look = H.personLook(m.id);
+    return look && look.skin.includes('white') && look.hair.includes('brown') && !look.hair.includes('blond') &&
+      !I.familyPortrait('from_'+m.id,'f',10,false);
+   });
+   s.player.wife = mother.id; s.player.kids = []; s.player.wives2 = [];
+   G.BALANCE.family.twins = 1;
+   s.player.preg = G.Wives.newPreg('main',s.day,1); s.player.preg.sex = 'f'; s.day++;
+   G.Family.daily();
+   return s.player.kids.map(k => I.pick(H.chain(k,true))).sort();
+  });
+  assert.deepEqual(twins, [base+'daughter_age5_v7_half',base+'daughter_age5_v8_half']);
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({migrated:rows.length-1,compatiblePreserved:true,familyPortraits:loaded,fairyBirths:births,growthPortraits:growth,portraitChoiceSaved:true,errors}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

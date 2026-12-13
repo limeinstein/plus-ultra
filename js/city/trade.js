@@ -13,6 +13,7 @@
   };
 
   function keeper() { return C.npc('trader', '교역소 주인'); }
+  T.resident = keeper;
   // 팔거나 새로 살 교역품에 기대지 않고, 실제 실어 둔 식량·물을 먼저 살핀다.
   T.checkSupply = async function (c) {
     var f = S().fleet, H = C.B.harbor;

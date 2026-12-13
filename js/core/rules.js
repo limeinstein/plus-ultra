@@ -162,6 +162,9 @@
     return hk && hk.sex === 'f' ? 'f' : 'm';
   };
   R.heroFemale = function (p) { return R.heroSex(p) === 'f'; };
+  R.isClergy = function (d) {
+    return !!(d && (d.clergy || d.type === 'priest' || G.CLERGY_IDS.has(d.id)));
+  };
   /* ── 여성 제독을 부르는 말 (2026-11-23 사용자 결정): 나리 → 아씨 · 도련님 → 아가씨 · 형님 → 누님. 작위가 있으면 예전처럼 「○○ 각하」.
      한국어 화면에서만 바꾼다 (다른 언어는 번역 원본을 고칠 때 — tools/i18n) */
   R.HERO_CALLS = { '나리': '아씨', '도련님': '아가씨', '형님': '누님' };

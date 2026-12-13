@@ -957,7 +957,7 @@
 
   // ---------------------------------------------------------------- help: manifest check
   // 게임이 통째로 읽는 그림 폴더 (발견 장면 판·끝 장면, 유물, 거리 사람·건물 묶음, 일기토, 안내서 그림 등)
-  const GAME_DIRS = /^(discoveries\/fossils|discovery-ends|discovery-sheets|discoveries_cinematic|discovery-ends-cinematic|relics|relic-kinds|exterior-styles|street-folk|street-ground|sprites|goods|good-kinds|items|item-kinds|duel|guide|ships-nav|family-events|romance-events|cabins|effects|outcomes|landwar|map-discoveries|minigames)\//;
+  const GAME_DIRS = /^(discoveries\/(?:fossils|shipwrecks)|discovery-ends|discovery-sheets|discoveries_cinematic|discovery-ends-cinematic|relics|relic-kinds|exterior-styles|street-folk|street-ground|sprites|goods|good-kinds|items|item-kinds|duel|guide|ships-nav|family-events|romance-events|cabins|effects|outcomes|landwar|map-discoveries|minigames)\//;
   const GAME_PORTRAITS = /^portraits\/(legendary|courtiers|street-folk|npc-roles|pools|family|player|player-aged)\//;
   // 게임이 이름으로 부르는 그 밖의 그림: 건물 사람 변형(_2·_f·_m), 이야기 인물(story_·princess_), 이야기·전설 동료, 개척 단계 보물(ft_), 다른 후원자 자리 그림
   const GAME_NAMED = /^(portraits\/npc\/(story_|princess_)[a-z_]+|portraits\/npc\/[a-z]+(_[a-z]+)?_(\d|f|m)|discoveries\/ft_[a-z_]+|portraits\/mates\/[a-z_]+|portraits\/sponsors\/[a-z_]+)$/;

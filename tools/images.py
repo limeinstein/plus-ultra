@@ -24,6 +24,8 @@ PREFERRED_FILES = {
     'portraits/mates/az_chimal_half': 'portraits/history/chimalpopoca_half.webp',
     'interiors/einstein': 'interiors/landmarks/skydoor.webp',
     'items/einstein_violin': 'items/violin.webp',
+    # 누에바 에스파냐에서 산 아이 구두도 같은 붉은 가죽 구두 원화를 쓴다.
+    'items/redshoes_am': 'items/redshoes.webp',
     # Claude 작업본의 함포 ID도 이관본과 같은 불랑기포·대통 원화를 쓴다.
     'items/naval_gun_bullanggi': 'items/naval_gun_bulrangi.webp',
     'items/naval_gun_ozutsu': 'items/naval_gun_oozutsu.webp',
@@ -122,6 +124,11 @@ discovery_asset_overrides = os.path.join(TOOLS, 'discovery_category_20261126', '
 if os.path.isfile(discovery_asset_overrides):
     with open(discovery_asset_overrides, encoding='utf-8') as discovery_asset_file:
         PREFERRED_FILES.update(json.load(discovery_asset_file))
+
+# 기존 네 발견의 기록 원본은 보존하고, 현장과 도감은 새 인양 장면을 사용한다.
+for wreck_id in ('santamaria', 'flordelamar', 'antikythera', 'ark'):
+    for folder, extension in (('discoveries', 'gif'), ('discovery-ends', 'jpg'), ('discovery-sheets', 'webp')):
+        PREFERRED_FILES[f'{folder}/{wreck_id}'] = f'{folder}/shipwrecks/{wreck_id}.{extension}'
 
 # 혼인 업적의 도감도 실제 달성 사건과 같은 그림을 쓴다 (2026-11-10).
 # 발견 증거품의 동일 PNG는 하나만 두고 각 아이템 이름에서 함께 가리킨다.
@@ -569,6 +576,8 @@ def valid_keys(d):
             k['portraits/family/%s_%d' % (b, n)] = '자녀 · %s %d' % (label, n)
     for x in d['discoveries']:
         k['discoveries/' + x['id']] = '발견물 · ' + x['name']
+    for did, name in re.findall(r"^\s*wreck\('([^']+)', '([^']+)'", read('js/data/shipwrecks.js'), re.M):
+        k.setdefault('discoveries/' + did, '난파선 인양 · ' + name)
     for c in DISC_CATS:
         k['discovery-cats/' + c] = '발견물 분류 공통 · ' + c
     for s in d['ships']:
@@ -697,6 +706,8 @@ def write_manifest(found):
 
 
 def is_valid(key, keys):
+    if key.startswith('discoveries/shipwrecks/'):
+        return True
     if key.startswith(('portraits/player-child/', 'portraits/player-teen/')):
         return True
     if key.startswith(('arslan/cuts/', 'crossings/', 'portraits/npc/ar_', 'portraits/mates/ar_', 'song/band/', 'discoveries/joseon/', 'discoveries/fossils/')):

@@ -1143,6 +1143,8 @@
     // 여성 부하는 호감이 wedAff 이상이고 약속 반지가 있으면 청혼할 수 있다. 마녀의 점괘는 fortuneDays일에 한 번
     //   이성 부하에게 선물: 충성 + max(giftLoyalMin, 선물 값(♥) × giftLoyal) — 여자 제독 → 여자 부하는 +2
     //   남자 선물은 충성만. 무기·방어구는 남녀 모두에게 보관시키고 기존 충성 보너스 유지, 도구·악기 등은 보관만 한다.
+    residentCourtshipTalks: 100,   // 같은 사서·수녀에게 직접 말을 건 횟수
+    residentFriend: { talks: 30, newsChance: 0.35, healChance: 0.3 },   // 친해진 뒤 인물마다 하루 한 번 소식·무료 치료 여부를 정한다
     mateTalk: { chatLoyal: 1, chatAff: 2, drinkCost: 8, drinkLoyal: 2, drinkAff: 3, wedAff: 90, fortuneDays: 30, giftLoyal: 0.6, giftLoyalMin: 3 }
   };
 

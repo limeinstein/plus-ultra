@@ -110,6 +110,7 @@
   // ================================================================ 회사 본부
   var HQ = { icon: 'seal', paint: 'guild' };
   C.B.company = HQ;
+  HQ.resident = function (c, arg) { return G.COMPANY[arg] && clerk(G.COMPANY[arg]); };
   HQ.title = function (c, arg) { var co = G.COMPANY[arg]; return co ? co.hqName : '회사 본부'; };
   HQ.sub = function (c, arg) {
     var X = CO(), co = G.COMPANY[arg]; if (!co) return '';
@@ -224,6 +225,7 @@
   // ================================================================ 상관
   var FA = { icon: 'flag', paint: 'trade' }, scope = {};
   C.B.factory = FA;
+  FA.resident = function (c) { var co = here(c); return co && chief(co); };
   function here(c) {
     var X = CO(), fs = X.factoriesAt(c.id); if (!fs.length) return null;
     var id = scope[c.id], mine = X.me();
@@ -347,6 +349,7 @@
   // ================================================================ 거래소
   var EX = { icon: 'chart', paint: 'guild' };
   C.B.exchange = EX;
+  EX.resident = broker;
   EX.title = function (c) { var x = CO().exchangeAt(c.id); return x ? x.name : '거래소'; };
   EX.sub = function () { var X = CO(), hs = X.holdings(), v = 0; hs.forEach(function (h) { v += h.value; }); return hs.length ? '가진 주식 ' + num(v) + '닢어치' : '회사 주식을 사고판다'; };
   EX.enter = async function (c) {

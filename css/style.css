@@ -254,7 +254,7 @@ body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: v
 .dlg-stage > .actor-name { position: absolute; padding: 5px 20px; text-align: center; white-space: nowrap; color: var(--cream); font-size: 17px; letter-spacing: .06em; z-index: 61; }
 .dlg-stage .dlg.duo.solo > .name { display: block; left: 24px; }
 /* 대화 중에는 건물 안에 서 있던 여급 그림을 감춘다 (대화창 위에 선 사람과 겹치지 않게) */
-#ui.talking .tavern-maid { display: none; }
+#ui.talking .building-person { display: none; }
 
 /* 한 장짜리 인물 그림을 머리·몸통·하체로 나눈 가벼운 2.5D 리그 */
 .portrait-rig-host { position: relative; overflow: visible; }
@@ -794,18 +794,20 @@ table.tbl tr:has(+ tr.sub) td { border-bottom: none; padding-bottom: 2px; }
 .fleetpanel .fp-kv small { color: var(--cream-dim); }
 .fleetpanel .fp-cargo { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 15px; color: var(--cream-2); border-top: 1px solid rgba(184,146,90,.3); padding-top: 8px; }
 .win .tabs { margin: 0 10px 8px; }
-/* ---------------------------------------------------------------- 술집에 서 있는 여급 */
-.tavern-maid { position: absolute; left: 46px; bottom: 6px; display: flex; flex-direction: column; align-items: center; z-index: 12; cursor: pointer; }
-.tavern-maid .fig { display: block; height: 580px; width: 520px; filter: drop-shadow(0 16px 24px rgba(0, 0, 0, .6)); transition: transform .18s ease; }
-.tavern-maid .fig > img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
-.tavern-maid:hover .fig { transform: translateY(-5px) scale(1.012); }
-.tavern-maid .tag {
+/* 건물 안에서 직접 말을 걸 수 있는 담당자와 술집 여급 */
+.building-person { position: absolute; left: 3%; bottom: 6px; display: flex; flex-direction: column; align-items: center; width: min(33%, 520px); height: min(72%, 610px); padding: 0; border: 0; background: none; font: inherit; z-index: 12; cursor: pointer; }
+.building-person .fig { position: relative; display: block; flex: 1; min-height: 0; width: 100%; filter: drop-shadow(0 16px 24px rgba(0, 0, 0, .6)); transition: transform .18s ease; }
+.building-person .fig.bust { flex: 0 1 65%; margin-top: auto; }
+.building-person:hover .fig { transform: translateY(-5px) scale(1.012); }
+.building-person .tag {
   margin-top: -10px; white-space: nowrap; padding: 4px 14px; border-radius: 3px;
   font-size: 16px; letter-spacing: .05em; color: var(--cream);
   background: linear-gradient(180deg, rgba(34, 26, 18, .9), rgba(18, 14, 10, .94));
   border: 1px solid rgba(184, 146, 90, .55); box-shadow: 0 3px 10px rgba(0, 0, 0, .45); opacity: .85;
 }
-.tavern-maid:hover .tag { opacity: 1; color: var(--brass-hi); border-color: var(--brass); }
+.building-person:hover .tag, .building-person:focus-visible .tag { opacity: 1; color: var(--brass-hi); border-color: var(--brass); }
+.fleetpanel:has(~ .building-person) { left: 26%; width: min(22%, 340px); max-height: 62%; overflow-y: auto; }
+.fleetpanel ~ .building-person { left: 1%; width: 24%; }
 @media (prefers-reduced-motion: reduce) {
   .portrait-rig .rig-layer, .portrait-rig.rig-single, .portrait-rig .rig-facefx .mouth { animation: none !important; }
   .dlg-actor { transition: filter .12s; }

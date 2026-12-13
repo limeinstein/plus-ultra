@@ -116,7 +116,7 @@
   function wedLog(name) { var l = W.list(), w = l[l.length - 1]; G.State.log(name + U.jx(name, '을/를') + ' ' + (w ? W.ordinal(w) : '둘째 부인') + '으로 맞았다.'); }   // 막 맞은 부인 (목록 끝)
   /** 여급에게 청혼 (본처가 있을 때) — 그 도시에 집이 생긴다. true = 결혼함 */
   W.proposeMaid = async function (c, m, say) {
-    if (G.R.heroFemale()) return false;   // 여성 제독은 청혼하지 않는다 (2026-11-23)
+    if (R.isClergy(m) || R.heroFemale()) return false;
     var p = P();
     if (W.of(m.id)) { UI.toast('이미 부인입니다.', 'ring'); return false; }
     if (!W.canMarry()) { full(); return false; }
@@ -139,7 +139,7 @@
   };
   /** 부하에게 청혼 (본처가 있을 때): 고향으로 데려다주거나 함께 항해한다. true = 결혼함 */
   W.proposeMate = async function (d, m, say) {
-    if (G.R.heroFemale()) return false;   // 여성 제독은 청혼하지 않는다 (2026-11-23)
+    if (R.isClergy(d) || R.heroFemale()) return false;
     var p = P(), home = metCity(m), hc = G.CITY_DATA[home];
     if (W.of(d.id)) { UI.toast('이미 부인입니다.', 'ring'); return false; }
     if (!W.canMarry()) { full(); return false; }

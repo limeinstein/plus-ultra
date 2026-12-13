@@ -20,7 +20,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|Failed to load|net::|ERR_/.test(m.text())) errors.push('console: ' + m.text()); });
   try {
     await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Osa && G.OSA && G.OSA.pers && G.Scenes.city, null, { timeout: 90000 });
@@ -104,6 +104,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const O = G.Osa, s = G.Game.state, p = s.player, c = G.CITY_DATA[p.home], out = {};
       G.Games.duel = async () => 'win';
       O.forceAll = true;
+      O.make({ skill: 'cook' });   // 혼례와 배우자 저장을 시험할 친구
       await O.arrival(c, { arrive: true });
       out.met = s.osa.stage; out.def = O.def() && { id: O.def().id, name: O.def().name, g: O.def().g, pers: s.osa.pers, skill: s.osa.skill };
       out.mem = window.__seen.mem; out.said = window.__said.slice(0, 6);

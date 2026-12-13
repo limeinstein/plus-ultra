@@ -457,6 +457,7 @@
   function srcName(src) {
     if (!src) return '';
     var p = String(src).split(':');
+    if (p[0] === 'resident') { var city = G.CITY_DATA[p[1].split('/')[0]]; return (city ? city.name + ' ' : '') + (p[2] || '주민'); }
     if (p[0] === 'book') { var b = G.BOOKS.filter(function (x) { return x.id === p[1]; })[0]; return b ? b.title : '책'; }
     if (p[0] === 'tavern') return (G.CITY_DATA[p[1]] ? G.CITY_DATA[p[1]].name + ' ' : '') + '술집의 소문';
     if (p[0] === 'trade') return (G.CITY_DATA[p[1]] ? G.CITY_DATA[p[1]].name + ' ' : '') + '교역소';

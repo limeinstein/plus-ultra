@@ -4,6 +4,7 @@
    저장 상태 (옛 저장에는 없다 — 쓸 때 만든다)
    · 아이: k.edu['해:h:할 일'] = 올해 했다, k.playDay = 마지막으로 함께한 날, k.aim = 꿈(str·int·mar·cha), k.once = {한 번뿐인 일},
            k.portraitVariant = 자녀 외형 번호(1~5, 딸은 성장 초상 6~9도 사용)
+           k.daughterPortrait = 직접 고른 딸의 성장 초상 번호. 없으면 출생 때의 초상을 쓴다.
            k.touch = 아버지와 함께한 횟수(할 일·집에서 생긴 일마다 1 — 옛 저장은 지금까지 한 일 수로 시작). 딸은 50번을 넘으면 왕실이 탐내는 신부감 (js/systems/kidwed.js)
    · 제독: p.keeps = [{id, kid, y}] 추억의 물건, p.homeEvt = 집에서 일이 생긴 마지막 날, p.homeSeen = 집에 마지막으로 들른 날,
            p.homeGap = {dinner: 날, portrait: 해} */
@@ -118,17 +119,23 @@
       이미 고른 그림이 어머니와 맞으면 그대로 두고, 맞지 않으면(백설공주의 딸이 흑인 등) 맞는 그림으로 바꾼다 */
   HL.variant = function (k, newborn) {
     if (!k) return 0;
+    if (k.sex === 'f' && KL() && KL().daughterGrowth[k.daughterPortrait]) return +k.daughterPortrait;
     if (k.lookOk === LOOKV) return k.lookFolder ? 0 : (+k.portraitVariant || 0);
-    if (k.sex === 'f' && KL().daughterGrowth[k.portraitVariant]) return +k.portraitVariant;
+    if (k.sex === 'f' && KL() && KL().daughterGrowth[k.portraitVariant]) return +k.portraitVariant;
     var opts = HL.lookOptions(k);
-    if (newborn && k.sex === 'f') {
+    if (newborn && k.sex === 'f' && KL()) {
       var looks = KL(), mom = k.mother || S().player.wife, want = HL.personLook(mom);
       var regions = regionsOf(mom).concat(fatherRegions());
-      opts = opts || Object.keys(looks.variant.f).map(function (id) { return { v: +id }; });
-      Object.keys(looks.daughterGrowth).forEach(function (id) {
+      var growth = Object.keys(looks.daughterGrowth).filter(function (id) {
         var look = looks.daughterGrowth[id];
-        if ((!want || fits(look, want)) && (!look.region || regions.indexOf(look.region) >= 0)) opts.push({ v: +id });
+        return (!want || fits(look, want)) && (!look.region || regions.indexOf(look.region) >= 0);
+      }).map(function (id) { return { v: +id }; });
+      var sisters = (S().player.kids || []).filter(function (sis) { return sis !== k && sis.sex === 'f'; });
+      var unused = growth.filter(function (o) {
+        return !sisters.some(function (sis) { return +(sis.daughterPortrait || sis.portraitVariant) === o.v; });
       });
+      // 어머니 전용 초상이 없는 출생 순번에서는 자매와 겹치지 않는 성장 초상을 먼저 고른다.
+      opts = unused.length ? unused : (opts || Object.keys(looks.variant.f).map(function (id) { return { v: +id }; })).concat(growth);
     }
     if (opts) {
       var cur = +k.portraitVariant, keep = opts.filter(function (o) { return k.lookFolder ? o.folder === k.lookFolder : (o.v && o.v === cur); })[0];
@@ -154,7 +161,7 @@
       out = more.concat(out);
     }
     var familyKey = G.Img.familyPortrait(HL.portraitFamily(k), k.sex, st, half);
-    if (familyKey) out.unshift(familyKey);
+    if (familyKey && !(k.sex === 'f' && KL() && KL().daughterGrowth[v])) out.unshift(familyKey);
     return out;
   };
   /** 대화에서 말하는 아이 */
@@ -472,6 +479,18 @@
     }
   };
   function kidThumb(k) { var key = G.Img.pick(HL.chain(k, false)); return key ? G.Img.src(key) : null; }
+  HL.chooseDaughterPortrait = async function (k) {
+    if (k.sex !== 'f') return;
+    var looks = KL().daughterGrowth, age = F().kidAge(k), stage = HL.stage(k) || 5;
+    var opts = Object.keys(looks).map(function (id) {
+      var key = G.Img.chain.kid('f', 1, stage, '', false, +id, age)[0];
+      return { label: looks[id].name, value: +id, thumb: G.Img.src(key), right: +k.daughterPortrait === +id ? '선택 중' : '' };
+    });
+    opts.push({ label: '자동 배정', value: 0, right: k.daughterPortrait ? '' : '선택 중', icon: 'heart' });
+    var choice = await G.UI.choose('딸의 성장 초상', opts, { width: 500, icon: 'heart' });
+    if (choice === 0) delete k.daughterPortrait;
+    else if (choice != null && looks[choice]) k.daughterPortrait = +choice;
+  };
   HL.kidMenu = async function (k) {
     var UI = G.UI;
     for (;;) {
@@ -480,11 +499,13 @@
         var c = HL.can(a, k);
         return { label: a.name, right: c.ok ? costText(a) : c.why, value: a.id, icon: a.icon, disabled: !c.ok };
       });
+      if (k.sex === 'f') opts.push({ label: '성장 초상 고르기', value: 'portrait', thumb: kidThumb(k) });
       var st = k.st || {};
       var v = await UI.choose(k.name + ' (' + F().kidAge(k) + '세)', opts, { width: 600, icon: 'heart',
         text: F().bondHearts(k) + ' ' + F().bondWord(k) + ' · 함께한 시간 ' + HL.touch(k) + '번 — 체력 ' + (st.str || 0) + ' · 지력 ' + (st['int'] || 0) + ' · 무력 ' + (st.mar || 0) + ' · 매력 ' + (st.cha || 0) +
           (Object.keys(k.sk || {}).length ? '<br><small class="muted">' + Object.keys(k.sk).map(function (id) { return (G.SKILL_BY_ID[id] || { name: id }).name + ' ' + k.sk[id]; }).join(' · ') + '</small>' : '') });
       if (v == null) return;
+      if (v === 'portrait') { await HL.chooseDaughterPortrait(k); continue; }
       var a = list.filter(function (x) { return x.id === v; })[0];
       if (!a || !HL.can(a, k).ok) continue;
       await HL.run(a, k);
