@@ -23,7 +23,8 @@
   var THEME = { 4: ['sphinx', 'grail'], 2: ['maze', 'sphinx'], 1: ['grail', 'maze'], 0: ['grail', 'balance'], 6: ['cube', 'hanoi'], 9: ['cube', 'balance'], 10: ['maze', 'cube'], 5: ['balance', 'hanoi'], 8: ['hanoi', 'cube'], 3: ['balance', 'maze'], 7: ['hanoi', 'grail'] };
 
   /** 뭍으로 찾아가는 유적·보물과 별도로 장치를 지정한 발견물 */
-  function eligible(d) { return d && d.how === 'land' && (GM.PUZZLE_FIX[d.id] || d.cat === 'treasure' || d.cat === 'ruin'); }
+  // 화석 발굴터(d.fossil)는 문·제단이 있는 유적이 아니므로 장치로 잠그지 않는다 (2026-12-13)
+  function eligible(d) { return d && d.how === 'land' && !d.fossil && (GM.PUZZLE_FIX[d.id] || d.cat === 'treasure' || d.cat === 'ruin'); }
   function locked(d) {
     if (!eligible(d)) return false;
     if (GM.PUZZLE_FIX[d.id]) return true;

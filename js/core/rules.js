@@ -333,11 +333,15 @@
   R.itemName = function (it) { if (it.name) return it.name; var d = G.ITEM[it.id]; return d ? d.name : it.id; };
   /** 동료의 소지품. 옛 저장에는 없으므로 읽을 때는 빈 목록으로 취급한다. */
   R.mateItems = function (m) { return m && Array.isArray(m.items) ? m.items : []; };
+  R.decorKind = function (it) {
+    var d = it && G.ITEM[it.id], kind = d && (d.cabinDecor || d.trophyKind);
+    return kind === 'fossil' || kind === 'mount' ? kind : null;
+  };
   R.affinityGift = function (it) { var d = it && G.ITEM[it.id]; return !!(d && (d.kind === 'gift' || d.kind === 'mgift') && d.gv > 0); };
-  /** 증거품·청혼 반지·가족 사진과 제독이 착용한 마지막 한 벌은 남긴다. */
+  /** 전시할 수 없는 증거품·청혼 반지·가족 사진과 제독이 착용한 마지막 한 벌은 남긴다. */
   R.canGiveMateItem = function (m, it) {
     var s = R.S(), d = it && G.ITEM[it.id], md = m && G.MATE[m.id], eq = s && s.player.equip || {};
-    if (!s || !md || s.mates.indexOf(m) < 0 || !d || s.player.items.indexOf(it) < 0 || R.isProof(it) || it.kind === 'evidence' || it.kind === 'clue' || d.ring || it.id === 'photo') return false;
+    if (!s || !md || s.mates.indexOf(m) < 0 || !d || s.player.items.indexOf(it) < 0 || (R.isProof(it) && !R.decorKind(it)) || it.kind === 'evidence' || it.kind === 'clue' || d.ring || it.id === 'photo') return false;
     if (R.affinityGift(it) && (md.g === 'f' ? d.kind !== 'gift' : d.kind !== 'mgift')) return false;
     return !((d.kind === 'weapon' || d.kind === 'armor') && eq[d.kind] === it.id && R.itemCount(it.id) <= 1);
   };
@@ -346,8 +350,80 @@
     if (!R.canGiveMateItem(m, it)) return null;
     var one = U.clone(it), consumed = R.affinityGift(it); one.qty = 1;
     if (!R.removeItemObject(it)) return null;
-    if (!consumed) { if (!Array.isArray(m.items)) m.items = []; m.items.push(one); R.mergeItemList(m.items); }
+    if (!consumed) {
+      if (!Array.isArray(m.items)) m.items = [];
+      if (R.decorKind(it)) m.items.unshift(one); else m.items.push(one);
+      R.mergeItemList(m.items);
+      if (R.decorKind(it)) R.decorLedgerSync(m);
+    }
     return { item: one, consumed: consumed };
+  };
+  R.reclaimDecor = function (m, it) {
+    var held = R.mateItems(m), i = held.indexOf(it);
+    if (i < 0 || R.S().mates.indexOf(m) < 0 || !R.decorKind(it)) return false;
+    var one = U.clone(it); one.qty = 1;
+    if (!R.addItem(one.id, one)) return false;
+    if (R.itemQty(it) > 1) it.qty = R.itemQty(it) - 1; else held.splice(i, 1);
+    R.decorLedgerSync(m);
+    return true;
+  };
+  /* 선실 장식(화석·박제)은 부하가 함대를 떠나면 제독에게 돌아온다 (2026-12-13).
+     부하가 빠지는 길은 해고·이탈·사건·회사 함대 파견 등 여럿이라, 주요 길에서는 R.decorReturn을 부르고
+     나머지는 날마다 R.decorSweep이 장부(s.decorLedger: 부하 id → 맡긴 장식의 사본)로 찾아 돌려준다. */
+  function decorOwned(it) {
+    var s = R.S(), same = function (x) { return x && x.id === it.id && (x.disc || null) === (it.disc || null); };
+    return s.player.items.some(same) || R.storage().some(same) || (s.mates || []).some(function (m) { return R.mateItems(m).some(same); });
+  }
+  function decorGive(list, name, quiet) {
+    var s = R.S(), back = [];
+    list.forEach(function (it) {
+      var one = U.clone(it), id = one.id; delete one.id;
+      if (!R.addItem(id, one)) R.storage().push(U.clone(it));
+      back.push(R.itemName(it));
+    });
+    if (!back.length) return back;
+    var what = back.map(function (n) { return '「' + n + '」'; }).join(', ');
+    G.State.log((name || '부하') + U.j(name || '부하', '이/가').slice((name || '부하').length) + ' 함대를 떠나며 맡아 두었던 ' + what + U.j(back[back.length - 1], '을/를').slice(back[back.length - 1].length) + ' 돌려주었다.');
+    if (!quiet && G.UI && G.UI.toast) G.UI.toast(what + ' — 떠난 ' + (name || '부하') + '에게서 돌려받음', 'chest', 4500);
+    return back;
+  }
+  R.decorLedgerSync = function (m) {
+    var s = R.S(); if (!s || !m) return;
+    var L = s.decorLedger || (s.decorLedger = {}), held = R.mateItems(m).filter(R.decorKind);
+    if (held.length) L[m.id] = held.map(U.clone); else delete L[m.id];
+  };
+  /** 함대를 떠나는 부하가 지닌 화석·박제를 제독에게 돌려준다 (함대에서 빼기 전에 부른다). quiet: 알림 없이 */
+  R.decorReturn = function (m, quiet) {
+    var s = R.S(); if (!s || !m || !Array.isArray(m.items)) return [];
+    var out = [];
+    for (var i = m.items.length - 1; i >= 0; i--) if (R.decorKind(m.items[i])) out.unshift(m.items.splice(i, 1)[0]);
+    if (s.decorLedger) delete s.decorLedger[m.id];
+    var md = G.MATE[m.id];
+    return decorGive(out, md && md.name, quiet);
+  };
+  /** 날마다: 장부에 있는데 함대에 없는 부하의 장식을 돌려받고, 함대에 있는 부하의 장부를 새로 적는다 */
+  R.decorSweep = function () {
+    var s = R.S(); if (!s || !s.mates || !s.player) return;
+    var L = s.decorLedger || (s.decorLedger = {}), here = {};
+    s.mates.forEach(function (m) { here[m.id] = m; });
+    // 다시 돌아온 부하가 이미 돌려받은 증거품을 또 지니고 있으면 뺀다 (회사 함대·재등용으로 사본이 남은 경우)
+    s.mates.forEach(function (m) {
+      if (!Array.isArray(m.items) || L[m.id]) return;
+      var p = s.player.items, st = R.storage();
+      m.items = m.items.filter(function (it) {
+        if (!R.decorKind(it) || !it.disc) return true;
+        return !(p.some(function (x) { return x.id === it.id && x.disc === it.disc; }) || st.some(function (x) { return x.id === it.id && x.disc === it.disc; }));
+      });
+    });
+    Object.keys(L).forEach(function (id) {
+      if (here[id]) return;
+      var gone = s.mateDismiss && s.mateDismiss[id] && s.mateDismiss[id].kept;
+      if (gone && Array.isArray(gone.items)) gone.items = gone.items.filter(function (it) { return !R.decorKind(it); });
+      var md = G.MATE[id];
+      decorGive((L[id] || []).filter(function (it) { return !decorOwned(it); }), md && md.name);
+      delete L[id];
+    });
+    s.mates.forEach(R.decorLedgerSync);
   };
   R.atk = function () { var S = R.S(); var w = S.player.equip.weapon && G.ITEM[S.player.equip.weapon]; return (w ? w.atk : 2); };
   R.def = function () { var S = R.S(); var a = S.player.equip.armor && G.ITEM[S.player.equip.armor]; return (a ? a.def : 0); };
@@ -416,6 +492,11 @@
   /** 동료의 능력치 [체력, 지력, 무력, 매력] — base 본래 값, bonus 그 동료가 지닌 물건이 더한 값, st 둘을 더한 값 */
   R.mateStats = function (m) {
     var d = m && G.MATE[m.id], base = ((d && d.st) || []).slice(0, 4), bo = R.itemStatBonus(R.mateItems(m)).b;
+    if (m && G.Cabins && R.mateItems(m).some(R.decorKind)) {
+      var active = G.Cabins.display(m, G.Cabins.roomOf(m)), stat = G.BALANCE.cabins.decoration.stat;
+      if (active.fossil) bo.int += stat;
+      if (active.mount) bo.mar += stat;
+    }
     var bonus = ['str', 'int', 'mar', 'cha'].map(function (k, i) { return capped(base[i], bo[k]); });
     return { base: base, bonus: bonus, st: base.map(function (v, i) { return v == null ? v : v + bonus[i]; }) };
   };

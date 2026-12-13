@@ -282,7 +282,7 @@
     var grouped = dests.length > GROUP_FROM;
     // 「해도에서 고르기」: 목록 대신 해도를 펴서 항구를 눌러 고른다 (2026-10-25 사용자 요청).
     //   단추가 하나뿐인 창은 Enter·바탕 누름이 그 단추로 가므로(UI.window solo) clickAny: false — Enter는 지금처럼 목록의 항구를 고른다
-    var win = UI.window({ title: '자동항해 — 어디로 갈까요?', icon: 'anchor', width: 680, clickAny: false,
+    var win = UI.window({ title: '자동항해 — 어디로 갈까요?', icon: 'anchor', width: 680, clickAny: false, summary: true,
       html: '<div style="font-size:17px;margin-bottom:8px;line-height:1.45">익힌 항로의 항구입니다. 고르면 그 항구까지 뱃길을 찾아 ×' + ((G.FX && G.FX.autoSailSpeed) || 4) + ' 배속으로 가서 입항합니다(방향키·바다를 누르면 손으로 몬다). 실은 보급: 약 ' + days + '일분.' +
         '<br><span class="muted" style="font-size:15px">날수는 익힌 뱃길 기준 · 출항 전에 현재 함대의 뱃길과 보급을 다시 확인합니다.<br>방향은 이 항구에서 본 것 · ☆을 누르면 즐겨찾기 (' + FAV_MAX + '곳까지 · 맨 위에)</span></div><div class="choices autodest" style="max-height:450px;overflow-y:auto;padding-right:4px"></div>',
       buttons: [{ label: '해도에서 고르기', icon: 'map', id: 'chartBtn', onClick: function () { pickOnChart(c, dests, win); return false; } }] });
@@ -292,7 +292,10 @@
       var d = U.el('div', 'choice', G.icon('anchor') + '<span>' + U.esc(x.c.name) + ' <small class="muted">' + U.esc(areaOf(x.c) + (R.cityOwner(x.c) ? ' · ' + R.cityOwner(x.c) : '')) + '</small></span>' +
         '<span class="r">' + dirName(c, x.c) + '쪽' + (x.days != null ? ' · 약 ' + x.days + '일' + (x.rough ? '<small class="muted">(어림)</small>' : '') : '') + (short ? ' · <span class="warn-text">보급 모자람</span>' : '') + '</span>' +
         '<span class="fav-star' + (fav ? ' on' : '') + '" title="' + (fav ? '즐겨찾기에서 뺀다' : '즐겨찾기') + '">' + (fav ? '★' : '☆') + '</span>');
-      d.onmouseenter = function () { if (!d.title) d.title = G.Routes.label(c.id, x.c.id) + (rt && rt.best ? ' · 가장 빨랐던 항해 ' + rt.best + '일' : ''); };   // 거쳐 가는 항구 설명은 올려 볼 때만 (항구가 많으면 목록이 늦게 열린다)
+      d.dataset.summaryLabel = x.c.name;
+      d.dataset.summaryText = '';
+      // 항구가 많은 목록에서도 읽을 때만 경유 항구를 구한다.
+      d.summaryDescription = function () { return G.Routes.label(c.id, x.c.id) + (rt && rt.best ? ' · 가장 빨랐던 항해 ' + rt.best + '일' : ''); };
       d.onclick = function (e) {
         if (e.target.classList.contains('fav-star')) {
           e.stopPropagation();
@@ -662,7 +665,7 @@
         if (!all.length) { UI.toast('이 이상 파기할 수 없습니다. (빌린 배는 파기할 수 없습니다)', 'info'); continue; }
         var q = await pickShip('파기할 배 선택', all); if (q == null) continue;
         var ss = all[q];
-        if (!(await UI.confirm(ss.name + '호를 파기합니다. 되돌릴 수 없습니다. 좋습니까?', '파기한다', '그만둔다'))) continue;
+        if (!(await UI.confirm(ss.name + '호를 파기합니다. 되돌릴 수 없습니다. 좋습니까?' + G.FigFx.departureNote(ss), '파기한다', '그만둔다'))) continue;
         var fi = s.fleet.ships.indexOf(ss); if (fi >= 0) s.fleet.ships.splice(fi, 1); else dock.splice(dock.indexOf(ss), 1);
         if (G.FigFx) G.FigFx.salvage(ss);   // 유물·전설 선수상은 떼어 돌려받는다
         trimCrew();

@@ -24,48 +24,67 @@
       return '<div class="wi-row" data-wind-row="' + r[0] + '" style="width:min(100%,' + (G.FX.seaInstruments.plaqueWidths[r[0]] || 184) + 'px)" title="' + text(title) + '"' + (r[0] === 'strength' ? ' aria-label="' + text('풍속') + ' ' + v.strength + '/5"' : '') + '>' + plate('paper') + '<span class="wi-copy">' + value + '</span></div>';
     }).join('');
   };
+  // 타이틀 원화의 방위 장미와 황동 축을 같은 중심으로 잘라 쓴다.
+  var hands = null;
+  function drawDial(ctx, image, dial, radius) {
+    var sx = image.naturalWidth / dial.width, sy = image.naturalHeight / dial.height;
+    var r = dial.radius, d = r * 2;
+    ctx.drawImage(image, (dial.x - r) * sx, (dial.y - r) * sy, d * sx, d * sy, -radius, -radius, radius * 2, radius * 2);
+  }
+  function drawHand(ctx, hand, angle, radius) {
+    ctx.save();
+    ctx.rotate(Math.PI / 2 - angle); // 원화는 위를 가리키고 항해 각도 0은 동쪽이다.
+    ctx.drawImage(hand, -radius, -radius, radius * 2, radius * 2);
+    ctx.restore();
+  }
   I.compass = function (canvas, wind, heading) {
-    var ctx = canvas.getContext('2d'), size = canvas.width;
-    ctx.clearRect(0, 0, size, size); ctx.save(); ctx.translate(size / 2, size / 2); ctx.scale(size / 260, size / 260);
-    var face = ctx.createRadialGradient(-30, -50, 0, 0, 0, 130);
-    face.addColorStop(0, '#29435a'); face.addColorStop(1, '#102337');
-    ctx.fillStyle = face; ctx.beginPath(); ctx.arc(0, 0, 128, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#d5b36b'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(0, 0, 123, 0, Math.PI * 2); ctx.stroke();
-    for (var n = 0; n < 72; n++) {
-      var a = n * Math.PI / 36, outer = 116, inner = n % 9 === 0 ? 103 : n % 3 === 0 ? 107 : 111;
-      ctx.strokeStyle = n % 3 === 0 ? '#f4d890' : '#bca36e'; ctx.lineWidth = n % 9 === 0 ? 2 : 1;
-      ctx.beginPath(); ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner); ctx.lineTo(Math.cos(a) * outer, Math.sin(a) * outer); ctx.stroke();
+    var ctx = canvas.getContext('2d'), size = canvas.width, r = size / 2;
+    var dial = G.FX.title.sand.clock, face = G.Img.get('title-sand');
+    if (!hands) hands = G.Art.titleClockHands(G.FX.seaInstruments.handLight);
+    ctx.clearRect(0, 0, size, size); ctx.save(); ctx.translate(r, r);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
+    if (face) drawDial(ctx, face, dial, r);
+    else {
+      ctx.fillStyle = '#e3d7c2'; ctx.fillRect(-r, -r, size, size);
+      ctx.strokeStyle = '#a18250'; ctx.lineWidth = r * .08;
+      ctx.beginPath(); ctx.arc(0, 0, r * .96, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#403224'; ctx.font = 'bold ' + r * .16 + 'px Georgia,serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      [['N', 0, -.8], ['E', .8, 0], ['S', 0, .8], ['W', -.8, 0]].forEach(function (p) { ctx.fillText(p[0], r * p[1], r * p[2]); });
     }
-    ctx.font = '700 28px Georgia,serif'; ctx.fillStyle = '#f9e5ad'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    [['N', 0, -88], ['E', 89, 0], ['S', 0, 89], ['W', -89, 0]].forEach(function (p) { ctx.fillText(p[0], p[1], p[2]); });
-    // 하늘색은 바람이 불어가는 쪽, 밝은 바늘은 실제 뱃머리. 기존 항해의 각도를 그대로 쓴다.
-    ctx.save(); ctx.rotate(-wind);
-    var breeze = ctx.createLinearGradient(0, -19, 0, 19); breeze.addColorStop(0, '#e0f2ff'); breeze.addColorStop(.5, '#b3ddff'); breeze.addColorStop(1, '#6eacd9');
-    ctx.fillStyle = breeze; ctx.strokeStyle = '#16334a'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(-67, -4); ctx.lineTo(48, -4); ctx.lineTo(44, -19); ctx.lineTo(76, 0); ctx.lineTo(44, 19); ctx.lineTo(48, 4); ctx.lineTo(-67, 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
-    // 뱃머리는 황동의 모서리·상아색 면·갈라진 꼬리가 있는 입체적인 창 모양 바늘이다.
-    ctx.save(); ctx.rotate(-heading); ctx.shadowColor = '#0009'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
-    var metal = ctx.createLinearGradient(0, -13, 0, 13); metal.addColorStop(0, '#fff9dc'); metal.addColorStop(.45, '#f9e8bb'); metal.addColorStop(.53, '#c39a4a'); metal.addColorStop(1, '#e8cc82');
-    ctx.fillStyle = metal; ctx.strokeStyle = '#79501f'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(69, 0); ctx.lineTo(7, -11); ctx.lineTo(-31, -6); ctx.lineTo(-48, -12); ctx.lineTo(-40, 0); ctx.lineTo(-48, 12); ctx.lineTo(-31, 6); ctx.lineTo(7, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.strokeStyle = '#b28b44'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(-39, 0); ctx.lineTo(66, 0); ctx.stroke();
-    ctx.strokeStyle = '#fff8dc'; ctx.beginPath(); ctx.moveTo(9, -8); ctx.lineTo(58, -1.8); ctx.stroke(); ctx.restore();
-    var hub = ctx.createRadialGradient(-2, -3, 0, 0, 0, 9); hub.addColorStop(0, '#ffedb6'); hub.addColorStop(1, '#aa7a32');
-    ctx.fillStyle = hub; ctx.strokeStyle = '#6d4e25'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    drawHand(ctx, hands.minute, wind, r);
+    drawHand(ctx, hands.hour, heading, r);
+    var hub = r * dial.hubRadius / dial.radius;
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, hub, 0, Math.PI * 2); ctx.clip();
+    if (face) drawDial(ctx, face, dial, r);
+    else { ctx.fillStyle = '#a78040'; ctx.fill(); }
+    ctx.restore();
     var bearing = G.FX.seaInstruments.bearing;
-    if (bearing && G.R && G.R.hasTool('compass')) {
-      var degrees = ((90 - heading * 180 / Math.PI) % 360 + 360) % 360;
-      ctx.font = bearing.font; ctx.fillStyle = bearing.color;
-      ctx.fillText((Math.round(degrees) % 360) + '°', bearing.x, bearing.y);
+    if (G.R && G.R.hasTool('compass')) {
+      var degrees = (Math.round(90 - heading * 180 / Math.PI) % 360 + 360) % 360;
+      ctx.scale(size / 260, size / 260);
+      ctx.font = bearing.font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#34291f'; ctx.fillRect(bearing.x - 26, bearing.y - 11, 52, 22);
+      ctx.fillStyle = bearing.color; ctx.fillText(degrees + '°', bearing.x, bearing.y);
     }
     ctx.restore();
   };
+  /* 화면 폭은 바뀔 때만 다시 잰다 (성능 점검 12번): 바람 표시를 그릴 때마다 clientWidth를 읽어, 방금 글자를 바꾼 화면의 배치를 그 자리에서 다시 계산하게 했다 */
+  var widthOf = null, widthEl = null, widthRO = null;
+  function screenWidth(screen) {
+    if (widthEl !== screen || widthOf == null) {
+      widthEl = screen; widthOf = screen.clientWidth;
+      if (widthRO) { widthRO.disconnect(); widthRO = null; }
+      if (window.ResizeObserver) { widthRO = new ResizeObserver(function (es) { if (es[0] && es[0].target === widthEl) widthOf = widthEl.clientWidth; }); widthRO.observe(screen); }   // 배치가 끝난 뒤 알려 준다
+      else { var w = widthOf; widthOf = null; return w; }   // 재지 못하면 예전처럼 매번
+    }
+    return widthOf;
+  }
   I.fit = function () {
     var screen = G.UI.screen(), wb = screen && screen.querySelector('.wind-medallions'), zb = screen && screen.querySelector('.zoom-medallions');
     if (!wb || !zb) return;
-    var f = G.FX.seaInstruments, compact = screen.clientWidth < f.compactAt;
-    var sig = screen.clientWidth + '|' + (document.fonts ? document.fonts.status : '') + '|' + wb.querySelector('.wtxt').textContent;
+    var f = G.FX.seaInstruments, sw = screenWidth(screen), compact = sw < f.compactAt;
+    var sig = sw + '|' + (document.fonts ? document.fonts.status : '') + '|' + wb.querySelector('.wtxt').textContent;
     if (wb._wiFit === sig) return; wb._wiFit = sig;
     var vars = { width: compact ? f.compactWidth : f.windWidth, compass: compact ? f.compactCompass : f.compass,
       row: compact ? f.compactRow : f.rowHeight, gap: f.gap, font: compact ? f.compactFont : f.font, bottom: compact ? f.compactWindBottom : f.windBottom };
@@ -86,16 +105,28 @@
     G.UI.screen().style.setProperty('--si-reference', 'url("' + src + '")');
     wb.classList.remove('wood', 'brass-frame'); wb.classList.add('wind-medallions');
     disc.appendChild(cv); column.appendChild(disc);
-    // 원본 이미지의 황동 고리만 배경으로 쓰고, 안쪽은 실제 바늘을 그리는 캔버스로 덮는다.
-    disc.style.setProperty('--si-compass-size', art.width / art.compass[2] * 100 + '% ' + art.height / art.compass[3] * 100 + '%');
-    disc.style.setProperty('--si-compass-pos', art.compass[0] / (art.width - art.compass[2]) * 100 + '% ' + art.compass[1] / (art.height - art.compass[3]) * 100 + '%');
-    column.appendChild(U.el('div', 'wi-legend', plate('navy') + '<span class="wi-wind-arrow">➜</span><span>' + text('바람') + '</span><span class="wi-heading-arrow">➜</span><span>' + text('뱃머리') + '</span>'));
+    G.Img.load('title-sand');
+    var legend = column.appendChild(U.el('div', 'wi-legend', plate('navy')));
+    var handColors = G.FX.title.sand.hands;
+    function legendItem(icon, label, ink) {
+      var item = U.el('span', 'wi-legend-item');
+      var symbol = U.el('span', 'wi-legend-symbol', G.icon(icon));
+      symbol.setAttribute('aria-hidden', 'true'); symbol.style.color = ink;
+      item.append(symbol, U.el('span', '', text(label)));
+      legend.appendChild(item);
+    }
+    legendItem('wind', '바람', handColors.minute.face);
+    legendItem('compass', '뱃머리', handColors.hour.face);
     wb.insertBefore(column, wb.firstChild); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '바람과 뱃머리 방향');
     var buttons = zb.querySelectorAll('button'), output = zb.querySelector('output'), zoomRow = U.el('div', 'zi-rounds'), actions = U.el('div', 'zi-actions');
     var title = U.el('div', 'zi-title', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg><span>' + text('시야') + '</span>');
     ['out', 'in', 'ship', 'reset'].forEach(function (key, i) { buttons[i].dataset.zoomAction = key; buttons[i].type = 'button'; buttons[i].classList.add(i < 2 ? 'zi-round' : 'zi-action');
-      if (i < 2) { buttons[i].style.setProperty('--si-disc-size', art.width / art.round[2] * 100 + '% ' + art.height / art.round[3] * 100 + '%'); buttons[i].style.setProperty('--si-disc-pos', art.round[0] / (art.width - art.round[2]) * 100 + '% ' + art.round[1] / (art.height - art.round[3]) * 100 + '%'); }
-      else buttons[i].insertAdjacentHTML('afterbegin', plate(i === 2 ? 'navy' : 'paper'));
+      if (i < 2) {
+        buttons[i].prepend(U.el('span', 'zi-disc-face'));
+        buttons[i].setAttribute('aria-keyshortcuts', i === 0 ? '-' : 'Plus =');
+        buttons[i].style.setProperty('--si-disc-size', art.width / art.round[2] * 100 + '% ' + art.height / art.round[3] * 100 + '%');
+        buttons[i].style.setProperty('--si-disc-pos', art.round[0] / (art.width - art.round[2]) * 100 + '% ' + art.round[1] / (art.height - art.round[3]) * 100 + '%');
+      } else buttons[i].insertAdjacentHTML('afterbegin', plate(i === 2 ? 'navy' : 'paper'));
     });
     output.style.setProperty('--si-disc-size', art.width / art.readout[2] * 100 + '% ' + art.height / art.readout[3] * 100 + '%');
     output.style.setProperty('--si-disc-pos', art.readout[0] / (art.width - art.readout[2]) * 100 + '% ' + art.readout[1] / (art.height - art.readout[3]) * 100 + '%');

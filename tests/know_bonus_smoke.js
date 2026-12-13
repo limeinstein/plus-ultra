@@ -31,8 +31,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.evaluate(() => { G.Game.go('create'); });
     await page.waitForFunction(() => G.Game.sceneName === 'create' && !!document.querySelector('#age'), null, { timeout: 30000 });
     async function hint() {
-      await page.locator('.ui-help-button[aria-describedby="cr-age-help"]').focus();
-      return page.locator('.ui-help-tip').innerText();
+      const panel = page.locator('.create .selection-summary');
+      if (!await panel.evaluate(el=>el.open)) await panel.locator('summary').click();
+      await panel.locator('select').selectOption({label:'현재 설정'});
+      return panel.locator('.selection-description').innerText();
     }
     async function intel() { return page.evaluate(() => { const r = [...document.querySelectorAll('.cr-stat')].find(x => /지력/.test(x.innerText)); return parseInt(r.querySelector('b').innerText, 10); }); }
     await page.evaluate(() => { const a = document.querySelector('#age'); a.value = 40; a.dispatchEvent(new Event('input', { bubbles: true })); a.dispatchEvent(new Event('change', { bubbles: true })); });

@@ -46,7 +46,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       field('stonehenge', d => D.checkLand(d.lon, d.lat, { search: true }).hits);
       field('brendan', d => D.checkSea(d.lon, d.lat, { search: true }));
       field('capegood', () => D.checkSea(19.5, -34.6));
-      field('notredame', d => D.cityBuildings(d.city));
+      field('colosseum', d => D.cityBuildings(d.city));
       s.date = { y: 1505, m: 5, d: 1 };
       field('monalisa', d => D.checkPerson(d.by));
       s.date.y = 1525;
@@ -94,7 +94,62 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       ok(!s.flags.circAwaitClue && parties === 1, '단서 확인 후 세계일주 귀환');
       return { 전체: all.length, 단서필수: gated.length, 신기루: mirages.length };
     });
+    const visited = await page.evaluate(async () => {
+      const C = G.Scenes.city, D = G.Disc;
+      let s = G.State.newGame({ name: '건물 방문 검사', nation: 'KR', job: 'explorer', age: 24, birth: { m: 1, d: 1 },
+        st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
+      s.settings.res = .35;
+      s.date = { y: 1500, m: 1, d: 1 };
+      // 대사·연출만 넘긴다. 거리의 출입구, 건물 입장, 발견 기록·증거 지급은 게임 코드를 쓴다.
+      G.UI.say = C.say = C.mate = G.Scenes.discoveryReveal = G.Scenes.discoveryCard = G.Scenes.discoveryVoices = async () => {};
+      G.Achieve.afterFind = G.Names.offer = async () => {};
+      G.UI.choose = async () => null;
+      const ok = (value, label) => { if (!value) throw Error(label); };
+      const cases = [[14, 'notredame'], [190, 'gyeongbokgung'], [227, 'ds_331'], [139, 'sera']];
+      for (const [city, id] of cases) {
+        const c = G.CITY_DATA[city], d = G.DISC[id];
+        s.loc = { mode: 'city', city, lon: c.lon, lat: c.lat };
+        const door = C.buildings(c).find(b => b.discovery === id);
+        ok(door && !D.hasHint(id) && !D.hasProof(id), '단서·증거 없는 건물 ' + id);
+        ok(!D.checkCity(city).includes(d), '다른 건물에서 발견 ' + id);
+        if (D.isBuilding(d)) ok(D.cityBuildings(city).includes(d), '단서 없이 보이는 입구 ' + id);
+        if (id === 'sera') ok(!D.needMet(d) && !D.foundByMe('ganden'), '연계 답사 전의 세라 사원');
+        C.main();
+        if (id === 'notredame') {
+          const button = Array.from(document.querySelectorAll('.cmdmenu .items > *')).find(el => el.textContent.includes(door.name));
+          ok(button, '파리 건물 목록의 노트르담 대성당');
+          button.click();
+          for (let i = 0; i < 200 && C.isBusy(); i++) await new Promise(resolve => setTimeout(resolve, 50));
+        } else {
+          await C.lookAt(id);
+        }
+        ok(C.current() && C.current().kind === door.kind && D.foundByMe(id), '해당 건물에 들어가 발견 ' + id);
+        const count = s.stats.found, proof = D.proofItems(id).length;
+        C.main();
+        await C.visit(door.kind, door.arg);
+        ok(s.stats.found === count && D.proofItems(id).length === proof, '재방문 기록·보상 ' + id);
+      }
+      ok(!D.foundByMe('ds_456') && !D.foundByMe('ft_hanyang'), '궁 안의 보물·이야기 발견 조건');
+      ok(G.Img.pick(G.Img.chain.discovery(G.DISC.gyeongbokgung)) === 'interiors/court1580/kr_throne' &&
+        D.hasProof('gyeongbokgung'), '경복궁 그림과 방문 후 받은 답사 기록');
+      const beforeLoad = s.stats.found;
+      s = G.Game.state = G.State.deserialize(G.State.serialize());
+      ok(cases.every(([, id]) => s.disc[id].me) && s.stats.found === beforeLoad, '저장 후 건물 발견 복원');
+      const han = G.CITY_DATA[190];
+      s.loc = { mode: 'city', city: han.id, lon: han.lon, lat: han.lat };
+      C.main();
+      await C.visit('palace', 'kr_king');
+      ok(s.stats.found === beforeLoad && D.proofItems('gyeongbokgung').length === 1, '불러온 일지에서 경복궁 재방문');
+      s.date = { y: 1592, m: 6, d: 8 };
+      ok(C.buildings(G.CITY_DATA[190]).some(b => b.site === 'gyeongbokgung'), '피란 전날의 경복궁 입구');
+      s.date = { y: 1592, m: 6, d: 9 };
+      ok(!C.buildings(G.CITY_DATA[190]).some(b => b.site === 'gyeongbokgung'), '피란 조정에 경복궁 입구가 남음');
+      s.date = { y: 1510, m: 1, d: 1 };
+      const rome = C.buildings(G.CITY_DATA[33]);
+      ok(rome.some(b => b.arg === 'peterworks') && !rome.some(b => b.discovery === 'apostolic'), '재건 중인 성 베드로 대성당');
+      return cases.map(x => x[1]);
+    });
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify(checked), '현장 단서 검사 통과, 콘솔 오류 0');
+    console.log(JSON.stringify({ ...checked, 건물방문: visited }), '현장 단서 검사 통과, 콘솔 오류 0');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

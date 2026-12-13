@@ -373,6 +373,21 @@
     Object.defineProperty(o, 'name', { get: function () { return G.discKnown(o) ? real : (G.Names && G.Names.tx ? G.Names.tx(o.clue) : o.clue); }, set: function (v) { real = v; }, enumerable: true, configurable: true });
     return o;
   };
+  // 예전 일지의 발견 ID와 도감 순번은 유지한다. 새 난파선만 목록 끝에 붙인다.
+  Object.values(G.SHIPWRECKS || {}).forEach(function (w) {
+    var d = D.find(function (entry) { return entry.id === w.id; });
+    if (!d) {
+      add(w.id, w.name, 'ruin', w.lat, w.lon, 'special', 3, 6500, 0, w.reg, w.desc, w.waters + '에서 깊이 낚시하면 선체를 찾을 수 있다.');
+      d = D[D.length - 1];
+    }
+    if (!d.picture) d.picture = w.picture || 'ships/' + w.type;
+    d.wreck = true; d.how = 'special'; d.lat = w.lat; d.lon = w.lon; d.reg = w.reg;
+    if (w.id === 'ark') { d.desc = w.desc; d.hint = w.waters + '에서 역청을 바른 방주가 그물에 걸렸다고 한다.'; }
+  });
+  add('gyeongbokgung', '경복궁', 'ruin', 37.5796, 126.977, 'city', 1, 4400, 14, 6,
+    '광화문을 지나 근정전 앞 돌마당에 섰다. 신하들이 품계에 맞춰 서는 돌표지가 어좌로 이어지는 길 양옆에 늘어서 있다.',
+    '한양 북쪽의 큰 궁궐에서 조선 국왕이 신하들을 만난다고 한다.',
+    { city: 190, goneOn: 15920609, picture: 'interiors/court1580/kr_throne', evidence: '경복궁 답사 기록', proofKind: 'record' });
   D.forEach(G.discClueInstall);
   G.DISCOVERIES = D;
   G.DISC = {}; D.forEach(function (d, i) { d.idx = i; G.DISC[d.id] = d; });

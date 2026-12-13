@@ -12,14 +12,29 @@ def read(rel):
         return f.read()
 
 
-def parse(page):
-    """page(예: 'index.html')의 제목, 글꼴 링크, 스타일시트, 본문 마크업, 스크립트 목록"""
+LANG_LIST = 'js/lang/lazy.js'
+
+
+def lang_files():
+    """js/lang/lazy.js 의 언어 → 파일 목록 (고른 언어만 읽기 — 성능 점검 8번, 2026-12-13)"""
+    m = re.search(r'G\.I18N_FILES\s*=\s*(\{.*?\});', read(LANG_LIST))
+    return json.loads(m.group(1)) if m else {}
+
+
+def parse(page, langs='inline'):
+    """page(예: 'index.html')의 제목, 글꼴 링크, 스타일시트, 본문 마크업, 스크립트 목록
+    langs='inline': 언어 파일(js/lang/lazy.js 목록)을 i18n.js 바로 뒤에 모두 넣는다 — 한 파일판(아티팩트·PLUS_ULTRA.html)
+    langs='lazy': 넣지 않는다 — 웹판·설치판은 언어마다 따로 된 파일을 고를 때 읽는다(build_web.py)"""
     html = read(page)
     title = re.search(r'<title>(.*?)</title>', html, re.S).group(1).strip()
     fonts = [l.strip() for l in html.splitlines() if l.strip().startswith('<link') and any(h in l for h in FONT_HOSTS)]
     css = re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
     body = html[html.index('<body>') + 6:html.index('</body>')]
     scripts = re.findall(r'<script src="([^"]+)"></script>', body)
+    if langs == 'inline' and LANG_LIST in scripts:
+        extra = [f for fs in lang_files().values() for f in fs]
+        i = scripts.index('js/core/i18n.js') + 1 if 'js/core/i18n.js' in scripts else scripts.index(LANG_LIST) + 1
+        scripts = scripts[:i] + [f for f in extra if f not in scripts] + scripts[i:]
     markup = re.sub(r'\s*<script src="[^"]+"></script>', '', body).strip()
     return {'title': title, 'fonts': fonts, 'css': css, 'markup': markup, 'scripts': scripts}
 

@@ -74,9 +74,9 @@
     }).join('') + '</div>';
     var w = UI.window({ title: B.title, icon: 'book', width: 1340, height: 850, parch: false,
       html: '<div class="gb">' + nav + '<div class="gb-page parch"></div></div>',
-      buttons: [{ label: '◀ 이전 쪽', value: 'prev', id: 'prev', onClick: function () { show(cur - 1); return false; } },
-        { label: '다음 쪽 ▶', value: 'next', id: 'next', cls: 'navy', onClick: function () { show(cur + 1); return false; } },
-        { label: '닫기', value: 1 }],
+      buttons: [{ label: '◀ 이전 쪽', value: 'prev', id: 'prev', keys: 'left', onClick: function () { show(cur - 1); return false; } },
+        { label: '다음 쪽 ▶', value: 'next', id: 'next', keys: 'right', cls: 'navy', onClick: function () { show(cur + 1); return false; } },
+        { label: '닫기', value: 1, keys: 'cancel Escape' }],
       onKey: function (e) {
         if (G.Keys.is(e, 'right')) { show(cur + 1); return true; }
         if (G.Keys.is(e, 'left')) { show(cur - 1); return true; }

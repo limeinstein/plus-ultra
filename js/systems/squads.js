@@ -751,6 +751,7 @@
     addWaitingCrew(c.id, chk.crewToWaiting - chk.crewFromWaiting, companyId);
     // 부하: 제독 곁을 떠난다
     var ms = mates.map(function (m) {
+      if (G.R.decorReturn) G.R.decorReturn(m);   // 선실 장식은 기함에 두고 간다
       var i = s.mates.indexOf(m); if (i >= 0) s.mates.splice(i, 1);
       if (s.leaving) { var k = s.leaving.indexOf(m.id); if (k >= 0) s.leaving.splice(k, 1); }
       var copy = Object.assign({}, m); delete copy.role; delete copy.ship; delete copy.room; delete copy.roomType;

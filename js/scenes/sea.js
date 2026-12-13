@@ -76,7 +76,7 @@
     if (G.Audio) G.Audio.music('sea');
     st.lastMini = -99;
   };
-  SEA.exit = function (next) { if (G.Wanted && G.Wanted.cancelReveal) G.Wanted.cancelReveal(); if (G.Ship3D && next !== 'battle' && next !== 'sea') G.Ship3D.dispose(); if (G.Rain && next !== 'battle') G.Rain.leave(); if (G.SeaNews) G.SeaNews.on(false); if (G.Audio && G.Audio.travel) G.Audio.travel('sea', 0); if (st) { st.alive = false; delete st.crewPetFlight; st.shipWater = {}; st.fx = G.SeaFX ? G.SeaFX.create() : null; if (st.vfx) { st.vfx.bursts.length = 0; st.vfx.cutFlow = 0; st.vfx.cutWait = 0; st.vfx.impact = 0; st.vfx.I = 0; } if (st.unkey) st.unkey(); } };
+  SEA.exit = function (next) { if (G.Wanted && G.Wanted.cancelReveal) G.Wanted.cancelReveal(); if (G.Ship3D && (next === 'title' || next === 'create')) G.Ship3D.dispose(); /* 도시·육지에 들렀다 다시 나와도 지은 3D 모형을 그대로 쓴다 (예전에는 입항마다 버려 출항 때 다시 지었다 — 성능 점검 2026-12-13) */ if (G.Rain && next !== 'battle') G.Rain.leave(); if (G.SeaNews) G.SeaNews.on(false); if (G.Audio && G.Audio.travel) G.Audio.travel('sea', 0); if (st) { st.alive = false; delete st.crewPetFlight; st.shipWater = {}; st.fx = G.SeaFX ? G.SeaFX.create() : null; if (st.vfx) { st.vfx.bursts.length = 0; st.vfx.cutFlow = 0; st.vfx.cutWait = 0; st.vfx.impact = 0; st.vfx.I = 0; } if (st.unkey) st.unkey(); } };
   function newRuntime() {
     return { cam: null, path: null, target: null, paused: false, speed: 1, dayAcc: 0, busy: 0, keys: {}, npcs: [], wake: [], storm: 0, stormDays: 0, calm: 0, t: 0, mouse: null, lastMini: -99, dayCount: 0, toastQ: [],
       vel: [0, 0], fx: G.SeaFX ? G.SeaFX.create() : null, pose: { roll: 0, pitch: 0, heave: 0 }, turnRate: 0, accel: 0 };
@@ -156,6 +156,7 @@
     // minimap
     var mm = U.el('div', 'minimap parch brass-frame', '<div class="lbl">해도</div><canvas width="568" height="388"></canvas>');
     mm.onclick = function () { SEA.chart(); };
+    UI.keyHint(mm.querySelector('.lbl'), 'chart');
     hudEl.mini = UI.add(mm).querySelector('canvas');
     hudEl.miniLayers = G.DiscoverySign.paperLayers(hudEl.mini, hudEl.mini.width / 2, hudEl.mini.height / 2);
     // wind box
@@ -172,12 +173,13 @@
     // 하단 메뉴는 크기가 늘 같다 (2026-10-25 — 항구 이름·비 대책 단추에 따라 너비가 바뀌어 단추 자리가 밀리면서 「상륙」을 누르려다 「낚시」를 누르던 것):
     // 입항 단추는 너비를 정해 두고 긴 항구 이름은 말줄임(전체 이름은 풍선 도움말), 비 대책 단추는 늘 자리를 지키고 비가 올 때만 누를 수 있다
     hudEl.port = btn('<span class="pn">입항</span>', 'anchor', function () { tryEnterPort(); }, 'navy portbtn');
+    UI.keyHint(hudEl.port, 'confirm');
     hudEl.land = btn('상륙', 'boot', function () { tryLand(); });
     if (G.Fishing) hudEl.fish = btn('낚시', 'fish', function () { goFish(); });
     if (G.Rain) { hudEl.rain = btn('<span class="precip-label">비 대책</span>', 'drop', function () { if (!G.Rain.active()) return; st.busy++; G.Rain.ask(false).then(function () { st.busy = Math.max(0, st.busy - 1); refreshButtons(); }, function () { st.busy = Math.max(0, st.busy - 1); }); }); hudEl.rain.classList.toggle('disabled', !G.Rain.active()); }
     hudEl.chart = btn('해도', 'map', function () { SEA.chart(); });
     hudEl.notebook = btn('수첩', 'book', function () { st.busy++; G.Info.open().then(function () { st.busy = Math.max(0, st.busy - 1); }); });
-    hudEl.follow = btn('', 'mouse', function () { toggleFollow(); }, 'follow');   // 설명·켬/끔·단축키는 풍선 도움말
+    hudEl.follow = btn('', 'mouse', function () { toggleFollow(); }, 'follow');
     // 긴 하단 메뉴에 가려지지 않도록 지도 확대 단추는 오른쪽 위에 둔다.
     var zb = U.el('div', 'sea-zoom wood brass-frame'); zb.setAttribute('role', 'group'); zb.setAttribute('aria-label', '지도 확대');
     function zoomButton(label, title, fn) { var b = U.el('button', 'btn small', label); b.title = title; b.setAttribute('aria-label', title); b.onclick = function (e) { e.stopPropagation(); b.blur(); fn(); }; zb.appendChild(b); }
@@ -190,6 +192,7 @@
     if (G.SeaInstruments) G.SeaInstruments.mount(wb, zb);
     hudEl.settings = G.Info.settingsButton('', function () { return !st.busy; }, function () { st.busy++; }, function () { st.busy = Math.max(0, st.busy - 1); });
     bar.appendChild(hudEl.settings);   // 맨 오른쪽: 설정 (수첩 밖)
+    KEY_HINTS.forEach(function (h) { if (hudEl[h[0]]) UI.keyHint(hudEl[h[0]], h[1]); });
     UI.add(bar);
     if (G.SeaBar) G.SeaBar.mount(bar, hudEl);
     hudEl.bar = bar; st.followArmed = false; refreshFollow();
@@ -1012,6 +1015,10 @@
     if (n.wantedRumor && !n.wantedSeen && G.Wanted) await G.Wanted.reveal(n);
     if (!st.alive || G.Game.scene !== SEA) return;
     var k = NPC_KIND[n.kind];
+    if (G.Shipwrecks) {
+      if (n.cap) G.Shipwrecks.meet(n.cap.id);
+      if (n.exp) G.Shipwrecks.meet(n.exp.who);
+    }
     if (n.chaser && G.Fakes) G.Fakes.chaserMet(n);          // 추격자는 한 번뿐
     if (n.tip && G.MaidTip) G.MaidTip.met(n.tip);            // 여급이 알려 준 배도 한 번뿐 — 싸우든 도망치든 다시 솟아나지 않는다 (베타 피드백 2026-10-31: 발렌시아 앞바다에서 해적이 8번)
     if (n.patrol) G.PirateAct.markPatrolMet(n.zone);
@@ -1138,6 +1145,7 @@
       });
       frozen = true;
     }
+    if (!frozen) runLater();
     if (!frozen && (st.tipScan == null || st.t >= st.tipScan)) {
       st.tipScan = st.t + G.FX.wantedReveal.scanSeconds;
       var rumorShip = G.MaidTip && G.MaidTip.spawn(st.npcs);
@@ -1788,6 +1796,12 @@
   }
 
   // ================================================================ daily processing
+  /** 다음 장면들로 미루는 가벼운 일 (한 장면에 하나씩) — 날 넘김 장면을 가볍게 (성능 점검 7번) */
+  function later(fn) { if (!st) return; (st.later || (st.later = [])).push(fn); }
+  function runLater() {
+    if (!st || !st.later || !st.later.length) return;
+    var fn = st.later.shift(); try { fn(); } catch (e) { console.error(e); }
+  }
   function underway(s) { return !s.voyage || s.voyage.underway !== false; }   // 옛 일지는 항해 중으로 이어 간다.
   function advanceSeaClock(days, rations) {
     st.dayAcc += days;
@@ -1948,10 +1962,9 @@
       if (G.Rain && G.Rain.daily(msgs, { storm: st.storm > 0 || st.stormPending }) && !S().rain.asked) st.rainAsk = true;   // 처음 비가 오면 부관이 대책을 묻는다
       if (st.stormDays > 0) { st.stormDays--; if (st.stormDays === 0) st.storm = 0; }
       // npcs
-      spawnNpcs();
-      spawnPiratePatrol();
       st.npcs.forEach(function (n) { if (n.cooldown) n.cooldown--; });
       if (!f.crew) { try { await crewLost(); } finally { st.busy = Math.max(0, st.busy - 1); } return; }
+      later(function () { spawnNpcs(); spawnPiratePatrol(); });   // 날이 바뀌는 장면이 무거워 다음 장면으로 나눈다 (성능 점검 7번 — 일을 여러 장면에 나눠 하기)
       // show notices
       var news = msgs.filter(function (m) { return m.history; });
       msgs.filter(function (m) { return !m.history; }).forEach(function (m) { UI.toast(m.text, m.icon); });
@@ -2002,7 +2015,7 @@
       // 보급 경고 (목적지까지 모자라면 한 번 알린다)
       trackProgress();
       supplyWarn();
-      prefetchAhead();
+      later(prefetchAhead);
       // discoveries at sea
       var ds = G.Disc.checkSea(l.lon, l.lat);
       for (var i = 0; i < ds.length; i++) {
@@ -2411,22 +2424,14 @@
   function hintKey(act) { return G.Keys.ensure()[act] ? G.Keys.label(act) : ''; }
   function keyTip(t, act) { var k = hintKey(act); return k ? t + ' — 단축키 ' + k : t; }
   function setTitle(b, t) { var kt = t + '|' + (G.I18N ? G.I18N.lang : ''); if (b._kt !== kt) { b._kt = kt; b.title = t; } }   // 한국어 원문·언어로 견준다 — 번역된 title과 견주면 매번 다시 쓰게 되고, 언어를 바꾸면 새 언어로 다시 옮겨지게
-  /** 단추 귀퉁이에 키를 보인다 — 설정에서 키를 바꾸면 따라 바뀌고, 「없음」이면 지운다 */
-  function keyHints() {
-    KEY_HINTS.forEach(function (h) {
-      var b = hudEl[h[0]]; if (!b) return;
-      var k = hintKey(h[1]), kb = b.querySelector('.hk');
-      if (!k) { if (kb) kb.remove(); b.classList.remove('has-hk'); }
-      else {
-        if (!kb) { kb = U.el('span', 'hk', ''); kb.setAttribute('aria-hidden', 'true'); b.appendChild(kb); b.classList.add('has-hk'); }
-        if (kb.textContent !== k) kb.textContent = k;
-      }
-      if (h[2]) setTitle(b, keyTip(h[2], h[1]));
-    });
-  }
   function refreshButtons() {
     refreshFollow();
     var pn = portNear();
+    var spacePauses = !st.stopping && (!st.paused || !pn && (helmMode() || st.path || st.dirCrs != null));
+    var pauseKey = spacePauses ? 'confirmAlt' : '';
+    if ((hudEl.pause.dataset.keyActions || '') !== pauseKey) UI.keyHint(hudEl.pause, pauseKey);
+    var portKeys = pn && (st.paused || st.stopping) ? 'confirm confirmAlt' : 'confirm';
+    if (hudEl.port.dataset.keyActions !== portKeys) UI.keyHint(hudEl.port, portKeys);
     if (hudEl.port) { hudEl.port.classList.toggle('disabled', !pn); setHtml(hudEl.port, G.icon('anchor') + '<span class="pn">' + (pn ? U.esc(pn.name) + ' 입항' : '입항') + '</span>'); var ptl = pn ? pn.name + ' 입항' : '가까운 항구가 없습니다'; if (hudEl.port.title !== ptl) hudEl.port.title = ptl; }
     if (hudEl.land) hudEl.land.classList.toggle('disabled', !landNear());
     if (hudEl.rain) {
@@ -2440,7 +2445,7 @@
       hudEl.search.classList.toggle('disabled', !canSearch);
       setTitle(hudEl.search, keyTip(canSearch ? '하루 동안 배를 세우고 주변 바다와 수평선을 살핍니다.' : '배를 완전히 세운 뒤 탐색할 수 있습니다.', 'seaSearch'));
     }
-    keyHints();
+    KEY_HINTS.forEach(function (h) { if (h[2] && hudEl[h[0]]) setTitle(hudEl[h[0]], keyTip(h[2], h[1])); });
     if (G.SeaBar) G.SeaBar.refresh(hudEl.bar);
     var s = S(), l = s.loc;
     var tgt = st.target ? (st.target.city ? st.target.city.name + U.j(st.target.city.name, '으로/로').slice(st.target.city.name.length) + (st.paused ? ' 가던 길에 멈춤 — Space·출발로 이어 가기' : (st.autoOn ? ' 자동항해 중' : st.pilot ? ' 바닷길 따라 항해 중' : ' 항해 중')) : (st.paused ? '목적지 가던 길에 멈춤 — Space·출발로 이어 가기' : '목적지로 항해 중'))

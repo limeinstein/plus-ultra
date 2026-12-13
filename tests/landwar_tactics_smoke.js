@@ -90,10 +90,14 @@ function ok(c, m) { assert(c, m); pass++; console.log('  ✓ ' + m); }
     await unitAt('me', 0);
     b = await btns();
     ok(['공격', '돌격', '방어', '전진', '후퇴', '대기'].some(n => b.some(x => /공격|사격/.test(x))) && ['방어', '전진', '후퇴', '대기'].every(n => b.some(x => x.endsWith(n))), '부대를 누르면 곁에 명령 창 — ' + b.filter(x => x.length < 6).join(' · '));
+    const summary = page.locator('.win:has(.lwar) .selection-summary');
     await unitAt('en', 0, 'hover');
-    await page.waitForSelector('.lwar .lw-tip:not([hidden])', { timeout: 8000 });
-    const tip = await page.evaluate(() => { const t = document.querySelector('.lwar .lw-tip'); return t && !t.hidden ? t.textContent : ''; });
-    ok(/다음:/.test(tip), '적에 마우스를 올리면 설명 — ' + tip.slice(0, 60));
+    ok(!await summary.evaluate(t => t.open), '적 위에 마우스를 올려도 요약은 닫혀 있다');
+    await summary.locator('summary').click();
+    await unitAt('en', 0, 'hover');
+    const tip = await summary.locator('.selection-description').innerText();
+    ok(/다음:/.test(tip), '하단 요약에 적의 다음 행동이 보인다 — ' + tip.slice(0, 60));
+    await summary.locator('summary').click();
     await unitAt('en', 0);
     const tg = await page.evaluate(() => { const st = G.Games._landDebug.state(); return st.sel && st.sel.ord && st.sel.ord.target ? st.sel.ord.target.name : ''; });
     ok(!!tg, '적을 누르면 고른 부대의 목표가 된다 — ' + tg);

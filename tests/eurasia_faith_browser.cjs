@@ -10,6 +10,7 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
   await p.addInitScript(()=>{localStorage.setItem('pu.lang','ko');window.requestAnimationFrame=()=>0;});
   await p.goto((process.env.WEB_BASE ? new URL('index.html', process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname,'../index.html')).href),{waitUntil:'load',timeout:180000});
   const result=await p.evaluate(async()=>{
+   await G.Game.ensureGeo();
    G.State.newGame({name:'검사',nation:'PT',job:'explorer',age:30,birth:{m:1,d:1},st:{str:65,int:65,mar:65,cha:65},sk:{},lg:{},diff:'normal'});
    const s=G.Game.state,F=G.FaithVenues,C=G.Scenes.city,SP=G.Sponsor;
    const eq=(a,b,msg)=>{if(a!==b)throw Error(msg+' '+JSON.stringify(a)+' != '+JSON.stringify(b));};

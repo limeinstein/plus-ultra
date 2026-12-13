@@ -6,7 +6,7 @@
      ① 선명한 렌더링(기본): 무대를 CSS zoom으로 키운다 — 글씨가 화면의 실제 크기로 다시 짜여 또렷하게 그려진다. (예전 방식으로 되돌릴 수 있다)
      ② 글자 크기: DEFAULT(자동 — 모니터 크기·화소 밀도에 맞춤)와 제안값 몇 가지. 창·메뉴가 글씨와 함께 커진다 (#ui 층의 zoom — main.js fitUi)
      ③ 글꼴: DEFAULT(자동 — 화소가 넉넉하면 나눔명조, 아니면 획이 고른 본명조)와 고를 수 있는 글꼴 몇 가지
-   ■ 이 기기(브라우저)에만 기억한다 — 저장 파일과 상관없다 (모니터마다 다를 수 있으니까). localStorage: pu.uiSize · pu.font · pu.render
+   ■ 이 기기(브라우저)에만 기억한다 — 저장 파일과 상관없다. localStorage: pu.uiSize · pu.font · pu.render · pu.keyHints
    설정 화면: 게임 안 「설정」(js/ui/info.js PAGES.menu)과 타이틀의 「화면·글꼴」 (js/scenes/title.js) — 둘 다 D.panel을 쓴다. */
 (function (G) {
   'use strict';
@@ -80,6 +80,10 @@
   D.render = function () { var v = get('pu.render', 'sharp'); return v === 'classic' || !D.zoomOk() ? 'classic' : 'sharp'; };
   D.setRender = function (v) { put('pu.render', v === 'classic' ? 'classic' : 'sharp'); if (G.Game && G.Game.fit) G.Game.fit(); };
 
+  function applyKeyHints() {
+    document.documentElement.classList.toggle('hide-key-hints', get('pu.keyHints', 'on') === 'off');
+  }
+
   // ---------------------------------------------------------------- 설정 판 (게임 안 설정 · 타이틀 「화면·글꼴」)
   function opt(attr, val, on, label, title) { return '<div class="opt' + (on ? ' on' : '') + '" ' + attr + '="' + val + '"' + (title ? ' title="' + title + '"' : '') + '>' + label + '</div>'; }
   /** kv 칸(2열 그리드) 안에 넣을 HTML */
@@ -91,7 +95,8 @@
       var ok = I.ready(l.id);
       return '<div class="opt' + (lang === l.id ? ' on' : '') + (ok ? '' : ' dim') + '" data-dlang="' + l.id + '" translate="no" title="' + (ok ? l.label : l.label + ' — 번역 준비 중 · in preparation') + '">' + l.label + (ok ? '' : ' <small>…</small>') + '</div>';
     }).join('') + '</div><small class="muted">이 기기에만 기억합니다. 바뀐 언어는 다시 그리는 화면부터 보입니다.</small></div>' : '';
-    return langRow + '<div>글자 크기</div><div><div class="opt-row">' + D.SIZES.map(function (o) { return opt('data-dsz', o.id, size === o.id, o.label, o.note || Math.round(o.k * 100) + '%'); }).join('') + '</div>' +
+    return langRow + '<label for="display-key-hints">단축키 표시</label><div><input id="display-key-hints" type="checkbox"' + (get('pu.keyHints', 'on') === 'off' ? '' : ' checked') + '></div>' +
+      '<div>글자 크기</div><div><div class="opt-row">' + D.SIZES.map(function (o) { return opt('data-dsz', o.id, size === o.id, o.label, o.note || Math.round(o.k * 100) + '%'); }).join('') + '</div>' +
       '<small class="muted">지금 ' + Math.round((g.uiZoom || 1) * 100) + '% — 자동은 모니터 크기와 화소 밀도에 맞춰 정합니다. 창·메뉴도 함께 커지고 작아집니다 (이 기기에만 기억)</small></div>' +
       (now.ko ? '<div>글꼴</div><div><small class="muted">「' + now.label + '」 글꼴을 씁니다 (한국어 글꼴: ' + now.ko.label + ')</small></div>' : '<div>글꼴</div><div><div class="opt-row">' + D.FONTS.map(function (f) { return opt('data-dfont', f.id, font === f.id, f.id === 'auto' ? f.label : '<span style="font-family:' + esc(f.stack).replace(/"/g, '&quot;') + '">' + f.label + '</span>', f.note); }).join('') + '</div>' +
       '<small class="muted">지금 「' + now.label + '」 — ' + (font === 'auto' ? '화면이 촘촘하면 나눔명조, 27인치 일반 모니터처럼 성기면 획이 고른 본명조를 씁니다' : esc(now.note)) + '</small></div>') +
@@ -101,13 +106,15 @@
   /** 판의 단추에 일을 붙인다. redraw(): 판을 다시 그리는 함수 */
   D.bind = function (el, redraw) {
     var U = G.U;
+    var keyHints = el.querySelector('#display-key-hints');
+    keyHints.onchange = function () { put('pu.keyHints', keyHints.checked ? 'on' : 'off'); applyKeyHints(); };
     U.$$('[data-dsz]', el).forEach(function (o) { o.onclick = function () { if (G.Game.setUiSize) G.Game.setUiSize(o.dataset.dsz); D.applyFont(); redraw(); }; });
     U.$$('[data-dfont]', el).forEach(function (o) { o.onclick = function () { D.setFont(o.dataset.dfont); redraw(); }; });
     U.$$('[data-dren]', el).forEach(function (o) { o.onclick = function () { D.setRender(o.dataset.dren); D.applyFont(); redraw(); }; });
     U.$$('[data-dlang]', el).forEach(function (o) { o.onclick = function () {
       var id = o.dataset.dlang; if (!G.I18N || id === G.I18N.lang) return;
       if (!G.I18N.ready(id)) { if (G.UI && G.UI.toast) G.UI.toast(G.T('이 언어는 번역을 준비하는 중입니다.'), 'info', 3200); return; }
-      G.I18N.set(id); D.langChanged = true; redraw();
+      G.I18N.set(id).then(function (ok) { if (!ok) return; D.langChanged = true; redraw(); });   // 아직 읽지 않은 언어면 읽은 뒤에 (js/lang/lazy.js)
     }; });
   };
   /** 타이틀에서 여는 「화면·글꼴」 창 */
@@ -138,5 +145,5 @@
       if (mq.addEventListener) mq.addEventListener('change', on, { once: true }); else if (mq.addListener) mq.addListener(on);
     } catch (e) { /* 지원하지 않으면 resize만 */ }
   }
-  D.init = function () { D.applyFont(); watchDpr(); };
+  D.init = function () { applyKeyHints(); D.applyFont(); watchDpr(); };
 })(window.G = window.G || {});

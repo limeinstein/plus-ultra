@@ -784,21 +784,24 @@
   /** 보고할 때 증거를 건넨다: 해도·지도와 유물은 후원자가 가져가고, 서적·이어지는 물건은 돌려받기도 한다.
       {ev, given, back, noProof, bonus} */
   SP.submitProof = function (sp, d) {
-    var s = S(), items = s.player.items, given = [], back = [];
-    var proof = G.Disc.hasProof(d.id);
+    var s = S(), proof = G.Disc.proofItems(d.id), given = [], back = [];
     var ev = d.evidence ? SP.takeEvidence(d.id) : null;
-    for (var i = items.length - 1; i >= 0; i--) {
-      var it = items[i], r = G.RELIC[it.id];
-      if (it.disc !== d.id || it.evidence || !r || it.done) continue;
+    for (var i = proof.length - 1; i >= 0; i--) {
+      var it = proof[i], r = G.RELIC[it.id];
+      if (it.evidence || !r) continue;
       if ((r.kind === 'book' || r.lead) && U.chance(SP.giveBackChance(sp, r))) { it.done = true; back.unshift(it); continue; }
       if (r.ward || r.keepAfterReport) { it.done = true; back.unshift(it); continue; }   // 수호 유물·신의 보상: 증거만 확인하고 소지품은 돌려준다
-      items.splice(i, 1); given.unshift(it);
+      var items = s.player.items, holder = null;
+      if (items.indexOf(it) < 0) { holder = s.mates.find(function (m) { return R.mateItems(m).indexOf(it) >= 0; }); items = R.mateItems(holder); }
+      var at = items.indexOf(it); if (at < 0) continue;
+      items.splice(at, 1); given.unshift(it);
+      if (holder && R.decorLedgerSync) R.decorLedgerSync(holder);   // 부하가 맡아 둔 장식을 넘겼으면 장부도 고친다 (떠날 때 되돌려 주지 않게)
       if (s.player.equip.weapon === it.id && !R.hasItem(it.id)) s.player.equip.weapon = null;
       if (s.player.equip.armor === it.id && !R.hasItem(it.id)) s.player.equip.armor = null;
     }
     var st = s.disc[d.id]; if (st) st.gaveTo = sp.id;
     var bonus = Math.min(4, given.filter(function (it) { var r = G.RELIC[it.id]; return r.kind !== 'book'; }).length);
-    return { ev: ev, given: given, back: back, noProof: G.Disc.needsProof(d) && !proof, bonus: bonus };
+    return { ev: ev, given: given, back: back, noProof: G.Disc.needsProof(d) && !proof.length, bonus: bonus };
   };
   /** 증거를 받는 후원자의 말 (sp: 말투) */
   SP.proofLine = function (pr, d, short, sp) {

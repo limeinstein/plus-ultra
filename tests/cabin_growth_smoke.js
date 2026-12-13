@@ -4,17 +4,19 @@
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+let chromium;
+try { ({ chromium } = require('playwright')); }
+catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
 const ROOT = path.resolve(__dirname, '..');
 const res = [];
 function ok(v, msg) { res.push([!!v, msg]); console.log((v ? '  ✓ ' : '  ✗ ') + msg); }
-(async function () {
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+async function checkGrowth(browser) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.|net::|Failed to load/.test(m.text())) errors.push(m.text()); });
-  await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ body: '', contentType: 'text/css' }));
+  await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
   const r = await page.evaluate(() => {
     const sk = {}; G.SKILLS.forEach(x => { sk[x.id] = 0; });
@@ -43,6 +45,8 @@ function ok(v, msg) { res.push([!!v, msg]); console.log((v ? '  ✓ ' : '  ✗ '
     out.hCap = R.mateSkill(h, 'nav');   // 3에서 멈춘다
     run(9855 - 3285); out.s9855 = R.mateSkill(a, 'survey');
     out.idle = idle.skd ? Object.keys(idle.skd).length : 0; out.cap = cap.skd ? Object.keys(cap.skd).length : 0;
+    out.growthNotices = ['survey', 'nav', 'art', 'ops'].map(sk =>
+      msgs.filter(m => m.text.includes('(' + G.SKILL_BY_ID[sk].name + ' ')).length);
     out.msgN = msgs.length;
     // 같은 특기를 키우는 다른 방(파수대)으로 옮겨도 이어진다
     const b = mk(4, {}); CB.place(b, i); b.skd = { survey: 1000 }; CB.grow(); a.role = 'none';
@@ -64,13 +68,19 @@ function ok(v, msg) { res.push([!!v, msg]); console.log((v ? '  ✓ ' : '  ✗ '
   ok(r.s3285 === 2 && r.s9855 === 3, '9년 +2 · 27년 +3 (' + r.s3285 + ' · ' + r.s9855 + ')');
   ok(r.h1095 === 3 && r.hCap === 3, '조타실 항해사: 항해 2 → 3, 그 위로는 3에서 멈춘다');
   ok(r.idle === 0 && r.cap === 0, '방 없는 부하·다른 배 선장은 쌓이지 않는다');
-  ok(r.msgN === 3 + 1, '알림은 단계가 오를 때만 (지도 제작실 3번 + 조타실 1번) — ' + r.msgN);
+  ok(r.msgN === 8 && r.growthNotices.join(',') === '3,1,2,2',
+    '장식 없는 선실의 단계 상승 알림 — 측량 3번·항해 1번, 보조 미술·운용 각 2번');
   ok(r.carry === 1, '지도 제작실 1001일 + 파수대 95일 = 3년 → 측량 1 (방을 옮겨도 이어진다)');
   ok(r.old === 1, '옛 저장의 부하는 특기 그대로');
   ok(r.daily === 1, 'CB.daily가 하루를 쌓는다 (주방 → 요리)');
   ok(errors.length === 0, '콘솔 오류 0 ' + (errors.length ? errors.slice(0, 3).join(' | ') : ''));
-  await browser.close();
   const bad = res.filter(x => !x[0]).length;
   console.log(bad ? '실패 ' + bad : '모두 통과 ' + res.length);
-  process.exit(bad ? 1 : 0);
-})().catch(e => { console.error(e); process.exit(1); });
+  process.exitCode = bad ? 1 : 0;
+}
+(async function () {
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined,
+    channel: !process.env.BROWSER_EXE && process.platform === 'win32' ? 'chrome' : undefined,
+    args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  try { await checkGrowth(browser); } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });

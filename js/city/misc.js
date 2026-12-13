@@ -513,8 +513,6 @@
   CH.enter = async function (c,arg) {
     var site=G.FaithVenues.place('church',c,arg);
     if(site){
-      var d=site.discovery && G.DISC[site.discovery];
-      if(d && d.city===c.id && G.Disc.isBuilding(d) && G.Disc.inTown(d) && !G.Disc.foundByMe(d.id) && G.Disc.hasFieldClue(d))await G.Disc.find(d,'city');
       var greetings={B:'먼 길 오셨습니다. 편히 앉아 쉬어 가십시오.',I:'평화가 함께하기를. 여행자여, 이곳에서 잠시 쉬어 가시오.',Y:'샬롬. 여행길은 평안하셨습니까? 이쪽에 자리하시지요.',H:'오신 것을 환영하오. 신전에 들어서기 전에 신을 벗어 주시오.',C:'주님의 평화가 함께하기를. 오늘은 무엇을 도와드릴까요?',O:'평안히 오셨습니까? 기도하실 자리를 안내해 드리겠습니다.',K:'예를 갖추어 들어오십시오. 오늘 의례에 관해 알고 싶은 것이 있습니까?',N:'손님이시여, 이곳의 예에 따라 안으로 드시오.'};
       await C.say(priest(c),greetings[G.FaithVenues.faith(site)]);
       C.current().prayed=false;return;

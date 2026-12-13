@@ -183,6 +183,7 @@
       owned.setAttribute('aria-label', '동료 소지품');
       owned.innerHTML = '<div class="mb-section-title">소지품 <small>' + held.reduce(function (n, it) { return n + R.itemQty(it); }, 0) + '개</small></div><div class="mb-owned-list"></div>';
       var ownedList = owned.querySelector('.mb-owned-list');
+      var room = G.Cabins && G.Cabins.roomOf(m), display = G.Cabins && G.Cabins.display(m, room);
       if (!held.length) ownedList.innerHTML = '<span class="mb-empty">가지고 있는 물건이 없습니다.</span>';
       held.forEach(function (it) {
         var def = G.ITEM[it.id] || it, rl = G.RELIC && G.RELIC[it.id], note = G.ITEM_KIND[def.kind] || '물건';
@@ -190,6 +191,9 @@
           var boost = G.Cabins.musicInstrument({ id: m.id, items: [it] });
           note += ' · 음악실 배치 시 효과 ' + boost.mult + '배';
         }
+        var dk = R.decorKind(it);
+        if (dk && display) note += display[dk] === it ? ' · ' + G.CABIN[room].name + ' 전시 중 · ' +
+          G.Cabins.decorLabel(room, dk) : ' · 선실 장식 보관 중';
         var ist = R.itemStatText ? R.itemStatText(it.id) : '', wg = def.kind === 'weapon' ? '결투 공격 +' + (def.atk || 0) : def.kind === 'armor' ? '결투 방어 +' + (def.def || 0) : '';
         if (ist || wg) note += ' · ' + (ist || wg);   // 같은 능력치는 가장 높은 물건 하나만 오른다
         var row = U.el('div', 'mb-owned-item', '<span class="mb-owned-pic"></span><span><b>' + U.esc(R.itemName(it)) + '</b> <span class="mb-owned-qty">×' + R.itemQty(it) + '</span><small>' + U.esc(note) + '</small></span>');
@@ -213,6 +217,9 @@
       button('‹ 이전', function () { choose(L[(i + L.length - 1) % L.length]); });
       button('다음 ›', function () { choose(L[(i + 1) % L.length]); });
       if (G.MateTalk) button('물건을 준다', function () { return action(function () { return G.MateTalk.give(m); }); }, 'navy').dataset.action = 'give-item';
+      if (G.CabinView && (held.some(R.decorKind) || S().player.items.some(R.decorKind))) {
+        button('선실 장식', function () { return action(function () { return G.CabinView.manageDecor(m); }); }, 'navy');
+      }
       if (opts.city && G.MateTalk) button('이야기한다', function () { return action(function () { return G.MateTalk.talk(opts.city, m); }); }, 'navy');
       var city = opts.city || (S().loc && S().loc.mode === 'city' && G.CITY_DATA[S().loc.city]);
       var fire = button('해고', function () { return action(function () { return G.MateDismiss.fire(m, city); }); }, 'mb-fire');

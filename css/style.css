@@ -197,7 +197,7 @@ body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: v
   background: linear-gradient(var(--room-selected), var(--room-heading));
   border-color: var(--room-gold); box-shadow: inset 2px 0 var(--room-gold);
 }
-.building-menu .cmd-tip { background: var(--room-base); color: var(--room-text); border-color: var(--room-edge); }
+
 @media (max-height: 540px), (max-width: 800px) {
   /* 작은 화면에서는 두 열 명령판이 출구까지 보이도록 세로 틈을 줄인다. */
   .cmdmenu.building-menu.many h3 { padding-block: 7px 6px; }
@@ -350,16 +350,33 @@ body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: v
 /* 국적 단추는 두 칸으로 놓고 소개 글 아래에 직업을 고를 자리를 남긴다. */
 .create .cr-nat { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
 .create .cr-nat .opt { padding: 3px 8px; font-size: 17px; text-align: center; white-space: nowrap; }
-.ui-help-button { display: inline-grid; place-items: center; vertical-align: middle; width: 1.6em; height: 1.6em; margin-inline-start: .25em;
-  border: 0; padding: 0; border-radius: 50%; background: transparent; color: inherit; font: bold 16px/1 var(--serif); cursor: help; }
-.ui-help-button:hover, .ui-help-button:focus-visible { outline: 1px solid currentColor; }
-.choice.dis .ui-help-button { pointer-events: auto; }
-.ui-help-source[hidden] { display: none !important; }
-.ui-help-tip { position: fixed; z-index: 99999; pointer-events: none; width: max-content; max-width: min(26em, calc(100vw - 12px)); max-height: calc(100vh - 12px);
-  overflow: auto; padding: .6em .85em; border: 1px solid var(--brass); border-radius: 5px; background: var(--wood-800); color: var(--cream);
-  box-shadow: var(--shadow); white-space: pre-line; overflow-wrap: anywhere; font: 400 clamp(14px, 1.1vw, 18px)/1.55 var(--serif); }
 .create button.opt { font-family: inherit; line-height: inherit; }
-.ui-help-tip.scrolls { pointer-events: auto; }
+.selection-summary { min-width: 0; max-width: 100%; box-sizing: border-box; flex: none; color: var(--cream); background: var(--wood-800);
+  border: 1px solid var(--brass-dk); border-radius: 3px; font: 16px/1.45 var(--serif); text-align: left; }
+.selection-summary > summary { cursor: pointer; padding: 5px 12px; color: var(--brass-hi); font-weight: 700; }
+.selection-summary > summary:focus-visible, .selection-summary select:focus-visible { outline: 2px solid var(--brass-hi); outline-offset: -2px; }
+.selection-summary-body { padding: 2px 12px 8px; min-width: 0; }
+.selection-summary select { max-width: 100%; min-width: 0; padding: 3px 5px; color: var(--ink); background: var(--cream); font: inherit; }
+.selection-description { max-height: 7.5em; overflow-y: auto; white-space: pre-line; overflow-wrap: anywhere; overscroll-behavior: contain; }
+.selection-summary-body > :not([hidden]) + .selection-description { margin-top: 4px; }
+.selection-summary[hidden], .selection-summary [hidden] { display: none; }
+.win > .selection-summary { margin: 0 10px 8px; }
+.cmdmenu > .selection-summary { margin-top: 5px; }
+.building-menu:has(.selection-summary[open]) { display: flex; flex-direction: column; max-height: calc(100% - 95px); box-sizing: border-box; }
+.building-menu:has(.selection-summary[open]) .items { min-height: 0; overflow-y: auto; }
+.battle-command-column > .selection-summary { width: 100%; }
+#ui .battle-command-column:has(> .selection-summary) { grid-template-rows: minmax(max-content, 1fr) auto auto; overflow-y: auto; }
+.cr-footer { grid-column: 1/-1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.create .cr-footer select { font-size: inherit; padding: 3px 5px; }
+@media (orientation: landscape) {
+  #screen > .create { display: grid; grid-template-columns: 330px 430px minmax(0, 1fr); grid-template-rows: minmax(0,1fr) auto; row-gap: 10px; }
+  .create > .col { overflow-y: auto; min-width: 0; }
+  .create .cr-skills { flex-shrink: 0; min-height: max-content; }
+}
+@media (orientation: portrait) {
+  .cr-footer { display: flex; flex-direction: column; align-items: stretch; }
+  .cr-footer > .flex { flex-wrap: wrap; }
+}
 /* 아이콘 자리에 그림 (G.icon({src})) — 알림·바다 소식의 얼굴·물건 */
 img.ic.ic-pic { width: 34px; height: 34px; object-fit: contain; border-radius: 6px; background: radial-gradient(circle, rgba(255,248,224,.9), rgba(180,143,87,.35)); flex: 0 0 auto; }
 .toast img.ic.ic-pic { width: 44px; height: 44px; flex: 0 0 44px; }
@@ -709,11 +726,21 @@ input[type=range] { accent-color: #2a4a70; width: 100%; }
 .sailbar .btn.follow .tog { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 13px; background: rgba(0,0,0,.28); color: #cdbb98; }
 .sailbar .btn.follow.on { box-shadow: inset 0 0 0 2px #e8c35a, 0 0 10px rgba(232,195,90,.55); }
 .sailbar .btn.follow.on .tog { background: #e8c35a; color: #2a1a08; font-weight: 700; }
-/* 하단 단추 귀퉁이의 단축키 (js/scenes/sea.js keyHints · land.js 해도 — 2026-11-22 베타 피드백 「상륙 단축키가 있으면」) */
-.sailbar .btn.has-hk { padding-right: 22px; }
-.sailbar.land-bar .btn.has-hk { padding-right: 20px; }
-.sailbar .btn > .hk { position: absolute; top: 3px; right: 3px; min-width: 9px; padding: 0 3px; font: 700 10px/13px var(--serif); letter-spacing: 0; text-align: center; color: #50371c; background: #fff5dccc; border: 1px solid #b18b4c; border-radius: 3px; pointer-events: none; }
-.sailbar .btn.disabled > .hk { opacity: .55; }
+/* 메뉴에 실제로 배정된 키. 단추 글을 덮어써도 표시는 남는다. */
+:where(html:not(.hide-key-hints)) [data-key-hint]::after {
+  content:attr(data-key-hint); content:attr(data-key-hint) / "";
+  display:inline-block; vertical-align:middle; margin-inline-start:4px; padding:0 3px;
+  font:700 11px/1.2 system-ui,sans-serif; color:#493119; background:#fff3d9;
+  border:1px solid #ac8954; border-radius:3px; letter-spacing:0; text-align:center;
+  text-shadow:none; white-space:nowrap; pointer-events:none;
+}
+.town-medallions .btn[data-key-hint], .notebook-win .tab[data-key-hint] { position:relative; }
+:is(.town-medallions .btn, .bld-notebook, .notebook-win .tab)[data-key-hint]::after {
+  position:absolute; top:0; right:1px; margin:0;
+}
+:where(html:not(.hide-key-hints)) .notebook-win .tabs .tab[data-key-hint] { padding-top:16px; }
+html.hide-key-hints #ui :is(.cmd-key, .nb-key, .gem-key, .shortcut-label) { display:none; }
+#display-key-hints { width:20px; height:20px; margin:0; vertical-align:middle; accent-color:#31566b; cursor:pointer; }
 .disc-card { display: flex; flex-direction: column; gap: 12px; }
 .disc-card canvas, .disc-card .disc-build-gif { width: 100%; height: auto; border: 2px solid #7a5c33; box-shadow: 0 0 0 1px #2a1f16; display: block; }
 .disc-card .disc-build-gif { aspect-ratio: 9 / 4; object-fit: cover; background: #f2e7cd; }
@@ -1421,7 +1448,7 @@ button.pcard { cursor: pointer; }
 .lwar .lw-u.on { box-shadow: 0 0 0 3px #78dcff; }
 .lwar .lw-stage { position: relative; }
 .lwar .lw-pop { position: absolute; z-index: 5; min-width: min(230px, var(--lw-pop-space, 230px)); max-width: min(400px, var(--lw-pop-space, 400px)); padding: 8px 10px 9px; background: rgba(24,18,12,.94); border: 1px solid var(--brass); border-radius: 10px; box-shadow: 0 8px 22px rgba(0,0,0,.5); color: var(--cream); }
-.lwar .lw-pop[hidden], .lwar .lw-tip[hidden] { display: none; }
+.lwar .lw-pop[hidden] { display: none; }
 .lwar .lw-pop.lw-fight { pointer-events: none; }
 .lwar .lw-pop.lw-fight button { pointer-events: auto; }
 .lwar .lp-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 16px; }
@@ -1446,8 +1473,6 @@ button.pcard { cursor: pointer; }
 .lwar .lp-note { margin-top: 6px; font-size: 13px; color: var(--cream-2); }
 .lwar .up { color: #8ee08e; margin-right: 8px; }
 .lwar .dn { color: #ff9a80; }
-.lwar .lw-tip { position: absolute; z-index: 6; pointer-events: none; max-width: 300px; padding: 6px 10px; background: rgba(12,9,6,.9); border: 1px solid rgba(184,146,90,.6); border-radius: 7px; color: var(--cream); font-size: 14px; line-height: 1.4; }
-.lwar .lw-tip small { font-size: 12.5px; color: var(--cream-2); }
 .lwar .lw-main { flex-wrap: nowrap; justify-content: flex-start; gap: 6px; }
 .lwar .lw-grow { flex: 1; }
 .lwar .lw-main .btn { white-space: nowrap; flex-shrink: 0; }
@@ -2017,8 +2042,10 @@ html:is(:lang(de), :lang(en), :lang(es), :lang(fr), :lang(pt), :lang(vi)) #ui .b
   color: #04202e; background: #2fc6ff; border: 1px solid #0b3b52; border-radius: 10px; pointer-events: none; }
 html[data-lang="en"] .cmd.tut-glow::after, html[data-lang="en"] .choice.tut-glow::after, html[data-lang="en"] .btn.tut-glow::after, html[data-lang="en"] .hire-row.tut-glow::after, html[data-lang="en"] .todo .tr.tut-glow::after { content: 'Here'; }   /* CSS 글은 화면 번역이 닿지 않는다 (2026-11-12 영어 QA) */
 .hire-row.tut-glow { grid-template-columns: 1fr auto auto; }
+:where(html:not(.hide-key-hints)) .btn.tut-glow[data-key-hint]::after { content:'여기 · ' attr(data-key-hint); }
+html[data-lang="en"]:not(.hide-key-hints) .btn.tut-glow[data-key-hint]::after { content:'Here · ' attr(data-key-hint); }
 .hire-row.tut-glow::after { grid-column: 3; grid-row: 1; align-self: center; }
-.cmdmenu:not(.many) .cmd.tut-glow > span:not(.sub):not(.tipdot):not(.cmd-key) { white-space: normal; line-height: 1.15; }
+.cmdmenu:not(.many) .cmd.tut-glow > span:not(.sub):not(.cmd-key) { white-space: normal; line-height: 1.15; }
 .cmdmenu.many .cmd.tut-glow { grid-template-columns: 24px minmax(0, 1fr) auto; }
 .cmdmenu.many .cmd.tut-glow::after { grid-column: 3; grid-row: 1; }
 
@@ -2143,7 +2170,7 @@ html[data-lang="en"] .cmd.tut-glow::after, html[data-lang="en"] .choice.tut-glow
 .cmd .sub { white-space: nowrap; }
 .cmdmenu.many .cmd .sub { white-space: normal; }
 /* 한 칸 메뉴: 이름은 한 줄로 두고, 오른쪽 작은 글이 길면 그쪽을 줄바꿈 (「아이와 함께」가 세로로 쪼개지던 것) */
-.cmdmenu:not(.many) .cmd > span:not(.sub):not(.tipdot) { flex: 0 1 auto; min-width: min(7.5em, 62%); }
+.cmdmenu:not(.many) .cmd > span:not(.sub) { flex: 0 1 auto; min-width: min(7.5em, 62%); }
 .cmdmenu:not(.many) .cmd > .sub { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: right; line-height: 1.25; }
 
 /* 4 두 사람 대화: 지금 말하는 사람의 이름표를 밝게, 듣는 사람은 흐리게 */
@@ -2256,6 +2283,11 @@ html[data-lang="en"] .cmd.tut-glow::after, html[data-lang="en"] .choice.tut-glow
 .cb-pop-h .cb-pow + .cb-pop-x { margin-left: 4px; }
 .cb-pop-x:hover { color: #fff; text-shadow: 0 0 6px rgba(255,214,130,.9); }
 .cb-pop-d { padding: 6px 10px; font-size: 13px; line-height: 1.45; border-bottom: 1px solid rgba(110,80,40,.3); }
+.cb-specimen { width: 34px; height: 34px; vertical-align: middle; object-fit: contain; }
+.cb-shelf { display: flex; align-items: center; gap: 2px; padding: 1px 3px; background: rgba(43,29,19,.84); border-radius: 3px; }
+.cb-shelf img { width: 22px; height: 22px; object-fit: contain; }
+.cb-card .cb-shelf { align-self: flex-end; margin: 0 4px 3px; }
+.cb-medal .cb-shelf { position: absolute; left: 100%; top: 0; }
 .cb-pop-list { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; padding: 5px; }
 .cb-pop-row { display: flex; align-items: center; gap: 7px; padding: 3px 7px 3px 3px; cursor: pointer; border: 1px solid rgba(110,80,40,.35); background: rgba(255,250,236,.7); }
 .cb-pop-row:hover { background: #fff6d6; border-color: #b8862f; }
@@ -2403,48 +2435,28 @@ html[data-font="nanumgothic"] body, html[data-font="notosans"] body { letter-spa
 .ft-kid.lost .ft-fate { color: #777; font-style: italic; }
 .ft-none { margin-top: 10px; font-size: 14px; color: #8a7350; }
 .ft-down { color: #c9a227; font-size: 22px; line-height: 1; margin: 8px 0; }
-/* 건물 메뉴의 긴 설명 → 풍선 도움말 (js/ui/ui.js UI.cmdMenu, 2026-10-23) — 메뉴마다 풍선 하나(.cmd-tip)를 메뉴 상자 바깥(메뉴가 오른쪽이면 왼쪽)에 띄운다.
-   버튼 ::after 를 쓰지 않으니 튜토리얼 「여기」 표(.cmd.tut-glow::after)를 덮지 않고, 흐린 항목의 투명도도 물려받지 않는다.
-   마우스를 올리거나 방향키로 고를 때만 뜬다 (메뉴를 막 열었을 때 첫 항목에 저절로 붙는 키보드 표시로는 뜨지 않는다) */
 .cmd { position: relative; }
 .cmd .sub { white-space: nowrap; }
-.cmd .tipdot { position: absolute; right: 6px; top: 3px; font-size: 12px; line-height: 1; color: var(--cream-dim); opacity: .65; }
-.cmd.dim > .tipdot { opacity: .45; }
-.cmd-tip {
-  display: none; position: absolute; right: calc(100% + 12px); top: 0; z-index: 30; box-sizing: border-box;
-  width: max-content; max-width: 260px; padding: 8px 12px; font-size: 15px; line-height: 1.45; white-space: normal; text-align: left; letter-spacing: 0;
-  color: #f3e6c8; background: rgba(28,20,13,.97); border: 1px solid var(--brass); border-radius: 3px; box-shadow: 0 4px 14px rgba(0,0,0,.45); pointer-events: none;
-}
-.cmd-tip.on { display: block; }
-.cmd-tip::before {   /* 꼬리 — 버튼 쪽을 가리킨다 (--ay: 풍선 위에서 버튼 가운데까지) */
-  content: ''; position: absolute; left: 100%; top: var(--ay, 50%); transform: translateY(-50%); border: 8px solid transparent; border-left-color: var(--brass);
-}
-.cmd-tip.to-right { right: auto; left: calc(100% + 12px); }
-.cmd-tip.to-right::before { left: auto; right: 100%; border-left-color: transparent; border-right-color: var(--brass); }
-.cmdmenu.talk-hidden .cmd-tip { display: none; }
 .cmdmenu:not(.many) .cmd { height: 44px; box-sizing: border-box; }
-.cmdmenu:not(.many) .cmd > .sub { white-space: nowrap; flex: 0 0 auto; }   /* 짧은 수치·상태만 남으니 한 줄로 (긴 설명은 풍선) */
-.cmdmenu:not(.many) .cmd > span:not(.sub):not(.tipdot) { flex: 1 1 auto; min-width: 0; white-space: nowrap; }   /* 이름은 한 줄 — 자리를 미리 잡지 않으니 짧은 이름 옆의 「물건 값 131%」도 한 줄로. 넘치면 fitCmdMenu 가 맞춘다 */
-/* 넘치는 버튼 (js/ui/ui.js fitCmdMenu): ① 조금 작은 글 ② 오른쪽 작은 글을 두 줄로 — 그래도 넘치면 풍선으로 옮긴다 */
+.cmdmenu:not(.many) .cmd > .sub { white-space: nowrap; flex: 0 0 auto; }   /* 짧은 수치·상태만 남으니 한 줄로 (긴 설명은 요약) */
+.cmdmenu:not(.many) .cmd > span:not(.sub) { flex: 1 1 auto; min-width: 0; white-space: nowrap; }   /* 이름은 한 줄 — 자리를 미리 잡지 않으니 짧은 이름 옆의 「물건 값 131%」도 한 줄로. 넘치면 fitCmdMenu 가 맞춘다 */
+/* 넘치는 버튼 (js/ui/ui.js fitCmdMenu): ① 조금 작은 글 ② 오른쪽 작은 글을 두 줄로 — 그래도 넘치면 요약으로 옮긴다 */
 .cmd.tight { gap: 8px; padding-left: 10px; padding-right: 10px; }
-.cmd.tight > span:not(.sub):not(.tipdot) { font-size: 17px; letter-spacing: 0; }
+.cmd.tight > span:not(.sub) { font-size: 17px; letter-spacing: 0; }
 .cmd.tight > .sub { font-size: 12.5px; letter-spacing: 0; }
 .cmdmenu:not(.many) .cmd.sub2 { padding-top: 2px; padding-bottom: 2px; }
-.cmdmenu:not(.many) .cmd.sub2 > span:not(.sub):not(.tipdot) { flex-shrink: 0; }   /* 두 줄로 접는 쪽은 작은 글 — 이름은 그대로 */
+.cmdmenu:not(.many) .cmd.sub2 > span:not(.sub) { flex-shrink: 0; }   /* 두 줄로 접는 쪽은 작은 글 — 이름은 그대로 */
 .cmdmenu:not(.many) .cmd.sub2 > .sub { white-space: normal; flex: 0 1 auto; min-width: 0; max-width: 55%; line-height: 1.15; text-align: right; word-break: keep-all; }
 /* 도시 바로가기: 작은 황동빛 키를 오른쪽에 두고 메뉴 이름·수치와 겹치지 않게 자리를 비운다. */
 .cmdmenu .cmd.has-shortcut { position: relative; padding-right: 36px; }
 .cmdmenu .cmd > .cmd-key { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); min-width: 12px; padding: 0 3px; border: 1px solid rgba(201,175,121,.22); border-radius: 2px; color: rgba(221,200,157,.7); background: rgba(16,12,8,.2); font: 11px/1.4 monospace; text-align: center; pointer-events: none; }
 /* 한 열 실내 메뉴에서 긴 명령은 단축키 자리 앞에서 접는다. */
 .cmdmenu.building-menu:not(.many) .cmd.tight { height: auto; min-height: 44px; padding-block: 5px; }
-.cmdmenu.building-menu:not(.many) .cmd.tight > span:not(.sub):not(.tipdot) {
+.cmdmenu.building-menu:not(.many) .cmd.tight > span:not(.sub) {
   flex-shrink: 1; white-space: normal; overflow-wrap: anywhere; line-height: 1.2;
 }
 /* ⓘ와 번호는 오른쪽에 나란히 둔다. */
-.building-menu .cmd.has-shortcut.has-tip { padding-right: 50px; }
-.building-menu .cmd.has-shortcut > .tipdot {
-  right: 24px; top: 50%; transform: translateY(-50%); padding: 5px 4px; color: var(--room-detail);
-}
+
 /* 나중에 「여기」 표가 붙어도 명령과 표에는 각자 칸이 있고, 짧은 수치·상태는 그 아래에 온전히 보인다. */
 .cmdmenu.building-menu:not(.many) .cmd.tut-glow {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 2px;

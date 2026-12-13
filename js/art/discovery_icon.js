@@ -152,10 +152,17 @@
   });
 
   function nature(d) { return d&&G.NATURE_LANDMARKS&&G.NATURE_LANDMARKS[d.id]; }
+  (G.DISCOVERIES || []).forEach(function (d) {
+    if (!d.fossil) return;
+    var ground = 'rock';
+    if (['tiktaalik', 'coelodonta'].indexOf(d.id) >= 0) ground = 'ice';
+    else if (['ambulocetus', 'stromatolite', 'lucy', 'toumai', 'spinosaurus', 'nummulites', 'quetzalcoatlus'].indexOf(d.id) >= 0) ground = 'sand';
+    POS[d.id] = { key: 'map-discoveries/fossil-' + ground, slot: 0, cols: 1, rows: 1 };
+  });
   function model(d) {
     return nature(d)||(d && d.cat === 'ruin' && ((G.RUIN_MODELS && G.RUIN_MODELS[d.id]) || (G.RUIN_ADDITIONS && G.RUIN_ADDITIONS[d.id])));
   }
-  DI.isMapLandmark = function (d) { return !!(nature(d)||(d && (d.cat === 'ruin' || d.cat === 'nature' || d.natural) && d.how !== 'city' && (POS[d.id] || model(d)))); };
+  DI.isMapLandmark = function (d) { return !!(nature(d)||(d && (d.cat === 'ruin' || d.cat === 'nature' || d.natural || d.fossil) && d.how !== 'city' && (POS[d.id] || model(d)))); };
   DI.replacesFormation = function (id) { return !!(G.NATURE_LANDMARKS&&G.NATURE_LANDMARKS[id]&&G.Disc&&G.Disc.foundByMe(id)); };
   var groundMemo = new WeakMap();
   DI.position = function (d) {

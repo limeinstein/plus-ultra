@@ -116,6 +116,7 @@
 
   function render() {
     var previous = UI.screen().querySelector('.create'), scroll = previous ? previous.scrollTop : 0;
+    var summaryOpen = previous && previous.querySelector('.selection-summary[open]');
     var focus = document.activeElement, restore = '';
     if (previous && previous.contains(focus) && focus.matches(':focus-visible')) {
       if (focus.dataset.g) restore = '[data-g="' + focus.dataset.g + '"][data-v="' + focus.dataset.v + '"]';
@@ -145,14 +146,14 @@
       '<div style="margin-top:8px"><label>생일</label><div class="flex"><select id="bm">' + mOpts() + '</select><span>월</span><select id="bd">' + dOpts() + '</select><span>일</span></div>' +
       '<div class="muted" style="margin-top:6px;font-size:16px">' + zod.name + ' — ' + { str: '체력', int: '지력', mar: '무력', cha: '매력' }[zod.stat] + '에 보너스</div></div>' +
       '<div style="margin-top:8px"><label for="age">나이 <b style="color:var(--ink)">' + p.age + '세</b></label>' +
-      UI.helpButton('나이', ageHelp, 'cr-age-help') + '<input type="range" id="age" min="18" max="40" value="' + p.age + '" aria-describedby="cr-age-help"></div>' +
+      '<input type="range" id="age" min="18" max="40" value="' + p.age + '"></div>' +
       '</div></div>';
     // column 2
-    h += '<div class="col" style="width:430px"><div class="sect parch ornament-corners"><h4>국적' + UI.helpButton('국적', null, 'cr-nat-' + p.nation) + '</h4><div class="opt-row cr-nat">' +
+    h += '<div class="col" style="width:430px"><div class="sect parch ornament-corners"><h4>국적</h4><div class="opt-row cr-nat">' +
       G.NATION_ORDER.map(function (k) { return opt('nat', k, G.NATIONS[k].label, p.nation === k, G.NATIONS[k].desc); }).join('') + '</div></div>' +
-      '<div class="sect parch ornament-corners cr-career"><h4>직업' + UI.helpButton('직업', null, 'cr-job-' + p.job) + '</h4><div class="opt-row">' +
+      '<div class="sect parch ornament-corners cr-career"><h4>직업</h4><div class="opt-row">' +
       G.JOBS.map(function (j) { return opt('job', j.id, j.name, p.job === j.id, G.Career ? [j.desc, G.Career.hint(j.id)] : j.desc); }).join('') + '</div>' +
-      '<div class="sep"></div><h4 class="cr-difficulty"><span>난이도' + UI.helpButton('난이도', null, 'cr-diff-' + p.diff) + '</span>' +
+      '<div class="sep"></div><h4 class="cr-difficulty"><span>난이도</span>' +
       (p.diff === 'hell' ? '<button type="button" class="btn small" id="hellrules">헬 규칙 보기</button>' : '') + '</h4><div class="opt-row">' +
       opt('diff', 'easy', '쉬움', p.diff === 'easy', '출항·성문 출입에 1일(입항은 바로), 소지금 5000닢. 가볍게 즐기는 항해.') +
       opt('diff', 'normal', '보통', p.diff === 'normal', '출항·성문 출입에 3일(입항은 바로). 균형 잡힌 모험.') +
@@ -166,7 +167,7 @@
     h += '<div class="col" style="flex:1"><div class="sect parch ornament-corners"><div class="flex"><h4 style="flex:1">능력치</h4><span style="font-size:16px;margin-right:10px">보너스 <b style="color:' + (sPts - sUsed ? '#1e3552' : '#6a5a40') + '">' + (sPts - sUsed) + '</b> / ' + sPts + '</span><button class="btn small" id="roll">' + G.icon('dice') + '다시 굴리기</button></div>';
     G.STATS.forEach(function (s) {
       var bn = p.bon[s.id] || 0;
-      h += '<div class="statrow cr-stat"><span>' + s.name + (s.id === 'int' ? UI.helpButton(s.name, capHelp) : '') + '</span>' + UI.bar(p.st[s.id], 100) + '<b style="text-align:right">' + p.st[s.id] + (bn ? '<small class="cr-bon">+' + bn + '</small>' : '') + '</b>' +
+      h += '<div class="statrow cr-stat"><span>' + s.name + '</span>' + UI.bar(p.st[s.id], 100) + '<b style="text-align:right">' + p.st[s.id] + (bn ? '<small class="cr-bon">+' + bn + '</small>' : '') + '</b>' +
         '<button class="btn mini" data-st="' + s.id + '" data-d="-1">−</button><button class="btn mini" data-st="' + s.id + '" data-d="1">＋</button></div>';
     });
     h += '</div>';
@@ -174,18 +175,25 @@
       '<div class="skillgrid">';
     var b = baseSkills();
     G.SKILLS.forEach(function (s) {
-      h += '<div class="skillrow" title="' + s.desc + '"><span>' + s.name + '</span><span class="pips">' + pips(p.sk[s.id], b[s.id]) + '</span>' +
+      h += '<div class="skillrow"' + UI.summaryAttrs(s.name, s.desc) + '><span>' + s.name + '</span><span class="pips">' + pips(p.sk[s.id], b[s.id]) + '</span>' +
         '<button class="btn mini" data-sk="' + s.id + '" data-d="-1">−</button><button class="btn mini" data-sk="' + s.id + '" data-d="1">＋</button></div>';
     });
     h += '</div><div class="sep"></div><div class="skillgrid">';
     var bl = baseLangs();
     G.LANGS.forEach(function (l, i) {
-      h += '<div class="skillrow" title="' + l + '"><span style="font-size:14px">' + l + '</span><span class="pips">' + pips(p.lg[i], bl[i]) + '</span>' +
+      h += '<div class="skillrow"><span style="font-size:14px">' + l + '</span><span class="pips">' + pips(p.lg[i], bl[i]) + '</span>' +
         '<button class="btn mini" data-lg="' + i + '" data-d="-1">−</button><button class="btn mini" data-lg="' + i + '" data-d="1">＋</button></div>';
     });
-    h += '</div><div class="cr-error warn-text" role="status" style="margin-top:8px;font-size:15px">' + buildError() + '</div></div><div class="flex" style="justify-content:flex-end;gap:12px"><button class="btn" id="back">' + G.icon('back') + '타이틀로</button><button class="btn navy" id="go" style="min-width:260px">' + G.icon('ship') + '출항 준비 완료</button></div></div>';
+    h += '</div><div class="cr-error warn-text" role="status" style="margin-top:8px;font-size:15px">' + buildError() + '</div></div></div><div class="cr-footer"><div class="flex" style="justify-content:flex-end;gap:12px"><button class="btn" id="back">' + G.icon('back') + '타이틀로</button><button class="btn navy" id="go" style="min-width:260px">' + G.icon('ship') + '출항 준비 완료</button></div></div>';
     box.innerHTML = h;
+    var footer = box.querySelector('.cr-footer');
+    var overview = [G.T('나이') + ' ' + p.age].concat(ageHelp, capHelp);
+    box.querySelectorAll('.opt.on[data-summary-text]').forEach(function (option) {
+      overview.push(option.dataset.summaryLabel + ' — ' + option.dataset.summaryText);
+    });
+    box.insertAdjacentHTML('afterbegin', UI.summaryNote('현재 설정', overview));
     UI.add(box);
+    UI.selectionSummary(box, footer, { before: footer.firstElementChild, open: !!summaryOpen });
     if (scroll) box.scrollTop = scroll;
     // portrait
     var pv = box.querySelector('#pv');
@@ -282,9 +290,8 @@
   }
   function pips(v, base) { var s = ''; for (var i = 1; i <= 3; i++) s += '<i class="' + (i <= base ? 'base' : i <= v ? 'on' : '') + '"></i>'; return s; }
   function opt(g, v, label, on, help) {
-    var id = 'cr-' + g + '-' + v;
     return '<button type="button" class="opt' + (on ? ' on' : '') + '" data-g="' + g + '" data-v="' + v + '" aria-pressed="' + on + '"' +
-      (help ? UI.helpAttrs(id) : '') + '>' + U.esc(label) + '</button>' + (help ? UI.helpText(id, help) : '');
+      (help ? UI.summaryAttrs(label, help) : '') + '>' + U.esc(label) + '</button>';
   }
   function mOpts() { var s = ''; for (var m = 1; m <= 12; m++) s += '<option value="' + m + '"' + (m === p.birth.m ? ' selected' : '') + '>' + m + '</option>'; return s; }
   function dOpts() { var s = ''; for (var d = 1; d <= U.daysInMonth(1460, p.birth.m); d++) s += '<option value="' + d + '"' + (d === p.birth.d ? ' selected' : '') + '>' + d + '</option>'; return s; }

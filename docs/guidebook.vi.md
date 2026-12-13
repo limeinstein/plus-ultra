@@ -21,6 +21,8 @@ Mỗi trang có một ảnh chụp màn hình với các số đỏ, kèm giải
 
 ### Tạo Đô đốc
 
+Mở **Tóm tắt lựa chọn** ở cuối màn hình để xem tuổi và trí lực ảnh hưởng đến điểm thưởng và giới hạn kỹ năng, ngôn ngữ. Đọc mục khác trong phần tóm tắt vẫn giữ nguyên thiết lập của đô đốc.
+
 ![Tạo Đô đốc](guide/p02_create)
 
 | # | Nút | Chức năng |
@@ -41,7 +43,7 @@ Mỗi trang có một ảnh chụp màn hình với các số đỏ, kèm giải
 ### Nghề nghiệp và độ khó
 
 - Điểm thưởng theo tuổi: điểm chỉ số 4 + (tuổi − 18) × 0,5, điểm kỹ năng 3 + (tuổi − 18) ÷ 4.
-- Điểm thưởng học vấn: từ Trí tuệ 40, cứ mỗi 15 thì +1 điểm kỹ năng (tối đa +3); Trí tuệ 99 trở lên thì +4.
+- Làm tròn xuống điểm thưởng theo tuổi. Trí tuệ đạt 55, 70, 85 và 99 lần lượt cho thêm 1, 2, 3 và 4 điểm kỹ năng. Bạn học được hai kỹ năng cơ bản, thêm một kỹ năng mỗi 20 điểm trí tuệ. Với ngoại ngữ, giới hạn là hai thứ tiếng cộng một thứ tiếng mỗi 25 điểm.
 
 | Nghề nghiệp | Kỹ năng ban đầu |
 | --- | --- |
@@ -58,6 +60,7 @@ Mỗi trang có một ảnh chụp màn hình với các số đỏ, kèm giải
 | Dễ | 1 ngày | 5.000 đồng vàng | Ở bất cứ đâu |
 | Thường | 3 ngày | 3.000 đồng vàng | Ở nhà trọ |
 | Luật nghiêm | 10 ngày | 3.000 đồng vàng | Chỉ ở nhà trọ trong các thành của nước nhà |
+| Địa ngục | 10 ngày | 1.000 đồng | Tắt tự động lưu. Có thể lưu tại quán trọ ở quê hương hoặc nước đã phong tước cho bạn. Tử trận khi thua sẽ chấm dứt dòng dõi. |
 
 ### Quốc tịch và giới tính
 
@@ -246,6 +249,8 @@ Cuộn cửa sổ xuống để xem thêm:
 
 ### Thương điếm — Cửa sổ mua
 
+Hàng thường được bổ sung nhanh hơn hàng hiếm. Đầu tư giúp tăng nguồn cung. Sổ giá ghi giá bán ở lần ghé gần nhất. Mũi tên so với giá hai mươi ngày trước. Bán vượt sức mua của cảng sẽ làm giá giảm tại đây và ở các cảng lân cận.
+
 ![Cửa sổ mua](guide/p13_trade_buy)
 
 | # | Mục | Ý nghĩa |
@@ -281,6 +286,8 @@ Hai mươi nạn đói trong lịch sử ập đến đúng năm, đúng tháng 
 
 ### Xưởng đóng tàu
 
+Mở **So sánh tàu** rồi chọn tàu để đối chiếu sức chứa hàng thực tế, số cửa pháo tối đa và số khoang với kỳ hạm. **Chi tiết tàu** mở lịch sử tàu và mục mua.
+
 ![Xưởng đóng tàu](guide/p14_shipyard)
 
 | # | Nút | Chức năng |
@@ -310,8 +317,8 @@ Hai mươi nạn đói trong lịch sử ập đến đúng năm, đúng tháng 
 
 - Nếu nhiều tàu mang tượng mũi tàu, mỗi hiệu quả thì tượng mạnh nhất được tính đủ, các tượng khác chỉ cộng thêm ¼. Tổng hiện tại xem ở mục «Hiệu quả tượng mũi tàu» cuối cửa sổ «Hạm đội».
 - Tượng mũi tàu hình thần thú (tiên nữ, kỳ lân phương Tây, sư tử đầu chim, ngựa có cánh, tiên cá, Triton, kỳ lân, rồng, phượng hoàng, Garuda) không bán ở xưởng đóng tàu. Chỉ có được như thánh tích của những phát hiện lớn như Avalon, Kỳ lân một sừng, Persepolis, Parthenon, Troia, Atlantis, Kỳ lân, Hắc long, Thánh Sophia ở Kyiv và Prambanan.
-- ★ 7 tượng mũi tàu huyền thoại được trục vớt khi đánh bại các thủy quái huyền thoại (Leviathan, Bakunawa, Zaratan, Jörmungandr, Isonade, Cipactli, Tàu ma). Mỗi tượng có «sức mạnh huyền thoại» mà tượng khác không có — Biển lặng (bão giảm đến −88%) · Vòng tay của Mẹ (tổn thất thủy thủ giảm một nửa) · Vỏ sò chữa lành (1% thân tàu mỗi ngày) · Lời thì thầm từ tận cùng thế giới (một manh mối mỗi 30 ngày) · Đuôi kéo (thưởng tốc độ áp dụng cho mọi tàu trong hạm đội) · Pháo thủ run rẩy (độ chính xác của địch −12%) · Lời nguyền (tượng Ma vương — bị chặn bởi tượng Thiên thần, Đức Mẹ, Thánh Michael và Thánh Nicholas).
-- Nếu tháo tượng thánh tích hoặc tượng huyền thoại, hoặc bán hay phá dỡ tàu mang nó, tượng sẽ trở về hành trang.
+- ★ 7 tượng mũi tàu huyền thoại được trục vớt khi đánh bại các thủy quái huyền thoại (Leviathan, Bakunawa, Zaratan, Jörmungandr, Isonade, Cipactli, Tàu ma). Mỗi tượng có một trong những sức mạnh huyền thoại sau — Biển lặng (bão giảm đến −88%) · Vòng tay của Mẹ (tổn thất thủy thủ giảm một nửa) · Vỏ sò chữa lành (1% thân tàu mỗi ngày) · Lời thì thầm từ tận cùng thế giới (một manh mối mỗi 30 ngày) · Đuôi kéo (thưởng tốc độ áp dụng cho mọi tàu trong hạm đội) · Pháo thủ run rẩy (độ chính xác của địch −12%) · Lời nguyền (tượng Ma vương — bị chặn bởi tượng Thiên thần, Đức Mẹ, Thánh Michael và Thánh Nicholas).
+- Tại mục cải tạo của xưởng tàu, tháo tượng mũi rồi lắp lại với 150 đồng. Khi hành trang đầy, tượng được gửi về rương ở nhà. Tượng tàu đắm lắp trên kỳ hạm tăng 25% sức mạnh của khoang tương ứng đang có người làm việc. Tượng Ma vương gắn vĩnh viễn khi xác nhận lắp lên tàu thường. Trên tàu trục vớt, tất cả tượng đều tháo được.
 
 ### Quán rượu
 
@@ -360,6 +367,8 @@ Hai mươi nạn đói trong lịch sử ập đến đúng năm, đúng tháng 
 | 6 | Dịch vụ | Ghi nhật ký (Lưu) · Tải · Cài đặt |
 
 ### Chợ
+
+Cứ bảy ngày, chợ nhập tối đa một đơn vị thuốc và đổi tối đa ba loại nhạc cụ. Chọn tất cả sẽ bỏ qua các món đã ghim.
 
 ![Chợ](guide/p18_market)
 
@@ -479,6 +488,8 @@ Hai mươi nạn đói trong lịch sử ập đến đúng năm, đúng tháng 
 Thú cưỡi nào được bán tùy vào văn hóa của thành và năm.
 
 ### Nhà hàng · Tư gia
+
+Trước khi gọi món, mở phần tóm tắt bên dưới để đọc nguyên liệu và cách chế biến. Lần đầu nếm món có thêm lợi ích. Cà phê được tính riêng, mỗi lần ghé cảng uống được một tách. Gửi đồ vào rương ở nhà để dành chỗ trong hành trang.
 
 | Tòa nhà | Nút | Chức năng |
 | --- | --- | --- |
@@ -661,6 +672,10 @@ Mệt mỏi do ướt sũng khác nhau tùy vùng biển — trong vòng 25° v�
 
 ### Câu cá (F)
 
+Tại quán rượu, chọn tin đồn về tàu đắm để biết vùng biển và nhân chứng cần gặp. Tin về tàu của nhân vật lịch sử bắt đầu từ năm tàu chìm. Sau tin đồn đầu tiên, cứ năm năm lại có tin về một xác tàu cổ đại, huyền thoại hoặc thuộc thời sau, ưu tiên chiếc gần nhất. Bạn có thể gặp ảo ảnh của các thuyền trưởng thời sau tại quán rượu trong vùng được chỉ dẫn. Tại điểm trục vớt, mở mục câu cá, chọn con tàu, ném xa và thu dây.
+
+Trục vớt làm thủy thủ tăng 15 mệt mỏi. Tàu vào hạm đội với độ bền hiện tại là 3 và mang tượng mũi riêng. Có thể sửa tại xưởng tàu. Nếu từ chối hoặc hạm đội đã đầy, hãy quay lại câu lần nữa. Mỗi chiếc trong số 26 con tàu chỉ có thể thu hồi một lần.
+
 | Bước | Điều khiển |
 | --- | --- |
 | Quăng câu | Nhấn Space (hoặc nút) trên thanh lực lên xuống. Lực càng mạnh càng xuống nước sâu |
@@ -735,6 +750,8 @@ Trên vòng Bắc Cực ở Lapland có một ngôi làng ẩn. Lời đồn ch�
 
 ### Lệnh và điều khiển hạm đội
 
+Phần tóm tắt bên dưới giải thích lệnh hạm đội và bản đồ chiến trường. Chấm xanh là quân ta, chấm đỏ là quân địch. Khi chuyển chiến lợi phẩm, dùng ↑/↓ để chọn mặt hàng và ←/→ để chỉnh số lượng. Giữ Shift để chỉnh mỗi lần mười đơn vị.
+
 | Khi có tàu cùng chiến đấu | Chỉ có kỳ hạm |
 | --- | --- |
 | Theo kỳ hạm — đi sau kỳ hạm và bắn cùng một kẻ địch | Tự cầm lái |
@@ -761,7 +778,7 @@ Trên vòng Bắc Cực ở Lapland có một ngôi làng ẩn. Lời đồn ch�
 | --- | --- | --- |
 | 1 | Sức khỏe · Khí thế | Tích lũy khí thế để dùng chiêu thức |
 | 2 | Tương khắc | Đâm → Chém → Bổ → Đâm (mỗi đòn thắng đòn mà mũi tên chỉ tới) |
-| 3 | Thế (phím 1–4) | Toàn lực xung phong · Đòn mạnh · Bắt sống · Phòng thân trước — hiệu quả ghi trên thẻ |
+| 3 | Thế (phím 1–4) | Toàn lực xung phong · Đòn mạnh · Bắt sống · Phòng thân trước — xem hiệu quả trong Tóm tắt lựa chọn trước khi quyết định |
 | 4 | Nước tiếp theo | 0 tự động · 1 Chém · 2 Đâm · 3 Bổ |
 | 5 | Chiêu thức | Con số là khí thế cần tốn (loại chỉ dùng một lần thì dùng được một lần) |
 | 6 | Tạm dừng · Nhanh hơn · Rút lui | Space · — · Esc. Với thế Phòng thân trước, rút lui luôn thành công (các thế khác 60%) |
@@ -793,6 +810,8 @@ Trên vòng Bắc Cực ở Lapland có một ngôi làng ẩn. Lời đồn ch�
 | 5 | Tránh | Rút lui (nếu thất bại, địch đánh vào hậu quân) |
 
 ### Trận đánh trên bộ — Mệnh lệnh
+
+Phần tóm tắt bên dưới cho xem chỉ huy, kỹ năng và các đơn vị địch đã trinh sát. Khi giao chiến còn có hành động kế tiếp đã biết của địch và tương quan với đơn vị quân ta đang chọn.
 
 | Phím | Mệnh lệnh | Hiệu quả |
 | --- | --- | --- |
@@ -891,7 +910,8 @@ Trên vòng Bắc Cực ở Lapland có một ngôi làng ẩn. Lời đồn ch�
 
 **Phòng liền kề** — Các thẻ khoang xếp thành hàng 6. Các phòng chạm nhau trên, dưới, trái, phải sẽ cộng sức mạnh (chéo thì không).
 
-- **Hòa tấu ở phòng nhạc**: từ 2 người có kỹ năng Âm nhạc ở các phòng nhạc liền kề trở lên thì cùng chơi nhạc — 2 người song tấu · 3 người tam tấu · 4 người tứ tấu · 5–6 người ban nhạc · 7 người trở lên dàn nhạc. Bậc Âm nhạc và Hùng biện của các thành viên càng cao và càng đông người, thì mệt mỏi mỗi ngày trên biển càng giảm và kỷ luật càng tăng, và khi bán hàng thời thượng ở thành cập bến thì mức tăng nhờ thời thượng càng lớn (tối đa +75%). Thẻ hiện tên nhóm hòa tấu.
+- **Hòa tấu ở phòng nhạc**: từ 2 người có kỹ năng Âm nhạc ở các phòng nhạc liền kề trở lên thì cùng chơi nhạc — 2 người song tấu · 3 người tam tấu · 4 người tứ tấu · 5 người ban nhạc · 6 người trở lên dàn nhạc. Bậc Âm nhạc và Hùng biện của các thành viên càng cao và càng đông người, thì mệt mỏi mỗi ngày trên biển càng giảm và kỷ luật càng tăng, và khi bán hàng thời thượng ở thành cập bến thì mức tăng nhờ thời thượng càng lớn (tối đa +75%). Thẻ hiện tên nhóm hòa tấu.
+- **Hòa tấu trong hải chiến** cần ít nhất ba nhạc công trong cùng một nhóm. Mỗi loạt pháo của tàu đồng minh có 5% cơ hội kích hoạt một bản nhạc trong 10 giây. Brillante nhân đôi uy lực pháo, Prestissimo tăng 50% tốc độ di chuyển, còn Vivace giúp tàu đồng minh miễn nhiễm sát thương. Mỗi trận chỉ kích hoạt một lần.
 - **Bữa ăn nóng hổi**: khi nhà bếp và phòng ăn chạm nhau, món vừa nấu được dọn ra trước khi nguội — hiệu quả mệt mỏi, kỷ luật và mỹ vị của hai phòng ×1,25, và hệ số thực đơn nhà bếp +0,25.
 
 Nhiều phòng cùng loại thì cộng sức mạnh lại, tối đa 8.

@@ -472,11 +472,11 @@
   K.title = function () { return ['title']; };
   /** 일반 소지품: 그 물건 그림, 없으면 종류 공통 그림 */
   K.item = function (it) {
-    var lf = it.legend && G.FIGUREHEAD && G.FIGUREHEAD[it.id];   // 전설의 선수상: 그 괴물의 그림 (js/data/figlegend.js)
-    var r = G.RELIC && G.RELIC[it.id], f = G.FIGUREHEAD && G.FIGUREHEAD[it.id];
+    var f = it.kind === 'fig' && G.FIGUREHEAD && G.FIGUREHEAD[it.figureId || it.id];
+    var lf = f && f.legend && f, r = G.RELIC && G.RELIC[it.id];
     // 소지품으로도 등록된 유물·선수상은 이미 있는 같은 물건의 원화를 쓴다.
     return ['items/' + it.id].concat(r ? ['relics/' + it.id] : [])
-      .concat(f ? ['figureheads/' + it.id] : [])
+      .concat(f ? ['figureheads/' + f.id] : [])
       .concat(r && r.relic ? ['discovery-ends/' + r.relic, 'discoveries/' + r.relic] : [])
       .concat(lf && lf.src ? ['discovery-ends/' + lf.src, 'discoveries/' + lf.src, 'sea-monsters/' + lf.src] : [])
       .concat(it.trophy ? ['discovery-ends/' + it.trophy, 'discoveries/' + it.trophy] : [])   // 거대한 짐승의 전리품: 그 짐승의 발견 그림 (js/data/creatures.js)
@@ -1071,7 +1071,11 @@
     var routes = G.JoseonRoutes, home = routes && routes.home(G.Game && G.Game.state);
     return home != null && routes.has(id) ? 'joseon/' + home + '/' + id : id;
   };
-  K.discovery = function (d) { return ['discoveries/' + I.discoveryId(d.id), 'discovery-cats/' + d.cat]; };
+  K.discovery = function (d) {
+    var keys = ['discoveries/' + I.discoveryId(d.id)];
+    if (d.picture) keys.push(d.picture);
+    return keys.concat('discovery-cats/' + d.cat);
+  };
   K.ship = function (id) { return ['ships/' + id]; };
   K.effect = function (id) { return ['effects/' + id]; };
   /** 육상전 지형별 초광폭 배경 */

@@ -205,6 +205,7 @@
     w = w || MLV.spouseWords(sp, goneId);
     var yrs = MLV.years(m), hc = w.homeId != null ? G.CITY_DATA[w.homeId] : null;
     if (G.OldGuard && !d.sib) G.OldGuard.left(sp, how === 'fire' || how === 'quit' ? how : 'spouse');   // 사건 동료는 스무 해 뒤 철새로 (js/systems/oldguard.js)
+    if (R().decorReturn) R().decorReturn(m);   // 맡아 두었던 화석·박제는 두고 간다
     s.mates = s.mates.filter(function (x) { return x.id !== sp; });
     if (R().tidyCaptains) R().tidyCaptains();
     if (G.Cabins && G.Cabins.tidy) G.Cabins.tidy();

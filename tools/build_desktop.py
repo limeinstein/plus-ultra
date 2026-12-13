@@ -232,7 +232,7 @@ def main():
     html = html.replace(tag, tag + '<script src="images/gifpack.js"></script>\n', 1)
     with open(path, 'w', encoding='utf-8') as f:
         f.write(html)
-    for rel in (js_rel, css_rel, 'index.html'):
+    for rel in (js_rel, css_rel, 'index.html') + tuple(W.LANG_RELS):   # 언어 파일은 언어마다 따로 (build_web.lang_assets)
         keep.add(os.path.normpath(os.path.join(APP, rel)))
     # 글꼴: 온라인 링크 → 내려받은 fonts/fonts.css
     nfont = None if '--no-fonts' in sys.argv else local_fonts(pages.parse('index.html')['fonts'])

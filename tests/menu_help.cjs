@@ -22,50 +22,57 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     });
     await page.goto(pathToFileURL(path.resolve(__dirname, '../index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game.sceneName === 'title' && !G.Loader.shown());
-    await page.getByRole('button', { name: 'New Voyage', exact: true }).click();
-    const tip = page.locator('.ui-help-tip');
-    async function shows(fragment) {
-      await tip.waitFor({ state: 'visible' });
-      assert((await tip.innerText()).includes(fragment), fragment);
-      await page.waitForFunction(() => {
-        const el = document.querySelector('.ui-help-tip'), r = el.getBoundingClientRect();
-        return !el.hidden && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
-      }, null, { timeout: 3000 });
+    await page.getByRole('button', { name: 'Controls', exact: true }).click();
+    await page.getByRole('button', { name: '플레이 가이드북', exact: true }).click();
+    const book=page.locator('.gb-win');
+    for (const [pageTitle, fragment] of [
+      ['제독 만들기','선택 요약'],['직업과 난이도','지력 55'],['조선소','최대 포문'],
+      ['교역소 — 구입 창','스무 날'],['일기토','받는 피해 +35%'],['육상전 — 명령','상성']
+    ]) {
+      const section = book.locator('.gb-sec').filter({hasText:new RegExp('^'+pageTitle+'$')}).first();
+      await section.locator('xpath=ancestor::div[contains(@class,"gb-ch")][1]/b').click();
+      await section.click();
+      assert((await book.locator('.gb-page').innerText()).includes(fragment),pageTitle);
     }
+    await book.locator('.title .x').click();
+    await page.locator('.modal-back .win .title .x').click();
+    await page.getByRole('button', { name: 'New Voyage', exact: true }).click();
+    const drawer = page.locator('.create .selection-summary');
     const choice = (group, value) => page.locator('[data-g="' + group + '"][data-v="' + value + '"]');
     const explorer = choice('job', 'explorer'), soldier = choice('job', 'soldier');
-    assert(!(await page.locator('.create').innerText()).includes('항해와 측량에 능하다'));
-    await soldier.hover();
-    await shows('포술과 사격술');
+    async function openDrawer(panel) {
+      await panel.locator('summary').waitFor();
+      if (!await panel.evaluate(el => el.open)) await panel.locator('summary').click();
+      await panel.locator('.selection-description').waitFor();
+    }
+    async function chooseNote(panel, fragment) {
+      const picker = panel.locator('select');
+      const options = await picker.locator('option').allTextContents();
+      const i = options.findIndex(label => label.includes(fragment));
+      assert(i >= 0, fragment + ' — ' + options.join(', '));
+      await picker.selectOption({index:i});
+    }
+    async function shows(panel, fragment) { assert((await panel.locator('.selection-description').innerText()).includes(fragment), fragment); }
+    await soldier.hover(); await soldier.focus();
+    assert(!(await drawer.evaluate(el=>el.open)) && !await page.locator('.ui-help-tip, .ui-help-button').count());
+    await openDrawer(drawer); await shows(drawer,'나이 보너스');
+    await chooseNote(drawer, '군인'); await shows(drawer, '포술과 사격술');
     assert.equal(await explorer.getAttribute('aria-pressed'), 'true');
-    await page.keyboard.press('Escape');
-    assert(!(await tip.isVisible()));
-    await soldier.focus();
-    await shows('포술과 사격술');
-    await page.keyboard.press('Enter');
-    assert.equal(await soldier.getAttribute('aria-pressed'), 'true');
-    await choice('diff', 'hell').click();
-    assert(await page.locator('#hellrules').isVisible());
+    await soldier.click();
+    assert(await drawer.evaluate(el=>el.open));
+    await chooseNote(drawer,'현재 설정'); await shows(drawer,'군인');
+    await choice('diff','hell').click();
     await page.locator('#hellrules').click();
-    assert(await page.locator('.modal-back .win').isVisible());
     await page.locator('.modal-back .foot button').click();
-    await page.setViewportSize({ width: 390, height: 844 });
-    await choice('nat', 'NL').tap();
-    const nationHelp = page.locator('.ui-help-button[aria-describedby="cr-nat-NL"]');
-    await nationHelp.tap();
-    await shows(await page.evaluate(() => G.NATIONS.NL.desc));
-    await nationHelp.tap();
-    assert(!(await tip.isVisible()));
-    await page.locator('.ui-help-button[aria-describedby="cr-age-help"]').tap();
-    await shows('나이 보너스');
-    await page.locator('.cr-stat .ui-help-button').tap();
-    await shows('어학 한도');
-    assert(await page.locator('.create').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-    await page.evaluate(() => G.I18N.set('en', () => G.Game.go('create')));
-    await explorer.focus();
-    await shows('navigation');
-    console.log('통과 · 제독 선택·도움말, 키보드, 세로 화면 터치, 영어');
-
+    await page.setViewportSize({width:390,height:844});
+    await choice('nat','NL').tap();
+    await chooseNote(drawer,'현재 설정'); await shows(drawer, '어학 한도'); await shows(drawer,'청어잡이');
+    await drawer.locator('summary').tap(); assert(!await drawer.evaluate(el=>el.open));
+    await drawer.locator('summary').tap(); await shows(drawer,'나이 보너스');
+    assert(await page.locator('.create').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.evaluate(()=>G.I18N.set('en',()=>G.Game.go('create')));
+    await openDrawer(drawer); assert.equal(await drawer.locator('summary').innerText(),'Selection summary'); await explorer.hover(); await shows(drawer,'navigation');
+    console.log('통과 · 제독 생성의 현재 설정·선택 미리보기·모바일·영어');
     await page.setViewportSize({ width: 960, height: 540 });
     await page.evaluate(async () => {
       G.I18N.set('ko');
@@ -81,66 +88,57 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       const c = G.CITY_DATA[0], mk = G.Scenes.city.B.market;
       G.UI.cmdMenu('시장', '', mk.menu(c), { building: true, help: mk.help(c) });
     });
-    await page.locator('.building-menu h3 .ui-help-button').tap();
-    await shows('일마다 입고');
-    assert(await page.locator('.building-menu .cmd .sub').filter({ hasText: '물건 값' }).isVisible());
-    await page.evaluate(() => document.querySelector('.building-menu').remove());
-    await page.evaluate(() => { G.Scenes.city.B.restaurant.choose(G.CITY_DATA[0]); });
-    const dish = modal.locator('.choice').first();
-    await dish.locator('.ui-help-button').tap();
-    await shows(await dish.locator('.ui-help-source').textContent());
-    assert(await dish.isVisible());
-    assert.match(await dish.innerText(), /닢/);
-    await page.keyboard.press('Escape');
-    assert(!(await tip.isVisible()) && await dish.isVisible());
-    await page.keyboard.press('Escape');
-    await modal.waitFor({ state: 'detached' });
-    await page.evaluate(() => { G.Scenes.city.B.trade.buy(G.CITY_DATA[0]); });
-    await modal.locator('.title .ui-help-button').tap();
-    await shows('입하는 품목마다');
-    assert(await modal.locator('.bpick').count() > 0);
-    await modal.locator('.title .x').click();
-    assert(!(await tip.isVisible()));
-    for (const [building, action, selector, expected] of [
-      ['harbor', 'supply', '.title', '식량·물·자재'],
-      ['shipyard', 'buy', '.shipcard', '역사와 게임 설정'],
-      ['home', 'storage', '.title', '소지품 칸'],
-      ['library', 'shelf', '.title', '방향키로 고르고 Enter']
+    const building = page.locator('.building-menu .selection-summary');
+    await openDrawer(building); await shows(building, '일마다 입고');
+    assert(await page.locator('.building-menu .cmd .sub').filter({hasText:'물건 값'}).isVisible());
+    await page.evaluate(()=>document.querySelector('.building-menu').remove());
+    await page.evaluate(()=>{G.Scenes.city.B.restaurant.choose(G.CITY_DATA[0]);});
+    const panel=modal.locator('.selection-summary');
+    const dish=modal.locator('.choice').first(), dishName=await dish.locator('b').innerText();
+    await openDrawer(panel); await chooseNote(panel,dishName); await shows(panel, '대구');
+    assert(await dish.isVisible() && /닢/.test(await dish.innerText()));
+    await panel.locator('select').focus(); await page.keyboard.press('Escape');
+    assert(await modal.isVisible() && !await panel.evaluate(el=>el.open));
+    await page.keyboard.press('Escape'); await modal.waitFor({state:'detached'});
+    for (const [building,action,expected] of [
+      ['trade','buy','입하는 품목마다'],['harbor','supply','식량·물·자재'],
+      ['home','storage','소지품 칸'],['library','shelf','방향키로 고르고 Enter']
     ]) {
-      await page.evaluate(([building, action]) => { G.Scenes.city.B[building][action](G.CITY_DATA[0]); }, [building, action]);
-      await modal.locator(selector + ' .ui-help-button').first().tap();
-      await shows(expected);
+      await page.evaluate(([b,a])=>{ G.Scenes.city.B[b][a](G.CITY_DATA[0]); },[building,action]);
+      await openDrawer(panel); await shows(panel,expected);
       await modal.locator('.title .x').click();
-      await modal.waitFor({ state: 'detached' });
+      await modal.waitFor({state:'detached'});
     }
-    console.log('통과 · 식당·교역소·항구·조선소·보관함·도서관의 설명, 가격과 창 닫기');
-
-    await page.evaluate(() => G.Game.go('battle', { npc: { kind: 'pirate', n: 2 } }));
-    await page.locator('.ordpanel .ui-help-button').tap();
-    await shows('함대 조타');
-    assert(!(await page.locator('.ord-hint').isVisible()));
-    await page.locator('.battle-chart .ui-help-button').tap();
-    await shows('파란 점은 아군');
-    await page.evaluate(() => { G.Scenes.battle._t().prizeHolds([{ type: 'carrack', crew: 20 }]); });
-    await modal.locator('.title .ui-help-button').tap();
-    await shows('Shift는 10씩');
-    await modal.locator('[data-q="none"]').click();
-    assert.equal(await modal.locator('.ph-take').first().innerText(), '0');
+    await page.evaluate(()=>{G.Scenes.city.B.shipyard.buy(G.CITY_DATA[0]);});
+    const gold=await page.evaluate(()=>G.Game.state.player.gold);
+    await openDrawer(panel); await shows(panel,'최대 포문'); await shows(panel,'권장 여유자금');
+    const card=modal.locator('.shipcard').nth(1);
+    const ship=await card.getAttribute('data-summary-label');
+    await card.tap(); await shows(panel,'최대 포문'); await shows(panel,'선실'); await shows(panel,ship);
+    assert.equal(await panel.locator('select').inputValue(),ship);
+    await panel.getByRole('button',{name:'선박 상세'}).click();
+    await modal.locator('.shiphelp').waitFor();
+    await modal.getByText('다른 배를 본다').click(); await modal.locator('.shipcard').first().waitFor();
+    assert(await panel.evaluate(el=>el.open)); await shows(panel,ship);
+    await modal.locator('.title .x').click();
+    assert.equal(await page.evaluate(()=>G.Game.state.player.gold),gold);
+    console.log('통과 · 식당·교역·보급·보관함·서가·선박 비교 및 상세 복귀');
+    await page.evaluate(()=>G.Game.go('battle',{npc:{kind:'pirate',n:2}}));
+    const orders=page.locator('.battle-command-column .selection-summary');
+    await openDrawer(orders); await chooseNote(orders,'함대 명령'); await shows(orders,'함대 조타');
+    await chooseNote(orders,'전장 해도'); await shows(orders,'파란 점은 아군');
+    await page.evaluate(()=>{G.Scenes.battle._t().prizeHolds([{type:'carrack',crew:20}]);});
+    await openDrawer(panel); await shows(panel,'Shift는 10씩');
+    await modal.locator('[data-q="none"]').click(); assert.equal(await modal.locator('.ph-take').first().innerText(),'0');
     await modal.locator('.foot button').click();
-    await modal.waitFor({ state: 'detached' });
-    await page.evaluate(() => { G.Games.duel({ name: '아토스', sprite: 'athos', style: 'thrust', str: 70, mar: 70, skill: 2 }, { place: 'deck' }); });
-    const stance = page.locator('.st-option').first();
-    await stance.locator('.ui-help-button').tap();
-    await shows('받는 피해 +35%');
-    assert(await stance.isVisible());
-    await page.keyboard.press('Escape');
-    assert(await stance.isVisible() && !(await tip.isVisible()));
-    await page.keyboard.press('Escape');
-    await modal.waitFor({ state: 'detached' });
-    await page.evaluate(() => { G.Games.landWar({ enemy: { name: '도적', kind: 'bandit', n: 20 }, party: 25, terr: 'grass' }); });
-    await modal.locator('.title .ui-help-button').tap();
-    await shows('적 부대를 누르면 목표');
-    assert(await page.getByRole('button', { name: '전투 개시' }).isVisible());
+    await page.evaluate(()=>{G.Games.duel({name:'아토스',sprite:'athos',style:'thrust',str:70,mar:70,skill:2},{place:'deck'});});
+    await openDrawer(panel); await chooseNote(panel,'결사돌진'); await shows(panel,'받는 피해 +35%');
+    assert(await page.locator('.st-option').first().isVisible());
+    await panel.locator('select').focus(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    await modal.waitFor({state:'detached'});
+    await page.evaluate(()=>{G.Games.landWar({enemy:{name:'도적',kind:'bandit',n:20},party:25,terr:'grass'});});
+    await openDrawer(panel); await shows(panel,'적 부대를 누르면 목표');
+    assert(await page.getByRole('button',{name:'전투 개시'}).isVisible());
     assert.deepEqual(errors, []);
     console.log('통과 · 해전·일기토·육상전, 페이지 예외·콘솔 오류 0건');
   } finally { await browser.close(); }

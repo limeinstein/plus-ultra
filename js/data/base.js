@@ -290,6 +290,8 @@
 
   // 밸런스 조정값 (2026-09-27 밸런스 패치) — 쓰는 곳은 괄호 안
   G.BALANCE = {
+    fossilSite: { difficulty: 3, value: 11000, radius: 0.55, specimenValue: 0.2 },
+    shipwreck: { hp: 3, fatigue: 15, radius: 1.8, depth: 2, difficulty: 2, rumorMonths: 60, cabinBonus: 0.25 },
     einstein: {
       ivy: ['harvard', 'yale', 'princeton', 'columbia', 'upenn', 'brown', 'dartmouth', 'cornell'],
       affMin: 20, fame: 60   // 동행 항해사의 호감 기준과 바이올린을 받을 때의 사교 명성
@@ -347,6 +349,8 @@
     navalField: { startMargin: 120, radius: 3200, escapeClearance: 120, escapeFanSteps: 6, tacticRadius: 0.75, separation: 1700, merchantSeparation: 550, minSeparation: 850, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 7, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 10, boardAfterFire: 5 },
     // 포격 기본 피해와 같은 배에 연이어 명중했을 때의 피해 감쇠. 압박은 해전 시간이 흐르면 풀린다.
     navalGunnery: { damage: 0.66, rangeBase: 90, rangeStep: 55, pressureScale: 0.085, pressureRecovery: 0.055, rigCap: 0.38, rigSeconds: 10, mastBreak: 0.23, mastDrag: 0.12, burnSeconds: 10, burnK: 0.22 },
+    // 기함의 합주단이 아군 일제사격마다 연주할 확률. 첫 연주만 해전 시간으로 seconds 동안 이어진다.
+    navalMusic: { minPlayers: 3, chance: 0.05, seconds: 10, cannonPower: 2, speed: 1.5 },
     navalFormation: { gap: 170, pace: 0.70, catchup: 0.38, settle: 25, lag: 110, lead: 1.8, wingDepth: 0.24 },
     // speed: 해전의 배 속력 배수 (2026-11-02 사용자 요청 「해전의 배의 속도감을 높여줘」 — 양쪽 모두, 바다 장면 항해와는 별개)
     navalControl: { turn: 1.1, accel: 0.8, decel: 1, lateral: 0.22, turnSlow: 0.35, slowRadius: 100, speed: 1.4,
@@ -643,7 +647,13 @@
     cabins: { growDays: [1095, 3285, 9855], subSlow: 1.2, galleyMeal: { fat0: 0.1, fatTier: 0.08, disc0: 0.04, discTier: 0.04, messHas: 0.3, messPow: 0.1, home: 1.25, skill: 0.1, spice: 0.25, food: 0.1 },
       // 음악실 담당자가 소지한 악기 가운데 가장 높은 배율 하나. 방 기본 힘의 상한을 적용한 뒤 증폭한다.
       musicInstrument: { mult: 1.5, special: { rosenthal: { item: 'violin', mult: 3 }, little_mermaid: { item: 'nagak', mult: 3 } } },
+      // 담당자가 전시한 화석·박제 한 점씩. 방에 어울리는 종류는 수련이나 말 익히기에 더 보탠다.
+      decoration: { usual: 0.10, favored: 0.20, stat: 3,
+        fossil: ['chart', 'account', 'sick', 'sculpt', 'studio', 'chapel', 'staff', 'interp', 'repair'],
+        mount: ['deck', 'lookout', 'helm', 'rig', 'gun', 'marine', 'pen', 'galley', 'mess', 'rec', 'musicroom', 'adjutant', 'hold'] },
       slotDiv: 22, slotMin: 2, slotMax: 16, cap: 8, caps: { rig: 64 }, cols: 6, rigMax: 1.0, langDays: [90, 270, 730], farRate: 0.3,
+      // 맞을 함포탄을 피할 확률. 조타실·조범실의 힘 1마다 더하고 포탄 한 발마다 판정한다.
+      cannonDodge: { helm: 0.02, rig: 0.01, max: 0.25 },
       officerStudy: { skillRate: 0.5, langRate: 0.25 },   // 제독이 부관·경리·통역에게 배우는 하루치. 선실 주 특기(1)와 먼 방의 말(farRate)보다 느리다.
       interpRate: 2, interpAsk: 1,   // 통역관(통역으로 임명해 통역실에 둔 사람, 2026-10-25): 말을 배우는 속도 ×interpRate · 일행이 아는 말을 물어 가며 하루 interpAsk씩 (가르쳐 준 사람의 단계까지)
       fx: { lookout: 0.12, chart: 0.15, galley: 0.05, mess: 0.04, messD: 0.03, helm: 0.03, chapel: 0.06, rec: 0.05, deck: 0.04, sick: 0.07, rig: 0.015625, repair: 0.1, pen: 0.12,

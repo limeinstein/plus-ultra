@@ -24,7 +24,7 @@
     { id: 'speed3', label: '속도 ×4', desc: '바다·육상 탐험 배속 4' },
     { id: 'mouseFollow', label: '마우스 따라가기', desc: '바다·육상 탐험에서 켬/끔 (기본 SHIFT — 왼쪽·오른쪽 모두)' },
     // 바다 하단 메뉴 단축키 (2026-11-22 베타 피드백 「해상에서 자주 사용하는 상륙은 단축키 같은 게 있으면」) — 예전 M·L·F는 e.key로 받아 한글 입력 상태에서 먹지 않았다.
-    // 물리 키(code)로 받고 설정에서 바꾸거나 뺄 수 있게 한다. 하단 단추 귀퉁이에 키를 보인다 (js/scenes/sea.js keyHints)
+    // 물리 키(code)로 받고 설정에서 바꾸거나 뺄 수 있게 한다. 하단 단추와 지도에는 현재 키를 보인다.
     { id: 'chart', label: '해도', desc: '바다·육상 탐험에서 해도 열기', optional: true },
     { id: 'seaLand', label: '상륙', desc: '바다에서 해안 가까이 있을 때 상륙', optional: true },
     { id: 'seaFish', label: '낚시', desc: '바다에서 낚시', optional: true },
@@ -72,6 +72,44 @@
     if (/^Numpad/.test(code)) return 'NUM ' + code.slice(6);
     return String(code || '').replace(/Left$/, ' (왼쪽)').replace(/Right$/, ' (오른쪽)');
   }
+  // 단추 글 또는 아이콘을 다시 그려도 표가 남도록 단축키는 단추의 속성에 둔다.
+  // 저장 설정의 동작 이름과 고정 키 코드를 함께 받을 수 있다.
+  function paintKeyHint(el, keys) {
+    var codes = [], labels = [];
+    (el.dataset.keyActions || '').split(' ').forEach(function (id) {
+      var code = id in KEY_DEFAULTS ? keys[id] : id;
+      if (!code) return;
+      // 거리·실내에서는 건물 명령이 같은 키를 먼저 받는다.
+      if (el.closest('.town-medallions, .bld-notebook') && screenEl) {
+        var letter = /^(?:Key([A-Z])|(?:Digit|Numpad)([0-9]))$/.exec(code);
+        if (letter && screenEl.querySelector('.cmdmenu .cmd[data-shortcut="' + (letter[1] || letter[2]).toLowerCase() + '"]')) return;
+      }
+      var label = id === 'mouseFollow' && code === 'ShiftLeft' ? 'Shift' : keyLabel(code);
+      var aria = /^(Key[A-Z]|Digit[0-9])$/.test(code) || code === 'Backquote' ? keyLabel(code) : code.replace(/^(Shift|Control|Alt|Meta)(Left|Right)$/, '$1');
+      if (codes.indexOf(aria) >= 0) return;
+      codes.push(aria); labels.push(label);
+    });
+    if (labels.length) {
+      el.dataset.keyHint = labels.join(' / '); el.setAttribute('aria-keyshortcuts', codes.join(' '));
+    } else {
+      delete el.dataset.keyHint; el.removeAttribute('aria-keyshortcuts');
+    }
+  }
+  UI.keyHint = function (el, actions) {
+    if (actions) el.dataset.keyActions = actions;
+    else delete el.dataset.keyActions;
+    paintKeyHint(el, keySettings());
+    return el;
+  };
+  function inputConfirmHint(field, button) {
+    field.addEventListener('focus', function () { UI.keyHint(button, 'confirm'); });
+    field.addEventListener('blur', function () { UI.keyHint(button, ''); });
+  }
+  function refreshKeyHints(settings) {
+    if (!root || settings !== gameSettings()) return;
+    var keys = keySettings(settings);
+    root.querySelectorAll('[data-key-actions]').forEach(function (el) { paintKeyHint(el, keys); });
+  }
   G.Keys = {
     actions: KEY_ACTIONS,
     defaults: function () { var o = {}; Object.keys(KEY_DEFAULTS).forEach(function (k) { o[k] = KEY_DEFAULTS[k]; }); return o; },
@@ -87,10 +125,11 @@
       if (other && !old && !isOptional(other)) return { ok: false, blocked: other };
       keys[action] = code;
       if (other) keys[other] = old;
+      refreshKeyHints(settings);
       return { ok: true, other: other };
     },
     /** 뺄 수 있는 동작의 키를 「없음」으로 */
-    clear: function (settings, action) { if (!isOptional(action)) return false; keySettings(settings)[action] = ''; return true; },
+    clear: function (settings, action) { if (!isOptional(action)) return false; keySettings(settings)[action] = ''; refreshKeyHints(settings); return true; },
     optional: isOptional,
     action: actionOf,
     /** 다른 파일이 동작을 더한다 (수첩 탭 바로가기 — js/ui/info.js). {id, label, desc, group, def('' = 없음)} — 늘 뺄 수 있는 동작 */
@@ -98,7 +137,7 @@
       if (!a || !a.id || actionOf(a.id)) return;
       a.optional = true; KEY_ACTIONS.push(a); KEY_DEFAULTS[a.id] = a.def || '';
     },
-    reset: function (settings) { settings.keys = this.defaults(); return settings.keys; }
+    reset: function (settings) { settings.keys = this.defaults(); refreshKeyHints(settings); return settings.keys; }
   };
 
   // ---------------------------------------------------------------- 마우스 따라가기 · 조작 감도 (바다·육상 탐험)
@@ -131,10 +170,11 @@
     sens: function () { var B = (G.BALANCE || {}).ctrlSens || {}; return B[this.sensId()] || B.normal || SENS_DEF; },
     /** 단추의 모양 (켬이면 빛난다) */
     paintButton: function (b) {
-      if (!b) return; var on = this.follow(); if (b._on === on) return;
-      b._on = on; b.classList.toggle('on', on);
+      if (!b) return; var on = this.follow(), key = keySettings().mouseFollow;
+      if (b._on === on && b._followKey === key) return;
+      b._on = on; b._followKey = key; b.classList.toggle('on', on);
       b.innerHTML = G.icon('mouse');
-      b.title = '마우스 따라가기 ' + (on ? '켜짐: 가려는 쪽을 한 번 누르면 그 뒤로는 마우스를 옮기는 대로 방향을 틉니다' : '꺼짐: 누른 곳까지 갑니다') + ' — 단축키 ' + keyLabel(keySettings().mouseFollow);
+      b.title = '마우스 따라가기 ' + (on ? '켜짐: 가려는 쪽을 한 번 누르면 그 뒤로는 마우스를 옮기는 대로 방향을 틉니다' : '꺼짐: 누른 곳까지 갑니다') + ' — 단축키 ' + keyLabel(key);
       b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on));
     },
     /** 하단 메뉴가 화면보다 넓으면(작은 화면 · 큰 글씨 · 긴 항구 이름) 통째로 줄여 넣는다 */
@@ -209,7 +249,6 @@
     modalRoot = U.el('div', 'layer'); modalRoot.style.pointerEvents = 'none'; modalRoot.style.zIndex = 60; root.appendChild(modalRoot);
     toastEl = U.el('div', 'toasts'); root.appendChild(toastEl);
     fadeEl = U.el('div', 'fade-black'); root.appendChild(fadeEl);
-    initHelp();
     // 창이 열리고 닫히거나 바다·도시가 바뀌면 떠 있는 알림도 그 장면의 자리로 옮긴다 (알림 정리 2026-11-01)
     if (window.MutationObserver) { var zmo = new MutationObserver(function () { if (UI.foldNotices) UI.foldNotices(); if (UI.noticeZone && toastEl.children.length) UI.noticeZone(); }); zmo.observe(modalRoot, { childList: true }); zmo.observe(root, { attributes: true, attributeFilter: ['class'] }); zmo.observe(toastEl, { childList: true }); }
     if (G.HudPin) G.HudPin.pin(toastEl, 'notices', '알림', { reset: false, layout: noticeLayout, enabled: noticeMovable });
@@ -226,87 +265,136 @@
       if (routeKey(cancel) || UI.busy()) e.preventDefault();
     });
   };
-  // 설명 원문을 항목과 함께 두어 번역과 화면 읽기가 같은 글을 쓴다.
-  var helpNumber = 0;
-  UI.helpAttrs = function (id) { return ' data-help aria-describedby="' + id + '"'; };
-  UI.helpText = function (id, lines) {
-    return '<span class="ui-help-source" hidden id="' + id + '">' + [].concat(lines).filter(Boolean).map(function (s) { return '<span>' + U.esc(s) + '</span>'; }).join('\n') + '</span>';
+  // 설명은 해당 메뉴의 하단에서만 펼친다. 항목 선택기는 구매·식사·전투 명령을 실행하지 않는다.
+  UI.summaryAttrs = function (label, lines) {
+    var text = [].concat(lines || []).filter(Boolean).map(function (line) { return G.I18N.tx(String(line)); }).join('\n');
+    return ' data-summary-label="' + U.esc(G.I18N.tx(label)) + '" data-summary-text="' + U.esc(text) + '"';
   };
-  UI.helpButton = function (label, lines, id) {
-    id = id || 'ui-help-' + (++helpNumber);
-    return '<button type="button" class="ui-help-button" aria-label="' + U.esc(G.I18N.tx(label) + ' · ' + G.T('설명')) + '"' + UI.helpAttrs(id) + '>ⓘ</button>' +
-      (lines == null ? '' : UI.helpText(id, lines));
+  UI.summaryNote = function (label, lines) {
+    return '<span hidden' + UI.summaryAttrs(label, lines) + '></span>';
   };
-  function initHelp() {
-    var tip = U.el('div', 'ui-help-tip'), anchor = null, pinned = false, leaveTimer;
-    tip.setAttribute('role', 'tooltip'); tip.hidden = true; document.body.appendChild(tip);
-    function trigger(el) { return el && el.closest && el.closest('[data-help]'); }
-    function close() {
-      clearTimeout(leaveTimer); observer.disconnect(); size.disconnect(); tip.hidden = true; anchor = null; pinned = false;
+  UI.selectionSummary = function (scope, slot, opts) {
+    opts = opts || {};
+    var panel = U.el('details', 'selection-summary'), heading = U.el('summary', '', U.esc(G.T(opts.label || '선택 요약')));
+    var body = U.el('div', 'selection-summary-body'), picker = U.el('select'), description = U.el('div', 'selection-description');
+    picker.setAttribute('aria-label', G.T(opts.label || '선택 요약'));
+    panel.appendChild(heading); panel.appendChild(body); body.appendChild(picker); body.appendChild(description);
+    slot.insertBefore(panel, opts.before || null);
+    var action = null, rows = [], current = opts.initial ? scope.querySelector(opts.initial) : null;
+    if (opts.action) {
+      action = body.appendChild(U.el('button', 'btn small', U.esc(G.T(opts.action.label))));
+      action.type = 'button'; action.onclick = function () { if (current) opts.action.run(current); };
     }
-    var observer = new MutationObserver(function () {
-      if (!anchor) return;
-      var front = modalRoot.lastElementChild;
-      if (!anchor.isConnected || !anchor.getClientRects().length || (front && !front.contains(anchor))) close();
-    });
-    function place() {
-      if (!anchor) return;
-      var r = anchor.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
-      tip.classList.toggle('scrolls', tip.scrollHeight > tip.clientHeight);
-      tip.style.left = U.clamp(r.left + (r.width - w) / 2, 6, innerWidth - w - 6) + 'px';
-      var y = r.bottom + 5;
-      if (y + h > innerHeight - 6) y = r.top - h - 5;
-      tip.style.top = U.clamp(y, 6, innerHeight - h - 6) + 'px';
+    // 기존 창이 동적으로 만든 항목의 title도 같은 요약에 모은다. 아이콘만 있는 단추는 접근 가능한 이름을 갖는다.
+    function moveTitle(el) {
+      var text = el.getAttribute('title'); if (!text) return;
+      var name = el.getAttribute('aria-label') || el.textContent.trim() || el.getAttribute('alt') || text;
+      if ((!el.textContent.trim() || el.matches('.title .x')) && !el.hasAttribute('aria-label')) el.setAttribute('aria-label', text);
+      el.removeAttribute('title');
+      if ((name === text && el.textContent.trim()) || el.matches('.title .x')) return;
+      if (el.dataset.summaryText !== text) el.dataset.summaryText = text;
+      if (!el.dataset.summaryLabel) el.dataset.summaryLabel = name;
     }
-    var size = new ResizeObserver(place);
-    function show(el) {
-      clearTimeout(leaveTimer);
-      if (el === anchor) return;
-      close();
-      var source = document.getElementById(el.getAttribute('aria-describedby'));
-      if (!source) return;
-      anchor = el; tip.textContent = source.textContent; tip.hidden = false;
-      place(); size.observe(tip); size.observe(el);
-      // 전투 수치가 갱신될 때마다 풍선을 재지 않고, 단추의 부모가 교체되거나 창이 바뀔 때만 살핀다.
-      for (var parent = el.parentElement; parent && parent !== document.body; parent = parent.parentElement)
-        observer.observe(parent, { childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
-      observer.observe(modalRoot, { childList: true });
+    function collect() {
+      var entries = [], grouped = new Map();
+      scope.querySelectorAll('[data-summary-text]').forEach(function (el) {
+        var parent = el.parentElement.closest('[data-summary-text]'), group = grouped.get(parent);
+        if (group) {
+          var line = G.I18N.tx(el.dataset.summaryText);
+          if (group.lines.indexOf(line) < 0) group.lines.push(line);
+          grouped.set(el, group); return;
+        }
+        var row = { node: el, label: G.I18N.tx(el.dataset.summaryLabel || el.getAttribute('aria-label') || el.textContent.trim()), lines: [G.I18N.tx(el.dataset.summaryText)] };
+        grouped.set(el, row); entries.push(row);
+      });
+      return entries;
     }
-    document.addEventListener('pointerover', function (e) {
-      if (e.pointerType === 'touch') return;
-      var el = trigger(e.target);
-      if (el) show(el);
-      if (tip.contains(e.target)) clearTimeout(leaveTimer);
-    });
-    document.addEventListener('pointerout', function (e) {
-      if (!anchor || pinned || e.pointerType === 'touch') return;
-      if ((anchor.contains(e.target) || tip.contains(e.target)) && !anchor.contains(e.relatedTarget) && !tip.contains(e.relatedTarget))
-        leaveTimer = setTimeout(close, 120);
-    });
-    root.addEventListener('focusin', function (e) { var el = trigger(e.target); if (el) show(el); });
-    root.addEventListener('focusout', function (e) { if (anchor === e.target) close(); });
-    document.addEventListener('pointerdown', function (e) {
-      if (anchor && !anchor.contains(e.target) && !tip.contains(e.target)) close();
-    }, true);
-    root.addEventListener('click', function (e) {
-      var el = e.target.closest('.ui-help-button'); if (!el) return;
-      e.stopPropagation();
-      if (anchor === el && pinned) close(); else { show(el); pinned = true; }
-    }, true);
-    document.addEventListener('keydown', function (e) {
-      if (anchor && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); }
-      else if (e.target.matches && e.target.matches('.ui-help-button') && (e.key === 'Enter' || e.key === ' ')) {
-        e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) e.target.click();
+    function show(i) {
+      var row = rows[i]; if (!row) return;
+      current = row.node; picker.selectedIndex = i;
+      var lines = row.lines;
+      if (current.summaryDescription) lines = [G.I18N.tx(current.summaryDescription())].concat(lines.slice(1));
+      var text = lines.join('\n');
+      if (description.textContent !== text) { description.textContent = text; description.scrollTop = 0; }
+      if (action) action.hidden = opts.action.match && !current.matches(opts.action.match);
+    }
+    function refresh() {
+      panel.hidden = !scope.querySelector('[data-summary-text]');
+      if (!panel.open || panel.hidden) return;
+      rows = collect();
+      var index = rows.findIndex(function (r) { return r.node === current; });
+      if (picker.options.length !== rows.length || rows.some(function (r, i) { return picker.options[i].text !== r.label; })) {
+        picker.replaceChildren();
+        rows.forEach(function (r) { picker.add(new Option(r.label)); });
       }
-    }, true);
-    document.addEventListener('scroll', function (e) { if (anchor && e.target !== tip) close(); }, true);
-    window.addEventListener('resize', close);
-  }
+      picker.hidden = rows.length < 2;
+      show(index < 0 ? 0 : index);
+    }
+    function follow(el) {
+      if (!panel.open || panel.contains(el)) return;
+      var node = el.closest('[data-summary-text]');
+      if (!node) {
+        var item = el.closest('.choice, .st-option, .cmd');
+        node = item && item.querySelector('[data-summary-text]');
+      }
+      if (!node) return;
+      var i = rows.findIndex(function (r) { return r.node === node || r.node.contains(node); });
+      if (i >= 0 && rows[i].node !== current) show(i);
+    }
+    panel.selectItem = follow;
+    function track(e) { follow(e.target); }
+    scope.addEventListener('pointerover', track); scope.addEventListener('focusin', track);
+    scope.addEventListener('menu-selection', track);
+    panel.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab') { e.stopPropagation(); return; }
+      if (e.key === 'Escape') {
+        if (!panel.open) return;
+        panel.open = false; heading.focus(); e.preventDefault();
+      }
+      if (e.target === picker || /^(Enter| |Escape|Arrow.*|Home|End|PageUp|PageDown)$/.test(e.key)) e.stopPropagation();
+    });
+    panel.addEventListener('click', function (e) { e.stopPropagation(); });
+    picker.onchange = function () { show(picker.selectedIndex); };
+    panel.ontoggle = refresh;
+    scope.querySelectorAll('[title]').forEach(moveTitle);
+    var markers = '[title], [data-summary-text]';
+    function scan(node) {
+      if (node.nodeType !== 1 || panel.contains(node)) return false;
+      if (node.matches('[title]')) moveTitle(node);
+      node.querySelectorAll('[title]').forEach(moveTitle);
+      return node.matches(markers) || !!node.querySelector(markers);
+    }
+    var observer = new MutationObserver(function (changes) {
+      var dirty = false;
+      changes.forEach(function (c) {
+        if (panel.contains(c.target)) return;
+        if (c.type === 'attributes') {
+          if (c.attributeName === 'title') moveTitle(c.target);
+          else dirty = true;
+        } else {
+          c.addedNodes.forEach(function (n) { if (scan(n)) dirty = true; });
+          c.removedNodes.forEach(function (n) { if (n.nodeType === 1 && (n.matches(markers) || n.querySelector(markers))) dirty = true; });
+        }
+      });
+      if (dirty) refresh();
+    });
+    observer.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['title', 'data-summary-text'] });
+    panel.open = !!opts.open;
+    refresh();
+    // 해전처럼 화면 층 자체를 계속 쓰는 장면은 떠날 때 감시와 입력 연결을 함께 정리한다.
+    panel.dispose = function () {
+      observer.disconnect(); scope.removeEventListener('pointerover', track); scope.removeEventListener('focusin', track);
+      scope.removeEventListener('menu-selection', track);
+    };
+    return panel;
+  };
   /* 수첩 단축키 (2026-10-30): 창이 하나도 없고, 지금 장면의 「수첩」 단추가 보일 때만 — 그 단추를 누른 것과 같다
      (바다·뭍은 단추가 멈춤을 맡는다). 장면이 따로 쓰는 보조 키(M 해도·L 상륙·F 낚시)보다 설정한 키가 먼저다.
      수첩 탭 키(nb_<탭>)는 그 탭으로 연다. 수첩이 열려 있을 때의 닫기·탭 넘기기는 수첩 창(js/ui/info.js I.open)이 받는다 */
   function notebookButton() {
     if (!root) return null;
+    var marked = screenEl.querySelector('[data-key-actions="notebook"]');
+    if (usable(marked)) return marked;
     var bs = root.querySelectorAll('button');
     for (var i = 0; i < bs.length; i++) {
       var b = bs[i];
@@ -368,6 +456,7 @@
     i = (i + step + items.length) % items.length;
     items.forEach(function (x) { x.classList.remove('kbd-focus'); });
     var el = items[i]; el.classList.add('kbd-focus');
+    el.dispatchEvent(new Event('menu-selection', { bubbles: true }));
     if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
     return el;
   }
@@ -405,8 +494,8 @@
     var items = Array.prototype.slice.call(menu.querySelectorAll('.cmd'));
     var cur = menu.querySelector('.cmd.kbd-focus');
     // 방향키로 고른 항목에 설명이 있으면 풍선을 띄운다 (메뉴를 막 열었을 때 저절로 붙은 표시에는 띄우지 않는다)
-    if (keyIs(e, 'up')) { cur = selectKeyItem(items, cur, -1); if (menu._showTip) menu._showTip(cur); return true; }
-    if (keyIs(e, 'down')) { cur = selectKeyItem(items, cur, 1); if (menu._showTip) menu._showTip(cur); return true; }
+    if (keyIs(e, 'up')) { cur = selectKeyItem(items, cur, -1); return true; }
+    if (keyIs(e, 'down')) { cur = selectKeyItem(items, cur, 1); return true; }
     if (keyIs(e, 'confirm') || keyIs(e, 'confirmAlt')) { cur = cur || selectKeyItem(items, null, 1); if (cur) cur.click(); return true; }
     return false;
   }
@@ -1112,6 +1201,7 @@
   /** 대화 껍데기. duo(두 사람이 마주 봄)와 혼자 말하는 사람. */
   /* opts.noStand: 대화창 위에 사람을 세우지 않고 대화창 안의 얼굴만 (장면 그림을 가리지 않게 — js/systems/familyevent.js) */
   function dialogShell(back, opts, asking) {
+    if (G.Shipwrecks && opts.rigId && opts.rigId.indexOf('hist:') === 0) G.Shipwrecks.meet(opts.rigId.slice(5));
     // 장면 그림 위에서는 기본적으로 얼굴만 쓴다. standInScene을 명시한 사건 화자는 무릎상으로 세운다.
     if (root && root.classList.contains('scenepic-on') && !opts.noStand && !opts.standInScene) opts = Object.assign({}, opts, { noStand: true, layout: null, partner: null });
     var duo = opts.layout === 'duo' && opts.partner, partner = opts.partner, side = opts.side, choiceSide = opts.choiceSide;
@@ -1567,7 +1657,7 @@
     if (opts.width) w.style.width = opts.width + 'px';
     if (opts.height) w.style.height = opts.height + 'px';
     var h = '';
-    if (opts.title != null) h += '<div class="title">' + (opts.icon ? G.icon(opts.icon) : '') + '<span>' + opts.title + '</span>' + (opts.help ? UI.helpButton(opts.title, opts.help) : '') + (opts.closable === false ? '' : '<span class="x" title="닫기">✕</span>') + '</div>';
+    if (opts.title != null) h += '<div class="title">' + (opts.icon ? G.icon(opts.icon) : '') + '<span>' + opts.title + '</span>' + (opts.help ? UI.summaryNote(opts.title, opts.help) : '') + (opts.closable === false ? '' : '<span class="x" title="닫기">✕</span>') + '</div>';
     h += '<div class="content ' + (opts.parch === false ? '' : 'parch') + '"></div>';
     if (opts.buttons && opts.buttons.length) h += '<div class="foot"></div>';
     w.innerHTML = h;
@@ -1592,7 +1682,7 @@
     var openedAt = Date.now();     // 막 연 창은 잠깐(0.4초) 누름을 받지 않는다 — 앞 창을 두 번 눌러(더블클릭) 새 창까지 넘겨 버리지 않게
     var selected = null;
     // 설정 창의 새 항목(글자 크기·글꼴·조작 감도…)도 방향키로 고르게 — .opt-row 안의 선택지 전체 (QA 2026-10-23)
-    function candidates() { return Array.prototype.slice.call(w.querySelectorAll('.choice:not(.dis), button:not([disabled]):not(.disabled):not(.ui-help-button), .opt[data-res], .opt[data-uisz], .opt[data-as], .opt[data-sh], .opt[data-bt], .opt[data-km], .opt[data-ms], .opt-row .opt:not(.dis), .tab')); }
+    function candidates() { return Array.prototype.slice.call(w.querySelectorAll('.choice:not(.dis), button:not([disabled]):not(.disabled):not(.selection-summary button), .shipcard[tabindex], .opt[data-res], .opt[data-uisz], .opt[data-as], .opt[data-sh], .opt[data-bt], .opt[data-km], .opt[data-ms], .opt-row .opt:not(.dis), .tab')); }
     function moveSelection(step) { selected = selectKeyItem(candidates(), selected && selected.isConnected ? selected : w.querySelector('.kbd-focus'), step); return selected; }
     function pressSolo() { if (closed || Date.now() - openedAt < 400) return; if (solo.onClick) { var r = solo.onClick(api); if (r === false) return; } api.close(solo.value); }
     var unkey = pushKey(function (e) {
@@ -1621,11 +1711,13 @@
       });
       if (opts.clickAny) w.style.cursor = 'pointer';
     }
-    var x = w.querySelector('.title .x'); if (x) x.onclick = function () { api.close(null); };
+    var x = w.querySelector('.title .x');
+    if (x) { UI.keyHint(x, 'cancel Escape'); x.onclick = function () { api.close(null); }; }
     if (opts.buttons) {
       var foot = w.querySelector('.foot');
       opts.buttons.forEach(function (b) {
         var btn = U.el('button', 'btn ' + (b.cls || ''), (b.icon ? G.icon(b.icon) : '') + b.label);
+        if (b.keys || solo) UI.keyHint(btn, b.keys || 'confirm confirmAlt');
         btn.onclick = function () { if (b.disabled) return; if (b.onClick) { var r = b.onClick(api); if (r === false) return; } api.close(b.value); };
         if (b.disabled) { btn.disabled = true; btn.classList.add('disabled'); if (b.title) btn.title = b.title; }
         foot.appendChild(btn);
@@ -1633,6 +1725,11 @@
       });
     }
     if (opts.onBuild) opts.onBuild(content, api);
+    var scene = G.Game && G.Game.sceneName, city = G.Scenes && G.Scenes.city;
+    var inMenu = scene === 'create' || scene === 'battle' || (scene === 'city' && city && city.current && city.current());
+    if (opts.summary || w.querySelector('[data-summary-text]') || inMenu) {
+      api.summary = UI.selectionSummary(w, w, Object.assign({ before: w.querySelector('.foot') }, opts.summary));
+    }
     if (G.Game && G.Game.uiZoom > 1.001) { requestAnimationFrame(function () { fitWin(w, back); }); setTimeout(function () { fitWin(w, back); }, 350); }
     return api;
   };
@@ -1660,12 +1757,15 @@
     opts = opts || {};
     var list = options.map(function (o, i) { return typeof o === 'string' ? { label: o, value: i } : o; });
     var html = (opts.text ? '<div style="font-size:19px;margin-bottom:12px;line-height:1.55">' + opts.text + '</div>' : '') + (opts.head || '') + '<div class="choices' + (opts.cls ? ' ' + opts.cls : '') + '"></div>';
-    var win = UI.window({ title: title, icon: opts.icon, width: opts.width || 520, html: html, help: opts.help, closable: opts.cancel !== false, clear: opts.clear });
+    var win = UI.window({ title: title, icon: opts.icon, width: opts.width || 520, html: html, help: opts.help, summary: opts.summary || list.some(function (o) { return o.desc || (o.label && String(o.label).indexOf('data-summary-text') >= 0); }), closable: opts.cancel !== false, clear: opts.clear });
     var ch = win.content.querySelector('.choices');
     list.forEach(function (o, i) {
       var lead = o.thumb ? '<img class="choice-thumb" src="' + o.thumb + '" alt="">' : (o.icon ? G.icon(o.icon) : '');
       var d = U.el('div', 'choice' + (o.disabled ? ' dis' : '') + (o.cls ? ' ' + o.cls : ''), o.html != null ? o.html : lead + '<span>' + o.label + '</span>' + (o.right != null ? '<span class="r">' + o.right + '</span>' : ''));
-      if (o.desc) d.title = o.desc;
+      if (o.desc) {
+        d.dataset.summaryLabel = d.querySelector('b') ? d.querySelector('b').textContent : d.textContent.trim();
+        d.dataset.summaryText = o.desc;
+      }
       if (o.disabled) d.setAttribute('aria-disabled', 'true');
       d.onclick = function () { if (o.disabled) return; win.close(o.value); };   // 흐린 줄(.dis)은 눌러도 고르지 않는다 (UI.ask와 같이)
       ch.appendChild(d);
@@ -1693,7 +1793,7 @@
 
   UI.confirm = function (text, yes, no, title) {
     var win = UI.window({ title: title || '확인', width: 560, html: '<div style="font-size:20px;line-height:1.6">' + text + '</div>',
-      buttons: [{ label: no || '아니오', value: false }, { label: yes || '예', value: true, cls: 'navy' }] });
+      buttons: [{ label: no || '아니오', value: false, keys: 'cancel Escape' }, { label: yes || '예', value: true, cls: 'navy' }] });
     return win.result.then(function (v) { return !!v; });
   };
 
@@ -1711,8 +1811,9 @@
       '<div class="flex" style="margin-top:14px;gap:10px"><input class="nfield" type="text" style="width:130px;text-align:right" value="' + val + '"><span style="font-size:19px">' + (o.unit || '') + '</span>' +
       '<span class="muted" style="margin-left:auto;font-size:16px">' + U.num(min) + ' ~ ' + U.num(max) + '</span></div>' +
       '<div class="qk flex" style="margin-top:12px;flex-wrap:wrap;gap:6px"></div><div class="inf" style="margin-top:12px;font-size:17px;min-height:24px"></div>';
-    var win = UI.window({ title: o.title, width: o.width || 560, html: html, buttons: [{ label: '취소', value: null }, { label: '결정', cls: 'navy', value: 'ok' }] });
+    var win = UI.window({ title: o.title, width: o.width || 560, html: html, buttons: [{ label: '취소', value: null, keys: 'cancel Escape' }, { label: '결정', cls: 'navy', value: 'ok', id: 'submit' }] });
     var rng = win.content.querySelector('input[type=range]'), fld = win.content.querySelector('.nfield'), inf = win.content.querySelector('.inf');
+    inputConfirmHint(fld, win.submit);
     function set(v, editing) { v = U.clamp(Math.round(+v || 0), min, max); val = v; rng.value = v; if (!editing) fld.value = v; if (o.info) inf.innerHTML = o.info(v); }
     rng.oninput = function () { set(rng.value); };
     // 입력 도중 빈 칸·마이너스는 남겨 두되 합계는 즉시 계산한다. 확정할 때는 화면의 값을 다시 읽는다.
@@ -1832,8 +1933,9 @@
   /** text input */
   UI.prompt = function (title, value, max) {
     var win = UI.window({ title: title, width: 520, html: '<input class="nfield" type="text" maxlength="' + (max || 16) + '" style="width:100%" value="' + U.esc(value || '') + '">',
-      buttons: [{ label: '취소', value: null }, { label: '결정', value: 'ok', cls: 'navy' }] });
+      buttons: [{ label: '취소', value: null, keys: 'cancel Escape' }, { label: '결정', value: 'ok', cls: 'navy', id: 'submit' }] });
     var f = win.content.querySelector('input'); setTimeout(function () { f.focus(); f.select(); }, 30);
+    inputConfirmHint(f, win.submit);
     f.onkeydown = function (e) {
       if (keyIs(e, 'cancel')) { e.preventDefault(); win.close(null); }
       else if (keyIs(e, 'confirm')) win.close('ok');
@@ -1843,7 +1945,7 @@
   };
 
   // ---------------------------------------------------------------- command menu (right side)
-  /** items: [{label, icon, sub, tipOnly, dim, exit, onClick}]. tipOnly인 설명은 ⓘ에 둔다. opts.shortcuts: 바로가기, opts.building: 실내 명령판, opts.cityName: 명패의 도시 이름. */
+  /** items: [{label, icon, sub, tipOnly, dim, exit, onClick}]. tipOnly인 설명은 하단 요약에 둔다. opts.shortcuts: 바로가기, opts.building: 실내 명령판, opts.cityName: 명패의 도시 이름. */
   UI.cmdMenu = function (title, sub, items, opts) {
     var m = U.el('div', 'cmdmenu wood brass-frame' + (items.filter(Boolean).length > 9 ? ' many' : ''));
     if (opts && opts.building) m.classList.add('building-menu');
@@ -1860,31 +1962,12 @@
     if (opts && opts.top != null) m.style.top = opts.top + 'px';
     if (opts && opts.left != null) { m.style.left = opts.left + 'px'; m.style.right = 'auto'; }
     var city = opts && opts.cityName ? ' <span class="cmd-city">' + U.esc(opts.cityName) + '</span>' : '';
-    m.innerHTML = (town ? '' : '<h3>' + title + city + (opts && opts.help ? UI.helpButton(title, opts.help) : '') + (sub ? '<small>' + sub + '</small>' : '') + '</h3>') + '<div class="items"></div>';
+    m.innerHTML = (town ? '' : '<h3>' + title + city + (opts && opts.help ? UI.summaryNote(title, opts.help) : '') + (sub ? '<small>' + sub + '</small>' : '') + '</h3>') + '<div class="items"></div>';
     var box = m.querySelector('.items');
-    // 도움말 풍선은 메뉴마다 하나 — 메뉴 상자 바깥(메뉴가 오른쪽이면 왼쪽)에 띄워 버튼·튜토리얼 「여기」 표·두 칸 메뉴의 옆 칸을 가리지 않는다
-    var tip = U.el('div', 'cmd-tip'), tipFor = null;
-    tip.setAttribute('aria-hidden', 'true');   // 설명은 버튼 aria-label 에 이미 들어 있다
-    m.appendChild(tip);
-    function showTip(d) {
-      if (!d || !d.dataset.tip || !d.isConnected || UI.busy() || m.classList.contains('talk-hidden')) { hideTip(); return; }
-      tipFor = d;
-      tip.textContent = d.dataset.tip;
-      tip.classList.toggle('to-right', m.style.right === 'auto');   // 왼쪽에 둔 메뉴면 풍선은 오른쪽
-      tip.classList.add('on');
-      var y = 0; for (var e = d; e && e !== m; e = e.offsetParent) y += e.offsetTop;   // 메뉴 안에서 버튼 가운데 높이
-      y += d.offsetHeight / 2;
-      var h = tip.offsetHeight, par = m.offsetParent, top = y - h / 2;
-      if (par) top = Math.max(4 - m.offsetTop, Math.min(top, par.clientHeight - m.offsetTop - h - 4));   // 화면 위아래 밖으로 나가지 않게
-      tip.style.top = Math.round(top) + 'px';
-      tip.style.setProperty('--ay', Math.round(U.clamp(y - top, 12, Math.max(12, h - 12))) + 'px');   // 꼬리는 버튼을 가리킨다
-    }
-    function hideTip() { tipFor = null; tip.classList.remove('on'); }
-    m._showTip = showTip; m._hideTip = hideTip;
     var shortcutIndex = 0;
     items.forEach(function (it) {
       if (!it) return;
-      // 설명(sub): 짧은 수치·상태(「20·20일 · 자재 10」 「물건 값 131%」 「저장 가능」 따위)는 버튼 안 오른쪽에, 긴 설명은 버튼을 키우지 않게 풍선 도움말로
+      // 설명(sub): 짧은 수치·상태(「20·20일 · 자재 10」 「물건 값 131%」 「저장 가능」 따위)는 버튼 안 오른쪽에, 긴 설명은 버튼을 키우지 않게 하단 요약으로
       var subTxt = it.sub != null ? String(it.sub).replace(/<[^>]*>/g, '').trim() : '', inline = subTxt && !it.tipOnly && subInline(subTxt, opts);
       var d = U.el('div', 'cmd' + (it.dim ? ' dim' : '') + (it.exit ? ' exit' : ''), G.icon(it.icon || 'chev') + '<span>' + it.label + '</span>' + (inline ? '<span class="sub">' + it.sub + '</span>' : ''));
       if (shortcuts) {
@@ -1895,22 +1978,17 @@
           d.appendChild(U.el('kbd', 'cmd-key', shortcut === 'Escape' ? 'Esc' : shortcut.toUpperCase())).setAttribute('aria-hidden', 'true');
         }
       }
-      if (subTxt && !inline) makeTip(d, subTxt, it.label);
-      d.onclick = function (e) {
-        if (e && e.target.classList.contains('tipdot')) { showTip(d); return; }
-        hideTip();
-        if (!UI.busy() && it.onClick) it.onClick();
-      };
-      d.addEventListener('mouseenter', function () { if (!m._fitted) fitCmdMenu(m); showTip(d); });   // 설명 없는 버튼에 오르면 앞 풍선을 거둔다
-      d.addEventListener('mouseleave', function () { if (tipFor === d) hideTip(); });
+      if (subTxt && !inline) setCommandSummary(d, subTxt, it.label);
+      d.onclick = function () { if (!UI.busy() && it.onClick) it.onClick(); };
+      d.addEventListener('mouseenter', function () { if (!m._fitted) fitCmdMenu(m); });
       box.appendChild(d);
     });
-    m.addEventListener('mouseleave', hideTip);
-    // 첫 항목의 키보드 표시는 「어디서 시작하나」만 알린다 — 풍선은 방향키로 실제로 고를 때 뜬다 (screenMenuKey)
+    // 실내에서 방향키를 누르면 첫 항목부터 이동한다.
     var first = box.querySelector('.cmd'); if (first && !townKeys()) first.classList.add('kbd-focus');   // 거리에서는 메뉴에 키 표시를 두지 않는다
     UI.add(m);
     m._fit = function () { fitCmdMenu(m); };
     m._fit();
+    UI.selectionSummary(m, m);
     return m;
   };
   /** 버튼 안에 둘 짧은 설명인가: 7자 이하 · 숫자뿐(금고 잔액) · 「·」로 나눈 마디마다 숫자가 든 짧은 수치·상태 */
@@ -1919,17 +1997,16 @@
     // 「20·20일 · 자재 10」 「16명 / 8~36」 「물건 값 131%」 「조선 기술 4등급」 「맡긴 물건 0점 · 소지품 2/40」 「술 한 잔 10닢」 — 「자녀 2 · 아기를 기다리는 중」은 설명
     return t.length <= 22 && t.split('·').every(function (p) { p = p.trim(); return p.length <= 12 && /\d/.test(p); });
   }
-  function makeTip(d, txt, label) {
-    d.classList.add('has-tip'); d.dataset.tip = txt;
-    d.setAttribute('aria-label', String(label != null ? label : '').replace(/<[^>]*>/g, '').trim() + ' — ' + txt);
-    if (!d.querySelector('.tipdot')) d.appendChild(U.el('span', 'tipdot', 'ⓘ')).setAttribute('aria-hidden', 'true');
+  function setCommandSummary(d, txt, label) {
+    var name = String(label || '').replace(/<[^>]*>/g, '').trim();
+    d.dataset.summaryText = txt; d.dataset.summaryLabel = name;
+    d.setAttribute('aria-label', name + ' — ' + txt);
   }
   /** 버튼 안 글이 넘치나 (버튼 자신 · 그 안의 칸) — 화면 배율과 상관없는 offset 값으로 잰다 */
   function cmdOver(d) {
     if (d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1) return true;
     for (var i = 0; i < d.children.length; i++) {
       var ch = d.children[i];
-      if (ch.classList.contains('tipdot')) continue;
       if (ch.scrollWidth > ch.clientWidth + 1 && ch.clientWidth > 0) return true;
       if (ch.offsetParent === d && (ch.offsetLeft < -1 || ch.offsetTop < -1 || ch.offsetLeft + ch.offsetWidth > d.clientWidth + 1 || ch.offsetTop + ch.offsetHeight > d.clientHeight + 1)) return true;
     }
@@ -1951,8 +2028,8 @@
       }
       d.classList.remove('tight', 'sub2');
       if (!sub) { d.classList.add('tight'); return; }
-      var lab = d.querySelector(':scope > span:not(.sub):not(.tipdot)');
-      var txt = sub.textContent.trim(); sub.remove(); makeTip(d, txt, lab ? lab.textContent : '');
+      var lab = d.querySelector(':scope > span:not(.sub)');
+      var txt = sub.textContent.trim(); sub.remove(); setCommandSummary(d, txt, lab ? lab.textContent : '');
       if (cmdOver(d)) d.classList.add('tight');
     });
   }

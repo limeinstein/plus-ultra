@@ -88,6 +88,7 @@
       { label: '보너스를 지급한다', icon: 'coin', sub: T.bonusSub(), dim: !T.bonusOk(), onClick: function () { return T.bonus(c); } },   // 부하 충성 보너스 (금화 100만 닢부터 — 2026-10-28)
       G.Econ ? { label: '장사 소문을 듣는다', icon: 'scales', sub: T.rumorSub(c), dim: T.rumorLeft(c) <= 0, onClick: function () { return T.rumor(c); } } : null,
       G.Disc.studyMenu('tavern', function (trail) { return C.say(master(), trail); }),
+      { label: '난파선 소문', icon: 'ship', sub: G.Shipwrecks.count(c), onClick: function () { return G.Shipwrecks.tavern(c, master()); } },
       G.Arslan && G.Arslan.tavernLeads(c).length ? { label: '〈달무리〉의 단서를 묻는다', icon: 'scroll', onClick: function () { return T.askStoryLead(c); } } : null,
       (function () { var k = S().contract, tm = G.TreasureHunt ? G.TreasureHunt.list().length : 0; return { label: '정보를 듣는다', icon: 'scroll', sub: k ? '계약: ' + G.Errand.name(k) + (tm ? ' · 보물 지도' : '') : tm ? '보물 지도 이야기' : '계약한 일이 없다', dim: !k && !tm, onClick: function () { return T.info(c); } }; })(),
       (function () { var tg = T.targets(c); return tg.length ? { label: '목표를 수소문한다', icon: 'map', sub: tg.length + '곳', onClick: function () { return T.askTarget(c); } } : null; })(),

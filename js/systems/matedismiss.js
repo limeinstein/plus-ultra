@@ -99,6 +99,7 @@
         return false;
       }
     }
+    if (G.R.decorReturn) G.R.decorReturn(m);   // 맡아 두었던 화석·박제는 제독에게 돌려주고 떠난다 (재등용 때 다시 들고 오지 않게 register 전에)
     var wife = G.Wives && G.Wives.of && G.Wives.of(m.id), returns = register(m, c);
     s.mates = s.mates.filter(function (x) { return x.id !== m.id; });
     G.R.tidyCaptains(); if (G.Cabins) G.Cabins.tidy();

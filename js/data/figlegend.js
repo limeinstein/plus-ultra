@@ -36,6 +36,7 @@
     f.name = x[1]; f.src = x[2]; f.price = x[3]; f.desc = x[6];
     for (var k in x[4]) f[k] = x[4][k];
     f.sp = x[5].slice(); f.rare = true; f.legend = true;
+    if (f.id === 'demon') f.bindOnMount = true;
     if (f.sp.indexOf('curse') >= 0) f.curse = true;
     G.FIG_LEGENDS.push(f.id);
     // 소지품으로도 들고 다닌다 (kind 'fig')

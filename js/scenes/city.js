@@ -124,14 +124,17 @@
     edinburgh: { kind: 'palace' },
     zimbabwe: { kind: 'palace' },
     redfort: { kind: 'palace' },
-    potala: { kind: 'palace', palace: '포탈라 백궁' },
-    ds_716: { kind: 'palace', name: '창덕궁', palace: '창덕궁' },
+    potala: { kind: 'palace', places: ['포탈라 백궁', '포탈라궁 백궁·홍궁'] },
+    gyeongbokgung: { kind: 'palace', places: ['경복궁'] },
+    ds_716: { kind: 'palace', places: ['창덕궁'] },
+    ds_331: { kind: 'library', places: ['첨성대'] },
+    whitetower: { kind: 'tower', places: ['런던 탑'] },
     greatlib: { kind: 'library' },
     wisdom: { kind: 'library', name: '바그다드 지혜의 집' },
     ds_720: { kind: 'mansion', icon: 'mansion', name: '졸정원 저택' },
     ds_700: { kind: 'gate', name: '홀슈텐 성문' }
   };
-  var landmarkRoles = { palace: '왕궁', library: '도서관', mansion: '저택', gate: '성문', skydoor: '서재', einstein: '서재' };
+  var landmarkRoles = { palace: '왕궁', library: '도서관', mansion: '저택', gate: '성문', tower: '런던 탑', skydoor: '서재', einstein: '서재' };
   C.B.skydoor = {
     title: '순백의 서재', paint: 'library', exitLabel: '문을 열고 거리로 나간다',
     menu: function (c) {
@@ -154,7 +157,7 @@
       var d = G.DISC[id], place = landmarks[id], D = G.Disc;
       if (!D.isBuilding(d) || d.city !== c.id || d.noStreet || !D.built(d) || D.mirageNow(d)) return;
       var b = buildings.find(function (row) {
-        return row.kind === place.kind && !row.site && (!place.palace || row.name === place.palace);
+        return row.kind === place.kind && !row.site && (!place.places || place.places.includes(row.name));
       });
       if (place.icon) {
         b = { kind: place.kind, icon: place.icon };
@@ -162,7 +165,8 @@
       }
       if (!b) return;
       b.site = id;
-      b.name = place.name || d.name;
+      b.discovery = id;
+      b.name = place.name || (place.places ? b.name : d.name);
     });
     return buildings;
   }
@@ -180,7 +184,7 @@
     if (f.church) {
       var places=G.FaithVenues.list(c);
       if(!places.length || places.every(function(p){return p.role==='rabbi';}))out.push({kind:'church',arg:'localchurch',name:R.churchName(c,'localchurch'),icon:c.rel==='I'?'mosque':c.rel==='C'||c.rel==='O'?'church':'temple'});
-      places.forEach(function(p){out.push({kind:'church',arg:p.id,name:p.name,icon:G.FaithVenues.icon(p)});});
+      places.forEach(function(p){out.push({kind:'church',arg:p.id,name:p.name,icon:G.FaithVenues.icon(p),discovery:p.discovery});});
     }
     if (f.library) out.push({ kind: 'library', name: R.libraryName(c), icon: 'book' });
     if (f.palace) {
@@ -463,8 +467,8 @@
       sub: G.U.num(G.BALANCE.colonySp.officeCost) + '닢', onClick: function () { return G.Governors.permit(c); }
     });
     // 도시 안 건물 발견물: 그 건물을 눌러야 찾는다 (거리의 볼거리를 눌러도 같다)
-    if (G.Disc.cityBuildings) G.Disc.cityBuildings(c.id).forEach(function (d) {
-      if (buildings.some(function (b) { return b.site === d.id; })) return;
+    if (G.Disc.cityBuildings) G.Disc.cityBuildings(c.id, buildings).forEach(function (d) {
+      if (buildings.some(function (b) { return b.discovery === d.id; })) return;
       if(G.FaithVenues.list(c).some(function(p){return (p.discovery || p.monument)===d.id;}))return;
       items.push({ label: d.name, icon: 'star', onClick: function () { C.lookAt(d.id); } });
     });
@@ -599,17 +603,24 @@
     }
     return { here: orders.some(function (q) { return q.here; }), names: orders.map(function (q) { return q.title; }) };
   }
+  function entryDoor(c, kind, arg) {
+    if (kind === 'church' && arg == null) {
+      var worship = G.FaithVenues.place(kind, c);
+      if (worship) arg = worship.id;
+    }
+    return C.buildings(c).find(function (b) { return b.kind === kind && b.arg === (arg == null ? undefined : arg); });
+  }
   C.visit = async function (kind, arg) {
     if (busy || UI.busy()) return;
     if (G.Game.timeStopped()) return;
     var B = C.B[kind]; if (!B) { UI.toast('준비 중입니다.', 'info'); return; }
     var c = C.city();
-    var venue = landmarkRoles[kind] && C.buildings(c).find(function (b) { return b.site && b.kind === kind && b.arg === (arg == null ? undefined : arg); });
-    var site = venue && venue.site;
+    var door = entryDoor(c, kind, arg);
+    var site = door && door.site, discovery = door && door.discovery;
     busy = true;
     var due = deadlineEntry(c, kind, arg, B);
     if (!due.here && due.names.length && !(await UI.confirm('오늘이 마지막 날인 일이 있습니다.<br>' + due.names.map(U.esc).join('<br>') + '<br>이 건물에 들어가면 하루가 지납니다.', '들어간다', '돌아간다'))) { busy = false; return; }
-    cur = { kind: kind, arg: arg, site: site, name: venue && venue.name, B: B, t: ++token };
+    cur = { kind: kind, arg: arg, site: site, name: site && door.name, B: B, t: ++token };
     C.warm(kind, arg, site, true);      // 문까지 걸어가는 동안 건물 안 그림을 받는다 (아래 preload 는 그대로 — 이미 받는 중이면 짧게 끝난다)
     UI.clearScreen();
     if (G.Town.active() && !G.Town.hidden()) { await G.Town.focusOn(kind, arg, site); G.Town.hidden(true); }
@@ -631,8 +642,12 @@
     }
     G.Game.setScene(C.interior(ikind, c, ivar, site));
     if (G.Audio && G.Audio.setPlace) G.Audio.setPlace(kind);     // 건물의 곡: 주점·왕궁 — 겹쳐 쌓이지 않는다
-    if (site && !G.Disc.foundByMe(site) && G.Disc.hasFieldClue(G.DISC[site])) {
-      try { await G.Disc.find(G.DISC[site], 'city'); } catch (e) { console.error(e); }
+    // 입장으로 하루가 지난 뒤에도 이 문이 같은 발견물로 이어지는지 확인한다.
+    if (discovery && !G.Disc.foundByMe(discovery)) {
+      var openDoor = entryDoor(c, kind, arg);
+      if (openDoor && openDoor.discovery === discovery) {
+        try { await G.Disc.find(G.DISC[discovery], 'city', openDoor); } catch (e) { console.error(e); }
+      }
     }
     if (kind !== 'gate' && kind !== 'einstein') { try { await C.findInside(c, kind); } catch (e) { console.error(e); } }
     if (G.Osa) { try { await G.Osa.enter(c, kind); } catch (e) { console.error(e); } }   // 모항에서 소꿉친구의 특기 장면 (요리→항구, 의학→여관 …)
@@ -660,15 +675,11 @@
     if (busy || UI.busy()) return;
     var d = G.DISC[id], c = C.city();
     if (!d || !c) return;
+    var venue = C.buildings(c).find(function (b) { return b.discovery === id; });
+    if (venue && !G.Disc.mirageNow(d)) return C.visit(venue.kind, venue.arg);
     if (d.chainStudy && d.city === c.id && !G.Disc.foundByMe(id) && !G.Disc.needMet(d)) {
       UI.toast(G.Disc.studyReady(d) ? G.Disc.hintText(d) : '실마리가 될 발견을 먼저 찾아야 합니다.', 'scroll');
       return;
-    }
-    if (d.city === c.id) {
-      var venue = C.buildings(c).find(function (b) { return b.site === id; });
-      if (venue) return C.visit(venue.kind, venue.arg);
-      var worship = G.FaithVenues.list(c).find(function (p) { return p.discovery === id; });
-      if (worship && !G.Disc.mirageNow(d)) return C.visit('church', worship.id);
     }
     if (G.Disc.foundByMe(id)) { UI.toast('「' + d.name + '」 — 이미 찾은 곳이다.', 'star'); return; }
     if (!G.Disc.hasFieldClue(d)) { UI.toast('이곳을 조사하려면 먼저 단서를 얻어야 합니다.', 'scroll'); return; }
@@ -724,6 +735,7 @@
       C.run(function () { return G.Info.open(); });
     };
     UI.add(notebook);
+    UI.keyHint(notebook, 'notebook');
   };
   /** run a building command; re-render the menu afterwards if still inside */
   C.run = async function (fn) {
@@ -792,7 +804,7 @@
     if (zone && R.heroFaith && R.heroFaith() === 'I') zone = null;   // 이슬람을 믿는 제독(오스만)은 이교도가 아니다 — 성지·내륙·지중해의 이슬람 도시가 열려 있다 (2026-11-24)
     if (zone === 'holy' && (!SN || SN.islamRuled(c, own))) return { reason: 'holy', text: '이교도는 이 성스러운 도시에 들어올 수 없다.' };
     if (zone && zone !== 'holy' && SN.islamRuled(c, own) && !pass) return { reason: 'islam', zone: zone, text: zone === 'med' ? '이교도의 배는 이 항구에 들어올 수 없다. 돌아가라!' : '이교도는 이 성문을 지날 수 없다. 썩 물러가라!', bribe: 1200 + c.size * 600 };
-    if (c.flags.indexOf('X') >= 0 && !(s.flags.mingTrade) && !pass && !(G.Gyeonwoo && G.Gyeonwoo.letIn(c))) return { reason: 'closed', text: '외국인은 들어올 수 없다.', bribe: 2400 + c.size * 800 };
+    if (c.flags.indexOf('X') >= 0 && !(s.flags.mingTrade) && !pass && s.player.nation !== 'KR' && !(G.Gyeonwoo && G.Gyeonwoo.letIn(c))) return { reason: 'closed', text: '외국인은 들어올 수 없다.', bribe: 2400 + c.size * 800 };
     // 토르데시야스 조약(1494.6.7~): 상대 왕실 반구의 상대 왕실 항구는 함대를 들이지 않는다 (js/systems/treaty.js — 동북아시아·유럽은 조약 밖)
     var tb = G.Treaty ? G.Treaty.entryBlock(c, own) : null;
     if (tb && !pass) return tb;

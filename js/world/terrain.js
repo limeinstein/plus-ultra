@@ -8,7 +8,8 @@
   function wrap(x){return G.Geo.wrapLon(x);}
   function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
   function hash(x,y){return G.Geo.hash2(x,y);}
-  function key(x,y){return Math.floor(wrap(x))+':'+Math.floor(y);}
+  // 칸 번호는 숫자로 (부를 때마다 「경도:위도」 글을 만들던 것 — 성능 점검 5번)
+  function key(x,y){return (Math.floor(y)+256)*1024+Math.floor(wrap(x))+512;}
   function state(){return G.Game&&G.Game.state;}
   function date(ctx){return ctx&&ctx.date||state()&&state().date||{y:1480,m:5,d:15};}
   function mount(ctx){return ctx&&ctx.mount||state()&&state().loc&&state().loc.mount||{id:'walk',n:0};}
@@ -65,16 +66,17 @@
   var coastSites=null,coastGrid=Object.create(null);
   var microSites=null;
   T.microSites=function(){if(microSites)return microSites;microSites=[];(G.LANDSCAPE_MICRO||[]).forEach(function(r){var d=(G.DISCOVERIES||[]).find(function(d){return d.id===r.discovery;});if(d)microSites.push(Object.assign({},r,{lon:d.lon+(r.offset?r.offset[0]:0),lat:d.lat+(r.offset?r.offset[1]:0),name:d.name}));});return microSites;};
-  T.oasisDistance=function(lon,lat){var a=T.microSites(),best=4;for(var i=0;i<a.length;i++){var r=a[i],dx=wrap(lon-r.lon)*Math.cos(lat*degrees)/1.15,dy=(lat-r.lat)*1.2;best=Math.min(best,Math.hypot(dx,dy)-r.radius);}return best;};
+  T.oasisDistance=function(lon,lat){var a=T.microSites(),best=4;for(var i=0;i<a.length;i++){var r=a[i],dx=wrap(lon-r.lon)*Math.cos(lat*degrees)/1.15,dy=(lat-r.lat)*1.2;var d=Math.sqrt(dx*dx+dy*dy)-r.radius;if(d<best)best=d;}return best;};
   T.coastSites=function(){
     if(coastSites)return coastSites;var types=G.COAST_ART_TYPES||{};
     coastSites=(G.DISCOVERIES||[]).filter(function(d){return d.resort||d.id==='waikiki'||d.id==='joatinga'||(types.tidal||[]).indexOf(d.id)>=0;}).map(function(d){
       var type=1;if((types.cove||[]).indexOf(d.id)>=0)type=2;else if((types.volcanic||[]).indexOf(d.id)>=0)type=4;else if((types.temperate||[]).indexOf(d.id)>=0||Math.abs(d.lat)>35)type=3;
       if((types.tidal||[]).indexOf(d.id)>=0)type=5;
       return{id:d.id,name:d.name,lon:d.lon,lat:d.lat,radius:Math.min(1.1,Math.max(.4,(d.r||.5)*1.25)),type:type};
-    });coastSites.forEach(function(r){var xr=r.radius/Math.max(.12,Math.cos(r.lat*degrees));for(var y=Math.floor(r.lat-r.radius);y<=Math.floor(r.lat+r.radius);y++)for(var x=Math.floor(r.lon-xr);x<=Math.floor(r.lon+xr);x++){var key=Math.floor(wrap(x+.01))+':'+y;(coastGrid[key]||(coastGrid[key]=[])).push(r);}});return coastSites;
+    });coastSites.forEach(function(r){var xr=r.radius/Math.max(.12,Math.cos(r.lat*degrees));for(var y=Math.floor(r.lat-r.radius);y<=Math.floor(r.lat+r.radius);y++)for(var x=Math.floor(r.lon-xr);x<=Math.floor(r.lon+xr);x++){var kk=key(x+.01,y);(coastGrid[kk]||(coastGrid[kk]=[])).push(r);}});return coastSites;
   };
-  T.coastAt=function(lon,lat){if(!coastSites)T.coastSites();var best={strength:0,type:0},sites=coastGrid[Math.floor(wrap(lon))+':'+Math.floor(lat)]||[];for(var i=0;i<sites.length;i++){var r=sites[i],dx=wrap(lon-r.lon)*Math.cos(lat*degrees),dy=lat-r.lat,k=clamp(1-Math.hypot(dx,dy)/r.radius,0,1);k=k*k*(3-2*k);if(k>best.strength)best={strength:k,type:r.type,id:r.id};}return best;};
+  var NO_COAST=Object.freeze({strength:0,type:0});
+  T.coastAt=function(lon,lat){if(!coastSites)T.coastSites();var sites=coastGrid[key(lon,lat)];if(!sites)return NO_COAST;var best=NO_COAST;for(var i=0;i<sites.length;i++){var r=sites[i],dx=wrap(lon-r.lon)*Math.cos(lat*degrees),dy=lat-r.lat,k=clamp(1-Math.hypot(dx,dy)/r.radius,0,1);k=k*k*(3-2*k);if(k>best.strength)best={strength:k,type:r.type,id:r.id};}return best;};
   T.rockForm=function(lon,lat,elevation){var p=G.LANDSCAPE_PROFILES||[];for(var i=0;i<p.length;i++){var b=p[i].box;if(lon>=b[0]&&lon<=b[1]&&lat>=b[2]&&lat<=b[3])return p[i].rock;}var h=elevation==null?T.sample(lon,lat).elevation:elevation;return h>G.BALANCE.terrainLevels.snow[Math.abs(lat)>55?0:Math.abs(lat)>35?1:2]?'snowridge':'granite';};
   var formationsByDiscovery;
   T.formationFor=function(id){
@@ -128,6 +130,24 @@
     if(s.nav&&r.harborUntil!=null&&progress<=r.harborUntil){depth=Math.max(depth,rules().harborDepth);turn=Math.max(turn,rules().harborTurn);}
     return {half:w,progress:progress,width:s.nav?r.width[0]+(r.width[1]-r.width[0])*progress:Math.max(8,25*(8-r.rank)),depth:depth,turn:turn};
   }
+  /* 강까지의 부호 거리만 — H.at과 같은 셈을 객체 없이 (성능 점검 5번: geo.sdf가 지형 그림·작은 해도에서 수십만 번 불려 장면마다 쓰레기를 만들던 것).
+     가까운 강이 없으면(H.at이 null일 때) null */
+  function halfAt(s,t){
+    var r=s.r;if(!s.nav)return r.half;
+    var progress=r.lengths?(r.lengths[s.index]+(r.lengths[s.index+1]-r.lengths[s.index])*t)/r.total:(s.index+t)/Math.max(1,r.pts.length-1);
+    return r.displayHalf*(1-.52*progress);
+  }
+  H.signed=function(lon,lat){
+    var ids=grid[key(lon,lat)];if(!ids)return null;
+    var k=Math.max(.12,Math.cos(lat*degrees)),bd=1e9,found=false;
+    for(var i=0;i<ids.length;i++){
+      var s=segments[ids[i]],px=wrap(lon-s.a[0])*k,py=lat-s.a[1],vx=s.dx*k,vy=s.dy;
+      var t=(px*vx+py*vy)/(vx*vx+vy*vy);t=t<0?0:t>1?1:t;
+      var dx=px-vx*t,dy=py-vy*t,sd=Math.sqrt(dx*dx+dy*dy)-halfAt(s,t);
+      if(sd<bd&&sd<.20){bd=sd;found=true;}
+    }
+    return found?bd:null;
+  };
   H.at=function(lon,lat,route){
     var ids=grid[key(lon,lat)],best=null,bd=.20,point,shape;
     if(!ids)return null;
@@ -431,8 +451,8 @@
       // 기존 항구에서 산 큰 배나 옛 일지의 함대가 갇히지 않도록 항구까지의 본류를 확보한다.
       if(c.port&&!r.parent){var progress=(r.lengths[p.index]+(r.lengths[p.index+1]-r.lengths[p.index])*p.t)/r.total;r.harborUntil=Math.max(r.harborUntil||0,Math.min(1,progress+rules().harborProgressPad));}
     });
-    geo.sdf=function(lon,lat){var base=Math.min(original.sdf(lon,lat),T.oasisDistance(lon,lat)*geo.TEX_PER_DEG),q=H.at(lon,lat);return q?Math.min(base,q.signed*geo.TEX_PER_DEG):base;};
-    geo.sdfRaw=function(lon,lat){var base=Math.min(original.sdfRaw(lon,lat),T.oasisDistance(lon,lat)*geo.TEX_PER_DEG),q=H.at(lon,lat);return q?Math.min(base,q.signed*geo.TEX_PER_DEG):base;};
+    geo.sdf=function(lon,lat){var base=Math.min(original.sdf(lon,lat),T.oasisDistance(lon,lat)*geo.TEX_PER_DEG),q=H.signed(lon,lat);return q!=null?Math.min(base,q*geo.TEX_PER_DEG):base;};
+    geo.sdfRaw=function(lon,lat){var base=Math.min(original.sdfRaw(lon,lat),T.oasisDistance(lon,lat)*geo.TEX_PER_DEG),q=H.signed(lon,lat);return q!=null?Math.min(base,q*geo.TEX_PER_DEG):base;};
     geo.isLand=function(lon,lat){return geo.sdf(lon,lat)>0;};
     geo.isSea=function(lon,lat,margin){var q=H.at(lon,lat);if(q&&H.isWater(q,lon,lat)||T.isLake(lon,lat))return H.canSail(lon,lat,{draft:1,beam:3,turn:28});return original.isSea(lon,lat,margin);};
     geo.canWalk=H.canWalk;

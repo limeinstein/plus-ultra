@@ -98,8 +98,12 @@
     return Math.min(0.9, p);
   };
   /** 무엇이 걸릴지 고른다 (던진 거리 power 0~1 → 깊이) */
-  F.pick = function (lon, lat, power) {
+  F.pick = function (lon, lat, power, target) {
     var depth = power < 0.36 ? 0 : power < 0.72 ? 1 : 2;
+    var salvage = G.BALANCE.shipwreck;
+    if (target && depth === salvage.depth && G.Shipwrecks.atSite(target.id)) {
+      return { wreck: target.id, n: target.name, kg: 0, diff: salvage.difficulty, depth: depth };
+    }
     var s = S(), sci = R.skillRead ? R.skillRead('sci') : R.skill('sci');
     var rares = F.rareHere(lon, lat), miss = s.fishMiss || (s.fishMiss = {});
     for (var i = 0; i < rares.length; i++) {
@@ -134,9 +138,18 @@
     opts = opts || {};
     if (opts.storm) { UI.toast('폭풍 속에서는 낚싯줄을 드리울 수 없습니다.', 'wind'); return; }
     if (F.baitLeft() <= 0) { UI.toast('오늘 쓸 미끼가 다 떨어졌습니다. 내일 다시 해 보십시오.', 'info', 3200); return; }
-    var finds = await play();
+    var nearby = G.Shipwrecks ? G.Shipwrecks.near() : [], target;
+    if (nearby.length) {
+      var choice = await UI.choose('바다 낚시', [{ label: '물고기를 낚는다', value: 'fish', icon: 'fish' }].concat(nearby.map(function (w) {
+        return { label: w.name + ' 인양', value: w.id, icon: 'ship', right: '깊은 곳', desc: '멀리 던져 선체에 줄을 겁니다. 줄을 감아 올린 뒤 수습할지 정합니다.' };
+      })));
+      if (choice == null) return;
+      target = G.SHIPWRECKS[choice];
+    }
+    var finds = await play(target);
     for (var i = 0; i < finds.length; i++) {
       var d = finds[i];
+      if (d.wreck) { await G.Shipwrecks.finish(d.wreck); continue; }
       if (G.Disc.foundByMe(d.id)) continue;
       await UI.say('제독, 이런 물고기는 처음 봅니다! 학자들에게 보여 주면 깜짝 놀라겠군요!', G.Scenes.mateSpeaker('surveyor'));
       await G.Disc.find(d, 'sea');
@@ -146,7 +159,7 @@
     if (G.Game.refreshHud) G.Game.refreshHud();
   };
 
-  function play() {
+  function play(target) {
     var s = S(), l = s.loc, finds = [];
     var W = 820, H = 340, SEA_Y = 118;
     var ops = R.skill ? R.skill('ops') : 0;
@@ -159,11 +172,11 @@
       return rs.length ? '<div style="font-size:16px;margin-top:6px;color:#8a5a10">소문의 물고기: ' + rs.map(function (x) { return '「' + U.esc(x.d.name) + '」(' + DN[x.f.depth] + ')'; }).join(', ') + ' — 이 바다에 산다고 한다.</div>' : '';
     }
     return new Promise(function (resolve) {
-      var win = UI.window({ title: '바다 낚시', icon: 'fish', width: 880, closable: false, html:
+      var win = UI.window({ title: target ? '난파선 인양 · ' + target.name : '바다 낚시', icon: target ? 'ship' : 'fish', width: 880, closable: false, html:
         '<div style="font-size:16px;line-height:1.5;margin-bottom:6px" class="muted">Space(또는 아래 큰 단추·그림)를 눌러 던지고, 찌가 잠기면 챕니다. 끌어올릴 때는 <b>누르고 있으면 감고, 떼면 줄을 풉니다.</b> 초록 칸을 지키십시오.</div>' +
           '<canvas width="' + W * 2 + '" height="' + H * 2 + '" style="width:' + W + 'px;height:' + H + 'px;display:block;border:3px solid #5a3e22;border-radius:6px;cursor:pointer;touch-action:none"></canvas>' +
           '<div class="fstat" style="display:flex;justify-content:space-between;font-size:17px;margin-top:8px"><span class="fmsg"></span><span class="fbait"></span></div>' + rumor(),
-        buttons: [{ label: '던진다', value: 'act', cls: 'navy', id: 'act', onClick: function () { return false; } }, { label: '그만한다', value: 'q', cls: 'ghost', onClick: function () { quit(); return false; } }],
+        buttons: [{ label: '던진다', value: 'act', cls: 'navy', id: 'act', keys: 'confirmAlt confirm', onClick: function () { return false; } }, { label: '그만한다', value: 'q', cls: 'ghost', keys: 'cancel Escape', onClick: function () { quit(); return false; } }],
         onKey: function (e) {
           if (G.Keys.is(e, 'confirmAlt') || G.Keys.is(e, 'confirm')) { if (!e.repeat) press(); return true; }
           if (G.Keys.is(e, 'cancel')) { quit(); return true; }
@@ -182,7 +195,7 @@
       function say(t, ms) { st.msg = t; st.msgT = ms || 2.5; }
       function quit() {
         if (closed) return;
-        if (st.ph === 'reel' || st.ph === 'bite') { say('줄에 고기가 걸려 있습니다. 끌어올리거나 놓친 뒤에 그만하십시오.'); return; }
+        if (st.ph === 'reel' || st.ph === 'bite') { say(st.hook.wreck ? '선체에 줄이 걸려 있습니다. 인양을 마친 뒤에 그만하십시오.' : '줄에 고기가 걸려 있습니다. 끌어올리거나 놓친 뒤에 그만하십시오.'); return; }
         closed = true; cancelAnimationFrame(raf);
         document.removeEventListener('keyup', up); window.removeEventListener('pointerup', release);
         win.close(null); resolve(finds);
@@ -192,13 +205,13 @@
         if (st.ph === 'aim') {
           if (F.baitLeft() <= 0) { say('미끼가 다 떨어졌다. 오늘은 여기까지.'); return; }
           useBait(); st.cast = st.pow; st.ph = 'fly'; st.t = 0;
-          st.hook = F.pick(l.lon, l.lat, st.cast);
+          st.hook = F.pick(l.lon, l.lat, st.cast, target);
           st.wait = U.rf(1.6, 4.8) + (st.hook.diff - 1) * 0.6;
           st.nib = []; var nn = st.hook.diff + U.ri(0, 1); for (var i = 0; i < nn; i++) st.nib.push(U.rf(0.5, st.wait - 0.4));
           if (G.Audio) try { G.Audio.sfx('click'); } catch (e) { /* */ }
           return;
         }
-        if (st.ph === 'wait' || st.ph === 'fly') { lost('너무 일찍 챘다! 고기가 놀라 달아났다.'); return; }
+        if (st.ph === 'wait' || st.ph === 'fly') { lost(st.hook.wreck ? '너무 일찍 챘다! 선체에 닿기 전에 갈고리가 빠졌다.' : '너무 일찍 챘다! 고기가 놀라 달아났다.'); return; }
         if (st.ph === 'bite') { st.ph = 'reel'; st.t = 0; st.tension = 0.45; st.prog = 0.08; st.hold = true; st.runT = U.rf(1, 2.5); say('걸렸다! 누르고 있으면 감깁니다.', 2); return; }
         if (st.ph === 'reel') { st.hold = true; return; }
         if (st.ph === 'done') { toAim(); }
@@ -214,6 +227,7 @@
       function catchIt() {
         var h = st.hook, s2 = S();
         st.ph = 'done'; st.t = 0; st.hold = false;
+        if (h.wreck) { finds.push(h); quit(); return; }
         s2.fishing.caught = (s2.fishing.caught || 0) + 1;
         if (h.rare) { finds.push(h.rare); say('잡았다! 「' + h.n + '」 — 처음 보는 물고기다!', 5); G.State.log('낚시: 「' + h.n + '」' + U.jx(h.n, '을/를') + ' 낚아 올렸다.'); }
         else if (h.junk) junk(h.junk);
@@ -249,7 +263,7 @@
         if (st.ph === 'aim') st.pow = 0.5 - 0.5 * Math.cos(st.t * 2.6);
         else if (st.ph === 'fly') { if (st.t > 0.6) { st.ph = 'wait'; st.t = 0; } }
         else if (st.ph === 'wait') { if (st.t >= st.wait) { st.ph = 'bite'; st.t = 0; st.bite = [1.0, 0.78, 0.58][st.hook.diff - 1] + ops * 0.05; } }
-        else if (st.ph === 'bite') { if (st.t >= st.bite) lost('미끼만 빼앗겼다... 찌가 잠기면 곧바로 챕시다.'); }
+        else if (st.ph === 'bite') { if (st.t >= st.bite) lost(st.hook.wreck ? '갈고리가 선체를 스쳐 지나갔다. 찌가 잠기면 곧바로 챕시다.' : '미끼만 빼앗겼다... 찌가 잠기면 곧바로 챕시다.'); }
         else if (st.ph === 'reel') {
           var h = st.hook, dd = h.diff, z = zone();
           st.runT -= dt;
@@ -258,10 +272,10 @@
           st.tension += (st.hold ? upK : -downK) * dt + st.run * dt + Math.sin(st.t * 7) * 0.04 * dt * dd;
           st.tension = Math.max(0, st.tension);
           var need = [4, 7, 10][dd - 1] * (1 + Math.min(1, h.kg / 400) * 0.4);
-          if (st.tension >= 1) { lost('툭! 줄이 끊어졌다... 고기가 너무 세게 당길 때는 손을 놓아 줄을 풀어 주십시오.', 4.5); return; }
+          if (st.tension >= 1) { lost(st.hook.wreck ? '툭! 줄이 끊어졌다. 너울이 밀려올 때는 줄을 풀어 주십시오.' : '툭! 줄이 끊어졌다... 고기가 너무 세게 당길 때는 손을 놓아 줄을 풀어 주십시오.', 4.5); return; }
           if (st.tension > z[1]) { st.strain += dt; if (st.strain > 1.0) { lost('줄이 버티지 못하고 끊어졌다...', 4); return; } }
           else st.strain = Math.max(0, st.strain - dt);
-          if (st.tension < z[0]) { st.slack += dt; st.prog = Math.max(0, st.prog - 0.06 * dt); if (st.slack > 2.0) { lost('줄이 느슨해진 사이 고기가 바늘을 털고 달아났다.', 4); return; } }
+          if (st.tension < z[0]) { st.slack += dt; st.prog = Math.max(0, st.prog - 0.06 * dt); if (st.slack > 2.0) { lost(st.hook.wreck ? '줄이 느슨해져 선체에서 갈고리가 빠졌다.' : '줄이 느슨해진 사이 고기가 바늘을 털고 달아났다.', 4); return; } }
           else st.slack = Math.max(0, st.slack - dt * 0.5);
           if (st.hold && st.tension >= z[0] && st.tension <= z[1]) st.prog += dt / need;
           if (st.prog >= 1) catchIt();
@@ -313,7 +327,7 @@
           g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(270, 18, 520, 22);
           var pg = g.createLinearGradient(270, 0, 790, 0); pg.addColorStop(0, '#7fd17f'); pg.addColorStop(0.5, '#e8d36a'); pg.addColorStop(1, '#e07a3a');
           g.fillStyle = pg; g.fillRect(272, 20, 516 * st.pow, 18);
-          g.fillStyle = '#fff'; g.font = 'bold 14px sans-serif'; g.fillText('던질 힘 — 멀리 던질수록 깊은 곳의 큰 고기', 280, 58);
+          g.fillStyle = '#fff'; g.font = 'bold 14px sans-serif'; g.fillText(target ? '던질 힘 — 막대 오른쪽의 깊은 곳으로 던지세요' : '던질 힘 — 멀리 던질수록 깊은 곳의 큰 고기', 280, 58);
           g.strokeStyle = '#ddd'; g.lineWidth = 1; g.beginPath(); g.moveTo(tipX, tipY); g.lineTo(tipX + 10, tipY + 40); g.stroke();
         } else {
           var flyK = st.ph === 'fly' ? Math.min(1, st.t / 0.6) : 1;
@@ -327,7 +341,11 @@
             var fxp = bx - (bx - 230) * st.prog + (st.run ? Math.sin(t * 12) * 10 : 0), fyp = hy - (hy - SEA_Y - 10) * st.prog;
             g.strokeStyle = st.tension > zone()[1] ? '#ff7a5a' : '#f2f2f2'; g.lineWidth = 1.2 + st.tension; g.beginPath(); g.moveTo(tipX, tipY);
             g.quadraticCurveTo((tipX + fxp) / 2, SEA_Y + (1 - st.tension) * 50, fxp, fyp); g.stroke();
-            if (st.ph === 'reel') {
+            if (st.ph === 'reel' && st.hook.wreck) {
+              g.fillStyle = '#68482f'; g.strokeStyle = '#b89a62'; g.lineWidth = 3;
+              g.beginPath(); g.moveTo(fxp - 32, fyp - 7); g.lineTo(fxp + 36, fyp - 12);
+              g.lineTo(fxp + 20, fyp + 7); g.lineTo(fxp - 18, fyp + 10); g.closePath(); g.fill(); g.stroke();
+            } else if (st.ph === 'reel') {
               var fw = 42 + Math.min(36, st.hook.kg / 12);
               if (!art || !art.draw(g, 'fish', fxp - fw / 2, fyp - fw / 5, fw, fw * 0.45)) {
               g.fillStyle = st.hook.rare ? '#e0b23a' : '#c9d8e0'; g.beginPath(); g.ellipse(fxp, fyp, 16 + Math.min(20, st.hook.kg / 15), 7 + Math.min(8, st.hook.kg / 40), 0, 0, 7); g.fill();
@@ -357,7 +375,7 @@
           // 끌어올린 정도
           g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(270, 16, 420, 18);
           g.fillStyle = '#e0b23a'; g.fillRect(272, 18, 416 * Math.min(1, st.prog), 14);
-          g.fillStyle = '#fff'; g.font = 'bold 13px sans-serif'; g.fillText('끌어올림 ' + Math.round(st.prog * 100) + '%' + (st.run ? '  — 고기가 세차게 달린다! 손을 놓으십시오' : ''), 276, 52);
+          g.fillStyle = '#fff'; g.font = 'bold 13px sans-serif'; g.fillText('끌어올림 ' + Math.round(st.prog * 100) + '%' + (st.run ? (st.hook.wreck ? '  — 너울에 선체가 밀린다! 줄을 푸세요' : '  — 고기가 세차게 달린다! 손을 놓으십시오') : ''), 276, 52);
         }
         if (st.ph === 'done' && st.hook) {
           g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(250, 30, 440, 48);
@@ -373,7 +391,7 @@
       function loop(now) {
         if (closed) return;
         var dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016; last = now;
-        step(dt); draw(); render();
+        step(dt); if (closed) return; draw(); render();
         raf = requestAnimationFrame(loop);
       }
       raf = requestAnimationFrame(loop);

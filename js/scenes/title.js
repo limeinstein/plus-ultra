@@ -4,7 +4,7 @@
   var U = G.U, UI = G.UI;
   var T = {};
   G.Scenes.title = T;
-  T.version = '0.399';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
+  T.version = '0.400';   // 배포할 때 tools/web_release.py가 0.001씩 올린다
   var activeWrap = null, voyage = null, surf = null, clockTimer = 0;
   var sand = G.FX.title.sand;
   var bootPending = false;   // 처음 열 때의 불러오는 그림이 아직 준비 단계를 밟는 중 (타이틀을 떠나면 바로 걷는다 — T.exit)
@@ -269,7 +269,7 @@
     var id = await UI.choose('Language · 언어', opts, { width: 560 });
     if (id == null || id === I.lang) return;
     if (!I.ready(id)) { UI.toast(G.T('이 언어는 번역을 준비하는 중입니다.'), 'info', 3200); return; }
-    I.set(id);
+    if (!(await I.set(id))) return;   // 아직 읽지 않은 언어면 읽은 뒤에 (js/lang/lazy.js)
     G.Game.go('title');
   };
 

@@ -181,7 +181,7 @@
         '<div class="rd-side en"><div class="info"><div class="nm"></div><div class="bar hp"><i></i><b></b></div><div class="bar sp"><i></i><b></b></div><div class="sub"></div></div><div class="pp"></div></div></div>' +
         '<div class="rd-arena"><div class="rd-stage"><canvas width="' + W + '" height="' + H + '"></canvas><img class="rd-motion" alt="" aria-hidden="true"><div class="rd-cut-flash"></div><div class="rd-cut-title"><b></b><small></small></div></div><div class="rd-stance"></div></div>' +
         '<div class="rd-log"></div>' +
-        '<div class="rd-ctrl"><div class="rd-moves"><div class="lbl">다음 수' + UI.helpButton('다음 수', [G.T('찌르기') + ' → ' + G.T('베기') + ' → ' + G.T('치기') + ' → ' + G.T('찌르기'), '화살표 쪽을 이긴다']) + '<span class="intent"></span></div><div class="row"></div></div><div class="rd-techs"><div class="lbl">기술' + UI.helpButton('기술', '기세를 쓴다') + '</div><div class="grid"></div></div><div class="rd-sys"></div></div></div>';
+        '<div class="rd-ctrl"><div class="rd-moves"><div class="lbl">다음 수' + UI.summaryNote('다음 수', [G.T('찌르기') + ' → ' + G.T('베기') + ' → ' + G.T('치기') + ' → ' + G.T('찌르기'), '화살표 쪽을 이긴다']) + '<span class="intent"></span></div><div class="row"></div></div><div class="rd-techs"><div class="lbl">기술' + UI.summaryNote('기술', '기세를 쓴다') + '</div><div class="grid"></div></div><div class="rd-sys"></div></div></div>';
       var win = UI.window({ title: '일기토', icon: 'sword', width: 1120, html: html, closable: false, pauseScene: true });
       win.el.classList.add('duel-win');
       var el = win.content, cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), motionEl = el.querySelector('.rd-motion'), cutTitleEl = el.querySelector('.rd-cut-title'), cutFlashEl = el.querySelector('.rd-cut-flash');
@@ -1271,7 +1271,7 @@
         var row = el.querySelector('.rd-moves .row'); row.innerHTML = '';
         [['auto', '자동'], ['slash', '베기'], ['thrust', '찌르기'], ['bash', '치기']].forEach(function (m, i) {
           var good = m[0] !== 'auto' && intentSeen && COUNTER[enIntent] === m[0];
-          var b = U.el('button', 'btn small' + (myNext === m[0] ? ' on' : '') + (good ? ' good' : ''), (i ? i + ' ' : '') + m[1] + (m[0] === me.style ? ' <small>장기</small>' : '') + (m[0] !== 'auto' ? ' <small class="en">' + MOVE_EN[m[0]] + '</small>' : ''));
+          var b = U.el('button', 'btn small' + (myNext === m[0] ? ' on' : '') + (good ? ' good' : ''), '<span class="shortcut-label">' + i + ' </span>' + m[1] + (m[0] === me.style ? ' <small>장기</small>' : '') + (m[0] !== 'auto' ? ' <small class="en">' + MOVE_EN[m[0]] + '</small>' : ''));
           b.title = m[0] === 'auto' ? '읽히면 상성으로, 아니면 장기로 친다' : MOVE[m[0]] + ' — ' + MOVE[BEATS[m[0]]] + U.jx(MOVE[BEATS[m[0]]], '을/를') + ' 이기고 ' + MOVE[COUNTER[m[0]]] + '에 진다';
           b.onclick = function () { myNext = m[0]; moveBtns(); };
           row.appendChild(b);
@@ -1291,9 +1291,9 @@
       }
       function sysBtns() {
         var sys = el.querySelector('.rd-sys'); sys.innerHTML = '';
-        var pb = U.el('button', 'btn small ghost', paused ? '계속 (Space)' : '멈춤 (Space)'); pb.onclick = function () { paused = !paused; sysBtns(); if (!paused) schedule(); else clearTimeout(timer); }; sys.appendChild(pb);
+        var pb = U.el('button', 'btn small ghost', (paused ? '계속' : '멈춤') + '<span class="shortcut-label"> (Space)</span>'); pb.onclick = function () { paused = !paused; sysBtns(); if (!paused) schedule(); else clearTimeout(timer); }; sys.appendChild(pb);
         var fb = U.el('button', 'btn small ghost' + (fast ? ' on' : ''), '빠르게'); fb.onclick = function () { fast = !fast; sysBtns(); }; sys.appendChild(fb);
-        var fl = U.el('button', 'btn small ghost', '물러선다 (Esc)');
+        var fl = U.el('button', 'btn small ghost', '물러선다<span class="shortcut-label"> (Esc)</span>');
         if (stance === 'allout') { fl.classList.add('disabled'); fl.title = '결사돌진이라 물러설 수 없다'; }
         fl.onclick = async function () {
           if (over || busy || stance === 'allout') return;
@@ -1313,9 +1313,9 @@
           '<div><b>' + U.esc(en.name) + '</b> 무력 ' + en.might + ' · 검술 ' + en.sword + ' · 공격 ' + bt(en.atk, en.atkB) + ' · 방어 ' + bt(en.def, en.defB) + ' · 장기 ' + MOVE[en.style] + '</div></div><div class="st-row"></div>';
         var row = box.querySelector('.st-row');
         Object.keys(STANCE).forEach(function (k, i) {
-          var S2 = STANCE[k], cell = U.el('div', 'st-option', UI.helpButton(S2.name, [S2.en, S2.desc], 'stance-help-' + k));
-          var b = U.el('button', 'btn st-btn' + (k === 'allout' ? ' red' : k === 'guard' ? ' navy' : ''), '<b>' + (i + 1) + '. ' + S2.name + '</b>' + (k === 'allout' ? '<small>물러설 수 없다</small>' : ''));
-          b.dataset.help = ''; b.setAttribute('aria-describedby', 'stance-help-' + k);
+          var S2 = STANCE[k], cell = U.el('div', 'st-option');
+          var b = U.el('button', 'btn st-btn' + (k === 'allout' ? ' red' : k === 'guard' ? ' navy' : ''), '<b><span class="shortcut-label">' + (i + 1) + '. </span>' + S2.name + '</b>' + (k === 'allout' ? '<small>물러설 수 없다</small>' : ''));
+          b.dataset.summaryLabel = S2.name; b.dataset.summaryText = [S2.en, S2.desc].join('\n');
           b.onclick = function () { chooseStance(k); };
           cell.prepend(b); row.appendChild(cell);
         });

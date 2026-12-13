@@ -11,7 +11,7 @@
   G.CABINS = [
     { id: 'captain', name: '함장실', icon: 'crown', fixed: true, who: 'admiral', desc: '제독의 방. 해도와 일지가 놓여 있다.' },
     { id: 'adjutant', main: ['speech'], sub: ['theo'], name: '부관실', icon: 'people', fixed: true, role: 'first', grow: 'speech', desc: '부관이 머문다. 전투·교섭·의술 같은 특기를 제독 대신 맡고, 부하들의 불만을 다독인다.', fx: '달마다 부하들의 충성이 조금 오른다' },
-    { id: 'helm', main: ['nav'], sub: ['ops'], name: '조타실', icon: 'wheel', fixed: true, role: 'nav', grow: 'nav', desc: '항해사가 키를 잡는다. 항해술·운용술이 함대에 쓰인다.', fx: '날마다 쌓이는 피로가 준다' },
+    { id: 'helm', main: ['nav'], sub: ['ops'], name: '조타실', icon: 'wheel', fixed: true, role: 'nav', grow: 'nav', desc: '항해사가 키를 잡는다. 항해술·운용술이 함대에 쓰인다.', fx: '날마다 쌓이는 피로가 줄고, 해전에서 우리 배가 포탄을 피할 확률이 오른다' },
     { id: 'lookout', main: ['survey'], sub: ['hist'], name: '파수대', icon: 'telescope', fixed: true, role: 'surveyor', grow: 'survey', desc: '돛대 꼭대기의 망루. 측량사가 오르면 측량·역사학이 쓰이고 먼 곳의 발견물을 먼저 알아본다.', fx: '발견물을 알아보는 거리가 늘고, 지도 제작 속도 +6% × 방의 힘' },
     { id: 'deck', main: ['ops'], sub: ['sword'], name: '갑판', icon: 'ship', fixed: true, skills: ['ops', 'sword'], desc: '갑판을 맡은 사람이 선원들을 부린다.', fx: '규율이 덜 떨어진다' },
     { id: 'hold', name: '빈 선실', icon: 'sack', cost: 0, days: 0, desc: '보직을 맡지 않은 부하가 한 명씩 머무는 방. 남은 부하부터 자동으로 배치하며, 빈자리가 없을 때만 대기로 둔다. 조선소에서 다른 방으로 고칠 수 있다.' },
@@ -22,7 +22,7 @@
     { id: 'chapel', main: ['theo'], sub: [], name: '예배실', icon: 'pray', skills: ['theo'], cost: 1000, days: 2, desc: '기도하고 마음을 다잡는 방.', fx: '규율이 덜 떨어진다' },
     { id: 'sick', main: ['med'], sub: ['sci'], name: '진료실', icon: 'cross', skills: ['med', 'sci'], cost: 1500, days: 3, desc: '아픈 선원을 누이고 돌본다.', fx: '괴혈병이 느리게 번진다' },
     { id: 'rec', main: ['music'], sub: [], name: '오락실', icon: 'dice', skills: ['music'], cost: 900, days: 2, desc: '노래와 놀이로 시름을 잊는 방.', fx: '규율이 덜 떨어지고, 뱃노래가 자주 울린다' },
-    { id: 'rig', main: ['nav'], sub: ['ops'], name: '조범실', icon: 'sail', skills: ['nav', 'ops'], cost: 1600, days: 3, desc: '돛과 밧줄을 맡은 사람들의 자리.', fx: '함대가 빨라진다 — 방마다 (1 + 항해술·운용술 단계) × 1.56%, 여러 칸이면 더해진다 (16칸을 3단계 항해사로 채우면 최대 속력 2배)' },
+    { id: 'rig', main: ['nav'], sub: ['ops'], name: '조범실', icon: 'sail', skills: ['nav', 'ops'], cost: 1600, days: 3, desc: '돛과 밧줄을 맡은 사람들의 자리. 돛을 다루는 솜씨가 좋을수록 해전에서 우리 배가 포탄을 잘 피한다.', fx: '함대가 빨라진다 — 방마다 (1 + 항해술·운용술 단계) × 1.56%, 여러 칸이면 더해진다 (16칸을 3단계 항해사로 채우면 최대 속력 2배)' },
     { id: 'repair', main: ['ship'], sub: [], name: '선박 수리실', icon: 'hammer', skills: ['ship'], cost: 1500, days: 3, desc: '목수의 연장과 자재를 둔다.', fx: '바다 위에서 함대의 배를 각각 더 빨리 고친다 (자재가 있어야 한다)' },
     { id: 'pen', main: ['sci'], sub: [], name: '사육실', icon: 'horse', skills: ['sci'], cost: 1100, days: 2, desc: '닭·염소를 길러 달걀과 젖을 얻는다.', fx: '날마다 식량이 조금 생긴다' },
     { id: 'gun', main: ['gun'], sub: [], name: '포격실', icon: 'cannon', skills: ['gun'], cost: 1800, days: 3, desc: '포수들이 화약과 포탄을 다룬다.', fx: '함대의 포격이 세지고 장전이 빨라진다' },

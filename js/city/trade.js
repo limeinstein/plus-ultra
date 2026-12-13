@@ -578,7 +578,7 @@
     return '<div style="display:flex;gap:22px;align-items:flex-start"><div style="flex:0 0 440px">' +
       (m.ev ? '<div class="plan-note" style="margin-bottom:6px"><b>' + m.ev + '</b> — 이 도시에 일이 벌어져 값이 크게 흔들리고 있습니다 (' + Math.max(0, m.evEnd - s.day) + '일쯤 더)</div>' : '') +
       econNote(c) +
-      '<table class="tbl quotes"><tr><th>갈래</th><th></th><th class="num">시세' + UI.helpButton('시세', '100% = 보통 값. 시세는 도시마다 품목 갈래별로 천천히 오르내리고, 시장 사건(풍작·기근·전쟁·축제·호경기…)이 겹칩니다. 화살표는 스무 날 전과 견준 것.') + '</th></tr>' + here + '</table>' +
+      '<table class="tbl quotes"><tr><th>갈래</th><th></th><th class="num">시세' + UI.summaryNote('시세', '100% = 보통 값. 시세는 도시마다 품목 갈래별로 천천히 오르내리고, 시장 사건(풍작·기근·전쟁·축제·호경기…)이 겹칩니다. 화살표는 스무 날 전과 견준 것.') + '</th></tr>' + here + '</table>' +
       '<div style="margin-top:8px;font-size:15px">시장 물건 값: ' + items + '</div></div>' +
       '<div style="flex:1;min-width:0"><div style="font-weight:700;margin-bottom:2px">다른 도시 (시세 수첩)</div>' + otherHtml + '</div></div>';
   };

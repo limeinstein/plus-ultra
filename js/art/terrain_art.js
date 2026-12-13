@@ -1,7 +1,7 @@
 /* 지도 배율이 달라져도 같은 좌표의 수목과 지형 부품을 같은 원화로 그린다. */
 (function(G){
   'use strict';
-  var A=G.TerrainArt={},data=G.TERRAIN_ART,images=[],chunks=new Map(),crossingArt=new Map(),last=null,plate=null,scratch=null;
+  var A=G.TerrainArt={},data=G.TERRAIN_ART,images=[],chunks=new Map(),crossingArt=new Map(),last=null,plate=null,scratch=null,fadeHole=null,styleJson='',styleAt=-1e9;
   var chunkStyle=null,detailTiles=new Map(),foliageView=null,wildlifeView=null,depthView=null;
   var unitCanvas=null,plantsCanvas=null,stats={trees:0,candidates:0,buildMs:0,drawMs:0};
   var foliage=/^(?:tree-|detail-(?:grass|shrub|snowshrub|fern|fanpalm|broadleaf|bankleaves|reeds|reed-tall|miscanthus|wheat|barley|cactus)-)/;
@@ -940,7 +940,9 @@
     fade=fade*fade*(3-2*fade);
     var left=Math.floor((cam.lon-sx/2)/2),right=Math.floor((cam.lon+sx/2)/2);
     var bottom=Math.max(-41,Math.floor((cam.lat-sy/2-f.reliefMax-f.treeWorld*3)/2)),top=Math.min(40,Math.floor((cam.lat+sy/2)/2));
-    var style=[yearKey(),seasonKey(),JSON.stringify(f),JSON.stringify(G.FX.terrainBiomes),JSON.stringify(G.FX.terrainCoast)].join(':');
+    // 조정값 글(JSON)은 1초에 한 번만 다시 만든다 — 장면마다 2천 자 글을 세 번 만들던 것 (성능 점검 12번)
+    if(now-styleAt>1000){styleAt=now;styleJson=[JSON.stringify(f),JSON.stringify(G.FX.terrainBiomes),JSON.stringify(G.FX.terrainCoast)].join(':');}
+    var style=yearKey()+':'+seasonKey()+':'+styleJson;
     if(style!==chunkStyle){A.invalidate();chunkStyle=style;}
     var key=[left,right,bottom,top].join(':');
     if(!last||last.key!==key){
@@ -1019,7 +1021,7 @@
       A.drawFormation(ctx,id,x,y,w,m.height,time||0);
       if(wildlifeView)wildlifeView.rocks.push({id:id,x:x,y:y,w:w,h:m.height,foot:p[1],opacity:1});
     });
-    if(ap){
+    if(ap && G.Game.sceneName === "land"){
       if(!scratch)scratch=document.createElement('canvas');
       if(scratch.width!==width)scratch.width=width;
       if(scratch.height!==height)scratch.height=height;
@@ -1028,7 +1030,23 @@
       sc.globalCompositeOperation='destination-out';sc.fillStyle=fadeActor;sc.fillRect(ap[0]-95,ap[1]-95,190,190);sc.globalCompositeOperation='source-over';
       ctx.drawImage(scratch,0,0);
       foliageView={canvas:scratch,x:0,y:0,scale:1,fade:fade};
-    }else{
+    }else if(ap&&plate.trees){
+      /* 배 둘레만 따로 (2026-12-13 성능 점검 4번 — 바뀐 곳만 다시 그리기): 예전에는 장면마다 화면 크기 판을 지우고 숲 판을 옮기고
+         배 둘레를 둥글게 지운 뒤 다시 옮겼다(화면 크기 복사 2번). 이제 배 둘레 네모를 뺀 숲 판을 한 번 옮기고, 그 네모만 작은 판에서 지운다. */
+      var forestX=dx-margin*ratio,forestY=dy-margin*ratio;
+      var R=95,bx=Math.floor(ap[0]-R),by=Math.floor(ap[1]-R),bw=R*2,pw=plate.canvas.width*ratio,ph=plate.canvas.height*ratio;
+      ctx.save();ctx.beginPath();ctx.rect(forestX,forestY,pw,ph);ctx.rect(bx+bw,by,-bw,bw);ctx.clip('evenodd');
+      ctx.drawImage(plate.canvas,forestX,forestY,pw,ph);ctx.restore();
+      if(!scratch)scratch=document.createElement('canvas');
+      if(scratch.width!==bw)scratch.width=bw;
+      if(scratch.height!==bw)scratch.height=bw;
+      var sc=scratch.getContext('2d');sc.setTransform(1,0,0,1,0,0);sc.globalCompositeOperation='source-over';sc.clearRect(0,0,bw,bw);
+      sc.drawImage(plate.canvas,(bx-forestX)/ratio,(by-forestY)/ratio,bw/ratio,bw/ratio,0,0,bw,bw);
+      if(!fadeHole){fadeHole=sc.createRadialGradient(R,R,25,R,R,R);fadeHole.addColorStop(0,'rgba(0,0,0,.78)');fadeHole.addColorStop(1,'rgba(0,0,0,0)');}
+      sc.globalCompositeOperation='destination-out';sc.fillStyle=fadeHole;sc.fillRect(0,0,bw,bw);sc.globalCompositeOperation='source-over';
+      ctx.drawImage(scratch,bx,by);
+      foliageView={canvas:plate.canvas,x:forestX,y:forestY,scale:ratio,fade:fade};
+    }else if(plate.trees){
       var forestX=dx-margin*ratio,forestY=dy-margin*ratio;
       ctx.drawImage(plate.canvas,forestX,forestY,plate.canvas.width*ratio,plate.canvas.height*ratio);
       foliageView={canvas:plate.canvas,x:forestX,y:forestY,scale:ratio,fade:fade};

@@ -296,7 +296,7 @@
         '<span class="muted">입방체는 굴린 쪽으로 한 면씩 넘어갑니다 — 문장이 위(☀)일 때 동쪽으로 굴리면 문장은 동쪽 면(→)으로, 한 번 더 굴리면 바닥(●)으로 갑니다. ' +
         '옆 칸에 적힌 표시가 <b>그 칸으로 굴렸을 때 문장이 향할 곳</b>입니다. 옆 칸을 누르거나 방향키(W·A·S·D)로 굴리십시오. (' + limit + '번 이내)</span></div>' +
         '<div class="cube-wrap"><div class="cboard" style="--cube-columns:' + n + '"></div><div class="cube-side"></div></div><div class="pz-stat"></div>',
-        buttons: [{ label: '한 수 무르기', value: 'u', cls: 'ghost', onClick: function () { undo(); return false; } },
+        buttons: [{ label: '한 수 무르기', value: 'u', cls: 'ghost', keys: 'KeyZ Backspace', onClick: function () { undo(); return false; } },
           { label: '처음부터', value: 'r', cls: 'navy', onClick: function () { reset(); return false; } }, { label: '포기한다', value: 'g', cls: 'ghost', onClick: function () { GM.pzGaveUp = true; resolve(false); } }],
         onKey: function (e) {
           var m = { ArrowUp: 0, w: 0, W: 0, ArrowRight: 1, d: 1, D: 1, ArrowDown: 2, s: 2, S: 2, ArrowLeft: 3, a: 3, A: 3 }[e.key];

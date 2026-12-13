@@ -10,7 +10,7 @@
       fps: 24, dwell: 9, fade: .55, refraction: 3.6, strip: 5,
       chartOpacity: .64, broadsideEvery: 4.8,
       sand: {
-        clock: { x: 827.5, y: 619.5, hubRadius: 25, width: 1672, height: 941, tickMs: 1000 },
+        clock: { x: 827.5, y: 619.5, radius: 171, hubRadius: 25, width: 1672, height: 941, tickMs: 1000 },
         menuReach: .30, // 단추 높이에서 여백까지의 비율
         surf: {
           rise: 10, retreat: 10, rest: 5, fps: 24,
@@ -345,11 +345,15 @@
       compactWidth: 338, compactCompass: 152, compactRow: 32, compactFont: 16, compactWindBottom: 130,
       zoomWidth: 250, compactZoomWidth: 220, zoomTop: 68, compactZoomTop: 58,
       plaqueWidths: { direction: 138, strength: 184, relation: 158, cloud: 184, monsoon: 184, rain: 154, rowing: 166 },
-      bearing: { font: '700 20px Georgia,serif', x: 0, y: 57, color: '#f9e5ad' }, // 나침반 역할 도구가 있으면 정확한 방위각
+      // 양피지 위에서는 어두운 윤곽으로, 방위 장미 위에서는 바늘 면의 밝은 색으로 방향을 읽는다.
+      handLight: { widthScale: 1.16, rimWidth: 7, coreWidth: 2.5, glowBlur: 1.5,
+        minute: { face: '#66969d', light: '#afc9c8', dark: '#4b7881', edge: '#293f47' },
+        hour: { face: '#b47878', light: '#d7ada2', dark: '#985e61', edge: '#563b3e' } },
+      bearing: { font: '700 18px Georgia,serif', x: 47, y: 65, color: '#fff1c9' }, // 남쪽 방위 글자 옆에 현재 뱃머리 각도를 보인다.
       // 선택한 5안의 원본을 수정하지 않고 CSS에서 각 장식 창만 보여 준다.
       art: { width: 1672, height: 941, key: 'ui/sea-instruments/original05',
         paper: [1452, 729, 205, 44], navy: [1378, 186, 144, 48], paperFill: [1543, 593, 20, 16], navyFill: [1340, 619, 24, 18],
-        compass: [1269, 568, 188, 186], round: [1396, 113, 65, 65], readout: [1468, 109, 84, 77] } },
+        round: [1396, 113, 65, 65], readout: [1468, 109, 84, 77] } },
     storySelect: { width: 1540, height: 840, slots: 5, infoWidth: 36,
       // 모든 초상의 눈높이와 얼굴 크기는 액자의 높이를 기준으로 맞춘다.
       portraits: { eyeLine: .38, faceHeight: .36,
@@ -626,7 +630,15 @@
     loop: {
       maxDt: 0.1,         // 한 번의 이동·충돌 계산에 쓰는 가장 긴 시간(초)
       landFrameLimit: 0.5, // 이 안에서 늦어진 탐험 프레임은 작은 걸음으로 나누고 한 번 그린다
-      maxFps: 60         // 고주사율 화면에서도 초당 최대 60번 갱신. 해상도·날짜·음악의 빠르기는 그대로
+      maxFps: 60,         // 고주사율 화면에서도 초당 최대 60번 갱신. 해상도·날짜·음악의 빠르기는 그대로
+      slowFrame: 0.045,  // 바다·해전·육지에서 한 장면이 평균 이 초보다 오래 걸리고(약 22fps 아래)
+      slowFor: 15        //   이 초 동안 이어지면 「그림 효과: 가볍게」를 한 번 권한다 (성능 점검 11번 — 느린 기기에 맞춰 권하기)
+    },
+    // 그림 효과 「가볍게」 (설정 → 그림 효과, settings.fx = 'lite' — 성능 점검 11번): 아래 값을 덮어쓴다. 규칙·저장과 무관 (js/main.js Game.applyFx)
+    lite: {
+      ship3d: { shadows: false, supersample: 1, reuseMs: 66 },   // 3D 배: 자체 그림자 끔 · 2배 촘촘히 그리기 끔(화소 1/4) · 같은 그림을 조금 더 오래 씀
+      terrainWorld: { enabled: false },                           // 바다·육지의 숲·바위 미니어처 끔 (지형 셰이더의 숲 무늬는 그대로)
+      ship: { miniTerrAge: 8 }                                   // 작은 해도 지형을 덜 자주
     },
     terrain: {
       relief: 1.0,        // 음영(높낮이가 얼마나 도드라져 보이나)
@@ -698,7 +710,7 @@
       camLead: 0.22,      // 카메라가 진행 방향으로 앞서 보여 주는 정도 (속력 1°/d 당 °, 최대 0.3°)
       camCatch: 4,        // 카메라: 배를 그대로 따라가고, 어긋난 만큼(앞서 보기가 바뀔 때 등)만 이 빠르기(1/초)로 좁힌다
       miniRefresh: 0.3, miniMove: 0.05, // 이동 중 작은 해도도 갱신 (초·도)
-      miniTerrAge: 1.5, miniTerrMove: 4, // 작은 해도의 양피지 지형은 새로 살핀 바다가 생기면 이 초마다, 이 °만큼 움직이면 바로 새로 그린다 (그 사이는 옮겨 그린다 — 항해 버벅임 2026-11-01)
+      miniTerrAge: 4, miniTerrMove: 4, // 작은 해도의 양피지 지형은 새로 살핀 바다가 생기면 이 초마다(1.5 → 4, 성능 점검 6번 — 한 번에 20ms 넘게 걸린다), 이 °만큼 움직이면 바로 새로 그린다 (그 사이는 옮겨 그린다 — 항해 버벅임 2026-11-01)
       zoomEase: 12,       // 확대·축소가 목표에 다가가는 빠르기 (1/초) — 휠 한 칸이 한 번에 뛰지 않고 부드럽게
       zoom: {
         min: 26, max: 2400, reference: 110, start: 154, navigationMax: 420, // 출항은 1.4배, 1배의 기준은 110px/도
@@ -1061,6 +1073,7 @@
       muzzle: { length: 38, width: 11, coreEnd: 0.32, opacity: 0.78 },
       broadsideWave: { life: 1.35, reach: 41, opacity: 0.38, clouds: 6, onset: 0.18, rise: 28 },
       numberLife: 1.65, numberMerge: 0.38, numberMaxHits: 16, numberPop: 0.2,
+      dodge: { life: 1, size: 22, height: 0.78, clearance: 0.42, color: '170,235,246' },
       numberRise: 46, numberSize: 34, numberMaxSize: 54, numberHeavy: 0.16,
       hitSoundGap: 0.16,
       flameLobes: 9, flameEdges: 19, flameReach: 1.8, flameRoughness: 0.32,
@@ -1232,6 +1245,7 @@
   // 양피지 해도: 실제 탐사한 범위만 단계별로 드러낸다.
   G.FX.chart = {
     viewPadding: 4, viewMinSpan: 48,
+    mooredShip: { radius: 18, tip: 7, ink: '#152d52', paper: '#fff1d4', focusSpan: 12 },
     city: {
       radii: [0, 3.4, 4.7, 6], miniScale: .8, minHit: 9, hitPadding: 3,
       zoom: { span: 90, power: .15, min: .78, max: 1.15 },
@@ -1512,7 +1526,11 @@
   Object.assign(G.FX.ship3d, {
     boundsPadding: 10, oarRate: 2.8, oarSweep: .42, oarLift: 3,
     sailRopeRadius: .19, reefRopeLength: 1.25, sailWrinkle: .32,
-    idleModels: 3,            // 화면에서 사라진 선종은 최근 3종만 보관. 보이는 배는 같은 모형을 재사용한다.
+    idleModels: 10,           // 화면에서 사라진 선종은 최근 10종까지 보관 (전 3종 — 다시 보이면 40~135ms씩 다시 지어 항해가 멈칫했다, 성능 점검 2026-12-13). 보이는 배는 같은 모형을 재사용한다.
+    batch: true,              // 장면 안에서 새로 그릴 배는 먼저 그린 그림을 쓰고 endFrame에서 한 판에 모아 그린다 — 그래픽 장치 기다림이 배마다가 아니라 장면당 한 번 (false면 예전처럼 바로)
+    atlasMax: 4096,           // 모아 그리는 판의 가로 최대 (px)
+    checkShaderErrors: false, // 셰이더 오류 검사(getProgramInfoLog)가 컴파일을 기다리게 해 새 선종이 처음 보일 때 멈칫했다. 셰이더를 고칠 때만 true
+    warmCompile: true,        // 미리 짓기(P.warm) 때 셰이더도 미리 준비
     bufferShrinkFrames: 8, bufferShrinkRatio: .72, // 축소 뒤 전체 함대가 작은 버퍼에 들어가는 상태가 8프레임 이어지면 한 번만 축소
     bufferReserve: 64,       // 타격 확대나 다른 함선으로 넘어갈 때 그리는 판에 픽셀 여유를 둔다.
     reuseMs: 33, reuseTurn: 0.02, // 항해: 같은 배는 이 ms 동안(뱃머리가 이 rad 넘게 돌지 않으면) 먼저 그린 3D 그림을 다시 쓴다 — 0이면 매 프레임 새로 (항해 버벅임 2026-11-01)

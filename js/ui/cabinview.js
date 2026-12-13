@@ -278,6 +278,19 @@
     return cabinText(c.name) + ' — ' + cabinText(c.desc) + (sl ? '\n' + cabinText('보는 특기:') + ' ' + sl : '') +
       (c.fx ? '\n' + cabinText('사람을 두면:') + ' ' + cabinText(c.fx) : '');
   }
+  function showCabinDecor(el, c, m) {
+    if (!m) return;
+    var displayed = CB().display(m, c.id);
+    var pieces = [displayed.fossil, displayed.mount].filter(Boolean);
+    if (!pieces.length) return;
+    var shelf = U.el('div', 'cb-shelf');
+    pieces.forEach(function (it) {
+      var src = G.Img.itemSrc(it), name = G.R.itemName(it);
+      if (src) { var thumb = U.el('img'); thumb.src = src; thumb.alt = name; shelf.appendChild(thumb); }
+      el.title += '\n' + name + ' · ' + CB().decorLabel(c.id, G.R.decorKind(it));
+    });
+    if (shelf.childNodes.length) el.appendChild(shelf);
+  }
 
   /** 갑판 위의 고정 자리: 둥근 얼굴표 + 이름표 */
   function medal(c, pos, m, o) {
@@ -292,6 +305,7 @@
     if (o.admiral) ring.appendChild(adminFace(d));
     else if (m) ring.appendChild(face(m.id, d));
     else ring.innerHTML = G.icon(c.icon);
+    showCabinDecor(el, c, m);
     return el;
   }
 
@@ -319,6 +333,7 @@
     var art = artImage('cabins/' + c.id, 'cb-card-art', '') || (c.art ? artImage('cabins/' + c.art, 'cb-card-art', '') : null);   // 전용 그림이 없는 새 방은 비슷한 방 그림을 빌린다
     if (art) { el.classList.add('has-art'); el.insertBefore(art, el.firstChild); }
     if (m) el.querySelector('.cb-face').appendChild(face(m.id, 36));
+    showCabinDecor(el, c, m);
     return el;
   }
 
@@ -488,6 +503,7 @@
           cabinText(gm.flavorText ? '풍미 ×' + num(gm.flavor) + ' (' + cabinText(gm.flavorText) + ' — 차림이 바뀔 때 1통씩)' : '짐칸에 후추 같은 향신료나 식자재가 있으면 풍미가 더해진다'),
           cabinText('요리 단계가 높을수록 값비싼 음식')].filter(Boolean).join(' · ') : '요리실' },
       { k: 'spd', ic: 'sail', label: '함대 속도', v: Math.min(B.rigMax || 1, F('rig', 'rig')), rooms: '조범실', fmt: function (v) { return '+' + pct(v) + '%'; } },
+      { k: 'cannonDodge', ic: 'wheel', label: '함대 포격 회피', v: cb.cannonDodge(), rooms: '조타실·조범실', fmt: function (v) { return pct(v) + '%'; } },
       { k: 'gun', ic: 'cannon', label: '함대 포 장전', v: F('gun', 'gun') * 0.5, rooms: '포격실', fmt: function (v) { return '+' + pct(v) + '% 빠르게'; } },
       { k: 'mar', ic: 'sword', label: '함대 백병전', v: F('marine', 'marine'), rooms: '해병 대기실', fmt: function (v) { return '+' + pct(v) + '%'; } },
       { k: 'hag', ic: 'coin', label: '값 깎기 성공', v: F('account', 'haggle'), rooms: '회계실', fmt: function (v) { return '+' + pct(v) + '%p'; } },
@@ -570,6 +586,35 @@
     pop.style.top = Math.round(U.clamp(y, host.scrollTop + 6, Math.max(host.scrollTop + 6, H - ph - 6))) + 'px';
   }
   function popButton(f, label, icon, fn, cls) { var b = U.el('button', 'btn small' + (cls ? ' ' + cls : ''), (icon ? G.icon(icon) : '') + label); b.onclick = fn; f.appendChild(b); }
+  function exhibitLine(type, m) {
+    var cb = CB(), active = cb.display(m, type);
+    return ['fossil', 'mount'].map(function (kind) {
+      var it = active[kind], label = kind === 'fossil' ? '화석' : '박제';
+      var src = it && G.Img.itemSrc(it);
+      return '<span>' + (src ? '<img class="cb-specimen" src="' + U.esc(src) + '" alt=""> ' : '') +
+        (it ? '<b>' + U.esc(G.R.itemName(it)) + '</b>' : label + ' 자리') + ' · ' + cb.decorLabel(type, kind) + '</span>';
+    }).join('<br>');
+  }
+  CV.manageDecor = async function (m) {
+    if (!m || S().mates.indexOf(m) < 0) return;
+    var r = G.R, type = CB().roomOf(m), active = CB().display(m, type), choices = [];
+    function choice(it, take) {
+      var kind = r.decorKind(it);
+      if (!kind || (!take && !r.canGiveMateItem(m, it))) return;
+      var shown = active[kind] === it, label = (take ? '회수 · ' : '전달 · ') + U.esc(r.itemName(it));
+      choices.push({ label: label, right: take ? (shown ? '전시 중' : '동료가 보관 중') :
+        type ? CB().decorLabel(type, kind) : '선실 배치 후 전시',
+        thumb: G.Img.itemSrc(it), value: { item: it, take: take } });
+    }
+    r.mateItems(m).forEach(function (it) { choice(it, true); });
+    S().player.items.forEach(function (it) { choice(it, false); });
+    if (!choices.length) { UI.toast('전달하거나 회수할 화석·박제가 없습니다.', 'chest'); return; }
+    var pick = await UI.choose(G.MATE[m.id].name + '의 선실 장식', choices, { width: 640,
+      text: '화석과 박제를 한 점씩 함께 전시합니다. 같은 종류를 더 주면 새로 준 장식을 전시합니다.' });
+    if (!pick) return;
+    var ok = pick.take ? r.reclaimDecor(m, pick.item) : r.giveMateItem(m, pick.item);
+    UI.toast(ok ? r.itemName(pick.item) + (pick.take ? ' 회수' : ' 전달') : '소지품과 남은 칸을 확인하십시오.', 'chest');
+  };
   /** 방을 눌렀을 때: 이 방에 둘 사람. type = 방 종류, i = 선실 번호(고정 자리는 null), o.yard = 조선소에서 */
   function popRoom(win, anchor, type, i, o) {
     closePop(win);
@@ -579,7 +624,7 @@
     pop.innerHTML = '<div class="cb-pop-h">' + G.icon(c.icon) + '<b>' + (i ? i + '. ' : '') + c.name + '</b>' + powTag(pw) + '<button class="cb-pop-x" title="닫기 (Esc)">×</button></div>' +
       '<div class="cb-pop-d">' + c.desc + skillLine(c) + (c.fx ? '<br><span class="muted">사람을 두면: ' + c.fx + '</span>' : '') +
       (c.id === 'hold' || rec.some(function (x) { return x.score > 0; }) ? '' : '<br><span class="warn-text">이 방에 맞는 ' + (c.lang ? '말(제독이 모르는 말)' : '특기') + '을 가진 부하가 없습니다.</span>') + '</div>' +
-      '<div class="cb-pop-list"></div><div class="cb-pop-f"></div>';
+      '<div class="cb-pop-d cb-exhibits">' + exhibitLine(type, cur) + '</div><div class="cb-pop-list"></div><div class="cb-pop-f"></div>';
     var list = pop.querySelector('.cb-pop-list');
     if (!rec.length) list.innerHTML = '<div class="muted">부하가 없습니다. 술집에서 부하를 찾아보십시오.</div>';
     rec.forEach(function (x) {
@@ -594,6 +639,7 @@
       list.appendChild(row);
     });
     var f = pop.querySelector('.cb-pop-f');
+    if (cur) popButton(f, '선실 장식', 'chest', function () { win.close({ k: 'decor', id: cur.id }); });
     if (cur) popButton(f, '자리를 비운다', 'boot', function () { win.close({ k: 'clear', type: type, i: i }); });
     if (o && o.yard && i > 0) popButton(f, '다른 방으로 고친다', 'hammer', function () { win.close({ k: 'remodel', i: i }); });
     if (!f.childNodes.length) f.remove();
@@ -834,6 +880,7 @@
       if (a.k === 'auto') await CV.autoAll();
       else if (a.k === 'remodelAll' && opts.yard) await CV.remodelAll(opts.yard);
       else if (a.k === 'ocap') await CV.pickCaptain(a.uid);
+      else if (a.k === 'decor') await CV.manageDecor(mateById(a.id));
       else if (a.k === 'set') await setFromPop(a);
       else if (a.k === 'clear') { if (ROLE_OF[a.type]) { var rm = CB().roleMate(ROLE_OF[a.type]); if (rm) rm.role = 'none'; } else { var oc = CB().occupant(a.i); if (oc) CB().vacate(oc); } }
       else if (a.k === 'remodel') await remodel(a.i, opts.yard);

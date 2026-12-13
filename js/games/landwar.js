@@ -241,7 +241,7 @@
     })();
 
     return new Promise(function (resolve) {
-      var html = '<div class="lwar"><div class="lw-stage"><canvas width="' + W + '" height="' + H + '"></canvas><div class="lw-pop" hidden></div><div class="lw-tip" hidden></div></div>' +
+      var html = '<div class="lwar"><div class="lw-stage"><canvas width="' + W + '" height="' + H + '"></canvas><div class="lw-pop" hidden></div></div>' +
         '<div class="lw-bar"><div class="lw-log"></div><div class="lw-btns"></div></div></div>';
       var win = UI.window({ title: '육상전 — ' + e.name, icon: 'sword', width: 1080, html: html, closable: false, pauseScene: true,
         help: ['우리 부대를 눌러 종류와 지휘관을 바꾼다 · 준비가 되면 「전투 개시」', '우리 부대를 눌러 명령 · Space 진행', '적 부대를 누르면 목표 · 빈 곳을 누르면 닫는다'] });
@@ -249,7 +249,7 @@
       // 함선처럼 크게 그린 뒤 줄여 보여 준다. 전장과 클릭 좌표는 기존 1000×440이다.
       var pixelRatio = Math.max(1, LFX.resolution);
       cv.width = W * pixelRatio; cv.height = H * pixelRatio; ctx.scale(pixelRatio, pixelRatio); ctx.imageSmoothingQuality = 'high';
-      var popEl = el.querySelector('.lw-pop'), tipEl = el.querySelector('.lw-tip'), unitsEl = popEl;   // 부대 명령은 그림 위에 뜨는 작은 창에서 한다
+      var popEl = el.querySelector('.lw-pop'), unitNotes = new Map(), unitsEl = popEl;   // 부대 명령은 그림 위에 뜨는 작은 창에서 한다
       function say(t) { log.push(t); logEl.innerHTML = log.slice(-2).map(function (x, i, a) { return '<div' + (i < a.length - 1 ? ' class="old"' : '') + '>' + x + '</div>'; }).join(''); }
       function finishBattle(result) {
         if (!live) return;
@@ -1231,6 +1231,7 @@
         }, false, '통역할 동료가 있으면 싸움을 말로 멈춰 볼 수 있다');
         row.appendChild(U.el('span', 'lw-grow'));
         var go = U.el('button', 'btn red lw-go', '전투 개시'); go.onclick = start; row.appendChild(go);
+        UI.keyHint(go, 'confirm confirmAlt');
         var fl = U.el('button', 'btn small ghost', '피한다'); fl.onclick = function () { tryFlee(true); }; if (opt.flee !== false) row.appendChild(fl);
         skipButton(row);
         btns.appendChild(row);
@@ -1269,7 +1270,7 @@
       function cmdBar() {
         btns.innerHTML = '';
         var row = U.el('div', 'lw-row lw-main');
-        btn(row, '진행 ▶ <small>Space</small>', 'gold lw-go', function () { turn(); }, false, '정한 명령대로 이번 차례를 치른다');
+        UI.keyHint(btn(row, '진행 ▶', 'gold lw-go', function () { turn(); }, false, '정한 명령대로 이번 차례를 치른다'), 'Space Enter');
         btn(row, '<span class="k">1</span>모두 공격', 'small red', function () { alive(mine).forEach(function (u) { u.ord = autoOrder(u); }); turn(); }, false, '부대마다 닿는 적을 알아서 골라 친다');
         btn(row, '<span class="k">2</span>모두 방어', 'small', function () { alive(mine).forEach(function (u) { u.ord = { act: 'guard', auto: true }; }); turn(); }, false, '받는 피해 ×0.5 — 달려든 적을 받아친다');
         row.appendChild(U.el('span', 'lw-sep'));
@@ -1331,7 +1332,8 @@
         b.onclick = function (ev) { ev.stopPropagation(); if (!busy && !over && !dis) fn(); };
         parent.appendChild(b); return b;
       }
-      function unitBar() {   // (예전 이름 그대로) 고른 부대의 명령 창을 다시 그린다
+      function unitBar() {   // 부대 편성과 명령·상성이 바뀐 때 하단 요약도 갱신한다.
+        syncUnitNotes();
         if (!sel || sel.n <= 0 || over || busy) { popEl.hidden = true; popEl.innerHTML = ''; return; }
         var u = sel; popEl.innerHTML = popHead(u); popEl.hidden = false;
         var row = U.el('div', 'lp-row');
@@ -1406,24 +1408,42 @@
         }
         popEl.style.top = Math.round(top) + 'px';
       }
-      /** 부대 위에 마우스를 올리면 뜨는 설명 */
-      function tipFor(u) {
-        var me = u.side === 'me', known = me || revealed || scouted, h = '<b>' + (u.leader ? '★ ' : '') + (known ? unitName(u) : '적 부대') + '</b> ' + (known ? u.n + (u.look === 'beast' ? '마리' : '명') : '');
-        if (!known) return h + '<br><small>정찰하면 편성을 알 수 있다</small>';
-        h += '<br><small>' + (CLS_KO[clsOf(u)] || '') + (u.special ? ' · ' + u.special.desc : '') + '</small>';
+      /** 하단에서 읽을 수 있는 부대 상태. 정찰하기 전의 적 편성은 감춘다. */
+      function unitSummary(u) {
+        var me = u.side === 'me', known = me || revealed || scouted, h = (u.leader ? '★ ' : '') + (known ? unitName(u) : '적 부대') + ' ' + (known ? u.n + (u.look === 'beast' ? '마리' : '명') : '');
+        if (!known) return h + '\n정찰하면 편성을 알 수 있다';
+        h += '\n' + (CLS_KO[clsOf(u)] || '') + (u.special ? ' · ' + u.special.desc : '');
         if (me) {
           var ms = msk(u), sk1 = skOf(u);
-          if (u.cmdr && G.MATE[u.cmdr]) { var cs1 = cmdStat(u); h += '<br><small>부대장 ' + G.MATE[u.cmdr].name + ' — 공격 ×' + (Math.round(cs1.atk * 100) / 100) + ' · 받는 피해 ×' + (Math.round(cs1.def * 100) / 100) + (ms ? ' · ' + ms.name + ': ' + ms.desc : '') + '</small>'; }
-          if (sk1) h += '<br><small>특기 «' + sk1.name + '» ' + (u.g || 0) + '/' + sk1.cost + '칸 — ' + sk1.desc + '</small>';
-          if (phase === 'fight') h += '<br><small>' + matchLine(u) + '</small>';
+          if (u.cmdr && G.MATE[u.cmdr]) { var cs1 = cmdStat(u); h += '\n부대장 ' + G.MATE[u.cmdr].name + ' — 공격 ×' + (Math.round(cs1.atk * 100) / 100) + ' · 받는 피해 ×' + (Math.round(cs1.def * 100) / 100) + (ms ? ' · ' + ms.name + ': ' + ms.desc : ''); }
+          if (sk1) h += '\n특기 «' + sk1.name + '» ' + (u.g || 0) + '/' + sk1.cost + '칸 — ' + sk1.desc;
+          if (phase === 'fight') h += '\n' + matchLine(u).replace(/<[^>]+>/g, '');
         }
         else {
-          var o = u.intent; if (phase === 'fight' && o && o.act) h += '<br><small>다음: ' + (ACT[o.act] || ACT.attack).name + (o.target && o.target.n > 0 ? ' → ' + unitName(o.target) : '') + '</small>';
-          if (sel && sel.side === 'me' && sel.n > 0) { var v = vsK(sel, u); h += '<br><small>고른 ' + unitName(sel) + ' 기준: ' + (v >= 1.15 ? '<span class="up">유리</span>' : v <= 0.87 ? '<span class="dn">불리</span>' : '보통') + (canHit(sel, u) ? '' : ' · 지금은 닿지 않는다') + '</small>'; }
-          if (u.leader) h += '<br><small>쓰러뜨리면 남은 적이 항복한다' + (alive(foes).filter(function (x) { return !x.leader; }).length >= 2 ? ' — 호위가 단단하다' : '') + '</small>';
-          if (u.leader && foeSk()) h += '<br><small>적장 특기 «' + foeSk().name + '» ' + foeG + '/' + foeSk().cost + '칸 — ' + foeSk().desc + (silenceT > 0 ? ' (봉쇄됨)' : '') + '</small>';
+          var o = u.intent; if (phase === 'fight' && o && o.act) h += '\n다음: ' + (ACT[o.act] || ACT.attack).name + (o.target && o.target.n > 0 ? ' → ' + unitName(o.target) : '');
+          if (sel && sel.side === 'me' && sel.n > 0) { var v = vsK(sel, u); h += '\n고른 ' + unitName(sel) + ' 기준: ' + (v >= 1.15 ? '유리' : v <= 0.87 ? '불리' : '보통') + (canHit(sel, u) ? '' : ' · 지금은 닿지 않는다'); }
+          if (u.leader) h += '\n쓰러뜨리면 남은 적이 항복한다' + (alive(foes).filter(function (x) { return !x.leader; }).length >= 2 ? ' — 호위가 단단하다' : '');
+          if (u.leader && foeSk()) h += '\n적장 특기 «' + foeSk().name + '» ' + foeG + '/' + foeSk().cost + '칸 — ' + foeSk().desc + (silenceT > 0 ? ' (봉쇄됨)' : '');
         }
         return h;
+      }
+
+      function syncUnitNotes() {
+        var units = over ? [] : alive(mine).concat(alive(foes));
+        unitNotes.forEach(function (node, unit) {
+          if (units.indexOf(unit) < 0) { node.remove(); unitNotes.delete(unit); }
+        });
+        units.forEach(function (unit, i) {
+          var node = unitNotes.get(unit);
+          if (!node) {
+            node = document.createElement('span'); node.hidden = true;
+            unitNotes.set(unit, node); el.appendChild(node);
+          }
+          var known = unit.side === 'me' || revealed || scouted;
+          node.dataset.summaryLabel = (i + 1) + '. ' + (known ? unitName(unit) : '적 부대');
+          var text = unitSummary(unit);
+          if (node.dataset.summaryText !== text) node.dataset.summaryText = text;
+        });
       }
 
       // ------------------------------------------------ 시작
@@ -1933,7 +1953,7 @@
         loud.forEach(function (u, i) { fx.push({ kind: 'pop', u: u, t: -i * 0.12, life: 1.6 }); });
         if (loud.length) { var u0 = loud[0], a0 = u0.intent.act; bubble(u0, a0 === 'roar' ? '크아아아앙!' : a0 === 'flee' ? '여, 열세다…' : a0 === 'duel' ? '내 칼을 받아라!' : a0 === 'fsk' ? u0.intent.label + '!' : U.pick(SHOUT[e.kind] || SHOUT.attack), 1.6); }
       }
-      function cmdBarLock() { [].forEach.call(btns.querySelectorAll('button'), function (b) { b.disabled = true; }); popEl.hidden = true; tipEl.hidden = true; }
+      function cmdBarLock() { [].forEach.call(btns.querySelectorAll('button'), function (b) { b.disabled = true; }); popEl.hidden = true; }
       async function enemyPhase() {
         if (stunEn) { stunEn = false; say('적은 발이 묶여 이번에는 움직이지 못한다.'); await sleep(300); if (HOLD) rounds++; return outcome(); }
         var al = alive(foes);
@@ -2010,7 +2030,8 @@
 
       // ------------------------------------------------ 끝 — 결과 판
       function end(res) {
-        over = true; auto = false; sel = null; popEl.hidden = true; tipEl.hidden = true; finalRes = res;
+        over = true; auto = false; sel = null; popEl.hidden = true; finalRes = res;
+        syncUnitNotes();
         var lead = foes.filter(function (u) { return u.leader; })[0];
         var leaderDown = lead.n <= 0;
         var held = res === 'win' && HOLD && rounds >= HOLD && !leaderDown;
@@ -2084,6 +2105,7 @@
       cv.addEventListener('mousedown', function (ev) {
         if (over || busy) return;
         var hit = pick(ev);
+        if (hit && win.summary.open && unitNotes.has(hit)) win.summary.selectItem(unitNotes.get(hit));
         if (!hit) { if (sel) { sel = null; unitBar(); } return; }
         if (hit.side === 'me') {
           if (phase === 'form' && hit.type === 'adm' && sel !== hit) { sel = hit; unitBar(); return; }
@@ -2104,19 +2126,16 @@
       });
       cv.addEventListener('mousemove', function (ev) {
         var hit = over ? null : pick(ev);
+        if (hit && hit !== hover && !busy && win.summary.open && unitNotes.has(hit)) win.summary.selectItem(unitNotes.get(hit));
         hover = hit; cv.style.cursor = hit ? 'pointer' : 'default';
-        if (!hit || busy) { tipEl.hidden = true; return; }
-        tipEl.innerHTML = tipFor(hit); tipEl.hidden = false;
-        var r = cv.getBoundingClientRect(), x = ev.clientX - r.left + cv.offsetLeft, y = ev.clientY - r.top + cv.offsetTop;
-        var w = tipEl.offsetWidth, left = x + 16 + w > cv.offsetLeft + cv.clientWidth ? x - 16 - w : x + 16;
-        tipEl.style.left = Math.round(left) + 'px'; tipEl.style.top = Math.round(Math.max(cv.offsetTop + 4, y - tipEl.offsetHeight - 10)) + 'px';
       });
-      cv.addEventListener('mouseleave', function () { hover = null; tipEl.hidden = true; });
+      cv.addEventListener('mouseleave', function () { hover = null; });
       var unkey = UI.pushKey(function (ev) {
         if (over) return false;
         var k = ev.key;
         if (phase === 'form' && (G.Keys.is(ev, 'confirm') || G.Keys.is(ev, 'confirmAlt'))) { start(); return true; }
         if (k === 'Escape' && sel) { sel = null; unitBar(); return true; }
+        if (k === 'Tab' && (ev.shiftKey || (ev.target.closest && ev.target.closest('button, summary, select')))) return false;
         if (k === 'Tab' && phase === 'form') { var af = mine.filter(function (u) { return u.type !== 'adm'; }), j = af.indexOf(sel); sel = af[(j + 1) % af.length]; unitBar(); return true; }
         if (phase !== 'fight' || busy) return false;
         if (k === '1') { alive(mine).forEach(function (u) { u.ord = autoOrder(u); }); turn(); return true; }

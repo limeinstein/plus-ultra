@@ -97,6 +97,8 @@
     win.el.querySelector(':scope > .title').hidden = true;
     var stage = win.content.querySelector('.ss-stage'), info = stage.querySelector('.ss-info'), map = stage.querySelector('.ss-mapview');
     var roster = stage.querySelector('.ss-roster'), prev = stage.querySelector('.ss-prev'), next = stage.querySelector('.ss-next');
+    UI.keyHint(stage.querySelector('.ss-return'), 'cancel Escape');
+    UI.keyHint(prev, 'PageUp'); UI.keyHint(next, 'PageDown');
     stage.style.setProperty('--ss-slots', slots); stage.style.setProperty('--ss-info', f.infoWidth + '%');
     art(stage, 'frame', 'ui/storyselect/atlas-frame');
     function focusStory(kind) {

@@ -204,6 +204,7 @@
     return !!d && !D.isFuture(d) && (G.tasteHit(G.BALANCE.discoveryClueKinds, d) || !!(G.SEA_MONSTERS && G.SEA_MONSTERS[d.id]));
   };
   D.hasFieldClue = function (d) {
+    if (d && d.wreck) return G.Shipwrecks.ready(d.id);
     if (d && d.chainStudy && !D.needMet(d)) return false;
     return !D.clueRequired(d) || D.hasHint(d.id) || songClue(d);
   };
@@ -229,6 +230,7 @@
   }
   D.inTown = function (d) { return !!d && discoveryCityExists(d.city) && D.built(d) && (!D.cityMirage(d) || D.mirageRoll(d.city)); };
   D.built = function (d) {
+    if (d && d.goneOn && U.dateNum(S().date) >= d.goneOn) return false;
     if (d && d.goneY && S().date.y >= d.goneY && !D.foundByMe(d.id)) return false;   // 허물어져 사라졌다 — 그 전에 찾지 못하면 찾을 수 없다 (셉티조디움 1588 · 콘스탄티누스 욕장 1605 — js/data/heritage1030disc.js)
     if (d && D.cityMirage(d) && S().date.y < (MC().cityFrom || 1486)) return false;   // 도시의 신기루는 1485년까지 나오지 않는다 (소문·단서도)
     if (d && (d.openY || d.mirageFrom) && S().date.y < (d.openY || d.mirageFrom)) return false;   // 아직 드러나지 않았다 (openY: 그 해부터 · mirageFrom: 그 해부터 신기루로) — 2026-10-28
@@ -389,6 +391,7 @@
   /** 데이터에 impact를 따로 적으면 그것을 우선하고, 없으면 발견 갈래와 설명으로 정한다. */
   D.impactKind = function (d) {
     if (d.impact && IMPACT[d.impact]) return d.impact;
+    if (d.fossil) return 'awe';                                       // 화석 앞에서는 보물을 얻은 기쁨이 아니라 아득한 세월에 대한 경외 (2026-12-13)
     var scary = /악마|유령|식인|사람을 먹|배를 삼키|배를 바다 밑|독이 있어|괴물의 울부짖음/.test((d.name || '') + ' ' + (d.desc || ''));
     if (FEAR_IDS[d.id] || ((d.cat === 'creature' || d.cat === 'people' || d.cat === 'nature') && scary)) return 'fear';
     if (d.cat === 'geo') return 'triumph';
@@ -406,7 +409,8 @@
     // 교역품은 요리사가 그 맛을 나누어 피로를, 민족은 음악가가 함께 어울려 규율을 더 붙든다
     var CI = ((G.BALANCE && G.BALANCE.crewCare) || {}).impact || 2;
     var xf = d.cat === 'trade' && !(G.Slave && G.Slave.is(d.good)) && (!G.RevealTalk || !G.RevealTalk.edible || G.RevealTalk.edible(d)) ? -R.skillRead('cook') * CI : 0, xd = d.cat === 'people' ? R.skillRead('music') * CI : 0;
-    f.fatigue = U.clamp(before.fatigue + (v.fatigue || 0) + xf, 0, 100);
+    // 난파선의 피로는 발견할 때가 아니라 선체를 수습할 때 한 번 더한다.
+    f.fatigue = d.wreck ? before.fatigue : U.clamp(before.fatigue + (v.fatigue || 0) + xf, 0, 100);
     f.discipline = U.clamp(before.discipline + (v.discipline || 0) + xd, 0, 100);
     st.impact = {
       key: key, name: meta.name, icon: meta.icon, line: meta.line,
@@ -428,8 +432,12 @@
   };
 
   /** player discovers d (object). returns promise after showing the event */
-  D.find = async function (d, how) {
-    if (!D.hasFieldClue(d) || !D.chainUnlocked(d) || ((d.needEquinox || d.chainStudy) && !D.needMet(d))) return false;
+  D.find = async function (d, how, door) {
+    if (d.wreck && (how !== 'wreckFishing' || !G.Shipwrecks.atSite(d.id))) return false;
+    // 실제로 문을 연 건물은 눈앞에서 확인한다. 같은 도시의 보물이나 야외 답사는 원래 조사를 거친다.
+    if (how === 'city' && door && door.discovery === d.id) {
+      if (!D.built(d) || D.mirageNow(d) || !D.equinoxMet(d) || (d.how === 'city' && d.city !== S().loc.city)) return false;
+    } else if (!D.hasFieldClue(d) || !D.chainUnlocked(d) || ((d.needEquinox || d.chainStudy) && !D.needMet(d))) return false;
     if (G.VoyagePlans) G.VoyagePlans.state();
     var s = S();
     var st = s.disc[d.id] || (s.disc[d.id] = {});
@@ -590,7 +598,7 @@
       regrade: 그동안 그림에 밝은 사람이 생겼으면 기억을 더듬어 다시 그린다 (기록을 올린다) */
   D.gradeOf = function (d, regrade) {
     var st = S().disc[d.id] || {};
-    var hasReal = S().player.items.some(function (it) { var r = G.RELIC && G.RELIC[it.id]; return it.disc === d.id && r && r.kind !== 'book' && !it.done; });
+    var hasReal = D.proofItems(d.id).some(function (it) { var r = G.RELIC && G.RELIC[it.id]; return r && r.kind !== 'book'; });
     // 증거 등급이 생기기 전에 찾은 발견(옛 저장 — st.grade 없음): 그때 일행이 남긴 기록을 알 수 없으니 「해도」로 본다.
     // 지금 일행의 솜씨로 매기면 그때 화가가 있었어도 「구술」로 깎이고 의심을 받는다 (QA 2026-10-10). 더 나은 솜씨가 있으면 아래에서 올린다
     var legacy = !st.grade && st.me && d.id !== 'circum';
@@ -616,7 +624,14 @@
   // 나중에 기록물을 더한 이야기 발견물은 옛 저장에 증거품이 없어도 보고할 수 있다.
   D.needsProof = function (d) { return !!(d && ((d.evidence && !d.proofOptional) || D.relicsOf(d.id).length)); };
   /** 이 발견의 증거로 쓸 수 있는 소지품 (아직 쓰지 않은 해도·지도와 유물) */
-  D.proofItems = function (id) { return S().player.items.filter(function (it) { return it.disc === id && R.isProof(it); }); };
+  // 선실에 맡긴 표본도 보고할 때 같은 실물 한 점을 제시한다.
+  D.proofItems = function (id) {
+    var s = S(), matches = function (it) { return it.disc === id && R.isProof(it); };
+    var list = s.player.items.filter(matches);
+    if (!D.relicsOf(id).some(R.decorKind)) return list;
+    (s.mates || []).forEach(function (m) { R.mateItems(m).forEach(function (it) { if (matches(it) && R.decorKind(it)) list.push(it); }); });
+    return list;
+  };
   D.hasProof = function (id) { return D.proofItems(id).length > 0; };
   /* 증거품 미리 보기 (2026-11-11 피드백 — 「보고할 때 넘어갈 증거품을 미리 보고 싶다」)
      보고·발표 목록(항구 발표 · 후원자 한 건 보고 · 일괄 보고)의 줄 끝에 이 발견의 증거품을 작은 그림으로 붙인다.
@@ -640,6 +655,7 @@
     var d = G.DISC && G.DISC[it.disc];
     if (mode === 'announce') return it.evidence ? (it.proofRecord || d && d.proofKind === 'record' ? '발표하면 왕실 기록 보관소에 넘긴다' : '발표하면 왕실 해도소에 넘긴다') : '발표해도 제독이 갖는다 (팔거나 쓸 수 있다)';
     if (it.evidence) return '보고하면 후원자에게 넘긴다';
+    if (rl && rl.keepAfterReport) return '후원자에게 보여 주고 돌려받는다';
     return rl && (rl.kind === 'book' || rl.lead) ? '보고하면 후원자에게 넘긴다 — 서적·이어지는 물건은 돌려받기도 한다' : '보고하면 후원자에게 넘긴다';
   };
   /** 목록 줄에 붙일 작은 그림 줄 (HTML) — 증거품이 없으면 '' */
@@ -719,7 +735,7 @@
   /** 스스로 발표: 해도·지도 증거품은 왕실 해도소에 넘기고, 유물은 제독의 것이 된다 (done → 팔거나 써도 된다) */
   D.keepRelics = function (id) {
     var kept = [];
-    S().player.items.forEach(function (it) { if (it.disc === id && !it.evidence && G.RELIC[it.id] && !it.done) { it.done = true; kept.push(it); } });
+    D.proofItems(id).forEach(function (it) { if (!it.evidence && G.RELIC[it.id]) { it.done = true; kept.push(it); } });
     return kept;
   };
   /** 유물의 값 (세공 솜씨가 좋으면 제값을 더 받아 낸다) */
@@ -1061,8 +1077,10 @@
   };
   /** 도시 안 건물 발견물(유적·건축): 들어가는 것만으로는 안 찾고, 그 건물(거리의 볼거리나 메뉴의 이름)을 눌러야 찾는다 */
   D.isBuilding = function (d) { return d && d.how === 'city' && d.cat === 'ruin'; };
-  D.cityBuildings = function (cityId) {
-    return G.DISCOVERIES.filter(function (d) { return D.isBuilding(d) && d.city === cityId && !D.foundByMe(d.id) && D.inTown(d) && D.hasFieldClue(d); });
+  D.cityBuildings = function (cityId, buildings) {
+    if (!discoveryCityExists(cityId)) return [];
+    var doors = (buildings || G.Scenes.city.buildings(G.CITY_DATA[cityId])).map(function (b) { return b.discovery; });
+    return G.DISCOVERIES.filter(function (d) { return D.isBuilding(d) && d.city === cityId && !D.foundByMe(d.id) && D.inTown(d) && (doors.includes(d.id) || D.hasFieldClue(d)); });
   };
   D.checkCity = function (cityId, kind) {
     if (!discoveryCityExists(cityId)) return [];

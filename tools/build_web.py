@@ -100,8 +100,28 @@ def head(title, desc, css_rel, fonts, extra=''):
             '<link rel="stylesheet" href="' + css_rel + '">\n' + extra + '</head>\n')
 
 
+LANG_RELS = []      # 언어마다 따로 낸 파일 (설치판 build_desktop.py 도 지우지 않게 이 목록을 본다)
+_lang_urls = None
+
+
+def lang_assets(esbuild):
+    """언어 파일을 언어마다 따로 낸다 — 고른 언어만 읽는다 (js/lang/lazy.js, 성능 점검 8번). 원래 경로 → 낸 파일 주소"""
+    global _lang_urls
+    if _lang_urls is None:
+        _lang_urls = {}
+        for files in pages.lang_files().values():
+            for src in files:
+                if src in _lang_urls:
+                    continue
+                rel = asset('lang/' + os.path.splitext(os.path.basename(src))[0], 'js', minify(pages.read(src), 'js', esbuild))
+                _lang_urls[src] = rel
+                LANG_RELS.append(rel)
+    return _lang_urls
+
+
 def build_page(page, name, out_html, title, desc, esbuild, manifest_rel):
-    p = pages.parse(page)
+    p = pages.parse(page, langs='lazy')
+    langs = '<script>window.PU_LANG_URLS=' + json.dumps(lang_assets(esbuild), ensure_ascii=False) + ';</script>\n'
     css = pages.bundle_css(p['css'])
     css_rel = asset(name, 'css', minify(css, 'css', esbuild))
     js = ';\n'.join('/* %s */\n%s' % (s, pages.read(s)) for s in p['scripts'] if s != 'images/manifest.js')
@@ -109,7 +129,7 @@ def build_page(page, name, out_html, title, desc, esbuild, manifest_rel):
     js_rel = asset(name, 'js', minify(js, 'js', esbuild))
     channel = ('<meta name="pu-channel" content="beta">\n'
                '<script>window.PU_WEB_CHANNEL="beta";window.PU_TELEMETRY_ENDPOINT="' + TELEMETRY_ENDPOINT + '";</script>\n') if CHANNEL == 'beta' else ''
-    html = (head(title, desc, css_rel, p['fonts'], channel) + '<body>\n<noscript><p style="padding:24px;color:#efe5cf;background:#1f150e">이 페이지는 자바스크립트가 필요합니다.</p></noscript>\n' +
+    html = (head(title, desc, css_rel, p['fonts'], channel + langs) + '<body>\n<noscript><p style="padding:24px;color:#efe5cf;background:#1f150e">이 페이지는 자바스크립트가 필요합니다.</p></noscript>\n' +
             p['markup'] + '\n<script src="' + manifest_rel + '"></script>\n<script src="' + js_rel + '"></script>\n</body>\n</html>\n')
     emit(out_html, html)
     return js_rel, css_rel
@@ -273,7 +293,7 @@ def main():
         center = build_beta_center() if CHANNEL == 'beta' else []
         emit('closed.html', pages.read('web/legacy-closed.html'))
         emit('.nojekyll', '')
-        for rel in list(game) + list(cat) + center + ['index.html', 'catalog.html', 'closed.html', '.nojekyll']:
+        for rel in list(game) + list(cat) + center + LANG_RELS + ['index.html', 'catalog.html', 'closed.html', '.nojekyll']:
             keep.add(os.path.normpath(os.path.join(OUT, rel)))
         # 이번 판에 없는 옛 파일(옛 해시 assets, 빠진 그림)은 지운다
         for dirpath, _, files in os.walk(OUT):
@@ -322,6 +342,7 @@ def main():
     print('웹 배포판: %s [%s] (%s%s)' % (os.path.relpath(OUT, pages.ROOT), CHANNEL, pages.human(total), how))
     for rel in game + cat:
         print('  ' + rel, pages.human(os.path.getsize(os.path.join(OUT, rel))))
+    print('  언어 파일 %d개 (고를 때 읽음) %s' % (len(LANG_RELS), pages.human(sum(os.path.getsize(os.path.join(OUT, r)) for r in LANG_RELS))))
     print('  images/ 교체 그림 %d장' % len(found))
     if not NO_ZIP:
         print('업로드용 압축 파일: %s (%s)' % (os.path.relpath(ZIP, pages.ROOT), pages.human(os.path.getsize(ZIP))))

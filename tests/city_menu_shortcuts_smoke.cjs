@@ -37,6 +37,7 @@ fs.mkdirSync(OUT, { recursive: true });
       G.UI.say = async () => {};  // 입장 인사·무관한 발견 연출을 생략하고 실제 명령·선택창은 그대로 쓴다.
       G.UI.fade = async fn => { await fn(); };
       G.Scenes.city.findInside = async () => {};
+      G.Scenes.city.B.tavern.encounter = async () => {};  // 배치 검사 중 무작위 술집 결투가 메뉴를 가리지 않게 한다.
       G.Game.go('city', { cityId: 0, load: true });
     });
     async function ready(inside) {

@@ -59,7 +59,7 @@
       cv.width = thumb ? 480 : 1152; cv.height = thumb ? 213 : 512; cv.className = 'reel'; cv.setAttribute('aria-label', it.name);
       G.Reel.load(key).then(L => {
         if (!L) return;
-        if (!thumb) { G.Reel.play(cv, L, { loop: true }); return; }
+        if (!thumb) { G.Reel.play(cv, L, { loop: true, ms: it.disc.fossil && G.FX.reveal.treasurePlayMs }); return; }
         G.Reel.drawLast(cv, L);
         let p = null;
         cv.addEventListener('mouseenter', () => { if (!p) p = G.Reel.play(cv, L, { onEnd: () => { p = null; } }); });
@@ -406,17 +406,20 @@
   });
   G.DISCOVERIES.forEach(d => {
     const where = d.how === 'trade' ? (d.regions || [d.reg]).map(r => G.REGIONS[r]).join('·') : (G.Disc && G.Disc.regName ? G.Disc.regName(d) : d.how === 'city' && CITY[d.city] && CITY[d.city].region === d.reg && G.regionLabel ? G.regionLabel(CITY[d.city]) : G.regionLabelAt ? G.regionLabelAt(d.reg, d.lon, d.lat) : G.REGIONS[d.reg]);   // 도감에는 discovery.js 가 없다 — 동아시아는 좌표로 「동아시아 · 조선 / 중국 / 일본」 (2026-10-23)
+    const method = d.wreck ? '술집 소문을 들은 뒤 바다 낚시로 인양' : d.fossil ? '교역소 등에서 단서를 듣고 뭍에서 화석 조사' : HOW[d.how];
     const place = d.how === 'city' ? CITY[d.city].name + (d.cat === 'ruin' ? ' 시내 (그 건물을 누르면)' : d.by && G.MATE[d.by] ? ' — ' + G.MATE[d.by].name + '을(를) 만나면 (세상을 떠난 뒤에는 시내 건물에서)' : ' 시내 (건물에 들어가면)')
       : d.outskirts && d.homeCity != null ? CITY[d.homeCity].name + ' 근처 뭍 (도시 밖을 탐험하면)' : d.how === 'trade' ? goodName(d.good) + ' — ' + where + '에서 처음 살 때' : d.id === 'circum' ? '세계 일주를 마치고 출발한 항구로 돌아올 때' : lat(d.lat) + ', ' + lon(d.lon);
     const moving = d.cat === 'geo' || d.cat === 'ruin' || d.cat === 'nature' || d.natural || ((d.cat === 'creature' || d.cat === 'treasure' || d.cat === 'trade' || d.cat === 'people') && !!(G.Reel && G.Reel.has(d)));
     add(tDisc, {
-      group: d.cat, name: d.name, sub: G.DISC_CATS[d.cat] + ' · ' + where, meta: HOW[d.how] + ' · 가치 ' + num(d.val) + (d.rival ? ' · 경쟁자 ' + d.rival[2] : ''),
-      key: 'discoveries/' + d.id, kind: 'jpg', chain: I.chain.discovery(d), ar: '9 / 4', extra: d.desc + ' ' + (d.name0 || ''), animated: moving, disc: d,
+      group: d.cat, name: d.name, sub: (d.fossil ? '화석' : G.DISC_CATS[d.cat]) + ' · ' + where, meta: method + ' · 가치 ' + num(d.val) + (d.rival ? ' · 경쟁자 ' + d.rival[2] : ''),
+      key: 'discoveries/' + d.id, kind: 'jpg', chain: I.chain.discovery(d), ar: '9 / 4', extra: d.desc + ' ' + (d.name0 || '') + (d.wreck ? ' 난파선 인양' : ''), animated: moving, disc: d,
       pic: () => I.make(I.chain.discovery(d), 720, 320, () => A.discoveryArt(d, 720, 320)),
       detail: () => ({
       text: d.desc, hint: d.chainStudy ? '' : '단서 — ' + d.hint, real: d.real,
+        strip: d.fossilExhibit ? [{ label: d.fossilExhibit.name, disc: d.fossilExhibit, key: 'discoveries/' + d.fossilExhibit.id, kind: 'gif' }] : null,
         facts: [
-          ['분류', G.DISC_CATS[d.cat]], d.name0 ? ['옛 기록의 이름', d.name0] : null, ['지역', where], ['찾는 방법', HOW[d.how]], ['위치', place],
+          ['분류', G.DISC_CATS[d.cat]], d.name0 ? ['옛 기록의 이름', d.name0] : null, ['지역', where], ['찾는 방법', method], ['위치', place],
+          d.wreck ? ['수습 선박', G.SHIP[G.SHIPWRECKS[d.id].type].name + ' · ' + G.FIGUREHEAD[G.SHIPWRECKS[d.id].figure].name] : null,
           ...(d.folk ? (G.FOLK_LABEL || []).filter(k => d.folk[k[0]]).map(k => ['풍속 · ' + k[1], d.folk[k[0]]]) : []),
           d.folkCities ? ['이야기를 듣는 곳', d.folkCities.map(i => CITY[i].name).join(', ') + ' — 들어서면 마을 사람이, 술집에서는 주인이 (개척 단계와 상관없이)'] : null,
           ['가치', num(d.val)], ['명성 (직접 보고하면)', '+' + num(fameFor(d))], ['단서에 쓰인 말', G.LANGS[d.lang]],
@@ -458,18 +461,17 @@
 
   // ------------------------------------------------ 선수상
   const tFigs = tab('figureheads', '선수상', {
-    chips: [['all', '전체'], ['shipyard', '조선소'], ['rare', '희귀'], ['relic', '발견 유물']],
+    chips: [['all', '전체'], ['shipyard', '조선소'], ['rare', '희귀'], ['relic', '발견 유물'], ['wreck', '난파선']],
     note: '배의 뱃머리에 다는 수호 조각입니다. 파일: <code>images/figureheads/ID.webp</code> · 교역품과 같은 192×192 투명 배경 · 발견 유물은 기존 유물 그림도 함께 씁니다.'
   });
   G.FIGUREHEADS.forEach(f => {
-    const group = f.relic ? 'relic' : f.rare ? 'rare' : 'shipyard';
-    const effect = Object.entries({ spd: '속도', hp: '선체', luck: '행운', storm: '폭풍 피하기', monster: '괴물 쫓기', morale: '규율', battle: '해전' })
-      .filter(([k]) => f[k]).map(([k, label]) => label + ' ' + (f[k] > 0 ? '+' : '') + Math.round(f[k] * 100) + '%').join(' · ');
+    const group = f.wreck ? 'wreck' : f.relic ? 'relic' : f.rare ? 'rare' : 'shipyard';
+    const effect = G.FigFx.short(f);
     add(tFigs, {
-      group, name: f.name, sub: (f.relic ? '발견 유물' : f.rare ? '희귀 선수상' : '조선 기술 ' + (f.lv || 1) + '등급') + ' · ' + f.id,
+      group, name: f.name, sub: (f.wreck ? G.SHIPWRECKS[f.wreck].name : f.relic ? '발견 유물' : f.rare ? '희귀 선수상' : '조선 기술 ' + (f.lv || 1) + '등급') + ' · ' + f.id,
       meta: effect, key: 'figureheads/' + f.id, kind: 'webp', chain: I.chain.figurehead(f), ar: '1 / 1', extra: f.desc,
       pic: () => I.make(I.chain.figurehead(f), 192, 192, () => A.relicArt({ id: f.id, name: f.name, kind: 'fig' }, 192, 192), { fit: 'contain' }),
-      detail: () => ({ text: f.desc, facts: [['효과', effect], ['기준값', num(f.price) + '닢']],
+      detail: () => ({ text: f.desc, facts: [['효과', G.FigFx.plain(f)], ['기준값', num(f.price) + '닢']],
         files: [{ key: 'figureheads/' + f.id, kind: 'webp', note: '선수상 전용 그림 (192×192, 투명 배경)' }].concat(f.relic ? [{ key: 'relics/' + f.id, kind: 'webp', note: '발견 유물 그림' }] : []) })
     });
   });
@@ -939,18 +941,23 @@
         fig.innerHTML = '<figcaption>' + esc(s.label) + (PLAYER ? '' : '<span class="path">' + pathHtml(pathOf(s.key, s.kind)) + '</span>') + '</figcaption>';
         box.appendChild(fig);
         await new Promise(r => requestAnimationFrame(() => r()));
-        if (s.key && I.has(s.key)) await I.preload([[s.key]], 4000);
+        if (s.key && I.has(s.key) && !(s.disc && G.Reel && G.Reel.has(s.disc))) await I.preload([[s.key]], 4000);
         if (serial !== detailSerial || !dlg.open) return;
-        const pic = s.pic();
-        const cv = s.wide ? copyCanvas(pic, 480, 270) : copyCanvas(pic);
-        fig.insertBefore(cv, fig.firstChild);
+        if (s.disc) {
+          fig.className = 'fossil-film';
+          const clip = animatedImage({ animated: true, name: s.label, disc: s.disc, chain: I.chain.discovery(s.disc) });
+          if (clip) fig.insertBefore(clip, fig.firstChild);
+        } else {
+          const pic = s.pic();
+          fig.insertBefore(s.wide ? copyCanvas(pic, 480, 270) : copyCanvas(pic), fig.firstChild);
+        }
       }
     }
   }
 
   // ---------------------------------------------------------------- help: manifest check
   // 게임이 통째로 읽는 그림 폴더 (발견 장면 판·끝 장면, 유물, 거리 사람·건물 묶음, 일기토, 안내서 그림 등)
-  const GAME_DIRS = /^(discovery-ends|discovery-sheets|discoveries_cinematic|discovery-ends-cinematic|relics|relic-kinds|exterior-styles|street-folk|street-ground|sprites|goods|good-kinds|items|item-kinds|duel|guide|ships-nav|family-events|romance-events|cabins|effects|outcomes|landwar|map-discoveries|minigames)\//;
+  const GAME_DIRS = /^(discoveries\/fossils|discovery-ends|discovery-sheets|discoveries_cinematic|discovery-ends-cinematic|relics|relic-kinds|exterior-styles|street-folk|street-ground|sprites|goods|good-kinds|items|item-kinds|duel|guide|ships-nav|family-events|romance-events|cabins|effects|outcomes|landwar|map-discoveries|minigames)\//;
   const GAME_PORTRAITS = /^portraits\/(legendary|courtiers|street-folk|npc-roles|pools|family|player|player-aged)\//;
   // 게임이 이름으로 부르는 그 밖의 그림: 건물 사람 변형(_2·_f·_m), 이야기 인물(story_·princess_), 이야기·전설 동료, 개척 단계 보물(ft_), 다른 후원자 자리 그림
   const GAME_NAMED = /^(portraits\/npc\/(story_|princess_)[a-z_]+|portraits\/npc\/[a-z]+(_[a-z]+)?_(\d|f|m)|discoveries\/ft_[a-z_]+|portraits\/mates\/[a-z_]+|portraits\/sponsors\/[a-z_]+)$/;

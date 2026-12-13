@@ -1,17 +1,9 @@
-/* 실제 건물 메뉴의 도움말 풍선·버튼 글 점검 — node tests/cmdmenu_buildings_smoke.js   (BROWSER_EXE=크롬 경로)
-   여러 도시(리스본·피렌체·이스탄불)의 건물(항구·술집·교역소·시장·조선소·도서관·성문·자택·여관 …)을 실제로 열어 본다.
-   - 버튼 안 글이 밖으로 넘치지 않는다 (버튼과 그 안의 모든 칸: scrollWidth ≤ clientWidth, 칸이 버튼 상자 안)
-   - 메뉴를 막 열었을 때(첫 항목에 키보드 표시가 저절로 붙어도) 풍선이 없다
-   - 마우스를 올리면 풍선은 하나만, 그 버튼의 설명이 뜨고, 메뉴의 어느 버튼도 가리지 않는다(두 칸 메뉴 포함). 흐린(dim) 항목의 풍선도 또렷하다
-   - 다른 버튼으로 옮기면 앞 풍선은 사라진다. 방향키로 고르면 풍선이 뜬다
-   - 짧은 수치·상태(「20·20일 · 자재 10」 「16명 / 8~36」 「물건 값 131%」 「조선 기술 4등급」 「소지품 2/40」 「술 한 잔 10닢」)는 버튼 안에 남는다
-   - 튜토리얼 「여기」 표(.tut-glow::after)는 풍선에 덮이지 않는다
-   SHOTS=폴더 를 주면 화면을 찍는다. VIEWS=1280x720,960x540 (기본) · CITIES=0,30,112 (기본). 콘솔 오류 0. */
+/* 여러 도시의 실내 명령을 열어 표시 폭, 하단 요약, 튜토리얼 표식을 확인한다. */
 'use strict';
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
 const ROOT = path.resolve(__dirname, '..');
 const SHOTS = process.env.SHOTS || '';
 const VIEWS = (process.env.VIEWS || '1280x720,960x540').split(',').map(v => v.split('x').map(Number));
@@ -23,7 +15,7 @@ function ok(v, msg) { if (v) { passed++; return true; } fails.push(msg); console
 
 (async function () {
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined,
-    args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+    args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
   const seenInline = [], seenTip = [];
   try {
@@ -67,7 +59,7 @@ function ok(v, msg) { if (v) { passed++; return true; } fails.push(msg); console
         }).map(b => b.textContent.trim());
         T.cmds = () => [...document.querySelectorAll('.cmdmenu .cmd')].map((b, i) => {
           const r = b.getBoundingClientRect(), sub = b.querySelector('.sub');
-          return { i, text: b.textContent.trim(), tip: b.dataset.tip || '', sub: sub ? sub.textContent.trim() : '', dim: b.classList.contains('dim'),
+          return { i, text: b.textContent.trim(), tip: b.dataset.summaryText || '', sub: sub ? sub.textContent.trim() : '', dim: b.classList.contains('dim'),
             rect: { l: r.left, t: r.top, r: r.right, b: r.bottom }, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
         });
       });
@@ -111,46 +103,18 @@ function ok(v, msg) { if (v) { passed++; return true; } fails.push(msg); console
           ok(!st.over.length, where + ': 버튼 글이 넘치지 않는다 ' + JSON.stringify(st.over));
           ok(!st.bub.length, where + ': 막 열었을 때 풍선이 없다 (키보드 표시 ' + st.kbd + ') ' + JSON.stringify(st.bub.map(b => b.text.slice(0, 20))));
           if (SHOTS && /library|tavern|gate|harbor|market|home/.test(bd.kind)) await page.screenshot({ path: path.join(SHOTS, tag + '_' + cid + '_' + bd.kind + '_open.png') });
-          // 풍선이 있는 버튼마다 마우스를 올린다
           const tips = st.cmds.filter(c => c.tip);
-          let shot = false;
-          for (const c of tips) {
-            await page.mouse.move(c.x, c.y); await page.waitForTimeout(120);
-            const b = await page.evaluate(() => ({ bub: __T.bubbles(), cmds: __T.cmds(), vw: innerWidth, vh: innerHeight }));
-            const one = b.bub.length === 1;
-            ok(one, where + ' 「' + c.text.slice(0, 10) + '」: 올리면 풍선이 하나 (' + b.bub.length + ')');
-            if (!one) continue;
-            const t = b.bub[0];
-            ok(t.text.indexOf(c.tip) >= 0, where + ' 「' + c.text.slice(0, 10) + '」: 풍선 글이 그 버튼 설명');
-            ok(t.op > 0.99, where + ' 「' + c.text.slice(0, 10) + '」' + (c.dim ? '(흐린 항목)' : '') + ': 풍선이 또렷하다 (불투명도 ' + t.op.toFixed(2) + ')');
-            if (t.rect) {
-              const hit = b.cmds.filter(o => t.rect.l < o.rect.r - 1 && t.rect.r > o.rect.l + 1 && t.rect.t < o.rect.b - 1 && t.rect.b > o.rect.t + 1);
-              ok(!hit.length, where + ' 「' + c.text.slice(0, 10) + '」: 풍선이 메뉴 버튼을 가리지 않는다 ' + JSON.stringify(hit.map(h => h.text.slice(0, 10))));
-              ok(t.rect.l >= -1 && t.rect.t >= -1 && t.rect.r <= b.vw + 1 && t.rect.b <= b.vh + 1, where + ' 「' + c.text.slice(0, 10) + '」: 풍선이 화면 안');
-            }
-            if (SHOTS && !shot && /library|tavern|harbor|market|home|shipyard|trade/.test(bd.kind)) { shot = true; await page.screenshot({ path: path.join(SHOTS, tag + '_' + cid + '_' + bd.kind + '_hover.png') }); }
-          }
-          // 풍선 없는 버튼으로 옮기면 풍선이 사라진다
-          const plain = st.cmds.find(c => !c.tip);
-          if (tips.length && plain) {
-            await page.mouse.move(plain.x, plain.y); await page.waitForTimeout(120);
-            const n = await page.evaluate(() => __T.bubbles().length);
-            ok(n === 0, where + ': 설명 없는 버튼으로 옮기면 풍선이 사라진다 (' + n + ')');
-          }
-          // 방향키: 설명 있는 항목을 키로 고르면 풍선이 하나 뜬다 (거리에서는 메뉴 키를 쓰지 않으니 건물 안에서만)
           if (tips.length) {
-            await page.mouse.move(3, vh - 3); await page.waitForTimeout(60);
-            const r = await page.evaluate(async () => {
-              const cmds = [...document.querySelectorAll('.cmdmenu .cmd')], want = cmds.findIndex(b => b.dataset.tip);
-              if (G.UI.townKeys && G.UI.townKeys()) return { skip: 1 };
-              const press = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true }));
-              press('ArrowDown'); press('ArrowUp');   // 저절로 붙은 표시에서 한 번 움직였다 돌아오기
-              for (let i = 0; i < cmds.length + 1; i++) { if (document.querySelector('.cmdmenu .cmd.kbd-focus') === cmds[want]) break; press('ArrowDown'); }
-              await new Promise(r => setTimeout(r, 120));
-              const bub = __T.bubbles();
-              return { at: document.querySelector('.cmdmenu .cmd.kbd-focus') === cmds[want], n: bub.length, text: bub[0] && bub[0].text, tip: cmds[want].dataset.tip };
-            });
-            if (!r.skip) ok(r.at && r.n === 1 && r.text.indexOf(r.tip) >= 0, where + ': 방향키로 고른 항목의 풍선이 하나 뜬다 ' + JSON.stringify(r));
+            const panel = page.locator('.cmdmenu .selection-summary');
+            await page.locator('.cmdmenu .cmd').nth(tips[0].i).hover();
+            ok(!await panel.evaluate(el => el.open), where + ': 마우스를 올려도 요약은 닫혀 있다');
+            await panel.locator('summary').click();
+            for (const c of tips) {
+              const button = page.locator('.cmdmenu .cmd').nth(c.i);
+              await button.hover();
+              ok((await panel.locator('.selection-description').innerText()).includes(c.tip), where + ': ' + c.text + ' 설명');
+            }
+            await panel.locator('summary').click();
           }
           // 튜토리얼 「여기」 표: 설명 있는 첫 버튼에 붙여 보고, 그 위에 마우스·키보드 표시가 있어도 「여기」가 그대로 보이는지
           if (tips.length) {

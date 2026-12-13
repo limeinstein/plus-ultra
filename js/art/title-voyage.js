@@ -1,4 +1,4 @@
-/* 타이틀에서만 쓰는 해도와 항해 장면, 나침반 시곗바늘 */
+/* 타이틀의 해도와 항해 장면, 항해 계기에서도 쓰는 나침반 시곗바늘 */
 (function (G) {
   'use strict';
   var V = G.TitleVoyage = {};
@@ -42,28 +42,36 @@
     'M158 204 Q169 196 169 188 L174 185 Q176 192 169 200 Z'
   ].join(' ');
 
-  A.titleClockHands = function () {
+  A.titleClockHands = function (handLight) {
     var style = K.sand.hands, center = style.diameter / 2;
     function draw(name, outline, fromTipX, fromTipY) {
-      var paint = style[name], pivotX = 135, pivotY = 225;
+      var paint = handLight ? handLight[name] : style[name], pivotX = 135, pivotY = 225;
       var canvas = A.canvas(style.diameter, style.diameter);
       canvas.className = 'title-hand title-hand-' + name;
       var ctx = canvas.getContext('2d');
       ctx.save();
       ctx.translate(center, center);
+      if (handLight) ctx.scale(handLight.widthScale, 1);
       ctx.rotate(-Math.atan2(fromTipX - pivotX, pivotY - fromTipY));
-      ctx.scale(paint.scale, paint.scale);
+      ctx.scale(style[name].scale, style[name].scale);
       ctx.translate(-pivotX, -pivotY);
       var finish = ctx.createLinearGradient(fromTipX - 18, fromTipY + 18, fromTipX + 18, fromTipY - 18);
       finish.addColorStop(0, paint.face);
       finish.addColorStop(.52, paint.light);
       finish.addColorStop(1, paint.dark);
       var shape = new Path2D(outline);
+      ctx.lineJoin = 'round';
+      if (handLight) {
+        ctx.save();
+        ctx.strokeStyle = paint.edge; ctx.lineWidth = handLight.rimWidth;
+        ctx.shadowColor = paint.face; ctx.shadowBlur = handLight.glowBlur;
+        ctx.stroke(shape);
+        ctx.restore();
+      }
       ctx.fillStyle = finish;
       ctx.fill(shape, 'evenodd');
-      ctx.lineWidth = 1.25;
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = paint.dark;
+      ctx.lineWidth = handLight ? handLight.coreWidth : 1.25;
+      ctx.strokeStyle = handLight ? paint.face : paint.dark;
       ctx.stroke(shape);
       ctx.restore();
       return canvas;

@@ -265,8 +265,10 @@
     lastLandFrame = false;
     if (Game.scene && Game.scene.exit) Game.scene.exit(name);   // 바다↔해전처럼 장면 사이에 이어져야 하는 날씨·소리를 위해 다음 장면을 알려 준다
     UI.clearScreen();
+    if (G.Ship3D && (name === 'title' || name === 'create')) G.Ship3D.dispose();
     Game.sceneName = name;
     if (G.RecruitPoll && Game.state && ['city', 'sea', 'land', 'battle'].indexOf(name) >= 0) G.RecruitPoll.played();
+    Game.applyFx();
     if (G.ShipSprite) G.ShipSprite.want(G.ShipSprite.fleetTypes(), true);   // 3D를 쓸 수 없을 때만 대체 배 그림을 미리 푼다
     Game.scene = Game.scenes[name];
     if (Game.scene && Game.scene.enter) Game.scene.enter(arg);
@@ -289,6 +291,7 @@
     var raw = (t - last) / 1000 || 0; last = t;
     if (launchPreparing) { lastLandFrame = false; requestAnimationFrame(loop); return; }
     var K = LP(), dt = Math.min(K.maxDt, Math.max(0, raw));   // 오래 멈췄던 장면(탭 전환·무거운 일) 뒤에 배가 순간 이동하지 않게
+    watchSpeed(raw, K);
     Game.time += dt;
     // 느린 프레임에서도 사용자가 고른 해상도를 유지한다. 버퍼 크기 왕복으로 생기는 끊김도 피한다.
     var pausedScene = UI.scenePaused && UI.scenePaused();
@@ -505,6 +508,26 @@
     requestAnimationFrame(loop);
   };
   Game.fit = fit;
+  /* 그림 효과 (성능 점검 11번): settings.fx === 'lite' 이면 G.FX.lite 값을 덮어쓰고, 아니면 처음 값으로 돌린다. 장면을 바꿀 때·설정을 고를 때 부른다 */
+  var fxFull = null;
+  Game.applyFx = function () {
+    var L = G.FX && G.FX.lite; if (!L) return;
+    if (!fxFull) { fxFull = {}; Object.keys(L).forEach(function (grp) { fxFull[grp] = {}; Object.keys(L[grp]).forEach(function (k) { fxFull[grp][k] = G.FX[grp] ? G.FX[grp][k] : undefined; }); }); }
+    var lite = !!(Game.state && Game.state.settings && Game.state.settings.fx === 'lite');
+    if (Game.fxLite === lite) return;
+    Game.fxLite = lite;
+    Object.keys(L).forEach(function (grp) { if (!G.FX[grp]) return; Object.keys(L[grp]).forEach(function (k) { G.FX[grp][k] = lite ? L[grp][k] : fxFull[grp][k]; }); });
+    if (G.TerrainArt && G.TerrainArt.invalidate) G.TerrainArt.invalidate();
+  };
+  // 느린 기기: 바다·해전·육지에서 오래 느리면 「가볍게」를 한 번 권한다 (자동으로 바꾸지는 않는다)
+  var slowT = 0, slowAvg = 0;
+  function watchSpeed(raw, K) {
+    var nm = Game.sceneName, s = Game.state;
+    if (Game.fxHinted || !s || !s.settings || s.settings.fx === 'lite' || (nm !== 'sea' && nm !== 'battle' && nm !== 'land') || UI.busy() || document.hidden || raw > 0.5) { slowT = 0; return; }
+    slowAvg += (raw - slowAvg) * 0.05;
+    slowT = slowAvg > (K.slowFrame || 0.045) ? slowT + raw : 0;
+    if (slowT > (K.slowFor || 15)) { Game.fxHinted = true; UI.toast('화면이 느립니다 — 설정의 「그림 효과」를 「가볍게」로 고르면 3D 배 그림자·숲 미니어처를 줄여 빨라집니다.', 'gear', 9000); }
+  }
 
   window.addEventListener('DOMContentLoaded', function () { Game.boot(); });
 })(window.G = window.G || {});

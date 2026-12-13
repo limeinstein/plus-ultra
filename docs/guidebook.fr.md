@@ -19,6 +19,8 @@ Chaque écran est illustré avec des numéros rouges et la fonction des boutons 
 
 ### Créer un amiral
 
+Ouvrez le **Résumé de la sélection** en bas pour voir comment l’âge et l’intelligence influent sur les points et sur le nombre de talents et de langues. Consulter une rubrique du résumé conserve vos réglages.
+
 ![Créer un amiral](guide/p02_create)
 
 | # | Bouton | Fonction |
@@ -39,7 +41,7 @@ Chaque écran est illustré avec des numéros rouges et la fonction des boutons 
 ### Métiers et difficulté
 
 - Bonus d’âge : 4 + (âge − 18) × 0,5 points d’attributs ; 3 + (âge − 18) ÷ 4 points de compétences.
-- Bonus de connaissances : +1 point de compétences tous les 15 points d’intelligence à partir de 40 (jusqu’à +3) ; +4 à partir de 99.
+- Arrondissez les bonus d’âge à l’entier inférieur. À 55, 70, 85 et 99 d’intelligence, vous gagnez respectivement 1, 2, 3 et 4 points de compétence. Vous pouvez apprendre deux compétences plus une par tranche de 20 d’intelligence, et deux langues plus une par tranche de 25.
 
 | Métier | Compétences initiales |
 | --- | --- |
@@ -56,6 +58,7 @@ Chaque écran est illustré avec des numéros rouges et la fonction des boutons 
 | Facile | 1 jour | 5,000 pièces d’or | Partout |
 | Normale | 3 jours | 3,000 pièces d’or | À l’auberge |
 | Règles strictes | 10 jours | 3,000 pièces d’or | Uniquement à l’auberge d’une ville de votre nation |
+| Enfer | 10 jours | 1 000 pièces | Sauvegarde automatique désactivée. Enregistrez dans une auberge de votre patrie ou d’un pays qui vous a accordé un titre. Mourir lors d’une défaite met fin à la lignée. |
 
 ### Nationalité et sexe
 
@@ -244,6 +247,8 @@ Faites défiler la fenêtre pour voir la suite :
 
 ### Comptoir — Fenêtre d’achat
 
+Les marchandises courantes reviennent plus vite que les denrées rares. Les investissements augmentent l’approvisionnement. Le carnet indique les prix de vente relevés à votre dernière visite. Les flèches les comparent à ceux d’il y a vingt jours. Dépasser la demande locale fait baisser les prix ici et dans les ports voisins.
+
 ![Fenêtre d’achat](guide/p13_trade_buy)
 
 | # | Colonne | Signification |
@@ -279,6 +284,8 @@ Vingt famines historiques frappent à leur année et à leur mois (Castille 1504
 
 ### Chantier naval
 
+Ouvrez **Comparer les navires** et choisissez un navire pour comparer sa cale utile, ses sabords maximum et ses cabines avec ceux du vaisseau amiral. **Détails du navire** donne accès à son histoire et à l’achat.
+
 ![Chantier naval](guide/p14_shipyard)
 
 | # | Bouton | Fonction |
@@ -308,8 +315,8 @@ Vingt famines historiques frappent à leur année et à leur mois (Castille 1504
 
 - Avec plusieurs figures de même effet, la plus forte s’applique entièrement ; celles des autres navires ajoutent un quart de leur effet. Le total figure sous « Effets des figures de proue » dans la fenêtre Flotte.
 - Les figures mythiques (fée, licorne, griffon, Pégase, sirène, Triton, qilin, dragon, phénix, Garuda) ne sont pas vendues au chantier. Elles proviennent seulement des reliques de grandes découvertes : Avalon, licorne, Persépolis, Parthénon, Troie, Atlantide, qilin, dragon noir, Sainte-Sophie de Kiev, Prambanan, etc.
-- ★ Les 7 figures légendaires récompensent la victoire contre les monstres légendaires : Léviathan, Bakunawa, Zaratan, Jörmungandr, Isonade, Cipactli et vaisseau fantôme. Leurs pouvoirs uniques : mer paisible (tempêtes jusqu’à −88 %), étreinte maternelle (pertes humaines divisées par deux), carapace qui guérit (coque +1 % par jour), murmure du bout du monde (indice tous les 30 jours), queue qui remorque (bonus de vitesse à toute la flotte), canonniers tremblants (précision ennemie −12 %), malédiction du roi démon (bloquée par ange, Vierge, saint Michel ou saint Nicolas).
-- Les figures-reliques et légendaires retournent dans l’inventaire lorsqu’on les retire ou lorsque le navire est vendu ou démantelé.
+- ★ Les 7 figures légendaires récompensent la victoire contre les monstres légendaires : Léviathan, Bakunawa, Zaratan, Jörmungandr, Isonade, Cipactli et vaisseau fantôme. Leurs pouvoirs : mer paisible (tempêtes jusqu’à −88 %), étreinte maternelle (pertes humaines divisées par deux), carapace qui guérit (coque +1 % par jour), murmure du bout du monde (indice tous les 30 jours), queue qui remorque (bonus de vitesse à toute la flotte), canonniers tremblants (précision ennemie −12 %), malédiction du roi démon (bloquée par ange, Vierge, saint Michel ou saint Nicolas).
+- Au chantier naval, retirez une figure de proue dans le menu de modification et remontez-la pour 150 pièces. Si l’inventaire est plein, elle rejoint le coffre de la demeure. Sur le navire amiral, une figure d’épave renforce de 25 % la cabine désignée si elle est occupée. Une fois confirmée, la pose de la figure du démon sur un navire ordinaire est définitive. Toutes les figures restent amovibles sur les navires renfloués.
 
 ### Taverne
 
@@ -358,6 +365,8 @@ Vingt famines historiques frappent à leur année et à leur mois (Castille 1504
 | 6 | Services | Écrire le journal (sauvegarder), charger et paramètres |
 
 ### Marché
+
+Tous les sept jours, le marché reçoit au plus un remède et renouvelle jusqu’à trois instruments. La sélection de tous les objets épargne les objets épinglés.
 
 ![Marché](guide/p18_market)
 
@@ -477,6 +486,8 @@ Vingt famines historiques frappent à leur année et à leur mois (Castille 1504
 Les montures proposées dépendent de la culture de la ville et de l’année.
 
 ### Restaurant · Demeure
+
+Consultez les ingrédients et la préparation dans le résumé en bas avant de commander. La première dégustation donne des avantages supplémentaires. Le café se prend à part, une fois par escale. Le coffre de la demeure libère de la place dans l’inventaire.
 
 | Bâtiments | Bouton | Fonction |
 | --- | --- | --- |
@@ -659,6 +670,10 @@ La fatigue due à l’humidité dépend de la mer : à moins de 25° de latitude
 
 ### Pêche (F)
 
+À la taverne, choisissez une rumeur d’épave pour connaître les eaux à fouiller et le témoin à rencontrer. Les rumeurs sur les navires historiques circulent dès l’année de leur naufrage. Après votre première rumeur, une épave antique, légendaire ou d’une époque ultérieure se dévoile tous les cinq ans, en commençant par la plus proche. Les capitaines d’époques ultérieures apparaissent en mirage dans les tavernes de la région indiquée. Sur place, ouvrez la pêche, choisissez l’épave, lancez loin et ramenez la ligne.
+
+Le renflouement ajoute 15 de fatigue. Le navire rejoint la flotte avec 3 points de solidité et sa propre figure de proue. Faites-le réparer au chantier naval. Si vous refusez ou si la flotte est pleine, vous pourrez revenir. Chacune des 26 coques ne peut être récupérée qu’une fois.
+
 | Étape | Commande |
 | --- | --- |
 | Lancer | Appuyer sur Espace ou le bouton au bon moment sur la jauge mobile. Plus de force : eaux plus profondes |
@@ -733,6 +748,8 @@ Sur le cercle polaire de Laponie se cache un village. La rumeur ne circule qu’
 
 ### Ordres et manœuvres de la flotte
 
+Le résumé du bas explique les ordres et la carte de bataille. Les alliés y figurent en bleu et les ennemis en rouge. Pour transférer une cargaison capturée, choisissez la marchandise avec ↑/↓ et la quantité avec ←/→. Maintenez Maj pour avancer par dizaines.
+
 | Avec des navires d’appui | Navire amiral seul |
 | --- | --- |
 | Suivre : derrière le navire amiral, tirer sur sa cible | Manuel |
@@ -759,7 +776,7 @@ Sur le cercle polaire de Laponie se cache un village. La rumeur ne circule qu’
 | --- | --- | --- |
 | 1 | Vitalité · Élan | L’élan accumulé permet les techniques |
 | 2 | Rapport des coups | Estoc → taille → frappe → estoc ; la flèche indique le coup vaincu |
-| 3 | Postures (touches 1–4) | Assaut résolu, attaque puissante, capture vivante ou protection : effets indiqués sur les cartes |
+| 3 | Postures (touches 1–4) | Assaut résolu, attaque puissante, capture vivante ou protection : effets à comparer dans le Résumé de la sélection avant de choisir |
 | 4 | Prochain coup | 0 automatique · 1 taille · 2 estoc · 3 frappe |
 | 5 | Techniques | Le nombre indique le coût en élan ; usage unique signifie une seule fois |
 | 6 | Pause · Accélérer · Reculer | Espace · — · Échap. La posture de protection garantit le repli ; les autres donnent 60 % de réussite |
@@ -791,6 +808,8 @@ Sur le cercle polaire de Laponie se cache un village. La rumeur ne circule qu’
 | 5 | Éviter | Retraite ; en cas d’échec, l’ennemi frappe l’arrière |
 
 ### Combat terrestre — Ordres
+
+Le résumé en bas présente les commandants, leurs compétences et les ennemis identifiés par reconnaissance. Au combat, il indique aussi les intentions connues de l’ennemi et son avantage ou désavantage face à l’unité alliée sélectionnée.
 
 | Touche | Ordre | Effet |
 | --- | --- | --- |
@@ -889,7 +908,8 @@ Sur le cercle polaire de Laponie se cache un village. La rumeur ne circule qu’
 
 **Pièces voisines** — Les cartes des cabines sont disposées par rangées de six. Les voisines du haut, du bas, de gauche et de droite unissent leurs forces ; pas en diagonale.
 
-- **Ensemble musical** — Dès deux musiciens dans des salles de musique voisines : duo, trio à trois, quatuor à quatre, groupe à cinq ou six, grand ensemble à partir de sept. Effectifs, musique et éloquence améliorent la réduction quotidienne de fatigue, la discipline et la part du prix due à la mode lors de ventes en ville (jusqu’à +75 %). Le nom de l’ensemble apparaît sur la carte.
+- **Ensemble musical** — Dès deux musiciens dans des salles de musique voisines : duo, trio à trois, quatuor à quatre, groupe à cinq, grand ensemble à partir de six. Effectifs, musique et éloquence améliorent la réduction quotidienne de fatigue, la discipline et la part du prix due à la mode lors de ventes en ville (jusqu’à +75 %). Le nom de l’ensemble apparaît sur la carte.
+- **Musique de combat**. Avec au moins trois musiciens dans le même ensemble, chaque salve alliée a 5 % de chances de déclencher un morceau pendant 10 secondes. Brillante double la puissance des canons alliés, Prestissimo augmente la vitesse de 50 % et Vivace rend les navires alliés invulnérables. Un seul morceau peut se déclencher par bataille.
 - **Repas bien chaud** — Cuisine et réfectoire voisins permettent de servir avant refroidissement : effets de fatigue, discipline et spécialités des deux pièces ×1,25 ; multiplicateur du menu de cuisine +0,25.
 
 Les puissances des pièces identiques s’additionnent jusqu’à 8.

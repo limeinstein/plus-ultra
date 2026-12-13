@@ -125,7 +125,8 @@
     if (!ids) return;
     for (var i = 0; i < ids.length; i++) {
       var meta = G.SHIP_ART && G.SHIP_ART[ids[i]];
-      if (!meta || !I || uses3D(ids[i], prefer3d)) continue;
+      if (uses3D(ids[i], prefer3d)) { if (G.Ship3D.warm) G.Ship3D.warm([ids[i]]); continue; }   // 3D 모형은 쉬는 틈에 미리 짓는다 (js/art/ship3d.js P.warm)
+      if (!meta || !I) continue;
       var sh = sheets[meta.key];
       if (sh) sh.used = nowS(); else if (I.has(meta.key)) prepare(meta.key, small);
     }

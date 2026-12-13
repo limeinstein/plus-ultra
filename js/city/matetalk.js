@@ -91,11 +91,12 @@
   /** 수첩과 술집이 함께 쓰는 물건 전달 창. 제독 소지품의 한 개만 넘긴다. */
   MT.give = async function (m) {
     var d = m && G.MATE[m.id]; if (!d || S().mates.indexOf(m) < 0) return null;
-    var gifts = MT.giftsFor(d), cf = cfg();
-    if (!gifts.length) { UI.toast('줄 수 있는 물건이 없습니다. 착용 중인 마지막 장비·증거품·청혼 반지는 남깁니다.', 'info', 4200); return null; }
+    var gifts = MT.giftsFor(d), cf = cfg(), room = G.Cabins.roomOf(m);
+    if (!gifts.length) { UI.toast('줄 수 있는 물건이 없습니다. 착용 중인 마지막 장비와 장식으로 쓸 수 없는 증거품, 청혼 반지는 제독이 보관합니다.', 'info', 4200); return null; }
     var gi = await UI.choose(d.name + '에게 물건을 준다', gifts.map(function (it, i) {
-      var gd = G.ITEM[it.id], qty = R.itemQty(it);
-      return { label: U.esc(R.itemName(it)) + (qty > 1 ? ' <small>보유 ' + qty + '개</small>' : '') + ' <small class="muted">' + U.esc(G.ITEM_KIND[gd.kind] || gd.kind) + '</small>', right: R.affinityGift(it) ? '선물로 소모' : '동료가 보관', value: i, icon: R.affinityGift(it) ? 'heart' : 'chest', thumb: G.Img.itemSrc(it) };
+      var gd = G.ITEM[it.id], qty = R.itemQty(it), kind = R.decorKind(it);
+      var use = kind ? (room ? G.Cabins.decorLabel(room, kind) : '선실 장식') : R.affinityGift(it) ? '선물로 소모' : '동료가 보관';
+      return { label: U.esc(R.itemName(it)) + (qty > 1 ? ' <small>보유 ' + qty + '개</small>' : '') + ' <small class="muted">' + U.esc(G.ITEM_KIND[gd.kind] || gd.kind) + '</small>', right: use, value: i, icon: R.affinityGift(it) ? 'heart' : 'chest', thumb: G.Img.itemSrc(it) };
     }), { width: 620 });
     if (gi == null) return null;
     var it = gifts[gi], result = R.giveMateItem(m, it); if (!result) return null;
@@ -106,6 +107,7 @@
       if (result.consumed && MT.loveable(d)) m.aff = Math.min(100, af0 + (G.Hell ? G.Hell.aff(gv + R.skill('craft')) : gv + R.skill('craft')));   // 호감은 애정선이 있는 부하에게만 (여성 제독은 남성 부하의 남자 선물로)
     }
     var note = result.consumed ? '선물로 사용했다' : '소지품으로 보관한다';
+    if (room && R.decorKind(result.item)) note = G.CABIN[room].name + '에 전시한다';
     if (m.loyal > lo0) note += ' · 충성 +' + (m.loyal - lo0);
     if ((m.aff || 0) > af0) note += ' · 호감 +' + (m.aff - af0);
     UI.toast(d.name + ' — ' + R.itemName(result.item) + ' 1개 · ' + note, result.consumed ? 'heart' : 'chest', 4200);

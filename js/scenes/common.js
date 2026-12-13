@@ -76,7 +76,7 @@
     if (animatedCat && file && G.Img.isAnim(picked)) {
       art = document.createElement('img');
       art.className = 'disc-build-gif'; art.src = G.Img.src(picked);
-      art.alt = d.cat === 'geo' ? d.name + ' 항해 장면과 고지도 위의 발견 항로' :
+      art.alt = d.fossil ? d.name + ' 표본의 세부를 확대경으로 살펴보는 장면' : d.cat === 'geo' ? d.name + ' 항해 장면과 고지도 위의 발견 항로' :
         d.cat === 'ruin' ? d.name + ' 7단계 복원과 360도 상공 회전' :
         d.cat === 'creature' ? (d.plant ? d.name + ' 유화가 실사 풍경으로 살아나는 장면' : d.name + ' 새끼 등장과 성체 보호 장면') :
           d.cat === 'treasure' && !d.natural ? d.name + ' 암흑 속 박물관 조명과 360도 2회전' : d.cat === 'trade' ? d.name + ' — 등불 켜진 시장 좌판으로 다가가는 장면' : d.name + ' 일출부터 밤까지 이어지는 파노라마';
@@ -105,9 +105,17 @@
     var s = G.Game.state, st = s.disc[d.id] || {}, mine = st.me;
     var list = relics || (mine ? all : null); if (!list || !list.length) return '';
     function where(r) {
-      if (relics) return G.RELIC_KIND[r.kind] + ' · 값 ' + U.num(r.price);
+      if (relics) return G.RELIC_KIND[r.kind] + ' · 값 ' + U.num(r.price) +
+        (R.decorKind(r) ? ' · 선실 담당자에게 장식으로 전달 가능' : '');
       var it = s.player.items.filter(function (x) { return x.id === r.id; })[0];
       if (it) return R.isProof(it) ? '소지 중 (증거)' : '소지 중';
+      if (R.decorKind(r)) {
+        var holder = s.mates.find(function (m) { return R.mateItems(m).some(function (x) { return x.id === r.id; }); });
+        if (holder && G.MATE[holder.id]) {
+          var room = G.Cabins.roomOf(holder), active = G.Cabins.display(holder, room)[R.decorKind(r)];
+          return U.esc(G.MATE[holder.id].name) + (active && active.id === r.id ? ' · ' + G.CABIN[room].name + ' 전시 중' : ' · 보관 중');
+        }
+      }
       if (st.left && st.left.indexOf(r.id) >= 0) return '그 자리에 두고 옴';
       if ((st.relics || []).indexOf(r.id) < 0) return '손에 넣지 못함';
       if (s.fleet.ships.some(function (sh) { return sh.fig === r.id; })) return '배에 달았다';
@@ -127,16 +135,17 @@
   };
   SC.discoveryCard = async function (d, fame, relics) {
     var s = S();
-    var chain = G.Img.chain.discovery(d);
+    // 매머드·검치호는 발견 순간의 동물 장면에 이어 기록 카드에서 보존 표본을 보여 준다.
+    var subject = d.fossilExhibit || d, chain = G.Img.chain.discovery(subject);
     if (G.Img.pick(chain)) await G.Img.preload([chain], 1500);
     // 애니메이션 GIF를 Canvas에 그리면 한 프레임만 남는다. 움직이는 발견 그림은 원본 <img>나 장면 판으로 올린다.
-    var art = SC.discoveryPicture(d, chain);
+    var art = SC.discoveryPicture(subject, chain);
     var impact = s.disc[d.id] && s.disc[d.id].impact;
     function delta(n) { return (n > 0 ? '+' : '') + n; }
     var impactHtml = impact ? '<div class="disc-impact ' + impact.key + '"><div class="di-title">' + G.icon(impact.icon || 'star') + '<b>발견의 여파 · ' + U.esc(impact.name) + '</b></div><div class="di-line">' + U.esc(impact.line) + '</div><div class="di-stats"><span>피로 ' + delta(impact.fatigue) + '</span><span>규율 ' + delta(impact.discipline) + '</span></div></div>' : '';
     var mir = G.Disc.isMirageFind && G.Disc.isMirageFind(d);   // 미래의 건물을 신기루로 본 발견
     var html = '<div class="disc-card' + (mir ? ' mirage-find' : '') + '"><div class="disc-head">' + (mir ? '신기루' : '발견') + '</div><div class="art"></div>' +
-      '<div class="dname">' + U.esc(d.name) + '</div>' +
+      (d.fossilExhibit ? '<div class="center">' + U.esc(subject.name) + '</div>' : '') + '<div class="dname">' + U.esc(d.name) + '</div>' +
       '<div class="center"><span class="tag">' + (G.DISC_CATS[d.cat] || '') + '</span> <span class="tag">' + (d.how === 'trade' ? '교역품' : G.Disc.regName(d) || '') + '</span> <span class="tag">' + (G.Disc.valueTag ? G.Disc.valueTag(d) : '가치 ' + U.num(d.val)) + '</span>' + (mir ? ' <span class="tag mirage-tag">신기루 · ' + d.built + '년에 세워진다</span>' : '') + '</div>' +
       '<div class="desc">' + U.esc(d.desc) + '</div>' + (mir ? '<div class="desc mirage-note">눈앞에 떠오른 것은 아직 세상에 없는 ' + (d.cat === 'ruin' ? '건물' : '모습') + '이다. 아지랑이처럼 일렁이다 이내 흩어질 것이다. 손에 넣을 것은 없고, 신기루를 본 기록만 남는다.</div>' : '') + SC.folkInfo(d) + impactHtml + SC.realInfo(d.real) +
       (fame ? '<div class="center big" style="color:#6a3a14">명성 +' + U.num(fame) + '</div>' : '') + SC.relicStrip(d, relics) + '</div>';
@@ -228,6 +237,33 @@
   }
   function lineFor0(kind, lv, d) {
     var sent = periodSentences(d);
+    // 화석과 난파선은 보물(세공·금빛)이나 유적(기둥·지붕선)의 말 대신 그에 맞는 말을 한다 (2026-12-13)
+    var f1 = sent.length ? '\f「' + sent[0] + '」' : '', f2 = sent.length ? '\f「' + sent.slice(0, 2).join(' ') + '」' : '';
+    if (d.fossil) {
+      if (kind === 'sci') {
+        if (lv >= 3) return '생김새와 마디, 무늬를 하나하나 세어 적겠습니다. 오늘 사는 어느 생물과 닮았고 어디가 다른지 견주어 보면, 이것이 어떻게 살았는지 짐작이 갑니다.' + f2;
+        if (lv >= 2) return '크기를 재고, 오늘 사는 어느 생물과 닮았는지 견주어 적어 두겠습니다.' + f1;
+        return '돌 속에 남은 생김새만이라도 적어 두겠습니다.';
+      }
+      if (kind === 'art') {
+        if (lv >= 3) return '돌에 찍힌 그대로, 마디 하나 무늬 하나의 자리와 크기를 맞춰 채색 도판으로 남기겠습니다.' + (sent.length ? '\f「' + sent.join(' ') + '」' : '') + '\f이만한 그림이면 돌을 보지 못한 학자도 믿을 겁니다.';
+        if (lv >= 2) return '돌 속에 놓인 모양과 크기를 재어 그려 두겠습니다.' + f2;
+        return '생김새만이라도 화첩에 옮겨 두겠습니다.' + f1;
+      }
+      if (lv >= 3) return '돌결을 따라 끌을 대면 표본을 상하지 않고 떼어 낼 수 있겠습니다. 갈라진 데는 아교로 붙이고, 짚과 천으로 싸서 옮기지요.';
+      if (lv >= 2) return '결을 따라 조심히 떼어 내겠습니다. 부서진 조각도 하나 빠짐없이 챙기지요.';
+      return '깨지지 않게 흙째로 떠서 옮기겠습니다.';
+    }
+    if (d.wreck) {
+      if (kind === 'art') {
+        if (lv >= 3) return '뱃전의 곡선과 늑골 사이 간격을 재어, 물속에 누워 있던 모습 그대로 채색 도판으로 남기겠습니다.' + (sent.length ? '\f「' + sent.join(' ') + '」' : '');
+        if (lv >= 2) return '선체의 길이와 늑골 수를 재어 그려 두겠습니다.' + f2;
+        return '배의 윤곽만이라도 화첩에 옮겨 두겠습니다.' + f1;
+      }
+      if (lv >= 3) return '늑골을 이은 쇠못과 나무못, 널빤지를 겹친 방식까지 살피겠습니다. 어느 고장 조선소에서 어떻게 지은 배인지 짐작이 갑니다.';
+      if (lv >= 2) return '널빤지를 이은 솜씨가 예사롭지 않습니다. 물이 새던 자리를 찾아 적어 두겠습니다.';
+      return '부서진 데와 성한 데만이라도 적어 두지요.';
+    }
     // 아틀라스는 일반 동물의 번식·먹이·털을 관찰하는 대상이 아니다.
     if (d.id === 'titan') {
       if (kind === 'sci') {
@@ -405,7 +441,7 @@
     var aLine = animal && RT ? RT.animal(d) : null;
     if (aLine) await UI.say(aLine, lead);
     var natural = d.cat === 'nature' || d.natural;
-    var art = bestHand('art'), science = animal ? bestHand('sci') : { lv: 0 }, craft = (natural || animal || d.cat === 'geo') ? { lv: 0 } : bestHand('craft'), rec = G.Disc.recordParts ? G.Disc.recordParts(d) : { k: 1 };
+    var art = bestHand('art'), science = animal || d.fossil ? bestHand('sci') : { lv: 0 }, craft = (natural || animal || d.cat === 'geo') ? { lv: 0 } : bestHand('craft'), rec = G.Disc.recordParts ? G.Disc.recordParts(d) : { k: 1 };
     var cook = d.cat === 'trade' && (!RT || !RT.edible || RT.edible(d)) ? bestHand('cook') : { lv: 0 }, music = d.cat === 'people' ? bestHand('music') : { lv: 0 };
     // 그 발견물만의 관찰을 특기가 맞는 부하들이 저마다의 말투로 (js/systems/discvoice.js · js/data/discfacts_1~8.js) — 관찰이 나온 특기는 예전 갈래 말을 건너뛴다
     // 입을 여는 부하는 이번에 1~3명 (DV.count) — 관찰 말이 모자라면 남은 자리만큼 예전 갈래 말(그림·과학·세공·요리·음악)이 채운다

@@ -52,6 +52,8 @@
   FX.lines = function (f) {
     if (!f) return [];
     var out = [];
+    if (f.cabin) out.push({ k: 'cabin', text: '기함에 장착하면 사람이 배치된 ' + G.CABIN[f.cabin].name + '의 힘 +' + pct(BAL().shipwreck.cabinBonus) + '% (선실 상한 적용)' });
+    if (f.bindOnMount) out.push({ k: 'bound', text: '일반 선박에 장착하면 영구 귀속됩니다. 배를 처분하면 함께 사라집니다. 인양한 난파선에서는 떼어낼 수 있습니다.' });
     FX.ORDER.forEach(function (k) { if (f[k]) out.push({ k: k, text: FX.keyText(k, f[k]) + (k === 'spd' && !(f.sp && f.sp.indexOf('wake') >= 0) ? ' (단 배만)' : '') }); });
     (f.sp || []).forEach(function (k) { if (FX.SP[k]) out.push({ k: k, sp: true, text: '「' + FX.SP[k].name + '」 ' + FX.SP[k].text }); });
     if (f.holy) out.push({ k: 'holy', sp: true, text: '성스러운 상 — 함대에 깃든 저주를 막는다' });
@@ -82,6 +84,8 @@
   FX.labelLine = function (f) {
     var a = FX.short(f), sp = (f.sp || []).filter(function (k) { return FX.SP[k]; }).map(function (k) { return '<span style="color:' + (k === 'curse' ? '#b23a22' : '#9a6400') + '">★' + FX.SP[k].name + '</span>'; });
     if (f.holy) sp.push('<span style="color:#9a6400">✚저주 막음</span>');
+    if (f.cabin) sp.push(G.CABIN[f.cabin].name + ' +' + pct(BAL().shipwreck.cabinBonus) + '%');
+    if (f.bindOnMount) sp.push('일반 선박 장착 시 귀속');
     var t = [a].concat(sp).filter(Boolean).join(' · ');
     return t ? '<div style="font-size:15px;opacity:.88;margin-top:2px">' + t + '</div>' : '';
   };
@@ -114,6 +118,8 @@
     });
     var fb = G.Cabins && G.Cabins.ensembleBuff ? G.Cabins.ensembleBuff() : null;   // 기함 음악실의 밴드 (js/systems/cabins.js)
     if (fb && fb.fig > 1 && out.length) out.push({ text: '음악실의 ' + fb.ens.name + '가 연주한다 — 위 선수상의 덕 ×' + fb.fig + ' (반영됨)' });
+    var ship = G.Cabins && G.Cabins.flagship(), head = ship && RR.figure(ship);
+    if (head && head.cabin && G.Cabins.power(head.cabin) > 0) out.push({ text: head.name + ' · ' + G.CABIN[head.cabin].name + '의 힘 +' + pct(BAL().shipwreck.cabinBonus) + '% (선실 상한 적용)' });
     var seen = {};
     figs().forEach(function (f) { (f.sp || []).forEach(function (k) { if (seen[k] || !FX.SP[k]) return; seen[k] = 1; out.push({ sp: true, k: k, text: '「' + FX.SP[k].name + '」 ' + (k === 'curse' && FX.holy() ? '— 성스러운 선수상이 막고 있다' : FX.SP[k].text) }); }); });
     return out;
@@ -136,7 +142,10 @@
     }
     if (FX.has('oracle') && f.daysOut > 0 && f.daysOut % 30 === 0) {
       var d = FX.oracleClue();
-      if (d) msgs.push({ icon: 'scroll', text: '요르문간드 고리가 바람 소리로 속삭였다 — 「' + d.name + '」의 단서를 얻었다.' });
+      if (d) {
+        var oracle = figs().find(function (f) { return f.sp && f.sp.indexOf('oracle') >= 0; });
+        msgs.push({ icon: 'scroll', text: oracle.name + '에서 속삭임이 들려왔다. 「' + d.name + '」의 단서를 얻었다.' });
+      }
     }
   };
   /** 가까운 발견물부터 단서를 붙여 본다 (붙으면 그 발견물) */
@@ -167,14 +176,17 @@
     G.UI.toast('전설의 선수상 「' + f.name + '」' + U.jx(f.name, '을/를') + ' 건졌다!' + (where === 'storage' ? ' (소지품이 가득 차 자택 보관함으로 보냈다)' : ' 조선소 「개조 → 선수상」에서 달 수 있다.'), { src: G.Img.itemSrc(f.id), icon: 'feather' }, 6500);
     return f;
   };
-  /** 배가 떠날 때(매각·파기) 유물·전설 선수상은 돌려받는다 */
+  FX.willBind = function (sh, f) { return !!(sh && !sh.wreckId && f && !f.wreck && f.bindOnMount); };
+  FX.bound = function (sh) { return !!(sh && sh.fig && sh.boundFigure === sh.fig && FX.willBind(sh, G.FIGUREHEAD[sh.fig])); };
+  FX.departureNote = function (sh) { return FX.bound(sh) ? ' 귀속된 ' + G.FIGUREHEAD[sh.fig].name + '도 함께 사라집니다.' : ''; };
+  /** 조선소에서 떼거나 배를 처분할 때, 소지품이 가득 차면 자택 보관함으로 보낸다. */
   FX.salvage = function (sh) {
-    var f = sh && sh.fig && G.FIGUREHEAD[sh.fig]; if (!f || !(f.relic || f.legend)) return null;
-    var where = keep(f.id, f.relic ? { disc: f.relic, done: true } : null); sh.fig = null;
+    var f = sh && sh.fig && G.FIGUREHEAD[sh.fig]; if (!f || FX.bound(sh)) return null;
+    var where = keep(f.itemId || f.id, f.relic ? { disc: f.relic, done: true } : null); sh.fig = null;
     G.UI.toast(f.name + U.jx(f.name, '을/를') + ' 떼어 ' + (where === 'storage' ? '자택 보관함으로 보냈다.' : '소지품으로 돌려받았다.'), 'feather');
     return f;
   };
-  FX.keepable = function (f) { return !!(f && (f.relic || f.legend)); };
+  FX.keepable = function (f) { return !!(f && (f.itemId || f.relic || f.legend)); };
 
   // 괴물과 싸운 뒤 · 항구의 목격 소식
   var M = G.SeaMonsters;

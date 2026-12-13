@@ -14,6 +14,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   const browser = await pw.chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+    await page.addInitScript(() => {
+      localStorage.setItem('pu.lang', 'ko');
+      const frame = requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = cb => cb.name === 'loop' && !document.querySelector('.mg-fishing') ? 0 : frame(cb);
+    });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL|ERR_FILE_NOT_FOUND|ERR_NAME|Failed to load/.test(m.text())) errors.push(m.text()); });
@@ -52,13 +57,19 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const realPick = F.pick;
       const msgOf = () => { const e = document.querySelector('.fmsg'); return e ? e.textContent : ''; };
       const wait = ms => new Promise(r2 => setTimeout(r2, ms));
+      const castButton = () => document.querySelector('.mg-fishing + .foot button');
       async function cast(hook, strikeEarly) {
         F.pick = () => hook;
         const st = F._st; st.t = 0; st.ph = 'aim';
-        const act = [...document.querySelectorAll('.win .btn')].find(b => /던진다|챈다|감는다|던지/.test(b.textContent)) || document.querySelector('.win .btn');
+        const act = castButton();
         act.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
         await wait(50);
-        if (strikeEarly) { act.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await wait(80); return msgOf(); }
+        if (strikeEarly) {
+          act.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+          // 서술을 실제로 그린 다음 읽는다. 소프트웨어 렌더러에서는 한 프레임이 80ms를 넘기도 한다.
+          for (let i=0; i<100 && msgOf() !== st.msg; i++) await wait(30);
+          return msgOf();
+        }
         return '';
       }
       const open = F.open({});
@@ -72,7 +83,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       await wait(300);
       F.pick = () => squidHook;
       const st = F._st; st.ph = 'aim';
-      const act = [...document.querySelectorAll('.win .btn')].find(b => /던진다|챈다|감는다|던지/.test(b.textContent)) || document.querySelector('.win .btn');
+      const act = castButton();
       act.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       await wait(50);
       st.ph = 'bite'; st.t = 0; st.bite = 5;

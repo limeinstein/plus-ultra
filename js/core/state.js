@@ -17,7 +17,7 @@
   // 회차 규칙(diff·speed)은 저장에, 개인 취향은 이 기기에 따로 둔다. 옛 저장에는 새 필드가 필요 없다.
   var PREF_KEY = 'plusultra_preferences', prefs = null;
   var prefBools = ['autosave', 'shake', 'banter', 'discoveryLetters', 'mouseFollow', 'noticeHideLine', 'statusOpen', 'saveFile'];   // saveFile: 여관 일지를 파일로도 (2026-11-07)   // 알림·상태판 설정 (js/ui/ui.js — 2026-11-01)
-  var prefEnums = { musicSrc: ['base', 'ost'], keyMode: ['dir', 'helm'], ctrlSens: ['slow', 'normal', 'fast'], portAsk: ['notify', 'stop', 'ask'], tackMode: ['off', 'open', 'on'], noticeSize: ['normal', 'small'], noticePos: ['auto', 'top', 'bottom'] };
+  var prefEnums = { musicSrc: ['base', 'ost'], keyMode: ['dir', 'helm'], ctrlSens: ['slow', 'normal', 'fast'], portAsk: ['notify', 'stop', 'ask'], tackMode: ['off', 'open', 'on'], noticeSize: ['normal', 'small'], noticePos: ['auto', 'top', 'bottom'], fx: ['full', 'lite'] };   // fx: 그림 효과 가득·가볍게 (성능 점검 11번)
   function readPrefs() {
     if (prefs) return prefs;
     prefs = {};
@@ -310,6 +310,7 @@
     if (bad.length && window.console) console.warn('[저장] 저장할 수 없는 값을 건너뛰었습니다: ' + bad.slice(0, 8).join(', '));
     return out;
   }
+  var chartText = null;
   ST.serialize = function () {
     var S = G.Game.state;
     var copy = {}; for (var k in S) if (k !== 'chartBits' && k !== 'chartPasses' && k !== 'chartDirty') copy[k] = S[k];
@@ -327,8 +328,11 @@
       copy.fleet.crew = (snap.spare || 0) + U.sum(snap.ships.filter(function (b) { return b.side === 'me' && !b.escort && !b.ally && !b.sunk && !b.lostBoard; }), function (b) { return b.crew; });
     }
     if (G.shipBuffKeys) copy.shipBuffs = G.shipBuffKeys();   // 메모리의 게임은 늘 지금 성능 — 불러올 때 다시 올리지 않게
-    copy.chart = b64(S.chartBits);
-    if (S.chartPasses) copy.chartSurvey = b64(S.chartPasses);
+    // 해도 두 판(약 35만 자)은 바뀌었을 때만 다시 글로 바꾼다 (성능 점검 9번 — 자동 저장마다 화면 스레드에서 다시 만들던 것)
+    var cc = chartText, rev = S.chartRevision || 0;
+    if (!cc || cc.bits !== S.chartBits || cc.pas !== S.chartPasses || cc.rev !== rev) cc = chartText = { bits: S.chartBits, pas: S.chartPasses, rev: rev, chart: b64(S.chartBits), survey: S.chartPasses ? b64(S.chartPasses) : null };
+    copy.chart = cc.chart;
+    if (cc.survey) copy.chartSurvey = cc.survey;
     return safeStringify(copy);
   };
   /* 합친 발견물·유물 (2026-11-11 날치 flyingfish → 나는 물고기 f_flying — G.DISC_ALIAS · G.ITEM_ALIAS): 옛 저장의 id를 새 id로 옮긴다.
@@ -398,21 +402,21 @@
   function packed(data) { return PACK + lzPack(data); }
   function unpack(v) { if (!v) return null; if (v.indexOf(PACK) === 0) return lzUnpack(v.slice(PACK.length)); return v; }
   // 파일판과 웹판에서 같은 압축 코드를 쓴다. 자동 저장 때는 화면을 그리는 스레드에서 압축하지 않는다.
+  // 압축 일꾼 하나를 띄워 두고 다시 쓴다 (저장마다 새로 띄우던 것 — 성능 점검 9번). 띄울 수 없으면 예전처럼 화면 스레드에서 압축한다.
+  var packWorker = null, packSeq = 0, packWait = {};
+  function packWorkerGet() {
+    if (packWorker) return packWorker;
+    var source = 'self.onmessage = function (e) { var r; try { r = (' + lzPack.toString() + ')(e.data.raw); } catch (x) { r = null; } self.postMessage({ id: e.data.id, data: r }); };';
+    var url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    try { packWorker = new Worker(url); } finally { setTimeout(function () { URL.revokeObjectURL(url); }, 30000); }
+    packWorker.onmessage = function (e) { var w = packWait[e.data.id]; delete packWait[e.data.id]; if (!w) return; if (e.data.data == null) w.reject(new Error('pack')); else w.resolve(PACK + e.data.data); };
+    packWorker.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); var all = packWait; packWait = {}; try { packWorker.terminate(); } catch (x) { /* 이미 멈춤 */ } packWorker = null; Object.keys(all).forEach(function (k) { all[k].reject(e); }); };
+    return packWorker;
+  }
   function packInWorker(raw) {
     return new Promise(function (resolve, reject) {
-      var url, worker;
-      function close() {
-        if (worker) worker.terminate();
-        if (url) URL.revokeObjectURL(url);
-      }
-      try {
-        var source = 'self.onmessage = function (e) { self.postMessage((' + lzPack.toString() + ')(e.data)); };';
-        url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
-        worker = new Worker(url);
-        worker.onmessage = function (e) { close(); resolve(PACK + e.data); };
-        worker.onerror = function (e) { e.preventDefault(); close(); reject(e); };
-        worker.postMessage(raw);
-      } catch (e) { close(); reject(e); }
+      try { var w = packWorkerGet(), id = ++packSeq; packWait[id] = { resolve: resolve, reject: reject }; w.postMessage({ id: id, raw: raw }); }
+      catch (e) { delete packWait[id]; reject(e); }
     }).catch(function () { return packed(raw); });
   }
   function metaNow() {
@@ -526,13 +530,25 @@
   }
   ST.nextAutoSlot = nextAutoSlot;
 
+  // 같은 여관 칸에 다시 기록하면 압축이 늦게 끝난 옛 일지가 새 일지를 덮지 않게 한다.
+  var journalWrites = Object.create(null);
+  function writeJournal(slot, background) {
+    var raw = ST.serialize(), meta = metaNow(), entry = {};
+    journalWrites[slot] = entry;
+    entry.result = background ? packInWorker(raw).then(function (data) {
+      return journalWrites[slot] === entry ? writeSave(slot, data, meta) : journalWrites[slot].result;
+    }) : writeSave(slot, packed(raw), meta);
+    return entry.result;
+  }
+
   /** 저장: 결과 {ok, where:'browser'|'backup'|null, msg} — 브라우저 저장소가 막혀도 IndexedDB에 남으면 ok */
   ST.saveAsync = function (slot) {
     if (battleSaveBlocked()) return Promise.resolve({ ok: false, where: null, msg: '백병전이나 해전 결과를 처리하는 중에는 잠시 저장할 수 없습니다.' });
     if (slot === 0 && G.Hell && G.Hell.on()) return Promise.resolve({ ok: false, where: null, msg: '헬 난이도에서는 자동 저장을 할 수 없습니다.' });
     if (slot === 0) return queueAutoSave();
     persist();
-    try { return writeSave(slot, packed(ST.serialize()), metaNow()); }
+    // 지금 상태는 바로 글로 담고, 압축은 자동 저장처럼 워커에서 한다 (성능 점검 9번 — 여관 저장 때 화면이 100ms 넘게 멈추던 것)
+    try { return writeJournal(slot, true).catch(saveFailed); }
     catch (e) { return Promise.resolve(saveFailed(e)); }
   };
   function saveFailed(e) {
@@ -596,8 +612,11 @@
   ST.save = function (slot) {
     if (battleSaveBlocked()) return false;
     if (slot === 0 && G.Hell && G.Hell.on()) return false;
-    ST.saveAsync(slot).then(reportAutoSave);
-    if (slot === 0) return true;
+    if (slot === 0) { ST.saveAsync(slot).then(reportAutoSave); return true; }
+    // 동기 저장 호출은 끝나자마자 같은 칸을 읽을 수 있어야 한다.
+    persist();
+    try { writeJournal(slot, false).then(reportAutoSave); }
+    catch (e) { reportAutoSave(saveFailed(e)); return false; }
     return !!lsGet(KEY + slot + '_meta') || !!mem[slot];
   };
   function rawOf(slot) {

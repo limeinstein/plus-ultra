@@ -22,8 +22,7 @@
   line-height:1.2; white-space:nowrap; letter-spacing:0; box-shadow:none; filter:drop-shadow(0 1px 1px #0009);
 }
 .sailbar.travel-command-bridge .btn > svg { width:23px; height:23px; flex:0 0 auto; color:currentColor; }
-.sailbar.travel-command-bridge .btn.has-hk { padding-right:13px; }
-.sailbar.travel-command-bridge .btn > .hk { top:0; right:4px; min-width:9px; padding:0 2px; font-size:9px; line-height:11px; opacity:1; }
+.travel-command-bridge .btn[data-key-hint]::after { position:absolute; top:0; right:3px; margin:0; padding:0 3px; }
 .sailbar.travel-command-bridge .btn.portbtn { flex:initial; min-width:0; width:100%; max-width:none; }
 .sailbar.travel-command-bridge .btn.portbtn .pn { display:block; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
 .sailbar.travel-command-bridge .btn.follow { width:100%; min-width:0; padding:5px 8px; }
@@ -46,12 +45,15 @@
   color:#3e2d19; background:transparent; box-shadow:none; cursor:pointer; pointer-events:auto;
 }
 .sailbar.travel-command-bridge .speedctl .opt.on { color:#fff0bc; background:transparent; }
-.travel-command-bridge .sb-speed-value { position:absolute; transform:translate(-50%,-50%); pointer-events:none; }
+.travel-command-bridge .sb-speed-value { position:absolute; transform:translate(-50%,calc(-50% - 3px)); pointer-events:none; }
+.travel-command-bridge .opt[data-key-hint]::after {
+  position:absolute; left:var(--key-x); top:calc(var(--key-y) + 8px); transform:translateX(-50%);
+  margin:0; min-width:12px; font-size:10px;
+}
 .sailbar.travel-command-bridge .speedctl .opt:hover,
 .sailbar.travel-command-bridge .speedctl .opt:focus-visible { background:#ffe6a333; outline:none; }
 .sailbar.travel-command-bridge .speedctl .opt:focus-visible .sb-speed-value { text-decoration:underline; text-underline-offset:3px; }
 .sailbar.travel-command-bridge.sb-compact .btn { flex-direction:column; gap:3px; padding:5px 6px; }
-.sailbar.travel-command-bridge.sb-compact .btn.has-hk { padding-right:6px; }
 .sailbar.travel-command-bridge.sb-compact .btn > svg { width:21px; height:21px; }
 .sailbar.travel-command-bridge.sb-compact .sb-wing { gap:4px; padding:9px 7px; }
 .sailbar.travel-command-bridge.sb-compact .speedctl .opt { font-size:17px; }

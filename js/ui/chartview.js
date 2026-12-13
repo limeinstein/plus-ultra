@@ -18,6 +18,24 @@
   function circle(ctx, x, y, radius) {
     ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
   }
+  // 둥근 테 안의 돛단배. 꼬리 끝이 정박 좌표를 가리키므로 탐험대와 가까워도 두 표식을 읽을 수 있다.
+  var shipGlyph = new Path2D('M-.69 .24H.7L.44 .55H-.44Z M-.07 -.64H.03V.16H-.07Z ' +
+    'M.13 -.56Q.48 -.32 .54 .07H.13Z M-.17 -.44V.08H-.55Q-.47 -.19 -.17 -.44Z');
+  function drawMooredShip(ctx, x, y, w, h) {
+    if (x < 0 || x > w || y < 0 || y > h) return;
+    var mark = G.FX.chart.mooredShip, r = mark.radius, offset = r + mark.tip;
+    var side = y < offset + r ? -1 : 1;
+    var cx = U.clamp(x, r + 2, w - r - 2), cy = y - side * offset;
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(r, r);
+    ctx.save(); ctx.scale(1, side);
+    ctx.beginPath(); ctx.arc(0, 0, 1, Math.PI / 3, 2 * Math.PI / 3, true);
+    ctx.lineTo((x - cx) / r, offset / r); ctx.closePath();
+    ctx.fillStyle = mark.paper; ctx.fill();
+    ctx.lineJoin = 'round'; ctx.strokeStyle = mark.paper; ctx.lineWidth = .24; ctx.stroke();
+    ctx.strokeStyle = mark.ink; ctx.lineWidth = .12; ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = mark.ink; ctx.fill(shipGlyph); ctx.restore();
+  }
   function drawCityMark(ctx, x, y, radius, color, kind, port, auto, here) {
     ctx.save();
     if (auto) {
@@ -127,11 +145,15 @@
     var s = S(), W = opts.w || 1100, H = opts.h || 560;
     var ref = opts.ref != null ? opts.ref : (s.loc.mode === 'city' ? s.loc.city : (G.Routes ? G.Routes.origin() : null));
     var here = s.loc.mode !== 'city' ? { lon: s.loc.lon, lat: s.loc.lat } : G.CITY_DATA[s.loc.city];
+    var party = s.loc.mode === 'land' ? s.loc : (s.loc.mode === 'city' && s.loc.via === 'land' ? s.landReturn : null);
+    var base = party && party.base;
+    var ship = base && base.type === 'ship' && Number.isFinite(base.lon) && Number.isFinite(base.lat) ? base : null;
     var wrap = U.el('div', 'chartview');
     var searchId = 'chart-search-' + (++searchSerial);
     wrap.innerHTML = '<div class="cv-search"><label for="' + searchId + '">도시 찾기</label><input id="' + searchId + '" type="search" placeholder="알고 있는 도시 이름" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' + searchId + '-list"><div class="cv-results" id="' + searchId + '-list" role="listbox" hidden></div></div>' +
       '<div class="cv-plot"><canvas class="cv-map" width="' + W + '" height="' + H + '"></canvas>' +
-      '<div class="cv-zoom"><button class="btn small" data-z="in" title="확대">＋</button><button class="btn small" data-z="out" title="축소">－</button><button class="btn small" data-z="all" title="알려진 해도 전체">전체</button><button class="btn small" data-z="me" title="지금 위치">여기</button></div>' +
+      '<div class="cv-zoom"><button class="btn small" data-z="in" title="확대">＋</button><button class="btn small" data-z="out" title="축소">－</button><button class="btn small" data-z="all" title="알려진 해도 전체">전체</button><button class="btn small" data-z="me" title="지금 위치">여기</button>' +
+      (ship ? '<button class="btn small" data-z="ship" title="배가 정박한 곳 보기">' + G.icon('ship') + '내 배</button>' : '') + '</div>' +
       '<div class="cv-info" hidden></div></div>' +
       '<div class="cv-legend"><div class="cv-city-keys"></div><details><summary>국가 색상</summary><div class="cv-nation-keys"></div></details>' +
       '<div class="cv-map-keys"><span>▥ 발견한 유적·자연 경관</span><span><i class="lg dia"></i>후원자</span><span><i class="lg flag"></i>계약</span><span><i class="lg me"></i>지금 위치</span><span>? 단서(술집 소문·망루) — 올리면 이름, 누르면 단서</span><span>재탐사 ① 윤곽 ② 강 ③ 산 ④ 지형</span><span>미지의 삽화: 옛 항해자의 상상</span></div></div>';
@@ -157,7 +179,9 @@
     function clampView() {
       view.span = U.clamp(view.span, SPAN_MIN, SPAN_MAX);
       var ls = latSpan();
-      if (ls >= LAT_MAX - LAT_MIN) view.lat = (LAT_MAX + LAT_MIN) / 2; else view.lat = U.clamp(view.lat, LAT_MIN + ls / 2, LAT_MAX - ls / 2);
+      var pad = G.FX.chart.viewPadding;
+      var south = ship ? Math.min(LAT_MIN, ship.lat - pad) : LAT_MIN, north = ship ? Math.max(LAT_MAX, ship.lat + pad) : LAT_MAX;
+      if (ls >= north - south) view.lat = (north + south) / 2; else view.lat = U.clamp(view.lat, south + ls / 2, north - ls / 2);
       if (view.span >= 360) view.lon = 0; else view.lon = U.clamp(view.lon, -180 + view.span / 2, 180 - view.span / 2);
     }
     function box() { var ls = latSpan(); return { lon0: view.lon - view.span / 2, lon1: view.lon + view.span / 2, lat0: view.lat - ls / 2, lat1: view.lat + ls / 2 }; }
@@ -255,6 +279,7 @@
         if (x + tw > W) x = p[0] - L[2] - 5 - tw;
         ctx.fillStyle = 'rgba(30,20,12,.82)'; ctx.fillRect(x, y - 10, tw, 20); ctx.fillStyle = '#f2e7cc'; ctx.fillText(d.name, x + 5, y + 1);
       });
+      if (ship) { var sp = px(ship.lon, ship.lat, b); drawMooredShip(ctx, sp[0], sp[1], W, H); }
       // 단서 문양을 가리키면 발견물 이름을 띄운다.
       if (hoverMark && !G.Disc.foundByMe(hoverMark.m.d.id) && G.Explore && G.Explore.markerTip) {
         var hm = drawnMarks.filter(function (q) { return q.m.d === hoverMark.m.d; })[0] || hoverMark;
@@ -425,6 +450,10 @@
         if (z === 'in') zoomAt(1.6, W / 2, H / 2); else if (z === 'out') zoomAt(1 / 1.6, W / 2, H / 2);
         else if (z === 'all') { var fitted = CV.exploredView(W, H); view.lon = fitted.lon; view.lat = fitted.lat; view.span = fitted.span; clampView(); draw(); }
         else if (z === 'me' && here) { view.lon = here.lon; view.lat = here.lat; view.span = Math.min(view.span, 60); clampView(); draw(); }
+        else if (z === 'ship' && ship) {
+          sel = null; seaSel = null; info.hidden = true;
+          view.lon = ship.lon; view.lat = ship.lat; view.span = Math.min(view.span, G.FX.chart.mooredShip.focusSpan); clampView(); draw();
+        }
       };
     });
     // 창이 닫히면 전역 이벤트를 떼어 낸다

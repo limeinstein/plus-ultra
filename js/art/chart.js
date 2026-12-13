@@ -6,6 +6,15 @@
   var kinds = ['sea', 'grass', 'steppe', 'forest', 'jungle', 'desert', 'mountain', 'snow', 'tundra', 'ice'];
   function C() { return G.FX.chart; }
   function cv(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  /* 속 판 다시 쓰기 (성능 점검 6번): 그릴 때마다 만들던 속 판(미지·3·4단계 가림·먹선)과 픽셀 판을 크기별로 두고 다시 쓴다. 돌려주는 판(out)은 늘 새로 */
+  var pool = {};
+  function scratch(name, w, h) {
+    var k = name + ':' + w + 'x' + h, e = pool[k];
+    if (!e) { if (Object.keys(pool).length > 24) pool = {}; e = pool[k] = { c: cv(w, h) }; e.x = e.c.getContext('2d'); }
+    e.x.setTransform(1, 0, 0, 1, 0, 0); e.x.globalAlpha = 1; e.x.globalCompositeOperation = 'source-over'; e.x.clearRect(0, 0, w, h);
+    if (e.img) e.img.data.fill(0); else e.img = e.x.createImageData(w, h);
+    return e;
+  }
   function hash(x, y) { var n = Math.imul(x, 374761393) + Math.imul(y, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; }
   function noise(x, y) {
     var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
@@ -86,9 +95,10 @@
     var c = C(), s = G.Game.state, lonSpan = box.lon1 - box.lon0, latSpan = box.lat1 - box.lat0;
     var out = cv(w, h), ctx = out.getContext('2d'), img = ctx.createImageData(w, h), d = img.data;
     var levels = new Uint8Array(w * h), cls = new Uint8Array(w * h), dist = new Uint16Array(w * h);
-    var unknown = cv(w, h), ux = unknown.getContext('2d'), ui = ux.createImageData(w, h);
-    var mask3 = cv(w, h), m3 = mask3.getContext('2d'), i3 = m3.createImageData(w, h);
-    var mask4 = cv(w, h), m4 = mask4.getContext('2d'), i4 = m4.createImageData(w, h);
+    var su = scratch('u', w, h), s3 = scratch('3', w, h), s4 = scratch('4', w, h);
+    var unknown = su.c, ux = su.x, ui = su.img;
+    var mask3 = s3.c, m3 = s3.x, i3 = s3.img;
+    var mask4 = s4.c, m4 = s4.x, i4 = s4.img;
     var xs = new Float64Array(w), gx = new Int32Array(w), fine = lonSpan / w < c.fineCoast;
     var stats = { unknown: 0, outline: 0, river: 0, mountain: 0, terrain: 0, motifs: 0 };
     var paper = new Float32Array(w * h);
@@ -152,7 +162,7 @@
     ctx.putImageData(img, 0, 0); ux.putImageData(ui, 0, 0); m3.putImageData(i3, 0, 0); m4.putImageData(i4, 0, 0);
     function px(lon, lat) { return [(lon - box.lon0) / lonSpan * w, (box.lat1 - lat) / latSpan * h]; }
     // 먹선으로 그린 산과 숲도 각각 세 번·네 번 살핀 범위에만 남긴다.
-    var detail = cv(w, h), dx = detail.getContext('2d'), step = Math.max(c.detailMinStep, lonSpan / w * c.detailGap), size = c.mountainSize;
+    var sd = scratch('d', w, h), detail = sd.c, dx = sd.x, step = Math.max(c.detailMinStep, lonSpan / w * c.detailGap), size = c.mountainSize;
     dx.strokeStyle = c.mountainInk; dx.lineWidth = 0.75;
     for (var lt = Math.ceil(box.lat0 / step) * step; lt <= box.lat1; lt += step) for (var ln = Math.ceil(box.lon0 / step) * step; ln <= box.lon1; ln += step) {
       if (G.State.chartLevel(ln, lt) < 3 || !G.Geo.isLand(ln, lt)) continue;

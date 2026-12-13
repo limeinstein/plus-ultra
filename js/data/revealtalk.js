@@ -43,6 +43,11 @@
     trade_grave: ['제독… 사슬에 묶인 사람들이 배에 실리고 있습니다. 이것이 {d}입니다.', '저 사람들의 눈을 차마 마주 볼 수가 없습니다, 제독.', '금과 상아 옆에 사람이 쌓여 있습니다. 이런 장사가 있다는 말은 들었지만….'],
     trade_hand: ['제독, 이 빛깔 좀 보십시오! 이게 {d}입니다.', '손끝에 닿는 결부터 다릅니다. 장인들 손을 거치면 값이 몇 곱절로 뛰겠군요.', '유럽의 귀족들이 앞다투어 찾을 물건입니다, 제독.'],
     any: ['제독, 보십시오! 저것이 바로 소문으로만 듣던 {d}입니다!', '우리가 찾아냈습니다, 제독. {d}입니다!'],
+    // 화석 발굴터와 낚싯줄로 건진 난파선 (2026-12-13) — 보물의 「뚜껑이 열렸습니다」「금빛」, 유적의 「계단」「벽에 새긴 그림」이 나오지 않게
+    fossil: ['제독, 돌을 갈랐더니 속에 옛 생물의 모양이 그대로 박혀 있습니다!', '이건 그냥 돌이 아닙니다, 제독. 살아 있던 것이 돌이 되었습니다! {d}, 틀림없습니다.',
+      '붓으로 흙을 털어 내니 생김새가 드러납니다. 이게 {d}입니다, 제독.', '모두 망치를 내려놓으십시오! 금 간 데를 따라 살살 떼어 내야 합니다. {d}입니다.'],
+    wreck: ['제독, 낚싯줄이 무언가 큰 것에 걸렸습니다! 나무 늑골이 올라옵니다!', '물 밑에서 배 한 척이 통째로 떠오릅니다. {d}, 틀림없습니다!',
+      '줄을 당길수록 뱃전이 드러납니다, 제독. 이게 {d}입니다.', '조개와 해초를 걷어 내니 뱃머리 조각이 보입니다. {d}입니다, 제독!'],
     legend: ['이야기 속에서나 듣던 {d}{^d|이/가} 정말 눈앞에 있습니다!', '할머니가 들려주시던 옛이야기가 참말이었군요, 제독.', '다들 꿈인 줄 압니다. 서로 꼬집어 보고 있습니다, 제독.'],
     contract: ['제독, 이것입니다! {sponsor}께서 찾으시던 바로 그것입니다.', '이걸 가지고 돌아가면 {sponsor}께서 뭐라 하실지 벌써 궁금합니다.'],
     rival: ['{rival}보다 우리가 먼저입니다, 제독!', '{rival}의 배는 보이지 않습니다. 우리가 먼저 닿았습니다!']
@@ -60,6 +65,8 @@
     plant: ['꺾지 말고 씨앗과 가지를 조심히 챙겨라. 고향 땅에서도 자랄지 모른다.', '잎과 꽃, 열매를 하나씩 그려 두어라. 학자들이 반길 것이다.', '이 고장 사람들에게 기르는 법을 물어보자. 정원사들이 탐낼 것이다.'],
     people: ['무기를 내려라. 우리는 장사하러 온 것이지 싸우러 온 게 아니다.', '선물을 꺼내라. 첫인사가 앞날을 정한다.'],
     treasure: ['함부로 손대지 마라. 하나하나 적어 두고 옮긴다.', '이건 우리 것이 아니라 이 땅의 이야기다. 조심히 다뤄라.'],
+    fossil: ['서두르지 마라. 부서진 조각 하나도 빠뜨리지 말고 챙겨라.', '얼마나 오랜 세월을 돌 속에서 견뎠을까. 조심히 다뤄라.', '세상이 우리가 알던 것보다 훨씬 오래되었구나. 본 그대로 적어 두자.'],
+    wreck: ['천천히 당겨라. 늑골이 부러지면 다시는 못 건진다.', '이 배에 탔던 사람들을 위해 잠깐 모자를 벗자.', '바다가 오랫동안 품고 있던 배다. 조심히 건져 올려라.'],
     grave: ['…이것도 이 바다의 한 모습이구나. 보고 들은 그대로 적어 두어라.', '마음이 무겁구나. 이 일을 잊지 말자.', '돈이 사람 위에 서는 곳이구나. 우리가 무엇을 할지는 우리가 정한다.']
   };
   // 그림·세공·학문에 밝은 사람이 없을 때 (가끔만)
@@ -68,6 +75,8 @@
     creature: ['생물에 밝은 사람이나 화가가 함께였다면 생김새를 더 자세히 남겼을 텐데요. 눈에 새겨 두겠습니다.', '가까이 갈 수는 없으니 발자국과 생김새를 잘 기억해 두어야겠습니다.',
       '저 녀석 생김새를 말로 옮기자니 막막합니다. 그림 그릴 줄 아는 친구가 하나 있었으면 좋겠습니다.'],
     plant: ['식물에 밝은 학자나 화가가 함께였다면 잎맥 하나까지 그려 갔을 텐데요. 가지 하나를 꺾어 말려 두겠습니다.', '잎과 꽃의 생김새를 말로만 적자니 막막합니다. 그림 그릴 줄 아는 친구가 하나 있었으면 좋겠습니다.'],
+    fossil: ['그림을 그릴 줄 아는 사람이 있었더라면 돌 속에 놓인 모양을 그대로 옮겼을 텐데요. 조각마다 놓인 자리를 말로라도 적어 두겠습니다.', '손재주 있는 사람이 하나만 있었어도 돌을 상하지 않게 떼어 냈을 텐데요.'],
+    wreck: ['그림을 그릴 줄 아는 사람이 있었더라면 선체의 짜임새를 그대로 옮겨 갔을 텐데요.', '배 목수가 하나만 있었어도 이 배를 어떻게 지었는지 알아냈을 텐데요.'],
     nature: ['그림을 그릴 줄 아는 사람이 있었더라면 이 넓은 풍경을 그대로 옮겨 갈 수 있었을 텐데요.', '산줄기와 물길의 생김새를 화첩에 남기지 못해 아쉽습니다. 눈에 새겨 두어야겠습니다.'],
     any: ['그림을 그릴 줄 아는 사람이 있었더라면 이 모습을 그대로 옮겨 갈 수 있었을 텐데요. 말로만 전하면 믿어 줄지 모르겠습니다.', '솜씨 좋은 화가나 장인이 함께였다면 짜임새까지 자세히 적어 갔을 텐데, 아쉽습니다.',
       '손재주 있는 사람이 하나만 있었어도 본이라도 떠 갔을 텐데요.']
@@ -86,6 +95,8 @@
     if (g.cat === 'food' || g.cat === 'drink' || g.cat === 'lux' || g.id === 'herbs') return 'taste';
     return 'hand';
   };
+  /** 화석 발굴터(fossil) · 낚싯줄로 건진 난파선(wreck) — 보물·유적과 다른 말을 쓴다 (없으면 null) */
+  T.findKind = function (d) { return d && d.fossil ? 'fossil' : d && d.wreck ? 'wreck' : null; };
   /** 맛을 볼 수 있는 교역품인가 (요리에 밝은 사람이 맛을 보고 값어치를 알아본다) */
   T.edible = function (d) { return !!(d && d.cat === 'trade') && /^(spice|taste)$/.test(T.tradeKind(d)); };
 
@@ -118,6 +129,8 @@
     if (ctx.contract && G.U.chance(0.6)) return pick('contract', T.SHOUT.contract, ctx);
     if (ctx.legend && G.U.chance(0.6)) return pick('legend', T.SHOUT.legend, ctx);
     if (d.cat === 'trade' && T.tradeKind(d) === 'grave') return pick('trade_grave', T.SHOUT.trade_grave, ctx);
+    var fk = T.findKind(d);
+    if (fk) return pick(fk, T.SHOUT[fk].concat(G.U.chance(0.25) ? T.SHOUT.any : []), ctx);
     var pk = G.Disc && G.Disc.plantKind ? G.Disc.plantKind(d) : null;   // 식물: 짐승의 말 대신 (2026-10-29)
     if (pk) { var PL = (T.SHOUT['plant_' + pk] || []).concat(T.SHOUT.plant).concat(G.U.chance(0.25) ? T.SHOUT.any : []); return pick('plant_' + pk, PL, ctx); }
     var L = (T.SHOUT[d.cat] || []).concat(d.cat === 'trade' ? T.SHOUT['trade_' + T.tradeKind(d)] || [] : []).concat(G.U.chance(0.25) ? T.SHOUT.any : []);
@@ -132,14 +145,14 @@
     if (ctx.close && G.U.chance(0.6)) return pick('r-rival', T.REPLY.rival, ctx);
     if (ctx.contract && G.U.chance(0.5)) return pick('r-contract', T.REPLY.contract, ctx);
     if (ctx.legend) return pick('r-legend', T.REPLY.legend, ctx);
-    var ck = G.Disc && G.Disc.isPlant && G.Disc.isPlant(d) ? 'plant' : d.cat;   // 식물에 「겁주지 마라」가 나오지 않게
+    var ck = G.Disc && G.Disc.isPlant && G.Disc.isPlant(d) ? 'plant' : T.findKind(d) || d.cat;   // 식물에 「겁주지 마라」가 나오지 않게
     var L = T.REPLY.any.concat(T.REPLY[ck] || []);
     return pick('r-' + (ck || 'any'), L, ctx);
   };
   /** 기록할 사람이 없을 때의 아쉬움 — 셋 중 하나꼴로만 (증거 등급 알림이 따로 있다) */
   T.noSkill = function (d) {
     if (!G.U.chance(0.35)) return null;
-    var key = d.id === 'titan' ? 'titan' : G.Disc && G.Disc.isPlant && G.Disc.isPlant(d) ? 'plant' : d.cat === 'creature' ? 'creature' : (d.cat === 'nature' || d.natural) ? 'nature' : 'any';
+    var key = d.id === 'titan' ? 'titan' : G.Disc && G.Disc.isPlant && G.Disc.isPlant(d) ? 'plant' : T.findKind(d) || (d.cat === 'creature' ? 'creature' : (d.cat === 'nature' || d.natural) ? 'nature' : 'any');
     return pick('n-' + key, T.NOSKILL[key], { d: d.name });
   };
   T.animal = function (d) {

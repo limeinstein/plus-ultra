@@ -100,6 +100,7 @@
     var tabs = U.el('div', 'tabs');
     tabList.forEach(function (t) {
       var b = U.el('button', 'tab' + (t[0] === tab ? ' on' : ''), t[1]); b.type = 'button'; b.dataset.k = t[0];
+      if (G.Keys.action('nb_' + t[0])) UI.keyHint(b, 'nb_' + t[0]);
       b.onclick = function () { U.$$('.tab', tabs).forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); if (G.Audio) G.Audio.sfx('page'); show(t[0]); };
       tabs.appendChild(b);
     });
@@ -290,12 +291,13 @@
   /** 소지품·자택 보관함에서 같은 정보를 표시한다. 보관 중에는 장비·읽기 효과를 실행하지 않는다. */
   I.itemInfo = function (it) {
     var d = G.ITEM[it.id] || {}, rl = G.RELIC && G.RELIC[it.id], kind = d.kind || it.kind || (rl && rl.kind) || '';
+    var figure = kind === 'fig' && G.FIGUREHEAD[d.figureId || it.id];
     var stat = kind === 'weapon' ? '공격 ' + d.atk : kind === 'armor' ? '방어 ' + d.def : kind === 'gift' && d.gv ? '호감 ' + d.gv : kind === 'mgift' && d.gv ? '남자 선물 ' + d.gv : '';
     if (d.navTool && G.ITEM[d.navTool]) stat += (stat ? ' · ' : '') + '항해 도구: ' + G.ITEM[d.navTool].name;
     var ist = R.itemStatText ? R.itemStatText(it.id) : ''; if (ist) stat = stat ? stat + ' · ' + ist : ist;   // 책 → 지력, 악기·장신구·놀이 도구 → 매력
-    var tags = (R.isProof(it) ? ' <span class="tag warn-text">「' + U.esc(G.DISC[it.disc] ? G.DISC[it.disc].name : '') + '」 증거</span>' : rl ? ' <span class="tag">유물</span>' : '') + (it.read ? ' <span class="tag">읽음</span>' : '') + (G.FigFx && G.FIGUREHEAD[it.id] ? G.FigFx.tag(G.FIGUREHEAD[it.id]) : '') + (function () { var b = R.buysOf ? R.buysOf(it) : {}, ks = Object.keys(b).filter(function (k) { return G.CITY_DATA[k]; }); if (!ks.length && it.from != null && G.CITY_DATA[it.from]) return ' <small class="muted">' + G.CITY_DATA[it.from].name + '에서 삼</small>'; return ks.length ? ' <small class="muted">' + ks.map(function (k) { return G.CITY_DATA[k].name; }).join('·') + '에서 삼' + (ks.length === 1 ? ' · ' + U.num(b[ks[0]]) + '닢' : '') + '</small>' : ''; })();
+    var tags = (R.isProof(it) ? ' <span class="tag warn-text">「' + U.esc(G.DISC[it.disc] ? G.DISC[it.disc].name : '') + '」 증거</span>' : rl ? ' <span class="tag">유물</span>' : '') + (it.read ? ' <span class="tag">읽음</span>' : '') + (G.FigFx && figure ? G.FigFx.tag(figure) : '') + (function () { var b = R.buysOf ? R.buysOf(it) : {}, ks = Object.keys(b).filter(function (k) { return G.CITY_DATA[k]; }); if (!ks.length && it.from != null && G.CITY_DATA[it.from]) return ' <small class="muted">' + G.CITY_DATA[it.from].name + '에서 삼</small>'; return ks.length ? ' <small class="muted">' + ks.map(function (k) { return G.CITY_DATA[k].name; }).join('·') + '에서 삼' + (ks.length === 1 ? ' · ' + U.num(b[ks[0]]) + '닢' : '') + '</small>' : ''; })();
     var ob = rl && rl.real && rl.real.obj;
-    var extra = (ob ? '<div class="muted" style="font-size:13px">실존 유물 — ' + U.esc(ob.museum) + (ob.no ? ' ' + U.esc(ob.no) : '') + '</div>' : '') + (kind === 'fig' && G.FIGUREHEAD[it.id] ? (G.FigFx ? G.FigFx.html(G.FIGUREHEAD[it.id], true) : '') + '<div class="muted" style="font-size:14px">조선소의 「개조 → 선수상」에서 배에 달 수 있다 (품삯 150닢).</div>' : '');
+    var extra = (ob ? '<div class="muted" style="font-size:13px">실존 유물 — ' + U.esc(ob.museum) + (ob.no ? ' ' + U.esc(ob.no) : '') + '</div>' : '') + (figure ? (G.FigFx ? G.FigFx.html(figure, true) : '') + '<div class="muted" style="font-size:14px">조선소의 「개조 → 선수상」에서 배에 달 수 있다 (품삯 150닢).</div>' : '');
     var val = rl ? '<div class="muted" style="font-size:14px">값 ' + U.num(G.Disc.relicValue(it)) + '닢' + (stat ? ' · ' + stat : '') + '</div>' : stat ? '<div class="muted" style="font-size:14px">' + stat + '</div>' : '';
     var itemDesc = it.id === 'photo' && G.STORY && G.STORY.photo ? G.STORY.photo.desc : (it.desc || d.desc || '');
     return { kind: kind, kindName: G.ITEM_KIND[kind] || (kind === 'keepsake' ? '소중한 물건' : '') || (G.RELIC_KIND && G.RELIC_KIND[kind]) || '그 밖',
@@ -682,6 +684,8 @@
       (UI.fs && UI.fs.can() ? '<div>전체 화면</div><div><div class="opt-row"><div class="opt' + (UI.fs.on() ? ' on' : '') + '" data-fs="1">켬</div><div class="opt' + (UI.fs.on() ? '' : ' on') + '" data-fs="0">끔</div></div>' +
         '<small class="muted">F11로도 켜고 끕니다. 게임이 켠 전체 화면에서는 마우스를 맨 위로 올려도 브라우저 메뉴가 내려오지 않습니다.</small></div>' : '') +
       '<div>화질</div><div class="opt-row"><div class="opt' + ((st.res || 1) < 1 ? ' on' : '') + '" data-res="0.7">빠름</div><div class="opt' + ((st.res || 1) === 1 ? ' on' : '') + '" data-res="1">보통</div></div>' +
+      '<div>그림 효과</div><div><div class="opt-row"><div class="opt' + (st.fx !== 'lite' ? ' on' : '') + '" data-fxq="full">가득</div><div class="opt' + (st.fx === 'lite' ? ' on' : '') + '" data-fxq="lite">가볍게</div></div>' +
+        '<small class="muted">가볍게: 3D 배의 그림자와 촘촘히 그리기, 바다·육지의 숲·바위 미니어처를 줄입니다. 화면이 끊기거나 노트북이 뜨거울 때 고르십시오.</small></div>' +
       (G.Display ? G.Display.panelHtml() : '') +   // 글자 크기(DEFAULT·제안값)·글꼴·렌더링 (js/ui/display.js, 2026-10-18)
       '<div>자동 저장</div><div class="opt-row"><div class="opt' + (st.autosave !== false ? ' on' : '') + '" data-as="1">켬</div><div class="opt' + (st.autosave === false ? ' on' : '') + '" data-as="0">끔</div></div>' +
       '<div>일지를 파일로도</div><div><div class="opt-row"><div class="opt' + (st.saveFile ? ' on' : '') + '" data-sf="1">켬</div><div class="opt' + (!st.saveFile ? ' on' : '') + '" data-sf="0">끔</div></div>' +
@@ -718,6 +722,7 @@
     U.$$('input[type=range]', el).forEach(function (r) { r.oninput = function () { st[r.dataset.k] = r.value / 100; G.State.rememberSettings(st); if (G.Audio) G.Audio.setVolume(); }; });
     U.$$('[data-fs]', el).forEach(function (o) { o.onclick = function () { var want = o.dataset.fs === '1'; (want === UI.fs.on() ? Promise.resolve() : want ? UI.fs.enter() : UI.fs.exit()).then(function () { setTimeout(function () { PAGES.menu(el, win); }, 120); }); }; });
     U.$$('[data-res]', el).forEach(function (o) { o.onclick = function () { st.res = +o.dataset.res; G.Game.fit(); PAGES.menu(el, win); }; });
+    U.$$('[data-fxq]', el).forEach(function (o) { o.onclick = function () { st.fx = o.dataset.fxq === 'lite' ? 'lite' : 'full'; G.State.rememberSettings(st); G.Game.applyFx(); PAGES.menu(el, win); }; });
     if (G.Display) G.Display.bind(el, function () { PAGES.menu(el, win); });
     U.$$('[data-as]', el).forEach(function (o) { o.onclick = function () { st.autosave = o.dataset.as === '1'; PAGES.menu(el, win); }; });
     U.$$('[data-sf]', el).forEach(function (o) { o.onclick = function () { st.saveFile = o.dataset.sf === '1'; G.State.rememberSettings(st); PAGES.menu(el, win); }; });

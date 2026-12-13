@@ -54,7 +54,7 @@ async def main():
           G.Scenes.sea.runtime().paused = true;
         }""")
         await page.wait_for_timeout(800)
-        hints = await page.evaluate("() => [...document.querySelectorAll('.sailbar .btn')].filter(b => b.querySelector('.hk')).map(b => [b.textContent.replace(/\\s+/g,''), b.title])")
+        hints = await page.evaluate("() => [...document.querySelectorAll('.sailbar .btn')].filter(b => b.dataset.keyHint).map(b => [b.textContent.replace(/\\s+/g,'') + b.dataset.keyHint, b.title])")
         print(json.dumps(hints, ensure_ascii=False))
         labels = {h[0] for h in hints}
         for want in ['해도M', '상륙L', '낚시F', '탐색S', '비대책R']:
@@ -95,7 +95,7 @@ async def main():
         # 키 바꾸기: 상륙 → K
         await page.evaluate("() => G.Keys.bind(G.Game.state.settings, 'seaLand', 'KeyK')")
         await page.wait_for_timeout(2500)
-        lab = await page.evaluate("() => { const b = [...document.querySelectorAll('.sailbar .btn')].find(b => /상륙/.test(b.textContent)); return [b.querySelector('.hk') && b.querySelector('.hk').textContent, b.title]; }")
+        lab = await page.evaluate("() => { const b = [...document.querySelectorAll('.sailbar .btn')].find(b => /상륙/.test(b.textContent)); return [b.dataset.keyHint, b.title]; }")
         ok(lab == ['K', '상륙 — 단축키 K'], '상륙 키를 K로 바꾸면 표와 도움말이 따라 바뀐다 ' + str(lab))
         await page.evaluate("() => { window.__toasts.length = 0; }")
         await page.evaluate(IME, ['ㅣ', 'KeyL'])
@@ -109,7 +109,7 @@ async def main():
         # 빼기
         await page.evaluate("() => G.Keys.clear(G.Game.state.settings, 'seaLand')")
         await page.wait_for_timeout(2500)
-        lab = await page.evaluate("() => { const b = [...document.querySelectorAll('.sailbar .btn')].find(b => /상륙/.test(b.textContent)); return [!!b.querySelector('.hk'), b.title, b.classList.contains('has-hk')]; }")
+        lab = await page.evaluate("() => { const b = [...document.querySelectorAll('.sailbar .btn')].find(b => /상륙/.test(b.textContent)); return [!!b.dataset.keyHint, b.title, b.hasAttribute('aria-keyshortcuts')]; }")
         ok(lab == [False, '상륙', False], '「빼기」하면 표가 사라진다 ' + str(lab))
         await page.evaluate("() => G.Keys.reset(G.Game.state.settings)")
 
@@ -125,14 +125,14 @@ async def main():
         for lang, want in [('en', 'Land — Shortcut L'), ('zh-Hans', '登陆 — 快捷键 L'), ('ja', None)]:
             await page.evaluate("(l) => G.I18N.set(l)", lang)
             await page.wait_for_timeout(2000)
-            tl = await page.evaluate("() => { const b = [...document.querySelectorAll('.sailbar .btn')].find(b => b.querySelector('.hk') && b.querySelector('.hk').textContent === 'L'); return b && b.title; }")
+            tl = await page.evaluate("() => { const b = [...document.querySelectorAll('.sailbar .btn')].find(b => b.dataset.keyHint === 'L'); return b && b.title; }")
             print('   ', lang, tl)
             if want: ok(tl == want, lang + ' 도움말 ' + str(tl))
             else: ok(tl and '단축키' not in tl and '상륙' not in tl, lang + ' 도움말에 한국어가 남지 않는다')
             await page.screenshot(path=str(OUT / ('sea_bar_' + lang + '.png')))
         await page.evaluate("() => G.I18N.set('ko')")
         await page.wait_for_timeout(2000)
-        tl = await page.evaluate("() => { const b = [...document.querySelectorAll('.sailbar .btn')].find(b => b.querySelector('.hk') && b.querySelector('.hk').textContent === 'L'); return b && b.title; }")
+        tl = await page.evaluate("() => { const b = [...document.querySelectorAll('.sailbar .btn')].find(b => b.dataset.keyHint === 'L'); return b && b.title; }")
         ok(tl == '상륙 — 단축키 L', '한국어로 돌아오면 도움말도 한국어 ' + str(tl))
 
         # 해전: 한글 상태 ㅔ(P) → 일시정지

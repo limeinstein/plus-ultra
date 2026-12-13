@@ -112,7 +112,8 @@
     el.city.title = '가까운 도시에 들어간다';
     el.camp = btn('야영', 'tent', function () { camp(); });
     el.chart = btn('해도', 'map', function () { chart(); });
-    if (G.Keys.ensure().chart) { var hk = U.el('span', 'hk', G.Keys.label('chart')); hk.setAttribute('aria-hidden', 'true'); el.chart.appendChild(hk); el.chart.classList.add('has-hk'); el.chart.title = '해도 — 단축키 ' + G.Keys.label('chart'); }   // 귀퉁이 단축키 (바다와 같이 — 2026-11-22)
+    UI.keyHint(el.chart, 'chart');
+    UI.keyHint(el.city, 'confirm');
     el.notebook = btn('수첩', 'book', function () { st.busy++; G.Info.open().then(function () { st.busy = Math.max(0, st.busy - 1); }); });
     el.follow = btn('따라가기', 'mouse', function () { toggleFollow(); }, 'follow');
     // 배속 (바다와 같은 모양 · 키: 설정의 속도 키 — 기본 ` 1 2 3)
@@ -124,6 +125,8 @@
     zb.appendChild(U.el('span', 'lz-caption', '시야'));
     [['－', 0.8, '탐험 지도 축소'], ['＋', 1.25, '탐험 지도 확대']].forEach(function (z) { var b = U.el('button', 'btn small', z[0]); b.type = 'button'; b.title = z[2]; b.setAttribute('aria-label', z[2]); b.dataset.landAction = z[1] < 1 ? 'zoomOut' : 'zoomIn'; b.onclick = function (e) { e.stopPropagation(); b.blur(); if (!UI.busy() && !st.busy) zoomBy(z[1]); }; zb.appendChild(b); });
     bar.appendChild(zb);
+    zb.querySelector('[data-land-action="zoomOut"]').setAttribute('aria-keyshortcuts', '-');
+    zb.querySelector('[data-land-action="zoomIn"]').setAttribute('aria-keyshortcuts', 'Plus =');
     el.settings = G.Info.settingsButton('', function () { return !st.busy; }, function () { st.busy++; }, function () { st.busy = Math.max(0, st.busy - 1); });
     bar.appendChild(el.settings);   // 맨 오른쪽: 설정 (수첩 밖)
     UI.add(bar);
@@ -214,12 +217,17 @@
   }
   function refreshBar() {
     if (el.pause) el.pause.innerHTML = G.icon(st.paused ? 'boot' : 'pause') + '<span class="sb-command-label">' + (st.paused ? '출발' : '정지') + '</span>';
+    if (el.pause) UI.keyHint(el.pause, st.paused ? '' : 'confirmAlt');
     refreshDestinations();
   }
   function refreshDestinations(near) {
     if (!el.city || !st) return;
     if (!arguments.length) near = cityNear();
     var l = S().loc, base = atBase();
+    var backKey = base && !near ? 'confirm' : '';
+    if ((el.back.dataset.keyActions || '') !== backKey) UI.keyHint(el.back, backKey);
+    var cityKey = backKey ? '' : 'confirm';
+    if ((el.city.dataset.keyActions || '') !== cityKey) UI.keyHint(el.city, cityKey);
     refreshCampButton(l);
     refreshApostleButton();
     el.city.classList.toggle('disabled', !near);

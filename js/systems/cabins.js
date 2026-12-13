@@ -348,9 +348,31 @@
     });
     return best;
   };
+  CB.decorRate = function (type, kind) {
+    var k = B().decoration;
+    if (!kind || !G.CABIN[type] || type === 'captain' || CB.noStaff(type)) return 0;
+    return k[kind].indexOf(type) >= 0 ? k.favored : k.usual;
+  };
+  // 같은 종류는 먼저 놓인 한 점만 전시한다. 부하의 방이 바뀌면 그 방의 쓰임을 다시 계산한다.
+  CB.display = function (m, type) {
+    var decor = { fossil: null, mount: null, bonus: 0 };
+    if (!G.CABIN[type] || type === 'captain' || CB.noStaff(type)) return decor;
+    R().mateItems(m).forEach(function (it) {
+      var kind = R().decorKind(it);
+      if (kind && !decor[kind]) { decor[kind] = it; decor.bonus += CB.decorRate(type, kind); }
+    });
+    return decor;
+  };
+  CB.decorTraining = function (type) { return type === 'hold' || type === 'interp' ? '말 익히기' : '선실 특기 수련'; };
+  CB.decorLabel = function (type, kind) {
+    return (kind === 'fossil' ? '지력' : '무력') + ' +' + B().decoration.stat + ' · ' +
+      CB.decorTraining(type) + ' +' + Math.round(CB.decorRate(type, kind) * 100) + '%';
+  };
   function roomPower(c, m, plain) {
     if (!m || !G.MATE[m.id] || c.noStaff || c.id === 'hold') return 0;   // 창고와 거주용 빈 선실은 직무 효과가 없다
-    return (1 + CB.roomLevel(c, m)) * CB.eff(m) * (!plain && c.id === 'musicroom' ? CB.musicInstrument(m).mult : 1);
+    var ship = CB.flagship(), fig = ship && R().figure(ship);
+    var mult = fig && fig.cabin === c.id ? 1 + G.BALANCE.shipwreck.cabinBonus : 1;
+    return mult * (1 + CB.roomLevel(c, m)) * CB.eff(m) * (!plain && c.id === 'musicroom' ? CB.musicInstrument(m).mult : 1);
   }
   /** 방 하나의 힘: 비었거나 거주용 빈 선실이면 0, 직무 선실에 사람이 있으면 (1 + 특기 단계) × 충성 효율 */
   CB.powerAt = function (i) { var rooms = CB.rooms(), c = G.CABIN[rooms[i]], pw = c ? roomPower(c, CB.occupant(i)) : 0; return pw ? pw * CB.ensembleBuff().mult : 0; };
@@ -365,6 +387,10 @@
     return Math.min(caps[type] || B().cap || 8, sum) * (type === 'musicroom' && sum ? weighted / sum : 1);
   }
   CB.power = function (type) { var pw = basePower(type); return pw ? pw * CB.ensembleBuff().mult : 0; };
+  CB.cannonDodge = function () {
+    var k = B().cannonDodge;
+    return Math.min(k.max, CB.power('helm') * k.helm + CB.power('rig') * k.rig);
+  };
   /** 효과 값: G.BALANCE.cabins.fx[key] × 그 방의 힘 */
   CB.fx = function (type, key) {
     var v = ((B().fx || {})[key]) || 0; if (!v) return 0;
@@ -704,7 +730,8 @@
     s.mates.forEach(function (m) {
       var d = G.MATE[m.id]; if (!d) return;
       var type = CB.roomOf(m);
-      CB.growSkills(type).forEach(function (gs) { growOne(m, d, type, gs.sk, gs.rate, amp, out); });   // 주 특기와 보조 특기 모두
+      var mult = amp * (1 + CB.display(m, type).bonus);
+      CB.growSkills(type).forEach(function (gs) { growOne(m, d, type, gs.sk, gs.rate, mult, out); });   // 주 특기와 보조 특기 모두
     });
     if (out.length) CB.ensembleBuffClear();
     return out;
@@ -762,6 +789,7 @@
   CB.daily = function () {
     var s = S(), out = []; if (!s || !s.mates || !s.player) return out;
     CB.rooms();
+    if (R().decorSweep) R().decorSweep();   // 함대를 떠난 부하가 맡아 둔 화석·박제를 돌려받는다
     out = out.concat(CB.grow());   // 선실에서 특기가 는다
     var p = s.player, far = B().farRate == null ? 0.3 : B().farRate;
     var aboard = s.mates.filter(function (m) { return G.MATE[m.id] && m.role !== 'captain' && m.role !== 'crew'; });
@@ -770,10 +798,11 @@
     learnOfficerSkills(p, officers, study.skillRate, out);
     var myNative = R().nativeLang ? R().nativeLang(p.nation) : 0;
     var chief = CB.chiefInterp(), iRate = (B().interpRate || 2) * CB.ensembleBuff().mult;
-    function learn(who, name, gain, get, set, cap, how) {
+    function learn(who, name, gain, get, set, cap, how, decor) {
       Object.keys(gain).forEach(function (k) {
         var li = +k, cur = get(li); if (cur >= Math.min(3, cap && cap[k] != null ? cap[k] : 3)) return;   // cap: 가르쳐 준 사람의 단계까지만 (통역관이 물어 배우는 말)
         who.lgd = who.lgd || {};
+        if (decor) gain[k] *= 1 + decor;
         who.lgd[li] = (who.lgd[li] || 0) + gain[k] * ((who.id && G.MATE[who.id] && G.MATE[who.id].lgk) || 1) * (who === chief ? iRate : 1);   // lgk: 말을 빨리 배우는 사람 (이야기의 자코모 ×2) · 통역관은 ×interpRate
         var lv = levelFor(who.lgd[li]);
         if (lv > cur) {
@@ -801,7 +830,8 @@
           how[e.li] = e.name;
         });
       }
-      learn(m, G.MATE[m.id].name, gain, function (li) { return CB.mateLang(m, li); }, function (li, lv) { m.lgx = m.lgx || {}; m.lgx[li] = lv; }, cap, how);
+      var type = CB.roomOf(m), decor = type === 'hold' || type === 'interp' ? CB.display(m, type).bonus : 0;
+      learn(m, G.MATE[m.id].name, gain, function (li) { return CB.mateLang(m, li); }, function (li, lv) { m.lgx = m.lgx || {}; m.lgx[li] = lv; }, cap, how, decor);
     });
     away.forEach(function (m) { var gain = {}; gain[myNative] = 1; learn(m, G.MATE[m.id].name, gain, function (li) { return CB.mateLang(m, li); }, function (li, lv) { m.lgx = m.lgx || {}; m.lgx[li] = lv; }); });
     var mine = {}, cap = {}, how = {};
@@ -893,6 +923,7 @@
         } else {
           if (v) await UI.say(U.pick(['말로 될 일이 아니오. 잘 있으시오.', '이미 마음을 정했소.']), sp);
           if (G.OldGuard) G.OldGuard.left(id, 'quit');   // 사건 동료는 스무 해 뒤 철새로 (js/systems/oldguard.js)
+          if (R().decorReturn) R().decorReturn(m);   // 맡아 두었던 화석·박제는 두고 간다
           s.mates = s.mates.filter(function (x) { return x !== m; });
           if (R().tidyCaptains) R().tidyCaptains();
           s.flags['gone_' + id] = 1;

@@ -78,6 +78,8 @@
       if (a[1].tagName === 'BUTTON') a[1].type = 'button';
       a[1].dataset[land ? 'landAction' : 'seaAction'] = a[0]; (i < leftCount ? left : right).appendChild(a[1]);
     });
+    G.UI.keyHint(h.notebook, 'notebook');
+    G.UI.keyHint(h.follow, 'mouseFollow');
     left.style.setProperty('--sb-count', left.children.length); right.style.setProperty('--sb-count', right.children.length);
     var gear = h.settings.querySelector('svg');
     if (gear) gear.innerHTML = '<path d="M9 3l.5-1h5l.5 3 2 .9 2.5-1 2 3.4-2 2 .1 2.4 2 2-2 3.5-2.7-1-2 1L14 22h-4l-.5-2.8-2-1-2.6 1-2-3.5 2-2v-2.4l-2-2 2-3.4 2.6 1 2-.9z"/><circle cx="12" cy="12" r="3.4"/>';
@@ -86,6 +88,8 @@
       var label = U.el('span', 'sb-speed-value'); label.textContent = o.textContent;
       var p = point(108, 157.5 - i * 45);
       label.style.left = p[0] / 320 * 100 + '%'; label.style.top = p[1] / 170 * 100 + '%';
+      o.style.setProperty('--key-x', label.style.left); o.style.setProperty('--key-y', label.style.top);
+      G.UI.keyHint(o, ['speedHalf', 'speed1', 'speed2', 'speed3'][i]);
       o.replaceChildren(label); o.style.clipPath = hitArea(i); o.setAttribute('aria-label', name + ' 배속 ' + o.textContent);
     });
     sp.insertBefore(dialArt(), sp.firstChild); bar.replaceChildren(left, sp, right);

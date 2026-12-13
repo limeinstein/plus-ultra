@@ -30,6 +30,7 @@
       medal.setAttribute('aria-hidden', 'true'); if (icon) medal.appendChild(icon);
       label.textContent = text; button.replaceChildren(medal, label);
       button.classList.remove('small', 'ghost'); button.type = 'button'; button.dataset.townInfo = keys[index] || '';
+      if (keys[index] && keys[index] !== 'settings') G.UI.keyHint(button, keys[index] === 'notebook' ? 'notebook' : 'nb_' + keys[index]);
       button.setAttribute('aria-haspopup', 'dialog');
       button.addEventListener('keydown', function (e) {
         // 선택한 정보 메뉴를 누르는 키가 뒤의 거리 이동·건물 입장으로 새지 않게 한다.

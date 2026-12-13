@@ -17,6 +17,8 @@ Cada imagen lleva números rojos y una explicación de sus botones. Pasa página
 
 ### Crear almirante
 
+Abre **Resumen de selección** al pie de la pantalla para ver cómo la edad y la inteligencia afectan a los puntos y al límite de habilidades e idiomas. Consultar otro elemento en el resumen conserva la configuración.
+
 ![Crear almirante](guide/p02_create)
 
 | # | Botón | Función |
@@ -37,7 +39,7 @@ Cada imagen lleva números rojos y una explicación de sus botones. Pasa página
 ### Profesión y dificultad
 
 - Bonificación por edad: 4 + (edad − 18) × 0.5 puntos de atributos; 3 + (edad − 18) ÷ 4 de habilidades.
-- Bonificación de conocimientos: +1 punto de habilidad por cada 15 de inteligencia desde 40 (máximo +3); con 99 o más, +4.
+- Redondea hacia abajo los puntos por edad. Con 55, 70, 85 y 99 de inteligencia recibes 1, 2, 3 y 4 puntos de habilidad adicionales. Puedes aprender dos habilidades más una por cada 20 de inteligencia y dos idiomas más uno por cada 25.
 
 | Oficio | Habilidades iniciales |
 | --- | --- |
@@ -54,6 +56,7 @@ Cada imagen lleva números rojos y una explicación de sus botones. Pasa página
 | Fácil | 1 día | 5,000 monedas | En cualquier lugar |
 | Normal | 3 días | 3,000 monedas | En posadas |
 | Reglas estrictas | 10 días | 3,000 monedas | Solo en posadas de ciudades de tu país |
+| Infierno | 10 días | 1.000 monedas | Sin guardado automático. Guarda en las posadas de tu patria o de un país que te haya concedido un título. Morir en una derrota pone fin al linaje. |
 
 ### Nacionalidad y sexo
 
@@ -242,6 +245,8 @@ Desplaza la ventana hacia abajo:
 
 ### Puesto comercial — Compra
 
+Los bienes comunes se reponen antes que los raros. Invertir aumenta el suministro. El cuaderno guarda los precios de venta de la última visita. Las flechas los comparan con los de hace veinte días. Vender más de lo que el puerto puede absorber baja los precios aquí y en los puertos vecinos.
+
 ![Ventana de compra](guide/p13_trade_buy)
 
 | # | Elemento | Significado |
@@ -277,6 +282,8 @@ Veinte hambrunas históricas llegan en su año y mes (Castilla 1504 · Joseon du
 
 ### Astillero
 
+Abre **Comparar barcos** y elige un barco para comparar bodega útil, portas máximas y camarotes con la nave capitana. **Detalles del barco** abre su historia y la opción de compra.
+
 ![Astillero](guide/p14_shipyard)
 
 | # | Botón | Función |
@@ -306,8 +313,8 @@ Veinte hambrunas históricas llegan en su año y mes (Castilla 1504 · Joseon du
 
 - Con varios barcos, cuenta entero el efecto mayor de cada tipo y un cuarto de los demás. Consulta el total en «Efectos de mascarones», al pie de Flota.
 - Los mascarones míticos (hada, unicornio, grifo, Pegaso, sirena, Tritón, qilin, dragón, fénix y Garuda) solo se obtienen como reliquias de grandes hallazgos: Avalon, unicornio, Persépolis, Partenón, Troya, Atlántida, qilin, dragón negro, Santa Sofía de Kyiv, Prambanan…
-- ★ Los 7 legendarios proceden de Leviatán, Bakunawa, Zaratan, Jörmungandr, Isonade, Cipactli y el barco fantasma. Poderes únicos: mar en calma (tormentas hasta −88%), amparo materno (mitad de bajas), caparazón que cura (casco +1% diario), susurro del fin del mundo (pista cada 30 días), cola remolcadora (velocidad para toda la flota), artilleros temblorosos (precisión enemiga −12%) y maldición (Rey Demonio; la bloquean ángel, Virgen, Miguel y san Nicolás).
-- Los mascarones de reliquia y legendarios vuelven al inventario al retirarlos, vender o desguazar el barco.
+- ★ Los 7 legendarios proceden de Leviatán, Bakunawa, Zaratan, Jörmungandr, Isonade, Cipactli y el barco fantasma. Poderes legendarios: mar en calma (tormentas hasta −88%), amparo materno (mitad de bajas), caparazón que cura (casco +1% diario), susurro del fin del mundo (pista cada 30 días), cola remolcadora (velocidad para toda la flota), artilleros temblorosos (precisión enemiga −12%) y maldición (Rey Demonio; la bloquean ángel, Virgen, Miguel y san Nicolás).
+- En Reformar, el astillero permite desmontar un mascarón y volver a montarlo por 150 monedas. Si no cabe en el inventario, se guarda en casa. En la capitana, el mascarón de un pecio aumenta un 25% la potencia de su camarote asignado cuando está ocupado. Confirmar el montaje del mascarón demoníaco en un barco normal lo vincula para siempre. En los barcos recuperados se pueden quitar todos.
 
 ### Taberna
 
@@ -356,6 +363,8 @@ Veinte hambrunas históricas llegan en su año y mes (Castilla 1504 · Joseon du
 | 6 | Servicios | Registrar diario (guardar), cargar y ajustes |
 
 ### Mercado
+
+Cada siete días llega hasta un medicamento y cambian hasta tres instrumentos. La selección de todos los artículos omite los fijados.
 
 ![Mercado](guide/p18_market)
 
@@ -475,6 +484,8 @@ Veinte hambrunas históricas llegan en su año y mes (Castilla 1504 · Joseon du
 La cultura de la ciudad y el año determinan las monturas disponibles.
 
 ### Restaurante · Casa
+
+En el resumen inferior puedes leer los ingredientes y la preparación antes de pedir. La primera degustación concede beneficios extra. El café se toma aparte, una vez por escala. El baúl de casa libera espacio en el inventario.
 
 | Edificios | Botón | Función |
 | --- | --- | --- |
@@ -657,6 +668,10 @@ La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce �
 
 ### Pesca (F)
 
+Pregunta por un naufragio en la taberna para conocer sus aguas y su testigo. Debes conocer en persona al testigo indicado. Los rumores sobre barcos históricos comienzan el año de su hundimiento. Tras el primer rumor, cada cinco años se revela un pecio antiguo, legendario o de época posterior, empezando por el más cercano. Los capitanes de épocas posteriores aparecen como espejismos en las tabernas de la región indicada. En el lugar, abre la pesca, elige el pecio, lanza lejos y recoge el sedal.
+
+Recuperar el barco suma 15 de fatiga. Se incorpora a la flota con 3 de durabilidad actual y un mascarón propio. Puedes repararlo en el astillero. Si lo dejas o la flota está llena, puedes volver a pescarlo. Cada uno de los 26 barcos se recupera una sola vez.
+
 | Fase | Control |
 | --- | --- |
 | Lanzar | Espacio o botón en la barra oscilante de fuerza. Más fuerza, más profundidad |
@@ -731,6 +746,8 @@ En el círculo polar ártico de Laponia hay una aldea escondida. El rumor solo c
 
 ### Órdenes de flota y maniobras
 
+El resumen inferior explica las órdenes de flota y el mapa de batalla. Los aliados aparecen en azul y los enemigos en rojo. Para trasladar carga capturada, elige el producto con ↑/↓ y la cantidad con ←/→. Con Mayús se ajusta de diez en diez.
+
 | Con otros barcos combatientes | Con la capitana sola |
 | --- | --- |
 | Seguir capitana: seguirla y disparar al mismo enemigo | Gobierno manual |
@@ -757,7 +774,7 @@ En el círculo polar ártico de Laponia hay una aldea escondida. El rumor solo c
 | --- | --- | --- |
 | 1 | Vitalidad · Ímpetu | El ímpetu permite usar técnicas |
 | 2 | Ventajas | Estocada → tajo → golpe → estocada; la flecha indica a cuál vence |
-| 3 | Actitudes (teclas 1–4) | Carga total, ataque potente, captura o defensa. La tarjeta indica efectos |
+| 3 | Actitudes (teclas 1–4) | Carga total, ataque potente, captura o defensa. Compara los efectos en Resumen de selección antes de elegir |
 | 4 | Siguiente movimiento | 0 automático · 1 tajo · 2 estocada · 3 golpe |
 | 5 | Técnicas | La cifra es coste de ímpetu; «una vez» solo se usa una vez |
 | 6 | Pausa · Acelerar · Retirarse | Espacio · — · Esc. Retirada garantizada en defensa; 60% en las otras actitudes |
@@ -789,6 +806,8 @@ En el círculo polar ártico de Laponia hay una aldea escondida. El rumor solo c
 | 5 | Evitar | Retirada; si falla, ataque enemigo por la espalda |
 
 ### Combate terrestre — Órdenes
+
+Consulta en el resumen inferior los mandos, sus habilidades y las tropas enemigas identificadas al explorar. En combate también muestra las intenciones conocidas del enemigo y su ventaja o desventaja frente a la unidad aliada seleccionada.
 
 | Tecla | Orden | Efecto |
 | --- | --- | --- |
@@ -887,7 +906,8 @@ En el círculo polar ártico de Laponia hay una aldea escondida. El rumor solo c
 
 **Salas contiguas** — Se disponen en filas de seis. Comparten potencia arriba, abajo, izquierda y derecha, nunca en diagonal.
 
-- **Conjunto musical** — Desde dos músicos en salas contiguas: dúo, trío, cuarteto, banda con 5–6 y grupo desde 7. Más miembros y mayores niveles de Música y Oratoria reducen fatiga diaria, elevan disciplina y amplían la prima de moda al vender productos populares en puerto (hasta +75%). La tarjeta muestra el conjunto.
+- **Conjunto musical** — Desde dos músicos en salas contiguas: dúo, trío, cuarteto, banda con 5 y grupo desde 6. Más miembros y mayores niveles de Música y Oratoria reducen fatiga diaria, elevan disciplina y amplían la prima de moda al vender productos populares en puerto (hasta +75%). La tarjeta muestra el conjunto.
+- **Música de combate**. Con al menos tres músicos en un mismo conjunto, cada salva aliada tiene un 5 % de probabilidad de activar una pieza durante 10 segundos. Brillante duplica la potencia de los cañones aliados, Prestissimo aumenta un 50 % la velocidad y Vivace vuelve invulnerables a los barcos aliados. Solo se activa una vez por batalla.
 - **Comida caliente** — Cocina junto a comedor: efectos de fatiga, disciplina y especialidad ×1.25; multiplicador de menú +0.25.
 
 Varias salas del mismo tipo suman potencia hasta 8.

@@ -239,6 +239,8 @@ def game_data():
         if r and d['discoveries']:
             d['discoveries'][-1]['rival'] = r.group(3)
     wonders_path = os.path.join(ROOT, 'js/data/wonders.js')
+    for did, name in re.findall(r"^\s*site\('([^']+)', '([^']+)'", read('js/data/fossils.js'), re.M):
+        d['discoveries'].append({'id': did, 'name': name, 'cat': 'treasure'})
     # 분산된 그리스 신화 발견물은 add(...) 도우미로 종류를 함께 적는다.
     if os.path.exists(os.path.join(ROOT, 'js/data/olympiandisc.js')):
         for did, name, cat in re.findall(r"^\s*add\('([^']+)',\s*'([^']+)',\s*'(\w+)'", read('js/data/olympiandisc.js'), re.M):
@@ -697,7 +699,7 @@ def write_manifest(found):
 def is_valid(key, keys):
     if key.startswith(('portraits/player-child/', 'portraits/player-teen/')):
         return True
-    if key.startswith(('arslan/cuts/', 'crossings/', 'portraits/npc/ar_', 'portraits/mates/ar_', 'song/band/', 'discoveries/joseon/')):
+    if key.startswith(('arslan/cuts/', 'crossings/', 'portraits/npc/ar_', 'portraits/mates/ar_', 'song/band/', 'discoveries/joseon/', 'discoveries/fossils/')):
         return True
     family_age = re.match(r'^portraits/family/(?:[a-z0-9_]+/)?(?:son|daughter)_age(?:5|10|15|20|40)(?:_v[1-5])?(?:_half)?$', key)
     if re.fullmatch(r'portraits/family/daughter_age(?:5|15|20|30|70)_v[6-9](?:_half)?', key):

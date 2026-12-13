@@ -149,6 +149,7 @@
       var progress = win.content.querySelector('.olympian-progress'), done = false;
       var buttons = names.map(function (name, index) {
         var btn = U.el('button', 'btn', name);
+        UI.keyHint(btn, 'Digit' + (index + 1));
         btn.type = 'button';
         btn.onclick = function () { play(index); };
         box.appendChild(btn);

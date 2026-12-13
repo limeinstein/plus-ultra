@@ -155,12 +155,15 @@ function ok(value, message) { assert(value, message); passed++; console.log('  �
       }), width + '×' + height + ' 성문 탐험 단추의 글과 안내 표가 테두리 안에 들어간다');
     }
     const stable = page.locator('.building-menu .cmd[data-shortcut="2"]');
-    ok(await expedition.getAttribute('data-tip') === '탈것을 고른다' && !await expedition.locator('.sub').count() &&
-      await stable.getAttribute('data-tip') === '둘러본다' && !await stable.locator('.sub').count(),
-      '탐험과 빈 마구간의 부가 설명은 ⓘ 도움말로 옮긴다');
-    await expedition.locator('.tipdot').click();
-    ok(await page.locator('.building-menu .cmd-tip.on').innerText() === '탈것을 고른다' && !await page.locator('.modal-back').count(),
-      'ⓘ를 누르면 성문 메뉴에서 탐험 설명을 읽을 수 있다');
+    ok(await expedition.getAttribute('data-summary-text') === '탈것을 고른다' && !await expedition.locator('.sub').count() &&
+      await stable.getAttribute('data-summary-text') === '둘러본다' && !await stable.locator('.sub').count(),
+      '탐험과 빈 마구간의 부가 설명은 하단 선택 요약으로 옮긴다');
+    const summary = page.locator('.building-menu .selection-summary');
+    await summary.locator('summary').click();
+    await expedition.hover();
+    ok(await summary.locator('.selection-description').innerText() === '탈것을 고른다' && !await page.locator('.modal-back').count(),
+      '하단 요약에서 탐험 설명을 읽는 동안 성문 메뉴에 머문다');
+    await summary.locator('summary').click();
     await page.keyboard.press('1');
     await page.locator('.modal-back .win .x').waitFor();
     ok(await page.locator('.modal-back .win').innerText().then(t => t.includes('마구간')), '1을 누르면 탈것 선택 창이 열린다');

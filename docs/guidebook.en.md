@@ -21,6 +21,8 @@ Each page shows a screenshot with red numbers, and what the button with that num
 
 ### Creating Your Admiral
 
+Open **Selection summary** at the bottom to see how age and intelligence affect bonus points and skill and language limits. Changing the admiral updates the figures. Browsing the summary leaves the build intact.
+
 ![Creating your admiral](guide/p02_create)
 
 | # | Button | What it does |
@@ -41,7 +43,7 @@ Each page shows a screenshot with red numbers, and what the button with that num
 ### Professions and Difficulty
 
 - Age bonus: stat points 4 + (age − 18) × 0.5, skill points 3 + (age − 18) ÷ 4.
-- Learning bonus: from Intelligence 40, +1 skill point for every 15 (up to +3); +4 at Intelligence 99 or above.
+- Round age bonuses down. Intelligence 55, 70, 85 and 99 grant 1, 2, 3 and 4 extra skill points respectively. You can learn two skills plus one per 20 Intelligence, and two languages plus one per 25.
 
 | Profession | Starting skills |
 | --- | --- |
@@ -58,6 +60,7 @@ Each page shows a screenshot with red numbers, and what the button with that num
 | Easy | 1 day | 5,000 gold | Anywhere |
 | Normal | 3 days | 3,000 gold | At inns |
 | Strict Rules | 10 days | 3,000 gold | Only at inns in your home country's cities |
+| Hell | 10 days | 1,000 gold | Autosave is off. Save at inns in your homeland or in a country that has given you a title. Death in defeat ends the lineage. |
 
 ### Nationality and Sex
 
@@ -246,6 +249,8 @@ Scroll the window down to see more:
 
 ### Trading Post — Buy Window
 
+Common goods restock faster than rare goods. Investing increases supply. The notebook shows sale prices from your last visit. The arrows compare prices with twenty days ago. Selling beyond local demand depresses prices here and in nearby ports.
+
 ![Buy window](guide/p13_trade_buy)
 
 | # | Field | Meaning |
@@ -281,6 +286,8 @@ Twenty famines from history strike in their own year and month (Castile 1504 · 
 
 ### Shipyard
 
+Open **Compare ships** and choose a ship to compare usable cargo space, maximum gunports and cabins with the flagship. **Ship details** opens the history and purchase screen.
+
 ![Shipyard](guide/p14_shipyard)
 
 | # | Button | What it does |
@@ -310,8 +317,8 @@ Twenty famines from history strike in their own year and month (Castile 1504 · 
 
 - If several ships carry figureheads, the largest of each effect counts in full and the others add only ¼. You can see the current totals under "Figurehead effects" at the bottom of the "Fleet" window.
 - Figureheads of mythical beasts (fairy, unicorn, griffin, pegasus, siren, triton, qilin, dragon, phoenix, garuda) aren't sold at shipyards. You get them only as relics of great discoveries such as Avalon, the Unicorn, Persepolis, the Parthenon, Troy, Atlantis, the Qilin, the Black Dragon, Saint Sophia of Kyiv and Prambanan.
-- ★ The 7 legendary figureheads are salvaged by defeating the legendary sea monsters (Leviathan, Bakunawa, Zaratan, Jörmungandr, Isonade, Cipactli, the Ghost Ship). Each has a "legendary power" no other figurehead has — Calm Seas (storms down to −88%) · Mother's Embrace (half the crew losses) · Healing Shell (1% hull a day) · Whisper from the World's End (a clue every 30 days) · Towing Tail (the speed bonus applies to every ship in the fleet) · Trembling Gunners (enemy accuracy −12%) · Curse (the Demon King figurehead — blocked by the Angel, Virgin Mary, St. Michael and St. Nicholas figureheads).
-- If you remove a relic or legendary figurehead, or sell or scrap its ship, it comes back to your belongings.
+- ★ The 7 legendary figureheads are salvaged by defeating the legendary sea monsters (Leviathan, Bakunawa, Zaratan, Jörmungandr, Isonade, Cipactli, the Ghost Ship). Each grants one of these legendary powers — Calm Seas (storms down to −88%) · Mother's Embrace (half the crew losses) · Healing Shell (1% hull a day) · Whisper from the World's End (a clue every 30 days) · Towing Tail (the speed bonus applies to every ship in the fleet) · Trembling Gunners (enemy accuracy −12%) · Curse (the Demon King figurehead — blocked by the Angel, Virgin Mary, St. Michael and St. Nicholas figureheads).
+- At the shipyard, remove a figurehead under Refit and mount it again for 150 gold. Removed carvings go to inventory or, if full, home storage. A wreck figurehead on the flagship boosts its designated staffed cabin by 25%. Mounting the Demon figurehead on an ordinary ship permanently binds it after confirmation. Salvaged ships allow every figurehead to be removed.
 
 ### Tavern
 
@@ -360,6 +367,8 @@ Twenty famines from history strike in their own year and month (Castile 1504 · 
 | 6 | Services | Write in the Logbook (Save) · Load · Settings |
 
 ### Market
+
+Every seven days the market receives up to one medicine and changes up to three instruments. Select All skips pinned items.
 
 ![Market](guide/p18_market)
 
@@ -479,6 +488,8 @@ Twenty famines from history strike in their own year and month (Castile 1504 · 
 Which mounts are for sale depends on the city's culture and the year.
 
 ### Restaurant · Residence
+
+Read a dish’s ingredients and preparation in the bottom summary before ordering. A first tasting gives extra benefits. Coffee is separate from the meal and is available once per port visit. The home chest frees up inventory slots.
 
 | Building | Button | What it does |
 | --- | --- | --- |
@@ -661,6 +672,10 @@ Fatigue from getting soaked differs by sea — within 25° latitude, showers act
 
 ### Fishing (F)
 
+Choose a wreck rumor at the tavern for its waters and witness. Meet the named witness in person. Rumors about historical ships begin in the year they sank. After your first wreck rumor, one nearby ancient, legendary or later wreck is revealed every five years. Captains from beyond the game’s era appear as mirages in the indicated region’s taverns. At the site, open Fishing, select the wreck and cast deep. Reel in to secure the towline.
+
+Recovering the hull costs 15 fatigue. The ship joins your fleet at 3 current durability with its own figurehead. Repair it at a shipyard. If you decline or your fleet is full, return and fish again. Each of the 26 hulls can be recovered once.
+
 | Step | Controls |
 | --- | --- |
 | Cast | Press Space (or the button) on the rising and falling power bar. More power reaches deeper water |
@@ -735,6 +750,8 @@ A hidden village stands on the Arctic Circle in Lapland. Rumors only spread afte
 
 ### Fleet Orders and Steering
 
+The bottom summary explains fleet orders and the battle chart. Blue dots are allies and red dots are enemies. When transferring captured cargo, use ↑/↓ to select goods and ←/→ to change the quantity. Hold Shift to adjust ten at a time.
+
 | With ships fighting alongside | Flagship alone |
 | --- | --- |
 | Follow the flagship — stay behind it and fire on the same enemy | Steer yourself |
@@ -761,7 +778,7 @@ A hidden village stands on the Arctic Circle in Lapland. Rumors only spread afte
 | --- | --- | --- |
 | 1 | Health · Momentum | Build up momentum to use techniques |
 | 2 | Matchups | Thrust → Slash → Strike → Thrust (each beats the one the arrow points to) |
-| 3 | Stance (keys 1–4) | All-out charge · Power attack · Take alive · Self-defense first — the effects are written on the cards |
+| 3 | Stance (keys 1–4) | All-out charge · Power attack · Take alive · Self-defense first — compare the effects in Selection summary before committing |
 | 4 | Next move | 0 auto · 1 Slash · 2 Thrust · 3 Strike |
 | 5 | Techniques | The number is the momentum it costs (once-only ones can be used one time) |
 | 6 | Pause · Faster · Withdraw | Space · — · Esc. With Self-defense first, withdrawing always works (60% with other stances) |
@@ -793,6 +810,8 @@ A hidden village stands on the Arctic Circle in Lapland. Rumors only spread afte
 | 5 | Avoid | Retreat (if it fails, the enemy strikes your rear) |
 
 ### Land Battles — Orders
+
+Use the bottom summary to inspect commanders, skills and scouted enemies. During combat it also shows known enemy intentions and the matchup with the selected friendly unit.
 
 | Key | Order | Effect |
 | --- | --- | --- |
@@ -891,7 +910,8 @@ A hidden village stands on the Arctic Circle in Lapland. Rumors only spread afte
 
 **Adjacent rooms** — Cabin cards are laid out in rows of 6. Rooms that touch above, below, left or right combine their power (not diagonally).
 
-- **Music room ensembles**: from 2 people with Music skill in adjacent music rooms, they play together — 2 a duet · 3 a trio · 4 a quartet · 5–6 a band · 7 or more a group. The higher the members' Music and Eloquence levels and the more of them there are, the more daily fatigue drops and discipline rises at sea, and the bigger the fashion boost when you sell fashionable goods in the city you dock at (up to +75%). The card shows the ensemble's name.
+- **Music room ensembles**: from 2 people with Music skill in adjacent music rooms, they play together — 2 a duet · 3 a trio · 4 a quartet · 5 a band · 6 or more a group. The higher the members' Music and Eloquence levels and the more of them there are, the more daily fatigue drops and discipline rises at sea, and the bigger the fashion boost when you sell fashionable goods in the city you dock at (up to +75%). The card shows the ensemble's name.
+- **Battle music** requires at least three musicians in one ensemble. Each allied salvo has a 5% chance to trigger one of three pieces for 10 seconds. Brillante doubles allied cannon power, Prestissimo increases allied movement speed by 50%, and Vivace makes allied ships invulnerable. Only one piece can trigger per battle.
 - **Hot meals**: when the galley and mess hall touch, freshly cooked meals go out before they cool — the two rooms' fatigue, discipline and delicacy effects ×1.25, and the galley menu's multiplier +0.25.
 
 Several rooms of the same kind add their power together, up to 8.

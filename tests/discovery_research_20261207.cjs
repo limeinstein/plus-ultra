@@ -169,7 +169,15 @@ const root = path.resolve(__dirname, '..');
           ok(D.finishStudy(d, d.chainSource), '단서 확인 ' + id);
           if (id === 'constbaths') ok(D.hintText(d) === d.hint && d.hint.includes('광장'), '허물어진 로마 욕장의 현장 단서');
           s.player.items = [];
-          await D.find(d, 'special');
+          if (d.wreck) {
+            // 난파선은 현장 단서와 소문을 갖고 그 바다에서 인양할 때 발견한다.
+            const port = s.loc;
+            s.loc = { mode: 'sea', lon: d.lon, lat: d.lat };
+            (s.disc[id] || (s.disc[id] = {})).wreckRumor = true;
+            try { await D.find(d, 'wreckFishing'); } finally { s.loc = port; }
+          } else {
+            await D.find(d, 'special');
+          }
           ok(D.foundByMe(id), '발견 기록 ' + id);
         }
       }

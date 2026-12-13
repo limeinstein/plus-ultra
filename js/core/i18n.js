@@ -39,7 +39,35 @@
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* 사생활 보호 창 */ } }
   I.info = function (id) { return I.LANGS.filter(function (l) { return l.id === id; })[0] || null; };
   /** 번역이 들어 있는 언어인가 (한국어는 언제나) */
-  I.ready = function (id) { return id === 'ko' || !!(I.packs[id] && I.packs[id].ready); };
+  I.ready = function (id) { return id === 'ko' || !!(I.packs[id] && I.packs[id].ready) || (G.I18N_READY || []).indexOf(id) >= 0 && !!(G.I18N_FILES && G.I18N_FILES[id]); };
+
+  // ---------------------------------------------------------------- 고른 언어만 읽기 (성능 점검 8번 — js/lang/lazy.js)
+  /* 언어 파일은 그 언어를 고를 때 읽는다. 페이지를 여는 중이면 그 자리에서 바로 읽고(뒤따르는 스크립트보다 먼저),
+     게임 중에 고르면 <script>를 붙여 읽은 뒤 바꾼다. 한 파일판(아티팩트)은 모두 들어 있어 읽을 것이 없다.
+     웹판은 build_web.py가 파일 주소를 window.PU_LANG_URLS 에 적어 둔다. */
+  var loading = {};
+  I.loaded = function (id) { return id === 'ko' || !!(I.packs[id] && I.packs[id].ready) || !(G.I18N_FILES && G.I18N_FILES[id]); };
+  function langUrl(src) { var m = window.PU_LANG_URLS; return (m && m[src]) || src; }
+  I.load = function (id) {
+    if (I.loaded(id)) return Promise.resolve(true);
+    if (loading[id]) return loading[id];
+    var files = G.I18N_FILES[id].slice();
+    if (document.readyState === 'loading' && document.currentScript) {   // 여는 중: 지금 자리에 바로 (차례대로 실행된다)
+      // 한 파일판(스크립트가 글로 들어 있음 — tools/pages.py langs='inline')은 언어 파일이 바로 뒤에 들어 있다
+      if (document.currentScript.src) files.forEach(function (f) { document.write('<script src="' + langUrl(f) + '"><\/script>'); });
+      loading[id] = new Promise(function (res) { document.addEventListener('DOMContentLoaded', function () { res(I.loaded(id)); }); });
+      return loading[id];
+    }
+    loading[id] = new Promise(function (res, rej) {
+      (function next() {
+        var f = files.shift(); if (!f) { res(I.loaded(id)); return; }
+        var sc = document.createElement('script'); sc.src = langUrl(f); sc.async = false;
+        sc.onload = next; sc.onerror = function () { delete loading[id]; rej(new Error('언어 파일을 읽지 못했습니다: ' + f)); };
+        document.head.appendChild(sc);
+      })();
+    });
+    return loading[id];
+  };
   I.lang = 'ko';
   I.isKo = function () { return I.lang === 'ko'; };
 
@@ -49,7 +77,7 @@
     ['text', 'city', 'good', 'name'].forEach(function (k) { if (pack[k]) for (var x in pack[k]) p[k][norm(x)] = pack[k][x]; });
     if (pack.person) for (var gk in pack.person) { var pg = p.person[gk] || (p.person[gk] = {}); for (var px in pack.person[gk]) pg[norm(px)] = pack.person[gk][px]; }
     personIdx = null; trReset();
-    if (pack.pat) pack.pat.forEach(function (r) { p.pat.push([new RegExp(r[0]), r[1]]); });
+    if (pack.pat) { pack.pat.forEach(function (r) { var x = [new RegExp(r[0]), r[1]]; x.hint = patHint(r[0]); p.pat.push(x); }); p.patIdx = null; }
     if (pack.ready != null) p.ready = !!pack.ready;
     if (pack.pjoin) p.pjoin = pack.pjoin;   // 지어 낸 사람 이름을 잇는 법 — { gs: 이름·성 사이, sf: 성·이름 사이, combo: 앞말·뒷말 사이, num: 'C'(대를 한자 숫자+世로) } · 없으면 빈칸 하나
     nameIdx = null;
@@ -240,11 +268,52 @@
     trCache[ck] = r == null ? NONE : r; trN++;
     return r;
   };
+  /* 틀 색인 (성능 점검 10번 — 접두어 색인·필수 글자 먼저 보기): 영어 틀이 8천 개가 넘어 옮기지 못한 글 하나마다 정규식 8천 번을 돌렸다(약 5ms).
+     틀마다 ① 맨 앞 글자가 정해져 있으면 그 글자로 묶고 ② 꼭 들어 있어야 하는 글 조각(need)을 뽑아, 정규식보다 먼저 indexOf로 거른다. 차례(먼저 적은 틀이 이김)는 그대로 */
+  function patHint(src) {
+    var SPECIAL = '\\[](){}.*+?|^$', depth = 0, cls = false, runs = [], cur = '', first = null, firstDone = false, alt = false, i = src[0] === '^' ? 1 : 0, anchored = i === 1;
+    function flush() { if (cur.length) runs.push(cur); cur = ''; }
+    for (; i < src.length; i++) {
+      var c = src[i], lit = null;
+      if (cls) { if (c === '\\') i++; else if (c === ']') cls = false; continue; }
+      if (c === '\\') { var e = src[i + 1]; i++; if (/[dDwWsSbBnrtfv0-9ux]/.test(e)) { if (depth === 0) { flush(); firstDone = true; } continue; } lit = e; }
+      else if (c === '[') { cls = true; if (depth === 0) { flush(); firstDone = true; } continue; }
+      else if (c === '(') { depth++; if (depth === 1) { flush(); firstDone = true; } continue; }
+      else if (c === ')') { depth = Math.max(0, depth - 1); continue; }
+      else if (c === '|') { if (depth === 0) alt = true; continue; }
+      else if (SPECIAL.indexOf(c) >= 0) { if (depth === 0) { flush(); firstDone = true; } if (c === '{') { var j = src.indexOf('}', i); if (j > 0) i = j; } continue; }   // . * + ? { } ^ $ — 수량은 앞 글자를 볼 때 이미 걸렀다
+      else lit = c;
+      if (depth > 0) continue;
+      var nx = src[i + 1];
+      if (nx === '?' || nx === '*' || nx === '{') { flush(); firstDone = true; continue; }   // 있어도 없어도 되는 글자
+      if (!firstDone && anchored && first == null) first = lit;
+      cur += lit;
+      if (nx === '+') { flush(); firstDone = true; }
+    }
+    flush();
+    if (alt) return { first: null, need: '' };
+    var need = runs.reduce(function (a, b) { return b.length > a.length ? b : a; }, '');
+    return { first: first, need: need.length >= 2 ? need : '' };
+  }
+  function patList(p, n) {
+    var X = p.patIdx;
+    if (!X) {
+      X = p.patIdx = { by: {}, rest: [], merged: {} };
+      p.pat.forEach(function (r, i) { var f = r.hint && r.hint.first; if (f != null) (X.by[f] || (X.by[f] = [])).push(i); else X.rest.push(i); });
+    }
+    var c = n.charAt(0), m = X.merged[c];
+    if (!m) {
+      var a = X.by[c] || [], b = X.rest, out = [], ia = 0, ib = 0;
+      while (ia < a.length || ib < b.length) out.push(ib >= b.length || ia < a.length && a[ia] < b[ib] ? a[ia++] : b[ib++]);
+      m = X.merged[c] = out;
+    }
+    return m;
+  }
   function trRaw(s, quiet, p) {
     var n = norm(s), t = p.text[n];
     if (t == null) { var gn = G.N(n); if (gn !== n) t = gn; }   // 이름 표 · 게임이 지은 사람 이름
-    if (t == null) for (var i = 0; i < p.pat.length; i++) {
-      var r = p.pat[i]; if (!r[0].test(n)) continue;
+    if (t == null) for (var li = patList(p, n), i = 0; i < li.length; i++) {
+      var r = p.pat[li[i]], h = r.hint; if (h.need && n.indexOf(h.need) < 0) continue; if (!r[0].test(n)) continue;
       var u = n.replace(r[0], r[1]).replace(/⟦([^⟧]*)⟧/g, function (a, x) { return I.names(x); }).replace(/⟪R(\d+)⟫/g, function (a, x) { return roman(+x); }).replace(/⟪C(\d+)⟫/g, function (a, x) { return hanNum(+x); }).replace(/⟪l⟫([\s\S]*?)⟪\/l⟫/g, function (a, x) { return x.toLowerCase(); });   // ⟪l⟫…⟪/l⟫: 번역의 {1:lc} — 문장 가운데 배 종류 이름은 소문자로
         // ⟦$1⟧: 붙잡은 글이 이름(· 로 이은 이름들)이면 옮긴다 · ⟪R$2⟫: 로마 숫자(군주의 대 — 아폰수 5세 → Afonso V)
       if (!HANGUL.test(u)) { t = u; break; }   // 옮긴 뒤에도 한국어가 남으면 옮기지 못한 것으로 친다
@@ -447,25 +516,42 @@
     var bt = document.querySelector('#boot-loader .bl-text'); if (bt) { var t = I.tr(bt.textContent); if (t) bt.textContent = t; }
   };
   /** 언어를 바꾼다 (이 기기에 기억). 한국어로 돌아갈 때는 이미 그린 화면을 다시 그려야 한다 — redraw */
+  var selection = 0;
   I.set = function (id, redraw) {
-    if (!I.info(id)) return;
+    var requested = ++selection;
+    if (!I.info(id)) return Promise.resolve(false);
+    if (!I.loaded(id)) {   // 아직 읽지 않은 언어: 읽은 뒤에 바꾼다
+      if (G.UI && G.UI.toast) G.UI.toast((I.info(id) || {}).label + ' …', 'globe', 1600);
+      return I.load(id).then(function (ok) { if (!ok || requested !== selection) return false; setNow(id, redraw); return true; }, function (e) { console.warn('[언어]', e); if (G.UI && G.UI.toast) G.UI.toast(G.T('언어 파일을 읽지 못했습니다.'), 'info', 4000); return false; });
+    }
+    setNow(id, redraw); return Promise.resolve(true);
+  };
+  function setNow(id, redraw) {
     lsSet(KEY, id);
     var was = I.lang; I.lang = id; nameIdx = null;
     I.apply();
     watch(); I.sweep(document.body);
     if (was !== id && redraw) redraw();
-  };
+  }
   /* 읽는 순간: 이 기기에 고른 언어가 있으면 바로 그 언어로 (뒤따라 읽는 자료 파일·불러오기 화면도) —
      처음 연 사람은 모든 스크립트를 읽은 뒤(언어 파일이 다 들어온 뒤) 브라우저 언어를 보고 정한다 */
   I.init = function () {
     wrapUtil(); hookCanvas();
     var v = lsGet(KEY);
     I.lang = v && I.info(v) ? v : 'ko';
+    if (I.lang !== 'ko') I.load(I.lang);   // 고른 언어의 파일만 (여는 중이라 바로 뒤에서 읽힌다)
     I.apply();
     watch();
     document.addEventListener('DOMContentLoaded', function () {
       hookUI();
-      if (!lsGet(KEY)) { var g = I.pref(); if (g !== I.lang) { I.lang = g; nameIdx = null; if (g !== 'ko') watch(); } }
+      if (!lsGet(KEY)) {
+        var g = I.pref();
+        if (g !== I.lang) {
+          var initialSelection = selection;
+          var go = function () { if (selection !== initialSelection) return; I.lang = g; nameIdx = null; trReset(); if (g !== 'ko') watch(); I.apply(); if (g !== 'ko') I.sweep(document.body); };
+          if (I.loaded(g)) go(); else I.load(g).then(go, function (e) { console.warn('[언어]', e); });
+        }
+      }
       I.apply();
       watch(); I.sweep(document.body);
     });

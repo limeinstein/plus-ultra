@@ -15,13 +15,15 @@ const CHROME = [
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 
 (async function () {
-  const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
+  let saveWorkers = 0;
+  page.on('worker', worker => { if (worker.url().startsWith('blob:')) saveWorkers++; });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href));
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
     const save = await page.evaluate(async () => {
       const sk = {}; G.SKILLS.forEach(x => { sk[x.id] = 0; });
@@ -35,20 +37,35 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       // 새 여관 일지 다섯 칸.
       for (let i = 0; i < 5; i++) { now += 1000; s.player.gold = 200 + i; await G.State.saveAsync(G.State.JOURNAL_SLOTS[i]); }
       const journalBefore = await Promise.all(G.State.JOURNAL_SLOTS.map(async x => (await G.State.loadAsync(x)).player.gold));
-      // 자동 저장 여섯 번: 여섯 번째가 가장 오래된 1번 칸을 교체해야 한다.
-      for (let i = 0; i < 6; i++) { now += 1000; s.player.gold = 300 + i; await G.State.saveAsync(0); }
+      // 압축이 겹쳐도 각 요청 시점의 진행을 기록하고, 여섯 번째가 가장 오래된 1번 칸을 교체한다.
+      const pending = [];
+      for (let i = 0; i < 6; i++) { now += 1000; s.player.gold = 300 + i; pending.push(G.State.autoSaveNow()); }
+      const saved = await Promise.all(pending);
       const autoGold = await Promise.all(G.State.AUTO_SLOTS.map(async x => (await G.State.loadAsync(x)).player.gold));
       const journalAfter = await Promise.all(G.State.JOURNAL_SLOTS.map(async x => (await G.State.loadAsync(x)).player.gold));
       const times = G.State.AUTO_SLOTS.map(x => G.State.meta(x).t);
       const latest = G.State.latestAutoSlot();
       Date.now = realNow;
-      return { legacy, journalBefore, journalAfter, autoGold, times, latest, interval: G.State.AUTO_INTERVAL_MS, tick: typeof G.State.autoSaveNow };
+      return { legacy, journalBefore, journalAfter, autoGold, times, latest, saved, interval: G.State.AUTO_INTERVAL_MS, tick: typeof G.State.autoSaveNow };
     });
     ok(save.legacy === 71, '기존 숫자 일지를 새 여관 일지에서 불러온다');
     ok(save.journalBefore.join() === '200,201,202,203,204' && save.journalAfter.join() === save.journalBefore.join(), '여관 일지 5칸은 자동 저장과 별개다');
     ok(save.autoGold.join() === '305,301,302,303,304', '6번째 자동 저장이 가장 오래된 1번 칸을 교체한다');
+    ok(save.saved.every(Boolean) && saveWorkers === 1, '파일판에서도 저장(자동·여관)은 별도 스레드에서 압축한다 — 일꾼 하나를 띄워 다시 쓴다 (성능 점검 2026-12-13, 예전에는 저장마다 새로 띄움): ' + saveWorkers);
     ok(save.latest === 'auto1' && save.times[0] === Math.max(...save.times), '이어하기 대상은 가장 최근 자동 저장이다');
     ok(save.interval === 60000 && save.tick === 'function', '자동 저장 주기는 60초다');
+
+    const newest = await page.evaluate(async () => {
+      const s = G.Game.state, slot = 'journal1';
+      s.player.gold = 411;
+      const older = G.State.saveAsync(slot);
+      s.player.gold = 412;
+      if (!G.State.save(slot)) throw new Error('동기 저장 실패');
+      const immediate = G.State.load(slot).player.gold;
+      await older;
+      return [immediate, (await G.State.loadAsync(slot)).player.gold];
+    });
+    ok(newest.every(x => x === 412), '같은 칸에 겹쳐 기록해도 최근 일지를 즉시 읽고 보존한다');
 
     const menus = await page.evaluate(async () => {
       const oldChoose = G.UI.choose, seen = [];
