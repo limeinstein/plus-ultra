@@ -14,13 +14,14 @@
   /** 줄에 붙일 data- 속성: 갈래·이름·찾은 날 (+ 덧붙일 값 extra {val}) */
   DP.attrs = function (d, extra) {
     var s = S(), rec = s && s.disc && s.disc[d.id], found = (rec && rec.found) || 0;
-    return ' data-cat="' + U.esc(d.cat || '') + '" data-name="' + U.esc(d.name || '') + '" data-found="' + found + '"' + (extra && extra.val != null ? ' data-val="' + Math.round(extra.val) + '"' : '');
+    return ' data-cat="' + U.esc(d.cat || '') + '" data-region="' + U.esc(G.Disc.regName(d)) + '" data-name="' + U.esc(d.name || '') + '" data-found="' + found + '"' + (extra && extra.val != null ? ' data-val="' + Math.round(extra.val) + '"' : '');
   };
   function catIdx(k) { var o = Object.keys(G.DISC_CATS || {}), i = o.indexOf(k); return i < 0 ? 99 : i; }
   /** UI.checkTools 에 더할 설정 — first: 처음 차례의 이름 (「값진 순」 등) · val: data-val 로 「값 높은 순」 */
   DP.opts = function (first, val, state) {
     var sorts = [{ id: 'base', label: first || '처음 차례' },
       { id: 'cat', label: '갈래', key: function (r) { return String(100 + catIdx(r.getAttribute('data-cat'))) + (r.getAttribute('data-name') || ''); } },
+      { id: 'region', label: '지역', key: function (r) { return r.dataset.region + ' ' + r.dataset.name; } },
       { id: 'name', label: '이름', key: function (r) { return r.getAttribute('data-name') || ''; } },
       { id: 'found', label: '최근에 찾은 것', key: function (r) { return +r.getAttribute('data-found') || 0; }, desc: true }];
     if (val) sorts.splice(1, 0, { id: 'val', label: val, key: function (r) { return +r.getAttribute('data-val') || 0; }, desc: true });
@@ -31,13 +32,14 @@
 
   // ---------------------------------------------------------------- 소지품: 갈래
   var IC = G.ItemCat = {};
-  IC.ORDER = ['weapon', 'armor', 'tool', 'gift', 'medicine', 'mgift', 'instrument', 'fig', 'special', 'treasure', 'keepsake', 'relic', 'evidence', 'etc'];
-  var EXTRA = { relic: '발견 유물', fig: '선수상', evidence: '증거품', keepsake: '소중한 물건', etc: '그 밖' };
+  IC.ORDER = ['weapon', 'armor', 'tool', 'gift', 'medicine', 'mgift', 'instrument', 'fig', 'book', 'animal', 'flag', 'special', 'treasure', 'keepsake', 'relic', 'evidence', 'etc'];
+  var EXTRA = { relic: '미보고 유물', fig: '선수상', evidence: '증거품', keepsake: '소중한 물건', etc: '그 밖' };
   /** 물건의 갈래 열쇠 */
   IC.of = function (it) {
     if (!it) return 'etc';
-    if (G.RELIC && G.RELIC[it.id]) return 'relic';
-    var d = G.ITEM && G.ITEM[it.id], k = (d && d.kind) || it.kind;
+    var rl = G.RELIC && G.RELIC[it.id];
+    if (rl && G.R.isProof(it)) return 'relic';
+    var d = G.ITEM && G.ITEM[it.id], k = (d && d.kind) || it.kind || (rl && rl.kind);
     if (k === 'evidence' || k === 'clue') return 'evidence';
     if (G.FIGUREHEAD && G.FIGUREHEAD[it.id]) return 'fig';
     return k && (G.ITEM_KIND && G.ITEM_KIND[k] || EXTRA[k]) ? k : 'etc';
@@ -60,29 +62,34 @@
       skipAll: function (r) { return !!r.getAttribute('data-pin'); } };
   };
   IC.state = {};
-  /** 거르고 정렬한 소지품 [{it, i, k}] — st = {cat: 갈래 열쇠 | 'pin' | '', sort: 'base' | 'kind' | 'name' | 'pin'} */
+  /** 화면에서만 정렬하고 장비·사용·버리기는 원래 소지품의 번호 i를 쓴다. */
   IC.view = function (items, st) {
     st = st || {};
     var arr = (items || []).map(function (it, i) { return { it: it, i: i, k: IC.of(it) }; });
     if (st.cat === 'pin') arr = arr.filter(function (x) { return IP.is(x.it); });
+    else if (st.cat === 'own') arr = arr.filter(function (x) { return !G.R.isProof(x.it); });
     else if (st.cat) arr = arr.filter(function (x) { return x.k === st.cat; });
     var nm = function (x) { return G.R && G.R.itemName ? G.R.itemName(x.it) : x.it.id; };
-    if (st.sort === 'kind') arr.sort(function (a, b) { return (IC.idx(a.k) - IC.idx(b.k)) || nm(a).localeCompare(nm(b), 'ko'); });
+    if (st.sort === 'kind' || st.sort === 'own') arr.sort(function (a, b) {
+      var proof = st.sort === 'own' ? Number(G.R.isProof(a.it)) - Number(G.R.isProof(b.it)) : 0;
+      return proof || (IC.idx(a.k) - IC.idx(b.k)) || nm(a).localeCompare(nm(b), 'ko');
+    });
     else if (st.sort === 'name') arr.sort(function (a, b) { return nm(a).localeCompare(nm(b), 'ko'); });
     else if (st.sort === 'pin') arr.sort(function (a, b) { return (IP.is(b.it) - IP.is(a.it)) || (a.i - b.i); });
     return arr;
   };
   /** 종류 단추 + 정렬 칸 (data-icf · .icf-sort) */
   IC.barHtml = function (items, st) {
-    var n = {}, keys = [], pins = 0;
+    var n = {}, keys = [], pins = 0, own = (items || []).filter(function (it) { return !G.R.isProof(it); }).length;
     (items || []).forEach(function (it) { var k = IC.of(it); if (!n[k]) { n[k] = 0; keys.push(k); } n[k]++; if (IP.is(it)) pins++; });
     keys.sort(function (a, b) { return IC.idx(a) - IC.idx(b); });
-    if (st.cat && st.cat !== 'pin' && !n[st.cat]) st.cat = '';
+    if (st.cat && st.cat !== 'pin' && st.cat !== 'own' && !n[st.cat]) st.cat = '';
     if (st.cat === 'pin' && !pins) st.cat = '';
     return '<div class="icf-bar"><div class="ck-cats"><button type="button" class="ck-cat' + (st.cat ? '' : ' on') + '" data-icf="">전체 <small>' + (items || []).length + '</small></button>' +
+      '<button type="button" class="ck-cat' + (st.cat === 'own' ? ' on' : '') + '" data-icf="own">내 물품 <small>' + own + '</small></button>' +
       keys.map(function (k) { return '<button type="button" class="ck-cat' + (st.cat === k ? ' on' : '') + '" data-icf="' + k + '">' + U.esc(IC.name(k)) + ' <small>' + n[k] + '</small></button>'; }).join('') +
       (pins ? '<button type="button" class="ck-cat pin' + (st.cat === 'pin' ? ' on' : '') + '" data-icf="pin">' + G.icon('pin') + '고정 <small>' + pins + '</small></button>' : '') + '</div>' +
-      '<label class="ck-sortl">정렬 <select class="icf-sort">' + [['base', '가진 차례'], ['kind', '종류'], ['name', '이름'], ['pin', '고정한 것 먼저']].map(function (o) { return '<option value="' + o[0] + '"' + ((st.sort || 'base') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>';
+      '<label class="ck-sortl">정렬 <select class="icf-sort">' + [['own', '내 물품 먼저'], ['base', '가진 차례'], ['kind', '종류'], ['name', '이름'], ['pin', '고정한 것 먼저']].map(function (o) { return '<option value="' + o[0] + '"' + ((st.sort || 'base') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>';
   };
   /** 단추·정렬을 잇는다 — 바뀌면 onChange() (다시 그리기) */
   IC.wireBar = function (box, st, onChange) {

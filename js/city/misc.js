@@ -226,7 +226,19 @@
     var always = s.player && s.player.home === c.id ? ((G.BALANCE && G.BALANCE.homeTools) || []) : [];
     var eligible = G.ITEMS.filter(function (it) { return it.price > 0 && !it.rare && (always.indexOf(it.id) >= 0 || (it.reg.indexOf(c.region) >= 0 && (!it.subRegion || G.subRegion(c) === it.subRegion) && (!it.marketRel || c.rel === it.marketRel) && (it.marketMinLat == null || c.lat >= it.marketMinLat) && (!it.from || s.date.y >= it.from))); });
     // 다른 물건의 45일 추첨 순서는 유지한다. 악기만 별도의 주간 입고 목록으로 고른다.
-    var stock = eligible.filter(function (it) { var picked = rng() < 0.7 || it.id === 'lime' || always.indexOf(it.id) >= 0; return picked && it.kind !== 'instrument' && it.kind !== 'medicine' && !it.legendary; });
+    var stock = eligible.filter(function (it) {
+      if (it.ring) {
+        // 약속 반지는 어디서나 늘 판다. 예전 판매 지역에서만 난수를 한 번 써서 다음 상품의 추첨 순서를 지킨다.
+        if (c.region <= 2) rng();
+        return true;
+      }
+      var picked = rng() < 0.7 || it.id === 'lime' || always.indexOf(it.id) >= 0;
+      return picked && it.kind !== 'instrument' && it.kind !== 'medicine' && !it.legendary;
+    });
+    // 조선에서 출발하기 전에 잠입 차림을 갖출 수 있다. 다른 물건의 추첨 순서는 유지한다.
+    if (s.player.nation === 'KR' && (s.player.home === c.id || G.subRegion(c) === '조선')) {
+      ['turban', 'cloak'].forEach(function (id) { if (stock.indexOf(G.ITEM[id]) < 0) stock.push(G.ITEM[id]); });
+    }
     // 희소품은 주간 입고. 재입장·저장 복원으로 재추첨하거나 재구입하지 못한다.
     var period = Math.floor(s.day / G.BALANCE.marketMedicineDays);
     var rareRng = U.makeRng(c.id * 17011 + period), bought = s.marketRareBought && s.marketRareBought[c.id];

@@ -59,7 +59,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
           check(D.homeK(G.DISC.zipang) === G.BALANCE.homeFame.eu[9], '유럽 명성');
           continue;
         }
-        check(first.join() === 'zipang,china' && F.available(G.DISC.jongmyo) && F.state('europe').lv === 0, '현지 단서가 먼저 열린다');
+        check(first.join() === 'zipang,china' && F.available(G.DISC.jongmyo) && F.state('europe').lv === 2 && !F.regionOpen(0) && F.available(G.DISC.daqin), '유럽이 열리기 전에 대진국 단서를 얻는다');
         const local = G.TavernRumor.pool(port).ids;
         check(local.length === 3 && local.every(id => G.EAST_ASIA.includes(G.DISC[id].reg)), '주점 손님 단서 ' + local);
         const city = G.Scenes.city, say = G.UI.say, current = city.current, spoken = [], visit = { drinks: 0 };

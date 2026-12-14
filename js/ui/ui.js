@@ -1284,6 +1284,7 @@
       chartName(an);
       var A0 = { el: actor, name: an, side: side, tall: tall, scale: who && who.standScale > 0 ? Math.min(1, who.standScale) : 1, aspect: 0,
         fbox: tall && G.PORTRAIT_FACES && G.PORTRAIT_FACES[half.key] ? G.PORTRAIT_FACES[half.key].box : null };   // 얼굴 자리 (그림 안 비율) — 발표 그림이 얼굴을 가리지 않게 (UI.stageInfo)   // standScale: 아이처럼 키가 작은 사람 (어른 = 1)
+      A0.trim = tall ? G.Img.heroTrim(half.key) : 0;
       actors.push(A0);
       // 그림의 실제 가로세로 비를 따른다 — 제독 무릎상(512×512 정사각)도 1024×1536 그림과 같은 키로 서게
       if (tall && G.Img.load) {
@@ -1361,6 +1362,7 @@
       var talls = actors.filter(function (a) { return a.tall; }), refTop = talls.length > 1 ? Math.min.apply(null, talls.map(function (a) { return a.top0 == null ? 0.01 : a.top0; })) : null;
       actors.forEach(function (a) {
         var fit = a.tall && refTop != null ? U.clamp((1 - refTop) / (1 - (a.top0 == null ? refTop : a.top0)), 1, F.fitMax || 1.2) : 1;
+        if (a.trim) fit = 1 / (1 - a.trim);  // 혼자 설 때도 마주 설 때도 같은 높이로
         a.el.dataset.fit = fit.toFixed(3); a.el.dataset.top0 = a.top0 == null ? '' : a.top0.toFixed(3);
         var aw = a.tall ? Math.round(h * (a.aspect || F.aspect) * a.scale * fit) : F.bustW, ah = a.tall ? Math.round(h * a.scale * fit) : F.bustH, x;
         var nameWidth = panel.nameWidth ? Math.min(panel.nameWidth, b.width * 0.42) : 0, nameTop = b.top - (panel.nameLift || 20);

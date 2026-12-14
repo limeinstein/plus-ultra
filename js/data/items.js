@@ -71,7 +71,7 @@
     { id: 'pearlnk', name: '진주 목걸이', kind: 'gift', price: 3200, gv: 20, reg: [4, 5], desc: '큰 알 진주를 꿴 목걸이.' },
     { id: 'rose', name: '야음의 장미', kind: 'gift', price: 2400, gv: 17, reg: [2], desc: '밤에만 피는 검붉은 장미 브로치.' },
     { id: 'tears', name: '여신의 눈물', kind: 'gift', price: 6400, gv: 30, reg: [5, 8], desc: '눈물 모양의 푸른 보석.' },
-    { id: 'ring', name: '약속 반지', kind: 'gift', price: 5000, gv: 25, ring: 1, reg: [0, 1, 2], desc: '청혼할 때 건네는 반지.' },
+    { id: 'ring', name: '약속 반지', kind: 'gift', price: 5000, gv: 25, ring: 1, reg: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], desc: '청혼할 때 건네는 반지.' },
     // gifts for men (부하와 이야기 「선물한다」 — 남자 부하에게: 술·카드·장난감. 검·방어구도 줄 수 있다). gv = 선물의 값어치(충성이 오르는 만큼의 바탕)
     //   mg: 'drink' 술 · 'game' 카드·주사위·체스 · 'toy' 장난감 — 받는 사람의 말이 갈래마다 다르다
     { id: 'cards', name: '놀이 카드 한 벌', kind: 'mgift', mg: 'game', price: 150, gv: 3, reg: [0, 1, 2], desc: '목판으로 찍어 낸 카드 한 벌. 뱃사람들이 밤새 내기를 한다.' },
@@ -383,6 +383,8 @@
     {"id": "furcoat_reindeer", "name": "순록 모피 코트", "kind": "armor", "price": 5500, "reg": [1, 7, 10], "marketMinLat": 55, "marketCollection": "northern_furs_20261116", "desc": "순록 가죽과 빽빽한 털을 손으로 꿰맨 실용적인 북방 외투. 가죽 끈과 작은 직조 무늬로 여몄다. 북위 55도 이상 북방 시장에서 판다. 방어구로 착용할 수 있다.", "def": 6},
     {"id": "furcoat_polarbear", "name": "북극곰 모피 코트", "kind": "armor", "price": 24000, "reg": [1, 7, 10], "marketMinLat": 55, "marketCollection": "northern_furs_20261116", "desc": "두툼한 크림빛 흰 모피에 넓은 깃과 긴 소매를 댄 북극권 외투. 북위 55도 이상 북방 시장에서 판다. 방어구로 착용할 수 있다.", "def": 8}
   ]);
+  G.ITEMS.push({ id: 'cloak', name: '여행용 망토', kind: 'tool', price: 400, reg: [2, 3, 4, 5, 6, 7, 8],
+    desc: '어깨부터 몸을 감싸는 망토. 조선 제독은 명나라 밖에서 잠입할 때 터번과 망토를 모두 지녀야 한다. 장비할 필요는 없다.' });
   G.ITEMS.forEach(function (it) {
     if (['regional_jewel_6_0', 'regional_jewel_6_1'].indexOf(it.id) >= 0) it.subRegion = '중국';
     if (['regional_jewel_6_2', 'regional_jewel_6_3', 'regional_medicine_0', 'regional_medicine_2', 'regional_medicine_3'].indexOf(it.id) >= 0) it.subRegion = '조선';

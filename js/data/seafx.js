@@ -658,6 +658,7 @@
     homeArt: { w: 900, h: 520, top: 78 },
     // 집 외관 높이: 평민·유력자·남작·백작·공작 (거리의 다른 건물과 견줄 때)
     homeBuilding: { heights: [340, 390, 415, 465, 520] },
+    krBeastsShot: { scale: 0.8 },             // 임금의 이름표와 대화창 위에 원화 전체가 들어오는 크기
     famScene: { w: 1008, top: 74 },            // 가족 사건 그림의 너비(높이는 576:256 비율)·위쪽 자리
     crewPetFlight: { birds: ['parrot', 'budgie'], seconds: 8, turns: 2, launch: 0.18, land: 0.22,
       radius: 1.8, minRadius: 90, maxRadius: 230, height: 1.5, minHeight: 80, maxHeight: 180,
@@ -697,7 +698,7 @@
       hanoi: { width: 720, height: 252, baseY: 197, tipY: 62, carryY: 49, diskHeight: 24,
         firstRadius: 27, radiusStep: 13, boreRadius: 13, pinRadius: 6, depth: 0.30,
         liftMs: 280, slideMs: 240, seatMs: 280, seatFlashMs: 230, seatVolume: 0.12 },
-      balance: { moveMs: 300, tiltMs: 360, resultMs: 840, tiltDeg: 7, trayShift: 4.5, lift: 20 },
+      balance: { moveMs: 300, tiltMs: 360, resultMs: 840, tiltDeg: 7, trayShift: 4.5, lift: 20, dragPx: 5 },
       maze: { walkMs: 300, columns: 4, rows: 4 },
       grail: { liftMs: 300, pourMs: 560, perUnitMs: 45, settleMs: 260, tiltDeg: 55 },
       cube: { rollMs: 260 },
@@ -848,6 +849,7 @@
     },
     party: {              // 육상 탐험대 모형 (js/art/party.js) — 지원 동물의 속력·피로 수치는 js/data/mounts.js
       zoom: { min:80, start:220, max:700 }, // 탐험을 시작할 때 항해 2배와 같은 지면 폭
+      wagonScale: { min: 0.38, start: 0.5, max: 0.58 }, // 육상 지도에서 마차 행렬이 도시와 길을 가리지 않게 줄인다
       size: 1.3,          // 크기 (1 = 사람 키 약 34px — 1.3이면 사람 44px, 말 탄 대원 약 70px: 예전 탐험대의 약 2.5배)
       spacing: 1.0,       // 줄 선 대원 사이 간격
       dust: 1.0,          // 발밑 먼지·눈보라·풀잎의 양
@@ -1072,6 +1074,19 @@
       aspect: 0.6667,     // 무릎상 가로÷세로 (1024×1536)
       minH: 360, maxH: 640, // 무릎상 높이 범위
       fitMax: 1.2,        // 두 사람이 마주 설 때 머리끝을 맞추려고 키울 수 있는 배수 (그림마다 머리 위 빈칸이 다르다 — 기본 제독 그림은 13%)
+      // 아르슬란처럼 정수리 위에 여유를 조금 남긴다. 원화에서 확인한 투명한 윗부분만 덜어 낸다.
+      heroTrim: {
+        player_half: .124, player_half_old: .033, player_half_elderly: .120,
+        player_half_navigator_white: .033, player_half_navigator_white_old: .033, player_half_navigator_white_elderly: .027,
+        player_half_army_officer: .025, player_half_army_officer_old: .021, player_half_army_officer_elderly: .023,
+        player_half_blackcoat_captain: .023, player_half_blackcoat_captain_old: .021, player_half_blackcoat_captain_elderly: .023,
+        player_half_casanova: .022, player_half_casanova_old: .035, player_half_casanova_elderly: .023,
+        player_half_ganghui_old: .035,
+        player_half_muscle_swordsman: .027, player_half_muscle_swordsman_old: .027, player_half_muscle_swordsman_elderly: .029,
+        player_half_noble_scholar: .033, player_half_noble_scholar_old: .033, player_half_noble_scholar_elderly: .023,
+        player_half_sky_adventurer: .025, player_half_sky_adventurer_old: .021, player_half_sky_adventurer_elderly: .021
+      },
+      heroTrimLeft: { player_half: .10, player_half_elderly: .10 }, // 기본 제독의 오른쪽 망토 끝을 보존
       // 초상 위치 검토 1~20번만: 실제 원화 아랫단. 투명한 밑 여백을 키·발밑 계산에서 뺀다.
       frameBottom: {
         'portraits/history/alvarado_half': 1202 / 1536,
@@ -1587,6 +1602,7 @@
   // 제독 보행: 두 걸음의 실제 이동 거리(px)로 자세를 넘긴다. 먼 건물 자동 이동은 다리가 과하게 빨라지지 않게 제한한다.
   // stride는 두 걸음의 이동 거리(px). down·rise는 옛 시트의 보조 움직임이며 고정 배율 시트에는 쓰지 않는다.
   G.FX.heroGait = {
+    shadowRadius: 0.30,  // 주인공 키에 대한 그림자 반폭. 시트의 투명 여백과 무관하다.
     supportEnd: 0.42,
     walk: { stride: 300, maxCycles: 1.35, down: 2.2, rise: 1.5 },
     run: { stride: 440, maxCycles: 2.2, down: 3.2, rise: 5.5 }

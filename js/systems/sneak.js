@@ -59,14 +59,29 @@
     return null;
   };
 
+  // 김소영과 일반 조선 제독 모두 적용한다. 망토는 소지만 확인하고 증거품과 장비를 건드리지 않는다.
+  function joseonGear(c) {
+    if (S().player.nation !== 'KR' || G.R.cityOwner(c) === '명') return null;
+    var cloaks = ['cloak', 'r_tiger', 'r_patagon', 'r_haleokeawe', 'r_vinicunca', 'r_serengeti'];
+    var cloak = cloaks.find(G.R.hasItem), missing = [];
+    if (!G.R.hasItem('turban')) missing.push('터번');
+    if (!cloak) missing.push('망토');
+    return { cloak: cloak, missing: missing };
+  }
   /** 잠입 확률과 그 까닭 { p, parts: [[까닭, 값]], dz: 변장 도구 id, tips: [부관의 귀띔] } */
   SN.chance = function (c, reason) {
     var b = B(), R = G.R, s = S(), parts = [], tips = [];
+    var gear = joseonGear(c);
+    if (gear && gear.missing.length) {
+      var blocked = '조선 제독의 잠입에는 터번과 망토가 모두 필요합니다. 부족한 물건은 ' + gear.missing.join('·') + '입니다. 조선 시장에서 구할 수 있습니다.';
+      return { p: 0, parts: [], dz: null, tips: [blocked], blocked: blocked, missing: gear.missing };
+    }
     var base = (b.base || {})[reason]; if (base == null) base = 0.3;
-    parts.push([{ holy: '성지를 지키는 경비', islam: '이교도를 살피는 ' + (c.port ? '항구 관리' : '성문 경비'), closed: '쇄국의 관문', treaty: '조약을 지키는 수비대', wanted: '수배서를 든 경비' }[reason] || '성문 경비', base]);
+    parts.push([{ holy: '성지를 지키는 경비', islam: '이교도를 살피는 ' + (c.port ? '항구 관리' : '성문 경비'), closed: '쇄국의 관문', treaty: '조약을 지키는 수비대', ottoman: '통행 허가를 살피는 경비', wanted: '수배서를 든 경비' }[reason] || '성문 경비', base]);
     var china = reason === 'closed' || c.style === 'cn', islam = reason === 'holy' || reason === 'islam';
-    var dz = SN.disguise(c, reason);
-    if (dz === 'turban' && islam) parts.push(['터번 변장 — 이슬람 상인 행세', reason === 'holy' ? num(b.turbanHoly, 0.45) : num(b.turban, 0.35)]);
+    var dz = gear ? 'turban' : SN.disguise(c, reason);
+    if (gear) tips.push('잠입 차림 — 터번과 ' + G.ITEM[gear.cloak].name + ' (들켜도 망토는 남습니다.)');
+    if (dz === 'turban' && islam) parts.push([gear ? '터번과 망토 — 이슬람 상인 행세' : '터번 변장 — 이슬람 상인 행세', reason === 'holy' ? num(b.turbanHoly, 0.45) : num(b.turban, 0.35)]);
     else if (dz === 'turban' && china) parts.push([c.port ? '터번 변장 — 회회(무슬림) 상인 행세' : '터번 변장 — 내륙이라 회회 상인이 드물다', c.port ? num(b.turbanChinaPort, 0.12) : num(b.turbanChina, 0.04)]);
     else if (dz === 'mingrobe') parts.push(['명나라 옷 변장 — 명나라 상인 행세', num(b.mingrobe, 0.35)]);
     else if (dz === 'flag_pt' || dz === 'flag_es') parts.push([G.ITEM[dz].name + U().jx(G.ITEM[dz].name, '을/를') + ' 달고 ' + (dz === 'flag_pt' ? '포르투갈' : '에스파냐') + ' 배 행세', num(b.flag, 0.35)]);
@@ -87,11 +102,12 @@
     var p = 0; parts.forEach(function (x) { p += x[1]; });
     if (G.Hell) p = G.Hell.sneak(p, parts);   // 헬: 잠입 가망이 준다 (js/systems/hell.js)
     p = Math.max(num(b.min, 0.05) * (G.Hell && G.Hell.on() ? 0.4 : 1), Math.min(num(b.max, 0.95), p));
-    return { p: p, parts: parts, dz: dz, tips: tips };
+    return { p: p, parts: parts, dz: dz, tips: tips, cloak: gear && gear.cloak };
   };
 
   /** 부관이 보여 줄 표 (HTML) */
   SN.html = function (c, ch) {
+    if (ch.blocked) return U().esc(ch.blocked);
     var pc = function (v) { return (v > 0 ? '+' : '') + Math.round(v * 100) + '%'; };
     return '<div style="font-size:18px;line-height:1.55">' + U().esc(c.name) + '에 몰래 들어갈 채비를 살펴보았습니다.' +
       '<table style="width:100%;margin:8px 0;border-collapse:collapse">' + ch.parts.map(function (x, i) {
@@ -122,14 +138,16 @@
   /** 막힌 까닭(blk)이 있어도 들어갈 수 있는가: {kind 'title'|'envoy', realm, title, text 수비병의 말} 또는 null.
       작위: 그 나라에서 받은 작위 · 사절: 그 나라 군주에게 가는 친서·특사 왕명(아직 전하지 않음). 이슬람 성지·도시·조약 항구에만 (수배·쇄국은 아니다) */
   SN.welcome = function (c, blk) {
-    if (!blk || ['holy', 'islam', 'treaty'].indexOf(blk.reason) < 0 || !G.Court) return null;
+    if (!blk || ['holy', 'islam', 'treaty', 'ottoman'].indexOf(blk.reason) < 0 || !G.Court) return null;
     var CT = G.Court, realm = SN.realmOf(G.R.cityOwner(c)); if (!realm) return null;
     var task = CT.task && CT.task(), envoy = task && (task.kind === 'letter' || task.kind === 'envoy') && !task.stage && G.COURT.bySponsor && G.COURT.realms[G.COURT.bySponsor[task.to]] === realm ? task : null;
     var rank = CT.rank(realm), t = rank > 0 ? CT.title(realm) : null;
     if (!t && !envoy) return null;
     var isl = realm.kind === 'is', adr = CT.address(c) || G.R.heroCall('나리'), ruler = (G.SPONSOR[realm.sponsors[0]] || {}).title || '군주';
     var text;
-    if (t) {
+    if (blk.reason === 'ottoman') {
+      text = (t ? CT.fullName(t, true) + ' 님이시군요.' : '사절의 신표를 확인했습니다.') + ' ' + realm.name + '의 허가를 받으셨으니 들어가십시오.';
+    } else if (t) {
       var nm = CT.fullName(t, true);
       text = blk.reason === 'holy'
         ? '멈추시오! 이교도가 성도의 문을…\f…잠깐, 그 칙서에는 ' + ruler + '의 옥새와 「' + nm + '」라는 이름이 적혀 있군.\f' + ruler + '께서 몸소 귀족으로 세우신 분을 막을 수는 없소. ' + adr + ', 들어가시오 — 다만 이곳은 성스러운 땅이니 경건히 머무르시오.'
@@ -145,7 +163,7 @@
   };
   /** 다른 나라의 작위만 있어 소용없을 때 수비병이 덧붙이는 말 (없으면 '') */
   SN.wrongTitle = function (c, blk) {
-    if (!blk || ['holy', 'islam', 'treaty'].indexOf(blk.reason) < 0 || !G.Court || !G.Court.titles) return '';
+    if (!blk || ['holy', 'islam', 'treaty', 'ottoman'].indexOf(blk.reason) < 0 || !G.Court || !G.Court.titles) return '';
     var ts = G.Court.titles(); if (!ts.length) return '';
     var realm = SN.realmOf(G.R.cityOwner(c)), t = ts[0];
     if (realm && G.Court.rank(realm) > 0) return '';

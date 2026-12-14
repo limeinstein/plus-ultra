@@ -644,6 +644,17 @@
     //   예: 3단계 항해사 1명 +6.25% · 2명 +12.5% · 8명 +50% · 16명(조범실 16칸 — 중카락·대형 갤리온·갤리어스·보선·안택선) +100% = 최대 속력 2배
     //   growDays: 선실(조타실·파수대·부관실·갑판 포함)에서 지낸 날이 이만큼 쌓이면 그 방의 특기(G.CABINS grow) +1·+2·+3 — 3년·9년·27년 (특기는 3까지)
     // 자동 배치 (js/systems/crewauto.js): 자리마다의 기본값 — 기함 방 flag · 다른 배 선장 cap · 조타수·갑판·파수꾼 post · 다른 배 선실 berth (+ 그 자리에 맞는 정도). capW = 선장에 맞는 정도의 특기 무게
+    // 조선 국왕의 동물 발견 하사와 궁중 기증 보상
+    krBeasts: {
+      kings: {
+        '성종':   { taste: ['creature', 'treasure', 'geo', 'ruin'], report: 1.0, zoo: true, zooTrust: 15 },
+        '연산군': { taste: ['creature', 'people', 'treasure'], report: 0.7, birdK: 2.5, legendBirdK: 3.5, zoo: true, zooTrust: 8, birdTrust: 25, hawkTrust: 30, reportBirdTrust: 5 },
+        '숙종':   { taste: ['creature', 'people', 'ruin', 'geo'], report: 1.0, catK: 2.0, cats: true, catTrust: 30 }
+      },
+      report: { goldK: 0.6, fameBase: 100, fameK: 0.015, trust: 2 },   // 발견 때의 하사 — 한 종마다 금화 = 가치 × goldK × 임금 배율 · 탐험 명성 = (fameBase + 가치 × fameK) × 배율 · 신뢰 +trust
+      zoo: { goldK: 0.25, so: 60, liveK: 1.5, keepsakeAt: 5 },                       // 동물원: 금화 = 가치 × goldK · 사교 명성 so · 새끼를 산 채로 바치면 ×liveK
+      cat: { goldK: 0.5, so: 120, liveK: 1.5, keepsakeAt: 3 }
+    },
     crewAuto: {
       flag: 1, cap: 1.5, post: 0.3, berth: 0.1, capW: { nav: 1, gun: 0.6, sword: 0.6, ship: 0.3 },
       // 통역은 지도 거리 12도 안의 도시에서 쓰는 말을 우선한다. 새로 통하는 말과 더 잘하는 단계를 따로 센다.
@@ -961,7 +972,9 @@
     },
     // 도크 (js/systems/dock.js): 모항 home척 · 다른 항구 other척까지. 모항이 아닌 도크에 keepDays일 넘게 두면 폐기. warn = 남은 날이 이만큼일 때 일러 줌
     dock: { home: 10, other: 3, keepDays: 730, warn: [90, 30] },
-    sneak: { base: { holy: 0.1, islam: 0.4, closed: 0.25, treaty: 0.35, wanted: 0.3 },
+    discoveryValueStars: [0, 7000, 9000, 11000, 13000, 15000, 18000, 22000, 27000, 35000, 45000], // 발견 가치별 별빛 등급 하한
+    sneak: { base: { holy: 0.1, islam: 0.4, closed: 0.25, treaty: 0.35, wanted: 0.3, ottoman: 0.4 },
+      ottomanFee: { base: 1200, perSize: 600 }, // 교황령·신성로마제국에서 오스만 제독이 통행을 교섭할 때
       turban: 0.35, turbanHoly: 0.45, turbanChinaPort: 0.12, turbanChina: 0.04, mingrobe: 0.35, flag: 0.35,
       lang0: -0.1, langLv: 0.06, speech: 0.05, native: 0.1, noto: 0.003, notoMax: 0.2, alertDays: 30, alert: -0.15,
       min: 0.05, max: 0.95, confiscate: 1, passDays: 365, med: [29, 41.5, -6.5, 37],

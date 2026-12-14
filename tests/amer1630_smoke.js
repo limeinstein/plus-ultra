@@ -36,10 +36,14 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       s.date = { y: 1629, m: 6, d: 1 };
       out.before = main.filter(d => G.Disc.available(d) || D.built(d)).map(d => d.id);
       const y = all.find(d => d.id === 'yosemite');
-      s.hints.yosemite = { src: 'lib', d: 0 };
+      // 선행 경관을 찾은 상태에서 연도와 후속 조사 조건을 차례로 확인한다.
+      s.disc.prismatic = { me: true, found: 16290501 };
       out.findBefore = D.checkLand(y.lon, y.lat, { search: true }).hits.some(h => h.id === 'yosemite');
       s.date = { y: 1630, m: 6, d: 1 };
       out.after = main.filter(d => !d.built || d.built <= 1630).filter(d => !D.opened(d) || !D.built(d)).map(d => d.id);   // 단서가 실제로 도는지는 개척 단계(누에바 에스파냐·페루…)에 달렸다
+      out.beforeStudy = D.checkLand(y.lon, y.lat, { search: true }).hits.some(h => h.id === y.id);
+      out.studied = D.finishStudy(y, y.chainSource);
+      if (out.beforeStudy || !out.studied) throw Error('요세미티 계곡 후속 조사');
       out.findAfter = D.checkLand(y.lon, y.lat, { search: true }).hits.some(h => h.id === 'yosemite');
       // 식민지 건물: 세운 해까지 신기루
       const fe = G.DISC.sanfelipe;
@@ -47,6 +51,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       s.date = { y: 1660, m: 1, d: 1 }; out.feReal = D.built(fe) && !G.Mirage.active(fe) && !D.isMirageFind(fe);
       // 대학: 1650년부터 · 언제나 신기루로 본 발견
       const hv = G.DISC.harvard, st = G.DISC.stanford;
+      s.disc.westroute = s.disc.westroute || { rival: '크리스토발 콜론', found: 14921001 }; G.Frontier.invalidate();   // 신대륙이 알려진 뒤 (2026-12-14: 열리지 않은 땅은 단서가 없다)
       s.date = { y: 1649, m: 12, d: 1 }; if (G.DiscMove) G.DiscMove.apply(); out.uniBefore = unis.some(d => G.Disc.available(d) || D.built(d) || G.Mirage.active(d));
       s.date = { y: 1650, m: 1, d: 1 }; if (G.DiscMove) G.DiscMove.apply(); out.uniAt = unis.every(d => G.Disc.available(d) && D.built(d) && D.isMirageFind(d));
       s.date = { y: 1720, m: 1, d: 1 }; out.harvardLater = D.isMirageFind(hv) && D.isMirageFind(st);

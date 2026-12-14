@@ -45,6 +45,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       r.hooked = !!(G.World._discMove && G.Scenes.city._discMove && G.Disc._discMove && G.Names._discMove);
       s.date = { y: 1526, m: 9, d: 4 }; G.DiscMove.daily();
       r.chk25 = G.Disc.checkCity(25).map(d => d.id); r.chk201 = G.Disc.checkCity(201).map(d => d.id); r.chk200 = G.Disc.checkCity(200).map(d => d.id);
+      s.hints.templomayor = { src: 'lib', d: 15260904 };
       r.bld201 = G.Disc.cityBuildings(201).map(d => d.id);
       r.tav = G.Scenes.city.B.tavern.contractInfo(G.CITY_DATA[201], { disc: 'moctezuma', sponsor: 'x' });
       G.Names.apply(); r.afterNames = snap();
@@ -60,8 +61,11 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       NG(); r.ng = snap(); r.ngDate = G.Game.state.date.y;
       // ---- 같은 일이 있던 발견물: 태양의 돌 · 뉴욕의 신기루 · 몬트리올·필라델피아 · 로마의 허물어진 건물
       const s2 = G.Game.state, at = (y, m) => { s2.date = { y: y, m: m || 6, d: 1 }; G.DiscMove.apply(); };
-      const FR = G.DISC_FRONT; G.DISC_FRONT = {};   // 개척 단계와 상관없이 날짜·도시만 본다
+      const FR = G.DISC_FRONT, FRG = G.FRONTIER_REGION; G.DISC_FRONT = {}; G.FRONTIER_REGION = {};   // 개척 단계·지역 열림과 상관없이 날짜·도시만 본다
       const av = id => G.Disc.available(D[id]);
+      // 현행 규칙에서는 도시의 숨은 유적과 보물에 먼저 단서가 필요하다.
+      s2.hints.sunstone = { src: 'lib', d: 14990101 };
+      s2.hints.septizodium = { src: 'lib', d: 15790101 };
       at(1500); r.sun1500 = { c: D.sunstone.city, h: D.sunstone.hint, chk: G.Disc.checkCity(200).indexOf(D.sunstone) >= 0 };
       at(1526); r.sun1526 = { c: D.sunstone.city, h: D.sunstone.hint };
       at(1610); r.ny1610 = { c: D.liberty.city, av: av('liberty'), es: av('empirestate') };
@@ -72,8 +76,12 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       const romeB = () => G.Disc.cityBuildings(33).map(d => d.id).filter(id => /constbaths|septizodium/.test(id));
       at(1580); r.rome1580 = { b: romeB(), v: D.septizodium.val };
       at(1590); r.rome1590 = { b: romeB(), v: D.septizodium.val, h: D.septizodium.hint, ns: !!D.septizodium.noStreet, av: av('septizodium') };
+      // 첫 유적을 발견하고 기록을 대조한 뒤에야 두 번째 유적이 열린다.
+      G.DISC_FRONT = FR; G.FRONTIER_REGION = FRG; G.Frontier.invalidate();
+      s2.disc.septizodium = { me: true, found: 15900601 };
+      if (!G.Disc.finishStudy(D.constbaths, D.constbaths.chainSource)) throw Error('콘스탄티누스 욕장 후속 조사');
       at(1610); r.rome1610 = { b: romeB(), h: D.constbaths.hint, cv: D.constbaths.val };
-      G.DISC_FRONT = FR;
+      G.DISC_FRONT = FR; G.FRONTIER_REGION = FRG;
       NG(); r.ng2 = { sun: D.sunstone.city, lib: D.liberty.city, sv: D.septizodium.val, sg: D.septizodium.goneY };
       return r;
     });
@@ -100,8 +108,8 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     ok(A.ny1670.c === 255 && /^뉴욕 항구/.test(A.ny1670.h) && A.ny1670.av, '1670: 뉴욕 (처음 단서)');
     ok(!A.bio1620 && A.bio1650, '몬트리올(1642)이 생기기 전에는 바이오스피어 소문이 돌지 않는다');
     ok(!A.up1645 && A.up1660.av && A.up1660.c === 260 && /크리스티나 요새/.test(A.up1660.h) && A.up1690.av && A.up1690.c === 263, '펜실베이니아 대학교: 1650~1681 크리스티나 요새에서, 1682~ 필라델피아');
-    ok(A.rome1580.b.length === 2 && A.rome1590.b.indexOf('septizodium') >= 0 && A.rome1590.v === Math.round(A.rome1580.v / 2) && A.rome1590.ns && /포폴로 광장 오벨리스크/.test(A.rome1590.h) && A.rome1590.av, '셉티조디움 1588 뒤: 터와 다시 쓰인 돌로 찾는다 (값 절반 ' + A.rome1590.v + ', 거리 그림 없음)');
-    ok(A.rome1610.b.length === 2 && /말을 다루는 두 거인 상/.test(A.rome1610.h), '콘스탄티누스 욕장 1605 뒤: 퀴리날레 광장의 두 거인 상으로');
+    ok(A.rome1580.b.join() === 'septizodium' && A.rome1590.b.indexOf('septizodium') >= 0 && A.rome1590.v === Math.round(A.rome1580.v / 2) && A.rome1590.ns && /포폴로 광장 오벨리스크/.test(A.rome1590.h) && A.rome1590.av, '셉티조디움 1588 뒤: 터와 다시 쓰인 돌로 찾는다 (값 절반 ' + A.rome1590.v + ', 거리 그림 없음)');
+    ok(A.rome1610.b.join() === 'constbaths' && /말을 다루는 두 거인 상/.test(A.rome1610.h), '콘스탄티누스 욕장 1605 뒤: 퀴리날레 광장의 두 거인 상으로');
     ok(A.ng2.sun === 200 && A.ng2.lib === 255 && A.ng2.sv === A.rome1580.v && A.ng2.sg === 1588, '새 게임: 태양의 돌은 테노치티틀란, 나머지는 처음 자료 그대로');
 
     // ------------------------------------------------------------ 화면: 1526 멕시코 — 여관에 들어가면 바뀐 단서를 전해 듣는다
@@ -118,6 +126,8 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       s.history = G.HISTORY.findIndex(h => h.y > 1526); if (s.history < 0) s.history = G.HISTORY.length;
       G.Names.apply();
       s.hints.moctezuma = { src: 'sponsor:x', d: 15260904 };
+      s.hints.templomayor = { src: 'lib', d: 15260904 };
+      s.hints.septizodium = { src: 'lib', d: 15890101 };
       window.__said = []; const os = G.UI.say; G.UI.say = function (t) { window.__said.push(String(t)); return os.apply(this, arguments); };
       const c = G.CITY_DATA[201]; s.known.push(201, 25); s.loc = { mode: 'city', city: 201, lon: c.lon, lat: c.lat };
       G.Game.go('city', { cityId: 201, load: true });

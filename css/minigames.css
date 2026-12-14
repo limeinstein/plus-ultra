@@ -79,7 +79,7 @@
 .balance-suspension.L .scale-chain { clip-path: inset(34% 63% 14% 0); }
 .balance-suspension.R .scale-chain { clip-path: inset(34% 0 14% 66%); }
 .mg-art .balance-loaded .pans .pan {
-  top: auto; bottom: 25%; left: 4.5%; width: 32%; min-height: 0; padding: 0;
+  top: auto; bottom: 25%; left: 4.5%; width: 32%; min-height: 28%; padding: 0;
   display: flex; justify-content: center; flex-wrap: wrap; align-content: end;
   background: none; border: 0; border-radius: 0;
 }
@@ -105,12 +105,20 @@
   background: #1d1510; color: #ffe5b5; text-align: center; font: 700 11px/1 Georgia, serif;
 }
 .balance-win .mg-art .gem {
+  touch-action: none; user-select: none; cursor: grab;
   position: relative; z-index: 3; flex: none; margin: 0; border: 0; padding: 0; height: auto; aspect-ratio: 245 / 293;
   color: #fff7db; font: 700 clamp(11px, 1.6vw, 17px)/1 Georgia, serif; pointer-events: auto; white-space: nowrap;
 }
 .balance-win .mg-art .gem-slot .gem { width: min(73%, 41px); }
 .balance-win .mg-art .many .gem-slot .gem { width: min(76%, 32px); height: auto; }
 .balance-win .mg-art .pan .gem { width: min(28px, calc(100% / var(--pan-cols, 1))); font-size: 13px; }
+.balance-win .mg-art { position: relative; }
+.balance-win .mg-art .gem.gem-drag {
+  position: absolute; z-index: 10; width: 42px; transform: translate(-50%, -50%); pointer-events: none;
+  filter: drop-shadow(0 4px 4px #160f08aa);
+}
+.balance-win .gem-source { opacity: .34; cursor: grabbing; }
+.balance-win .gem-target { outline: 2px solid #ffe497; box-shadow: inset 0 0 18px #ffe497a6; }
 .balance-win .mg-art .gem:focus-visible, .balance-win .mg-art .gem:hover { outline: 2px solid #ffd694; outline-offset: -2px; }
 .balance-win .bstat { min-height: 1.45em; margin-top: 6px; font-size: 16px; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .balance-loaded .scale-arm, .balance-loaded .balance-suspension { transition: none; } }

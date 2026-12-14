@@ -2087,7 +2087,20 @@ html[data-lang="en"]:not(.hide-key-hints) .btn.tut-glow[data-key-hint]::after { 
 .treaty .tr-text li { margin: 3px 0; }
 .treaty .tr-rule { font-size: 15px; color: var(--ink-soft); }
 .treaty .tr-me { font-weight: 700; color: #5a2a14; }
-.tr-claim { font-weight: 700; } .tr-claim.es { color: #8a1c10; } .tr-claim.pt { color: #1f5a34; }
+.disc-value { display: inline-flex; align-items: flex-start; min-width: 2.25em; vertical-align: middle; line-height: 1; }
+.disc-value sup { font-size: .72em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.disc-value > span { font: 1.35em/1 "Segoe UI Symbol", sans-serif; color: #674c38; -webkit-text-stroke: .6px #573620; }
+.disc-value.dv-2 > span { color: #fff; }
+.disc-value.dv-3 > span { color: #ffc3d9; }
+.disc-value.dv-4 > span { color: #ff78af; }
+.disc-value.dv-5 > span { color: #ff0083; }
+.disc-value.dv-6 > span { color: #ef1919; }
+.disc-value.dv-7 > span { color: #850b1d; }
+.disc-value.dv-8 > span { color: #ba7037; }
+.disc-value.dv-9 > span { color: #c3ccd8; }
+.disc-value.dv-10 > span { color: #ffbd11; }
+.disc-value.dv-11 > span { color: #fff367; filter: drop-shadow(0 0 2px #ff9d00) drop-shadow(0 0 4px #ffd331); }
+.disc-value.dv-11 > span::after { content: '✦'; position: absolute; margin: -.2em 0 0 -.38em; color: white; font-size: .58em; -webkit-text-stroke: .5px #ad6300; }
 
 
 /* 플레이 가이드북 (js/ui/guidebook.js) */
@@ -2579,6 +2592,10 @@ tr.mk-stale td.pp { filter: grayscale(.7); }
 .ck-sortl select { font-family: var(--serif); font-size: 15px; color: var(--ink); background: rgba(255,252,242,.85); border: 1px solid rgba(110,80,40,.5); border-radius: 3px; padding: 3px 6px; }
 .icf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; }
 .icf-bar .ck-cats { flex: 1 1 auto; flex-basis: auto; margin: 0; }
+.disc-filters, .icf-bar { position: sticky; top: 0; z-index: 3; padding: 7px 6px; background: #f9e9c9; border-block: 1px solid #b69b68; }
+.disc-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.disc-count { margin-left: auto; }
+.disc-results h4 { margin: 14px 0 6px; }
 .st-sortl { margin: 0 0 6px; }
 .pin-b { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; vertical-align: -6px; border: 1px solid rgba(110,80,40,.35); border-radius: 50%; background: rgba(255,250,236,.5); color: rgba(90,65,35,.45); cursor: pointer; }
 .pin-b .ic { width: 15px; height: 15px; }

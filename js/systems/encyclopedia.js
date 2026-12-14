@@ -22,7 +22,7 @@
   var CAT_SK = { geo: 'survey', nature: 'sci', ruin: 'hist', treasure: 'craft', creature: 'sci', people: 'speech', trade: 'acct' };
 
   // ---------------------------------------------------------------- 무엇이 실리나
-  function counted(d) { return !d.tale; }                    // 이야기 모드 전용 발견물은 전체 수에서 뺀다
+  function counted(d) { return !d.tale && !(d.sphere && G.Disc.homeSphere && G.Disc.homeSphere() !== d.sphere); }   // 이야기 모드 전용 발견물, 다른 문화권 제독만 찾는 발견물(대진국 — js/systems/eastgeo.js)은 전체 수에서 뺀다
   EN.found = function (cat) {
     return G.DISCOVERIES.filter(function (d) { return (!cat || d.cat === cat) && G.Disc.foundByMe(d.id); });
   };

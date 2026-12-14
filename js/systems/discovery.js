@@ -264,6 +264,15 @@
   };
   D.valueK = function (d) { return D.valueParts(d).k; };
   D.value = function (d) { return Math.round(d.val * D.valueK(d) * D.mirageK(d)); };
+  // 별은 현재 발견 가치로만 매긴다. 증거의 등급과 후원자별 사례금은 따로 표시한다.
+  var valueColors = ['무색', '흰색', '분홍색', '진한 분홍색', '핫 핑크', '빨강', '어두운 빨강', '동', '은', '금', '빛나는 금'];
+  D.valueStar = function (d) {
+    var v = D.value(d), limits = G.BALANCE.discoveryValueStars, i = 0;
+    while (i + 1 < limits.length && v >= limits[i + 1]) i++;
+    var tip = '발견 가치 ' + U.num(v) + ' · ' + (i + 1) + '/' + limits.length + '단계 (' + valueColors[i] + ')';
+    return '<span class="disc-value dv-' + (i + 1) + '" role="img" aria-label="' + tip + '" title="' + tip + '"><span>' +
+      (i ? '★' : '☆') + '</span><sup>' + (i + 1) + '</sup></span> ';
+  };
   D.rewardK = function (kind) { var r = G.BALANCE && G.BALANCE.discoveryReward; return (r && r[kind]) || 1; };   // 발견 보상 배수 (G.BALANCE.discoveryReward — 2026-11-10 1.8배)
   D.fameFor = function (d) { var combo = G.SkillCombos ? G.SkillCombos.bonus('discoveryReward') : 0; return Math.round((D.value(d) / 26 + d.pw * 30 * D.mirageK(d) * (1 + combo)) * D.rewardK('fame') * D.bioK(d) * D.homeK(d)); };
   /** 고향 문화권에 따른 명성 배수 (G.BALANCE.homeFame, 2026-11-24 사용자 요청)

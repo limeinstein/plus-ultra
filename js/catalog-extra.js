@@ -38,6 +38,11 @@
       note: '항해에서 겪은 이야기와 장면, 그 해까지 지나간 세계 소식을 다시 볼 수 있습니다.' });
     (G.CATALOG_SCENES || []).forEach(e => scene(events, { group: 'story', name: e.name, key: e.key, sub: e.story, text: e.text,
       facts: [['이야기', e.story]], hint: '모험 중 펼쳐지는 장면입니다. 사건의 진행에 따라 이 장면을 만나게 됩니다.' }));
+    const royalShots = (G.KR_BEASTS || {}).shots || {};
+    Object.keys(royalShots).forEach(king => Object.values(royalShots[king]).forEach(shot => {
+      scene(events, { group: 'relations', name: shot.title, key: shot.img, sub: '짐승을 아끼는 조선의 세 임금 · ' + king,
+        text: shot.text, ar: '9 / 4', facts: [['조선 국왕', king]] });
+    }));
     (G.PRINCESS_STORIES || []).filter(p => p.title).forEach(p => {
       [['clue', '발단', p.clue], ['rescue', '구출', p.found], ['return', '귀환', p.homecoming], ['wedding', '혼례', p.proposal]].forEach(([key, label, text]) => {
         scene(events, { group: 'relations', name: p.title + ' · ' + label, sub: p.name, text, ar: '9 / 4',

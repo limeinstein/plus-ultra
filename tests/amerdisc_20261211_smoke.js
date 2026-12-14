@@ -32,6 +32,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       out.land = G.Geo && G.Geo.isLand ? [G.Geo.isLand(wo.lon, wo.lat), G.Geo.isLand(mr.lon, mr.lat)] : null;
       // 신기루: 1649년엔 없음, 1650년부터 언제나 신기루
       const mir = [mit, wo];
+      s.disc.westroute = { rival: '크리스토발 콜론', found: 14921001 }; G.Frontier.invalidate();   // 신대륙이 알려진 뒤 (2026-12-14: 열리지 않은 땅은 단서가 없다)
       s.date = { y: 1649, m: 12, d: 1 }; out.before = mir.some(d => G.Disc.available(d) || D.built(d) || G.Mirage.active(d));
       s.date = { y: 1650, m: 1, d: 1 }; out.at = mir.map(d => [G.Disc.available(d), D.built(d), D.isMirageFind(d)]);
       s.date = { y: 1900, m: 1, d: 1 }; out.later = mir.every(d => D.isMirageFind(d));
@@ -40,7 +41,8 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       s.date = { y: 1540, m: 6, d: 1 };
       out.mrNature = mr.cat === 'nature' && !mr.built && !D.isMirageFind(mr) && D.built(mr);
       out.mrRelics = (G.RELICS.monumentrocks || []).map(x => x.name);
-      s.hints.monumentrocks = { src: 'lib', d: 0 };
+      s.disc.barringer = { me: true, found: 15390101 };
+      if (D.checkLand(mr.lon, mr.lat, { search: true }).hits.includes(mr) || !D.finishStudy(mr, mr.chainSource)) throw Error('모뉴먼트 록스 후속 조사');
       out.mrFind = D.checkLand(mr.lon, mr.lat, { search: true }).hits.some(h => h.id === 'monumentrocks');
       s.hints.westorange = { src: 'lib', d: 0 };
       s.date = { y: 1700, m: 6, d: 1 };

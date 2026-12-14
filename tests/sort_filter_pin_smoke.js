@@ -30,8 +30,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       window.__toasts = []; G.UI.toast = (t) => { __toasts.push(String(t)); };
       const s = G.Game.state = G.State.newGame({ name: '주앙', nation: 'PT', job: 'explorer', age: 24, birth: { m: 3, d: 2 }, st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
       s.player.fame = 99999; s.sponsors.pt_king = { trust: 60, met: 3, done: 1, fail: 0, anger: 0 };
-      // 갈래마다 두 건씩 찾아 둔다 (지리·자연·유적·보물 …)
-      const cats = Object.keys(G.DISC_CATS).slice(0, 4), ids = [];
+      // 항구 발표와 일괄 보고 양쪽에서 쓸 수 있는 네 분야로 두 건씩 준비한다.
+      const cats = ['nature', 'ruin', 'treasure', 'creature'], ids = [];
       cats.forEach(cat => G.DISCOVERIES.filter(d => d.cat === cat && d.how !== 'trade' && d.pw <= 3 && !d.rival && d.lat !== 0 && !d.tale).slice(0, 2).forEach(d => ids.push(d.id)));
       ids.forEach((id, k) => { s.disc[id] = { found: 15000101 + k, me: true, day: 1, grade: 'chart' }; });
       window.__ids = ids; window.__cats = cats;
@@ -44,7 +44,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < (ms || 5000)) { const v = fn(); if (v) return v; await sleep(40); } return null; };
       const list = G.Disc.unreported(), out = {};
       const p = G.Scenes.city.B.harbor.pickAnnouncements(list);
-      const w = await until(() => [...document.querySelectorAll('.win')].find(x => /발표할 발견물/.test(x.textContent)));
+      const w = await until(() => document.querySelector('.ck-scroll input[data-disc]')?.closest('.win'));
       const rows = () => [...w.querySelectorAll('[data-ck]')], vis = () => rows().filter(r => r.style.display !== 'none');
       out.chips = [...w.querySelectorAll('.ck-cats .ck-cat')].map(b => b.textContent.replace(/\s+/g, ' ').trim());
       const target = __cats[2], chip = [...w.querySelectorAll('.ck-cat')].find(b => b.getAttribute('data-cat') === target);
@@ -65,7 +65,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       [...w.querySelectorAll('.foot .btn')].find(b => /취소/.test(b.textContent)).click();
       await p;
       const p2 = G.Scenes.city.B.harbor.pickAnnouncements(list);
-      const w2 = await until(() => [...document.querySelectorAll('.win')].find(x => /발표할 발견물/.test(x.textContent) && x !== w));
+      const w2 = await until(() => [...document.querySelectorAll('.win')].find(x => x !== w && x.querySelector('.ck-scroll input[data-disc]')));
       out.kept = (w2.querySelector('.ck-cat.on') || {}).getAttribute && w2.querySelector('.ck-cat.on').getAttribute('data-cat');
       out.keptVis = [...w2.querySelectorAll('[data-ck]')].filter(r => r.style.display !== 'none').length;
       out.keptSort = w2.querySelector('.ck-sort').value;

@@ -83,7 +83,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
   assert.match(story.gold[0], /^里斯本.*第一[笔筆]交易/);
   assert.match(story.gold[1], /交易王/);
   assert.match(story.hook, /里斯本.*商船/);
-  assert.match(story.ending, /^1545年.*月[晕暈][号號]/);
+  assert.match(story.ending, lang === 'zh-Hant' ? /^1545年，“月暈”號載著十九名/ : /^1545年，“月晕”号载着十九名/);
   const leftovers = [...story.heard, ...story.choice, story.ending, ...story.cards].filter(text => /[가-힣]|\{[a-z]+[^}]*\}/i.test(text));
   assert.deepEqual(leftovers, []);
   const dialog=page.locator('.dialog-speech').last();

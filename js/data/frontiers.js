@@ -164,6 +164,34 @@
     { disc: 'northstrait', road: 'east', after: ['zipang'], line: '지팡그 북쪽 바다가 신대륙과 맞닿는지 아무도 모른다더군.' }
   ];
 
+  /* 동아시아 제독(조선 — G.Disc.homeSphere() 'ea')의 개척 단계 (2026-12-14, js/systems/frontier.js F.def)
+     home 처음부터 열림 · gate 관문 · also 찾으면 이 단계를 함께 여는 다른 발견(단서는 따로 돌지 않음) · pre/preAny 앞 단계 · openY 곤여만국전도로 먼 땅을 알게 되는 해
+     여기 없는 단계(누에바 에스파냐·남미 동안·신세계 해협·페루·태평양)는 유럽 제독과 같은 정의를 쓰되, 경쟁자 발표는 G.FRONTIER_EA_NEWS 해부터 들린다. */
+  G.FRONTIER_EA_NEWS = 1603;   // 이광정이 마테오 리치의 「곤여만국전도」를 북경에서 가져온 해
+  G.FRONTIER_EA = {
+    china: { home: true }, japan: { home: true }, inner: { home: true },
+    malacca: { gate: 'malacca' },
+    spice: { gate: 'spiceis' },
+    austral: { pre: ['spiceis'], gate: 'australia' },
+    india: { pre: ['malacca'], gate: 'indiaroute' },
+    eafrica: { pre: ['indiaroute'] },
+    cape: { pre: ['indiaroute'], gate: 'capegood' },
+    guinea: { pre: ['capegood'], openY: 1603 },
+    levant: { preAny: ['indiaroute', 'silkroute'], openY: 1603 },
+    europe: { gate: 'daqin', openY: 1603 },
+    north: { pre: ['daqin'], openY: 1603 },
+    west: { gate: 'eastroute', also: ['westroute'], openY: 1603 }   // 동회항로가 관문, 대서양을 건너 서회항로를 찾아도 열린다
+  };
+  /** 개척 현황·다음 목표의 차례 (동아시아에서 바깥으로) */
+  G.FRONTIER_EA_ORDER = {
+    east: ['malacca', 'spice', 'india', 'eafrica', 'cape', 'guinea', 'levant', 'europe', 'north', 'austral'],
+    west: ['west', 'mexico', 'brazil', 'magellan', 'peru', 'pacific']
+  };
+  /** 지역(G.REGIONS 번호)마다 그 땅의 단계 — 단계에 속하지 않은 발견물과 상인의 장사 이야기는 이 가운데 하나라도 열려야 나온다 (F.regionOpen) */
+  G.FRONTIER_REGION = {
+    0: ['europe'], 1: ['europe', 'north'], 2: ['europe'], 3: ['guinea', 'cape', 'eafrica'], 4: ['levant'], 5: ['india'],
+    6: ['china'], 7: ['inner'], 8: ['malacca', 'spice', 'austral'], 9: ['japan'], 10: ['west', 'mexico', 'brazil', 'magellan', 'peru', 'pacific']
+  };
   // 무거운 층이 열리는 조건: 그 단계에서 찾은 발견 수(전체의 몇 %), 또는 단계가 열린 뒤 흐른 해
   G.TIER_NEED = { 2: { part: 0.2, min: 1, years: 12 }, 3: { part: 0.4, min: 2, years: 25 } };
   G.frontierNeed = function (f, t) { var k = G.TIER_NEED[t]; return Math.max(k.min, Math.round(f.n * k.part)); };

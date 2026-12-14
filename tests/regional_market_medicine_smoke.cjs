@@ -29,6 +29,7 @@ const {chromium} = require('../tools/procedural_art/node_modules/playwright-core
   for(let week=0;week<160;week++){
    s.day=week*G.BALANCE.marketMedicineDays;
    for(const c of G.CITY_DATA){if(!c)continue;const st=M.stock(c),ms=st.filter(x=>x.kind==='medicine');
+    check(st.filter(x=>x.id==='ring').length===1,c.name+' 시장 약속 반지 상시 판매 '+s.day+'일');
     check(ms.length<=1,'약 시장 전체 1개 이하');ms.length?full++:empty++;
     for(const it of st){if(it.marketCollection==='jewels_20261116'||it.marketCollection==='medicine_20261116'){seen.add(it.id);check(it.reg.includes(c.region),'지역 제한');if(it.subRegion)check(G.subRegion(c)===it.subRegion,'세부 지역 제한');}if(it.legendary)legendSeen++;}
     if(ms.length&&!target)target={city:c.id,day:s.day,id:ms[0].id};

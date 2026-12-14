@@ -836,7 +836,7 @@
       var q = d.name + ' ' + (G.DISC_CATS[d.cat] || '') + ' ' + (G.regionLabelAt ? G.regionLabelAt(d.reg, d.lon, d.lat) : '');   // 찾기 칸: 이름·갈래·지역
       return '<label class="choice" data-ck data-q="' + U.esc(q) + '"' + (G.DiscPick ? G.DiscPick.attrs(d) : '') + ' style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">' +
         '<input type="checkbox" data-disc="' + U.esc(d.id) + '" style="margin-top:6px;transform:scale(1.2)">' +
-        '<span style="flex:1"><b>' + U.esc(d.name) + '</b>' +
+        '<span style="flex:1">' + G.Disc.valueStar(d) + '<b>' + U.esc(d.name) + '</b>' +
         (G.Disc.isChartSurvey(d.id) ? ' <span class="tag">항로 재조사 · 명성 감소</span>' : G.Disc.isLate(d.id) ? ' <span class="tag">늦은 발표 · 명성 절반</span>' : '') +
         (G.Disc.needsProof(d) && !G.Disc.hasProof(d.id) ? ' <span class="tag">증거 없음</span>' : '') +
         (S().contract && S().contract.disc === d.id ? ' <span class="tag">후원자 계약</span>' : '') +

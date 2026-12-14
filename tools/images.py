@@ -314,6 +314,7 @@ def game_data():
     # 중국·인도·중동 47곳과 신규 민족 36곳의 GIF도 실제 게임 이름으로 점검한다.
     for rel, funcs in (
         ('js/data/amerdisc_20261211.js', (('mirage', 'ruin'), (r'A\.nat', 'nature'))),
+        ('js/data/eastgeo_20261214.js', (('geo', 'geo'),)),
         ('js/data/eastdisc.js', (('nat', 'nature'), ('ruin', 'ruin'))),
         ('js/data/folkdisc.js', (('tribe', 'people'), ('people', 'people'))),
     ):
@@ -322,6 +323,10 @@ def game_data():
             for func, cat in funcs:
                 for did, name in re.findall(r"^\s*" + func + r"\('([^']+)',\s*'([^']+)'", extra, re.M):
                     d['discoveries'].append({'id': did, 'name': name, 'cat': cat})
+    # 용설란은 지리 발견용 geo() 대신 목록에 직접 넣는 식물이다.
+    if os.path.isfile(os.path.join(ROOT, 'js/data/eastgeo_20261214.js')):
+        for did, name, cat in re.findall(r"^\s*W\.list\.push\(\['([^']+)',\s*'([^']+)',\s*'(\w+)'", read('js/data/eastgeo_20261214.js'), re.M):
+            d['discoveries'].append({'id': did, 'name': name, 'cat': cat})
     # 1610년부터 나타나는 신규 신기루 건물 50곳도 전용 GIF를 갖는다.
     mirage_path = os.path.join(ROOT, 'js/data/miragedisc.js')
     if os.path.exists(mirage_path):

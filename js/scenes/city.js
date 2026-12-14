@@ -809,11 +809,18 @@
   C.entryWelcome = function (c) { var b = entryBlock(c); return b && G.Sneak && G.Sneak.welcome ? G.Sneak.welcome(c, b) : null; };
   function entryBlock(c) {
     var s = S(), own = R.cityOwner(c);
-    var jp = G.Sakoku && G.Sakoku.entryBlock(c); if (jp) return jp;
+    var ottoman = s.player.nation === 'OT' || !!s.arslan;
+    var jp = !ottoman && G.Sakoku && G.Sakoku.entryBlock(c); if (jp) return jp;
     if (s.player.notoriety >= 60 && R.isHomeNation(c)) return { reason: 'wanted', text: '너 같은 악당을 마을에 들여보낼 수는 없다!!' };
     if (G.Conquest && G.Conquest.holding(c)) return null;   // 점령지는 예전의 외국인 출입 금지를 거두지만 수배 규칙은 유지한다
     // 이슬람 성지·내륙·지중해 이슬람 도시는 이슬람 왕조가 다스리는 동안 이교도를 막는다 (js/systems/sneak.js G.Sneak)
     var SN = G.Sneak, zone = SN ? SN.islamZone(c) : (c.flags.indexOf('H') >= 0 ? 'holy' : null), pass = SN ? SN.hasPass(c) : false;
+    // 오스만 제독은 현재 교황청·신성로마제국이 다스리는 곳에서만 통행 허가가 필요하다.
+    if (ottoman) {
+      var realm = SN && SN.realmOf(own), fee = G.BALANCE.sneak.ottomanFee;
+      if (pass || !realm || (realm.id !== 'PAPAL' && realm.id !== 'HRE')) return null;
+      return { reason: 'ottoman', text: '이곳은 ' + realm.name + '의 관할이다. 오스만 제국에서 왔다면 통행 허가를 보여라.', bribe: fee.base + c.size * fee.perSize };
+    }
     if (c.id === 78 && own === '맘루크 왕조') zone = null;   // 베네치아 등 지중해 상인에게 열린 맘루크 교역항
     if (zone && R.heroFaith && R.heroFaith() === 'I') zone = null;   // 이슬람을 믿는 제독(오스만)은 이교도가 아니다 — 성지·내륙·지중해의 이슬람 도시가 열려 있다 (2026-11-24)
     if (zone === 'holy' && (!SN || SN.islamRuled(c, own))) return { reason: 'holy', text: '이교도는 이 성스러운 도시에 들어올 수 없다.' };
@@ -843,11 +850,13 @@
       var opts = [];
       if (chk.bribe) opts.push({ label: '교섭한다', value: 'talk' });
       var sch = G.Sneak ? G.Sneak.chance(c, chk.reason) : null;
-      opts.push({ label: '잠입한다' + (sch ? ' (가망 ' + Math.round(sch.p * 100) + '%' + (sch.dz ? ' · ' + G.ITEM[sch.dz].name + (R.itemCount(sch.dz) > 1 ? ' ×' + R.itemCount(sch.dz) : '') : '') + ')' : ''), value: 'sneak' });
+      var outfit = sch && sch.dz ? G.ITEM[sch.dz].name + (sch.cloak ? '·망토' : R.itemCount(sch.dz) > 1 ? ' ×' + R.itemCount(sch.dz) : '') : '';
+      if (sch && sch.blocked) opts.push({ label: '잠입 불가 (' + sch.missing.join('·') + ' 필요)', value: 'sneak', dis: true });
+      else opts.push({ label: '잠입한다' + (sch ? ' (가망 ' + Math.round(sch.p * 100) + '%' + (outfit ? ' · ' + outfit : '') + ')' : ''), value: 'sneak' });
       if (chk.reason !== 'holy') opts.push({ label: '공격한다', value: 'attack' });
       if (G.Conquest && !G.Conquest.block(c)) opts.push({ label: '도시 점령 (성문 공격과 별개)', value: 'occupy' });
       opts.push({ label: '떠난다', value: 'leave' });
-      var v = await C.mateAsk('제독, 어떻게 할까요?', opts);
+      var v = await C.mateAsk(sch && sch.blocked ? sch.blocked : '제독, 어떻게 할까요?', opts);
       if (v == null || v === 'leave') { await C.mate('할 수 없군요. 포기합시다.'); return false; }
       if (v === 'talk') {
         if (C.langLv(c) === 0) { await C.mate('말이 통하지 않아서 교섭할 수 없습니다.'); continue; }
@@ -870,12 +879,13 @@
       if (v === 'sneak') {
         // 잠입: 부관이 가망과 까닭(변장·말·화술·동료·악명)을 보여 주고, 성문에서 한 번 판정한다 (js/systems/sneak.js)
         var ch = G.Sneak ? G.Sneak.chance(c, chk.reason) : { p: 0.3 + R.skill('speech') * 0.05 + (C.langLv(c) >= 2 ? 0.15 : 0), dz: null };
+        if (ch.blocked) { await C.mate(ch.blocked); continue; }
         if (G.Sneak && !(await UI.confirm(G.Sneak.html(c, ch), '잠입한다', '그만둔다', '잠입 — ' + c.name))) continue;
         // 국기는 「변장」이 아니라 「달았다」, 조사는 받침에 맞춰 (터번으로·명나라 옷으로 / ○○로) (QA 2026-10-23)
-        if (ch.dz) { var dzn = G.ITEM[ch.dz].name; UI.toast(ch.dz === 'flag_pt' || ch.dz === 'flag_es' ? dzn + U.jx(dzn, '을/를') + ' 달았다' : dzn + U.jx(dzn, '으로/로') + ' 변장했다', 'feather'); }
+        if (ch.dz) { var dzn = ch.cloak ? '터번과 망토' : G.ITEM[ch.dz].name; UI.toast(ch.dz === 'flag_pt' || ch.dz === 'flag_es' ? dzn + U.jx(dzn, '을/를') + ' 달았다' : dzn + U.jx(dzn, '으로/로') + ' 변장했다', 'feather'); }
         if (U.chance(ch.p)) {
           if (G.Outcome) await G.Outcome.show('sneak_ok', { sub: c.name + '에 몰래 들어갔다' });   // 결과 연출: 발끝으로 경비 곁을 지나간다
-          await C.mate(ch.dz === 'turban' ? '터번 덕분에 아무도 우리를 의심하지 않았습니다. 제독, 이교도라는 것이 드러나지 않게 조심하십시오.' : ch.dz === 'mingrobe' ? '명나라 옷 덕분에 관리들이 우리를 그 고장 상인으로 여겼습니다. 제독, 말을 아끼십시오.'
+          await C.mate(ch.cloak ? '터번과 망토 덕분에 눈에 띄지 않고 들어왔습니다.' : ch.dz === 'turban' ? '터번 덕분에 아무도 우리를 의심하지 않았습니다. 제독, 이교도라는 것이 드러나지 않게 조심하십시오.' : ch.dz === 'mingrobe' ? '명나라 옷 덕분에 관리들이 우리를 그 고장 상인으로 여겼습니다. 제독, 말을 아끼십시오.'
             : ch.dz === 'flag_pt' || ch.dz === 'flag_es' ? G.ITEM[ch.dz].name + ' 덕분에 항구 관리들이 우리를 ' + (ch.dz === 'flag_pt' ? '포르투갈' : '에스파냐') + ' 배로 여겼습니다. 제독, 우리 나라 말은 삼가십시오.' : '제독, 조심하십시오. 몰래 들어가는 데 성공했습니다.');
           s.flags.sneaking = c.id; return true;
         }

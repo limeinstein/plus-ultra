@@ -604,6 +604,15 @@
     });
     return out;
   }
+  function hasHeroGait(kind) {
+    var motion = st.heroMotion, frames = kind === 'run' ? st.runFrames : st.heroFrames;
+    return !!(motion[kind] || frames.length || (motion['stride_' + kind] && (heroMotionConfig().loops || {})[kind]));
+  }
+  function stopHero(hero) {
+    hero.to = hero.walkV = hero.keyRun = null;
+    hero.walking = hero.running = hero.free = false;
+    hero.gaitPhase = hero.gaitKind = null;
+  }
   function clampCam(x) { return U.clamp(x, 0, Math.max(0, st ? st.streetW - W : 0)); }
 
   // ---------------------------------------------------------------- 그림이 없는 건물은 코드로 그린다
@@ -943,7 +952,7 @@
     st.focus = it;
     st.camTo = clampCam(it.x + it.w / 2 - W / 2);
     st.hero.to = doorX(it); st.hero.walkV = null;
-    st.hero.walking = st.heroFrames.length > 0 || !!st.heroMotion.walk;
+    st.hero.walking = hasHeroGait('walk');
     st.dirty = true;
     return new Promise(function (res) {
       var t0 = performance.now();
@@ -952,7 +961,8 @@
         var near = st.hero.to == null || Math.abs(st.hero.x - st.hero.to) < 24;
         var still = Math.abs(st.cam - st.camTo) < 10;
         if ((near && still) || performance.now() - t0 > 1500) {
-          st.hero.walking = false; st.hero.to = null;
+          stopHero(st.hero);
+          finishHeroGesture();
           if (st.heroFrames.length || st.heroMotion.back) {           // 문 안으로 들어간다
             var enterFx = townHeroEnterFx();
             st.hero.enterT = 0; st.hero.fade = 1; st.hero.entering = true;
@@ -1000,7 +1010,7 @@
       // 닿으면 바로 (예전에는 hero.to가 비워지기만 기다려 늘 3.5초를 채웠다 — 걸음은 hero.x가 to에 닿으면 끝난다)
       (function wait() {
         var arrived = st === mine && (st.hero.to == null || Math.abs(st.hero.x - to) < 1);
-        if (st !== mine || arrived || Date.now() - t0 > 3500) { if (st === mine) { st.hero.to = null; st.hero.walking = false; st.hero.dir = f.x > st.hero.x ? 1 : -1; st.dirty = true; } res(); return; }
+        if (st !== mine || arrived || Date.now() - t0 > 3500) { if (st === mine) { stopHero(st.hero); st.hero.dir = f.x > st.hero.x ? 1 : -1; st.dirty = true; } res(); return; }
         setTimeout(wait, 30);
       })();
     });
@@ -1151,7 +1161,7 @@
   T.walkTo = function (x) {
     if (!st || st.hidden || st.hero.entering) return;
     var h = st.hero; h.to = U.clamp(x, 40, st.streetW - 40); h.walkV = null; h.free = true; h.keyRun = null;
-    h.walking = st.heroFrames.length > 0 || !!st.heroMotion.walk;
+    h.walking = hasHeroGait('walk');
     st.focus = null; st.dirty = true;
   };
   /* 걷기: ←→(A·D)를 누르는 동안 제독이 그쪽으로 걷고, Shift를 함께 누르면 뛴다. 카메라가 따라간다.
@@ -1218,12 +1228,12 @@
       var run = !!st.keys.shift, v = run ? KEY_RUN_V : KEY_WALK_V, lo = 40, hi = st.streetW - 40;
       var nx = U.clamp(hero.x + kd * v * dt, lo, hi);
       hero.dist += Math.abs(nx - hero.x); hero.x = nx; hero.dir = kd;
-      hero.walking = (kd > 0 ? nx < hi : nx > lo) && (st.heroFrames.length > 0 || !!st.heroMotion.walk);
-      hero.running = hero.walking && run && (st.runFrames.length > 0 || !!st.heroMotion.run); hero.keyRun = run;
+      hero.walking = (kd > 0 ? nx < hi : nx > lo) && hasHeroGait('walk');
+      hero.running = hero.walking && run && hasHeroGait('run'); hero.keyRun = run;
       st.camTo = clampCam(hero.x - W / 2);
       moved = true;
     } else if (hero.keyRun != null && hero.to == null) {
-      hero.walking = false; hero.running = false; hero.keyRun = null; moved = true;   // 손을 떼면 선다
+      stopHero(hero); moved = true;   // 손을 떼면 선다
     }
     var near = itemAtHero();
     if (near !== st.near) {
@@ -1234,7 +1244,7 @@
       // 멀리 갈수록 빨리 걷는다 (어느 건물이든 1초 안팎에 닿도록)
       // 뛰는 그림이 있으면: 가까운 건물은 걸어서, 먼 건물은 뛰어서 간다
       if (hero.walkV == null) {
-        var far = Math.abs(hero.to - hero.x), canRun = st.runFrames.length > 0 || !!st.heroMotion.run;
+        var far = Math.abs(hero.to - hero.x), canRun = hasHeroGait('run');
         hero.running = canRun && far > RUN_DIST;
         hero.walkV = !canRun ? Math.max(620, far * 1.6) : hero.running ? Math.max(RUN_V, far * 1.5) : WALK_V;
       }
@@ -1242,18 +1252,18 @@
       if (Math.abs(d) <= sp) {
         var followed = hero.free;
         hero.dist += Math.abs(d); hero.x = hero.to;
-        hero.to = null; hero.walkV = null; hero.free = false;
-        hero.walking = false; hero.running = false; hero.keyRun = null;              // 어느 목적지든 닿는 순간 바로 선다
+        stopHero(hero);              // 어느 목적지든 닿는 순간 바로 선다
         if (followed) st.camTo = clampCam(hero.x - W / 2);
       }
       else {
-        hero.walking = st.heroFrames.length > 0 || !!st.heroMotion.walk;             // 말 걸기·볼거리 이동도 실제 움직이는 동안만 걷는다
+        hero.walking = hasHeroGait('walk');             // 말 걸기·볼거리 이동도 실제 움직이는 동안만 걷는다
         hero.x += Math.sign(d) * sp; hero.dist += sp; hero.dir = d > 0 ? 1 : -1;
       }
       if (hero.free) st.camTo = clampCam(hero.x - W / 2);
       moved = true;
     }
-    advanceHeroGait(hero, Math.abs(hero.x - oldX), dt);
+    if (hero.walking || hero.running) advanceHeroGait(hero, Math.abs(hero.x - oldX), dt);
+    else hero.gaitPhase = hero.gaitKind = null;
     if (hero.entering) {
       var enterFx = townHeroEnterFx();
       hero.enterT = Math.min(1, hero.enterT + dt / enterFx.sec);
@@ -1455,7 +1465,7 @@
     var cfg = heroMotionConfig(), loopSet = cfg.loops || {};
     if (st.hero.entering && motion.back) { atlas = motion.back; kind = 'back'; }
     else if (st.hero.gesture && motion.idle) { atlas = motion.idle; kind = 'gesture'; }
-    else if (st.hero.running && motion.run) { atlas = loopSet.run && motion.stride_run || motion.run; kind = 'run'; }
+    else if (st.hero.running && !st.hero.entering && hasHeroGait('run')) { atlas = loopSet.run && motion.stride_run || motion.run; kind = 'run'; }
     else if (st.hero.walking && loopSet.walk && motion.stride_walk) { atlas = motion.stride_walk; kind = 'walk'; }
     else if (motion.walk) { atlas = motion.walk; kind = 'walk'; }
     var run = !atlas && st.hero.running && st.runFrames.length && !st.hero.entering;
@@ -1470,33 +1480,46 @@
       var cols = loop ? loop.cols : kind === 'gesture' ? G.FX.townHeroGestures.cols : MOTION_COLS;
       var rows = loop ? loop.rows : kind === 'gesture' ? G.FX.townHeroGestures.rows : MOTION_ROWS;
       var aw = (atlas.naturalWidth || atlas.width) / cols, ah = (atlas.naturalHeight || atlas.height) / rows;
+      // 원본 칸 안의 발밑과 몸통 중심을 맞춘다. 좌우 반전 전의 원본 픽셀 단위다.
+      var key = loop ? 'stride_' + kind : kind === 'gesture' ? 'idle' : kind;
+      var align = cfg.align && cfg.align[key];
+      var xy = align && align.w === aw && align.h === ah && align.xy.length >= 2 * (ai + 1) ? align.xy : null;
+      var dx = xy ? xy[ai * 2] : 0, dy = xy ? xy[ai * 2 + 1] : 0;
       var enterFx = townHeroEnterFx(), enterEase = smooth01(st.hero.enterT);
       var h = HERO_H * (loop ? ah / (loop.baseHeight || 300) : kind === 'gesture' ? ah / G.FX.townHeroGestures.baseHeight : kind === 'back' ? 1 - (1 - enterFx.scale) * enterEase : 1), w = aw * h / ah;
       var rise = st.hero.enterRise != null ? st.hero.enterRise : enterFx.rise;
       var x = st.hero.x - cam, y = GROUND + 34 - (kind === 'back' ? rise * enterEase : 0);
       ctx.save();
       ctx.globalAlpha = st.hero.fade;
-      var gait = kind === 'back' || kind === 'gesture' || (loop && loop.fixedScale) ? { squash: 1, lift: 0 } : heroGaitPose(kind);
-      var shadowLift = loop && loop.fixedScale && loop.lift ? loop.lift[ai] * HERO_H / (loop.baseHeight || 300) : gait.lift;
-      var shadowW = (kind === 'gesture' || loop) && motion.walk ? motion.walk.naturalWidth / MOTION_COLS * HERO_H / G.FX.townHeroGestures.baseHeight : w;
-      A.drawGroundShadow(ctx, x, GROUND + 32, shadowW * 0.4, G.FX.streetShadow.heroDepth, G.FX.streetShadow.hero, shadowLift + GROUND + 34 - y);
+      var gait = xy || kind === 'back' || kind === 'gesture' || (loop && loop.fixedScale) ? { squash: 1, lift: 0 } : heroGaitPose(kind);
+      var timing = loop || (xy && kind === 'run' && loopSet.run);
+      var shadowLift = timing && timing.fixedScale && timing.lift ? timing.lift[Math.floor(ai * timing.count / count)] * HERO_H / (timing.baseHeight || 300) : gait.lift;
+      var shadowW = (kind === 'back' ? h : HERO_H) * G.FX.heroGait.shadowRadius;
+      A.drawGroundShadow(ctx, x, GROUND + 32, shadowW, G.FX.streetShadow.heroDepth, G.FX.streetShadow.hero, shadowLift + GROUND + 34 - y);
       ctx.translate(x, y - gait.lift);
       ctx.scale(st.hero.dir < 0 ? -1 : 1, heroIdleBreath() * gait.squash);
-      ctx.drawImage(atlas, (ai % cols) * aw, Math.floor(ai / cols) * ah, aw, ah, -w / 2, -h, w, h);
+      ctx.drawImage(atlas, (ai % cols) * aw, Math.floor(ai / cols) * ah, aw, ah, (dx - aw / 2) * w / aw, (dy - ah) * h / ah, w, h);
       ctx.restore();
       return;
     }
     if (!fr.length || st.hero.fade <= 0.01) return;
-    var i = st.hero.walking || st.hero.running ? heroGaitFrame(run ? 'run' : 'walk', fr.length, true) : 0;
+    var fallbackKind = run ? 'run' : 'walk';
+    var i = st.hero.walking || st.hero.running ? heroGaitFrame(fallbackKind, fr.length, true) : 0;
     var img = fr[i];
-    var h = HERO_H, w = (img.naturalWidth || img.width) * h / (img.naturalHeight || img.height);
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    var h = HERO_H, w = iw * h / ih;
+    // 낱장 여덟 장도 보폭 시트와 같은 그림이다. 일부만 도착했을 때는 번호를 추정하지 않는다.
+    var single = cfg.align && cfg.align['stride_' + fallbackKind], cycle = loopSet[fallbackKind];
+    var paired = single && cycle && cycle.count === fr.length && single.w === iw && single.h === ih;
+    var shiftX = paired ? single.xy[i * 2] * w / iw : 0, shiftY = paired ? single.xy[i * 2 + 1] * h / ih : 0;
+    var lift = paired && cycle.lift ? cycle.lift[i] * h / ih : 0;
     var x = st.hero.x - cam, y = GROUND + 34;
     ctx.save();
     ctx.globalAlpha = st.hero.fade;
-    A.drawGroundShadow(ctx, x, y - 2, w * 0.4, G.FX.streetShadow.heroDepth, G.FX.streetShadow.hero);
+    A.drawGroundShadow(ctx, x, y - 2, HERO_H * G.FX.heroGait.shadowRadius, G.FX.streetShadow.heroDepth, G.FX.streetShadow.hero, lift);
     ctx.translate(x, y);
     ctx.scale(st.hero.dir < 0 ? -1 : 1, heroIdleBreath());
-    ctx.drawImage(img, -w / 2, -h, w, h);
+    ctx.drawImage(img, shiftX - w / 2, shiftY - h, w, h);
     ctx.restore();
   }
   function smooth01(x) {

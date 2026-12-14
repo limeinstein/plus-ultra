@@ -1453,6 +1453,10 @@
       lastP=p;lastSoil=t[3];
     });ctx.setLineDash([]);
     var mt = MT(), terrNow = G.Geo.terrain(l.lon, l.lat), psz = (G.FX && G.FX.party && G.FX.party.size) || 1;
+    if (mt.id === 'wagon' && !st.camping) {
+      var wagon = G.FX.party.wagonScale;
+      psz *= U.clamp(wagon.start * Math.sqrt(st.cam.zoom / G.FX.party.zoom.start), wagon.min, wagon.max);
+    }
     var tp = [toScreen(l.lon, l.lat)];tp[0][2]=st.t;
     for (var ti = st.trail.length - 1; ti >= 0 && tp.length < 220; ti--) { var q = toScreen(st.trail[ti][0], st.trail[ti][1]), pv = tp[tp.length - 1]; if (Math.abs(q[0] - pv[0]) + Math.abs(q[1] - pv[1]) > 40) break; q[2]=st.trail[ti][2];tp.push(q); }
     if (!G.ExpeditionTracks || G.FX.sprites.expedition.formation.enabled === false) G.Party.drawTracks(ctx, tp.slice(0, 140), mt.id, terrNow, psz, st.t);
@@ -1471,7 +1475,7 @@
     var effort = st.effort && st.effort.value || 0, walkOnly = G.FX.party.effort && effort >= G.FX.party.effort.walkOnly;
     G.Party.drawFx(ctx, st.pfx, toScreen);
     st.unitItems = G.Party.draw(ctx, { pts: tp, head: l.heading, moving: mvg && !st.camping, camping: !!st.camping, campGround:campGround,
-      phase: st.gph, dist: st.gdist, t: st.t, mount: mt, party: l.party, draft: mt.draft, region: mt.style,
+      phase: st.gph, dist: st.gdist, t: st.t, mount: mt, size: psz, party: l.party, draft: mt.draft, region: mt.style,
       gather: st.gather, face: st.face, flag: '#1d3f7a', gait: !walkOnly && mt.id === 'horse' && (st.mk || 1) > 2.1 ? 'trot' : 'walk',
       fast: !walkOnly && (st.pxs || 0) > (G.FX.sprites.partyFastPx || 70), terr: terrNow,
       effort: effort, grade: st.effort && st.effort.grade || 0, light: weather, cover: cover, wadeAt: expeditionWade, cache: st.unit, canStand: expeditionGround,

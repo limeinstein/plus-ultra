@@ -209,7 +209,10 @@
     return (G.NATIONS && G.NATIONS[p.nation]) || null;
   };
   /** 제독의 믿음: 'C' 그리스도교(기본) · 'I' 이슬람 · 'K' 유교 */
-  R.heroFaith = function () { var N = R.myNation(); return (N && N.faith) || 'C'; };
+  R.heroFaith = function () {
+    var s = R.S(), N = s && s.arslan ? G.NATIONS.OT : R.myNation();
+    return (N && N.faith) || 'C';
+  };
   /** 제독의 나라가 점령지에 올리는 깃발(나라 이름) — 그 해의 이름으로 (카스티야 → 에스파냐, 잉글랜드 → 영국) */
   R.myOwnerName = function (y) {
     var S = R.S(), N = G.NATIONS && G.NATIONS[S.player.nation] || G.NATIONS.ES, out = N.owner[0][1];

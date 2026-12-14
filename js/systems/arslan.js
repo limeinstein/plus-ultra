@@ -486,7 +486,7 @@
   function leadConditions(b) {
     var t = T(), lines = [], wait = gapLeft(b), cool = ((t.cool && t.cool[b.id]) || 0) - today();
     if (beforeDate(b.date)) lines.push(b.date[0] + '년 ' + b.date[1] + '월부터 들을 수 있는 소식일세.');
-    if (wait > 0) lines.push('앞선 일로부터 ' + b.gap + '일이 차야 하네. 이제 ' + wait + '일 남았어.');
+    if (wait > 0) lines.push('앞선 일로부터 ' + b.gap + '일이 지나야 하네. 다음 이야기가 열리기까지 ' + wait + '일 남았어.');
     if (b.days != null && sailed() < daysNeed(b)) lines.push('이스탄불 시장에서 해도를 집어 든 날부터 ' + daysNeed(b) + '일이 차야 하네. 아직 ' + (daysNeed(b) - sailed()) + '일 남았어.');
     if (cool > 0) lines.push('지난번 대답을 미뤘으니 ' + cool + '일 뒤에 다시 말을 꺼내 보게.');
     if (b.needGold) lines.push('금화 ' + U.num(b.needGold) + '닢을 가져가게.' + (S().player.gold < b.needGold ? ' 지금은 ' + U.num(b.needGold - S().player.gold) + '닢이 모자라네.' : ''));
@@ -523,8 +523,10 @@
     var g = U.esc(b.guide), s = S(), why = gate(b);
     if (b.fleet) g += ' <span class="muted">(' + U.esc(D.fleets[b.fleet[0]].sea) + '에서 선단 ' + Math.min(fleetCount(b.fleet[0]), fleetNeed(b)) + '/' + fleetNeed(b) + ')</span>';
     if (why === 'date') g += ' <span class="muted">(' + b.date[0] + '년 ' + b.date[1] + '월 무렵)</span>';
-    if (why === 'gap') g += ' <span class="muted">(' + gapLeft(b) + '일 남음)</span>';
-    if (why === 'days') g += ' <span class="muted">(이야기 시작 ' + daysNeed(b) + '일 뒤 — ' + (daysNeed(b) - sailed()) + '일 남음)</span>';
+    if (why === 'gap' || why === 'days') {
+      var wait = why === 'gap' ? gapLeft(b) : daysNeed(b) - sailed();
+      g += ' <span class="muted">(' + wait + '일 뒤부터 ' + (b.at === 'city' ? '해당 도시에 들어가면' : '바다에서 하루를 마치면') + ' 다음 이야기가 이어집니다)</span>';
+    }
     if (why === 'gold') g += ' <span class="muted">(금화 ' + U.num(b.needGold) + '닢이 있어야 한다 — 지금 ' + U.num(s.player.gold) + '닢)</span>';
     if (why === 'wed') g += ' <span class="muted">(혼약이 아직 없다 — 첫 동료들의 이야기를 먼저)</span>';
     if (why === 'with') g += ' <span class="muted">(그 동료가 배에 있어야 한다)</span>';
@@ -548,6 +550,30 @@
     var wd = openBeats().filter(function (x) { return kindOf(x) === 'wed' && !gate(x); })[0]; if (wd) out.push({ icon: 'ring', text: guideText(wd), onClick: open });
     return out;
   };
+  function journalHtml() {
+    var j = D.journal, entries = [];
+    if (done('f_roster')) entries.push(j.f_roster);
+    else if (done('f_offer')) entries.push(j.f_offer);
+    else if (done('a4_guild')) {
+      // 배를 찾는 일과 병동에 들어갈 준비가 나란히 진행된다.
+      ['a4_rho_after', 'a4_ott_after', 'a4_pap_after'].forEach(function (id) {
+        if (done(id)) entries.push(j[id]);
+      });
+      if (!entries.length) entries.push(j.a4_guild);
+      if (done('a5_after')) entries.push(j.a5_after);
+      else if (done('a5_cairo')) entries.push(j.a5_cairo);
+    } else {
+      var ids = ['a4_island2', 'a4_free', 'a3_after', 'a3_bond', 'a3_coat', 'a3_news',
+        'a2_rhodes_after', 'a2_convoy_after', 'a2_karaman', 'start'];
+      for (var i = 0; i < ids.length; i++) {
+        if (done(ids[i])) { entries.push(j[ids[i]]); break; }
+      }
+    }
+    if (!entries.length) return U.esc(D.synopsis);
+    return '<b>' + U.esc(j.heading) + '</b>' + entries.map(function (entry) {
+      return '<div style="margin-top:5px">' + U.esc(entry) + '</div>';
+    }).join('');
+  }
   AR.page = function (el) {
     var t = T(); if (!t) { el.innerHTML = '<div class="muted">이야기 모드가 아니다.</div>'; return; }
     var acts = {}; (D.beats || []).forEach(function (b) { (acts[b.act] || (acts[b.act] = [])).push(b); });
@@ -569,7 +595,7 @@
     }).join('') : '<span class="muted">선주회의 보증을 얻은 뒤에 열린다.</span>';
     var todo = AR.todo(curCity()).map(function (x) { return '<div style="margin:2px 0">' + x.text.replace(/ <span class="muted">\(수첩[^<]*<\/span>/, '') + '</div>'; }).join('');
     el.innerHTML = '<div class="grid2" style="grid-template-columns:300px 1fr;gap:24px"><div><div class="ar-face"></div>' +
-      '<h4 style="margin:10px 0 4px">' + U.esc(D.title) + '</h4><div class="muted" style="font-size:14px;line-height:1.6">' + U.esc(D.synopsis) + '</div>' +
+      '<h4 style="margin:10px 0 4px">' + U.esc(D.title) + '</h4><div class="muted" style="font-size:14px;line-height:1.6">' + journalHtml() + '</div>' +
       '<div class="sep"></div><b>바다가 부른 이름</b> — ' + (t.titles && t.titles.length ? U.esc(t.titles.join(' · ')) : '<span class="muted">아직 없다</span>') +
       '<div class="sep"></div><b>〈달무리〉의 동료 ' + D.crew.length + '명</b> <span class="muted">(♥ 혼약)</span><div>' + mates + '</div>' +
       '<div class="muted" style="font-size:13px;margin-top:6px">남성은 부하로 들이지 않는다 — 「' + U.esc(D.refuse.line) + '」</div></div><div>' +

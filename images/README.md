@@ -1,6 +1,8 @@
 # images — 그림 교체 폴더
 
-난파선 26척의 인양 GIF는 `discoveries/`, 마지막 장면과 게임용 재생 시트는 `discovery-ends/`, `discovery-sheets/`에서 읽습니다. 산타 마리아호·플로르 데 라 마르호·안티키테라 난파선·노아의 방주는 각 폴더의 `shipwrecks/`에 새 인양 장면이 있고, 기존 발견 기록도 열어볼 수 있습니다. 배에서 떼어 낸 선수상은 조선소와 수첩에서 같은 `figureheads/bow_<발견 ID>.webp`를 씁니다.
+거리의 주인공은 일반 39종과 이야기 5명이 외형 40종을 나누어 씁니다. `characters/<외형>/motion/`에서 `stride_walk`·`stride_run`은 8×1, `walk`·`run`·`back`은 7×7, `idle`은 6×6입니다. 서 있을 때는 `walk` 첫 칸을 씁니다. 걷기·달리기 낱장은 보폭 시트와 같은 순서와 크기로 맞춥니다. 시트를 교체하면 `python -X utf8 tools/hero_motion_alignment.py --write`로 `js/data/heromotion.js`의 칸별 위치를 다시 계산합니다. [동작별 보기](../art_sources/hero-motion-20261214/index.html) · [그림 배치와 검사](../art_sources/hero-motion-20261214/README.md)
+
+난파선 26척의 인양 GIF는 `discoveries/`, 마지막 장면과 게임용 재생 시트는 `discovery-ends/`, `discovery-sheets/`에서 읽습니다. 산타 마리아호·플로르 데 라 마르호·안티키테라 난파선·노아의 방주는 각 폴더의 `shipwrecks/`에 새 인양 장면이 있고, 기존 발견 기록도 열어볼 수 있습니다. 배에서 떼어 낸 선수상은 조선소와 수첩에서 같은 `figureheads/bow_<발견 ID>.webp`를 씁니다. [난파선 26척과 선수상, 추가 발견 그림](../artifacts/shipwreck-art-20261213/index.html)
 
 조선 자택 잔치의 해외 손님은 `portraits/mates/`의 `fc_wen`(육문연), `fj_shin`(아라이 신노스케), `fv_an`(응우옌 반 안), `fi_qais`(미르자 카이스)를 씁니다. 얼굴상은 448×448이고 같은 이름의 `_half.webp`가 1024×1536 무릎상입니다. [해외 손님 초상 모아 보기](../art_sources/joseon-feast-foreign-20261213/preview.jpg)
 
@@ -225,7 +227,7 @@ Claude 작업본에 추가된 함포와 신기전 화차, 사건 물품은 `item
 | 마을 사람 | `portraits/npc/역할.png` (예: `trader`), 문화권별 `_islam`, 도시별 `@0` | 512×512 |
 | 마을 사람 — 도시마다 다른 얼굴 | 같은 이름 뒤에 `_f`(여) `_m`(남) `_2` `_3` 을 붙이면 도시 번호에 따라 번갈아 나옵니다. 예: `portraits/npc/priest_europe_f.webp` (수녀) | 512×512 |
 | 마을 사람 — 도시 양식×역할 240장 | `portraits/npc-roles/양식/역할.webp` (예: 조선 상인 `kr/merchant.webp`). 양식 20종×역할 12종이며, `portraits/npc/역할@도시번호`가 있으면 도시 전용 그림을 먼저 씁니다. | 512×512, 투명 배경 |
-| 조선의 주모·여관 안주인·상인·항구 관원·성문 병졸·어르신·양반·아이 21명 | `portraits/npc/joseon/인물.webp`와 `인물_half.webp`, `street-folk/joseon/인물.webp`를 함께 둡니다. 도시별 배역은 `js/core/images.js`의 `G.Img.JOSEON_NPCS`에서 정합니다. 어르신과 양반 두 명·아이 두 명은 거리에서 만납니다. 아이의 키는 `G.FX.streetFolk.joseonScale`을 바꾸고 보행 시트를 다시 묶어 맞춥니다. | 투명 얼굴상 512×512, 무릎상 1024×1536, 보행 1520×888 (4열×2행, 칸마다 380×444) |
+| 조선의 주모·여관 안주인·상인·항구 관원·성문 병졸·어르신·양반·아이 21명 | `portraits/npc/joseon/인물.webp`와 `인물_half.webp`, `street-folk/joseon/인물.webp`를 함께 둡니다. 도시별 배역은 `js/core/images.js`의 `G.Img.JOSEON_NPCS`에서 정합니다. 어르신과 [양반 두 명·아이 두 명](../art_sources/joseon-yangban-20261214/index.html)은 거리에서 만납니다. 아이의 키는 `G.FX.streetFolk.joseonScale`을 바꾸고 `node art_sources/joseon-yangban-20261214/pack-walk.cjs`로 시트를 다시 묶어 맞춥니다. | 투명 얼굴상 512×512, 무릎상 1024×1536, 보행 1520×888 (4열×2행, 칸마다 380×444) |
 | 왕립 시설 관리자 | `portraits/building-managers/양식/zoo.webp` · `museum.webp` · `gallery.webp`, 무릎상은 `_half.webp`. 20지역×3시설이며 동물원은 풋풋한 새내기 사육사, 박물관은 엄숙한 츤데레 관장, 미술관은 고지식하고 깐깐한 고위 관리자입니다. | 얼굴 512×512 · 무릎상 1024×1536, 투명 배경 |
 | 왕실 정원·정원사 | 내부 장면 `interiors/royal-gardens/양식.webp`, 정원사 `portraits/gardeners/양식/gardener.webp`, 무릎상은 `gardener_half.webp`. 정원은 거리 외관이나 왕명에 연결하지 않은 지역별 내부 모습입니다. | 정원 1600×900 · 얼굴 512×512 · 무릎상 1024×1536, 인물만 투명 배경 |
 | 거리 보행 지역 NPC 14종 | `street-folk/역할_양식/walk_1.webp` … `walk_8.webp` — 마을 남녀·소년·소녀·촌장 할아버지·할머니·사서·여관 주인·동물·모험가·장사꾼·귀족 청년·병사·항해사 × 도시 양식 20종. 원본 4×2 시트는 `npc-walk/양식/역할_sheet.png`, `python tools/npc_walks.py`로 나눔. 기존 주민 경로 `man_양식`도 유지 | 한 장 380×444, 투명 배경·오른쪽 보행 전신 |
@@ -336,3 +338,9 @@ Claude 작업본에 추가된 함포와 신기전 화차, 사건 물품은 `item
 네 명 공연 원화(`song/concerts/kr`·`0`~`10`)에는 탈 쓴 임처사가 있어, 그가 합류하는 3막 전에는 띄우지 않는다. 그 전(1~2막)의 공연은 소영·황규·박월담 **셋**이다.
 `images/song/concerts/<지역>_trio.webp`(`kr_trio` · `0_trio` … `10_trio`, 네 명 원화와 같은 크기·구도, 임처사 없이 소영 노래·월담 거문고·황규 꽹과리)를 두고 manifest에 올리면 코드 수정 없이 초반 공연에 쓰인다 (`js/systems/song.js` `SS.concertArt`).
 1~2막의 이야기가 도는 곳은 조선(`kr_trio`)·중국(`6_trio`)·일본(`9_trio`)이므로 이 세 장이 먼저다 (다른 지역으로 먼저 나가는 것도 막혀 있지는 않다). 그림이 없는 지역은 지금처럼 무릎상 무대로 나온다.
+
+## 동아시아 항로와 조선 궁중 동물
+
+동회항로(eastroute), 대진국(daqin), 비단길(silkroute), 용설란(agave)은 같은 이름으로 발견 그림을 discoveries/에 GIF로, 마지막 장면을 discovery-ends/에 JPG로, 재생 시트를 discovery-sheets/에 WebP로 넣습니다. 조선 모항별 기존 항로 그림은 그대로 둡니다.
+
+성종·연산군·숙종의 궁중 동물 사건 그림 10장은 events/krbeasts/에 넣습니다. js/data/krbeasts.js의 G.KR_BEASTS.shots에서 알현·첫 기증·기념품과 금묘의 마지막 장면을 정하고, 도감의 왕실·정세에서도 같은 그림을 읽습니다.

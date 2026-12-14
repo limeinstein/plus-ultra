@@ -43,7 +43,7 @@
     { id: 'arslan', hero: '아르슬란 젬오을루', title: '돌아오는 배의 값', sub: '어머니가 치른 뱃삯', city: 112, page: 'eu', year: '1494년 · 이스탄불', bg: '#27407a', dx: 60, dy: -150,
       face: 'portraits/story-player/arslan', half: 'portraits/story-player/arslan_half',
       party: '훈디 뒤르다네 · 미흐뤼마흐 바우니 · 니사이 투티를 비롯한 열아홉 동료', tag: '아버지가 지나간 바다를 거슬러 가는 항해',
-      synopsis: '시장의 반쪽 해도 뒷면에서 죽은 어머니의 글씨가 나온다 — 「돌아오는 배 한 사람 몫. 젬. 지불을 마침.」 빈털터리 아르슬란은 어머니의 보석을 팔아 물 새는 연안선 한 척을 사고, 값을 깎는 소꿉친구와 속을 감춘 사서, 따귀부터 때리던 조선소 언니와 함께 떠난다. 묻고 싶은 것은 하나 — 돌아올 수 있었는데 안 돌아온 날이, 하루라도 있었는지.',
+      synopsis: '아버지 젬을 기다린 지 열두 해째. 열여덟 살 아르슬란은 시장에서 낡은 해도 한 장을 발견한다. 뒷면에는 어머니가 아버지의 뱃삯을 미리 냈다고 적혀 있다. 그런데 왜 아버지는 집에 오지 않으셨을까? 아르슬란은 소꿉친구 훈디, 조선소 누님 마흐, 사서 니사이와 함께 아버지를 찾아 떠난다.',
       ok: function () { return !!(G.Arslan && G.Arslan.begin); }, begin: function () { return G.Arslan.begin(true); } },
     { id: 'song', hero: '김소영', title: '바닷길 노래', sub: '바다에 길을 내는 노래', city: 229, page: 'ea', year: '1480년 · 한산도', bg: '#22558a', dx: -126, dy: 52,
       face: 'portraits/player/soyoung', half: 'characters/player_half_soyoung',

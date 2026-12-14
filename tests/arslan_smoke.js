@@ -98,6 +98,38 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     ok(pro.har === true && pro.harN >= 8 && pro.pro === 1 && pro.items.includes('ar_chart') && pro.again === true, '항구 ' + pro.harN + '줄 → 〈달무리〉 · 반쪽 해도 · 도입부 끝');
     ok(/카라만/.test(pro.guide), '지금 할 일: ' + pro.guide);
 
+    // 항해 일지는 막 번호가 아니라 실제로 거친 사건을 바탕으로 쓴다.
+    const journal = await page.evaluate(() => {
+      const s = G.Game.state, original = s.arslan, d = G.ARSLAN, j = d.journal;
+      const intro = G.StorySelect.list().find(m => m.id === 'arslan').synopsis;
+      const profile = d.mates.find(m => m.id === 'ar_aylin').desc;
+      const parallel = ['a4_rho_after', 'a4_ott_after', 'a4_pap_after', 'a5_after'];
+      function read(ids) {
+        const beats = { ...original.beats };
+        ids.forEach(id => { beats[id] = G.U.dayIndex(s.date); });
+        s.arslan = { ...original, beats };
+        const el = document.createElement('div');
+        G.Arslan.page(el);
+        return el.querySelector('.ar-face').parentElement.querySelector('h4 + div').textContent;
+      }
+      try {
+        const start = read([]), news = read(['a3_news']), coat = read(['a3_news', 'a3_coat']);
+        let routes = 0;
+        for (let mask = 0; mask < 16; mask++) {
+          const seen = parallel.filter((id, n) => mask & (1 << n));
+          const page = read(['a4_guild', ...seen]);
+          if (parallel.every(id => page.includes(j[id]) === seen.includes(id))) routes++;
+        }
+        const end = read(['a4_guild', ...parallel, 'f_offer', 'f_roster']);
+        return {
+          intro: [intro, d.synopsis, profile].every(t => t.includes('조선소 누님')) && intro.includes('아버지 젬'),
+          early: start.includes(j.start) && !start.includes('왕자') && news.includes(j.a3_news) && !news.includes('겨울옷') && coat.includes(j.a3_coat),
+          routes, end: end.includes(j.f_roster) && !end.includes(j.f_offer)
+        };
+      } finally { s.arslan = original; }
+    });
+    ok(journal.intro && journal.early && journal.routes === 16 && journal.end, '마흐 호칭과 항해 일지 — 서장·부고·겨울옷·세 바다와 사카이 16가지 조합·종막');
+
     await page.evaluate(() => {
       window.SETD = (y, m) => { const s = G.Game.state; s.date = { y, m, d: 2 }; };
       window.ADV = (n) => { const s = G.Game.state; s.date = G.U.addDays(s.date, n); s.day += n; };

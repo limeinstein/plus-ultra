@@ -476,6 +476,7 @@
     var lf = f && f.legend && f, r = G.RELIC && G.RELIC[it.id];
     // 소지품으로도 등록된 유물·선수상은 이미 있는 같은 물건의 원화를 쓴다.
     return ['items/' + it.id].concat(r ? ['relics/' + it.id] : [])
+      .concat(it.id === 'cloak' ? ['relics/r_patagon'] : [])
       .concat(f ? ['figureheads/' + f.id] : [])
       .concat(r && r.relic ? ['discovery-ends/' + r.relic, 'discoveries/' + r.relic] : [])
       .concat(lf && lf.src ? ['discovery-ends/' + lf.src, 'discoveries/' + lf.src, 'sea-monsters/' + lf.src] : [])
@@ -678,12 +679,19 @@
     var key = 'portraits/family/' + folder + '/' + (sex === 'f' ? 'daughter' : 'son') + '_age' + stage + (half ? '_half' : '');
     return I.has(key) ? key : null;
   };
+  // 일반 모드에서도 붉은 외투의 선장과 꽃 댕기의 항해사는 같은 인물의 연령별 원화 한 쌍을 쓴다.
+  function sharedHeroArt(id, stage, half) {
+    if ((id !== 'jessica' && id !== 'soyoung') || (stage !== 'middle' && stage !== 'elderly')) return null;
+    var key = 'portraits/story-player/' + id + (stage === 'middle' ? '_thirties' : '_elderly');
+    return I.has(key) && I.has(key + '_half') ? key + (half ? '_half' : '') : null;
+  }
   /** 대화창 얼굴: 40세 중년·70세 노년. 뒤를 이은 자녀는 자기 가족 그림을 쓴다. */
   K.heroPortrait = function (p, age) {
     var id = I.heroLook(p), young = FACE + id, middle = 'portraits/player-aged/' + id;
     var hc = heirChain(p, false, age); if (hc) return hc.concat([young]);
     var story = G.StoryArt && G.StoryArt.player(p, false, age); if (story && story.length) return story.concat([middle, young]);
-    var stage = I.heroAgeStage(p, age);
+    var stage = I.heroAgeStage(p, age), shared = sharedHeroArt(id, stage, false);
+    if (shared) return [shared, young];
     if (stage === 'child' || stage === 'teen') return ['portraits/player-' + stage + '/' + id, young];
     if (stage === 'elderly') return ['portraits/player-elderly/' + id, middle, young];
     return stage === 'middle' ? [middle, young] : [young];
@@ -710,13 +718,29 @@
     var id = I.heroMotionLook();
     return ['characters/' + id + '/motion/' + kind];
   };
+  /** 정사각 수첩 칸과 대화창이 같은 제독의 윗여백을 쓴다. */
+  I.heroTrim = function (key) {
+    return key && key.indexOf('characters/') === 0 ? G.FX.stand.heroTrim[key.slice('characters/'.length)] || 0 : 0;
+  };
+  I.applyHeroHalf = function (cv, chain) {
+    var trim = I.heroTrim(I.pick(chain));
+    return I.apply(cv, chain, { fit: 'contain', post: trim ? function (ctx, w, h, key) {
+      var im = I.get(key);
+      if (!im || I.heroTrim(key) !== trim) return;
+      var left = G.FX.stand.heroTrimLeft[key.slice('characters/'.length)] || trim / 2;
+      var scale = 1 / (1 - trim);
+      ctx.clearRect(0, 0, w, h);
+      I.drawContain(ctx, im, -left * w * scale, h * (1 - scale), w * scale, h * scale);
+    } : null });
+  };
   /** 대화·수첩 무릎상. 얼굴과 같은 기준으로 40세 중년·70세 노년을 고른다. */
   K.heroHalf = function (p, age) {
     var id = I.heroLook(p), young = id === 'admiral' ? 'characters/player_half' : 'characters/player_half_' + id;
     var middle = id === 'admiral' ? 'characters/player_half_old' : 'characters/player_half_' + id + '_old';
     var hc = heirChain(p, true, age); if (hc) return hc.concat([young]);   // 뒤를 이은 자녀의 전신상
     var story = G.StoryArt && G.StoryArt.player(p, true, age); if (story && story.length) return story.concat([middle, young]);
-    var stage = I.heroAgeStage(p, age);
+    var stage = I.heroAgeStage(p, age), shared = sharedHeroArt(id, stage, true);
+    if (shared) return [shared, young];
     if (stage === 'child' || stage === 'teen') return [young + '_' + stage, young];
     if (stage === 'elderly') return [young + '_elderly', middle, young];
     return stage === 'middle' ? [middle, young] : [young];

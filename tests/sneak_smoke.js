@@ -30,7 +30,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         kazan1500: chk('카잔', 1500), kazan1560: chk('카잔', 1560), samar: chk('사마르칸트', 1480), canton: chk('광주', 1480), macau: chk('오문', 1560)
       };
     });
-    ok(r.alex === 'islam:med' && r.tunis === 'islam:med' && r.ist === 'islam:med', '지중해 이슬람 항구(알렉산드리아·튀니스·이스탄불) — 잠입/교섭 필요');
+    ok(r.alex === 'open', '맘루크령 알렉산드리아는 상인에게 열린 교역항');
+    ok(r.tunis === 'islam:med' && r.ist === 'islam:med', '지중해 이슬람 항구(튀니스·이스탄불) — 잠입/교섭 필요');
     ok(r.cairo === 'islam:inland' && r.samar === 'islam:inland', '내륙 이슬람 도시(카이로·사마르칸트) — 잠입/교섭 필요');
     ok(r.mecca === 'holy', '성지 메카 — 예전대로 성지');
     ok(['basra', 'aden', 'sinop', 'casa', 'malacca', 'venice'].every(k => r[k] === 'open'), '인도양·흑해·대서양·동남아 이슬람 항구와 유럽 도시는 열려 있음 ' + JSON.stringify([r.basra, r.aden, r.sinop, r.casa, r.malacca]));
@@ -43,23 +44,23 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     const p = await page.evaluate(() => {
       const s = G.Game.state, SN = G.Sneak, R = G.R, by = n => G.CITY_DATA.find(c => c.name === n);
       s.date.y = 1480; s.player.items = s.player.items.filter(it => it.id !== 'turban' && it.id !== 'mingrobe');
-      const alex = by('알렉산드리아'), canton = by('광주'), xian = by('서안'), mecca = by('메카');
+      const cairo = by('카이로'), canton = by('광주'), xian = by('서안'), mecca = by('메카');
       const out = {};
-      out.alex0 = SN.chance(alex, 'islam');
+      out.cairo0 = SN.chance(cairo, 'islam');
       out.canton0 = SN.chance(canton, 'closed');
       R.addItem('turban');
-      out.alexT = SN.chance(alex, 'islam'); out.meccaT = SN.chance(mecca, 'holy'); out.cantonT = SN.chance(canton, 'closed'); out.xianT = SN.chance(xian, 'closed');
+      out.cairoT = SN.chance(cairo, 'islam'); out.meccaT = SN.chance(mecca, 'holy'); out.cantonT = SN.chance(canton, 'closed'); out.xianT = SN.chance(xian, 'closed');
       R.addItem('mingrobe');
       out.cantonM = SN.chance(canton, 'closed');
-      s.player.lg[alex.lang] = 2; out.alexTL = SN.chance(alex, 'islam'); s.player.lg[alex.lang] = 0;
-      s.player.notoriety = 40; out.alexTN = SN.chance(alex, 'islam'); s.player.notoriety = 0;
-      (s.flags.sneakFail = {})[alex.id] = s.day; out.alexTF = SN.chance(alex, 'islam'); s.flags.sneakFail = {};
+      s.player.lg[cairo.lang] = 2; out.cairoTL = SN.chance(cairo, 'islam'); s.player.lg[cairo.lang] = 0;
+      s.player.notoriety = 40; out.cairoTN = SN.chance(cairo, 'islam'); s.player.notoriety = 0;
+      (s.flags.sneakFail = {})[cairo.id] = s.day; out.cairoTF = SN.chance(cairo, 'islam'); s.flags.sneakFail = {};
       const pc = x => Math.round(x.p * 100);
-      return { a0: pc(out.alex0), aT: pc(out.alexT), mT: pc(out.meccaT), c0: pc(out.canton0), cT: pc(out.cantonT), xT: pc(out.xianT), cM: pc(out.cantonM), aTL: pc(out.alexTL), aTN: pc(out.alexTN), aTF: pc(out.alexTF),
-        dzC: out.cantonM.dz, tips0: out.alex0.tips.join(' / '), parts: out.alexT.parts.map(x => x[0] + ' ' + Math.round(x[1] * 100)).join(', ') };
+      return { a0: pc(out.cairo0), aT: pc(out.cairoT), mT: pc(out.meccaT), c0: pc(out.canton0), cT: pc(out.cantonT), xT: pc(out.xianT), cM: pc(out.cantonM), aTL: pc(out.cairoTL), aTN: pc(out.cairoTN), aTF: pc(out.cairoTF),
+        dzC: out.cantonM.dz, tips0: out.cairo0.tips.join(' / '), parts: out.cairoT.parts.map(x => x[0] + ' ' + Math.round(x[1] * 100)).join(', ') };
     });
     console.log('    가망 %:', JSON.stringify(p));
-    ok(p.aT - p.a0 === 35, '터번: 알렉산드리아 ' + p.a0 + '% → ' + p.aT + '%');
+    ok(p.aT - p.a0 === 35, '터번: 카이로 ' + p.a0 + '% → ' + p.aT + '%');
     ok(p.mT > p.aT - 30 && p.mT < p.aT, '성지 메카는 터번이 있어도 더 어렵다 (' + p.mT + '%)');
     ok(p.cT - p.c0 === 12 && p.xT - p.c0 === 4, '중국: 터번은 항구 광주 +12%, 내륙 서안 +4% (회회 상인)');
     ok(p.cM - p.c0 === 35 && p.dzC === 'mingrobe', '명나라 옷: 광주 ' + p.c0 + '% → ' + p.cM + '% (터번보다 먼저 씀)');
@@ -69,10 +70,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
 
     // ---- 통행 허가 기한
     const pass = await page.evaluate(() => {
-      const s = G.Game.state, C = G.Scenes.city, alex = G.CITY_DATA.find(c => c.name === '알렉산드리아');
-      s.date.y = 1480; G.Sneak.givePass(alex); const a = C.entryCheck(alex);
-      s.day += 400; const b = C.entryCheck(alex); s.day -= 400;
-      delete s.flags['pass' + alex.id]; delete s.flags['passD' + alex.id];
+      const s = G.Game.state, C = G.Scenes.city, cairo = G.CITY_DATA.find(c => c.name === '카이로');
+      s.date.y = 1480; G.Sneak.givePass(cairo); const a = C.entryCheck(cairo);
+      s.day += 400; const b = C.entryCheck(cairo); s.day -= 400;
+      delete s.flags['pass' + cairo.id]; delete s.flags['passD' + cairo.id];
       return { a: a && a.reason, b: b && b.reason };
     });
     ok(pass.a == null && pass.b === 'islam', '교섭 통행 허가: 1년 동안 그냥 들어가고, 지나면 다시 막힘');
@@ -80,7 +81,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     // ---- 성문에서의 흐름 (대화는 자동으로 넘김)
     const flow = await page.evaluate(async () => {
       const UI = G.UI;
-      const s = G.Game.state, C = G.Scenes.city, alex = G.CITY_DATA.find(c => c.name === '알렉산드리아');
+      const s = G.Game.state, C = G.Scenes.city, cairo = G.CITY_DATA.find(c => c.name === '카이로');
       s.date.y = 1480; s.player.gold = 10000;
       const log = [], keep = { say: UI.say, ask: UI.ask, confirm: UI.confirm, toast: UI.toast, rng: G.U.rng };
       UI.say = async t => { log.push('say:' + t); };
@@ -89,16 +90,16 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       UI.confirm = async (h) => { log.push('confirm:' + (/성공할 가망/.test(h) ? 'table' : h)); return true; };
       const out = {};
       try {
-        G.U.rng = () => 0.01; out.win = await C.handleEntry(alex); out.flag = s.flags.sneaking; out.log1 = log.splice(0);
+        G.U.rng = () => 0.01; out.win = await C.handleEntry(cairo); out.flag = s.flags.sneaking; out.log1 = log.splice(0);
         const seq = [0.99, 0.01, 0.99]; let k = 0; G.U.rng = () => seq[Math.min(k++, seq.length - 1)];   // 실패 · 터번 압수 · 못 달아남
-        out.lose = await C.handleEntry(alex); out.log2 = log.splice(0); out.gold = s.player.gold; out.turban = G.R.hasItem('turban');
-        out.failRec = (s.flags.sneakFail || {})[alex.id] === s.day;
+        out.lose = await C.handleEntry(cairo); out.log2 = log.splice(0); out.gold = s.player.gold; out.turban = G.R.hasItem('turban');
+        out.failRec = (s.flags.sneakFail || {})[cairo.id] === s.day;
       } finally { Object.assign(UI, { say: keep.say, ask: keep.ask, confirm: keep.confirm, toast: keep.toast }); G.U.rng = keep.rng; }
       return out;
     });
     console.log('    흐름1:', flow.log1.join(' ▸ ').slice(0, 400));
     console.log('    흐름2:', flow.log2.join(' ▸ ').slice(0, 400));
-    ok(flow.win === true && flow.flag === 78, '터번 잠입 성공 → 들어감');
+    ok(flow.win === true && flow.flag === 79, '터번 잠입 성공 → 들어감');
     ok(flow.log1.some(x => /^ask:.*잠입한다 \(가망 \d+% · 터번\)/.test(x)) && flow.log1.includes('confirm:table'), '「잠입한다 (가망 n% · 터번)」, 고르면 까닭 표');
     ok(flow.log1.some(x => /^ask:.*교섭한다/.test(x)) && flow.log1.some(x => /^ask:.*공격한다/.test(x)), '교섭·공격 선택지도 있음 (성지가 아니므로)');
     ok(flow.lose === false && flow.gold === 5000 && !flow.turban && flow.failRec, '들킴 → 벌금 절반 · 터번 압수 · 경계 기록');

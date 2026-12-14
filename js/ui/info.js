@@ -185,7 +185,8 @@
       if (half) {
         // 반신상 그림이 있으면 그것을 보여 준다
         var hc = A.canvas(520, 520); hc.style.width = '260px'; hc.style.height = '260px';
-        G.Img.preload([G.Img.chain.heroHalf()], 2500).then(function () { G.Img.apply(hc, G.Img.chain.heroHalf(), { fit: 'contain' }); });
+        var chain = G.Img.chain.heroHalf();
+        G.Img.preload([chain], 2500).then(function () { G.Img.applyHeroHalf(hc, chain); });
         pc.appendChild(hc);
       } else if (p.portrait) pc.appendChild(A.portraitCanvas(p.portrait, 260));
     }
@@ -295,12 +296,12 @@
     var stat = kind === 'weapon' ? '공격 ' + d.atk : kind === 'armor' ? '방어 ' + d.def : kind === 'gift' && d.gv ? '호감 ' + d.gv : kind === 'mgift' && d.gv ? '남자 선물 ' + d.gv : '';
     if (d.navTool && G.ITEM[d.navTool]) stat += (stat ? ' · ' : '') + '항해 도구: ' + G.ITEM[d.navTool].name;
     var ist = R.itemStatText ? R.itemStatText(it.id) : ''; if (ist) stat = stat ? stat + ' · ' + ist : ist;   // 책 → 지력, 악기·장신구·놀이 도구 → 매력
-    var tags = (R.isProof(it) ? ' <span class="tag warn-text">「' + U.esc(G.DISC[it.disc] ? G.DISC[it.disc].name : '') + '」 증거</span>' : rl ? ' <span class="tag">유물</span>' : '') + (it.read ? ' <span class="tag">읽음</span>' : '') + (G.FigFx && figure ? G.FigFx.tag(figure) : '') + (function () { var b = R.buysOf ? R.buysOf(it) : {}, ks = Object.keys(b).filter(function (k) { return G.CITY_DATA[k]; }); if (!ks.length && it.from != null && G.CITY_DATA[it.from]) return ' <small class="muted">' + G.CITY_DATA[it.from].name + '에서 삼</small>'; return ks.length ? ' <small class="muted">' + ks.map(function (k) { return G.CITY_DATA[k].name; }).join('·') + '에서 삼' + (ks.length === 1 ? ' · ' + U.num(b[ks[0]]) + '닢' : '') + '</small>' : ''; })();
+    var tags = (R.isProof(it) ? ' <span class="tag warn-text">「' + U.esc(G.DISC[it.disc] ? G.DISC[it.disc].name : '') + '」 증거</span>' : rl ? ' <span class="tag">내 물품</span>' : '') + (it.read ? ' <span class="tag">읽음</span>' : '') + (G.FigFx && figure ? G.FigFx.tag(figure) : '') + (function () { var b = R.buysOf ? R.buysOf(it) : {}, ks = Object.keys(b).filter(function (k) { return G.CITY_DATA[k]; }); if (!ks.length && it.from != null && G.CITY_DATA[it.from]) return ' <small class="muted">' + G.CITY_DATA[it.from].name + '에서 삼</small>'; return ks.length ? ' <small class="muted">' + ks.map(function (k) { return G.CITY_DATA[k].name; }).join('·') + '에서 삼' + (ks.length === 1 ? ' · ' + U.num(b[ks[0]]) + '닢' : '') + '</small>' : ''; })();
     var ob = rl && rl.real && rl.real.obj;
     var extra = (ob ? '<div class="muted" style="font-size:13px">실존 유물 — ' + U.esc(ob.museum) + (ob.no ? ' ' + U.esc(ob.no) : '') + '</div>' : '') + (figure ? (G.FigFx ? G.FigFx.html(figure, true) : '') + '<div class="muted" style="font-size:14px">조선소의 「개조 → 선수상」에서 배에 달 수 있다 (품삯 150닢).</div>' : '');
     var val = rl ? '<div class="muted" style="font-size:14px">값 ' + U.num(G.Disc.relicValue(it)) + '닢' + (stat ? ' · ' + stat : '') + '</div>' : stat ? '<div class="muted" style="font-size:14px">' + stat + '</div>' : '';
     var itemDesc = it.id === 'photo' && G.STORY && G.STORY.photo ? G.STORY.photo.desc : (it.desc || d.desc || '');
-    return { kind: kind, kindName: G.ITEM_KIND[kind] || (kind === 'keepsake' ? '소중한 물건' : '') || (G.RELIC_KIND && G.RELIC_KIND[kind]) || '그 밖',
+    return { kind: kind, kindName: rl && R.isProof(it) ? '미보고 유물' : G.ITEM_KIND[kind] || (kind === 'keepsake' ? '소중한 물건' : '') || (G.RELIC_KIND && G.RELIC_KIND[kind]) || '그 밖',
       tags: tags, remaining: it.n > 1 ? ' <small class="muted">(남은 사용 ' + it.n + '회)</small>' : '',
       description: U.esc(itemDesc) + val + extra };
   };
@@ -325,13 +326,13 @@
       return '<div class="mount-gear"><h4>이동 장비 <small>소지품 칸을 쓰지 않음</small></h4><div class="mount-items">' + cards + '</div><div class="mount-rule">말·당나귀 같은 탈것은 소모품이 아닙니다. 탐험 중 쓰러진 수량만 잃고, 살아 돌아온 탈것은 출발한 도시 마구간에 자동으로 맡겨져 재사용됩니다. 다른 도시에서 쓰려면 그 도시 마구간에서 따로 마련해야 합니다.</div></div>';
     }
     // 종류 단추·정렬·고정(📌) (2026-10-29 피드백) — js/ui/sortfilter.js. 버리거나 장비해 다시 그려도 스크롤 자리는 그대로
-    var ist = I._itemSt || (I._itemSt = { cat: '', sort: 'base' });
+    var ist = I._itemSt || (I._itemSt = { cat: '', sort: 'own' });
     function render(top) {
       var scr = G.scrollParent ? G.scrollParent(el) : null, y0 = scr ? scr.scrollTop : 0;
-      var nRel = p.items.filter(function (it) { return G.RELIC && G.RELIC[it.id]; }).length;
+      var nRel = p.items.filter(function (it) { return G.RELIC && G.RELIC[it.id] && R.isProof(it); }).length;
       var fk = G.Fakes ? G.Fakes.list() : [];       // 모조품 (js/systems/fakes.js) — 짐 칸은 차지하지 않는다
     var fakeHtml = fk.length ? '<div class="mount-gear"><h4>모조품 <small>보고할 때 증거로 내밀 수 있다 · 들키면 벌금이나 옥살이</small></h4><div class="muted">' + fk.map(function (d) { return '「' + U.esc(d.name) + '」' + (G.Fakes.count(d.id) > 1 ? ' ×' + G.Fakes.count(d.id) : '') + (G.Disc.foundByMe(d.id) ? ' <span class="tag">진짜도 가짐</span>' : ''); }).join(' · ') + '</div></div>' : '';
-    el.innerHTML = mountGear() + fakeHtml + '<div class="muted" style="margin:14px 0 10px">소지품 ' + R.slotsUsed() + '/' + R.ITEM_MAX + (R.slotsUsed() > R.ITEM_MAX ? ' <b class="warn-text">(넘침 — 새 물건을 받지 못한다)</b>' : '') + ((p.storage || []).length ? ' · 자택 보관함 ' + p.storage.length + '점' : '') + ' · 발견의 증거는 칸을 차지하지 않는다 (보고·발표하면 차지한다)' + (nRel ? ' · 발견 유물 ' + nRel + '점 — <b>증거</b> 표시가 붙은 것은 아직 보고·발표하지 않은 발견의 증거입니다. 후원자에게 보고하면 바치고, 항구에서 발표하면 제독의 것이 됩니다.' : '') + '</div>' + (G.ItemCat ? G.ItemCat.barHtml(p.items, ist) : '') + '<table class="tbl items-tbl"><tr><th></th><th>이름</th><th>종류</th><th>설명</th><th></th></tr>' +
+    el.innerHTML = mountGear() + fakeHtml + '<div class="muted" style="margin:14px 0 10px">소지품 ' + R.slotsUsed() + '/' + R.ITEM_MAX + (R.slotsUsed() > R.ITEM_MAX ? ' <b class="warn-text">(넘침 — 새 물건을 받지 못한다)</b>' : '') + ((p.storage || []).length ? ' · 자택 보관함 ' + p.storage.length + '점' : '') + ' · 발견의 증거는 칸을 차지하지 않는다 (보고·발표하면 차지한다)' + (nRel ? ' · 미보고 유물 ' + nRel + '점 — 보고 후 돌려받거나 항구에서 발표한 유물은 내 물품에 종류별로 표시됩니다.' : '') + '</div>' + (G.ItemCat ? G.ItemCat.barHtml(p.items, ist) : '') + '<table class="tbl items-tbl"><tr><th></th><th>이름</th><th>종류</th><th>설명</th><th></th></tr>' +
         (G.ItemCat ? G.ItemCat.view(p.items, ist) : p.items.map(function (it, i) { return { it: it, i: i }; })).map(function (x) {
           var it = x.it, i = x.i;
           var d = G.ITEM[it.id] || {}, kind = d.kind || it.kind, rl = G.RELIC && G.RELIC[it.id];
@@ -377,21 +378,75 @@
     var s = S();
     var list = G.Disc.forVoyage(), mine = list.filter(function (d) { return G.Disc.foundByMe(d.id); });
     var html = '<div class="flex" style="margin-bottom:10px"><b style="font-size:20px">발견물 ' + mine.length + ' / ' + list.length + '</b><span class="right muted">해도 작성 ' + (G.State.chartPercent() * 100).toFixed(1) + '%</span></div>' + (G.Carto ? G.Carto.statusHtml() : '');
-    html += frontierBoard();
-    Object.keys(G.DISC_CATS).forEach(function (cat) {
-      var all = list.filter(function (d) { return d.cat === cat; });
-      var got = all.filter(function (d) { return G.Disc.foundByMe(d.id); });
-      html += '<h4 style="margin:14px 0 6px">' + G.DISC_CATS[cat] + ' <small class="muted">' + got.length + '/' + all.length + '</small></h4><div class="cardgrid">' +
-        all.map(function (d) {
-          var st = s.disc[d.id] || {};
-          var nmTag = d.aka ? '<div class="muted" style="font-size:13px">' + U.esc(d.aka) + (S().nameBy && S().nameBy[d.id] === 'me' ? ' — 제독이 이름을 붙임' : '') + '</div>' : '';
-          if (st.me) return '<div class="card" data-d="' + d.id + '"><b>' + U.esc(d.name) + '</b>' + nmTag + '<div class="muted" style="font-size:14px">' + (st.reported ? '보고 완료' : st.announced ? '발표 완료' : G.Disc.requiresReportContract(d) ? '미보고 · 후원자 계약 전용' : '미보고') + (G.RELICS && G.RELICS[d.id] ? ' · 유물 ' + G.RELICS[d.id].length : '') + (st.left && st.left.length ? ' · 두고 온 것 있음' : '') + treatyTag(d, st) + '</div></div>';
-          if (st.rival) return '<div class="card off" title="' + U.esc(st.rival) + ' 발견"><b>' + U.esc(d.name) + '</b>' + nmTag + '<div class="muted" style="font-size:14px">' + U.esc(st.rival) + ' 발견</div></div>';
-          return '<div class="card off"><b>？？？</b></div>';
-        }).join('') + '</div>';
+    var cats = Object.keys(G.DISC_CATS), regions = [], byId = {};
+    list.forEach(function (d) {
+      var region = byId[d.id] = G.Disc.regName(d) || '기타';
+      if (regions.indexOf(region) < 0) regions.push(region);
     });
-    el.innerHTML = html;
-    U.$$('[data-d]', el).forEach(function (c) { c.onclick = function () { G.Scenes.discoveryCard(G.DISC[c.dataset.d], 0); }; });
+    regions.sort(function (a, b) { return a.localeCompare(b, 'ko'); });
+    var filter = I._discSt || (I._discSt = { cat: '', region: '', status: 'mine', sort: 'cat' });
+    function select(key, label, options) {
+      return '<label class="ck-sortl">' + label + '<select data-disc-filter="' + key + '">' + options.map(function (o) {
+        return '<option value="' + U.esc(o[0]) + '"' + (filter[key] === o[0] ? ' selected' : '') + '>' + U.esc(o[1]) + '</option>';
+      }).join('') + '</select></label>';
+    }
+    el.innerHTML = html + frontierBoard() + '<div class="disc-filters">' +
+      select('cat', '분야', [['', '전체']].concat(cats.map(function (k) { return [k, G.DISC_CATS[k]]; }))) +
+      select('region', '지역', [['', '전체']].concat(regions.map(function (r) { return [r, r]; }))) +
+      select('status', '상태', [['mine', '내 발견물'], ['pending', '미보고'], ['done', '보고·발표 완료'], ['all', '전체 (미발견 포함)']]) +
+      select('sort', '정렬', [['cat', '분야별'], ['region', '지역별'], ['recent', '최근 발견순']]) +
+      '<small class="disc-count" role="status"></small></div><div class="disc-results"></div>';
+    var results = el.querySelector('.disc-results'), bar = el.querySelector('.disc-filters');
+    function card(d) {
+      var st = s.disc[d.id] || {};
+      if (!st.me && !st.rival) return '<div class="card off"><b>？？？</b></div>';
+      var name = '<b>' + U.esc(d.name) + '</b>' + (d.aka ? '<div class="muted" style="font-size:13px">' + U.esc(d.aka) + (s.nameBy && s.nameBy[d.id] === 'me' ? ' — 제독이 이름을 붙임' : '') + '</div>' : '');
+      if (!st.me) return '<div class="card off">' + name + '<div class="muted">' + U.esc(st.rival) + ' 발견</div></div>';
+      var status = st.reported ? '보고 완료' : st.announced ? '발표 완료' : G.Disc.requiresReportContract(d) ? '미보고 · 후원자 계약 전용' : '미보고';
+      return '<div class="card" data-d="' + d.id + '">' + name + '<div class="muted" style="font-size:14px">' +
+        G.DISC_CATS[d.cat] + ' · ' + U.esc(byId[d.id]) + '<br>' + status +
+        (G.RELICS && G.RELICS[d.id] ? ' · 유물 ' + G.RELICS[d.id].length : '') + (st.left && st.left.length ? ' · 두고 온 것 있음' : '') + '</div></div>';
+    }
+    function render() {
+      var groups = {}, count = 0, sort = filter.sort;
+      list.forEach(function (d) {
+        if (filter.cat && filter.cat !== d.cat || filter.region && filter.region !== byId[d.id]) return;
+        var k = sort === 'region' ? byId[d.id] : sort === 'cat' ? d.cat : 'recent';
+        var group = groups[k] || (groups[k] = { total: 0, found: 0, rows: [] });
+        var found = G.Disc.foundByMe(d.id), st = s.disc[d.id] || {}, done = st.reported || st.announced;
+        group.total++;
+        if (found) group.found++;
+        if (filter.status !== 'all' && (!found || filter.status === 'pending' && done || filter.status === 'done' && !done)) return;
+        group.rows.push(d);
+        count++;
+      });
+      bar.querySelector('.disc-count').textContent = count + '건';
+      results.innerHTML = (sort === 'cat' ? cats : sort === 'region' ? regions : ['recent']).map(function (k) {
+        var g = groups[k];
+        if (!g || !g.rows.length) return '';
+        g.rows.sort(function (a, b) {
+          var x = s.disc[a.id] || {}, y = s.disc[b.id] || {};
+          return Number(!!y.me) - Number(!!x.me) || Number(!!y.rival) - Number(!!x.rival) ||
+            (sort === 'recent' ? (y.found || 0) - (x.found || 0) : 0) || (x.me || x.rival ? a.name.localeCompare(b.name, 'ko') : 0);
+        });
+        var title = sort === 'cat' ? G.DISC_CATS[k] : sort === 'region' ? k : '최근 발견순';
+        return '<h4>' + U.esc(title) + ' <small class="muted">발견 ' + g.found + '/' + g.total + '</small></h4><div class="cardgrid">' + g.rows.map(card).join('') + '</div>';
+      }).join('') || '<p class="muted">조건에 맞는 발견물이 없습니다. 미발견 항목은 상태에서 「전체」를 고르면 볼 수 있습니다.</p>';
+    }
+    U.$$('select', bar).forEach(function (sel) {
+      sel.onkeydown = function (ev) { ev.stopPropagation(); };
+      sel.onchange = function () {
+        var scroller = G.scrollParent(el), top = results.offsetTop - bar.offsetHeight;
+        filter[sel.dataset.discFilter] = sel.value;
+        render();
+        if (scroller && scroller.scrollTop > top) scroller.scrollTop = top;
+      };
+    });
+    results.onclick = function (ev) {
+      var c = ev.target.closest('[data-d]');
+      if (c) G.Scenes.discoveryCard(G.DISC[c.dataset.d], 0);
+    };
+    render();
   };
 
   /** 개척 현황: 길마다 단계가 어디까지 열렸는지, 다음 목표는 무엇인지 */
@@ -528,12 +583,6 @@
     el.innerHTML = html;
   };
 
-  /** 발견물 카드: 토르데시야스 조약으로 정해진 땅의 몫 (js/systems/treaty.js) — 보고한 몫, 아니면 자리로 본 몫 */
-  function treatyTag(d, st) {
-    if (!G.Treaty) return '';
-    var cl = (st && st.claim) || G.Treaty.claimOf(d); if (!cl) return '';
-    return ' · <span class="tr-claim ' + (cl === 'ES' ? 'es' : 'pt') + '" title="토르데시야스' + (G.Treaty.zaragoza() ? '·사라고사' : '') + ' 조약으로 정해진 이 땅의 몫">' + G.Treaty.crownName(cl) + '의 땅' + (st && st.claim ? '' : ' (조약)') + '</span>';
-  }
   /** 수첩 교역: 소비시장의 시대 수요 (js/systems/era.js) — 많이 찾는 것·덜 찾는 것·곧 오를 것 */
   function eraBox() {
     if (!G.Era) return '';

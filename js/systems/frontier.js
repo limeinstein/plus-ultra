@@ -8,7 +8,15 @@
   function S() { return G.Game.state; }
   var START = 1480;
   F.steps = function () {
-    return G.JoseonRoutes && G.JoseonRoutes.home(S()) != null ? G.JoseonRoutes.frontiers() : G.FRONTIERS;
+    if (!eaOn()) return G.JoseonRoutes && G.JoseonRoutes.home(S()) != null ? G.JoseonRoutes.frontiers() : G.FRONTIERS;
+    // 수첩과 다음 목표에서 같은 순서로 보이게 한다. 다른 문화권의 단계 원본은 바꾸지 않는다.
+    var order = G.FRONTIER_EA_ORDER, ids = ['china', 'japan', 'inner'].concat(order.east, order.west);
+    var ordered = ids.map(function (id) {
+      var f = Object.create(G.FRONTIER[id]);
+      f.road = order.east.indexOf(id) >= 0 ? 'east' : order.west.indexOf(id) >= 0 ? 'west' : 'home';
+      return f;
+    });
+    return ordered.concat(G.FRONTIERS.filter(function (f) { return ids.indexOf(f.id) < 0; }));
   };
 
   /** 알려진 해: 내가 찾았으면 찾은 해, 경쟁자가 발표했으면 발표한 해. 아직이면 null */
@@ -19,12 +27,63 @@
   }
   F.known = function (id) { return knownYear(id) != null; };
 
+  /* 동아시아 제독의 개척 단계 (2026-12-14 사용자 요청 「해당 지역이 오픈되지 않았는데 단서나 교역소 정보가 나오지 않게, 특히 조선」)
+     · 유럽 제독의 단계(G.FRONTIERS)는 그대로. 동아시아 제독(G.Disc.homeSphere() === 'ea')은 G.FRONTIER_EA가 단계 정의를 덮어쓴다:
+       동아시아·지팡그가 처음부터 열려 있고, 말라카·향료제도 → 인도 → 아프리카, 비단길 → 내륙 아시아, 대진국 → 유럽, 동회항로 → 신대륙 순으로 열린다.
+     · 유럽 사람들의 발표(경쟁자)는 동아시아에 곧바로 들리지 않는다 — 곤여만국전도가 들어온 해(G.FRONTIER_EA_NEWS, 1603) 뒤에야 안 것으로 친다.
+     · 단계에 속하지 않은 발견물은 그 지역(G.REGIONS)이 열려야 단서가 나온다 (G.FRONTIER_REGION — 유럽 제독도 같다). */
+  function sphere() { return G.Disc && G.Disc.homeSphere ? G.Disc.homeSphere() : null; }
+  F.sphere = sphere;
+  function eaOn() { return sphere() === 'ea' && !!G.FRONTIER_EA; }
+  /** 이 제독에게 알려진 해: 동아시아 제독은 직접 찾았거나, 경쟁자의 발표가 동아시아에 들려온 뒤(1603년부터) */
+  function knownYearFor(id) {
+    if (!eaOn()) return knownYear(id);
+    var s = S(), st = s.disc[id]; if (!st) return null;
+    if (st.me) return st.found ? Math.floor(st.found / 10000) : s.date.y;
+    var ny = G.FRONTIER_EA_NEWS || 1603;
+    if (st.rival && s.date.y >= ny) return Math.max(ny, st.found ? Math.floor(st.found / 10000) : s.date.y);
+    return null;
+  }
+  F.knownFor = function (id) { return knownYearFor(id) != null; };
+  /** 지금 제독에게 적용되는 단계 정의 (동아시아 제독은 G.FRONTIER_EA로 덮어쓴 것) */
+  var effCache = {};
+  F.def = function (f) {
+    if (!f || !eaOn()) return f;
+    var o = G.FRONTIER_EA[f.id]; if (!o) return f;
+    var e = effCache[f.id]; if (e) return e;
+    e = Object.create(f); e.pre = o.pre || null; e.preAny = o.preAny || null; e.gate = o.gate || null; e.light = o.light || 0; e.home = !!o.home; e.openY = o.openY || 0; e.also = o.also || null;
+    return (effCache[f.id] = e);
+  };
+  /** 동아시아 제독에게 그 발견물이 어느 단계의 무엇인가 — 관문이 바뀐 단계(지팡그·동아시아는 처음부터 열림, 유럽의 관문은 대진국 …)를 따른다 */
+  var eaGates = null;
+  function eaGateMap() {
+    if (eaGates) return eaGates;
+    eaGates = {};
+    for (var fid in G.FRONTIER_EA) { var g = G.FRONTIER_EA[fid].gate; if (g) eaGates[g] = fid; }
+    return eaGates;
+  }
+  F.meta = function (d) {
+    if (!d) return null;
+    var m = G.DISC_FRONT[d.id];
+    if (!eaOn()) return m || null;
+    var gf = eaGateMap()[d.id]; if (gf) return { f: gf, t: 'G' };
+    if (m && m.t === 'G') return { f: m.f, t: 1 };                           // 유럽 사람들의 관문이지만 동아시아에서는 그 땅의 가벼운 발견
+    return m || null;
+  };
+  /** 그 지역(G.REGIONS 번호)이 이 제독에게 열렸는가 — 그 지역의 단계 가운데 하나라도 열렸으면 */
+  F.regionOpen = function (r) {
+    var fs = (G.FRONTIER_REGION || {})[r]; if (!fs || !fs.length) return true;
+    var all = F.all();
+    return fs.some(function (fid) { return all[fid] && all[fid].lv >= 3; });
+  };
+
   // ---------------------------------------------------------------- 단계 상태 (하루·발견 수가 바뀔 때만 다시 센다)
   var cache = null, cacheState = null, cacheKey = '';
-  function key(s) { return s.day + ':' + s.date.y + ':' + s.stats.found + ':' + Object.keys(s.disc).length; }
+  function key(s) { return s.day + ':' + s.date.y + ':' + s.stats.found + ':' + Object.keys(s.disc).length + ':' + (sphere() || ''); }
   function compute() {
     var s = S(), y = s.date.y, out = {};
-    F.steps().forEach(function (f) {
+    F.steps().forEach(function (f0) {
+      var f = F.def(f0), kY = eaOn() ? knownYearFor : knownYear;
       var o = { f: f, lv: 0, found: 0, lightFound: 0, since: null, t2: false, t3: false, first: null };
       f.ids.forEach(function (id) {
         var st = s.disc[id];
@@ -37,16 +96,19 @@
       });
       // 앞 단계가 알려진 해
       var preY = START;
-      if (f.pre) f.pre.forEach(function (id) { var k = knownYear(id); preY = (k == null || preY == null) ? null : Math.max(preY, k); });
-      if (f.preAny) { var best = null; f.preAny.forEach(function (id) { var k = knownYear(id); if (k != null && (best == null || k < best)) best = k; }); preY = preY == null || best == null ? null : Math.max(preY, best); }
-      var gy = f.gate ? knownYear(f.gate) : null;
-      if (gy != null) { o.lv = 3; o.since = gy; }                       // 관문이 알려졌다 (내가 먼저 닿았어도)
+      if (f.pre) f.pre.forEach(function (id) { var k = kY(id); preY = (k == null || preY == null) ? null : Math.max(preY, k); });
+      if (f.preAny) { var best = null; f.preAny.forEach(function (id) { var k = kY(id); if (k != null && (best == null || k < best)) best = k; }); preY = preY == null || best == null ? null : Math.max(preY, best); }
+      var gy = f.gate ? kY(f.gate) : null;
+      if (f.also) f.also.forEach(function (id) { var k = kY(id); if (k != null && (gy == null || k < gy)) gy = k; });   // 동아시아: 서회항로를 찾아도 신대륙이 열린다
+      if (f.openY && y >= f.openY && (gy == null || gy > f.openY)) gy = f.openY;   // 동아시아: 곤여만국전도(1603)로 먼 땅을 알게 된다
+      if (f.home) { o.lv = 3; o.since = START; }                         // 동아시아 제독의 고향 바다
+      else if (gy != null) { o.lv = 3; o.since = gy; }                   // 관문이 알려졌다 (내가 먼저 닿았어도)
       else if (!f.gate && (preY != null || o.found > 0)) {             // 관문 없는 단계: 앞 단계가 알려지거나 직접 가 보았으면
         o.lv = 3; o.since = preY != null ? preY : o.first;
         if (o.first != null && o.first < o.since) o.since = o.first;
       } else if (preY != null) {
         o.lv = 1;
-        var d = G.DISC[f.gate], ry = d && d.rival ? d.rival[0] + (s.flags['delay_' + d.id] || 0) : null;
+        var d = G.DISC[f.gate], ry = d && d.rival && !eaOn() ? d.rival[0] + (s.flags['delay_' + d.id] || 0) : null;   // 동아시아 제독에게는 유럽 경쟁자의 일정이 단서를 앞당기지 않는다
         if (o.lightFound >= (f.light || 0) || (ry != null && y >= ry - 4)) o.lv = 2;
       }
       if (o.lv === 3) {
@@ -65,7 +127,7 @@
   };
   F.state = function (fid) { return F.all()[fid]; };
   F.invalidate = function () { cache = null; cacheState = null; };
-  F.of = function (d) { var m = d && G.DISC_FRONT[d.id]; return m ? G.FRONTIER[m.f] : null; };
+  F.of = function (d) { var m = F.meta(d); return m ? G.FRONTIER[m.f] : null; };
 
   /** 이 발견물의 단서를 지금 들을 수 있는가 */
   /** 경쟁자가 그 발견을 발표하기까지 남은 달 (경쟁자가 없거나 이미 끝났으면 null) */
@@ -82,11 +144,13 @@
     if (awaitsConstruction(d)) return false;
     if (d.need && !d.need.every(function (id) { return G.Disc.foundByMe(id); })) return false;   // 발견의 연쇄
     if (d.needRelic && !(G.Disc.hasRelic && G.Disc.hasRelic(d.needRelic))) return false;         // 그 유물(사신도)을 손에 넣어야 열린다 (js/data/frontiers.js G.NEED_RELIC)
-    if (G.Disc.taken && G.Disc.taken(d.id)) return true;                                         // 세상에 알려진 곳도 직접 재조사할 수 있다
+    if (d.sphere && sphere() !== d.sphere) return false;                                         // 다른 문화권 제독만 찾는 발견 (대진국 — js/data/eastgeo_20261214.js)
+    if (G.Disc.taken && G.Disc.taken(d.id) && (!eaOn() || F.knownFor(d.id))) return true;        // 세상에 알려진 곳도 직접 재조사할 수 있다 (동아시아에는 1603년부터 들린다)
     // 꼬리에 꼬리를 무는 사슬(js/data/chaindisc.js): 앞 고리를 모두 직접 찾았으면 개척 단계와 상관없이 열린다 (무 제국은 쿠페의 별길을 찾으면)
     if (d.need && d.need.length && (d.chain || d.chainStudy || (G.CHAIN_OVERRIDE && G.CHAIN_OVERRIDE[d.id]))) return true;
-    var rl = F.rivalLeft(d); if (rl != null && rl > 0 && rl <= RB().lead) return true;           // 경쟁자가 곧 떠난다 — 단계와 상관없이 소문이 돈다
-    var m = G.DISC_FRONT[d.id]; if (!m) return true;
+    var rl = F.rivalLeft(d); if (!eaOn() && rl != null && rl > 0 && rl <= RB().lead) return true;   // 경쟁자가 곧 떠난다 — 단계와 상관없이 소문이 돈다 (유럽의 소문은 동아시아에 들리지 않는다)
+    var m = F.meta(d);
+    if (!m) return d.reg == null || F.regionOpen(d.reg);                                          // 단계 밖의 발견물: 그 지역이 열려야
     var o = F.state(m.f);
     if (m.t === 0) return o.lv >= 1;
     if (m.t === 'G') return o.lv >= 2;
@@ -96,7 +160,7 @@
   };
   /** 지금 온 세상이 떠드는 이야기인가 (맛보기, 찾을 차례가 된 관문) — 소문에 더 자주 오른다 */
   F.hot = function (d) {
-    var m = d && G.DISC_FRONT[d.id]; if (!m) return false;
+    var m = F.meta(d); if (!m) return false;
     var o = F.state(m.f);
     return (m.t === 0 && o.lv >= 1) || (m.t === 'G' && (o.lv === 2 || (!o.f.gate && !F.known(d.id))));
   };
@@ -106,15 +170,16 @@
   }
   /** 단서를 얻을 수 있는가: 들을 수 있는 것, 또는 그 단계에 소문이 돌 때 경쟁자 본인에게서 듣는 관문 이야기 */
   F.canHint = function (d, src) {
+    if (d && d.sphere && sphere() !== d.sphere) return false;
     if (d && d.chainStudy && !G.Disc.chainUnlocked(d)) return false;
     if (d && d.mirageFrom && S().date.y < d.mirageFrom) return false;
     if (d && d.openY && S().date.y < d.openY) return false;                                       // 미스터리 유적: 1600년 전에는 어떤 길로도 단서가 없다
     if (awaitsConstruction(d)) return false;
     if (F.available(d)) return true;
     var sr = String(src || '');
-    if (sr === 'rival') { var rl = F.rivalLeft(d); if (rl != null && rl > 0 && rl <= RB().talk) return true; }   // 경쟁자 본인이 털어놓는 계획
+    if (sr === 'rival' && !eaOn()) { var rl = F.rivalLeft(d); if (rl != null && rl > 0 && rl <= RB().talk) return true; }   // 경쟁자 본인이 털어놓는 계획
     if (sr.indexOf('contract') === 0 || sr.indexOf('lead') === 0 || sr.indexOf('relic') === 0) return true;
-    var m = G.DISC_FRONT[d.id];
+    var m = F.meta(d);
     return sr === 'rival' && !!m && F.state(m.f).lv >= 1;
   };
   /** 모항과 현재 항구에 맞춰, 앞선 발견이 알려진 항로 중 아직 듣지 않은 단서를 고른다. */
@@ -128,7 +193,7 @@
     var ready = leads.filter(function (l) {
       var d = G.DISC[l.disc], st = s.disc[l.disc];
       if (!d || s.hints[l.disc] || (st && st.me)) return false;
-      return l.after.every(F.known);
+      return l.after.every(F.knownFor);
     });
     if (G.JoseonRoutes && leads === G.JoseonRoutes.leads) return ready;
     return ready.sort(function (a, b) {
@@ -171,7 +236,7 @@
     var nm = '〈' + f.name + '〉';
     if (o.lv > p.lv) {
       if (o.lv >= 3) {
-        var how = f.gate ? (G.Disc.foundByMe(f.gate) ? '' : ' (' + (S().disc[f.gate].rival || '누군가') + '의 발표로)') : '';
+        var how = f.gate && S().disc[f.gate] ? (G.Disc.foundByMe(f.gate) ? '' : ' (' + (S().disc[f.gate].rival || '누군가') + '의 발표로)') : '';
         return { icon: 'globe', text: nm + U.jx(f.name, '으로/로') + ' 가는 길이 열렸다' + how + '! 이제 그 땅의 발견물 이야기가 도서관과 술집에 돌기 시작한다.' + (o.t2 ? ' 깊은 곳의 이야기까지 들려온다.' : '') };
       }
       if (o.lv === 2) return { icon: 'map', text: '「' + G.DISC[f.gate].name + '」의 단서를 모을 수 있게 되었다. ' + nm + U.jx(f.name, '으로/로') + ' 가는 길을 찾아 보자.' };
@@ -200,9 +265,9 @@
       var d = s.disc[id];
       return d && [id, d.me, d.found, d.rival, d.reported, d.announced];
     });
-    var delays = G.FRONTIERS.map(function (f) { return f.gate && s.flags['delay_' + f.gate]; });
+    var delays = F.steps().map(function (f) { f = F.def(f); return f.gate && s.flags['delay_' + f.gate]; });
     var cast = G.Story && G.Story.freeRecruitRevision ? G.Story.freeRecruitRevision(s) : 0;
-    return JSON.stringify([s.date.y, s.seed, G.MATES.length, discoveries, delays, cast]);
+    return JSON.stringify([s.date.y, sphere(), s.seed, G.MATES.length, discoveries, delays, cast]);
   }
   /** 하루에 한 번(또는 발견 직후): 새로 열린 단계와 새로 나타난 항해사를 소식으로 돌려준다 */
   F.tick = function () {
@@ -265,6 +330,7 @@
     if (!c || t == null) return false;
     var tr = typeof t === 'number' ? t : t.region;
     if (typeof t !== 'number' && t.id === c.id) return true;
+    if (!F.regionOpen(tr)) return false;                                         // 제독에게 아직 열리지 않은 땅의 장사 이야기는 나오지 않는다 (2026-12-14, 특히 조선 제독)
     var rt = routeOf(t), rc = routeOf(c);
     if (rt && F.known(rt)) return true;                                          // 그 땅으로 가는 항로가 알려졌다
     var far = !!rc || c.region === 4;                                            // 먼 땅(항로가 있어야 닿는 곳)·중근동의 상인은 제 교역권을 안다
@@ -279,8 +345,9 @@
   /** 각 길에서 지금 노릴 만한 다음 목표 (맨 앞의 아직 열리지 않은 단계) */
   F.goals = function () {
     var out = [];
+    var ord = eaOn() && G.FRONTIER_EA_ORDER;   // 동아시아 제독은 동아시아에서 바깥으로 나가는 차례
     ['east', 'west'].forEach(function (road) {
-      var fs = F.steps().filter(function (f) { return f.road === road; });
+      var fs = ord ? (ord[road] || []).map(function (id) { return G.FRONTIER[id]; }).filter(Boolean) : F.steps().filter(function (f) { return f.road === road; });
       for (var i = 0; i < fs.length; i++) {
         var o = F.state(fs[i].id);
         if (o.lv >= 1 && o.lv < 3) { out.push({ road: road, st: F.status(fs[i].id) }); break; }
