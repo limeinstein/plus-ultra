@@ -115,7 +115,7 @@
       b.side = 'east';
       if (G.Growth && G.Growth.once) G.Growth.once('sekigahara_teach', 'mar', 1, '리프데호의 대포를 다루는 법을 일본 포수들에게 가르쳤다');
       await play([[null, '열흘 동안 제독의 포수들이 오사카 성 밖 강가에서 리프데호의 컬버린포를 쏘았다. 굉음이 날 때마다 아시가루들이 귀를 막고 엎드렸다.'], ['sk_ieyasu', '좋소. 싸움이 나면 부르겠소. 동쪽 미노의 들판일 것이오.']]);
-      G.Game.passDays(10);
+      await G.Game.passDays(10, true);
       log('도쿠가와 이에야스의 청으로 리프데호의 대포를 일본 포수들에게 가르쳤다 — 동군 편에 섰다.');
     } else await play([['sk_ieyasu', '그렇다면 구경이나 하시오. 머지않아 볼만한 구경거리가 생길 테니.']]);
     refresh();

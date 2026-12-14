@@ -94,7 +94,7 @@
     var n = U.dayIndex({ y: Math.floor(day / 10000), m: Math.floor(day / 100) % 100, d: day % 100 }) - U.dayIndex(S().date);
     if (!(n > 0)) return;
     var msgs = [];
-    await UI.fade(function () { msgs = G.Game.passDays(n) || []; });
+    await UI.fade(async function () { msgs = await G.Game.passDays(n, true) || []; });
     if (msgs.length && G.Scenes.city && G.Scenes.city.news) await G.Scenes.city.news(msgs);
   }
   /** 1511년 말라카에서 제독이 선 편 — 'sultan' | 'pt' | null */

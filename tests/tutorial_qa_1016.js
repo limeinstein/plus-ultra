@@ -248,7 +248,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       // 도시를 직접 누른다 (조금 떨어진 곳에서)
       const cad = G.CITY_DATA.find(c => c.name === '카디스'), d = cad.dock || [cad.lat, cad.lon];
       const sea = G.Nav.nearestSea(d[1] - 0.6, d[0] - 0.3, 12); s.loc.lon = sea[0]; s.loc.lat = sea[1];
-      SEA.goCity(cad.id); st.speed = 2;
+      await SEA.goCity(cad.id); st.speed = 2;
       const n0 = asked.length;
       await TT.until(() => G.Game.sceneName === 'city', { what: '카디스 입항', step: async () => { const q = SEA.runtime(); if (q && G.Game.sceneName === 'sea' && !G.UI.busy() && !q.busy) { if (q.paused && q.path) SEA.resume(); SEA.update(0.05); } }, wait: 5, ms: 60000 });
       o.click = asked.slice(n0).filter(x => /입항/.test(x)).length;

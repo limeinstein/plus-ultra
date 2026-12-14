@@ -57,7 +57,7 @@ async function main() {
       const course = sea.runtime();
       const departureRiver = Hydro.at(state.loc.lon, state.loc.lat)?.route?.id;
       Object.assign(course, { dayAcc: -1e6, tipScan: Infinity, speed: 4 });
-      sea.goCity(malacca.id);
+      await sea.goCity(malacca.id);
       for (let i = 0; i < 1000 && course.path && !course.paused; i++) {
         course.npcs = [];
         sea.update(0.1);
@@ -68,7 +68,7 @@ async function main() {
       state.fleet.ships = [R.newShip('lgalleon')];
       Object.assign(state.loc, { lon: mouth[0], lat: mouth[1] });
       Object.assign(course, { autoOn: true, speedBeforeAuto: 2, pendingPort: null });
-      const rejected = sea.setTarget(...nile.pts.at(-1), null) === false;
+      const rejected = await sea.setTarget(...nile.pts.at(-1), null) === false;
       sea.resume();
       const stayedStopped = rejected && course.paused && course.navigationBlocked && !course.path &&
         !course.target && !course.autoOn && course.speed === 2 && sea.shipSpeed() === 0;

@@ -195,11 +195,20 @@
       bankMargin:.18, sampleStep:.023, markerMin:12, worldMarkerMin:3, fitWidth:.33,
       widths:[.96,.72,.54,.42,.33,.26,.20,.15,.10,.07,.04], local:[.08,.17,.28],
       search:[.05,.10,.17,.25,.34,.45,.59,.76,.95,1.18,1.45,1.75,2.10,2.55,3.05,3.65,4.35,5.1] },
-    // 지역별 숲은 같은 녹색 계열 안에서 작은 명암 차이만 쓴다. 수종은 윤곽·높이로 나눈다.
-    terrainWorld: { enabled:true, atlasSide:768, forestDensity:.92, nearZoom:96, farZoom:52, chunkBudgetMs:4,
+    // 숲은 수종과 가지 모양, 높이로 구분하고, 온대 산기슭은 햇빛에 따라 잎의 녹색을 달리한다.
+    terrainWorld: { enabled:true, atlasSide:768, forestDensity:.92, nearZoom:96, farZoom:52, chunkBudgetMs:4, forestPaintBudgetMs:3, forestPaintBatch:24,
       plantsPerChunk:760, forestTileZoom:160, forestDetailZoom:330, forestDetailTiles:32, forestZoomReuse:1.22,
       treeCell:.047, treeWorld:.113, tropicalDensity:1.28, tropicalScale:1.13, forestCacheMargin:120,
       groundBump:.14, rockSlope:[.23,.68], riverShallows:.039, riverBank:.023, landmarkMax:260,
+      // 담수의 얕은 턱·강심·호심 색. 네 번째 값은 각각 호수·강의 얕은 폭 배율과 흙탕물 농도다.
+      fresh:{shelf:[.30,.661,.572,1.93],channel:[.057,.373,.363,.64],basin:[.047,.248,.345,.39],
+        // 초당 흐르는 거리, 잔잔한 물의 속도, 반짝임, 여울의 흰 물거품
+        ripple:[.053,.009,.18,.46],bed:[.45,.69,.69,.85],
+        // 물결이 한 번 반복되는 거리, 물마루 밝기, 강심의 휘어짐, 여울의 꼬리 밝기
+        current:[.206,.34,1.6,.27],
+        broad:[.035,.084,.55,2.9], // 넓은 본류의 중심부 시작과 끝, 물마루 밝기와 굽이
+        // 물가 작은 돌과 풀의 최소·최대 거리, 무리의 밀도와 너비
+        verge:{gap:.017,reach:.101,chance:.43,width:[.035,.084],opacity:.87}},
       estuaryMix:[.14,.075,.47], // 해안에서 담수색이 사라지는 거리·수로 밖 혼합 폭·바다 쪽 담수색 상한
       reliefLift:.000025, reliefBase:250, reliefCell:.35, reliefMax:.075, reliefShoreStart:.06, reliefShoreSlope:.60,
       bridgeMaxSpan:.16, ferryPierLength:.028, ferrySearch:1.2, ferryStep:.012, bridgeWidth:.024,
@@ -261,14 +270,100 @@
       } },
     tongaBlowhole:{vent:[.584,.443],height:.23,width:.09,drops:24,opacity:.84},
     terrainBiomes:{tileDegrees:.72,materialBlend:.42,decorCell:.16,detailMaxPx:260,formationFoot:.93,
+      // 온대 숲과 초지. 지면과 나무가 같은 숲 가장자리와 맨바위를 따른다.
+      foothills:{
+        grove:[.36,.71], // 숲이 시작되고 짙어지는 지점
+        shoulder:[.06,.27,.29,.67], // 산기슭 경사의 시작·끝, 암벽 경사의 시작·끝
+        steepHeight:600, steepSlope:.58, // 기존에 나무를 비워 둔 급경사
+        elevation:[280,900], // 낮은 들과 산등성이의 높이
+        patchMix:.34, upland:.20, lowland:.048, scrub:.43,
+        sunGrass:[.715,.655,.398], softGrass:[.435,.51,.265], moss:[.25,.34,.15],
+        cliffLight:[.58,.54,.48], cliffShade:[.415,.425,.44],
+        // 낮은 풀과 묘목, 숲 안쪽의 큰 나무, 뿌리 아래의 그늘
+        size:[.58,.99],
+        // 같은 수종의 두 원형에 다섯 수형을 각각 쓴다. 각 갈래는 [너비, 높이, 꼭대기의 가로 치우침]이다.
+        // 줄기가 갈라져도 밑동은 같은 자리에 있고, 수관은 원래 그림의 경계를 넘지 않는다.
+        crowns:[
+          [[1,1,0]],                                         // 곧게 자란 나무
+          [[.57,.53,-.20],[.70,.98,.12]],                    // 긴 줄기 옆의 낮은 가지
+          [[.65,.82,-.16],[.61,.96,.17]],                    // 두 갈래
+          [[.54,.46,.22],[.68,.66,-.15],[.74,.78,.04]],      // 낮고 넓은 수관
+          [[.51,.64,.18],[.66,.98,-.17]]                     // 바람 쪽으로 기운 수관
+        ],
+        crownPixels:152, leafBreaks:[.30,.77],
+        // 우산소나무와 잎 원형을 공유하는 기본 아카시아의 높은 줄기와 납작한 가지
+        acacia:{crownHeight:.54, fork:.66, spread:.30, trunk:.040, bark:'#493a27'},
+        leafFilters:[
+          'saturate(103%) contrast(108%) brightness(98%)',
+          'saturate(111%) contrast(108%) hue-rotate(10deg) brightness(94%)',
+          'saturate(108%) contrast(107%) hue-rotate(-10deg) brightness(103%)'
+        ],
+        shadow:.42, tufts:.61, tuftWidth:.063,
+        crag:{
+          side:128, rows:8, seeds:12, start:420, full:870, slope:.19, chance:.39, width:[.25,.54],
+          opacity:.96, baseShade:.50, footGap:.54, crownGap:.65, crownRise:.42,
+          // 바위의 12가지 결마다 외봉·쌍봉·톱날·긴 등성이·층진 암벽. [주봉 높이, 곁봉 높이, 끝봉 높이, 주봉 경사, 윗면을 자를 높이]
+          profiles:[[1.07,.54,.36,1.12,1.12],[.92,.94,.29,1.25,1.08],
+            [.96,.76,.69,1.38,1.06],[.68,.53,.41,.78,.85],[1.05,.74,.44,.94,.68]]
+        }
+      },
+      // 지역별 지면·식생 장식. 길찾기·항해·눈 판정에는 쓰지 않는다.
+      regions:{
+        color:[.91,.947,.49,.17], // 채도, 대비, 중간 밝기, 설면 하이라이트 완화
+        frost:[59,.62,510,.22], // 극지 최소 위도, 얼음 비율, 해안 고도와 폭
+        marsh:[50,210,.30,.71], // 우림 습지의 저지대·상한, 강둑 폭과 물빛
+        relief:[.155,.76,.39,.56], // 설릉 최소 경사, 알프스 배치 확률, 다른 산지 확률, 바위 최대 폭
+        alps:[5.25,15.85,44.15,48.08], highStart:1370, iceStart:.91,
+        rockPixels:124, leafPixels:88, gap:.017, cacheLimit:584,
+        // 산림 아래 돌산, 바위 기둥, 숲 능선, 층진 절벽, 현무암 벼랑
+        cliffs:{pixels:168,base:360,tropicBase:230,coastBase:68,slope:.103,coast:.285,
+          chance:.175,spacing:2,width:[.22,.55],opacity:.95,
+          // 제주 발견점은 서쪽 해변에 있다. 동쪽 섬 끝까지 이어지는 현무암 범위는 따로 둔다.
+          basalt:{strip:[.022,.151],width:[.065,.136],chance:.42,pine:.39,island:[126.57,33.38,.37,.21]},
+          towerBelts:[[104,112,19,26.9],[109.5,111.6,28.6,30.1],[97,101,7,10]]},
+        // 작은 자갈과 풀의 빈도, 폭, 농도. 대설원 한가운데와 물길은 비워 둔다.
+        scatter:{forms:7,pixels:82,width:[.056,.121],opacity:.84,
+          // 돌이 놓일 확률, 풀이 놓일 확률
+          rates:{temperate:[.071,.15],tropic:[.058,.14],rain:[.05,.14],alpine:[.14,.048],
+            north:[.034,.025],south:[.023,.008],tundra:[.13,.14],sand:[.064,.032],field:[.082,.22]}},
+        // 원화의 밑동을 지키는 다섯 군락. 각 줄은 [시작점, 너비, 높이, 밑동을 올릴 거리]의 모음.
+        groups:[
+          [[0,1,1,0]],
+          [[.26,.74,.98,0],[0,.43,.52,0]],
+          [[.01,.55,.74,.10],[.41,.59,.9,0]],
+          [[0,.45,.47,.12],[.32,.52,.66,.2],[.61,.39,.43,0],[.21,.46,.46,0]],
+          [[0,.68,.96,0],[.46,.43,.66,.05],[.69,.31,.32,0]]
+        ],
+        // 지면의 다섯 모습, 식물의 다섯 모습은 지역마다 다시 다섯 갈래로 자란다.
+        // [지면 빈도, 최소 폭, 최대 폭, 식생 빈도, 최소 폭, 최대 폭]
+        zones:{
+          rain:[.38,.11,.23,.82,.063,.134], alpine:[.42,.235,.49,.41,.064,.115],
+          north:[.034,.60,1.24,.18,.06,.103], south:[.029,.66,1.42,.08,.05,.087],
+          tundra:[.31,.105,.202,.70,.076,.148], sand:[.030,.37,.86,.35,.074,.148],
+          field:[.16,.09,.23,.91,.067,.153]
+        },
+        // 모래와 만년설의 바람받이, 풍하측 길이. 눈은 얇고 넓게, 바르한은 양 끝이 앞서도록 그린다.
+        dunes:{pixels:216,wind:.37,windward:.61,lee:.26,opacity:.57,spacing:3},
+        drifts:{pixels:192,opacity:.47,spacing:2,peakSlope:.144,peakChance:.047,peakWidth:.90,peakSpacing:4,
+          summer:.62,veil:1.32,wind:.42},
+        // 빙붕 폭, 안쪽 균열 강도, 해안 얼음 단면의 폭, 여름 해빙의 옅어지는 정도
+        glacier:[.24,.17,.061,.31],
+        // 해식 절벽의 폭, 수직 틈의 빈도, 가로 지층의 빈도와 나무가 붙는 가장자리
+        headland:[.054,106,135,.29],
+        // 주변 풍경과 같은 색으로 명소 아랫단을 잇는다. 화면상 폭과 원화 안쪽 여백
+        sites:{start:14,full:49,foot:.92,shadow:.34,veil:.18,waterTint:.23,pixels:160,limit:80},
+        pack:[.24,.43,.77,.11]
+      },
       ridgeClearance:{side:.59,height:.92,foot:.13,summitSide:.40,summitLower:.54,summitUpper:1.15},
       ridgeChance:.012,ridgeWorld:.24,stoneMinSlope:.24,shrubChance:.48,shrubWorld:.060,grassChance:.31,grassWorld:.040,
-      cactusChance:.23,snowRockSlope:[.50,1.36],duneRelief:3.4,sandRipple:.035,duneTileDegrees:1.27,duneNormal:2.85,
+      cactusChance:.23,snowRockSlope:[.50,1.36],duneRelief:2.6,sandRipple:.023,duneTileDegrees:1.61,duneNormal:1.46,
       snowDrift:{warp:1.16,edgeDetail:.34,basin:.15,biomeFade:.58,
         pileWidth:.17,pileHeight:.075,contactWidth:.045,contactShade:.19,
         grainScale:57,grainStrength:.16,edgeGrain:.11,
         dustSeason:[.16,.52],dustScale:27,dustOpacity:.29},
       plains:{tileDegrees:.49,materialBlend:.86,bankReach:.176,bankGrass:.66,
+        // 풀밭의 넓은 명암, 잔결, 강 주변의 색 차이, 초지 바탕과 섞는 비율
+        grassTone:[.41,.31,.47,.84],
         treeChance:{7:.15,9:.08,12:.20},treeClump:[.53,.79],grassClump:[.36,.76],reedBand:[.026,.10],grassMin:.14,
         grassOpacity:[.61,.85],
         trail:{nearZoom:220,width:.025,edgeOpacity:.24,soilOpacity:.62,strokeGrain:.36,waterMargin:.012},
@@ -279,10 +374,10 @@
         bankChance:.10, tundraChance:.05, looseChance:.075, outcropChance:.050, plainChance:.013, outcropSlope:.090},
       vegetation:{
         // 아프리카 열대 초원. 같은 풀밭 안에서도 덤불 밭과 풀이 낮은 빈터가 이어진다.
-        savanna:{bounds:[-17.8,-35,42.8,17], patchEdge:[.32,.72], grassFrequency:4.2,
-          treeChance:[.007,.047],shrubChance:[.010,.074],grassChance:[.080,.345],
+        savanna:{bounds:[-17.8,-35,42.8,17], patchEdge:[.32,.72], grassFrequency:2.6,
+          treeChance:[.007,.047],shrubChance:[.010,.074],grassChance:[.035,.143],
           treeWidth:[.150,.130,.088],treeRootX:[.50,.30,.43],shadowSize:[.68,.15],shrubWidth:[.076,.088,.066],
-          dryWidth:[.094,.077,.106,.086],wetWidth:[.083,.108],floorOpacity:[.70,.94],
+          dryWidth:[.076,.063,.083,.069],wetWidth:[.083,.108],floorOpacity:[.70,.94],strawOpacity:[.34,.57],
           bank:.16,bankGap:.012,bankReach:.28,groundTint:[1.15,1.06,.83,.68]},
         // 열대 저지대의 습윤 활엽수림. 아마존은 기존 분포와 수종을 이어 쓴다.
         rainforest:{latitude:23.5,highland:1200,canopyDensity:.66,
@@ -628,8 +723,10 @@
     wantedBoard: { paperMax: 216, paperMin: 78, gap: 10, windowHeight: 740, frameSpace: 150, frameWidth: 120, cardRatio: 1.75, tilt: [-3, 1.5, -2, 2.5, -2.5], portraitFocus: 0.25 },
     wantedReveal: { near: 1.4, scanSeconds: 0.5, flyMs: 1080, inkMs: 1460, hoverMs: 2200, leaveMs: 560, roam: 1.8 },
     loop: {
+      workBudgetMs: 4,      // 항로 탐색·날짜 정산을 한 번에 처리하는 시간
+      routeNodeBatch: 64,   // 시간 몫을 확인할 때까지 조사할 바다 격자 수
       maxDt: 0.1,         // 한 번의 이동·충돌 계산에 쓰는 가장 긴 시간(초)
-      landFrameLimit: 0.5, // 이 안에서 늦어진 탐험 프레임은 작은 걸음으로 나누고 한 번 그린다
+      travelFrameLimit: 0.5, // 이 안에서 늦어진 항해·해전·탐험 프레임은 작은 걸음으로 나누고 한 번 그린다
       maxFps: 60,         // 고주사율 화면에서도 초당 최대 60번 갱신. 해상도·날짜·음악의 빠르기는 그대로
       slowFrame: 0.045,  // 바다·해전·육지에서 한 장면이 평균 이 초보다 오래 걸리고(약 22fps 아래)
       slowFor: 15        //   이 초 동안 이어지면 「그림 효과: 가볍게」를 한 번 권한다 (성능 점검 11번 — 느린 기기에 맞춰 권하기)
@@ -1530,7 +1627,6 @@
     batch: true,              // 장면 안에서 새로 그릴 배는 먼저 그린 그림을 쓰고 endFrame에서 한 판에 모아 그린다 — 그래픽 장치 기다림이 배마다가 아니라 장면당 한 번 (false면 예전처럼 바로)
     atlasMax: 4096,           // 모아 그리는 판의 가로 최대 (px)
     checkShaderErrors: false, // 셰이더 오류 검사(getProgramInfoLog)가 컴파일을 기다리게 해 새 선종이 처음 보일 때 멈칫했다. 셰이더를 고칠 때만 true
-    warmCompile: true,        // 미리 짓기(P.warm) 때 셰이더도 미리 준비
     bufferShrinkFrames: 8, bufferShrinkRatio: .72, // 축소 뒤 전체 함대가 작은 버퍼에 들어가는 상태가 8프레임 이어지면 한 번만 축소
     bufferReserve: 64,       // 타격 확대나 다른 함선으로 넘어갈 때 그리는 판에 픽셀 여유를 둔다.
     reuseMs: 33, reuseTurn: 0.02, // 항해: 같은 배는 이 ms 동안(뱃머리가 이 rad 넘게 돌지 않으면) 먼저 그린 3D 그림을 다시 쓴다 — 0이면 매 프레임 새로 (항해 버벅임 2026-11-01)

@@ -15,7 +15,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL|Failed to load|net::/.test(m.text())) errors.push(m.text()); });
   async function newGame(extra) {
     await page.evaluate((extra) => {
       const sk = {}; G.SKILLS.forEach(x => { sk[x.id] = 0; });
@@ -87,7 +87,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     const a79 = await page.evaluate(() => G.R.age());
     const warn = await page.evaluate(() => { const s = G.Game.state; s.date = { y: 1479, m: 6, d: 9 }; const m = G.Game.passDays(1); s.date = { y: 1480, m: 6, d: 9 }; return m.filter(x => x.lifeWarn).length; });
     const longStay = await page.evaluate(async () => {
-      const s = G.Game.state, c = G.CITY_DATA[0], d0 = s.day, gold0 = s.player.gold;
+      const s = G.Game.state, c = G.CITY_DATA[0], d0 = s.day, gold0 = s.player.gold, cost = G.R.innCost(c);
       s.contract = { due: 14800611 };
       const number = G.UI.number, fade = G.UI.fade, say = G.UI.say, news = G.Scenes.city.news;
       let recovered = false;
@@ -98,13 +98,13 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       try {
         await G.Scenes.city.B.inn.stay(c);
         const extra = G.Game.passDays(60);
-        return { date: s.date, days: s.day - d0, gold: s.player.gold, expectedGold: gold0 - 60 * G.R.innCost(c),
+        return { date: s.date, days: s.day - d0, gold: s.player.gold, expectedGold: gold0 - cost,
           warned: !!s.contract.warned, end: s.life.end, extra: extra.length, recovered };
       } finally { G.UI.number = number; G.UI.fade = fade; G.UI.say = say; G.Scenes.city.news = news; }
     });
     ok(longStay.days === 1 && longStay.date.y === 1480 && longStay.date.m === 6 && longStay.date.d === 10 && longStay.end === 80,
       '80세 생일 전날 60박: 하루만 지나고 수명이 다한 날에 멈춘다');
-    ok(longStay.gold === longStay.expectedGold && !longStay.warned, '선불 숙박비만 차감되고 사망일 이후 급료·계약 기한 처리는 없다');
+    ok(longStay.gold === longStay.expectedGold && !longStay.warned, '실제로 묵은 하루치만 차감되고 사망일 이후 급료·계약 기한 처리는 없다');
     ok(longStay.extra === 0 && !longStay.recovered, '후계 처리 전 다시 날짜를 넘겨도 멈추며 숙박 회복 대화는 나오지 않는다');
     await page.waitForSelector('.win .title', { timeout: 10000 });
     await page.waitForFunction(() => [...document.querySelectorAll('.win .title')].some(e => /세월/.test(e.textContent)), null, { timeout: 10000 });
@@ -113,7 +113,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     const deathTxt = await page.evaluate(() => document.querySelector('.win .content').innerText);
     await clickWin();
     // 아들이 없으면 「가문의 항해를 이어 갈 사람」 — 성인 친족 계승 · 이야기 마치기 (2026-11-04)
-    await page.locator('.win .choice', { hasText: '성인 친족을 양자로' }).first().waitFor({ timeout: 10000 });
+    await page.waitForFunction(() => {
+      const dialog = document.querySelector('.modal-back .dlg');
+      if (dialog) dialog.click();   // 세월 알림 뒤의 마지막 항해 대사를 넘겨 선택창으로 간다.
+      return [...document.querySelectorAll('.win .choice')].some(row => row.textContent.includes('성인 친족을 양자로'));
+    }, null, { timeout: 15000, polling: 150 });
     const kinChoice = await page.locator('.win .choice').allTextContents();
     await page.locator('.win .choice', { hasText: '이야기로 마친다' }).first().click();
     await page.waitForTimeout(1500);
@@ -149,7 +153,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
 
     // ④ 옛 저장: 이미 85세 — 다음 날 세상을 떠난다
     await newGame();
-    const old = await page.evaluate(() => { const s = G.Game.state; delete s.life; s.player.born = { y: 1395, m: 1, d: 1 }; s.date = { y: 1480, m: 6, d: 1 }; G.UI.alert = async () => true; G.UI.choose = async (t) => t === '가문의 항해를 이어 갈 사람' ? 'end' : null; G.Ending.show = async (r) => { window.__end = r; }; G.Game.passDays(1); return { age: G.R.age(), end: s.life && s.life.end }; });
+    const old = await page.evaluate(() => { const s = G.Game.state; delete s.life; s.player.born = { y: 1395, m: 1, d: 1 }; s.date = { y: 1480, m: 6, d: 1 }; G.UI.alert = async () => true; G.UI.say = async () => {}; G.UI.choose = async (t) => t === '가문의 항해를 이어 갈 사람' ? 'end' : null; G.Ending.show = async (r) => { window.__end = r; }; G.Game.passDays(1); return { age: G.R.age(), end: s.life && s.life.end }; });
     await page.waitForFunction(() => window.__end, null, { timeout: 10000 });
     ok(old.end === 85, '옛 저장 85세: 다음 날 수명이 다함 (' + old.end + '세)');
 
@@ -161,7 +165,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       C.ask = async (w, t, o) => { opts = o.map(x => x.label + ':' + x.value); return -1; };
       C.say = async (w, t) => { said.push(t); };
       G.UI.number = async (o) => { num = { max: o.max }; return 999; };
-      G.UI.fade = async (fn) => { fn(); };
+      G.UI.fade = async fn => fn();
       G.UI.say = async () => {};
       s.player.fame = 1000; G.Fame.add('so', 500);
       const d0 = s.day, f0 = G.Fame.total ? G.Fame.total() : s.player.fame;

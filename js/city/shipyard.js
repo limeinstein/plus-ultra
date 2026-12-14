@@ -818,7 +818,7 @@
     if (p.dCap < 0 && R.used() > R.fleetCap() + p.dCap) { await C.say(keeper(), '짐이 꽉 차 있어 창고를 뜯어낼 수 없네. 짐을 ' + U.num(Math.ceil(R.used() - R.fleetCap() - p.dCap)) + '통 덜어 내고 오게.'); return; }
     if (p.cost && !(await UI.confirm(sh.name + '호의 선실 ' + p.add + '칸을 창고로 고치겠습니까? (금화 ' + U.num(p.cost) + '닢 · 공사 ' + p.days + '일 · 짐칸 +' + U.num(p.dCap) + '통)', '고친다', '그만둔다'))) return;
     var days = storeApply([{ sh: sh, p: p }]);
-    if (days) await UI.fade(function () { G.Game.passDays(days); });
+    if (days) await UI.fade(function () { return G.Game.passDays(days, true); });
     UI.toast(sh.name + '호 — 창고 ' + n + '/' + N + '칸 · 짐칸 ' + (p.dCap >= 0 ? '+' : '') + U.num(p.dCap) + '통', 'chest', 4200);
     if (p.add) await C.say(keeper(), U.pick(['칸막이를 걷어 내고 선반을 짰네. 이제 그 배는 통째로 짐배일세.', '선실 자리에 고정 끈과 선반을 달았네. 짐이 꽤 더 들어갈 걸세.']));
   }
@@ -835,7 +835,7 @@
     if (s.player.gold < pc.tot) { await C.say(keeper(), '돈이 모자라는군. 모두 금화 ' + U.num(pc.tot) + '닢이 드네.'); return; }
     if (!(await pc.ask())) return;
     var days = storeApply(todo);
-    if (days) await UI.fade(function () { G.Game.passDays(days); });
+    if (days) await UI.fade(function () { return G.Game.passDays(days, true); });
     await batchDone('선실 → 창고', todo.map(function (l) { return l.sh; }), []);
   }
   async function refitPorts(c, sh) {

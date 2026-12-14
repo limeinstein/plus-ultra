@@ -54,7 +54,7 @@ async function openPage(b) {
       window.__arr = null; G.Scenes.city.handleEntry = async c => { window.__arr = c.id; return false; };
       const toasts = []; if (!G.UI.__t0) G.UI.__t0 = G.UI.toast; G.UI.toast = function (m) { toasts.push(String(m).slice(0, 70)); return G.UI.__t0.apply(this, arguments); };
       G.Game.go('sea', { depart: A }); const SEA = G.Scenes.sea, st = SEA.runtime(); st.speed = 4;
-      SEA.goCity(B); const auto = !!st.autoOn;
+      await SEA.goCity(B); const auto = !!st.autoOn;
       const trail = []; let lastPos = [s.loc.lon, s.loc.lat], still = 0, hang = 0, i = 0, why = '';
       const wall = performance.now();
       while (s.fleet.daysOut < 200) {

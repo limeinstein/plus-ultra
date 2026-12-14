@@ -32,7 +32,11 @@ const onlyPortraits = process.argv.includes('--portraits');
     assert.deepEqual(gallery,Array.from({length:5},()=>[[512,512],[1024,1536]]).flat());
     await page.evaluate(async ids=>{
       const ages=[5,14,15,19,20,39,40,69,70,91];
+      const ref=G.PORTRAIT_FACES['portraits/player/ganghui'];
+      const eyeY=f=>(f.eyes[1]+f.eyes[3])/2;
+      const centerX=f=>(f.eyes[0]+f.eyes[2]+2*f.mouth[0])/4;
       for (const id of ids) {
+        const [height,eyes,center]=id==='castilla_f' ? [.34,.328,.53] : [ref.box[3],eyeY(ref),centerX(ref)];
         const expected=['child','child','teen','teen','young','young','middle','middle','elderly','elderly'];
         for (let i=0;i<ages.length;i++) {
           const p={look:id},age=ages[i],stage=G.Img.heroAgeStage(p,age);
@@ -42,6 +46,13 @@ const onlyPortraits = process.argv.includes('--portraits');
             if(key!==chain[0] || !G.PORTRAIT_FACES[key]) throw Error('초상 연결 '+key);
             const im=await G.Img.load(key);
             if(!im || im.naturalWidth!==w || im.naturalHeight!==h) throw Error('초상 파일 '+key);
+            if(fn===G.Img.chain.heroPortrait) {
+              const face=G.PORTRAIT_FACES[key], scale=face.box[3]/height;
+              // 높은 모자는 가슴 아래 경계를 고정하고 넓혀 담으므로 그만큼 눈이 아래로 간다.
+              const expectedEyeY=1-(1-eyes)*scale;
+              if(scale<.9 || scale>1.002 || Math.abs(eyeY(face)-expectedEyeY)>.003 ||
+                  Math.abs(centerX(face)-center)>.002) throw Error('제독 얼굴 구도가 다름 '+key);
+            }
           }
         }
       }

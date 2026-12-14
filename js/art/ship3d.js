@@ -62,7 +62,7 @@
     if(r.modelKey===id){r.type=null;r.modelKey=null;r.ship=r.rig=r.flag=null;}
   }
   function trimModels(r,keep){
-    var idle=Object.keys(r.models).filter(function(id){return id!==r.modelKey&&(!r.inFrame||r.models[id].seen!==r.frame);});
+    var idle=Object.keys(r.models).filter(function(id){return id!==r.modelKey&&r.models[id].seen!==r.frame;});
     idle.sort(function(a,b){return r.models[b].seen-r.models[a].seen;});
     if(idle.length>keep){idle.slice(keep).forEach(function(id){dropModel(r,id);});r.renderer.renderLists.dispose();}
   }
@@ -190,14 +190,40 @@
   }
   /* 미리 짓기 (2026-12-13 성능 점검 3번): 곧 보일 선종의 3D 모형을 장면 사이 쉬는 틈에 한 종씩 지어 둔다.
      처음 보이는 선종을 그리는 장면에서 모형 짓기(40~135ms)와 셰이더 준비로 화면이 멈칫하던 것. */
-  var warmQ=[],warmT=null;
+  var warmQ=[],warmT=null,firstPictures=new Map();
+  function warmPicture(job) {
+    if (G.Game.scene !== job.scene || G.Game.state !== job.state || job.scene.runtime() !== job.runtime) return;
+    var r=setup(),spec=job.spec,rig=G.SailDesign?G.SailDesign.rigKey(spec.type,spec):'';
+    if (!r || r.lost || failedTypes[spec.type]) return;
+    // 모형을 지은 뒤 실제 조명·그림자로 첫 그림을 한 장 준비한다. 보이지 않을 재질 조합은 건너뛴다.
+    if (!r.models[spec.type+(rig?'@'+rig:'')]) {
+      if (select(r,spec.type,spec)) {
+        firstPictures.set(String(spec.sid),job);
+      }
+      return;
+    }
+    if (!warmTarget) { warmTarget=document.createElement('canvas'); warmTarget.width=warmTarget.height=1; }
+    var ctx=warmTarget.getContext('2d');
+    ctx.setTransform(job.density,0,0,job.density,0,0);
+    P.draw(ctx,0,0,job.angle,job.len,job.spec,job.time,true);
+  }
   function warmStep(){
-    warmT=null;var c=cfg();if(!c||!c.enabled){warmQ=[];return;}
-    if(rt&&rt.inFrame){warmT=setTimeout(warmStep,30);return;}
+    warmT=null;var c=cfg();if(!c||!c.enabled){warmQ=[];firstPictures.clear();return;}
+    var game=G.Game;
+    if((rt&&rt.inFrame)||(game&&(game.passingDays||(game.sceneName==='sea'&&G.Scenes.sea.planningRoute())))){
+      warmT=setTimeout(warmStep,60);return;
+    }
+    // 같은 배의 최신 자세만 한 장씩 그린다. 다음 배는 다음 화면을 표시한 뒤 준비한다.
+    if(firstPictures.size){
+      var key=firstPictures.keys().next().value,job=firstPictures.get(key);
+      firstPictures.delete(key);
+      try{warmPicture(job);}finally{if(firstPictures.size||warmQ.length)schedule();}
+      return;
+    }
     var id=warmQ.shift();if(!id)return;
     var r=setup();if(!r||r.lost){warmQ=[];return;}
     if(!r.models[id]&&!failedTypes[id]&&P.supports(id)){
-      try{if(select(r,id,{})&&c.warmCompile!==false)r.renderer.compile(r.scene,r.camera);}catch(e){console.warn('[3D 배 미리 짓기]',id,e);}
+      try{select(r,id,{});}catch(e){console.warn('[3D 배 미리 짓기]',id,e);}
     }
     if(warmQ.length)schedule();
   }
@@ -271,27 +297,33 @@
     trimModels(rt,Math.max(0,c.idleModels||0));rt.inFrame=false;
   };
   // 항구의 같은 함선과 같은 조명으로 먼저 그린다. 항해를 시작한 뒤 첫 돛·그림자 셰이더를 기다리지 않는다.
-  P.prewarmVoyage=function(ship,index){
-    if(!P.canRender(ship.type)||!P.beginFrame())return;
+  P.prewarmVoyage=function(ship,index,oneStep){
+    if(!P.canRender(ship.type)||!P.beginFrame())return true;
     var r=rt;
     try{
       var spec=G.Art.shipLook(ship.type,{sails:ship.sails,sailColor:ship.sailColor,sailShape:ship.sailShape,
         sailDesign:ship.sailDesign,sailInk:ship.sailInk,flag:'#1d3f7a'});
-      if(!select(r,ship.type,spec))return;
+      var builds=r.builds;
+      if(!select(r,ship.type,spec))return true;
+      if(oneStep&&r.builds!==builds)return false;
       var model=r.models[r.modelKey],c=cfg();
       var small=c.shadows&&!(model.voyageReady&1), normal=!(model.voyageReady&(c.shadows?2:1));
-      if(!small&&!normal)return;
+      if(!small&&!normal)return true;
       spec.voyageLight={cloud:.3};spec.noWake=true;
       if(!warmTarget){warmTarget=document.createElement('canvas');warmTarget.width=warmTarget.height=1;}
       var ctx=warmTarget.getContext('2d'),scale=G.Game.overlayScale||1;
       ctx.setTransform(scale,0,0,scale,0,0);
       // 작은 주변 선박은 그림자 없는 셰이더를 쓴다. 첫 조우에도 같은 재질 프로그램을 바로 쓴다.
-      if(small)P.draw(ctx,0,0,0,c.shadowMinLen-1,spec,0);
+      if(small){
+        P.draw(ctx,0,0,0,c.shadowMinLen-1,spec,0,true);
+        if(oneStep&&normal)return false;
+      }
       if(normal){
         spec.sid='f'+index;
         var len=index?G.FX.ship.followSize:G.Scenes.sea.shipPx();
-        P.draw(ctx,0,0,0,c.shadows?Math.max(c.shadowMinLen,len):len,spec,0);
+        P.draw(ctx,0,0,0,c.shadows?Math.max(c.shadowMinLen,len):len,spec,0,true);
       }
+      return true;
     }finally{P.endFrame();}
   };
   // 상세 감상 화면도 항해와 같은 생성·묶음·자원 해제 경로를 사용한다.
@@ -328,18 +360,30 @@
     ctx.save();ctx.translate(x,y);ctx.rotate(-Math.atan2(Math.sin(angle)*c.elevation,Math.cos(angle)));ctx.fillStyle='rgba(0,14,28,.24)';ctx.beginPath();
     ctx.ellipse(0,len*.035,len*(s.L/c.baseLen)*.47,len*(s.W/48)*.13,0,0,PI2);ctx.fill();ctx.restore();
   }
-  P.draw=function(ctx,x,y,angle,len,spec,t){
-    var c=cfg();if(!c||!c.enabled||!spec||!P.supports(spec.type))return false;
+  P.draw=function(ctx,x,y,angle,len,spec,t,preparing){
+    var c=cfg();if(!c||!c.enabled||!spec||failedTypes[spec.type]||!P.supports(spec.type))return false;
     var r=setup();if(!r||r.lost||r.renderer.getContext().isContextLost())return false;
     var start=performance.now(),tx=ctx.getTransform(),dev=Math.hypot(tx.a,tx.b),scale=len/c.baseLen;
     // 바로 앞에 그린 다른 선종이 아니라 이 배의 모형과 그림자 폭으로 버퍼 크기를 정한다.
     // 선종을 번갈아 그릴 때 같은 배의 해상도가 바뀌어 캔버스를 다시 할당하던 것을 막는다.
+    var key=c.reuseMs>0&&spec.sid!=null?String(spec.sid):null,k=key?reuse[key]:null;
+    var scene=G.Game.scene,rig=G.SailDesign?G.SailDesign.rigKey(spec.type,spec):'';
+    var visibleModel=r.models[spec.type+(rig?'@'+rig:'')];
+    if(visibleModel&&r.inFrame)visibleModel.seen=r.frame;
+    if(!preparing&&r.inFrame&&key&&scene&&scene.runtime&&G.ShipSprite&&
+       (!k||!k.ready||k.type!==spec.type||k.rig!==rig||!visibleModel)){
+      firstPictures.set(key,{scene:scene,state:G.Game.state,runtime:scene.runtime(),density:dev,
+        angle:angle,len:len,spec:spec,time:t});
+      schedule();
+      G.ShipSprite.drawPreview(ctx,x,y,angle,len,spec,t);
+      return true;
+    }
     if(!select(r,spec.type,spec))return false;
     var light=spec.voyageLight,overcast=light?G.Art.voyageOvercast(light):0;
     var selfShadow=c.shadows&&len>=c.shadowMinLen,projected=!!light&&selfShadow;
     var model=r.models[r.modelKey],view=projected?model.waterView:model.view;
     var naturalPixels=clamp(Math.ceil(view.span*scale*dev*c.supersample/32)*32,c.minBuffer,c.maxBuffer);
-    var key=c.reuseMs>0&&spec.sid!=null?String(spec.sid):null,k=key?reuse[key]:null,pixels=naturalPixels;
+    var pixels=naturalPixels;
     // 파도에 따른 길이 변화가 32px 경계를 오갈 때 캐시 캔버스를 매번 다시 만들지 않는다. 처음·실제 배율 변경 때 한 단계 여유를 두며 해상도는 낮추지 않는다.
     if(key){if(!k||naturalPixels>k.pixels||naturalPixels<k.pixels-64)pixels=clamp(naturalPixels+32,c.minBuffer,c.maxBuffer);else pixels=k.pixels;}
     if(key&&reusable(k,spec,angle,len,pixels,c,start,r,projected,overcast)){
@@ -358,7 +402,7 @@
     }
     // 큰 배에 맞춰 확보한 버퍼를 재사용한다. 배마다 캔버스를 줄였다 늘리면 GPU가 앞선 그림을 기다리며 멈칫한다.
     // 작은 배는 필요한 영역에 같은 해상도로 그려 잘라 옮긴다(돛·망루의 픽셀 밀도는 그대로).
-    if (r.inFrame) {
+    if (r.inFrame || preparing) {
       var capacity = Math.min(c.maxBuffer, Math.ceil(pixels / c.bufferReserve) * c.bufferReserve);
       ensureBuffer(r, capacity, capacity, false);
     } else {
@@ -389,7 +433,7 @@
   var PI2=Math.PI*2;
   P.stats=function(){return rt?Object.assign({},rt.stats,{ready:!!rt.type,lost:rt.lost,failures:Object.assign({},failedTypes),builds:rt.builds,cachedTypes:Object.keys(rt.models),drawn:rt.drawn,geometries:rt.renderer.info.memory.geometries,textures:rt.renderer.info.memory.textures}):{ready:false,failure:failure,failures:Object.assign({},failedTypes)};};
   P.debug=function(){return rt?{batched:rt.batched||0,deferred:rt.deferred||0,reused:rt.reused||0,frames:rt.frames,buf:[rt.bufW,rt.bufH],models:Object.keys(rt.models).length,builds:rt.builds}:null;};
-  P.dispose=function(){reuse={};warmQ=[];if(rt){Object.keys(rt.models).forEach(function(id){dropModel(rt,id);});release(rt.scene);if(rt.sun.shadow.map)rt.sun.shadow.map.dispose();if(rt.sun.shadow.mapPass)rt.sun.shadow.mapPass.dispose();rt.renderer.dispose();rt.renderer.forceContextLoss();rt=null;}failure=null;failedTypes={};};
+  P.dispose=function(){reuse={};warmQ=[];firstPictures.clear();if(rt){Object.keys(rt.models).forEach(function(id){dropModel(rt,id);});release(rt.scene);if(rt.sun.shadow.map)rt.sun.shadow.map.dispose();if(rt.sun.shadow.mapPass)rt.sun.shadow.mapPass.dispose();rt.renderer.dispose();rt.renderer.forceContextLoss();rt=null;}failure=null;failedTypes={};};
   window.addEventListener('pagehide',P.dispose);
   // 초기 갤리온 시제품의 공개 이름은 범위를 유지한 채 호환한다.
   G.Galleon3D={draw:function(ctx,x,y,a,len,spec,t){return spec&&spec.type==='galleon'?P.draw(ctx,x,y,a,len,spec,t):false;},stats:P.stats,dispose:P.dispose};

@@ -21,6 +21,7 @@ uniform sampler2D uGeo;
 uniform sampler2D uClim;
 uniform sampler2D uTerrainDetail;
 uniform sampler2D uHydro;
+uniform sampler2D uCourse;
 uniform highp sampler2DArray uTerrainPatches;
 uniform vec4 uPatchRects[32];
 uniform float uPatchLayers[32];
@@ -44,6 +45,9 @@ uniform vec2 uCenter;
 uniform float uZoom;
 uniform float uLandZoom; // 무대 좌표의 지형 배율. 창 크기·화질과 무관하다.
 uniform vec2 uForestZoom;
+uniform vec4 uGrove, uShoulder, uHillHeight;
+uniform vec4 uMapTone, uMarsh, uPolar, uFloeLook, uGlacier, uHeadland;
+uniform vec3 uSunGrass, uSoftGrass, uHillMoss, uHillLight, uHillShade;
 uniform float uTime;
 uniform vec2 uWind;
 uniform float uCloud;
@@ -62,6 +66,8 @@ uniform vec3 uAlpineShape; // 골짜기 폭, 암릉 음영과 눈이 쌓이지 �
 uniform vec3 uAlpineMeadow, uAlpineRock, uAlpineSnow;
 uniform vec4 uLandLook; // 잔기복, 암벽 경사 시작·끝, 얕은 수면 폭
 uniform float uRiverBank;
+uniform vec4 uShelfTint,uChannelTint,uBasinTint,uFreshRipple,uFreshBed,uFreshCurrent;
+uniform vec4 uBroadRiver;
 uniform vec3 uEstuaryMix;
 uniform vec4 uLandProjection; // 고도 투영 배율·기준 고도·물가 완충 범위
 uniform float uReliefCell;
@@ -75,6 +81,7 @@ uniform float uInlandFeather;
 uniform highp sampler2DArray uGround;
 uniform vec3 uGroundLook; // 사용, 반복 거리, 재질 비중
 uniform vec4 uPlainLook; // 풀결 크기, 평지 재질 비중, 강변 초지 폭, 강변 풀의 영향
+uniform vec4 uGrassTone;
 uniform vec4 uSavannaBounds, uSavannaTint; // 아프리카 초원의 범위와 마른 풀빛
 uniform vec4 uSeasonSnow; // 위도, 북반구 피복, 남반구 피복, 잡음 배율
 uniform float uSnowFeather;
@@ -165,9 +172,9 @@ vec2 elevationStep(vec2 ll){
   return coarse;
 }
 vec4 biomeWeights(float b){return b==13.0?vec4(1,0,0,0):b==11.0?vec4(0,0,0,1):b>=1.0&&b<=6.0||b==14.0?vec4(0,1,0,0):vec4(0,0,1,0);}
-vec4 biomeBlend(vec2 ll, out float snowBiome, out float savannaBiome, out float mangroveBiome){
+vec4 biomeBlend(vec2 ll, out float snowBiome, out float savannaBiome, out float mangroveBiome, out float temperate, out vec2 wetPlain){
   vec2 p=uvOf(ll)*uDetailSize-.5;ivec2 c=ivec2(floor(p));vec2 t=fract(p);vec4 w=vec4(0.0);
-  snowBiome=0.0;savannaBiome=0.0;mangroveBiome=0.0;
+  snowBiome=0.0;savannaBiome=0.0;mangroveBiome=0.0;temperate=0.0;wetPlain=vec2(0);
   for(int j=0;j<2;j++)for(int i=0;i<2;i++){
     ivec2 q=c+ivec2(i,j);q.x=(q.x+int(uDetailSize.x))%int(uDetailSize.x);q.y=clamp(q.y,0,int(uDetailSize.y)-1);
     float b=floor(texelFetch(uTerrainDetail,q,0).b*255.0+.5);
@@ -176,13 +183,19 @@ vec4 biomeBlend(vec2 ll, out float snowBiome, out float savannaBiome, out float 
     if(b==6.0||b==11.0)snowBiome+=weight;
     if(b==7.0||b==9.0)savannaBiome+=weight;
     if(b==14.0)mangroveBiome+=weight;
+    if(b==4.0||b==5.0||b==12.0)temperate+=weight;
+    if(b==1.0||b==2.0||b==14.0)wetPlain.x+=weight;
+    if((b>=7.0&&b<=10.0)||b==12.0)wetPlain.y+=weight;
   }
   return w;
 }
+vec2 hydroUV(vec2 ll){
+  float dx=mod(ll.x-uHydroRect.x+540.0,360.0)-180.0;
+  return vec2(dx,ll.y-uHydroRect.y)/uHydroRect.zw;
+}
 vec4 hydroAt(vec2 ll){
   if(uHydroOn<.5)return vec4(4.0,0.0,0.0,0.0);
-  float dx=mod(ll.x-uHydroRect.x+540.0,360.0)-180.0;
-  vec2 uv=vec2(dx,ll.y-uHydroRect.y)/uHydroRect.zw;
+  vec2 uv=hydroUV(ll);
   if(any(lessThan(uv,vec2(0.0)))||any(greaterThan(uv,vec2(1.0))))return vec4(4.0,0.0,0.0,0.0);
   vec4 d=texture(uHydro,uv);float sd=(d.r*65280.0+d.g*255.0-32768.0)/8192.0;
   return vec4(sd,d.b,d.a,1.0);
@@ -212,27 +225,79 @@ vec2 groundCoordinate(vec2 screenLL){
   return ll;
 }
 bool frozenRiver(vec2 ll){float m=ll.y<0.0?mod(uCalendar.x+5.0,12.0)+1.0:uCalendar.x;return abs(ll.y)>=uCalendar.z&&mod(floor(uCalendar.w/pow(2.0,m-1.0)),2.0)>.5;}
-vec3 freshWater(vec2 ll,vec4 hyd,float shore,bool lake,float moisture){
+// 물가 안팎에서 같은 자갈밭을 쓴다. 굵은 돌 곁은 그늘지고 물에 잠길수록 윤곽이 사라진다.
+vec3 gravel(vec2 p,float grain){
+  vec3 v=voro(ROT*p*vec2(89.,108.)+.24*grain);
+  float r=.12+.31*v.z;
+  float stone=(1.-smoothstep(r*.64,r+.048,v.x))*smoothstep(0.,.11,v.y-v.x);
+  float light=clamp(.62+.28*v.z+.53*(grain-.5)-.52*v.x,0.,1.);
+  return vec3(stone,light,v.z);
+}
+vec3 freshWater(vec2 ll,vec4 hyd,float shore,float coast,bool lake,float moisture){
+  vec2 p=ll+vec2(180.0,90.0);
+  // 강과 호수를 합친 물가까지의 거리만 쓴다. 호수 안으로 들어간 강 중심선 양옆에 여울이 생기지 않는다.
+  float d=shore/TPD;
+  float river=hyd.y>.15&&hyd.y<.69?1.-smoothstep(.0,uLandLook.w,hyd.x):0.;
+  float still=lake?1.-river*smoothstep(-uLandLook.w,0.,coast/TPD):0.;
+  float flowing=river*(1.-still);
+  float nearView=smoothstep(90.,320.,uZoom);
+  float pool=gnoise(ROT*p*6.3),bar=gnoise(p*19.+pool*1.8);
+  float sand=gnoise(ROT*p*46.+bar),grain=vnoise(p*156.);
+  float bed=clamp(.52*pool+.32*bar+.16*sand,0.,1.);
+  float reach=uLandLook.w*mix(uChannelTint.w,uShelfTint.w,still);
+  float depth=d/max(.001,reach*clamp(1.+(bed-.5)*1.76+(sand-.5)*.23,.54,1.53));
+  float shelf=1.-smoothstep(.03,1.05,depth);
+  float silt=(1.-smoothstep(.19,.55,moisture))*uBasinTint.w;
+  float height=uDetailOn>.5?coarseHeight(ll):0.;
+  float upland=smoothstep(110.,710.,height);
+  // 저지대 홍수 때의 흙빛. 우림 수로는 늪과 구분이 되도록 청록빛을 남긴다.
+  silt=max(silt,uBasinTint.w*smoothstep(.51,.56,hyd.y)*(1.-upland)*flowing);
+  vec3 deep=mix(uChannelTint.rgb,uBasinTint.rgb,.39+.61*still);
+  vec3 jade=mix(uChannelTint.rgb,uShelfTint.rgb,.12+.23*still+.12*upland);
+  vec3 color=mix(deep,jade,1.-smoothstep(.14,1.63,depth));
+  color=mix(color,uShelfTint.rgb,shelf*(.16+.63*bar));
+  color=mix(color,vec3(.19,.33,.25)+shelf*vec3(.33,.25,.14),silt);
+  color*=.84+.22*pool+.10*bar+shelf*(sand-.5)*.26;
+  // 숲 가장자리와 바위가 만드는 얼룩은 지면에 두고, 위를 지나는 잔물결만 흘린다.
+  float rim=1.-smoothstep(.0,uRiverBank*(.42+1.37*bar),d);
+  float shadow=smoothstep(.32,.66,sand+.24*(bar-.5));
+  color*=1.-rim*uFreshBed.x*(.28+1.15*shadow);
+  float shoal=nearView*shelf*smoothstep(.33,.66,bar+.36*(sand-.5));
+  float rock=0.;
+  if(shoal>.001){
+    vec3 stone=gravel(p,grain);
+    rock=stone.x*shoal;
+    vec3 wet=mix(vec3(.085,.17,.151),vec3(.68,.74,.56),stone.y);
+    color=mix(color,wet,rock*uFreshBed.y*(.51+.49*rim));
+  }
   float a=hyd.z*6.2831853-3.1415927;
-  vec2 flow=vec2(cos(a),sin(a)),p=ll+vec2(180.0,90.0);
-  // 같은 물가 거리장에서 얕은 퇴적층과 깊은 물을 나눈다. 바닥의 모래·진흙은 군데군데 보인다.
-  float bankDistance=hyd.y>.1&&hyd.x<0.0?min(-hyd.x,shore/TPD):shore/TPD;
-  float shoals=gnoise(p*43.0),grain=gnoise(p*153.0);
-  float bandWidth=uLandLook.w*(lake?2.0:1.0)*mix(.66,1.48,shoals);
-  float depth=smoothstep(0.0,bandWidth,bankDistance);
-  float silt=(1.0-smoothstep(.23,.55,moisture))*.70;
-  if(ll.x< -45.0&&ll.x> -80.0&&abs(ll.y)<7.0)silt=max(silt,.70);
-  vec3 bed=mix(vec3(.32,.45,.36),vec3(.48,.46,.32),silt);
-  vec3 water=mix(vec3(.072,.236,.285),vec3(.168,.290,.274),silt);
-  vec3 color=mix(bed*(.88+.25*grain),water*(.91+.19*shoals),depth);
-  // 길게 끊긴 잔물결은 물살을 따라 이동하고 밝기는 얕은 여울 가까이에서 살짝 올라간다.
-  vec2 q=p-flow*uTime*.047;
-  float swell=gnoise(vec2(dot(q,flow)*52.0,dot(q,vec2(-flow.y,flow.x))*147.0));
-  float ripple=sin(dot(q,flow)*325.0+grain*2.5)*.5+.5;
-  float highlight=pow(ripple,9.0)*smoothstep(.48,.77,swell);
-  color+=vec3(.065,.095,.082)*highlight*(.83-.38*depth);
-  float edge=(1.0-smoothstep(.0,.003,bankDistance))*smoothstep(.49,.72,grain);
-  color=mix(color,vec3(.63,.68,.53),edge*.18);
+  vec2 drift=mix(vec2(.68,-.73)*uFreshRipple.y,vec2(cos(a),sin(a))*uFreshRipple.x,flowing);
+  vec2 q=p-drift*uTime;
+  float wave=gnoise(q*vec2(37.,123.)+.94*sand);
+  float ripple=gnoise(ROT*q*vec2(41.,102.)+.73*wave);
+  float fleck=smoothstep(.57,.81,wave)*smoothstep(.39,.72,ripple);
+  float foam=0.;
+  if(flowing>.001&&nearView>.0){
+    // 굽이를 따라 물마루가 진행하고 느린 양쪽 가장자리가 뒤로 처진다.
+    vec2 arc=texture(uCourse,hydroUV(ll)).rg*2.-1.;
+    float travel=atan(arc.y,arc.x+1.e-7)-6.2831853*uTime*uFreshRipple.x/uFreshCurrent.x;
+    float theta=travel*2.-uFreshCurrent.z*smoothstep(.0,.047,d)+1.32*(bar-.5);
+    // 넓은 본류에서는 물마루가 강폭을 가로질러 한 줄로 뻗지 않도록 짧게 끊는다.
+    float broad=smoothstep(uBroadRiver.x,uBroadRiver.y,d);
+    theta+=broad*uBroadRiver.w*(bed-.5+.42*sin(travel+bar*3.1));
+    float curl=theta+.51*sin(theta*2.+4.1*sand)+.49*(ripple-.5);
+    float crest=pow(.5+.5*cos(curl),14.);
+    float tail=pow(.5+.5*cos(2.*theta+.91+1.8*wave),18.);
+    float strands=smoothstep(.26,.73,wave*.63+bar*.37+.23*(grain-.5));
+    float rapid=upland*smoothstep(.55,.76,bar+.15*(pool-.5)+rock*.30);
+    float breaker=rapid*(.41+.59*shelf)*smoothstep(.40,.66,ripple+.21*(grain-.5)+.18*rock);
+    float wake=crest*strands*uFreshCurrent.y+tail*smoothstep(.46,.76,ripple)*uFreshCurrent.w;
+    wake*=mix(1.,uBroadRiver.z*smoothstep(.22,.56,bar),broad);
+    foam=flowing*nearView*min(1.,length(arc)*1.7)*(breaker*uFreshRipple.w+wake*(1.-.67*rim));
+    color*=1.+.086*flowing*nearView*cos(theta+.77)*(1.-.64*broad);
+  }
+  color+=vec3(.04,.066,.07)*(wave-.5)*nearView;
+  color=mix(color,vec3(.82,.965,.946),min(.76,fleck*uFreshRipple.z*nearView*(.46+.54*shelf)+foam));
   if(!lake&&frozenRiver(ll)){float crack=abs(vnoise(p*120.0)-.5);color=mix(vec3(.57,.68,.68),vec3(.77,.81,.77),smoothstep(.02,.12,crack));}
   return color;
 }
@@ -301,8 +366,9 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   float alpine = uDetailOn * (1.0 - smoothstep(.72, 1.0, length(alpineLocal / uAlpineArea.zw)));
   float alpineRidge = 0.0;
   float alpineValley = 0.0;
-  float snowBiome=0.0, savannaBiome=0.0, mangroveBiome=0.0;
-  vec4 bio=uDetailOn>.5 ? biomeBlend(ll,snowBiome,savannaBiome,mangroveBiome) : vec4(0.0);
+  float snowBiome=0.0, savannaBiome=0.0, mangroveBiome=0.0,temperate=0.0;
+  vec2 wetPlain=vec2(0);
+  vec4 bio=uDetailOn>.5 ? biomeBlend(ll,snowBiome,savannaBiome,mangroveBiome,temperate,wetPlain) : vec4(0.0);
   vec2 gE = vec2(textureLod(uClim, uv+cu, 0.0).b - textureLod(uClim, uv-cu, 0.0).b, textureLod(uClim, uv-cv, 0.0).b - textureLod(uClim, uv+cv, 0.0).b) / 0.7031;
   float lod = clamp((pxD - 40.0)/80.0, 0.0, 1.0) * uT1.w;
   float lat = ll.y;
@@ -372,7 +438,7 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   float I = cl.a;
   float cold = smoothstep(0.30, 0.16, T);
   float wDes = smoothstep(0.27, 0.12, M) * (1.0 - cold);
-  if(uDetailOn>.5)wDes=max(wDes,bio.x);
+  if(uDetailOn>.5)wDes=uMode<.5?bio.x:max(wDes,bio.x);
 
   // 사구: 바람에 직각인 굽이진 능선, 바람받이는 완만하고 바람그늘은 가파르다 (높이에 넣어 빛을 받게)
   float erg = 0.0;
@@ -388,7 +454,16 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
     vec2 gd = wd*DF*(fx < 0.7 ? 1.65/.7*pow(max(.001,up),.65) : -.78/.3*pow(max(.025,down),-.22))*mo;
     float amp = 0.045*(9.0/DF)*0.8*erg*wDes*smoothstep(25.0, 45.0, pxD);
     if(uDetailOn>.5)amp*=uBiomeRelief.x;
-    if(uDetailOn>.5&&uGroundLook.x>.5){vec2 uvDune=ll/uDuneTexture.x+vec2(gnoise(p*.7),gnoise(p*.7+vec2(17,9)))*.30;vec4 dune=textureLod(uGround,vec3(uvDune,6),0.0),dune2=textureLod(uGround,vec3(ROT*uvDune*.63+vec2(.41,.27),6),0.0);h+=(dune.a*.75+dune2.a*.25)*amp;g-=((dune.rg*2.0-1.0)*.75+(dune2.rg*2.0-1.0)*.25)*uDuneTexture.y*erg*wDes;}
+    if(uDetailOn>.5&&uGroundLook.x>.5){
+      vec2 uvDune=ll/uDuneTexture.x+vec2(gnoise(p*.7),gnoise(p*.7+vec2(17,9)))*.30;
+      float scatter=vnoise(ll*1.33+8.0);
+      uvDune+=vec2(.19*scatter,.39*vnoise(ll*.79-11.0));
+      vec4 dune=textureLod(uGround,vec3(uvDune,6),0.0);
+      vec4 dune2=textureLod(uGround,vec3(ROT*uvDune*.63+vec2(.41,.27),6),0.0);
+      float weight=.23+.62*scatter;
+      h+=mix(dune.a,dune2.a,weight)*amp;
+      g-=mix(dune.rg*2.0-1.0,(dune2.rg*2.0-1.0)*ROT,weight)*uDuneTexture.y*erg*wDes;
+    }
     else {h += prof*mo*amp; g += gd*amp;}
     if(uDetailOn>.5){float phase=dot(p,wd)*420.0+(gnoise(p*24.0)-.5)*5.0;float grain=smoothstep(120.0,450.0,pxD)*erg*wDes;g+=wd*cos(phase)*uSandRipple*3.0*grain;h+=sin(phase)*uSandRipple/420.0*grain;}
   }
@@ -488,6 +563,8 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   float aridRock = smoothstep(0.30, 0.12, M) * smoothstep(0.58, 0.76, fbm(p*2.4 + 4.0, 3)) * (0.2 + hil) * (1.0 - erg);
   float wRock = max(max(smoothstep(0.95, 1.7, slope), smoothstep(treel, treel + 0.16, hm + 0.10*(ridge - 0.5))), aridRock*0.7);
   if(uDetailOn>.5)wRock=max(wRock,smoothstep(uLandLook.y,uLandLook.z,slope)*smoothstep(450.0,1200.0,measured));
+  float hillRock=smoothstep(uShoulder.z,uShoulder.w,slope)*smoothstep(uHillHeight.x,uHillHeight.y,measured);
+  if(uMode<.5)wRock=max(wRock,hillRock*temperate);
   // 수목한계선 바로 아래는 고산 초지 (밝은 풀빛)
   col = mix(col, vec3(0.44,0.50,0.28)*(0.9 + 0.2*fbm(p*9.0, 2)), smoothstep(treel - 0.14, treel - 0.02, hm)*(1.0 - smoothstep(treel, treel + 0.1, hm))*0.6*(1.0 - wDes));
   wRock = max(wRock, smoothstep(0.10, 0.35, hm)*0.5*smoothstep(0.35, 0.15, M));
@@ -640,6 +717,39 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   if(uDetailOn>.5){
     dens=bio.y*(.48+.38*smoothstep(.25,.65,clump))+bio.z*.12*smoothstep(.35,.7,clump)+bio.x*.08*bank;
     dens*=1.0-smoothstep(treel-.12,treel+.05,hm);dens*=1.0-beach;
+    // 온대 산자락. 가까운 나무와 같은 위치에 숲 그늘을 두고, 암벽과 초지까지 잇는다.
+    if(temperate>0.0 && uMode<.5){
+      float broad=vnoise(ll*2.0+vec2(11,4)), small=vnoise(ll*7.0+vec2(2,8));
+      float upland=smoothstep(uHillHeight.x,uHillHeight.y,coarseHeight(ll));
+      float stand=smoothstep(uGrove.x,uGrove.y,mix(broad,small,uGrove.z)+mix(-uHillHeight.w,uHillHeight.z,upland));
+      float foothill=smoothstep(uShoulder.x,uShoulder.y,slope);
+      float glade=(1.0-stand)*(1.0-.22*foothill-.54*upland);
+      float mask=temperate*(1.0-sn)*(1.0-beach)*(1.0-rockyShore)*(1.0-cliffFace);
+      float grassLight=clamp(.11+.61*glade+.76*(pat-.5)+.36*(hB.x-.5)-.36*(broad-.5)-.56*bank,0.0,1.0);
+      vec3 fieldColor=mix(uSoftGrass,uSunGrass,grassLight);
+      vec3 pasture=mix(fieldColor,uHillMoss,stand*.65+foothill*.065+upland*.18);
+      float blades=gnoise(ROT*p*vec2(98.0,172.0));
+      pasture*=.86+.24*hC.x+.33*(blades-.5)+.10*vnoise(p*48.0);
+      col=mix(col,pasture,mask*(1.0-wRock)*.79);
+      float stone=mask*wRock;
+      if(stone>.01){
+        // 햇빛 받는 면은 따뜻한 돌빛, 반대쪽은 회청색. 실제 고도가 만든 굴곡에 잔결을 보탠다.
+        vec2 seam=vec2(p.x+p.y*.32,p.y-p.x*.32);
+        float veins=gnoise(seam*vec2(103.0,37.0)+5.0*hC.x);
+        float facets=.72*veins+.28*blades;
+        vec3 mineral=mix(uHillShade,uHillLight,smoothstep(.07,.94,.22+dif*.43+.81*(facets-.5)));
+        mineral*=.97+.50*(facets-.5)+.24*(ridge-.5);
+        float lichen=(1.0-smoothstep(uShoulder.z,uShoulder.w,slope))*(1.0-smoothstep(treel-.16,treel+.1,hm));
+        mineral=mix(mineral,uHillMoss,lichen*smoothstep(.35,.68,small+.42*(facets-.5))*.72);
+        col=mix(col,mineral,stone*.68);
+      }
+      // 멀리서도 가까이서도 같은 빈터를 남긴다. 급한 암벽 위에는 숲 무늬를 덮지 않는다.
+      float woodland=stand*mix(uGrove.w,1.0,bio.y)*(1.0-wRock)*(1.0-smoothstep(treel-.12,treel+.05,hm));
+      dens=mix(dens,woodland*(1.0-sn)*(1.0-beach),temperate);
+      float shadow=mask*(.40+.60*wRock);
+      msh*=1.0-.61*shadow;
+      dif=mix(dif,.27+.49*dif+.24*blades,shadow);
+    }
   }
   dens = clamp(dens*uT0.z, 0.0, 1.0);
   float conif = clamp(smoothstep(0.44, 0.30, T) + smoothstep(treel - 0.30, treel - 0.10, hm)*0.8, 0.0, 1.0);
@@ -658,7 +768,13 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
     float grain=gnoise(p*95.0),bankWidth=uRiverBank*mix(.66,1.35,gnoise(p*48.0));
     float wetSoil=(1.0-smoothstep(.002,bankWidth,shoreD))*inlandBank*(1.0-sn);
     vec3 bankColor=mix(vec3(.34,.32,.24),vec3(.57,.55,.40),smoothstep(0.0,bankWidth,shoreD));
-    bankColor*=.91+.17*grain;col=mix(col,bankColor,wetSoil*.70);
+    if(wetSoil>.001){
+      float reeds=smoothstep(.31,.65,gnoise(p*19.+gnoise(ROT*p*6.3)*1.8));
+      bankColor=mix(bankColor,vec3(.19,.31,.128)+.18*grain,(1.-reeds)*uFreshBed.z);
+      vec3 pebble=gravel(p,vnoise(p*156.));
+      bankColor=mix(bankColor,vec3(.79,.74,.60)*pebble.y,reeds*pebble.x*uFreshBed.w*lod);
+      col=mix(col,bankColor*(.81+.39*grain),wetSoil*.78);
+    }
   }
   // 메마른 땅의 강: 넓게 번진 녹색 띠가 아니라, 강가를 따라 끊겼다 이어지는 좁은 경작지·풀밭
   float oas = smoothstep(1.35, 0.25, rivD) * smoothstep(0.35, 0.12, cl.g);
@@ -752,6 +868,144 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
     col = mix(col, vec3(0.24,0.40,0.44), chan*0.75);
   }
   col *= 1.0 - cliffFace*0.25*(1.0 - dif);
+  // 화면 효과는 뭍을 그릴 때만 쓴다. 강의 폭, 통행 자료, 실제 해안선은 건드리지 않는다.
+  if(uMode<.5&&uDetailOn>.5){
+    float field=vnoise(ll*2.4+vec2(4,-23));
+    float fiber=gnoise(ROT*p*vec2(43.0,157.0));
+    float detail=smoothstep(58.0,205.0,pxD);
+    float fleck=(fiber-.50)*detail,shores=(1.0-beach)*(1.0-cliffFace)*(1.0-rockyShore);
+    float dryLand=shores*(1.0-sn)*(1.0-wRock);
+    float bankD=min(s/TPD,sharedRiver.y>.1?max(0.0,sharedRiver.x):4.0);
+    // 작은 물길에서 멀어지며 사초·습지·숲 바닥이 연속적으로 이어진다.
+    if(wetPlain.x>.001&&measured<uMarsh.y+100.0){
+      float t=vnoise(ll*3.0+vec2(17,-9))*.66+vnoise(ll*9.0+vec2(3,11))*.34;
+      float marsh=(1.0-smoothstep(uMarsh.x,uMarsh.y,coarseHeight(ll)))*
+        (t+.22*(1.0-smoothstep(.02,uMarsh.z,bankD)));
+      float mixDepth=marsh+.19*(hC.x-.50)+.102*fleck+.10*(gnoise(p*19.0)-.5);
+      float reeds=smoothstep(.43,.60,mixDepth),bog=smoothstep(.60,.74,mixDepth);
+      float still=smoothstep(.66,.78,mixDepth+.16*(gnoise(p*34.0)-.5));
+      float bankEdge=smoothstep(.006,.038,bankD);
+      vec3 silt=mix(vec3(.25,.32,.17),vec3(.38,.40,.22),field);
+      vec3 sedge=mix(silt,vec3(.40,.46,.24),reeds)*(1.0+.31*fleck+.24*(t-.5));
+      vec3 water=mix(vec3(.21,.29,.20),vec3(.22,.38,.36),still);
+      float reflection=gnoise(ll*vec2(26.0,164.0)+hC.x*2.0);
+      water+=vec3(.16,.20,.18)*smoothstep(.68,.94,reflection)*detail;
+      vec3 flood=mix(sedge,water,bog);
+      col=mix(col,flood*(.85+.18*dif),wetPlain.x*dryLand*bankEdge*mix(.32,uMarsh.w,reeds));
+    }
+    if(wetPlain.y>.001){
+      // 마른 풀과 뜯긴 맨땅, 골짜기의 싱그러운 풀과 바람에 누운 이삭.
+      float bed=gfbm(ROT*ll*vec2(1.6,3.1),2);
+      float waterline=1.0-smoothstep(.035,.48,bankD);
+      // 완만한 초지에서는 큰 색 흐름만 남기고, 촘촘한 명암은 이삭에만 둔다.
+      float cover=.5+uGrassTone.x*(smoothstep(.13,.87,field*.56+bed*.44)-.5);
+      cover+=waterline*.27*uGrassTone.z;
+      float green=smoothstep(.18,.86,M*.59+cover*.55+waterline*.22*uGrassTone.z+.12*(pat-.5)+.08);
+      vec3 gold=mix(vec3(.65,.54,.32),vec3(.76,.67,.40),bed);
+      vec3 grassBed=mix(gold,mix(vec3(.49,.54,.30),vec3(.31,.42,.20),cover),green);
+      float trail=smoothstep(.63,.82,bed+fleck*.11)*(1.0-cover)*uGrassTone.x;
+      grassBed=mix(grassBed,vec3(.61,.47,.32),trail);
+      float straw=gnoise(ROT*p*vec2(83,224)+hC.x*3.0);
+      grassBed*=.84+.23*dif+.30*uGrassTone.x*(bed-.5)+uGrassTone.y*(.44*fleck+.32*(straw-.5)*detail);
+      col=mix(col,grassBed,wetPlain.y*dryLand*uGrassTone.w);
+    }
+    if(bio.x>.001){
+      // 바람결에 쌓인 모래와 낮은 곳의 갈라진 소금 땅.
+      float pan=smoothstep(.46,.77,field+.42*(hB.x-.5));
+      vec2 axis=ROT*ll+vec2(hA.x,hB.x)*.07;
+      float ripples=sin(axis.y*195.0+gnoise(p*9.0)*6.0+vnoise(ll*7.0)*8.0)*.014*detail;
+      vec3 fault=voro(axis*19.0+vnoise(p*7.0)*.34);
+      float crack=(1.0-smoothstep(.0,.076,fault.y-fault.x))*pan*detail;
+      vec3 rock=mix(vec3(.80,.662,.445),vec3(.661,.49,.32),pan);
+      rock*=.94+fleck*.15+ripples+.12*(ridge-.50)+.19*(dif-.55)-crack*.19;
+      float edge=smoothstep(.08,.35,bankD)*smoothstep(.04,.25,oasisDistance(ll));
+      col=mix(col,rock,bio.x*edge*shores*(.14+.40*pan)*(1.0-sn));
+      col+=bio.x*edge*(.65*ripples+.047*fleck);
+    }
+    float polar=smoothstep(uPolar.x,uPolar.x+2.0,abs(lat))*(lat<0.0?1.0:smoothstep(uPolar.y-.14,uPolar.y+.14,I));
+    if(bio.w>.001&&polar<.99){
+      vec3 rim=voro(ROT*p*9.0+vec2(hB.x,hC.x)*.92);
+      float hummock=smoothstep(.0,.23,rim.y-rim.x);
+      float thaw=1.0-(lat<0.0?uSeasonSnow.z:uSeasonSnow.y);
+      float wet=smoothstep(.52,.84,field+.35*(hB.x-.5)+.094*(1.0-hummock))*thaw;
+      vec3 bog=mix(vec3(.53,.36,.25),vec3(.505,.49,.264),smoothstep(.29,.59,pat+.20*fleck));
+      bog=mix(bog,vec3(.20,.33,.31),wet);
+      bog*=.71+.31*dif+.24*fleck+.16*hummock;
+      bog=mix(bog,vec3(.57,.51,.40),thaw*detail*(1.0-hummock)*.39);
+      col=mix(col,bog,bio.w*(1.0-polar)*dryLand*.58*(1.0-smoothstep(.0,.22,driftDepth)));
+    }
+    // 암벽의 결은 주능선에서 내려오며 맞닿고 눈은 평평한 홈에 더 오래 남는다.
+    float high=smoothstep(.58,.97,hm/max(.1,snowl));
+    if(high>.0&&polar<.99){
+      float scar=gnoise(ROT*ll*vec2(82.0,24.0)+hC.x*2.6);
+      float bankSnow=smoothstep(.52,.94,high+.35*(ridge-.55)+.31*(scar-.5)-.22*min(1.0,slope));
+      vec3 granite=mix(vec3(.263,.295,.33),vec3(.62,.58,.53),.63*dif+.37*scar);
+      vec3 frost=mix(vec3(.55,.64,.72),vec3(.92,.945,.97),clamp(.77*dif+.19*scar+.15*ridge,0.0,1.0));
+      vec3 face=mix(granite,frost,max(bankSnow,sn*.84));
+      col=mix(col,face*(.93+.20*fleck+.17*(ridge-.45)),high*(1.0-polar)*shores*.60);
+    }
+    if(polar>.001){
+      // 바람에 깎인 눈줄기와 그 아래 푸른 얼음. 봉우리에는 노출된 어두운 돌이 남는다.
+      vec2 axis=vec2(.92*ll.x-.40*ll.y,.40*ll.x+.92*ll.y)+vec2(.18*hA.x,.104*hB.x);
+      float flute=gnoise(axis*vec2(2.7,13.0));
+      float bank=smoothstep(.12,.62,slope);
+      float skirt=1.0-smoothstep(.0,uGlacier.x,bankD);
+      vec3 crevasse=voro(axis*vec2(2.12,6.4)+hB.x*.36+hC.x*.15);
+      float flaw=crevasse.y-crevasse.x;
+      float crack=(1.0-smoothstep(.008,.060,flaw))*smoothstep(.57,.84,field+.18*fleck);
+      // 빙상 안쪽은 넓은 돔이다. 두꺼운 얼음 아래의 낮은 분지는 잔결만 차분해진다.
+      float basin=(1.0-bank)*smoothstep(1400.0,2900.0,measured)*smoothstep(.53,.79,hA.x);
+      float roll=(.16*(flute-.5)+.105*(hB.x-.5)+.08*fleck)*(1.0-.76*basin);
+      float lit=clamp(.62*dif+.28+roll+.23*(hA.x-.5),.0,1.0);
+      vec3 cap=mix(vec3(.49,.62,.81),vec3(.974,.986,1.0),lit);
+      cap+=.028*(gnoise(axis*vec2(11.0,68.0))-.5)*detail;
+      cap=mix(cap,vec3(.25,.49,.69),crack*(uGlacier.y*bank+.34*skirt));
+      float bare=smoothstep(.42,1.06,slope+.31*(ridge-.5)+.20*fleck);
+      cap=mix(cap,vec3(.30,.36,.44)*(.84+.46*dif),bare*.92);
+      // 빙벽은 해안선 안쪽을 따라 이어진다. 가파른 피오르에서는 바위와 얼음의 경계를 드러낸다.
+      float grooves=gnoise(ll*vec2(69.0,12.0)+hC.x*.65);
+      float lip=uGlacier.z*(.57+.78*field+.32*(grooves-.5))*clamp(.60+.76*gS.y,.17,1.0);
+      float wall=1.0-smoothstep(.86*lip,lip,bankD);
+      vec3 blue=mix(vec3(.20,.43,.60),vec3(.72,.87,.96),.45*grooves+.37*dif+.18*ridge);
+      cap=mix(cap,blue,wall*(1.0-.71*bare));
+      col=mix(col,cap,polar*.95);
+    }
+    // 현무암 기둥과 풍화된 절벽 위의 숲. 강과 호수, 모래사장과 항로는 그대로 둔다.
+    // 천천히 이어지는 호숫가에 바다의 수직 절벽이 끼어들지 않게 물 쪽 지형도 본다.
+    float lakeEdge=0.;
+    if(bankD<uHeadland.x*2.0){
+      vec2 towardLake=ll-uHeadland.x*gS/max(.1,length(gS));
+      lakeEdge=smoothstep(.08,.55,textureLod(uTerrainDetail,uvOf(towardLake),0.).a);
+    }
+    if(bankD<uHeadland.x*2.0&&sharedRiver.y<.1&&coast.y!=1.0&&coast.y!=5.0&&polar<.9&&bio.x<.5){
+      float volcanic=coast.y==4.0?smoothstep(.01,.34,coast.x):0.;
+      float escarpment=max(cliffK,smoothstep(68.,330.,measured)*smoothstep(.14,.48,slope));
+      float wall=max(volcanic,escarpment)*(1.0-sn)*(1.0-polar)*(1.0-mangroveBiome);
+      float cliffHeight=uHeadland.x*(.55+.51*field+.32*gS.y+.19*(ridge-.5));
+      float vertical=clamp(bankD/max(.008,cliffHeight),0.0,1.5);
+      vec2 strata=ll*vec2(uHeadland.y,16.0)+.28*hC.x;
+      float flutes=gnoise(strata)+.30*gnoise(strata*vec2(3.1,1.6));
+      float split=smoothstep(.30,.41,flutes);
+      float beds=sin((bankD+.008*hB.x)*uHeadland.z+.54*flutes);
+      vec3 wallTone=mix(vec3(.556,.475,.39),vec3(.302,.29,.28),volcanic);
+      wallTone*=.42+.54*flutes+.21*split+.09*beds+.21*dif+.19*fleck;
+      float ledge=smoothstep(.80,1.08,vertical+.17*fleck);
+      vec3 trees=mix(vec3(.147,.204,.106),vec3(.369,.425,.17),.5+fleck);
+      wallTone=mix(wallTone,trees,ledge*(1.0-uHeadland.w+fleck*.52));
+      col=mix(col,wallTone,wall*(1.0-smoothstep(1.03,1.48,vertical))*.93*(1.-lakeEdge));
+    }
+    float bankFade=max(lakeEdge,sharedRiver.y>.1&&sharedRiver.y<.69?1.:0.)*(1.-sn);
+    if(bankFade>.001&&bankD<uRiverBank*1.8){
+      float rim=vnoise(ROT*p*23.+hC.x);
+      float rimCover=1.-smoothstep(.0,uRiverBank*(.61+rim),bankD);
+      vec3 edgeColor=mix(vec3(.35,.33,.24),vec3(.17,.246,.111),smoothstep(.16,.74,rim));
+      col=mix(col,edgeColor*(.83+.35*hC.x+.34*fleck),rimCover*bankFade*.60);
+    }
+    vec3 grey=vec3(dot(col,vec3(.25,.64,.11)));
+    col=mix(grey,col,uMapTone.x);
+    col=(col-uMapTone.z)*uMapTone.y+uMapTone.z;
+    col-=max(col-.76,vec3(0.0))*uMapTone.w;
+  }
   return col;
 }
 
@@ -814,8 +1068,15 @@ vec4 bergs(vec2 p, float dens, out float skirt, out float shadow, out float ring
       if (top > bestH) {
         bestH = top;
         float l = clamp(dot(nn, SUN), 0.0, 1.0);
-        vec3 c2 = mix(vec3(0.52,0.67,0.82), vec3(0.97,0.98,1.0), 0.2 + 0.8*l);
-        c2 *= 0.96 + 0.06*vnoise(d/R*12.0 + id*3.0);
+        // 원래 빙산의 경계 안에서 바람에 부서진 윗면과 그늘진 수직 단면을 구분한다.
+        float breakage=vnoise(q/R*5.2+id*21.0);
+        float face=tab>.5?smoothstep(.79,.90,sd-d.y/R*.23+(breakage-.5)*.105):
+          smoothstep(.55,.86,sd-d.y/R*.13+(breakage-.5)*.34);
+        vec3 c2=mix(vec3(.60,.74,.85),vec3(.965,.979,1.0),l);
+        vec3 pane=mix(vec3(.16,.43,.60),vec3(.52,.77,.86),l*.65+breakage*.35);
+        if(tab>.5){c2=vec3(.86,.924,.968)+.056*breakage;pane+=.11*(vnoise(d/R*vec2(22.0,3.0))-.5);}
+        c2=mix(c2,pane,.94*face);
+        c2*=.92+.11*vnoise(d/R*12.0+id*3.0);
         res = vec4(c2, 1.0);
       }
     }
@@ -1021,10 +1282,26 @@ vec3 waterCol(vec2 ll, vec2 p, float d, vec2 gS, float rivD, vec4 cl, float pxT,
   float coldW = smoothstep(0.52, 0.30, Tw);
   float bergD = (smoothstep(0.02, 0.30, IwB) + 0.3*smoothstep(62.0, 70.0, abs(ll.y))) * coldW * uW3.w * (1.0 - battle);
   float iceEdge=battle<.5 ? packIceField(ll,p,Iw) : -1.0;
+  if(battle<.5&&coldW>.0&&abs(ll.y)>uPackIce.w){
+    float cool=smoothstep(uPackIce.w,uPackIce.w+12.0,abs(ll.y))*coldW;
+    col=mix(col,col*vec3(.66,.67,.85)+vec3(.024,.042,.091),cool*.89);
+  }
   if(iceEdge>-.024){
     vec3 top=mix(vec3(.76,.85,.91),vec3(.95,.97,.99),fbm(p*14.0,3));
     top*=.93+.07*vnoise(p*38.0);
     vec3 ice=mix(vec3(.58,.75,.83),top,smoothstep(.004,.042,iceEdge));
+    // 유빙의 실제 경계 안쪽에만 쪼개진 윗면과 푸른 단면을 그린다.
+    if(iceEdge>0.0){
+      vec3 plate=voro(p*10.5+vec2(vnoise(p*4.0),vnoise(p*6.0))*.27);
+      float gap=plate.y-plate.x;
+      float thaw=1.0-(ll.y<0.0?uSeasonSnow.z:uSeasonSnow.y);
+      float cut=1.0-smoothstep(.009,.042+.046*thaw,gap);
+      float shelf=smoothstep(.006,.035,iceEdge+(.5-plate.z)*.019);
+      ice=mix(vec3(uFloeLook.x,uFloeLook.y+.18,uFloeLook.z),ice,shelf);
+      ice=mix(ice,vec3(.30,.54,.66),cut*(.13+.23*plate.z+.16*thaw));
+      ice=mix(ice,vec3(.30,.59,.70),uGlacier.w*thaw*smoothstep(.44,.75,vnoise(p*7.5)));
+      ice*=1.0+uFloeLook.w*(plate.z-.50);
+    }
     col=mix(col,vec3(.12,.34,.44),.28*smoothstep(-.024,0.0,iceEdge));
     col=mix(col,ice,smoothstep(0.0,.009,iceEdge));
   }
@@ -1235,7 +1512,7 @@ void main(){
       vec3 cw=vec3(0.0);
       float seaSdf=coast>=0.0||hyd.y>.70?sn:coast;
       if(freshMix<1.0)cw=waterCol(ll,p,max(-seaSdf,0.0),gS,rivTex(g0),cl,pxT,pxD,0.0);
-      if(freshMix>0.0)cw=mix(cw,freshWater(ll,hyd,max(-sn,0.0),lake,cl.g),freshMix);
+      if(freshMix>0.0)cw=mix(cw,freshWater(ll,hyd,max(-sn,0.0),coast,lake,cl.g),freshMix);
       col = mix(cw, land.rgb, land.a);
     } else col = land.rgb;
     if(uLandZoom>45.0 && abs(coast)<uBeachSwash.w*uTideFlat.y*2.3*TPD && abs(sn-coast)<.012*TPD &&
@@ -1348,13 +1625,14 @@ void main(){
     throw new Error('지도 셰이더 연결 실패: ' + [gl.getProgramInfoLog(program)].concat(logs).join('\n'));
   }
   var UNIFORMS = ['uGeo', 'uClim', 'uRes', 'uCenter', 'uZoom', 'uTime', 'uWind', 'uCloud', 'uEdge', 'uMode', 'uDusk', 'uStorm', 'uQuality', 'uBattleOrigin', 'uBattleZoom', 'uSurface', 'uSheen', 'uCoastSurface', 'uWaterSun',
-    'uT0', 'uT1', 'uLandZoom', 'uForestZoom', 'uLandLook', 'uRiverBank', 'uEstuaryMix', 'uLandProjection', 'uReliefCell', 'uReliefMax', 'uW0', 'uW1', 'uW2', 'uW3', 'uW4', 'uW5', 'uCache', 'uCacheC', 'uCacheZ', 'uCacheSize', 'uCloudK', 'uCloudDir', 'uCloudForm'];
+    'uT0', 'uT1', 'uLandZoom', 'uForestZoom', 'uGrove', 'uShoulder', 'uHillHeight', 'uSunGrass', 'uSoftGrass', 'uHillMoss', 'uHillLight', 'uHillShade', 'uLandLook', 'uRiverBank', 'uEstuaryMix', 'uLandProjection', 'uReliefCell', 'uReliefMax', 'uW0', 'uW1', 'uW2', 'uW3', 'uW4', 'uW5', 'uCache', 'uCacheC', 'uCacheZ', 'uCacheSize', 'uCloudK', 'uCloudDir', 'uCloudForm'];
 
   UNIFORMS = UNIFORMS.concat(['uOcean', 'uOptics', 'uAbsorption', 'uOceanFlow', 'uOceanTime','uTerrainDetail','uDetailSize','uDetailOn','uHydro','uHydroRect','uHydroOn','uCalendar','uTerrainPatches','uPatchRects[0]','uPatchLayers[0]','uTreeLevels','uSnowLevels','uLatitudeBands','uPatchCount','uPatchSide','uInlandRects[0]','uInlandCount','uInlandFeather','uGround','uGroundLook','uPlainLook','uSavannaBounds','uSavannaTint','uSeasonSnow','uSnowFeather']);
 
   UNIFORMS=UNIFORMS.concat(['uAlpineArea','uAlpineElevations','uAlpineShape','uAlpineMeadow','uAlpineRock','uAlpineSnow']);
   UNIFORMS=UNIFORMS.concat(['uCoastSites[0]','uCoastCount','uCoastLook','uMicroSites[0]','uMicroCount','uOasisGreen','uBiomeRelief','uSandRipple','uDuneTexture','uReliefIterations','uNeighborRadius','uNoiseOctaves','uPackIce']);
-  UNIFORMS.push('uBeachSwash','uTideFlat');
+  UNIFORMS.push('uBeachSwash','uTideFlat','uMapTone','uMarsh','uPolar','uFloeLook','uGlacier','uHeadland');
+  UNIFORMS.push('uShelfTint','uChannelTint','uBasinTint','uFreshRipple','uFreshBed','uGrassTone','uFreshCurrent','uCourse','uBroadRiver');
   UNIFORMS.push('uSnowDrift','uSnowPile','uSnowGrain','uSnowDust');
 
   /* 두 패스:
@@ -1494,6 +1772,8 @@ precision highp float;
 layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aSegment;
 layout(location=2) in vec4 aShape;
+layout(location=3) in vec2 aCourse;
+flat out vec2 vCourse;
 uniform vec4 uRect;uniform float uSide;
 flat out vec4 vSegment;flat out vec4 vShape;
 void main(){
@@ -1501,12 +1781,16 @@ void main(){
   float coslat=max(.12,cos(max(abs(aSegment.y+uRect.y),abs(aSegment.w+uRect.y))*.01745329252));
   vec2 pad=vec2(rad/coslat,rad),lo=min(aSegment.xy,aSegment.zw)-pad,hi=max(aSegment.xy,aSegment.zw)+pad;
   gl_Position=vec4(mix(lo,hi,aCorner)/uRect.zw*2.0-1.0,0,1);vSegment=aSegment;vShape=aShape;
+  vCourse=aCourse;
 }`;
   var HYDRO_FS=`#version 300 es
 precision highp float;
 uniform vec4 uRect;uniform float uSide;
 flat in vec4 vSegment;flat in vec4 vShape;
-out vec4 outColor;
+flat in vec2 vCourse;
+uniform float uRepeat;
+layout(location=0) out vec4 outColor;
+layout(location=1) out vec2 outCourse;
 void main(){
   vec2 p=gl_FragCoord.xy/uSide*uRect.zw;float co=max(.12,cos((uRect.y+p.y)*.01745329252));
   vec2 scale=vec2(co,1),v=(vSegment.zw-vSegment.xy)*scale,a=(p-vSegment.xy)*scale;
@@ -1514,24 +1798,40 @@ void main(){
   float n=clamp(floor(32768.0+d*8192.0+.5),0.0,65535.0);
   gl_FragDepth=clamp((d+4.0)/8.0,0.0,1.0);
   outColor=vec4(floor(n/256.0),mod(n,256.0),vShape.z,floor(vShape.w*255.0+.5))/255.0;
+  // 원 위에 두면 한 바퀴가 넘어갈 때도 이웃 픽셀 사이를 바로 보간할 수 있다.
+  float angle=mix(vCourse.x,vCourse.y,t)*6.2831853/uRepeat;
+  outCourse=.5+.5*vec2(cos(angle),sin(angle));
 }`;
+  function freeHydro(gl,h){
+    if(!h)return;
+    gl.deleteTexture(h.tex);gl.deleteTexture(h.course);gl.deleteFramebuffer(h.fbo);gl.deleteRenderbuffer(h.depth);
+  }
   Renderer.prototype._renderHydro=function(c){
-    var gl=this.gl,f=G.FX.terrainWorld||{},side=f.atlasSide||768,pad=(f.reliefMax||0)*2,batch=G.Hydro.rasterSegments(c.lon,c.lat,c.w/c.zoom+pad,c.h/c.zoom+pad),h=c.hydro;
+    var gl=this.gl,f=G.FX.terrainWorld,side=f.atlasSide||768,pad=(f.reliefMax||0)*2,batch=G.Hydro.rasterSegments(c.lon,c.lat,c.w/c.zoom+pad,c.h/c.zoom+pad,true),h=c.hydro;
     if(!this.hydroVAO){
       var prog=this.hydroProgram;this.hydroUniform={rect:gl.getUniformLocation(prog,'uRect'),side:gl.getUniformLocation(prog,'uSide')};this.hydroVAO=gl.createVertexArray();gl.bindVertexArray(this.hydroVAO);
       var corners=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,0,1,1,0,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
       this.hydroBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.hydroBuffer);
-      for(var i=1;i<=2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(i-1)*16);gl.vertexAttribDivisor(i,1);}
+      this.hydroUniform.repeat=gl.getUniformLocation(prog,'uRepeat');
+      for(var i=1;i<=3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?2:4,gl.FLOAT,false,40,(i-1)*16);gl.vertexAttribDivisor(i,1);}
     }
     if(!h||h.side!==side){
-      if(h){gl.deleteTexture(h.tex);gl.deleteFramebuffer(h.fbo);gl.deleteRenderbuffer(h.depth);}
+      freeHydro(gl,h);
       h=c.hydro={tex:gl.createTexture(),fbo:gl.createFramebuffer(),depth:gl.createRenderbuffer(),side:side};gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,h.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,side,side,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.bindFramebuffer(gl.FRAMEBUFFER,h.fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,h.tex,0);gl.bindRenderbuffer(gl.RENDERBUFFER,h.depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,side,side);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,h.depth);
+      h.course=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,h.course);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,side,side,0,gl.RG,gl.UNSIGNED_BYTE,null);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,h.course,0);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
       if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('수로 거리장 프레임버퍼를 만들 수 없습니다.');
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,h.fbo);gl.viewport(0,0,side,side);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);gl.clearDepth(1);gl.clearColor(1,1,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(this.hydroProgram);gl.bindVertexArray(this.hydroVAO);gl.bindBuffer(gl.ARRAY_BUFFER,this.hydroBuffer);gl.bufferData(gl.ARRAY_BUFFER,batch.data,gl.DYNAMIC_DRAW);gl.uniform4fv(this.hydroUniform.rect,batch.rect);gl.uniform1f(this.hydroUniform.side,side);gl.drawArraysInstanced(gl.TRIANGLES,0,6,batch.count);gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.useProgram(this.hydroProgram);gl.uniform1f(this.hydroUniform.repeat,f.fresh.current[0]);
+    gl.bindVertexArray(this.hydroVAO);gl.bindBuffer(gl.ARRAY_BUFFER,this.hydroBuffer);gl.bufferData(gl.ARRAY_BUFFER,batch.data,gl.DYNAMIC_DRAW);gl.uniform4fv(this.hydroUniform.rect,batch.rect);gl.uniform1f(this.hydroUniform.side,side);gl.drawArraysInstanced(gl.TRIANGLES,0,6,batch.count);gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     h.rect=batch.rect;c.hydroReady=true;this.stats.hydroSegments=batch.count;this.stats.hydroBackend='GPU';
   };
   Renderer.prototype._common = function (u, view, W, H, zoom) {
@@ -1545,6 +1845,7 @@ void main(){
     if(layers.length){gl.uniform4fv(u['uPatchRects[0]'],new Float32Array(rects));gl.uniform1fv(u['uPatchLayers[0]'],new Float32Array(layers));}
     gl.uniform2f(u.uDetailSize,ds?ds.W:1,ds?ds.H:1);gl.uniform1f(u.uDetailOn,ds&&(!G.FX.terrainWorld||G.FX.terrainWorld.enabled)?1:0);
     gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,hyd?hyd.tex:this.emptyHydro);gl.uniform1i(u.uHydro,5);gl.uniform1f(u.uHydroOn,hyd?1:0);
+    gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,hyd?hyd.course:this.emptyHydro);gl.uniform1i(u.uCourse,8);
     var hr=hyd?hyd.rect:[0,0,360,180];gl.uniform4f(u.uHydroRect,hr[0],hr[1],hr[2],hr[3]);
     var calendar=G.Game&&G.Game.state&&G.Game.state.date||{m:5,d:15},winter=G.BALANCE.waterways.winterMonths.reduce(function(mask,m){return mask+Math.pow(2,m-1);},0);gl.uniform4f(u.uCalendar,calendar.m,calendar.d,G.BALANCE.waterways.freezeLatitude,winter);
     var levels=G.BALANCE.terrainLevels;gl.uniform3fv(u.uTreeLevels,levels.tree);gl.uniform3fv(u.uSnowLevels,levels.snow);gl.uniform2f(u.uLatitudeBands,levels.latNorth,levels.latTemperate);
@@ -1564,9 +1865,26 @@ void main(){
       gl.uniform3fv(u.uAlpineMeadow,alpine.meadow);gl.uniform3fv(u.uAlpineRock,alpine.limestone);gl.uniform3fv(u.uAlpineSnow,alpine.snow);
     }else gl.uniform4f(u.uAlpineArea,0,100,1,1);
     var bg=FX.terrainBiomes||{};gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D_ARRAY,this.texGround);gl.uniform1i(u.uGround,7);gl.uniform3f(u.uGroundLook,G.TerrainMaterials?1:0,bg.tileDegrees||.72,bg.materialBlend||.42);
+    var hill=bg.foothills;
+    if(bg.regions){
+      gl.uniform4fv(u.uMapTone,bg.regions.color);
+      gl.uniform4fv(u.uMarsh,bg.regions.marsh);
+      gl.uniform4fv(u.uPolar,bg.regions.frost);
+      gl.uniform4fv(u.uFloeLook,bg.regions.pack);
+      gl.uniform4fv(u.uGlacier,bg.regions.glacier);
+      gl.uniform4fv(u.uHeadland,bg.regions.headland);
+    }
+    if(hill&&u.uGrove){
+      gl.uniform4f(u.uGrove,hill.grove[0],hill.grove[1],hill.patchMix,hill.scrub);
+      gl.uniform4fv(u.uShoulder,hill.shoulder);
+      gl.uniform4f(u.uHillHeight,hill.elevation[0],hill.elevation[1],hill.upland,hill.lowland);
+      gl.uniform3fv(u.uSunGrass,hill.sunGrass);gl.uniform3fv(u.uSoftGrass,hill.softGrass);
+      gl.uniform3fv(u.uHillMoss,hill.moss);gl.uniform3fv(u.uHillLight,hill.cliffLight);gl.uniform3fv(u.uHillShade,hill.cliffShade);
+    }
     var plains=bg.plains;
     if(plains)gl.uniform4f(u.uPlainLook,plains.tileDegrees,plains.materialBlend,plains.bankReach,plains.bankGrass);
     else gl.uniform4f(u.uPlainLook,1,0,1,0);
+    if(plains)gl.uniform4fv(u.uGrassTone,plains.grassTone);
     var savanna=bg.vegetation&&bg.vegetation.savanna;
     if(savanna){
       gl.uniform4fv(u.uSavannaBounds,savanna.bounds);gl.uniform4fv(u.uSavannaTint,savanna.groundTint);
@@ -1595,6 +1913,14 @@ void main(){
     gl.uniform4f(u.uT1, fxv(T, 'snowline', 0), fxv(T, 'river', 1), fxv(T, 'beach', 1), fxv(T, 'detail', 1));
     var landLook=FX.terrainWorld||{},rockSlope=landLook.rockSlope||[.26,.74];gl.uniform4f(u.uLandLook,fxv(landLook,'groundBump',.14),rockSlope[0],rockSlope[1],fxv(landLook,'riverShallows',.045));gl.uniform1f(u.uRiverBank,fxv(landLook,'riverBank',.034));
     gl.uniform3fv(u.uEstuaryMix,landLook.estuaryMix||[.14,.075,.47]);
+    var fresh=landLook.fresh;
+    gl.uniform4fv(u.uShelfTint,fresh.shelf);
+    gl.uniform4fv(u.uChannelTint,fresh.channel);
+    gl.uniform4fv(u.uBasinTint,fresh.basin);
+    gl.uniform4fv(u.uFreshRipple,fresh.ripple);
+    gl.uniform4fv(u.uFreshCurrent,fresh.current);
+    gl.uniform4fv(u.uBroadRiver,fresh.broad);
+    gl.uniform4fv(u.uFreshBed,fresh.bed);
     gl.uniform4f(u.uLandProjection,fxv(landLook,'reliefLift',.000025),fxv(landLook,'reliefBase',250),fxv(landLook,'reliefShoreStart',.06),fxv(landLook,'reliefShoreSlope',.60));gl.uniform1f(u.uReliefCell,fxv(landLook,'reliefCell',.35));gl.uniform1f(u.uReliefMax,fxv(landLook,'reliefMax',.075));
     var inland=landLook.inlandWaterRegions||[];gl.uniform1i(u.uInlandCount,Math.min(4,inland.length));if(inland.length)gl.uniform4fv(u['uInlandRects[0]'],new Float32Array(inland.slice(0,4).flat()));gl.uniform1f(u.uInlandFeather,landLook.inlandWaterFeather||.24);
     gl.uniform4f(u.uW0, fxv(Wt, 'shelf', 1), fxv(Wt, 'wave', 1), fxv(Wt, 'whitecap', 1), fxv(Wt, 'glint', 1));
@@ -1668,7 +1994,7 @@ void main(){
     var cw = Math.min(this.maxTex, Math.ceil(W * 1.45)), ch = Math.min(this.maxTex, Math.ceil(H * 1.45));
     // 뒤 판은 늘 지금 크기로 — 앞 판은 크기가 달라도(해상도를 막 바꿨을 때) 화면을 덮는 동안 그대로 쓴다
     var bk = this.caches[1];
-    if (!bk || bk.w !== cw || bk.h !== ch) { if (bk) { gl.deleteTexture(bk.tex); gl.deleteFramebuffer(bk.fbo); if(bk.hydro){gl.deleteTexture(bk.hydro.tex);gl.deleteFramebuffer(bk.hydro.fbo);gl.deleteRenderbuffer(bk.hydro.depth);} } this.caches[1] = this._newCache(cw, ch); this.job = null; }
+    if (!bk || bk.w !== cw || bk.h !== ch) { if (bk) { gl.deleteTexture(bk.tex); gl.deleteFramebuffer(bk.fbo); freeHydro(gl,bk.hydro); } this.caches[1] = this._newCache(cw, ch); this.job = null; }
     // 카메라가 움직이는 빠르기 (화면 px/장면, 부드럽게)
     var lv = this._lastView, vx = 0, vy = 0;
     if (lv && lv.zoom === zoom) { vx = wrap(view.lon - lv.lon) * zoom; vy = (view.lat - lv.lat) * zoom; }
@@ -1724,7 +2050,7 @@ void main(){
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.deleteTexture(c.tex); gl.deleteFramebuffer(c.fbo); if(c.hydro){gl.deleteTexture(c.hydro.tex);gl.deleteFramebuffer(c.hydro.fbo);gl.deleteRenderbuffer(c.hydro.depth);}this._activeHydro=null;
+    gl.deleteTexture(c.tex); gl.deleteFramebuffer(c.fbo); freeHydro(gl,c.hydro);this._activeHydro=null;
     this._warmed = true;
   };
   /** 이 화면(view — draw 와 같은 모양)을 덮는 육지 판을 미리 그려 둔다. step 이면 한 번에 한 줄씩(부를 때마다) — 다 되면 true.
@@ -1734,7 +2060,7 @@ void main(){
     var W = cv.width, H = cv.height, zoom = view.zoom * (W / (view.cssWidth || W)), key = cacheKey(view,W);
     if (this.prepared(view)) return true;
     var cw = Math.min(this.maxTex, Math.ceil(W * 1.45)), ch = Math.min(this.maxTex, Math.ceil(H * 1.45)), bk = this.caches[1];
-    if (!bk || bk.w !== cw || bk.h !== ch) { if (bk) { gl.deleteTexture(bk.tex); gl.deleteFramebuffer(bk.fbo); if(bk.hydro){gl.deleteTexture(bk.hydro.tex);gl.deleteFramebuffer(bk.hydro.fbo);gl.deleteRenderbuffer(bk.hydro.depth);} } bk = this.caches[1] = this._newCache(cw, ch); this.job = null; }
+    if (!bk || bk.w !== cw || bk.h !== ch) { if (bk) { gl.deleteTexture(bk.tex); gl.deleteFramebuffer(bk.fbo); freeHydro(gl,bk.hydro); } bk = this.caches[1] = this._newCache(cw, ch); this.job = null; }
     var pw = this.job;
     if (!pw || bk.lon !== view.lon || bk.lat !== view.lat || bk.zoom !== zoom || bk.key !== key) {
       bk.lon = view.lon; bk.lat = view.lat; bk.zoom = zoom; bk.key = key; bk.ready = false; bk.hydroReady=false;

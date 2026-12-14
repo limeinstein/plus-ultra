@@ -184,7 +184,7 @@
     var pdays = R.portDays();
     if (pdays > 0) {
       // 아직 항구에 머무는 준비 기간: 날짜만 넘긴다. 바다의 runDay(식량·물 소비)는 호출하지 않는다.
-      var before = s.day, dmsg = G.Game.passDays(pdays); G.Game.refreshHud();
+      var before = s.day, dmsg = await G.Game.passDays(pdays, true); G.Game.refreshHud();
       if (s.day > before) UI.toast('출항 준비로 ' + (s.day - before) + '일이 지났다.', 'calendar', 2600);
       dmsg.forEach(function (m) { if (m && m.text) UI.toast(m.text, m.icon || 'calendar', m.history ? 5200 : 3400); });
     }

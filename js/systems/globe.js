@@ -130,7 +130,7 @@
       if (!b.stay) { G.State.log('런던에서 셰익스피어와 아내 앤 해서웨이를 만났다. 글로브의 첫 공연에는 가지 않았다.'); return; }
       var n = Math.max(0, U.dayIndex({ y: 1613, m: 6, d: 28 }) - U.dayIndex(s.date)), msgs = [];
       if (n > 0) {
-        await UI.fade(function () { msgs = G.Game.passDays(n); });
+        await UI.fade(async function () { msgs = await G.Game.passDays(n, true); });
         msgs.filter(function (m) { return !m.history; }).forEach(function (m) { UI.toast(m.text, m.icon); });
         var nw = msgs.filter(function (m) { return m.history; }); if (nw.length && G.Scenes.city.news) await G.Scenes.city.news(nw);
       }

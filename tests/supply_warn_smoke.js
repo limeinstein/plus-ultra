@@ -22,7 +22,7 @@ const r=await p.evaluate(async([DEST,FOOD,DAYS,FLIP,CLICK])=>{await G.Game.ensur
  G.Game.go('sea',{depart:0}); await new Promise(r=>setTimeout(r,1500));
  const SEA=G.Scenes.sea, st=SEA.runtime(), R=G.R;
  s.fleet.food=FOOD*R.dailyUse(); s.fleet.water=FOOD*R.dailyUse();
- SEA.goCity(DEST); st.paused=false;
+ await SEA.goCity(DEST); st.paused=false;
  s.voyage.underway = true;   // 아래에서 날짜와 이동을 따로 돌리는 항해 시험이다.
  const w0=R.wind; R.wind=function(lon,lat,date,dc){ const w=w0.apply(this,arguments); const crs=st.crs!=null?st.crs:s.loc.heading; const head=Math.floor(dc/FLIP)%2===0; return {dir: head? crs : crs+Math.PI, spd: Math.max(0.55,w.spd)}; };
  const move=()=>{ if(!st.path) return; let v=R.fleetSpeed(st.crs!=null?st.crs:s.loc.heading, st.wind||{dir:0,spd:.5}); let i=st.pathI||0;
@@ -31,7 +31,7 @@ const r=await p.evaluate(async([DEST,FOOD,DAYS,FLIP,CLICK])=>{await G.Game.ensur
    st.pathI=i; };
  const etas=[]; const d0=s.day;
  for(let day=0; day<DAYS && st.path && (st.pathI||0)<st.path.length-1; day++){
-   if(CLICK && day>0 && day%CLICK===0 && st.path){ const q=st.path[Math.min(st.path.length-1,(st.pathI||0)+8)]; SEA.setTarget(q[0],q[1]); setTimeout(()=>{},0); SEA.goCity(DEST); }
+   if(CLICK && day>0 && day%CLICK===0 && st.path){ const q=st.path[Math.min(st.path.length-1,(st.pathI||0)+8)]; await SEA.setTarget(q[0],q[1]); setTimeout(()=>{},0); await SEA.goCity(DEST); }
    await SEA.runDay(); move(); etas.push([day, SEA.etaDays(), Math.min(R.daysOfFood(),R.daysOfWater())]);
  }
  return {dialogs, toasts, days:s.day-d0, etas:etas.filter((x,i)=>i%6===0)};

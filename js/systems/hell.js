@@ -209,7 +209,7 @@
     if (lost) { if (G.Fame) lost = -G.Fame.add(null, -lost); else p.fame -= lost; }
     if (G.Audio) try { G.Audio.sfx('drop'); } catch (e) { /* 소리 없음 */ }
     await UI().alert(U.esc(why) + '로 붙잡혔다.<br>' + days + '일 동안 옥에 갇힌다.', '투옥');
-    await UI().fade(function () { G.Game.passDays(days); });
+    await UI().fade(function () { return G.Game.passDays(days, true); });
     if (G.Life && G.R.age && G.Life.maxAge && G.R.age() >= G.Life.maxAge() && !(G.EraEnd && G.EraEnd.over(s))) {
       await UI().say('돌벽 안에서 긴 세월을 보낸 제독은 끝내 아침의 빛을 보지 못했다.', {});
       return G.Family.retire(true, 'prison');

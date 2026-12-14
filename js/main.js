@@ -202,7 +202,9 @@
     if (G.Ship3D && fl && (s.loc.mode === 'city' || s.loc.mode === 'sea')) {
       for (var i = 0; i < fl.ships.length && Game.state === s; i++) {
         await sleepFrame();
-        try { G.Ship3D.prewarmVoyage(fl.ships[i], i); } catch (e) { console.warn('[준비] 선박 그림:', e); }
+        try {
+          while (Game.state === s && G.Ship3D.prewarmVoyage(fl.ships[i], i, true) === false) await sleepFrame();
+        } catch (e) { console.warn('[준비] 선박 그림:', e); }
       }
     }
     await art;
@@ -250,10 +252,14 @@
     }
     function step(deadline) {
       if (!active() || !Game.renderer) return;
+      if (Game.passingDays) { setTimeout(schedule, 60); return; }
       if (deadline && deadline.timeRemaining() < 4) { schedule(); return; }
       try {
         if (!Game.renderer.prewarm(v, true)) { Game.renderer.finish().then(schedule); return; }
-        if (G.Ship3D && ship < state.fleet.ships.length) { G.Ship3D.prewarmVoyage(state.fleet.ships[ship], ship); ship++; schedule(); }
+        if (G.Ship3D && ship < state.fleet.ships.length) {
+          if (G.Ship3D.prewarmVoyage(state.fleet.ships[ship], ship, true) !== false) ship++;
+          schedule();
+        }
       } catch (e) { console.warn('[준비] 항구 앞바다:', e); }
     }
     // 비동기로 연결 중인 셰이더에 곧장 LINK_STATUS를 묻지 않는다. 드라이버가 끝낼 때까지 도시 조작은 이어진다.
@@ -262,7 +268,7 @@
 
   // ---------------------------------------------------------------- scenes
   Game.go = function (name, arg) {
-    lastLandFrame = false;
+    previousTravelScene = null;
     if (Game.scene && Game.scene.exit) Game.scene.exit(name);   // 바다↔해전처럼 장면 사이에 이어져야 하는 날씨·소리를 위해 다음 장면을 알려 준다
     UI.clearScreen();
     if (G.Ship3D && (name === 'title' || name === 'create')) G.Ship3D.dispose();
@@ -271,12 +277,21 @@
     Game.applyFx();
     if (G.ShipSprite) G.ShipSprite.want(G.ShipSprite.fleetTypes(), true);   // 3D를 쓸 수 없을 때만 대체 배 그림을 미리 푼다
     Game.scene = Game.scenes[name];
-    if (Game.scene && Game.scene.enter) Game.scene.enter(arg);
+    if (Game.scene && Game.scene.enter) {
+      var result = Game.scene.enter(arg);
+      if (name === 'sea') return result;
+    }
   };
+  // 여러 날을 정산하는 중에 같은 숙박·출항 단추를 다시 실행하지 않는다.
+  ['click', 'pointerdown', 'keydown'].forEach(function (type) {
+    window.addEventListener(type, function (event) {
+      if (Game.passingDays) { event.preventDefault(); event.stopImmediatePropagation(); }
+    }, true);
+  });
   Game.onKey = function (e) { return Game.scene && Game.scene.onKey ? Game.scene.onKey(e) === true : false; };
 
-  var last = 0, frameClock = {}, lastLandFrame = false;
-  document.addEventListener('visibilitychange', function () { lastLandFrame = false; });
+  var last = 0, frameClock = {}, previousTravelScene = null;
+  document.addEventListener('visibilitychange', function () { previousTravelScene = null; });
   function LP() { return (G.FX && G.FX.loop) || { maxDt: 0.1 }; }
   // 144Hz에서도 60번을 고르게 나눈다. 지난 실제 시간은 loop의 dt로 모두 넘겨 날짜·이동 속도를 유지한다.
   // 늦은 장면을 한꺼번에 따라 그리지 않으며, 미니게임의 독립된 그림 반복에도 같은 기준을 쓴다.
@@ -289,16 +304,18 @@
   function loop(t) {
     if (!Game.frameDue(frameClock, t)) { requestAnimationFrame(loop); return; }
     var raw = (t - last) / 1000 || 0; last = t;
-    if (launchPreparing) { lastLandFrame = false; requestAnimationFrame(loop); return; }
+    if (launchPreparing || Game.passingDays) { previousTravelScene = null; requestAnimationFrame(loop); return; }
     var K = LP(), dt = Math.min(K.maxDt, Math.max(0, raw));   // 오래 멈췄던 장면(탭 전환·무거운 일) 뒤에 배가 순간 이동하지 않게
     watchSpeed(raw, K);
     Game.time += dt;
     // 느린 프레임에서도 사용자가 고른 해상도를 유지한다. 버퍼 크기 왕복으로 생기는 끊김도 피한다.
     var pausedScene = UI.scenePaused && UI.scenePaused();
-    var landFrame = Game.sceneName === 'land' && !pausedScene && !document.hidden;
-    // 장면 전환·탭 복귀·긴 중단은 건너뛰되, 연속된 보행 중에는 느린 화면 때문에 걸음을 잃지 않는다.
-    var sceneDt = landFrame && lastLandFrame && raw > dt && raw <= K.landFrameLimit ? raw : dt;
-    lastLandFrame = landFrame;
+    var name = Game.sceneName, travel = name === 'land' || name === 'sea' || name === 'battle';
+    var runtime = travel && Game.scene.runtime && Game.scene.runtime();
+    var continuous = travel && !pausedScene && !document.hidden && !UI.busy() &&
+      !(runtime && (runtime.busy || (name !== 'land' && runtime.paused)));
+    var sceneDt = continuous && previousTravelScene === Game.scene && raw > dt && raw <= K.travelFrameLimit ? raw : dt;
+    previousTravelScene = continuous ? Game.scene : null;
     if (!pausedScene && Game.scene && Game.scene.update) {
       try { Game.scene.update(sceneDt); } catch (e) { console.error(e); }
     }
@@ -452,15 +469,44 @@
     if (born && isFinite(age)) left = Math.min(left, U.dayIndex({ y: born.y + age, m: born.m, d: born.d }) - U.dayIndex(s.date));
     return Math.max(0, left);
   };
-  Game.passDays = function (n) {
+  function* daySteps(n, state) {
     var msgs = [];
     for (var i = 0; i < n; i++) {
       // 수명이 다한 날에서 멈춘다. 후계를 정하기 전에 남은 날의 급료·계약 기한을 처리하지 않는다.
-      if (Game.timeStopped()) break;
+      if (Game.state !== state || Game.timeStopped()) break;
       var m = Game.newDay(); if (m && m.length) msgs = msgs.concat(m);
+      if (i + 1 < n) yield;
     }
     return msgs;
+  }
+  // 일반 호출은 소식 배열을 즉시 받고, 화면에서 기다릴 수 있는 호출은 시간 몫마다 양보한다.
+  Game.passDays = function (n, sliced) {
+    if (sliced) return passDaysSliced(n);
+    var steps = daySteps(n, Game.state), part;
+    do { part = steps.next(); } while (!part.done);
+    return part.value;
   };
+  // 긴 숙박·귀환에서도 날짜 순서, 월말 급료와 마지막 날의 소식을 그대로 이어 쓴다.
+  var dayQueue = Promise.resolve(), dayJobs = 0;
+  function passDaysSliced(n) {
+    var state = Game.state;
+    async function advance() {
+      var steps = daySteps(n, state), until = performance.now() + G.FX.loop.workBudgetMs, part;
+      while (!(part = steps.next()).done) {
+        if (performance.now() >= until) {
+          await sleepFrame();
+          until = performance.now() + G.FX.loop.workBudgetMs;
+        }
+      }
+      return part.value;
+    }
+    Game.passingDays = true;
+    var result = (++dayJobs === 1 ? advance() : dayQueue.then(advance)).finally(function () {
+      Game.passingDays = --dayJobs > 0;
+    });
+    dayQueue = result.catch(function () {});
+    return result;
+  }
   /** one day passes: world-level processing. returns array of notices */
   Game.newDay = function () {
     var S = Game.state; var out = [];

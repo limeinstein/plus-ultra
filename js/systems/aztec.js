@@ -125,7 +125,7 @@
   async function wait(days) {
     if (!(days > 0)) return;
     var msgs = [];
-    await UI.fade(function () { msgs = G.Game.passDays(days); });
+    await UI.fade(async function () { msgs = await G.Game.passDays(days, true); });
     var news = msgs.filter(function (m) { return m && m.history; });
     if (news.length && G.Scenes.city && G.Scenes.city.news) { try { await G.Scenes.city.news(news); } catch (e) { console.error(e); } }
     refresh();

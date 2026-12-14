@@ -47,7 +47,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         const motion = G.R.fleetMotion;
         // 선실·동료로 빨라진 함대와 그 이상인 극단 조건도 같은 물리로 검사한다.
         G.R.fleetMotion = function () { const m = motion.apply(this, arguments); for (const key of ['vmg', 'straight', 'legP', 'legM']) m[key] *= boost; return m; };
-        SEA.goCity(b.id); st.speed = speed;
+        await SEA.goCity(b.id); st.speed = speed;
         const length = G.Nav.length(st.path), trail = [];
         let days = 0, unchanged = 0, maxUnchanged = 0, lastPath = st.path, lastI = st.pathI;
         for (let i = 0; i < 12000 && days < 60 && arrival == null; i++) {

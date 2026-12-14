@@ -104,7 +104,7 @@ function shaderFunction(source,name){
         const sea=G.Scenes.sea, st=sea.runtime();
         Object.assign(st.cam,{lon:start[0],lat:start[1],zoom:330,zoomT:0});
         Object.assign(st,{npcs:[],dayAcc:-1e6,rframe:2,t:24});
-        sea.setTarget(...goal,null);
+        await sea.setTarget(...goal,null);
         if(!st.path||!st.path.slice(1).every((q,i)=>hydro.clear(st.path[i],q)))throw Error('설정한 항로가 얼음을 지나갑니다.');
         window.__skipIceRender=true;
         let frames=0,safe=true;
@@ -118,7 +118,7 @@ function shaderFunction(source,name){
         // 길을 표시한 항해 장면을 같은 유빙에서 한 번 더 실제로 그린다.
         Object.assign(state.loc,{lon:start[0],lat:start[1],heading:Math.atan2(route[1][1]-start[1],route[1][0]-start[0])});
         Object.assign(st.cam,{lon:start[0],lat:start[1],zoom:330,zoomT:0});
-        sea.setTarget(...goal,null);
+        await sea.setTarget(...goal,null);
         Object.assign(st,{paused:true,busy:1,npcs:[],rframe:2});
         G.Game.renderer.invalidate();
         for(let i=0;i<10;i++){st.rframe=2;sea.update(.016);}

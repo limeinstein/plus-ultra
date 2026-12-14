@@ -261,6 +261,8 @@
     return true;
   };
 
+  // 3D 첫 그림을 기다리는 짧은 동안에는 큰 방향별 시트를 새로 풀지 않는다.
+  S.drawPreview = oldTop;
   A.shipTop = function (ctx, x, y, ang, len, spec, t) {
     if (!S.draw(ctx, x, y, ang, len, spec, t)) oldTop(ctx, x, y, ang, len, spec, t);
   };

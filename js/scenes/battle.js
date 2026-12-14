@@ -1388,7 +1388,7 @@
     });
     var frozen = st.paused || st.busy || UI.busy() || st.over || st.hitstop > 0;
     if (!frozen) {
-      var left = Math.min(dt, 0.25) * battleSpeed();   // 해전 배속 ×1·×2·×3 (2026-10-18) — 한 걸음은 그대로 0.05초씩 잘라 셈한다
+      var left = Math.min(dt, G.FX.loop.travelFrameLimit) * battleSpeed();   // 해전 배속 ×1·×2·×3 (2026-10-18) — 한 걸음은 그대로 0.05초씩 잘라 셈한다
       while (left > 1e-4 && !st.busy && !st.over) {
         var sdt = Math.min(left, 0.05); left -= sdt;
         st.simT = (st.simT || 0) + sdt;   // 멈춤·백병전·배속을 뺀 해전 시간 (boardReady)
@@ -2774,7 +2774,7 @@
     p.gold -= fromGold; p.bank = Math.max(0, (p.bank || 0) - (fee - fromGold));
     var home = G.CITY_DATA[p.home];
     await UI.say(rescued ? '지나가던 배에 구조되어 치료와 귀향 비용을 치렀다. 몇 달 뒤 고향 ' + home.name + '에 돌아왔다...' : '몸값을 치르고 풀려났다. 몇 달 뒤, 겨우 고향 ' + home.name + '에 돌아왔다...', {});
-    G.Game.passDays(90);
+    await G.Game.passDays(90, true);
     s.fleet = R.restartFleet(s.fleet.ships[0] && s.fleet.ships[0].type);
     G.Fame.add('bt', -100);
     UI.fade(function () { G.Game.go('city', { cityId: p.home }); });

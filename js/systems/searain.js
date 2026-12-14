@@ -247,7 +247,9 @@
     if (cam.lat < 0) month = (month + 5) % 12 + 1;
     var cover = G.FX.terrainBiomes.snowDrift.dustSeason;
     var snow = smooth((season.cover[month - 1] - cover[0]) / (cover[1] - cover[0]));
-    var visibility = snow * smooth((cam.zoom - f.zoom[0]) / (f.zoom[1] - f.zoom[0]));
+    var regions=G.BiomeArt&&G.FX.terrainBiomes.regions;
+    var iceWind=regions&&latitude+reachY>=regions.frost[0]?regions.drifts:null;
+    var visibility = Math.max(snow,iceWind?iceWind.summer:0) * smooth((cam.zoom - f.zoom[0]) / (f.zoom[1] - f.zoom[0]));
     if (visibility < .01) return;
     var reachX = viewport.cx / cam.zoom + f.cell;
     var frequency = Math.PI * 2 / f.gustPeriod;
@@ -277,13 +279,15 @@
       var biome = G.Terrain.biome(lon, lat);
       if ((biome !== 6 && biome !== 11) || G.Geo.sdf(lon, lat) <= 0 || G.Terrain.isLake(lon, lat)) continue;
       var origin = toScreen(lon, lat);
-      var snowAt = alpha * U.lerp(.36, 1, G.Terrain.snowCover(lon, lat, biome));
+      var ice=iceWind&&G.BiomeArt.ice(lon,lat);
+      var snowAt = ice?alpha:alpha*(snow/Math.max(snow,iceWind?iceWind.summer:0))*U.lerp(.36,1,G.Terrain.snowCover(lon,lat,biome));
+      if(snowAt<.01)continue;
       if (snowAt * haze > .032) {
         ctx.save();
-        ctx.globalAlpha = snowAt * haze * f.mistOpacity;
+        ctx.globalAlpha = snowAt * haze * f.mistOpacity*(ice?iceWind.veil:1);
         ctx.translate(origin[0],origin[1]);
         ctx.rotate(direction);
-        ctx.drawImage(groundSnowMistArt(),-mistWidth * .63,-mistHeight / 2,mistWidth,mistHeight);
+        ctx.drawImage(groundSnowMistArt(),-mistWidth * .63,-mistHeight / 2,mistWidth*(ice?1.55:1),mistHeight);
         ctx.restore();
       }
       ctx.globalAlpha = snowAt * U.lerp(.42,1,surge);

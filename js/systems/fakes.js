@@ -122,7 +122,7 @@
       rel.banned = U.dateNum(U.addDays(s.date, 365));
       s.player.jailed = (s.player.jailed || 0) + 1;
       var lost = Math.round(s.player.fame * 0.1); if (G.Fame) lost = -G.Fame.add(null, -lost); else s.player.fame -= lost;
-      await UI.fade(function () { G.Game.passDays(days); });
+      await UI.fade(function () { return G.Game.passDays(days, true); });
       if (G.Life && G.R.age() >= G.Life.maxAge() && !(G.EraEnd && G.EraEnd.over(s))) {
         await UI.say('돌벽 안에서 긴 세월을 보낸 제독은 끝내 아침의 빛을 보지 못했다.', {});
         return G.Family.retire(true, 'prison');

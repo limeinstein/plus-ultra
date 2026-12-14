@@ -11,6 +11,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
+from portrait_asset_layout import STARTER_FRAMING
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYOUT = ROOT / 'js/data/portraitlayout.js'
@@ -205,6 +206,13 @@ if args.keys_file or args.missing_only:
 for key in refined.intersection(keys):
     faces.pop(key, None)
 for i, key in enumerate(keys):
+    # 따로 구도를 잡아 포장한 시작 얼굴은 얼굴 선택과 성장 미리보기에서 같은 그림을 쓴다.
+    folder, name = key.rsplit('/', 1)
+    if name in STARTER_FRAMING and folder in ('portraits/player', 'portraits/player-aged', 'portraits/player-elderly',
+                                               'portraits/player-child', 'portraits/player-teen'):
+        layouts[key] = {'source': key, 'rect': [0, 0, 1, 1]}
+        detect(key)
+        continue
     # 이미 투명 원화로 바로잡은 수동 구도는 그 원본을 계속 사용한다.
     old = data.get('PORTRAIT_SOURCE_FRAMES', {}).get(key, {})
     source = old.get('source') if key not in DETAILED_BUSTS and old.get('source') in files else key

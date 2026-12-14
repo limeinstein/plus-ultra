@@ -268,10 +268,10 @@
   TU.helm = function () {
     var ss = seaSt(), SEA = G.Scenes.sea, c = helmCity(); if (!T() || !ss || ss.busy || UI.busy() || !c) return false;
     var d = c.dock || [c.lat, c.lon];
-    SEA.setTarget(d[1], d[0], null);
-    if (ss.path && ss.target && (at('port') || at('auto'))) ss.target.city = c;      // 닿으면 그대로 입항 (해적을 만나기 전에는 앞바다에서 멈춘다)
-    UI.toast('루카가 키를 잡았다 — ' + c.name + U.jx(c.name, '으로/로') + ' 간다.', 'wheel', 3600);
-    return true;
+    return SEA.setTarget(d[1], d[0], null, function () {
+      if (ss.path && ss.target && (at('port') || at('auto'))) ss.target.city = c;      // 닿으면 그대로 입항 (해적을 만나기 전에는 앞바다에서 멈춘다)
+      UI.toast('루카가 키를 잡았다 — ' + c.name + U.jx(c.name, '으로/로') + ' 간다.', 'wheel', 3600);
+    });
   };
   /** 안내판 「다시 듣기」: 지금 자리에서 부하들이 한 설명을 다시 듣는다 */
   function againLines() {

@@ -230,7 +230,9 @@
       if(!buffer)buffer=document.createElement('canvas');
       var w=Math.max(1,Math.ceil(m.width)),h=Math.max(1,Math.ceil(m.height));
       if(buffer.width!==w)buffer.width=w;if(buffer.height!==h)buffer.height=h;
-      var layer=buffer.getContext('2d');layer.clearRect(0,0,w,h);draw(layer,w/2,h/2);
+      var layer=buffer.getContext('2d');layer.clearRect(0,0,w,h);
+      if(G.BiomeArt)G.BiomeArt.water(layer,view,w,h,p);
+      draw(layer,w/2,h/2);
       var mask=waterMask(d,view),ratio=Math.min(1,m.width/(zoom*site.span)),sw=mask.width*ratio,sh=mask.height*ratio;
       layer.globalCompositeOperation='destination-in';layer.drawImage(mask,(mask.width-sw)/2,(mask.height-sh)/2,sw,sh,0,0,w,h);
       layer.globalCompositeOperation='source-over';ctx.drawImage(buffer,x+m.left,y+m.top,m.width,m.height);

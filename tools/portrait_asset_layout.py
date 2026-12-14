@@ -12,12 +12,34 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy import ndimage
 
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / "tools" / "models" / "face_detection_yunet_2023mar.onnx"
 _DETECTOR = None
+
+
+# 시작 얼굴의 높이, 눈높이, 가로 중심. 선장은 시선 왼쪽, 군인은 견장 오른쪽에 여백을 둔다.
+STARTER_FRAMING = {
+    "jessica": (.35, .33, .55),
+    "soldier_f": (.325, .315, .475),
+    "castilla_f": (.34, .328, .53),
+}
+
+
+def starter_face_crop(person, look, face_height, eye_y, center_x):
+    """머리부터 가슴까지 정사각형으로 자른다. 기본 비율은 ‘중세의 연금술사’에서 읽은 값이다."""
+    height, eyes, center = STARTER_FRAMING.get(look, (.26136, .30013, .51415))
+    side = face_height / height
+    top = eye_y - eyes * side
+    head_top = person.getchannel('A').point(lambda a: a > 40).getbbox()[1]
+    safe_top = head_top - .02 * side
+    if top > safe_top:
+        side += top - safe_top
+        top = safe_top
+    left = round(center_x - center * side)
+    top, side = round(top), round(side)
+    return left, top, left + side, top + side
 
 
 def alpha_bounds(image: Image.Image, cutoff: int = 12) -> tuple[int, int, int, int]:
@@ -32,6 +54,8 @@ def defringe(image: Image.Image, opaque_cutoff: int = 235) -> Image.Image:
     알파는 건드리지 않는다. 투명 픽셀의 숨은 RGB도 가장자리 색으로 채워 두어
     축소할 때 검거나 붉은 테두리가 다시 섞이지 않게 한다.
     """
+    from scipy import ndimage
+
     rgba = np.asarray(image.convert("RGBA")).copy()
     alpha = rgba[:, :, 3]
     opaque = alpha >= opaque_cutoff

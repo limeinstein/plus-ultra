@@ -55,14 +55,14 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const toasts = []; const t0 = G.UI.toast; G.UI.toast = function (m) { toasts.push(String(m)); return t0.apply(this, arguments); };
       const pick = async () => { const mb = [...document.querySelectorAll('.modal-back')].pop(); if (!mb) return; const bt = mb.querySelector('.askrow .btn, .choice:not(.dis)'); (bt || mb.querySelector('.dlg') || mb).click(); await new Promise(r => setTimeout(r, 10)); };
       G.Game.go('sea', { depart: e.id }); const SEA = G.Scenes.sea, st = SEA.runtime(); st.speed = 4;
-      SEA.goCity(car.id);
+      await SEA.goCity(car.id);
       const tick = async (k) => { for (let i = 0; i < k; i++) { st.npcs = []; SEA.update(0.1); for (let w = 0; w < 20 && st.busy && !G.UI.busy(); w++) await new Promise(r => setTimeout(r, 0)); if (G.UI.busy()) return 'ui'; } return 'ok'; };
       let stops = 0, outDay = null; const d0 = s.day;
       for (let k = 0; k < 150 && window.__arr == null; k++) {
         const q = await tick(20); if (q === 'ui') await pick();
         if (outDay == null && (s.loc.lon < -62.3 || s.loc.lat > 10.9)) outDay = s.day - d0;   // 파리아 만을 빠져나왔다
         if (G.Geo.dist(s.loc.lon, s.loc.lat, cd[0], cd[1]) < 0.5) break;
-        if (st.paused && !st.pendingPort && !G.UI.busy() && window.__arr == null) { stops++; if (stops > 3) break; SEA.goCity(car.id); }
+        if (st.paused && !st.pendingPort && !G.UI.busy() && window.__arr == null) { stops++; if (stops > 3) break; await SEA.goCity(car.id); }
       }
       out.sail = { outDay, near: G.Geo.dist(s.loc.lon, s.loc.lat, cd[0], cd[1]) < 0.6, stops, blocked: toasts.filter(t => /막혀|막혔/.test(t)), loc: [+s.loc.lon.toFixed(2), +s.loc.lat.toFixed(2)], days: s.day - d0 };
       return out;

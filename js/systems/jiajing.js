@@ -74,7 +74,7 @@
     var n = U.dayIndex({ y: Math.floor(day / 10000), m: Math.floor(day / 100) % 100, d: day % 100 }) - U.dayIndex(S().date);
     if (!(n > 0)) return;
     var msgs = [];
-    await UI.fade(function () { msgs = G.Game.passDays(n) || []; });
+    await UI.fade(async function () { msgs = await G.Game.passDays(n, true) || []; });
     if (msgs.length && G.Scenes.city && G.Scenes.city.news) await G.Scenes.city.news(msgs);
   }
   function amberGold() { var k = K(), p = (G.GOOD && G.GOOD.ambergris && G.GOOD.ambergris.p) || 190; return Math.round((k.amber || 10) * p * (k.amberK || 3)); }

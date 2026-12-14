@@ -29,18 +29,18 @@ const ROOT = path.resolve(__dirname, '..');
     G.Game.go('sea', { depart: A }); let SEA = G.Scenes.sea, st = SEA.runtime(); st.speed = 2;
     // 1) 처음 가는 항로
     ok(!G.Routes.isOpen(A, B), '리스본→제노바는 아직 열리지 않은 항로');
-    SEA.goCity(B);
+    await SEA.goCity(B);
     ok(st.path && st.path.length > 4 && st.pilot && !st.direct && !st.autoOn, '바닷길 따라 (굽이 ' + (st.path && st.path.length) + ', pilot=' + st.pilot + ', direct=' + st.direct + ', auto=' + st.autoOn + ')');
     ok(st.speed === 2, '배속은 그대로 ×' + st.speed);
     ok(landHits(st.path) === 0, '길이 뭍을 가로지르지 않음 (' + landHits(st.path) + ')');
     ok(/바닷길을 따라/.test(toasts.slice(-1)[0] || ''), '안내: ' + (toasts.slice(-1)[0] || '').slice(0, 70));
     // 2) 런던: 브르타뉴를 돌아감 · 먼 바다
-    const sv = st.path; SEA.goCity(L);
+    const sv = st.path; await SEA.goCity(L);
     ok(st.path && st.path.length > 3 && st.pilot && landHits(st.path) === 0, '리스본→런던도 바닷길 (굽이 ' + st.path.length + ')');
-    SEA.setTarget(5, 38.5, null);
+    await SEA.setTarget(5, 38.5, null);
     ok(st.path && st.path.length > 3 && st.pilot && !st.direct && landHits(st.path) === 0, '먼 바다(지중해 5°E 38.5°N) 클릭도 지브롤터를 돌아가는 바닷길 (굽이 ' + (st.path && st.path.length) + ')');
     // 3) 끝까지: 제노바
-    SEA.goCity(B);
+    await SEA.goCity(B);
     const tick = async (n) => { for (let i = 0; i < n; i++) { st.npcs = st.keepNpc ? st.npcs : []; SEA.update(0.1); for (let w = 0; w < 20 && st.busy && !G.UI.busy(); w++) await new Promise(r => setTimeout(r, 0)); if (G.UI.busy()) return 'ui'; } return 'ok'; };
     const pick = async () => { const mb = [...document.querySelectorAll('.modal-back')].pop(); if (!mb) return; const bt = mb.querySelector('.askrow .btn, .choice:not(.dis)'); (bt || mb.querySelector('.dlg') || mb).click(); await new Promise(r => setTimeout(r, 30)); };
     await tick(60); for (let k = 0; k < 10 && G.UI.busy(); k++) await pick();
@@ -56,7 +56,7 @@ const ROOT = path.resolve(__dirname, '..');
     // 4) 이제 열린 항로 → 자동항해
     s.routes[G.Routes.key(A, B)] = { n: 1 };
     G.Game.go('sea', { depart: B }); st = SEA.runtime(); st.speed = 2;
-    SEA.goCity(A);
+    await SEA.goCity(A);
     ok(st.autoOn && !st.pilot && st.speed === ((G.FX && G.FX.autoSailSpeed) || 4), '열린 항로는 자동항해 ×' + st.speed);
     // 5) 해도 항로 선이 바닷길을 따름
     const CV = G.ChartView; let rp = null;

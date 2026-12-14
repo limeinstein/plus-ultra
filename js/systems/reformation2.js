@@ -80,7 +80,7 @@
     var n = U.dayIndex(numDate(day)) - dayNo();
     if (!(n > 0) || !G.Game.passDays) return;
     var msgs = [];
-    await UI.fade(function () { msgs = G.Game.passDays(n) || []; });
+    await UI.fade(async function () { msgs = await G.Game.passDays(n, true) || []; });
     if (msgs.length && G.Scenes.city && G.Scenes.city.news) await G.Scenes.city.news(msgs);
   }
   async function fight(name, n, o) {

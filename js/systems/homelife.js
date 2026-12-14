@@ -451,7 +451,7 @@
       }
     } catch (e) { console.error(e); }
     if (art) await art.stop();
-    if (a.days) await UI.fade(function () { G.Game.passDays(a.days); });
+    if (a.days) await UI.fade(function () { return G.Game.passDays(a.days, true); });
     if (res) UI.toast((k && !a.family ? k.name + ' — ' : '가족 — ') + res, 'heart', 5000);
     if (k && !a.family) G.State.log('자택 — ' + k.name + ': ' + a.name + '.');
     if (G.Game.cityHud) G.Game.cityHud();
@@ -566,7 +566,7 @@
       if (o.cost) p.gold -= o.cost;
       res = apply(o.fx, k);
       if (o.say) await line(o.say, k);
-      if (o.days) await UI.fade(function () { G.Game.passDays(o.days); });
+      if (o.days) await UI.fade(function () { return G.Game.passDays(o.days, true); });
     } catch (e) { console.error(e); }
     if (art) await art.stop();
     if (res) UI.toast(k.name + ' — ' + res, 'heart', 5000);

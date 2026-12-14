@@ -184,7 +184,7 @@
   function termsOpen() { var b = st(), t = today(); return !!(b && b.side === 'zheng' && b.crossSaid && !b.terms && atCity(AMOY) && t >= D.termsFrom && t <= D.termsTo); }
   async function terms() {
     var b = st(), s = S();
-    await UI.fade(function () { var d = Math.max(1, U.dayIndex({ y: 1662, m: 2, d: 1 }) - U.dayIndex(s.date)); if (G.Game.passDays) G.Game.passDays(Math.min(d, 62)); });
+    await UI.fade(async function () { var d = Math.max(1, U.dayIndex({ y: 1662, m: 2, d: 1 }) - U.dayIndex(s.date)); if (G.Game.passDays) await G.Game.passDays(Math.min(d, 62), true); });
     await withPic('tw_zeelandia', '질란디아의 항복 (1662)', function () { return play([
       [null, '1662년 2월 1일. 질란디아 성의 붉은 벽돌 성벽은 포탄 자국투성이다. 성 안에서는 굶주림과 이질로 수백 명이 죽었다. 흰 깃발을 단 작은 배 하나가 국성야의 진영으로 건너온다.'],
       ['tw_coyett', '포르모사 총독 코이엣이오. …더 버틸 화약도 쌀도 없소. 우리 사람들의 목숨만은 구하고 싶소.'],

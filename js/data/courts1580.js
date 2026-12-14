@@ -429,7 +429,7 @@
   seat("savoy_duke", "사보이아 공작", 27, "noble", "사보이아 공궁");
   seat("it_genoa", "제노바 도제", 28, "gov", "제노바 공작궁");
   seat("se_king", "스웨덴 국왕", 64, "king", "스톡홀름 왕궁");
-  seat("jp_emperor", "일본 천황", 193, "king", "교토 어소");
+  seat("jp_emperor", "일본 천황", 193, "king", "교토 어소").pw = 4;
   seat("cn_ming", "명 황제", 188, "king", "자금성");
   seat("cn_qing", "후금 칸", 312, "king", "후금·청 궁정");
   seat("cn_shun", "대순 황제", 188, "king", "대순 정권");
@@ -1239,11 +1239,6 @@
     sp.place = c.name + ' ' + title + ' 연락처';
     register(id, [[from, until, null, name, 'g']]);
   }
-  var joseonKing = G.SPONSOR.kr_king, joseonBasePower = joseonKing.pw;
-  Object.defineProperty(joseonKing, 'pw', { enumerable: true, get: function () {
-    var n = day();
-    return n >= 15670802 && n < 16080316 ? 5 : joseonBasePower;
-  } });
   G.SPONSOR.kr_ryu.pw = G.SPONSOR.kr_ryu.wealth = 4;
   var naval = G.SPONSORS.find(function (sp) { return sp.holders.some(function (h) { return h[2] === '통제사 이순신'; }); });
   if (naval) {

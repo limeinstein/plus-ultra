@@ -49,7 +49,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.waitForTimeout(2500);
     const y0 = await page.evaluate(() => G.Game.state.loc.lat);
     // 남쪽 먼바다로 길을 잡는다
-    await page.evaluate(() => { const sea = G.Scenes.sea; if (sea.goTo) sea.goTo(139.7, 34.7); else if (sea.setTarget) sea.setTarget(139.7, 34.7); });
+    await page.evaluate(async () => { const sea = G.Scenes.sea; if (sea.goTo) sea.goTo(139.7, 34.7); else if (sea.setTarget) await sea.setTarget(139.7, 34.7); });
     await page.waitForTimeout(1500);
     const st = await page.evaluate(() => { const rt = G.Scenes.sea.runtime(); return { path: rt.path ? rt.path.length : 0, lat: G.Game.state.loc.lat }; });
     await page.screenshot({ path: path.join(OUT, 'edo_bay.png') });

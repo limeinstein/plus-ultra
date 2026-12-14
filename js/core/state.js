@@ -654,13 +654,14 @@
   ST.AUTO_INTERVAL_MS = 60000;
   ST.autoSaveNow = async function () {
     var game = G.Game, S = game && game.state, scene = game && game.sceneName;
-    if (!S || !S.player || scene === 'title' || scene === 'create' || (S.settings && S.settings.autosave === false)) return false;
+    if (!S || !S.player || game.passingDays || scene === 'title' || scene === 'create' || (S.settings && S.settings.autosave === false)) return false;
     if (battleSaveBlocked()) return false;
     if (G.Hell && G.Hell.on(S)) return false;
     return reportAutoSave(await queueAutoSave());
   };
   /** 지금 사건·대화 한가운데인가 — 창이 떠 있거나(G.UI.busy) 도시 건물 일을 치르는 중(G.Scenes.city.isBusy) */
   ST.midEvent = function () {
+    if (G.Game && G.Game.passingDays) return true;
     try {
       if (battleSaveBlocked()) return true;
       if (G.UI && G.UI.busy && G.UI.busy()) return true;

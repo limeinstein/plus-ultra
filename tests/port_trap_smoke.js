@@ -50,9 +50,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const SEA = G.Scenes.sea, st = SEA.runtime(), l = G.Game.state.loc, lon0 = l.lon;
       G.UI.say = async () => {}; G.UI.toast = () => {}; if (G.Pace) G.Pace.ok = () => true;
       document.querySelectorAll('.modal-back').forEach(m => m.remove());
-      SEA.setTarget(-81.1, -2.62);
+      await SEA.setTarget(-81.1, -2.62);
       const plen = st.path ? st.path.length : 0; let minLon = l.lon;
-      for (let i = 0; i < 6000 && l.lon > -80.75; i++) { st.busy = 0; st.paused = false; try { SEA.update(0.05); } catch (e) { return { err: e.message }; } if (i % 200 === 0) await new Promise(r => setTimeout(r, 0)); minLon = Math.min(minLon, l.lon); if (!st.path && l.lon > -80.75) SEA.setTarget(-81.1, -2.62); }
+      for (let i = 0; i < 6000 && l.lon > -80.75; i++) { st.busy = 0; st.paused = false; try { SEA.update(0.05); } catch (e) { return { err: e.message }; } if (i % 200 === 0) await new Promise(r => setTimeout(r, 0)); minLon = Math.min(minLon, l.lon); if (!st.path && l.lon > -80.75) await SEA.setTarget(-81.1, -2.62); }
       return { lon0, lon: l.lon, lat: l.lat, plen, minLon };
     });
     console.log('   ' + JSON.stringify(run));

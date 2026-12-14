@@ -11,7 +11,6 @@ fs.mkdirSync(out, {recursive:true});
  try {
   const p=await browser.newPage({viewport:{width:1600,height:1000}});
   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  await p.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({contentType:'text/css',body:''}));
   async function screenshot(name) {
    await p.waitForFunction(()=>!G.Img.busy());
    const missing=await p.evaluate(()=>G.Img.list('').filter(k=>!G.Img.has(k)&&!(G.PORTRAIT_REJECTED_HALVES||{})[k]).map(k=>G.Img.file(k)));
@@ -21,18 +20,40 @@ fs.mkdirSync(out, {recursive:true});
   await p.addInitScript(()=>{localStorage.setItem('pu.lang','ko');window.requestAnimationFrame=cb=>cb.name==='loop'?0:setTimeout(()=>cb(performance.now()),16);});
   await p.goto(pathToFileURL(path.join(root,'index.html')).href,{waitUntil:'domcontentloaded',timeout:120000});
   await p.waitForFunction(()=>window.G?.Game?.sceneName==='title',null,{timeout:120000,polling:100});
-  report.layouts=await p.evaluate(()=>{
+  report.layouts=await p.evaluate(async()=>{
    const bad=Object.entries(G.PORTRAIT_LAYOUT).filter(([key,f])=>!G.Img.has(f.source)||!f.rect.every(Number.isFinite)||f.rect[2]<=0||f.rect[3]<=0);
-   const missing=Object.keys(G.IMAGE_FILES).filter(k=>/^(portraits|maid-styles)\//.test(k)&&!k.endsWith('_half')&&!G.PORTRAIT_LAYOUT[k]);
+   const direct=Object.keys(G.IMAGE_FILES).filter(k=>/^(portraits|maid-styles)\//.test(k)&&!k.endsWith('_half')&&!G.PORTRAIT_LAYOUT[k]);
+   // 별도 자르기 영역이 없는 인물은 게임과 같이 얼굴상 파일 자체를 읽는다.
+   const missing=[];
+   for (let i=0;i<direct.length;i+=8) await Promise.all(direct.slice(i,i+8).map(async key=>{
+    const img=await G.Img.load(key);
+    if (!img || !img.naturalWidth || img.naturalWidth!==img.naturalHeight) missing.push(key);
+    else await img.decode();
+   }));
    const ref=G.PORTRAIT_FACES['portraits/player/ganghui'],ty=(ref.eyes[1]+ref.eyes[3])/2;
-   const geometry=Object.entries(G.PORTRAIT_LAYOUT).filter(([,f])=>{
+   const individual={jessica:[.35,.33,.55],soldier_f:[.325,.315,.475],castilla_f:[.34,.328,.53]};
+   const geometry=Object.entries(G.PORTRAIT_LAYOUT).filter(([key,f])=>{
     const face=G.PORTRAIT_FACES[f.source];
     if(!face || f.group) return !face;
+    // 얼굴을 직접 맞춘 구도도 눈과 입이 표시 영역 안에 있어야 한다.
+    const r=f.rect;
+    if(face.eyes.concat(face.mouth).some((v,i)=>!Number.isFinite(v)||v<r[i%2]||v>r[i%2]+r[2+i%2]))return true;
     const scale=face.box[3]/f.rect[3], eyes=((face.eyes[1]+face.eyes[3])/2-f.rect[1])/f.rect[3];
-    // 높은 관모는 구도를 넓혀 담으므로 이 경우에는 눈이 조금 낮아진다.
-    return scale>ref.box[3]+1e-5 || eyes<ty-1e-5 || eyes+scale>0.8;
+    const target=key.match(/^portraits\/player(?:-child|-teen|-aged|-elderly)?\/(\w+)$/);
+    if(target && individual[target[1]]) {
+     const [height,eyeY,centerX]=individual[target[1]],ratio=scale/height;
+     const center=((face.eyes[0]+face.eyes[2]+2*face.mouth[0])/4-f.rect[0])/f.rect[2];
+     return ratio<.9 || ratio>1.002 || Math.abs(eyes-(1-(1-eyeY)*ratio))>.003 || Math.abs(center-centerX)>.002;
+    }
+    // 대화창 아랫단을 직접 지정한 인물은 가족·직업에 따라 얼굴 크기와 눈높이가 다르다.
+    const standard=scale<=ref.box[3]+1e-5 && eyes>=ty-1e-5 && eyes+scale<=0.8;
+    if (standard) return false;
+    // 개별 구도는 얼굴 전체가 잘림 없이 들어가는지 확인한다. 제독은 위의 구도 기준을 지킨다.
+    if (target || f.dialogBottom!==1) return true;
+    return [0,1].some(i=>!(face.box[i+2]>0 && face.box[i]>=r[i] &&
+     face.box[i]+face.box[i+2]<=r[i]+r[i+2]));
    }).map(([key])=>key);
-   return{count:Object.keys(G.PORTRAIT_LAYOUT).length,bad,missing,geometry,reference:G.PORTRAIT_LAYOUT['portraits/player/ganghui']};
+   return{count:Object.keys(G.PORTRAIT_LAYOUT).length,direct:direct.length,bad,missing,geometry,reference:G.PORTRAIT_LAYOUT['portraits/player/ganghui']};
   });
   assert.deepEqual(report.layouts.bad,[]);assert.deepEqual(report.layouts.missing,[]);assert.deepEqual(report.layouts.geometry,[]);assert(report.layouts.count>=5156);
   report.arslanBusts=await p.evaluate(()=>{
@@ -53,10 +74,11 @@ fs.mkdirSync(out, {recursive:true});
   await p.locator('#faceall').click();
   await p.waitForSelector('.create-face-card');
   report.choices=await p.evaluate(()=>({women:G.Img.heroFaces('f').length,men:G.Img.heroFaces('m').length,buttons:document.querySelectorAll('.create-face-card').length}));
-  assert.equal(report.choices.women,15);assert.equal(report.choices.men,14);assert.equal(report.choices.buttons,29);
+  // 기존 29명에 지역 제독 10명(여성 4명, 남성 6명)을 더한 선택 창이다.
+  assert.equal(report.choices.women,19);assert.equal(report.choices.men,20);assert.equal(report.choices.buttons,39);
   await p.evaluate(async()=>{await Promise.all([...document.querySelectorAll('.create-face-card canvas')].map(async cv=>{const key=cv.getAttribute('data-portrait-frame'),f=G.PORTRAIT_LAYOUT[key];if(f)await G.Img.load(f.source);}));});
   await p.waitForTimeout(800);await screenshot('create-all-faces.png');
-  await p.locator('.create-face-tabs [data-sex="f"]').click();assert.equal(await p.locator('.create-face-card:visible').count(),15);
+  await p.locator('.create-face-tabs [data-sex="f"]').click();assert.equal(await p.locator('.create-face-card:visible').count(),19);
   await screenshot('create-women-faces.png');
   await p.locator('[data-look="explorer_f"]').click();
   report.choice=await p.evaluate(()=>({sex:document.querySelector('[data-g="sex"].on').getAttribute('data-v'),key:G.Img.pick(G.Art.portraitKeys(G.Scenes.create.playerSpec()))}));
@@ -105,6 +127,6 @@ fs.mkdirSync(out, {recursive:true});
   await p.waitForTimeout(300);await screenshot('portrait-samples.png');
   assert.deepEqual(errors,[]);report.errors=errors;
   fs.writeFileSync(path.join(out,'browser-checks.json'),JSON.stringify(report,null,2));
-  console.log(JSON.stringify({layouts:report.layouts.count,art:report.assets.length,choices:report.choices,routes:report.routes.length,errors}));
+  console.log(JSON.stringify({layouts:report.layouts.count,direct:report.layouts.direct,art:report.assets.length,choices:report.choices,routes:report.routes.length,errors}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

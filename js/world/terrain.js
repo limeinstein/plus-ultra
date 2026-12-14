@@ -334,12 +334,18 @@
   function head(v){return tail(v).reverse();}
   function lakeRoute(p){if(!T.isLake(p[0],p[1]))return null;var l=lakeInfo(p[0],p[1]);return l&&l.route?byId[l.route]:null;}
   H.path=function(a,b,base,profile){
+    function* ocean(x,y,z,w){return base(x,y,z,w);}
+    var status={},steps=H.pathSteps(a,b,ocean,profile,status),part;
+    do {part=steps.next();} while(!part.done);
+    H.lastReason=status.reason;return part.value;
+  };
+  H.pathSteps=function*(a,b,base,profile,status){
     profile=profile||H.fleetProfile();var qa=H.at(a[0],a[1]),qb=H.at(b[0],b[1]),ra=qa&&qa.route&&H.isWater(qa,a[0],a[1])?qa.route:lakeRoute(a),rb=qb&&qb.route&&H.isWater(qb,b[0],b[1])?qb.route:lakeRoute(b);
     var waterA=qa&&!qa.strait&&H.isWater(qa,a[0],a[1]),waterB=qb&&!qb.strait&&H.isWater(qb,b[0],b[1]),la=T.isLake(a[0],a[1]),lb=T.isLake(b[0],b[1]);
-    H.lastReason=null;
+    status.reason=null;
     if(!(waterA||waterB||la||lb))return undefined;
-    H.lastReason=((waterA||la)&&H.sailBlock(a[0],a[1],profile))||((waterB||lb)&&H.sailBlock(b[0],b[1],profile))||null;
-    if(H.lastReason)return null;
+    status.reason=((waterA||la)&&H.sailBlock(a[0],a[1],profile))||((waterB||lb)&&H.sailBlock(b[0],b[1],profile))||null;
+    if(status.reason)return null;
     var pa=ra?projectRoute(ra,a):null,pb=rb?projectRoute(rb,b):null,out=[];
     if(pa&&pb&&ra===rb){
       var forward=pa.index+pa.t<=pb.index+pb.t;out=[a,pa.point];
@@ -350,15 +356,16 @@
       var common=0;while(common<ra.full.length&&common<rb.full.length&&G.Geo.dist(ra.full[common][0],ra.full[common][1],rb.full[common][0],rb.full[common][1])<.02)common++;
       var junction=Math.min(common-1,pa.index,pb.index);out=[a,pa.point];for(var j=pa.index;j>=junction;j--)out.push(ra.full[j]);for(var j=junction+1;j<=pb.index;j++)out.push(rb.full[j]);out.push(pb.point,b);
     }else{
-      var start=pa?ra.full[0]:a,end=pb?rb.full[0]:b,sea=base(start[0],start[1],end[0],end[1]);
-      if(!sea){H.lastReason=noWaterway;return null;}
+      var start=pa?ra.full[0]:a,end=pb?rb.full[0]:b,sea=yield* base(start[0],start[1],end[0],end[1]);
+      if(!sea){status.reason=noWaterway;return null;}
       out=pa?[a].concat(tail(pa)):[];out=out.concat(sea);if(pb)out=out.concat(head(pb),[b]);
     }
     var clean=[];
     out.forEach(function(p){if(!clean.length||G.Geo.dist(p[0],p[1],clean[clean.length-1][0],clean[clean.length-1][1])>.0001)clean.push(p);});
     for(var i=1;i<clean.length;i++){
-      H.lastReason=H.segmentBlock(clean[i-1],clean[i],profile);
-      if(H.lastReason)return null;
+      yield;
+      status.reason=H.segmentBlock(clean[i-1],clean[i],profile);
+      if(status.reason)return null;
     }
     return clean;
   };
@@ -394,7 +401,20 @@
   };
   H.routes=function(){return routes;};
   // GPU 거리장도 아래 CPU 판과 같은 선분·끝점 폭·계절을 받는다. 픽셀 계산만 GPU가 맡는다.
-  H.rasterSegments=function(lon,lat,spanX,spanY){
+  // 화면용 물결이 굽이를 돌 때도 위상이 이어지게 한 물줄기를 따라 거리를 누적한다.
+  // 항행 수로는 하구부터 기록된다. 순서가 일정하지 않은 작은 지류만 양 끝의 고도로 방향을 잡는다.
+  var courses=new WeakMap();
+  function waterCourse(r){
+    var found=courses.get(r);if(found)return found;
+    var pts=r.pts,last=pts.length-1,dist=r.lengths,sign=-1;
+    if(!dist){
+      dist=new Float32Array(pts.length);
+      for(var i=1;i<=last;i++)dist[i]=dist[i-1]+G.Geo.dist(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]);
+      if(!r.strait&&T.coarseHeight(pts[0][0],pts[0][1])>=T.coarseHeight(pts[last][0],pts[last][1]))sign=1;
+    }
+    found={dist:dist,sign:sign};courses.set(r,found);return found;
+  }
+  H.rasterSegments=function(lon,lat,spanX,spanY,withCurrent){
     var lo=lon-spanX/2,la=lat-spanY/2,seen=Object.create(null),out=[];
     for(var y=Math.floor(la-.4);y<=Math.ceil(la+spanY+.4);y++)for(var x=Math.floor(lo-.4);x<=Math.ceil(lo+spanX+.4);x++){
       var ids=grid[key(x+.01,y+.01)]||[];for(var j=0;j<ids.length;j++){
@@ -402,10 +422,12 @@
         var p=section(s,0),q=section(s,1),rad=Math.max(p.half,q.half)+.20,xrad=rad/Math.max(.12,Math.cos(Math.max(Math.abs(s.a[1]),Math.abs(s.b[1]))*degrees));
         if(Math.max(ax,bx)+xrad<0||Math.min(ax,bx)-xrad>spanX||Math.max(ay,by)+rad<0||Math.min(ay,by)-rad>spanY)continue;
         var flood=s.nav&&!s.r.strait&&H.season({route:s.r},0,(s.a[1]+s.b[1])/2).flood,flag=s.r.strait?192:s.nav?(flood?144:128):64;
-        out.push(ax,ay,bx,by,p.half,q.half,flag,(Math.atan2(-s.dy,-s.dx)+Math.PI)/Math.PI/2);
+        var course=withCurrent&&waterCourse(s.r),dir=course?course.sign:-1;
+        out.push(ax,ay,bx,by,p.half,q.half,flag,(Math.atan2(dir*s.dy,dir*s.dx)+Math.PI)/Math.PI/2);
+        if(course)out.push(dir*course.dist[s.index],dir*course.dist[s.index+1]);
       }
     }
-    return {data:new Float32Array(out),rect:[lo,la,spanX,spanY],count:out.length/8};
+    return {data:new Float32Array(out),rect:[lo,la,spanX,spanY],count:out.length/(withCurrent?10:8)};
   };
   H.stats=function(){return {segments:segments.length,buckets:Object.keys(grid).length,routes:routes.length};};
   T.decode=function(){

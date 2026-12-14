@@ -25,7 +25,7 @@ const ROOT = path.resolve(__dirname, '..');
     window.__arr = null; G.Scenes.city.handleEntry = async c => { window.__arr = c.id; return false; };
     const toasts = []; const t0 = G.UI.toast; G.UI.toast = function (m) { toasts.push(String(m)); return t0.apply(this, arguments); };
     G.Game.go('sea', { depart: A }); let SEA = G.Scenes.sea, st = SEA.runtime(); st.speed = 2;
-    SEA.goCity(B); ok(st.autoOn && st.path, '리스본→제노바 자동항해 시작');
+    await SEA.goCity(B); ok(st.autoOn && st.path, '리스본→제노바 자동항해 시작');
     const tick = async (n) => { for (let i = 0; i < n; i++) { st.npcs = st.keepNpc ? st.npcs : []; SEA.update(0.1); for (let w = 0; w < 20 && st.busy && !G.UI.busy(); w++) await new Promise(r => setTimeout(r, 0)); if (G.UI.busy()) return 'ui'; } return 'ok'; };
     const pick = async (txt) => { const mb = [...document.querySelectorAll('.modal-back')].pop(); if (!mb) return false; const bt = [...mb.querySelectorAll('button')].find(x => x.textContent.indexOf(txt) >= 0); if (bt) { bt.click(); await new Promise(r => setTimeout(r, 30)); return true; } (mb.querySelector('.dlg') || mb).click(); await new Promise(r => setTimeout(r, 30)); return false; };
     const clear = async () => { for (let k = 0; k < 10 && G.UI.busy(); k++) await pick(''); };

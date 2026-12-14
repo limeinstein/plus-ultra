@@ -40,11 +40,11 @@
     if (!n) return;
     if (s.player.gold < n * cost) { await C.say(innWife(), innLine('소지금이 모자라시네요.', '손님, 가진 돈이 모자라시는군요.')); return; }
     var msgs = [];
-    await UI.fade(function () {
+    await UI.fade(async function () {
       if (S() !== s) return;
       var before = s.day;
       s.player.gold -= n * cost;
-      msgs = G.Game.passDays(n);
+      msgs = await G.Game.passDays(n, true);
       s.player.gold += (n - (s.day - before)) * cost;
       n = s.day - before;
     });
@@ -115,7 +115,7 @@
     if (!v) return;
     v = Math.min(left, v);
     var day0 = s.day;
-    await UI.fade(function () { G.Game.passDays(v); });
+    await UI.fade(function () { return G.Game.passDays(v, true); });
     if (S() !== s) return;
     v = Math.max(0, Math.min(v, s.day - day0));
     if (!v) return;
@@ -154,7 +154,7 @@
       quick: [{ label: '열흘', value: 10 }, { label: '목표까지', value: need }], info: function (d) { return '품삯 약 ' + U.num(Math.round(d * dailyPay)) + '닢 · 명성 유지'; } });
     if (!v) return;
     var day0 = s.day;
-    await UI.fade(function () { G.Game.passDays(v); });   // 일하는 날만큼 시간이 흐른다
+    await UI.fade(function () { return G.Game.passDays(v, true); });   // 일하는 날만큼 시간이 흐른다
     if (S() !== s) return;
     v = Math.max(0, Math.min(v, s.day - day0));
     if (!v) return;
@@ -779,7 +779,7 @@
     if (p.gold < cost) { UI.toast('소지금이 모자랍니다.', 'coin'); return; }
     if (!(await UI.confirm(G.SKILL_BY_ID[v].name + ' 수행에 ' + days + '일, 금화 ' + U.num(cost) + '닢이 듭니다. 수행하겠습니까?', '수행한다', '그만둔다'))) return;
     p.gold -= cost;
-    await UI.fade(function () { G.Game.passDays(days); });
+    await UI.fade(function () { return G.Game.passDays(days, true); });
     if (S() !== s || (s.life && s.life.end)) return;
     if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();   // 기한을 넘긴·거둬들인 조합 의뢰 (js/systems/quest.js)
     var ch = 0.45 + R.stat('int') / 200 - lv * 0.08;
@@ -798,7 +798,7 @@
     if (p.gold < cost) { UI.toast('소지금이 모자랍니다.', 'coin'); return; }
     if (!(await UI.confirm(G.LANGS[v] + ' 공부에 ' + days + '일, 금화 ' + U.num(cost) + '닢이 듭니다. 공부하겠습니까?', '공부한다', '그만둔다'))) return;
     p.gold -= cost;
-    await UI.fade(function () { G.Game.passDays(days); });
+    await UI.fade(function () { return G.Game.passDays(days, true); });
     if (S() !== s || (s.life && s.life.end)) return;
     if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();   // 기한을 넘긴·거둬들인 조합 의뢰 (js/systems/quest.js)
     if (U.chance(0.55 + R.stat('int') / 250 - lv * 0.08)) { p.lg[v] = lv + 1; await C.say(master(c), G.LANGS[v] + '를 제법 하게 되었군! (' + G.LANG_LV[lv + 1] + ')'); }
@@ -848,8 +848,8 @@
     var pdays = R.portDays();
     var ok = await C.mateAsk('탐험을 떠납니까? ' + (mt.id === 'walk' ? '걸어서 갑니다. ' : G.Mounts.get(mt.id).name + ' ' + mt.n + unitOf(mt.id) + U.jx(unitOf(mt.id), '과/와') + ' 함께 갑니다. ') + '준비하는 데 ' + pdays + '일 걸립니다. 좋습니까?', [{ label: '떠난다', value: true }, { label: '그만둔다', value: false }]);
     if (!ok) { GT.undo(c, mt); return; }
-    await UI.fade(function () {
-      if (pdays > 0) G.Game.passDays(pdays);
+    await UI.fade(async function () {
+      if (pdays > 0) await G.Game.passDays(pdays, true);
       if (S() !== s || (s.life && s.life.end)) { if (S() === s) GT.undo(c, mt); return; }
       G.Game.go('land', { from: c.id, mount: mt });
     });

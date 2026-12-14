@@ -16,7 +16,7 @@ const ROOT=path.resolve(__dirname,'..'),OUT=process.env.WATERWAYS_TEST_OUT||path
   for(const id of ['tagus','rhine','amazon','yangtze','mekong','northerndvina','nile'])for(const speed of [1,8])for(const reverse of [false,true]){
    const r=G.Hydro.routes().find(r=>r.id===id);let ai=Math.max(1,Math.floor(r.pts.length*.20)),bi=Math.max(ai+1,Math.floor(r.pts.length*.70));const a=r.pts[reverse?bi:ai],b=r.pts[reverse?ai:bi];
    const st=G.Scenes.sea.runtime();s.loc.lon=a[0];s.loc.lat=a[1];s.loc.heading=Math.atan2(b[1]-a[1],b[0]-a[0]);s.date={y:1480,m:5,d:15};st.busy=0;st.paused=true;st.vel=[0,0];st.wind={dir:0,spd:.65,calm:false};st.dayAcc=-1e6;st.storm=0;st.npcs=[];st.prog=null;st.target=null;st.path=null;st.cam.lon=a[0];st.cam.lat=a[1];
-   G.Scenes.sea.setTarget(...b,null);st.speed=speed;let bad=0,steps=0;const length=G.Nav.length(st.path),start=[a[0],a[1]];
+   await G.Scenes.sea.setTarget(...b,null);st.speed=speed;let bad=0,steps=0;const length=G.Nav.length(st.path),start=[a[0],a[1]];
    for(;steps<Math.max(1800,Math.ceil(length*2000/speed))&&st.path&&!st.paused;steps++){
     const prev=[s.loc.lon,s.loc.lat];st.npcs=[];G.Scenes.sea.update(.025);if(!G.Hydro.clear(prev,[s.loc.lon,s.loc.lat],G.Hydro.fleetProfile()))bad++;
    }
@@ -85,12 +85,12 @@ const ROOT=path.resolve(__dirname,'..'),OUT=process.env.WATERWAYS_TEST_OUT||path
   // 기존 강 항구까지는 큰 함대도 입출항할 수 있다. 그 너머 상류 제한과 구분한다.
   s.fleet.ships=[G.R.newShip('lcarrack'),G.R.newShip('baochuan')];s.fleet.crew=400;
   for(const id of ['tagus','thames','seine','elbe','pearl','hooghly'])for(const speed of [1,8]){
-   const r=G.Hydro.routes().find(r=>r.id===id),port=r.crossings.filter(c=>c.city.port).at(-1),a=r.pts[0],b=[port.lon,port.lat],st=G.Scenes.sea.runtime();s.loc.lon=a[0];s.loc.lat=a[1];s.loc.heading=Math.atan2(b[1]-a[1],b[0]-a[0]);s.date={y:1800,m:5,d:15};st.busy=0;st.paused=true;st.vel=[0,0];st.wind={dir:0,spd:.65,calm:false};st.dayAcc=-1e6;st.npcs=[];st.path=null;st.target=null;st.prog=null;G.Scenes.sea.setTarget(...b,null);st.speed=speed;
+   const r=G.Hydro.routes().find(r=>r.id===id),port=r.crossings.filter(c=>c.city.port).at(-1),a=r.pts[0],b=[port.lon,port.lat],st=G.Scenes.sea.runtime();s.loc.lon=a[0];s.loc.lat=a[1];s.loc.heading=Math.atan2(b[1]-a[1],b[0]-a[0]);s.date={y:1800,m:5,d:15};st.busy=0;st.paused=true;st.vel=[0,0];st.wind={dir:0,spd:.65,calm:false};st.dayAcc=-1e6;st.npcs=[];st.path=null;st.target=null;st.prog=null;await G.Scenes.sea.setTarget(...b,null);st.speed=speed;
    let steps=0,bad=0;const length=G.Nav.length(st.path);for(;steps<Math.max(3000,Math.ceil(length*3000/speed))&&st.path&&!st.paused;steps++){const prev=[s.loc.lon,s.loc.lat];st.npcs=[];G.Scenes.sea.update(.025);if(!G.Hydro.clear(prev,[s.loc.lon,s.loc.lat],G.Hydro.fleetProfile()))bad++;}
    const left=G.Geo.dist(s.loc.lon,s.loc.lat,...b);rows.push({id,largeHarbor:port.name,speed,steps,length,left,bad,arrived:left<.16,path:!!st.path,paused:st.paused});
   }
   // 큰 함대로 얕은 강 상류를 요청하면 기존 길을 곧은 침로로 바꾸지 않는다.
-  const r=G.Hydro.routes().find(r=>r.id==='nile');s.fleet.ships=[G.R.newShip('lgalleon')];s.loc.lon=r.pts[0][0];s.loc.lat=r.pts[0][1];const st=G.Scenes.sea.runtime();st.path=null;st.target=null;st.paused=true;st.busy=0;G.Scenes.sea.setTarget(...r.pts.at(-1),null);const rejected=!st.path&&st.paused&&/수심이 얕습니다/.test(G.Hydro.lastReason);
+  const r=G.Hydro.routes().find(r=>r.id==='nile');s.fleet.ships=[G.R.newShip('lgalleon')];s.loc.lon=r.pts[0][0];s.loc.lat=r.pts[0][1];const st=G.Scenes.sea.runtime();st.path=null;st.target=null;st.paused=true;st.busy=0;await G.Scenes.sea.setTarget(...r.pts.at(-1),null);const rejected=!st.path&&st.paused&&/수심이 얕습니다/.test(G.Hydro.lastReason);
   const shallowWarning=toasts.at(-1);
   const limit=startRiver(r,2),largeProfile=G.Hydro.fleetProfile();
   const limitStart=[s.loc.lon,s.loc.lat];pressFlow(r,1,true);
@@ -106,7 +106,7 @@ const ROOT=path.resolve(__dirname,'..'),OUT=process.env.WATERWAYS_TEST_OUT||path
   G.Game.go('sea',{depart:ayutthaya.id});
   const chao=SEA.runtime(), departure=G.Hydro.at(s.loc.lon,s.loc.lat);
   chao.dayAcc=-1e6; chao.tipScan=Infinity; chao.speed=4;
-  SEA.goCity(malacca.id);
+  await SEA.goCity(malacca.id);
   let malaccaReached=false;
   for(let i=0;i<1000&&chao.path&&!chao.paused;i++) {
    chao.npcs=[]; SEA.update(.1);

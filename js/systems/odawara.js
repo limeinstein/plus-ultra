@@ -54,7 +54,7 @@
   async function pass(n) {
     if (n <= 0 || !G.Game.passDays) return;
     var msgs = [];
-    await UI.fade(function () { msgs = G.Game.passDays(n) || []; });
+    await UI.fade(async function () { msgs = await G.Game.passDays(n, true) || []; });
     if (msgs.length && G.Scenes && G.Scenes.city && G.Scenes.city.news) await G.Scenes.city.news(msgs);
   }
   function daysTo(dn) { var a = S().date, b = { y: Math.floor(dn / 10000), m: Math.floor(dn / 100) % 100, d: dn % 100 }; return Math.max(0, U.dayIndex(b) - U.dayIndex(a)); }

@@ -181,7 +181,7 @@
       var v = await win.result;
       if (v === 'wait') {
         if (!(await UI.confirm('입하를 기다리며 ' + G.BALANCE.commerce.supplyWaitDays + '일을 보냅니다. 그동안 급료와 왕명 기한도 흐릅니다.', '기다린다', '그만둔다'))) continue;
-        var msgs = []; await UI.fade(function () { msgs = G.Game.passDays(G.BALANCE.commerce.supplyWaitDays); });
+        var msgs = []; await UI.fade(async function () { msgs = await G.Game.passDays(G.BALANCE.commerce.supplyWaitDays, true); });
         (msgs || []).forEach(function (m) { UI.toast(m.text, m.icon); }); G.Game.refreshHud();
         if ((s.life && s.life.end) || (G.EraEnd && G.EraEnd.over(s))) return;
         continue;

@@ -185,7 +185,13 @@
   };
   Heap.prototype.size = function () { return this.k.length; };
 
-  var gScore = null, came = null, stamp = null, closed = null, curStamp = 0;
+  // 동시에 움직이는 동기 항로와 화면에서 나눠 찾는 항로는 방문 표를 공유하지 않는다.
+  var syncWork = {}, spareWork;
+  function finish(steps) {
+    var part;
+    do { part = steps.next(); } while (!part.done);
+    return part.value;
+  }
   var DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1], DC = [1, 1, 1, 1, 1.4142, 1.4142, 1.4142, 1.4142];
   function neighbor(cur, cx, cy, k, strict, tight) {
     var nx = (cx + DX[k] + GW) % GW, ny = cy + DY[k];
@@ -213,14 +219,14 @@
   /** A* from (lon0,lat0) to (lon1,lat1). returns array of [lon,lat] (smoothed) or null */
   N.path = function (lon0, lat0, lon1, lat1, maxNodes) {
     // 먼저 물가 길목을 꼼꼼히 따져 찾고, 없으면(자료가 거친 해협) 예전처럼 느슨하게 찾는다
-    return search(lon0, lat0, lon1, lat1, maxNodes, true) || search(lon0, lat0, lon1, lat1, maxNodes, false);
+    return finish(search(lon0, lat0, lon1, lat1, maxNodes, true, false, syncWork)) || finish(search(lon0, lat0, lon1, lat1, maxNodes, false, false, syncWork));
   };
   N.TIGHT = -0.2;   // 배가 실제로 들어가는 물의 경계
   /** 배가 길목에 걸렸을 때 다시 찾는 뱃길: 모든 길목이 배가 다니는 물로 이어진 길을 먼저, 없으면 N.path.
       첫 걸음도 배 자리에서 곧게 물로 닿는 칸에서 시작한다 (작은 만 안에 갇혀 뭍 너머 칸으로 붙지 않게) */
   N.pathTight = function (lon0, lat0, lon1, lat1, maxNodes, only) {
     if (!only) return N.seaPath(lon0, lat0, lon1, lat1, maxNodes);
-    return search(lon0, lat0, lon1, lat1, maxNodes, true, true);
+    return finish(search(lon0, lat0, lon1, lat1, maxNodes, true, true, syncWork));
   };
   /** 뱃길의 길이 (°) */
   N.length = function (p) { var L = 0; for (var i = 1; p && i < p.length; i++) L += Math.hypot(G.Geo.wrapLon(p[i][0] - p[i - 1][0]), p[i][1] - p[i - 1][1]); return L; };
@@ -236,39 +242,43 @@
       느슨한 길은 지도 자료의 가느다란 틈(파나마 지협 등)을 뱃길로 잘못 볼 수 있으므로,
       엄격한 길이 한 방향에서만 찾아지면 반대 방향의 길을 뒤집어 쓴다. 둘 다 없을 때만 N.path로 물러난다. */
   N.seaPath = function (lon0, lat0, lon1, lat1, maxNodes) {
+    return finish(seaSteps(lon0, lat0, lon1, lat1, maxNodes, syncWork));
+  };
+  function* seaSteps(lon0, lat0, lon1, lat1, maxNodes, work) {
     if (G.Geo.inPackLatitudes(lat0) && G.Geo.seaIce(lon0, lat0)) return null;
     if (!G.Geo.isSea(lon1, lat1, -N.TIGHT)) {
       var shore = N.nearestSea(lon1, lat1, 60, N.component(lon0, lat0), true);
       if (!shore) return null;
       lon1 = shore[0]; lat1 = shore[1];
     }
-    var b = N.pathTight(lon0, lat0, lon1, lat1, maxNodes, true);
+    var b = yield* search(lon0, lat0, lon1, lat1, maxNodes, true, true, work);
     if (!b) {
-      var back = N.pathTight(lon1, lat1, lon0, lat0, maxNodes, true);
+      var back = yield* search(lon1, lat1, lon0, lat0, maxNodes, true, true, work);
       if (back) b = reversePath(back, lon0);
     }
-    var path = b || N.path(lon0, lat0, lon1, lat1, maxNodes);
+    var path = b || (yield* search(lon0, lat0, lon1, lat1, maxNodes, true, false, work)) || (yield* search(lon0, lat0, lon1, lat1, maxNodes, false, false, work));
     if (!path || !path.length) return null;
     // 성문·육지 단서를 눌렀을 때는 물가까지만 간다. 물 위의 부두와 배 자리는 정확히 잇는다.
     var start = [lon0, lat0], end = [lon1, lat1];
     var pts = path.concat([end]);
     var out = [start];
     for (var i = 0; i < pts.length; i++) {
+      yield;
       var a = out[out.length - 1], p = pts[i];
       if (G.Geo.dist(a[0], a[1], p[0], p[1]) < 1e-8) continue;
       if (!G.Geo.isSea(p[0], p[1], -N.TIGHT) && i < pts.length - 1) continue;
       if (N.clear(a, p)) { out.push(p); continue; }
-      var bend = coastDetour(a, p);
+      var bend = yield* coastDetour(a, p);
       if (!bend) return null;
       out = out.concat(bend.slice(1));
     }
     if (out.length === 1) out.push(start.slice());
     return unwrap(out);
-  };
+  }
 
   // 큰 격자 한 칸 사이에 섬이나 굽은 만이 숨은 경우 그 구간만 작은 격자로 돌아간다.
   // 실제 함대가 통과하는 선분만 잇는다. 물길이 끊긴 호수나 지협은 건너뛰지 않는다.
-  function coastDetour(a, b) {
+  function* coastDetour(a, b) {
     var dx = G.Geo.wrapLon(b[0] - a[0]), dy = b[1] - a[1];
     if (Math.hypot(dx, dy) > 8 / RES || !N.clear(a, a) || !N.clear(b, b)) return null;
     var step = 1 / (8 * RES), pad = 3 / RES;
@@ -278,12 +288,13 @@
     parent[start] = -1; queue.push(0, start);
     function point(i) { return [a[0] + (x0 + i % w) * step, a[1] + (y0 + Math.floor(i / w)) * step]; }
     while (queue.size()) {
+      yield;
       var cur = queue.pop(), p = point(cur);
       if (G.Geo.dist(p[0], p[1], b[0], b[1]) <= 1 / RES && N.clear(p, b)) {
         var path = [b];
         for (var n = cur; n !== start; n = parent[n] - 1) path.push(point(n));
         path.push(a);
-        return N.smooth(unwrap(path.reverse()));
+        return yield* smooth(unwrap(path.reverse()));
       }
       for (var j = -1; j <= 1; j++) for (var k = -1; k <= 1; k++) {
         var x = cur % w + k, y = Math.floor(cur / w) + j, next = y * w + x;
@@ -296,10 +307,14 @@
     }
     return null;
   }
-  function search(lon0, lat0, lon1, lat1, maxNodes, strict, tight) {
+  function* search(lon0, lat0, lon1, lat1, maxNodes, strict, tight, work) {
     N.init();
-    if (!gScore) { gScore = new Float32Array(GW * GH); came = new Int32Array(GW * GH); stamp = new Uint32Array(GW * GH); closed = new Uint32Array(GW * GH); }
-    curStamp++;
+    if (!work.stamp) {
+      var size = GW * GH;
+      work.score = new Float32Array(size); work.came = new Int32Array(size);
+      work.stamp = new Uint32Array(size); work.closed = new Uint32Array(size); work.serial = 0;
+    }
+    var gScore = work.score, came = work.came, stamp = work.stamp, closed = work.closed, curStamp = ++work.serial;
     var s = cellOf(lon0, lat0), t = cellOf(lon1, lat1);
     var si = s[1] * GW + s[0], ti = t[1] * GW + t[0];
     var s0 = null;
@@ -327,6 +342,7 @@
       closed[cur] = curStamp;
       if (cur === ti) { found = true; break; }
       if (++n > mx) break;
+      if (work !== syncWork && n % G.FX.loop.routeNodeBatch === 0) yield;
       var cx = cur % GW, cy = (cur - cx) / GW, g0 = gScore[cur];
       for (var k = 0; k < 8; k++) {
         var ni = neighbor(cur, cx, cy, k, strict, tight);
@@ -349,14 +365,16 @@
     if (tight || polarEnd) pts.push([lon1, lat1]); else pts[pts.length - 1] = [lon1, lat1];
     // 배가 칸 밖(얕은 물가)에 있어 가까운 칸으로 붙였는데 곧게 닿지 않으면, 그 칸의 대표점을 먼저 들르게 한다
     if (!polarStart && s0 && (tight || !wetLine(lon0, lat0, cells.length > 1 ? repPoint(cells[1]) : [lon1, lat1]))) pts.splice(1, 0, s0);
-    return viaChannels(N.smooth(unwrap(pts)));
+    return yield* viaChannelSteps(yield* smooth(unwrap(pts)));
   }
   /** 칸(0.25°)보다 좁은 뱃길 수로(G.Geo.CHANNELS — 트리니다드의 원숭이 입·뱀의 입 같은 해협)를 지나는 토막은 수로의 꺾은선을 따라가게 고친다.
       뭍을 가로지르는 토막이 수로 가까이를 지나면, 앞 점 → 수로 (가까운 끝부터) → 뒤 점으로 바꿔 보고 모든 토막이 트였으면 그 길로 */
-  function viaChannels(pts) {
+  function viaChannels(pts) { return finish(viaChannelSteps(pts)); }
+  function* viaChannelSteps(pts) {
     var CH = G.Geo.CHANNELS; if (!CH || !CH.length || !pts || pts.length < 2) return pts;
     var out = [pts[0]];
     for (var i = 1; i < pts.length; i++) {
+      yield;
       var a = out[out.length - 1], b = pts[i];
       if (!N.clear(a, b)) {
         var best = null, bl = 1e9;
@@ -401,18 +419,53 @@
     for (var i = 0; i <= n; i++) { var t = i / n; if (!G.Geo.isSea(a[0] + dx * t, a[1] + dy * t, -N.TIGHT)) return false; }
     return true;
   };
-  N.smooth = function (pts) {
+  N.smooth = function (pts) { return finish(smooth(pts)); };
+  function* smooth(pts) {
     if (pts.length <= 2) return pts;
     var out = [pts[0]], i = 0;
     while (i < pts.length - 1) {
       var j = Math.min(pts.length - 1, i + 60);
-      while (j > i + 1 && !N.clear(pts[i], pts[j])) j--;
+      while (j > i + 1) {
+        yield;
+        if (N.clear(pts[i], pts[j])) break;
+        j--;
+      }
       out.push(pts[j]); i = j;
     }
     return out;
-  };
+  }
   // 좁은 강은 전 세계의 거친 격자 대신 공유 꺾은선으로 연결한다. 기존 바닷길 탐색은 보존한다.
   var seaOriginal = {path:N.path,pathTight:N.pathTight,seaPath:N.seaPath,clear:N.clear,nearestSea:N.nearestSea};
+  // 화면의 목적지 요청만 시간 몫을 나눠 쓴다. 짧은 길은 그 자리에서 끝난다.
+  N.planSeaRoute = function (from, to, current, apply) {
+    var work = spareWork || {}, status = { reason: null };
+    spareWork = null;
+    function* ocean(a, b, c, d) { return yield* seaSteps(a, b, c, d, null, work); }
+    function* route() {
+      if (G.Hydro && G.Hydro.ready) {
+        var path = yield* G.Hydro.pathSteps(from, to, ocean, null, status);
+        if (path !== undefined) return path;
+      }
+      return yield* ocean(from[0], from[1], to[0], to[1]);
+    }
+    var steps = route();
+    function slice() {
+      if (!current()) { spareWork = work; return false; }
+      var until = performance.now() + G.FX.loop.workBudgetMs, part;
+      do {
+        part = steps.next();
+        if (part.done) {
+          spareWork = work;
+          if (G.Hydro) G.Hydro.lastReason = status.reason;
+          return apply(part.value, status.reason);
+        }
+      } while (performance.now() < until);
+      // 연속 타이머의 최소 지연 없이도 브라우저가 입력·다음 화면을 처리할 기회를 준다.
+      if (window.scheduler && window.scheduler.postTask) return window.scheduler.postTask(slice, { priority: 'background' });
+      return new Promise(function (resolve) { setTimeout(resolve, 0); }).then(slice);
+    }
+    return slice();
+  };
   var riverRouting=false;
   ['path','pathTight','seaPath'].forEach(function(name){
     N[name]=function(lon0,lat0,lon1,lat1){

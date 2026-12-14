@@ -14,7 +14,7 @@ const {chromium} = require('../tools/procedural_art/node_modules/playwright-core
     page.on('pageerror', e=>errors.push(e.message));
     page.on('console', m=>{ if(m.type()==='error') errors.push(m.text()); });
     await page.addInitScript(()=>{localStorage.setItem('pu.lang','ko');window.requestAnimationFrame=()=>0;});
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname,'../index.html')).href)),{waitUntil:'load',timeout:180000});
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname,'../index.html')).href),{waitUntil:'load',timeout:180000});
     const report = await page.evaluate(async () => {
       const H=G.CourtHistory, SP=G.Sponsor, game=G.Game;
       G.State.newGame({name:'궁정검사',nation:'PT',job:'adventurer',age:24,birth:{m:1,d:1},st:{str:65,int:65,mar:65,cha:65},sk:{},lg:{},diff:'normal'});
@@ -29,6 +29,21 @@ const {chromium} = require('../tools/procedural_art/node_modules/playwright-core
         ['cn_qing',16100101,null],['kr_women',16200101,null],['kr_women',16230413,'인목왕후'],['kr_inhyeon',16890618,null],['kr_inhyeon',16940505,'인현왕후'],['kr_seja',16250304,null],['kr_seja',16250305,'소현세자'],['kr_seja',16670214,'세자 이순'],['kr_seja',16900720,null],['kr_seja',16900721,'세자 이윤'],['kr_king',17001231,'숙종'],['kr_seja',17001231,'세자 이윤'],
         ['it_doge',16560529,'프란체스코 코르나로'],['hu_king',16090101,'마차시 2세'],['ru_prince',16050501,'표도르 2세']];
       for(const [id,n,expect] of entries){s.date=date(n);eq(SP.holder(G.SPONSOR[id]),expect,id+' '+n);}
+      // 조선 국왕은 선조 전후에도 A급이다. 일본은 쇼군·실권자와 천황의 자리를 따로 본다.
+      const ranks = [
+        ['kr_king','A',3,[14800501,15670801,15670802,16080315,16080316,17001231]],
+        ['kr_seja','B',2,[15940101,16250305,17001231]],
+        ['jp_shogun','A',3,[14800501,15810101,15940101,16040101,17001231]],
+        ['jp_emperor','B',5,[15810101,15940101,16040101,17001231]]
+      ];
+      for(const [id,rank,wealth,days] of ranks) for(const n of days){
+        s.date=date(n);
+        const sp=G.SPONSOR[id], label=id+' '+n;
+        eq(SP.present(sp),true,label+' 재위');
+        eq(G.POWER_NAME[sp.pw],rank,label+' 세력');
+        eq(sp.wealth,wealth,label+' 재력');
+      }
+      eq(SP.fameNeed(G.SPONSOR.kr_seja),8600,'조선 세자 접견 명성');
       s.date=date(16450101);eq(G.SPONSOR.jp_shogun.city,297,'에도');eq(G.SPONSOR.cn_qing.city,188,'북경');
       eq(G.SPONSOR.hu_king.city,330,'프레스부르크');
       s.date=date(16550101);eq(G.Court.realmOf(G.SPONSOR.en_king),null,'공화정');eq(G.SPONSOR.en_king.title,'잉글랜드 호국경','호칭');
@@ -127,7 +142,7 @@ const {chromium} = require('../tools/procedural_art/node_modules/playwright-core
       eq(SP.holder(magistrate),'이수광','관아 후원자');
       return {dates:entries.length,boundaries:numbers.size,capitals:H.capitals.length,min,portraitPairs:imgs.length,officials,royalListeningPoses:alts.length,eventRoles:Object.keys(H.eventPortraits).length,venuePairs:buildings.length};
     });
-    const output=process.env.OUT||path.join(__dirname,'../artifacts/courts1580_browser');fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'browser-checks.json'),JSON.stringify({...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),report,errors},null,2));
+    fs.mkdirSync(process.env.OUT,{recursive:true});fs.writeFileSync(path.join(process.env.OUT,'browser-checks.json'),JSON.stringify({...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),report,errors},null,2));
     assert.deepEqual(errors,[]); console.log(JSON.stringify(report));
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

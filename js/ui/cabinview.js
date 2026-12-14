@@ -399,7 +399,7 @@
     if (c.cost && !await UI.confirm(G.CABIN[now].name + U.j(G.CABIN[now].name, '을/를').slice(G.CABIN[now].name.length) + ' ' + c.name + U.j(c.name, '으로/로').slice(c.name.length) + ' 고치겠습니까? (금화 ' + U.num(c.cost) + '닢 · ' + c.days + '일)', '고친다', '그만둔다')) return;
     s.player.gold -= c.cost;
     CB().remodel(i, v);
-    if (c.days) await UI.fade(function () { G.Game.passDays(c.days); });
+    if (c.days) await UI.fade(function () { return G.Game.passDays(c.days, true); });
     UI.toast(c.id === 'hold' ? '선실을 비웠다.' : c.name + U.j(c.name, '을/를').slice(c.name.length) + ' 꾸몄다.', c.icon);
     if (G.Game.cityHud && c0) G.Game.cityHud(); else if (G.Game.refreshHud) G.Game.refreshHud();
   }
@@ -451,7 +451,7 @@
     draw();
     var done = await win.result;
     if (!done || !done.ok) return;
-    if (done.days) await UI.fade(function () { G.Game.passDays(done.days); });
+    if (done.days) await UI.fade(function () { return G.Game.passDays(done.days, true); });
     UI.toast('선실 ' + done.changes.length + '칸을 한꺼번에 고쳤습니다.' + (done.idle ? ' ' + done.idle + '명은 대기 중입니다.' : ''), 'hammer');
     if (G.Game.cityHud && c0) G.Game.cityHud(); else if (G.Game.refreshHud) G.Game.refreshHud();
   };

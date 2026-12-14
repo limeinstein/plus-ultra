@@ -218,14 +218,19 @@
       var relief=summitPicture(v,true),picture=relief||pictureFor(v),m=relief&&A.metrics(v,radius);
       var rect=m?[at[0]+m.left,at[1]+m.top,m.width,m.height]:[at[0]-152*r,at[1]-84*r,picture.width*r,picture.height*r];
       var foot=m?rect[1]+m.height*c.artFoot:at[1]+r*55;
-      visible.push({picture:picture,rect:rect,foot:foot,alpha:known?1:opacity});
+      var d=discoveryFor[v.id]&&G.DISC&&G.DISC[discoveryFor[v.id]];
+      var base=d&&{point:[v.lon,v.lat],volcano:true,metrics:{
+        left:rect[0]-at[0],top:rect[1]-at[1],width:rect[2],height:rect[3]}};
+      visible.push({picture:picture,rect:rect,foot:foot,alpha:known?1:opacity,base:base,at:at,d:d});
     }
     // 가까이 붙은 서로 다른 화산과 숲도 실제 비탈의 발치를 따라 뒤에서부터 그린다.
     visible.sort(function(a,b){return a.foot-b.foot;});
     visible.forEach(function(layer){
       var rect=layer.rect;ctx.globalAlpha=layer.alpha;
       G.TerrainArt.withForeground(ctx,rect,layer.foot,function(target){
+        if(layer.base&&G.BiomeArt)G.BiomeArt.site(target,layer.d,layer.base,layer.at[0],layer.at[1],cam.zoom,false);
         target.drawImage(layer.picture,rect[0],rect[1],rect[2],rect[3]);
+        if(layer.base&&G.BiomeArt)G.BiomeArt.site(target,layer.d,layer.base,layer.at[0],layer.at[1],cam.zoom,true);
       });
     });
     ctx.restore();

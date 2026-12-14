@@ -55,7 +55,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     // 반복 항해는 그림만 생략하고 실제 조타·충돌·도착 판단을 그대로 돌린다.
     const sea = fs.readFileSync(path.join(root, 'js/scenes/sea.js'), 'utf8');
     await page.addScriptTag({ content: sea.replace('    render(dt);', '') });
-    const voyages = await page.evaluate(() => {
+    const voyages = await page.evaluate(async () => {
       const s = G.Game.state, scene = G.Scenes.sea, reports = [];
       const pairs = [[57, 56], [56, 57], [229, 191], [191, 229], [190, 191], [191, 190], [284, 285], [285, 284]];
       for (const [i, [from, to]] of pairs.entries()) {
@@ -63,7 +63,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         const st = scene.runtime(), port = G.CITY_DATA[to];
         st.dayAcc = -1e6;
         if (!s.known.includes(to)) s.known.push(to);
-        scene.goCity(to);
+        await scene.goCity(to);
         st.speed = i % 2 ? 4 : 1;
         if (st.direct || !st.path || st.path.slice(1).some((p, j) => !G.Hydro.clear(st.path[j], p))) {
           throw Error(G.CITY_DATA[from].name + ' → ' + port.name + ' 막힌 항로');
@@ -84,7 +84,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         G.Game.go('sea', { fresh: true });
         const st = scene.runtime();
         st.dayAcc = -1e6; st.speed = 4;
-        if (!scene.setTarget(...b, null) || st.direct) throw Error('쓰시마 우회 항로');
+        if (!await scene.setTarget(...b, null) || st.direct) throw Error('쓰시마 우회 항로');
         for (let f = 0; st.path && f < 3000; f++) {
           st.npcs = []; st.frame = 0; scene.update(.1);
           if (!G.Hydro.canSail(s.loc.lon, s.loc.lat)) throw Error('쓰시마 해안 충돌');

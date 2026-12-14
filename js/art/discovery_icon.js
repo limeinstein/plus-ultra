@@ -393,6 +393,7 @@
     crest.addColorStop(0,'#fff');crest.addColorStop(1,'rgba(255,255,255,0)');
     mask.fillStyle=crest;mask.fillRect(0,0,w,h);
     art.globalCompositeOperation='destination-in';art.drawImage(matte,0,0);
+    if(G.BiomeArt)G.BiomeArt.grade(art,d);
     if(blendedModels.size>=f.cacheSize)blendedModels.delete(blendedModels.keys().next().value);
     blendedModels.set(d.id,{image:im,canvas:canvas});return canvas;
   }
@@ -413,11 +414,13 @@
     }
     ctx.imageSmoothingEnabled = true;
     if(opts.zoom&&nature(d)){
+      if(G.BiomeArt)G.BiomeArt.site(ctx,d,opts.layout,x,y,opts.zoom,false);
       ctx.drawImage(terrainPicture(d,r,im),px,py,m.width,m.height);
       if(G.TerrainArt){
         G.TerrainArt.drawLocalWater(ctx,d.id,px,py,m.width,m.height,opts.time||0);
         G.TerrainArt.drawFrost(ctx,d,opts.layout,x,y);
       }
+      if(G.BiomeArt)G.BiomeArt.site(ctx,d,opts.layout,x,y,opts.zoom,true);
     }
     else ctx.drawImage(im,r[1],r[2],r[3],r[4],px,py,m.width,m.height);
     if (opts.selected) {
@@ -441,8 +444,10 @@
       var drawTerrain=function(target){
         target.save();
         if((d.mirage50||d.alwaysMirage)&&G.Disc&&G.Disc.mirageNow(d)&&G.Mirage)target.globalAlpha*=G.Mirage.mapAlpha(d);
+        if(opts.zoom&&G.BiomeArt)G.BiomeArt.site(target,d,view,x,y,opts.zoom,false);
         G.TerrainArt.drawFormation(target,view.formationSprite,rect[0],rect[1],rect[2],rect[3],opts.zoom?(opts.time||0):null);
         if(opts.zoom)G.TerrainArt.drawFrost(target,d,view,x,y);
+        if(opts.zoom&&G.BiomeArt)G.BiomeArt.site(target,d,view,x,y,opts.zoom,true);
         target.restore();
       };
       if(opts.zoom&&(d.how==='land'||view.islandGrove))G.TerrainArt.withForeground(ctx,rect,y,drawTerrain);

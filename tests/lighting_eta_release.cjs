@@ -12,7 +12,7 @@ const eta=await p.evaluate(async()=>{await G.Game.ensureGeo();G.Nav.init();const
  G.R.fleetSpeed(0,{dir:0,spd:.6});
  const long=G.CITY_DATA.find(c=>/아르[긴킨]/.test(c.name))||G.CITY_DATA[79],pairs=[[0,1],[0,long.id],[long.id,0]],routes=[];
  for(const [a,b]of pairs){s.date={y:1480,m:1,d:1};const before=JSON.stringify(s),fleet=G.R.fleetInfo,rowing=G.R.rowing;const days=G.Routes.estDays(a,b);if(!(days>0&&days<500))throw Error('항해 예상 '+a+' '+b+' '+days);if(JSON.stringify(s)!==before||G.R.fleetInfo!==fleet||G.R.rowing!==rowing)throw Error('예상 계산이 실제 항해 상태를 바꿈');routes.push({a,b,days});}
- G.Game.go('sea',{depart:0,fresh:true});G.Scenes.sea.goCity(1);const st=G.Scenes.sea.runtime();st.paused=true;G.Disaster.travelSlow(s.loc);const before=JSON.stringify(s),days=G.Scenes.sea.eta();if(!(days>0&&days<500)||JSON.stringify(s)!==before)throw Error('실제 항해 ETA 또는 상태 보존');return{routes,days,shipSpeedSource:G.R.shipSpeed.toString().length};});
+ G.Game.go('sea',{depart:0,fresh:true});await G.Scenes.sea.goCity(1);const st=G.Scenes.sea.runtime();st.paused=true;G.Disaster.travelSlow(s.loc);const before=JSON.stringify(s),days=G.Scenes.sea.eta();if(!(days>0&&days<500)||JSON.stringify(s)!==before)throw Error('실제 항해 ETA 또는 상태 보존');return{routes,days,shipSpeedSource:G.R.shipSpeed.toString().length};});
 await p.evaluate(()=>G.ExpeditionMotion.preload('walk'));await p.waitForFunction(()=>Object.values(G.EXPEDITION_PAINTED.sheets).every(s=>!!G.Img.get(s.key))&&G.ExpeditionFormation.ready('foot'),null,{timeout:60000,polling:100});
 const graphics=await p.evaluate(async()=>{
  await G.ExpeditionMotion.preload('walk');

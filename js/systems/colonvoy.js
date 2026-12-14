@@ -610,7 +610,12 @@
       await play(ok ? [['OV', '(한숨) …좋소. 그대 배와 작은 배 몇 척은 붙잡아 두겠소. 하지만 금 함대는 떠나오. 폐하께서 기다리시오.']] : [['OV', '장사꾼이 바다를 아는 척하는구려. 함대는 내일 떠나오.']]);
     }
     if (!foe && (v === 'tie' || v === 'plead')) addTrust(1);
-    await UI.fade(async function () { if (G.Game && G.Game.passDays) { var msgs = await G.Game.passDays(Math.max(0, U.dayIndex({ y: 1502, m: 7, d: 1 }) - U.dayIndex(S().date))); if (msgs && msgs.length && G.Scenes.city.news) await G.Scenes.city.news(msgs); } });
+    var msgs = [];
+    await UI.fade(async function () {
+      var days = Math.max(0, U.dayIndex({ y: 1502, m: 7, d: 1 }) - U.dayIndex(S().date));
+      if (G.Game && G.Game.passDays) msgs = await G.Game.passDays(days, true);
+    });
+    if (msgs && msgs.length && G.Scenes.city.news) await G.Scenes.city.news(msgs);
     if (v === 'sail') {
       var lost = 0;
       Object.keys(s.fleet.cargo).forEach(function (id) { var cg = s.fleet.cargo[id], q = Math.floor(cg.q * (k.cargo || 0.5)); if (q > 0) { cg.q -= q; lost += q; if (cg.q <= 0) delete s.fleet.cargo[id]; } });

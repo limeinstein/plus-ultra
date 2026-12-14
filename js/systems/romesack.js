@@ -124,7 +124,7 @@
       if (w !== 'stay') { b.wall = 'leave'; G.State.log('황제군이 다가오는 로마를 떠났다.'); return; }
       var n = Math.max(0, U.dayIndex({ y: 1527, m: 5, d: 5 }) - U.dayIndex(s.date)), msgs = [];
       if (n > 0) {
-        await UI.fade(function () { msgs = G.Game.passDays(n); });
+        await UI.fade(async function () { msgs = await G.Game.passDays(n, true); });
         msgs.filter(function (m) { return !m.history; }).forEach(function (m) { UI.toast(m.text, m.icon); });
         var nw = msgs.filter(function (m) { return m.history; }); if (nw.length && G.Scenes.city.news) await G.Scenes.city.news(nw);
       }

@@ -87,12 +87,13 @@ async function depart(destHint) {
   return out;
 }
 // 페이지 안: 고른 목적지로 실제로 바다에 나가 뱃길을 검사
-function sail(arg) {
+async function sail(arg) {
   const s = G.Game.state, RT = G.Routes;
   G.SEA_RISK.pirate = 0; G.SEA_RISK.storm = 0;
   const L0 = performance.now();
-  G.Game.go('sea', arg);
+  const planned = G.Game.go('sea', arg);
   const ms = +(performance.now() - L0).toFixed(0);
+  await planned;
   const st = G.Scenes.sea.runtime(), B = G.CITY_DATA[arg.autoTo], db = B.dock || [B.lat, B.lon];
   const p = st.path || [], end = p[p.length - 1] || [0, 0];
   let L = 0, land = 0;

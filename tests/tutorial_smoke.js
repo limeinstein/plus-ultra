@@ -230,7 +230,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
     r = await ev(async () => {
       TT.slow = true;
       const s = G.Game.state, SEA = G.Scenes.sea, o = {};
-      const sail = async () => { const st = SEA.runtime(); if (G.Game.sceneName === 'sea' && st && !G.UI.busy() && !st.busy) { if (!G.Tutorial.pending() && st.paused && !st.pendingPort) { if (st.path || st.dirCrs != null) SEA.resume(); else G.Tutorial.helm(); } st.speed = 2; SEA.update(0.05); } };
+      const sail = async () => { const st = SEA.runtime(); if (G.Game.sceneName === 'sea' && st && !G.UI.busy() && !st.busy) { if (!G.Tutorial.pending() && st.paused && !st.pendingPort) { if (st.path || st.dirCrs != null) SEA.resume(); else await G.Tutorial.helm(); } st.speed = 2; SEA.update(0.05); } };
       await TT.until(() => TT.stepIs('sail') && !!s.tut.f.t_sail && !G.UI.busy() && !G.Tutorial.busy(), { what: '항해 단계 여는 대사' });
       o.risk = G.SEA_RISK.pirate + '/' + G.SEA_RISK.storm;
       await TT.sleep(500); o.helm = !!document.querySelector('.tutbox [data-act=helm]'); document.querySelector('.tutbox [data-act=helm]').click();
@@ -251,7 +251,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
     // ---- 8 해전: 해적 푸스타 → 물러났다가 「약하게 하고 다시」 → 승리
     r = await ev(async () => {
       const s = G.Game.state, SEA = G.Scenes.sea, B = G.Scenes.battle, o = {};
-      const sail = async () => { const st = SEA.runtime(); if (G.Game.sceneName === 'sea' && st && !G.UI.busy() && !st.busy) { if (!G.Tutorial.pending() && st.paused && !st.pendingPort) { if (st.path || st.dirCrs != null) SEA.resume(); else G.Tutorial.helm(); } st.speed = 2; SEA.update(0.05); } };
+      const sail = async () => { const st = SEA.runtime(); if (G.Game.sceneName === 'sea' && st && !G.UI.busy() && !st.busy) { if (!G.Tutorial.pending() && st.paused && !st.pendingPort) { if (st.path || st.dirCrs != null) SEA.resume(); else await G.Tutorial.helm(); } st.speed = 2; SEA.update(0.05); } };
       await TT.until(() => G.Game.sceneName === 'battle', { what: '해적과 만나 해전으로', step: sail, wait: 5, ms: 110000, pref: [[/해적/, '싸운다']] });
       o.sighted = TT.log.some(x => /노가 쉰 개는 되겠어/.test(x)); o.day = s.day;
       await TT.until(() => !!s.tut.f.battleIn && !G.UI.busy() && !G.Tutorial.busy(), { what: '해전 여는 말' });
@@ -279,7 +279,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
     r = await ev(async () => {
       const SEA = G.Scenes.sea, o = {};
       const s = () => G.Game.state;
-      const sail = async () => { const st = SEA.runtime(); if (G.Game.sceneName === 'sea' && st && !G.UI.busy() && !st.busy) { if (!G.Tutorial.pending() && st.paused && !st.pendingPort) { if (st.path || st.dirCrs != null) SEA.resume(); else G.Tutorial.helm(); } st.speed = 2; SEA.update(0.05); } };
+      const sail = async () => { const st = SEA.runtime(); if (G.Game.sceneName === 'sea' && st && !G.UI.busy() && !st.busy) { if (!G.Tutorial.pending() && st.paused && !st.pendingPort) { if (st.path || st.dirCrs != null) SEA.resume(); else await G.Tutorial.helm(); } st.speed = 2; SEA.update(0.05); } };
       let ld = -1; o.track = []; const sail0 = sail; const sailT = async () => { const g = s(); if (g.day !== ld) { ld = g.day; const st = SEA.runtime(); o.track.push(g.day + ':' + g.loc.lon.toFixed(2) + ',' + g.loc.lat.toFixed(2) + (st ? (st.paused ? 'P' : '') + (st.path ? 'p' : '') + (st.stopping ? 's' : '') : '')); } await sail0(); };
       await TT.until(() => G.Game.sceneName === 'city' && s().loc.city === 84, { what: '세우타 입항', step: sailT, wait: 5, ms: 110000, pref: [[/해적/, '싸운다']] });
       TT.slow = false;
@@ -381,7 +381,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       await TT.until(() => G.Game.sceneName === 'sea', { what: '자동항해로 출항', pref: [[/출항하겠습니까/, '자동항해로 출항한다'], [/그대로 떠나시겠습니까/, '그대로 출항']], win: [[/어디로 갈까요/, '세빌리아']] });
       TT.slow = true;
       await TT.sleep(200); const st0 = SEA.runtime(); o.auto = !!st0.autoOn + ':' + !!st0.path + ':' + (st0.target && st0.target.city ? st0.target.city.id : '');
-      const sail = async () => { const st = SEA.runtime(); if (G.Game.sceneName === 'sea' && st && !G.UI.busy() && !st.busy) { if (!G.Tutorial.pending() && st.paused && !st.pendingPort) { if (st.path || st.dirCrs != null) SEA.resume(); else G.Tutorial.helm(); } SEA.update(0.03); } };
+      const sail = async () => { const st = SEA.runtime(); if (G.Game.sceneName === 'sea' && st && !G.UI.busy() && !st.busy) { if (!G.Tutorial.pending() && st.paused && !st.pendingPort) { if (st.path || st.dirCrs != null) SEA.resume(); else await G.Tutorial.helm(); } SEA.update(0.03); } };
       const d0 = s.day;
       await TT.until(() => G.Game.sceneName === 'city' && s.loc.city === 7, { what: '세빌리아 입항', step: sail, wait: 4, ms: 110000 });
       TT.slow = false;

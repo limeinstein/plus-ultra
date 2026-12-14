@@ -8,10 +8,10 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
 const root = path.resolve(__dirname,'..');
 fs.mkdirSync(path.join(root,'artifacts/world-detail-20261125'),{recursive:true});
 const scripts = [
-  'js/core/inflate.js','js/data/base.js','js/data/seafx.js','js/data/world_data.js',
+  'js/core/util.js','js/core/inflate.js','js/data/base.js','js/data/seafx.js','js/data/world_data.js',
   'js/data/terrain_detail.js','js/data/terrain_patches.js','js/data/waterway_geometry.js',
   'js/data/waterways.js','js/data/landscapes.js','js/art/terrain_materials.js','js/world/geo.js',
-  'js/world/terrain.js','js/data/terrain_art.js','js/art/terrain_art.js'
+  'js/world/terrain.js','js/data/terrain_art.js','js/art/biome_art.js','js/art/terrain_art.js'
 ];
 
 (async () => {

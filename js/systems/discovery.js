@@ -162,7 +162,7 @@
       var d = id && G.DISC[id];
       if (!D.studyReady(d) || d.chainSource !== source) return;
       var s = S(), day = s.day;
-      G.Game.passDays(days);
+      await G.Game.passDays(days, true);
       G.Game.refreshHud();
       if (s !== S() || s.day - day < days || !D.finishStudy(d, source)) return;
       var trail = D.hintText(d);

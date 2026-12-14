@@ -106,7 +106,7 @@
     b.joined = v === 'yes' ? 'yes' : 'no';
     if (b.joined !== 'yes') { await play([[qing ? 'nc_pereira' : 'nc_golovin', '그렇다면 할 수 없지요. 하느님이 좋은 경계를 그어 주시길.']]); log('네르친스크로 가는 사절단에 함께하지 않았다.'); return; }
     log((qing ? '북경에서 송고투의 청 사절단' : '이르쿠츠크에서 골로빈의 러시아 사절단') + '과 함께 네르친스크로 떠났다.');
-    await UI.fade(function () { var d = Math.max(1, Math.min(130, U.dayIndex({ y: 1689, m: 8, d: 22 }) - U.dayIndex(s.date))); if (G.Game.passDays) G.Game.passDays(d); });
+    await UI.fade(async function () { var d = Math.max(1, Math.min(130, U.dayIndex({ y: 1689, m: 8, d: 22 }) - U.dayIndex(s.date))); if (G.Game.passDays) await G.Game.passDays(d, true); });
     await talks();
   }
 
@@ -170,7 +170,7 @@
   // ================================================================ ③ 조약 (1689.9.7)
   async function treaty() {
     var b = st(), s = S(), qing = b.side === 'qing', k = K(), good = b.grade === 'good';
-    await UI.fade(function () { var d = U.dayIndex({ y: 1689, m: 9, d: 7 }) - U.dayIndex(s.date); if (d > 0 && G.Game.passDays) G.Game.passDays(Math.min(d, 30)); });
+    await UI.fade(async function () { var d = U.dayIndex({ y: 1689, m: 9, d: 7 }) - U.dayIndex(s.date); if (d > 0 && G.Game.passDays) await G.Game.passDays(Math.min(d, 30), true); });
     await withPic('nc_treaty', '네르친스크 조약 (1689.9.7)', function () { return play([
       [null, '1689년 9월 7일. 회담 천막 안, 라틴어로 쓴 두 벌의 조약문이 탁자 위에 놓였다. 만주어와 러시아어로 옮긴 글도 곁에 있다.'],
       [null, '송고투와 골로빈이 차례로 서명하고 도장을 찍는다. 두 대사가 일어나 조약문을 바꿔 들고 — 하늘과 신의 이름으로 맹세한다. 「이 경계를 넘는 자는 벌을 받으리라.」'],

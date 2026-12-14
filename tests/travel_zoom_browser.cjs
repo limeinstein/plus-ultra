@@ -84,6 +84,10 @@ const out = process.env.OUT || path.join(root, 'tmp/travel-zoom-qa/views');
           assert(result.stats.trees > 0);
           if (scene === 'sea') assert(result.hit && result.boxes.length > 1);
           shots.push({...result,width});
+          await page.waitForFunction(()=>!G.Img.busy(),null,{polling:100});
+          const missing=await page.evaluate(()=>G.Img.list('').filter(k=>!G.Img.has(k)&&
+            !(G.PORTRAIT_REJECTED_HALVES||{})[k]).map(k=>G.Img.file(k)));
+          assert.deepEqual(missing,[]);
           await page.screenshot({path:path.join(out,`${scene}-${width}-${zoom}.png`)});
         }
       }
@@ -105,6 +109,7 @@ const out = process.env.OUT || path.join(root, 'tmp/travel-zoom-qa/views');
             throw Error('오른쪽 가장자리에 선택할 건물이 없음');
           },zoom);
           await page.mouse.click(...point);
+          await page.waitForFunction(() => !G.Scenes.sea.planningRoute(), null, { polling: 25 });
           assert.equal(await page.evaluate(()=>G.Scenes.sea.runtime().target?.city?.id),0);
         }
       }
