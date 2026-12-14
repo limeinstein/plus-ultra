@@ -710,7 +710,7 @@ def is_valid(key, keys):
         return True
     if key.startswith(('portraits/player-child/', 'portraits/player-teen/')):
         return True
-    if key.startswith(('arslan/cuts/', 'crossings/', 'portraits/npc/ar_', 'portraits/mates/ar_', 'song/band/', 'discoveries/joseon/', 'discoveries/fossils/')):
+    if key.startswith(('arslan/cuts/', 'crossings/', 'portraits/npc/ar_', 'portraits/npc/joseon/', 'portraits/mates/ar_', 'song/band/', 'discoveries/joseon/', 'discoveries/fossils/')):
         return True
     family_age = re.match(r'^portraits/family/(?:[a-z0-9_]+/)?(?:son|daughter)_age(?:5|10|15|20|40)(?:_v[1-5])?(?:_half)?$', key)
     if re.fullmatch(r'portraits/family/daughter_age(?:5|15|20|30|70)_v[6-9](?:_half)?', key):

@@ -644,7 +644,11 @@
     //   예: 3단계 항해사 1명 +6.25% · 2명 +12.5% · 8명 +50% · 16명(조범실 16칸 — 중카락·대형 갤리온·갤리어스·보선·안택선) +100% = 최대 속력 2배
     //   growDays: 선실(조타실·파수대·부관실·갑판 포함)에서 지낸 날이 이만큼 쌓이면 그 방의 특기(G.CABINS grow) +1·+2·+3 — 3년·9년·27년 (특기는 3까지)
     // 자동 배치 (js/systems/crewauto.js): 자리마다의 기본값 — 기함 방 flag · 다른 배 선장 cap · 조타수·갑판·파수꾼 post · 다른 배 선실 berth (+ 그 자리에 맞는 정도). capW = 선장에 맞는 정도의 특기 무게
-    crewAuto: { flag: 1, cap: 1.5, post: 0.3, berth: 0.1, capW: { nav: 1, gun: 0.6, sword: 0.6, ship: 0.3 } },
+    crewAuto: {
+      flag: 1, cap: 1.5, post: 0.3, berth: 0.1, capW: { nav: 1, gun: 0.6, sword: 0.6, ship: 0.3 },
+      // 통역은 지도 거리 12도 안의 도시에서 쓰는 말을 우선한다. 새로 통하는 말과 더 잘하는 단계를 따로 센다.
+      nearby: 12, newLang: 0.6, langStep: 0.2, langMax: 3
+    },
     //   subSlow: 방의 보조 특기(☆)도 는다 — 주 특기보다 이만큼 느리게 (1.2 = 3.6년·10.8년·32.4년 · 2026-11-06)
     cabins: { growDays: [1095, 3285, 9855], subSlow: 1.2, galleyMeal: { fat0: 0.1, fatTier: 0.08, disc0: 0.04, discTier: 0.04, messHas: 0.3, messPow: 0.1, home: 1.25, skill: 0.1, spice: 0.25, food: 0.1 },
       // 음악실 담당자가 소지한 악기 가운데 가장 높은 배율 하나. 방 기본 힘의 상한을 적용한 뒤 증폭한다.

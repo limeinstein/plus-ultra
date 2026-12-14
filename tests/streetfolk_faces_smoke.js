@@ -6,14 +6,17 @@
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural_art/node_modules/playwright-core');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = process.env.OUT || path.join(require('os').tmpdir(), 'streetfolk_faces');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 
 (async function () {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
+  const windows = process.platform === 'win32';
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || (windows ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
+    args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files', '--disable-dev-shm-usage',
+      ...(windows ? ['--use-gl=angle', '--use-angle=swiftshader'] : ['--use-gl=swiftshader'])] });
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -62,6 +65,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       await page.waitForFunction(() => document.querySelector('.dlg'), null, { timeout: 10000 });
       await page.waitForTimeout(1500);
       const shown = await page.evaluate(() => Array.from(document.querySelectorAll('.dlg-actor img, .dlg-actor canvas, .dlg .pframe canvas')).map(e => e.currentSrc || e.src || e.tagName).join(' '));
+      await page.waitForFunction(() => !G.Img.busy());
+      const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+      if (missing.length) throw Error('그림 누락 ' + missing.join(', '));
       await page.screenshot({ path: path.join(OUT, nm + '.png') });
       ok(!!shown && /street-folk|CANVAS|blob:|data:/.test(shown), nm + ' ' + type + ': 대화창에 ' + key + ' (그림 ' + shown.split(' ').length + '장)');
       await page.evaluate(() => { document.querySelectorAll('.modal-back, .dlg-stage, .dlg').forEach(e => e.remove()); });

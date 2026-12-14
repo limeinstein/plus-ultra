@@ -810,6 +810,7 @@
   C.B.gate = GT;
   GT.resident = function (c) {
     if (c.outpost) return null;
+    if (G.Img.JOSEON_NPCS[c.id] && G.Img.pick(G.Img.chain.npc('gatekeeper', c))) return C.npc('gatekeeper', '성문 병졸');
     var style = G.Img.folkStyle(c), key = 'portraits/npc-roles/' + style + '/soldier';
     var guard = C.npc('gatekeeper', '수위');
     guard.portrait = A.withImg(A.npcSpec('gate' + c.id, 'soldier', style, 'm'), [key]);

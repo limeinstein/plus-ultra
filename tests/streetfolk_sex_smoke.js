@@ -8,11 +8,14 @@
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural_art/node_modules/playwright-core');
 const ROOT = path.resolve(__dirname, '..');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--disable-dev-shm-usage'] });
+  const windows = process.platform === 'win32';
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || (windows ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
+    args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files', '--disable-dev-shm-usage',
+      ...(windows ? ['--use-gl=angle', '--use-angle=swiftshader'] : ['--use-gl=swiftshader'])] });
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -37,6 +40,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
           let hs = null;
           const m = half.match(/^portraits\/npc-roles\/(\w+)\/(\w+)_half$/);
           if (m) { hs = A.rolePortraitGender(m[2], m[1]); out.fixed.push(st + ':' + t + '→' + m[2]); }
+          else if (half.startsWith('portraits/npc/joseon/')) {
+            const town = SF.roster(c)[t].face.town;
+            if (half === G.Img.pick(G.Img.chain.npcHalf(town, c))) hs = G.Img.npcGender(town, c);
+            out.fixed.push(st + ':' + t + '→' + town);
+          }
           else if (half === 'portraits/street-folk/' + sprite + '_' + st + '_half') { hs = SF.artSex(sprite, c); out.kept++; }
           if (!G.Img.has(half)) out.missing.push(st + ':' + t + ':' + half);
           if (hs !== ws || (f.face.portrait && f.face.portrait.g && f.face.portrait.g !== ws)) out.bad.push(st + ':' + t + ' 걷는 ' + ws + ' / 얼굴 ' + hs + ' ' + half);

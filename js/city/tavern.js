@@ -1042,6 +1042,7 @@
   /** 역할을 맡긴다. 그 자리를 맡던 사람은 m이 하던 일을 넘겨받는다 */
   T.assign = function (m, v) {
     var s = S(), oldRole = m.role, oldShip = m.ship, oldRoom = m.room, other;
+    delete m.autoInterp;   // 직접 다시 맡긴 통역은 다음 자동 배치에서도 그대로 둔다
     if (v === 'none' && G.Cabins && m.room != null) G.Cabins.vacate(m);
     if (v.indexOf('cap:') === 0) {
       var uid = v.slice(4);
@@ -1051,7 +1052,7 @@
       other = v === 'none' ? null : s.mates.filter(function (x) { return x !== m && x.role === v; })[0];
       m.role = v; delete m.ship;
     }
-    if (other) { other.role = (oldRole === 'crew' ? 'none' : oldRole) || 'none'; if (oldRole === 'captain') other.ship = oldShip; else delete other.ship; }   // 다른 배의 조타수 등이었으면 대기로 — 다음 채우기 때 자리를 얻는다
+    if (other) { delete other.autoInterp; other.role = (oldRole === 'crew' ? 'none' : oldRole) || 'none'; if (oldRole === 'captain') other.ship = oldShip; else delete other.ship; }   // 다른 배의 조타수 등이었으면 대기로 — 다음 채우기 때 자리를 얻는다
     R.tidyCaptains();
     if (G.Cabins) G.Cabins.tidy();   // 부관·항해사·측량사·선장이 되면 선실을 비운다
     // m이 앉아 있던 선실은 자리를 바꾼 사람(밀려난 선장·부관 등)이 넘겨받는다 — 대기로 남지 않게 (2026-10-17)

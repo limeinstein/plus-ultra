@@ -16,7 +16,21 @@
   function K() { return (G.FX && G.FX.streetFolk) || {}; }
 
   // ---------------------------------------------------------------- 뽑기
-  SF.roster = function () { return D().types; };
+  SF.roster = function (c) {
+    var I = G.Img, local = c && I && I.JOSEON_NPCS[c.id], types = D().types;
+    if (!local) return types;
+    var roster = Object.assign({}, types);
+    Object.keys(local).forEach(function (town) {
+      var type = town === 'trader' ? 'merchant' : town === 'gatekeeper' ? 'soldier' : town;
+      var walk = 'street-folk/joseon/' + local[town], key = 'portraits/npc/joseon/' + local[town];
+      // 도시 전용 그림이 따로 있거나 일부 파일이 빠진 경우에는 원래 거리 배역을 유지한다.
+      if (!I.has(walk) || !I.has(key + '_half') || I.pick(I.chain.npc(town, c)) !== key) return;
+      roster[type] = Object.assign({}, D().joseon[type] || types[type], {
+        walk: walk, portraitKey: key, g: I.npcGender(town, c), joseonScale: (K().joseonScale || {})[local[town]] || 1
+      });
+    });
+    return roster;
+  };
   function canHave(T, c) {
     if (!T.need) return true;
     var f = R.facilities(c);
@@ -47,8 +61,10 @@
     if (a.f && a.f.indexOf(stl) >= 0) return 'f';
     return a.def || null;
   };
-  /** 걷는 그림과 성별이 맞는 얼굴 — 얼굴 그림이 맞으면 null(그대로), 아니면 같은 지역 역할 그림 가운데 성별이 맞는 것 {role, key} */
-  SF.faceFix = function (type, c) {
+  /** 거리 대화에 쓸 건물 전용 초상이나 보행자와 성별이 같은 지역 초상. 거리 초상을 쓰면 null. */
+  SF.faceFix = function (type, c, resident) {
+    var t = resident || SF.roster(c)[type];
+    if (t && t.portraitKey) return { role: A.TOWNFOLK[t.face.town][0], key: t.portraitKey, g: t.g };
     var sprite = SF.spriteOf(type, c), ws = SF.walkSex(sprite, c), as = SF.artSex(sprite, c);
     if (!ws || !as || ws === as) return null;
     var stl = G.Img.folkStyle(c), ff = D().faceFix || {}, list = (ff[type] || []).concat(ff['_' + ws] || []);
@@ -150,7 +166,7 @@
     // 거리의 모습은 대화창 얼굴과 같은 성별로: 그 지역 그림이 있으면 그 그림의 성별, 없으면 코드 얼굴의 성별
     var sex = T.animal ? null : artSex || (T.face && T.face.town && G.Img.npcGender ? G.Img.npcGender(T.face.town, c) : null) || (sp.portrait && sp.portrait.g) || (T.face && T.face.g) || null;
     if (sp.portrait && sex && hasArt) sp.portrait = Object.assign({}, sp.portrait, { g: sex });
-    return { type: type, name: nm, animal: !!T.animal, face: sp, spec: A.folkSpec(type, c, seed, { sex: sex }), seed: seed, x: heroX, y: ground + depth,
+    return { type: type, name: nm, animal: !!T.animal, face: sp, spec: A.folkSpec(type, c, seed, { sex: sex, joseonScale: T.joseonScale }), seed: seed, x: heroX, y: ground + depth,
       sc: (sc[0] + (depth - dp[0]) / Math.max(1, dp[1] - dp[0]) * (sc[1] - sc[0])), dir: U.chance(0.5) ? 1 : -1,
       state: 'idle', timer: U.rf(0, 2.5), ph: U.rf(0, 1), v: 0, target: heroX, minX: 60, maxX: streetW - 60, talked: 0, used: false, frames: imgFrames(type, c) };
   };
@@ -179,6 +195,10 @@
   SF.frames = imgFrames;
 
   // ---------------------------------------------------------------- 걷기
+  function bodyHeight(f) {
+    if (!f.frames) return f.spec.h;
+    return (K().imgH || 158) * (f.spec.child ? f.spec.childScale || 0.78 : 1);
+  }
   /** 한 번 움직인다. 움직인 사람이 있으면 true */
   SF.update = function (list, dt, heroX) {
     var k = K(), moved = false;
@@ -199,7 +219,7 @@
         var d = f.target - f.x, step = f.v * dt;
         if (Math.abs(d) <= step) { f.x = f.target; f.state = 'idle'; var idl = k.idle || [1.2, 4.5]; f.timer = U.rf(idl[0], idl[1]); }
         else { f.x += Math.sign(d) * step; f.dir = d > 0 ? 1 : -1; }
-        var stride = (f.frames ? (K().imgH || 158) * (f.animal ? 0.45 : f.spec.child ? 0.78 : 1) : f.spec.h) * f.sc * (f.animal ? 0.9 : 0.62);   // 걷는 그림이면 그림 키로
+        var stride = bodyHeight(f) * f.sc * (f.animal && f.frames ? 0.45 : 1) * (f.animal ? 0.9 : 0.62);
         f.ph = (f.ph + step / stride) % 1;
         moved = true;
       }
@@ -218,7 +238,7 @@
     var x = f.x - cam; if (x < -200 || x > ctx.canvas.width + 200) return;
     var k = K().murmur || {}, every = k.every || 9, show = k.show || 3.4, m = f.murmur, ph = m.t - Math.floor(m.t / every) * every;
     var a = Math.min(1, ph / 0.35, (show - ph) / 0.5); if (a <= 0) return;
-    var h = (f.frames ? (k0().imgH || 158) * (f.spec.child ? 0.78 : 1) : f.spec.h) * f.sc;
+    var h = bodyHeight(f) * f.sc;
     var y = f.y - h - 14 - Math.min(1, ph / 0.35) * 6;
     ctx.save();
     ctx.globalAlpha = a;
@@ -275,13 +295,13 @@
   function C() { return G.Scenes.city; }
   /** 대화창의 얼굴 (짐승은 얼굴 없이 이름만) */
   SF.speaker = function (f, c) {
-    var T = D().types[f.type], cl = R.cityLang(c), sp = { name: f.name, lang: f.animal ? 3 : cl.lv, li: f.animal ? null : cl.li };   // 짐승의 몸짓은 통역할 말이 아니다 (QA 2026-10-11)
+    var T = SF.roster(c)[f.type] || D().types[f.type], cl = R.cityLang(c), sp = { name: f.name, lang: f.animal ? 3 : cl.lv, li: f.animal ? null : cl.li };
     if (f.animal) { sp.noFace = true; sp.solo = true; return sp; }   // 고양이·강아지: 얼굴을 지어 붙이지 않는다 (UI.withFace도 건너뛴다)
     var fc = T.face || {}, stl = G.Img.folkStyle(c), sprite = SF.spriteOf(f.type, c);
     var own = 'portraits/street-folk/' + sprite + '_' + stl;
     try {
-      var fix = G.Img.has(own) ? SF.faceFix(f.type, c) : null;
-      if (fix) {   // 걷는 그림과 얼굴 그림의 성별이 다르다 (여관 주인: 걷는 사람은 여자, 얼굴은 남자 …) → 걷는 그림의 성별에 맞는 같은 지역 역할 그림
+      var fix = T.portraitKey || G.Img.has(own) ? SF.faceFix(f.type, c, T) : null;
+      if (fix) {
         var fixBase = A.npcSpec('street:' + c.id + ':' + f.seed, fix.role, stl, fix.g);
         sp.portrait = A.withImg(Object.assign({}, fixBase, { g: fix.g }), [fix.key]);
         sp.half = [fix.key + '_half'];
@@ -387,14 +407,15 @@
   /** 말을 건다 (js/scenes/city.js C.chatFolk) */
   SF.talk = async function (f, c) {
     if (f.mate && G.MateStroll) return G.MateStroll.talk(f, c);   // 거리를 거니는 동료
-    var sp = f.face || SF.speaker(f, c), lines = D().lines[f.type] || ['……'];
+    var sp = f.face || SF.speaker(f, c), lines = (SF.roster(c)[f.type] || {}).lines || D().lines[f.type] || ['……'];
     if (!R.facilities(c).church || (c.flags && c.flags.indexOf('T') >= 0)) { var nl = lines.filter(function (l) { return l.indexOf('{church}') < 0; }); if (nl.length) lines = nl; }   // 교회가 없거나 작은 사당뿐인 마을
     var cl = R.cityLang(c); if (!f.animal) { sp.lang = cl.lv; sp.li = cl.li; } else { sp.lang = 3; sp.li = null; }   // 말은 지금 일행의 실력으로
     f.talked++;
     var deaf = !f.animal && sp.lang === 0;            // 말이 통하지 않으면 쓸모 있는 이야기는 아껴 둔다 (통역을 데려와 다시 말을 걸면 된다)
     // 제독이 실어다 풀어 준 일 — 그 도시에서는 고마움·값 이야기, 이웃 도시에서는 들은 이야기 (js/systems/economy.js E.reliefLine): 다른 이야기보다 먼저
     var rel = null; if (!deaf && !f.animal && G.Econ && G.Econ.reliefLine) { try { rel = G.Econ.reliefLine(f, c); } catch (e) { rel = null; } }
-    var info = !rel && !f.used && !deaf && INFO[f.type] ? INFO[f.type](c) : null;
+    var inform = INFO[f.type === 'noblewoman' ? 'noble' : f.type];
+    var info = !rel && !f.used && !deaf && inform ? inform(c) : null;
     var text, useInfo = info && (f.animal || f.talked === 1 || U.chance(0.7));
     // 귀환 잔치 중인 도시: 잔치 이야기가 먼저 (js/systems/festival.js)
     var fest = G.Fest && !deaf && !rel ? G.Fest.line(f.type, c) : null;

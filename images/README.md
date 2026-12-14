@@ -225,6 +225,7 @@ Claude 작업본에 추가된 함포와 신기전 화차, 사건 물품은 `item
 | 마을 사람 | `portraits/npc/역할.png` (예: `trader`), 문화권별 `_islam`, 도시별 `@0` | 512×512 |
 | 마을 사람 — 도시마다 다른 얼굴 | 같은 이름 뒤에 `_f`(여) `_m`(남) `_2` `_3` 을 붙이면 도시 번호에 따라 번갈아 나옵니다. 예: `portraits/npc/priest_europe_f.webp` (수녀) | 512×512 |
 | 마을 사람 — 도시 양식×역할 240장 | `portraits/npc-roles/양식/역할.webp` (예: 조선 상인 `kr/merchant.webp`). 양식 20종×역할 12종이며, `portraits/npc/역할@도시번호`가 있으면 도시 전용 그림을 먼저 씁니다. | 512×512, 투명 배경 |
+| 조선의 주모·여관 안주인·상인·항구 관원·성문 병졸·어르신·양반·아이 21명 | `portraits/npc/joseon/인물.webp`와 `인물_half.webp`, `street-folk/joseon/인물.webp`를 함께 둡니다. 도시별 배역은 `js/core/images.js`의 `G.Img.JOSEON_NPCS`에서 정합니다. 어르신과 양반 두 명·아이 두 명은 거리에서 만납니다. 아이의 키는 `G.FX.streetFolk.joseonScale`을 바꾸고 보행 시트를 다시 묶어 맞춥니다. | 투명 얼굴상 512×512, 무릎상 1024×1536, 보행 1520×888 (4열×2행, 칸마다 380×444) |
 | 왕립 시설 관리자 | `portraits/building-managers/양식/zoo.webp` · `museum.webp` · `gallery.webp`, 무릎상은 `_half.webp`. 20지역×3시설이며 동물원은 풋풋한 새내기 사육사, 박물관은 엄숙한 츤데레 관장, 미술관은 고지식하고 깐깐한 고위 관리자입니다. | 얼굴 512×512 · 무릎상 1024×1536, 투명 배경 |
 | 왕실 정원·정원사 | 내부 장면 `interiors/royal-gardens/양식.webp`, 정원사 `portraits/gardeners/양식/gardener.webp`, 무릎상은 `gardener_half.webp`. 정원은 거리 외관이나 왕명에 연결하지 않은 지역별 내부 모습입니다. | 정원 1600×900 · 얼굴 512×512 · 무릎상 1024×1536, 인물만 투명 배경 |
 | 거리 보행 지역 NPC 14종 | `street-folk/역할_양식/walk_1.webp` … `walk_8.webp` — 마을 남녀·소년·소녀·촌장 할아버지·할머니·사서·여관 주인·동물·모험가·장사꾼·귀족 청년·병사·항해사 × 도시 양식 20종. 원본 4×2 시트는 `npc-walk/양식/역할_sheet.png`, `python tools/npc_walks.py`로 나눔. 기존 주민 경로 `man_양식`도 유지 | 한 장 380×444, 투명 배경·오른쪽 보행 전신 |

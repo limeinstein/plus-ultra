@@ -93,31 +93,47 @@
         s.sex = 'f'; s.h = 96; s.garment = asia ? (st === 'jp' ? 'kimono' : 'hanbok') : 'dress'; s.hat = isl ? 'hijab' : 'none'; s.hairStyle = asia ? 'bun' : 'braid'; s.child = true; s.prop = rng() < 0.5 ? 'flower' : null; break;
       case 'elder':
         s.h = 140; s.stoop = 0.14; s.grey = true; s.beard = 2; s.garment = asia ? 'robe' : isl ? 'robe' : south ? 'wrap' : nat ? 'wrap' : 'coat';
-        s.hat = asia ? (st === 'kr' ? 'gat' : 'none') : isl ? 'turban' : south ? 'turban' : nat ? 'feather' : 'cap'; s.hairStyle = asia ? 'bun' : 'short'; s.prop = 'cane'; s.top = shade(s.top, -0.15); break;
+        s.hat = asia ? (st === 'kr' ? 'gat' : 'none') : isl ? 'turban' : south ? 'turban' : nat ? 'feather' : 'cap'; s.hairStyle = asia ? 'bun' : 'short'; s.prop = 'cane'; s.top = shade(s.top, -0.15);
+        if (G.Img.JOSEON_NPCS[c.id]) { s.stoop = 0; s.prop = null; s.top = '#eeeae1'; }
+        break;
       case 'grandma':
         s.sex = 'f'; s.h = 132; s.stoop = 0.16; s.grey = true; s.garment = asia ? (st === 'jp' ? 'kimono' : 'hanbok') : south ? 'sari' : isl ? 'robe' : 'dress';
         s.hat = isl ? 'hijab' : cul === 'europe' ? 'shawl' : K.afr ? 'headwrap' : 'none'; s.hairStyle = 'bun'; s.prop = 'cane'; s.top = shade(s.top, -0.2); break;
       case 'librarian':
         s.garment = 'robe'; s.top = asia ? '#3a3a4a' : isl ? '#e6dcc4' : '#2a2a3a'; s.hat = asia ? 'gauze' : isl ? 'turban' : pick(rng, ['beret', 'none']); s.hairStyle = 'short'; s.prop = 'book'; s.beard = rng() < 0.5 ? 1 : 0; s.specs = true; break;
+      case 'tavernkeeper':
       case 'innkeeper':
         s.sex = opts.sex || (rng() < 0.5 ? 'f' : 'm'); s.h = s.sex === 'f' ? 142 : 148; s.garment = s.sex === 'f' ? (asia ? 'hanbok' : 'dress') : (asia ? 'robeShort' : 'tunic');
         s.apron = true; s.hat = s.sex === 'f' ? (isl ? 'hijab' : 'coif') : (isl ? 'kufi' : 'none'); s.hairStyle = s.sex === 'f' ? 'bun' : 'short'; s.prop = 'keys'; s.wide = 1.18; break;
       case 'adventurer':
         s.garment = 'coat'; s.top = pick(rng, ['#5a4a2a', '#4a3a2a', '#3a4a3a', '#6a4a2a']); s.hat = isl ? 'turban' : asia ? 'conical' : 'wide'; s.hairStyle = 'short'; s.prop = 'sword'; s.pack = true; s.beard = rng() < 0.5 ? 1 : 0; s.cloak = shade(s.top, -0.25); break;
+      case 'vendor':
       case 'merchant':
         s.garment = 'coat'; s.wide = 1.2; s.top = pick(rng, ['#6a2a2a', '#2a3a5a', '#4a2a4a', '#5a4a2a']); s.trim = '#d8c8a0'; s.hat = isl ? 'turban' : asia ? 'gauze' : 'beret'; s.hairStyle = 'short'; s.prop = 'satchel'; s.beard = rng() < 0.5 ? 1 : 0; break;
+      case 'noblewoman':
+        s.sex = 'f'; s.garment = 'hanbok'; s.hairStyle = 'bun'; s.top = '#f3dfcc'; s.bottom = '#b02a56'; s.accent = '#602135'; s.gold = true; break;
       case 'noble':
         s.garment = asia ? 'robe' : isl ? 'robe' : 'doublet'; s.top = pick(rng, ['#7a1e2a', '#1e3a6a', '#3a1e5a', '#1e4a3a']); s.bottom = '#2a2028'; s.gold = true;
         s.hat = asia ? 'gauze' : isl ? 'turban' : nat ? 'feather' : 'plume'; s.hairStyle = 'short'; s.prop = asia || isl ? 'fan' : 'rapier'; s.cape = asia ? null : shade(s.top, -0.3); s.ruff = cul === 'europe'; break;
       case 'soldier':
         s.garment = asia ? 'armorA' : nat || K.afr ? 'wrap' : 'armor'; s.top = asia ? '#5a3a2a' : nat || K.afr ? pick(rng, ['#8a5a2a', '#a8743a', '#6a4a2a']) : '#8a8a8a'; s.bottom = pick(rng, ['#5a2a2a', '#3a3a4a', '#4a4a3a']);
         s.hat = asia ? 'helmetA' : isl ? 'turbanHelm' : nat || K.afr ? 'band' : 'morion'; s.hairStyle = 'short'; s.prop = nat || K.afr ? 'spearShield' : 'halberd'; s.beard = rng() < 0.5 ? 1 : 0; break;
+      case 'harbormaster':
       case 'navigator':
         s.garment = 'coat'; s.top = pick(rng, ['#28435a', '#2a3a4a', '#3a2a24']); s.hat = isl ? 'turban' : asia ? 'conical' : 'cap'; s.hairStyle = 'short'; s.prop = 'spyglass'; s.beard = rng() < 0.6 ? 1 : 0; s.sash = '#a83a2a'; break;
       case 'dog':
         s.h = 58; s.fur = pick(rng, ['#8a5a2a', '#c8a070', '#3a2a1e', '#e8dcc0', '#6a4a30']); s.patch = rng() < 0.5 ? shade(s.fur, -0.4) : null; break;
       case 'cat':
         s.h = 40; s.fur = pick(rng, ['#d88a3a', '#5a5048', '#e8e0d0', '#2a2420', '#a08060']); s.stripe = rng() < 0.6; break;
+    }
+    if (opts.joseonScale) {
+      if (type === 'noble') { s.hat = 'gat'; s.top = '#223455'; }
+      if (s.child) {
+        s.childScale = opts.joseonScale;
+        s.h = G.FX.streetFolk.imgH * s.childScale;
+        s.prop = null; s.top = type === 'girl' ? '#f9ebd7' : '#245270';
+        s.bottom = type === 'girl' ? '#174f98' : '#d6c7bc'; s.accent = type === 'girl' ? '#ab2829' : '#343953';
+      }
     }
     // 대화창 얼굴이 여자면 거리의 모습도 여자로 (장사꾼·사서 등 — js/systems/streetfolk.js 가 얼굴 그림의 성별을 넘겨준다)
     if (opts.sex === 'f' && s.sex !== 'f' && type !== 'dog' && type !== 'cat') {

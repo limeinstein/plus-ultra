@@ -696,7 +696,7 @@
   // ---------------------------------------------------------------- 다른 배의 사람들 · 자동 배치 (2026-10-28)
   /* 기함 말고 다른 배는 선장 · 조타수 · 갑판 · 파수꾼과 그 배 크기만큼의 선실 — 사람은 G.CrewAuto 가 능력에 맞게 저절로 앉힌다.
      선장 자리는 눌러서 손으로 바꿀 수 있다(2026-10-31) — 손으로 정한 선장은 「손」 표시, 자동 채우기가 바꾸지 않는다.
-     「자동 배치」는 술집 역할(부관·항해사·측량사·통역·경리)이 없는 부하 모두를 기함 선실과 다른 배 자리에 다시 앉힌다 (손으로 정한 선장은 그대로). */
+     「자동 배치」는 직접 맡긴 보직을 남기고 현지 통역과 함대 전체의 적성을 살펴 자리를 정한다. */
   function othersHtml(width) {
     var CA = G.CrewAuto, ships = CA ? CA.others() : [];
     if (!ships.length) return '';
@@ -759,9 +759,17 @@
   /** 「자동 배치」 — 물어본 뒤 다시 앉히고 알린다. 바뀐 사람 목록(그만두면 null) */
   CV.autoAll = async function (ask) {
     var CA = G.CrewAuto; if (!CA) return null;
-    if (ask !== false && !await UI.confirm('술집에서 정한 역할(부관·항해사·측량사·통역·경리)이 없는 부하를 모두 능력에 맞게 다시 앉힐까요?<br><small class="muted">비워 둔 선실도 다시 채웁니다. 손으로 정한 다른 배 선장은 그대로 둡니다.</small><br><small class="muted">기함 선실은 그 방에 맞는 특기를 가진 사람부터, 다른 배는 선장 → 조타수·갑판·파수꾼 → 선실 차례로 채웁니다.</small>', '자동 배치', '그만둔다', '자동 배치')) return null;
-    var moved = CA.autoAll(), idle = CA.idleCount();
-    UI.toast((moved.length ? moved.length + '명의 자리를 능력에 맞게 바꿨다.' : '지금 배치가 이미 능력에 맞습니다.') + (idle ? ' 자리가 모자라 ' + idle + '명은 대기 — 큰 배를 들이거나 선실을 늘리십시오.' : ''), 'people', idle ? 6000 : 4000);
+    var city = CA.localCity(), own = city && G.R.cityLang(city, function (li) { return S().player.lg[li] || 0; });
+    var note = city && !own.lv ? '<br><b>' + U.esc(city.name) + '</b>에서 말이 통하는 동료 중 주변의 말을 가장 많이 보태는 사람을 우선합니다. 통역실이 없으면 빈 통역 자리를 씁니다.' : '';
+    if (ask !== false && !await UI.confirm('함대 전체의 특기를 살려 자리를 다시 정할까요?' + note +
+      '<br><small class="muted">직접 맡긴 기함 역할과 다른 배 선장은 그대로 둡니다. 비워 둔 선실은 다시 채웁니다.</small>', '자동 배치', '그만둔다', '자동 배치')) return null;
+    var moved = CA.autoAll(), idle = CA.idleCount(), msg = moved.length ? moved.length + '명의 자리를 능력에 맞게 바꿨다.' : '지금 배치를 유지했다.';
+    if (G.Game.sceneName === 'city') G.Game.refreshHud();
+    if (note) {
+      var cl = G.R.cityLang(city), who = G.Tongues.situation({ li: cl.li }).mate;
+      msg += ' ' + U.esc(city.name) + ' · ' + G.LANGS[cl.li] + ' ' + (who ? '통역 ' + U.esc(who.name) : '통역을 구하지 못했다.');
+    }
+    UI.toast(msg + (idle ? ' · 대기 ' + idle + '명' : ''), 'people', idle || note ? 6000 : 4000);
     return moved;
   };
   /** 명단 한 줄의 꾸밈: 대기(자리 없음 — 충성이 떨어진다)·다른 배 */
@@ -784,7 +792,7 @@
       var idle = s.mates.filter(function (m) { return G.MATE[m.id] && (!m.role || m.role === 'none') && m.room == null; }).length;
       var html = '<div class="cb-top"><span>' + G.icon('bed') + '선실 <b>' + n + '</b>칸 <small class="muted">(큰 배일수록 많다)</small></span>' +
         '<span>' + G.icon('people') + '부하 <b>' + s.mates.length + '</b>명' + (idle ? ' <small class="warn-text cb-idle-n" title="자리가 없는 부하는 달마다 충성이 떨어진다 — 명단에 붉은 바탕으로 보인다">· 대기 ' + idle + '</small>' : '') + '</span>' +
-        '<button class="btn small cb-auto" title="술집 역할(부관·항해사·측량사·통역·경리)이 없는 부하를 능력에 맞게 기함 선실과 다른 배 자리에 앉힌다">' + G.icon('people') + '자동 배치</button>' +
+        '<button class="btn small cb-auto" title="직접 맡긴 역할을 유지하고 현지 통역과 함대 전체의 특기를 살펴 배치한다">' + G.icon('people') + '자동 배치</button>' +
         (opts.yard ? '<button class="btn small cb-remodel-all">' + G.icon('hammer') + '한꺼번에 개조</button>' : '') +
         '<span title="동료·선원 급료는 소지금에서 지급합니다. 예금은 금고에서 미리 찾으십시오."' + (warn ? ' class="warn-text"' : '') + '>' + G.icon('coin') + '동료·선원 급료 한 달 <b>' + U.num(wage) + '</b>닢' + (warn ? ' — 소지금으로 ' + Math.max(0, warn.months) + '달' : '') + '</span>' +
         '<span class="muted cb-tip">' + (opts.yard ? '방을 누르면 사람을 두거나 고칩니다.' : '방을 누르면 사람을 둡니다 · 방을 고치는 일은 조선소에서.') + ' 부하를 끌어다 방에 놓아도 됩니다.</span></div>' +

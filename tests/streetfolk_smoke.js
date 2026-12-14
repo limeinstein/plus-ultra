@@ -8,19 +8,29 @@
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural_art/node_modules/playwright-core');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = process.env.OUT || path.join(require('os').tmpdir(), 'streetfolk_shots');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 
 (async function () {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
+  const win = process.platform === 'win32';
+  const browser = await chromium.launch({
+    executablePath: process.env.BROWSER_EXE || (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
+    args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files', ...(win ? ['--use-gl=angle','--use-angle=swiftshader'] : ['--use-gl=swiftshader'])]
+  });
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join(' | ')));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL|Failed to load|net::/.test(m.text())) errors.push('console: ' + m.text()); });
   const byName = n => page.evaluate(n => G.CITY_DATA.find(c => c.name === n).id, n);
+  async function capture(file) {
+    await page.waitForFunction(() => !G.Img.busy());
+    const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+    if (missing.length) throw Error('그림 누락 ' + missing.join(', '));
+    await page.screenshot({ path: path.join(OUT, file) });
+  }
   async function goCity(id) {
     await page.evaluate(id => { const s = G.Game.state, c = G.CITY_DATA[id]; s.loc = { mode: 'city', city: id, lon: c.lon, lat: c.lat }; G.Game.go('city', { cityId: id }); }, id);
     await page.waitForFunction(id => G.Game.sceneName === 'city' && G.Town.active() && G.Town.city() && G.Town.city().id === id && !G.Town.hidden(), id, { timeout: 60000 });
@@ -28,6 +38,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.evaluate(() => { document.querySelectorAll('.modal-back').forEach(e => e.remove()); });
   }
   try {
+    await page.addInitScript(() => localStorage.setItem('pu.lang','ko'));
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => route.fulfill({ contentType:'text/css', body:'' }));
     await page.goto(pathToFileURL(path.join(ROOT, process.env.PAGE || 'index.html')).href);
     await page.waitForFunction(() => window.G && G.Game && G.StreetFolk && G.Art.drawFolk && G.Game.sceneName === 'title', null, { timeout: 90000 });
     await page.evaluate(() => G.Game.ensureGeo());
@@ -49,7 +61,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     console.log(JSON.stringify(a));
     ok(a.f0.length >= 3 && a.f0.length <= 4, '리스본 거리에 ' + a.f0.length + '명: ' + a.f0.map(f => f.name).join(' · '));
     ok(a.moved >= 1 && a.animals <= 1, '8초 동안 ' + a.moved + '명이 걸어서 자리를 옮김, 짐승은 ' + a.animals + '마리');
-    await page.screenshot({ path: path.join(OUT, 'lisbon.png') });
+    await capture('lisbon.png');
 
     // ② 누르면 다가가 말을 건다 (화면에서 클릭)
     const target = await page.evaluate(() => {
@@ -66,7 +78,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.waitForSelector('.dlg', { timeout: 10000 });
     const tOpen = Date.now() - tClick;
     await page.waitForTimeout(700);
-    await page.screenshot({ path: path.join(OUT, 'talk.png') });
+    await capture('talk.png');
     const dl = await page.evaluate(() => ({ text: (document.querySelector('.dlg-stage') || document.querySelector('.dlg')).innerText, hero: G.Town.runtime().hero.x, duo: !!document.querySelector('.dlg-stage.duo'), tall: document.querySelectorAll('.dlg-actor.tall').length }));   // 마주 선 대화: 이름은 대화창 위 이름패
     console.log(JSON.stringify({ target, hov, dl }));
     ok(hov === target.name, '마우스를 올리면 「' + hov + ' — 말 걸기」');
@@ -142,14 +154,19 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const id = await page.evaluate(n => { const c = G.CITY_DATA.find(c => c.name === n) || G.CITY_DATA.find(c => c.style === (n === '한양' ? 'kr' : 'an')); return c.id; }, n);
       await goCity(id);
       await page.evaluate(() => { const st = G.Town.runtime(); G.Town.folks().forEach((f, i) => { f.x = st.cam + 300 + i * 330; f.target = f.x; }); for (let i = 0; i < 20; i++) G.Town.update(1 / 30); });
-      await page.screenshot({ path: path.join(OUT, 'street_' + n + '.png') });
+      await capture('street_' + n + '.png');
     }
     // 지역 20곳 × 14종 걷는 그림 (Codex, images/street-folk/<그림 이름>_<양식>/walk_1…8)
     const spr = await page.evaluate(() => {
       const D = G.STREET_FOLK, SF = G.StreetFolk, out = { miss: [], n: 0, pets: {} };
       G.Art.NPC_STYLES.forEach(st => {
         const c = G.CITY_DATA.find(x => G.Img.folkStyle(x) === st); if (!c) { out.miss.push('도시 없음 ' + st); return; }
-        Object.keys(D.types).forEach(t => { const fr = SF.frames(t, c); if (!fr || fr.length !== 8 || !(fr[0].c === 0 && fr[7].c === 7 && /^street-folk\/[a-z_]+$/.test(fr[0].k))) out.miss.push(t + '_' + st); else out.n++; });
+        const roster = SF.roster(c);
+        Object.keys(D.types).forEach(t => {
+          const fr = SF.frames(t, c), sheet = roster[t].walk || 'street-folk/' + SF.spriteOf(t,c) + '_' + st;
+          if (!fr || fr.length !== 8 || !fr.every((frame,i) => frame.c === i && frame.k === sheet)) out.miss.push(t + '_' + st);
+          else out.n++;
+        });
         const f = SF.make('dog', c, 3000, 1000, 760, 'x'); out.pets[st] = f.type;
       });
       return out;

@@ -1,6 +1,6 @@
 /* 배마다의 자리와 자동 배치 (2026-10-28) — js/systems/crewauto.js · js/ui/cabinview.js · js/city/tavern.js
-   · 다른 배마다 선장 · 조타수 · 갑판 · 파수꾼 + 그 배 크기만큼의 선실. 사람은 능력에 맞게 저절로 앉는다
-     (선장 = 항해술·포술·검술이 가장 높은 사람, 조타수 = 항해술·운용술, 파수꾼 = 측량·역사학)
+   · 다른 배마다 선장 · 조타수 · 갑판 · 파수꾼 + 그 배 크기만큼의 선실. 기함과 다른 배의 적성 합계로 정한다.
+     (선장 = 항해술·포술·검술·조선기술·무력, 조타수 = 항해술·운용술, 파수꾼 = 측량·역사학)
    · 술집에서 정한 기함 역할(부관·항해사·측량사·통역·경리)은 자동 배치가 건드리지 않는다
    · 다른 배 자리에 앉은 사람은 달마다 충성이 떨어지지 않고, 자리가 모자라 대기인 사람만 떨어진다
    · 다른 배의 조타수·갑판·파수꾼·선실은 함대 특기(R.skill)에 더해지지 않는다 (충성만 지킨다)
@@ -13,12 +13,12 @@
 const path = require('path');
 const os = require('os');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = process.env.OUT || os.tmpdir();
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--allow-file-access-from-files', '--disable-dev-shm-usage'] });
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--allow-file-access-from-files', '--disable-dev-shm-usage'] });
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -27,6 +27,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.goto(pathToFileURL(path.join(ROOT, process.env.PAGE || 'index.html')).href);
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
     const E = (f, a) => page.evaluate(f, a);
+    async function capture(name) {
+      await page.waitForFunction(() => !G.Img.busy(), null, { polling: 100 });
+      const missing = await E(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+      if (missing.length) throw new Error('그림 누락 ' + missing.length + '장 — ' + missing.slice(0, 5).join(', '));
+      await page.screenshot({ path: path.join(OUT, name) });
+    }
     await E(() => {
       const sk = {}; G.SKILLS.forEach(x => { sk[x.id] = 0; });
       G.Game.state = G.State.newGame({ name: '시험', nation: 'PT', job: 'explorer', age: 22, birth: { m: 6, d: 10 }, st: { str: 50, int: 50, mar: 50, cha: 50 }, sk, lg: G.LANGS.map((_, i) => i === 1 ? 3 : 0), diff: 'normal' });
@@ -56,7 +62,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const navBefore = R.skill('nav'), survBefore = R.skill('survey');
       const moved = CA.refresh();
       const crew = sh.slice(1).map(x => { const o = CA.crewOf(x); return { name: x.name, cap: o.captain && o.captain.id, helm: o.helm && o.helm.id, deck: o.deck && o.deck.id, look: o.lookout && o.lookout.id, cabin: o.cabin.length, berths: CA.berths(x) }; });
+      // 선장만 먼저 고르면 2.98 + 1.10, 조범실까지 함께 고르면 0.94 + 3.15다.
       return { moved: moved.length, crew, idle: CA.idleCount(), first: T.first.role, nav: T.nav.role,
+        joint: CA.captainFit(T.helm) + CA.roomFit(T.capA, 'rig'), greedy: CA.captainFit(T.capA) + CA.roomFit(T.helm, 'rig'),
+        helmRole: T.helm.role, rigNav: R.mateSkill(G.Cabins.occupant(2), 'nav'),
         capA: R.roleName(T.capA), capB: R.roleName(T.capB), look: R.roleName(T.look), cook: G.Cabins.placeName(T.cook),
         navAfter: R.skill('nav'), survAfter: R.skill('survey'), navBefore, survBefore,
         caps: sh.slice(1).map(x => R.captainName(x)), notice: CA.notice(moved), ids: { capA: T.capA.id, capB: T.capB.id, look: T.look.id } };
@@ -64,11 +73,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     console.log('   ' + JSON.stringify(a.crew));
     ok(a.idle === 0 && a.moved >= 8, '자리 없던 ' + a.moved + '명이 모두 자리를 얻었다 (대기 0) — ' + a.notice);
     ok(a.first === 'first' && a.nav === 'nav', '술집에서 정한 부관·항해사는 그대로');
-    ok(/^선장 · /.test(a.capA) && /^선장 · /.test(a.capB), '두 배의 선장: ' + a.caps.join(' · ') + ' (항해술·포술·검술이 높은 두 사람)');
+    ok(a.capA === '조범실' && a.helmRole === 'captain' && /^선장 · /.test(a.capB) && a.joint > a.greedy,
+      '두 배 선장과 조범실을 함께 선택 — 적성 합계 ' + a.greedy.toFixed(2) + ' → ' + a.joint.toFixed(2));
     ok(a.crew.every(c => c.cap && c.helm), '배마다 선장·조타수 — 사람이 모자라면 배마다 고르게 (조타수 → 갑판 → 파수꾼 차례)');
     ok(/^파수꾼 · /.test(a.look) || /파수대|지도/.test(a.look), '측량 3인 사람: ' + a.look);
     ok(/요리실/.test(a.cook), '요리 3인 사람은 기함의 빈 요리실: ' + a.cook);
-    ok(a.navAfter === a.navBefore && a.survAfter === a.survBefore, '다른 배의 조타수·파수꾼은 함대 특기에 더해지지 않는다 (항해술 ' + a.navBefore + '→' + a.navAfter + ' · 측량 ' + a.survBefore + '→' + a.survAfter + ')');
+    ok(a.navAfter === Math.max(a.navBefore, a.rigNav) && a.survAfter === a.survBefore, '기함 조범실의 항해술은 쓰고 다른 배의 측량은 더하지 않는다 (항해술 ' + a.navBefore + '→' + a.navAfter + ' · 측량 ' + a.survBefore + '→' + a.survAfter + ')');
 
     console.log('— 충성: 다른 배 자리는 떨어지지 않고, 자리가 모자라면 대기만 떨어진다');
     const b = await E(() => {
@@ -140,10 +150,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       bg: (() => { const e = document.querySelector('.cb-mate.idle'), n = document.querySelector('.cb-mate:not(.idle):not(.away)'); return e && n ? [getComputedStyle(e).backgroundImage !== 'none', getComputedStyle(e).borderLeftWidth, getComputedStyle(n).borderLeftWidth] : null; })(),
       first: (document.querySelector('.cb-roster .cb-mate') || {}).className }));
     console.log('   ' + JSON.stringify(v));
-    await page.screenshot({ path: path.join(OUT, 'crew_auto_cabin.png') });
+    await capture('crew_auto_cabin.png');
     const lay = await E(() => { const side = document.querySelector('.cb-side').getBoundingClientRect(), main = document.querySelector('.cb-main').getBoundingClientRect(); document.querySelector('.cb-others').scrollIntoView(); return { sideRight: side.left >= main.right - 2, top: Math.abs(side.top - main.top) < 40 }; });
     await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(OUT, 'crew_auto_others.png') });
+    await capture('crew_auto_others.png');
     ok(lay.sideRight && lay.top, '「다른 배」 판이 있어도 명단은 오른쪽에 나란히');
     ok(v.auto && v.ships === 2 && /선장/.test(v.seats) && /조타수/.test(v.seats) && /갑판/.test(v.seats) && /파수꾼/.test(v.seats) && /선실/.test(v.seats), '선실 창: 「자동 배치」 단추 · 다른 배 2척 판 「' + v.seats.slice(0, 90) + '…」');
     const idleName = await E(() => window.__idleName);
@@ -167,7 +177,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       idle: [...document.querySelectorAll('.choice.mate-idle')].map(e => e.textContent.replace(/\s+/g, ' ').slice(0, 40)),
       away: document.querySelectorAll('.choice.mate-away').length }));
     console.log('   ' + JSON.stringify(t));
-    await page.screenshot({ path: path.join(OUT, 'crew_auto_tavern.png') });
+    await capture('crew_auto_tavern.png');
     ok(/자동 배치/.test(t.head.join('|')) && /다른 배의 사람들/.test(t.head.join('|')), '부하편성 맨 위: 「' + t.head.join(' / ') + '」');
     const idleName2 = await E(() => window.__idleName);
     ok(t.idle.length >= 1 && t.idle.some(x => x.indexOf(idleName2) >= 0) && t.away > 0, '대기 줄은 붉은 바탕 「' + t.idle.join(' / ') + '」 · 다른 배 사람 ' + t.away + '명은 푸른 바탕');

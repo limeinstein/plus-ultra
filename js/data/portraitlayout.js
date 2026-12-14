@@ -88,4 +88,28 @@
     "portraits/maids/fi_chandra": {"source": "portraits/maids/fi_chandra_half","rect": [0.27636719,0.0078125,0.40820312,0.27213542],"dialogBottom": 1},
     "portraits/maids/fv_lan": {"source": "portraits/maids/fv_lan_half","rect": [0.28613281,0.00325521,0.43164062,0.28776042],"dialogBottom": 1}
   });
+  // 조선 건물과 거리의 인물. 갓·복건과 머리 장식까지 담는다.
+  Object.assign(G.PORTRAIT_LAYOUT, {
+    "portraits/npc/joseon/boy_teal_m": {"source":"portraits/npc/joseon/boy_teal_m_half","rect":[0.0620155,0.00064599,0.93023256,0.62015504],"dialogBottom":1},
+    "portraits/npc/joseon/girl_blue_f": {"source":"portraits/npc/joseon/girl_blue_f_half","rect":[0.09765625,0.00716146,0.81445313,0.54296875],"dialogBottom":1},
+    "portraits/npc/joseon/noble_crane_m": {"source":"portraits/npc/joseon/noble_crane_m_half","rect":[0.16730769,0.00705128,0.68653846,0.45769231],"dialogBottom":1},
+    "portraits/npc/joseon/noble_flower_f": {"source":"portraits/npc/joseon/noble_flower_f_half","rect":[0.0998062,0,0.82751938,0.55167959],"dialogBottom":1},
+    "portraits/npc/joseon/elder_gat_m": {"source":"portraits/npc/joseon/elder_gat_m_half","rect":[0.02019231,0.00769231,0.9,0.6],"dialogBottom":1},
+    "portraits/npc/joseon/gate_blue_m": {"source":"portraits/npc/joseon/gate_blue_m_half","rect":[0.11346154,-0.01025641,0.83076923,0.55384615],"dialogBottom":1},
+    "portraits/npc/joseon/gate_red_m": {"source":"portraits/npc/joseon/gate_red_m_half","rect":[0.12884615,0.02435897,0.77692308,0.51794872],"dialogBottom":1},
+    "portraits/npc/joseon/gate_staff_m": {"source":"portraits/npc/joseon/gate_staff_m_half","rect":[0.12788462,-0.00512821,0.80961538,0.53974359],"dialogBottom":1},
+    "portraits/npc/joseon/harbor_plume_m": {"source":"portraits/npc/joseon/harbor_plume_m_half","rect":[0.00673077,-0.02820513,0.925,0.61666667],"dialogBottom":1},
+    "portraits/npc/joseon/harbor_red_m": {"source":"portraits/npc/joseon/harbor_red_m_half","rect":[0.12307692,-0.00064103,0.75192308,0.50128205],"dialogBottom":1},
+    "portraits/npc/joseon/harbor_white_m": {"source":"portraits/npc/joseon/harbor_white_m_half","rect":[0.03846154,-0.01538462,0.89230769,0.59487179],"dialogBottom":1},
+    "portraits/npc/joseon/inn_jade_f": {"source":"portraits/npc/joseon/inn_jade_f_half","rect":[0.08984375,-0.04231771,0.83691406,0.55794271],"dialogBottom":1},
+    "portraits/npc/joseon/inn_peach_f": {"source":"portraits/npc/joseon/inn_peach_f_half","rect":[0.14519231,-0.04294872,0.83269231,0.55512821],"dialogBottom":1},
+    "portraits/npc/joseon/inn_pink_f": {"source":"portraits/npc/joseon/inn_pink_f_half","rect":[0.09038462,-0.04935897,0.875,0.58333333],"dialogBottom":1},
+    "portraits/npc/joseon/merchant_blue_f": {"source":"portraits/npc/joseon/merchant_blue_f_half","rect":[0.11538462,-0.00705128,0.86057692,0.57371795],"dialogBottom":1},
+    "portraits/npc/joseon/merchant_gat_m": {"source":"portraits/npc/joseon/merchant_gat_m_half","rect":[0.05664063,-0.0078125,0.91503906,0.61002604],"dialogBottom":1},
+    "portraits/npc/joseon/merchant_ink_f": {"source":"portraits/npc/joseon/merchant_ink_f_half","rect":[0.06634615,0.00576923,0.94711538,0.63141026],"dialogBottom":1},
+    "portraits/npc/joseon/merchant_pack_m": {"source":"portraits/npc/joseon/merchant_pack_m_half","rect":[0.05,0.00576923,0.78846154,0.52564103],"dialogBottom":1},
+    "portraits/npc/joseon/merchant_silk_m": {"source":"portraits/npc/joseon/merchant_silk_m_half","rect":[0.125,-0.0078125,0.82714844,0.55143229],"dialogBottom":1},
+    "portraits/npc/joseon/tavern_blue_f": {"source":"portraits/npc/joseon/tavern_blue_f_half","rect":[0.07335907,-0.02252252,0.82046332,0.54697555],"dialogBottom":1},
+    "portraits/npc/joseon/tavern_green_f": {"source":"portraits/npc/joseon/tavern_green_f_half","rect":[0.12207031,-0.02408854,0.72558594,0.48372396],"dialogBottom":1}
+  });
 })(window.G = window.G || {});

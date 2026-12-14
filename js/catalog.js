@@ -336,6 +336,38 @@
     });
   });
 
+  // 조선의 건물과 거리에서 실제로 만난 초상별로 기록한다.
+  const joseonNames = {
+    elder_gat_m: '흰 수염의 어르신',
+    noble_flower_f: '꽃비녀를 꽂은 양반 부인', girl_blue_f: '푸른 댕기의 여자아이',
+    noble_crane_m: '학 무늬 쾌자를 입은 선비', boy_teal_m: '복건을 쓴 남자아이',
+    tavern_blue_f: '소반을 든 주모', tavern_green_f: '손님을 맞는 주모',
+    inn_peach_f: '채반을 든 여관 안주인', inn_jade_f: '이불을 챙긴 여관 안주인', inn_pink_f: '망태기를 멘 여관 안주인',
+    merchant_gat_m: '시전 상인', merchant_silk_m: '포목상', merchant_pack_m: '보부상',
+    merchant_ink_f: '장부를 든 거상', merchant_blue_f: '비단옷을 입은 거상',
+    harbor_plume_m: '깃털 전립을 쓴 항구 관원', harbor_red_m: '입항을 살피는 항구 관원', harbor_white_m: '흰 술띠를 맨 항구 관원',
+    gate_red_m: '붉은 띠를 맨 성문 병졸', gate_staff_m: '순라에 나선 성문 병졸', gate_blue_m: '푸른 띠를 맨 성문 병졸'
+  };
+  const residents = new Map();
+  for (const [city, roles] of Object.entries(I.JOSEON_NPCS)) {
+    for (const [id, art] of Object.entries(roles)) {
+      const c = CITY[city], key = I.pick(I.chain.npc(id, c));
+      if (key !== 'portraits/npc/joseon/' + art) continue;
+      if (!residents.has(key)) residents.set(key, { id, art, cities: [] });
+      residents.get(key).cities.push(c);
+    }
+  }
+  for (const [key, { id, art, cities }] of residents) {
+    const spec = npcSpec(id, cities[0]), where = cities.map(c => c.name).join(' · ');
+    const street = ['elder', 'girl', 'boy', 'noblewoman', 'noble'].includes(id);
+    const place = street ? '거리' : ({ gatekeeper: '성문', tavernkeeper: '주막' })[id] || NPC_WHERE[id];
+    add(tPeople, {
+      group: street ? 'street' : 'npc', portrait: true, name: joseonNames[art], sub: '조선 · ' + place, meta: where,
+      key, kind: 'webp', chain: [key], half: [key + '_half'], pic: () => portrait(spec),
+      detail: () => ({ facts: [['도시', where], ['만나는 곳', street ? place : place + ' · 거리']] })
+    });
+  }
+
   // 왕실 특명에 나오는 왕녀와 각 궁정의 이야기 그림
   (G.PRINCESS_STORIES || []).forEach(p => {
     const k = 'portraits/princesses/' + p.id, hk = k + '_half', realm = G.COURT.realms[p.realm].name;

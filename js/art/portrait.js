@@ -319,13 +319,16 @@
     return A.withImg(A.npcSpec('rival_' + name, lk[0], lk[1], 'm'), G.Img.chain.rival(name));
   };
   /** townsfolk who greet you in buildings: id → [portrait role, seed variant, gender] */
-  A.TOWNFOLK = { trader: ['merchant', '', null], vendor: ['merchant', 'mk', null], harbormaster: ['official', '', null], innkeeper: ['keeper', 'inn', 'f'],
+  A.TOWNFOLK = { trader: ['merchant', '', null], vendor: ['merchant', 'mk', null], harbormaster: ['official', '', null], gatekeeper: ['soldier', 'gate', 'm'], elder: ['scholar', 'elder', 'm'], innkeeper: ['keeper', 'inn', 'f'],
+    noblewoman: ['noble', 'lady', 'f'], noble: ['noble', 'scholar', 'm'], girl: ['maid', 'girl', 'f'], boy: ['sailor', 'boy', 'm'],
     tavernkeeper: ['keeper', 'tav', null], shipwright: ['keeper', 'yard', null], priest: ['priest', '', null], librarian: ['scholar', '', null], guildmaster: ['official', 'gd', null] };
   A.townSpec = function (id, c) {
     var t = A.TOWNFOLK[id] || ['merchant', id, 'm'];
     // 도시·문화권 전용 그림이 없더라도 npcSpec의 양식×역할 그림을 이어 쓴다.
     // 시장 상인·술집 주인·조선소 목수도 폴리곤 대용 얼굴로 돌아가지 않는다.
-    return A.withImg(A.npcSpec('c' + c.id + ':' + t[0] + t[1], t[0], G.Img.folkStyle(c), t[2]), G.Img.chain.npc(id, c));
+    // 조선의 교역소와 시장은 같은 상인 역할이지만 도시마다 서로 다른 초상을 쓴다.
+    var local = G.Img.JOSEON_NPCS[c.id], gender = local && local[id] ? G.Img.npcGender(id, c) : t[2];
+    return A.withImg(A.npcSpec('c' + c.id + ':' + t[0] + t[1], t[0], G.Img.folkStyle(c), gender), G.Img.chain.npc(id, c));
   };
   function headPath(ctx, s, cx, cy, R) {
     // profile facing right. R = head radius

@@ -772,12 +772,29 @@
       후원자(왕·총독)는 이 표와 상관없이 제 그림을 쓴다 */
   I.FOLK_STYLE = { 90: 'af', 99: 'af', 139: 'st', 208: 'az', 209: 'az', 211: 'an', 212: 'an', 213: 'an' };
   I.folkStyle = function (c) { return !c ? 'ib' : I.FOLK_STYLE[c.id] || c.style; };
+  // 조선의 건물·거리·도감에서 함께 쓰는 인물. 한산도에는 시장이, 경주와 평양에는 항구가 없다.
+  I.JOSEON_NPCS = {
+    190: { tavernkeeper: 'tavern_blue_f', innkeeper: 'inn_peach_f', trader: 'merchant_blue_f', vendor: 'merchant_gat_m', harbormaster: 'harbor_plume_m', gatekeeper: 'gate_red_m' },  // 한양
+    226: { tavernkeeper: 'tavern_green_f', innkeeper: 'inn_jade_f', trader: 'merchant_ink_f', vendor: 'merchant_pack_m', harbormaster: 'harbor_red_m', gatekeeper: 'gate_staff_m' },  // 동래
+    227: { tavernkeeper: 'tavern_blue_f', innkeeper: 'inn_pink_f', trader: 'merchant_ink_f', vendor: 'merchant_silk_m', gatekeeper: 'gate_staff_m' },  // 경주
+    228: { tavernkeeper: 'tavern_green_f', innkeeper: 'inn_peach_f', trader: 'merchant_blue_f', vendor: 'merchant_silk_m', gatekeeper: 'gate_red_m' },  // 평양
+    229: { tavernkeeper: 'tavern_blue_f', innkeeper: 'inn_pink_f', trader: 'merchant_ink_f', harbormaster: 'harbor_white_m', gatekeeper: 'gate_blue_m' }  // 한산도
+  };
+  // 조선 다섯 도시의 거리 초상. 양반의 실제 등장은 거리의 귀족 조건을 따른다.
+  Object.keys(I.JOSEON_NPCS).forEach(function (id) {
+    Object.assign(I.JOSEON_NPCS[id], { elder: 'elder_gat_m', girl: 'girl_blue_f', boy: 'boy_teal_m',
+      noblewoman: 'noble_flower_f', noble: 'noble_crane_m' });
+  });
   K.npc = function (id, c) {
     var local=G.FaithVenues && G.FaithVenues.speaker(id,c,G.FaithVenues.currentArg(c));
-    if(local)return [local.art];
+    var localArt = c && I.JOSEON_NPCS[c.id];
+    if (local && !(localArt && localArt[id])) return [local.art];
     if (!c) return ['portraits/npc/' + id];
     var seed = 'npc' + c.id, role = NPC_ROLE_PORTRAIT[id], rolePic = role ? ['portraits/npc-roles/' + I.folkStyle(c) + '/' + role] : [];
-    var cc = npcCul(c), own = ['portraits/npc/' + id + '@' + c.id].concat(variants('portraits/npc/' + id + '_' + cc, seed));
+    var cc = npcCul(c), own = ['portraits/npc/' + id + '@' + c.id];
+    if (localArt && localArt[id]) own.push('portraits/npc/joseon/' + localArt[id]);
+    if (local) return own.concat(local.art);   // 주막의 기존 주모 그림은 예비로 남긴다.
+    own = own.concat(variants('portraits/npc/' + id + '_' + cc, seed));
     // 손으로 고른 건물 사람 그림(portraits/npc/<id>_<문화권>)이 먼저. 문화권 표시 없는 그림(captain·pirate·native 등)은
     // 유럽 사람 얼굴이라 유럽 밖에서는 그 고장의 역할 공통 그림(npc-roles) 뒤로 미룬다 (명나라 선장이 유럽인으로 나오지 않게)
     return cc === 'europe' ? own.concat(variants('portraits/npc/' + id, seed), rolePic) : own.concat(rolePic, variants('portraits/npc/' + id, seed));
