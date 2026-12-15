@@ -228,14 +228,14 @@
     });
     if (th.ship && s.fleet.ships.length < G.BALANCE.fleetSize && G.SHIP[th.ship[0]]) {
       var sh = R.newShip(th.ship[0], th.ship[1]); sh.guns = { type: 'saker', n: 6 }; s.fleet.ships.push(sh);
-      s.fleet.crew += 14; UI.toast('킬리그루가 카라벨 「' + th.ship[1] + '」호를 빌려주었다.', 'ship', 4200);
+      s.fleet.crew += 14; if (G.CrewOrigins) G.CrewOrigins.join(s, 14); UI.toast('킬리그루가 카라벨 「' + th.ship[1] + '」호를 빌려주었다.', 'ship', 4200);
     }
     if (th.sponsor) { var rel = G.Sponsor.rel(D.sponsorData.id); rel.met = 1; rel.trust = Math.max(rel.trust || 0, 50); }
     if (th.items) giveItems(th.items);
     (th.hints || []).forEach(function (id) { JH.hint(id); });
     if (th.fame && G.Fame) for (var k in th.fame) G.Fame.add(k, th.fame[k]);
     if (th.gold) { s.player.gold = Math.max(0, s.player.gold + th.gold); }
-    if (th.crew) { var cap = U.sum(s.fleet.ships, function (x) { return x.crewMax; }); s.fleet.crew = Math.min(cap, s.fleet.crew + th.crew); }
+    if (th.crew) { var beforeCrew = s.fleet.crew, cap = U.sum(s.fleet.ships, function (x) { return x.crewMax; }); s.fleet.crew = Math.min(cap, s.fleet.crew + th.crew); if (G.CrewOrigins) G.CrewOrigins.join(s, s.fleet.crew - beforeCrew); }
     if (th.title) { (t.titles || (t.titles = [])).push(th.title); UI.toast('바다의 사람들이 부르는 이름 — 「' + th.title + '」', 'crown', 4800); }
     if (th.pardon) { t.pardon = today(); s.player.notoriety = Math.round((s.player.notoriety || 0) * 0.3); }
     if (th.base) t.base = today();

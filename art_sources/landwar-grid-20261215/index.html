@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>육상전 부대 도감 · Loop of Good Hope</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f5ead7;background:radial-gradient(ellipse at top,#233945,#101a22 68%);font:16px/1.5 "Malgun Gothic",sans-serif;min-height:100vh}
+main{margin:auto;width:min(1170px,96%);padding:1vh 0}header,nav,footer,.army{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}
+h1{font:700 30px Georgia,"Batang",serif;letter-spacing:.05em;margin:.4em 0}small{letter-spacing:.17em;color:#dbbd82}a{color:#ecd39e}
+nav{margin:8px 0}.army{flex:1;min-width:min(380px,100%);background:#172b3b;border:1px solid #5686a3;padding:12px;border-radius:5px}
+.army:last-child{background:#382425;border-color:#b27466}select,button{font:inherit;background:#0d1c27;color:inherit;border:1px solid #647378;border-radius:4px;padding:9px 13px;cursor:pointer}select{flex:1;min-width:0}option{background:#132531}button:hover,button.on{background:#efcf8c;color:#14212a;border-color:#ffdf9a}
+.field{position:relative;border:1px solid #d2b36b;box-shadow:0 12px 30px #0005;border-radius:7px;overflow:hidden}
+canvas{width:100%;height:auto;display:block}.full canvas{aspect-ratio:1392/450}#note{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;background:linear-gradient(transparent,#18170fe6);padding:32px 4% 14px;gap:10px;font:700 clamp(12px,1.6vw,21px) "Malgun Gothic";text-shadow:1px 2px 2px #000}
+#note span:nth-child(2){color:#ffe599}footer{color:#c4c7c8;justify-content:space-between}#pause{margin-left:auto}#progress{width:100%;height:5px;accent-color:#ebc275}p{margin:0;font-size:14px}
+@media(max-width:680px){button,select{font-size:14px;padding:6px}nav{gap:6px}.army{padding:6px}h1{font-size:22px}}
+#muster{display:flex;align-items:center;gap:18px;border-left:3px solid #d58e7f;background:#221f20;margin:8px 0;padding:5px 14px;min-height:56px;flex-wrap:wrap}
+#muster[hidden]{display:none}#muster div{display:flex;align-items:center;gap:8px}#muster img{height:54px;width:54px;object-fit:contain;border-radius:3px;background:radial-gradient(#cf9970,#653322)}
+#muster strong{font-size:15px;color:#ffdf9a}#muster span{font-size:14px;line-height:1.65}#muster .units{flex:1;min-width:230px;text-align:right;color:#eaded3}
+#place #year{flex:0 1 auto}
+</style>
+<main>
+<header><div><small>LOOP OF GOOD HOPE</small><h1>육상전 부대 도감</h1></div><a href="../../index.html">게임 열기 ↗</a></header>
+<nav><label class="army">아군<select id="blue"></select></label><label class="army">적군<select id="red"></select></label></nav>
+<nav id="place"><label>전장 <select id="region"></select></label><select id="mode" aria-label="전투 종류"><option value="field">탐험</option><option value="city">도시 공격</option></select><select id="year" aria-label="편성 연도"><option value="1599">1599년</option><option value="1600">1600년</option></select><select id="variant" aria-label="풍경"></select><select id="size" aria-label="부대 표시 인원"><option value="8">8인 대형</option><option value="5">5인 대형</option></select><button id="all">20부대 보기</button><button id="clear">풍경만 보기</button></nav>
+<div id="muster" hidden></div>
+<div class="field"><canvas width="1800" height="740"></canvas><div id="note"><span></span><span></span><span></span></div></div>
+<input id="progress" aria-label="동작 시점" type="range" min="0" max="1000" value="0">
+<nav id="moves"><button id="pause">멈춤</button></nav>
+<footer><p>양쪽 병종을 골라 동작을 비교하세요. 총병의 사격 순서에는 길을 비켜 주는 보병도 등장합니다.</p><a href="README.md">원화와 제작 기록</a></footer>
+</main>
+<script src="../../images/manifest.js"></script>
+<script src="../../js/core/util.js"></script>
+<script src="../../js/core/images.js"></script>
+<script src="../../js/data/base.js"></script>
+<script src="../../js/data/seafx.js"></script>
+<script src="../../js/data/landwarmotion.js"></script>
+<script src="../../js/data/cities.js"></script>
+<script src="../../js/data/landwarart.js"></script>
+<script src="../../js/art/landwarfield.js"></script>
+<script src="../../js/data/landwarunits.js"></script>
+<script src="../../js/data/landwarforces.js"></script>
+<script src="../../js/art/landwarpose.js"></script>
+<script src="../../js/art/landwarsquad.js"></script>
+<script src="preview.js"></script>
+</html>

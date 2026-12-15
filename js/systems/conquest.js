@@ -102,7 +102,7 @@
           await UI.say(militiaNews + c.name + '에 ' + label + ' ' + U.num(p.waves[i]) + '명이 도착했습니다. 남은 공략대는 ' + U.num(loc.party) + '명입니다.', G.Scenes.mateSpeaker('first'));
           if (!(await UI.confirm('증원군과 계속 싸우겠습니까? 물러나면 점령은 이루어지지 않습니다.', '계속 싸운다', '철수한다'))) return false;
         }
-        var result = await G.Scenes.land.landBattle(c.name + ' ' + label, p.waves[i], false, { kind: 'garrison', guns: true, conquest: true, winText: c.name + ' ' + label + ' 격퇴' });
+        var result = await G.Scenes.land.landBattle(c.name + ' ' + label, p.waves[i], false, { kind: 'garrison', guns: true, conquest: true, cityId: c.id, winText: c.name + ' ' + label + ' 격퇴' });
         if (S() !== s || s.loc !== loc) return false;
         if (result !== 'win') { await UI.say('공략대가 물러났습니다. 도시 점령에 실패했습니다.', G.Scenes.mateSpeaker('first')); return false; }
       }

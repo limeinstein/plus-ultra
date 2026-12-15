@@ -471,6 +471,7 @@
     if (pl.total > s.player.gold) { await C.mate('제독, 금화가 ' + U.num(pl.total - s.player.gold) + '닢 모자랍니다. 날수를 줄이십시오.'); return; }
     s.player.gold -= pl.total;
     if (pl.hire) { f.crew += pl.hire; f.discipline = Math.max(30, f.discipline - pl.hire * 0.2); }
+    if (pl.hire && G.CrewOrigins) G.CrewOrigins.join(s, pl.hire, c);
     if (pl.repCost) pl.broken.forEach(function (sh) { sh.hp = sh.maxHp; });
     var use = R.dailyUse();
     var nf = Math.max(f.food, pl.days * use), nw = Math.max(f.water, pl.days * use), nm = Math.max(f.mat || 0, pl.matTo);
@@ -772,6 +773,7 @@
       var add = n - f.crew;
       if (add * cost > s.player.gold) { await C.mate('그렇게 고용할 수 있을 정도로 돈이 없습니다.'); return; }
       s.player.gold -= add * cost; f.crew = n; f.discipline = Math.max(30, f.discipline - add * 0.2);
+      if (G.CrewOrigins) G.CrewOrigins.join(s, add, c);
       if (lr) lr.party = (lr.party || 0) + add;
       UI.toast('선원 ' + add + '명을 모집했다. (금화 ' + U.num(add * cost) + '닢)' + (lr ? ' 탐험대가 ' + lr.party + '명이 되었다.' : ''), 'people');
     } else {

@@ -20,6 +20,8 @@
   };
   A.layout = function (u, sp, x, y, face, cannon, count) {
     var f = G.FX.landwar, m = f.motion, S = G.FX.sprites, mount = sp.mounted;
+    if (!sp.giant && !sp.beast && !sp.party && G.LandSquad && G.LandSquad.cell(u) != null)
+      return G.LandSquad.layout(u,x,y,face,count == null ? u.n : count);
     var cap = sp.giant || sp.party ? 1 : mount ? S.mountN[mount] || 2 : cannon ? 2 : sp.beast ? 3 : m.ranks[0]+m.ranks[1];
     var gap = mount ? S.mountGap[mount] || f.artilleryGap : cannon ? f.artilleryGap : sp.beast ? f.beastGap : f.infantryGap;
     var n = Math.min(cap, Math.ceil((count == null ? u.n : count)/4)), out = [];
@@ -50,11 +52,25 @@
   A.soldier = function (u, act, kind, sp, i, t) {
     var f=G.FX.landwar, m=f.motion, p=pose(act,u.actT||0), r=u.rush;
     var mounted=sp.mounted || sp.beast, artillery=kind==='cannon';
-    var row=i>=3?1:0, step=i%3*m.stepPhase+row*m.rowPhase, lag=i*m.rankFollow;
+    var cols=G.LandSquad && !sp.beast ? G.LandSquad.front(u) : 3;
+    var row=i>=cols?1:0, step=i%cols*m.stepPhase+row*m.rowPhase, lag=i*m.rankFollow;
     var seed=step+(u.lane||0)*.32+(u.line||0)*.13+(u.side==='en'? .41:0);
     var stride=mounted?m.mountStride:m.footStride;
     var at=p.time-(u.attackStart||0);
-    if (act==='idle' || act==='ready') {
+    if (act === 'victory') {
+      var cheer = (t / f.squad.salute + seed) % 1;
+      p.y = -Math.max(0, Math.sin(cheer * TAU)) * f.squad.rise * (artillery ? .12 : 1);
+      p.tilt = Math.sin(cheer * TAU) * (artillery ? .01 : .08);
+      p.act = 'ready'; p.frame = 0;
+    } else if (act === 'defeat' || act === 'retreat') {
+      p.act = 'walk'; p.stage = act; p.time = t * m.strideMax + step;
+      p.y = -Math.abs(Math.sin(p.time * TAU)) * m.stepLift;
+      p.tilt = artillery ? 0 : act === 'defeat' ? m.runTilt : m.stepTilt;
+    } else if (act === 'aside') {
+      p.act = 'walk'; p.stage = 'aside'; p.time = step + u.part;
+      p.tilt = (i < cols ? -1 : 1) * m.stepTilt * u.part;
+      p.y = -Math.abs(Math.sin(p.time * TAU)) * m.stepLift;
+    } else if (act==='idle' || act==='ready') {
       var brace=act==='ready', wave=TAU*(t/(brace?m.readyCycle:m.idleCycle)+seed);
       var breath=Math.sin(wave), shift=Math.cos(wave);
       p.time=t+seed;
@@ -83,7 +99,7 @@
         if (progress>=m.braceAt) { p.act='attack'; p.frame=0; }
         p.height-=.066*(crouch*(1-go)+wind);
         p.tilt=(m.runTilt*go*(r.heavy?1:.7)-m.stepTilt*(1-go))*(1-wind);
-        p.x-=(i%3)*m.stagger*.5*Math.sin(progress*Math.PI);
+        p.x-=(i%cols)*m.stagger*.5*Math.sin(progress*Math.PI);
         p.y*=go*(1-wind);
       } else if (returning) {
         p.act='back'; p.stage='return'; p.tilt=-m.stepTilt*(1-ease(at/(f.chargeLife-f.chargeContact)));

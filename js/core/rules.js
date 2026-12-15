@@ -585,6 +585,30 @@
   };
   R.cargoQty = function () { var c = R.S().fleet.cargo, n = 0; for (var k in c) n += c[k].q; return n; };
   R.used = function () { var f = R.S().fleet; return R.cargoQty() + Math.ceil(f.food) + Math.ceil(f.water) + Math.ceil(f.mat || 0) + (G.Quest ? G.Quest.load() : 0); };
+  // 해적선 한 척과 육상전 한 몫에 같은 물건 추첨표를 쓴다.
+  R.prizeItems = function (rolls) {
+    var s = R.S(), out = [];
+    var pool = G.ITEMS.filter(function (it) { return !it.rare && it.price > 0 && (it.kind === 'gift' || it.kind === 'weapon' || it.kind === 'armor' || it.kind === 'tool') && (!it.from || s.date.y >= it.from); });
+    for (var roll = 0; roll < rolls; roll++) {
+      if (!U.chance(0.45) || !pool.length) continue;
+      var w = pool.map(function (it) { return (it.kind === 'gift' ? 3 : it.kind === 'weapon' ? 1.6 : 1) * 1000 / Math.max(200, it.price); });
+      var tot = U.sum(w), r = U.rand() * tot, it = pool[0];
+      for (var i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) { it = pool[i]; break; } }
+      var kept = R.addItem(it.id);   // 칸이 차면 못 챙긴다 — 같은 물건이 있으면 그 칸에 (2026-10-20)
+      out.push({ id: it.id, name: it.name, kept: kept });
+    }
+    return out;
+  };
+  /** 이 바다 가까운 항구들의 교역품 (상선이 싣고 다닐 만한 것) */
+  R.prizeGoods = function () {
+    var l = R.S().loc, out = [];
+    G.CITY_DATA.filter(function (c) { return c && c.port && c.goods && c.goods.length && R.cityExists(c); })
+      .map(function (c) { return { c: c, d: G.Geo.dist(l.lon, l.lat, c.lon, c.lat) }; })
+      .sort(function (a, b) { return a.d - b.d; }).slice(0, 4)
+      .forEach(function (x) { R.cityGoods(x.c).forEach(function (id) { if (G.GOOD[id] && out.indexOf(id) < 0 && !(G.Slave && G.Slave.is(id))) out.push(id); }); });
+    if (!out.length) out = G.GOODS.filter(function (g) { return !g.nw && !g.plant && !(G.Slave && G.Slave.is(g.id)); }).map(function (g) { return g.id; });
+    return out;
+  };
   /** 남는 짐칸 (부피만) */
   R.freeVol = function () { return R.fleetCap() - R.used(); };
   /** 남는 짐칸 — 부피와 무게(무게 1 기준) 가운데 먼저 걸리는 쪽 (js/systems/cargo.js) */

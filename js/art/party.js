@@ -504,13 +504,27 @@
       ctx.filter = 'brightness(0) blur(' + c.castBlur * size * Math.hypot(device.a, device.b) + 'px)';
       ctx.transform(1, 0, -c.castX, -c.castY, x, y);
       // 흐림 효과는 윤곽 전체에 한 번만 건다. 관절마다 적용하면 짙은 경계가 겹친다.
-      if (it.pose) ctx.rotate(it.pose.angle);
+      if (it.pose && !it.voyager) ctx.rotate(it.pose.angle);
       if (it.flip) ctx.scale(-1, 1);
       ctx.drawImage(it.im, cell[0], cell[1], cell[2], cell[3], ox, oy, w, h);
       ctx.restore();
     }
     var foot = it.onFoot !== false, rx = foot ? c.contact[0] * size : w * c.mountContact[0];
     var ry = foot ? c.contact[1] * size : h * c.mountContact[1];
+    // 신발 바로 아래의 그늘은 발을 들면 옅어진다. 몸통의 긴 그림자는 위에서 한 번만 그린다.
+    if (foot && it.walkPose && !immersed) {
+      var g = fx.voyagers.walk, radii = g.shoeShadow;
+      it.walkPose.legs.forEach(function (leg) {
+        ctx.save(); ctx.translate(x + leg.groundX * size, y + leg.groundY * size);
+        ctx.rotate(-Math.atan2(it.pose.away * g.depth, it.pose.across));
+        ctx.scale(radii[0] * size, radii[1] * size);
+        var ink = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        ink.addColorStop(0, 'rgba(' + c.shade + ',' + c.contactAlpha * (leg.contact ? 1 : g.liftedShadow) + ')');
+        ink.addColorStop(1, 'rgba(' + c.shade + ',0)');
+        ctx.fillStyle = ink; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+      });
+      return;
+    }
     if (!foot && it.pose) {
       var p = it.motion.profile, pose = fx.pose;
       rx = Math.min(rx, size * (p.width + pose.shadeWidth * (p.span + Math.abs(p.draft || 0)) * Math.abs(it.pose.across) + c.contact[0]));
@@ -594,7 +608,8 @@
         target.beginPath(); target.rect(x - 1, top - 1, w + 2 * pad + 2, bottom - top + 1); target.clip();
       }
       target.translate(it.x, it.y + sink);
-      if (it.pose) G.ExpeditionPose.draw(target, it, body);
+      if (it.voyager) body(target);
+      else if (it.pose) G.ExpeditionPose.draw(target, it, body);
       else {
         if (effort > 0) target.transform(1, pitch, -shear, heightScale, 0, 0);
         body(target);
@@ -619,13 +634,15 @@
     var height = (modelType === 'elephant' ? 80 : modelType === 'sled' ? 62 : 57) * k;
     var kind = G.ExpeditionFormation ? G.ExpeditionFormation.variant(u) : id;
     var side = look.restSide[kind], art = look.restArt[id];
-    if (side && G.EXPEDITION_MOUNT_ART) {
+    if (camp.voyager && G.ExpeditionVoyagers) {
+      side = null; art = G.ExpeditionVoyagers.park(kind,u);
+    } else if (side && G.EXPEDITION_MOUNT_ART) {
       var s = G.EXPEDITION_MOUNT_ART.sheets['captain_m_' + kind], row = s.directionRows[2][0];
       var factor = s.targetHeight / s.rowHeights[row];
       if (modelType === 'cart') factor *= FXP().wagonScale.start;
       art = {key:s.key, cell:s.cells[row * s.columns + 1], side:side, factor:factor};
     }
-    var im = art && G.Img && G.Img.get(art.key);
+    var im = art && (art.im || G.Img && G.Img.get(art.key));
     if (art && !im && G.Img) G.Img.want(art.key);
     if (im) {
       front = back = (side ? side.range[1]-side.range[0] : art.height * art.cell[2] / art.cell[3]) * k / 2;

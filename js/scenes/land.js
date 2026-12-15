@@ -913,7 +913,7 @@
     }
     var terr = l.lon != null ? G.Geo.terrain(l.lon, l.lat) : 'grass';
     if (terr === 'sea') terr = 'grass';
-    var r = await G.Games.landWar({ enemy: { name: enemyName, kind: kind, n: n, leader: o.leader, beast: o.beast, leaderLook: o.leaderLook, noSpecial: o.noSpecial, giant: o.giant }, party: l.party, terr: terr, guns: o.guns != null ? o.guns : packGuns(), hold: o.hold, flee: o.flee, halt: o.halt, conquest: o.conquest });   // conquest: 점령전은 지휘관 저격만으로 끝나지 않는다
+    var r = await G.Games.landWar({ enemy: { name: enemyName, kind: kind, n: n, leader: o.leader, beast: o.beast, leaderLook: o.leaderLook, noSpecial: o.noSpecial, giant: o.giant }, party: l.party, terr: terr, guns: o.guns != null ? o.guns : packGuns(), cityId: o.cityId, mountLoot: true, hold: o.hold, flee: o.flee, halt: o.halt, conquest: o.conquest });   // conquest: 점령전은 지휘관 저격만으로 끝나지 않는다
     var lost = l.party - r.left; l.party = Math.max(0, r.left); s.fleet.crew = Math.max(0, s.fleet.crew - lost);
     var res = r.res;
     if (res === 'win') {
@@ -928,7 +928,7 @@
       else if (o.winText) UI.toast(o.winText, 'sword');
       else if (o.giant) { /* 거대한 짐승: 전리품은 G.Guardian 이 건넨다 */ }
       else if (kind === 'native') UI.toast('원주민 전사들을 물리쳤다.', 'sword');
-      else { var loot = r.spoils && r.spoils.gold != null ? r.spoils.gold : n * U.ri(8, 15); s.player.gold += loot; UI.toast('승리했다! (금화 ' + U.num(loot) + '닢)', 'sword'); }
+      else { var loot = r.spoils && r.spoils.gold != null ? r.spoils.gold : n * U.ri(8, 15); if (!(r.spoils && r.spoils.paid)) s.player.gold += loot; UI.toast('승리했다! (금화 ' + U.num(loot) + '닢)', 'sword'); }
       // 노획한 말: 걷거나 말을 탄 탐험대면 말이 는다 (다른 탈것이면 팔아 금화로)
       var hz = r.spoils && r.spoils.horses;
       if (hz > 0) {

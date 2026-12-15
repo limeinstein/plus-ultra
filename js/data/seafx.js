@@ -893,6 +893,63 @@
       spacing: 1.0,       // 줄 선 대원 사이 간격
       dust: 1.0,          // 발밑 먼지·눈보라·풀잎의 양
       maxStepHz: 2.2,     // 한 초에 넘길 최대 걸음 주기
+      // 도시는 G.REGIONS 순서. 세 가지 외형은 탐험대 그림에만 쓴다.
+      voyagers: {
+        regions:['west','west','west','africa','west','east','east','east','east','east','west'],
+        hues:['#38302f','#e0c595','#a98862','#4f3d36','#35455c','#46362e','#544235','#373135'],
+        boots:['#352829','#41281e','#553021','#855131','#493327','#342524','#3e2a20','#32231e'],
+        density:2, detail:3, portrait:52, seated:41, fire:22, tent:58, pack:22, baggage:16,
+        // 보행은 한 주기에 두 걸음이다. 키 52 기준으로 신발·무릎·어깨를 맞춘다.
+        walk:{
+          hip:23.75, leg:11.55, ankle:2.28, toe:4.35, heel:1.65, width:2.45,
+          depth:.36, rise:.72, sway:.79, lift:3.05, rollAt:.41, toeOff:.48, heelStrike:.18,
+          loadPhase:.047, shoulder:.49, elbow:.21, armLag:.024, twist:.019, settle:.155,
+          packSwing:.55, strain:.53, coatSway:.065, bodyLean:.036, previewRate:.5, previewSteps:16,
+          shoeShadow:[4.85,1.65], liftedShadow:.23,
+          pants:['#b29163','#dfc293','#805939','#594235','#574634','#50372c','#493927','#795633'],
+          cloth:['#14283c','#163148','#223044','#185155','#5d3b27','#8c2924','#94461c','#3c4f2d'],
+          // 사선에서 화면 앞쪽 팔의 어깨·팔꿈치·손, 소매 폭, 옷자락, 반대쪽 팔의 안쪽 경계
+          diagonal:[
+            [-5.2,37.2,-7.3,29.3,-5.7,21.6,2.68,13.8,6.1],
+            [-4.5,36.5,-6.3,29.8,-4.7,22.2,2.37,15.9,5.35],
+            [-4.4,37.2,-8.3,29.1,-9.1,22.3,2.53,17.6,5.55],
+            [-4.1,37.5,-6.6,30.7,-3.45,22.5,2.6,15,5.2],
+            [-4.9,37.6,-10.1,30.4,-12.5,23.5,3.14,19.7,5.8],
+            [-3.6,37.1,-6.55,29.4,-4.65,22.2,2.63,19.6,5.3],
+            [-5.2,37.3,-9.35,30,-11,22.9,3,19.5,5.9],
+            [-4,37.3,-8.45,30.4,-11,23,2.6,16.2,5.4]
+          ],
+          // 옆면 원화의 어깨·팔꿈치·손, 소매 폭, 옷자락
+          sleeves:[
+            [-1.9,38.4,-1.75,29.6,1.9,21.1,3.05,14.1],
+            [-1.1,37.3,-1.45,29.8,1.35,21.1,2.3,13.7],
+            [-1,37.9,-1.05,29.6,1.55,20.7,2.55,16.7],
+            [-.8,37.8,-1,29.9,1.8,21.3,2.5,14.9],
+            [-2.1,37.9,-2.8,30.1,.35,21.35,2.85,19.2],
+            [-2.1,37.8,-2.35,30,.2,21.45,2.6,20.3],
+            [-2.6,37.9,-2.75,30.4,-.25,21.2,2.8,19.6],
+            [-1.7,37.7,-1.35,30.3,1.65,21.3,2.6,14.6]
+          ]
+        },
+        hem:{cloak:16,short:19,stooped:15}, sideBob:.42, rearSwing:.18, diagonalSwing:.56,
+        // 높이와 안장 또는 마부석의 상대 위치. 앞 사선·옆·뒤 사선·뒤·정면의 순서다.
+        mounts:{
+          horse:   {sheet:'steeds',row:0,h:56,seat:[[.43,.22],[.49,.26],[.54,.20],[.50,.21],[.50,.20]]},
+          camel:   {sheet:'steeds',row:1,h:61,seat:[[.40,.11],[.43,.09],[.52,.09],[.50,.10],[.50,.11]]},
+          camel2:  {sheet:'steeds',row:2,h:60,seat:[[.42,.12],[.40,.15],[.54,.12],[.50,.11],[.50,.12]]},
+          elephant:{sheet:'steeds',row:3,h:94,seat:[[.43,.11],[.41,.10],[.43,.10],[.50,.10],[.50,.10]]},
+          donkey:  {sheet:'pack',row:0,h:43,lead:27},
+          llama:   {sheet:'pack',row:1,h:53,lead:30},
+          yak:     {sheet:'pack',row:2,h:48,lead:35},
+          wagon:   {sheet:'carts',row:0,h:54,seat:[[.40,.45],[.39,.48],[.67,.37],[.50,.4],[.50,.4]]},
+          oxwagon: {sheet:'carts',row:1,h:48,seat:[[.38,.34],[.36,.36],[.59,.26],[.50,.28],[.50,.28]]},
+          reindeer:{sheet:'carts',row:2,h:59,seat:[[.34,.46],[.27,.51],[.52,.44],[.50,.46],[.50,.46]]}
+        },
+        // 바퀴 중심과 원근에 따른 가로·세로 반지름. 바퀴살만 돌리고 테는 고정한다.
+        wheels:{wagon:[[.074,.67,.082,.133],[.252,.747,.081,.125]],oxwagon:[[.058,.605,.091,.147],[.201,.663,.094,.15]]},
+        campSeats:[[-15,-11],[15,-12],[-34,9],[33,9]],
+        strideAngle:.38, kneeAngle:.65, stepRise:1.5, riderSwing:.045, armSwing:.048, forwardLean:.09
+      },
       lighting: { castX:.46, castY:.25, castBlur:1.4, castAlpha:.29, cloudLoss:.67,
         contact:[9,4], mountContact:[.41,.15], contactY:1, contactAlpha:.52, waterFade:.82,
         light:'255,227,178', shade:'20,30,46', lightAlpha:.16, shadeAlpha:.34, supersample:1.5 },
@@ -1523,7 +1580,26 @@
   // 그린 스프라이트 시트 (js/art/sprites.js · images/sprites/ — tools/sprite_repack.py 가 만든다)
   // 육상전 동작·화약 연출. 병력·위력·사거리 판정과는 분리한다. 시간은 초, 거리는 전장 px.
   G.FX.landwar = {
-    autoMotionRate: 1.7, autoTurnGapMs: 400,
+    autoMotionRate: 2.6, autoTurnGapMs: 400,
+    scenery: {
+      // 배경 화폭, 각 풍경의 바라보는 쪽·시야·하늘빛
+      width: 2400, height: 818, groundAlpha: .19, cityAlpha: .08,
+      // 원화 높이에서 숲·물가·산이 끝나는 비율. 위쪽 뒷줄이 길을 열 때에도 평지에 발이 닿게 한다.
+      floorY: 126, skylineHeight: 174, roofMargin: 12,
+      groundStart: { grass:.54, forest:.55, jungle:.54, mountain:.56, steppe:.54, desert:.54,
+        snow:.56, tundra:.54, ice:.55, hf_dunes:.47, hf_frost:.48, hf_jungle:.46,
+        hf_meadow:.42, hf_stone:.33, hf_steppe:.42 },
+      focus: [.48,.12,.79,.94,.22], zoom: [1,1.21,1.12,1.32,1.07],
+      tint: ['#ffd9850d','#c0dbff19','#f7bd6a28','#31487732','#ff976c26'],
+      sun: [155, 835, 670, 310, 880], shine: [.18,.12,.21,.09,.29],
+      building: [[918,171,146],[70,168,125],[917,416,127],[70,414,126],[927,174,154]],
+      wild: [[114,108,75],[782,93,58],[870,126,92],[260,87,59],[548,102,70]]
+    },
+    squad: { size: 8, small: 5, localScale: .88, foot: 54, ride: 56, gun: 56, gap: 32, rideGap: 33, depth: 20, offset: 15, slope: 3.5,
+      gunFront: 10, gunDown: 2, open: 16, stagger: 4, swing: .30, sidestep: .33, salute: 1.2, retreat: 1.7,
+      gunPort: [23, 29], shotPort: [19, 32], rise: 9, retreatRange: 158 },
+    grid: { worldW: 1392, worldH: 450, x: [593, 426, 259, 92], y: [177, 292, 407], width: 157, height: 111, above: 75,
+      speed: [1, 2, 4], opening: .65, skill: .54, impact: .12, end: .55 },
     resolution: 2, attackLife: 0.96, release: 0.30, recoilHold: 0.16, reloadAt: 0.68, recovery: 0.24,
     chargeLife: 1.16, chargeContact: 0.48,
     gunFlight: 0.25, bowFlight: 0.60, cannonFlight: 0.70, volleyGap: 0.055,

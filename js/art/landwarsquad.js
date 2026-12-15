@@ -1,0 +1,247 @@
+/* 가로 전장의 4+4명과 3+2명 대형. 그림판 한 칸은 320×320, 발은 (160,306)에 모은다.
+   원화 이름과 배치표는 art_sources/landwar-grid-20261215에 있다. */
+(function (G) {
+  'use strict';
+  var A = G.LandSquad = {}, fx = G.FX.landwar, m = fx.squad;
+  // 그림 수만 정한다. 실제 인원과 전투력은 부대 정보에 남는다.
+  A.size = function (u) { return u.figures === m.small ? m.small : m.size; };
+  A.front = function (u) { return Math.ceil(A.size(u)/2); };
+  var pages = ['crew', 'ranks', 'east', 'south', 'west', 'action'];
+  var regions = [
+    'iberia','weurope','eeurope','russia','ottoman','persia','afghan','india','thai','vietnam','china','korea',
+    'japan','malay','java','moluccas','wafrica','sahel','congo','ethiopia','swahili','mexico','maya','caribbean',
+    'andes','amazon','woodland','plains','pueblo','northwest','maori','polynesia','micronesia','papua','australia'
+  ];
+  var blue = { inf: [0, 0], gun: [1, 5], art: [2, 12], cav: [3, 7], adm: [4, 14], drg: [6, 13], 낙타: [10,15], 코끼리: [11,16] };
+  var red = { blade:17, musket:18, pike:19, cannon:20, bow:21, spear:19, chief:22 };
+  var action = { 0:60, 1:61, 2:62, 3:63, 4:64, 5:65, 6:66, 7:67, 8:60, 12:62, 13:66, 14:64, 17:69, 18:70, 19:68, 21:71 };
+  // 새 부대 그림과 기존 지역별 8장 동작 시트를 한 대형 안에서 함께 쓴다.
+  var rows = new Map();
+  function localRow(pair) {
+    if (!pair) return null;
+    var key = pair.join('/');
+    if (rows.has(key)) return rows.get(key);
+    var meta = G.LANDWAR_HD && G.LANDWAR_HD[pair[0]], row = meta ? meta.rows.indexOf(pair[1]) : -1;
+    if (row < 0) return null;
+    var cell = { id:pair[0], row:row, meta:meta, mounted:meta.mounts[row], weapon:meta.weapons[row] };
+    rows.set(key,cell);
+    return cell;
+  }
+  function localCell(u) {
+    var region = u.region, hd = (G.LANDWAR_REGIONAL_HD || {})[region], reg = G.LANDWAR_ART.regions[region];
+    if (u.homeland === 'nile' || u.homeland === 'maghreb') {
+      if (u.leader) return localRow(reg.l);
+      if (u.weapon === 'spear') return 43;
+    }
+    if (u.leader) return localRow((hd || reg).l);
+    if (u.weapon === 'crossbow') return localRow(['west_europe','crossbow']);
+    if (u.cls === 'horsearcher') return region === 'persia' ? 29 : 30;
+    if (u.cls === 'cav') return 26;
+    if (u.weapon === 'gun') {
+      if (region === 'russia') return 27;
+      if (region === 'ottoman') return 28;
+      if (region === 'india') return localRow(reg.r);
+      if (region === 'china') return 34;
+      return 18;
+    }
+    if (u.weapon === 'cannon') return 20;
+    var shot = u.cls === 'missile', row = localRow((hd || reg)[shot ? 'r' : 'm']);
+    if (row && row.weapon === u.weapon) return row;
+    if (u.weapon === 'bow') {
+      if (region === 'andes') return localRow(['regional_america_a','maya_r']);
+      return 21;
+    }
+    if (u.weapon === 'spear') {
+      if (hd && regions.indexOf(region) < regions.indexOf('mexico')) return localRow(['regional_africa_a','wafrica_m']);
+      if (hd && regions.indexOf(region) >= regions.indexOf('maori')) return localRow(['regional_pacific_b','papua_m']);
+      if (hd) return localRow(['regional_america_b','amazon_m']);
+      if (['korea','china','japan'].includes(region)) return localRow(['east_fighters','spearman']);
+      if (['java','malay','moluccas'].includes(region)) return localRow(['southeast_asia','ayutthaya']);
+      if (['persia','india','afghan'].includes(region)) return localRow(['india_central','afghan']);
+    }
+    return red[u.look] || 17;
+  }
+  function page(n) { return n && n.meta ? 'sprites/' + n.meta.image : 'sprites/lw_squad_' + pages[Math.floor(n / 12)]; }
+  function clamp(t) { return Math.max(0, Math.min(1, t)); }
+  function ease(t) { t = clamp(t); return t*t*(3-2*t); }
+  A.cell = function (u) {
+    if (u.side === 'me') {
+      var key = u.type === 'cav' && u.ride && u.ride !== '말' ? u.ride : u.type;
+      return blue[key] ? blue[key][+!!u.up] : null;
+    }
+    if (u.giant || u.look === 'beast') return null;
+    var region = regions.indexOf(u.region);
+    if (u.special && !u.special.early && !u.special.local && region >= 0) return 24 + region;
+    if (u.local && region >= 0) return localCell(u);
+    if (u.leader) return u.army === 'native' ? 59 : u.army === 'garrison' ? 23 : 22;
+    return red[u.look] || 17;
+  };
+  // 중앙의 장교와 포수는 같은 부대의 호위와 함께 선다. 지역별 복식은 소속 부대만 쓴다.
+  function member(u, i) {
+    var n = A.cell(u);
+    if (i === 1) return n;
+    if (u.local && u.leader) {
+      if (u.clan && u.deputy && i === 2) return u.region === 'andes' ? localRow(['regional_pacific_c','andes_l']) :
+        regions.indexOf(u.region) >= regions.indexOf('mexico') ? 59 : localRow(['regional_pacific_c','congo_l']);
+      if (u.guard) return A.cell(u.guard);
+      return n;
+    }
+    if (n === 35) return localRow(['east_fighters','spearman']);
+    if (n === 2 || n === 12) return i < A.front(u) ? 6 : 1;
+    if (n === 20) return 18;
+    if (n === 4 || n === 14) return i < A.front(u) ? 0 : 8;
+    if (n === 22 || n === 23 || n === 59) return i < A.front(u) ? 17 : 19;
+    if (n === 0 && i >= A.front(u)) return 8;
+    return n;
+  }
+  A.preload = function (units) {
+    var keys = new Set([page(60)]);
+    units.forEach(function (u) {
+      if (A.cell(u) == null) return;
+      for (var i=0; i<A.size(u); i++) keys.add(page(member(u, i)));
+    });
+    keys.forEach(function (k) { if (G.Img.has(k)) G.Img.want(k); });
+  };
+  A.key = page;
+  function mounted(n) { return (n && n.mounted) || [3,7,10,11,15,16,26,29,30,31,32,41].includes(n); }
+  function gun(n) { return [2,12,20,35].includes(n); }
+  function height(n) { return mounted(n) ? m.ride : gun(n) ? m.gun : m.foot; }
+  // 요격을 피하는 동안 두 갈래로 갈라졌다가 원래의 발 위치로 되돌아온다.
+  A.layout = function (u, x, y, face, count) {
+    if (count <= 0) return [];
+    var out = [], n = A.cell(u), gap = mounted(n) ? m.rideGap : m.gap;
+    var split = u.part || 0, size = A.size(u), cols = A.front(u);
+    for (var i=0; i<size; i++) {
+      var back = i >= cols, across = back ? i - cols - (size-cols-1)/2 : i - (cols-1)/2;
+      var dx = across * gap;
+      if (size === m.size) dx += (back ? -1 : 1) * m.offset / 2;
+      var dy = (back ? -m.depth : 0) + across * m.slope;
+      if (gun(n) && i === 1) { dx += m.gunFront; dy += m.gunDown; }
+      if (split) {
+        dy += (back ? -1 : 1) * split * (m.open + (i%2) * m.stagger);
+        dx -= split * m.stagger * (i%2);
+      }
+      out.push([x+dx*face, y+dy]);
+    }
+    return out;
+  };
+  function frame(n, pose) {
+    var p = pose.stage;
+    var active = p === 'release' || p === 'recoil' || p === 'aim' || p === 'impact' || p === 'follow' ||
+      p === 'advance' || p === 'charge' || p === 'windup';
+    return active && action[n] != null && G.Img.get(page(action[n])) ? action[n] : n;
+  }
+  // 걸음을 내디딜 때 뒷발과 앞발의 지면 접촉 시점을 어긋나게 한다. 기수는 말의 보폭과 다른 주기로 반동을 받는다.
+  function step(c, source, x, y, size, pose, ride) {
+    var phase = pose.time * Math.PI * 2, top = size * (ride ? .78 : .70);
+    c.drawImage(source,x,y,320,320*top/size,0,0,size,top);
+    var legs = ride ? 4 : 2, span = size / legs;
+    for (var i = 0; i < legs; i++) {
+      var beat = phase + (ride ? [0, .73, 3.14, 3.87][i] : i * Math.PI);
+      var pivot = (i+.5) * span;
+      c.save(); c.translate(pivot,top-.5); c.rotate(m.swing * Math.sin(beat));
+      c.drawImage(source,x+i*320/legs,y+320*top/size,320/legs,320*(1-top/size),-span/2,0,span,size-top);
+      c.restore();
+    }
+  }
+  function localFrame(c, n, im, p, height) {
+    var meta = n.meta, anim = meta.acts[p.act] || meta.acts.idle;
+    var walk = ['walk','charge','back'].includes(p.act);
+    var j = walk ? Math.floor(Math.abs(p.time) * anim.length) % anim.length : Math.max(0, Math.min(anim.length-1,p.frame));
+    var ratio = height / meta.bhs[n.row];
+    c.drawImage(im,anim[j]*meta.cw,n.row*meta.ch,meta.cw,meta.ch,-meta.px*ratio,-meta.py*ratio,meta.cw*ratio,meta.ch*ratio);
+  }
+  // 공용 궁병·총병의 머리 위치에 전립, 삿갓, 투구를 맞춘다. 당긴 자세에서는 머리도 앞으로 숙인다.
+  var headAt = { 21:[137,51], 71:[129,101], 18:[123,51], 70:[111,63] };
+  var hats = { korea:'brim', japan:'lacquer', china:'iron', vietnam:'reed', thai:'reed' };
+  var hatCache = {};
+  function headwear(c,region,cell) {
+    var at=headAt[cell], style=hats[region];
+    if (!at || !style) return;
+    if (!hatCache[style]) {
+      var layer=document.createElement('canvas');
+      layer.width=124; layer.height=80;
+      var d=layer.getContext('2d'), straw=style==='reed', dark=style==='lacquer';
+      d.translate(62,64);
+      var shade=d.createLinearGradient(-34,0,30,0);
+      shade.addColorStop(0,straw?'#79502b':'#11121a');
+      shade.addColorStop(.65,straw?'#eec982':style==='iron'?'#9097a2':'#43414a');
+      shade.addColorStop(1,straw?'#9f7540':'#151821');
+      d.strokeStyle=straw?'#593a21':'#100f14'; d.lineWidth=2; d.fillStyle=shade;
+      d.beginPath();
+      if (straw || dark) {
+        d.moveTo(-52,0); d.lineTo(0,-39); d.lineTo(52,0); d.quadraticCurveTo(0,13,-52,0);
+      } else {
+        d.moveTo(-25,0); d.bezierCurveTo(-23,-48,21,-48,25,0);
+      }
+      d.fill();d.stroke();
+      if (style==='brim') {
+        d.fillStyle='#aa3025'; d.fillRect(-23,-12,46,7);
+        d.fillStyle='#22232c'; d.beginPath(); d.ellipse(0,0,48,6,0,0,Math.PI*2);d.fill();d.stroke();
+        d.beginPath();d.moveTo(-16,-19);d.quadraticCurveTo(-29,-62,-58,-48);d.lineTo(-16,-19);d.fill();
+      }
+      d.strokeStyle='#cb9f58';d.lineWidth=2;d.beginPath();d.moveTo(-22,1);d.lineTo(24,1);d.stroke();
+      d.fillStyle='#e8bd67';d.beginPath();d.arc(12,-9,4,0,Math.PI*2);d.fill();
+      if (style==='iron') {
+        d.fillStyle='#8e171c'; d.beginPath();d.moveTo(0,-31);d.quadraticCurveTo(-18,-63,-41,-42);
+        d.lineTo(-32,-34);d.lineTo(0,-31);d.fill();
+      }
+      hatCache[style]=layer;
+    }
+    c.drawImage(hatCache[style],at[0]-62,at[1]-64);
+  }
+  A.thumbnail = function (c, im, n, span, region) {
+    if (n.meta) {
+      var h = n.meta.bhs[n.row], w = h * span / 300;
+      c.drawImage(im, n.meta.px-w/2, n.row*n.meta.ch + n.meta.py-h, w,w,0,0,128,128);
+    } else {
+      c.drawImage(im, n%4*320+(320-span)/2, Math.floor(n%12/4)*320+10, span,span,0,0,128,128);
+      c.save(); c.scale(128/span,128/span); c.translate((span-320)/2,-10);
+      headwear(c,region,n); c.restore();
+    }
+  };
+  function paint(c, u, s, face) {
+    var p = s.p, n = s.n, source = G.Img.get(page(s.frame)), z = height(n);
+    if (n.meta) {
+      c.save(); c.translate(s.x+face*p.x,s.y+p.y); c.scale(face,1); c.rotate(p.tilt); c.scale(1,p.height);
+      localFrame(c,n,source,p,z*m.localScale);
+      c.restore(); return;
+    }
+    var x = (s.frame%4)*320, y = Math.floor(s.frame%12/4)*320;
+    var moving = ['advance','charge','return','walk','back','aside','retreat','defeat'].includes(p.stage);
+    c.save();
+    c.translate(s.x + face*p.x, s.y + p.y);
+    c.scale(face, 1); c.rotate(p.tilt); c.scale(1, p.height);
+    c.translate(-z/2,-z*306/320);
+    if (moving && !gun(n)) step(c,source,x,y,z,p,mounted(n));
+    else c.drawImage(source,x,y,320,320,0,0,z,z);
+    if (u && u.region && headAt[s.frame]) { c.scale(z/320,z/320); headwear(c,u.region,s.frame); }
+    c.restore();
+  }
+  A.paint = function (ctx,u,face,layout,poses,t) {
+    var people = layout.map(function (at,i) {
+      var n = member(u,i);
+      return {n:n, frame:frame(n,poses[i]), p:poses[i], x:at[0], y:at[1]};
+    }).sort(function (a,b) { return a.y-b.y; });
+    if (people.some(function (s) { return !G.Img.get(page(s.frame)); })) return false;
+    ctx.save();
+    people.forEach(function (s) {
+      var wide = mounted(s.n) || gun(s.n);
+      ctx.fillStyle = 'rgba(21,22,19,.32)'; ctx.beginPath();
+      ctx.ellipse(s.x - 3, s.y, wide ? 18 : 10, wide ? 4 : 3, -.12, 0, Math.PI*2); ctx.fill();
+    });
+    if (!u.rush && !u.defeated && !u.part) G.LandWarPose.flag(ctx,u,u.x-face*(A.size(u)===m.size ? m.offset : 0),u.y,face,t,A.size(u)===m.size ? m.depth : 0);
+    people.forEach(function (s) { paint(ctx,u,s,face); });
+    ctx.restore();
+    return true;
+  };
+  A.fall = function (ctx, d, p) {
+    var n = d.cell;
+    if (n == null || !G.Img.get(page(n))) return false;
+    ctx.save(); ctx.globalAlpha *= p.alpha;
+    paint(ctx,d,{x:d.x, y:d.y, p:p, n:n, frame:n},d.face);
+    ctx.restore(); return true;
+  };
+  A.member = member;
+  A.regions = regions;
+})(window.G = window.G || {});

@@ -34,6 +34,7 @@
     });
   }
   F.canDraw = function (u) {
+    if (G.ExpeditionVoyagers && G.ExpeditionVoyagers.available(u)) return G.ExpeditionVoyagers.ready(u);
     return visitSheets(u, function (sheet) { if (!sheet || !G.Img) return false; if (!G.Img.get(sheet.key)) { G.Img.want(sheet.key); return false; } return true; });
   };
   function mod(n, d) { return ((n % d) + d) % d; }
@@ -72,6 +73,14 @@
   };
   F.preload = function (id) {
     var loc = G.Game && G.Game.state && G.Game.state.loc;
+    if (G.ExpeditionVoyagers) {
+      var request = loc && loc.mount && loc.mount.id === id ? loc : {mount:{id:id}};
+      if (G.ExpeditionVoyagers.available(request)) {
+        G.ExpeditionVoyagers.ready(request);
+        if (id === 'camel' || id === 'wagon') G.ExpeditionVoyagers.ready({mount:{id:id},draft:'ox',region:'st'});
+        return;
+      }
+    }
     if (loc && loc.mode === 'land' && loc.mount && loc.mount.id === id && F.hasArt(id) && cfg().enabled !== false && G.Img) {
       var seen = new Set();
       if (visitSheets(loc, function (sheet) {
@@ -93,8 +102,10 @@
     // 짐꾼 원화는 두 사람이므로 제독은 단독 도보 원화를 미리 준비한다.
     if (id === 'porter' && G.ExpeditionMotion) G.ExpeditionMotion.preload('walk');
   };
+  // 이전 동료 원화의 개별 파일 확인용. 새 탐험대 전체는 crewReady로 확인한다.
   F.ready = function (id) { return !!image(id); };
   F.crewReady = function () {
+    if (G.ExpeditionVoyagers && G.ExpeditionVoyagers.available({})) return G.ExpeditionVoyagers.allReady();
     var needed = Object.keys(crewSheets()).filter(function (id) { return id.indexOf('male_') === 0; }).map(function (id) { return crewSheets()[id]; });
     needed = needed.concat(Object.keys(blenderSheets()).map(function (id) { return blenderSheets()[id]; }), Object.keys(mountSheets()).map(function (id) { return mountSheets()[id]; }));
     var ready = true;
@@ -358,6 +369,7 @@
   F.draw = function (ctx, u, chosen, captainImage) {
     if (cfg().enabled === false || chosen.action === 'camp') return false;
     var s = u.size || (G.FX && G.FX.party && G.FX.party.size) || 1, items = F.follow(u, chosen, s);
+    var art = G.ExpeditionVoyagers, roster = art && art.available(u) && art.ready(u) && G.CrewOrigins.roster(u,items.length);
     if (G.ExpeditionTracks) { G.ExpeditionTracks.update(u, items, s); G.ExpeditionTracks.draw(ctx, u); }
     if (u.ring && G.Party.ring) G.Party.ring(ctx, u.pts[0][0], u.pts[0][1], chosen.heading, u.moving, u.t || 0, s);
     items.forEach(function (it) {
@@ -369,6 +381,15 @@
       it.onFoot = onFoot || kind === 'porter';
       it.rigid = kind === 'wagon' || kind === 'oxwagon' || kind === 'reindeer';
       it.kind = kind;
+      if (roster) {
+        it.appearance = onFoot ? character : (character || 'crew_m') + '_' + kind;
+        it.direction = mod(Math.round((Math.PI / 2 - target) / (Math.PI / 4)), 8);
+        it.row = it.direction; it.flip = false; it.frame = mod(Math.floor(it.phase * 8), 8);
+        it.costume = roster[it.index];
+        G.ExpeditionPose.prepare(it, u, s);
+        art.compose(it,u,s);
+        return;
+      }
       var rendered = character && (onFoot ? blenderSheets()[character + '_' + it.gait] : mountSheets()[character + '_' + kind]);
       if (rendered) { sheet = rendered; appearance = onFoot ? character : character + '_' + kind; }
       // 아직 전용 제독·여성 원화가 없는 이동 수단은 같은 이동 수단의 공용 원화를 쓴다.
@@ -408,7 +429,7 @@
     // 땅에서 뒤쪽인 대원부터 그려 앞뒤 가림을 맞춘다.
     items.sort(function (a, b) { return a.y - b.y || a.index - b.index; });
     items.forEach(function (it) {
-      if (G.ExpeditionPose && it.cell) G.ExpeditionPose.prepare(it, u, s);
+      if (!roster && G.ExpeditionPose && it.cell) G.ExpeditionPose.prepare(it, u, s);
       G.Party.drawCellShadow(ctx, u, it);
     });
     items.forEach(function (it) { G.Party.drawCell(ctx, u, it); });

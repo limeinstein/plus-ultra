@@ -89,7 +89,7 @@
 
   function walker(ctx, it, r, c) {
     var hem = c.hem[it.appearance] || c.hem.porter;
-    var coat = it.leader ? it.gender === 'f' ? '#763e3a' : '#d6bf9d' : '#a47b51';
+    var coat = it.trousers || (it.leader ? it.gender === 'f' ? '#763e3a' : '#d6bf9d' : '#a47b51');
     var back = r.across < 0 ? 1 : -1;
     for (var i = 0; i < 2; i++) {
       var side = i ? -back : back, foot = step(it.phase + (side > 0 ? .5 : 0), r.stride, c.stance, r.lift);
@@ -100,7 +100,7 @@
       var dx = x - hipX, dy = y - hipY, d = Math.max(1, Math.hypot(dx, dy));
       var bend = Math.sqrt(Math.max(0, c.leg * c.leg - d * d / 4)) * r.across / d;
       var kx = hipX + dx / 2 + dy * bend, ky = hipY + dy / 2 - dx * bend;
-      var boot = it.leader && it.gender === 'f' ? '#674238' : '#553727';
+      var boot = it.leather || (it.leader && it.gender === 'f' ? '#674238' : '#553727');
       limb(ctx, hipX, hipY, kx, ky, 6.3, 5.1, coat, !i);
       limb(ctx, kx, ky, x, y, 5.1, 3.5, boot, !i);
       // 장화 윗단은 무릎 바로 아래를 감싸고 바닥에 닿은 신발은 앞코가 뭉개지지 않도록 한다.
@@ -124,6 +124,94 @@
     }
     return hem;
   }
+  P.walker = walker;
+
+  // 디딘 동안에는 지면에 대해 발이 정지한다. 공중에서는 발을 회수하고 다시
+  // 땅에 닿을 때 발의 상대 속도가 디딘 발과 같아지도록 양 끝의 기울기를 맞춘다.
+  function ramp(v) { return smooth(Math.max(0,Math.min(1,v))); }
+  P.walkCycle = function (it,r,weight) {
+    var fx=G.FX.party, c=fx.voyagers.walk, p=fx.pose, stance=p.stance;
+    var phase=cycle(it.phase), beat=TAU*(phase-c.loadPhase), high=r.high;
+    var load=it.motion.value, w=weight, k=Math.min(1, r.stride/G.FX.sprites.expedition.formation.follow.strides.foot);
+    var carrying=it.kind==='porter'||!it.onFoot;
+    var rise=c.rise*Math.cos(2*beat)*w*k;
+    var sway=-Math.sin(beat)*w*c.sway;
+    var shift=rise + r.y*fx.voyagers.sideBob + (c.hip-p.hip)*(1-w);
+    var depth=c.depth, width=it.kind==='porter'?fx.march.porter.width:c.width;
+    var arm=Math.cos(beat-TAU*c.armLag)*w*k*(1-load*c.strain)*(carrying?c.packSwing:1);
+    var span=r.stride*w, lift=(c.lift+high*p.kneeLift)*w;
+    var pose={y:shift,x:sway*r.away,arm:arm,legs:[],weight:w,beat:beat};
+    for(var i=0;i<2;i++){
+      var side=(i?1:-1)*r.sign, f=cycle(phase+(side>0?.5:0));
+      var t=Math.max(0,(f-stance)/(1-stance)), swing=t*t*t*(10+t*(6*t-15));
+      var along=(stance/2-f+swing)*span;
+      // 발뒤꿈치부터 닿고, 뒤로 밀 때는 발끝을 축으로 뒤꿈치를 들고 나간다.
+      var pitch=f<stance ? c.toeOff*ramp((f-c.rollAt)/(stance-c.rollAt))-c.heelStrike*(1-ramp(f/.10)) :
+        c.toeOff-(c.toeOff+c.heelStrike)*ramp((t-.16)/.78);
+      pitch*=w;
+      var pivot=pitch>0?c.toe:-c.heel, sine=Math.sin(pitch), cos=Math.cos(pitch);
+      var height=c.ankle*cos + pivot*sine + lift*Math.pow(Math.sin(t*Math.PI),2);
+      var ankle=along+pivot*(1-cos)+c.ankle*sine;
+      // 먼저 계산한 옆모습의 관절을 진행 방향으로 투영한다. 정면에서도 무릎이 거꾸로 꺾이지 않는다.
+      var hip=c.hip-shift, gap=hip-height, dist=Math.max(1,Math.hypot(ankle,gap));
+      var bend=Math.sqrt(Math.max(0,c.leg*c.leg-dist*dist/4))/dist;
+      var knee=ankle*.5+gap*bend, kneeHeight=hip-gap*.5+ankle*bend;
+      var lateral=side*width, offset=lateral*r.across*depth;
+      var incline=r.away*depth+r.grade*.14;
+      var ground=along+(c.toe-c.heel)/2;
+      var leg={side:side,far:!i,contact:f<stance,along:along,pitch:pitch,
+        groundX:lateral*r.away+ground*r.across,groundY:offset-ground*incline,
+        hx:pose.x+lateral*r.away,hy:-hip+offset,
+        kx:(lateral+sway*.43)*r.away+knee*r.across,ky:-kneeHeight-knee*incline+offset,
+        x:lateral*r.away+ankle*r.across,y:-height-ankle*incline+offset};
+      pose.legs.push(leg);
+    }
+    return pose;
+  };
+
+  function shoe(ctx,r,l,c,leather) {
+    var front=Math.abs(r.away), len=c.toe*Math.abs(r.across)+front*1.93;
+    var heel=c.heel+front*.35, sole=c.ankle;
+    ctx.save();ctx.translate(l.x,l.y);ctx.scale(r.sign,1);
+    if(front>.93){
+      var y=r.away<0?sole+.5:sole-.56;
+      ctx.fillStyle='#27180f';ctx.beginPath();ctx.ellipse(0,y-.7,2.08,1.04,0,0,TAU);ctx.fill();
+      limb(ctx,0,-.86,0,y-1.65,3.12,3.94,leather,l.far);
+      line(ctx,-1.51,.5,1.34,.5,.48,r.away<0?'#efbf804f':'#321f14');
+      ctx.restore();return;
+    }
+    ctx.rotate(l.pitch*Math.abs(r.across)-r.away*.16*Math.abs(r.across)-r.grade*.09);
+    // 굽, 아치, 발볼을 나누고 돌려 본 장화의 앞코는 짧고 둥글게 그린다.
+    ctx.beginPath();ctx.moveTo(-heel,-2.1);
+    ctx.quadraticCurveTo(-heel-.4,.05,-heel,sole-.32);
+    ctx.lineTo(-.2,sole-.33);ctx.lineTo(.35,sole-.68);
+    ctx.quadraticCurveTo(len*.75,sole-.1,len,sole-.56);
+    ctx.quadraticCurveTo(len+.32,.18,Math.max(1.45,len*.67),-.08);
+    ctx.lineTo(1.28,-1.42);ctx.lineTo(.88,-2.38);ctx.closePath();
+    ctx.fillStyle=leather;ctx.fill();ctx.strokeStyle='#291a13';ctx.lineWidth=.36;ctx.stroke();
+    line(ctx,-heel+.08,sole-.31,-.32,sole-.31,.62,'#261811');
+    line(ctx,.22,sole-.42,len-.12,sole-.42,.49,'#271812');
+    line(ctx,.96,-.12,Math.max(1.38,len*.79),.45,.52,l.far?'#90663666':'#ffdeac6b');
+    ctx.restore();
+  }
+  P.walkLegs = function (ctx,it,r,pose) {
+    var c=G.FX.party.voyagers.walk;
+    pose.legs.forEach(function(l){
+      var ink=it.trousers, leather=it.leather;
+      limb(ctx,l.hx,l.hy,l.kx,l.ky,5.85,4.36,ink,l.far);
+      // 장화 윗단과 무릎 사이에 바지 주름을 남긴다.
+      var dx=l.x-l.kx,dy=l.y-l.ky,len=Math.hypot(dx,dy);
+      var band=Math.min(.29,2.1/Math.max(1,len));
+      limb(ctx,l.kx+dx*band,l.ky+dy*band,l.x,l.y,4.42,3.05,leather,l.far);
+      ctx.save();ctx.translate(l.kx,l.ky);ctx.rotate(Math.atan2(-dx,dy));
+      line(ctx,-1.64,.1,1.42,-.45,.64,'#24161166');
+      line(ctx,-2.18,1.3,2.18,1.3,1.28,'#322015');
+      line(ctx,-2,1.02,1.95,1.02,.54,l.far?'#704c32':'#ad7c4d');
+      line(ctx,-1.25,2.2,-.85,len*.77,.57,'#ffd3a135');
+      line(ctx,-1.52,len-1.35,1.24,len-1.12,.64,'#26190d77');ctx.restore();
+      shoe(ctx,r,l,c,leather);
+    });
+  };
 
   function animal(ctx, it, r, c) {
     var a = r.legs, camel = it.kind === 'camel' || it.kind === 'camel2';

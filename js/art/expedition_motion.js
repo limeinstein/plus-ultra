@@ -17,11 +17,13 @@
     var m = spec(id || 'walk');
     if (!G.ExpeditionFormation || !G.ExpeditionFormation.hasArt(id || 'walk')) ['walk', 'walkFront', 'turn'].forEach(function (action) { picture(asset(m, action)); });
     if (G.ExpeditionFormation) G.ExpeditionFormation.preload(id);
+    if (G.ExpeditionVoyagers && G.ExpeditionVoyagers.available({mount:{id:id}})) return;
     var camp = G.FX.party && G.FX.party.camp;
     if (camp && camp.restArt[id]) picture(camp.restArt[id]);
     picture(asset(m, 'camp'));
   };
   E.ready = function (id, action) {
+    if (G.ExpeditionVoyagers && G.ExpeditionVoyagers.available({mount:{id:id}})) return G.ExpeditionVoyagers.ready({mount:{id:id}});
     var m = spec(id); action = action || 'walk';
     if (action !== 'camp' && G.ExpeditionFormation && G.ExpeditionFormation.hasArt(id)) return G.ExpeditionFormation.canDraw({ mount: { id: id, n: 99 }, party: 4 });
     return !!picture(asset(m, action)) && (action !== 'walk' || !m.walkFront || !!picture(asset(m, 'walkFront')));
@@ -67,6 +69,10 @@
     // 새 편대는 각자의 원화가 모두 준비된 뒤 함께 표시한다. 옛 무리 시트를 중복으로 받지 않는다.
     if (chosen && chosen.action !== 'camp' && G.ExpeditionFormation && G.ExpeditionFormation.hasArt(chosen.id)) {
       return G.ExpeditionFormation.canDraw(u) ? G.ExpeditionFormation.draw(ctx, u, chosen, null) : [];
+    }
+    if (chosen && chosen.action === 'camp' && G.ExpeditionVoyagers && G.ExpeditionVoyagers.available(u)) {
+      if (!G.ExpeditionVoyagers.ready(u)) return [];
+      return G.Party.drawCamp(ctx,u,G.ExpeditionVoyagers.camp(u,chosen));
     }
     var im = chosen && picture(chosen.sheet);
     if (chosen && chosen.action === 'camp') {

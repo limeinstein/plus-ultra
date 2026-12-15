@@ -321,6 +321,7 @@
           var room = R.crewMax() - f.crew, eta = (G.Scenes.sea.etaDays && G.Scenes.sea.etaDays()) || 30;
           var feed = Math.floor(Math.min(f.food, f.water) / (0.04 * (eta + 5))) - f.crew;
           var k = Math.max(0, Math.min(n, room, feed)); f.crew += k; G.Fame.add('so', 5);
+          if (k && G.CrewOrigins) G.CrewOrigins.join(s, k);
           if (k && G.Scenes.sea.rearmSupplyWarn) G.Scenes.sea.rearmSupplyWarn();
           var why = room <= feed ? ' 배에 자리가 모자라 나머지는' : ' 식량이 넉넉지 않아 나머지는';
           UI.toast('조난자 ' + n + '명을 구조했다.' + (k ? ' ' + k + '명이 선원이 되었다.' : '') + (k < n ? why.replace(' 나머지는', k ? ' 나머지는' : ' 선원으로 받지는 못하고,') + ' 물과 식량을 조금 나눠 주고 가까운 뭍을 가르쳐 주었다.' : ''), 'people', 5000);

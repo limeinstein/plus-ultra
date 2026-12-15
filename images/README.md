@@ -1,5 +1,15 @@
 # images — 그림 교체 폴더
 
+### 네 명의 탐험대
+
+- `sprites/expedition-voyagers/*.webp`에 투명 원화 16장이 있다. 칸별 위치와 다리 범위는 `js/data/expedition_atlas.js`, 사람 키와 탈것 크기, 안장·바퀴 위치는 `js/data/seafx.js`의 `G.FX.party.voyagers`에서 조정한다. [원화와 교체 방법](../art_sources/expedition-crew-20261215/README.md) · [동작 확인](../test_expedition_formation.html)
+
+### 가로 육상전
+
+- `sprites/lw_squad_{crew,ranks,east,south,west,action}.webp`는 4×3칸, 칸마다 320×320, 발 기준은 (160,306)이다. 일반 병사와 지역 부대의 짝은 `js/art/landwarsquad.js`에 있다. 일반 병사와 지휘부 호위에는 `js/data/landwarmotion.js`의 지역별 동작 시트도 함께 쓴다. 추장·주술사 등 지휘부의 얼굴은 `js/data/landwarforces.js`에서 기존 초상 키로 고른다.
+- `landwar/backgrounds/hf_{meadow,steppe,jungle,dunes,frost,stone}.webp`는 전장의 바탕이다. `js/art/landwarfield.js`가 도시 배경과 지역별 건물·산세를 함께 그린다. 원화와 다시 만드는 법은 [제작 기록](../art_sources/landwar-grid-20261215/README.md)에 있다.
+
+
 이야기 동료의 새 그림은 `portraits/story-mates/<동료 ID>_<단계>.webp`와 같은 이름의 `_half.webp`에 둡니다. 단계는 `child`, `teen`, `young`, `mid`, `old`입니다. 각자 원래 나이에 쓰던 얼굴과 무릎상은 다른 경로에 그대로 있습니다. 자코모는 제독 카사노바와 그림을 함께 씁니다. [동료 원화와 연결](../art_sources/story-mates-20261215/README.md) · [무릎상 제작 순서](../art_sources/knee-lines-20261215/README.md)
 
 제독·자녀·동료 그림을 모두 다시 내보낸 뒤에는 `art_sources/knee-lines-20261215/`의 `package.cjs`, `stand.cjs`, `children.cjs`를 차례로 실행합니다. 기존 파일의 무릎 위치와 손이 다르므로 한꺼번에 같은 높이를 잘라 내지 않습니다.

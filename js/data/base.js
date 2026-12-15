@@ -629,12 +629,49 @@
     pirateBase: 0.3, pirateCap: 1500, pirateCrew: [0.22, 0.66],
     // 해적선 1척 전리품 기준(금화, 짐칸 200 기준), 나포선을 그 자리에서 팔 때 값의 비율 (battle.js)
     pirateLoot: 1400, prizeSale: 0.8,
+    // 육상전. 한 칸에는 한 부대를 두며 지휘부는 아홉 칸 바깥에서 싸운다.
+    landwar: {
+      units: 9, ranks: 3, admShare: .12, admMax: 12, leaderShare: .15, enemyGroup: 10,
+      eliteSize: 20, artillerySize: 60, elephantSeats: 6, upgrade: 3,
+      // 지역 편성. 창병과 궁병을 남기고 세 번째 자리부터 새 총병과 별동대를 더한다.
+      localArmy: {
+        firearmsFrom: 1600, mixedSlots: 3, commandPair: 4, chiefShare: 2,
+        power: { elite: 1.25, beast: 1.35, beastLeader: 2, pike: 1.15, blade: 1.1, bow: .8, musket: .95, cannon: .5, horse: 1.15, mountedBow: 1.05, chief: 1.6, captain: 1.7 },
+        shaman: { cost: 6, heal: .16, guard: .82, arrows: 1.2, spears: 1.2 }
+      },
+      gauge: { turn: 3, cost: 2, foeCost: 3 }, thresholds: [3, 6],
+      formation: { pike: .7, tercio: .6, forestGun: 1.25, forestGuard: .8, mix: 1.1,
+        smallN: 12, smallAtk: 1.2, smallDef: .9, flank: 1.3, drg: 1.1, evade: .8, salvo: 1.3 },
+      attack: { inf: 1, cav: 1.45, gun: .8, drg: .85, art: .5, adm: 1.35 },
+      // 여러 부대를 동시에 공격할 때 목표 하나당 위력과 다음 열 관통 비율
+      spread: { inf: 1, cav: .49, gun: .64, art: .36, adm: 1 }, pierce: .62,
+      armor: .72, wall: .75, share: .5, burn: .06, burnTurns: 2, poison: .06, poisonTurns: 2,
+      damage: [.095, .135], foeDamage: [.17, .22], admDouble: 2, statScale: 100, elite: 1.4, admElite: 2,
+      melee: .08, ranged: .10, mounted: .6, dragoon: .3, fatigue: 250, fatigueMax: .5,
+      heatMin: .65, rearMelee: .12, escort: .42, commandDef: .72, weak: .8, fear: .85,
+      rout: .2, maxTurns: 36, defenseDiv: 30, defenseMax: .5, attackDiv: 40, capture: .35,
+      recovery: { base: .60, med: .10, intellect: 70, bonus: .03, max: .93, hp: 40, floor: 10 },
+      // 적 40명을 해적선 한 척으로 환산한다. 금화는 pirateLoot, 물건은 해전의 추첨표를 함께 쓴다.
+      prizes: { perShip: 40, goods: .30, maxRolls: 10, horses: { bandit: .35, garrison: .5 },
+        horseDiv: 15, gunDiv: 10, horsesMin: 2, gunsMin: 3, overflow: .5, nativeRansom: .4 },
+      flee: .7, mountedFlee: .15, beastFlee: .1, parley: .45, speech: .1, jungleRain: .35,
+      hill: [1.25, 0.8], woods: 0.7, stream: 0.7,   // 언덕(사격 ×1.25 · 받는 근접 ×0.8) · 숲(받는 사격 ×0.7) · 개울(건너 치는 근접 ×0.7)
+      rain: { gun: 0.5, bow: 0.8 }, fog: 0.6, heat: 0.05,   // 비 — 총·포 ×0.5, 활 ×0.8 · 안개 — 사격 ×0.6 · 더위 — 차례마다 힘 −5%
+      cmdr: { sk: 0.07, mar: 1 / 250 },   // 지휘관: 솜씨 한 단계마다 +7%, 무력 50을 넘는 1마다 +0.4%
+      kit: { musket: 45, pike: 14, armor: 70, per: 1 },   // 탐험 장비 값 (한 사람 몫, 금화)
+      kitK: { musket: 0.4, pike: 0.4, armor: 0.2 },        // 다 갖추었을 때: 총병 +40% · 기병을 받는 보병 +40% · 근접 피해 −20%
+      prisoners: 0.6, ransom: [15, 30],   // 우두머리가 쓰러지면 남은 적의 60%가 항복한다 · 몸값 한 사람에 금화
+      friendYears: 20,                    // 포로를 풀어 준 땅의 원주민은 20년 동안 우리를 반긴다
+      cmdSt: { main: 0.005, sub: 0.002, def: 0.002, cha: 0.001, atk: [0.85, 1.5], dk: [0.85, 1.1] },   // 부대장 능력치: (능력 − 50) × 값 · 공격 배수 범위 · 받는 피해 배수 범위
+      lootGold: [6, 12]                   // 약탈: 쓰러뜨린 적 1명마다 금화
+    },
+
     // 나포한 배의 짐 (battle.js prizeHolds): 배 짐칸(cap) × 비율. 식량·물·자재는 모든 배, 교역품은 상선이 많고 해적은 약탈품, 군함은 자재(matK배)가 많다.
     // 선원: 남은 적 선원(없으면 정원 최소 × crewLeft) 가운데 join 비율이 따르겠다고 한다
     prizeHold: { food: [0.05, 0.12], water: [0.05, 0.12], mat: [0.02, 0.06], goods: { merchant: [0.35, 0.7], pirate: [0.1, 0.3], navy: [0, 0.08] },
       matK: { navy: 1.6 }, join: { merchant: 0.3, pirate: 0.5, navy: 0.2 }, crewLeft: [0.15, 0.4] },
     // 기함의 선실 (js/systems/cabins.js). 고칠 수 있는 선실 수 = (정원 + 내구) ÷ slotDiv, slotMin~slotMax. 방의 힘 = (1 + 특기 단계) × 충성 효율, 같은 방을 여럿 두면 더해지되 cap까지.
-    //   fx: 방의 힘 1마다의 효과 — musicroom 하루 피로 · staff 계략 성공률 · staffDmg 계략 피해 · lookout 발견 거리(°) · chart 해도 넓이(°) · galley/mess/helm 하루 피로 · messD/chapel/rec/deck 하루 규율 · sick 괴혈병 번짐 감소 비율
+    //   fx: 방의 힘 1마다의 효과 — musicroom 하루 피로 · staff 제독대 공격 · staffDmg 공격 특기 피해 · lookout 발견 거리(°) · chart 해도 넓이(°) · galley/mess/helm 하루 피로 · messD/chapel/rec/deck 하루 규율 · sick 괴혈병 번짐 감소 비율
     //       rig 속력 비율(최대 rigMax) · repair 함대의 배마다 하루 수리(내구) · pen 하루 식량(통) · gun 포격 · marine 백병전 비율 · haggle 값 깎기 성공률 · wage 급료 감소 비율 · feast/songs 사건 가중
     //   langDays: 한배에서 지낸 날이 이만큼이면 말 1·2·3단계 (3달·9달·2년), farRate: 방이 멀 때 하루에 쌓이는 몫, cols: 선실 한 줄의 칸 수
     // 요리실의 차림 (js/systems/cabins.js CB.galleyMeal): 바다에서 날마다 피로 −(fat0 + fatTier×음식 등급), 규율 +(disc0 + discTier×음식 등급) × 식당 배수 × 요리사의 충성 효율

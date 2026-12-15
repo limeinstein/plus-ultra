@@ -308,8 +308,11 @@
     previousTravelScene = null;
     if (Game.scene && Game.scene.exit) Game.scene.exit(name);   // 바다↔해전처럼 장면 사이에 이어져야 하는 날씨·소리를 위해 다음 장면을 알려 준다
     UI.clearScreen();
-    if (G.Ship3D && (name === 'title' || name === 'create')) G.Ship3D.dispose();
-    else if (G.Ship3D && G.Ship3D.leaveWater && (Game.sceneName === 'sea' || Game.sceneName === 'battle') &&
+    if (name === 'title' || name === 'create') {
+      // 타이틀의 모래사장은 별도 요소라서 그 아래 거리나 항해 미리보기 그림은 직접 지운다.
+      Game.setScene(null);
+      if (G.Ship3D) G.Ship3D.dispose();
+    } else if (G.Ship3D && G.Ship3D.leaveWater && (Game.sceneName === 'sea' || Game.sceneName === 'battle') &&
              name !== 'sea' && name !== 'battle') G.Ship3D.leaveWater(name);
     Game.sceneName = name;
     if (G.Img && G.Img.enterScene) G.Img.enterScene();

@@ -378,7 +378,7 @@
     if (th.fame && G.Fame) for (var k in th.fame) G.Fame.add(k, th.fame[k]);
     if (th.gold) { s.player.gold = Math.max(0, s.player.gold + th.gold); UI.toast(th.gold > 0 ? '금화 ' + U.num(th.gold) + '닢이 들어왔다.' : '금화 ' + U.num(-th.gold) + '닢을 치렀다.', 'coin', 3200); }
     if (th.loseGold) { var lost = Math.round(s.player.gold * th.loseGold); s.player.gold -= lost; t.lost = (t.lost || 0) + lost; UI.toast('금화 ' + U.num(lost) + '닢이 빵과 물이 되었다.', 'coin', 4200); }
-    if (th.crew) { var cap = U.sum(s.fleet.ships, function (x) { return x.crewMax; }); s.fleet.crew = Math.min(cap, s.fleet.crew + th.crew); }
+    if (th.crew) { var beforeCrew = s.fleet.crew, cap = U.sum(s.fleet.ships, function (x) { return x.crewMax; }); s.fleet.crew = Math.min(cap, s.fleet.crew + th.crew); if (G.CrewOrigins) G.CrewOrigins.join(s, s.fleet.crew - beforeCrew); }
     if (th.discipline) s.fleet.discipline = Math.max(0, Math.min(100, (s.fleet.discipline || 50) + th.discipline));
     if (th.notoriety) s.player.notoriety = Math.max(0, (s.player.notoriety || 0) + th.notoriety);
     if (th.flag) {

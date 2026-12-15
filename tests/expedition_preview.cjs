@@ -4,11 +4,11 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
 const root = path.resolve(__dirname, '..');
-const out = process.env.EXPEDITION_TERRAIN_OUT || path.join(root, 'artifacts/expedition-20261215');
+const out = process.env.EXPEDITION_TERRAIN_OUT || path.join(root, 'artifacts/expedition-crew-20261215');
 
 (async () => {
   const browser = await chromium.launch({ channel:'chrome', args:[
-    '--allow-file-access-from-files', '--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader'
+    '--allow-file-access-from-files', '--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas'
   ] });
   try {
     fs.mkdirSync(out, { recursive:true });
@@ -61,13 +61,82 @@ const out = process.env.EXPEDITION_TERRAIN_OUT || path.join(root, 'artifacts/exp
     }
     await shot('comparison');
     await page.evaluate(() => {
+      const set = (id,v) => {
+        const el = document.getElementById(id);
+        el.value = v; el.dispatchEvent(new Event('change'));
+      };
+      set('party',4); set('hero','f'); set('action','walk');
+      let t = performance.now()+2500;
+      for (const group of ['east','west','africa','all']) {
+        for (const key of ['east','west','africa']) set(key,group==='all'||group===key ? 20 : 0);
+        set('action','walk'); formationDemo.step(t+=100);
+        const expected = group==='all' ? 'captain_f,east_m,west_m,africa_f' :
+          ['captain_f',group+'_m',group+'_m',group+'_f'].join(',');
+        for (const card of formationDemo.cards) {
+          const list = card.items.slice().sort((a,b)=>a.index-b.index);
+          if (list.map(i=>i.costume).join(',')!==expected) throw Error('합류 지역 '+card.id+' '+group);
+        }
+      }
+    });
+    await shot('party');
+    await page.evaluate(() => {
       document.getElementById('action').value = 'camp';
-      formationDemo.step(performance.now() + 2000);
+      formationDemo.step(performance.now() + 3200);
+      for (const card of formationDemo.cards) {
+        if (card.items.find(i=>i.camp).roster.join(',')!=='captain_f,east_m,west_m,africa_f')
+          throw Error('야영 대원 '+card.id);
+      }
     });
     await shot('rests');
     await page.setViewportSize({width:390,height:850});
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    // 게임에서 그린 대열을 그대로 모은다. 같은 행에서는 제독과 선원, 확대 비율을 유지한다.
+    await page.evaluate(() => {
+      const $ = id=>document.getElementById(id), rows=formationDemo.cards;
+      const actions=[...$('action').options].filter(o=>o.value!=='turn');
+      const board=document.createElement('canvas'), ctx=board.getContext('2d');
+      const w=440,h=300,margin=200,top=226;
+      board.width=margin+actions.length*w+36;board.height=top+rows.length*h+36;
+      ctx.fillStyle='#142d2a';ctx.fillRect(0,0,board.width,board.height);
+      ctx.textBaseline='middle';ctx.imageSmoothingQuality='high';
+      ctx.fillStyle='#ffd695';ctx.font='bold 52px Batang';ctx.fillText('네 명의 탐험대',42,75);
+      ctx.fillStyle='#d5e1d3';ctx.font='28px Malgun Gothic';
+      ctx.fillText('제독 한 명과 남성 대원 두 명, 여성 대원 한 명  ·  동아시아계, 유럽계, 아프리카계 선원이 같은 수로 합류한 대열',485,76);
+      ctx.textAlign='right';ctx.fillStyle='#b1c5ad';ctx.fillText('LOOP OF GOOD HOPE    /    HIGGSFIELD',board.width-52,76);
+      ctx.strokeStyle='#9f9c715c';ctx.beginPath();ctx.moveTo(40,132);ctx.lineTo(board.width-40,132);ctx.stroke();
+      rows.forEach((c,i)=>{
+        const y=top+(i+.5)*h;
+        ctx.textAlign='left';ctx.fillStyle='#e0ad68';ctx.font='24px Georgia';ctx.fillText(String(i+1).padStart(2,'0'),35,y-55);
+        ctx.font='bold 30px Malgun Gothic';ctx.fillStyle='#fae8c4';ctx.fillText(c.cv.parentElement.querySelector('h2').textContent,35,y);
+        ctx.font='23px Malgun Gothic';ctx.fillStyle='#a6bbb6';ctx.fillText(i%2?'여성 제독':'남성 제독',35,y+48);
+      });
+      let t=performance.now()+5000;
+      actions.forEach((opt,j)=>{
+        const x=margin+j*w;
+        $('action').value=opt.value;$('action').dispatchEvent(new Event('change'));
+        ctx.textAlign='center';ctx.font='bold 32px Malgun Gothic';ctx.fillStyle='#f1dbad';ctx.fillText(opt.text,x+w/2,179);
+        for (const parity of [0,1]) {
+          $('hero').value=parity?'f':'m';
+          rows.forEach((c,i)=>{c.phase=((i*2+j*3)%11)/11;});
+          formationDemo.step(t+=60);
+          rows.forEach((c,i)=>{
+            if(i%2!==parity)return;
+            const cast=opt.value==='camp' ? c.items.find(it=>it.camp).roster :
+              c.items.slice().sort((a,b)=>a.index-b.index).map(it=>it.costume);
+            if(cast.join(',')!=='captain_'+$('hero').value+',east_m,west_m,africa_f')throw Error('동작표 '+i+' '+j);
+            ctx.drawImage(c.cv,5,12,590,396,x+4,top+i*h+5,w-8,h-10);
+          });
+        }
+      });
+      board.style.cssText='width:'+board.width+'px;height:'+board.height+'px';
+      document.body.style.cssText='padding:0;margin:0;max-width:none';
+      document.body.replaceChildren(board);
+    });
+    await shot('actions');
+    await page.goto(pathToFileURL(path.join(root,'art_sources/expedition-crew-20261215/index.html')).href);
+    assert.equal(await page.evaluate(() => [...document.images].filter(i=>i.naturalWidth>0).length),16);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors,[]);
-    console.log('통과 — 미리보기 120개, 4명 남서쪽, 너비 390, 그림 누락과 오류 0');
+    console.log('통과 — 미리보기 120개, 대열 동작표 108칸, 세 지역 단일·혼합 편성, 너비 390, 원화 16장, 그림 누락과 오류 0');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

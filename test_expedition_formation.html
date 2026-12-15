@@ -10,14 +10,20 @@ body{max-width:1720px;margin:auto}h1{font-family:Georgia,'Batang',serif;color:#f
 article{position:relative}h2{position:absolute;top:0;left:0;background:#122d2acf;border:1px solid #ffedba66;color:#fff1c9;padding:6px 12px;border-radius:5px;font-size:16px}
 .meta{font-size:13px;padding:10px 16px}button{cursor:pointer}select:hover,button:hover{border-color:#ebcc87}
 @media(max-width:640px){body{padding:12px}#grid{grid-template-columns:1fr}.bar{gap:8px;position:static;padding:10px}h1{font-size:24px}}
+.company{display:flex;align-items:center;flex-wrap:wrap;gap:14px;font-size:14px;color:#f5e8c6}.company input{width:61px;color:#fff2d3;border:1px solid #648273;border-radius:5px;background:#2b453f;padding:6px;font:inherit}.company output{color:#efca83}.bar{margin:15px 0;gap:12px;font-size:14px}.bar label{gap:5px}canvas{aspect-ratio:10/7}
 </style>
-<h1>탐험대의 걸음과 야영</h1>
-<p>같은 배율로 발 디딤을 비교하세요. 대원을 두 명 이상으로 늘리면 짐꾼이 제독 뒤를 따릅니다. <a href="test_expedition_following.html">모퉁이에서 대열이 바뀌는 모습 보기 ↗</a></p>
+<h1>네 명의 탐험대</h1>
+<p>제독이 남성 대원 두 명과 여성 대원 한 명을 이끕니다. 합류한 선원의 수를 바꿔 대열을 비교하세요. <a href="art_sources/expedition-crew-20261215/index.html">원화 16장 보기 ↗</a> · <a href="test_expedition_following.html">모퉁이를 도는 모습 보기 ↗</a></p>
+<div class="company"><strong>합류한 선원</strong>
+<label>동아시아계 <input id="east" type="number" min="0" max="9999" value="20"></label>
+<label>유럽계 <input id="west" type="number" min="0" max="9999" value="20"></label>
+<label>아프리카계 <input id="africa" type="number" min="0" max="9999" value="20"></label>
+<output id="group"></output></div>
 <div class="bar">
 <label>제독 <select id="hero"><option value="m">남성형</option><option value="f">여성형</option></select></label>
 <label>방향 <select id="direction"><option value="0">북 ↑</option><option value="1">북동 ↗</option><option value="2" selected>동 →</option><option value="3">남동 ↘</option><option value="4">남 ↓</option><option value="5">남서 ↙</option><option value="6">서 ←</option><option value="7">북서 ↖</option></select></label>
 <label>동작 <select id="action"><option value="walk">걷기</option><option value="run">뛰기</option><option value="climb">산 오르기</option><option value="descent">산 내려가기</option><option value="desert">사막 걷기</option><option value="jungle">밀림 헤치기</option><option value="tired">지쳐 걷기</option><option value="river">여울 건너기</option><option value="camp">야영</option><option value="turn">방향 전환</option></select></label>
-<label>대원 <select id="party"><option selected>1</option><option>2</option><option>3</option><option>4</option><option>12</option></select></label>
+<label>표시 인원 <select id="party"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>
 <label>탈것 <select id="supply"><option value="99">충분함</option><option value="1">1필·1대</option></select></label>
 <label>속도 <select id="speed"><option value="0.5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></label>
 <button id="pause">걸음 정지</button><button id="step">한 자세씩</button>
@@ -30,6 +36,7 @@ article{position:relative}h2{position:absolute;top:0;left:0;background:#122d2acf
 <script src="js/data/expedition_crew.js"></script>
 <script src="js/data/expedition_blender.js"></script>
 <script src="js/data/expedition_mounts.js"></script>
+<script src="js/data/expedition_atlas.js"></script><script src="js/systems/creworigins.js"></script><script src="js/art/expedition_voyagers.js"></script>
 <script src="js/art/party.js"></script><script src="js/art/expedition_motion.js"></script><script src="js/art/expedition_formation.js"></script>
 <script src="js/art/expedition_pose.js"></script><script src="js/art/expedition_tracks.js"></script>
 <script>
@@ -37,11 +44,23 @@ article{position:relative}h2{position:absolute;top:0;left:0;background:#122d2acf
   'use strict';
   var $=function(id){return document.getElementById(id);},cards=[],time=0,paused=false,step=false;
   var defs=[['walk','도보'],['porter','짐꾼'],['horse','말'],['camel','단봉낙타'],['camel','쌍봉낙타','st'],['donkey','당나귀'],['llama','라마'],['yak','야크'],['wagon','말 마차'],['wagon','소 마차',null,'ox'],['elephant','코끼리'],['reindeer','순록 썰매']];
-  defs.forEach(function(d){var a=document.createElement('article');a.innerHTML='<h2>'+d[1]+'</h2><canvas width="600" height="420"></canvas><div class="meta"></div>';var key=G.ExpeditionFormation.variant({mount:{id:d[0]},region:d[2],draft:d[3]});a.querySelector('.meta').innerHTML='<a href="images/'+G.EXPEDITION_FOLLOWERS.sheets[key].file+'">동료 스프라이트 시트</a>'; $('grid').appendChild(a);cards.push({id:d[0],region:d[2],draft:d[3],cv:a.querySelector('canvas'),cache:{}});G.ExpeditionMotion.preload(d[0]);});
+  defs.forEach(function(d){
+    var a=document.createElement('article');
+    a.innerHTML='<h2>'+d[1]+'</h2><canvas width="600" height="420"></canvas>';
+    $('grid').appendChild(a);cards.push({id:d[0],region:d[2],draft:d[3],cv:a.querySelector('canvas'),cache:{}});
+    G.ExpeditionMotion.preload(d[0]);
+  });
+  var mix={},labels={east:'동아시아계',west:'유럽계',africa:'아프리카계'};
+  function updateMix(){
+    Object.keys(labels).forEach(function (k){mix[k]=Math.max(0,Math.min(9999,+$(k).value||0));});
+    var group=G.CrewOrigins.slots(mix,+$('party').value-1);
+    $('group').textContent='제독'+group.map(function(k,i){return ' · '+labels[k]+(i===Math.min(2,group.length-1)?' 여':' 남');}).join('');
+  }
+  ['east','west','africa','party'].forEach(function(k){$(k).addEventListener('input',updateMix);});updateMix();
   $('pause').onclick=function(){paused=!paused;this.textContent=paused?'걸음 이어가기':'걸음 정지';};
   $('step').onclick=function(){paused=true;step=true;$('pause').textContent='걸음 이어가기';};
   // 이 화면은 경로 추종이 아니라 시트의 방향별 자세를 직접 고르는 비교표다.
-  $('direction').onchange=$('action').onchange=$('party').onchange=$('supply').onchange=function(){cards.forEach(function(c){c.cache={};});};
+  $('direction').onchange=$('action').onchange=$('party').onchange=$('supply').onchange=function(){updateMix();cards.forEach(function(c){c.cache={};});};
   var presets={
     climb:['mountain',.86,'#a6a091'],descent:['mountain',-.72,'#a6a091'],desert:['desert',0,'#d9b374'],
     jungle:['jungle',0,'#617d55'],river:['river',0,'#71a8aa'],camp:['grass',0,'#4c5951']
@@ -66,18 +85,19 @@ article{position:relative}h2{position:absolute;top:0;left:0;background:#122d2acf
     cards.forEach(function(c){var ctx=c.cv.getContext('2d'),head=Math.PI/2-dir*Math.PI/4;
       var preset=presets[action]||['grass',0,$('ground').value],F=G.ExpeditionFormation;
       var u={pts:[[0,0]],mount:{id:c.id,n:+$('supply').value},region:c.region,draft:c.draft,party:+$('party').value,heroGender:$('hero').value,
-        fast:action==='run',head:head,t:time,moving:action!=='camp'&&action!=='turn',
+        crewMix:mix,detail:+$('party').value===1,fast:action==='run',head:head,t:time,moving:action!=='camp'&&action!=='turn',
         camping:action==='camp',size:1,cache:c.cache,terr:preset[0],grade:preset[1],fatigue:action==='tired'?93:0,campGround:function(){return true;}};
       if(action==='river')u.water={immersion:.58,shorePx:90,flow:[-1,.2],effort:.62};
       var m=F.motion({},F.variant(u),u.terr,u.grade,u.water,u.fatigue,u.moving,0,u.fast,dt);
-      c.phase=(c.phase||0)+(step ? .25 : dt*m.hz*(u.fast?1:.7));u.phase=c.phase;
+      var pace=G.FX.party.voyagers.walk;
+      var rate=u.fast?1:c.id==='walk'||c.id==='porter'?pace.previewRate:.7;
+      c.phase=(c.phase||0)+(step ? 1/pace.previewSteps : dt*m.hz*rate);u.phase=c.phase;
       ctx.setTransform(1,0,0,1,0,0);background(ctx,preset[2],action);
-      var n=F.count(u.party),k=u.camping?1.85:n===1?2.65:n===2?1.6:1.14;
+      var n=F.count(u.party),k=u.camping?2.1:n===1?2.92:n===2?1.74:n===3?1.45:1.36;
+      if(!u.camping&&n===4&&(dir===0||dir===4||action==='turn'))k=1.18;
       var gap=G.FX.sprites.expedition.formation.gaps[c.id][0],back=u.camping?0:n===4?gap:n===1?0:gap/2;
       var height=u.camping?90:c.id==='wagon'?50:c.id==='walk'||c.id==='porter'?52:G.EXPEDITION_MOUNT_ART.sheets['captain_m_'+F.variant(u)].targetHeight;
-      if(c.cache.firstHeading==null)c.cache.firstHeading=head;
-      var align=action==='turn'?c.cache.firstHeading:head;
-      ctx.translate(300+(back*Math.cos(align)-(u.camping&&c.id!=='walk'&&c.id!=='porter'?50:0))*k,214+(height/2-back*Math.sin(align))*k);
+      ctx.translate(300+(back*Math.cos(head)-(u.camping&&c.id!=='walk'&&c.id!=='porter'?50:0))*k,210+(height/2-back*Math.sin(head))*k);
       ctx.scale(k,k);c.items=G.ExpeditionMotion.draw(ctx,u);
     });step=false;requestAnimationFrame(draw);
   }window.formationDemo={step:draw,cards:cards};requestAnimationFrame(draw);

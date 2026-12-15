@@ -4,7 +4,7 @@
      · 갖춘 만큼만 듣는다 — 그 장비를 쓰는 대원 수에 견주어 (5명 가운데 3명 몫이면 6할)
    ■ 육상전에서 대원이 쓰러지면 그만큼 장비도 잃는다 · 이긴 싸움에서 적의 총을 거두면 화승총이 는다
    ■ 포로를 풀어 준 땅(s.flags.lwFriend_지역)의 원주민은 한동안 우리를 반긴다 — friendly() (js/scenes/land.js 원주민 만남)
-   값: G.BALANCE.landwar.kit (js/data/landwarunits.js) */
+   값: G.BALANCE.landwar.kit (js/data/base.js) */
 (function (G) {
   'use strict';
   var U = G.U, UI = G.UI;

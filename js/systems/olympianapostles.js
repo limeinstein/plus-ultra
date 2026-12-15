@@ -244,7 +244,7 @@
       } else if(a.kind==='land') {
         // 동수에 가까운 모의전: 실제 탐험대 인원·전리품과 분리한다.
         var l=S().loc, terr=G.Geo.terrain(l.lon,l.lat);
-        var r=await G.Games.landWar({enemy:{name:a.title,kind:'garrison',n:k.land.n,leader:m.name,portrait:G.Art.mateSpec(a.id),noSpecial:true},party:k.land.party,terr:terr==='sea'?'grass':terr,guns:a.slug==='hephaestus',flee:true,noHurt:true});
+        var r=await G.Games.landWar({enemy:{name:a.title,kind:'garrison',n:k.land.n,leader:m.name,portrait:G.Art.mateSpec(a.id),noSpecial:true},party:k.land.party,terr:terr==='sea'?'grass':terr,guns:a.slug==='hephaestus',flee:true,noHurt:true,practice:true});
         win=r.res==='win';
       } else if(a.kind==='melody')win=await OP.melody();
       else win=await G.Games.pz[a.kind]({name:a.title,pzText:a.dare},k.puzzleLevel);

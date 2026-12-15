@@ -423,7 +423,8 @@
         if (r.res === 'win') {
           var lost = l.party - r.left; l.party = Math.max(1, r.left); s.fleet.crew = Math.max(1, s.fleet.crew - lost);
           var loot = r.spoils && r.spoils.gold != null ? r.spoils.gold : n * 12;
-          s.player.gold += loot; G.Fame.add('bt', 5 + (r.leaderDown ? 3 : 0));
+          if (!(r.spoils && r.spoils.paid)) s.player.gold += loot;
+          G.Fame.add('bt', 5 + (r.leaderDown ? 3 : 0));
           UI.toast('도적 떼를 물리쳤다! (금화 ' + loot + '닢)', 'sword', 4200);
           break;
         }

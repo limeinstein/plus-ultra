@@ -246,7 +246,7 @@
     });
     if (th.ship && s.fleet.ships.length < G.BALANCE.fleetSize && G.SHIP[th.ship[0]]) {
       var sh = R.newShip(th.ship[0], th.ship[1]); sh.guns = { type: 'saker', n: 6 }; s.fleet.ships.push(sh);
-      s.fleet.crew += 16; UI.toast('선단에 ' + G.SHIP[th.ship[0]].name + ' 「' + th.ship[1] + '」호가 더해졌다.', 'ship', 4200);
+      s.fleet.crew += 16; if (G.CrewOrigins) G.CrewOrigins.join(s, 16); UI.toast('선단에 ' + G.SHIP[th.ship[0]].name + ' 「' + th.ship[1] + '」호가 더해졌다.', 'ship', 4200);
     }
     if (th.sponsor) { var rel = G.Sponsor.rel(D.sponsorData.id); rel.met = 1; rel.trust = Math.max(rel.trust || 0, 50); }
     if (th.company) joinCompany(th.company);
@@ -255,7 +255,7 @@
     if (th.fame && G.Fame) for (var k in th.fame) G.Fame.add(k, th.fame[k]);
     if (th.gold) { s.player.gold = Math.max(0, s.player.gold + th.gold); if (th.gold > 0) UI.toast('금화 ' + U.num(th.gold) + '닢이 들어왔다.', 'coin', 3200); }
     if (th.loseGold) { var lost = Math.round(s.player.gold * th.loseGold); s.player.gold -= lost; t.lost = (t.lost || 0) + lost; UI.toast('금화 ' + U.num(lost) + '닢이 사라졌다.', 'coin', 4200); }
-    if (th.crew) { var cap = U.sum(s.fleet.ships, function (x) { return x.crewMax; }); s.fleet.crew = Math.min(cap, s.fleet.crew + th.crew); }
+    if (th.crew) { var beforeCrew = s.fleet.crew, cap = U.sum(s.fleet.ships, function (x) { return x.crewMax; }); s.fleet.crew = Math.min(cap, s.fleet.crew + th.crew); if (G.CrewOrigins) G.CrewOrigins.join(s, s.fleet.crew - beforeCrew); }
     if (th.discipline) s.fleet.discipline = Math.max(0, Math.min(100, (s.fleet.discipline || 50) + th.discipline));
     if (th.notoriety) s.player.notoriety = Math.max(0, (s.player.notoriety || 0) + th.notoriety);
     if (th.flag) (t.flags || (t.flags = {}))[th.flag] = today();

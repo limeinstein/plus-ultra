@@ -516,7 +516,7 @@
       { k: 'sick', ic: 'cross', label: '괴혈병 번짐', v: Math.min(0.6, F('sick', 'sick')), rooms: '진료실', fmt: function (v) { return '−' + pct(v) + '%'; } },
       { k: 'rep', ic: 'hammer', label: '바다 위 함대 수리', v: F('repair', 'repair'), rooms: '선박 수리실 · 배마다 적용', fmt: function (v) { return '내구 +' + num(v) + '/일'; } },
       { k: 'pen', ic: 'bread', label: '식량', v: F('pen', 'pen'), rooms: '사육실', fmt: function (v) { return '+' + num(v) + '/일'; } },
-      { k: 'stf', ic: 'strategy', label: '육상전 계략', v: F('staff', 'staff'), rooms: '참모실', fmt: function (v) { return '성공 +' + pct(v) + '%p · 피해 +' + pct(F('staff', 'staffDmg')) + '%'; } },
+      { k: 'stf', ic: 'strategy', label: '육상전 지휘', v: F('staff', 'staff'), rooms: '참모실', fmt: function (v) { return '제독대 +' + pct(v) + '% · 공격 특기 +' + pct(F('staff', 'staffDmg')) + '%'; } },
       { k: 'adj', ic: 'people', label: '불만 다독이기 (충성 ' + ((G.BALANCE.mates || {}).settle || 70) + ' 아래 부하)', v: cb.adjutantLoyal(), rooms: '부관실 — 급료를 치른 달마다', fmt: function (v) { return '충성 +' + num(v) + '/달'; } },
       { k: 'art', ic: 'palette', label: '화실·조각실의 힘', v: cb.power('studio') + cb.power('sculpt'), rooms: '화실·조각실', fmt: function (v) { return '힘 ' + num(v); } },
       (function () { var sb = U.sum(S().fleet.ships, function (sh) { return cb.storeBonus(sh); }), sr = cb.storeRooms();

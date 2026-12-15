@@ -917,7 +917,7 @@
         if (!sure) continue;
         var keepParty = s.loc.party;
         s.loc.party = Math.max(1, s.fleet.crew);
-        var res = await G.Scenes.land.landBattle(c.name + ' 수비대', 20 + c.size * 25, false, { kind: 'garrison', guns: true });
+        var res = await G.Scenes.land.landBattle(c.name + ' 수비대', 20 + c.size * 25, false, { kind: 'garrison', guns: true, cityId: c.id });
         if (keepParty != null) s.loc.party = keepParty; else delete s.loc.party;
         s.player.notoriety += 10;
         if (res === 'win') { await C.mate('마을을 공략했습니다. 이것으로 마을에 들어갈 수 있습니다.'); return true; }

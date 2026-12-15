@@ -814,6 +814,7 @@
     addVault(q.base, res.money, q.company);
     plan.fleet.forEach(function (sh) { s.fleet.ships.push(sh); });
     s.fleet.crew += res.crewToFleet;
+    if (G.CrewOrigins) G.CrewOrigins.join(s, res.crewToFleet, q.base);
     addWaitingCrew(q.base, res.crewToWaiting, q.company);
     q.mates.forEach(function (m) {
       if (s.mates.some(function (y) { return y.id === m.id; })) return;
@@ -945,6 +946,7 @@
       return;
     }
     s.fleet.crew += n;
+    if (G.CrewOrigins) G.CrewOrigins.join(s, n, c);
     addWaitingCrew(c.id, -n, companyId);
     if (G.CrewAuto) G.CrewAuto.refresh();
     if (G.Game.cityHud) G.Game.cityHud();

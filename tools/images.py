@@ -646,6 +646,8 @@ def valid_keys(d):
     for terrain, label in (('grass', '초원'), ('steppe', '스텝'), ('desert', '사막'), ('forest', '숲'), ('jungle', '밀림'),
                            ('mountain', '산악'), ('snow', '설원'), ('tundra', '툰드라'), ('ice', '빙원')):
         k['landwar/backgrounds/' + terrain] = '육상전 지형 배경 · ' + label
+    for field in ('dunes', 'frost', 'jungle', 'meadow', 'steppe', 'stone'):
+        k['landwar/backgrounds/hf_' + field] = '육상전 지역 전장 바탕 · ' + field
     # 거리 앞길 바닥 — tools/street_ground.py 가 Codex 기준 그림에서 만든 지역별 띠 (js/scenes/town.js GROUND_STYLE)
     for gid, label in (('iberia', '이베리아'), ('espana', '에스파냐·식민'), ('italy', '지중해'), ('france', '서·북유럽'), ('east', '동유럽'),
                        ('russia', '러시아'), ('arabia', '아랍·북아프리카'), ('ottoman', '오스만·레반트'), ('swahili', '동아프리카 해안'),

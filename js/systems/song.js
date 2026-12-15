@@ -697,7 +697,7 @@
     if (th.endSponsor) t.noSponsor = 1;
     if (th.voiceLose) { t.voice = { lost: today(), back: today() + (D.voiceDays || 75), ok: false }; UI.toast('소영의 목소리가 나오지 않는다 — 한동안 공연을 열 수 없다.', 'heart', 5200); }
     if (th.fame && G.Fame) for (var k in th.fame) G.Fame.add(k, th.fame[k]);
-    if (th.crew) { var cap = U.sum(s.fleet.ships, function (x) { return x.crewMax; }); s.fleet.crew = Math.min(cap, s.fleet.crew + th.crew); UI.toast('선원 ' + th.crew + '명이 갑판원이 되었다.', 'people', 3200); }
+    if (th.crew) { var beforeCrew = s.fleet.crew, cap = U.sum(s.fleet.ships, function (x) { return x.crewMax; }); s.fleet.crew = Math.min(cap, s.fleet.crew + th.crew); if (G.CrewOrigins) G.CrewOrigins.join(s, s.fleet.crew - beforeCrew); UI.toast('선원 ' + th.crew + '명이 갑판원이 되었다.', 'people', 3200); }
     if (th.flag) t.flags[th.flag] = today();
     if (th.atl) atlHints();
     if (th.battle) await startBattle(th.battle);

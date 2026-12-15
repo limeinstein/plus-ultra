@@ -1,13 +1,4 @@
-/* 육상전 부대장 특기 · 전술 (js/games/landwar.js) — 2026-12-10 사용자 요청
-   ■ 부대장: 부하 6명까지 부대를 하나씩 맡는다. 부대장의 능력치가 병종의 힘을 바꾼다 (G.BALANCE.landwar.cmdSt)
-       보병·기병 = 무력(주)·체력(보조) · 총병·포병 = 지력(주)·무력(보조) · 용기병 = 무력·지력 · 받는 피해 = 체력·매력
-   ■ 특기: 부대장마다 하나. 특기 게이지는 차례마다 한 칸씩 차고, 적 부대가 퇴각(무너지거나 달아남)할 때마다 모든 부대장이 한 칸 더 받는다.
-       게이지가 특기 값(칸 수)만큼 차면 쓸 수 있다 — 쓰면 그만큼 줄어든다. 지력 80 이상이면 한 칸 찬 채로 시작한다.
-     · 이벤트 무장(이야기·전설·동화 속 사람 — G.MATE의 eventOnly·legend·tale·story, 그리고 이름난 동료)은 저마다 개별 특기 (UNIQUE)
-     · 일반 무장은 능력에 맞춰 돌격·협공·기습·약탈 가운데 하나 (GENERAL · pickGeneral)
-   ■ 적장(우두머리)도 특기 게이지가 있다 (FOE) — 장비의 「사자후」 같은 봉쇄 특기를 맞으면 쓰지 못한다
-   ■ 전술 (TACTICS): 병종 조합(편성)과 공격 순서에 따라 붙는 버프 — 첨부 「육상전 전술」(14~19세기 유럽·동아시아·신대륙)을 게임의 다섯 병종(보병·총병·기병·포병·용기병)에 옮겼다
-   특기 종류(kind)는 landwar.js 의 useSkill 이 처리한다. 설명 글은 kindDesc 로 만든다. */
+/* 육상전 부대장 특기. 사기 소모는 옛 특기 칸 수에 gauge.cost를 곱한 값이다. */
 (function (G) {
   'use strict';
 
@@ -27,7 +18,7 @@
     leonardo: ['거대 석궁', 'pierce', 5, 1.2],   // 「거북 전차」는 지니는 발명품 이름이라 겹치지 않게
     drake: ['화공선', 'barrage', 5, 0.5],
     barbarossa: ['해적왕의 위세', 'fear', 4, 1],
-    bokuden: ['한 칼 승부', 'duel', 4, 2],
+    bokuden: ['한 칼 승부', 'leader', 4, 2],
     marina: ['두 말의 통역', 'stun', 4, 2],
     tupac: ['잉카 길', 'raid', 4, 1.4],
     kisk: ['은동고 북소리', 'rally', 4, 1.2],
@@ -37,11 +28,11 @@
     cnvet_shi_gang: ['철벽 구령', 'taunt', 4, 0.5],
     cnvet_gan_chao: ['여울 건너기', 'raid', 4, 1.4],
     cnvet_han_ding: ['변경 수비', 'fort', 4, 0.75],
-    cnvet_liang_tie: ['말뚝 방책', 'trap', 3, 1.5],
+    cnvet_liang_tie: ['말뚝 방책', 'counter', 3, 1.5],
     cnvet_he_run: ['군량 풀기', 'heal', 4, 0.25],
     // 아라비안나이트
     scheherazade: ['천일야화', 'stun', 4, 2],
-    aladdin: ['양탄자 기습', 'raid', 4, 1.5],
+    aladdin: ['양탄자 돌파', 'raid', 4, 1.5],
     ali_baba: ['열려라 참깨', 'loot', 3, 1.3],
     sinbad: ['룩 새의 날개', 'raid', 4, 1.5],
     qamar: ['달 중의 달', 'stun', 4, 1],
@@ -94,6 +85,7 @@
     h_nongae: ['촉석루 결의', 'leader', 5, 2.5],
     h_chenyuanyuan: ['경국지색', 'curse', 4, 0.75],
     h_pocahontas: ['포와탄 전사', 'summon', 4, 0.15, '포와탄 전사들'],
+    shakespeare: ['한여름 밤의 꿈', 'curse', 4, 0.7],
     anne_hathaway: ['쇼터리 밥상', 'heal', 4, 0.25],
     // 암스테르담 · 베로나 · 동인도
     halina: ['술통 위 연설', 'rally', 4, 1.25],
@@ -123,7 +115,7 @@
     cathy: ['깃 다듬기', 'volley', 4, 1.3],
     tell: ['사과 쏘기', 'snipe', 4, 0.5],
     robin_hood: ['셔우드 의적', 'summon', 4, 0.15, '셔우드 의적'],
-    marian: ['노팅엄 기습', 'raid', 4, 1.3],
+    marian: ['노팅엄 돌파', 'raid', 4, 1.3],
     // 서유기
     xy_misu: ['긴고주', 'stun', 4, 2],
     xy_yukino: ['털 분신술', 'cleave', 4, 1.5],
@@ -204,14 +196,14 @@
     w_babayaga: ['절구 타고', 'raid', 4, 1.4],
     w_befana: ['숯 덩어리', 'curse', 4, 0.75],
     w_shipton: ['불길한 예언', 'fear', 4, 1],
-    w_thistle: ['엉겅퀴 덤불', 'trap', 3, 1.6],
+    w_thistle: ['엉겅퀴 덤불', 'counter', 3, 1.6],
     w_yeonhwa: ['연화의 매듭', 'stun', 4, 1],
     w_qinglan: ['별실의 길잡이', 'gauge', 3, 1],
     w_malabar_tara: ['후추꽃 약초', 'heal', 4, 0.25],
     w_nadira: ['바람매듭', 'shield', 4, 0.65],
     w_aoi: ['먹달 장막', 'curse', 4, 0.75],
     w_leonie: ['밀랍 부적', 'fort', 4, 0.75],
-    w_milena: ['은빛재 흔적', 'trap', 3, 1.5],
+    w_milena: ['은빛재 흔적', 'counter', 3, 1.5],
     w_brigid: ['귀항의 불씨', 'rally', 3, 1.15],
     // 무도회의 신사들
     bg_friedrich: ['해풍 기마', 'pierce', 4, 1.1],
@@ -232,7 +224,7 @@
     bg_arjun: ['구아르다의 치유', 'heal', 4, 0.25],
     bg_raphael: ['네무르의 합주', 'rally', 3, 1.15],
     bg_erik: ['북녘의 포격', 'barrage', 5, 0.5],
-    bg_lucien: ['라인강의 기습', 'raid', 4, 1.4],
+    bg_lucien: ['라인강의 돌파', 'raid', 4, 1.4],
     // 이야기 모드의 주인공들
     story_mateus: ['아버지의 해도', 'gauge', 3, 1],
     story_soyoung: ['바닷길 노래', 'rally', 4, 1.25],
@@ -259,7 +251,7 @@
   var GENERAL = {
     charge: ['돌격', 'burst', 3, 1.7],
     pincer: ['협공', 'pincer', 4, 1.3],
-    raid: ['기습', 'raid', 4, 1.4],
+    raid: ['돌파', 'raid', 4, 1.4],
     loot: ['약탈', 'loot', 3, 1.2]
   };
 
@@ -297,40 +289,38 @@
     switch (kind) {
       case 'leader': return '적 우두머리에게 곧장 달려가(줄과 상관없이) 평소의 ' + k + '배로 친다';
       case 'silence': return '이번 차례와 다음 차례, 적이 특기·특수 능력을 쓰지 못한다';
-      case 'focus': return '우리 부대가 모두 한 적을 몰아친다 — 그 적이 무너지면 다음 적 (공격 ' + times(k) + ')';
-      case 'pierce': return '적이 가장 많이 늘어선 칸 줄을 꿰뚫으며 그 줄의 적을 모두 친다 (' + times(k) + ')';
-      case 'burst': return '이 부대의 공격 ' + times(k) + ' · 받아치기를 받지 않는다';
+      case 'focus': return '우리 부대의 단일 공격을 한 적에 모은다 (공격 ' + times(k) + ')';
+      case 'pierce': return '적이 가장 많이 늘어선 가로줄을 꿰뚫으며 그 줄의 적을 모두 친다 (' + times(k) + ')';
+      case 'burst': return '이 부대의 공격 ' + times(k) + '';
       case 'cleave': return '목표와 그 위·아래 칸의 적까지 함께 벤다 (' + times(k) + ')';
-      case 'volley': return '총병·용기병·포병이 모두 이 부대의 목표를 한꺼번에 쏜다 (' + times(k) + ')';
+      case 'volley': return '총병·용기병·포병과 함께 한 적을 쏜다 (' + times(k) + ')';
       case 'barrage': return '적 모두에게 불벼락 — 부대마다 이 부대 힘의 ' + times(k);
       case 'snipe': return '적 우두머리를 겨눠 그 인원의 ' + pct(k) + '를 쓰러뜨린다 (호위를 무시한다)';
-      case 'heal': return '우리 부대마다 쓰러진 대원의 ' + pct(k) + '가 다시 일어선다';
+      case 'heal': return '살아 있는 부대마다 쓰러진 대원의 ' + pct(k) + '가 다시 일어선다';
       case 'shield': return '이번 적 차례, 우리 모든 부대가 받는 피해 ' + times(k);
       case 'fort': return '두 차례 동안 우리 모든 부대가 받는 피해 ' + times(k);
       case 'rally': return '이번 차례 우리 모든 부대의 공격 ' + times(k);
       case 'stun': return k >= 3 ? '적 앞줄이 모두 이번 차례 움직이지 못한다' : '적 ' + k + '부대가 이번 차례 움직이지 못한다';
       case 'curse': return '두 차례 동안 적 모두의 공격 ' + times(k);
-      case 'gauge': return '다른 부대장 모두 특기 게이지 +' + k;
-      case 'summon': return (extra || '원군') + ' — 우리 편 부대로 달려온다 (탐험대의 ' + pct(k) + ', 한 판에 한 번)';
+      case 'gauge': return '다른 부대장 모두 사기 +' + k;
+      case 'summon': return (extra || '원군') + ' — 이 부대에 지원병이 합류한다 (탐험대의 ' + pct(k) + ', 한 판에 한 번)';
       case 'fear': return '적 ' + k + '부대(우두머리 빼고 가장 작은 부대)가 겁에 질려 달아난다';
-      case 'loot': return '공격 ' + times(k) + ' — 쓰러뜨린 적 1명마다 금화 6~12닢을 빼앗고, 맞은 적은 다음 차례 힘이 빠진다';
+      case 'loot': return '공격 ' + times(k) + ' — 쓰러뜨린 적 1명마다 승리 보상에 금화 6~12닢을 더하고, 맞은 적은 다음 차례 힘이 빠진다';
       case 'pincer': return '가까운 우리 부대 하나와 같은 적을 함께 친다 (둘 다 ' + times(k) + ')';
       case 'raid': return '줄을 무시하고 적 뒷줄까지 파고들어 ' + times(k) + '로 치고, 맞은 적은 이번 차례 움직이지 못한다';
-      case 'taunt': return '이번 차례 적의 공격을 이 부대로 끌어모으고, 받는 피해 ' + times(k);
+      case 'taunt': return '이번 차례 적의 단일 공격을 이 부대로 끌어모으고, 받는 피해 ' + times(k);
       case 'counter': return '방어 자세로 버티며 달려든 적을 ' + times(k) + '로 받아친다';
-      case 'duel': return '적장에게 일기토를 건다 (받지 않거나 적장이 없으면 적장을 ×' + k + '로 친다)';
-      case 'trap': return '앞길에 함정을 판다 — 다음에 달려드는 적이 ' + times(k) + '로 크게 다친다';
     }
     return '';
   }
-  // 앞에서 치는 특기(부대의 공격을 대신한다) · 차례 처음에 펼치는 특기
-  var ATTACK_KINDS = ['leader', 'pierce', 'burst', 'cleave', 'volley', 'barrage', 'snipe', 'loot', 'pincer', 'raid', 'duel'];
+  // 자동 사용 시 공격 특기는 해당 부대의 일반 공격 직전에, 지원 특기는 차례 처음에 쓴다.
+  var ATTACK_KINDS = ['leader', 'pierce', 'burst', 'cleave', 'volley', 'barrage', 'snipe', 'loot', 'pincer', 'raid'];
 
-  function mk(row) { return row ? { name: row[0], kind: row[1], cost: row[2], k: row[3], extra: row[4] || null, desc: kindDesc(row[1], row[3], row[4]) } : null; }
+  function mk(row) { return row ? { name: row[0], kind: row[1], cost: row[2] * G.BALANCE.landwar.gauge.cost, k: row[3], extra: row[4] || null, desc: kindDesc(row[1], row[3], row[4]) } : null; }
   /** 이벤트 무장인가 — 이야기·전설·동화에서 오는 사람, 또는 개별 특기를 받은 이름난 동료 */
   //   (wd 철새·local 고장 사람·folk 등 게임 중에 지어내는 사람은 일반 무장 — wd 의 story 는 지어낸 내력 글이다)
   function isEvent(d) { return !!(d && (UNIQUE[d.id] || ((d.eventOnly || d.legend || d.tale || d.story) && !d.wd && !d.local && !d.folk))); }
-  /** 일반 무장의 특기: 무력이 앞서면 돌격, 지력이면 기습, 매력·운용이면 협공, 회계·장사꾼이면 약탈 */
+  /** 일반 무장의 특기: 무력이 앞서면 돌격, 지력이면 돌파, 매력·운용이면 협공, 회계·장사꾼이면 약탈 */
   function pickGeneral(d) {
     var st = (d && d.st) || [50, 50, 50, 50], sk = (d && d.sk) || {};
     var sc = {
@@ -354,23 +344,5 @@
     return g;
   }
 
-  // 전술 — 병종 조합(편성)과 공격 순서. 조정값은 G.BALANCE.landwar.tac
-  var TACTICS = [
-    { id: 'pikeShot', name: '파이크 앤 샷', type: 'order', cond: '총병·용기병·포병이 먼저 쏜 적을, 같은 차례에 뒤이어 보병·기병이 친다', eff: '뒤이어 치는 부대의 피해 ×1.5', hist: '16세기 — 총병의 일제 사격으로 진형을 흔든 뒤 중기병이 균열로 돌격' },
-    { id: 'salvo', name: '일제 사격', type: 'order', cond: '총병(용기병)이 쏜 적을 다른 총병이 이어서 쏜다', eff: '둘째 ×1.25 · 셋째부터 ×1.5 (산단사격)', hist: '17세기 선형 전술(마우리츠·구스타브 2세 아돌프) · 나가시노의 교대 사격' },
-    { id: 'thunder', name: '말과 천둥', type: 'order', cond: '원주민과의 싸움 — 총·포를 맞은 적을 같은 차례에 기병이 친다', eff: '그 적은 겁에 질려 이번 차례 움직이지 못한다', hist: '콩키스타도르 — 처음 보는 말과 총포의 굉음이 대군의 전의를 꺾었다' },
-    { id: 'capture', name: '적장 생포', type: 'order', cond: '적 우두머리를 같은 차례에 두 번째 부대가 잇달아 친다', eff: '두 번째 부대 ×1.5 · 호위가 흩어져 우두머리가 덜 단단하다', hist: '몬테수마·아타우알파 — 지휘관을 붙잡아 명령 체계를 마비시켰다' },
-    { id: 'caracole', name: '카라콜', type: 'order', cond: '기병이 「돌격」 대신 「공격」으로 치고, 우리에게 총병·용기병이 있거나 화승총을 넉넉히 갖추었다', eff: '권총을 쏘고 돌아 나온다 — 받아치기를 받지 않는다', hist: '16세기 — 창 방진을 뚫지 못한 기병이 권총 회전 사격으로 바꾸었다' },
-    { id: 'pikeSquare', name: '장창 방진', type: 'form', cond: '보병 두 부대가 같은 줄에 나란히(위·아래 칸) 선다', eff: '그 보병이 기병에게 받는 피해 ×0.7 · 기병 받아치기 ×1.5', hist: '스위스 용병·란츠크네히트 — 5~6m 장창으로 기병 돌격을 막았다' },
-    { id: 'tercio', name: '테르시오', type: 'form', cond: '총병(용기병) 옆 칸이나 바로 앞 칸에 보병이 선다', eff: '그 총병이 근접·기병에게 받는 피해 ×0.6 (창숲 아래로 피신)', hist: '에스파냐 — 장창 방진 모서리에 총병 소대를 둔 거대 방진 · 척계광의 원앙진도 같은 생각' },
-    { id: 'stakes', name: '방책 사격', type: 'form', cond: '총병(용기병)이 「방어」 자세로 있을 때 근접·기병이 달려든다', eff: '받아쏘기 (근접 받아치기처럼)', hist: '크레시·아쟁쿠르의 말뚝과 장궁 · 나가시노의 3중 목책' },
-    { id: 'samsu', name: '삼수병', type: 'form', cond: '보병·총병·기병(용기병)·포병 가운데 세 병종 이상이 살아 있다', eff: '우리 모든 부대 공격 ×1.1', hist: '조선 훈련도감 — 포수·살수·사수 세 병종이 한 부대에서 협동' },
-    { id: 'wonang', name: '원앙진', type: 'form', cond: '12명 이하의 작은 보병 부대가 둘 이상', eff: '그 보병의 근접 ×1.2 · 받는 피해 ×0.9', hist: '척계광 — 12인 1개 분대의 근접 제병협동' },
-    { id: 'wagon', name: '마차 요새', type: 'form', cond: '탈것이 짐마차 — 「방어」 자세인 부대', eff: '받는 피해 ×0.7 더', hist: '후스파의 바겐부르크 · 명의 전차 진법 · 서부 개척민의 원형 마차진' },
-    { id: 'banner', name: '팔기 포위', type: 'form', cond: '기병 두 부대 이상 — 기병이 적 가운데줄·뒷줄을 친다', eff: '그 공격 ×1.3 (측면·후방 포위)', hist: '후금·청의 팔기군 — 사르후 전투에서 화기 부대를 측면에서 포위' },
-    { id: 'ranger', name: '산병 전술', type: 'form', cond: '숲·밀림·산에서 싸우는 총병·용기병', eff: '사격 ×1.25 · 받는 사격 ×0.8', hist: '북미 삼림의 레인저·라이플 저격 · 원주민의 매복 유격전' },
-    { id: 'dragoon', name: '용기병', type: 'unit', cond: '말·낙타가 있어야 하는 병종 — 「전진」하면 두 줄까지 말을 달려 나가 내려서 바로 쏜다', eff: '전진한 차례에도 사격 (×1.1)', hist: '16세기 후반 — 말을 타고 움직이고 말에서 내려 총병처럼 싸운 기마 보병' }
-  ];
-
-  G.LANDWAR_SK = { UNIQUE: UNIQUE, GENERAL: GENERAL, FOE: FOE, TACTICS: TACTICS, ATTACK_KINDS: ATTACK_KINDS, of: of, kindDesc: kindDesc, isEvent: isEvent, pickGeneral: pickGeneral };
+  G.LANDWAR_SK = { UNIQUE: UNIQUE, GENERAL: GENERAL, FOE: FOE, ATTACK_KINDS: ATTACK_KINDS, of: of, kindDesc: kindDesc, isEvent: isEvent, pickGeneral: pickGeneral };
 })(window.G = window.G || {});

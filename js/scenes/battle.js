@@ -2531,19 +2531,7 @@
     UI.fade(function () { G.Game.go('sea', { resume: true }); });
   }
   /** 해적의 물건: 무찌른 배마다 45%로 하나 — 장신구(선물)가 가장 흔하고, 무기·방어구·항해도구. 값진 것일수록 드물다 */
-  function pirateDrops(beaten) {
-    var s = S(), out = [];
-    var pool = G.ITEMS.filter(function (it) { return !it.rare && it.price > 0 && (it.kind === 'gift' || it.kind === 'weapon' || it.kind === 'armor' || it.kind === 'tool') && (!it.from || s.date.y >= it.from); });
-    beaten.forEach(function (b) {
-      if (!U.chance(0.45) || !pool.length) return;
-      var w = pool.map(function (it) { return (it.kind === 'gift' ? 3 : it.kind === 'weapon' ? 1.6 : 1) * 1000 / Math.max(200, it.price); });
-      var tot = U.sum(w), r = U.rand() * tot, it = pool[0];
-      for (var i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) { it = pool[i]; break; } }
-      var kept = R.addItem(it.id);   // 칸이 차면 못 챙긴다 — 같은 물건이 있으면 그 칸에 (2026-10-20)
-      out.push({ id: it.id, name: it.name, kept: kept });
-    });
-    return out;
-  }
+  function pirateDrops(beaten) { return R.prizeItems(beaten.length); }
   /** 나포한 배를 우리 배처럼 만든다 */
   function prizeShip(b) {
     var t = G.SHIP[b.type];
@@ -2630,19 +2618,9 @@
     for (var k in b) d[k] = b[k];
     return d;
   }
-  /** 이 바다 가까운 항구들의 교역품 (상선이 싣고 다닐 만한 것) */
-  function nearGoods() {
-    var l = S().loc, out = [];
-    G.CITY_DATA.filter(function (c) { return c && c.port && c.goods && c.goods.length && R.cityExists(c); })
-      .map(function (c) { return { c: c, d: G.Geo.dist(l.lon, l.lat, c.lon, c.lat) }; })
-      .sort(function (a, b) { return a.d - b.d; }).slice(0, 4)
-      .forEach(function (x) { R.cityGoods(x.c).forEach(function (id) { if (G.GOOD[id] && out.indexOf(id) < 0 && !(G.Slave && G.Slave.is(id))) out.push(id); }); });
-    if (!out.length) out = G.GOODS.filter(function (g) { return !g.nw && !g.plant; }).map(function (g) { return g.id; });
-    return out;
-  }
   /** 나포선마다 실린 것을 모은다: [{key, kind:'food'|'water'|'mat'|'good'|'crew', id, name, q}] */
   function prizeLoot(caps) {
-    var B = holdBal(), kind = (st.npc && st.npc.kind) || 'pirate', pool = nearGoods(), sum = { food: 0, water: 0, mat: 0, crew: 0 }, goods = {};
+    var B = holdBal(), kind = (st.npc && st.npc.kind) || 'pirate', pool = R.prizeGoods(), sum = { food: 0, water: 0, mat: 0, crew: 0 }, goods = {};
     var rf = function (r) { return U.rf(r[0], r[1]); };
     caps.forEach(function (b) {
       var t = G.SHIP[b.type], cap = t.cap;
@@ -2790,7 +2768,10 @@
       if (x.kind === 'food') f.food += x.take;
       else if (x.kind === 'water') f.water += x.take;
       else if (x.kind === 'mat') f.mat = (f.mat || 0) + x.take;
-      else if (x.kind === 'crew') { f.crew += x.take; f.discipline = Math.max(20, f.discipline - x.take * 0.3); }   // 낯선 뱃사람이 섞여 규율이 조금 흔들린다
+      else if (x.kind === 'crew') {
+        f.crew += x.take; f.discipline = Math.max(20, f.discipline - x.take * 0.3);
+        if (G.CrewOrigins) G.CrewOrigins.join(s, x.take);
+      }
       else if (x.kind === 'good') {
         var cg = f.cargo[x.id];
         if (cg) { cg.cost = Math.round(cg.cost * cg.q / (cg.q + x.take)); cg.d = Math.round((cg.d * cg.q + s.day * x.take) / (cg.q + x.take)); cg.q += x.take; }

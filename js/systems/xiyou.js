@@ -61,10 +61,12 @@
   async function play(lines) { for (var i = 0; i < lines.length; i++) { var l = lines[i]; if (!l || !l[1]) continue; await UI.say(l[1], who(l[0])); } }
   function pic(key, title) {
     if (!G.FamEv || !G.FamEv.showPic) return null;
-    var pc = G.FamEv.showPic({ img: 'legend-events/' + key, title: title });
-    // 뒷이야기의 금빛과 갈매기는 액자 양 끝에 있다. 항해 단추와 말하는 사람의 초상을 그림 밖으로 옮긴다.
-    if (pc && pc.box && (key === 'xy_ruyi_sea' || key === 'xy_ruyi_catch' || key === 'xy_longinus')) {
+    // 본편과 뒷이야기 모두 이야기 원화와 같은 액자에 담고 화자는 이름표 위에 둔다.
+    var pc = G.FamEv.showPic({ img: 'legend-events/' + key, title: title, noStand: true, objectFit: 'contain' });
+    if (pc && pc.box) {
       pc.box.classList.add('story-art-shot', 'xiyou-shot');
+      pc.box.style.setProperty('--shot-top', pc.box.style.top);
+      pc.box.style.setProperty('--shot-dialog', G.FX.dialogPanel.height + 'px');
     }
     return pc;
   }

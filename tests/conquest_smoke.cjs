@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
 let chromium; try { ({ chromium } = require('playwright')); } catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
-const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'artifacts/conquest-20261101');
+const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'artifacts/landwar-grid/conquest');
 fs.mkdirSync(OUT, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
@@ -72,7 +72,7 @@ fs.mkdirSync(OUT, { recursive: true });
       check(C.B.gate.menu(by('예루살렘')).some(x => x.label === '도시 점령'), '성문 건물에 별도 도시 점령 메뉴');
       s = fresh(); answers = ['attack', true];
       check(await C.handleEntry(by('예루살렘')), '기존 성문 공격 승리로 입장');
-      check(calls.length === 1 && calls[0].n === 70 && !calls[0].o.conquest && !s.conquests && G.R.cityOwner(by('예루살렘')) === '맘루크 왕조' && s.player.notoriety === 10, '기존 성문 공격 인원·악명·소유권 유지');
+      check(calls.length === 1 && calls[0].n === 70 && calls[0].o.cityId === by('예루살렘').id && !calls[0].o.conquest && !s.conquests && G.R.cityOwner(by('예루살렘')) === '맘루크 왕조' && s.player.notoriety === 10, '성문 공격 대상 도시 전달과 인원·악명·소유권 유지');
       s = fresh({ y: 1510, m: 11, d: 24 }); answers = ['attack', true];
       check(await C.handleEntry(by('예루살렘')), '1510 점령 개방 전에도 기존 성문 공격 유지');
       s = fresh(); answers = ['leave']; await C.handleEntry(by('예루살렘'));
@@ -122,17 +122,18 @@ fs.mkdirSync(OUT, { recursive: true });
         G.Games.landWar({ enemy: { name: conquest ? '도시 점령 수비대' : '성문 수비대', kind: 'garrison', n: 1000 }, party: 2000, terr: 'grass', guns: true, conquest, fastEnd: true }).then(r => { window.__battleDone = r; });
       }, conquest);
       await page.waitForFunction(() => G.Games._landDebug && document.querySelector('.lwar'));
-      await page.evaluate(() => { G.Games._landDebug.foes.find(x => x.leader).n = 0; [...document.querySelectorAll('.lwar button')].find(b => b.textContent === '전투 개시').click(); });
-      await page.waitForTimeout(100);
-      await page.evaluate(async () => { G.Games._landDebug.mine.forEach(u => { u.ord = { act: 'guard', auto: true }; }); await G.Games._landDebug.run(); });
-      const ended = await page.evaluate(() => [...document.querySelectorAll('.lwar button')].some(b => b.textContent === '확인'));
-      assert.equal(ended, !conquest, '지휘관 사망 후 종료 여부: ' + conquest);
-      if (conquest) {
-        await page.evaluate(async () => { G.Games._landDebug.foes.forEach(u => { u.n = 0; }); await G.Games._landDebug.run(); });
-      }
-      await page.evaluate(() => { [...document.querySelectorAll('.lwar button')].find(b => b.textContent === '확인').click(); });
-      await page.waitForFunction(() => window.__battleDone);
-      if (conquest) assert.equal((await page.evaluate(() => window.__battleDone)).spoils.gold, 0);
+      const state = await page.evaluate(async () => {
+        const D = G.Games._landDebug, before = G.Game.state.player.gold;
+        D.foes.find(u=>u.leader).n=0;
+        const onlyLeader = D.board.outcome();
+        await D.start();
+        return {onlyLeader, result:D.board.result,delta:G.Game.state.player.gold-before};
+      });
+      assert.equal(state.onlyLeader,conquest?null:'win','점령전은 적장만 잡아서는 끝나지 않음');
+      assert.equal(state.result.res,'win');
+      if (conquest) assert(await page.evaluate(()=>G.Games._landDebug.foes.every(u=>!u.n)));
+      assert(state.result.spoils.paid && state.result.spoils.gold>0);
+      assert.equal(state.delta,state.result.spoils.gold,'전리품은 한 번만 지급');
     }
     await page.evaluate(() => {
       const s = G.Game.state; s.loc = { mode: 'city', city: 120, lon: 35.2, lat: 31.77, via: 'sea' };
@@ -140,10 +141,13 @@ fs.mkdirSync(OUT, { recursive: true });
       G.Game.passDays = () => []; G.Quest.showNotes = async () => {};
       G.Scenes.city.main(); G.Scenes.city.visit('gate');
     });
-    try { await page.waitForFunction(() => document.body.textContent.includes('도시 점령') && [...document.querySelectorAll('[data-tip]')].some(x => x.dataset.tip.includes('8,000')), null, { timeout: 10000, polling: 100 }); }
-    catch (e) { console.log(await page.evaluate(() => ({ text: document.body.innerText.slice(-6000), tips: [...document.querySelectorAll('[data-tip]')].map(x => x.dataset.tip), note: G.Conquest.note(G.CITY_DATA[120]), busy: G.UI.busy(), current: G.Scenes.city.current() && G.Scenes.city.current().kind }))); throw e; }
+    try { await page.waitForFunction(() => document.body.textContent.includes('도시 점령') && [...document.querySelectorAll('[data-summary-text], [data-tip]')].some(x => (x.dataset.summaryText || x.dataset.tip || '').includes('8,000')), null, { timeout: 10000, polling: 100 }); }
+    catch (e) { console.log(await page.evaluate(() => ({ text: document.body.innerText.slice(-6000), tips: [...document.querySelectorAll('[data-summary-text], [data-tip]')].map(x => x.dataset.summaryText || x.dataset.tip), note: G.Conquest.note(G.CITY_DATA[120]), busy: G.UI.busy(), current: G.Scenes.city.current() && G.Scenes.city.current().kind }))); throw e; }
     await page.evaluate(() => [...document.querySelectorAll('.cmd')].find(x => x.textContent.includes('도시 점령')).dispatchEvent(new MouseEvent('mouseenter')));
     await page.evaluate(async () => { await G.Loader.hide(); });
+    await page.waitForFunction(()=>!G.Img.busy(),null,{polling:100});
+    const missing=await page.evaluate(()=>G.Img.list('').filter(k=>!G.Img.has(k)&&!(G.PORTRAIT_REJECTED_HALVES||{})[k]).map(k=>G.Img.file(k)));
+    assert.deepEqual(missing,[]);
     await page.screenshot({ path: path.join(OUT, 'gate-occupation-menu.png') });
     assert.deepEqual(errors, [], '브라우저 오류 0');
     fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ checks, errors }, null, 2));
