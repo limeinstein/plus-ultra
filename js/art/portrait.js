@@ -288,13 +288,14 @@
     return A.withImg(A.npcSpec('maid_' + m.id, 'maid', G.Img.folkStyle(c), 'f'), G.Img.chain.maid(m.id, c));
   };
   /** sponsor portrait; holder = 0-based index into sp.holders (-1 → title only) */
-  A.sponsorSpec = function (sp, holder, pose) {
+  A.sponsorSpec = function (sp, holder, pose, picture) {
     var h = sp.holders[holder], name = h ? h[2] : sp.title;
     var role = sp.type === 'official' || sp.type === 'gov' ? 'noble' : sp.type;
     var c = G.CITY_DATA[sp.city];
     var female = h && h[5] ? h[5] === 'f' : (G.SPONSOR_FEMALE || /이사벨|엘리자베스|여왕|왕비|왕대비|공작부인|여제|수녀/).test(name);
     var spec = A.npcSpec('sp_' + sp.id + '_' + name, role, sp.style || c.style, female ? 'f' : 'm');   // sp.style: 식민지에 건너온 유럽 사람은 그 나라 얼굴 (js/systems/colonysponsor.js)
-    var chain = G.Img.chain.sponsor(sp, A.sponsorPic(sp, holder), pose);
+    // 도감은 선택한 시기의 그림을, 알현은 게임 날짜에 맞는 그림을 쓴다.
+    var chain = G.Img.chain.sponsor(sp, picture == null ? A.sponsorPic(sp, holder) : picture, pose);
     // 자리 공통 그림(<ID>.webp)은 한 사람의 얼굴이다 — 성별이 다른 대(代)에는 쓰지 않는다 (잉글랜드 국왕 그림이 메리 1세·앤 여왕에게 붙지 않게)
     if (female !== A.sponsorBaseFemale(sp)) chain = chain.filter(function (k) { return k !== 'portraits/sponsors/' + sp.id; });
     // 그림이 없는 여왕·여제는 그 고장 귀부인 그림(npc-roles/<양식>/noble — 여성)으로
@@ -305,6 +306,12 @@
   A.sponsorPic = function (sp, holder) {
     var h = sp.holders[holder];
     if (!h) return 0;
+    var stages = sp.portraitStages && sp.portraitStages[h[3]];
+    var date = stages && G.Game && G.Game.state && G.Game.state.date;
+    if (date) {
+      var now = date.y * 10000 + (date.m || 1) * 100 + (date.d || 1);
+      for (var i = 0; i < stages.length; i++) if (now < stages[i][0]) return stages[i][1];
+    }
     return h[3] != null ? h[3] : holder + 1;
   };
   /** 자리 공통 그림이 여성인가 — 그 자리의 사람이 모두 여성일 때 (포르투갈 왕비) */

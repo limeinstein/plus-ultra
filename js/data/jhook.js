@@ -4046,5 +4046,5 @@
     m.wage = G.taleWage ? G.taleWage(m) : 0;
     if (G.MATES && !G.MATE[m.id]) { G.MATES.push(m); G.MATE[m.id] = m; }
   });
-  JH.sponsorData = {"id": "jh_killigrew", "title": "애우넥 저택의 대모", "type": "merchant", "city": 40, "bld": "mansion", "place": "킬리그루 저택", "pw": 2, "wealth": 3, "lang": 3, "rel": "P", "taste": ["people", "treasure"], "jhook": true, "face": "portraits/pools/mates/en/f/05", "holders": [[1480, 1600, "엘리자베스 킬리그루"]]};
+  JH.sponsorData = {"id": "jh_killigrew", "title": "애우넥 저택의 대모", "type": "merchant", "city": 40, "bld": "mansion", "place": "킬리그루 저택", "pw": 2, "wealth": 3, "lang": 3, "rel": "P", "taste": ["people", "treasure"], "jhook": true, "face": "portraits/sponsors/jh_killigrew", "holders": [[1480, 1600, "엘리자베스 킬리그루"]]};
 })(window.G = window.G || {});

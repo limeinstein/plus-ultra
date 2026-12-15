@@ -939,5 +939,5 @@
     if (G.MATES && !G.MATE[m.id]) { G.MATES.push(m); G.MATE[m.id] = m; }
   });
   GD.sponsorData = { id: 'gs_vos', title: '로킨 거리의 이사', type: 'merchant', city: 24, bld: 'mansion', place: '포스 저택', pw: 3, wealth: 3, lang: 3, rel: 'P',
-    taste: ['trade', 'treasure'], gold: true, face: 'portraits/pools/mates/nl/m/09', holders: [[1480, 1700, '야코프 포스']] };
+    taste: ['trade', 'treasure'], gold: true, face: 'portraits/sponsors/gs_vos', holders: [[1480, 1700, '야코프 포스']] };
 })(window.G = window.G || {});

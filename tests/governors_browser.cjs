@@ -12,7 +12,7 @@ const {chromium} = require('../tools/procedural_art/node_modules/playwright-core
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
     await page.addInitScript(()=>{localStorage.setItem('pu.lang','ko');window.requestAnimationFrame=()=>0;});
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : (process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname,'../index.html')).href)),{waitUntil:'load',timeout:180000});
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname,'../index.html')).href),{waitUntil:'load',timeout:180000});
     const report=await page.evaluate(async ()=>{
       const O=G.Governors, SP=G.Sponsor, seats=G.GOVERNOR_SEATS, C=G.Scenes.city, U=G.U;
       function check(a,b,tag){if(a!==b)throw Error(tag+' '+JSON.stringify(a)+' != '+JSON.stringify(b));}
@@ -23,7 +23,11 @@ const {chromium} = require('../tools/procedural_art/node_modules/playwright-core
       role('pt_funchal',14800101,'주앙 곤살브스 다 카마라 2대');
       role('pt_macau',16230706,null); role('pt_macau',16230707,'프란시스쿠 드 마스카레냐스');
       role('pt_macau',16260718,'프란시스쿠 드 마스카레냐스');role('pt_macau',16260719,'필리프 로부');
-      role('pt_macau',16971001,'총독부 접견 서기관');role('pt_macau',17001231,'디오구 드 멜루 이 삼파이우');
+      role('pt_macau',16971001,'총독부 접견 서기관');
+      const desk=SP.face(G.SPONSOR.pt_macau);
+      check(G.Img.pick(G.Art.portraitKeys(desk.portrait)),'portraits/sponsors/governors/desk','접견 서기관 얼굴');
+      check(G.Img.pick(desk.half),'portraits/sponsors/governors/desk_half','접견 서기관 무릎상');
+      role('pt_macau',17001231,'디오구 드 멜루 이 삼파이우');
       role('pt_india',15050911,null); role('pt_india',15050912,'프란시스쿠 드 알메이다');
       role('pt_india',15091103,'프란시스쿠 드 알메이다');role('pt_india',15091104,'아폰수 드 알부케르크');
       check(G.SPONSOR.pt_india.city,154,'코친');date(15310101);check(G.SPONSOR.pt_india.city,150,'고아');
@@ -41,7 +45,8 @@ const {chromium} = require('../tools/procedural_art/node_modules/playwright-core
         }
         for(const [n,expected] of [[num(def.windows[0][0]),def.profile],...def.moves.map(m=>[num(m[0]),m[2]])]){
           date(n); const town=G.CITY_DATA[sp.city];buildings.add(expected);
-          check(G.Img.pick(G.Img.chain.exterior(sp.bld,town,id)),'exteriors/governors/'+expected,id+' 외관');
+          const front='exteriors/front/governors/'+expected;
+          check(G.Img.pick(G.Img.chain.exterior(sp.bld,town,id)),G.Img.has(front)?front:'exteriors/governors/'+expected,id+' 외관');
           check(G.Img.pick(C.interiorKeys(sp.bld,town,id)),'interiors/governors/'+expected,id+' 실내');
         }
       }

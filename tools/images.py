@@ -565,6 +565,19 @@ def valid_keys(d):
                 continue                                   # 다른 후원자 그림을 빌리거나 이름 없는 그 자리 사람
             k['portraits/sponsors/%s_%s' % (sp['id'], pic)] = '후원자 · %s — %s (%s~%s)' % (sp['title'], h[2], h[0], h[1])
             k['portraits/sponsors/%s_%s_half' % (sp['id'], pic)] = '후원자 무릎상 · %s — %s' % (sp['title'], h[2])
+    # courts1580.js가 기본 군주 표에 덧붙이는 초상과 총독부의 접견 담당자
+    courts = read('js/data/courts1580.js')
+    extra = {'governors/desk': '총독부 서기관', 'court1580/mustafa1': '무스타파 1세',
+             'court1580/mustafa2': '무스타파 2세', 'sc_king_4_child': '메리 스튜어트 (어린 시절)',
+             'sc_king_4_teen': '메리 스튜어트 (청소년기)'}
+    for sid, name, pic in re.findall(r"lady\('([^']+)', '([^']+)', '?([\w]+)'?\)", courts):
+        extra[sid + '_' + pic if pic.isdigit() else pic] = name
+    for rows, prefix in re.findall(r"\n  \[\n((?:    \[.*\n)+)  \]\.forEach\(function \(v\) \{ warPatron\('(\w+)'", courts):
+        for sid, name in re.findall(r"\['(\w+)',\s*'([^']+)'", rows):
+            extra[prefix + sid] = name
+    for pic, name in extra.items():
+        k['portraits/sponsors/' + pic] = '후원자 · ' + name
+        k['portraits/sponsors/' + pic + '_half'] = '후원자 무릎상 · ' + name
     k['portraits/sponsors/pt_casanova'] = '이야기 후원자 · 카사노바 남작'
     k['portraits/sponsors/pt_casanova_half'] = '이야기 후원자 무릎상 · 카사노바 남작'
     for r in d['rivals']:

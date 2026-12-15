@@ -1069,7 +1069,7 @@
     }
     if (sp.governorOffice && typeof holder === 'string' && holder.indexOf('governors/') === 0) {
       var person = holder.slice('governors/'.length);
-      if (person === 'desk') return K.npc('butler', G.CITY_DATA[sp.city]);
+      if (person === 'desk') return ['portraits/sponsors/governors/desk', 'portraits/npc/butler_europe'];
       out.push(G.GOVERNOR_PORTRAITS[person] || 'portraits/sponsors/' + holder);
     }
     var eventFace = history && history.eventPortraits && history.eventPortraits[holder];

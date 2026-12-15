@@ -47,18 +47,31 @@
   T.snowCover=function(lon,lat,biome){var k=G.BALANCE.terrainLevels.seasonalSnow,b=biome==null?T.biome(lon,lat):biome;if(!k||Math.abs(lat)<k.latitude||b!==11&&b!==6)return 0;var m=date().m;if(lat<0)m=(m+5)%12+1;var threshold=1-k.cover[m-1],v=G.Geo.vnoise((lon+180)*k.scale+17,(lat+90)*k.scale+9),a=clamp((v-threshold)/k.feather,0,1);return a*a*(3-2*a);};
   T.inlandWater=function(lon,lat){if(!T.ready)return false;var f=G.FX&&G.FX.terrainWorld;return !!(f&&f.inlandWaterRegions.some(function(r){return lon>r[0]&&lon<r[2]&&lat>r[1]&&lat<r[3];})&&G.Geo.baseSdf(lon,lat)<=0);};
   var liftCache=new Map();
+  T.projectionSize=function(){return liftCache.size;};
   T.invalidateProjection=function(){liftCache.clear();};
+  function rememberLift(key,height,f){
+    // 높이가 0인 해안도 같은 한도를 지킨다. 오래된 좌표를 묶어 빼면 매번 첫 키를 찾지 않아도 된다.
+    if(liftCache.size>=f.projectionKeep){
+      var keys=liftCache.keys(), n=Math.min(f.projectionTrim,liftCache.size);
+      for(var i=0;i<n;i++)liftCache.delete(keys.next().value);
+    }
+    liftCache.set(key,height);
+    return height;
+  }
   // 산의 겉보기 높이만 투영한다. 세계 좌표·이동 거리·수로 판정은 유지한다.
   T.lift=function(lon,lat){
     var f=G.FX&&G.FX.terrainWorld;if(!T.ready||!f||!f.enabled)return 0;
     var key=(Math.round(wrap(lon)*1e5)+18000000)*18000001+Math.round(lat*1e5)+9000000;
-    if(liftCache.has(key))return liftCache.get(key);
-    var s=G.Geo.sdf(lon,lat)/(4096/360);if(s<=f.reliefShoreStart){liftCache.set(key,0);return 0;}
+    var cached=liftCache.get(key);if(cached!==undefined)return cached;
+    // 해안 굴곡(coastNoise)의 최댓값은 0.96칸이고 수로·호수는 거리 값을 낮추기만 한다.
+    // 한 칸 이상 바다 쪽인 물보라는 높이가 늘 0이라, 순간마다 바뀌는 그 좌표는 저장하지 않는다.
+    if(f.reliefShoreStart>=0&&G.Geo.baseSdfRaw(lon,lat)<=-1)return 0;
+    var s=G.Geo.sdf(lon,lat)/(4096/360);if(s<=f.reliefShoreStart)return rememberLift(key,0,f);
     // 투영은 완만한 큰 지형을 쓰고 세부 능선은 실제 고도 음영으로 보인다. 겹침·접힘을 막는다.
     var cell=f.reliefCell,x=Math.floor(lon/cell)*cell,y=Math.floor(lat/cell)*cell,a=(lon-x)/cell,b=(lat-y)/cell;
     var h=(T.coarseHeight(x,y)*(1-a)+T.coarseHeight(x+cell,y)*a)*(1-b)+(T.coarseHeight(x,y+cell)*(1-a)+T.coarseHeight(x+cell,y+cell)*a)*b;
     var lift=Math.min(f.reliefMax,Math.max(0,h-f.reliefBase)*f.reliefLift,Math.max(0,s-f.reliefShoreStart)*f.reliefShoreSlope);
-    liftCache.set(key,lift);if(liftCache.size>24000)liftCache.delete(liftCache.keys().next().value);return lift;
+    return rememberLift(key,lift,f);
   };
   T.project=function(lon,lat){return[lon,lat+T.lift(lon,lat)];};
   T.unproject=function(lon,lat){if(T.lift(lon,lat)<=0)return[lon,lat];var y=lat;for(var i=0;i<12;i++)y+=(lat-T.lift(lon,y)-y)*.65;return[lon,y];};

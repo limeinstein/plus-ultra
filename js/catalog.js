@@ -219,7 +219,24 @@
       })
     });
   });
+  // 나이에 따라 초상이 바뀌어도 재위 기록은 하나다. 도감에는 각 시기의 그림을 나란히 싣는다.
+  function sponsorPictures(sp, h, i) {
+    const stages = sp.portraitStages && sp.portraitStages[h[3]];
+    const years = [Math.floor(h[0]), ...(stages || []).map(s => Math.floor(s[0] / 10000)), h[1] >= 9999 ? '' : Math.floor(h[1])];
+    const pictures = stages ? stages.map(s => s[1]).concat(h[3]) : [null];
+    return pictures.map((pic, j) => {
+      const look = A.sponsorSpec(sp, i, null, pic);
+      const keys = A.portraitKeys(look), key = I.pick(keys) || keys[0];
+      const label = h[2] + ' (' + years[j] + '~' + years[j + 1] + ')';
+      return { label, key, kind: 'png', pic: () => portrait(look) };
+    });
+  }
+  const specialSponsors = new Set();
   G.SPONSORS.forEach(sp => {
+    sp.holders.forEach(h => {
+      if (typeof h[3] === 'string') specialSponsors.add(h[3]);
+    });
+    Object.values(sp.portraitStages || {}).forEach(stages => stages.forEach(s => specialSponsors.add(s[1])));
     const c = CITY[sp.city];
     const spec0 = A.sponsorSpec(sp, 0);
     const hasAudienceFame = !sp.regionalRuler && sp.type !== 'pope' && (sp.type !== 'king' || sp.id === 'it_doge');
@@ -239,7 +256,7 @@
           ['좋아하는 발견', sp.taste.map(G.tasteName).join(', ')], ['말', G.LANGS[sp.lang]],
           sp.nation ? ['나라', NATION[sp.nation]] : null
         ],
-        strip: sp.holders.map((h, i) => ({ label: h[2] + ' (' + Math.floor(h[0]) + '~' + (h[1] >= 9999 ? '' : Math.floor(h[1])) + ')', key: (p => typeof p === 'string' ? 'portraits/sponsors/' + p : p ? 'portraits/sponsors/' + sp.id + '_' + p : 'portraits/sponsors/' + sp.id)(A.sponsorPic(sp, i)), kind: 'png', pic: () => portrait(A.sponsorSpec(sp, i)) })),
+        strip: sp.holders.flatMap((h, i) => sponsorPictures(sp, h, i)),
         files: [
           { key: 'portraits/sponsors/' + sp.id + '_1', kind: 'png', note: '시대별 인물 — 아래 그림의 번호(1, 2, …)를 붙입니다' },
           { key: 'portraits/sponsors/' + sp.id, kind: 'png', note: '인물이 바뀌어도 같은 그림' }
@@ -973,7 +990,12 @@
         fig.innerHTML = '<figcaption>' + esc(s.label) + (PLAYER ? '' : '<span class="path">' + pathHtml(pathOf(s.key, s.kind)) + '</span>') + '</figcaption>';
         box.appendChild(fig);
         await new Promise(r => requestAnimationFrame(() => r()));
-        if (s.key && I.has(s.key) && !(s.disc && G.Reel && G.Reel.has(s.disc))) await I.preload([[s.key]], 4000);
+        if (s.key && I.has(s.key) && !(s.disc && G.Reel && G.Reel.has(s.disc))) {
+          const frame = G.PORTRAIT_LAYOUT && G.PORTRAIT_LAYOUT[s.key];
+          const loads = [[s.key]];
+          if (frame && frame.source && I.has(frame.source)) loads.push([frame.source]);
+          await I.preload(loads, 4000);
+        }
         if (serial !== detailSerial || !dlg.open) return;
         if (s.disc) {
           fig.className = 'fossil-film';
@@ -1012,7 +1034,7 @@
     if ((m = /^maid-styles\/([a-z]+)\/\d+(_half)?$/.exec(k))) return MAIDSTYLE.has(m[1]);
     if ((m = /^maid-styles\/([a-z]+)(_half)?$/.exec(k))) return MAIDSTYLE.has(m[1]);
     if ((m = /^portraits\/sponsors\/(.+)$/.exec(k))) {
-      if (G.SPONSOR[m[1]]) return true;
+      if (G.SPONSOR[m[1]] || specialSponsors.has(m[1])) return true;
       const n = /^(.+)_(\d+)$/.exec(m[1]);
       return !!(n && G.SPONSOR[n[1]] && +n[2] >= 1 && +n[2] <= G.SPONSOR[n[1]].holders.length);
     }

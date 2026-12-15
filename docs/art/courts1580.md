@@ -27,7 +27,9 @@
 
 ## 이미지 출처
 
-이식용 인물상은 768×1152, 얼굴상은 512×512 WebP다. 무스타파 1세와 2세는 각각 공개 도메인 판화와 오스만 세밀화를 사용했다. [무스타파 1세 판화](https://commons.wikimedia.org/wiki/File:Portrait_of_Mustafa_I.jpg) · [무스타파 2세 세밀화](https://commons.wikimedia.org/wiki/File:II_Mustafa.jpg)
+기존 이식용 인물상은 768×1152, 얼굴상은 512×512 WebP다. 2026년 12월 15일에 추가·교체한 28쌍은 투명 무릎상 1024×1536과 그 원화에서 잘라낸 얼굴상 512×512를 쓴다. 무스타파 1세와 2세는 각각 [판화](https://commons.wikimedia.org/wiki/File:Portrait_of_Mustafa_I.jpg)와 [세밀화](https://commons.wikimedia.org/wiki/File:II_Mustafa.jpg)의 얼굴과 머리 장식을 참고해 다시 그렸다. [이전 그림](../../art_sources/sponsor-portraits-20261215/archive/)과 [제작 기록](../../art_sources/sponsor-portraits-20261215/prompts.json)을 보관했다.
+
+에든버러의 메리 스튜어트는 [영국 왕실에 기록된 생일](https://www.royal.uk/mary-queen-scots-r1542-1567)이 1542년 12월 8일이다. 1550년 9월에는 일곱 살이므로 어린 여왕의 모습을 쓴다. 그림 교체 시점은 게임에서 열두 살 생일인 1554년 12월 8일과 열여덟 살 생일인 1560년 12월 8일로 정했다. [세 시기 그림](../../art_sources/sponsor-portraits-20261215/mary-stuart.jpg)은 재위 기록 하나를 공유한다. 후아나 1세는 섭정과 공동 통치자가 달라지는 네 구간에 같은 초상을 쓴다. 카를로스 1세가 앞에 나오는 다음 구간은 카를로스의 그림을 유지한다.
 
 조선의 성종·연산군·선조·인조와 광해군의 국왕·세자 시절에는 게임에서 해당 신분으로 등장한 이벤트의 얼굴상과 인물상을 직접 사용한다. 이식용 파일은 이 원화의 비율을 유지해 규격에 맞췄다. 다른 왕실 초상 16종에는 첫 알현과 이야기·제안·보고에 쓰는 별도의 자세가 있다. 봉림대군의 얼굴은 병자호란 이벤트를 기준으로 삼고, 세자와 효종 시절의 나이와 복식을 구분했다. 개인별 제작 지시문과 파일명은 묶음 안의 제작지시문과 인물표에 있다.
 

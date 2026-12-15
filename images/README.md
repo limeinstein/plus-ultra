@@ -221,7 +221,7 @@ Claude 작업본에 추가된 함포와 신기전 화차, 사건 물품은 `item
 | 동료 | `portraits/mates/동료ID.png` (예: `rocco`) | 512×512 |
 | 술집 접대부 — 대화창 얼굴 | `portraits/maids/여급ID.webp` (예: `m_lis`) | 1024×1024, 투명 배경 |
 | 술집 접대부 — 리깅 반신 | `portraits/maids/여급ID_half.webp` (예: `m_lis_half`) | 1024×1536, 투명 배경·머리부터 무릎까지 |
-| 후원자 | `portraits/sponsors/후원자ID.png`, 시대별 인물은 `_2`, `_3` … — 번호는 `js/data/rulers.js`의 그림 번호(도감 후원자 칸에 사람마다 파일 이름이 나옴. 예: 메리 1세 `en_king_7`, 제임스 1세 `en_king_8`). 여성 군주에게는 자리 공통 그림(남성)을 쓰지 않고 그 고장 귀부인 그림으로 | 512×512 |
+| 후원자 | `portraits/sponsors/후원자ID.webp`. 시대별 인물은 `js/data/rulers.js`와 `js/data/courts1580.js`에서 정한다. 도감의 인물별 파일 이름을 확인한다. 잉글랜드 메리 1세는 `en_king_9`, 카스티야 후아나 1세는 `es_crown_juana`, 스코틀랜드 메리 스튜어트는 나이에 따라 `sc_king_4_child`·`sc_king_4_teen`·`sc_king_4`를 쓴다. 새 무릎상은 같은 이름 뒤에 `_half`를 붙인다. | 투명 얼굴상 512×512, 새 무릎상 1024×1536 |
 | 왕실 신하 | `portraits/courtiers/군주ID.webp`, 무릎상은 `_half.webp` — 왕명을 마치고 작위를 받을 때 교서를 읽는 전속 신하. 카스티야 `es_crown`과 아라곤 `es_aragon`도 서로 다른 얼굴 | 얼굴 512×512 · 무릎상 1024×1536 투명 |
 | 경쟁자 | `portraits/rivals/이름.png` (예: `바르톨로메우 디아스.png`) | 512×512 |
 | 마을 사람 | `portraits/npc/역할.png` (예: `trader`), 문화권별 `_islam`, 도시별 `@0` | 512×512 |

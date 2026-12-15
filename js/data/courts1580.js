@@ -1222,6 +1222,26 @@
     [14800101,14870909,'성화제'],[14870922,15050608,'홍치제'],[15050619,15210420,'정덕제'],
     [15210527,15670123,'가정제'],[15670204,15720705,'융경제'],[15720719,15800101,'만력제']
   ]);
+  // 섭정·공동 통치자가 괄호 안에 함께 적혀 있어도 맨 앞의 군주가 접견한다.
+  // 재위 구간과 옛 알현 기록의 열쇠는 건드리지 않고 초상과 성별만 지정한다.
+  function lady(id, name, picture) {
+    G.SPONSOR[id].holders.forEach(function (h) {
+      if (h[2].split(' (')[0] !== name) return;
+      h[3] = picture; h[5] = 'f';
+    });
+  }
+  lady('sc_king', '메리 스튜어트', 'sc_king_4');
+  lady('es_crown', '후아나 1세', 'es_crown_juana');
+  lady('en_king', '제인 그레이', 'portraits/mates/jh_jane');
+  lady('en_king', '메리 1세', 9);
+  lady('fr_brittany', '안 드 브르타뉴', 2);
+  lady('nl_regent', '오스트리아의 마르가레테', 1);
+  lady('nl_regent', '헝가리의 마리아', 'portraits/history/mh_mary');
+  lady('nl_regent', '파르마의 마르가레타', 3);
+  // 1542년 12월 8일생. 열두 살과 열여덟 살 생일에 초상만 바뀐다.
+  G.SPONSOR.sc_king.portraitStages = {
+    sc_king_4: [[15541208, 'sc_king_4_child'], [15601208, 'sc_king_4_teen']]
+  };
   H.notices = { 15550412: '카스티야의 후아나 1세가 토르데시야스에서 세상을 떠났다. 아들 카를로스 1세가 왕위를 이어 다스린다.' };
   // 1580년 첫날은 자료의 경계다. 이미 재위 중인 사람의 즉위일이 아니다.
   H.baseline = 15800101;
@@ -1231,11 +1251,20 @@
     var n = date.y * 10000 + (date.m || 1) * 100 + (date.d || 1);
     return n >= 15920523 && n < 15981217;
   };
+  // 같은 사람이 사건과 군영에 나올 때에는 전용 원화를 함께 쓴다.
+  var warFaces = {
+    kr_war_gwon:'legendary/gwon_yul', kr_war_won:'history/wongyun',
+    kr_war_gwak:'legendary/gwak_jaeu', kr_war_deokryeong:'legendary/kim_deokryeong',
+    kr_war_yujeong:'legendary/samyeong_daesa', jp_war_konishi:'legendary/konishi_yukinaga',
+    jp_war_kato:'legendary/kato_kiyomasa'
+  };
   function warPatron(id, name, title, city, from, until, power, japanese, type) {
     var sp = seat(id, title, city, type || 'official');
     var c = G.CITY_DATA[city], home = japanese ? G.CITY_DATA[191] : G.CITY_DATA[190];
     sp.pw = power; sp.wealth = power; sp.lang = home.lang; sp.rel = home.rel;
     sp.nation = japanese ? 'JP' : 'KR';
+    sp.style = home.style;
+    if (warFaces[id]) sp.face = 'portraits/' + warFaces[id];
     sp.place = c.name + ' ' + title + ' 연락처';
     register(id, [[from, until, null, name, 'g']]);
   }
@@ -1285,12 +1314,33 @@
   // 관아의 이름은 근무지에 붙인다. 지방 수령은 맡은 고을에서 만난다.
   G.SPONSOR.kr_sugwang.place = '순천도호부 관아';
   G.SPONSOR.kr_heogyun.place = '삼척도호부 관아';
+  // 무릎상을 쓸 수 없는 옛 얼굴 묶음 대신, 고장과 직책에 맞는 한 쌍을 쓴다.
+  // 아래 civic의 자리 순서다. 빈칸은 이미 짝이 갖춰진 자리다.
+  var civicFaces = {
+    60:  ['courtiers/ru_prince','street-folk/elder_ru',null,'street-folk/merchant_ru','street-folk/town_man_ru'],
+    79:  ['npc-roles/is/priest','street-folk/elder_is','courtiers/eg_sultan','npc/harbormaster_islam','building-managers/is/gallery'],
+    112: ['courtiers/ot_sultan','building-managers/is/gallery','street-folk/elder_is','npc/harbormaster_islam','npc-roles/is/priest'],
+    158: ['courtiers/th_king',null,'street-folk/navigator_se','street-folk/town_man_se','street-folk/elder_se'],
+    192: ['building-managers/jp/gallery','street-folk/navigator_jp','street-folk/elder_jp','street-folk/town_man_jp'],
+    174: ['building-managers/cn/gallery','street-folk/noble_youth_cn'],
+    176: ['building-managers/cn/gallery',null,null,null,'street-folk/elder_cn'],
+    178: ['building-managers/cn/gallery','street-folk/noble_youth_cn'],
+    181: ['building-managers/cn/gallery',null,'street-folk/elder_cn','street-folk/soldier_cn'],
+    188: ['building-managers/cn/gallery','street-folk/noble_youth_cn',null,null,'street-folk/elder_cn'],
+    190: ['courtiers/kr_king','npc/joseon/noble_crane_m','npc/joseon/elder_gat_m','npc/joseon/merchant_gat_m','npc/joseon/harbor_white_m'],
+    193: ['building-managers/jp/gallery','street-folk/elder_jp','street-folk/town_man_jp',null,'street-folk/navigator_jp'],
+    297: ['building-managers/jp/gallery','street-folk/soldier_jp','street-folk/navigator_jp','street-folk/town_man_jp'],
+    312: ['building-managers/st/gallery','street-folk/elder_st',null,'street-folk/town_man_st'],
+    314: ['building-managers/st/gallery',null,'street-folk/soldier_st',null,'street-folk/town_man_st'],
+    332: ['building-managers/st/gallery','street-folk/elder_st',null,null,'street-folk/soldier_st']
+  };
   // 실명이 전하지 않는 자리는 직책으로 표시한다. 공위기에도 도시의 후원 활동은 계속된다.
   function civic(city, from, until, roles) {
     H.capitals.push([city, from, until]);
     roles.forEach(function (role, i) {
       var id = 'civic_' + city + '_' + (i+1), sp = seat(id, role[1], city, role[0]);
       sp.place = role[1] + ' 집무처';
+      if (civicFaces[city] && civicFaces[city][i]) sp.face = 'portraits/' + civicFaces[city][i];
       register(id, [[from, until, null, role[1], 'g']]);
     });
   }

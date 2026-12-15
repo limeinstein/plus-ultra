@@ -201,6 +201,7 @@
       search:[.05,.10,.17,.25,.34,.45,.59,.76,.95,1.18,1.45,1.75,2.10,2.55,3.05,3.65,4.35,5.1] },
     // 숲은 수종과 가지 모양, 높이로 구분하고, 온대 산기슭은 햇빛에 따라 잎의 녹색을 달리한다.
     terrainWorld: { enabled:true, atlasSide:768, forestDensity:.92, nearZoom:96, farZoom:52, chunkBudgetMs:4, forestPaintBudgetMs:3, forestPaintBatch:24,
+      projectionKeep:24000, projectionTrim:3000, // 투영 높이 보관 한도와 한 번에 놓아 줄 오래된 좌표 수
       plantsPerChunk:760, forestTileZoom:160, forestDetailZoom:330, forestDetailTiles:32, forestZoomReuse:1.22,
       treeCell:.047, treeWorld:.113, tropicalDensity:1.28, tropicalScale:1.13, forestCacheMargin:120,
       groundBump:.14, rockSlope:[.23,.68], riverShallows:.039, riverBank:.023, landmarkMax:260,
