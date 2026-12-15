@@ -89,10 +89,14 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       const generated = G.Wander.list();
       const originalIds = G.STORY_CREW.concat(G.OLYMPIAN_APOSTLES.map(m => m.id));
       const files = new Set(originalIds.map(id => G.Img.file('portraits/mates/' + id)));
+      const reserved = new Set(files);
       const painted = generated.filter(m => m.face);
       for (const m of generated) {
         if (!m.face) {
-          ok(m.drawPortrait && !face(m.id) && !half(m.id), m.id + ' 개별 초상 그리기');
+          // 배정할 고유 그림이 없으면 같은 양식의 완성된 두 그림을 고른다.
+          const key = face(m.id);
+          ok(m.drawPortrait && key && G.Img.has(key) && half(m.id) === key + '_half' &&
+            !key.startsWith('portraits/story-mates/') && !reserved.has(G.Img.file(key)), m.id + ' 대체 초상 한 쌍');
           continue;
         }
         const file = G.Img.file(face(m.id));

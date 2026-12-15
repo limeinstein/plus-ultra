@@ -445,7 +445,7 @@
     if (B.saveBlocked()) throw new Error('백병전이나 해전 결과를 처리하는 중에는 잠시 저장할 수 없습니다.');
     var out = { v: 1 };
     Object.keys(st).forEach(function (k) {
-      if (['ships', 'fx', 'seaArt', 'seaArtRect', 'nav', 'terrain', 'unkey', 'arrows', 'mouse', 'shaker', 'chartLand'].indexOf(k) < 0) out[k] = st[k];
+      if (['ships', 'fx', 'seaArt', 'seaArtRect', 'nav', 'terrain', 'unkey', 'arrows', 'mouse', 'shaker', 'chartLand', 'chartRow'].indexOf(k) < 0) out[k] = st[k];
     });
     out.ships = st.ships.map(function (b) {
       var sh = {};
@@ -618,7 +618,7 @@
     el.shipView = btn('기함 보기', 'ship', function () { st.cameraMode = 'ship'; st.viewZoom = VIEW().close; });
     el.overview = btn('전장 전체', 'map', function () { st.cameraMode = 'overview'; });
     UI.add(bar);
-    el.bar = bar; if (G.Ctrl) G.Ctrl.fitBar(bar);
+    el.bar = bar; // 명령판과 시야 단추까지 붙인 뒤 첫 해도 갱신에서 너비를 잰다.
     el.panel = UI.add(U.el('div', 'battlepanel wood brass-frame', ''));
     var commandColumn = UI.screen().appendChild(U.el('div', 'battle-command-column'));
     commandColumn.style.setProperty('--ord-width', G.FX.battleOrders.width + 'px');
@@ -1523,14 +1523,19 @@
   function drawBattleChart() {
     if (!el.chart) return;
     var cv = el.chart, c = cv.getContext('2d'), n = cv.width, span = ARENA * 2.2, k = n / span;
+    // 해안 표본은 여러 장면에 나눠 완성한다. 배와 시야 표시는 첫 장면부터 갱신한다.
     if (!st.chartLand) {
       var bg = document.createElement('canvas'), size = VIEW().chartGrid; bg.width = bg.height = size; var bc = bg.getContext('2d');
       bc.fillStyle = '#153e4c'; bc.fillRect(0, 0, size, size);
-      if (!st.npc.lake && G.Geo && G.Geo.ready) for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) {
+      st.chartLand = bg; st.chartRow = 0;
+    }
+    if (!st.npc.lake && G.Geo && G.Geo.ready && st.chartRow < st.chartLand.width) {
+      var size=st.chartLand.width, bc=st.chartLand.getContext('2d'), end=Math.min(size,st.chartRow+VIEW().chartRows);
+      for (var y = st.chartRow; y < end; y++) for (var x = 0; x < size; x++) {
         var ll = geoAt((x / size - 0.5) * span, (y / size - 0.5) * span);
         if (G.Geo.isLand(ll[0], ll[1])) { bc.fillStyle = '#847b50'; bc.fillRect(x, y, 1, 1); }
       }
-      st.chartLand = bg;
+      st.chartRow=end;
     }
     c.drawImage(st.chartLand, 0, 0, n, n);
     c.strokeStyle = 'rgba(226,212,162,.18)'; c.lineWidth = 1;
@@ -1546,7 +1551,8 @@
       if (b.side === 'en') { en++; if (!shipVisible(b)) far++; }
     });
     c.fillStyle = '#f5e7c4'; c.font = '13px sans-serif'; c.fillText('N', n / 2 - 4, 15);
-    el.chartStatus.textContent = '적함 ' + en + '척 · 화면 밖 ' + far + '척';
+    var status='적함 ' + en + '척 · 화면 밖 ' + far + '척';
+    if(el.chartStatus.textContent!==status)el.chartStatus.textContent=status;
     if (el.combatView) el.combatView.classList.toggle('on', st.cameraMode === 'combat');
     if (el.shipView) el.shipView.classList.toggle('on', st.cameraMode === 'ship');
     if (el.overview) el.overview.classList.toggle('on', st.cameraMode === 'overview');
@@ -3489,7 +3495,7 @@
     // 항적·물보라 (배가 지나간 바다에 남는다)
     var toW = function (x, y) { return toScreen(x, -y); };
     var fast = battleSpeed() > 1, wakePoints = fast ? BFX.fastWakeDrawPoints : 0;
-    st.ships.forEach(function (b) { if (b.fx && !b.fled) G.SeaFX.draw(b.fx, ctx, toW, 1, b.len, wakePoints); });
+    st.ships.forEach(function (b) { if (b.fx && !b.fled) G.SeaFX.draw(b.fx, ctx, toW, 1, b.len, wakePoints, true); });
     var guide = gunneryGuide();
     drawGunneryGuide(ctx, guide, zk);
     refreshGunneryReadout(guide);
@@ -3517,7 +3523,7 @@
       var RDb = G.FX.ride;
       if (b.ride && RDb) { spec.pose = { roll: U.clamp(b.ride.roll, -RDb.maxRoll, RDb.maxRoll), pitch: U.clamp(b.ride.pitch, -RDb.maxPitch, RDb.maxPitch), heave: U.clamp(b.ride.heave, -RDb.maxHeave, RDb.maxHeave) }; spec.rig = b.rig || null; }
       else spec.pose = { roll: U.clamp(-(b.turnRate || 0) * sr * 0.08 + Math.sin(st.t * 0.9 + ph0) * 0.02, -0.12, 0.12), pitch: Math.sin(st.t * 1.3 + ph0 * 2) * 0.012 * (1 + sr), heave: Math.sin(st.t * 0.8 + ph0) * 0.012 };
-      spec.noWake = true; spec.sid = b.side + (b.no || 0); spec.motionSpeed = sr; spec.motionRate = 0.82 + sr * 0.3;
+      spec.noWake = true; spec.lead = b === st.myFlag; spec.sid = b.side + (b.no || 0); spec.motionSpeed = sr; spec.motionRate = 0.82 + sr * 0.3;
       if (b.alive && b.fx) G.SeaFX.drawHull(b.fx, ctx, p[0], p[1], -b.heading, b.len, sr, slp, (b.lat || 0) <= 0 ? 1 : -1, st.t);
       spec.light = bw;
       var ghost = b.side === 'en' && st.npc.ghost;   // 유령선(정화의 보선 js/systems/zhenghe.js): 푸른 빛으로 물들어 반쯤 비친다 (drawGhostShip)

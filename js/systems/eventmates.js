@@ -18,6 +18,8 @@
        천재형 = tone genius · geniusIds · 지력 geniusInt(88) 이상. 아이(minor)와 늙은 사람(old)은 능력치를 올리지 않는다(특기는 올린다).
      · 말(lg)은 건드리지 않는다 — 셰헤라자드·별에서 온 소년의 말 솜씨 그대로.
      · 따로 정한 사람(only): 제갈량 — 요리·그림·음악·검술을 뺀 모든 특기 3.
+       유비 — 부관 자리에서 발휘되는 특기(G.ROLE_SKILLS.first: 검술·포술·사격술·의학·조선기술·과학·회계·웅변·신학·역사학·세공) 모두와 항해술·운용술 3
+       (2026-12-15 사용자 요청 「유비의 특기는 부관이 능력을 보여줄 수 있는 모든 특기 LV3 — 웅변·검술·회계·항해·운용 등」. only.role + only.plus)
      · 갈래를 사람마다 정하기(kinds): 이순신은 천재형만 (사용자 요청 — 군인·검객이 아니라 천재형으로).
      · 능력치를 사람마다 못박기(set — 올린 뒤에 그 값으로): 정약용·갈릴레오 지력 91 (사용자 요청).
    ■ 언제: 이 파일을 읽을 때 한 번 (동료를 올리거나 바꾸는 data·systems 파일들 — story·medici·pocahontas·mingfall 등 — 다음, index.html 맨 끝).
@@ -31,7 +33,7 @@
       vet: { min: 5, lv: 2 }, extra: ['leonardo', 'gutenberg', 'lucrezia_medici'], cap: 100,
       beauty: { cha: 10, str: 10 }, warrior: { mar: 10, str: 10 }, genius: { int: 10 }, geniusIds: ['leonardo', 'gutenberg', 'edison', 'zhuge_liang', 'newton'],
       storyCrew: true, greatTier: 3, geniusInt: 88, warriorWords: '장군|제독|장수|무장|무사|검객|검사|병사|군인|기사단|해적',
-      only: { zhuge_liang: { all: 3, except: ['cook', 'art', 'music', 'sword'] } },
+      only: { zhuge_liang: { all: 3, except: ['cook', 'art', 'music', 'sword'] }, liu_bei: { all: 3, role: 'first', plus: ['nav', 'ops'] } },
       kinds: { h_yisunsin: ['genius'] }, set: { h_jeongyagyong: { int: 91 }, galileo: { int: 91 } }
     };
   }
@@ -82,7 +84,11 @@
     var kinds = EM.kinds(d);              // 원래 특기(검술)로 가른다 — 특기를 올리기 전에
     EM.fill(sk, c.vet || {});
     var only = (c.only || {})[d.id];
-    if (only) (G.SKILLS || []).forEach(function (s) { if ((only.except || []).indexOf(s.id) < 0 && (sk[s.id] || 0) < only.all) sk[s.id] = only.all; });
+    if (only) {
+      // role: 그 자리(부관 등)에서 발휘되는 특기(G.ROLE_SKILLS)와 plus에 적은 특기만 — 없으면 except를 뺀 모든 특기
+      var pool = only.role ? [].concat((G.ROLE_SKILLS && Array.isArray(G.ROLE_SKILLS[only.role]) && G.ROLE_SKILLS[only.role]) || [], only.plus || []) : null;
+      (G.SKILLS || []).forEach(function (s) { if ((!pool || pool.indexOf(s.id) >= 0) && (only.except || []).indexOf(s.id) < 0 && (sk[s.id] || 0) < only.all) sk[s.id] = only.all; });
+    }
     if (d.st && kinds.length) {
       var add = {};
       kinds.forEach(function (g) { var b = c[g] || {}; for (var s in b) add[s] = Math.max(add[s] || 0, b[s]); });

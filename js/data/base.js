@@ -330,6 +330,7 @@
     //   책이 아닌 갈래(기념품·특별품·도구·보물)라도 이름에 bookWords가 있으면 책으로 친다
     // 악기·장신구(jewelWords)·놀이 도구(toyIds, 보물이 아닌 물건은 이름의 toyWords) → 매력: chaBase에서 chaSteps 단계마다 +1 · 값이 없으면 chaNoPrice · 최대 chaMax
     // mateWeapon·mateArmor: 동료가 지닌 무기 가운데 공격이 가장 높은 것·갑옷 가운데 방어가 가장 높은 것을 이 배수로 결투·백병전 공격·방어에 더한다
+    // ownerWeapon: 제 임자를 만난 무기 — { 동료 id: { 무기 id: 배수 } }. 그 동료가 그 무기를 지니면 공격이 이 배수가 된다 (2026-12-15 사용자 요청 「청룡언월도는 관우가 가지고 있으면 ×3」 — R.mateGear)
     itemStats: { cap: 100, bookBase: 2, bookSteps: [800, 1200, 1600, 2000, 2500, 3000], bookNoPrice: 5, bookMax: 10, greatBonus: 2,
       greatBooks: ['r_bulguksa', 'r_rosetta', 'r_qumranscrolls', 'r_greatlib', 'r_wisdom', 'r_louvre', 'principia', 'il_principe', 'r_hwaseong', 'r_mawangdui', 'r_celsus',
         'mh_corvina', 'r_reykholt', 'r_sankore', 'r_brendan', 'babur_page', 'luther_note', 'r_globe', 'r_sagres', 'r_casacontrat', 'r_potala', 'r_kharakhoto', 'fish_history',
@@ -340,7 +341,7 @@
       toyWords: ['카드', '주사위', '체스', '장기판', '바둑', '인형', '장난감', '팽이', '윷', '쌍륙', '마작', '투호', '제기'],
       jewelWords: ['목걸이', '귀걸이', '귀고리', '반지', '팔찌', '브로치', '머리장식', '가슴장식', '관꾸미개', '왕관', '카메오', '구슬', '목고리', '비녀', '노리개', '리본',
         '목도리', '깃털 장식', '부채', '향수', '진주', '루비', '에메랄드', '사파이어', '장신구'],
-      mateWeapon: 1, mateArmor: 1 },
+      mateWeapon: 1, mateArmor: 1, ownerWeapon: { guan_yu: { r_guanyublade: 3 } } },
     // 해전의 첫 자리 (2026-11-02 사용자 요청 「해전 시작 거리를 넓혀서 처음부터 백병전으로 안 들어가게 균형 있게 배치」 — battle.js settleStartingShips)
     // separation: 두 함대 사이 (예전 1800은 상선을 못 잡았고 520은 붙자마자 백병전) · merchantSeparation: 달아나는 상선은 조금 가까이 (나포할 수 있게)
     // sepSteps·minSeparation: 해안이 좁아 자리가 없을 때 간격을 이 비율로 차례로 줄이되 이 끝까지만 · spacing·rowGap·perRow: 줄의 배 간격·두 줄 사이·한 줄 척수 · startJitter: 자리마다 흩뜨림(px)
@@ -713,7 +714,8 @@
     //   kinds = 사람마다 갈래를 정함(이순신은 천재형만) · set = 올린 뒤 능력치를 그 값으로 못박음(정약용·갈릴레오 지력 91)
     eventMates: { vet: { min: 5, lv: 2, wageK: 1.5 }, extra: ['leonardo', 'gutenberg', 'lucrezia_medici'], storyCrew: true, greatTier: 3, cap: 100,
       beauty: { cha: 10, str: 10 }, warrior: { mar: 10, str: 10 }, genius: { int: 10 }, geniusIds: ['leonardo', 'gutenberg', 'edison', 'zhuge_liang', 'newton'], geniusInt: 88, warriorWords: '장군|제독|장수|무장|무사|검객|검사|병사|군인|기사단|해적',
-      only: { zhuge_liang: { all: 3, except: ['cook', 'art', 'music', 'sword'] } },
+      only: { zhuge_liang: { all: 3, except: ['cook', 'art', 'music', 'sword'] },
+        liu_bei: { all: 3, role: 'first', plus: ['nav', 'ops'] } },   // 유비: 부관 자리에서 발휘되는 특기(G.ROLE_SKILLS.first) 모두 + 항해술·운용술 3 (2026-12-15 사용자 요청)
       kinds: { h_yisunsin: ['genius'] }, set: { h_jeongyagyong: { int: 91 }, galileo: { int: 91 } } },
     sailingEstimate: { sampleDegrees: 3, minSpeed: 0.15, routeFactor: 1.15, approachDays: 0.6, observedWeight: 0.35 }, // 도착 예상: 구간별 바람 · 선회와 항구 접근 · 최근 실제 속력
     // 명성 칭호: 첫 이름은 0부터, 나머지는 같은 순서의 문턱 이상부터. 규칙·승급 알림·가이드북이 함께 쓴다.

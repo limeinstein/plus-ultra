@@ -86,6 +86,7 @@
     var k = srcKey(src); return D.hintSrcs(id).every(function (x) { return srcKey(x) !== k; });
   };
   /** 겹수에 따른 값 (kind: sense·find·zone) */
+  D.maxClueK = function (kind) { return Math.max.apply(null, CS()[kind] || [1]); };
   D.clueK = function (id, kind) { var a = CS()[kind] || [1]; return a[Math.min(D.hintLv(id), a.length - 1)]; };
   D.lastMore = null;
   /** 단서를 적는다. 아직 개척 단계가 닿지 않은 발견물은 받지 않는다 (G.Frontier).
@@ -1036,7 +1037,9 @@
   D.dayCapped = dayCapped;
   D.checkSea = function (lon, lat, opt) {
     var s = S(), hits = [], findK = D.findK(), search = !!(opt && opt.search);
+    var maxFind = D.maxClueK('find') * findK;
     G.DISCOVERIES.forEach(function (d) {
+      if (Math.abs(d.lat-lat) >= d.r * maxFind) return;
       if ((d.how !== 'sea' && !(d.how === 'special' && G.AnimalTracking && G.AnimalTracking.is(d))) || D.foundByMe(d.id) || !D.needMet(d) || !D.opened(d)) return;   // 동물은 물결 흔적 끝에서도 발견한다.
       if (d.chainStudy && !search) return;   // 기록에서 확인한 바위섬은 배를 멈추고 탐색한다.
       if (G.SeaMonsters && G.SeaMonsters.is(d.id)) return;  // 괴물은 저장된 실제 출몰 자리에서 마주쳐 발견한다.
@@ -1067,13 +1070,20 @@
   /** on land expedition */
   D.checkLand = function (lon, lat, opt) {
     var hits = [], near = null, nearD = 99, findK = D.findK(), search = !!(opt && opt.search);
+    var hist=1+R.skill('hist')*.25, sci=1+R.skill('sci')*.2, maxFind=D.maxClueK('find')*findK;
     G.DISCOVERIES.forEach(function (d) {
-      if (d.how !== 'land' || D.foundByMe(d.id) || !D.needMet(d) || !D.opened(d)) return;   // 아직 드러나지 않은 수수께끼(openY 전)는 없다
+      if (d.how !== 'land') return;
+      var moving=G.AnimalTracking && G.AnimalTracking.is(d);
+      var base=d.r*hist*(d.cat==='creature'||d.cat==='nature'?sci:1);
+      // 멀리 있어도 가장 가까운 후보는 돌려준다. 발자국이 움직인 동물은 실제 좌표로 비교한다.
+      if (!moving && Math.abs(d.lat-lat)>=Math.max(nearD,base*maxFind)) return;
+      if (D.foundByMe(d.id) || !D.needMet(d) || !D.opened(d)) return;   // 아직 드러나지 않은 수수께끼(openY 전)는 없다
       if (G.TombDuel && G.TombDuel.blocked(d)) return;          // 무덤지기에게 밀려났다 — 날이 지나야 다시
       if (G.Monsters && G.Monsters.blocked(d)) return;          // 괴물에게 밀려났다 — 날이 지나야 다시
-      var animalPos = G.AnimalTracking && G.AnimalTracking.is(d) ? G.AnimalTracking.position(d) : d;
+      var animalPos = moving ? G.AnimalTracking.position(d) : d;
       var dist = G.Geo.dist(lon, lat, animalPos.lon, animalPos.lat);
-      var r = d.r * (1 + R.skill('hist') * 0.25) * (d.cat === 'creature' || d.cat === 'nature' ? 1 + R.skill('sci') * 0.2 : 1) * D.clueK(d.id, 'find') * findK;
+      if (dist>=nearD && dist>=base*maxFind) return;
+      var r = base * D.clueK(d.id, 'find') * findK;
       if (G.AnimalTracking) r = G.AnimalTracking.radius(d, r);
       if (!D.built(d)) { if (dist < r && G.Mirage) G.Mirage.see(d); return; }   // 신기루
       if (dist < r && D.noClueRoll(d, 'land', dist, r, search)) hits.push(d);   // 단서가 없으면 그날 못 찾고 지나칠 수 있다

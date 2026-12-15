@@ -24,17 +24,37 @@
     c.clearRect(0,0,w,h);c.setTransform(scale,0,0,scale,-x*scale,-y*scale);return c;
   }
   // 앞에 서 있는 나무와 풀만 대원의 윤곽 안에 겹친다. 옆의 숲과 뒤쪽 나무의 명암은 이어진다.
+  var coverSeen=new Set(),coverMasks=new Map();
+  function maskMatches(m,l,t,w,h,it,dx,dy,ratio,scale){
+    return m&&m.plate===stats.plateBuilds&&m.ratio===ratio&&m.scale===scale&&m.w===w&&m.h===h&&
+      Math.abs(m.left-(l-dx))<1e-6&&Math.abs(m.top-(t-dy))<1e-6&&
+      Math.abs(m.foot-(it.y-dy))<1e-6&&Math.abs(m.ground-(it.groundY-dy))<1e-6;
+  }
   function coverMember(ctx,it,rect,draw,tiles,dx,dy,ratio,fade){
     var padding=it.leader?2:0;
-    var l=Math.floor(rect[0])-padding,t=Math.floor(rect[1])-padding;
-    var w=Math.ceil(rect[0]+rect[2])-l+padding,h=Math.ceil(rect[1]+rect[3])-t+padding;
+    // 고정 경관은 숲 판을 기준으로 화소 경계를 맞춘다. 걸어갈 때도 앞을 가린 잎은 같은 자리에 남는다.
+    var ox=it.maskKey?dx:0,oy=it.maskKey?dy:0;
+    var left=Math.floor(rect[0]-ox)-padding,top=Math.floor(rect[1]-oy)-padding;
+    var l=left+ox,t=top+oy;
+    var w=Math.ceil(rect[0]+rect[2]-ox)-left+padding,h=Math.ceil(rect[1]+rect[3]-oy)-top+padding;
+    var scale=G.Game&&G.Game.overlayScale||1,sw=Math.ceil(w*scale),sh=Math.ceil(h*scale);
+    var cached=it.maskKey&&coverMasks.get(it.maskKey),unit;
+    // 같은 숲 판에서 같은 위치에 겹친 잎의 윤곽만 보관한다. 경관과 날씨는 계속 움직인다.
+    if(maskMatches(cached,l,t,w,h,it,dx,dy,ratio,scale)){
+      if(!cached.canvas){draw(ctx);return false;}
+      unit=prepareLayer(unitCanvas,sw,sh,scale,l,t);draw(unit);
+      unit.setTransform(1,0,0,1,0,0);unit.globalCompositeOperation='destination-out';
+      unit.globalAlpha=fade*G.FX.natureLandmark.foliageOpacity;unit.drawImage(cached.canvas,0,0);
+      ctx.drawImage(unitCanvas,0,0,sw,sh,l,t,sw/scale,sh/scale);
+      return true;
+    }
     var look=G.FX.party.cover,plants=[];
     tiles.forEach(function(view){
       var s=view.scale*ratio,ox=view.x*ratio+dx,oy=view.y*ratio+dy;
       var left=(l-ox)/s,top=(t-oy)/s,right=left+w/s,bottom=top+h/s;
       var tile=view.tile;
       if(right<tile.left||left>tile.right||bottom<tile.top||top>tile.bottom)return;
-      var seen=new Set();
+      var seen=coverSeen;seen.clear();
       coverCells(left,top,w/s,h/s,function(key){
         var list=tile.grid.get(key);
         if(list)list.forEach(function(p){
@@ -45,10 +65,16 @@
         });
       });
     });
+    coverSeen.clear();
+    var entry;
+    if(it.maskKey&&sw*sh<=G.FX.mapRuins.coverPixels){
+      entry={plate:stats.plateBuilds,ratio:ratio,scale:scale,w:w,h:h,left:l-dx,top:t-dy,foot:it.y-dy,ground:it.groundY-dy};
+      if(!plants.length)saveMask(it.maskKey,entry);
+    }
     if(!plants.length){draw(ctx);return false;}
     if(!unitCanvas){unitCanvas=document.createElement('canvas');plantsCanvas=document.createElement('canvas');}
-    var scale=G.Game&&G.Game.overlayScale||1,sw=Math.ceil(w*scale),sh=Math.ceil(h*scale);
-    var unit=prepareLayer(unitCanvas,sw,sh,scale,l,t),leaves=prepareLayer(plantsCanvas,sw,sh,scale,l,t);
+    unit=prepareLayer(unitCanvas,sw,sh,scale,l,t);
+    var leaves=prepareLayer(plantsCanvas,sw,sh,scale,l,t);
     draw(unit);
     var stems=[];
     plants.sort(function(a,b){return a.foot-b.foot;}).forEach(function(prop){
@@ -65,6 +91,13 @@
         mask.addColorStop(0,'rgba(0,0,0,'+look.upperAlpha+')');mask.addColorStop(.42,'rgba(0,0,0,'+look.upperAlpha+')');mask.addColorStop(.85,'#000');
       }
       leaves.globalAlpha=1;leaves.globalCompositeOperation='destination-in';leaves.fillStyle=mask;leaves.fillRect(l,t,w,h);
+    }
+    if(entry&&!stems.length){
+      var cv=entry.canvas=cached&&cached.canvas||document.createElement('canvas');
+      if(cv.width!==sw)cv.width=sw;
+      if(cv.height!==sh)cv.height=sh;
+      var maskCtx=cv.getContext('2d');maskCtx.globalCompositeOperation='copy';
+      maskCtx.drawImage(plantsCanvas,0,0,sw,sh,0,0,sw,sh);saveMask(it.maskKey,entry);
     }
     var shade=it.camp?look.camp:it.leader?look.leader:it.onFoot===false?look.mount:look.follower;
     unit.setTransform(1,0,0,1,0,0);
@@ -91,12 +124,16 @@
     ctx.drawImage(unitCanvas,0,0,sw,sh,l,t,sw/scale,sh/scale);
     return true;
   }
+  function saveMask(key,entry){
+    if(coverMasks.size>=G.FX.mapRuins.coverCache)coverMasks.delete(coverMasks.keys().next().value);
+    coverMasks.set(key,entry);
+  }
   function isOpenLand(biome){return biome>=7&&biome<=10||biome===12;}
   // 산기슭보다 앞에 뿌리를 내린 나무만 본래 숲 판에서 비쳐 보인다.
-  A.withForeground=function(ctx,rect,foot,draw,groundY){
+  A.withForeground=function(ctx,rect,foot,draw,groundY,maskKey){
     if(!depthView){draw(ctx);return;}
     var v=depthView;
-    coverMember(ctx,{landmark:true,y:foot,groundY:groundY==null?foot:groundY},rect,draw,v.tiles,v.dx,v.dy,v.ratio,v.fade);
+    coverMember(ctx,{landmark:true,maskKey:maskKey,y:foot,groundY:groundY==null?foot:groundY},rect,draw,v.tiles,v.dx,v.dy,v.ratio,v.fade);
   };
   function rockDetail(t,lon,lat,shore,slope,roll,look){
     if(t.biome===13)return null;
@@ -114,16 +151,27 @@
     if(slope>G.FX.terrainBiomes.stoneMinSlope)return 'talus';
     return slope>look.outcropSlope||patch>.65?'slab':'erratic';
   }
-  function seasonKey(){return G.Game&&G.Game.state&&G.Game.state.date?G.Game.state.date.m:5;}
-  function yearKey(){return G.Game&&G.Game.state&&G.Game.state.date?G.Game.state.date.y:1480;}
+  // 밭을 낼 수 있는 도시만 날짜가 바뀔 때 확인한다. 남반구의 철과 도시의 건설·소멸일도 반영한다.
+  var cropDate=0,cropCities=[],cropVersion=0;
+  function refreshCrops(look){
+    var date=G.Game&&G.Game.state&&G.Game.state.date||{y:1480,m:5,d:1};
+    var stamp=date.y*10000+date.m*100+(date.d||1);
+    if(cropDate===stamp)return;
+    cropDate=stamp;
+    var next=(G.CITY_DATA||[]).filter(function(city){
+      if(!city||!city.goods||city.goods.indexOf('wheat')<0)return false;
+      var month=city.lat<0?(date.m+5)%12+1:date.m;
+      return look.cropMonths.indexOf(month)>=0&&(G.R&&G.R.cityExists?G.R.cityExists(city,date):!city.founded||date.y>=city.founded);
+    });
+    if(next.length!==cropCities.length||next.some(function(c,i){return c!==cropCities[i];})){
+      cropCities=next;cropVersion++;
+    }
+  }
   function cropCenters(cx,cy,look){
-    var month=seasonKey(),year=yearKey();
-    return (G.CITY_DATA||[]).filter(function(city){
-      if(!city.goods||city.goods.indexOf('wheat')<0||Math.abs(city.lat-(cy*2+1))>1+look.cropRadius[1])return false;
+    return cropCities.filter(function(city){
+      if(Math.abs(city.lat-(cy*2+1))>1+look.cropRadius[1])return false;
       var cosLat=Math.max(.3,Math.cos(city.lat*Math.PI/180));
-      if(Math.abs(G.Geo.wrapLon(city.lon-(cx*2+1)))>1+look.cropRadius[1]/cosLat)return false;
-      var cropMonth=city.lat<0?(month+5)%12+1:month;
-      return look.cropMonths.indexOf(cropMonth)>=0&&(G.R&&G.R.cityExists?G.R.cityExists(city,{y:year,m:month}):!city.founded||year>=city.founded);
+      return Math.abs(G.Geo.wrapLon(city.lon-(cx*2+1)))<=1+look.cropRadius[1]/cosLat;
     });
   }
   function cropAt(lon,lat,places,look){
@@ -701,12 +749,12 @@
     return id;
   }
   function temperateLand(b){return b===4||b===5||b===12;}
-  function* chunk(cx,cy){
+  function* chunk(cx,cy,grainPlaces){
     var f=fx();
     var out=[],N=Math.round(2/f.treeCell),cell=2/N,coastFx=G.FX.terrainCoast;
     var dfx=G.FX.terrainBiomes,style=dfx.vegetation,plains=dfx.plains,rocks=dfx.rocks,ridges=ridgesNear(cx,cy);
     var hillside=dfx.foothills,rockLook=hillside.crag,belt=hillside.shoulder,height=hillside.elevation;
-    var tall=plains.tall,grainPlaces=cropCenters(cx,cy,tall),rainforest=style.rainforest;
+    var tall=plains.tall,rainforest=style.rainforest;
     var forestArt=regionalSheets.has(G.AMAZON_FOLIAGE),savannaArt=regionalSheets.has(G.SAVANNA_FOLIAGE),savanna=style.savanna;
     var stonehenge=G.DISC&&G.DISC.stonehenge, clearing=G.FX.mapRuins.stonehengeClearing;
     if(stonehenge&&(Math.abs(stonehenge.lon-(cx*2+1))>1+clearing[0]||Math.abs(stonehenge.lat-(cy*2+1))>1+clearing[1]))stonehenge=null;
@@ -943,8 +991,9 @@
     }
     var lon=cx*2+1,lat=cy*2+1,origin=lat+G.Terrain.lift(lon,lat),z=f.forestTileZoom;
     var tile={lon:lon,lat:lat,plants:[],grid:new Map(),left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
-    out.forEach(function(t){
-      var w=z*(t.worldSize||f.treeWorld*t.size),m=A.metrics(t.id,w);if(!m)return;
+    for(var n=0;n<out.length;n++){
+      if(n&&n%dfx.regions.placeBatch===0)yield;
+      var t=out[n],w=z*(t.worldSize||f.treeWorld*t.size),m=A.metrics(t.id,w);if(!m)continue;
       var x=G.Geo.wrapLon(t.lon-lon)*z,foot=(origin-t.lat-G.Terrain.lift(t.lon,t.lat))*z;
       var p={id:t.id,x:x-w/2,y:foot-m.height*dfx.formationFoot,foot:foot,w:w,h:m.height,
         tree:!t.worldSize,crag:t.crag,tint:t.tint||0,shape:0,opacity:t.opacity==null?1:t.opacity};
@@ -974,7 +1023,7 @@
           if(!tile.grid.has(key))tile.grid.set(key,[]);tile.grid.get(key).push(p);
         });
       }
-    });
+    }
     tile.plants.sort(function(a,b){return a.foot-b.foot;});
     return tile;
   }
@@ -1178,7 +1227,7 @@
       if(canvas.height!==h)canvas.height=h;
       pc=canvas.getContext('2d');pc.setTransform(1,0,0,1,0,0);pc.globalAlpha=1;pc.clearRect(0,0,w,h);
     }
-    var next={canvas:canvas,width:width,height:height,key:key,zoom:cam.zoom,lon:cam.lon,lat:cam.lat,
+    var next={canvas:canvas,width:width,height:height,key:key,region:last.key,zoom:cam.zoom,lon:cam.lon,lat:cam.lat,
       anchor:toScreen(cam.lon,cam.lat),trees:count,formations:formations,tiles:views,candidates:candidates,complete:!last.pending.length};
     function* paint(){
       for(var i=0;i<views.length;i++){
@@ -1205,29 +1254,42 @@
       if(styleKey!==styleJson){treeForms.clear();regions.clear();}
       styleJson=styleKey;
     }
-    var style=yearKey()+':'+seasonKey()+':'+styleJson;
-    if(style!==chunkStyle){A.invalidate();chunkStyle=style;}
+    if(styleJson!==chunkStyle){A.invalidate();chunkStyle=styleJson;}
+    var tall=G.FX.terrainBiomes.plains.tall;
+    refreshCrops(tall);
     var key=[left,right,bottom,top].join(':');
-    if(!last||last.key!==key){
+    if(!last||last.key!==key||last.crops!==cropVersion){
       var pending=[],tiles=[],unfinished=last&&last.pending[0];
       for(var y=bottom;y<=top;y++)for(var x=left;x<=right;x++){
         var cx=((x+90)%180+180)%180-90, id=cx+':'+y, saved=chunks.get(id);
+        var centers=cropCenters(cx,y,tall),grain=centers.map(function(city){return city.id;}).join(',');
         if(saved){chunks.delete(id);chunks.set(id,saved);if(saved.plants.length)tiles.push(saved);}
-        else pending.push({x:cx,y:y,id:id,work:unfinished&&unfinished.id===id?unfinished.work:null,
+        // 만들다 만 조각도 밭의 조건이 같을 때만 이어 만든다. 새 조각이 끝날 때까지 옛 조각을 둔다.
+        if(!saved||saved.grain!==grain)pending.push({x:cx,y:y,id:id,grain:grain,centers:centers,old:saved,
+          work:unfinished&&unfinished.id===id&&unfinished.grain===grain?unfinished.work:null,
           distance:Math.hypot(x*2+1-cam.lon,y*2+1-cam.lat)});
       }
       pending.sort(function(a,b){return Number(!!b.work)-Number(!!a.work)||a.distance-b.distance;});
-      last={key:key,tiles:tiles,pending:pending,keep:Math.max(160,(right-left+1)*(top-bottom+1))};
+      last={key:key,crops:cropVersion,tiles:tiles,pending:pending,
+        cropsOnly:pending.length>0&&pending.every(function(cell){return !!cell.old;}),keep:Math.max(160,(right-left+1)*(top-bottom+1))};
       while(chunks.size>last.keep)chunks.delete(chunks.keys().next().value);
     }
     var buildStart=performance.now();
     // 밀림 한 칸을 통째로 만들면 한 프레임을 다 쓴다. 나무와 풀이 놓일 줄을 나눠 같은 순서로 계산한다.
     while(last.pending.length){
       var cell=last.pending[0];
-      if(!cell.work)cell.work=chunk(cell.x,cell.y);
+      if(!cell.work)cell.work=chunk(cell.x,cell.y,cell.centers);
       var part=cell.work.next();
       if(part.done){
         last.pending.shift();
+        part.value.grain=cell.grain;
+        if(cell.old){
+          detailTiles.delete(cell.old);
+          var index=last.tiles.indexOf(cell.old);
+          if(index>=0)last.tiles.splice(index,1);
+          stats.cropRebuilds=(stats.cropRebuilds||0)+1;
+        }
+        stats.chunkBuilds=(stats.chunkBuilds||0)+1;
         chunks.set(cell.id,part.value);
         if(chunks.size>last.keep)chunks.delete(chunks.keys().next().value);
         if(part.value.plants.length)last.tiles.push(part.value);
@@ -1235,7 +1297,7 @@
       if(performance.now()-buildStart>f.chunkBudgetMs)break;
     }
     stats.buildMs=performance.now()-buildStart;stats.pendingChunks=last.pending.length;
-    var cacheKey=[last.key,last.tiles.length,width,height].join(':'),anchor=plate&&toScreen(plate.lon,plate.lat);
+    var cacheKey=[last.key,last.tiles.length,stats.cropRebuilds||0,width,height].join(':'),anchor=plate&&toScreen(plate.lon,plate.lat);
     var ratio=plate?cam.zoom/plate.zoom:1;
     var dx=plate?anchor[0]-plate.anchor[0]*ratio:0,dy=plate?anchor[1]-plate.anchor[1]*ratio:0;
     // 확대 애니메이션 동안은 완성된 숲 판을 지면에 맞춰 옮긴다. 화면 끝이 드러나거나 확대가 끝나면 원화로 다시 그린다.
@@ -1245,7 +1307,10 @@
        (!cam.zoomT&&plateJob.plate.zoom!==cam.zoom))){
       spareCanvas=plateJob.plate.canvas;plateJob=null;
     }
-    if(!plateJob&&!reuse&&(!plate||plate.key!==cacheKey||plate.zoom!==cam.zoom||Math.abs(dx)>margin*.6||Math.abs(dy)>margin*.6)){
+    // 같은 자리에서 밭 여러 조각이 함께 바뀌면 숲 판은 마지막에 한 번만 교체한다.
+    var waitForCrops=last.cropsOnly&&last.pending.length&&plate&&plate.complete&&plate.region===last.key;
+    if(!plateJob&&!reuse&&(!plate||(!waitForCrops&&plate.key!==cacheKey)||plate.width!==width||plate.height!==height||
+        plate.zoom!==cam.zoom||Math.abs(dx)>margin*.6||Math.abs(dy)>margin*.6)){
       plateJob=startPlate(cam,toScreen,width,height,margin,sx,sy,cacheKey);
     }
     if(plateJob){
@@ -1328,5 +1393,5 @@
     }
   };
   A.stats=function(){return Object.assign({},stats,{chunks:chunks.size});};
-  A.invalidate=function(){chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;plateJob=null;spareCanvas=null;foliageView=null;wildlifeView=null;depthView=null;};
+  A.invalidate=function(){cropDate=0;coverMasks.clear();chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;plateJob=null;spareCanvas=null;foliageView=null;wildlifeView=null;depthView=null;};
 })(window.G=window.G||{});

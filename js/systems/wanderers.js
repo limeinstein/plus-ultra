@@ -20,13 +20,14 @@
     if (!G.MATE[d.id]) { G.MATES.push(d); G.MATE[d.id] = d; }
     G.MATE_RANGE[d.id] = { zones: d.zones, home: d.home };
   }
-  function unregister(id) {
+  function unregister(id, removed) {
     var s = S(), d = G.MATE[id], i;
     if (s && s.wander && d && d.face && !d.ret) {
       var retired = s.wander.retiredFaces || (s.wander.retiredFaces = []);
       if (retired.indexOf(d.face) < 0) retired.push(d.face);
     }
-    for (i = G.MATES.length - 1; i >= 0; i--) if (G.MATES[i].id === id) G.MATES.splice(i, 1);
+    if (removed) removed.add(id);
+    else for (i = G.MATES.length - 1; i >= 0; i--) if (G.MATES[i].id === id) G.MATES.splice(i, 1);
     delete G.MATE[id]; delete G.MATE_RANGE[id];
     if (s) { if (s.mateLoc) delete s.mateLoc[id]; if (s.mateRumorStay) delete s.mateRumorStay[id]; if (s.wander) delete s.wander.defs[id]; }
   }
@@ -225,7 +226,11 @@
       s.wander.gen = g;
       var old = WD.list().filter(function (d) { return !busy(d.id) && d.gen < g; });
       var keep = U.shuffle(old.filter(function (d) { return !d.local && !d.folk; })).slice(0, c.rebornMax == null ? 30 : c.rebornMax), born = [];   // 고장 사람(local)은 다음 셈 때 새로 채운다 (regionfolk.js)
-      old.forEach(function (d) { unregister(d.id); });
+      // 떠나는 순서와 남는 사람의 순서를 지키면서 명단은 한 번만 줄인다.
+      var removed = new Set(), write = 0;
+      old.forEach(function (d) { unregister(d.id, removed); });
+      for (var i=0; i<G.MATES.length; i++) if (!removed.has(G.MATES[i].id)) G.MATES[write++] = G.MATES[i];
+      G.MATES.length = write;
       roster = WD.newRoster();
       keep.forEach(function (p) {
         var nat = U.chance(c.keepNation == null ? 0.55 : c.keepNation) ? p.nat : null;

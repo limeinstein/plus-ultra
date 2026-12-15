@@ -132,6 +132,7 @@
   function storyPage(el, mode, system) {
     if (!system) return;
     system.page(el);
+    if (G.StoryArt && G.StoryArt.mateGallery) G.StoryArt.mateGallery(mode, el);
     if (G.StoryCrossings) G.StoryCrossings.page(el, mode);
   }
   PAGES.story = function (el) { storyPage(el, 'story', G.Story); };

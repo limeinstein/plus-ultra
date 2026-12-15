@@ -95,29 +95,59 @@
     });
     ctx.restore();
   };
-  A.terrain = function (w, h, box) {
+  A.terrain = function (w, h, box, cache) {
+    var steps=A.terrainSteps(w,h,box,cache), part;
+    do { part=steps.next(); } while(!part.done);
+    return part.value;
+  };
+  // 큰 해도는 바탕색을 보관한다. 작은 해도는 한 화소 단위로 옮겨 겹치는 해안만 이어 쓴다.
+  // 가림판과 먹선은 매번 현재 답사 단계로 합쳐 미지의 땅이 드러나지 않게 한다.
+  A.terrainSteps = function* (w, h, box, cache) {
     var c = C(), s = G.Game.state, lonSpan = box.lon1 - box.lon0, latSpan = box.lat1 - box.lat0;
     var out = cv(w, h), ctx = paperContext(out), img = ctx.createImageData(w, h), d = img.data;
-    var levels = new Uint8Array(w * h), cls = new Uint8Array(w * h), dist = new Uint16Array(w * h);
-    var su = scratch('u', w, h), s3 = scratch('3', w, h), s4 = scratch('4', w, h);
+    var mini=cache&&cache.mini, tag=mini?'mini':'', prev=cache&&cache.image;
+    if(prev&&(prev.w!==w||prev.h!==h||prev.state!==s||prev.revision!==A.revision||
+        Math.abs(prev.span-lonSpan)>1e-8||Math.abs(prev.height-latSpan)>1e-8||prev.reveal!==box.reveal))prev=null;
+    var ox=prev?G.Geo.wrapLon(box.lon0-prev.west)*w/lonSpan:0, oy=prev?(prev.north-box.lat1)*h/latSpan:0;
+    if(Math.abs(ox-Math.round(ox))>1e-7||Math.abs(oy-Math.round(oy))>1e-7)prev=null;
+    ox=Math.round(ox);oy=Math.round(oy);
+    var fixed=prev&&!mini&&!ox&&!oy;
+    var levels = fixed?prev.levels:new Uint8Array(w*h), cls = fixed?prev.cls:new Uint8Array(w*h);
+    var dist=prev?prev.dist:new Uint16Array(w*h);
+    if(prev)dist.fill(0);
+    var raw=cache&&!mini?(fixed?prev.raw:new Uint32Array(w*h)):null, pixels=new Uint32Array(d.buffer);
+    var su = scratch(tag+'u', w, h), s3 = scratch(tag+'3', w, h), s4 = scratch(tag+'4', w, h);
     var unknown = su.c, ux = su.x, ui = su.img;
     var mask3 = s3.c, m3 = s3.x, i3 = s3.img;
     var mask4 = s4.c, m4 = s4.x, i4 = s4.img;
     var xs = new Float64Array(w), gx = new Int32Array(w), fine = lonSpan / w < c.fineCoast;
     var stats = { unknown: 0, outline: 0, river: 0, mountain: 0, terrain: 0, motifs: 0 };
-    var paper = new Float32Array(w * h);
+    var paper = prev?prev.paper:new Float32Array(w * h);
+    var rivers=raw?(fixed?prev.rivers:new Uint8Array(w*h)):null;
     for (var x = 0; x < w; x++) { xs[x] = box.lon0 + (x + 0.5) / w * lonSpan; gx[x] = U.clamp(Math.floor((G.Geo.wrapLon(xs[x]) + 180) * 2), 0, 719); }
     for (var y = 0; y < h; y++) {
+      if(mini && y && y%c.miniRows===0)yield;
       var lat = box.lat1 - (y + 0.5) / h * latSpan, gy = Math.floor((90 - lat) * 2), valid = gy >= 0 && gy < 360;
       for (x = 0; x < w; x++) {
         var pi = y * w + x, o = pi * 4, gi = U.clamp(gy, 0, 359) * 720 + gx[x], lv = valid ? level(s, gi) : 0;
-        levels[pi] = lv;
+        if (!lv) { ui.data[o + 3] = 255; stats.unknown++; }
+        else { dist[pi] = 60000; stats.outline++; }
+        if (lv >= 3) i3.data[o + 3] = 255;
+        if (lv >= 4) i4.data[o + 3] = 255;
+        if(fixed&&levels[pi]===lv){
+          pixels[pi]=raw[pi];
+          if(cls[pi]===2){if(lv>=4)stats.terrain++;if(prev.rivers[pi])stats.river++;}
+          continue;
+        }
+        levels[pi] = lv; cls[pi]=0;
+        if(fixed)prev.rivers[pi]=0;
         // 지도 위치에 따라 이어지는 종이의 섬유와 얼룩.
         var grain = (hash(x, y) - 0.5) * c.grain + (noise(xs[x] * 0.7, lat * 0.7) - 0.5) * c.stain;
         paper[pi] = grain;
         var col = c.paper, r = col[0], g = col[1], b = col[2];
         if (lv || box.reveal) {
-          data(gi); var isLand = fine ? G.Geo.sdfRaw(xs[x], lat) > 0 : !!land[gi];
+          var old=mini&&prev&&x+ox>=0&&x+ox<w&&y+oy>=0&&y+oy<h?prev.cls[(y+oy)*w+x+ox]:0;
+          data(gi); var isLand = fine ? (old?old===2:G.Geo.sdfRaw(xs[x], lat)>0) : !!land[gi];
           cls[pi] = isLand ? 2 : 1;
           col = isLand ? c.land : c.sea;
           r = col[0]; g = col[1]; b = col[2];
@@ -134,16 +164,16 @@
             g = tints[a*3+1]*ca + tints[bb*3+1]*cb + tints[cc*3+1]*ccw + tints[dd*3+1]*cd;
             b = tints[a*3+2]*ca + tints[bb*3+2]*cb + tints[cc*3+2]*ccw + tints[dd*3+2]*cd; stats.terrain++;
           }
-          if (lv >= 2 && isLand && G.Geo.river(xs[x], lat) < c.riverWidth) { r = c.river[0]; g = c.river[1]; b = c.river[2]; stats.river++; }
+          if (lv >= 2 && isLand && G.Geo.river(xs[x], lat) < c.riverWidth) { r = c.river[0]; g = c.river[1]; b = c.river[2]; stats.river++; if(rivers)rivers[pi]=1; }
           if (!lv && box.reveal) { r = r * 0.35 + c.paper[0] * 0.65; g = g * 0.35 + c.paper[1] * 0.65; b = b * 0.35 + c.paper[2] * 0.65; }
         }
-        if (!lv) { ui.data[o + 3] = 255; stats.unknown++; }
-        else { dist[pi] = 60000; stats.outline++; }
-        if (lv >= 3) i3.data[o + 3] = 255;
-        if (lv >= 4) i4.data[o + 3] = 255;
         d[o] = r + grain; d[o + 1] = g + grain; d[o + 2] = b + grain; d[o + 3] = 255;
+        if(raw)raw[pi]=pixels[pi];
       }
     }
+    if(cache)cache.image={state:s,w:w,h:h,west:box.lon0,north:box.lat1,span:lonSpan,height:latSpan,
+      reveal:box.reveal,revision:A.revision,cls:cls,levels:levels,dist:dist,raw:raw,paper:paper,rivers:rivers};
+    if(mini)yield;
     // 탐사 경계는 종이로 스며드는 먹처럼. 미지의 쪽에는 실제 땅·강을 그리지 않는다.
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
       var p = y * w + x; if (!dist[p]) continue;

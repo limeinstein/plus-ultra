@@ -190,18 +190,29 @@
     return [parseD(ex.pts[0][2]) + sh, parseD(last) + sh];
   };
   /** 날짜를 채운 항로 [{lat, lon, t}] (늦춤 반영). 짚은 점 사이는 바닷길 찾기(G.Nav.path)로 뭍을 돌아간다 */
-  var timed = {};
-  SF.track = function (ex) {
-    var key = ex.id + ':' + SF.delay(ex);
-    if (timed[key]) return timed[key];
+  var timed = {}, preparing=null;
+  // 날짜가 정해진 두 지점 사이만 거리 비례로 보간하므로 앞뒤 구간은 따로 준비할 수 있다.
+  function section(ex,t){
+    var offset=shiftOf(ex), start=0, pts=ex.pts;
+    for(var i=1;i<pts.length;i++)if(pts[i][2]){
+      if(t<=parseD(pts[i][2])+offset)return {start:start,end:i,key:ex.id+':'+SF.delay(ex)+':'+start};
+      start=i;
+    }
+    return null;
+  }
+  function* trackSteps(ex,range){
     var shift = shiftOf(ex);
-    var K = ex.pts.map(function (p) { return { lat: p[0], lon: p[1], t: p[2] ? parseD(p[2]) + shift : null }; });
+    var K = ex.pts.slice(range.start,range.end+1).map(function (p) { return { lat: p[0], lon: p[1], t: p[2] ? parseD(p[2]) + shift : null }; });
     var P = [K[0]];
     for (var q = 1; q < K.length; q++) {
       var a0 = K[q - 1], b0 = K[q];
       if (!(a0.lat === b0.lat && a0.lon === b0.lon) && G.Nav && G.Nav.path) {
         var path = null;
-        try { path = G.Nav.path(a0.lon, a0.lat, b0.lon, b0.lat, 400000); } catch (e) { path = null; }
+        try {
+          path = G.Nav.pathSteps ? yield* G.Nav.pathSteps([a0.lon,a0.lat],[b0.lon,b0.lat],400000) :
+            G.Nav.path(a0.lon,a0.lat,b0.lon,b0.lat,400000);
+        } catch (e) { path = null; }
+        yield;
         if (path && path.length > 2) for (var r = 1; r < path.length - 1; r++) { var lo = ((path[r][0] + 540) % 360) - 180; P.push({ lat: path[r][1], lon: lo, t: null }); }
       }
       P.push(b0);
@@ -214,13 +225,55 @@
       for (k = i + 1; k < j; k++) P[k].t = P[i].t + (P[j].t - P[i].t) * (tot ? cum[k - i] / tot : (k - i) / (j - i));
       i = j;
     }
-    return (timed[key] = P);
+    return (timed[range.key] = P);
+  }
+  function readSection(ex,range){
+    if(timed[range.key])return timed[range.key];
+    var steps=preparing&&preparing.key===range.key?preparing.steps:trackSteps(ex,range),part;
+    if(preparing&&steps===preparing.steps)preparing=null;
+    do{part=steps.next();}while(!part.done);
+    return part.value;
+  }
+  SF.track = function(ex){
+    var key=ex.id+':'+SF.delay(ex);
+    if(timed[key])return timed[key];
+    var all=[],start=0;
+    for(var i=1;i<ex.pts.length;i++)if(ex.pts[i][2]){
+      var part=readSection(ex,{key:key+':'+start,start:start,end:i});
+      all=all.concat(start?part.slice(1):part);start=i;
+    }
+    return timed[key]=all;
+  };
+  // 항해 중에는 현재와 다음 날의 구간을 우선 준비한다. 날짜·일지가 달라진 작업은 이어 쓰지 않는다.
+  SF.prepareTracks = function(){
+    var s=S(),t=today(),until=performance.now()+G.FX.loop.workBudgetMs;
+    if(preparing && (preparing.state!==s||preparing.delay!==SF.delay(preparing.ex)))SF.cancelPreparation();
+    if(!preparing){
+      for(var i=0;i<G.EXPEDITIONS.length&&!preparing;i++){
+        var ex=G.EXPEDITIONS[i],sp=SF.span(ex);
+        if(t+1<sp[0]||t>sp[1])continue;
+        for(var day=Math.max(t,sp[0]);day<=Math.min(t+1,sp[1]);day++){
+          var range=section(ex,day);
+          if(!range||timed[range.key])continue;
+          preparing={state:s,ex:ex,delay:SF.delay(ex),key:range.key,steps:trackSteps(ex,range)};
+          break;
+        }
+      }
+    }
+    if(!preparing)return true;
+    do{if(preparing.steps.next().done){preparing=null;break;}}while(performance.now()<until);
+    return false;
+  };
+  SF.cancelPreparation=function(){
+    if(preparing)preparing.steps.return(); // 탐색 중 빌린 길 찾기 배열도 돌려준다.
+    preparing=null;
   };
   /** 지금(일수 t) 그 함대의 자리 {lat, lon, heading} — 떠나기 전이나 끝난 뒤면 null */
   SF.posAt = function (ex, t) {
     var sp = SF.span(ex);
     if (t < sp[0] || t > sp[1]) return null;
-    var P = SF.track(ex);
+    var range=section(ex,t); if(!range)return null;
+    var P = readSection(ex,range);
     if (t < P[0].t || t > P[P.length - 1].t) return null;
     for (var i = 0; i < P.length - 1; i++) {
       var a = P[i], b = P[i + 1];

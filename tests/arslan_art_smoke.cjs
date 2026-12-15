@@ -51,7 +51,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       }
       return [new Set(art.portraits.map(x => x.img)).size, new Set(art.gallery.map(x => x.img)).size];
     });
-    assert.deepEqual(counts, [72, 34]);
+    assert.deepEqual(counts, [76, 34]);
     const route = await page.evaluate(async () => {
       const D = G.ARSLAN, art = G.STORY_ART.arslan, shown = [], selected = [];
       const orig = { show: G.StoryArt.show, say: G.UI.say, ask: G.UI.ask };
@@ -129,17 +129,23 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     await page.waitForSelector('.story-art-shot.on');
     await page.waitForSelector('.dlg');
     await page.waitForTimeout(800);
-    await page.screenshot({ path: path.join(output, 'event-market.png') });
+    async function screenshot(name) {
+      await page.waitForFunction(() => !G.Img.busy());
+      const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+      assert.deepEqual(missing, []);
+      await page.screenshot({ path: path.join(output, name) });
+    }
+    await screenshot('event-market.png');
     await page.keyboard.press('Enter');
     await page.evaluate(async () => { await window.arslanProofDialog; G.Info.open('arslan'); });
-    await page.getByRole('button', { name: '인물 초상 72쌍' }).click();
+    await page.getByRole('button', { name: '인물 초상 76쌍' }).click();
     const cards = page.locator('.story-art-gallery .story-art-card');
-    assert.equal(await cards.count(), 72);
+    assert.equal(await cards.count(), 76);
     await cards.filter({ hasText: '딜샤드 · 말년' }).click();
     await page.locator('.story-portrait-pair img').last().evaluate(async img => { await img.decode(); });
-    await page.screenshot({ path: path.join(output, 'portrait-dilshad.png') });
+    await screenshot('portrait-dilshad.png');
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(output,'browser-checks.json'),JSON.stringify({...await page.evaluate(()=>({version:G.Scenes.title.version,channel:window.PU_WEB_CHANNEL||'stable'})),counts,route,speakers,guestFaces,errors},null,2));
-    console.log('이벤트샷 34장 · 9:4 액자 · 초상 72쌍 · 선택 분기와 화자 · 수첩 확대 · 브라우저 오류 0');
+    console.log('이벤트샷 34장 · 9:4 액자 · 초상 76쌍 · 선택 분기와 화자 · 수첩 확대 · 브라우저 오류 0');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

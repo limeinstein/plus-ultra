@@ -22,10 +22,11 @@
     { id: 'guandao', name: '청룡도', kind: 'weapon', atk: 20, price: 7600, reg: [6], desc: '팔고 있는 무기 중 최고로 강하다는 언월도.' },
     { id: 'katana', name: '일본도', kind: 'weapon', atk: 21, price: 8800, reg: [9], desc: '놀랄 만큼 잘 드는 동방의 칼.' },
     { id: 'macuahuitl', name: '마카나', kind: 'weapon', atk: 9, price: 1600, reg: [10], desc: '흑요석 날을 박은 목검.' },
-    { id: 'excalibur', name: '성검 엑스칼리버', kind: 'weapon', atk: 50, price: 250000, reg: [], rare: true, desc: '호수의 여인이 맡겼다는 전설의 검.' },
-    { id: 'longinus', name: '롱기누스의 창', kind: 'weapon', atk: 30, price: 0, reg: [], rare: true, desc: '성스러운 힘이 깃든 창.' },
+    // 2026-12-15 사용자 요청: 엑스칼리버 공격 50 → 77 · 롱기누스의 창 30 → 99 (여의봉과 성창의 금 덮개를 서유기 일행이 합쳐 만든다 — js/systems/xiyou.js 「뒷이야기」)
+    { id: 'excalibur', name: '성검 엑스칼리버', kind: 'weapon', atk: 77, price: 250000, reg: [], rare: true, desc: '호수의 여인이 맡겼다는 전설의 검.' },
+    { id: 'longinus', name: '롱기누스의 창', kind: 'weapon', atk: 99, price: 0, reg: [], rare: true, style: 'thrust', desc: '뜻대로 늘고 주는 여의봉을 자루 삼고, 「주님의 창과 못」이라 새긴 성창의 금 덮개를 씌워 만든 창. 동쪽 바다의 쇠와 서쪽 성소의 금이 한 자루가 되었다. 이 창을 쥔 이는 싸움에서 지지 않는다고 한다.' },
     // 암시장 명검 — 시장에는 나오지 않고, 그 도시의 뒷골목 암시장에서만 판다 (js/systems/blackmarket.js BM.SWORDS · style = 일기토의 공격 갈래)
-    //   2026-10-21: 예전의 지어낸 이름(성기사의 검·시바신의 마검·룬 블레이드)을 실존하는 명검으로 바꾸고 공격력 45 이상으로 (엑스칼리버 50 아래).
+    //   2026-10-21: 예전의 지어낸 이름(성기사의 검·시바신의 마검·룬 블레이드)을 실존하는 명검으로 바꾸고 공격력 45 이상으로 (그때의 엑스칼리버 50 아래 — 엑스칼리버는 2026-12-15에 77로 올렸다).
     //   id는 옛 저장 때문에 그대로 둔다 (claymore → 월리스의 검, shivablade → 줄피카르, runeblade → 울프베르트, paladin → 주와이외즈)
     { id: 'claymore', name: '월리스의 검', kind: 'weapon', atk: 45, price: 60000, reg: [], rare: true, style: 'bash', desc: '스코틀랜드의 영웅 윌리엄 월리스가 휘둘렀다는 키만 한 양손검. 1505년 제임스 4세가 손잡이를 새로 달게 했다는 그 칼이, 바다 건너 더블린 뒷골목에 나왔다.' },
     { id: 'shivablade', name: '줄피카르', kind: 'weapon', atk: 46, price: 70000, reg: [], rare: true, style: 'slash', desc: '예언자의 사위 알리가 지녔다고 전하는, 칼끝이 두 갈래로 갈라진 검. 벵골 술탄의 보물고에서 흘러나왔다는 소문이 캘커타 뒷골목에 돈다.' },

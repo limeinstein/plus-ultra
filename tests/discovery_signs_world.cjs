@@ -103,7 +103,9 @@ async function run() {
         await G.Game.go(scene,scene === 'land' ? {from:281} : {depart:0});
         await G.TerrainArt.ready;
         const st = G.Scenes[scene].runtime();
-        const actor = scene === 'land' ? G.Scenes.land.landPoint(d.lon-.38,d.lat-.22) :
+        // 아마존의 옛 표식 중심은 강물 위다. 나무와 실제로 겹치는 강변에서 가림을 확인한다.
+        const actor = id==='amazon' ? G.Scenes.land.landPoint(d.lon-.1,d.lat-.1) :
+          scene === 'land' ? G.Scenes.land.landPoint(d.lon-.38,d.lat-.22) :
           G.Nav.nearestSea(d.lon-.75,d.lat-.45,6);
         s.loc.lon = actor[0]; s.loc.lat = actor[1];
         // 예전 일지의 표식 형식으로 시작한다.
@@ -114,12 +116,12 @@ async function run() {
         Object.assign(st,{t:12,paused:true,busy:1,mouse:null});
         // 정지 상태(짝수 장면)와 창을 기다리는 상태(세 번째 장면) 양쪽에서 다시 그린다.
         window.paint = () => {st.rframe=5; G.Scenes[scene].update(0);};
+        window.prepare = () => G.Scenes.sea.prepareShore(st.cam);
       },{scene,id,zoom});
-      for (let i=0;i<30;i++) {
-        const pending = await page.evaluate(() => {paint(); return G.TerrainArt.stats().pendingChunks;});
-        if (i>4 && !pending) break;
-        await page.waitForTimeout(70);
-      }
+      // 조각을 나눠 그리므로 고정 횟수에서 멈추면 느린 PC는 빈 숲 판을 읽게 된다.
+      await page.waitForFunction(() => prepare(), null, {polling:10});
+      await page.evaluate(() => paint());
+      await page.waitForFunction(() => !G.Img.busy());
       const result = await page.evaluate(({scene,id}) => {
         const sign = G.DiscoverySign, draw = sign.draw;
         let point;

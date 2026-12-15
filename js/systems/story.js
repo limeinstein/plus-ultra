@@ -781,12 +781,12 @@
     });
     if (G.Frontier) wrap(G.Frontier, 'mateReady', function (orig) { return function (m, y) { if (m && m.tale && !T() && !ST.freeRecruit(m, y)) return false; return orig.apply(this, arguments); }; });
     if (SP) wrap(SP, 'present', function (orig) { return function (sp) { if (sp && sp.tale && !T()) return false; return orig.apply(this, arguments); }; });
-    // 자코모의 무릎상: 카사노바 그림
+    // 옛 일지의 고정 무릎상보다 지금 얼굴에 맞는 한 쌍을 먼저 고른다.
     if (G.Img && G.Img.chain) wrap(G.Img.chain, 'mateHalf', function (orig) {
       return function (id) {
+        var pair = G.StoryArt && G.StoryArt.matePair && G.StoryArt.matePair(id);
+        if (pair) return [pair.half];
         var out = orig.apply(this, arguments), d = G.MATE[id];
-        var storyFace = G.StoryArt && G.StoryArt.mate && G.StoryArt.mate(id);
-        if (storyFace && out[0] === storyFace + '_half' && G.Img.has(out[0])) return out;
         if (d && d.sib && d.born && (d.portraitId || d.portraitVariant)) return out;   // 동생은 지금 나이의 무릎상을 쓴다.
         return d && d.halfKey ? [d.halfKey].concat(out) : out;
       };

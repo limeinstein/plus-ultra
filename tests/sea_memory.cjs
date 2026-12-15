@@ -160,12 +160,17 @@ const screen = touch ? { viewport: { width: 844, height: 390 }, isMobile: true, 
           }
         } finally {p.endFrame();}
       }
-      frame(.1,false);
-      const n=p.debug().batched;
-      frame(.6,false);
-      const d=p.debug(), side=p.stats().renderPixels;
-      frame(.6,true);
-      return {side,buf:d.buf,count:d.batched-n,limit:c.atlasMax,pics,failures:p.stats().failures};
+      // 최대 크기 여섯 장을 한 번에 넘기는 기존 방식도 검사한다. 기본 상한과 순서는 travel_stalls에서 따로 살핀다.
+      const fair=c.fair;
+      try {
+        c.fair=false;
+        frame(.1,false);
+        const n=p.debug().batched;
+        frame(.6,false);
+        const d=p.debug(), side=p.stats().renderPixels;
+        frame(.6,true);
+        return {side,buf:d.buf,count:d.batched-n,limit:c.atlasMax,pics,failures:p.stats().failures};
+      } finally { c.fair=fair; }
     });
     assert.equal(report.ships.side,1280);
     assert.equal(report.ships.count,6);

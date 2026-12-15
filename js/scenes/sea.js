@@ -76,7 +76,7 @@
     st.lastMini = -99;
     if (arg.depart != null && arg.autoTo != null && G.CITY_DATA[arg.autoTo]) return setCityTarget(G.CITY_DATA[arg.autoTo]);
   };
-  SEA.exit = function (next) { pendingRoute = null; if (G.Wanted && G.Wanted.cancelReveal) G.Wanted.cancelReveal(); if (G.Ship3D && (next === 'title' || next === 'create')) G.Ship3D.dispose(); /* 도시·육지에 들렀다 다시 나와도 지은 3D 모형을 그대로 쓴다 (예전에는 입항마다 버려 출항 때 다시 지었다 — 성능 점검 2026-12-13) */ if (G.Rain && next !== 'battle') G.Rain.leave(); if (G.SeaNews) G.SeaNews.on(false); if (G.Audio && G.Audio.travel) G.Audio.travel('sea', 0); if (st) { st.alive = false; delete st.crewPetFlight; st.shipWater = {}; st.fx = G.SeaFX ? G.SeaFX.create() : null; if (st.vfx) { st.vfx.bursts.length = 0; st.vfx.cutFlow = 0; st.vfx.cutWait = 0; st.vfx.impact = 0; st.vfx.I = 0; } if (st.unkey) st.unkey(); } };
+  SEA.exit = function (next) { pendingRoute = null; if(G.SeaFolk&&G.SeaFolk.cancelPreparation)G.SeaFolk.cancelPreparation(); if (G.Wanted && G.Wanted.cancelReveal) G.Wanted.cancelReveal(); if (G.Ship3D && (next === 'title' || next === 'create')) G.Ship3D.dispose(); /* 도시·육지에 들렀다 다시 나와도 지은 3D 모형을 그대로 쓴다 (예전에는 입항마다 버려 출항 때 다시 지었다 — 성능 점검 2026-12-13) */ if (G.Rain && next !== 'battle') G.Rain.leave(); if (G.SeaNews) G.SeaNews.on(false); if (G.Audio && G.Audio.travel) G.Audio.travel('sea', 0); if (st) { st.alive = false; st.miniJob=st.miniCache=st.miniTerr=null; delete st.crewPetFlight; st.shipWater = {}; st.fx = G.SeaFX ? G.SeaFX.create() : null; if (st.vfx) { st.vfx.bursts.length = 0; st.vfx.cutFlow = 0; st.vfx.cutWait = 0; st.vfx.impact = 0; st.vfx.I = 0; } if (st.unkey) st.unkey(); } };
   function newRuntime() {
     return { cam: null, path: null, target: null, paused: false, speed: 1, dayAcc: 0, busy: 0, keys: {}, npcs: [], wake: [], storm: 0, stormDays: 0, calm: 0, t: 0, mouse: null, lastMini: -99, dayCount: 0, toastQ: [],
       vel: [0, 0], fx: G.SeaFX ? G.SeaFX.create() : null, pose: { roll: 0, pitch: 0, heave: 0 }, turnRate: 0, accel: 0 };
@@ -233,7 +233,7 @@
   SEA.prepareShore = function (cam) {
     if (!G.TerrainArt) return true;
     G.TerrainArt.draw(null, cam, function (lon, lat) { return project(cam, lon, lat); });
-    return !G.TerrainArt.stats().pendingChunks;
+    return !G.TerrainArt.stats().pendingChunks && (!G.VolcanoArt || G.VolcanoArt.prepare(cam));
   };
   SEA.toScreen = function (lon, lat) { return toScreen(lon, lat); };
   /* 마우스 따라가기 (기본 끔 · 수첩 옆 단추나 Shift로 켬/끔, G.Ctrl)
@@ -1176,7 +1176,9 @@
     }
     function advance() {
       while (steps && current()) {
-        var day = stepSea(step, steps === total);
+        var start = performance.now(), day = stepSea(step, steps === total);
+        // 정산만으로 몫을 다 썼으면 화면은 다음 갱신에서 그린다. 이동 자체는 생략하지 않는다.
+        if (day && steps===1 && performance.now()-start>=G.FX.loop.workBudgetMs && !UI.busy()) return;
         steps--;
         if (day && steps) {
           // 하루 정산이 바로 끝나면 남은 이동을 잇고, 사건 창이 열리면 그 자리에서 기다린다.
@@ -1210,7 +1212,10 @@
       });
       frozen = true;
     }
-    if (first && !frozen) runLater();
+    if (first && !frozen) {
+      if(st.later&&st.later.length)runLater();
+      else if(G.SeaFolk&&G.SeaFolk.prepareTracks&&st.tracksDay!==s.day&&G.SeaFolk.prepareTracks())st.tracksDay=s.day;
+    }
     if (!frozen && (st.tipScan == null || st.t >= st.tipScan)) {
       st.tipScan = st.t + G.FX.wantedReveal.scanSeconds;
       var rumorShip = G.MaidTip && G.MaidTip.spawn(st.npcs);
@@ -2126,7 +2131,7 @@
       if (G.CrewPets) { await G.CrewPets.daily(); await G.CrewPets.interactionDaily(); }
       // crises
       await crises(msgs);
-      if (st.dayCount % 3 === 0) drawMini();
+      if (st.dayCount % 3 === 0) later(drawMini);
     } catch (e) { console.error(e); }
     st.busy = Math.max(0, st.busy - 1);
   }
@@ -2436,7 +2441,7 @@
     if (G.Ship3D) G.Ship3D.beginFrame();
     try { drawOverlay(wp); } finally { if (G.Ship3D) G.Ship3D.endFrame(); }
     if ((st.frame2 = (st.frame2 || 0) + 1) % 6 === 0) { drawWind(); refreshButtons(); }
-    if (st.lastMini < 0 || st.miniMarksVer !== G.Explore.ver || (st.t - (st.lastMiniT || 0) >= FXS().miniRefresh && st.lastMiniLoc && Math.hypot(G.Geo.wrapLon(l.lon - st.lastMiniLoc[0]), l.lat - st.lastMiniLoc[1]) >= FXS().miniMove)) drawMini();
+    if (st.miniJob || st.lastMini < 0 || st.miniMarksVer !== G.Explore.ver || (st.t - (st.lastMiniT || 0) >= FXS().miniRefresh && st.lastMiniLoc && Math.hypot(G.Geo.wrapLon(l.lon - st.lastMiniLoc[0]), l.lat - st.lastMiniLoc[1]) >= FXS().miniMove)) drawMini();
   }
   /** 경로가 남은 거리(°) */
   function pathLeft() {
@@ -2922,14 +2927,29 @@
     var mdx = mt ? G.Geo.wrapLon(mt.lon - l.lon) : 0, mdy = mt ? mt.lat - l.lat : 0;
     if (!mt || mt.s !== s || mt.art !== art || Math.abs(mdx) >= (P.miniTerrMove || 4) || Math.abs(mdy) >= (P.miniTerrMove || 4) ||
         (mt.rev !== rev && st.t - mt.t >= (P.miniTerrAge != null ? P.miniTerrAge : 1.5))) {
-      mt = st.miniTerr = { cv: G.Info.chartTerrain(W, H, box), lon: l.lon, lat: l.lat, t: st.t, rev: rev, art: art, s: s };
-      mdx = mdy = 0;
+      if (!st.miniJob || st.miniJob.s!==s || st.miniJob.art!==art) {
+        var lon = mt ? mt.lon-Math.round(mdx*W/w)*w/W : l.lon;
+        var lat = mt ? mt.lat-Math.round(mdy*H/h)*h/H : l.lat;
+        lon=G.Geo.wrapLon(lon);
+        var area={lon0:lon-w/2,lon1:lon+w/2,lat0:lat-h/2,lat1:lat+h/2};
+        st.miniJob={s:s,lon:lon,lat:lat,rev:rev,art:art,t:st.t,
+          steps:G.ChartArt.terrainSteps(W,H,area,st.miniCache||(st.miniCache={mini:true}))};
+      }
+    }
+    if(st.miniJob){
+      var job=st.miniJob, until=performance.now()+G.FX.loop.workBudgetMs, part;
+      do { part=job.steps.next(); } while(!part.done&&performance.now()<until);
+      if(part.done){
+        st.miniJob=null;
+        mt=st.miniTerr={cv:part.value,lon:job.lon,lat:job.lat,t:job.t,rev:job.rev,art:job.art,s:job.s};
+        mdx=G.Geo.wrapLon(mt.lon-l.lon); mdy=mt.lat-l.lat;
+      }
     }
     var cv = st.miniCv || (st.miniCv = document.createElement('canvas'));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     var cx = cv.getContext('2d', {willReadFrequently:true}), paper = (G.FX.chart && G.FX.chart.paper) || [226, 206, 160];
     cx.fillStyle = 'rgb(' + paper[0] + ',' + paper[1] + ',' + paper[2] + ')'; cx.fillRect(0, 0, W, H);   // 옮겨 그려 비는 가장자리는 종이 빛
-    cx.drawImage(mt.cv, Math.round(mdx / w * W), Math.round(-mdy / h * H));
+    if(mt)cx.drawImage(mt.cv, Math.round(mdx / w * W), Math.round(-mdy / h * H));
     G.ChartArt.finish(cx, W, H);
     G.Info.chartOverlay(cx, W, H, box, { labels: false, ship: l, layers:hudEl.miniLayers });
     var g2 = cx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.7);   // 가장자리 그늘 (G.Info.chartCanvas와 같다)

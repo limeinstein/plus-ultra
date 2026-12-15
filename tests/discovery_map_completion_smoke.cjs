@@ -65,6 +65,16 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
           s.marks = { [d.id]: { mode } };
           const dolphin = d === G.DISC.dolphin;
           if (dolphin) check(A.visible(mode, d.lon, d.lat).includes(d), '발견 전 돌고래 표시');
+          // 앞선 발견과 조사가 필요한 표식은 현장 단서를 얻은 뒤에만 선택된다.
+          if (d.chainStudy && !D.available(d)) {
+            check(!X.markers(s.loc.lon,s.loc.lat,mode).length, '조사 전 표식 노출 ' + d.id);
+            d.need.forEach(id => {s.disc[id] = {found:true, me:true};});
+            check(D.finishStudy(d,d.chainSource), '현장 단서 확인 ' + d.id);
+          }
+          if (!D.hasFieldClue(d)) {
+            D.addHint(d.id,'contract');
+            check(D.hasFieldClue(d), '발견에 필요한 단서 ' + d.id);
+          }
           st.marks = X.markers(s.loc.lon, s.loc.lat, mode);
           st.marksVer = X.ver;
           const stale = st.marks.slice();

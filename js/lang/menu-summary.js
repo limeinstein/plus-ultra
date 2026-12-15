@@ -23,9 +23,23 @@
     "zh-Hant": ["選擇摘要", "目前設定", "船隻比較", "船隻詳情", "最大砲門數", "顯示快速鍵", "背後暴擊！", "從敵方後方開砲時，命中的砲彈必定暴擊。", "正在尋找航線…", "請重新選擇航線。",
       "鎖定滾輪縮放", "航海和陸地探險時僅停用滑鼠滾輪縮放。仍可使用＋/－按鈕、按鍵或雙指手勢縮放。", "地圖縮放 · 用＋/－鍵調節"]
   };
+  // 수첩의 동료 초상과 서유기 뒷이야기의 장면 이름·거리 소문.
+  var extraKeys = ["동료 성장 초상", "동해 — 용왕의 바다", "낚싯줄에 걸린 쇠기둥", "롱기누스의 창", "바다 밑의 물건", "여의봉", "동해 한가운데 물빛이 유난히 검푸른 데가 있대요. 밤이면 바다 밑에서 쇠가 우는 소리가 난다나요. 금테 쓴 아가씨가 지나가면 더 크게 운대요!", "동해 한가운데 물빛이 유난히 검푸른 데가 있다더군. 밤이면 바다 밑에서 쇠가 우는 소리가 난다지. 낚싯줄을 깊이 드리우면 묵직한 게 걸린다던가."];
+  var extra = {
+    "en": ["Companion portraits by age", "East Sea — Realm of the Dragon King", "An iron pillar on the line", "Spear of Longinus", "Object on the seabed", "Ruyi Jingu Bang", "They say there’s a midnight-blue patch in the middle of the East Sea. At night, iron rings in the depths. It rings louder when a girl in a golden circlet passes by!", "There’s a spot in the East Sea where the water runs dark. At night you can hear iron ringing below. Cast a line deep enough and you might hook something heavy."],
+    "de": ["Gefährten im Lauf der Jahre", "Ostmeer — Reich des Drachenkönigs", "Eine Eisensäule an der Angel", "Lanze des Longinus", "Fund am Meeresgrund", "Goldreifstab", "Mitten im Ostmeer soll das Wasser fast schwarz sein. Nachts klingt Eisen aus der Tiefe. Wenn ein Mädchen mit goldenem Stirnreif vorbeikommt, wird es lauter!", "An einer Stelle im Ostmeer ist das Wasser tiefblau. Nachts hört man dort Eisen klingen. Wer die Leine tief genug senkt, könnte etwas Schweres an den Haken bekommen."],
+    "pt": ["Retratos dos companheiros por idade", "Mar do Leste — Reino do Rei Dragão", "Um pilar de ferro no anzol", "Lança de Longino", "Objeto no fundo do mar", "Bastão de Aros Dourados", "Dizem que há uma mancha azul-escura no meio do Mar do Leste. À noite, ouve-se ferro a ressoar nas profundezas. O som aumenta quando passa uma jovem com um aro dourado na testa!", "Há um ponto do Mar do Leste onde a água é quase negra. À noite, ouve-se ferro a ressoar lá em baixo. Se baixar bem a linha, talvez pesque algo pesado."],
+    "es": ["Retratos de los compañeros por edad", "Mar del Este — Reino del Rey Dragón", "Un pilar de hierro en el anzuelo", "Lanza de Longinos", "Objeto del fondo marino", "Bastón de los Aros Dorados", "Dicen que hay una mancha azul oscuro en medio del Mar del Este. De noche resuena el hierro en las profundidades. ¡Suena más fuerte cuando pasa una joven con una diadema dorada!", "Hay un lugar del Mar del Este donde el agua es casi negra. Por la noche se oye resonar el hierro en el fondo. Si largas bastante sedal, tal vez pesques algo pesado."],
+    "fr": ["Portraits des compagnons au fil des ans", "Mer de l’Est — Domaine du Roi Dragon", "Un pilier de fer à l’hameçon", "Lance de Longin", "Objet au fond de la mer", "Bâton aux anneaux d’or", "On dit qu’au milieu de la mer de l’Est, l’eau est d’un bleu presque noir. La nuit, le fer résonne dans les profondeurs. Le son redouble quand passe une jeune fille au bandeau d’or !", "Il y a un endroit en mer de l’Est où l’eau est très sombre. La nuit, le fer résonne au fond. Si vous laissez filer la ligne assez bas, vous remonterez peut-être quelque chose de lourd."],
+    "ja": ["仲間の成長の記録", "東海 — 竜王の海", "釣り糸にかかった鉄の柱", "ロンギヌスの槍", "海底の品", "如意棒", "東海の真ん中に、海の色がひときわ黒ずんだ藍色の場所があるんだって。夜になると海の底で鉄が鳴るんだとか。金の輪を頭につけた娘さんが通ると、もっと大きく鳴るんだって！", "東海の沖に、ひときわ深い藍色の海があるそうだ。夜になると深い所で鉄が鳴るという。釣り糸を深く垂らせば、何か重いものがかかるかもしれん。"],
+    "vi": ["Chân dung đồng đội theo tuổi", "Biển Đông — Vùng biển của Long Vương", "Cột sắt mắc câu", "Ngọn giáo Longinus", "Vật dưới đáy biển", "Gậy Như Ý", "Nghe nói giữa Biển Đông có một vùng nước xanh thẫm. Đêm đến, tiếng sắt ngân lên từ dưới sâu. Khi cô gái đeo vòng vàng trên đầu đi qua, tiếng ngân còn vang hơn nữa!", "Giữa Biển Đông có một vùng nước xanh gần như đen. Ban đêm người ta nghe thấy tiếng sắt ngân dưới đáy. Nếu thả câu thật sâu, có khi sẽ mắc phải vật gì nặng lắm."],
+    "zh-Hans": ["同伴成长画像", "东海 — 龙王之海", "钓线上的铁柱", "朗基努斯之枪", "海底之物", "如意金箍棒", "听说东海中央有一片海水蓝得发黑。夜里，海底深处会传出金铁鸣响。头戴金箍的姑娘经过时，响声还会更大呢！", "听说东海深处有一片海水格外幽暗。每到夜里，水底就有金铁鸣响。把钓线放深些，说不定能钓起什么沉甸甸的东西。"],
+    "zh-Hant": ["同伴成長畫像", "東海 — 龍王之海", "釣線上的鐵柱", "朗基努斯之槍", "海底之物", "如意金箍棒", "聽說東海中央有一片海水藍得發黑。夜裡，海底深處會傳出金鐵鳴響。頭戴金箍的姑娘經過時，響聲還會更大呢！", "聽說東海深處有一片海水格外幽暗。每到夜裡，水底就有金鐵鳴響。把釣線放深些，說不定能釣起什麼沉甸甸的東西。"]
+  };
   Object.keys(labels).forEach(function (lang) {
     var text = {};
     keys.forEach(function (key, i) { text[key] = labels[lang][i]; });
+    if (extra[lang]) extraKeys.forEach(function (key, i) { text[key] = extra[lang][i]; });
     G.I18N.add(lang, { text: text });
   });
 })(window.G = window.G || {});

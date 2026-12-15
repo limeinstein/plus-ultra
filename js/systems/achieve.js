@@ -296,10 +296,21 @@
     if (a.fame && G.Fame) G.Fame.add(a.fameCat || 'ex', a.fame);   // 재산 업적은 교역 명성
     G.State.log('업적 「' + a.name + '」' + U.jx(a.name, '을/를') + ' 이루었다' + (a.title ? ' — 칭호 「' + a.title + '」' : '') + ' (금화 ' + U.num(a.gold || 0) + ', 명성 +' + (a.fame || 0) + (a.notoriety ? ', 악명 ' + (a.notoriety > 0 ? '+' : '') + a.notoriety : '') + ')');
   }
-  AC.check = function () {
-    var s = S(), st = store(), my = mine(), got = [];
+  // 발견 기록만 따지는 업적은 직전 검사와 본인이 찾은 목록이 같으면 결과도 같다.
+  // 혼인·재산·항해일처럼 날마다 달라지는 업적은 계속 그날 지급한다.
+  var lastDiscoveries=null;
+  AC.check = function (daily) {
+    var s = S(), st = store(), my = mine(), got = [], prev=lastDiscoveries;
+    var same=daily===true && prev && prev.store===st && prev.list===G.ACHIEVEMENTS &&
+      prev.story===!!s.story && prev.pool===G.DISCOVERIES && prev.count===(G.DISCOVERIES||[]).length &&
+      prev.sex===(s.player&&s.player.sex) && my.length===prev.mine.length && my.every(function(d,i){return d===prev.mine[i];});
+    lastDiscoveries={store:st,list:G.ACHIEVEMENTS,story:!!s.story,pool:G.DISCOVERIES,count:(G.DISCOVERIES||[]).length,sex:s.player&&s.player.sex,mine:my};
     AC.list().forEach(function (a) {
-      if (st[a.id] || !AC.progress(a, my).done) return;
+      if (st[a.id]) return;
+      if (same && (a.ids || a.cats || a.everyReg || a.oneReg || a.chains || a.collectionRule) &&
+          !(a.custom || a.crew || a.wed || a.crewComposition || a.marriageRule || a.voyageRule ||
+            a.goldRule || a.fameRule || a.itemCollectionRule)) return;
+      if (!AC.progress(a, my).done) return;
       grant(a);
       got.push(a);
     });
@@ -514,7 +525,7 @@
     // 하루 셈에서 이룬 업적(혼인처럼 발견·고용이 아닌 길): 알림을 띄우고, 장면은 다음 항구에서 (AC.playPending)
     // 옛 저장을 처음 불러온 날 한꺼번에 채워지는 업적은 알림만 — 장면이 줄줄이 뜨지 않게
     var st = store(), first = !st._init; st._init = 1;
-    AC.check().forEach(function (a) {
+    AC.check(!first).forEach(function (a) {
       out.push({ icon: 'crown', text: '업적 「' + a.name + '」' + U.jx(a.name, '을/를') + ' 이루었다 — ' + rewardText(a) + (first ? '' : ' (다음 항구에서)') });
       if (!first || a.crewComposition || a.marriageRule || a.voyageRule) (s.achvPend = s.achvPend || []).push(a.id);
     });

@@ -30,11 +30,34 @@
     if (s.arslan.beats && s.arslan.beats.a4_crown != null) return 'portraits/story-player/arslan_crown' + suffix;
     return null;
   };
+  var mateYears = G.FX && G.FX.storyMateAge || {}, mateMode = Object.create(null);
+  Object.keys(mateYears).forEach(function (mode) {
+    Object.keys(mateYears[mode].ages).forEach(function (id) { mateMode[id] = mode; });
+  });
+  var original = { little_prince: 'portraits/npc/ar_LP', scheherazade: 'portraits/npc/ar_SH', jina: 'portraits/history/wm_jina' };
+  // 수첩에서는 나이를 직접 지정한다. 실제 항해에서는 해당 이야기의 연도만 읽는다.
+  SA.matePair = function (id, age) {
+    var mode = mateMode[id], first = mateYears[mode], s = G.Game && G.Game.state, I = G.Img;
+    if (!first) return null;
+    if (age == null) {
+      if (!s || !s[mode]) return null;
+      age = first.ages[id] + ((s.date && s.date.y || first.year) - first.year);
+    }
+    if (id === 'giacomo') {
+      var hero = { look: 'casanova' };
+      return { img: I.pick(I.chain.heroPortrait(hero, age)), half: I.pick(I.chain.heroHalf(hero, age)) };
+    }
+    var limit = G.FX.heroPortraitAge;
+    var stage = age < limit.teen ? 'child' : age < limit.adult ? 'teen' :
+      age < limit.middle ? 'young' : age < limit.elderly ? 'mid' : 'old';
+    var key = 'portraits/story-mates/' + id + '_' + stage;
+    // 원래 나이에는 그 인물의 기존 원화를 쓴다. 새 파일 한쪽만 빠져도 둘을 함께 되돌린다.
+    if (!I.has(key) || !I.has(key + '_half')) key = original[id] || 'portraits/mates/' + id;
+    return I.has(key) && I.has(key + '_half') ? { img: key, half: key + '_half' } : null;
+  };
   SA.mate = function (id) {
-    if (!G.Game || !G.Game.state || !G.Game.state.arslan) return null;
-    if (id === 'little_prince') return 'portraits/npc/ar_LP';
-    if (id === 'scheherazade') return 'portraits/npc/ar_SH';
-    return null;
+    var pair = SA.matePair(id);
+    return pair && pair.img;
   };
   SA.speaker = function (mode, k) {
     var s = G.Game.state, key;
@@ -45,12 +68,13 @@
     return { name: k === 'JG' ? '제인 그레이' : k === 'JS' ? '제시카 후크' : '소영',
       rigId: 'npc:' + key, portrait: G.Art.withImg(G.Art.npcSpec(key, 'native', 'ne', 'f'), [key]), half: [key + '_half'] };
   };
-  function galleryButton(host, title, label, shots, portraits) {
+  function galleryButton(host, title, label, shots, portraits, growth) {
     var open = document.createElement('button'); open.className = 'btn small';
     open.textContent = label + ' ' + shots.length + (portraits ? '쌍' : '장');
     open.onclick = function () {
       var w = G.UI.window({ title: title + ' · ' + label, icon: 'scroll', width: 1050, html: '<div class="story-art-gallery"></div>', buttons: [{ label: '닫는다', value: null }] });
       var root = w.content || w.el, grid = root.querySelector('.story-art-gallery');
+      if (growth) grid.classList.add('story-mate-growth');
       shots.forEach(function (shot) {
         var b = document.createElement('button'); b.className = 'story-art-card';
         var im = document.createElement('img'); im.src = G.Img.src(shot.img); im.alt = shot.title; im.loading = 'lazy';
@@ -58,14 +82,28 @@
         b.appendChild(im); b.appendChild(label); grid.appendChild(b);
         b.onclick = function () {
           var src = G.U.esc(G.Img.src(shot.img)), name = G.U.esc(shot.title);
-          var html = portraits ? '<div class="story-portrait-pair"><img src="' + src + '" alt="' + name + ' 얼굴상"><img src="' + G.U.esc(G.Img.src(shot.img + '_half')) + '" alt="' + name + ' 무릎상"></div>'
+          var html = portraits ? '<div class="story-portrait-pair"><img src="' + src + '" alt="' + name + ' 얼굴상"><img src="' + G.U.esc(G.Img.src(shot.half || shot.img + '_half')) + '" alt="' + name + ' 무릎상"></div>'
             : '<img style="display:block;width:100%;height:auto" src="' + src + '" alt="' + name + '">';
-          G.UI.window({ title: shot.title, icon: 'scroll', width: portraits ? 840 : 1180, html: html, buttons: [{ label: '닫는다', value: null }] });
+          G.UI.window({ title: shot.title, icon: 'scroll', width: portraits ? 840 : 1180, height: portraits ? 790 : undefined,
+            html: html, buttons: [{ label: '닫는다', value: null }] });
         };
       });
     };
     host.appendChild(open);
   }
+  SA.mateGallery = function (mode, host) {
+    var data = G[mode.toUpperCase()], ages = G.FX.heroPortraitAge, shots = [];
+    if (!data || !mateYears[mode]) return;
+    Object.keys(G.storyMateJoins(data)).forEach(function (id) {
+      var d = G.MATE[id];
+      if (!d) return;
+      [ages.child, ages.teen, ages.adult, ages.middle, ages.elderly].forEach(function (age) {
+        var pair = SA.matePair(id, age);
+        if (pair) shots.push({ title: d.name + ' · ' + age + '세', img: pair.img, half: pair.half });
+      });
+    });
+    if (shots.length) galleryButton(host, data.title, '동료 성장 초상', shots, true, true);
+  };
   SA.gallery = function (mode, host) {
     var d = G.STORY_ART[mode]; if (!d) return;
     galleryButton(host, d.title, '특별 원화', d.gallery, false);

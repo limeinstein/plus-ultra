@@ -194,7 +194,7 @@
         var dk = R.decorKind(it);
         if (dk && display) note += display[dk] === it ? ' · ' + G.CABIN[room].name + ' 전시 중 · ' +
           G.Cabins.decorLabel(room, dk) : ' · 선실 장식 보관 중';
-        var ist = R.itemStatText ? R.itemStatText(it.id) : '', wg = def.kind === 'weapon' ? '결투 공격 +' + (def.atk || 0) : def.kind === 'armor' ? '결투 방어 +' + (def.def || 0) : '';
+        var ist = R.itemStatText ? R.itemStatText(it.id) : '', ownK = def.kind === 'weapon' && R.ownerWeaponK ? R.ownerWeaponK(m, def.id) : 1, wg = def.kind === 'weapon' ? '결투 공격 +' + Math.round((def.atk || 0) * ownK) + (ownK !== 1 ? ' (제 임자를 만나 ×' + ownK + ')' : '') : def.kind === 'armor' ? '결투 방어 +' + (def.def || 0) : '';
         if (ist || wg) note += ' · ' + (ist || wg);   // 같은 능력치는 가장 높은 물건 하나만 오른다
         var row = U.el('div', 'mb-owned-item', '<span class="mb-owned-pic"></span><span><b>' + U.esc(R.itemName(it)) + '</b> <span class="mb-owned-qty">×' + R.itemQty(it) + '</span><small>' + U.esc(note) + '</small></span>');
         row.dataset.item = it.id; row.title = def.desc || '';

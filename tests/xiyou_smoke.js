@@ -167,7 +167,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     ok(r.wkPend && r.wkLose.key === 'xy_wokou_1' && r.wkLose.ships === 'sekibune,kobaya,kobaya,junk' && r.wkLose.boss === 'xy_wokou' && r.wkLose.step === 4 && !r.wkLose.cool && r.wk.gold >= 15000 && r.wk.after === 1 && r.wk.key === 'xy_wokou_2' && r.after.step === 5 && !r.after.after && r.after.back, '⑤ 말라카 해협의 왜구 — 지면 30일 · 이기면 나잉을 구한다');
     ok(r.cPend === 'curry' && r.end.mates && r.end.sutra && r.end.recipe && r.end.step === 6 && r.end.curry && r.end.blank && !r.end.again, '⑥ 인도 — 카레 잔치 · 글 없는 마지막 권 · 네 아가씨 모두 동료');
     ok(r.pay === 1500 && r.talk.land === 0 && r.talk.step === 2 && r.boat === 1300 && r.mlLose.step === 3 && !r.mlLose.again && r.mlWin === 4, '다른 길: 금화로 물림 · 웅변 · 뱃사공 · 흑풍대왕에게 지면 30일');
-    ok(r.rumors === 4 && r.rLive === 'xy_start', '거리 소문 4');
+    ok(r.rumors === 5 && r.rLive === 'xy_start', '거리 소문 5 (뒷이야기 xy_staff 하나 — tests/xiyou_staff_smoke.js)');
     if (r.localization) ok(r.localization.count >= 140 && !r.localization.missing.length,
       language + ' 선택·대사·소문·일지·도감 ' + r.localization.count + '개 · 누락 ' + r.localization.missing.join(' | '));
     ok(errors.length === 0, '페이지 오류 없음 ' + errors.slice(0, 3).join(' | '));

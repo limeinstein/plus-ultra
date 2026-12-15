@@ -436,7 +436,21 @@
   }
   // 좁은 강은 전 세계의 거친 격자 대신 공유 꺾은선으로 연결한다. 기존 바닷길 탐색은 보존한다.
   var seaOriginal = {path:N.path,pathTight:N.pathTight,seaPath:N.seaPath,clear:N.clear,nearestSea:N.nearestSea};
-  // 화면의 목적지 요청만 시간 몫을 나눠 쓴다. 짧은 길은 그 자리에서 끝난다.
+  // 탐험가의 정해진 길은 N.path와 같은 순서로 찾는다. 자동항해 전용 역방향 탐색은 섞지 않는다.
+  N.pathSteps = function* (from,to,maxNodes) {
+    var work=spareWork||{};
+    spareWork=null;
+    function* ocean(a,b,c,d){return yield* seaSteps(a,b,c,d,null,work);}
+    try{
+      if(G.Hydro&&G.Hydro.ready){
+        var river=yield* G.Hydro.pathSteps(from,to,ocean,null,{});
+        if(river!==undefined)return river;
+      }
+      var path=yield* search(from[0],from[1],to[0],to[1],maxNodes,true,false,work);
+      return path || (yield* search(from[0],from[1],to[0],to[1],maxNodes,false,false,work));
+    }finally{spareWork=work;}
+  };
+  // 화면에서 고른 목적지까지 짧은 길은 그 자리에서 끝낸다.
   N.planSeaRoute = function (from, to, current, apply) {
     var work = spareWork || {}, status = { reason: null };
     spareWork = null;

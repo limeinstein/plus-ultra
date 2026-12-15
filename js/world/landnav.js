@@ -20,7 +20,14 @@
     for (var i = 0; i <= n; i++) if (sdf(G.Geo.wrapLon(a[0] + dx * i / n), a[1] + dy * i / n) <= 0) return false;
     return true;
   };
+  // 화면에서 받은 목적지와 동물의 발자국은 같은 탐색을 나눠서 진행한다.
+  // 결과를 바로 읽는 자동 탐험·기존 호출도 같은 순서로 끝까지 계산한다.
   LN.path = function (lon0, lat0, lon1, lat1) {
+    var steps=LN.pathSteps(lon0,lat0,lon1,lat1),part;
+    do { part=steps.next(); } while(!part.done);
+    return part.value;
+  };
+  LN.pathSteps = function* (lon0, lat0, lon1, lat1) {
     var R = LN.RES, dlon = G.Geo.wrapLon(lon1 - lon0);
     var minLon = Math.min(lon0, lon0 + dlon) - LN.PAD, maxLon = Math.max(lon0, lon0 + dlon) + LN.PAD;
     var minLat = Math.max(-84, Math.min(lat0, lat1) - LN.PAD), maxLat = Math.min(84, Math.max(lat0, lat1) + LN.PAD);
@@ -54,6 +61,7 @@
     while (heapK.length && nodes < LN.MAXNODES) {
       var c = pop(); if (closed[c]) continue; closed[c] = 1; nodes++;
       if (c === g0) { found = true; break; }
+      if (G.FX && G.FX.loop && nodes % G.FX.loop.landNodeBatch === 0) yield;
       var cx = c % W, cy = (c - cx) / W;
       for (var k = 0; k < 8; k++) {
         var nx = cx + DX[k], ny = cy + DY[k]; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
@@ -77,7 +85,10 @@
     var out = [], cur = [lon0, lat0], j = 0;
     while (j < pts.length) {
       var far = j;
-      for (var q = Math.min(pts.length - 1, j + 80); q > j; q--) if (LN.clear(cur, pts[q])) { far = q; break; }
+      for (var q = Math.min(pts.length - 1, j + 80); q > j; q--) {
+        yield;
+        if (LN.clear(cur, pts[q])) { far = q; break; }
+      }
       if (!LN.clear(cur, pts[far])) return null;
       out.push(pts[far]); cur = pts[far]; j = far + 1;
     }

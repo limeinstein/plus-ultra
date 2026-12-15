@@ -102,14 +102,20 @@
     });
     nations.appendChild(legendMark('그 밖의 나라', CITY.radii[2], CITY.other, '', true));
   }
-  // 세계 전체의 바탕 그림은 하루에 한 번만 다시 그린다
-  var worldCv = null, worldKey = '', worldState = null;
+  // 도시와 표식은 따로 그린다. 같은 일지의 바탕은 답사 단계나 그림이 바뀔 때만 갱신한다.
+  // 일지를 닫으면 그 일지의 화소 자료도 함께 정리할 수 있게 한다.
+  var worldMaps = new WeakMap();
   function worldTerrain() {
-    var s = S(), k = s.day + ':' + s.known.length + ':' + (s.chartRevision || 0) + ':' + G.ChartArt.revision;
-    if (!worldCv || worldKey !== k || worldState !== s) { worldCv = I.chartTerrain(1440, 620, { lon0: -180, lon1: 180, lat0: LAT_MIN, lat1: LAT_MAX }); worldKey = k; worldState = s; }
-    return worldCv;
+    var s=S(), k=s.known.length+':'+(s.chartRevision||0)+':'+G.ChartArt.revision;
+    var cache=worldMaps.get(s);
+    if(!cache){cache={};worldMaps.set(s,cache);}
+    if(cache.key!==k){
+      cache.canvas=G.ChartArt.terrain(1440,620,{lon0:-180,lon1:180,lat0:LAT_MIN,lat1:LAT_MAX},cache);
+      cache.key=k;
+    }
+    return cache.canvas;
   }
-  CV.invalidate = function () { worldCv = null; };
+  CV.invalidate = function () { worldMaps=new WeakMap(); };
   /** 알고 있는 해도의 테두리에 맞춘다. 새 대륙을 그리면 다음에 펼칠 범위도 넓어진다. */
   CV.exploredView = function (w, h) {
     var s = S(), bits = s.chartBits, x0 = 720, x1 = -1, y0 = 360, y1 = -1;
@@ -462,7 +468,9 @@
     cv.style.cursor = 'grab';
     clampView(); draw();
     if(G.TerrainArt)G.TerrainArt.ready.then(function(){if(!dead)draw();});
-    G.ChartArt.preload().then(function () { if (!dead) { crisp = null; CV.invalidate(); draw(); } });
+    // 이미 읽은 문양은 창을 다시 열어도 같은 그림이다. 첫 로딩이 끝난 때만 새 판을 그린다.
+    var artBefore=G.ChartArt.revision;
+    G.ChartArt.preload().then(function () { if (!dead && G.ChartArt.revision!==artBefore) { crisp=null; draw(); } });
     if (sel) showCity(sel);
     var api = { el: wrap, redraw: draw, view: view, select: showCity, marks: function () { return drawnMarks; }, showMark: showMark };
     wrap._cv = api;   // 시험용 (tests/chart_hint_marks_smoke.js)

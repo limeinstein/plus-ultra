@@ -6,6 +6,8 @@
    · 잡은 고기는 식량이 된다. 그 바다에만 사는 진귀한 물고기(js/data/seadisc.js의 fish)는 발견물이 된다.
    · 가끔 병 속의 편지(바다 발견물의 단서)·진주조개 같은 것이 걸려 올라온다.
    · 미끼는 하루에 G.BALANCE.fishing.bait개. 폭풍 속에서는 할 수 없다.
+   · 물고기가 아닌 것(G.FISH_EXTRA의 thing — 용궁 바다의 여의봉, js/data/xiyoudisc.js)도 같은 식으로 걸린다:
+     ok()가 참일 때만 걸리고, 낚아 올리면 before(d) → 발견 → after(d) 차례로 이야기가 이어진다. 병 속의 편지로는 단서가 나오지 않는다.
    조정값: G.BALANCE.fishing */
 (function (G) {
   'use strict';
@@ -79,6 +81,7 @@
     ids.forEach(function (id) {
       var d = G.DISC && G.DISC[id]; if (!d || G.Disc.foundByMe(id) || !G.Disc.hasFieldClue(d)) return;
       var f = d.fish || (G.FISH_EXTRA || {})[id]; if (!f || !inBox(f, lon, lat)) return;
+      if (f.ok && !f.ok()) return;   // 사건이 열려야 걸리는 것 (여의봉 — 서유기 일행이 낚시를 부추긴 뒤)
       out.push({ d: d, f: f });
     });
     return out;
@@ -108,7 +111,7 @@
     var rares = F.rareHere(lon, lat), miss = s.fishMiss || (s.fishMiss = {});
     for (var i = 0; i < rares.length; i++) {
       var x = rares[i], p = F.rareP(x, depth, sci);
-      if (U.chance(p)) return { rare: x.d, n: x.d.name, kg: U.rf(x.f.kg[0], x.f.kg[1]), diff: x.f.diff, depth: x.f.depth };
+      if (U.chance(p)) return { rare: x.d, thing: x.f.thing ? x.f : null, n: x.d.name, kg: U.rf(x.f.kg[0], x.f.kg[1]), diff: x.f.diff, depth: x.f.depth };
     }
     // 단서를 얻은 고기를 제 깊이에서 노렸는데 걸리지 않았다 → 다음 던지기에 조금 더 잘 걸린다
     rares.forEach(function (x) { if (s.hints[x.d.id] && x.f.depth === depth) miss[x.d.id] = (miss[x.d.id] || 0) + 1; });
@@ -151,6 +154,13 @@
       var d = finds[i];
       if (d.wreck) { await G.Shipwrecks.finish(d.wreck); continue; }
       if (G.Disc.foundByMe(d.id)) continue;
+      var fx = d.fish || (G.FISH_EXTRA || {})[d.id] || {};
+      if (fx.thing) {   // 물고기가 아닌 것 — 그 사건의 이야기가 발견 앞뒤로 이어진다
+        if (fx.before) { try { await fx.before(d); } catch (e) { console.error(e); } }
+        await G.Disc.find(d, 'sea');
+        if (fx.after && G.Disc.foundByMe(d.id)) { try { await fx.after(d); } catch (e) { console.error(e); } }
+        continue;
+      }
       await UI.say('제독, 이런 물고기는 처음 봅니다! 학자들에게 보여 주면 깜짝 놀라겠군요!', G.Scenes.mateSpeaker('surveyor'));
       await G.Disc.find(d, 'sea');
     }
@@ -168,8 +178,11 @@
     F._st = st;   // 시험용 (tests)
     function rumor() {   // 단서를 얻은 진귀한 물고기가 이 바다에 있으면 알려 준다 (어느 깊이인지도)
       var DN = ['얕은 곳', '중간 깊이', '깊은 곳'];
-      var rs = F.rareHere(l.lon, l.lat).filter(function (x) { return s.hints[x.d.id]; });
-      return rs.length ? '<div style="font-size:16px;margin-top:6px;color:#8a5a10">소문의 물고기: ' + rs.map(function (x) { return '「' + U.esc(x.d.name) + '」(' + DN[x.f.depth] + ')'; }).join(', ') + ' — 이 바다에 산다고 한다.</div>' : '';
+      var all = F.rareHere(l.lon, l.lat).filter(function (x) { return s.hints[x.d.id]; });
+      var rs = all.filter(function (x) { return !x.f.thing; }), ts = all.filter(function (x) { return x.f.thing; });
+      function names(a) { return a.map(function (x) { return '「' + U.esc(x.d.name) + '」(' + DN[x.f.depth] + ')'; }).join(', '); }
+      return (rs.length ? '<div style="font-size:16px;margin-top:6px;color:#8a5a10">소문의 물고기: ' + names(rs) + ' — 이 바다에 산다고 한다.</div>' : '') +
+        (ts.length ? '<div style="font-size:16px;margin-top:6px;color:#8a5a10">' + U.esc(ts[0].f.label || '바다 밑의 물건') + ': ' + names(ts) + ' — 이 바다 밑에 잠겨 있다고 한다.</div>' : '');
     }
     return new Promise(function (resolve) {
       var win = UI.window({ title: target ? '난파선 인양 · ' + target.name : '바다 낚시', icon: target ? 'ship' : 'fish', width: 880, closable: false, html:
@@ -218,7 +231,7 @@
       }
       function toAim() { st.ph = 'aim'; st.t = 0; st.hook = null; st.hold = false; }
       /** 고기를 놓쳤다 — 진귀한 물고기였다면 그렇다고 알려 준다 (헛걸음인지 아닌지 알 수 있게) */
-      function lost(t, ms) { var rare = st.hook && st.hook.rare; say(t + (rare ? ' …방금 그건 보통 고기가 아니었다! 커다란 그림자가 깊은 곳으로 사라졌다.' : ''), rare ? 6 : ms); toAim();
+      function lost(t, ms) { var rare = st.hook && st.hook.rare; say(t + (rare ? (st.hook.thing ? ' …방금 그건 고기가 아니었다! 묵직한 것이 번쩍하며 깊은 곳으로 가라앉았다.' : ' …방금 그건 보통 고기가 아니었다! 커다란 그림자가 깊은 곳으로 사라졌다.') : ''), rare ? 6 : ms); toAim();
         if (G.Hell && G.Hell.lost('fishing')) setTimeout(quit, 1400); }   // 헬: 놓치면 죽는다 (js/systems/hell.js)
       function zone() {
         var dd = st.hook ? st.hook.diff : 1, z = dd === 1 ? [0.18, 0.86] : dd === 2 ? [0.28, 0.8] : [0.36, 0.76];
@@ -229,7 +242,8 @@
         st.ph = 'done'; st.t = 0; st.hold = false;
         if (h.wreck) { finds.push(h); quit(); return; }
         s2.fishing.caught = (s2.fishing.caught || 0) + 1;
-        if (h.rare) { finds.push(h.rare); say('잡았다! 「' + h.n + '」 — 처음 보는 물고기다!', 5); G.State.log('낚시: 「' + h.n + '」' + U.jx(h.n, '을/를') + ' 낚아 올렸다.'); }
+        if (h.rare && h.thing) { finds.push(h.rare); say(h.thing.catchMsg || ('걸려 올라온 것은 물고기가 아니다 — 「' + h.n + '」!'), 6); G.State.log('낚시: 「' + h.n + '」' + U.jx(h.n, '이/가') + ' 낚싯줄에 걸려 올라왔다.'); }
+        else if (h.rare) { finds.push(h.rare); say('잡았다! 「' + h.n + '」 — 처음 보는 물고기다!', 5); G.State.log('낚시: 「' + h.n + '」' + U.jx(h.n, '을/를') + ' 낚아 올렸다.'); }
         else if (h.junk) junk(h.junk);
         else {
           var kg = h.kg, food = Math.max(0.3, Math.round(kg * B().food * 10) / 10);
@@ -246,7 +260,8 @@
         if (j.id === 'bottle') {
           var lon = l.lon, lat = l.lat, best = null, bd = 1e9;
           (G.DISCOVERIES || []).forEach(function (d) {
-            if ((d.how !== 'sea' && !(d.fish || (G.FISH_EXTRA || {})[d.id])) || G.Disc.foundByMe(d.id) || s2.hints[d.id]) return;
+            var fe = d.fish || (G.FISH_EXTRA || {})[d.id];
+            if ((d.how !== 'sea' && !fe) || (fe && fe.thing) || G.Disc.foundByMe(d.id) || s2.hints[d.id]) return;
             if (G.Disc.available && !G.Disc.available(d)) return;
             if (d.lon == null) return;
             var dist = G.Geo.dist(lon, lat, d.lon, d.lat); if (dist < bd) { bd = dist; best = d; }
@@ -347,7 +362,12 @@
               g.lineTo(fxp + 20, fyp + 7); g.lineTo(fxp - 18, fyp + 10); g.closePath(); g.fill(); g.stroke();
             } else if (st.ph === 'reel') {
               var fw = 42 + Math.min(36, st.hook.kg / 12);
-              if (!art || !art.draw(g, 'fish', fxp - fw / 2, fyp - fw / 5, fw, fw * 0.45)) {
+              if (st.hook.thing) {   // 물고기가 아닌 것: 양 끝에 금테를 두른 검은 기둥
+                g.save(); g.translate(fxp, fyp); g.rotate(-0.5 + Math.sin(t * 5) * 0.08);
+                g.fillStyle = '#23232b'; g.fillRect(-fw / 2, -4, fw, 8);
+                g.fillStyle = '#e0b23a'; g.fillRect(-fw / 2, -5, 7, 10); g.fillRect(fw / 2 - 7, -5, 7, 10);
+                g.restore();
+              } else if (!art || !art.draw(g, 'fish', fxp - fw / 2, fyp - fw / 5, fw, fw * 0.45)) {
               g.fillStyle = st.hook.rare ? '#e0b23a' : '#c9d8e0'; g.beginPath(); g.ellipse(fxp, fyp, 16 + Math.min(20, st.hook.kg / 15), 7 + Math.min(8, st.hook.kg / 40), 0, 0, 7); g.fill();
               }
             }

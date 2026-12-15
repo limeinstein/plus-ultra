@@ -72,7 +72,7 @@
   function cleanMount(m) { return m && m.id && m.id !== 'walk' && m.n > 0 ? { id: m.id, n: m.n, draft: m.draft || 'horse', style: m.style || null } : { id: 'walk', n: 0 }; }
   function MT() { var l = S().loc; return l.mount || (l.mount = { id: 'walk', n: 0 }); }
   L.mount = MT;
-  L.exit = function () { if(G.Rain)G.Rain.leave(); if (G.Audio && G.Audio.travel) { G.Audio.travel('walk', 0); G.Audio.travel('run', 0); G.Audio.travel('horse', 0); G.Audio.travel('wagon', 0); } if (st) { st.alive = false; finishCharge(false); if (st.unkey) st.unkey(); } };
+  L.exit = function () { pendingWalk=null; if(G.Rain)G.Rain.leave(); if (G.Audio && G.Audio.travel) { G.Audio.travel('walk', 0); G.Audio.travel('run', 0); G.Audio.travel('horse', 0); G.Audio.travel('wagon', 0); } if (st) { st.alive = false; finishCharge(false); if (st.unkey) st.unkey(); } };
 
   // ---------------------------------------------------------------- UI
   var el = {};
@@ -196,7 +196,7 @@
       st.keys[da] = true;
       if (e.repeat) return true;
       var kd = keyDir(); if (!kd) return true;
-      st.dir = kd; st.path = null; disarmFollow();
+      pendingWalk=null; st.dir = kd; st.path = null; disarmFollow();
       if (st.paused) { st.paused = false; refreshBar(); }
       return true;
     }
@@ -208,8 +208,8 @@
       if (G.Keys.is(e, 'speed2')) { setSpeed(2); return true; }
       if (G.Keys.is(e, 'speed3')) { setSpeed(4); return true; }
     }
-    if (e.code === 'Numpad5' || k === '5') { st.dir = null; st.path = null; disarmFollow(); st.paused = true; refreshBar(); return true; }
-    if (NUMDIR[e.code]) { st.dir = norm(NUMDIR[e.code]); st.path = null; disarmFollow(); st.paused = false; refreshBar(); return true; }
+    if (e.code === 'Numpad5' || k === '5') { pendingWalk=null; st.dir = null; st.path = null; disarmFollow(); st.paused = true; refreshBar(); return true; }
+    if (NUMDIR[e.code]) { pendingWalk=null; st.dir = norm(NUMDIR[e.code]); st.path = null; disarmFollow(); st.paused = false; refreshBar(); return true; }
     if (k === '+' || k === '=') { zoomBy(1.2); return true; }
     if (k === '-') { zoomBy(1 / 1.2); return true; }
     return false;
@@ -316,6 +316,7 @@
   }
   function onDown(e) {
     if (e.button !== 0 || UI.busy() || st.busy) return;
+    pendingWalk=null;
     var p = pos(e), w = toWorld(p[0], p[1]);
     var c = cityAt(p[0], p[1]); if (c) w = landPoint(c.lon, c.lat);   // 도시 자리가 물가의 물 위인 곳(말라카·브레멘)은 성문 앞 뭍으로 걸어간다 — 도시를 눌렀는데 「물입니다」가 뜨지 않게 (QA 2026-10-31)
     var mk = !c && G.Explore.markerAt(st.marks || [], toScreen, p[0], p[1]);
@@ -324,14 +325,34 @@
     if (!c && !landmark && !mk && followOn()) { st.path = null; st.goCity = null; st.followArmed = true; st.pointerWalk = false; pointerWalk(p); return; }   // 마우스 따라가기: 누른 쪽으로 걷기 시작
     if (!walkable(w[0], w[1])) { UI.toast('그곳은 물입니다. 육지를 클릭하십시오.', 'land'); return; }
     st.goCity = c || null;                                // 도시를 직접 눌렀으면 닿자마자 묻지 않고 들어간다
-    st.dir = null; disarmFollow(); routeTo(w); st.paused = false; refreshBar();
+    st.dir = null; disarmFollow(); st.paused = false; routeTo(w,false,true); refreshBar();
   }
   /** 곧은 길이 물(호수·만·강어귀)을 건너면 뭍으로 둘러 가는 길을 잡는다 (js/world/landnav.js, 2026-11-19 동식물 QA).
       st.path = 첫 굽이, st.path.next = 나머지 굽이, st.path.goal = 마지막 목표. 뭍으로 이어지지 않으면 예전처럼 곧장 간다 */
-  function routeTo(w, retry) {
+  var pendingWalk = null;
+  function routeTo(w, retry, sliced) {
+    pendingWalk = null;
     var l = S().loc, LN = G.LandNav, here = [l.lon, l.lat];
     if (!LN || LN.clear(here, w)) { st.path = w; st.path.goal = w; return true; }
+    if(sliced && LN.pathSteps){
+      var owner=st, steps=pendingWalk=LN.pathSteps(l.lon,l.lat,w[0],w[1]);
+      st.path=null;
+      function advance(){
+        if(pendingWalk!==steps)return;
+        if(owner!==st||!owner.alive||S().loc!==l||st.dir||st.path||
+           l.lon!==here[0]||l.lat!==here[1]){pendingWalk=null;return;}
+        var until=performance.now()+G.FX.loop.workBudgetMs, part;
+        do { part=steps.next(); } while(!part.done&&performance.now()<until);
+        if(part.done){pendingWalk=null;applyRoute(w,retry,part.value);refreshBar();return;}
+        if(window.scheduler&&window.scheduler.postTask)window.scheduler.postTask(advance);
+        else setTimeout(advance,0);
+      }
+      advance();return true;
+    }
     var r = null; try { r = LN.path(l.lon, l.lat, w[0], w[1]); } catch (e) { console.error(e); }
+    return applyRoute(w,retry,r);
+  }
+  function applyRoute(w,retry,r){
     if (!r || !r.length) { if (!retry) { st.path = w; st.path.goal = w; } return false; }
     var first = r[0]; first.next = r.slice(1); first.goal = w; first.rerouted = !!retry; st.path = first;
     if (r.length > 1) UI.toast(retry ? '물가를 따라 둘러 가는 길을 다시 잡았습니다.' : '곧장 가면 물에 막혀, 뭍으로 둘러 가는 길을 잡았습니다 (굽이 ' + r.length + '번).', 'land', 3500);
@@ -433,7 +454,8 @@
     function advance() {
       while (steps > 0 && current()) {
         steps--;
-        var result = stepLand(stepDt);
+        var start = performance.now(), result = stepLand(stepDt);
+        if (result && result!==true && !steps && performance.now()-start>=G.FX.loop.workBudgetMs && !UI.busy()) return;
         if (!result) return;
         if (result !== true && steps > 0) {
           // 평소의 하루 정산 뒤에는 남은 걸음까지 그린다. 대화로 다음 차례까지 기다리면 그 자리에서 그친다.
@@ -1282,7 +1304,7 @@
         // 다른 길을 걷던 중에도 출발지 복귀가 새 이동 명령이 된다.
         st.keys = {}; st.goCity = null; disarmFollow();
         var point = b.type === 'ship' ? (nearestLand(b.lon, b.lat) || [b.lon, b.lat]) : landPoint(b.lon, b.lat);
-        L.routeTo(point[0], point[1]);
+        st.dir=null; st.paused=false; routeTo(point,false,true); refreshBar();
       }
       return;
     }

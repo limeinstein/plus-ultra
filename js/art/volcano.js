@@ -51,25 +51,28 @@
       core:climate.t<.25?[84,80,79]:[98,81,66],snow:snowy};
   }
   // 지층의 가는 결 사이로 퇴적재와 돌의 색이 얼룩처럼 이어지게 한다.
-  function grain(ctx,w,h,seed){
+  function* grain(ctx,w,h,seed){
     var image=ctx.getImageData(0,0,w,h), data=image.data, rng=U.makeRng(seed);
     var grid=Float32Array.from({length:40*29},rng);
     function noise(x,y){
       var i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,k=j*40+i;
       return U.lerp(U.lerp(grid[k],grid[k+1],u),U.lerp(grid[k+40],grid[k+41],u),v);
     }
-    for(var y=55;y<h;y++)for(var x=0;x<w;x++){
-      var i=4*(y*w+x);
-      if(!data[i+3])continue;
-      var u=x/w,v=y/h, direction=(u-.5)/(.42+.92*v);
-      var bed=noise(u*13,v*11), grit=noise(u*36,v*24);
-      var ribs=noise(U.clamp(direction*28+18,0,38),8+v*3.2);
-      var shade=(bed-.50)*28+(grit-.5)*20+(ribs-.5)*28+(rng()-.50)*14;
-      for(var k=0;k<3;k++)data[i+k]=data[i+k]+shade;
+    for(var y=55;y<h;y++){
+      if(y%conf().grainRows===0)yield;
+      for(var x=0;x<w;x++){
+        var i=4*(y*w+x);
+        if(!data[i+3])continue;
+        var u=x/w,v=y/h, direction=(u-.5)/(.42+.92*v);
+        var bed=noise(u*13,v*11), grit=noise(u*36,v*24);
+        var ribs=noise(U.clamp(direction*28+18,0,38),8+v*3.2);
+        var shade=(bed-.50)*28+(grit-.5)*20+(ribs-.5)*28+(rng()-.50)*14;
+        for(var k=0;k<3;k++)data[i+k]=data[i+k]+shade;
+      }
     }
     ctx.putImageData(image,0,0);
   }
-  function build(site){
+  function* build(site){
     var canvas=document.createElement('canvas');canvas.width=304;canvas.height=232;
     // 곧바로 결을 넣으려고 픽셀을 읽는다. 앞서 그린 바다까지 GPU에서 마치기를 기다리지 않는다.
     var ctx=canvas.getContext('2d',{willReadFrequently:true}), rng=U.makeRng(site.id), land=lithology(site);
@@ -104,6 +107,7 @@
     ring[0].forEach(function(p){basin.push(p);});
     path(ctx,basin);ctx.fillStyle=color(land.core,.34,1);ctx.fill();
     for(var j=1;j<ring.length;j++){
+      yield;
       for(var n=0;n<count;n++){
         var m=(n+1)%count, a=ring[j-1][n],b=ring[j][n],d=ring[j][m],c=ring[j-1][m];
         var ex=b[0]-a[0],ey=b[1]-a[1],ez=b[2]-a[2],fx=c[0]-a[0],fy=c[1]-a[1],fz=c[2]-a[2];
@@ -123,7 +127,9 @@
       }
     }
     faces.sort(function(a,b){return a.depth-b.depth;});
-    faces.forEach(function(f){
+    for(var fi=0;fi<faces.length;fi++){
+      if(fi%conf().faceBatch===0)yield;
+      var f=faces[fi];
       path(ctx,f.pts);
       if(f.edge){
         var a=point(f.pts[0]),b=point(f.pts[1]),c=point(f.pts[2]),d=point(f.pts[3]);
@@ -138,15 +144,16 @@
         ctx.fillStyle=grad;ctx.strokeStyle=grad;ctx.lineJoin='bevel';ctx.lineWidth=.73;ctx.stroke();
       }
       ctx.fill();
-    });
+    }
     ctx.globalCompositeOperation='source-atop';
     for(var i=0;i<890;i++){
+      if(i%conf().faceBatch===0)yield;
       var x=18+rng()*268,y=62+rng()*152,h=.25+rng()*1.24;
       ctx.fillStyle=i%3?'rgba(32,25,20,.17)':'rgba(229,215,194,.18)';
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(x-152)*.047,y+h*2.6);
       ctx.lineTo(x+h*1.5,y+h*.33);ctx.fill();
     }
-    grain(ctx,canvas.width,canvas.height,site.id+901);
+    yield* grain(ctx,canvas.width,canvas.height,site.id+901);
     if(lake){
       var water=ctx.createLinearGradient(0,68,0,99);
       water.addColorStop(0,lake.water[0]);water.addColorStop(1,lake.water[1]);
@@ -154,13 +161,33 @@
     }
     return canvas;
   }
-  function pictureFor(v){
-    var month=G.Game&&G.Game.state&&G.Game.state.date?G.Game.state.date.m:5,entry=cache.get(v.id);
-    if(entry&&entry.month===month)return entry.picture;
-    var picture=build(v);
-    if(!entry&&cache.size>=conf().terrainCache)cache.delete(cache.keys().next().value);
-    cache.set(v.id,{month:month,picture:picture});return picture;
+  // 바위와 분화구는 날짜와 무관하다. 계절에 따른 눈은 summitPicture에서 별도로 입힌다.
+  var pending=new Map();
+  function pictureFor(v,until){
+    if(cache.has(v.id))return cache.get(v.id);
+    if(until!=null&&performance.now()>=until)return null;
+    var steps=pending.get(v.id), part;
+    if(!steps){
+      if(pending.size>=conf().terrainCache)pending.delete(pending.keys().next().value);
+      pending.set(v.id,steps=build(v));
+    }
+    do {part=steps.next();} while(!part.done&&(until==null||performance.now()<until));
+    if(!part.done)return null;
+    pending.delete(v.id);
+    if(cache.size>=conf().terrainCache)cache.delete(cache.keys().next().value);
+    cache.set(v.id,part.value);
+    return part.value;
   }
+  A.prepare=function(cam){
+    if(!G.Geo.ready||cam.zoom<=conf().minZoom)return true;
+    var until=performance.now()+G.FX.loop.workBudgetMs;
+    for(var i=0;i<sites.length;i++){
+      var v=sites[i];
+      if(Math.abs(v.lat-cam.lat)>630/cam.zoom||Math.abs(G.Geo.wrapLon(v.lon-cam.lon))>910/cam.zoom)continue;
+      if(!summitPicture(v,true)&&!pictureFor(v,until))return false;
+    }
+    return true;
+  };
   var summitPictures=new Map();
   A.metrics=function(site,r){
     var skin=A.skin(site),w=r*2.5;
@@ -209,20 +236,21 @@
     if(!G.Geo.ready)return;
     var opacity=U.smooth(c.minZoom,c.fullZoom,cam.zoom);
     ctx.save();
-    var viewX=910/cam.zoom,viewY=630/cam.zoom,visible=[];
+    var viewX=910/cam.zoom,viewY=630/cam.zoom,visible=[],until=performance.now()+G.FX.loop.workBudgetMs;
     for(var i=0;i<sites.length;i++){
       var v=sites[i];
       if(Math.abs(v.lat-cam.lat)>viewY||Math.abs(G.Geo.wrapLon(v.lon-cam.lon))>viewX)continue;
       var known=discoveryFor[v.id]&&G.Disc&&G.Disc.foundByMe(discoveryFor[v.id]);
       if(!opacity&&!known)continue;
       var at=toScreen(v.lon,v.lat),radius=A.radius(v,cam.zoom),r=radius/77;
-      var relief=summitPicture(v,true),picture=relief||pictureFor(v),m=relief&&A.metrics(v,radius);
+      var relief=summitPicture(v,true),picture=relief||pictureFor(v,until),m=relief&&A.metrics(v,radius);
+      if(!picture)continue;
       var rect=m?[at[0]+m.left,at[1]+m.top,m.width,m.height]:[at[0]-152*r,at[1]-84*r,picture.width*r,picture.height*r];
       var foot=m?rect[1]+m.height*c.artFoot:at[1]+r*55;
       var d=discoveryFor[v.id]&&G.DISC&&G.DISC[discoveryFor[v.id]];
       var base=d&&{point:[v.lon,v.lat],volcano:true,metrics:{
         left:rect[0]-at[0],top:rect[1]-at[1],width:rect[2],height:rect[3]}};
-      visible.push({picture:picture,rect:rect,foot:foot,alpha:known?1:opacity,base:base,at:at,d:d});
+      visible.push({key:'volcano:'+v.id,picture:picture,rect:rect,foot:foot,alpha:known?1:opacity,base:base,at:at,d:d});
     }
     // 가까이 붙은 서로 다른 화산과 숲도 실제 비탈의 발치를 따라 뒤에서부터 그린다.
     visible.sort(function(a,b){return a.foot-b.foot;});
@@ -232,7 +260,7 @@
         if(layer.base&&G.BiomeArt)G.BiomeArt.site(target,layer.d,layer.base,layer.at[0],layer.at[1],cam.zoom,false);
         target.drawImage(layer.picture,rect[0],rect[1],rect[2],rect[3]);
         if(layer.base&&G.BiomeArt)G.BiomeArt.site(target,layer.d,layer.base,layer.at[0],layer.at[1],cam.zoom,true);
-      });
+      },layer.foot,layer.key);
     });
     ctx.restore();
   };

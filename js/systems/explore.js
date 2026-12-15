@@ -35,21 +35,48 @@
   };
   X.ver = 0;        // 표식이 바뀔 때 올라간다 (장면이 표식을 다시 계산하도록)
 
+  // 경도는 날짜 변경선을 넘어 이어진다. 같은 거리에 있는 발견물은 원래 자료 순서를 지킨다.
+  var grid, gridList, gridCount, gridSpread;
+  function nearby(lon,lat,radius) {
+    var list=G.DISCOVERIES, side=5, cols=360/side;
+    if (!grid || list!==gridList || gridCount!==list.length || gridSpread!==G.Disc._spread) {
+      grid=new Map(); gridList=list; gridCount=list.length; gridSpread=G.Disc._spread;
+      list.forEach(function(d,i){
+        if ((d.how!=='sea' && d.how!=='land') || !Number.isFinite(d.lon) || !Number.isFinite(d.lat)) return;
+        var x=Math.floor((G.Geo.wrapLon(d.lon)+180)/side)%cols, key=Math.floor(d.lat/side)*cols+x;
+        if(!grid.has(key)) grid.set(key,[]);
+        grid.get(key).push(i);
+      });
+    }
+    if (radius>=180) return list;
+    var ids=[], x0=Math.floor((lon+180-radius)/side), x1=Math.min(x0+cols-1,Math.floor((lon+180+radius)/side));
+    for(var y=Math.floor((lat-radius)/side); y<=Math.floor((lat+radius)/side); y++){
+      for(var x=x0; x<=x1; x++){
+        var row=grid.get(y*cols+((x%cols)+cols)%cols);
+        if(row) ids.push.apply(ids,row);
+      }
+    }
+    return ids.sort(function(a,b){return a-b;}).map(function(i){return list[i];});
+  }
   /** 새로 알아챈 발견물을 돌려준다. mode: 'sea' | 'land' */
   X.sense = function (mode, lon, lat, boost) {
     var s = S(), mk = marks(), out = [];
     var rs = X.seaRange() * (boost || 1), rc = X.coastRange() * (boost || 1), rl = X.landRange() * (boost || 1);
-    G.DISCOVERIES.forEach(function (d) {
-      if (mk[d.id] || G.Disc.foundByMe(d.id)) return;
-      if (G.SeaMonsters && G.SeaMonsters.is(d.id)) return;
-      if (d.how !== 'sea' && d.how !== 'land') return;
-      if (!G.Disc.available(d)) return;          // 아직 소문조차 없는 것은 알아보지 못한다
-      if (d.bookOnly && !s.hints[d.id]) return;   // 전설·공룡은 책을 읽고 나서야 알아본다
-      var hint = G.Disc.clueK(d.id, 'sense');      // 단서 1겹 1.4배 … 4겹 2.3배
-      var dist = G.Geo.dist(lon, lat, d.lon, d.lat);
+    var bio=mode==='land'&&G.BioHide, fled=[], maxK=G.Disc.maxClueK('sense');
+    var reach=(mode==='sea'?Math.max(rs,rc):rl)*maxK;
+    nearby(lon,lat,reach+(bio?bio.fleeRange():0)).forEach(function (d) {
       var r = mode === 'sea' ? (d.how === 'sea' ? rs : rc) : (d.how === 'land' ? rl : 0);
-      if (dist < r * hint && dist > (d.r || 0.3) * 0.9) out.push({ d: d, dist: dist });
+      if (!r || mk[d.id]) return;
+      var moving=bio&&bio.isPrey(d);
+      if (G.Geo.dist(lon,lat,d.lon,d.lat)>=r*maxK+(moving?bio.fleeRange():0)) return;
+      var fp=moving&&bio.fled(d), pos=fp||d, dist=G.Geo.dist(lon,lat,pos.lon,pos.lat);
+      if (dist>=r*maxK || dist<=(d.r||0.3)*0.9 || G.Disc.foundByMe(d.id)) return;
+      if (G.SeaMonsters && G.SeaMonsters.is(d.id)) return;
+      if (!G.Disc.available(d) || (d.bookOnly && !s.hints[d.id])) return;
+      if (dist<r*G.Disc.clueK(d.id,'sense') && !(bio&&bio.hidden(d))) (fp?fled:out).push({d:d,dist:dist});
     });
+    // 종전의 정찰 순서대로 달아난 동물은 동거리의 다른 표식 다음에 둔다.
+    if (fled.length) out.push.apply(out,fled);
     out.sort(function (a, b) { return a.dist - b.dist; });
     return out;
   };

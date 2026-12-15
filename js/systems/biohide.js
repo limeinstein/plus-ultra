@@ -22,6 +22,7 @@
   /** 달아날 수 있는 먹잇감: 땅의 동물 (육식·전설·책으로만 나오는 것·곤충·물고기는 빼고) */
   var BIG = {}; (G.BIO_FEARLESS || []).forEach(function (id) { BIG[id] = 1; });
   B.isPrey = function (d) { return isAnimal(d) && !CARN[d.id] && !BIG[d.id] && !d.legendBeast && !d.bookOnly && !d.insect && !d.fish; };
+  B.fleeRange = function () { return Math.max.apply(null,K().flee); };
   function live(d) { return d && !G.Disc.foundByMe(d.id) && G.Disc.built(d) && G.Disc.opened(d) && G.Disc.needMet(d); }
 
   // 하루·발견 수가 바뀔 때만 다시 센다 (발자국 그림이 프레임마다 부른다)
@@ -42,7 +43,7 @@
     if (!B.isPrey(d)) return null;
     var m = fresh(); if (m.pred[d.id] !== undefined) return m.pred[d.id];
     var R0 = K().scareR, best = null, bd = 1e9;
-    carnList().forEach(function (c) { if (c === d || !live(c)) return; var dd = G.Geo.dist(c.lon, c.lat, d.lon, d.lat); if (dd < R0 && dd < bd) { bd = dd; best = c; } });
+    carnList().forEach(function (c) { if (c === d) return; var dd = G.Geo.dist(c.lon, c.lat, d.lon, d.lat); if (dd < R0 && dd < bd && live(c)) { bd = dd; best = c; } });
     m.pred[d.id] = best; return best;
   };
   function regionAt(lon, lat) {
@@ -79,7 +80,7 @@
     if (!isAnimal(d) || d.legendBeast) return null;
     var m = fresh(); if (m.hide[d.id] !== undefined) return m.hide[d.id];
     var p = B.fled(d) || d, R0 = K().plantR, best = null, bd = 1e9;
-    plantList().forEach(function (q) { if (!live(q)) return; var dd = G.Geo.dist(q.lon, q.lat, p.lon, p.lat); if (dd < R0 && dd < bd) { bd = dd; best = q; } });
+    plantList().forEach(function (q) { var dd = G.Geo.dist(q.lon, q.lat, p.lon, p.lat); if (dd < R0 && dd < bd && live(q)) { bd = dd; best = q; } });
     m.hide[d.id] = best; return best;
   };
   B.hidden = function (d) { return !!B.hidingPlant(d); };
@@ -125,23 +126,7 @@
       };
     }
     var X = G.Explore;
-    if (X && X.sense) {
-      var osense = X.sense;
-      X.sense = function (mode, lon, lat, boost) {
-        var r = osense.apply(this, arguments);
-        if (mode !== 'land' || !Array.isArray(r)) return r;
-        r = r.filter(function (o) { return !B.hidden(o.d) && !B.fled(o.d); });
-        // 달아난 동물은 달아난 자리에서 알아챈다
-        var s = S(), mk = s && s.marks || {}, rl = X.landRange() * (boost || 1);
-        G.DISCOVERIES.forEach(function (d) {
-          if (!B.isPrey(d) || mk[d.id] || G.Disc.foundByMe(d.id) || !G.Disc.available(d) || B.hidden(d)) return;
-          var fp = B.fled(d); if (!fp) return;
-          var dist = G.Geo.dist(lon, lat, fp.lon, fp.lat), hint = G.Disc.clueK(d.id, 'sense');
-          if (dist < rl * hint && dist > (d.r || 0.3) * 0.9) r.push({ d: d, dist: dist });
-        });
-        return r.sort(function (a, b) { return a.dist - b.dist; });
-      };
-    }
+    // 정찰은 X.sense에서 달아난 자리와 숨은 동물을 함께 확인한다.
     if (X && X.markers) {
       var omk = X.markers;
       X.markers = function () {

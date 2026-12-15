@@ -508,14 +508,18 @@
     return { base: base, bonus: bonus, st: base.map(function (v, i) { return v == null ? v : v + bonus[i]; }) };
   };
   /** 동료가 지닌 무기(공격이 가장 높은 것)·갑옷(방어가 가장 높은 것)과 결투·백병전에 더하는 값 */
+  /** 제 임자를 만난 무기의 배수 — 그 동료가 그 무기를 지녔을 때 (G.BALANCE.itemStats.ownerWeapon: 관우의 청룡언월도 ×3 — 2026-12-15 사용자 요청). 아니면 1 */
+  R.ownerWeaponK = function (m, id) { var t = IS().ownerWeapon, o = t && m && t[m.id]; return (o && o[id]) || 1; };
+  /** 이 동료가 이 무기를 들었을 때의 공격 (임자 배수까지) */
+  R.mateWeaponAtk = function (m, d) { return d ? (d.atk || 0) * R.ownerWeaponK(m, d.id) : 0; };
   R.mateGear = function (m) {
-    var K = IS(), w = null, a = null;
+    var K = IS(), w = null, wa = 0, a = null;
     R.mateItems(m).forEach(function (it) {
       var d = G.ITEM[it.id]; if (!d) return;
-      if (d.kind === 'weapon' && (d.atk || 0) > (w ? w.atk || 0 : 0)) w = d;
+      if (d.kind === 'weapon') { var v = R.mateWeaponAtk(m, d); if (v > wa) { w = d; wa = v; } }   // 임자 배수까지 쳐서 가장 센 무기를 든다
       if (d.kind === 'armor' && (d.def || 0) > (a ? a.def || 0 : 0)) a = d;
     });
-    return { weapon: w, armor: a, atk: w ? Math.round((w.atk || 0) * (K.mateWeapon == null ? 1 : K.mateWeapon)) : 0, def: a ? Math.round((a.def || 0) * (K.mateArmor == null ? 1 : K.mateArmor)) : 0 };
+    return { weapon: w, armor: a, ownerK: w ? R.ownerWeaponK(m, w.id) : 1, atk: w ? Math.round(wa * (K.mateWeapon == null ? 1 : K.mateWeapon)) : 0, def: a ? Math.round((a.def || 0) * (K.mateArmor == null ? 1 : K.mateArmor)) : 0 };
   };
 
   // ---------------------------------------------------------------- ships & fleet

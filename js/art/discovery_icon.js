@@ -431,6 +431,25 @@
     return m;
   }
 
+  // 건축물과 그 그림자만 같은 크기에서 다시 쓴다. 선택 테두리와 자연물의 눈·날씨는 매번 그린다.
+  var buildings=new Map();
+  function drawBuilding(ctx,d,r,art,m,x,y,opts,scale){
+    var f=G.FX.mapRuins, density=G.Game.overlayScale||1, saved=buildings.get(d.id);
+    if(!saved||saved.image!==art||saved.width!==m.width||saved.height!==m.height||
+       saved.density!==density||saved.opacity!==f.shadowOpacity){
+      var depth=Math.max(2,m.width*.087), bottom=Math.max(m.base,Math.max(0,m.base)*.56+depth);
+      var cv=document.createElement('canvas');
+      cv.width=Math.ceil(m.width*density);cv.height=Math.ceil((bottom-m.top)*density);
+      var g=cv.getContext('2d');g.scale(density,density);
+      drawModel(g,d,r,art,m,-m.left,-m.top,opts,scale);
+      saved={canvas:cv,image:art,width:m.width,height:m.height,density:density,opacity:f.shadowOpacity};
+      if(buildings.size>=f.iconCache)buildings.delete(buildings.keys().next().value);
+      buildings.set(d.id,saved);
+    }
+    ctx.drawImage(saved.canvas,x+m.left,y+m.top,saved.canvas.width/density,saved.canvas.height/density);
+    return m;
+  }
+
   /** 발견물 좌표에 발치를 맞춰 투명 미니어처를 그린다. */
   function drawSymbol(ctx, d, x, y, opts) {
     opts = opts || {};
@@ -450,7 +469,7 @@
         if(opts.zoom&&G.BiomeArt)G.BiomeArt.site(target,d,view,x,y,opts.zoom,true);
         target.restore();
       };
-      if(opts.zoom&&(d.how==='land'||view.islandGrove))G.TerrainArt.withForeground(ctx,rect,y,drawTerrain);
+      if(opts.zoom&&(d.how==='land'||view.islandGrove))G.TerrainArt.withForeground(ctx,rect,y,drawTerrain,y,d.id);
       else drawTerrain(ctx);
       return met;
     }
@@ -460,10 +479,11 @@
     }
     var r = model(d), art = r && G.Img && G.Img.get(r[0]);
     if (art) {
+      if(opts.zoom&&!opts.selected&&!nature(d)&&d.how==='land')return drawBuilding(ctx,d,r,art,met,x,y,opts,scale);
       if(opts.zoom&&nature(d)&&d.how==='land'&&G.TerrainArt){
         G.TerrainArt.withForeground(ctx,[x+met.left,y+met.top,met.width,met.height],y+met.base,function(target){
           drawModel(target,d,r,art,met,x,y,opts,scale);
-        },y);
+        },y,d.id);
         return met;
       }
       return drawModel(ctx,d,r,art,met,x,y,opts,scale);
@@ -498,7 +518,7 @@
       var weather=function(target){G.NatureWeather.draw(target,d,x,y,opts.layout,opts.zoom,opts.time||0);};
       if(d.how==='land'&&!opts.layout.marker&&G.TerrainArt){
         var w=met.width,h=met.height;
-        G.TerrainArt.withForeground(ctx,[x+met.left-w*.40,y+met.top-h*.23,w*1.80,h*1.53],y+met.base,weather,y);
+        G.TerrainArt.withForeground(ctx,[x+met.left-w*.40,y+met.top-h*.23,w*1.80,h*1.53],y+met.base,weather,y,d.id+':weather');
       }else weather(ctx);
     }
     return met;

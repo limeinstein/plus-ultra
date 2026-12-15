@@ -2277,6 +2277,24 @@
     "text": ""
   },
   {
+    "key": "legend-events/xy_ruyi_sea",
+    "name": "동해 — 용왕의 바다",
+    "story": "서유기",
+    "text": ""
+  },
+  {
+    "key": "legend-events/xy_ruyi_catch",
+    "name": "낚싯줄에 걸린 쇠기둥",
+    "story": "서유기",
+    "text": ""
+  },
+  {
+    "key": "legend-events/xy_longinus",
+    "name": "롱기누스의 창",
+    "story": "서유기",
+    "text": ""
+  },
+  {
     "key": "legend-events/ys_song",
     "name": "제안대군 집의 잔치",
     "story": "연산군과 장녹수, 그리고 흥청망청",

@@ -310,7 +310,7 @@
     UI.clearScreen();
     if (G.Ship3D && (name === 'title' || name === 'create')) G.Ship3D.dispose();
     else if (G.Ship3D && G.Ship3D.leaveWater && (Game.sceneName === 'sea' || Game.sceneName === 'battle') &&
-             name !== 'sea' && name !== 'battle') G.Ship3D.leaveWater();
+             name !== 'sea' && name !== 'battle') G.Ship3D.leaveWater(name);
     Game.sceneName = name;
     if (G.Img && G.Img.enterScene) G.Img.enterScene();
     if (G.RecruitPoll && Game.state && ['city', 'sea', 'land', 'battle'].indexOf(name) >= 0) G.RecruitPoll.played();

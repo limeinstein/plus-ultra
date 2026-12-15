@@ -1,5 +1,11 @@
 # images — 그림 교체 폴더
 
+이야기 동료의 새 그림은 `portraits/story-mates/<동료 ID>_<단계>.webp`와 같은 이름의 `_half.webp`에 둡니다. 단계는 `child`, `teen`, `young`, `mid`, `old`입니다. 각자 원래 나이에 쓰던 얼굴과 무릎상은 다른 경로에 그대로 있습니다. 자코모는 제독 카사노바와 그림을 함께 씁니다. [동료 원화와 연결](../art_sources/story-mates-20261215/README.md) · [무릎상 제작 순서](../art_sources/knee-lines-20261215/README.md)
+
+제독·자녀·동료 그림을 모두 다시 내보낸 뒤에는 `art_sources/knee-lines-20261215/`의 `package.cjs`, `stand.cjs`, `children.cjs`를 차례로 실행합니다. 기존 파일의 무릎 위치와 손이 다르므로 한꺼번에 같은 높이를 잘라 내지 않습니다.
+
+일반 제독의 5세·15세 그림은 `portraits/player-child/<외형>`과 `portraits/player-teen/<외형>`에서 읽습니다. 무릎상은 `characters/player_half_<외형>_child`, `_teen`입니다. 기본 제독은 이름을 생략하며 이야기 주인공은 전용 그림을 씁니다. [전체 205쌍 보기](../art_sources/players-growth-20261215/index.html) · [그림 52쌍 추가 기록](../art_sources/players-growth-20261215/README.md)
+
 어린이 초상은 [변경 전후 비교](../art_sources/child-scale-20261215/index.html)와 [제작 기록](../art_sources/child-scale-20261215/README.md)을 참고하세요. 새 5세 원화의 얼굴상과 무릎상은 한 그림에서 함께 만듭니다. 5세·10세 얼굴은 눈과 입을 기준으로 얼굴 높이가 화면의 약 26% 이내가 되게 뽑습니다. 위로 들어 올린 손, 모자, 소품에 따라 조금 더 넓게 잡습니다. 이야기·가족 그림을 원화에서 다시 만들 때는 마지막에 `node art_sources/child-scale-20261215/package.cjs`를 실행합니다.
 
 일반 제독 41종과 이야기 주인공 5명은 거리 동작 그림 40종을 나누어 씁니다. 아드리안은 두 모드에서 모두 검은 코트의 선장(`blackcoat_captain`)과 같은 걸음과 일기토 동작을 씁니다. `characters/<외형>/motion/`에서 `stride_walk`·`stride_run`은 8×1, `walk`·`run`·`back`은 7×7, `idle`은 6×6입니다. 서 있을 때는 `walk` 첫 칸을 씁니다. 걷기·달리기 낱장은 보폭 시트와 같은 순서와 크기로 맞춥니다. 시트를 교체하면 `python -X utf8 tools/hero_motion_alignment.py --write`로 `js/data/heromotion.js`의 칸별 위치를 다시 계산합니다. [동작별 보기](../art_sources/hero-motion-20261214/index.html) · [그림 배치와 검사](../art_sources/hero-motion-20261214/README.md)

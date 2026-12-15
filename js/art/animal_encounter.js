@@ -36,8 +36,8 @@
     return quiet.test(p.kind) ? 'observed' : 'solitary';
   };
 
-  function route(a, b) {
-    var points = clear(a, b) ? [b] : G.LandNav.path(a[0], a[1], b[0], b[1]);
+  function* route(a, b) {
+    var points = clear(a, b) ? [b] : yield* G.LandNav.pathSteps(a[0], a[1], b[0], b[1]);
     if (!points) return null;
     var length = 0, legs = [];
     points.forEach(function (p) {
@@ -84,13 +84,13 @@
     return { a: anchors[0], b: anchors[1], heights: trees.map(function (tree) { return tree.h * .58 / view.zoom; }) };
   }
 
-  function plan(mode, d, here, target, view) {
+  function* plan(mode, d, here, target, view) {
     var c = cfg(), goal = target;
     if (!clear(goal, goal)) {
       goal = G.Scenes.land.landPoint(goal[0], goal[1]);
       if (dist(goal, target) > G.BALANCE.animalTracking.landRadius) return null;
     }
-    var path = route(here, goal);
+    var path = yield* route(here, goal);
     if (!path) return null;
     var sprint = mode === 'solitary' && G.AnimalStride.sprints(d) ? c.predatorSprint : null;
     var span = Math.min(path.length, clamp(c.leadPx * (sprint ? sprint.lead : 1) / view.zoom, c.leadRange[0], c.leadRange[1]));
@@ -416,9 +416,17 @@
     var row = cache[d.id], moved = row ? dist(row.here, here) : 0;
     var life = c[mode].seconds, age = row ? t - row.born : 0;
     if (!row || dist(row.goal, goal) > .01 || age < 0 ||
-        (row.plan ? moved > c.restartDistance * 2 || (age > life && (mode !== 'pack' || moved > c.restartDistance)) : age > life)) {
-      row = cache[d.id] = { born: t, here: here, goal: goal, plan: plan(mode, d, here, goal, view) };
+        (row.plan ? moved > c.restartDistance * 2 || (age > life && (mode !== 'pack' || moved > c.restartDistance)) : !row.steps && age > life)) {
+      row = cache[d.id] = { born: t, here: here, goal: goal, steps: plan(mode, d, here, goal, view) };
       age = 0;
+    }
+    if(row.steps){
+      // 한 화면에 여러 무리가 나타나도 길 찾기에 쓰는 시간은 함께 센다.
+      if(view.routeTime!==t){view.routeTime=t;view.routeUntil=performance.now()+G.FX.loop.workBudgetMs;}
+      while(performance.now()<view.routeUntil){
+        var part=row.steps.next();
+        if(part.done){row.plan=part.value;row.steps=null;row.born=t;age=0;break;}
+      }
     }
     var data = row.plan;
     if (!data) return;

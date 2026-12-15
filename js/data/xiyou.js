@@ -8,6 +8,8 @@
      + 「인도항로」를 찾았고 + 중국 · 조선 · 일본에서 발견물을 하나씩 이상 찾았을 때 — 사카이에서 시작한다
    ■ 길: 사카이(미수 · 유키노) → 항주(뭉군 · 나잉, 보물 지도) → [곁길: 화과산 수렴동 — 연운항 앞바다] → 아유타야(사라진 나잉)
          → 말라카(납치된 나잉: 산적 두목 → 말라카 해협의 왜구) → 캘리컷(카레 잔치 → 넷 모두 동료)
+   ■ 뒷이야기 (2026-12-15): 넷이 동료가 된 뒤 — 용궁 둘레의 동해에서 일행이 낚시를 부추긴다 → 낚시로 「여의봉」(발견물 ruyibang · js/data/xiyoudisc.js)
+         → 여의봉과 성창(holylance)을 둘 다 보고(또는 발표)하고 여의봉·성창의 금 덮개를 지니고 있으면 일행이 잠깐 달라고 해 「롱기누스의 창」(공격 99)으로 합친다
    그림: images/legend-events/XIYOU_PROMPT.md — 동료 portraits/legendary/<id> · 인물 portraits/history/xy_* · 장면 legend-events/xy_* */
 (function (G) {
   'use strict';
@@ -26,8 +28,20 @@
     wokou: { box: [100.9, 102.2, 1.6, 2.7], ships: ['sekibune', 'kobaya', 'kobaya', 'junk'], gold: 15000, fame: 900 },
     again: 30,                                  // 왜구에게 지거나 물러나면 이만큼 뒤에 다시
     decline: 180,
-    loyal: 88
+    loyal: 88,
+    // 뒷이야기 — 용궁의 여의봉 · 롱기누스의 창 (2026-12-15 · js/systems/xiyou.js 「뒷이야기」 · 발견물 js/data/xiyoudisc.js)
+    //   party: 유키노(손오공)를 넣어 배에 있어야 하는 일행 수 · box: 용궁 둘레의 동해 [서, 동, 남, 북] — 여기서 낚시를 부추기고, 여기서만 여의봉이 걸린다
+    //   p · diff · depth: 낚시(G.FISH_EXTRA.ruyibang)의 한 번 던질 때 기본 확률 · 끌어올리기 어려움(1~3) · 깊이(2 깊은 곳) — 단서·과학·끈기 배수는 G.BALANCE.fishing
+    //   nag: 부추긴 뒤 아직 못 낚았으면 이만큼 뒤 그 바다에서 한 번 더 · wait: 두 물건을 건네지 않겠다고 하면 이만큼 뒤 다시 청한다
+    //   disc/item: 여의봉 · lanceDisc/lanceItem: 성창과 그 유물(성창의 금 덮개) · out: 합쳐서 나오는 물건(롱기누스의 창)
+    staff: { party: 2, box: [129.55, 131.3, 34.7, 36.9], p: 0.22, diff: 2, depth: 2, nag: 30, wait: 30,
+      disc: 'ruyibang', item: 'r_ruyibang', lanceDisc: 'holylance', lanceItem: 'r_holylance', out: 'longinus' }
   };
+  // 낚시 자료(G.FISH_EXTRA.ruyibang — js/data/xiyoudisc.js)의 바다·확률·어려움은 위의 값을 따른다
+  (function () {
+    var fe = G.FISH_EXTRA && G.FISH_EXTRA.ruyibang, z = G.BALANCE.xiyou.staff;
+    if (fe && z) { fe.lon = [z.box[0], z.box[1]]; fe.lat = [z.box[2], z.box[3]]; fe.p = z.p; fe.diff = z.diff; fe.depth = z.depth; }
+  })();
   var F = G.HIST_FIG = G.HIST_FIG || {};
   function fig(id, o) { if (!F[id]) { o.id = id; F[id] = o; } }
   // 동료 넷 — 동료가 되기 전에도 같은 얼굴로 선다

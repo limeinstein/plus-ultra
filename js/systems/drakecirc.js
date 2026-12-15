@@ -159,16 +159,19 @@
   /** 지금 열려 있는 바다의 구간 (here: 자리를 따지지 않는다 — 신호를 주고받는 때) */
   function legOpen(here) {
     var b = st(), s = S(); if (!b) return null;
-    var t = today(), near = here;
-    if (!near) { var l = s.loc; if (!l || l.mode !== 'sea' || l.lon == null) return null; var p = DC.fleetPos(); near = !!(p && dist(l, p) <= (K().meetR || 4.5)); }
-    if (!near) return null;
-    if (huntOpen()) return { key: 'hunt' };
-    if (isFoe() || b.side === 'es') return null;
-    for (var i = 0; i < LEGS.length; i++) {
-      var L = LEGS[i]; if (b.seen[L.key] || t < L.from || t > L.to) continue;
-      return L;
+    // 만날 일이 없는 날은 먼 바다의 항로를 구하지 않는다. 사냥이 구간 사건보다 먼저다.
+    var t = today(), leg = huntOpen() ? { key: 'hunt' } : null;
+    if (!leg && !isFoe() && b.side !== 'es') {
+      for (var i = 0; i < LEGS.length; i++) {
+        var L = LEGS[i]; if (b.seen[L.key] || t < L.from || t > L.to) continue;
+        leg = L; break;
+      }
     }
-    return null;
+    if (!leg || here) return leg;
+    var l = s.loc;
+    if (!l || l.mode !== 'sea' || l.lon == null) return null;
+    var p = DC.fleetPos();
+    return p && dist(l, p) <= (K().meetR || 4.5) ? leg : null;
   }
   DC._legOpen = legOpen;
 

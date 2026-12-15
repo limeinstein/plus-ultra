@@ -139,7 +139,7 @@
         x:-.61,y:.21,chartWidth:.60,chartMin:11,chartMax:20,search:72,scale:[1,.82,.66,.52],
         compact:[.60,.48,.36,.27],compactRings:[0,2,4,6,9,13],foot:[.45,.21],margin:.08} },
     mapRuins: { width:[32,43,57], close:[43,56,69], chart:[24,30,35], zoomStart:165, zoomEnd:480,
-      shoreStep:.025, shoreBands:8, shadowOpacity:.19, stonehengeClearing:[.22,.15] },
+      shoreStep:.025, shoreBands:8, shadowOpacity:.19, iconCache:48, coverCache:16, coverPixels:262144, stonehengeClearing:[.22,.15] },
     // 단서 안개의 크기와 농도. 색마다 그늘진 연기와 빛을 받은 연기를 한 쌍으로 둔다.
     discoverySign: { world:53, plant:40, chartScale:2.35, chartMin:23, chartMax:31, tile:96,
       frames:20, seconds:4.6, worldAlpha:.83, chartAlpha:.9, paperTone:.34, blinkSeconds:2.4, blinkMin:.4,
@@ -319,7 +319,7 @@
         marsh:[50,210,.30,.71], // 우림 습지의 저지대·상한, 강둑 폭과 물빛
         relief:[.155,.76,.39,.56], // 설릉 최소 경사, 알프스 배치 확률, 다른 산지 확률, 바위 최대 폭
         alps:[5.25,15.85,44.15,48.08], highStart:1370, iceStart:.91,
-        rockPixels:124, rockRows:8, leafPixels:88, gap:.017, cacheLimit:584,
+        rockPixels:124, rockRows:4, placeBatch:64, leafPixels:88, gap:.017, cacheLimit:584,
         // 산림 아래 돌산, 바위 기둥, 숲 능선, 층진 절벽, 현무암 벼랑
         cliffs:{pixels:168,base:360,tropicBase:230,coastBase:68,slope:.103,coast:.285,
           chance:.175,spacing:2,width:[.22,.55],opacity:.95,
@@ -421,6 +421,21 @@
       snow:{ count:46, life:[2.8,5.9], size:[24,102], opacity:.82, meltSize:[.51,.68], meltTravel:[88,410] } },
     // 제독 얼굴상·무릎상: 40세부터 중년, 70세부터 노년 그림을 쓴다.
     heroPortraitAge: { child: 5, teen: 15, adult: 20, middle: 40, elderly: 70 },
+    // 이야기 첫해의 초상 나이. 대사에 나이가 없는 인물은 원화와 소개에 맞춘다.
+    // 고용·수명·혼인 계산과 저장 자료에는 쓰지 않는다.
+    storyMateAge: {
+      story: { year: 1480, ages: { giacomo: 22, anselmo: 42, estevao: 55 } },
+      song: { year: 1480, ages: { sy_hwanggyu: 25, sy_woldam: 27, sy_imcheosa: 43, sy_hook: 40,
+        sy_malindi: 26, gyeonwoo: 23, jiknyeo: 21, jina: 22 } },
+      jhook: { year: 1545, ages: { jh_smith: 61, jh_william: 24, jh_conan: 20, jh_lucia: 25,
+        jh_kofi: 40, jh_mariam: 27, jh_chenlei: 24, jh_jane: 8 } },
+      gold: { year: 1598, ages: { gs_eleonore: 22, gs_marieke: 22, gs_bram: 52, gs_lucas: 42,
+        gs_yusuf: 47, gs_jin: 44, gs_kwame: 42, gs_pieter: 24 } },
+      arslan: { year: 1494, ages: { ar_firuze: 23, ar_gulizar: 22, ar_aylin: 21, ar_inaya: 24,
+        ar_mahina: 24, ar_leonor: 23, ar_yasin: 25, ar_devi: 27, ar_viola: 23, ar_kya: 24,
+        ar_sayo: 21, ar_emotan: 34, ar_diouma: 24, ar_ceiba: 23, ar_yunxian: 21, ar_wulan: 22,
+        ar_soyara: 20, little_prince: 9, scheherazade: 25 } }
+    },
     // 마을·항해·육상 상단: 갈색 일체형 황동 틀. 글씨 크기는 기존 HUD 자동 맞춤과 함께 쓴다.
     topHud: { height: 54, top: 4, inset: 8, font: 17, labelFont: 12, cellPad: 11, icon: 18, medal: 46,
       compactFont: 15, compactPad: 7, minFont: 13, minPad: 5 },
@@ -747,6 +762,7 @@
     loop: {
       restoreWaitMs: 8000, // 지도 그리기 장치가 돌아오지 않으면 같은 해상도의 새 캔버스로 한 번 복구한다
       workBudgetMs: 4,      // 항로 탐색·날짜 정산을 한 번에 처리하는 시간
+      landNodeBatch: 8,     // 뭍길은 칸 사이 강과 나루도 살핀다.
       routeNodeBatch: 64,   // 시간 몫을 확인할 때까지 조사할 바다 격자 수
       maxDt: 0.1,         // 한 번의 이동·충돌 계산에 쓰는 가장 긴 시간(초)
       travelFrameLimit: 0.5, // 이 안에서 늦어진 항해·해전·탐험 프레임은 작은 걸음으로 나누고 한 번 그린다
@@ -1189,7 +1205,7 @@
     battleView: {
       min: 0.45, max: 2.6, close: 2.2, zoomEase: 10,
       anchor: [800, 560], free: [350, 100, 1220, 790], pad: 150, label: 0.92,
-      cull: 1.8, labelGap: 32, chartSize: 288, chartGrid: 96,
+      cull: 1.8, labelGap: 32, chartSize: 288, chartGrid: 96, chartRows: 16,
       combatMax: 1.35, combatPad: 28, combatHull: [0.75, 1.35, 0.65] // 교전 보기: 선체 옆·돛 위·이름표 아래 여유
     },
     battleOrders: { // 해전 명령판의 폭, 가운데 단추 비율, 나침반 그림 크기
@@ -1457,6 +1473,7 @@
   };
   // 양피지 해도: 실제 탐사한 범위만 단계별로 드러낸다.
   G.FX.chart = {
+    miniRows: 12, // 작은 해도의 지형 계산을 나눌 줄 수
     viewPadding: 4, viewMinSpan: 48,
     mooredShip: { radius: 18, tip: 7, ink: '#152d52', paper: '#fff1d4', focusSpan: 12 },
     city: {
@@ -1676,7 +1693,7 @@
     quake:{ lift:1.38, sink:.22, slip:.68, opening:.31, shoulder:2.15, maxWidth:48, samples:48, grains:94,
       dust:{ spacing:36, limit:10, rise:.47, drift:.87, opacity:.70,
         soil:[154,123,90], sand:[189,151,103], stone:[148,136,118], frost:[190,187,175] } },
-    volcano:{ minZoom:68, fullZoom:132, scale:.144, maxRadius:70, terrainCache:36, ventHeight:3.75,artFoot:.84,
+    volcano:{ minZoom:68, fullZoom:132, scale:.144, maxRadius:70, terrainCache:36, grainRows:12, faceBatch:64, ventHeight:3.75,artFoot:.84,
       // 산마루 원화에서 분화구의 중심을 잡는다. 분화가 일어나는 세계 좌표와 같다.
       summitArt:{
         klyuchevskaya:{sprite:'detail-klyuchevskaya-0',center:[.5429,.0241],frost:.55,frostClear:[.032,.022]},
@@ -1792,10 +1809,13 @@
     atlasMax: compact ? 1536 : 2048, // 한 판의 가로·세로 한도(px). 넘으면 배 크기 그대로 다음 묶음에서 그린다.
     reuseHoldMs: 5000,        // 보이지 않는 배의 그림을 잠시 남겨 두는 시간
     checkShaderErrors: false, // 셰이더 오류 검사(getProgramInfoLog)가 컴파일을 기다리게 해 새 선종이 처음 보일 때 멈칫했다. 셰이더를 고칠 때만 true
+    bufferKeepHeight: compact ? 448 : 640, // 항해와 해전을 오갈 때 유지할 그림판의 높이 한도(px)
     bufferShrinkFrames: 8, bufferShrinkRatio: .72, // 축소 뒤 전체 함대가 작은 버퍼에 들어가는 상태가 8프레임 이어지면 한 번만 축소
     bufferReserve: 64,       // 타격 확대나 다른 함선으로 넘어갈 때 그리는 판에 픽셀 여유를 둔다.
     reuseMs: 33, reuseTurn: 0.02, // 항해: 같은 배는 이 ms 동안(뱃머리가 이 rad 넘게 돌지 않으면) 먼저 그린 3D 그림을 다시 쓴다 — 0이면 매 프레임 새로 (항해 버벅임 2026-11-01)
-    reuseBudget: 2, reuseMax: 120, // 한 프레임에 새로 그리는 배는 기함 말고 이만큼까지, 나머지는 이 ms까지 먼저 그린 그림으로 (차례로 돌아가며 그린다)
+    fair: true, reuseCap: 4, reuseHard: 250, reuseFloor: 1, // 기함을 포함한 한 장면 상한. 오래된 그림부터 갱신한다.
+    shoreHoldMs: 12000, // 짧은 상륙 뒤에는 같은 그림판으로 돌아간다.
+    reuseBudget: 2, reuseMax: 120, // 기함을 포함한 기본 갱신 수와 추가 갱신을 시작하는 대기 시간(ms)
     pirateSailTint: '#444b59' // 옛 선박 감상 화면의 호환값. 실제 해적선은 아래 두 도색을 쓴다.
   });
   G.FX.voyageLighting = { sunBoost:1.15, skyFill:.80, cloudFill:.98, rimFill:.82, weatherStep:.08,

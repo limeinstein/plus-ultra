@@ -217,14 +217,20 @@
   }
 
   /** 그리기: ctx(화면 px, 1600x900 기준), toScreen(lon,lat)->[x,y], zoom(px/세상 단위), shipPx(배 그림 길이 px) */
-  FXS.draw = function (F, ctx, toScreen, zoom, shipPx, maxPoints) {
+  // 그림을 다 그린 뒤 다음 배가 같은 좌표 판을 쓴다. 항해의 지형 투영은 원래 함수를 거친다.
+  var wakePoints=[],drop=[0,0],sprayFade={hold:1,life:1},colors=[
+    '32,107,128','206,237,239','232,244,250','92,176,192','226,243,244','235,247,247','226,244,245','214,242,245','242,248,250'
+  ],palette=colors.map(function(){return [];});
+  function ink(tone,a){
+    return palette[tone][a]||(palette[tone][a]='rgba('+colors[tone]+','+(a/1000).toFixed(3)+')');
+  }
+  FXS.draw = function (F, ctx, toScreen, zoom, shipPx, maxPoints, linear) {
     if (F.voyage && W().sea) return drawSeaWake(F, ctx, toScreen, zoom, shipPx || 38, W().sea);
     var Wk = WF(F), T = F.trail, life = Wk.life, n = T.length, profile = F.profile || FXS.profile(F.type);
     // 빠른 해전에서 촘촘해진 중간 점은 건너뛴다. 물길의 시작과 끝, 길이와 수명은 그대로 쓴다.
     if (maxPoints && n > maxPoints) {
-      var full = T, span = (n - 1) / (maxPoints - 1);
-      T = Array.from({length: maxPoints}, function (_, i) { return full[Math.round(i * span)]; });
-      n = T.length;
+      var span = (n - 1) / (maxPoints - 1);
+      n = maxPoints;
     }
     var sPx = shipPx || 38, lk = Math.sqrt(sPx / 38);              // 배 그림이 클수록 선도 조금 굵게 (길이의 제곱근)
     var Lw = sPx / zoom, halfW = Lw * 0.17, kz = Wk.kz != null ? Wk.kz : Lw / 0.345;   // 세상 좌표의 선체 길이·반폭 (배 그림이 실제보다 크면 그만큼 파문도 넓게)
@@ -233,26 +239,41 @@
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     // 같은 빛깔·굵기의 선은 한 번에 긋는다 (항해 버벅임 2026-11-01): 마디마다 stroke()를 부르면 배 4척에 한 프레임 수백~천 번이라
     //   그래픽 장치가 밀려 초당 30장 안팎으로 떨어졌다. 빛깔과 굵기를 몇 단계로 맞춰 묶고, 층(layer) 차례대로 그린다.
-    var BK = [], BI = {};
-    function bk(style, w, layer, fill) {
-      var key = layer + (fill ? 'f' : 's') + style + '|' + w, b = BI[key];
-      if (!b) { b = BI[key] = { s: style, w: w, f: fill, l: layer, i: BK.length, p: new Path2D() }; BK.push(b); }
+    var origin,ex,ey;
+    if(linear){
+      origin=toScreen(0,0);ex=toScreen(1,0);ey=toScreen(0,1);
+      ex[0]-=origin[0];ex[1]-=origin[1];ey[0]-=origin[0];ey[1]-=origin[1];
+    }
+    function project(out,x,y){
+      if(!linear){var p=toScreen(x,y);out[0]=p[0];out[1]=p[1];}
+      else{out[0]=origin[0]+x*ex[0]+y*ey[0];out[1]=origin[1]+x*ex[1]+y*ey[1];}
+      return out;
+    }
+    var BK = [], BI = new Map();
+    function bk(tone, alpha, w, layer, fill) {
+      // 각 색은 한 층·한 칠법에만 쓴다. 굵기는 1/4 화소 단위다.
+      var key=(w*4*16+tone)*1024+alpha, b=BI.get(key);
+      if(!b){ b={s:ink(tone,alpha),w:w,f:fill,l:layer,i:BK.length,p:new Path2D()}; BI.set(key,b);BK.push(b); }
       return b.p;
     }
     function flush() {
       BK.sort(function (a, b) { return a.l - b.l || a.i - b.i; });
       for (var bi = 0; bi < BK.length; bi++) { var b = BK[bi]; if (b.f) { ctx.fillStyle = b.s; ctx.fill(b.p); } else { ctx.strokeStyle = b.s; ctx.lineWidth = b.w; ctx.stroke(b.p); } }
-      BK = []; BI = {};
+      BK.length=0; BI.clear();
     }
-    function aq(a) { var st = a < 0.03 ? 200 : a < 0.12 ? 100 : 40; return (Math.round(a * st) / st).toFixed(3); }   // 옅을수록 잘게, 짙을수록 굵게 나눈다
+    function aq(a) { var st = a < 0.03 ? 200 : a < 0.12 ? 100 : 40; return Math.round(a * st) * (1000 / st); }   // 옅을수록 잘게, 짙을수록 굵게 나눈다
     function qw(w) { return w < 2 ? Math.max(0.25, Math.round(w * 4) / 4) : Math.round(w * (w < 6 ? 2 : 1)) / (w < 6 ? 2 : 1); }
     if (n > 1) {
-      var pts = new Array(n);
+      var pts = wakePoints;
       for (var i = 0; i < n; i++) {
-        var q = T[i], seconds = Math.max(0,F.et - q.t0), ag = seconds * W().motionSeconds, a = seconds / life;
+        var q = T[span ? Math.round(i*span) : i], seconds = Math.max(0,F.et - q.t0), ag = seconds * W().motionSeconds, a = seconds / life;
         var spread = (halfW * (0.9 + 0.3 * q.s) + Wk.spread * q.s * refV * ag * kz) * profile.spread;
         var off = q.side * Math.min(q.slip, 1) * halfW * 1.3 * Math.min(1, ag * 5);
-        pts[i] = { c: toScreen(q.x + q.px * off, q.y + q.py * off), l: toScreen(q.x + q.px * spread, q.y + q.py * spread), r: toScreen(q.x - q.px * spread, q.y - q.py * spread), a: a, ag: ag, fade: FXS.fade(seconds, Wk), q: q };
+        var pt0=pts[i]||(pts[i]={c:[0,0],l:[0,0],r:[0,0]});
+        project(pt0.c,q.x+q.px*off,q.y+q.py*off);
+        project(pt0.l,q.x+q.px*spread,q.y+q.py*spread);
+        project(pt0.r,q.x-q.px*spread,q.y-q.py*spread);
+        pt0.a=a;pt0.ag=ag;pt0.fade=FXS.fade(seconds,Wk);pt0.q=q;
       }
       // 1) 선미 V자 파문: 두 팔이 매끈한 곡선으로 퍼지며, 마디마다 끊기고 옅어진다
       var CH = 5;
@@ -267,7 +288,7 @@
           for (var j = c0 + 1; j <= c1; j++) if (Math.abs(pts[j].c[0] - pts[j - 1].c[0]) > 200) wrapJump = true;
           if (wrapJump) continue;
           for (var pass = 0; pass < 2; pass++) {
-            var pth = bk(pass ? 'rgba(206,237,239,' + aq(al * 0.78) + ')' : 'rgba(32,107,128,' + aq(al * 0.16) + ')', qw((pass ? 0.9 + qa.s * 0.7 : 2.2) * lk), pass);
+            var pth = bk(pass, aq(al*(pass ? 0.78 : 0.16)), qw((pass ? 0.9 + qa.s * 0.7 : 2.2) * lk), pass);
             var e0 = side < 0 ? pts[c0].l : pts[c0].r, sh = pass ? 0 : side * 1.3;
             pth.moveTo(e0[0] + sh, e0[1]);
             for (var j2 = c0 + 1; j2 < c1; j2++) {
@@ -289,7 +310,7 @@
           var E = sd4 < 0 ? Pq.l : Pq.r, ix = Pq.c[0] - E[0], iy = Pq.c[1] - E[1], il = Math.hypot(ix, iy) || 1;
           var len4 = Math.min((3 + qq.seed * 3) * lk, il * 0.25);
           ix /= il; iy /= il;
-          var pf = bk('rgba(232,244,250,' + aq(0.16 * fq) + ')', qw(lk * .7), 2);
+          var pf = bk(2,aq(0.16 * fq), qw(lk * .7), 2);
           pf.moveTo(E[0], E[1]); pf.quadraticCurveTo(E[0]-dxv*len4*.4,E[1]-dyv*len4*.4,E[0] + (ix * 0.8 - dxv * 0.6) * len4, E[1] + (iy * 0.8 - dyv * 0.6) * len4);
         }
       }
@@ -305,8 +326,8 @@
         var wpx = halfW * zoom * (Wk.foamWidth + Wk.foamGrow * ag1 * kz) * (0.6 + 0.5 * q1.s) * (1 + q1.slip * 0.45) * profile.foam;
         var strong = Math.min(1, q1.s * 1.4 + 0.1);
         var pulse = 0.82 + 0.18 * ((q1.seed * 7.13) % 1), baseA = Wk.alpha * fa * strong * pulse;
-        var pw = bk('rgba(92,176,192,' + aq(baseA * 0.18) + ')', qw(Math.max(0.9, wpx * 0.76)), 0); pw.moveTo(P0.c[0], P0.c[1]); pw.lineTo(P1.c[0], P1.c[1]);
-        var pc = bk('rgba(226,243,244,' + aq(baseA * 0.44) + ')', qw(Math.max(0.7, wpx * (0.20 + 0.08 * strong))), 1); pc.moveTo(P0.c[0], P0.c[1]); pc.lineTo(P1.c[0], P1.c[1]);
+        var pw = bk(3,aq(baseA * 0.18), qw(Math.max(0.9, wpx * 0.76)), 0); pw.moveTo(P0.c[0], P0.c[1]); pw.lineTo(P1.c[0], P1.c[1]);
+        var pc = bk(4,aq(baseA * 0.44), qw(Math.max(0.7, wpx * (0.20 + 0.08 * strong))), 1); pc.moveTo(P0.c[0], P0.c[1]); pc.lineTo(P1.c[0], P1.c[1]);
 
         // 중심선 가장자리에서 떨어져 나오는 작은 거품. 나이가 들수록 수가 줄고 폭은 조금 퍼진다.
         var nb = Math.floor((Wk.bubbles == null ? 0.7 : Wk.bubbles) * (q1.seed * 2.2 * strong + (ag1 < 0.18 ? 1.2 : 0.15)));
@@ -316,15 +337,15 @@
           var ofs = (ss - 0.5) * wpx * 1.5;
           var bx = P1.c[0] + nx * ofs, by = P1.c[1] + ny * ofs;
           var rad = Math.max(0.55, (0.45 + ss2 * 0.75) * lk * (1 + ag1 * 0.55 * kz) * Math.min(1.2, 0.45 + q1.s));
-          var pb = bk('rgba(235,247,247,' + aq(baseA * 0.44 * (0.35 + 0.65 * ss2)) + ')', 0, 3, true);
+          var pb = bk(5,aq(baseA * 0.44 * (0.35 + 0.65 * ss2)), 0, 3, true);
           pb.moveTo(bx + rad, by); pb.arc(bx, by, rad, 0, 6.2832);
         }
         // 선회 때 바깥쪽의 두꺼운 포말
         var tk = Math.min(1, Math.max(q1.slip, q1.turn));
         if (tk > 0.12) {
-          var sd = q1.side, ex = P1.c[0] + nx * sd * wpx * 0.9, ey = P1.c[1] + ny * sd * wpx * 0.9;
-          var pt = bk('rgba(226,244,245,' + aq(0.28 * tk * fa) + ')', qw(Math.max(0.8, wpx * (0.18 + 0.25 * tk))), 2);
-          pt.moveTo(P1.c[0], P1.c[1]); pt.lineTo(ex, ey);
+          var sd = q1.side, endX = P1.c[0] + nx * sd * wpx * 0.9, endY = P1.c[1] + ny * sd * wpx * 0.9;
+          var pt = bk(6,aq(0.28 * tk * fa), qw(Math.max(0.8, wpx * (0.18 + 0.25 * tk))), 2);
+          pt.moveTo(P1.c[0], P1.c[1]); pt.lineTo(endX, endY);
         }
       }
       flush();
@@ -333,21 +354,24 @@
     var Pp = F.parts;
     for (var k = 0; k < Pp.length; k++) {
       var p = Pp[k], t = Math.max(0, p.age / p.life);
-      var sp2 = toScreen(p.x, p.y);
+      var sp2 = project(drop,p.x,p.y);
       if (sp2[0] < -50 || sp2[0] > 1650 || sp2[1] < -50 || sp2[1] > 950) continue;
       var r = Math.max(0.7, Math.min(sPx * 0.045, (p.s0 + (p.s1 - p.s0) * Math.sqrt(t)) * zoom));
-      var al2 = p.a0 * FXS.fade(p.age, { hold: 1, life: p.life });
+      sprayFade.life=p.life;
+      var al2 = p.a0 * FXS.fade(p.age, sprayFade);
       if (al2 < 0.02) continue;
-      ctx.save(); ctx.translate(sp2[0], sp2[1]); ctx.rotate(p.angle);
-      ctx.strokeStyle = 'rgba(214,242,245,' + (al2 * .65).toFixed(3) + ')';
-      ctx.fillStyle = 'rgba(242,248,250,' + (al2 * .55).toFixed(3) + ')';
-      if (p.k === 2) { // 선미의 끊어진 소용돌이
-        ctx.lineWidth = Math.max(.6,lk*.65); ctx.beginPath(); ctx.ellipse(0,0,r,r*.38,0,p.seed*3,p.seed*3+3.5); ctx.stroke();
-      } else { // 물방울과 납작한 포말: 확대해도 흰 구슬처럼 뭉치지 않는다
-        ctx.beginPath(); ctx.ellipse(0,0,r,r*(p.k===1?.18:.3),0,0,6.2832); ctx.fill();
-        if(p.k===0||p.k===3){ctx.beginPath();ctx.ellipse(r*.8,r*.5,r*.23,r*.12,0,0,6.2832);ctx.fill();}
+      var x=sp2[0],y=sp2[1],angle=p.angle;
+      if(p.k===2){
+        ctx.strokeStyle=ink(7,Math.round(al2*650));ctx.lineWidth=Math.max(.6,lk*.65);
+        ctx.beginPath();ctx.ellipse(x,y,r,r*.38,angle,p.seed*3,p.seed*3+3.5);ctx.stroke();
+      }else{
+        ctx.fillStyle=ink(8,Math.round(al2*550));
+        ctx.beginPath();ctx.ellipse(x,y,r,r*(p.k===1?.18:.3),angle,0,6.2832);ctx.fill();
+        if(p.k===0||p.k===3){
+          var co=Math.cos(angle),si=Math.sin(angle);
+          ctx.beginPath();ctx.ellipse(x+r*(.8*co-.5*si),y+r*(.8*si+.5*co),r*.23,r*.12,angle,0,6.2832);ctx.fill();
+        }
       }
-      ctx.restore();
     }
     ctx.restore();
   };

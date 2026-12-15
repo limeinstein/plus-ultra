@@ -14,7 +14,19 @@
            → 이기면 「그 아가씨는 해협의 왜구에게 팔았다」 / 지면 again일 뒤 다시
      4 → 말라카 해협(wokou.box): 왜구 두목 구로나미의 배들(큰 해전) — 이기면 나잉을 구한다(금화 · 전투 명성) · 지거나 물러나면 again일 뒤
      5 → 인도(캘리컷 · 코친 · 고아): 카레 할머니의 부엌 — 카레 잔치 · 글 없는 마지막 권 → 넷 모두 동료 (다음 여행을 위해)
-   ■ 저장: s.xiyou = { step, hinted, cool, map, mapDone, fight, after, tries, how: {} }
+   ■ 뒷이야기 — 용궁의 여의봉 · 롱기누스의 창 (2026-12-15 사용자 요청 · 조정값 G.BALANCE.xiyou.staff · 발견물 js/data/xiyoudisc.js)
+     「서유기 일행을 데리고 용궁 근처로 가면 여의봉을 얻을 수 있다는 뉘앙스로 낚시를 종용하고 낚시를 하면 여의봉을 얻을 수 있다.
+       여의봉은 성창과 함께 있으면 롱기누스의 창을 만들 수 있다. 두 아이템이 발견 보고까지 된 상태로 소지하고 있으면 서유기 일행이 두 아이템을 잠깐 달라고 하며 합치면 롱기누스의 창이 만들어진다.」
+     · 일행: 유키노(손오공)가 동료로 배에 있고, 넷 가운데 staff.party(2)명 이상이 배에 있어야 한다. 배에 없는 사람의 대사는 빠진다.
+     ① 용궁 둘레의 동해(staff.box)에 들어서면 — 유키노의 금테가 운다 · 일행이 「깊은 곳에 낚싯줄을」 하고 조른다 → 단서 「바다를 누르는 쇠기둥」(staffUrge)
+          아직 못 낚았으면 staff.nag일 뒤 그 바다에서 한 번 더 조른다(staffNag)
+     ② 그 바다에서 낚시(js/games/fishing.js · G.FISH_EXTRA.ruyibang — 깊은 곳일수록 잘 걸린다) → 발견물 「여의봉」 + 유물 여의봉(r_ruyibang · 무기 66)
+          낚아 올린 자리의 이야기 staffCaught(발견 앞) · staffAfter(발견 뒤 — 미수가 서쪽의 성창을 귀띔한다: 아직 못 찾았으면 성창의 단서)
+     ③ 여의봉과 성창(holylance)을 둘 다 후원자에게 보고했거나 항구에서 발표했고, 제독이 여의봉·성창의 금 덮개(r_holylance)를 지니고 있으면
+          — 도시에 들어서거나 바다에 있을 때 일행이 두 물건을 잠깐 달라고 한다(forge). 건네면 「롱기누스의 창」(longinus · 공격 99)이 되고 두 물건은 사라진다.
+          「지금은 안 된다」면 staff.wait일 뒤 다시 청한다. 두 유물은 보고해도 돌아온다(keepAfterReport).
+          옛 저장: 성창을 이미 보고하며 금 덮개를 후원자에게 넘겼다면, 여의봉을 보고한 뒤 도시에서 한 번 돌려받는다(lanceBack).
+   ■ 저장: s.xiyou = { step, hinted, cool, map, mapDone, fight, after, tries, how: {}, staff: { urged, nag, got, cool, lanceBack, forged } }
    ■ 장면 그림: images/legend-events/xy_* — XIYOU_PROMPT.md */
 (function (G) {
   'use strict';
@@ -47,7 +59,15 @@
     return G.Hist && G.HIST_FIG[id] ? G.Hist.speaker(id) : { name: k, lang: 3 };
   }
   async function play(lines) { for (var i = 0; i < lines.length; i++) { var l = lines[i]; if (!l || !l[1]) continue; await UI.say(l[1], who(l[0])); } }
-  function pic(key, title) { return G.FamEv && G.FamEv.showPic ? G.FamEv.showPic({ img: 'legend-events/' + key, title: title }) : null; }
+  function pic(key, title) {
+    if (!G.FamEv || !G.FamEv.showPic) return null;
+    var pc = G.FamEv.showPic({ img: 'legend-events/' + key, title: title });
+    // 뒷이야기의 금빛과 갈매기는 액자 양 끝에 있다. 항해 단추와 말하는 사람의 초상을 그림 밖으로 옮긴다.
+    if (pc && pc.box && (key === 'xy_ruyi_sea' || key === 'xy_ruyi_catch' || key === 'xy_longinus')) {
+      pc.box.classList.add('story-art-shot', 'xiyou-shot');
+    }
+    return pc;
+  }
   async function withPic(key, title, fn) { var pc = pic(key, title); try { return await fn(); } finally { if (pc) await pc.stop(); } }
   async function fight(name, n, o) {
     var s = S(), L = G.Scenes && G.Scenes.land; if (!L || !L.landBattle) return 'win';
@@ -306,6 +326,155 @@
     refresh(); return true;
   };
 
+  // ================================================================ 뒷이야기 — 용궁의 여의봉 · 롱기누스의 창 (2026-12-15)
+  function SK() { return K().staff || {}; }
+  function sst() { var b = st(); if (!b) return null; if (!b.staff) b.staff = {}; return b.staff; }
+  function aboard() { return FOUR.filter(function (id) { return !!row(id); }); }
+  /** 서유기 일행이 배에 있는가 — 유키노(손오공)와 넷 가운데 staff.party명 이상 */
+  function partyOK() { return !!row('xy_yukino') && aboard().length >= (SK().party || 2); }
+  XY.staffParty = partyOK;
+  /** 배에 없는 일행의 대사는 뺀다 */
+  function cast(lines) { return play(lines.filter(function (l) { return l && (!ALIAS[l[0]] || row(ALIAS[l[0]])); })); }
+  function held(id) { return (S().player.items || []).filter(function (x) { return x.id === id; })[0] || null; }
+  /** 보고했거나 발표한 발견인가 */
+  function told(id) { var d = S().disc && S().disc[id]; return !!(d && d.me && (d.reported || d.announced)); }
+  /** 지금 여의봉이 낚싯줄에 걸릴 수 있는가 (js/data/xiyoudisc.js G.FISH_EXTRA.ruyibang.ok) */
+  XY.staffOpen = function () { var s = S(), z = s && s.xiyou && s.xiyou.staff; return !!(z && z.urged && !found(SK().disc) && partyOK()); };
+  /** 두 물건을 합칠 수 있는가 */
+  XY.forgeReady = function () {
+    var s = S(), b = s && s.xiyou, k = SK(), z = (b && b.staff) || {};
+    if (!s || z.forged || z.cool > s.day || !partyOK()) return false;
+    return told(k.disc) && told(k.lanceDisc) && !!held(k.item) && !!held(k.lanceItem);
+  };
+  /** 옛 저장: 성창을 보고하며 금 덮개를 넘긴 뒤다 — 여의봉을 지니고 보고까지 했는데 금 덮개만 없다 */
+  function lanceGone() {
+    var s = S(), b = s && s.xiyou, k = SK(), z = (b && b.staff) || {}, ds = s && s.disc && s.disc[k.lanceDisc];
+    if (!s || z.forged || z.lanceBack || !partyOK() || !ds || !ds.gaveTo) return false;
+    if (!told(k.disc) || !told(k.lanceDisc) || !held(k.item) || held(k.lanceItem)) return false;
+    return !(s.mates || []).some(function (m) { return (m.items || []).some(function (x) { return x.id === k.lanceItem; }); });   // 동료에게 맡겨 둔 것은 잃은 것이 아니다
+  }
+
+  // ---------------------------------------------------------------- ① 용궁 둘레의 바다 — 낚시를 조른다
+  XY.staffUrge = async function () {
+    var z = sst(), k = SK(), s = S();
+    await withPic('xy_ruyi_sea', '동해 — 용왕의 바다', function () { return cast([
+      [null, '동해 한가운데. 물빛이 갑자기 먹을 푼 듯 검푸르러지고, 잔잔한 수면 아래 까마득한 곳에서 무언가가 희미하게 빛난다. 유키노의 이마에서 금테가 혼자 가늘게 운다.'],
+      ['yukino', '어? 금테가… 조이는 게 아니라 떨어. 간지러워! 이 밑에 뭐가 있어. 뭔가가 날 부르는 것 같단 말이야.'],
+      ['misu', '(뱃전에서 물 아래를 내려다보며 빙그레) 옛이야기에, 동해 용왕의 창고에는 바다의 깊이를 재던 쇠기둥이 하나 있었대요. 쥔 이의 마음대로 늘었다 줄었다 해서, 어느 돌원숭이가 귀에 꽂고 가 버렸다지요. …길을 다 걸은 원숭이는 그것을 어디에 돌려놓았을까요?'],
+      ['mungun', '용왕? 용돈을 왕창 준다고요? 그럼 받으러 가야죠!'],
+      ['naing', '용궁이면 전복에 해삼에 대게에…! 제독, 낚싯대요, 낚싯대! 줄을 제일 깊~은 데까지 내려 봐요. 뭐가 물지 누가 알아요?'],
+      ['yukino', '그래, 낚시! 제독, 여기서 낚시하자! 제일 깊은 데로, 힘껏 던져! 수렴동 그 막대는 아무리 빌어도 안 늘어났단 말이야. 이번엔 진짜… 아, 아니, 물고기 얘기야, 물고기!'],
+      ['misu', '(염주를 굴리며) 인연이 닿으면 걸리겠지요. 깊은 곳에요.']
+    ]); });
+    z.urged = today(); z.nag = s.day + (k.nag || 30);
+    var d = G.DISC && G.DISC[k.disc];
+    if (d && G.Disc) { if (G.Disc.noteHint) G.Disc.noteHint(d, 'lead:xiyou'); else if (G.Disc.addHint) G.Disc.addHint(d.id, 'lead:xiyou'); }
+    log('동해 용궁 둘레의 바다에서 유키노의 금테가 울었다. 서유기 일행이 깊은 곳에 낚싯줄을 드리워 보라고 조른다.');
+    UI.toast('서유기 — 이 바다에서 낚시를 해 보자 (힘껏 던져 깊은 곳으로)', 'fish', 6400);
+    refresh(); return true;
+  };
+  XY.staffNag = async function () {
+    var z = sst(), k = SK();
+    await cast([['yukino', '제독, 여기야, 여기! 금테가 또 운다니까. 낚싯줄, 제일 깊은 데로! 물고기… 그래, 물고기 잡자고!'],
+      ['misu', '(빙그레) 인연은 서두르지 않지만, 유키노는 서두르네요. 한 번 드리워 보시겠어요?']]);
+    z.nag = S().day + (k.nag || 30);
+    refresh(); return true;
+  };
+  // ---------------------------------------------------------------- ② 낚아 올렸다 — 발견 연출의 앞뒤 (js/games/fishing.js F.open)
+  XY.staffCaught = async function () {
+    var M = !!row('xy_misu');
+    await withPic('xy_ruyi_catch', '낚싯줄에 걸린 쇠기둥', function () { return cast([
+      [null, '낚싯줄이 활시위처럼 팽팽해지더니 배가 한쪽으로 기운다. 선원 열 명이 매달려 줄을 감자, 물 위로 올라온 것은 고기가 아니다. 양 끝에 금테를 두른 검은 쇠기둥 — 갑판에 닿는 순간 스르르 줄어들어 지팡이만 해진다.'],
+      ['yukino', '(두 손으로 덥석 쥐고, 떨리는 목소리로) …늘어나라.'],
+      [null, '쇠막대가 「우웅」 하고 울더니 돛대 꼭대기까지 솟구친다. 갈매기 한 마리가 놀라 달아난다.'],
+      ['yukino', '늘어났다!! 봤지?! 진짜야! 이게 진짜였어! 여의봉이야, 여의봉!!'],
+      ['mungun', '여의봉? 여기 봉이 있다고요? …아, 있네요. 엄청 기네요.'],
+      ['naing', '에이, 전복이 아니네… 그래도 이걸로 저으면 천 명분 국도 끓이겠어요!'],
+      ['misu', '(염주를 들며 빙그레) 유키노. 돛에 구멍 나요.'],
+      ['yukino', M ? '줄어라, 줄어라! …줄었어요, 아가씨. 그 경은 좀 넣어 둬요!' : '줄어라, 줄어라! …휴, 돛에 구멍 낼 뻔했네.']
+    ]); });
+    return true;
+  };
+  XY.staffAfter = async function () {
+    var z = sst(), k = SK(), M = !!row('xy_misu');
+    await cast([
+      ['misu', '(바다를 향해 합장하며) 용왕님, 잠시 빌려 갑니다. 빌린 값으로 오늘 밤 경을 한 권 읽어 드릴게요.'],
+      ['yukino', M ? '제독이 갖고 있어. 내가 들고 있으면 아가씨가 하루 종일 염주만 굴릴 테니까… 대신 가끔 한 번씩만 휘두르게 해 줘!'
+        : '제독이 갖고 있어. 대신 가끔 한 번씩만 휘두르게 해 줘! …그런데 이 자루, 창끝만 있으면 딱이겠는데. 서쪽 황제의 보물에 금으로 감싼 거룩한 창이 있다며? 둘 다 세상에 떳떳이 알린 다음에 나한테 잠깐만 줘 봐!'],
+      ['misu', '(여의봉을 가만히 들여다보다가) 그런데 이 자루는 아직 제 짝을 못 만난 것 같네요. 뜻대로 늘고 주는 자루에는 어울리는 창끝이 있는 법이에요. 서쪽 황제의 보물 가운데 금으로 감싼 거룩한 창이 있다고 들었어요. …둘 다 세상에 떳떳이 알리신 뒤에, 저희에게 잠깐만 보여 주시겠어요?']
+    ]);
+    z.got = today();
+    var ld = G.DISC && G.DISC[k.lanceDisc];
+    if (ld && G.Disc && G.Disc.noteHint && !found(k.lanceDisc)) { try { G.Disc.noteHint(ld, 'lead:xiyou'); } catch (e) { console.error(e); } }
+    log('동해 용궁 둘레의 바다에서 낚시로 여의봉을 낚아 올렸다. 미수는 여의봉과 서쪽의 성창을 둘 다 보고(발표)한 뒤 두 물건을 잠깐 보여 달라고 한다.');
+    UI.toast('서유기 — 여의봉과 성창을 둘 다 보고(발표)하고, 여의봉과 성창의 금 덮개를 지니고 있자', 'scroll', 7200);
+    refresh(); return true;
+  };
+  // ---------------------------------------------------------------- (옛 저장) 후원자에게 넘겼던 성창의 금 덮개가 돌아온다
+  XY.lanceBack = async function () {
+    var z = sst(), k = SK(), it = G.ITEM[k.lanceItem], nm = it ? it.name : '성창의 금 덮개';
+    await cast(row('xy_misu')
+      ? [['misu', '(작은 비단 보자기를 내밀며) 제독, 성창을 맡으신 분께 글을 올렸더니 이것을 돌려보내 주셨어요. 「거룩한 물건은 찾은 이의 곁에 있어야 한다」고요. ' + nm + U.jx(nm, '이에요/예요') + '.']]
+      : [[null, '성창을 맡았던 후원자의 사람이 작은 비단 보자기를 전해 왔다. 「거룩한 물건은 찾은 이의 곁에 있어야 한다」는 말과 함께 — ' + nm + U.jx(nm, '이다/다') + '.'],
+        ['yukino', '오, 그 금 덮개! 잘됐다. 제독, 그거 잘 챙겨 둬!']]);
+    z.lanceBack = today();
+    if (!(R.addItem && R.addItem(k.lanceItem, { disc: k.lanceDisc, done: true }) !== false)) S().player.items.push({ id: k.lanceItem, disc: k.lanceDisc, done: true });
+    log('후원자에게 넘겼던 ' + nm + U.jx(nm, '을/를') + ' 돌려받았다.');
+    UI.toast(nm + U.jx(nm, '을/를') + ' 돌려받았다', 'chest', 5200);
+    refresh(); return true;
+  };
+  // ---------------------------------------------------------------- ③ 두 물건을 합친다 — 롱기누스의 창
+  XY.forge = async function () {
+    var z = sst(), k = SK(), s = S(), a = G.ITEM[k.item], l = G.ITEM[k.lanceItem], o = G.ITEM[k.out], M = !!row('xy_misu');
+    var an = a ? a.name : '여의봉', ln = l ? l.name : '성창의 금 덮개';
+    await cast([
+      [null, '서유기 일행이 제독 앞에 나란히 선다. 유키노가 발을 동동 구른다.'],
+      ['yukino', '제독! 그 ' + an + U.jx(an, '이랑/랑') + ', 서쪽 황제의 보물이라던 ' + ln + ' 말이야. 둘 다 잠깐만 줘 봐. 잠깐이면 돼, 진짜 잠깐!'],
+      ['misu', '두 물건 모두 세상에 떳떳이 알리셨으니, 이제 누구의 것인지 다툴 사람도 없지요. 잠깐만 빌려주시겠어요? 두 인연이 어디서 만나는지 보고 싶어요.']
+    ]);
+    var v = await UI.ask(an + U.jx(an, '과/와') + ' ' + ln, [{ label: '두 물건을 건네준다', value: 'give' }, { label: '지금은 안 된다', value: 'no' }], who(row('xy_misu') ? 'misu' : 'yukino'));
+    if (v !== 'give') {
+      z.cool = s.day + (k.wait || 30);
+      await cast([['misu', '(조금도 서운해하지 않고) 그래요. 인연은 서두르지 않는 법이지요.'], ['yukino', '에엥?! …쳇, 다음엔 꼭이야!']]);
+      refresh(); return true;
+    }
+    await withPic('xy_longinus', '롱기누스의 창', function () { return cast([
+      [null, '갑판 한가운데, 화덕에 숯불이 벌겋게 오른다. 일행이 여의봉과 금 덮개를 가운데 두고 둘러앉는다.'],
+      ['mungun', '창을 만든다고요? 창문을 만든다고요? …배에 창문이 더 있으면 시원하긴 하겠네요.'],
+      ['naing', '불은 제가 볼게요! 동파육 조릴 때처럼 약한 불로 오래… 아, 쇠는 센 불이에요? 그럼 센 불로!'],
+      ['yukino', '(여의봉을 쥐고 숨을 고른다) 가늘어져라… 길어져라… 창 자루만큼만! 끝은 뾰족하게!'],
+      [null, '여의봉이 「우웅」 하고 울며 한 길 반의 곧은 자루가 된다. 한쪽 끝이 저절로 벼려져 창날처럼 날이 선다. 금 덮개를 그 끝에 씌우자, 덮개에 새겨진 글 — 「주님의 창과 못」 — 이 숯불보다 환하게 빛난다. 금과 쇠가 이음매 없이 하나가 된다.'],
+      ['yukino', '…붙었어. 안 떨어져. 「줄어라」 해도 안 줄어! 내 여의봉이…!'],
+      ['misu', '(창을 두 손으로 받쳐 제독에게 내밀며) 동쪽 바다의 쇠와 서쪽 성소의 금이 한 자루가 되었네요. 서쪽 사람들은 이런 창을 「롱기누스의 창」이라 부른대요. 이 창을 쥔 이는 싸움에서 지지 않는다고 하지요. 부디 찌르는 데보다 지키는 데 쓰세요.'],
+      [M ? null : 'P', M ? null : '(창을 받아 든다. 금과 쇠가 이은 자리 없이 하나다.) …서쪽 사람들이 「롱기누스의 창」이라 부르는 것이 이런 창이겠군.'],
+      ['yukino', M ? '(입을 삐죽이며) 흥, 제독 거야, 제독 거. …대신 가끔 한 번만 들어 보게 해 줘. (미수가 염주를 들자) 안 휘두를게! 들어만 볼게!'
+        : '(입을 삐죽이며) 흥, 제독 거야, 제독 거. …대신 가끔 한 번만 들어 보게 해 줘. 안 휘두를게! 들어만 볼게!']
+    ]); });
+    var eq = s.player.equip || (s.player.equip = {}), wasOn = eq.weapon === k.item, ia = held(k.item), il = held(k.lanceItem);
+    if (ia) R.removeItemObject(ia);
+    if (il) R.removeItemObject(il);
+    if (eq.weapon === k.item || eq.weapon === k.lanceItem) eq.weapon = null;
+    giveItem(k.out);
+    z.forged = today(); z.cool = 0;
+    var on = o ? o.name : '롱기누스의 창', atk = o ? o.atk : 0, cur = eq.weapon && G.ITEM[eq.weapon];
+    if (wasOn) eq.weapon = k.out;   // 여의봉을 차고 있었으면 그 자리에 그대로
+    else if (o && (!cur || (cur.atk || 0) < atk) && await UI.confirm(on + U.jx(on, '을/를') + ' 바로 차겠습니까? (공격 ' + (cur ? cur.atk : 0) + ' → ' + atk + ')', '찬다', '나중에')) eq.weapon = k.out;
+    log('서유기 일행이 ' + an + U.jx(an, '과/와') + ' ' + ln + U.jx(ln, '을/를') + ' 합쳐 「' + on + '」' + U.jx(on, '을/를') + ' 만들었다. (공격 ' + atk + ')');
+    UI.toast('「' + on + '」' + U.jx(on, '을/를') + ' 얻었다 — 공격 ' + atk, 'sword', 6400);
+    refresh(); return true;
+  };
+  /** 뒷이야기에서 지금 벌어질 일 (where: 'city' | 'sea') */
+  function epilogue(where) {
+    var s = S(), k = SK(); if (!s || !k.disc || !partyOK()) return null;
+    var z = (s.xiyou && s.xiyou.staff) || {};
+    if (z.forged) return null;
+    if (where === 'sea' && !found(k.disc) && inBox(k.box)) { if (!z.urged) return 'staffUrge'; if ((z.nag || 0) <= s.day) return 'staffNag'; }
+    if (where === 'city' && lanceGone()) return 'lanceBack';
+    if (XY.forgeReady()) return 'forge';
+    return null;
+  }
+  XY.epilogue = epilogue;
+
   // ================================================================ 도시 · 바다
   function cityStep() {
     var b = st(); if (!b) return null; var c = cityNow(), k = K();
@@ -315,18 +484,24 @@
     if (b.step === 2 && c === k.ayutthaya) return 'ayutthaya';
     if (b.step === 3 && c === k.malacca && cooled()) return 'malacca';
     if (b.step === 5 && k.india.indexOf(c) >= 0) return 'curry';
-    return null;
+    return epilogue('city');   // 뒷이야기 — 돌려받는 금 덮개 · 롱기누스의 창
   }
   function seaStep() {
     var b = st(); if (!b) return null; var k = K();
     if (b.after) return 'afterWokou';
     if (b.map && !b.mapDone && b.step >= 2 && b.step < 6 && inBox(k.huaguo.box)) return 'huaguo';
     if (b.step === 4 && !b.fight && cooled() && inBox(k.wokou.box)) return 'wokou';
-    return null;
+    return epilogue('sea');   // 뒷이야기 — 용궁 둘레의 바다 · 롱기누스의 창
   }
   XY.cityStep = cityStep; XY.seaStep = seaStep;
   /** 지금 가야 할 곳 (소문·수첩용) */
-  XY.goal = function () { var b = st(); if (!b) return null; return ({ 1: '항주', 2: '아유타야', 3: '말라카', 4: '말라카 해협', 5: '인도 (캘리컷 · 코친 · 고아)' })[b.step] || null; };
+  XY.goal = function () {
+    var b = st(); if (!b) return null;
+    var g = ({ 1: '항주', 2: '아유타야', 3: '말라카', 4: '말라카 해협', 5: '인도 (캘리컷 · 코친 · 고아)' })[b.step]; if (g) return g;
+    var z = b.staff || {};
+    if (z.urged && !z.forged && !found(SK().disc)) return '동해 용궁 둘레의 바다 — 깊은 곳 낚시';
+    return null;
+  };
   XY.pending = function () { var s = S(); return !!(s && s.loc && s.loc.mode === 'city' && cityStep()); };
   XY.check = async function () {
     if (XY._busy) return false; XY._busy = true;
