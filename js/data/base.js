@@ -1119,7 +1119,7 @@
       tutorSkill: 0.7, apprSkill: 0.1, goodYear: 0.12, badYear: 0.1, momLang: 0.35, momSkill: 0.15 },
     // 어른이 된 자식과 함께 항해 · 독립 (js/systems/kidcrew.js): 배에 타지 않은 아들은 leaveAge에 집에 들르면 떠나고, 끝내 안 들르면 letterAge에 편지로 · 노자 purse
     kidCrew: { leaveAge: 31, letterAge: 33, purse: 3000 },
-    family: { conceive: 0.35, gapDays: 300, perMother: 5, sons: 5, daughtersPer: 2, gestation: 266, twins: 0.03, adult: 16, heirYoung: 20, eduCost: 800,
+    family: { portraitChoices: 4, conceive: 0.35, gapDays: 300, perMother: 5, sons: 5, daughtersPer: 2, gestation: 266, twins: 0.03, adult: 16, heirYoung: 20, eduCost: 800,
       // 아이와 제독의 사이(0~100): 해산을 지켜보면 bondBorn, 놓치면 bondMissed에서 시작 · 집에 들르면 +bondVisit(보름에 한 번)
       // · 집을 비운 달마다 −bondAway(3살부터) · 견습으로 배에 타면 달마다 +bondAboard, 특기를 익힐 확률 apprenticeSkill
       // · 해산 한 달 앞(nearDays)이면 소식과 자택 「해산을 기다린다」 · 견습은 apprenticeAge살부터

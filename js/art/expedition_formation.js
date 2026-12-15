@@ -23,14 +23,18 @@
     if (kind === 'porter') return F.hasArt('walk') && !!mountSheets().scout_f_porter;
     return ['captain_m_', 'captain_f_', 'scout_f_'].every(function (prefix) { return !!mountSheets()[prefix + kind]; });
   };
-  F.canDraw = function (u) {
+  // 대열의 인원·탈것과 제독의 성별로 실제 화면에 쓰는 그림만 고른다.
+  function visitSheets(u, visit) {
     var roles = F.roles(u);
     return roles.every(function (role, i) {
       var kind = i ? role : variant(u), gender = F.gender(u, i, roles.length);
       var character = i ? gender === 'f' ? 'scout_f' : 'crew_m' : 'captain_' + gender;
       var list = kind === 'foot' || !i && kind === 'porter' ? ['walk', 'run', 'idle'].map(function (action) { return blenderSheets()[character + '_' + action]; }) : [mountSheets()[character + '_' + kind] || crewSheets()['male_' + kind] || sheets()[kind]];
-      return list.every(function (sheet) { if (!sheet || !G.Img) return false; if (!G.Img.get(sheet.key)) { G.Img.want(sheet.key); return false; } return true; });
+      return list.every(visit);
     });
+  }
+  F.canDraw = function (u) {
+    return visitSheets(u, function (sheet) { if (!sheet || !G.Img) return false; if (!G.Img.get(sheet.key)) { G.Img.want(sheet.key); return false; } return true; });
   };
   function mod(n, d) { return ((n % d) + d) % d; }
   function image(id) {
@@ -67,6 +71,15 @@
     return out;
   };
   F.preload = function (id) {
+    var loc = G.Game && G.Game.state && G.Game.state.loc;
+    if (loc && loc.mode === 'land' && loc.mount && loc.mount.id === id && F.hasArt(id) && cfg().enabled !== false && G.Img) {
+      var seen = new Set();
+      if (visitSheets(loc, function (sheet) {
+        if (!sheet) return false;
+        if (!seen.has(sheet.key)) { G.Img.want(sheet.key); seen.add(sheet.key); }
+        return true;
+      })) return;
+    }
     var list = ['foot', id === 'walk' ? 'foot' : id || 'foot'];
     if (id === 'camel') list.push('camel2');
     if (id === 'wagon') list.push('oxwagon');

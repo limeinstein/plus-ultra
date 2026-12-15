@@ -876,7 +876,8 @@
     });
     sold.forEach(function (f) { opts.push(option(f, f.id, U.num(f.price) + '닢')); });
     later.forEach(function (f) { opts.push(option(f, '_lock', '조선 기술 ' + f.lv + '등급 필요')); });
-    var v = await UI.choose('선수상 · ' + sh.name, opts, { width: 720 });
+    var v = await UI.choose('선수상 · ' + sh.name, opts, { width: 720,
+      text: later.length ? '<br><small class="muted">이 조선소의 조선 기술은 <b>' + tech + '등급</b> — 「기술 투자」로 올리면 ' + later.length + '가지 선수상을 더 깎을 수 있습니다.</small>' : '' });
     if (!v || v === '_lock' || sh.fig !== mounted) return;
     if (v === '_off') { FX.salvage(sh); return; }
     if (String(v).indexOf('my') === 0) {

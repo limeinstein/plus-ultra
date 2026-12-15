@@ -46,4 +46,23 @@ function endAt(hz){const r=run();for(let i=1;i<=hz*8;i++)r.step(i/hz*60,0,0,1/hz
 const a=endAt(30),b=endAt(60);a.slice(1).forEach((it,i)=>assert(Math.hypot(it.worldX-b[i+1].worldX,it.worldY-b[i+1].worldY)<3,'30/60프레임에서 추종 위치 일치'));
 const jump=run();jump.step(900,0,0);assert(jump.items.every(it=>Math.abs(it.worldX-900)<160),'도시 재입장 같은 순간 이동에는 가까이 다시 배치');
 const dateLine=run();dateLine.u.follow.wrap=360;dateLine.u.follow.zoom=100;dateLine.step(179.9,0,0);dateLine.step(-179.9,0,0);assert(Math.abs(dateLine.items[0].worldX-180.1)<0.001,'날짜 변경선에서 경도를 이어서 추적');
-console.log('통과 — 10종 경로 추종·90도 회전·뒤늦은 정지·제자리 회전·독립 보행·카메라/확대·좁은 ㄱ자 길·급반전·30/60프레임');
+// 상륙 전에 부른 그림만으로 첫 대열을 그릴 수 있다. 나오지 않는 제독과 탈것은 부르지 않는다.
+for(const file of ['expedition_blender','expedition_mounts','expedition_crew','expedition_followers']){
+  vm.runInContext(fs.readFileSync(path.join(ROOT,'js/data/'+file+'.js'),'utf8'),box);
+}
+for(const heroGender of ['m','f'])for(const mount of [{id:'walk'},{id:'horse',n:2},{id:'porter',n:1},{id:'camel',style:'st',n:4},{id:'wagon',draft:'ox',n:4}]){
+  const loc={mode:'land',party:4,mount,heroGender}, keys=new Set();
+  G.Game={state:{loc}};
+  G.Img={get:key=>keys.has(key),want:key=>keys.add(key)};
+  F.preload(mount.id);
+  assert(F.canDraw(loc),mount.id+' 첫 대열 준비');
+  const kind=F.variant(loc);
+  if(mount.id==='walk'){
+    assert.equal(keys.size,9);
+    assert(!keys.has(G.EXPEDITION_PAINTED.sheets['captain_'+(heroGender==='m'?'f':'m')+'_walk'].key));
+  }else if(kind==='camel2'||kind==='oxwagon'){
+    assert.equal(keys.size,3);
+    assert(keys.has(G.EXPEDITION_MOUNT_ART.sheets['captain_'+heroGender+'_'+kind].key));
+  }
+}
+console.log('통과 — 10종 경로 추종·90도 회전·뒤늦은 정지·제자리 회전·독립 보행·카메라/확대·좁은 ㄱ자 길·급반전·30/60프레임·대열별 그림 준비');

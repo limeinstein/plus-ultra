@@ -6,11 +6,15 @@
   var kinds = ['sea', 'grass', 'steppe', 'forest', 'jungle', 'desert', 'mountain', 'snow', 'tundra', 'ice'];
   function C() { return G.FX.chart; }
   function cv(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  // 작은 해도는 픽셀로 만든 지형과 가림판을 메모리에서 바로 합친다. 큰 해도는 기존 경로를 쓴다.
+  function paperContext(canvas) {
+    return canvas.getContext('2d', canvas.width < C().motifMinCanvas ? { willReadFrequently:true } : {});
+  }
   /* 속 판 다시 쓰기 (성능 점검 6번): 그릴 때마다 만들던 속 판(미지·3·4단계 가림·먹선)과 픽셀 판을 크기별로 두고 다시 쓴다. 돌려주는 판(out)은 늘 새로 */
   var pool = {};
   function scratch(name, w, h) {
     var k = name + ':' + w + 'x' + h, e = pool[k];
-    if (!e) { if (Object.keys(pool).length > 24) pool = {}; e = pool[k] = { c: cv(w, h) }; e.x = e.c.getContext('2d'); }
+    if (!e) { if (Object.keys(pool).length > 24) pool = {}; e = pool[k] = { c: cv(w, h) }; e.x = paperContext(e.c); }
     e.x.setTransform(1, 0, 0, 1, 0, 0); e.x.globalAlpha = 1; e.x.globalCompositeOperation = 'source-over'; e.x.clearRect(0, 0, w, h);
     if (e.img) e.img.data.fill(0); else e.img = e.x.createImageData(w, h);
     return e;
@@ -93,7 +97,7 @@
   };
   A.terrain = function (w, h, box) {
     var c = C(), s = G.Game.state, lonSpan = box.lon1 - box.lon0, latSpan = box.lat1 - box.lat0;
-    var out = cv(w, h), ctx = out.getContext('2d'), img = ctx.createImageData(w, h), d = img.data;
+    var out = cv(w, h), ctx = paperContext(out), img = ctx.createImageData(w, h), d = img.data;
     var levels = new Uint8Array(w * h), cls = new Uint8Array(w * h), dist = new Uint16Array(w * h);
     var su = scratch('u', w, h), s3 = scratch('3', w, h), s4 = scratch('4', w, h);
     var unknown = su.c, ux = su.x, ui = su.img;

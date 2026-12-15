@@ -37,8 +37,8 @@
     for (var i = G.MATES.length - 1; i >= 0; i--) if (G.MATES[i].wd) G.MATES.splice(i, 1);
     if (!s.wander) {
       s.wander = { seq: 0, gen: genOf(s.date.y), defs: {} };
-      var n = cfg().startN == null ? 12 : cfg().startN;
-      for (var k = 0; k < n; k++) { var d = WD.make({}); if (d) { s.wander.defs[d.id] = d; } }
+      var n = cfg().startN == null ? 12 : cfg().startN, roster = WD.newRoster();
+      for (var k = 0; k < n; k++) { var d = WD.make({}, roster); if (d) { s.wander.defs[d.id] = d; } }
     }
     // 옛 일지에서 얼굴이 겹치면 이미 태운 사람의 초상부터 지킨다.
     var hired = new Set((s.mates || []).map(function (m) { return m.id; }));
@@ -74,11 +74,11 @@
     return t;
   }
   /** 서로 다른 분야의 이름과 성을 우선 섞는다. 한 사람의 이름을 통째로 쓰지 않는다 */
-  WD.makeName = function (natKey, g) {
+  WD.makeName = function (natKey, g, roster) {
     var n = G.WANDER_NATIONS[natKey], ppl = n.people;
     var givers = ppl.filter(function (p) { return p[3] === g; });
     if (!givers.length) givers = ppl;
-    var taken = takenNames(), real = {};
+    var taken = roster ? roster.names : takenNames(), real = {};
     ppl.forEach(function (p) { real[fmt(n, p[0], p[1])] = 1; });
     for (var t = 0; t < 40; t++) {
       var a = U.pick(givers);
@@ -115,12 +115,8 @@
     return out;
   };
   function portraitFile(key) { return key && ((G.Img && G.Img.file && G.Img.file(key)) || key); }
-  /** 옛 저장을 읽을 때도 같은 얼굴 파일을 다른 사람과 공유하지 않는다. */
-  WD.fixPortrait = function (d, pool, avoid) {
-    if (!d || d.ret) return d;   // 스무 해 만에 돌아온 사건 동료는 제 얼굴 그대로 (js/systems/oldguard.js)
-    if (d.drawPortrait && !d.face) return d;
-    if (!pool && d.folk && G.FolkJoin && G.FolkJoin.portraitPool) pool = G.FolkJoin.portraitPool(d);
-    if (!pool) pool = WD.facePool(d.style || 'ib', d.g, d.type, d.nat || (d.local === 'china' ? 'CN' : d.local));
+  // 새로 여럿을 뽑을 때만 명부를 한 번 읽는다. 일지 복원은 본인만 빼고 매번 다시 확인한다.
+  function portraitRoster(except) {
     var s = S(), used = new Set(), bodies = new Set();
     function reservePair(key, half) {
       if (!key) return;
@@ -128,22 +124,42 @@
       bodies.add(portraitFile(half || key + '_half'));
     }
     function reserve(m) {
-      if (m.id === d.id) return;
+      if (m.id === except) return;
       reservePair(m.face, m.halfKey);
       reservePair(m.youngFace);
       if (!m.wd) reservePair('portraits/mates/' + m.id);
     }
-    reservePair(avoid);
     ((s && s.wander && s.wander.retiredFaces) || []).forEach(function (key) { reservePair(key); });
     G.MATES.forEach(reserve);
     if (s && s.wander) WD.list().forEach(reserve);
+    return { faces: used, bodies: bodies, reserve: reserve };
+  }
+  WD.newRoster = function () {
+    var roster = portraitRoster();
+    roster.names = takenNames();
+    return roster;
+  };
+  /** 옛 저장을 읽을 때도 같은 얼굴 파일을 다른 사람과 공유하지 않는다. */
+  WD.fixPortrait = function (d, pool, avoid, roster) {
+    if (!d || d.ret) return d;   // 스무 해 만에 돌아온 사건 동료는 제 얼굴 그대로 (js/systems/oldguard.js)
+    if (d.drawPortrait && !d.face) return d;
+    if (!pool && d.folk && G.FolkJoin && G.FolkJoin.portraitPool) pool = G.FolkJoin.portraitPool(d);
+    if (!pool) pool = WD.facePool(d.style || 'ib', d.g, d.type, d.nat || (d.local === 'china' ? 'CN' : d.local));
+    var s = S(), list = roster || portraitRoster(d.id);
+    // 윗대의 초상은 이 사람에게만 제외한다.
+    var skipFace = avoid && portraitFile(avoid), skipBody = avoid && portraitFile(avoid + '_half');
     // 전용 명단이 생기기 전에 이미 고용한 중국 철새는 저장된 얼굴을 계속 쓴다.
     if (d.g === 'm' && d.style === 'cn' && /^portraits\/mates\/chinese-men\/(0[1-9]|1[0-8])$/.test(d.face) &&
         s && s.mates && s.mates.some(function (m) { return m.id === d.id; })) pool = pool.concat(d.face);
-    pool = pool.filter(function (key) { return facePairOk(key) && !used.has(portraitFile(key)) && !bodies.has(portraitFile(key + '_half')); });
+    pool = pool.filter(function (key) {
+      if (!facePairOk(key)) return false;
+      var face = portraitFile(key), body = portraitFile(key + '_half');
+      return face !== skipFace && body !== skipBody && !list.faces.has(face) && !list.bodies.has(body);
+    });
     if (pool.indexOf(d.face) < 0) d.face = pool.length ? pool[Math.abs(U.strHash('wander-pair:' + d.id)) % pool.length] : null;
     d.halfKey = d.face ? d.face + '_half' : null;
     d.drawPortrait = !d.face;
+    if (roster) { roster.names[d.name] = 1; roster.reserve(d); }
     return d;
   };
 
@@ -151,7 +167,7 @@
   var FAR = ['iberia', 'italy', 'britain', 'lowlands', 'maghreb', 'egypt', 'ottoman', 'arabia', 'wafrica', 'eafrica', 'india', 'seasia', 'china', 'antilles'];
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   /** opts: {nat, g, type, prev: 윗대 정의} */
-  WD.make = function (opts) {
+  WD.make = function (opts, roster) {
     var s = S(), y = s.date.y, c = cfg();
     opts = opts || {};
     var nk = opts.nat && nations(y).indexOf(opts.nat) >= 0 ? opts.nat : pickNation(y);
@@ -160,7 +176,7 @@
     var tk = opts.type || U.weighted(Object.keys(G.WANDER_TYPES), function (k) { return G.WANDER_TYPES[k].w || 1; });
     var T = G.WANDER_TYPES[tk];
     var g = opts.g || (U.chance(tk === 'war' || tk === 'gun' ? 0.18 : 0.32) ? 'f' : 'm');
-    var nm = WD.makeName(nk, g);
+    var nm = WD.makeName(nk, g, roster);
     var st = T.st.map(function (v) { return clamp(v + U.ri(-10, 12), 28, 92); });
     var sk = {}, skSum = 0;
     T.sk.forEach(function (x) { var lv = U.ri(x[1], x[2]); if (lv > 0) { sk[x[0]] = lv; skSum += lv; } });
@@ -187,7 +203,7 @@
       y: [y, 9999], after: N.after ? N.after.slice() : undefined, reg: [], desc: desc, story: story, style: N.style, role: g === 'f' ? 'maid' : (T.role[0] || 'sailor'),
       zones: zones, home: home, gen: genOf(y), born: y, line: opts.prev ? opts.prev.line || opts.prev.id : id, prevName: opts.prev ? opts.prev.name : null, nameFrom: nm.from
     };
-    WD.fixPortrait(def, null, opts.prev && opts.prev.face);
+    WD.fixPortrait(def, null, opts.prev && opts.prev.face, roster);
     return G.MateSkills ? G.MateSkills.wander(def) : def;   // 특기를 한두 단계 더 (js/data/renown.js)
   };
 
@@ -201,7 +217,7 @@
   WD.newYear = function () {
     var s = S(), c = cfg(), out = [];
     if (!s.wander) { WD.apply(); return out; }
-    var y = s.date.y, g = genOf(y);
+    var y = s.date.y, g = genOf(y), roster;
     // 떠난 철새 치우기: 부하도 아내도 아니고 지난 세대 사람이면
     WD.list().forEach(function (d) { if (d.gen < s.wander.gen && !busy(d.id)) unregister(d.id); });
     // 세대 교체
@@ -210,17 +226,19 @@
       var old = WD.list().filter(function (d) { return !busy(d.id) && d.gen < g; });
       var keep = U.shuffle(old.filter(function (d) { return !d.local && !d.folk; })).slice(0, c.rebornMax == null ? 30 : c.rebornMax), born = [];   // 고장 사람(local)은 다음 셈 때 새로 채운다 (regionfolk.js)
       old.forEach(function (d) { unregister(d.id); });
+      roster = WD.newRoster();
       keep.forEach(function (p) {
         var nat = U.chance(c.keepNation == null ? 0.55 : c.keepNation) ? p.nat : null;
         var gg = U.chance(c.keepGender == null ? 0.7 : c.keepGender) ? p.g : (p.g === 'f' ? 'm' : 'f');
-        var d = WD.make({ nat: nat, g: gg, type: p.type, prev: p }); if (!d) return;
+        var d = WD.make({ nat: nat, g: gg, type: p.type, prev: p }, roster); if (!d) return;
         s.wander.defs[d.id] = d; register(d); born.push(d);
       });
       out.push({ icon: 'people', history: true, text: '한 세대가 흘렀다. 항구를 떠돌던 철새들이 떠나고 ' + born.length + '명의 새 얼굴이 나타났다.' });
     }
     // 새로 나타나는 철새
     var n = c.perYear == null ? 5 : c.perYear, fresh = [];
-    for (var k = 0; k < n; k++) { var d2 = WD.make({}); if (!d2) continue; s.wander.defs[d2.id] = d2; register(d2); fresh.push(d2); }
+    if (!roster && n > 1) roster = WD.newRoster();
+    for (var k = 0; k < n; k++) { var d2 = WD.make({}, roster); if (!d2) continue; s.wander.defs[d2.id] = d2; register(d2); fresh.push(d2); }
     if (fresh.length) {
       out.push({ icon: 'people', text: '철새 소식: 올해 떠돌이 항해사 ' + fresh.length + '명이 새로 항구에 나타났다 — ' + fresh.map(function (d) {
         var at = d.home != null ? city(d.home) : null;

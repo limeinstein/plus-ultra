@@ -71,7 +71,8 @@
   }
   function build(site){
     var canvas=document.createElement('canvas');canvas.width=304;canvas.height=232;
-    var ctx=canvas.getContext('2d'), rng=U.makeRng(site.id), land=lithology(site);
+    // 곧바로 결을 넣으려고 픽셀을 읽는다. 앞서 그린 바다까지 GPU에서 마치기를 기다리지 않는다.
+    var ctx=canvas.getContext('2d',{willReadFrequently:true}), rng=U.makeRng(site.id), land=lithology(site);
     var profile=conf().relief[discoveryFor[site.id]]||profiles[site.shape],lake=conf().craterLakes[site.id];
     var bowl=lake?lake.bowl:profile.bowl,rough=profile.rough==null?1:profile.rough;
     if(lake||profile.rock)land.core=lake?lake.rock:profile.rock;

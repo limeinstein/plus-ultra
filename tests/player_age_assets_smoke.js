@@ -16,6 +16,7 @@ sandbox.G = sandbox.window.G;
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'images/manifest.js'), 'utf8'), sandbox);
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/core/images.js'), 'utf8'), sandbox);
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/data/seafx.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/data/homelife.js'), 'utf8'), sandbox);
 const G = sandbox.G, p = { look: 'navigator_white', portrait: { img: ['portraits/player/navigator_white'] } };
 function asset(key) {
   ok(G.Img.has(key), key + ' 등록');
@@ -49,11 +50,12 @@ for (const id of allLooks) {
   p.look = id;
   const youngFace = 'portraits/player/' + id;
   const youngHalf = 'characters/player_half' + (id === 'admiral' ? '' : '_' + id);
-  for (const n of [18, 39, 40, 55, 69, 70, 79]) {
+  for (const n of [5, 14, 15, 18, 19, 20, 39, 40, 55, 69, 70, 79]) {
     age = n;
-    const stage = n >= 70 ? 'elderly' : n >= 40 ? 'middle' : 'young';
-    const face = n >= 70 ? 'portraits/player-elderly/' + id : n >= 40 ? 'portraits/player-aged/' + id : youngFace;
-    const half = youngHalf + (n >= 70 ? '_elderly' : n >= 40 ? '_old' : '');
+    const stage = n < 15 ? 'child' : n < 20 ? 'teen' : n >= 70 ? 'elderly' : n >= 40 ? 'middle' : 'young';
+    const early = id === 'navigator_white' ? 'portraits/story-player/navigator_white_' + stage : 'portraits/player-' + stage + '/' + id;
+    const face = n < 20 ? early : n >= 70 ? 'portraits/player-elderly/' + id : n >= 40 ? 'portraits/player-aged/' + id : youngFace;
+    const half = n < 20 ? (id === 'navigator_white' ? early + '_half' : youngHalf + '_' + stage) : youngHalf + (n >= 70 ? '_elderly' : n >= 40 ? '_old' : '');
     ok(G.Img.heroAgeStage(p) === stage, id + ' ' + n + '세 단계');
     ok(G.Img.pick(G.Img.chain.heroPortrait(p)) === face, id + ' ' + n + '세 얼굴');
     ok(G.Img.pick(G.Img.chain.heroHalf()) === half, id + ' ' + n + '세 무릎상');
@@ -78,15 +80,21 @@ delete G.IMAGE_FILES[elderlyFace]; delete G.IMAGE_FILES[elderlyHalf]; G.Img.rese
 ok(G.Img.pick(G.Img.chain.heroPortrait(p)) === 'portraits/player-aged/navigator_white', '노년 얼굴 누락 시 같은 인물 중년');
 ok(G.Img.pick(G.Img.chain.heroHalf()) === 'characters/player_half_navigator_white_old', '노년 무릎상 누락 시 같은 인물 중년');
 G.IMAGE_FILES[elderlyFace] = saved[0]; G.IMAGE_FILES[elderlyHalf] = saved[1]; G.Img.reset();
-for (const id of ['jessica', 'soyoung']) {
+for (const id of ['jessica', 'soyoung', 'arslan', 'adrian']) {
   p.look = id;
-  ok(G.Img.pick(G.Img.chain.heroPortrait(p)) === 'portraits/player/' + id, id + ' 없는 노년 얼굴은 본인 젊은 그림');
-  ok(G.Img.pick(G.Img.chain.heroHalf()) === 'characters/player_half_' + id, id + ' 없는 노년 무릎상은 본인 젊은 그림');
+  const key = 'portraits/story-player/' + id + (id === 'adrian' ? '_reference' : '');
+  const knee = key + '_elderly_half', file = G.IMAGE_FILES[knee];
+  ok(G.Img.pick(G.Img.chain.heroPortrait(p)) === key + '_elderly', id + ' 노년 얼굴');
+  ok(G.Img.pick(G.Img.chain.heroHalf()) === knee, id + ' 노년 무릎상');
+  delete G.IMAGE_FILES[knee]; G.Img.reset();
+  ok(G.Img.pick(G.Img.chain.heroPortrait(p)) === key + '_thirties', id + ' 노년 무릎 누락 시 중년 얼굴');
+  ok(G.Img.pick(G.Img.chain.heroHalf()) === key + '_thirties_half', id + ' 노년 무릎 누락 시 중년 무릎상');
+  G.IMAGE_FILES[knee] = file; G.Img.reset();
 }
 // 뒤를 이은 자녀에게 1대 제독의 노년 얼굴을 덮어씌우지 않는다.
 p.generation = 2; p.heir = { sex: 'm', variant: 1 }; p.look = 'admiral';
-ok(G.Img.chain.heroPortrait(p)[0] === 'portraits/family/son_age40_v1', '70세 후계자도 자기 가족 초상을 유지');
-ok(G.Img.chain.heroHalf()[0] === 'portraits/family/son_age40_v1_half', '70세 후계자도 자기 가족 무릎상 유지');
+ok(G.Img.chain.heroPortrait(p)[0] === 'portraits/family/son_age70_v1', '70세 후계자도 자기 가족 초상을 유지');
+ok(G.Img.chain.heroHalf()[0] === 'portraits/family/son_age70_v1_half', '70세 후계자도 자기 가족 무릎상 유지');
 delete p.generation; delete p.heir;
 // 단계 수치를 한 곳에서 바꾸면 얼굴과 무릎상이 함께 따른다.
 G.FX.heroPortraitAge = { middle: 41, elderly: 71 }; age = 40;

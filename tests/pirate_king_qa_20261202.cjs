@@ -147,8 +147,9 @@ try { playwright = require('playwright'); } catch (_) { playwright = require('..
         G.Game.go('city', { cityId: c.id });
         G.Game.passDays(1);
         G.EraEnd.fast = true;
-        G.EraEnd.tick();
       }, held);
+      // 자동 진행을 끈 시험에서도 입항 처리가 끝난 뒤 종막이 시작되도록 한다.
+      await page.waitForFunction(() => { G.EraEnd.tick(); return !!G.EraEnd.running; });
       const ending = page.locator('.win').filter({ hasText: '대항해시대가 막을 내리다' });
       await ending.waitFor({ state: 'visible' });
       const table = await ending.locator('.kv').innerText();

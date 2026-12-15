@@ -58,7 +58,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       G.Scenes.discoveryCard = async () => {}; if (G.Names) G.Names.offer = async () => {};
       G.FX.song = { sec: 8, fast: true };   // 카드·대사는 건너뛰되 브라우저에서 공연의 소절 변화를 확인한다.
     });
-    await page.evaluate(async () => { await G.Game.ensureGeo(); G.SongStory.start(); G.Game.go('city', { cityId: 229, song: true }); });
+    await page.evaluate(async () => { await G.Game.ensureGeo(); G.SongStory.start(); G.Game.state.settings.res = .35; G.Game.go('city', { cityId: 229, song: true }); });
     // ── 도입부: 한산도를 걸으며 한 장면씩 (거리 → 자택 → 항구 → 술집 → 한산 관아 → 항구)
     await page.waitForFunction(() => G.Game.sceneName === 'city' && G.Game.state && G.Game.state.song && G.Game.state.song.pro >= 1 && !G.Scenes.city.isBusy(), null, { timeout: 120000 });
     const p1 = await page.evaluate(() => { const s = G.Game.state, t = s.song, td = G.SongStory.todo(G.CITY_DATA[229]); return { pro: t.pro, done: !!t.prologue, said: SAID.length, mates: s.mates.map(m => m.id).join(), contract: !!s.contract, todo: td.map(x => x.kind + ':' + x.text.replace(/<[^>]*>/g, '')), shots: G.SongStory._shots, cards: G.SongStory._cards, shotOn: G.SongStory.shotOn(), can: G.SongStory.canConcert(G.CITY_DATA[229]).ok }; });
@@ -99,7 +99,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
         mates: s.mates.map(m => m.id + ':' + m.role), ship: s.fleet.ships[0].name + '/' + s.fleet.ships[0].type, contract: s.contract && s.contract.disc + '@' + s.contract.sponsor,
         hints: Object.keys(s.hints), pass: s.song.pass, said: SAID.length, who: Array.from(new Set(SAID.map(x => x.split(':')[0]))),
         nat: G.R.nationName('KR'), lang: G.R.nativeLang('KR'), homeNat: G.R.isHomeNation(G.CITY_DATA[190]), ming: G.Scenes.city.entryCheck(G.CITY_DATA[177]),
-        face: G.Img.pick(s.player.portrait.img || []), half: G.Img.pick(G.Img.chain.heroHalf()), wd: G.Img.pick(G.Img.chain.mateHalf('sy_woldam')), hg: G.Img.pick(G.Art.mateSpec('sy_hwanggyu').img || []),
+        face: G.Img.pick(G.Art.portraitKeys(s.player.portrait)), half: G.Img.pick(G.Img.chain.heroHalf()), wd: G.Img.pick(G.Img.chain.mateHalf('sy_woldam')), hg: G.Img.pick(G.Art.mateSpec('sy_hwanggyu').img || []),
         map: s.player.items.some(it => it.id === 'sy_map'), known: s.known.length, rocco: s.mates.some(m => m.id === 'rocco') };
     });
     ok(a.name === '김소영' && a.given === '소영' && a.nation === 'KR' && a.g === 'f' && a.home === 229 && a.city === 229, '제독: ' + a.name + ' · ' + a.nation + ' · 여 · 한산도');
@@ -108,7 +108,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     ok(a.ship === '물마루/maengseon' && a.map, '배 「물마루」(맹선) · 도현의 지도를 지님');
     ok(a.contract === 'qufu@sy_imsato' && a.hints.includes('qufu') && a.hints.includes('sy_longmen') && a.pass, '사또와 곡부 계약 · 단서 ' + a.hints.join(',') + ' · 노인(路引)');
     ok(a.ming === null, '노인이 있으면 명나라 항구(항주)에 들어갈 수 있다');
-    ok(a.face === 'portraits/player/soyoung' && a.half === 'characters/player_half_soyoung' && a.wd === 'portraits/mates/sy_woldam_half' && a.hg === 'portraits/mates/sy_hwanggyu', '그림: 소영 얼굴·무릎상 · 월담·황규 초상');
+    ok(a.face === 'portraits/story-player/soyoung_teen' && a.half === a.face + '_half' && a.wd === 'portraits/mates/sy_woldam_half' && a.hg === 'portraits/mates/sy_hwanggyu', '그림: 열여덟 소영 얼굴·무릎상 · 월담·황규 초상');
 
     // ── 바닷길 공연 (진짜 무대 창)
     async function concertAt(id, choose) {
@@ -204,7 +204,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       return { ok: DONE('a5_contract') && DONE('a5_framed') && DONE('a5_jina') && s.mates.some(m => m.id === 'jina') && s.wangMerch.jina != null, note: SAID.length + '줄' };
     });
     await step('6막 돌 속의 도시: 앙코르·페트라 (지도 고쳐 쓰기)', async () => {
-      ADV(30); await FIND('angkor'); const a = SAID.length; ADV(30);
+      ADV(30); G.SongStory.hint('angkor'); await FIND('angkor'); const a = SAID.length; ADV(30);
       const s = G.Game.state, petra = G.DISC.petra;
       // 담화와 지도 장면을 검사하므로 앞 유적을 이미 답사한 일지에서 출발한다.
       for (const id of petra.need || []) {
@@ -238,7 +238,15 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     });
     await step('11막 편지 사본 → 아틀란티스 사슬 단서 → 마지막 소절', async () => {
       ADV(5); await AT(0); const hints = Object.keys(G.Game.state.hints).filter(h => /knossos|gibraltar|akrotiri|timaeus|gadir|azores|atlantis/.test(h));
-      ADV(60); await FIND('atlantis'); const s = G.Game.state;
+      ADV(60);
+      // 마지막 대화는 앞 고리까지 직접 답사한 일지에서 확인한다.
+      const s = G.Game.state, last = G.DISC.atlantis;
+      for (const id of G.Story.ATL_PATH) {
+        if (id !== last.id && !G.Disc.foundByMe(id)) s.disc[id] = { found: G.U.dateNum(s.date), me: true };
+      }
+      G.SongStory.hint(last.id);
+      if (last.chainStudy) G.Disc.finishStudy(last, last.chainSource);
+      await FIND(last.id);
       return { ok: DONE('a11_letter') && hints.length >= 1 && s.song.end === 'done' && SAID.some(x => /마지막 소절, 제가 붙였어요/.test(x)), note: '단서 ' + hints.join(',') + ' · 끝 장면 ' + SAID.length + '줄' };
     });
     await step('11막 작별 · 12막 귀향 (끝)', async () => {

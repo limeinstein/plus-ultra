@@ -57,32 +57,59 @@
   /** 조우 지점과 이어진 물만 고른다. 반도 양쪽의 바다를 서로 다른 시작 구역으로 본다. */
   function startingWater() {
     if (!G.Geo || !G.Geo.ready || !G.Geo.sdf || st.npc.lake) return null;
-    var C = NAV.cell, W = Math.ceil(ARENA * 2 / C), free = new Uint8Array(W * W), reached = new Uint8Array(W * W);
-    var ref = { len: Math.max.apply(null, st.ships.map(function (b) { return b.len; })) }, seed = -1, nearest = Infinity;
+    var C = NAV.cell, W = Math.ceil(ARENA * 2 / C), limit = ARENA - G.BALANCE.navalField.startMargin;
+    var ref = { len: Math.max.apply(null, st.ships.map(function (b) { return b.len; })) };
+    // 0 미확인, -1 막힘, 1 물, 2 조우 지점에서 닿은 물. 첫 배치에 필요한 곳까지만 넓힌다.
+    var cells = new Int8Array(W * W);
     function point(k) { return [-ARENA + (k % W + 0.5) * C, -ARENA + (Math.floor(k / W) + 0.5) * C]; }
-    for (var k = 0; k < free.length; k++) {
-      var p = point(k), distance = Math.hypot(p[0], p[1]);
-      if (distance > ARENA - G.BALANCE.navalField.startMargin || terrainBlocked(p[0], p[1], ref)) continue;
-      free[k] = 1;
-      if (distance < nearest) { nearest = distance; seed = k; }
+    function open(k) {
+      if (!cells[k]) {
+        var p = point(k);
+        cells[k] = Math.hypot(p[0], p[1]) <= limit && !terrainBlocked(p[0], p[1], ref) ? 1 : -1;
+      }
+      return cells[k] > 0;
     }
-    if (seed < 0) return null;
-    var queue = [seed], next = 0; reached[seed] = 1;
-    while (next < queue.length) {
-      var at = queue[next++], a = point(at), x = at % W, y = Math.floor(at / W);
-      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
-        var nx = x + d[0], ny = y + d[1], ni = ny * W + nx;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= W || !free[ni] || reached[ni]) return;
-        var b = point(ni);
-        // 격자 사이의 얇은 육지나 선체보다 좁은 물길도 건너지 않는다.
-        if (!lineClear({ x: a[0], y: a[1], len: ref.len }, b[0], b[1])) return;
-        reached[ni] = 1; queue.push(ni);
-      });
+    // 가운데가 격자 경계라면 예전의 행 순서에서 먼저 만나던 칸이 우선이다.
+    var seed = (Math.ceil(ARENA / C) - 1) * (W + 1);
+    if (!open(seed)) {
+      var nearest = Infinity; seed = -1;
+      for (var k = 0; k < cells.length; k++) {
+        var p = point(k), distance = Math.hypot(p[0], p[1]);
+        if (distance < nearest && open(k)) { nearest = distance; seed = k; }
+      }
+      if (seed < 0) return null;
     }
-    return { points: queue.map(point), contains: function (x, y) {
+    var queue = [seed], next = 0, points, probe = { len: ref.len };
+    cells[seed] = 2;
+    function visit(k) {
+      if (cells[k] === 2 || !open(k)) return;
+      var b = point(k);
+      // 격자 사이의 얇은 육지나 선체보다 좁은 물길도 건너지 않는다.
+      if (!lineClear(probe, b[0], b[1])) return;
+      cells[k] = 2; queue.push(k);
+    }
+    function expand(goal) {
+      while (next < queue.length && cells[goal] !== 2) {
+        var at = queue[next++], a = point(at), x = at % W;
+        probe.x = a[0]; probe.y = a[1];
+        if (x + 1 < W) visit(at + 1);
+        if (x > 0) visit(at - 1);
+        if (at + W < cells.length) visit(at + W);
+        if (at >= W) visit(at - W);
+      }
+    }
+    return { get points() {
+      // 좁은 해안에서 개별 배의 빈자리를 찾아야 할 때만 전체 물길이 필요하다.
+      if (!points) { expand(-1); points = queue.map(point); }
+      return points;
+    }, contains: function (x, y) {
       var cx = Math.floor((x + ARENA) / C), cy = Math.floor((y + ARENA) / C);
-      if (cx < 0 || cy < 0 || cx >= W || cy >= W || !reached[cy * W + cx]) return false;
-      var p = point(cy * W + cx);
+      if (cx < 0 || cy < 0 || cx >= W || cy >= W) return false;
+      var k = cy * W + cx;
+      if (!open(k)) return false;
+      expand(k);
+      if (cells[k] !== 2) return false;
+      var p = point(k);
       return lineClear({ x: x, y: y, len: ref.len }, p[0], p[1]);
     } };
   }
@@ -526,7 +553,8 @@
       if (!inView) { st.cameraMode = 'combat'; updateCamera(0, true); }
     }
     st.terrain = terrainInfo();
-    if (G.Img && G.Img.has('battle/rough-sea')) {
+    // 연안과 실시간 파도만 쓰는 설정에서는 겹치지 않을 격랑 그림을 읽거나 분석하지 않는다.
+    if (!st.terrain.hasLand && battleArtStrength() > 0 && G.Img && G.Img.has('battle/rough-sea')) {
       var here = st;
       G.Img.load('battle/rough-sea').then(function (im) { if (im && st === here) { st.seaArt = im; st.seaArtRect = artRect(im); } });
     }
@@ -3353,22 +3381,26 @@
     }
   }
   /** 격랑 그림의 실제 바다 부분 (양옆 검은 띠는 뺀다 — 그대로 얹으면 화면 가장자리에 세로 줄이 생긴다) */
+  var seaRects = new WeakMap();
   function artRect(im) {
+    if (seaRects.has(im)) return seaRects.get(im);
     var w = im.naturalWidth, h = im.naturalHeight, r = [0, 0, w, h];
     try {
       var cw = 200, chh = Math.max(1, Math.round(cw * h / w)), c = document.createElement('canvas'); c.width = cw; c.height = chh;
-      var x = c.getContext('2d'); x.drawImage(im, 0, 0, cw, chh);
+      var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, cw, chh);
       var d = x.getImageData(0, 0, cw, chh).data, col = function (i) { var t = 0; for (var y = 0; y < chh; y++) { var o = (y * cw + i) * 4; t += d[o] + d[o + 1] + d[o + 2]; } return t / chh / 3; };
       var l = 0, rr = cw - 1; while (l < cw / 3 && col(l) < 10) l++; while (rr > cw * 2 / 3 && col(rr) < 10) rr--;
       var sx = Math.ceil((l + 1) * w / cw), ex = Math.floor(rr * w / cw);
       if (l > 0 || rr < cw - 1) r = [sx, 0, Math.max(1, ex - sx), h];
     } catch (e) { /* 그림을 못 읽으면 통째로 */ }
+    seaRects.set(im, r);
     return r;
   }
+  function battleArtStrength() { return G.FX && G.FX.water && G.FX.water.surface ? G.FX.water.surface.battleArt : 0; }
   /** 먼바다에서는 생성한 격랑 질감을 아주 옅게 얹는다. 연안에서는 실제 지형을 가리지 않도록 셰이더 물결만 쓴다. */
   function roughSeaArt(ctx) {
     var im = st.seaArt;
-    var strength = G.FX.water.surface ? G.FX.water.surface.battleArt : 0.13;
+    var strength = battleArtStrength();
     if (!(strength > 0)) return;
     if (!im || !im.complete || !im.naturalWidth || (st.terrain && st.terrain.hasLand)) return;
     var driftX = Math.sin(st.t * 0.035) * 28 - (st.cx % 55) * 0.16;

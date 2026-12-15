@@ -1,10 +1,8 @@
 /* 자택에서 아이와 보내는 시간 — 할 일(G.HOME_ACTS)과 집에 들어설 때 생기는 일(G.HOME_HAPPEN), 아이 그림 고르기(G.FAMILY_LOOK).
    규칙은 js/systems/homelife.js, 장면 그림은 js/art/homeart.js, 조정값은 G.BALANCE.homelife (js/data/base.js).
 
-   아이 그림 (images/portraits/family/): <고장>/daughter_age5 · _age10 · _age15 (+ _half = 무릎상), son_… — 고장 폴더가 없으면 바로 아래 것.
-   · 자녀 변형: son_age5_v1 … _v5, daughter_age5_v1 … _v5 (+ _half). 이름·생일로 하나를 정해 5·10·15·20살과 후계 시절까지 유지한다.
-   · 나이: 3~7살 = age5, 8~12살 = age10, 13~19살 = age15, 20살부터 = age20 (G.FAMILY_LOOK.stages)
-   · 폴더: v1~v5 변형이 먼저다. 딸은 누락 때 어머니 고장(iberia·france·korea…), 아들은 제독 생김새(sea_dog·muscle_swordsman…) 그림으로 물러난다.
+   자녀 그림은 portraits/family/ 아래에 있다. 공용 번호(v1 등), 고장, 어머니와 제독의 외형별로
+   5·10·15·20·30·40·70세에 얼굴과 무릎상을 한 쌍씩 쓴다. 이름을 짓거나 집에서 직접 고를 수 있다.
 
    할 일 한 가지 = { id, name, icon, min·max(나이), pic(장면 그림 이름), cost(금화), days(걸리는 날), need(조건 이름), once(평생 한 번),
      intro: [줄…], pick: {text, opts:[{label, cost, fx, say}]}, fx: {bond, str, int, mar, cha, sk:{특기:상한}, keep:'추억 이름'}, done: [줄…], cold: [줄…] }
@@ -13,19 +11,74 @@
 (function (G) {
   'use strict';
   G.FAMILY_LOOK = {
-    stages: [[3, 5], [8, 10], [13, 15], [20, 20]], // [이 나이부터, 그림 번호]
-    daughterStages: [[0, 5], [13, 15], [20, 20], [30, 30], [70, 70]],
+    stages: [[3, 5], [8, 10], [13, 15], [20, 20], [30, 30], [40, 40], [70, 70]], // [이 나이부터, 그림 번호]
     scale: { 5: 0.6, 10: 0.76, 15: 0.92, 20: 1 },  // 대화창 위에 설 때의 키 (어른 = 1)
   };
 
   /* 아이의 생김새 — 부모의 국적·고장에 맞는 피부색·머리색 (2026-11-11 베타 피드백 #174 「백설공주의 첫딸이 흑인으로 나왔다」)
-     예전에는 공용 변형 그림 v1~v5를 이름·생일로 아무거나 골라, 어머니와 상관없는 얼굴이 나왔다. 이제 어머니가 가질 수 있는
-     피부색·머리색(person → region → style 차례로 찾는다)에 맞는 그림 가운데서만 고른다 (js/systems/homelife.js HL.lookOptions).
+     새 자녀는 부모 양쪽의 고장으로 후보를 고른다(HL.portraitPool). 어머니의 개별 조건은 자동 배정과 옛 일지 복원에 쓴다.
      · skin: white(서양 백인) · olive(지중해·중동) · asian(동아시아) · brown(인도·동남아·아메리카 토착·태평양) · dark(아프리카)
      · hair: black · brown · red · blond
-     · 맞는 그림이 하나도 없으면 어머니 고장의 그림(지역 폴더) → 예전처럼 아무 변형 */
+     */
   G.KID_LOOK = {
-    // 태어날 때 정하는 다섯 단계 성장 초상. 기존 일지는 처음 열어도 원래 그림을 쓴다.
+    // 도시 양식 하나에 여러 고장이 섞일 때 출신 도시로 좁힌다. 나머지는 해당 양식의 대표 고장을 쓴다.
+    hometowns: {
+      france: [14, 15, 16, 17, 18, 19, 20, 21], lowlands: [22, 23, 24, 25],
+      britain: [38, 39, 40, 41, 42, 43], germany: [44, 45, 46, 47, 48, 49, 50, 51, 52, 54],
+      slav: [53, 56, 57, 58, 61, 62, 63, 69, 70, 76, 77], ottoman: [112, 113, 114, 115, 116, 117],
+      persia: [128], china: [139, 143, 144, 295, 296, 310, 313]
+    },
+    // 한 줄은 [그림 폴더 또는 변형 번호, 창에 보일 이름, 이 옷을 쓰는 고장들]이다.
+    // 여러 고장이 함께 입는 옷은 아래 권역 이름을 쓴다.
+    areas: {
+      west: 'iberia france westeurope britain germany lowlands slav russia italy greece',
+      east: 'korea china japan', silk: 'arabia ottoman persia greece', coast: 'india seasia tropic native inca'
+    },
+    portraits: {
+      m: [
+        ['v1', '밧줄과 줄무늬 조끼', 'west'], ['v2', '남색 망토와 두루마리', 'west'],
+        ['v3', '초록 조끼와 붉은 띠', 'west'], ['v4', '황토빛 망토와 나침반', 'west'], ['v5', '상아색 예복', 'west'],
+        ['sea_dog', '적갈색 뱃사람 조끼', 'west'], ['navigator_white', '흰 셔츠와 가죽 가방', 'west'],
+        ['hat_spinner', '깃털 달린 모자', 'west'], ['sky_adventurer', '가죽옷 모험가', 'west'],
+        ['charismatic_admiral', '금장 붉은 망토', 'west'], ['noble_scholar', '귀족 학자', 'west'],
+        ['armored_navigator', '청동빛 갑옷', 'west'], ['battle_vanguard', '가죽 조끼와 허리띠', 'west'],
+        ['army_officer', '남색 제복', 'west'], ['blackcoat_captain', '검은 코트', 'west'],
+        ['casanova', '금발과 남빛 외투', 'west'], ['muscle_swordsman', '붉은 허리띠', 'west'],
+        ['lisboa_pilot', '은빛 갑옷과 망토', 'iberia'], ['voc_pilot', '푸른 깃털 모자', 'lowlands'],
+        ['eng_log', '검은 옷의 기록관', 'britain'], ['ste_marie_log', '올리브색 긴 외투', 'west'],
+        ['ottoman_pilot', '터번과 해도', 'silk'], ['joseon_courier', '남빛 도포', 'korea'],
+        ['v6', '비취색 매듭', 'east'], ['v7', '대나무 피리', 'east'], ['v8', '감색 두루마기', 'east'], ['v9', '단풍빛 띠', 'east'],
+        ['v10', '쪽빛 목도리', 'africa'], ['v11', '호박색 구슬', 'africa'], ['v12', '상아색 줄무늬', 'africa'], ['v13', '붉은 어깨천', 'africa'],
+        ['v14', '푸른 유리 구슬', 'coast'], ['v15', '산호빛 머리띠', 'coast'], ['v16', '황금빛 매듭', 'coast silk'], ['v17', '풀빛 자수', 'coast']
+      ],
+      f: [
+        ['v1', '붉은 곱슬머리', 'west'], ['v2', '검은 머리와 깃펜', 'west east'], ['v3', '청록색 여행복', 'africa coast'],
+        ['v4', '황금빛 망토', 'west'], ['v5', '진주 장식 예복', 'west'],
+        ['v6', '하늘색 드레스', 'west'], ['v7', '자줏빛 망토', 'west'], ['v8', '꽃무늬 보닛', 'west'], ['v9', '꽃수 한복', 'korea'],
+        ['africa', '고운 구슬 장식', 'africa'], ['arabia', '자줏빛 긴 베일', 'silk'], ['britain', '숲빛 벨벳', 'britain'],
+        ['china', '붉은 옷고름', 'china'], ['france', '하늘색 리본', 'france'], ['germany', '파란 댕기', 'germany'],
+        ['greece', '월계관', 'greece'], ['iberia', '붉은 부채', 'iberia'], ['india', '금실 장식 베일', 'india'],
+        ['italy', '포도주빛 벨벳', 'italy'], ['japan', '매화 무늬 기모노', 'japan'], ['korea', '분홍 치마', 'korea'],
+        ['lowlands', '흰 앞치마', 'lowlands'], ['native', '붉은 직조 무늬', 'native inca'], ['ottoman', '비취빛 겉옷', 'silk'],
+        ['persia', '보석 머리 장식', 'silk'], ['russia', '진주 장식 머리쓰개', 'russia'], ['seasia', '금빛 어깨천', 'seasia'],
+        ['slav', '붉은 꽃자수', 'slav'], ['tropic', '하늘빛 구슬', 'tropic'],
+        ['v10', '노을빛 비즈', 'africa'], ['v11', '남빛 줄무늬', 'africa'],
+        ['v12', '흰 꽃 머리핀', 'coast'], ['v13', '호박색 귀고리', 'coast'],
+        ['v14', '은빛 비녀', 'east'], ['v15', '연두색 옷깃', 'east']
+      ]
+    },
+    // 어머니 한 사람마다 아들·딸 한 쌍. 그 집의 첫째라면 자동 배정에서도 이 그림을 쓴다.
+    families: [
+      ['from_cathy', '황야의 바람', 'west'], ['from_cinderella', '유리 장식', 'west'],
+      ['from_elizaveta', '은빛 눈송이', 'west'], ['from_little_mermaid', '붉은 머리와 조가비', 'west'],
+      ['from_m_1550_hor', '진홍빛 비단', 'silk india'], ['from_m_1550_hs', '연두빛 한복', 'korea'],
+      ['from_m_lis', '리스본의 뱃사람', 'iberia'], ['from_rapunzel', '금발과 푸른 벨벳', 'west'],
+      ['from_scheherazade', '금실로 수놓은 조끼', 'silk'], ['from_sleeping_beauty', '장밋빛 옷자락', 'west'],
+      ['from_snow_white', '흑단빛 머리와 망토', 'west'], ['from_w_bellezza', '호박빛 줄무늬', 'west'],
+      ['from_w_circe', '허브 바구니', 'west'], ['from_w_medea', '구릿빛 곱슬머리', 'west'],
+      ['from_w_morgan', '달무늬 망토', 'west']
+    ],
+    // 이전 일지의 딸 성장 번호와 어머니의 개별 조건.
     daughterGrowth: {
       6: { name: '하늘색 드레스', skin: ['white'], hair: ['blond'] },
       7: { name: '자줏빛 망토', skin: ['white'], hair: ['brown'] },
@@ -42,7 +95,7 @@
       m: { 1: { skin: ['white'], hair: ['brown'] }, 2: { skin: ['white'], hair: ['brown'] }, 3: { skin: ['white'], hair: ['brown'] },
            4: { skin: ['white'], hair: ['brown'] }, 5: { skin: ['white'], hair: ['brown'] } }   // 아들 변형은 다섯 모두 같은 얼굴(밤색 머리 · 흰 살결)
     },
-    // 딸의 지역 그림 (images/portraits/family/<고장>/daughter_age5·10·15) — 그 그림의 생김새
+    // 딸의 지역 그림 (images/portraits/family/<고장>/daughter_age…) — 그 그림의 생김새
     folder: {
       africa: { skin: ['dark'], hair: ['black'] }, arabia: { skin: ['olive'], hair: ['black'] }, britain: { skin: ['white'], hair: ['brown'] },
       china: { skin: ['asian'], hair: ['black'] }, france: { skin: ['white'], hair: ['brown'] }, germany: { skin: ['white'], hair: ['brown'] },

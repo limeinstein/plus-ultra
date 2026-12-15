@@ -40,7 +40,8 @@ fs.mkdirSync(out, {recursive:true});
     if(face.eyes.concat(face.mouth).some((v,i)=>!Number.isFinite(v)||v<r[i%2]||v>r[i%2]+r[2+i%2]))return true;
     const scale=face.box[3]/f.rect[3], eyes=((face.eyes[1]+face.eyes[3])/2-f.rect[1])/f.rect[3];
     const target=key.match(/^portraits\/player(?:-child|-teen|-aged|-elderly)?\/(\w+)$/);
-    if(target && individual[target[1]]) {
+    // 어린 시절과 청소년기는 여성 장교도 제독 공통 구도를 따른다.
+    if(target && individual[target[1]] && !/^portraits\/player-(child|teen)\/soldier_f$/.test(key)) {
      const [height,eyeY,centerX]=individual[target[1]],ratio=scale/height;
      const center=((face.eyes[0]+face.eyes[2]+2*face.mouth[0])/4-f.rect[0])/f.rect[2];
      return ratio<.9 || ratio>1.002 || Math.abs(eyes-(1-(1-eyeY)*ratio))>.003 || Math.abs(center-centerX)>.002;
@@ -74,8 +75,8 @@ fs.mkdirSync(out, {recursive:true});
   await p.locator('#faceall').click();
   await p.waitForSelector('.create-face-card');
   report.choices=await p.evaluate(()=>({women:G.Img.heroFaces('f').length,men:G.Img.heroFaces('m').length,buttons:document.querySelectorAll('.create-face-card').length}));
-  // 기존 29명에 지역 제독 10명(여성 4명, 남성 6명)을 더한 선택 창이다.
-  assert.equal(report.choices.women,19);assert.equal(report.choices.men,20);assert.equal(report.choices.buttons,39);
+  // 기존 29명과 지역 제독 10명, 아르슬란과 아드리안의 전용 외형.
+  assert.equal(report.choices.women,19);assert.equal(report.choices.men,22);assert.equal(report.choices.buttons,41);
   await p.evaluate(async()=>{await Promise.all([...document.querySelectorAll('.create-face-card canvas')].map(async cv=>{const key=cv.getAttribute('data-portrait-frame'),f=G.PORTRAIT_LAYOUT[key];if(f)await G.Img.load(f.source);}));});
   await p.waitForTimeout(800);await screenshot('create-all-faces.png');
   await p.locator('.create-face-tabs [data-sex="f"]').click();assert.equal(await p.locator('.create-face-card:visible').count(),19);

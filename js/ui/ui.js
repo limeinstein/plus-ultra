@@ -2041,6 +2041,17 @@
     if (screenEl) [].forEach.call(screenEl.querySelectorAll('.cmdmenu'), function (m) { if (m._fit) m._fit(); });
   });
 
+  /** 항해·육상 탐험의 시야 조절. 매직 마우스로 옆으로 쓸 때 섞이는 작은 세로 움직임도 거른다. */
+  UI.travelZoom = function (el, zoomBy) {
+    el.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      if (G.Display.wheelZoomLocked || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      var step = G.FX.travelWheelZoom;
+      zoomBy(e.deltaY > 0 ? 1 / step : step);
+    }, { passive: false });
+    UI.pinch(el, zoomBy);
+  };
+
   /** 두 손가락 벌리기·오므리기로 확대 (휴대폰·태블릿). fn(배율) — 한 번 움직일 때마다 앞 모양 대비 배율 */
   UI.pinch = function (el, fn) {
     var d0 = 0;

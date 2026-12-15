@@ -119,7 +119,7 @@
     legendItem('compass', '뱃머리', handColors.hour.face);
     wb.insertBefore(column, wb.firstChild); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '바람과 뱃머리 방향');
     var buttons = zb.querySelectorAll('button'), output = zb.querySelector('output'), zoomRow = U.el('div', 'zi-rounds'), actions = U.el('div', 'zi-actions');
-    var title = U.el('div', 'zi-title', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg><span>' + text('시야') + '</span>');
+    var title = G.Display.zoomCaption('zi-title');
     ['out', 'in', 'ship', 'reset'].forEach(function (key, i) { buttons[i].dataset.zoomAction = key; buttons[i].type = 'button'; buttons[i].classList.add(i < 2 ? 'zi-round' : 'zi-action');
       if (i < 2) {
         buttons[i].prepend(U.el('span', 'zi-disc-face'));

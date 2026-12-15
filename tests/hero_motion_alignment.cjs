@@ -116,12 +116,13 @@ function inspect(id) {
       G.Game.go('city',{cityId:0,load:true});
       return {normal,story,ids:Object.keys(G.HERO_MOTION)};
     });
-    assert.equal(roster.normal.length,39);
-    assert.deepEqual([...new Set([...roster.normal,...roster.story.map(z=>z.id)])].sort(), roster.ids.sort());
+    assert.equal(roster.normal.length,41);
+    const normal = roster.normal.map(look=>({look,id:look==='adrian'?'blackcoat_captain':look}));
+    assert.deepEqual([...new Set([...normal,...roster.story].map(z=>z.id))].sort(), roster.ids.sort());
     await page.waitForFunction(()=>G.Town.runtime()&&!G.Town.runtime().hidden);
     assert.deepEqual(errors,[]);
     let drawn = 0;
-    for (const item of [...roster.story,...roster.normal.map(id=>({id,look:id}))]) {
+    for (const item of [...roster.story,...normal]) {
       await page.evaluate(async ({key,look})=>{
         const s=G.Game.state, p=s.player, c=G.Town.city();
         G.Town.close();
@@ -146,6 +147,6 @@ function inspect(id) {
     const missing = await page.evaluate(()=>G.Img.list('').filter(k=>!G.Img.has(k)&&!(G.PORTRAIT_REJECTED_HALVES||{})[k]).map(k=>G.Img.file(k)));
     assert.deepEqual(missing,[]);
     assert.deepEqual(errors,[]);
-    console.log('일반 39명, 이야기 5명, 그리기 '+drawn+'회, 누락·페이지·콘솔 오류 0건');
+    console.log('일반 41명, 이야기 5명, 그리기 '+drawn+'회, 누락·페이지·콘솔 오류 0건');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

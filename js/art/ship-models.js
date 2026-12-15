@@ -1276,7 +1276,8 @@
       shape.lineTo(w / 2, ht * .12); shape.absarc(0, ht * .12, w / 2, 0, PI, false); shape.closePath();
       mesh(new T.ShapeGeometry(shape, 8), C.glass, [0, 0, .12], group);
       var outline = [[-w / 2, -ht / 2, .22], [w / 2, -ht / 2, .22], [w / 2, ht * .12, .22]];
-      for (var j = 0; j <= 8; j++) outline.push([Math.cos(j * PI / 8) * w / 2, ht * .12 + Math.sin(j * PI / 8) * w / 2, .22]);
+      // 오른쪽 세로대 끝이 이미 호의 첫 점이다. 두 번 넣으면 길이 0인 창틀의 법선이 깨진다.
+      for (var j = 1; j <= 8; j++) outline.push([Math.cos(j * PI / 8) * w / 2, ht * .12 + Math.sin(j * PI / 8) * w / 2, .22]);
       outline.push(outline[0]); path(group, outline, .17, gold);
       rod(group, [0, -ht / 2, .26], [0, ht * .12 + w / 2, .26], .09, gold);
       rod(group, [-w / 2, -ht * .06, .26], [w / 2, -ht * .06, .26], .09, gold);

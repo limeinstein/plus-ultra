@@ -319,7 +319,7 @@
         marsh:[50,210,.30,.71], // 우림 습지의 저지대·상한, 강둑 폭과 물빛
         relief:[.155,.76,.39,.56], // 설릉 최소 경사, 알프스 배치 확률, 다른 산지 확률, 바위 최대 폭
         alps:[5.25,15.85,44.15,48.08], highStart:1370, iceStart:.91,
-        rockPixels:124, leafPixels:88, gap:.017, cacheLimit:584,
+        rockPixels:124, rockRows:8, leafPixels:88, gap:.017, cacheLimit:584,
         // 산림 아래 돌산, 바위 기둥, 숲 능선, 층진 절벽, 현무암 벼랑
         cliffs:{pixels:168,base:360,tropicBase:230,coastBase:68,slope:.103,coast:.285,
           chance:.175,spacing:2,width:[.22,.55],opacity:.95,
@@ -440,6 +440,7 @@
     seaCommandBar: { margin: 14, bottom: 16, dialWidth: 292, compactDialWidth: 232, compactAt: 1340, wingHeight: 78, compactWingHeight: 88, font: 17, compactFont: 15 },
     // 육상은 같은 명령판·다이얼을 공유하고 긴 기능 이름을 두 줄까지 표시한다.
     landCommandBar: { font: 17, compactFont: 14 },
+    travelWheelZoom: 1.15, // 항해·육상 탐험에서 휠 한 칸당 지도 배율
     // 항해 계기: 원형 황동 나침반·확대 단추와 높이·왼쪽 여백이 같은 정보 명패.
     seaInstruments: { windWidth: 374, compass: 182, rowHeight: 40, gap: 6, font: 19, minFont: 13, compactAt: 1340, windBottom: 146,
       compactWidth: 338, compactCompass: 152, compactRow: 32, compactFont: 16, compactWindBottom: 130,
@@ -681,6 +682,21 @@
     homeFamily: { h: 610, width: 1150, left: 50, bottom: 0, overlap: 0.3 },
     // 기함 선실 화면 (js/ui/cabinview.js): 무대(배 그림) 크기, 오른쪽 명단 폭, 선체 속 선실 표·갑판 얼굴표 크기, 배 그림을 자르는 여백, 카드 최대 폭, 명단 높이
     cabinView: { stageW: 920, stageH: 314, side: 300, pin: 38, pinMin: 24, medal: 54, pad: 70, minSpan: 560, below: 40, cardMax: 180, rosterH: 280 },
+    // 선실의 배 외관. 각도는 라디안, 부분 보기의 마지막 값은 배 길이에 대한 화면 높이.
+    shipExterior: {
+      width: 900, height: 560, density: compact ? 1 : 1.5, margin: 1.09,
+      views: { whole: [2.68, .19], side: [Math.PI, .04], bow: [2.55, .16, .32], deck: [2.86, 1.03, .65], sail: [2.25, .16, .57] },
+      turn: 5.6, tilt: 2.4, low: .04, high: 1.48, zoomStep: 1.22, zoomMin: .72, zoomMax: 4,
+      rig: { brace: .26, fill: .94, lee: 1 }, time: 1.25, figureSize: .116,
+      exposure: 1.02, skyLight: 1.04, sunLight: 1.88, rimLight: .75,
+      // 입체 그림을 못 쓸 때의 선수상 자리. 옆모습 그림의 원점에서 뱃머리까지 [거리, 높이].
+      sideBow: { kr: [82, 21], panok: [99, 30], turtle: [95, 17], atake: [106, 33], raft: [62, 11], outrigger: [96, 25] },
+      // 원화 중 왼쪽을 보는 조각. 반대쪽 현에서 볼 때는 뱃머리를 따라 뒤집는다.
+      facesLeft: ['falcon','swan','turtle','leopard','seahorse','shark','stnicholas','whale','michael',
+        'r_stave','r_konjiki','r_frigatebird','r_albatross','r_mokele','r_xiengthong','r_dogo','r_humpback',
+        'r_manatee','r_sealion','r_walrus','r_paradise2','r_phoenix','r_antikythera2','r_mummu','r_corkoak_plant',
+        'r_mangrove_plant','r_ceiba_plant','zarashell','cipactooth','bow_santamaria']
+    },
     // 교역 이익 금화비 (js/ui/tradefx.js): 순이익 perCoin마다 금화 한 닢. 큰 이익은 화면 개수만 제한하고 비·소리의 밀도로 크기를 보인다.
   tradeProfit: { perCoin: 100, maxCoins: 120, showerAt: 18, heroH: 470, minMs: 1450, maxMs: 4800,
     gravity: 1480, bounce: 0.34, floorFriction: 2.6, airDrag: 0.08, scatter: 340 },

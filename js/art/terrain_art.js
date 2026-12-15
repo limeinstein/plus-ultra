@@ -939,7 +939,7 @@
     if(out.length>f.plantsPerChunk){out.sort(function(a,b){return a.priority-b.priority;});out.length=f.plantsPerChunk;}
     // 새 경관을 그리는 비용이 첫 화면 한 장에 몰리지 않게 구역 준비 시간 안에서 나눈다.
     for(var i=0;i<out.length;i++){
-      if(out[i].zone&&!regions.ready(out[i].id)){regions.picture(out[i].id);yield;}
+      if(out[i].zone&&!regions.ready(out[i].id)){yield* regions.preparePicture(out[i].id);yield;}
     }
     var lon=cx*2+1,lat=cy*2+1,origin=lat+G.Terrain.lift(lon,lat),z=f.forestTileZoom;
     var tile={lon:lon,lat:lat,plants:[],grid:new Map(),left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
@@ -1264,6 +1264,7 @@
     if(plateJob||!plate||(!reuse&&plate.key!==cacheKey))stats.pendingChunks++;
     if(!plate){stats.trees=0;stats.drawMs=performance.now()-now;return;}
     if(plate.key===cacheKey&&!last.pending.length)plate.complete=true;
+    if(!ctx)return;   // 출항 준비는 판까지만 만든다. 움직이는 배와 동물은 실제 장면에서 그린다.
     depthView={tiles:plate.tiles,dx:dx,dy:dy,ratio:ratio,fade:fade};
     var expedition=actor&&actor.mode==='land',ap=actor&&!expedition&&toScreen(actor.lon,actor.lat);
     if(expedition)wildlifeView={rocks:[],tiles:plate.tiles,dx:dx,dy:dy,ratio:ratio,fade:fade};

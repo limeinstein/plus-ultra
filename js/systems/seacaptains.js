@@ -236,13 +236,22 @@
   CP.namedFree = function (zone, busy) {
     var s = S(); if (!s) return []; CP.ensure();
     var y = s.date.y; busy = busy || {};
-    return CP.pirates().filter(function (c) { return !busy[c.id] && active(c, y) && (!zone || c.zones.indexOf(zone) >= 0); });
+    var out = [];
+    CP.pirates().forEach(function (c) {
+      if (zone && c.zones.indexOf(zone) < 0) return;
+      if (c.lair && G.Lair && G.Lair.held(c.lair)) {
+        if (!G.Lair.hunting(c.lair)) return;
+        c = G.Wanted.successor(c);
+      }
+      if (c && !busy[c.id] && active(c, y)) out.push(c);
+    });
+    return out;
   };
   /** 해적 떼 n에 순찰이나 여급·식당 소문으로 고른 이름난 해적을 붙인다. 나올 수 없는 사람이면 false */
   CP.forceNamed = function (n, id) {
     var s = S(); if (!s || !n || n.kind !== 'pirate') return false; CP.ensure();
-    var c = CP.pirates().filter(function (x) { return x.id === id; })[0];
-    if (!c || !active(c, s.date.y)) return false;
+    var c = CP.namedFree().find(function (x) { return x.id === id; });
+    if (!c) return false;
     n.cap = capOf(c); n.K = Math.min(1, (n.K || 0.3) + 0.2);
     n.label = CP.label(n);
     if (G.PirateAct && G.PirateAct.calm() && !n.lairChief) { n.hostile = false; n.calm = true; }
@@ -254,7 +263,7 @@
     var busy = busySet(npcs), y = s.date.y;
     if (n.kind === 'pirate') {
       var r = st(), zone = n.zone;
-      var cand = CP.pirates().filter(function (c) { return !busy[c.id] && active(c, y) && c.zones.indexOf(zone) >= 0; }).map(capOf);
+      var cand = CP.namedFree(zone, busy).map(capOf);
       Object.keys(r.prom).forEach(function (id) { var p = r.prom[id], d = G.MATE[id]; if (p.k === 'p' && p.zone === zone && d && !busy[id]) cand.push({ id: id, name: d.name, src: 'prom', desc: d.desc, g: d.g || 'm', mate: id, k: 'p' }); });
       if (n.tip || !cand.length || !U.chance(B().namedPirate)) return n;   // 여급이 알려 준 해적 떼는 이름 없는 해적 (알려 준 대로)
       n.cap = U.pick(cand); boost(n, 0.2);
@@ -315,13 +324,14 @@
   };
   CP.encounterText = function (n, text, byMe) {
     var c = n.cap; if (!c) return null;
+    if (n.rebellion) return n.label + '의 함대 ' + n.n + '척이 앞바다를 가로막고 있습니다.\n' + c.desc;
     if (n.kind === 'pirate') return byMe ? CP.crew(c) + ' ' + n.n + '척이 있다.' + (n.calm ? ' 아직은 우리를 건드리지 않고 지켜보기만 한다.' : '') + ' 어떻게 할까요?' : '제독! ' + CP.crew(c) + '입니다! ' + n.n + '척이 다가옵니다! — ' + c.desc;
     return null;
   };
 
   // ---------------------------------------------------------------- 싸운 뒤: 기함을 나포하면 선장을 사로잡는다 (battle.js finish)
   CP.afterBattle = function (n, res, ships, lines) {
-    var s = S(), c = n && n.cap; if (!c || res !== 'win') return;
+    var s = S(), c = n && n.cap; if (!c || res !== 'win' || n.rebellion) return;
     var flag = (ships || []).filter(function (b) { return b.side === 'en' && b.flag; })[0];
     if (!flag) return;
     var r = st();

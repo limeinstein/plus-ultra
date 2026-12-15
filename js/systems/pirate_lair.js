@@ -7,6 +7,8 @@
      둘째 부인부터 다른 부인들을 데려와 함께 지내게 할 수 있다(js/systems/wives.js의 숨은 거처 w.lodge, kind 'lair' — 아이들도 함께 온다).
      그 바다의 소굴 간부들은 더는 바다에 나오지 않는다.
    ■ 일곱 바다의 소굴을 모두 손에 넣으면 업적 「해적왕」 (js/data/achievements.js — custom 규칙 'lairs').
+     계승한 섬은 계속 쓴다. 새 제독은 그 바다의 현상수배 해적 셋을 무찌른 뒤 섬 앞에서 반란 두목 둘을 제압한다.
+     generation은 현재 제독의 대수, revolts[바다]는 물려받은 섬의 이번 대 기록(kills·beat), kings는 선대의 달성일이다.
    ■ 소굴 도시는 자료(G.CITY_DATA)에 없는 도시라, 드러난 소굴만 G.Lair.apply()가 정해진 번호(1200번대)로 끼워 넣는다 (새 게임·일지 열기 때).
    ■ 저장: s.lair = { kills: {바다: [해적 id…]}, rev: {바다: 드러난 날}, beat: {바다: 무찌른 두목 수}, held: {바다: 손에 넣은 날}, cd: {바다: 두목 함대가 다시 나올 날}, tell: [해전 뒤 장면] }
      없으면 아직 아무 일도 없다 (옛 저장 그대로 열린다). */
@@ -20,7 +22,7 @@
   function st() {
     var s = S(); if (!s) return null;
     var x = s.lair || (s.lair = {});
-    ['kills', 'rev', 'beat', 'held', 'cd'].forEach(function (k) { if (!x[k] || typeof x[k] !== 'object') x[k] = {}; });
+    ['kills', 'rev', 'beat', 'held', 'cd', 'revolts'].forEach(function (k) { if (!x[k] || typeof x[k] !== 'object') x[k] = {}; });
     if (!Array.isArray(x.tell)) x.tell = [];
     return x;
   }
@@ -34,6 +36,60 @@
   LR.zoneName = function (zone) { return (G.Ships && G.Ships.ZONE_NAME && G.Ships.ZONE_NAME[zone]) || zone; };
   function need() { return K().kills || 3; }
   function chiefsNeed(d) { return Math.min(K().chiefs || 2, d.chiefs.length); }
+  LR.hasRevolts = function () { var x = st(); return !!x && Object.keys(x.revolts).length > 0; };
+  LR.revolt = function (zone) { var x = st(); return x && x.revolts[zone]; };
+  LR.hunting = function (zone) { var r = LR.revolt(zone); return !!r && r.kills.length < need(); };
+  LR.kills = function (zone) { var x = st(); return x && (x.revolts[zone] ? x.revolts[zone].kills : x.kills[zone]) || []; };
+  function secured(d) {
+    var r = LR.revolt(d.zone);
+    return LR.held(d.zone) && (!r || r.beat >= chiefsNeed(d));
+  }
+  LR.securedCount = function () { return LR.list().filter(secured).length; };
+  LR.inheritNote = function () {
+    return '해적섬은 그대로 물려받습니다. 각 섬의 해역에서 서로 다른 현상수배 해적 ' + need() + '명을 무찌르면 섬 앞바다에 반란 두목들이 나타납니다. 일곱 바다를 모두 평정하면 「해적왕」이 됩니다.';
+  };
+  // 점령일과 소굴 기록은 가문의 것. 새 제독이 직접 평정한 바다는 따로 센다.
+  LR.inherit = function (previous) {
+    var s = S(), x = st(), gen = s.player.generation || 1;
+    // 항해 중 세대가 바뀌거나 다른 일지를 열면 바다 장면에 남아 있던 반란 함대가 새 출현을 막지 않게 한다.
+    var sea = G.Scenes.sea && G.Scenes.sea.runtime();
+    if (sea) {
+      for (var i = sea.npcs.length - 1; i >= 0; i--) {
+        var n = sea.npcs[i], pirate = n.cap && G.Wanted && G.Wanted.pirate(n.cap.id);
+        if (n.rebellion || (pirate && pirate.aliasOf)) {
+          if (sea.chase === n) sea.chase = null;
+          sea.npcs.splice(i, 1);
+        }
+      }
+    }
+    if (x.generation === gen) return;
+    x.generation = gen;
+    if (gen === 1) return;
+    var award = s.achv && s.achv.pirateking;
+    // 옛 일지에는 계승일 대신 계승 연도만 있다. 교체 기록이 남았으면 그 날짜를 우선한다.
+    var since = s.player.since, cutoff = null;
+    if (!previous) {
+      var entry = (s.log || []).slice().reverse().find(function (e) {
+        return /(은퇴하고 |세상을 떠났다\. ).+[이가] 뒤를 이었다\.$/.test(e.t) && (!since || Math.floor(e.d / 10000) === since);
+      });
+      cutoff = entry ? entry.d : since ? since * 10000 + 1231 : null;
+      if (award && cutoff && award.d > cutoff) return;   // 이 제독이 이미 이룬 업적은 유지
+    }
+    if (award) {
+      (x.kings || (x.kings = [])).push({ gen: previous ? gen - 1 : null, d: award.d });
+      delete s.achv.pirateking;
+      if (s.achvPend) s.achvPend = s.achvPend.filter(function (id) { return id !== 'pirateking'; });
+    }
+    x.revolts = {};
+    LR.list().forEach(function (d) {
+      var z = d.zone;
+      if (x.held[z] == null || (cutoff && U.dateNum(U.addDays(s.date, x.held[z] - s.day)) > cutoff)) return;
+      x.revolts[z] = { kills: [], beat: 0 };
+      delete x.cd[z];
+    });
+    x.tell = x.tell.filter(function (t) { return !x.revolts[t.zone]; });
+    if (LR.hasRevolts()) G.State.log(gen + '대 제독 ' + s.player.name + '의 해적왕 도전 — ' + LR.inheritNote());
+  };
 
   // ================================================================ 도시 자료에 끼워 넣기
   var injected = [];
@@ -58,6 +114,7 @@
     injected.forEach(function (id) { var c = G.CITY_DATA[id]; if (c && c.lair) delete G.CITY_DATA[id]; });
     injected = [];
     if (!S()) return;
+    LR.inherit();   // 이전 판에서 이미 뒤를 이은 제독의 일지도 한 번만 정리한다.
     LR.list().forEach(function (d) { if (LR.revealed(d.zone)) inject(d); });
   };
 
@@ -68,10 +125,45 @@
   var KEEP = { harbor: 1, trade: 1, tavern: 1, inn: 1, house2: 1, shipyard: 1 };
 
   // ================================================================ 해전: 이름난 해적 셋 → 소굴이 드러난다 · 소굴의 두목 → 섬을 손에 넣는다
+  function defeatRebel(npc, lines) {
+    var x = st(), z = npc.lairChief, d = LR.data(z), r = x.revolts[z];
+    if (!d || !r || npc.rebellion !== x.generation || r.kills.length < need() || npc.chiefNo !== r.beat || secured(d)) return;
+    var ch = d.rebels[r.beat];
+    r.beat++;
+    var msg = ch.name + '의 반란 함대를 무찔렀다. ';
+    if (secured(d)) {
+      delete x.cd[z];
+      msg += d.place + ' 앞바다의 반란을 진압했다!';
+      x.tell.push({ kind: 'peace', zone: z, cap: npc.cap });
+    } else {
+      x.cd[z] = S().day + K().nextChief;
+      msg += '다음 상대는 ' + d.rebels[r.beat].name + '. ' + d.place + ' 앞바다에서 ' + LR.chiefWait(z) + '일 뒤에 나타난다.';
+      x.tell.push({ kind: 'rebel', zone: z });
+    }
+    G.State.log(msg);
+    lines.push('<b>' + U.esc(msg) + '</b>');
+  }
+  function defeatWanted(d, c, lines) {
+    var z = d.zone, x = st(), r = x.revolts[z];
+    if (!LR.hunting(z) || !G.Wanted.pirate(c.id)) return;
+    if (r.kills.indexOf(c.id) >= 0) {
+      lines.push(U.esc(c.name) + ' — 이번 대에 이미 제압한 해적이다.');
+      return;
+    }
+    r.kills.push(c.id);
+    var msg = LR.zoneName(z) + '의 현상수배 해적 ' + c.name + ' 격파 (' + r.kills.length + '/' + need() + '명).';
+    if (!LR.hunting(z)) {
+      msg += ' ' + d.place + ' 앞바다에 반란 두목 ' + d.rebels[0].name + U.jx(d.rebels[0].name, '이/가') + ' 나타났다!';
+      x.tell.push({ kind: 'rising', zone: z });
+    }
+    G.State.log(msg);
+    lines.push('<b>' + U.esc(msg) + '</b>');
+  }
   /** battle.js finish (이긴 해전) */
   LR.afterBattle = function (npc, res, ships, lines) {
     var x = st(); if (!x || !npc || npc.kind !== 'pirate' || res !== 'win') return;
     lines = lines || [];
+    if (npc.rebellion) return defeatRebel(npc, lines);
     if (npc.lairChief) {
       var z = npc.lairChief, d = LR.data(z); if (!d || x.held[z] != null) return;
       var no = npc.chiefNo || 0, ch = d.chiefs[no] || d.chiefs[0];
@@ -88,7 +180,9 @@
       }
       return;
     }
-    var c = npc.cap, zone = npc.fightZone || npc.zone; if (!c || !LR.data(zone) || x.rev[zone] != null) return;
+    var c = npc.cap, zone = npc.fightZone || npc.zone; if (!c || !LR.data(zone)) return;
+    if (x.revolts[zone]) return defeatWanted(LR.data(zone), c, lines);
+    if (x.rev[zone] != null) return;
     var list = x.kills[zone] || (x.kills[zone] = []);
     if (list.indexOf(c.id) >= 0) {
       lines.push('<span class="muted">' + U.esc(LR.zoneName(zone)) + ' 소굴 진척 ' + list.length + '/' + need() + '명 · 이 해적은 이미 기록되어 있다.</span>');
@@ -106,9 +200,23 @@
     }
   };
   LR.chiefWait = function (zone) { var x = st(); return x ? Math.max(0, (x.cd[zone] || 0) - S().day) : 0; };
+  LR.encounterNote = function (zone, cap) {
+    if (!LR.revolt(zone)) return '\n소굴 진척 해역 · ' + LR.zoneName(zone);
+    if (!LR.hunting(zone) || !G.Wanted.pirate(cap.id)) return '';
+    var list = LR.kills(zone);
+    return '\n' + LR.zoneName(zone) + ' · 현상수배 해적 ' + list.length + '/' + need() + '명' +
+      (list.indexOf(cap.id) >= 0 ? ' · 이미 제압함' : ' · ' + LR.data(zone).place + ' 반란 단서');
+  };
   LR.progressNote = function (zone) {
-    var x = st();
-    if (!x || !LR.data(zone)) return '';
+    var x = st(), d = LR.data(zone);
+    if (!x || !d) return '';
+    var r = x.revolts[zone];
+    if (r) {
+      if (secured(d)) return d.place + ' 앞바다의 반란을 진압했습니다.';
+      if (LR.hunting(zone)) return '서로 다른 현상수배 해적을 무찌르면 ' + d.place + ' 앞바다에 반란 두목이 나타납니다 (' + r.kills.length + '/' + need() + '명). 현상금은 별도로 정산합니다.';
+      var wait = LR.chiefWait(zone);
+      return d.place + ' 앞바다 · 반란 두목 ' + d.rebels[r.beat].name + (wait ? ' · 다음 출현까지 ' + wait + '일' : ' 출현');
+    }
     return '소굴 단서는 이 해역에서 서로 다른 이름난 해적을 무찔러 모읍니다 (' + Math.min((x.kills[zone] || []).length, need()) + '/' + need() + '명). 현상금은 별도로 정산합니다.';
   };
   function reveal(d) {
@@ -142,28 +250,38 @@
     }
     return null;
   }
-  /** 지금 배가 들어선, 손에 넣지 않은 소굴 */
-  LR.nearLair = function () {
+  /** 소굴 수비대 또는 반란 두목이 나올 수 있는 섬 */
+  LR.nearLair = function (rebelsOnly) {
     var s = S(), x = st(); if (!x || !s.loc) return null;
     var l = s.loc, near = K().near || 2.5;
-    return LR.list().filter(function (d) { return x.rev[d.zone] != null && x.held[d.zone] == null && G.Geo.dist(l.lon, l.lat, d.dock[1], d.dock[0]) <= near; })[0] || null;
+    return LR.list().find(function (d) {
+      var z = d.zone, r = x.revolts[z];
+      var ready = r ? r.kills.length >= need() && r.beat < chiefsNeed(d) : !rebelsOnly && x.rev[z] != null && x.held[z] == null;
+      return ready && G.Geo.dist(l.lon, l.lat, d.dock[1], d.dock[0]) <= near;
+    }) || null;
+  };
+  // 반란 중에도 입항할 수 있다. 배를 보기만 하고 입항하거나 일지를 다시 열어도 기다리지 않도록 조우 때부터 센다.
+  LR.engage = function (npc) {
+    if (npc.rebellion) st().cd[npc.lairChief] = S().day + K().cool;
   };
   /** sea.js spawnNpcs: 소굴 앞바다에 들어서면 두목이 함대를 몰고 나온다 */
-  LR.spawn = function (npcs) {
+  LR.spawn = function (npcs, rebelsOnly) {
     var s = S(), x = st(), b = K(); if (!x || !G.Ships || !s.loc || s.loc.mode !== 'sea') return null;
     if ((npcs || []).some(function (n) { return n.lairChief; })) return null;
-    var d = LR.nearLair(); if (!d) return null;
+    var d = LR.nearLair(rebelsOnly); if (!d) return null;
     if (x.cd[d.zone] && s.day < x.cd[d.zone]) return null;
-    var no = Math.min(x.beat[d.zone] || 0, d.chiefs.length - 1), ch = d.chiefs[no], l = s.loc;
-    var sp = b.spawn || [0.9, 1.6], q = seaPoint(l.lon, l.lat, sp[0], sp[1]); if (!q) return null;
+    var r = x.revolts[d.zone], no = r ? r.beat : Math.min(x.beat[d.zone] || 0, d.chiefs.length - 1);
+    var ch = r ? d.rebels[no] : d.chiefs[no], l = s.loc;
+    var sp = b.spawn || [0.9, 1.6], q = seaPoint(r ? d.dock[1] : l.lon, r ? d.dock[0] : l.lat, sp[0], sp[1]); if (!q) return null;
     var sh = b.ships || [4, 5], kk = b.K || [0.75, 0.9];
     var n = Math.min(6, U.ri(sh[0], sh[1]) + no), Kk = Math.min(1, U.rf(kk[0], kk[1]) + no * 0.05);
-    x.cd[d.zone] = s.day + (b.cool || 20);   // 놓치거나 지면 이만큼 뒤에 다시 (이기면 afterBattle이 다시 맞춘다)
-    UI.toast(d.place + ' 쪽에서 해적선들이 몰려나온다! — ' + ch.name + '의 깃발', 'skull', 5600);
+    if (!r) x.cd[d.zone] = s.day + (b.cool || 20);
+    UI.toast(r ? d.place + ' 앞바다에 반란 두목 ' + ch.name + '의 함대가 나타났다!' : d.place + ' 쪽에서 해적선들이 몰려나온다! — ' + ch.name + '의 깃발', 'skull', 5600);
     return { id: 'lair_' + d.zone + '_' + no + '_' + s.day, kind: 'pirate', lairChief: d.zone, chiefNo: no, lon: q.lon, lat: q.lat,
+      rebellion: r ? x.generation : undefined,
       heading: Math.atan2(l.lat - q.lat, G.Geo.wrapLon(l.lon - q.lon)), n: n, K: Kk, spd: U.rf(1.05, 1.3), life: 30, hostile: true, zone: d.zone,
-      label: ch.name + '의 ' + d.place + ' 수비대', ships: G.Ships.enemyTypes('pirate', d.zone, null, n, Kk, s.date.y),
-      cap: { id: 'lairchief_' + d.zone + '_' + no, name: ch.name, src: 'lair', desc: ch.desc + ' — ' + d.place + ' 소굴의 두목.', g: ch.g || 'm', k: 'p' } };
+      label: r ? '반란 두목 · ' + ch.name : ch.name + '의 ' + d.place + ' 수비대', ships: G.Ships.enemyTypes('pirate', d.zone, null, n, Kk, s.date.y),
+      cap: { id: (r ? 'rebel_' + x.generation + '_' : 'lairchief_') + d.zone + '_' + no, name: ch.name, src: 'lair', desc: r ? ch.desc : ch.desc + ' — ' + d.place + ' 소굴의 두목.', g: ch.g || 'm', k: 'p' } };
   };
 
   // ================================================================ 해전이 끝난 뒤의 장면
@@ -172,14 +290,29 @@
     var n = { kind: 'pirate', zone: zone, cap: cap };
     return (G.Captains && G.Captains.speaker && G.Captains.speaker(n)) || { name: cap.name };
   }
+  function kingProgress() {
+    var count = LR.securedCount(), total = LR.list().length;
+    return '이번 대에 평정한 바다 ' + count + '/' + total + (count === total ? ' · 해적왕' : ' · 모두 평정하면 「해적왕」');
+  }
   LR.tell = async function () {
     var x = st(); if (!x || !x.tell.length) return;
-    var list = x.tell.splice(0, x.tell.length), held = false;
+    var list = x.tell.splice(0, x.tell.length), checkKing = false;
     for (var i = 0; i < list.length; i++) {
       var t = list[i], d = LR.data(t.zone); if (!d) continue;
       // 위치를 들은 순간부터 점령 결과까지, 그 바다의 소굴 원화를 대사와 함께 보여 준다.
-      await G.Hist.withScene('lair_' + d.zone, d.place + '의 해적 소굴', async function () {
-        if (t.kind === 'reveal') {
+      await G.Hist.withScene('lair_' + d.zone, d.place + (x.revolts[t.zone] ? ' 앞바다의 반란' : '의 해적 소굴'), async function () {
+        if (t.kind === 'rising') {
+          await UI.say('제독, 방금 거둔 해적 깃발 안쪽에서 밀서를 찾았습니다. ' + d.place + ' 앞바다에서 반란 함대가 모인답니다!', mate());
+          await UI.say('먼저 나선 자는 ' + d.rebels[0].name + '입니다. 섬은 우리 편입니다. 본부에 들러 채비를 갖추셔도 됩니다.', mate());
+        } else if (t.kind === 'rebel') {
+          await UI.say(d.rebels[0].name + '의 깃발이 내려갔다. 흩어지던 해적선들이 수평선 너머로 신호를 보낸다.', {});
+          await UI.say('제독, ' + d.rebels[1].name + '의 함대가 신호에 답했습니다. ' + LR.chiefWait(t.zone) + '일 뒤에 ' + d.place + ' 앞바다에 도착할 겁니다.', mate());
+        } else if (t.kind === 'peace') {
+          checkKing = true;
+          await UI.say(d.place + ' 부두에 배들이 돌아왔다. 반기를 들었던 선장들이 새 제독 앞에 차례로 깃발을 내려놓는다.', {});
+          await UI.say('선대께 바친 맹세는 그분과 함께 끝났소. 이제 이 바다의 선장들은 당신을 따르겠소.', pirateSp(t.cap, t.zone));
+          await UI.alert('<b>' + U.esc(d.place) + ' 앞바다의 반란을 진압했다!</b><br>' + kingProgress(), '해적왕의 길');
+        } else if (t.kind === 'reveal') {
           var who = pirateSp(t.cap, t.zone);
           await UI.say('…좋소, 좋아. 목숨만 살려 주면 말하리다. 이 바다의 우리 같은 놈들이 모이는 곳은 ' + d.place + '요. ' + d.desc, who);
           await UI.say('그곳엔 ' + d.chiefs[0].name + U.jx(d.chiefs[0].name, '과/와') + ' ' + d.chiefs[1].name + U.jx(d.chiefs[1].name, '이/가') + ' 버티고 있소. 소굴 앞바다에 들어서는 순간 두목들의 배가 몰려나올 거요.', who);
@@ -189,15 +322,15 @@
           await UI.say(d.chiefs[t.no || 0].name + '의 함대가 무너졌다. 하지만 ' + d.place + ' 소굴의 깃대에는 아직 ' + nx.name + '의 깃발이 펄럭인다.', {});
           await UI.say('제독, 남은 두목은 ' + nx.name + '입니다. 소굴 앞바다에 머물면 곧 나올 겁니다.', mate());
         } else if (t.kind === 'hold') {
-          held = true;
+          checkKing = true;
           await UI.say(d.place + '의 해적들이 하나둘 무기를 내려놓았다. 부두에 늘어선 사내들이 새 우두머리에게 모자를 벗는다.', {});
           await UI.say('제독, ' + d.place + U.jx(d.place, '은/는') + ' 이제 우리 섬입니다! 해적 본부는 자택처럼 쓰시면 됩니다 — 쉬어 가실 수도, 금고와 보관함을 쓰실 수도 있습니다. 다른 부인들을 모셔 와 지내게 하실 수도 있고요.', mate());
           await UI.alert('<b>' + U.esc(d.place) + U.jx(d.place, '을/를') + ' 손에 넣었다!</b><br>항구·교역소·술집·여관과 <b>해적 본부</b>가 있다. 해적 본부는 자택처럼 쓴다 — 쉬기 · 금고 · 보관함 · 항해 일지 기록, ' +
-            '그리고 둘째 부인부터 다른 부인들을 데려와 함께 지내게 할 수 있다.<br><small class="muted">일곱 바다의 소굴 가운데 ' + LR.heldCount() + '곳을 손에 넣었다. 모두 손에 넣으면 「해적왕」.</small>', '해적의 섬');
+            '그리고 둘째 부인부터 다른 부인들을 데려와 함께 지내게 할 수 있다.<br><small class="muted">' + (LR.hasRevolts() ? kingProgress() : '일곱 바다의 소굴 가운데 ' + LR.heldCount() + '곳을 손에 넣었다. 모두 손에 넣으면 「해적왕」.') + '</small>', '해적의 섬');
         }
       });
     }
-    if (held && G.Achieve && G.Achieve.afterEvent) await G.Achieve.afterEvent();   // 해적왕
+    if (checkKing && G.Achieve && G.Achieve.afterEvent) await G.Achieve.afterEvent();   // 해적왕
   };
 
   // ================================================================ 해적 본부 (자택처럼)
@@ -209,6 +342,7 @@
       var d = LR.of(c); if (!d || !LR.held(d.zone)) return false;
       var ws = wivesHere(c);
       if (ws.length && G.Wives) await UI.say(U.pick(['오셨어요? 해적들 틈에서 지내는 것도 이제 익숙해요.', '당신 섬이라더니, 정말 다들 당신 이름만 대면 길을 비켜요.', '바닷바람이 거칠어도, 여기는 우리만 아는 곳이라 마음이 편해요.']), G.Wives.speaker(U.pick(ws)));
+      else if (LR.revolt(d.zone) && !secured(d)) await UI.say('두목, 섬은 우리가 지키고 있소. ' + LR.progressNote(d.zone), boatswain(c));
       else await UI.say(U.pick(['두목, 돌아오셨소! 술통은 가득 채워 두었소.', '두목이 없는 동안 섬은 조용했소. 털어 온 짐도 장부에 적어 두었고.', '어서 오시오, 두목. 오늘은 누구 배를 털러 갈 거요?']), boatswain(c));
       return true;
     };
@@ -274,13 +408,25 @@
     var started = LR.list().some(function (d) { return (x.kills[d.zone] || []).length || x.rev[d.zone] != null; });
     if (!started) return '';
     var rows = LR.list().map(function (d) {
-      var z = d.zone, k = (x.kills[z] || []).length;
+      var z = d.zone, k = LR.kills(z).length, r = x.revolts[z];
       var wait = LR.chiefWait(z);
       var state = x.held[z] != null ? '<b>손에 넣음</b> — ' + U.esc(d.place) : x.rev[z] != null ? U.esc(d.place) + ' — 두목 ' + (x.beat[z] || 0) + '/' + chiefsNeed(d) + (wait ? ' · 다음 출현까지 ' + wait + '일' : '') : '서로 다른 해적 ' + Math.min(k, need()) + '/' + need();
+      if (r) {
+        state = '<b>' + U.esc(d.place) + '</b> · ' + (secured(d) ? '반란 진압' : LR.hunting(z)
+          ? '현상수배 해적 ' + k + '/' + need() + '명'
+          : '반란 두목 ' + r.beat + '/' + chiefsNeed(d) + ' · ' + U.esc(d.rebels[r.beat].name) + (wait ? ' · 다음 출현까지 ' + wait + '일' : ' · 앞바다에 출현'));
+      }
       return '<tr><td>' + U.esc(LR.zoneName(z)) + '</td><td>' + state + '</td></tr>';
     }).join('');
-    return '<div class="sep"></div><div style="font-size:17px"><b>해적의 소굴</b> <span class="muted">' + LR.heldCount() + '/' + LR.list().length + ' — 모두 손에 넣으면 「해적왕」</span></div>' +
-      '<table class="tbl" style="width:100%;font-size:15px">' + rows + '</table>';
+    var inherited = LR.hasRevolts();
+    var history = (x.kings || []).map(function (a) {
+      return (a.gen ? a.gen + '대' : '선대') + ' 해적왕' + (a.d ? ' · ' + U.fmtDate({ y: Math.floor(a.d / 10000), m: Math.floor(a.d / 100) % 100, d: a.d % 100 }) : '');
+    });
+    return '<div class="sep"></div><div style="font-size:17px"><b>해적의 소굴</b> <span class="muted">' +
+      (inherited ? '보유 ' + LR.heldCount() + '곳 · ' + kingProgress() : LR.heldCount() + '/' + LR.list().length + ' — 모두 손에 넣으면 「해적왕」') + '</span></div>' +
+      (inherited && LR.securedCount() < LR.list().length ? '<p>물려받은 섬마다 그 해역의 현상수배 해적 ' + need() + '명을 무찌른 뒤 앞바다에서 반란 두목들을 제압하세요. 섬과 본부는 계속 쓸 수 있습니다.</p>' : '') +
+      '<table class="tbl" style="width:100%;font-size:15px">' + rows + '</table>' +
+      (history.length ? '<div class="muted">' + history.join(' / ') + '</div>' : '');
   };
 
   // ================================================================ 다른 코드에 잇기 (스크립트가 모두 읽힌 뒤)
@@ -318,7 +464,9 @@
     };
     if (G.Achieve) {
       G.Achieve.rules = G.Achieve.rules || {};
-      G.Achieve.rules.lairs = function () { return LR.list().map(function (d) { return { label: LR.zoneName(d.zone) + ' — ' + d.place, count: LR.held(d.zone) ? 1 : 0, n: 1 }; }); };
+      G.Achieve.rules.lairs = function () { return LR.list().map(function (d) {
+        return { label: LR.zoneName(d.zone) + ' — ' + d.place + (LR.revolt(d.zone) ? ' 반란 진압' : ''), count: secured(d) ? 1 : 0, n: 1 };
+      }); };
     }
   }
   LR.hook = hook;

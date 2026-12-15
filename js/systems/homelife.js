@@ -3,8 +3,9 @@
 
    저장 상태 (옛 저장에는 없다 — 쓸 때 만든다)
    · 아이: k.edu['해:h:할 일'] = 올해 했다, k.playDay = 마지막으로 함께한 날, k.aim = 꿈(str·int·mar·cha), k.once = {한 번뿐인 일},
-           k.portraitVariant = 자녀 외형 번호(1~5, 딸은 성장 초상 6~9도 사용)
-           k.daughterPortrait = 직접 고른 딸의 성장 초상 번호. 없으면 출생 때의 초상을 쓴다.
+           k.parentRegions = 출생 때 부모의 고장, k.portraitOptions = 한 번 뽑은 외형 번호들,
+           k.birthPortrait = 자동 배정, k.portraitChoice = 직접 지정
+           이전 일지의 portraitVariant·lookFolder·artFamily·daughterPortrait도 읽는다.
            k.touch = 아버지와 함께한 횟수(할 일·집에서 생긴 일마다 1 — 옛 저장은 지금까지 한 일 수로 시작). 딸은 50번을 넘으면 왕실이 탐내는 신부감 (js/systems/kidwed.js)
    · 제독: p.keeps = [{id, kid, y}] 추억의 물건, p.homeEvt = 집에서 일이 생긴 마지막 날, p.homeSeen = 집에 마지막으로 들른 날,
            p.homeGap = {dinner: 날, portrait: 해} */
@@ -18,11 +19,10 @@
   function LOOK() { return G.FAMILY_LOOK || { stages: [[3, 5], [8, 10], [13, 15], [20, 20]], scale: {}, region: {} }; }
 
   // ---------------------------------------------------------------- 아이 그림
-  /** 나이에 맞는 그림 번호 (5·10·15·20). 세 살 아래 아기는 0 */
+  /** 세 살 아래는 자택에 직접 서지 않는다. */
   HL.stage = function (k) {
-    var age = F().kidAge(k), st = 0;
-    LOOK().stages.forEach(function (x) { if (age >= x[0]) st = x[1]; });
-    return st;
+    var age = F().kidAge(k);
+    return age < LOOK().stages[0][0] ? 0 : G.Img.childStage(age);
   };
   /** 딸 그림 폴더: 어머니의 고장 — 여급 그림 묶음과 같은 이름(images/maid-styles/<고장>, I.maidStyle). '' = 기본 */
   HL.region = function (k) {
@@ -73,11 +73,10 @@
   function fits(t, want) {
     return !!(t && want && t.skin.some(function (v) { return want.skin.indexOf(v) >= 0; }) && t.hair.some(function (v) { return want.hair.indexOf(v) >= 0; }));
   }
-  /** 이 아이가 가질 수 있는 그림 [{v: 공용 변형 번호} | {folder: 지역 그림 폴더}] — 딸은 어머니의 생김새에 맞는 것만.
-      지역 그림은 옷차림이 그 고장 것이라 어머니나 아버지의 고장 그림만 쓴다. 어머니를 모르거나 아들이면 null (예전처럼 다섯 변형 아무거나) */
+  /** 옛 일지에서 어머니의 생김새에 맞춰 주던 변형 번호와 지역 폴더를 복원한다. */
   HL.lookOptions = function (k) {
     var L = KL(), sx = k && k.sex === 'f' ? 'f' : 'm';
-    if (!L || !k || sx !== 'f') return null;          // 아들은 아버지(제독)를 닮는다 — 변형 다섯이 모두 같은 얼굴이고, 없으면 제독 생김새 폴더로 물러난다
+    if (!L || !k || sx !== 'f') return null;
     var mom = k.mother || S().player.wife, want = HL.personLook(mom);
     if (!want) return null;
     var out = [];
@@ -114,29 +113,107 @@
     var n = k.sib ? k.sibOrder : children.indexOf(k) + 1;
     return 'from_' + mother + (n > 1 ? '_' + n : '');
   };
-  /** 자녀마다 안정적으로 정한 외형 번호(0 = 지역 그림 k.lookFolder). 성장해도 그대로.
-      딸은 어머니의 생김새에 맞는 그림 가운데서 고른다(HL.lookOptions). 옛 저장의 아이도 처음 보일 때 —
-      이미 고른 그림이 어머니와 맞으면 그대로 두고, 맞지 않으면(백설공주의 딸이 흑인 등) 맞는 그림으로 바꾼다 */
-  HL.variant = function (k, newborn) {
-    if (!k) return 0;
-    if (k.sex === 'f' && KL() && KL().daughterGrowth[k.daughterPortrait]) return +k.daughterPortrait;
-    if (k.lookOk === LOOKV) return k.lookFolder ? 0 : (+k.portraitVariant || 0);
-    if (k.sex === 'f' && KL() && KL().daughterGrowth[k.portraitVariant]) return +k.portraitVariant;
-    var opts = HL.lookOptions(k);
-    if (newborn && k.sex === 'f' && KL()) {
-      var looks = KL(), mom = k.mother || S().player.wife, want = HL.personLook(mom);
-      var regions = regionsOf(mom).concat(fatherRegions());
-      var growth = Object.keys(looks.daughterGrowth).filter(function (id) {
-        var look = looks.daughterGrowth[id];
-        return (!want || fits(look, want)) && (!look.region || regions.indexOf(look.region) >= 0);
-      }).map(function (id) { return { v: +id }; });
-      var sisters = (S().player.kids || []).filter(function (sis) { return sis !== k && sis.sex === 'f'; });
-      var unused = growth.filter(function (o) {
-        return !sisters.some(function (sis) { return +(sis.daughterPortrait || sis.portraitVariant) === o.v; });
+  function hometown(c) {
+    if (!c) return '';
+    var towns = KL().hometowns;
+    return Object.keys(towns).find(function (r) { return towns[r].indexOf(c.id) >= 0; }) ||
+      (G.Img.maidPool(c) || [])[0] || '';
+  }
+  // 제독의 고향과 아이의 실제 부모를 함께 본다. 옛 일지에 도시 양식의 여러 고장이 섞여 있으면 다시 찾는다.
+  HL.parentRegions = function (k) {
+    if (k.parentRegions && k.parentRegions.length && k.parentRegions.length <= 2) return k.parentRegions.slice();
+    var p = S().player, c = G.CITY_DATA[p.home] || G.CITY_DATA[(G.NATIONS[p.nation] || {}).home], result = [];
+    function add(r) { if (r && result.indexOf(r) < 0) result.push(r); }
+    var saved = (k.artFamily || '').replace(/^from_/, '');
+    if (saved && !G.MAID[saved] && !G.MATE[saved]) saved = saved.replace(/_\d+$/, '');
+    var other = k.father || k.mother || (G.MAID[saved] || G.MATE[saved] ? saved : p.wife);
+    var mate = G.MATE[other];
+    add((mate && hometown(G.CITY_DATA[mate.home])) || regionsOf(other)[0]);
+    add(hometown(c));
+    return result;
+  };
+  function chosen(k) {
+    return k.portraitChoice || (k.sex === 'f' && KL().daughterGrowth[k.daughterPortrait] ? 'v' + k.daughterPortrait : '');
+  }
+  function matches(areas, regions) {
+    return areas.split(' ').some(function (a) {
+      return (KL().areas[a] || a).split(' ').some(function (r) { return regions.indexOf(r) >= 0; });
+    });
+  }
+  /** 같은 지역에 속해도 그림 한 쌍이라도 빠지면 선택 후보에서 제외한다. */
+  HL.portraitPool = function (k) {
+    var L = KL(), sex = k.sex === 'f' ? 'f' : 'm', regions = HL.parentRegions(k);
+    return L.portraits[sex].concat(L.families).filter(function (item) {
+      if (!matches(item[2], regions)) return false;
+      return LOOK().stages.every(function (entry) {
+        return G.Img.childPortrait(sex, item[0], entry[1], false);
       });
-      // 어머니 전용 초상이 없는 출생 순번에서는 자매와 겹치지 않는 성장 초상을 먼저 고른다.
-      opts = unused.length ? unused : (opts || Object.keys(looks.variant.f).map(function (id) { return { v: +id }; })).concat(growth);
+    });
+  };
+  // 남은 후보 수로 똑같이 나뉘지 않는 끝부분은 버린다. 항해·사건의 난수 순서는 바꾸지 않는다.
+  function randomIndex(n) {
+    if (!window.crypto || !window.crypto.getRandomValues) return Math.floor(Math.random() * n);
+    var word = new Uint32Array(1), limit = 0x100000000 - 0x100000000 % n;
+    do { window.crypto.getRandomValues(word); } while (word[0] >= limit);
+    return word[0] % n;
+  }
+  // 한 아이에게 한 번만 뽑는다. 옛 일지는 처음 창을 열 때 뽑고 현재 모습은 그대로 둔다.
+  function portraitOptions(k, pool) {
+    var available = pool.slice(), result = [], count = Math.min(G.BALANCE.family.portraitChoices, pool.length);
+    (k.portraitOptions || []).forEach(function (id) {
+      var i = available.findIndex(function (item) { return item[0] === id; });
+      if (i >= 0 && result.length < count) result.push(available.splice(i, 1)[0]);
+    });
+    while (result.length < count) result.push(available.splice(randomIndex(available.length), 1)[0]);
+    k.portraitOptions = result.map(function (item) { return item[0]; });
+    return result;
+  }
+  HL.portraitChoices = function (k) {
+    k.parentRegions = HL.parentRegions(k);
+    return portraitOptions(k, HL.portraitPool(k));
+  };
+  /** 직접 지정 > 이전 딸 성장 초상 > 태어날 때의 모습 > 이전 일지의 전용 그림·변형·지역 순서. */
+  HL.portraitId = function (k) {
+    var pick = chosen(k) || k.birthPortrait;
+    if (pick) return pick;
+    var v = HL.variant(k), family = HL.portraitFamily(k);
+    if (k.sex === 'f' && KL().daughterGrowth[v]) return 'v' + v;
+    if (G.Img.familyPortrait(family, k.sex, 10, false)) return family;
+    return v ? 'v' + v : k.lookFolder || k.artFolder || '';
+  };
+  HL.assignPortrait = function (k) {
+    k.parentRegions = HL.parentRegions(k);
+    var pool = HL.portraitPool(k);
+    portraitOptions(k, pool);
+    if (pool.some(function (item) { return item[0] === k.artFamily; })) {
+      k.birthPortrait = k.artFamily;
+      return;
     }
+    var used = (S().player.kids || []).filter(function (kid) { return kid !== k && kid.sex === k.sex; }).map(HL.portraitId);
+    var fresh = pool.filter(function (item) { return used.indexOf(item[0]) < 0; });
+    if (fresh.length) pool = fresh;
+    if (!pool.length) return;
+    // 어머니에게 전해진 생김새 조건을 충족하는 그림이 있으면 자동 배정에서 먼저 쓴다.
+    var L = KL(), mother = k.mother || S().player.wife, want = HL.personLook(mother);
+    var close = pool.filter(function (item) {
+      var id = item[0], v = +id.slice(1);
+      return fits(k.sex === 'f' && L.daughterGrowth[v] || L.variant[k.sex][v] || L.folder[id], want);
+    });
+    var growth = close.filter(function (item) { return k.sex === 'f' && L.daughterGrowth[+item[0].slice(1)]; });
+    if (growth.length || close.length) pool = growth.length ? growth : close;
+    k.birthPortrait = pool[randomIndex(pool.length)][0];
+    if (/^v\d+$/.test(k.birthPortrait)) k.portraitVariant = +k.birthPortrait.slice(1);
+    k.lookOk = LOOKV;
+  };
+
+  /** 옛 일지의 공용 번호를 읽는다. 어머니 전용 그림이 따로 있는 경우 이 값은 예비 그림이다. */
+  HL.variant = function (k) {
+    if (!k) return 0;
+    var id = chosen(k) || k.birthPortrait;
+    if (id) return /^v\d+$/.test(id) ? +id.slice(1) : 0;
+    if (k.lookOk === LOOKV) return k.lookFolder ? 0 : (+k.portraitVariant || 0);
+    if (k.sex === 'f' && KL().daughterGrowth[k.portraitVariant]) return +k.portraitVariant;
+    var opts = HL.lookOptions(k);
     if (opts) {
       var cur = +k.portraitVariant, keep = opts.filter(function (o) { return k.lookFolder ? o.folder === k.lookFolder : (o.v && o.v === cur); })[0];
       var pick = keep || opts[seedHash(k) % opts.length];
@@ -152,16 +229,10 @@
   };
   /** 아이 그림 후보 (half = 무릎상) */
   HL.chain = function (k, half) {
-    var st = HL.stage(k) || 5, v = HL.variant(k), out = G.Img.chain.kid(k.sex, order(k), st, HL.folder(k), half, v, F().kidAge(k));
-    // 지역 그림은 15살까지뿐 — 스무 살부터는 생김새가 맞는 공용 변형의 어른 그림, 없으면 그 지역 15살 그림 (아무 얼굴로 물러나지 않게)
-    if (!v && k.lookFolder && st > 15) {
-      var P = 'portraits/family/', b = k.sex === 'f' ? 'daughter' : 'son', sf = half ? '_half' : '', more = [];
-      (HL.variantChoices(k) || []).forEach(function (x) { more.push(P + b + '_age' + st + '_v' + x + sf); });
-      more.push(P + k.lookFolder + '/' + b + '_age15' + sf);
-      out = more.concat(out);
-    }
-    var familyKey = G.Img.familyPortrait(HL.portraitFamily(k), k.sex, st, half);
-    if (familyKey && !(k.sex === 'f' && KL() && KL().daughterGrowth[v])) out.unshift(familyKey);
+    var st = HL.stage(k) || 5, id = HL.portraitId(k);
+    var key = G.Img.childPortrait(k.sex, id, st, half);
+    var out = G.Img.chain.kid(k.sex, order(k), st, HL.folder(k), half, HL.variant(k));
+    if (key && out[0] !== key) out.unshift(key);
     return out;
   };
   /** 대화에서 말하는 아이 */
@@ -479,17 +550,24 @@
     }
   };
   function kidThumb(k) { var key = G.Img.pick(HL.chain(k, false)); return key ? G.Img.src(key) : null; }
-  HL.chooseDaughterPortrait = async function (k) {
-    if (k.sex !== 'f') return;
-    var looks = KL().daughterGrowth, age = F().kidAge(k), stage = HL.stage(k) || 5;
-    var opts = Object.keys(looks).map(function (id) {
-      var key = G.Img.chain.kid('f', 1, stage, '', false, +id, age)[0];
-      return { label: looks[id].name, value: +id, thumb: G.Img.src(key), right: +k.daughterPortrait === +id ? '선택 중' : '' };
+  HL.chooseKidPortrait = async function (k) {
+    var current = chosen(k), stage = HL.stage(k) || 5;
+    var opts = HL.portraitChoices(k).map(function (item) {
+      var key = G.Img.childPortrait(k.sex, item[0], stage, false);
+      var active = current === item[0];
+      return { label: item[1], value: item[0], cls: 'kid-look' + (active ? ' selected' : ''),
+        html: '<div class="kid-look-art"><img class="kid-knee" alt="" src="' + U.esc(G.Img.src(key + '_half')) +
+          '"><img class="choice-thumb" alt="" src="' + U.esc(G.Img.src(key)) + '"></div><span>' + U.esc(item[1]) +
+          '</span>' + (active ? '<small>선택 중</small>' : '') };
     });
-    opts.push({ label: '자동 배정', value: 0, right: k.daughterPortrait ? '' : '선택 중', icon: 'heart' });
-    var choice = await G.UI.choose('딸의 성장 초상', opts, { width: 500, icon: 'heart' });
-    if (choice === 0) delete k.daughterPortrait;
-    else if (choice != null && looks[choice]) k.daughterPortrait = +choice;
+    opts.push({ label: '자동 배정', value: 0, right: current ? '' : '선택 중', icon: 'heart' });
+    var choice = await G.UI.choose((k.sex === 'f' ? '딸' : '아들') + '의 성장 초상', opts, {
+      width: 780, icon: 'heart', cls: 'kid-looks', text: '부모의 고장에 어울리는 모습입니다. 자라면서 얼굴과 옷차림이 달라집니다.'
+    });
+    if (choice == null) return;
+    delete k.daughterPortrait;
+    if (choice === 0) delete k.portraitChoice;
+    else k.portraitChoice = choice;
   };
   HL.kidMenu = async function (k) {
     var UI = G.UI;
@@ -499,13 +577,13 @@
         var c = HL.can(a, k);
         return { label: a.name, right: c.ok ? costText(a) : c.why, value: a.id, icon: a.icon, disabled: !c.ok };
       });
-      if (k.sex === 'f') opts.push({ label: '성장 초상 고르기', value: 'portrait', thumb: kidThumb(k) });
+      opts.push({ label: '성장 초상 고르기', value: 'portrait', thumb: kidThumb(k) });
       var st = k.st || {};
       var v = await UI.choose(k.name + ' (' + F().kidAge(k) + '세)', opts, { width: 600, icon: 'heart',
         text: F().bondHearts(k) + ' ' + F().bondWord(k) + ' · 함께한 시간 ' + HL.touch(k) + '번 — 체력 ' + (st.str || 0) + ' · 지력 ' + (st['int'] || 0) + ' · 무력 ' + (st.mar || 0) + ' · 매력 ' + (st.cha || 0) +
           (Object.keys(k.sk || {}).length ? '<br><small class="muted">' + Object.keys(k.sk).map(function (id) { return (G.SKILL_BY_ID[id] || { name: id }).name + ' ' + k.sk[id]; }).join(' · ') + '</small>' : '') });
       if (v == null) return;
-      if (v === 'portrait') { await HL.chooseDaughterPortrait(k); continue; }
+      if (v === 'portrait') { await HL.chooseKidPortrait(k); continue; }
       var a = list.filter(function (x) { return x.id === v; })[0];
       if (!a || !HL.can(a, k).ok) continue;
       await HL.run(a, k);

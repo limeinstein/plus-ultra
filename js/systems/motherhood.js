@@ -188,14 +188,10 @@
 
   // ---------------------------------------------------------------- 해산 (화면 틈에)
   async function nameKid(kid, dad) {
-    var p = P(), L = D(), Fm = F(), dsur = M.dadSurname(dad), sur = dsur != null ? dsur : await Fm.askSurname();
-    var taken = function (n) { return n === Fm.given(p) || p.kids.some(function (o) { return o !== kid && !o.unnamed && Fm.given(o) === n; }); };
-    var pool = U.shuffle(Fm.names(kid.sex).filter(function (n) { return !taken(n); })).slice(0, 4);
-    if (!pool.length) pool = Fm.names(kid.sex).slice(0, 4);
+    var L = D(), Fm = F(), dsur = M.dadSurname(dad), sur = dsur != null ? dsur : await Fm.askSurname();
     var word = kid.sex === 'f' ? '딸' : '아들';
-    var v = await UI.choose(fill(L.nameTitle, { kid: word }) + (sur ? fill(L.nameSur, { sur: sur }) : ''),
-      pool.map(function (n) { return { label: Fm.fullName(n, sur), value: n, icon: 'heart' }; }).concat([{ label: '직접 짓는다', value: '_', icon: 'scroll' }]), { width: 460, cancel: false });
-    if (v === '_' || !v) v = (await UI.prompt('아이의 이름' + (sur ? ' (성: ' + sur + ')' : ''), pool[0], 10)) || pool[0];
+    var title = fill(L.nameTitle, { kid: word }) + (sur ? fill(L.nameSur, { sur: sur }) : '');
+    var v = await Fm.chooseKidGiven(kid, sur, title);
     kid.given = String(v).trim(); if (sur != null) kid.surname = sur; else delete kid.surname;
     kid.name = Fm.fullName(kid.given, sur || ''); kid.unnamed = false;
     return kid.name;

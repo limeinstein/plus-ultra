@@ -79,7 +79,9 @@
   PA.k = function (zone) {
     var s = S(); if (!s || !zone) return 1;
     if (PA.always(zone)) return 1;
-    var t0 = PA.since(zone); if (t0 == null) return 0;
+    var t0 = PA.since(zone);
+    // 옛 일지에서 발견 보고가 모자라도 물려받은 섬의 반란 단서를 찾을 수 있다.
+    if (t0 == null) return G.Lair && G.Lair.hunting(zone) ? K().start : 0;
     var b = K(), start = b.start == null ? 0.2 : b.start, ramp = (b.rampYears == null ? 10 : b.rampYears) * 365;
     return ramp <= 0 ? 1 : Math.min(1, start + (1 - start) * Math.max(0, s.day - t0) / ramp);
   };

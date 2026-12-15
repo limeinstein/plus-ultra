@@ -34,7 +34,28 @@
   var BY = null;
   function index() { if (!BY) { BY = {}; (G.SEA_PIRATES || []).forEach(function (p) { BY[p.id] = p; }); } return BY; }
   /** 이름난 해적의 명부 자료 */
-  W.pirate = function (id) { return index()[id] || null; };
+  W.pirate = function (id) {
+    var by = index();
+    if (by[id]) return by[id];
+    // 별명을 이은 간부는 별개의 사람이다. 지난 대의 현상금 정산과 나포 동료 복원에도 같은 ID를 쓴다.
+    var m = /^(lair_[a-z]+_\d+)_g(\d+)$/.exec(id), base = m && by[m[1]];
+    if (!base || !base.lair) return null;
+    return by[id] = Object.assign({}, base, {
+      id: id, name: m[2] + '대 ' + base.name, aliasOf: base.id, mate: null,
+      desc: base.name + '의 별명을 이은 해적. ' + G.Lair.data(base.lair).place + ' 앞바다의 반란 세력과 내통한다.'
+    });
+  };
+  // 소굴 간부가 모두 은퇴·흡수·고용된 바다에도 서로 다른 수배자가 남아야 한다.
+  W.successor = function (base) {
+    var x = G.Lair.st(), kills = x.revolts[base.lair].kills, w = st(), n = x.generation;
+    var id = base.id + '_g' + n;
+    // 다른 해역에서 붙잡혔다면 그곳에서만 셌으므로 빈자리를 채운다.
+    while (kills.indexOf(id) < 0) {
+      if (!w.due[id] && w.paid[id] == null) return W.pirate(id);
+      id = base.id + '_g' + (++n);
+    }
+    return null;
+  };
   W.band = function (c) { var p = c && (c.band ? c : W.pirate(c.id)); return p && p.band && G.PIRATE_BANDS ? G.PIRATE_BANDS[p.band] || null : null; };
   /** 현상금 (금화) */
   W.bounty = function (c) {
@@ -64,7 +85,7 @@
     var skills = Object.assign({}, cfg.skills, cfg.specialties[Math.floor(roll(p.id, 'specialty') * cfg.specialties.length)]);
     var d = Object.assign({}, base || {
       id: id, name: p.name, g: p.g || 'm', desc: p.desc, y: p.y.slice(), reg: [port.region],
-      style: G.Img.folkStyle(port), lg: { [port.lang]: 3 }, wantedFace: 'wanted/' + p.id
+      style: G.Img.folkStyle(port), lg: { [port.lang]: 3 }, wantedFace: 'wanted/' + (p.aliasOf || p.id)
     });
     d.st = cfg.stats.map(function (range, i) {
       var stat = range[0] + Math.floor(roll(p.id, 'stat' + i) * (range[1] - range[0] + 1));
@@ -176,7 +197,11 @@
   W.absorb = function (npc, lines) {
     var w = st(), c = npc && npc.cap, p = c && W.pirate(c.id); if (!w || !p || w.gone[p.id]) return null;
     var zone = p.zones.indexOf(npc.zone) >= 0 ? npc.zone : p.zones[0], max = AB().max;
-    var list = (G.Captains && G.Captains.namedFree ? G.Captains.namedFree(zone) : []).filter(function (q) { return q.id !== p.id && W.absorbed(q.id).length < max; });
+    var list = (G.Captains && G.Captains.namedFree ? G.Captains.namedFree(zone) : []).filter(function (q) {
+      // 현상금을 적은 직후에는 아직 이번 승리가 소굴 장부에 없다. 곧 사라질 간부에게 잔당을 넘기지 않는다.
+      if (q.aliasOf && (q.aliasOf === p.aliasOf || ((npc.fightZone || npc.zone) === zone && G.Lair.kills(zone).length + 1 >= G.BALANCE.lair.kills))) return false;
+      return q.id !== p.id && W.absorbed(q.id).length < max;
+    });
     if (!list.length) { if (lines) lines.push(U.esc(p.name) + '의 남은 무리를 받아 줄 해적이 이 바다에 없다 — 언젠가 다시 배를 모을 것이다.'); return null; }
     var same = list.filter(function (q) { return q.band && q.band === p.band; });
     var y = U.pick(same.length ? same : list), b = W.band(y);
@@ -209,7 +234,7 @@
   };
   function zoneOf(c) { return G.Ships && c ? G.Ships.zone(c.lon, c.lat) : null; }
   function zoneName(z) { return (G.Ships && G.Ships.ZONE_NAME && G.Ships.ZONE_NAME[z]) || z; }
-  function lairKills(zone) { var x = G.Lair && G.Lair.st ? G.Lair.st() : null; return (x && x.kills && x.kills[zone]) || []; }
+  function lairKills(zone) { return G.Lair ? G.Lair.kills(zone) : []; }
 
   /** 벽보: 이 바다에서 지금 활약하는 이름난 해적 (현상금 큰 순) */
   W.posters = function (zone) {
@@ -272,7 +297,7 @@
       (w.paid[p.id] != null || w.due[p.id] ? '<span class="wp-stamp">무찌름</span>' : '') + '</span>';
   }
   function drawWarrant(el, p, slot) {
-    var face = el.querySelector('[data-face="' + slot + '"]'), key = 'wanted/' + p.id;
+    var face = el.querySelector('[data-face="' + slot + '"]'), key = 'wanted/' + (p.aliasOf || p.id);
     function oldFace() {
       var sp = speakerOf(p);
       var canvas = A.canvas(320, 480), x = canvas.getContext('2d');
@@ -303,7 +328,7 @@
   };
   function posterHtml(p, i, zone) {
     var note = (p.g === 'f' ? '여해적 · ' : '') + (p.hist ? '실존 인물' : '소문 속 해적');
-    if (lairKills(zone).indexOf(p.id) >= 0) note += ' · 소굴 단서';
+    if (lairKills(zone).indexOf(p.id) >= 0) note += G.Lair.revolt(zone) ? ' · 이번 대 제압' : ' · 소굴 단서';
     var count = W.absorbed(p.id).length;
     if (count) note += ' · 잔당 흡수 ' + count + '/' + AB().max;
     return '<button type="button" class="wp-card" data-wp="' + i + '" aria-label="' + U.esc(p.name) + ' 현상수배서" style="--wp-tilt:' + G.FX.wantedBoard.tilt[i % G.FX.wantedBoard.tilt.length] + 'deg"><span class="wp-number">' + (i + 1) + '</span>' + warrantSheet(p, i) +

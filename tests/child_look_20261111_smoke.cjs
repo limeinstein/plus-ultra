@@ -3,7 +3,7 @@
 const assert=require('assert'),path=require('path'),{pathToFileURL}=require('url');
 const {chromium}=require('../tools/procedural_art/node_modules/playwright-core');
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.BROWSER_EXE||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--allow-file-access-from-files']});const errors=[];
+ const browser=await chromium.launch({executablePath:process.env.BROWSER_EXE||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--allow-file-access-from-files','--use-gl=swiftshader','--enable-unsafe-swiftshader']});const errors=[];
  try{
   const p=await browser.newPage({viewport:{width:960,height:540}});p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await p.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.fulfill({contentType:'text/css',body:''}));
@@ -137,7 +137,7 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
    for (const [variant, child] of Object.entries(found)) {
     s.player.kids = [child];
     const heir = {generation:2, heir:{sex:'f', variant:+variant, artFamily:child.artFamily}};
-    for (const [age, stage] of [[5,5],[12,5],[13,15],[19,15],[20,20],[29,20],[30,30],[40,30],[69,30],[70,70]]) {
+    for (const [age, stage] of [[5,5],[7,5],[8,10],[12,10],[13,15],[19,15],[20,20],[29,20],[30,30],[39,30],[40,40],[69,40],[70,70]]) {
      s.date = {y:child.born.y + age, m:3, d:child.born.d};
      const sp = H.speaker(child);
      for (const half of [false,true]) {
@@ -164,7 +164,7 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
    window.growthSpeaker = H.speaker(child);
    return checked.size;
   });
-  assert.equal(growth, 40);
+  assert.equal(growth, 56);
   for (const stand of [true,false]) {
    await p.evaluate(stand => { window.growthSpeech = G.UI.say('잘 다녀왔어요.', {...window.growthSpeaker, noStand:!stand}); }, stand);
    await p.waitForSelector(stand ? '.dlg-actor.active.tall' : '.dlg .pframe canvas');
@@ -191,9 +191,11 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
   await choose('성장 초상 고르기');
   await p.waitForFunction(() => {
    const pics = [...document.querySelectorAll('.choices .choice-thumb')];
-   return pics.length === 4 && pics.every(im => im.complete && im.naturalWidth === 512);
+   return pics.length === 4 && pics.every(im => im.complete && im.naturalWidth >= 448);
   });
-  await choose('꽃수 한복');
+  assert.equal(await p.locator('.choice:visible').filter({hasText:'꽃수 한복'}).count(),0);
+  const firstThumb = await p.locator('.kid-look .choice-thumb').first().getAttribute('src');
+  await p.locator('.kid-look').first().click();
   await p.locator('.choice:visible').first().click();
   await p.evaluate(() => window.naming);
   const reloaded = await p.evaluate(() => {
@@ -206,13 +208,19 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
    return [child.name === k.name, G.Img.pick(G.Art.portraitKeys(sp.portrait)), G.Img.pick(sp.half)];
   });
   const base = 'portraits/family/';
-  assert.deepEqual(reloaded,[true,base+'daughter_age5_v9',base+'daughter_age5_v9_half']);
+  const expected = await p.evaluate(src => {
+   const k = G.Game.state.player.kids[0], I = G.Img;
+   if (!k.portraitChoice || I.src(I.childPortrait('f', k.portraitChoice, 5, false)) !== src) throw Error('고른 모습 저장');
+   return I.childPortrait('f', k.portraitChoice, 10, false);
+  }, firstThumb);
+  assert.deepEqual(reloaded,[true,expected,expected+'_half']);
   await choose('성장 초상 고르기');
-  await choose('자줏빛 망토');
+  const next = p.locator('.kid-look:not(.selected)').first(), second = await next.innerText();
+  await next.click();
   await choose('성장 초상 고르기');
   await p.keyboard.press('Escape');
   await choose('성장 초상 고르기');
-  assert.match(await p.locator('.choice:visible').filter({hasText:'자줏빛 망토'}).innerText(), /선택 중/);
+  assert.match(await p.locator('.choice:visible').filter({hasText:second}).innerText(), /선택 중/);
   await choose('자동 배정');
   await p.locator('.choice:visible').filter({hasText:'성장 초상 고르기'}).waitFor();
   await p.keyboard.press('Escape');

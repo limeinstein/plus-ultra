@@ -688,6 +688,7 @@ def scan():
             found[key] = unicodedata.normalize('NFC', rel)
     # 제독별 아들 그림은 같은 성장 원화를 공유한다. 이전 가족 저장의 10세 키도 받는다.
     found.update(regional_son_files(found))
+    found.update(story_player_files(found))
     for key, rel in PREFERRED_FILES.items():
         if not os.path.isfile(os.path.join(IMG, rel.replace('/', os.sep))):
             raise FileNotFoundError('우선 교체 그림이 없습니다: ' + rel)
@@ -695,14 +696,43 @@ def scan():
     return found, dups
 
 
+def story_player_files(found):
+    """일반 모드에 새로 들어온 두 제독과 그 아들이 같은 원화를 불러온다."""
+    aliases = {}
+    for look, child, adult in [('arslan', 'npc/ar_YA_child', 'story-player/arslan_turban'),
+                                ('adrian', 'npc/gs_YA', 'family/adrian/son_age30')]:
+        base = 'story-player/' + look
+        older = base + '_reference' if look == 'adrian' else base
+        ages = {5: base + '_child', 10: child, 15: base + '_teen', 20: base,
+                30: adult, 40: older + '_thirties', 70: older + '_elderly'}
+        for age, source in ages.items():
+            for suffix in ('', '_half'):
+                key = 'portraits/' + source + suffix
+                if key not in found:
+                    continue
+                if age == 20:
+                    alias = ('characters/player_half_' if suffix else 'portraits/player/') + look
+                    aliases[alias] = found[key]
+                family = f'portraits/family/{look}/son_age{age}{suffix}'
+                if family not in found:
+                    aliases[family] = found[key]
+    return aliases
+
+
 def regional_son_files(found):
+    # 이 여섯 지역 제독만 아들이 제독의 성장 원화를 공유한다.
+    # 일반 제독의 유년·청소년 그림을 추가해도 기존 자녀 그림과 별칭을 유지한다.
+    shared = {'eng_log', 'joseon_courier', 'lisboa_pilot', 'ottoman_pilot', 'ste_marie_log', 'voc_pilot'}
     aliases = {}
     for key in found:
         if not key.startswith('portraits/player-child/') or key.endswith('_f'):
             continue
         look = key.rsplit('/', 1)[1]
+        if look not in shared:
+            continue
         for ages, folder, suffix in [((5, 10), 'player-child', '_child'), ((15,), 'player-teen', '_teen'),
-                                     ((20,), 'player', ''), ((40,), 'player-aged', '_old')]:
+                                     ((20,), 'player', ''), ((40,), 'player-aged', '_old'),
+                                     ((70,), 'player-elderly', '_elderly')]:
             face, knee = f'portraits/{folder}/{look}', f'characters/player_half_{look}{suffix}'
             if face in found and knee in found:
                 for age in ages:
@@ -730,9 +760,7 @@ def is_valid(key, keys):
         return True
     if key.startswith(('arslan/cuts/', 'crossings/', 'portraits/npc/ar_', 'portraits/npc/joseon/', 'portraits/mates/ar_', 'song/band/', 'discoveries/joseon/', 'discoveries/fossils/')):
         return True
-    family_age = re.match(r'^portraits/family/(?:[a-z0-9_]+/)?(?:son|daughter)_age(?:5|10|15|20|40)(?:_v[1-5])?(?:_half)?$', key)
-    if re.fullmatch(r'portraits/family/daughter_age(?:5|15|20|30|70)_v[6-9](?:_half)?', key):
-        return True
+    family_age = re.fullmatch(r'portraits/family/(?:[a-z0-9_]+/)?(?:son|daughter)_age(?:5|10|15|20|30|40|70)(?:_v[1-9]\d*)?(?:_half)?', key)
     return key in keys or family_age or key.startswith(('map-cities/', 'map-ruins/', 'map-ruin-additions/', 'map-nature/', 'map-settlements/', 'portraits/story-player/', 'gold/cuts/', 'jhook/cuts/', 'portraits/player/', 'portraits/player-aged/', 'portraits/player-elderly/', 'portraits/player-ages-20261123/', 'portraits/courtiers/', 'portraits/building-managers/', 'portraits/gardeners/', 'interiors/royal-gardens/', 'landmarks/', 'map-discoveries/', 'characters/',
                                           'items/', 'item-kinds/', 'goods/', 'good-kinds/', 'figureheads/', 'relics/', 'relic-kinds/',
                                           'discovery-ends/', 'discovery-sheets/', 'duel/', 'street-folk/', 'npc-walk/', 'guide/', 'masterworks/'))  # 유물 사진은 tools/heritage, 유적 GIF 마지막 장면은 tools/ruin_gifs/end_frames.py

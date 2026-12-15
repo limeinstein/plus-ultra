@@ -272,7 +272,8 @@
       if (sails[i] === 'lat' && i === n - 1) mh = 70;
       ctx.strokeStyle = '#2b1d12'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(mx, -10); ctx.lineTo(mx, -10 - mh); ctx.stroke();
       var sc = A.hex(spec.sail || '#efe4c9');
-      if (sails[i] === 'bat' && A.sailBatSide) A.sailBatSide(ctx, mx, -10, mh, spec.sail || '#a95f36',1,spec);
+      if ((sails[i] === 'gaff' || sails[i] === 'tanja') && A.sailFourSide) A.sailFourSide(ctx, sails[i], mx, -10, mh, spec);
+      else if (sails[i] === 'bat' && A.sailBatSide) A.sailBatSide(ctx, mx, -10, mh, spec.sail || '#a95f36',1,spec);
       else if (sails[i] === 'sq') {
         for (var k = 0; k < 2; k++) {
           var top = -10 - mh + 8 + k * mh * 0.45, hh = mh * 0.38, ww = 26 - k * 3;
@@ -361,12 +362,33 @@
     return 'contrast(' + (1 + (c.fallbackContrast - 1) * (1 - overcast)) +
       ') brightness(' + (1 - (1 - c.fallbackStormBrightness) * overcast) + ')';
   };
-  /** draws a ship seen from above, pointing along angle (radians, 0 = east, CCW positive with y-up world) */
+  var hullCanvas;
+  // 돛대와 갑판의 선마다 필터를 걸면 첫 출항에 수백 장의 중간 그림을 만든다.
+  // 배 한 척을 먼저 그린 뒤 날씨에 따른 밝기는 한 번만 입힌다. 그림자는 수면에 그대로 둔다.
   A.shipTop = function (ctx, x, y, ang, len, spec, t) {
     spec = spec || {};
     t = t || 0;
     var voyage = spec.voyageLight;
     if (voyage) A.shipWaterShadow(ctx, x, y, ang, len, len * .34, voyage, false);
+    if (voyage && spec.noWake && len > 0) {
+      var tx = ctx.getTransform(), scale = Math.hypot(tx.a, tx.b) || 1;
+      var side = Math.ceil(len * scale) * 2;
+      if (!hullCanvas) hullCanvas = document.createElement('canvas');
+      if (hullCanvas.width < side || hullCanvas.height < side) hullCanvas.width = hullCanvas.height = side;
+      var brush = hullCanvas.getContext('2d', {willReadFrequently:true});
+      brush.setTransform(scale, 0, 0, scale, side / 2, side / 2);
+      var half = side / (2 * scale);
+      brush.clearRect(-half, -half, 2 * half, 2 * half);
+      paintHull(brush, 0, 0, ang, len, spec, t, true);
+      ctx.save(); ctx.filter = A.shipVoyageFilter(voyage);
+      ctx.drawImage(hullCanvas, 0, 0, side, side, x-half, y-half, 2*half, 2*half);
+      ctx.restore();
+      return;
+    }
+    paintHull(ctx, x, y, ang, len, spec, t, false);
+  };
+  function paintHull(ctx, x, y, ang, len, spec, t, separate) {
+    var voyage = spec.voyageLight;
     ctx.save(); ctx.translate(x, y); ctx.rotate(-ang);
     var ps = spec.pose || {};
     if (spec.pose) { var hv = 1 + (ps.heave || 0); ctx.scale(hv, hv * (1 - Math.abs(ps.roll || 0) * 0.35)); }
@@ -377,8 +399,8 @@
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
       ctx.beginPath(); ctx.moveTo(-L * 0.5, 0); ctx.lineTo(-L * 1.05, -W * 0.9); ctx.lineTo(-L * 1.05, W * 0.9); ctx.closePath(); ctx.fill();
     }
-    if (voyage) ctx.filter = A.shipVoyageFilter(voyage);
-    else {
+    if (voyage && !separate) ctx.filter = A.shipVoyageFilter(voyage);
+    if (!voyage) {
       ctx.fillStyle = 'rgba(0,12,28,0.30)';
       ctx.beginPath(); ctx.ellipse(L * 0.04, W * (0.35 - (ps.roll || 0) * 0.6), L * 0.54, W * 0.62, 0, 0, Math.PI * 2); ctx.fill();
     }
@@ -460,5 +482,5 @@
     if (spec.rig && spec.rig.wind != null && spec.flag) A.streamer(ctx, -L * 0.47, 0, spec.rig.wind, L * 0.16, W * 0.22, t + 1.3, spec.flag, spec.rig.aws);
     else if (spec.flag) { ctx.fillStyle = spec.flag; ctx.beginPath(); ctx.moveTo(-L * 0.47, -W * 0.05); ctx.lineTo(-L * 0.62, -W * 0.18 + Math.sin(t * 6) * W * 0.05); ctx.lineTo(-L * 0.47, W * 0.12); ctx.closePath(); ctx.fill(); }
     ctx.restore();
-  };
+  }
 })(window.G = window.G || {});

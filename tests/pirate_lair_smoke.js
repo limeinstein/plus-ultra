@@ -3,7 +3,7 @@
    ② 이름난 해적 셋(서로 다른 사람, 마지막은 실제 해전) → 사로잡은 해적의 실토 · 지도에 「제르바 섬 해적 소굴」 · 수첩
    ③ 손에 넣기 전: 항구에 들어갈 수 없다 · 소굴 앞바다에서만 두목 함대가 나온다(놓치면 며칠 뒤)
    ④ 두목 둘(둘째는 실제 해전) → 섬을 손에 넣는다 · 이름 「제르바 섬」 · 간부들은 더는 바다에 나오지 않는다 · 금화·명성
-   ⑤ 거리: 항구·교역소·술집·여관·해적 본부만 · 해적 본부 메뉴(쉬기·부인·금고·보관함·저장) · 부인과 아이를 데려온다 · 본부인에게 달마다 들키지 않는다
+   ⑤ 거리: 항구·교역소·술집·여관·선박 수리소·해적 본부 · 해적 본부 메뉴(쉬기·부인·금고·보관함·저장) · 부인과 아이를 데려온다 · 본부인에게 달마다 들키지 않는다
    ⑥ 저장·불러오기 · 일곱 소굴 → 업적 「해적왕」
    ⑦ 네 공주: 모두 혼인하면 알림 → 본가로 모신다 · 아이들도 본가로 · 다툼 없음 · 거리에 따로 집 없음 · 숨은 거처 거절 · 업적 「Dream Come True」
    콘솔 오류 0. */
@@ -201,10 +201,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.dbg = [G.Game.sceneName, G.UI.busy(), document.querySelectorAll('.cmdmenu').length, (document.querySelector('#ui') || {}).innerText ? document.querySelector('#ui').innerText.slice(0, 300) : ''].join(' # ');
       return out;
     });
-    ok(r.fac === 'harbor=true,trade=true,tavern=true,inn=true,church=false,market=false,shipyard=false,gate=false', '해적의 섬 시설: 항구·교역소·술집·여관만');
+    ok(r.fac === 'harbor=true,trade=true,tavern=true,inn=true,church=false,market=false,shipyard=true,gate=false', '해적의 섬 시설: 항구·교역소·술집·여관·선박 수리소');
     ok(r.title === '해적 본부' && /쉰다/.test(r.menu) && /부인을 데려온다/.test(r.menu) && /금고/.test(r.menu) && /보관함/.test(r.menu) && /저장/.test(r.menu), '해적 본부 메뉴: 쉬기 · 부인을 데려온다 · 금고 · 보관함 · 저장 — ' + r.menu);
     ok(r.moved && r.place === '해적 본부 — ' + r.place.split(' — ')[1], '둘째 부인과 그 아이를 해적 본부로 데려온다 (본래 집을 기억) — ' + r.place);
-    ok(r.blds === 'harbor,trade,tavern,inn,lairhq,house2', '거리: 항구·교역소·술집·여관·해적 본부·데려온 부인의 집 — ' + r.blds);
+    ok(r.blds === 'harbor,trade,shipyard,tavern,inn,lairhq,house2', '거리: 항구·교역소·선박 수리소·술집·여관·해적 본부·데려온 부인의 집 — ' + r.blds);
     ok(/부인 1명/.test(r.sub) && r.caught === 0, '본부에 부인이 있음을 표시 · 외딴 섬이라 달마다 본부인에게 들키지 않는다');
     ok(/제르바 섬/.test(r.banner) && /쉰다/.test(r.cmds) && /부인을 데려온다/.test(r.cmds), '실제 도시 화면에서 해적 본부에 들어가 메뉴를 본다 — ' + r.cmds + ' / 거리: ' + r.street + ' / ' + r.dbg);
 

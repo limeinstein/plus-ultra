@@ -625,6 +625,7 @@ Même à l’arrêt, le temps passe : jours, consommation de vivres et d’eau, 
 - Vaincre trois pirates célèbres distincts d’une même mer révèle un repaire. Les rumeurs favorisent ceux qui ne sont pas encore comptés.
 - **Prendre un repaire** — en entrant dans ses eaux, le chef sort avec sa flotte. Battez les deux chefs l’un après l’autre et l’île est à vous (en cas de défaite ou de fuite, ils reviennent 20 jours plus tard). L’île prise a un port, un comptoir, une taverne, une auberge et un **quartier général pirate**, qui sert de demeure — repos, coffre, réserve, sauvegarde — et de base pour flottes marchandes et bandes pirates (chapitre « Gouvernorat · Flottes marchandes · Bandes pirates »).
 - Prendre les repaires des sept mers donne le succès « Roi des pirates ».
+- **Devenir roi des pirates à son tour** — Vous gardez les îles et les quartiers généraux hérités. Battez trois pirates recherchés différents dans les eaux de chaque île héritée. Deux chefs rebelles apparaîtront au large, l’un après l’autre. Vous pouvez toucher les primes plus tard. Matez toutes les révoltes et prenez les repaires restants pour obtenir à nouveau le succès.
 - **Absorption** — Les survivants d’un pirate célèbre vaincu rejoignent un autre pirate de la même mer, de préférence de la même bande, jusqu’à deux absorptions. Le pirate absorbé ne revient plus. Chaque absorption ajoute un navire, renforce équipage et artillerie, et augmente la prime. L’affiche indique 1/2 bandes absorbées. Sans hôte disponible, le vaincu reforme sa flotte.
 
 ### Protection contre la pluie et la neige

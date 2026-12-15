@@ -20,34 +20,15 @@
       if ((shot.at != null && shot.at === index) || (shot.text && text.indexOf(shot.text) >= 0)) await SA.show(shot.img, shot.title);
     }
   };
-  SA.player = function (p, half, age) {
+  // 나이별 기본 초상은 일반 제독과 함께 고른다. 이야기에서 얻은 복장만 여기서 바꾼다.
+  SA.costume = function (p, stage) {
     var s = G.Game && G.Game.state;
     p = p || (s && s.player);
-    if (!s || p !== s.player || p.generation > 1) return [];
-    var id = s.gold ? 'adrian' : s.jhook ? 'jessica' : s.song ? 'soyoung' : s.arslan ? 'arslan' : null;
-    if (!id) return [];
-    if (age == null) age = G.R.age();
-    var stage = G.Img.heroAgeStage(p, age);
-    if (id === 'arslan') {
-      var base = 'portraits/story-player/arslan', suffix = half ? '_half' : '';
-      var ageSuffix = stage === 'young' ? '' : stage === 'middle' ? '_thirties' : '_elderly';
-      var beat = G.Arslan.currentBeat, keys = [];
-      if (beat === 'f_eve' || beat === 'f_rome' || beat === 'f_bed') {
-        keys.push(base + '_cardinal' + (stage === 'young' ? '' : '_thirties') + suffix);
-      } else if (s.arslan.beats && s.arslan.beats.a4_crown != null) {
-        keys.push(base + '_crown' + ageSuffix + suffix);
-      }
-      keys.push(base + ageSuffix + suffix);
-      return keys.filter(G.Img.has);
-    }
-    // 아드리안은 젊은·중년·노년 모두 검은 외투의 전용 원화를 쓴다.
-    if (id === 'adrian') {
-      var adrian = 'portraits/story-player/' + (stage === 'young' ? 'adrian' : 'adrian_reference_' + (stage === 'elderly' ? 'elderly' : 'thirties')) + (half ? '_half' : '');
-      return G.Img.has(adrian) ? [adrian] : [];
-    }
-    if (stage === 'young') return [];
-    var key = 'portraits/story-player/' + id + (stage === 'elderly' ? '_elderly' : '_thirties') + (half ? '_half' : '');
-    return G.Img.has(key) ? [key] : [];
+    if (!s || !s.arslan || p !== s.player || p.generation > 1) return null;
+    var beat = G.Arslan.currentBeat, suffix = stage === 'elderly' ? '_elderly' : stage === 'middle' ? '_thirties' : '';
+    if (beat === 'f_eve' || beat === 'f_rome' || beat === 'f_bed') return 'portraits/story-player/arslan_cardinal' + suffix;
+    if (s.arslan.beats && s.arslan.beats.a4_crown != null) return 'portraits/story-player/arslan_crown' + suffix;
+    return null;
   };
   SA.mate = function (id) {
     if (!G.Game || !G.Game.state || !G.Game.state.arslan) return null;

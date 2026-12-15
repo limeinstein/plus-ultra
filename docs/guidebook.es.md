@@ -623,6 +623,7 @@ El tiempo continúa aunque pares: pasan días, se consumen víveres y agua y se 
 - Vencer a tres piratas célebres distintos de un mar revela la guarida. Los rumores priorizan a quienes aún no cuentan.
 - **Tomar una guarida** — al entrar en sus aguas, el jefe sale con su flota. Vence a los dos jefes uno tras otro y la isla será tuya (si pierdes o escapan, vuelven a salir a los 20 días). La isla tomada tiene puerto, lonja, taberna, posada y un **cuartel pirata**, que funciona como tu casa —descanso, caja fuerte, almacén y guardado— y sirve de sede para flotas mercantes y bandas piratas (capítulo «Gobernación · Flotas mercantes · Bandas piratas»).
 - Tomar las guaridas de los siete mares da el logro «Rey pirata».
+- **Rey pirata por segunda vez** — Al heredar las islas conservas sus cuarteles. Derrota a tres piratas distintos con recompensa en las aguas de cada isla heredada. Dos jefes rebeldes aparecerán frente a ella, uno tras otro. Puedes cobrar más tarde. Sofoca todas las rebeliones y toma las guaridas restantes para volver a ganar el logro.
 - **Absorción** — Los restos del derrotado pasan a otros célebres del mismo mar, primero de la misma banda, hasta dos por pirata. El absorbido no reaparece; el receptor gana un barco, tripulación, artillería y recompensa por cada uno. El cartel indica 1/2. Si nadie puede absorberlo, vuelve a reunir barcos.
 
 ### Contra la lluvia y la nieve

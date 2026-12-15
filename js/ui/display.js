@@ -6,7 +6,7 @@
      ① 선명한 렌더링(기본): 무대를 CSS zoom으로 키운다 — 글씨가 화면의 실제 크기로 다시 짜여 또렷하게 그려진다. (예전 방식으로 되돌릴 수 있다)
      ② 글자 크기: DEFAULT(자동 — 모니터 크기·화소 밀도에 맞춤)와 제안값 몇 가지. 창·메뉴가 글씨와 함께 커진다 (#ui 층의 zoom — main.js fitUi)
      ③ 글꼴: DEFAULT(자동 — 화소가 넉넉하면 나눔명조, 아니면 획이 고른 본명조)와 고를 수 있는 글꼴 몇 가지
-   ■ 이 기기(브라우저)에만 기억한다 — 저장 파일과 상관없다. localStorage: pu.uiSize · pu.font · pu.render · pu.keyHints
+   ■ 이 기기(브라우저)에만 기억한다 — 저장 파일과 상관없다. localStorage: pu.uiSize · pu.font · pu.render · pu.keyHints · pu.wheelZoomLock
    설정 화면: 게임 안 「설정」(js/ui/info.js PAGES.menu)과 타이틀의 「화면·글꼴」 (js/scenes/title.js) — 둘 다 D.panel을 쓴다. */
 (function (G) {
   'use strict';
@@ -84,6 +84,31 @@
     document.documentElement.classList.toggle('hide-key-hints', get('pu.keyHints', 'on') === 'off');
   }
 
+  // 시야의 자물쇠와 설정 창에서 같은 값을 쓴다. 휠을 굴릴 때마다 저장소를 읽지 않는다.
+  D.wheelZoomLocked = get('pu.wheelZoomLock', 'off') === 'on';
+  function bindWheelLock(box) {
+    box.checked = D.wheelZoomLocked;
+    box.onchange = function () {
+      D.wheelZoomLocked = box.checked;
+      put('pu.wheelZoomLock', box.checked ? 'on' : 'off');
+      G.U.$$('.wheel-zoom-lock').forEach(function (other) { other.checked = box.checked; });
+    };
+  }
+  D.zoomCaption = function (cls) {
+    var label = G.U.el('label', cls + ' zoom-lock',
+      '<input class="wheel-zoom-lock" type="checkbox" aria-label="휠 확대·축소 잠금">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+      '<path d="M7 11V7a5 5 0 0 1 10 0v4"/><rect x="4" y="10" width="16" height="12" rx="2"/></svg><span>시야</span>');
+    label.title = '휠 확대·축소 잠금';
+    var box = label.querySelector('input');
+    bindWheelLock(box);
+    box.onkeydown = function (e) {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) box.click(); }
+    };
+    box.onclick = function () { box.blur(); };
+    return label;
+  };
+
   // ---------------------------------------------------------------- 설정 판 (게임 안 설정 · 타이틀 「화면·글꼴」)
   function opt(attr, val, on, label, title) { return '<div class="opt' + (on ? ' on' : '') + '" ' + attr + '="' + val + '"' + (title ? ' title="' + title + '"' : '') + '>' + label + '</div>'; }
   /** kv 칸(2열 그리드) 안에 넣을 HTML */
@@ -96,6 +121,8 @@
       return '<div class="opt' + (lang === l.id ? ' on' : '') + (ok ? '' : ' dim') + '" data-dlang="' + l.id + '" translate="no" title="' + (ok ? l.label : l.label + ' — 번역 준비 중 · in preparation') + '">' + l.label + (ok ? '' : ' <small>…</small>') + '</div>';
     }).join('') + '</div><small class="muted">이 기기에만 기억합니다. 바뀐 언어는 다시 그리는 화면부터 보입니다.</small></div>' : '';
     return langRow + '<label for="display-key-hints">단축키 표시</label><div><input id="display-key-hints" type="checkbox"' + (get('pu.keyHints', 'on') === 'off' ? '' : ' checked') + '></div>' +
+      '<label for="display-wheel-lock">휠 확대·축소 잠금</label><div><input id="display-wheel-lock" class="wheel-zoom-lock" type="checkbox" aria-describedby="wheel-lock-help"> ' +
+      '<small class="muted" id="wheel-lock-help">항해와 육상 탐험에서 휠만 잠급니다. ＋/－ 단추와 키, 두 손가락으로는 배율을 조절할 수 있습니다.</small></div>' +
       '<div>글자 크기</div><div><div class="opt-row">' + D.SIZES.map(function (o) { return opt('data-dsz', o.id, size === o.id, o.label, o.note || Math.round(o.k * 100) + '%'); }).join('') + '</div>' +
       '<small class="muted">지금 ' + Math.round((g.uiZoom || 1) * 100) + '% — 자동은 모니터 크기와 화소 밀도에 맞춰 정합니다. 창·메뉴도 함께 커지고 작아집니다 (이 기기에만 기억)</small></div>' +
       (now.ko ? '<div>글꼴</div><div><small class="muted">「' + now.label + '」 글꼴을 씁니다 (한국어 글꼴: ' + now.ko.label + ')</small></div>' : '<div>글꼴</div><div><div class="opt-row">' + D.FONTS.map(function (f) { return opt('data-dfont', f.id, font === f.id, f.id === 'auto' ? f.label : '<span style="font-family:' + esc(f.stack).replace(/"/g, '&quot;') + '">' + f.label + '</span>', f.note); }).join('') + '</div>' +
@@ -108,6 +135,7 @@
     var U = G.U;
     var keyHints = el.querySelector('#display-key-hints');
     keyHints.onchange = function () { put('pu.keyHints', keyHints.checked ? 'on' : 'off'); applyKeyHints(); };
+    bindWheelLock(el.querySelector('#display-wheel-lock'));
     U.$$('[data-dsz]', el).forEach(function (o) { o.onclick = function () { if (G.Game.setUiSize) G.Game.setUiSize(o.dataset.dsz); D.applyFont(); redraw(); }; });
     U.$$('[data-dfont]', el).forEach(function (o) { o.onclick = function () { D.setFont(o.dataset.dfont); redraw(); }; });
     U.$$('[data-dren]', el).forEach(function (o) { o.onclick = function () { D.setRender(o.dataset.dren); D.applyFont(); redraw(); }; });

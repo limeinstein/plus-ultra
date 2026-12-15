@@ -67,9 +67,9 @@
     var t = {}; G.MATES.forEach(function (m) { t[m.name] = 1; });
     return t;
   }
-  function nameFrom(pk, g, home) {
+  function nameFrom(pk, g, home, roster) {
     var W = G.WANDER_NATIONS && G.WANDER_NATIONS[pk];
-    if (W && G.Wander && G.Wander.makeName) return G.Wander.makeName(pk, g).name;
+    if (W && G.Wander && G.Wander.makeName) return G.Wander.makeName(pk, g, roster).name;
     var p = D().pools[pk], t = taken(), list = p[g] || p.m, nm = null;
     for (var i = 0; i < 40 && !nm; i++) {
       var a;
@@ -94,7 +94,7 @@
 
   // ---------------------------------------------------------------- 한 사람
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  RF.make = function (z, home) {
+  RF.make = function (z, home, roster) {
     var s = S(), y = s.date.y, c = city(home), d = D(), cf = cfg();
     var pk = (d.byLang[c.lang] || function () { return null; })(z, c);
     if (!pk || (!(G.WANDER_NATIONS && G.WANDER_NATIONS[pk]) && !(d.pools && d.pools[pk]))) pk = 'ES';
@@ -112,7 +112,7 @@
     var stSum = st[0] + st[1] + st[2] + st[3];
     var fame = Math.max(0, Math.round(((stSum - 205) * 9 + skSum * 90 - 250) / 50) * 50);
     var wage = Math.max(20, Math.round((24 + skSum * 11 + (stSum - 200) / 3) / 5) * 5);
-    var style = c.style || 'ib', nm = nameFrom(pk, g, home);
+    var style = c.style || 'ib', nm = nameFrom(pk, g, home, roster);
     var tn = ((d.typeName[tk] || {})[style]) || T.nm;
     var tx = G.WANDER_TEXT, tr = U.pick(tk === 'bard' ? d.text.bard : (tx.trait[tk] || tx.trait.nav));
     s.wander.seq = (s.wander.seq || 0) + 1;
@@ -124,7 +124,7 @@
       style: style, role: g === 'f' ? 'maid' : (T.role[0] || 'sailor'),
       zones: [z], home: home, gen: G.Wander.genOf(y), born: y, line: null, prevName: null
     };
-    G.Wander.fixPortrait(def);
+    G.Wander.fixPortrait(def, null, null, roster);
     return G.MateSkills ? G.MateSkills.wander(def) : def;   // 특기를 한두 단계 더 (js/data/renown.js)
   };
 
@@ -142,13 +142,14 @@
     if (!force && s.rfolk.win === win) return 0;
     s.rfolk.win = win;
     G.MateMove.locs();                 // s.mateLoc를 채워 둔다 (옛 저장)
-    var now = RF.count(), made = 0, cap = cf.maxPerFill || 400;
+    var now = RF.count(), made = 0, cap = cf.maxPerFill || 400, roster;
     Object.keys(G.MATE_ZONES).forEach(function (z) {
       var cs = RF.cities(z, y); if (!cs.length) return;
       var need = Math.ceil(RF.target(z, y) - (now[z] || 0) - 0.25);
       for (var k = 0; k < need && made < cap; k++) {
         var home = U.weighted(cs, function (cid) { return 1 + (city(cid).size || 1); });
-        var d = RF.make(z, home); if (!d) break;
+        if (!roster) roster = G.Wander.newRoster();
+        var d = RF.make(z, home, roster); if (!d) break;
         s.wander.defs[d.id] = d;
         if (!G.MATE[d.id]) { G.MATES.push(d); G.MATE[d.id] = d; }
         G.MATE_RANGE[d.id] = { zones: d.zones, home: d.home };

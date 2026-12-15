@@ -787,6 +787,7 @@
         var out = orig.apply(this, arguments), d = G.MATE[id];
         var storyFace = G.StoryArt && G.StoryArt.mate && G.StoryArt.mate(id);
         if (storyFace && out[0] === storyFace + '_half' && G.Img.has(out[0])) return out;
+        if (d && d.sib && d.born && (d.portraitId || d.portraitVariant)) return out;   // 동생은 지금 나이의 무릎상을 쓴다.
         return d && d.halfKey ? [d.halfKey].concat(out) : out;
       };
     });

@@ -207,30 +207,44 @@
     var art = Promise.race([Promise.all(ps), new Promise(function (r) { setTimeout(r, cap); })]);
     if (LD) LD.text('바다와 땅을 그릴 준비를 하는 중…');
     await sleepFrame();
-    if (await Game.prepareRenderer()) {
+    var shoreFrame, shoreView;
+    function prepareShore() {
+      if (Game.state !== s || !G.Scenes.sea || !G.Scenes.sea.prepareShore) return;
       try {
-        var v = Game.warmView(s), renderer = Game.renderer;
-        if (v && !renderer.prepared(v)) {
-          while (!renderer.prewarm(v, true)) { await renderer.finish(); await sleepFrame(); }
-          await renderer.finish();
-        }
-      } catch (e) { console.warn('[준비] 바다 그림:', e); }
+        if (!shoreView && Game.geoReady) shoreView = Game.warmView(s, 'sea');
+        if (!shoreView || !G.Scenes.sea.prepareShore(shoreView)) shoreFrame = requestAnimationFrame(prepareShore);
+      } catch (e) { console.warn('[준비] 항구 앞 지형:', e); }
     }
-    if (LD) LD.text('배와 탐험대를 꾸리는 중…');
-    if (G.VoyageFX && G.VoyageFX.preload) G.VoyageFX.preload();
-    var onLand = s.loc && s.loc.mode === 'land';
-    if (G.EventFx) G.EventFx.preload(onLand ? 'land' : 'sea');
-    if (onLand && G.Party && G.Party.preloadSprites) G.Party.preloadSprites((s.loc.mount && s.loc.mount.id) || 'walk');
-    if (G.Img && G.Img.prefetchCrew) G.Img.prefetchCrew();
-    if (G.Ship3D && fl && (s.loc.mode === 'city' || s.loc.mode === 'sea')) {
-      for (var i = 0; i < fl.ships.length && Game.state === s; i++) {
-        await sleepFrame();
+    // 셰이더와 배를 기다리는 동안만 작업한다. 남은 조각은 도시나 항해 화면에서 이어 그린다.
+    var city = s.loc && s.loc.mode === 'city' && G.CITY_DATA[s.loc.city];
+    if (s.loc && (s.loc.mode === 'sea' || (city && city.port))) shoreFrame = requestAnimationFrame(prepareShore);
+    try {
+      if (await Game.prepareRenderer()) {
         try {
-          while (Game.state === s && G.Ship3D.prewarmVoyage(fl.ships[i], i, true) === false) await sleepFrame();
-        } catch (e) { console.warn('[준비] 선박 그림:', e); }
+          var v = shoreView || Game.warmView(s), renderer = Game.renderer;
+          if (v && !renderer.prepared(v)) {
+            while (!renderer.prewarm(v, true)) { await renderer.finish(); await sleepFrame(); }
+            await renderer.finish();
+          }
+        } catch (e) { console.warn('[준비] 바다 그림:', e); }
       }
-    }
-    await art;
+      if (LD) LD.text('배와 탐험대를 꾸리는 중…');
+      if (G.VoyageFX && G.VoyageFX.preload) G.VoyageFX.preload();
+      var onLand = s.loc && s.loc.mode === 'land';
+      if (G.EventFx) G.EventFx.preload(onLand ? 'land' : 'sea');
+      if (onLand && G.Party && G.Party.preloadSprites) G.Party.preloadSprites((s.loc.mount && s.loc.mount.id) || 'walk');
+      if (G.Img && G.Img.prefetchCrew) G.Img.prefetchCrew();
+      if (G.Ship3D && fl && (s.loc.mode === 'city' || s.loc.mode === 'sea')) {
+        for (var i = 0; i < fl.ships.length && Game.state === s; i++) {
+          try {
+            if (G.Ship3D.voyageReady(fl.ships[i])) continue;
+            await sleepFrame();
+            while (Game.state === s && G.Ship3D.prewarmVoyage(fl.ships[i], i, true) === false) await sleepFrame();
+          } catch (e) { console.warn('[준비] 선박 그림:', e); }
+        }
+      }
+      await art;
+    } finally { if (shoreFrame != null) cancelAnimationFrame(shoreFrame); }
   };
   /** 첫 장면이 화면에 나왔나: 도시는 배경이 그려졌을 때, 바다·탐험은 몇 장면을 그린 뒤 */
   Game.sceneShown = function (ms) {
@@ -282,7 +296,7 @@
         if (G.Ship3D && ship < state.fleet.ships.length) {
           if (G.Ship3D.prewarmVoyage(state.fleet.ships[ship], ship, true) !== false) ship++;
           schedule();
-        }
+        } else if (c.port && G.Scenes.sea && !G.Scenes.sea.prepareShore(v)) schedule();
       } catch (e) { console.warn('[준비] 항구 앞바다:', e); }
     }
     // 비동기로 연결 중인 셰이더에 곧장 LINK_STATUS를 묻지 않는다. 드라이버가 끝낼 때까지 도시 조작은 이어진다.

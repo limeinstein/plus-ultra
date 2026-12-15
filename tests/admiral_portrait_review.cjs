@@ -35,18 +35,19 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       for (const mode of ['arslan','story','jhook','gold','song']) {
         const data = G[mode.toUpperCase()];
         s[mode] = { act: 1, beats: {} };
-        for (const age of [20,40,70]) record(mode, data.look, age, data.given || data.name);
+        for (const age of [5,15,20,40,70]) record(mode, data.look, age, data.given || data.name);
         delete s[mode];
       }
       for (const sex of ['m','f']) for (const key of I.heroFaces(sex)) {
         const id = key.split('/').pop();
-        for (const age of I.REGIONAL_HERO_NAMES[id] ? [5,15,20,40,70] : [20,40,70]) record('', id, age, I.heroName(id));
+        for (const age of I.hasHeroGrowth(id) ? [5,15,20,40,70] : [20,40,70]) record('', id, age, I.heroName(id));
       }
       hero.look = 'admiral';
       return rows;
     });
-    for (const r of rows.filter(x => !x.mode && ['jessica', 'soyoung'].includes(x.id))) {
-      const story = rows.find(x => x.mode && x.id === r.id && x.age === r.age);
+    const looks = {story:'navigator_white',jhook:'jessica',song:'soyoung',arslan:'arslan',gold:'adrian'};
+    for (const story of rows.filter(x => x.mode)) {
+      const r = rows.find(x => !x.mode && x.id === looks[story.mode] && x.age === story.age);
       assert.equal(r.face, story.face);
       assert.equal(r.half, story.half);
     }

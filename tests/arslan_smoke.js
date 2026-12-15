@@ -65,7 +65,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     ok(a.name === '아르슬란 젬오을루' && a.nation === 'OT' && a.nat === '오스만 제국' && a.home && a.date.y === 1494 && a.date.m === 4 && a.age === 18 && a.city === 112, '제독: ' + a.name + ' · ' + a.nat + ' · ' + a.date.y + '년 ' + a.date.m + '월 · ' + a.age + '세 · 이스탄불');
     ok(a.ship === '달무리/tartane' && a.mates === 0 && a.myNation === null, '타르타나 「달무리」 · 처음엔 혼자 · 이야기 주인공의 나라 규칙');
     ok(a.crew === 8 && a.gold === 600 && a.food > 0 && a.water === a.food, '선원 8명 · 금화 600닢 · 식량과 물 ' + a.food + '씩');
-    ok(a.face === 'portraits/story-player/arslan' && a.half === a.face + '_half', '프롤로그에 아르슬란 전용 얼굴상·무릎상');
+    ok(a.face === 'portraits/story-player/arslan_teen' && a.half === a.face + '_half', '프롤로그에 열여덟 아르슬란의 얼굴상·무릎상');
     const portraits = await page.evaluate(() => {
       const mode = G.StorySelect.list().find(m => m.id === 'arslan');
       const ready = G.ARSLAN.mates.filter(m => G.Img.has('portraits/mates/' + m.id));
@@ -206,8 +206,8 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     ok(data.n === 72 && !all.left.length && all.battles.length === 9, '사건 ' + data.n + '개를 모두 지났다 · 이야기 해전 9번: ' + all.battles.join(' · ') + (all.left.length ? '\n남은 사건 ' + all.left.join(',') : ''));
     const costume = await page.evaluate(() => ['f_eve', 'f_rome', 'f_bed'].every(id => outfits[id] === 'portraits/story-player/arslan_cardinal_half') &&
       outfits.f_roster === 'portraits/story-player/arslan_crown_half' && G.Img.pick(G.Img.chain.heroPortrait(G.Game.state.player, 45)) === 'portraits/story-player/arslan_crown_thirties' &&
-      G.Img.pick(G.Img.chain.heroHalf(G.Game.state.player, 70)) === 'portraits/story-player/arslan_elderly_half');
-    ok(costume, '붉은 무대의상과 일상복 · 중년 왕관 · 노년 터번');
+      G.Img.pick(G.Img.chain.heroHalf(G.Game.state.player, 70)) === 'portraits/story-player/arslan_crown_elderly_half');
+    ok(costume, '붉은 무대의상과 일상복 · 중년과 노년의 종이 왕관');
 
     // 남성은 부하로 들이지 않는다
     const male = await page.evaluate(async () => {

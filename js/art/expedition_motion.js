@@ -98,6 +98,13 @@
   if (G.Party) {
     var previousDraw = G.Party.draw, previousPreload = G.Party.preloadSprites;
     G.Party.draw = function (ctx, u) { return E.draw(ctx, u) || previousDraw(ctx, u); };
-    G.Party.preloadSprites = function (id) { E.preload(id); if (previousPreload) previousPreload(id); };
+    G.Party.preloadSprites = function (id) {
+      E.preload(id);
+      // 개별 대원 원화로 걷는 동안에는 예전 무리 그림 두 장을 따로 풀지 않는다.
+      var formation = G.ExpeditionFormation;
+      if (formation && formation.hasArt(id || 'walk') && config().enabled !== false &&
+            (!config().formation || config().formation.enabled !== false) && (!G.FX.sprites || G.FX.sprites.party !== false)) return;
+      if (previousPreload) previousPreload(id);
+    };
   }
 })(window.G = window.G || {});

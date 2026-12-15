@@ -25,7 +25,7 @@
     var sp = A.portraitSpec({ seed: 'kid_' + k.name + k.born.y, culture: 'med', g: k.sex === 'f' ? 'f' : 'm', age: 'young', beard: 0 });
     var kids = (S().player.kids || []).filter(function (x) { return (x.sex === 'f') === (k.sex === 'f'); });
     var order = Math.max(1, kids.indexOf(k) + 1);
-    return A.withImg(sp, G.HomeLife ? G.HomeLife.chain(k, false) : G.Img.chain.kid(k.sex, order));   // 나이·어머니 고장에 맞는 그림 (homelife.js)
+    return A.withImg(sp, G.HomeLife ? G.HomeLife.chain(k, false) : G.Img.chain.kid(k.sex, order));   // 나이·부모 고장에 맞는 그림 (homelife.js)
   };
 
   function cfg() { return (G.BALANCE && G.BALANCE.family) || {}; }
@@ -108,21 +108,26 @@
     return sur;
   };
   /** 갓난아기의 이름을 고른다(이름 넷 + 직접 짓기) — 성은 아버지를 따라 붙는다. 붙인 이름을 돌려준다 (자택·둘째 부인의 집) */
-  F.chooseKidName = async function (k) {
-    var p = S().player, sur = await F.askSurname();
+  F.chooseKidGiven = async function (k, sur, title) {
+    var p = S().player;
     var taken = function (n) { return n === F.given(p) || p.kids.some(function (o) { return o !== k && !o.unnamed && F.given(o) === n; }); };
     var pool = U.shuffle(F.names(k.sex).filter(function (n) { return !taken(n); })).slice(0, 4);
     if (!pool.length) pool = F.names(k.sex).slice(0, 4);
     var opts = pool.map(function (n) { return { label: F.fullName(n, sur), value: n, icon: 'heart' }; });
     opts.push({ label: '직접 짓는다', value: '_', icon: 'scroll' });
-    if (k.sex === 'f' && G.HomeLife) opts.push({ label: '성장 초상 고르기', value: '_portrait', icon: 'heart' });
+    if (G.HomeLife) opts.push({ label: '성장 초상 고르기', value: '_portrait', icon: 'heart' });
     var v;
     do {
-      v = await UI.choose((k.sex === 'f' ? '딸' : '아들') + '의 이름' + (sur ? ' · 성 「' + sur + '」' : ''), opts, { width: 460, cancel: false });
-      if (v === '_portrait') await G.HomeLife.chooseDaughterPortrait(k);
+      v = await UI.choose(title, opts, { width: 460, cancel: false });
+      if (v === '_portrait') await G.HomeLife.chooseKidPortrait(k);
     } while (v === '_portrait');
     if (v === '_' || !v) v = (await UI.prompt('아이의 이름' + (sur ? ' (성: ' + sur + ')' : ''), pool[0], 10)) || pool[0];
-    return F.setKidName(k, v);
+    return v;
+  };
+  F.chooseKidName = async function (k) {
+    var sur = await F.askSurname();
+    var title = (k.sex === 'f' ? '딸' : '아들') + '의 이름' + (sur ? ' · 성 「' + sur + '」' : '');
+    return F.setKidName(k, await F.chooseKidGiven(k, sur, title));
   };
 
   // ---------------------------------------------------------------- 아이와 제독의 사이 (k.bond 0~100)
@@ -210,7 +215,7 @@
     S().player.kids.push(k);
     if (G.HomeLife) {
       k.artFamily = G.HomeLife.portraitFamily(k);
-      if (k.sex === 'f' && !G.Img.familyPortrait(k.artFamily, 'f', 10, false)) G.HomeLife.variant(k, true);
+      G.HomeLife.assignPortrait(k);
     }
   };
   /** 출생 소식에 붙는 한 줄: 누구를 닮았나 · 타고난 재주 · 늦둥이 */
@@ -756,6 +761,7 @@
       await UI.alert(old + '의 모험은 여기서 막을 내린다.<br>' + U.esc(sev.text) + '<br>그리고 그 뜻은 ' + k.name + '에게 이어진다...<br><br>' + k.name + ': ' + said +
         '<br><br><span class="muted">' + PW + '와의 사이: ' + F.bondWord(k) + ' (' + bd + ')' + (sea ? ' · 견습 ' + sea + '달' : '') + ' — 명성의 ' + Math.round(fameK * 100) + '%, 특기의 ' + Math.round(skK * 100) + '%를 물려받는다.' +
         '<br>후원자들은 새 제독을 아직 잘 모른다 — 쌓아 온 신뢰는 30%만 이어진다.' + wifeNote +
+        (G.Lair && G.Lair.heldCount() ? '<br>' + G.Lair.inheritNote() : '') +
         ((p.storage || []).length ? '<br>자택 보관함은 비워진다 — 물려줄 물건은 다음 창에서 고른다.' : '') + '</span>', sev.title);
     } finally {
       if (spic) await spic.stop();
@@ -771,12 +777,15 @@
     // 후원자들은 새 제독을 처음부터 다시 믿어야 한다 — 신뢰가 30%만 남는다
     if (G.Succession) G.Succession.heir();
     var lg = p.lg.map(function (v, i) { return Math.max(k.lg[i] || 0, i === R.nativeLang(p.nation) ? 3 : Math.floor(v / 2)); });
-    // 새 제독의 모습: 아버지의 생김새(걷는 그림·일기토·스무 살 뒤의 얼굴)를 잇고, 아이 때의 그림 폴더를 기억한다 (G.Img.heirKid — 얼굴·전신상)
+    // 새 제독의 얼굴과 무릎상은 자녀 때의 외형을 잇는다. 걷는 그림과 일기토에는 선대의 제독 외형을 쓴다.
     var heirLook = G.Img.heroLook ? G.Img.heroLook(p) : (p.look || 'admiral');
     var heirArt = { sex: k.sex === 'f' ? 'f' : 'm', folder: (G.HomeLife ? G.HomeLife.folder(k) : '') || '' };
     if (heirArt.sex !== 'f' && G.R.heroFemale(p)) heirLook = 'admiral';   // 여성 제독의 뒤를 남자가 이으면 어머니의 생김새(걷는 그림·일기토) 대신 기본 제독
     heirArt.variant = G.HomeLife && G.HomeLife.variant ? G.HomeLife.variant(k) : +(k.portraitVariant || 0);
-    if (G.HomeLife) heirArt.artFamily = G.HomeLife.portraitFamily(k);
+    if (G.HomeLife) {
+      heirArt.artFamily = G.HomeLife.portraitFamily(k);
+      if (k.portraitChoice || k.birthPortrait) heirArt.portraitId = G.HomeLife.portraitId(k);
+    }
     s.player = {
       look: heirLook, heir: heirArt, g: heirArt.sex,   // 성별 — R.heroSex가 본다 (2026-11-23)
       name: F.fullName(F.given(k), k.surname != null ? k.surname : sur), given: F.given(k), surname: k.surname != null ? k.surname : sur,   // 아버지의 성을 이어 간다
@@ -788,6 +797,7 @@
       portrait: F.kidSpec(k)
     };
     s.player.portrait.age = 'young';
+    if (G.Lair) G.Lair.inherit(p);
     // 무도회에서 혼약한 신부가 있으면 새 제독의 아내가 된다 (js/systems/ball.js — 2026-11-03)
     if (k.bride && G.MAID && G.MAID[k.bride.id]) { s.player.wife = k.bride.id; s.maids = s.maids || {}; s.maids[k.bride.id] = { aff: 100 }; }
     if (s.player.wife && G.Achieve && G.Achieve.recordMarriage) G.Achieve.recordMarriage(s.player.wife);
@@ -871,6 +881,7 @@
     if (reason === 'era' && G.Lair) {
       var held = G.Lair.heldCount();
       if (held || awards.pirateking) pirateSummary = '<div>해적의 소굴</div><div>' + held + ' / ' + G.Lair.list().length + '</div>';
+      (G.Lair.st().kings || []).forEach(function (a) { pirateSummary += endingAwardRow((a.gen ? a.gen + '대' : '선대') + ' 해적왕', a); });
       pirateSummary += endingAwardRow('해적왕', awards.pirateking);
     }
     var html = art + '<div class="center" style="font-family:var(--latin);letter-spacing:.4em;color:#7a5c33;font-size:20px">' + (reason === 'death' ? 'GAME OVER · FINIS' : 'FINIS') + '</div>' +

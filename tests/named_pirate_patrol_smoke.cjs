@@ -60,6 +60,9 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
             timer = setTimeout(() => reject(new Error('항해 하루 처리가 끝나지 않았습니다. ' +
               U.fmtDate(Game.state.date) + ' ' + Game.state.loc.lon + '도 ' + (document.querySelector('.modal-back, .win')?.innerText || '').slice(0, 100))), 5000);
           })]);
+          // 자동 화면 갱신을 껐으므로 항해 하루 뒤로 미룬 순찰 생성과 미리 읽기를 직접 실행한다.
+          const later = sea.runtime().later || [];
+          while (later.length) later.shift()();
         } finally {
           clearTimeout(timer);
           Object.assign(UI, original);

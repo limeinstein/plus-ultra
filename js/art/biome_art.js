@@ -231,7 +231,7 @@
     [[-.31,.82,.88],[.43,.80,.82],[0,.57,.65]],
     [[-.53,.48,.57],[.05,.69,.87],[.58,.41,.57]]
   ];
-  function massif(c,z,j,v){
+  function* massif(c,z,j,v){
     var w=c.canvas.width,h=c.canvas.height,image=c.createImageData(w,h),pix=image.data;
     var n=w,heights=new Float32Array(n*n),noise=G.Geo.vnoise;
     var polar=z==='north'||z==='south',woods=z==='temperate'||z==='tropic',wet=z==='tropic';
@@ -239,7 +239,9 @@
     if(woods)spurs=spurs.map(function(p,index){
       return [p[0]+(hash(seed,index+12)-.5)*.21,p[1]*(.78+.28*hash(seed,index+4)),p[2]*(.81+.33*hash(seed,index+7))];
     });
+    var rows=fx().rockRows;
     for(var b=0;b<n;b++){
+      if(b%rows===0)yield;
       for(var i=0;i<n;i++){
         var x=i*2/n-1,y=b*2/n-1;
         var u=flip*x+lean*(1-x*x),g=noise(x*4+seed,y*4)-.5,k=noise(x*11,y*8+seed)-.5;
@@ -274,6 +276,7 @@
     }
     var line=new Int16Array(n);line.fill(h-1);
     for(var b=1;b<n-1;b++){
+      if(b%rows===0)yield;
       for(var i=1;i<n-1;i++){
         var at=b*n+i,alt=heights[at],y0=Math.round(h*(.72+.35*(b/n-.5)-alt*.615));
         var y1=line[i];line[i]=y0;
@@ -536,7 +539,8 @@
       }
     }
   }
-  B.picture=function(id){
+  // 항해 중에는 암벽 높이와 채색을 몇 줄씩 나눈다. 완성된 그림만 보관한다.
+  B.preparePicture=function*(id){
     if(painted.has(id))return painted.get(id);
     var p=id.split('-'),z=p[2],j=+p[3],v=+p[4],plant=p[1]==='herb';
     var area=fx(),w=plant?area.leafPixels:area.rockPixels;
@@ -550,7 +554,7 @@
     if(small)smallPatch(c,z,j,p[1]==='tuft');
     else if(drift)windBed(c,z,j,v);
     else if(!plant&&z==='tundra'&&j===3)pingo(c,v);
-    else if(!plant&&z!=='rain'&&z!=='field'&&z!=='tundra')massif(c,z,j,v);
+    else if(!plant&&z!=='rain'&&z!=='field'&&z!=='tundra')yield* massif(c,z,j,v);
     else{
       var step=0,seed=(j+3)*217+v*31+z.charCodeAt(0);
       function roll(){return hash(seed,step++);}
@@ -560,6 +564,12 @@
     if(painted.size>=area.cacheLimit)painted.delete(painted.keys().next().value);
     painted.set(id,c.canvas);
     return c.canvas;
+  };
+  B.picture=function(id){
+    if(painted.has(id))return painted.get(id);
+    var steps=B.preparePicture(id),part;
+    do{part=steps.next();}while(!part.done);
+    return part.value;
   };
   B.clear=function(){painted.clear();edges.clear();};
   B.ready=function(id){return painted.has(id);};

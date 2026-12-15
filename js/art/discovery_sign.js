@@ -112,7 +112,8 @@
     if (palettes.has(id)) return palettes.get(id);
     var cv = document.createElement('canvas');
     cv.width = 256; cv.height = 1;
-    var ctx = cv.getContext('2d'), gradient = ctx.createLinearGradient(0,0,256,0);
+    // 색상표는 한 줄을 그려 즉시 읽는다. 바다와 선박을 그리는 GPU의 대기를 피한다.
+    var ctx = cv.getContext('2d', {willReadFrequently:true}), gradient = ctx.createLinearGradient(0,0,256,0);
     var colors = F.colors[key];
     if (!colors) {
       var petal = G.FX.plantSwirl.petals.styles[key];

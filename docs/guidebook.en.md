@@ -627,6 +627,7 @@ Time passes even when you're stopped — days go by, food and water run down, an
 - Defeat three different famous pirates in one sea and a pirate den is revealed. Rumors tell you first about pirates you haven't counted yet.
 - **Taking a den** — when you enter the waters off a den, its chief sails out with a fleet. Defeat the two chiefs in turn and the island is yours (lose or let them slip and they come out again 20 days later). A captured island has a port, trading post, tavern, inn and a **pirate headquarters**. The headquarters works like your residence — rest, strongbox, storeroom, saving — and is a base for merchant fleets and pirate bands (the "Governor's Office · Merchant Fleets · Pirate Bands" chapter).
 - Take the dens of all seven seas for the achievement "Pirate King".
+- **Pirate King as an heir** — You keep your inherited islands and headquarters. Defeat three different wanted pirates in each island's waters. Two rebel leaders will appear off that island, one after the other. You can collect the bounties later. Put down every rebellion and take any remaining dens to earn the achievement again.
 - **Absorption**: when you defeat a famous pirate, the rest of his band flows to another famous pirate in the same sea (same crew first, up to two per pirate). An absorbed pirate doesn't appear again; the absorbing pirate gains a ship for each one absorbed, stronger crew and gunnery, and a higher bounty. Posters show it as "Remnants absorbed 1/2". If there's no one to take them in, the defeated pirate gathers ships again.
 
 ### Rain and Snow Gear

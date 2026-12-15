@@ -584,15 +584,19 @@
     ['portraits/mates/ar_ceiba', '세이바 카오나'],
     ['portraits/mates/ar_yunxian', '당윤현'],
     ['portraits/mates/ar_wulan', '울란 라라스'],
+    ['portraits/story-player/arslan_child', '아르슬란 · 어린 시절'],
+    ['portraits/story-player/arslan_teen', '아르슬란 · 소년'],
     ['portraits/story-player/arslan', '아르슬란 · 청년'],
     ['portraits/story-player/arslan_thirties', '아르슬란 · 중년'],
     ['portraits/story-player/arslan_elderly', '아르슬란 · 노년'],
     ['portraits/story-player/arslan_cardinal', '아르슬란 · 청년 무대의상'],
     ['portraits/story-player/arslan_cardinal_thirties', '아르슬란 · 중년 무대의상'],
-    ['portraits/story-player/arslan_crown_thirties', '아르슬란 · 종이 왕관'],
+    ['portraits/story-player/arslan_cardinal_elderly', '아르슬란 · 노년 무대의상'],
+    ['portraits/story-player/arslan_crown', '아르슬란 · 청년 종이 왕관'],
+    ['portraits/story-player/arslan_crown_thirties', '아르슬란 · 중년 종이 왕관'],
+    ['portraits/story-player/arslan_crown_elderly', '아르슬란 · 노년 종이 왕관'],
     ['portraits/story-player/arslan_turban', '아르슬란 · 청년 터번'],
-    ['portraits/story-player/arslan_crown_turban_middle', '아르슬란 · 중년 터번과 종이 왕관'],
-    ['portraits/story-player/arslan_crown', '아르슬란 · 청년 종이 왕관']
+    ['portraits/story-player/arslan_crown_turban_middle', '아르슬란 · 중년 터번과 종이 왕관']
   ].forEach(function (row) {
     arslan.portraits.push({ img: row[0], title: row[1] });
   });

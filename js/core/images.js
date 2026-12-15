@@ -607,6 +607,7 @@
     sea_dog: '망원경을 든 뱃사람', muscle_swordsman: '근육질 검사', hat_spinner: '모자를 돌리는 항해사',
     charismatic_admiral: '카리스마 제독', battle_vanguard: '돌격대장', noble_scholar: '귀족 학자 제독',
     casanova: '카사노바', army_officer: '정규군 장교', sky_adventurer: '가죽옷 모험가', blackcoat_captain: '검은 코트의 선장',
+    arslan: '붉은 모자의 항해사', adrian: '금발의 무역상',
     jessica: '붉은 외투의 선장', soyoung: '꽃 댕기의 항해사',   // 여성 생김새 (I.HERO_SEX)
     navigator_f: '여성 항해사', missionary_f: '여성 선교사', excavator_f: '여성 발굴자',
     noble_navigator_f: '여성 귀족 항해사', surveyor_f: '여성 측량사', explorer_f: '여성 탐험가',
@@ -622,7 +623,26 @@
     castilla_f: '에스파냐 궁정 사절', newfoundland_f: '뉴펀들랜드 사략선장',
     joseon_courier: '조선 수군 전령', voc_pilot: '네덜란드 동인도 항해사'
   };
+  // 이야기 일지의 look은 예전 동작 이름일 수 있다. 일반 선택지에는 실제 초상의 이름을 쓴다.
+  I.STORY_HEROES = { navigator_white: 'STORY', jessica: 'JHOOK', soyoung: 'SONG', arslan: 'ARSLAN', adrian: 'GOLD' };
+  I.storyHeroName = function (id) {
+    var data = G[I.STORY_HEROES[id]];
+    return data && data.name || '';
+  };
   I.heroName = function (id) { return I.REGIONAL_HERO_NAMES[id] || I.HERO_NAMES[id] || id; };
+  I.hasHeroGrowth = function (id) {
+    return !!I.STORY_HEROES[id] || I.has('portraits/player-child/' + id) || I.has('portraits/player-teen/' + id);
+  };
+  function portraitLook(p) {
+    var s = G.Game && G.Game.state;
+    if (s && s.player && (!p || p === s.player) && !(s.player.generation > 1)) {
+      if (s.arslan) return 'arslan';
+      if (s.gold) return 'adrian';
+      if (s.jhook) return 'jessica';
+      if (s.song) return 'soyoung';
+    }
+    return I.heroLook(p);
+  }
   /** 생김새의 성별 — 여성 생김새는 여기 적거나 파일 이름을 _f 로 끝낸다 (portraits/player/<이름>_f). 그 밖은 남성.
       제독 만들기는 고른 성별의 생김새만 보여 준다 (I.heroFaces) */
   I.HERO_SEX = { jessica: 'f', soyoung: 'f' };
@@ -636,7 +656,7 @@
     }
     var ages = (G.FX && G.FX.heroPortraitAge) || { middle: 40, elderly: 70 };
     if (age != null && age >= ages.elderly) return 'elderly';
-    if (age != null && I.REGIONAL_HERO_NAMES[I.heroLook(p)]) {
+    if (age != null && I.hasHeroGrowth(portraitLook(p))) {
       if (age < ages.teen) return 'child';
       if (age < ages.adult) return 'teen';
     }
@@ -650,71 +670,81 @@
     if (!p || !(p.generation > 1)) return null;
     if (p.heir) return p.heir;
     var keys = [].concat((p.portrait && p.portrait.img) || []), m = null;
-    keys.some(function (x) { m = /^portraits\/family\/(?:([a-z_]+)\/)?(son|daughter).*?(?:_v(\d+))?(?:_half)?$/.exec(String(x)); return !!m; });
+    keys.some(function (x) { m = /^portraits\/family\/(?:([a-z0-9_]+)\/)?(son|daughter).*?(?:_v(\d+))?(?:_half)?$/.exec(String(x)); return !!m; });
     return m ? { sex: m[2] === 'daughter' ? 'f' : 'm', folder: m[1] || '', variant: +(m[3] || 0) } : null;
   };
-  function daughterGrowthKey(sex, variant, age, half) {
-    if (sex !== 'f' || !G.KID_LOOK || !G.KID_LOOK.daughterGrowth[variant]) return null;
-    var stage = G.FAMILY_LOOK.daughterStages[0][1];
-    G.FAMILY_LOOK.daughterStages.forEach(function (entry) { if (age >= entry[0]) stage = entry[1]; });
-    return 'portraits/family/daughter_age' + stage + '_v' + variant + (half ? '_half' : '');
-  }
-  /** 뒤를 이은 자녀가 제독이 되었을 때의 얼굴·무릎상(half) 후보 — 자기 성장 초상 → 지역·생김새별 그림 → 기본.
-      아들·딸 모두 스무 살부터 age20, 마흔부터 age40을 쓴다. 해당 그림이 없으면 앞 나이 그림으로 내려간다. */
+  // 번호형과 폴더형 모두 얼굴과 무릎상이 함께 있는 같은 나이의 키만 돌려준다.
+  I.childPortrait = function (sex, id, stage, half) {
+    if (!id) return null;
+    var variant = /^v\d+$/.test(id), name = sex === 'f' ? 'daughter' : 'son';
+    var key = 'portraits/family/' + (variant ? '' : id + '/') + name + '_age' + stage + (variant ? '_' + id : '');
+    return I.has(key) && I.has(key + '_half') ? key + (half ? '_half' : '') : null;
+  };
+  I.childStage = function (age) {
+    var stage = 5;
+    G.FAMILY_LOOK.stages.forEach(function (x) { if (age >= x[0]) stage = x[1]; });
+    return stage;
+  };
+  /** 후계자와 동생 항해사도 자녀일 때와 같은 초상으로 나이 든다. */
   function heirChain(p, half, age) {
     var hk = I.heirKid(p); if (!hk) return null;
     if (age == null) { var s = G.Game && G.Game.state; if (!p) p = s && s.player; age = s && p === s.player && G.R && G.R.age ? G.R.age() : null; }
-    var b = hk.sex === 'f' ? 'daughter' : 'son', sf = half ? '_half' : '', P = 'portraits/family/', out = [], v = +(hk.variant || 0);
-    var stage = age != null && age >= 40 ? 40 : age != null && age >= 20 ? 20 : 15;
-    var growth = daughterGrowthKey(hk.sex, v, age == null ? stage : age, half);
-    if (growth) out.push(growth);
-    var familyKey = I.familyPortrait(hk.artFamily, hk.sex, stage, half);
-    if (familyKey) out.push(familyKey);
-    if (v >= 1 && v <= 5) out.push(P + b + '_age' + stage + '_v' + v + sf);
-    if (hk.folder) out.push(P + hk.folder + '/' + b + '_age' + stage + sf);
-    out.push(P + b + '_age' + stage + sf);
-    if (stage === 40) {
-      if (v >= 1 && v <= 5) out.push(P + b + '_age20_v' + v + sf);
-      if (hk.folder) out.push(P + hk.folder + '/' + b + '_age20' + sf);
-      out.push(P + b + '_age20' + sf);
-    }
-    if (stage >= 20) {
-      if (v >= 1 && v <= 5) out.push(P + b + '_age15_v' + v + sf);
-      if (hk.folder) out.push(P + hk.folder + '/' + b + '_age15' + sf);
-      out.push(P + b + '_age15' + sf);
+    var sex = hk.sex, v = +hk.variant, st = I.childStage(age == null ? 15 : age);
+    var id = hk.portraitId || (sex === 'f' && v >= 6 ? 'v' + v : '');
+    var out = [], stages = G.FAMILY_LOOK.stages;
+    for (var i = stages.length - 1; i >= 0; i--) {
+      var n = stages[i][1];
+      if (n > st) continue;
+      [id, hk.artFamily, v && 'v' + v, hk.folder].forEach(function (look) {
+        var key = I.childPortrait(sex, look, n, half);
+        if (key && out.indexOf(key) < 0) out.push(key);
+      });
+      out.push('portraits/family/' + (sex === 'f' ? 'daughter' : 'son') + '_age' + n + (half ? '_half' : ''));
     }
     return out;
   }
   I.heirChain = heirChain;
-  /** 어머니의 실제 초상을 참고해 그린 자녀 그림이 그 나이에 있을 때만 쓴다. */
-  I.familyPortrait = function (folder, sex, stage, half) {
-    if (!folder) return null;
-    var key = 'portraits/family/' + folder + '/' + (sex === 'f' ? 'daughter' : 'son') + '_age' + stage + (half ? '_half' : '');
-    return I.has(key) ? key : null;
-  };
-  // 일반 모드에서도 붉은 외투의 선장과 꽃 댕기의 항해사는 같은 인물의 연령별 원화 한 쌍을 쓴다.
-  function sharedHeroArt(id, stage, half) {
-    if ((id !== 'jessica' && id !== 'soyoung') || (stage !== 'middle' && stage !== 'elderly')) return null;
-    var key = 'portraits/story-player/' + id + (stage === 'middle' ? '_thirties' : '_elderly');
-    return I.has(key) && I.has(key + '_half') ? key + (half ? '_half' : '') : null;
-  }
-  /** 대화창 얼굴: 40세 중년·70세 노년. 뒤를 이은 자녀는 자기 가족 그림을 쓴다. */
-  K.heroPortrait = function (p, age) {
-    var id = I.heroLook(p), young = FACE + id, middle = 'portraits/player-aged/' + id;
-    var hc = heirChain(p, false, age); if (hc) return hc.concat([young]);
-    var story = G.StoryArt && G.StoryArt.player(p, false, age); if (story && story.length) return story.concat([middle, young]);
-    var stage = I.heroAgeStage(p, age), shared = sharedHeroArt(id, stage, false);
-    if (shared) return [shared, young];
-    if (stage === 'child' || stage === 'teen') return ['portraits/player-' + stage + '/' + id, young];
-    if (stage === 'elderly') return ['portraits/player-elderly/' + id, middle, young];
+  I.familyPortrait = function (folder, sex, stage, half) { return I.childPortrait(sex, folder, stage, half); };
+  // 얼굴과 무릎은 늘 같은 시기와 복장을 고른다. 전용 그림이 빠진 경우도 한 쌍씩 건너뛴다.
+  function heroArt(p, age, half) {
+    var id = portraitLook(p), body = 'characters/player_half' + (id === 'admiral' ? '' : '_' + id);
+    var young = half ? body : FACE + id, hc = heirChain(p, half, age);
+    if (hc) return hc.concat([young]);
+    var stage = I.heroAgeStage(p, age), keys = [];
+    function pair(key) {
+      if (key && I.has(key) && I.has(key + '_half')) keys.push(key + (half ? '_half' : ''));
+    }
+    if (I.STORY_HEROES[id]) {
+      var base = 'portraits/story-player/' + id;
+      if (id === 'arslan' && G.StoryArt) pair(G.StoryArt.costume(p, stage));
+      if (stage === 'child' || stage === 'teen') pair(base + '_' + stage);
+      if (id !== 'navigator_white') {
+        var older = base + (id === 'adrian' ? '_reference' : '');
+        if (stage === 'elderly') pair(older + '_elderly');
+        if (stage === 'middle' || stage === 'elderly') pair(older + '_thirties');
+      }
+      if (id === 'arslan' || id === 'adrian') pair(base);
+      if (keys.length) return keys.concat([young]);
+      if (stage === 'child' || stage === 'teen') return [young];
+    }
+    if (stage === 'child' || stage === 'teen') {
+      var face = 'portraits/player-' + stage + '/' + id, knee = body + '_' + stage;
+      return I.has(face) && I.has(knee) ? [half ? knee : face, young] : [young];
+    }
+    var middle = half ? body + '_old' : 'portraits/player-aged/' + id;
+    if (stage === 'elderly') return [half ? body + '_elderly' : 'portraits/player-elderly/' + id, middle, young];
     return stage === 'middle' ? [middle, young] : [young];
-  };
+  }
+  K.heroPortrait = function (p, age) { return heroArt(p, age, false); };
+  K.heroHalf = function (p, age) { return heroArt(p, age, true); };
   /** the admiral walking along the street (drawn only when the file exists) */
   K.hero = function () { return ['characters/player']; };
   /** 이야기 제독의 동작 그림은 저장된 일반 생김새와 별도로 고른다. */
   I.heroMotionLook = function () {
     var s = G.Game && G.Game.state;
-    return s && s.arslan && s.player && !(s.player.generation > 1) ? 'arslan' : I.heroLook();
+    if (s && s.arslan && s.player && !(s.player.generation > 1)) return 'arslan';
+    var id = I.heroLook();
+    return id === 'adrian' ? 'blackcoat_captain' : id;
   };
   /** 걷는 그림 여러 장 (기본 제독 characters/walk_1 …, 다른 생김새는 characters/<이름>/walk_1 …) */
   K.heroWalk = function () {
@@ -745,18 +775,6 @@
       ctx.clearRect(0, 0, w, h);
       I.drawContain(ctx, im, -left * w * scale, h * (1 - scale), w * scale, h * scale);
     } : null });
-  };
-  /** 대화·수첩 무릎상. 얼굴과 같은 기준으로 40세 중년·70세 노년을 고른다. */
-  K.heroHalf = function (p, age) {
-    var id = I.heroLook(p), young = id === 'admiral' ? 'characters/player_half' : 'characters/player_half_' + id;
-    var middle = id === 'admiral' ? 'characters/player_half_old' : 'characters/player_half_' + id + '_old';
-    var hc = heirChain(p, true, age); if (hc) return hc.concat([young]);   // 뒤를 이은 자녀의 전신상
-    var story = G.StoryArt && G.StoryArt.player(p, true, age); if (story && story.length) return story.concat([middle, young]);
-    var stage = I.heroAgeStage(p, age), shared = sharedHeroArt(id, stage, true);
-    if (shared) return [shared, young];
-    if (stage === 'child' || stage === 'teen') return [young + '_' + stage, young];
-    if (stage === 'elderly') return [young + '_elderly', middle, young];
-    return stage === 'middle' ? [middle, young] : [young];
   };
   /** 일기토에서 제독의 전투원 시트 (duel/fighters/<이름>, 없으면 main_admiral) */
   K.heroDuel = function () { var id = I.heroMotionLook(); return (id === 'admiral' ? [] : ['duel/fighters/' + id]).concat(['duel/fighters/main_admiral']); };
@@ -846,7 +864,10 @@
     var own = 'portraits/mates/' + id;
     var story = G.StoryArt && G.StoryArt.mate ? G.StoryArt.mate(id) : null;
     var d = G.MATE && G.MATE[id];
-    if (d && d.sib && d.portraitVariant && d.born) return [daughterGrowthKey(d.g, d.portraitVariant, G.Family.kidAge(d), false), own];
+    if (d && d.sib && d.born && (d.portraitId || d.portraitVariant)) {
+      var key = I.childPortrait(d.g, d.portraitId || 'v' + d.portraitVariant, I.childStage(G.Family.kidAge(d)), false);
+      if (key) return [key, own];
+    }
     if (d && d.witch && d.face) return [d.face];
     if (d && d.wantedFace && I.has(d.wantedFace)) return [d.wantedFace, own];
     return story && I.has(story) ? [story, own] : [own];
@@ -1009,7 +1030,7 @@
       두 사람 다 무릎상이 있으면 대화창이 서 있는 모습으로 크게 바뀐다 (js/ui/ui.js dialogShell) */
   K.mateHalf = function (id) {
     var d = G.MATE && G.MATE[id];
-    if (d && d.sib && d.portraitVariant && d.born) return K.matchedHalf(K.mate(id));
+    if (d && d.sib && (d.portraitId || d.portraitVariant) && d.born) return K.matchedHalf(K.mate(id));
     if (d && d.wd && !d.ret && d.face) return [d.face + '_half'];
     if (d && d.witch && d.face) return [d.face + '_half'];
     var out = K.halfOf(K.mate(id));
@@ -1094,25 +1115,26 @@
   /** 제독 만들기의 성별별 얼굴. 남성은 중년 그림이 있는 외형을 우선하며 여성은 등록된 외형을 모두 보여 준다. */
   I.heroFaces = function (sex) {   // sex 'f' = 여성 생김새, 그 밖(없음 포함) = 남성 생김새
     var want = sex === 'f' ? 'f' : 'm';
-    var all = I.list('portraits/player/').filter(function (k) { return I.heroLookSex(k.slice('portraits/player/'.length)) === want; }), both = all.filter(function (k) { return I.has('portraits/player-aged/' + k.slice('portraits/player/'.length)); });
+    var extra = ['arslan', 'adrian'];
+    var all = I.list(FACE).filter(function (k) {
+      var id = k.slice(FACE.length);
+      return extra.indexOf(id) === -1 && I.heroLookSex(id) === want;
+    }), both = all.filter(function (k) { return I.has('portraits/player-aged/' + k.slice(FACE.length)); });
     // 나이별 초상을 가진 새 여성 외형이 추가되어도 제시카·소영을 선택 목록에 남긴다.
     var faces = want === 'f' ? all : both.length ? both : all;
     // 얼굴 번호만 기록한 초기 일지를 위해 새 생김새는 기존 선택지 뒤에 붙인다.
     return faces.filter(function (k) { return !I.REGIONAL_HERO_NAMES[k.slice(FACE.length)]; })
-      .concat(faces.filter(function (k) { return I.REGIONAL_HERO_NAMES[k.slice(FACE.length)]; }));
+      .concat(faces.filter(function (k) { return I.REGIONAL_HERO_NAMES[k.slice(FACE.length)]; }))
+      .concat(want === 'm' ? extra.map(function (id) { return FACE + id; }).filter(I.has) : []);
   };
   K.player = function (face, sex) { var l = I.heroFaces(sex); return l.length ? [l[((face || 0) % l.length + l.length) % l.length]] : []; };
-  /** 아이 그림: 저장된 자녀 외형 변형(son_age10_v1…v5, daughter_age10_v1…v5)을 먼저 고른다.
-      변형이 없으면 portraits/family/<고장·제독 생김새>/son_age10(_half) → 기본 나이 그림 → 자녀 기본 그림.
-      half = 무릎상(대화창 위에 서는 모습). 고르는 규칙은 js/systems/homelife.js (G.FAMILY_LOOK) */
+  /** 공용 번호와 폴더형 모두 같은 나이의 얼굴과 무릎을 한 쌍으로 찾는다. */
   K.kid = function (sex, order, stage, region, half, variant, age) {
     var b = sex === 'f' ? 'daughter' : 'son', sf = half ? '_half' : '', P = 'portraits/family/', out = [];
     if (stage) {
-      var growth = daughterGrowthKey(sex, variant, age == null ? stage : age, half);
-      if (growth) out.push(growth);
-      if (variant >= 1 && variant <= 5) {
-        out.push(P + b + '_age' + stage + '_v' + variant + sf);
-      }
+      if (age != null) stage = I.childStage(age);
+      var key = I.childPortrait(sex, variant && 'v' + variant, stage, half);
+      if (key) out.push(key);
       if (region) out.push(P + region + '/' + b + '_age' + stage + sf);
       out.push(P + b + '_age' + stage + sf);
     }

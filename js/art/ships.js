@@ -105,11 +105,26 @@
     if(A.sailDecal)A.sailDecal(ctx,spec,mx-35,y0-mh,48,mh);
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(mx + 8, y0 - mh - 4); ctx.lineTo(mx - 36, y0); ctx.stroke();
   }
+  /** 사다리꼴 돛과 기울어진 탄자돛의 옆모습. 입체 그림을 쓸 수 없을 때도 구분한다. */
+  A.sailFourSide = function (ctx, kind, x, y, height, spec) {
+    var tanja = kind === 'tanja', w = height * (tanja ? .38 : .29);
+    var left = x - w * (tanja ? 1 : 1.8), right = x + (tanja ? w : 0);
+    var top = y - height, bottom = y - 4, tilt = height * (tanja ? .24 : .16);
+    var upper = tanja ? left : left + w * .6, foot = tanja ? bottom - tilt : bottom;
+    ctx.fillStyle = grad(ctx, left, top, right, bottom, A.hex(spec.sail), 1.05, .72);
+    ctx.beginPath(); ctx.moveTo(upper, top); ctx.lineTo(right, top + tilt);
+    ctx.lineTo(right, bottom); ctx.lineTo(left, foot); ctx.closePath(); ctx.fill();
+    if (A.sailDecal) A.sailDecal(ctx, spec, left, top, right - left, bottom - top);
+    ctx.strokeStyle = '#513721'; ctx.lineWidth = 1.6; ctx.beginPath();
+    ctx.moveTo(upper - 2, top); ctx.lineTo(right + 2, top + tilt);
+    ctx.moveTo(left - 2, foot); ctx.lineTo(right + 2, bottom); ctx.stroke();
+  };
   /** 돛대 하나와 돛 */
   function mastSide(ctx, kind, mx, y0, mh, spec, rake, style, wk) {
     ctx.strokeStyle = '#2b1d12'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(mx, y0); ctx.lineTo(mx + (rake || 0), y0 - mh); ctx.stroke();
     var sx = mx + (rake || 0) * 0.5;
-    if (kind === 'bat') A.sailBatSide(ctx, sx, y0, mh, spec.sail, wk, spec);
+    if (kind === 'gaff' || kind === 'tanja') A.sailFourSide(ctx, kind, sx, y0, mh, spec);
+    else if (kind === 'bat') A.sailBatSide(ctx, sx, y0, mh, spec.sail, wk, spec);
     else if (kind === 'sq' && style === 'jp') sailJpSide(ctx, sx, y0, mh, spec.sail, spec);
     else if (kind === 'sq') sailSqSide(ctx, sx, y0, mh, spec.sail || '#efe4c9', spec.cross, spec);
     else sailLatSide(ctx, sx, y0, mh, spec.sail || '#efe4c9', spec);
@@ -280,7 +295,8 @@
     ctx.strokeStyle = 'rgba(60,40,20,.5)'; ctx.lineWidth = 1; for (var r = 1; r < 3; r++) { ctx.beginPath(); ctx.moveTo(-L / 2, -8 + r * 4.6); ctx.lineTo(L / 2, -8 + r * 4.6); ctx.stroke(); }
     ctx.fillStyle = '#7a5a30'; ctx.fillRect(-L / 2 + 8, -24, 30, 16); ctx.fillStyle = '#b09050'; ctx.beginPath(); ctx.moveTo(-L / 2 + 4, -24); ctx.lineTo(-L / 2 + 23, -34); ctx.lineTo(-L / 2 + 42, -24); ctx.fill();
     ctx.strokeStyle = '#3a2616'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(4, -8); ctx.lineTo(14, -78); ctx.lineTo(24, -8); ctx.stroke();
-    sailSqSide(ctx, 14, -8, 72, spec.sail || '#e3d4a8', false);
+    if (!spec.sails || !spec.sails[0] || spec.sails[0] === 'sq') sailSqSide(ctx, 14, -8, 72, spec.sail || '#e3d4a8', false, spec);
+    else mastSide(ctx, spec.sails[0], 14, -8, 72, spec, 0);
   };
   SIDE.outrigger = function (ctx, spec) {
     var L = 170, hull = A.hex(spec.hull);

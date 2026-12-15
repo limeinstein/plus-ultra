@@ -148,8 +148,7 @@
     catcher.addEventListener('mousedown', onDown);
     catcher.addEventListener('mousemove', onMove);
     catcher.addEventListener('mouseleave', function () { st.mouse = null; });   // 하단 단추를 누르러 가도 배는 가던 쪽으로 (따라가기는 켠 그대로)
-    catcher.addEventListener('wheel', onWheel, { passive: false });
-    UI.pinch(catcher, zoomBy);
+    UI.travelZoom(catcher, zoomBy);
     catcher.addEventListener('contextmenu', function (e) { e.preventDefault(); pendingRoute = null; disarmFollow(); st.path = null; st.target = null; st.dirCrs = null; st.tackTheta = 0; });
     UI.add(catcher);
     // status strip
@@ -185,7 +184,7 @@
     var zb = U.el('div', 'sea-zoom wood brass-frame'); zb.setAttribute('role', 'group'); zb.setAttribute('aria-label', '지도 확대');
     function zoomButton(label, title, fn) { var b = U.el('button', 'btn small', label); b.title = title; b.setAttribute('aria-label', title); b.onclick = function (e) { e.stopPropagation(); b.blur(); fn(); }; zb.appendChild(b); }
     zoomButton('－', '지도 축소', function () { zoomBy(0.8); });
-    hudEl.zoom = U.el('output', '', (st.cam.zoom / FXS().zoom.reference).toFixed(1) + '×'); hudEl.zoom.title = '지도 배율 · 휠 또는 +/− 키로 조절'; zb.appendChild(hudEl.zoom);
+    hudEl.zoom = U.el('output', '', (st.cam.zoom / FXS().zoom.reference).toFixed(1) + '×'); hudEl.zoom.title = '지도 배율 · +/− 키로 조절'; zb.appendChild(hudEl.zoom);
     zoomButton('＋', '지도 확대', function () { zoomBy(1.25); });
     zoomButton('선박 확대', '선박을 ' + FXS().zoom.shipPreset + '배율로 보기', function () { var z = FXS().zoom; st.cam.zoomT = z.reference * z.shipPreset; });
     zoomButton('기본', '기본 배율로 돌아가기', function () { st.cam.zoomT = FXS().zoom.start; });
@@ -228,7 +227,14 @@
   function stagePos(e) { return viewport.point(e, G.Game.canvases().overlay); }
   // st.qo: 이번 장면을 그릴 때 쓴 해일 흔들림(화면 px, js/art/quakefx.js) — 카메라(st.cam)에는 더하지 않고 그리기·클릭 변환에만
   function toWorld(x, y) { var o = st.qo, lon = st.cam.lon + (x - (o ? o[0] : 0) - viewport.cx) / st.cam.zoom, lat = st.cam.lat - (y - (o ? o[1] : 0) - viewport.cy) / st.cam.zoom; return G.Terrain ? G.Terrain.unproject(lon, lat) : [lon, lat]; }
-  function toScreen(lon, lat) { var o = st.qo, rise = G.Terrain ? G.Terrain.lift(lon, lat) : 0; return [viewport.cx + G.Geo.wrapLon(lon - st.cam.lon) * st.cam.zoom + (o ? o[0] : 0), viewport.cy - (lat + rise - st.cam.lat) * st.cam.zoom + (o ? o[1] : 0)]; }
+  function project(cam, lon, lat, o) { var rise = G.Terrain ? G.Terrain.lift(lon, lat) : 0; return [viewport.cx + G.Geo.wrapLon(lon - cam.lon) * cam.zoom + (o ? o[0] : 0), viewport.cy - (lat + rise - cam.lat) * cam.zoom + (o ? o[1] : 0)]; }
+  function toScreen(lon, lat) { return project(st.cam, lon, lat, st.qo); }
+  // 아직 출항하지 않아도 항구 앞의 숲과 바위를 실제 항해와 같은 자리에 한 조각씩 준비한다.
+  SEA.prepareShore = function (cam) {
+    if (!G.TerrainArt) return true;
+    G.TerrainArt.draw(null, cam, function (lon, lat) { return project(cam, lon, lat); });
+    return !G.TerrainArt.stats().pendingChunks;
+  };
   SEA.toScreen = function (lon, lat) { return toScreen(lon, lat); };
   /* 마우스 따라가기 (기본 끔 · 수첩 옆 단추나 Shift로 켬/끔, G.Ctrl)
      · 끔: 마우스를 옮겨도 배는 그대로 — 바다를 누르면 그곳까지 간다
@@ -281,11 +287,6 @@
     if (!st || !st.pointerSteer || st.path) return;
     st.pointerSteer = false; st.pointerWant = null; st.pointerTurning = false; st.dirCrs = null; st.crs = null; st.target = null;
     halt();          // 배 위에 커서를 두면 선다 (따라가기는 켠 그대로 — 커서를 다시 옮기면 간다)
-  }
-  function onWheel(e) {
-    e.preventDefault();
-    var k = e.deltaY > 0 ? 1 / 1.15 : 1.15;
-    zoomBy(k);
   }
   function zoomBy(k) { var z = FXS().zoom; st.cam.zoomT = U.clamp((st.cam.zoomT || st.cam.zoom) * k, z.min, z.max); }
   function onDown(e) {
@@ -1072,7 +1073,7 @@
       text += '\n적 ' + n.n + '척 · 우리 ' + mine + '척' + (wounded ? ' (내구 절반 미만 ' + wounded + '척)' : '') +
         (n.empowered ? ' · 해적 잔당이 합류해 선원과 포격도 강해졌습니다.' : '') +
         (n.n > mine || wounded ? ' 전투 전에 빠져나갈 방법을 살피십시오.' : '') +
-        (n.cap && !n.lairChief && G.Lair ? '\n소굴 진척 해역 · ' + G.Lair.zoneName(zone) : '');
+        (n.cap && !n.lairChief && G.Lair ? G.Lair.encounterNote(zone, n.cap) : '');
     }
     // 회피는 전투의 실패가 아니라 따로 고르는 운영 선택이다 — 가능성을 미리 보여 준다
     var fleeP = U.clamp(0.35 + (R.fleetSpeed(S().loc.heading, curWind()) - n.spd) * 0.5 + R.skill('nav') * 0.08, 0.1, 0.9);
@@ -1087,6 +1088,7 @@
     var v = await UI.ask(text, opts, G.Scenes.mateSpeaker('first'));
     st.busy = Math.max(0, st.busy - 1);
     if (!v) { n.cooldown = 3; goOnAfter(wasSailing); return; }
+    if (n.rebellion) G.Lair.engage(n);
     if (v === 'plead') {
       var boss = { name: pl + ' 두목' };
       await UI.say(U.pick(['뭐? 가진 게 그것뿐이라고? ...배를 뒤져 봐야 쥐새끼나 나오겠군. 가라, 가!', '흥, 빈털터리 뱃놈들이로군. 쏠 화약이 아깝다. 꺼져라!', '거지 떼를 털어서 뭐 하나. 오늘은 봐주지. 다음엔 두둑이 채워 오라고!']), boss);
@@ -1213,6 +1215,9 @@
       st.tipScan = st.t + G.FX.wantedReveal.scanSeconds;
       var rumorShip = G.MaidTip && G.MaidTip.spawn(st.npcs);
       if (rumorShip) { st.npcs.push(rumorShip); if (G.ShipSprite) G.ShipSprite.want(rumorShip.ships, true); }
+      // 섬을 향해 곧장 입항해도 반란 함대를 볼 수 있게 하루가 바뀌기 전에도 살핀다.
+      var rebel = G.Lair && G.Lair.spawn(st.npcs, true);
+      if (rebel) addNpc(rebel);
       checkEncounters();
       frozen = st.busy > 0 || UI.busy();
     }
@@ -1823,10 +1828,13 @@
   function followPx() { return FXS().followSize || 76; }
   function npcPx() { return FXS().npcSize || 54; }
   SEA.shipPx = shipPx;
-  function shipViewScale() {
+  function shipViewScale(zoom) {
     var z = FXS().zoom;
-    return U.clamp(Math.pow((st.cam ? st.cam.zoom : z.start) / z.reference, z.power), z.minScale, z.maxScale);
+    if (zoom == null) zoom = st && st.cam ? st.cam.zoom : z.start;
+    return U.clamp(Math.pow(zoom / z.reference, z.power), z.minScale, z.maxScale);
   }
+  // 출항 준비도 첫 화면과 같은 배율을 쓴다. 충돌과 상륙에 쓰는 기본 길이는 그대로 둔다.
+  SEA.departureShipPx = function (index) { return (index ? followPx() : shipPx()) * shipViewScale(FXS().zoom.start); };
   function navigationZoom() { return Math.min(st.cam ? st.cam.zoom : FXS().zoom.start, FXS().zoom.navigationMax); }
   function shipViewPx() { return shipPx() * shipViewScale(); }
   function followViewPx() { return followPx() * shipViewScale(); }
@@ -2658,7 +2666,7 @@
       if (n.patrol || (n.kind === 'pirate' && !n.awed) || n.hostile || n.exp || n.squad) {
         var label = n.label || n.nation + ' 함대';
         if (n.patrol) label = n.cap.name;
-        else if (n.kind === 'pirate' && !n.squad) label = G.Ships.pirateLabel(n.zone);
+        else if (n.kind === 'pirate' && !n.squad && !n.rebellion) label = G.Ships.pirateLabel(n.zone);
         ctx.font = '700 14px ' + fontFam(); ctx.textAlign = 'center';
         var width = ctx.measureText(label).width;
         ctx.fillStyle = 'rgba(20,10,6,.55)'; ctx.fillRect(p[0] - width / 2 - 5, p[1] - NP * 0.72 - 15, width + 10, 19);
@@ -2725,7 +2733,7 @@
         if (hd) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, hd.name + ' · 발견한 ' + (hd.cat === 'ruin' ? '유적' : '자연 경관') + ' — 클릭하면 가까이 향합니다');
         else {
           var hn = npcAt(st.mouse[0], st.mouse[1]);
-          if (hn) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, (hn.squad ? hn.label : hn.kind === 'pirate' ? G.Ships.pirateLabel(hn.zone) : hn.label || (hn.nation || '') + ' ' + NPC_KIND[hn.kind].name) + ' ' + hn.n + '척' + (hn.ships ? ' (' + hn.ships.map(function (id) { return G.SHIP[id].name; }).join('·') + ')' : '') + (hn.awed ? ' — 우리 배를 보고 달아난다' : hn.hostile ? '' : ' — 클릭하면 신호를 보냅니다'));
+          if (hn) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, (hn.squad || hn.rebellion ? hn.label : hn.kind === 'pirate' ? G.Ships.pirateLabel(hn.zone) : hn.label || (hn.nation || '') + ' ' + NPC_KIND[hn.kind].name) + ' ' + hn.n + '척' + (hn.ships ? ' (' + hn.ships.map(function (id) { return G.SHIP[id].name; }).join('·') + ')' : '') + (hn.awed ? ' — 우리 배를 보고 달아난다' : hn.hostile ? '' : ' — 클릭하면 신호를 보냅니다'));
           else if (hm) tip(ctx, st.mouse[0] + 14, st.mouse[1] + 18, G.Explore.markerTip(hm) + ' — 클릭하면 향합니다');
         }
       }
@@ -2919,7 +2927,7 @@
     }
     var cv = st.miniCv || (st.miniCv = document.createElement('canvas'));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    var cx = cv.getContext('2d'), paper = (G.FX.chart && G.FX.chart.paper) || [226, 206, 160];
+    var cx = cv.getContext('2d', {willReadFrequently:true}), paper = (G.FX.chart && G.FX.chart.paper) || [226, 206, 160];
     cx.fillStyle = 'rgb(' + paper[0] + ',' + paper[1] + ',' + paper[2] + ')'; cx.fillRect(0, 0, W, H);   // 옮겨 그려 비는 가장자리는 종이 빛
     cx.drawImage(mt.cv, Math.round(mdx / w * W), Math.round(-mdy / h * H));
     G.ChartArt.finish(cx, W, H);

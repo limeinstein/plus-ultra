@@ -792,6 +792,7 @@
       var idle = s.mates.filter(function (m) { return G.MATE[m.id] && (!m.role || m.role === 'none') && m.room == null; }).length;
       var html = '<div class="cb-top"><span>' + G.icon('bed') + '선실 <b>' + n + '</b>칸 <small class="muted">(큰 배일수록 많다)</small></span>' +
         '<span>' + G.icon('people') + '부하 <b>' + s.mates.length + '</b>명' + (idle ? ' <small class="warn-text cb-idle-n" title="자리가 없는 부하는 달마다 충성이 떨어진다 — 명단에 붉은 바탕으로 보인다">· 대기 ' + idle + '</small>' : '') + '</span>' +
+        '<button class="btn small navy cb-exterior">' + G.icon('ship') + '배 외관</button>' +
         '<button class="btn small cb-auto" title="직접 맡긴 역할을 유지하고 현지 통역과 함대 전체의 특기를 살펴 배치한다">' + G.icon('people') + '자동 배치</button>' +
         (opts.yard ? '<button class="btn small cb-remodel-all">' + G.icon('hammer') + '한꺼번에 개조</button>' : '') +
         '<span title="동료·선원 급료는 소지금에서 지급합니다. 예금은 금고에서 미리 찾으십시오."' + (warn ? ' class="warn-text"' : '') + '>' + G.icon('coin') + '동료·선원 급료 한 달 <b>' + U.num(wage) + '</b>닢' + (warn ? ' — 소지금으로 ' + Math.max(0, warn.months) + '달' : '') + '</span>' +
@@ -807,6 +808,7 @@
         totalsHtml() + '</div></div>';   // 오른쪽 아래: 함대에 적용되는 능력 합계 (지금 힘을 내는 방·말 배우기 풀이는 제목에 마우스를 올리면)
       var win = UI.window({ title: '기함 선실 — ' + U.esc(sh.name) + '호', icon: 'ship', width: l.stageW + (l.side || 300) + 66, html: html, buttons: [{ label: '닫는다', value: null }], clickAny: false });
       var stage = win.content.querySelector('.cb-stage'), cards = win.content.querySelector('.cb-cards');
+      win.content.querySelector('.cb-exterior').onclick = function () { closePop(win); CV.exterior(); };
       win.content.querySelector('.cb-auto').onclick = function () { win.close({ k: 'auto' }); };
       var allRemodel = win.content.querySelector('.cb-remodel-all');
       if (allRemodel) allRemodel.onclick = function () { win.close({ k: 'remodelAll' }); };

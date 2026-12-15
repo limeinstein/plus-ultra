@@ -305,7 +305,7 @@
   /** 여성 외형도 바로 눈에 띄도록 남녀의 모든 선택지를 한 창에서 펼친다. */
   function chooseFace() {
     var win = UI.window({ title: '제독의 얼굴을 고른다', icon: 'people', width: 1040,
-      html: '<div class="create-face-tabs"><button class="btn small" data-sex="all">모두 ' + (G.Img.heroFaces('f').length + G.Img.heroFaces('m').length) + '명</button> <button class="btn small" data-sex="f">여성 ' + G.Img.heroFaces('f').length + '명</button> <button class="btn small" data-sex="m">남성 ' + G.Img.heroFaces('m').length + '명</button></div><div class="create-face-gallery"></div>', buttons: [{ label: '닫는다', value: null }] });
+      html: '<div class="create-face-tabs"><button class="btn small" data-sex="all" aria-pressed="true">모두 ' + (G.Img.heroFaces('f').length + G.Img.heroFaces('m').length) + '명</button> <button class="btn small" data-sex="f">여성 ' + G.Img.heroFaces('f').length + '명</button> <button class="btn small" data-sex="m">남성 ' + G.Img.heroFaces('m').length + '명</button> <button class="btn small" data-sex="story">이야기 주인공</button></div><div class="create-face-gallery"></div>', buttons: [{ label: '닫는다', value: null }] });
     var grid = win.content.querySelector('.create-face-gallery');
     [p.g === 'f' ? 'f' : 'm', p.g === 'f' ? 'm' : 'f'].forEach(function (sex) {
       var faces = G.Img.heroFaces(sex);
@@ -313,10 +313,14 @@
         var id = key.slice('portraits/player/'.length), b = document.createElement('button');
         b.className = 'create-face-card' + (p.g === sex && p.face === i ? ' selected' : '');
         b.dataset.sex = sex; b.dataset.order = i * 2 + (sex === 'f' ? 0 : 1);
-        b.setAttribute('data-look', id); b.setAttribute('aria-label', G.Img.heroName(id));
+        var name = G.Img.heroName(id), story = G.Img.storyHeroName(id);
+        b.setAttribute('data-look', id);
         var sp = A.withImg(A.portraitSpec({ g: sex, seed: id }), G.Img.chain.heroPortrait({ look: id }, p.age));
         b.appendChild(A.portraitCanvas(sp, 118));
-        var label = document.createElement('span'); label.textContent = G.Img.heroName(id); b.appendChild(label);
+        var label = document.createElement('span'); label.textContent = story || name; b.appendChild(label);
+        if (story) {
+          var detail = document.createElement('small'); detail.textContent = name; b.appendChild(detail);
+        }
         b.onclick = function () {
           if (p.g !== sex) { p.g = sex; setName(U.pick(names())); }
           p.face = i; p.facePicked = true; win.close(); render();
@@ -325,9 +329,14 @@
       });
     });
     Array.prototype.slice.call(grid.children).sort(function (a, b) { return +a.dataset.order - +b.dataset.order; }).forEach(function (b) { grid.appendChild(b); });
-    win.content.querySelectorAll('.create-face-tabs button').forEach(function (tab) {
+    var tabs = win.content.querySelectorAll('.create-face-tabs button');
+    tabs.forEach(function (tab) {
       tab.onclick = function () {
-        grid.querySelectorAll('.create-face-card').forEach(function (card) { card.hidden = tab.dataset.sex !== 'all' && card.dataset.sex !== tab.dataset.sex; });
+        var filter = tab.dataset.sex;
+        tabs.forEach(function (other) { other.setAttribute('aria-pressed', other === tab); });
+        grid.querySelectorAll('.create-face-card').forEach(function (card) {
+          card.hidden = filter === 'story' ? !G.Img.STORY_HEROES[card.dataset.look] : filter !== 'all' && card.dataset.sex !== filter;
+        });
         grid.scrollTop = 0;
       };
     });
@@ -335,7 +344,7 @@
   /** 성장 초상은 시작 나이를 바꾸지 않고 얼굴과 무릎을 나란히 살펴볼 수 있다. */
   function showGrowth(id) {
     var ages = G.FX.heroPortraitAge;
-    var win = UI.window({ title: G.Img.heroName(id) + ' · 성장 모습', icon: 'people', width: 1000,
+    var win = UI.window({ title: (G.Img.storyHeroName(id) || G.Img.heroName(id)) + ' · 성장 모습', icon: 'people', width: 1000,
       html: '<div class="create-growth-gallery"></div>', buttons: [{ label: '닫는다', value: null }] });
     var grid = win.content.querySelector('.create-growth-gallery');
     [ages.child, ages.teen, ages.adult, ages.middle, ages.elderly].forEach(function (age) {
@@ -346,7 +355,15 @@
         var img = document.createElement('img');
         img.alt = label.textContent + (i ? ' 무릎상' : ' 얼굴상');
         entry.appendChild(img);
-        G.Img.load(G.Img.pick(chain)).then(function (loaded) { if (loaded) img.src = loaded.src; });
+        G.Img.load(G.Img.pick(chain)).then(function (loaded) {
+          if (!loaded) return;
+          // 옛 정사각 원화가 섞인 경우 망토와 팔을 자르지 않고 다섯 무릎상의 높이를 맞춘다.
+          if (i && loaded.naturalWidth === loaded.naturalHeight) {
+            if (id === 'navigator_white') img.style.objectFit = 'cover';
+            else grid.classList.add('square-bodies');
+          }
+          img.src = loaded.src;
+        });
       });
     });
   }
@@ -355,8 +372,12 @@
     var faces = G.Img.heroFaces(p.g);
     if (!faces.length) return '';
     var i = ((p.face % faces.length) + faces.length) % faces.length, id = faces[i].slice('portraits/player/'.length);
-    if (G.Img.REGIONAL_HERO_NAMES[id]) return '<div class="look-name"><b>' + U.esc(G.Img.heroName(id)) +
-      '</b> <button class="btn small" id="lookgrowth" data-look="' + id + '">성장 모습 보기</button></div>';
+    if (G.Img.hasHeroGrowth(id)) {
+      var name = G.Img.heroName(id), story = G.Img.storyHeroName(id);
+      return '<div class="look-name"><b>' + U.esc(name) +
+        '</b> <button class="btn small" id="lookgrowth" data-look="' + id + '">성장 모습 보기</button>' +
+        (story ? '<small>' + U.esc(story) + '</small>' : '') + '</div>';
+    }
     return '<div class="look-name"><b>' + U.esc(G.Img.heroName(id)) + '</b> <span class="muted">' + (i + 1) + '/' + faces.length + '</span>' +
       (p.g === 'f' ? (G.Img.has('portraits/player-aged/' + id) ? '<small class="muted">' + (p.age >= 40 ? '40대 모습' : '마흔이 되면 40대 모습으로 바뀝니다') + '</small>' : '')   // 여성 생김새는 40대 그림이 있을 때만 알린다
         : '<small class="muted">' + (p.age >= 40 ? '40대 모습 — 수염이 난 얼굴' : '마흔이 되면 수염 난 40대 모습으로 바뀝니다') + '</small>') + '</div>';

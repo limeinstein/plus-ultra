@@ -395,9 +395,18 @@
   function groupName(group) {
     return group === '조합' ? G.I18N.tr('업적 조합', true) || group : group;
   }
+  function heirKing(a) {
+    return a.custom === 'lairs' && G.Lair && G.Lair.hasRevolts();
+  }
+  function description(a) {
+    return heirKing(a) ? '일곱 바다를 평정한다. 물려받은 섬에서는 현상수배 해적 ' + G.BALANCE.lair.kills + '명과 반란 두목 ' + G.BALANCE.lair.chiefs + '명을 제압하고, 나머지 소굴은 점령한다.' : a.desc;
+  }
   /** 한 업적의 장면 */
   AC.scene = async function (a) {
     var ev = (G.ACHV_EVENTS || {})[a.id] || {}, s = S();
+    if (heirKing(a)) ev = { sk: 'sword', n: ['일곱 바다에 다시 평화가 찾아왔다. 각 섬에서 온 선장들이 한자리에 모였다.'],
+      m: '제독, 저들이 새 깃발을 가져왔습니다. 이번에는 제독의 이름을 수놓았군요.',
+      p: '이 섬들은 물려받았지만, 오늘의 맹세는 내가 직접 받겠다.' };
     if (a.fameRule) ev = { n: [a.desc, '항구의 서기관이 제독의 행적을 공적록에 적고, 감사의 사례금을 건넸다.'],
       sk: a.fameRule.cat === 'tr' ? 'acct' : a.fameRule.cat === 'bt' ? 'gun' : a.fameRule.cat === 'so' ? 'speech' : 'nav',
       m: '이 이름은 한 번의 행운이 아니라, 우리가 쌓아 온 항해의 기록입니다.',
@@ -426,7 +435,7 @@
       if (ev.m) { next(); await UI.say(ev.m, bySkill(ev.sk)); }
       if (ev.p) { next(); await UI.say(ev.p, player()); }
       await UI.window({ title: '업적 달성', icon: 'crown', width: 640, parch: true,
-        html: '<div class="achv-pop"><div class="achv-g">' + U.esc(groupName(a.group)) + '</div><div class="achv-n">' + U.esc(a.name) + '</div><div class="achv-d">' + U.esc(a.desc) + '</div>' +
+        html: '<div class="achv-pop"><div class="achv-g">' + U.esc(groupName(a.group)) + '</div><div class="achv-n">' + U.esc(a.name) + '</div><div class="achv-d">' + U.esc(description(a)) + '</div>' +
           '<div class="achv-r">' + rewardText(a) + '</div></div>',
         buttons: [{ label: '좋다', value: 1, cls: 'navy' }] }).result;
     } finally {
@@ -642,7 +651,7 @@
         h += '<div class="hint-item achv-row' + (done ? ' done' : '') + '"><div class="flex"><span class="nm">' + (done ? '★ ' : '') + U.esc(a.name) + '</span>' +
           (a.title ? '<span class="tag">' + U.esc(a.title) + '</span>' : '') +
           '<span class="right muted" style="font-size:14px">' + (done ? (a.id.indexOf('bigdeal_') === 0 ? '최초 업적 달성일 · ' : '') + U.fmtDate({ y: Math.floor(done.d / 10000), m: Math.floor(done.d / 100) % 100, d: done.d % 100 }) + (a.id.indexOf('bigdeal_') === 0 ? '' : ' 달성') : U.num(p.have) + ' / ' + U.num(p.need)) + '</span></div>' +
-          '<div class="tx">' + U.esc(a.desc) + ' <span class="muted">— ' + rewardText(a) + '</span></div>' +
+          '<div class="tx">' + U.esc(description(a)) + ' <span class="muted">— ' + rewardText(a) + '</span></div>' +
           '<div class="achv-bar"><i style="width:' + pct + '%"></i></div>' +
           '<div class="achv-items">' + p.rows.map(function (r) {
             if (r.itemCollection) return r.ids.map(function (id) { var d = G.ITEM[id]; return '<span class="ach-i' + (r.got.indexOf(id) >= 0 ? ' ok' : '') + '">' + U.esc(d.name) + '</span>'; }).join(' ');

@@ -100,8 +100,7 @@
     catcher.addEventListener('mousedown', onDown);
     catcher.addEventListener('mousemove', onMove);
     catcher.addEventListener('mouseleave', function () { st.mouse = null; });   // 하단 단추를 누르러 가도 가던 쪽으로 (따라가기는 켠 그대로)
-    catcher.addEventListener('wheel', function (e) { e.preventDefault(); zoomBy(e.deltaY > 0 ? 1 / 1.15 : 1.15); }, { passive: false });
-    UI.pinch(catcher, zoomBy);
+    UI.travelZoom(catcher, zoomBy);
     UI.add(catcher);
     el.status = UI.add(U.el('div', 'status-strip wood', ''));
     var bar = U.el('div', 'sailbar land-bar wood brass-frame');
@@ -122,7 +121,7 @@
     bar.appendChild(sp);   // 수첩 옆: 마우스 따라가기 켬/끔 (Shift)
     var zb = el.zoom = U.el('div', 'zoomctl land-zoom');
     zb.setAttribute('role', 'group'); zb.setAttribute('aria-label', '탐험 시야');
-    zb.appendChild(U.el('span', 'lz-caption', '시야'));
+    zb.appendChild(G.Display.zoomCaption('lz-caption'));
     [['－', 0.8, '탐험 지도 축소'], ['＋', 1.25, '탐험 지도 확대']].forEach(function (z) { var b = U.el('button', 'btn small', z[0]); b.type = 'button'; b.title = z[2]; b.setAttribute('aria-label', z[2]); b.dataset.landAction = z[1] < 1 ? 'zoomOut' : 'zoomIn'; b.onclick = function (e) { e.stopPropagation(); b.blur(); if (!UI.busy() && !st.busy) zoomBy(z[1]); }; zb.appendChild(b); });
     bar.appendChild(zb);
     zb.querySelector('[data-land-action="zoomOut"]').setAttribute('aria-keyshortcuts', '-');
