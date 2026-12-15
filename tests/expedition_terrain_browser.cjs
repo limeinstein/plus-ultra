@@ -12,7 +12,13 @@ const out = process.env.EXPEDITION_TERRAIN_OUT || path.join(root, 'artifacts/wor
   try {
     fs.mkdirSync(out, { recursive: true });
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-    page.setDefaultTimeout(35000);
+    page.setDefaultTimeout(120000);
+    async function capture(name) {
+      await page.waitForFunction(() => !G.Img.busy(), null, {polling:100});
+      const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+      assert.deepEqual(missing, [], '탐험대와 주변 그림을 모두 읽었다');
+      await page.screenshot({ path: path.join(out, name + '.png') });
+    }
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(root, 'index.html')).href), { waitUntil: 'domcontentloaded', timeout: 180000 });
@@ -78,7 +84,7 @@ const out = process.env.EXPEDITION_TERRAIN_OUT || path.join(root, 'artifacts/wor
         view.syncHud();
         return { zoom, p95Ms, visible: st.unitItems.filter(m => m.im).length, covered: st.unitItems.filter(m => m.covered).length };
       }, { forest, zoom }));
-      await page.screenshot({ path: path.join(out, name + '.png') });
+      await capture(name);
     }
     const slope = await page.evaluate(() => {
       const h = (lon, lat) => G.Terrain.sample(lon, lat).elevation;
@@ -108,8 +114,34 @@ const out = process.env.EXPEDITION_TERRAIN_OUT || path.join(root, 'artifacts/wor
         return { name, p95Ms, effort: st.effort.value, grade: st.effort.grade, lean: lead.lean, gait: lead.gait,
           width: st.unit.formation.width, distance: G.Geo.dist(lon, lat, loc.lon, loc.lat), rise: G.Terrain.sample(loc.lon, loc.lat).elevation - start, dir };
       }, { name, slope, k }));
-      await page.screenshot({ path: path.join(out, name + '.png') });
+      await capture(name);
     }
+    // 같은 초원에서 피로만 바꿔 달리기와 지친 걸음을 비교하고, 실제 모래밭과 밀림도 걷는다.
+    const gaits = await page.evaluate(forest => {
+      const view = reviewLand, fleet = view.state.fleet, before = fleet.fatigue;
+      function walk(lon,lat,fatigue) {
+        fleet.fatigue = fatigue;
+        const st = view.set(lon,lat,540,[1,0]);
+        view.tick(st,32);
+        const lead = st.unitItems.find(m => m.leader);
+        return {activity:lead.activity, gait:lead.gait, size:lead.scale, lean:lead.lean, stride:lead.motion.stride,
+          lift:lead.pose.lift||0, terrain:lead.motion.terrain, effort:lead.motion.value};
+      }
+      try {
+        let desert;
+        for(let lon=6;lon<16;lon+=.5) {
+          if([0,.1,.2].every(d=>G.Geo.terrain(lon+d,23)==='desert' && G.Geo.canWalk(lon+d,23))) {
+            desert=walk(lon,23,0);
+            if(desert.activity==='sand')break;
+          }
+        }
+        return {plain:walk(-98.4,39.5,0), jungle:walk(forest.lon,forest.lat,0), desert, tired:walk(-98.4,39.5,94)};
+      } finally { fleet.fatigue=before; }
+    },forest);
+    assert(gaits.plain.gait==='run' && gaits.tired.gait==='walk' && gaits.tired.lean>gaits.plain.lean && gaits.tired.stride<gaits.plain.stride);
+    assert(gaits.desert?.activity==='sand' && gaits.jungle.activity==='brush' && gaits.jungle.lift>gaits.desert.lift);
+    assert(Object.values(gaits).every(it=>it.size===gaits.plain.size),'지형이나 피로로 사람의 기준 키가 바뀌지 않는다');
+    await capture('tired');
     const ford = await page.evaluate(() => {
       const hydro = G.Hydro;
       for (const id of ['nile', 'niger', 'amazon', 'seine', 'danube']) {
@@ -154,7 +186,7 @@ const out = process.env.EXPEDITION_TERRAIN_OUT || path.join(root, 'artifacts/wor
       view.syncHud(); window.reviewFord = { st, sample };
       return { bank, entry, mid };
     }, ford);
-    await page.screenshot({ path: path.join(out, 'river-ford.png') });
+    await capture('river-ford');
     wading.exit = await page.evaluate(() => {
       const { st, sample } = reviewFord;
       for (let i = 0; i < 750 && !st.paused; i++) {
@@ -219,7 +251,7 @@ const out = process.env.EXPEDITION_TERRAIN_OUT || path.join(root, 'artifacts/wor
         return { distance: G.Geo.dist(woodland.x, woodland.y, loc.lon, loc.lat), poses: poses.size, pitch, covered,
           count: st.unitItems.filter(it => it.im).length, kind: st.unitItems.find(it => it.leader).kind };
       }, woodland);
-      if (['horse', 'wagon', 'elephant'].includes(variant)) await page.screenshot({ path: path.join(out, `forest-${variant}.png`) });
+      if (['horse', 'wagon', 'elephant'].includes(variant)) await capture('forest-' + variant);
       await page.getByRole('button', { name: '야영', exact: true }).click();
       const closeCamp = page.getByRole('button', { name: /^그만둔다/ });
       await closeCamp.waitFor({ state: 'visible' });
@@ -237,11 +269,11 @@ const out = process.env.EXPEDITION_TERRAIN_OUT || path.join(root, 'artifacts/wor
         }
         const shelter = st.unitItems.find(it => it.camp), park = st.unitItems.find(it => it.parked);
         return { camping: st.camping, shelter: !!shelter?.im, covered: !!shelter?.covered, frames: frames.size,
-          parked: park?.parked, parkedType: park?.m.t, draft: park?.m.draft, species: park?.m.sp,
+          parked: park?.parked, parkedType: park?.m.t, painted:!!park?.im, draft: park?.m.draft, species: park?.m.sp,
           still: loc.lon === before[0] && loc.lat === before[1], blocked: G.UI.busy(),
           status: document.querySelector('.status-strip').textContent.includes('야영 중') };
       });
-      if (['horse', 'wagon', 'elephant'].includes(variant)) await page.screenshot({ path: path.join(out, `camp-${variant}.png`) });
+      if (['horse', 'wagon', 'elephant'].includes(variant)) await capture('camp-' + variant);
       await closeCamp.click();
       await page.waitForFunction(() => !G.Scenes.land.runtime().camping);
       const resumed = await page.evaluate(() => {
@@ -297,9 +329,9 @@ const out = process.env.EXPEDITION_TERRAIN_OUT || path.join(root, 'artifacts/wor
         const { lon, lat } = view.state.loc;
         return { id, variant, allowed:deep.allowed, stopped:st.paused, distance:G.Geo.dist(...ford.start, lon, lat), ...max };
       }, { ford, id: mount.id }));
-      if (mount.id === 'horse') await page.screenshot({ path: path.join(out, 'river-horse.png') });
+      if (mount.id === 'horse') await capture('river-horse');
     }
-    const report = { forest, forestFrames, slope, movement, ford, wading, solidCrossings, woodland, mounted, campGroundChecks, mountedFords, errors };
+    const report = { forest, forestFrames, slope, movement, gaits, ford, wading, solidCrossings, woodland, mounted, campGroundChecks, mountedFords, errors };
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
     console.log(JSON.stringify({ woodland, campGroundChecks, mountedFords, errors }));
     assert(forest.leader && forestFrames.every(r => r.visible === 4) && forestFrames[1].covered >= 2, '밀림에서 가려진 대원과 조종 표시가 나온다');
@@ -314,7 +346,7 @@ const out = process.env.EXPEDITION_TERRAIN_OUT || path.join(root, 'artifacts/wor
       assert(walk.count === 4 && walk.covered >= 2 && walk.distance > .025 && walk.poses > 1, '숲에서 이동·가림·보행 자세 ' + variant);
       if (mount === 'wagon' || mount === 'reindeer') assert(walk.pitch > 0, '수레가 바퀴 축을 중심으로 기운다 ' + variant);
       assert(camp.camping && camp.shelter && camp.frames > 1 && camp.still && camp.blocked && camp.status && resumed, '게임 야영 시작·멈춤·복귀 ' + variant);
-      if (mount !== 'walk' && mount !== 'porter') assert.equal(camp.parked, mount, '같은 탈것이 쉬는 모습 ' + variant);
+      if (mount !== 'walk' && mount !== 'porter') assert(camp.parked === mount && camp.painted, '같은 탈것이 원화로 쉬는 모습 ' + variant);
     }
     assert(mounted.find(r => r.variant === 'ox').camp.draft === 'ox' && mounted.find(r => r.variant === 'pe').camp.species === 'camel2', '지역별 마차와 낙타가 야영에도 남는다');
     assert(mounted.some(r => r.camp.covered), '숲 식생이 야영지 일부를 가린다');

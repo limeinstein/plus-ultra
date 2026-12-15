@@ -117,7 +117,7 @@
   // ---------------------------------------------------------------- buildings
   // 도시 발견물과 실제 출입구를 한 자리로 쓴다. 궁궐 이름이 지정돼 있으면 그 전각의 주인만 연결한다.
   var landmarks = {
-    skydoor: { kind: 'skydoor', icon: 'book' },
+    skydoor: { kind: 'skydoor', extraIcon: 'book' },
     alhambra: { kind: 'palace' },
     forbidden: { kind: 'palace' },
     topkapi: { kind: 'palace' },
@@ -133,7 +133,7 @@
     whitetower: { kind: 'tower', places: ['런던 탑'] },
     greatlib: { kind: 'library' },
     wisdom: { kind: 'library', name: '바그다드 지혜의 집' },
-    ds_720: { kind: 'mansion', icon: 'mansion', name: '졸정원 저택' },
+    ds_720: { kind: 'mansion', extraIcon: 'mansion', name: '졸정원 저택' },
     ds_700: { kind: 'gate', name: '홀슈텐 성문' }
   };
   var landmarkRoles = { palace: '왕궁', library: '도서관', mansion: '저택', gate: '성문', tower: '런던 탑', skydoor: '서재', einstein: '서재' };
@@ -158,12 +158,16 @@
     Object.keys(landmarks).forEach(function (id) {
       var d = G.DISC[id], place = landmarks[id], D = G.Disc;
       if (!D.isBuilding(d) || d.city !== c.id || d.noStreet || !D.built(d) || D.mirageNow(d)) return;
-      var b = buildings.find(function (row) {
-        return row.kind === place.kind && !row.site && (!place.places || place.places.includes(row.name));
-      });
-      if (place.icon) {
-        b = { kind: place.kind, icon: place.icon };
+      var b;
+      if (place.extraIcon) {
+        // 발견물만을 위해 따로 놓는 문은 단서를 얻거나 이미 다녀온 뒤에 연다.
+        if (!D.inTown(d, buildings)) return;
+        b = { kind: place.kind, icon: place.extraIcon };
         buildings.push(b);
+      } else {
+        b = buildings.find(function (row) {
+          return row.kind === place.kind && !row.site && (!place.places || place.places.includes(row.name));
+        });
       }
       if (!b) return;
       b.site = id;
@@ -213,6 +217,8 @@
       // 리스본에서는 발견물의 문과 문턱을 그대로 써서 같은 자리에 문이 둘 생기지 않는다.
       var oldDoor = out.findIndex(function (b) { return b.site === 'skydoor'; });
       var door = oldDoor < 0 ? {} : out.splice(oldDoor, 1)[0];
+      // 허공의 문 단서가 없어도 아인슈타인 사건은 같은 그림을 쓴다. 발견 기록은 따로 남긴다.
+      if (c.id === G.DISC.skydoor.city) door.site = 'skydoor';
       door.kind = 'einstein'; door.icon = 'gate'; door.name = G.Einstein.doorName();
       out.splice(1, 0, door);
     }
@@ -447,7 +453,8 @@
     if (G.Audio && G.Audio.setPlace) G.Audio.setPlace(null);     // 건물을 나왔다: 그 고장 거리의 곡으로 (나가기 버튼이든 메뉴든)
     cur = null; token++;
     UI.clearScreen();
-    if (G.Town.active()) { G.Town.hidden(false); UI.add(G.Town.catcher(function (kind, arg) { if (kind === 'landmark') C.lookAt(arg); else if (kind === 'folk') C.chatFolk(arg); else C.visit(kind, arg); })); }
+    var buildings = C.buildings(c);
+    if (G.Town.active()) { G.Town.hidden(false, buildings); UI.add(G.Town.catcher(function (kind, arg) { if (kind === 'landmark') C.lookAt(arg); else if (kind === 'folk') C.chatFolk(arg); else C.visit(kind, arg); })); }
     else G.Game.setScene(C.view(c));
     G.Game.cityHud();
     var owner = R.cityOwner(c), m = R.market(c.id);
@@ -459,7 +466,6 @@
       '<div class="meta">' + G.LANGS[c.lang] + ' ' + langPips(C.langLv(c)) + (m.ev ? ' · <span style="color:#f0c080">시세: ' + m.ev + '</span>' : '') + (G.Econ && G.Econ.cityNote(c) ? ' · <span style="color:#f0c080" title="세상의 시장 사건 — 교역소 「시세」에서 자세히">' + U.esc(G.Econ.cityNote(c)) + '</span>' : '') + '</div>' +
       (G.Fest && G.Fest.active(c) ? '<div class="meta" style="color:#ffd27a">' + G.icon('star') + ' ' + U.esc(G.Fest.banner(c)) + '</div>' : '');
     UI.add(ban);
-    var buildings = C.buildings(c);
     var items = buildings.map(function (b) {
       var role = landmarkRoles[b.kind];
       return { label: b.name, icon: b.icon, sub: b.site && !b.name.includes(role) ? role : '', onClick: function () { C.visit(b.kind, b.arg); } };
@@ -627,6 +633,7 @@
     var B = C.B[kind]; if (!B) { UI.toast('준비 중입니다.', 'info'); return; }
     var c = C.city();
     var door = entryDoor(c, kind, arg);
+    if (!door && (kind === 'skydoor' || (kind === 'mansion' && arg == null))) return;
     var site = door && door.site, discovery = door && door.discovery;
     busy = true;
     var due = deadlineEntry(c, kind, arg, B);
@@ -710,6 +717,7 @@
   C.chatFolk = async function (f) {
     if (busy || UI.busy() || !f || !G.StreetFolk) return;
     var c = C.city(); if (!c) return;
+    var clues = Object.keys(S().hints).length;
     busy = true;
     try {
       // 고양이·개는 누른 순간 작게 운다. 다가간 뒤 대화창이 열릴 때까지 기다리지 않는다.
@@ -720,7 +728,8 @@
     } catch (e) { console.error(e); }
     f.state = 'idle'; f.timer = U.rf(1, 2.5);
     busy = false;
-    G.Game.refreshHud();
+    if (G.Game.scene === C && !cur && Object.keys(S().hints).length !== clues) C.main();
+    else G.Game.refreshHud();
   };
   function buildingTitle(B, c, arg) {
     return cur && cur.name || (typeof B.title === 'function' ? B.title(c, arg) : B.title);

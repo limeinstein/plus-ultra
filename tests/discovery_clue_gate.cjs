@@ -26,7 +26,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       const D = G.Disc, all = G.DISCOVERIES;
       function ok(v, label) { if (!v) throw Error(label); }
       const gated = all.filter(D.clueRequired), mirages = all.filter(D.isFuture);
-      ok(gated.length && mirages.length && mirages.every(d => !D.clueRequired(d)), '신기루 예외');
+      ok(gated.length && mirages.length && mirages.every(d => D.clueRequired(d) === D.isBuilding(d)), '도시 건물 신기루만 단서 필요');
       for (const d of gated) {
         ok(await D.find(d, d.how) === false && !s.disc[d.id], '단서 없는 획득 ' + d.id);
       }
@@ -47,6 +47,12 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       field('brendan', d => D.checkSea(d.lon, d.lat, { search: true }));
       field('capegood', () => D.checkSea(19.5, -34.6));
       field('colosseum', d => D.cityBuildings(d.city));
+      s.date.y = 1655;
+      const cityMirages = mirages.filter(D.isBuilding);
+      for (const d of cityMirages) {
+        ok(D.clueOk(d, 'tavern:test') || G.BOOKS.some(b => b.discs.includes(d.id) && G.bookOpenY(b) < G.BALANCE.bookEarly.after),
+          '게임 안에서 구할 수 없는 도시 신기루 단서 ' + d.id);
+      }
       s.date = { y: 1505, m: 5, d: 1 };
       field('monalisa', d => D.checkPerson(d.by));
       s.date.y = 1525;
@@ -92,7 +98,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       };
       try { await G.Sponsor.circumReturn(home); } finally { D.find = find; }
       ok(!s.flags.circAwaitClue && parties === 1, '단서 확인 후 세계일주 귀환');
-      return { 전체: all.length, 단서필수: gated.length, 신기루: mirages.length };
+      return { 전체: all.length, 단서필수: gated.length, 신기루: mirages.length, 도시신기루: cityMirages.length };
     });
     const visited = await page.evaluate(async () => {
       const C = G.Scenes.city, D = G.Disc;
@@ -130,7 +136,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         ok(s.stats.found === count && D.proofItems(id).length === proof, '재방문 기록·보상 ' + id);
       }
       ok(!D.foundByMe('ds_456') && !D.foundByMe('ft_hanyang'), '궁 안의 보물·이야기 발견 조건');
-      ok(G.Img.pick(G.Img.chain.discovery(G.DISC.gyeongbokgung)) === 'interiors/court1580/kr_throne' &&
+      ok(G.Img.pick(G.Img.chain.discovery(G.DISC.gyeongbokgung)) === 'discoveries/gyeongbokgung' &&
         D.hasProof('gyeongbokgung'), '경복궁 그림과 방문 후 받은 답사 기록');
       const beforeLoad = s.stats.found;
       s = G.Game.state = G.State.deserialize(G.State.serialize());
@@ -149,7 +155,59 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       ok(rome.some(b => b.arg === 'peterworks') && !rome.some(b => b.discovery === 'apostolic'), '재건 중인 성 베드로 대성당');
       return cases.map(x => x[1]);
     });
+    const streets = await page.evaluate(async () => {
+      const C = G.Scenes.city, D = G.Disc, T = G.Town;
+      const s = G.State.newGame({ name: '거리 검사', nation: 'PT', job: 'explorer', age: 24, birth: { m: 1, d: 1 },
+        st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
+      s.settings.res = .35;
+      s.date.y = 1500;
+      const ok = (value, label) => { if (!value) throw Error(label); };
+      const menu = id => [...document.querySelectorAll('.cmdmenu .items > *')].some(el => el.textContent.includes(G.DISC[id].name));
+      const mark = id => T.runtime().marks.find(m => m.id === id);
+      async function wait(test, label) {
+        for (let i = 0; i < 400 && !test(); i++) await new Promise(resolve => setTimeout(resolve, 50));
+        ok(test(), label);
+      }
+      async function open(cityId) {
+        G.Game.go('city', { cityId, load: true });
+        await wait(() => !C.isBusy() && T.city()?.id === cityId, '거리 준비 ' + cityId);
+      }
+      await open(33);
+      const d = G.DISC.colosseum;
+      ok(!D.inTown(d) && !menu(d.id) && !mark(d.id), '단서 없는 콜로세움이 노출됨');
+      ok(!T.streetKeys(C.city()).some(k => k.endsWith('/colosseum')), '숨긴 건물 외관 미리 읽기');
+      T.hidden(true);
+      ok(D.addHint(d.id, 'book:test'), '로마에서 단서 획득');
+      C.main();
+      await wait(() => menu(d.id) && mark(d.id), '건물에서 나오자마자 거리와 메뉴에 콜로세움 표시');
+      const rt = T.runtime(), m = mark(d.id);
+      rt.hero.x = m.x + m.cv.width / 2;
+      T.update(1 / 30);
+      ok(rt.near === m, '건물 앞 살펴보기');
+      T.onKey(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp' }));
+      await wait(() => !C.isBusy() && D.foundByMe(d.id), '거리에서 콜로세움 발견');
+      await open(33);
+      ok(!D.hasHint(d.id) && !menu(d.id) && mark(d.id), '발견 뒤 재방문하면 볼거리만 유지');
+      await open(0);
+      ok(!T.item('skydoor') && !menu('skydoor') && !mark('skydoor'), '단서 없는 허공의 문');
+      await C.visit('skydoor');
+      ok(!C.current() && !D.foundByMe('skydoor'), '닫힌 문으로 직접 입장');
+      const talk = G.StreetFolk.talk, approach = T.approach;
+      try {
+        T.approach = async () => {};
+        G.StreetFolk.talk = async () => ok(D.addHint('skydoor', 'tavern:street0'), '거리 대화에서 단서 획득');
+        await C.chatFolk({ type: 'elder' });
+      } finally { G.StreetFolk.talk = talk; T.approach = approach; }
+      await wait(() => menu('skydoor') && T.item('skydoor'), '도시를 떠나지 않고 허공의 문 표시');
+      ok(!mark('skydoor'), '허공의 문 중복 표시');
+      const garden = G.DISC.ds_720, suzhou = G.CITY_DATA[garden.city];
+      const gardenDoor = () => C.buildings(suzhou).some(b => b.discovery === garden.id);
+      ok(!gardenDoor(), '연계 단서 전 졸정원 입구');
+      s.disc.orchid = { found: 15000101, me: true };
+      ok(D.finishStudy(garden, garden.chainSource) && gardenDoor(), '연계 조사 후 졸정원 입구');
+      return ['콜로세움', '허공의 문', '졸정원'];
+    });
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ ...checked, 건물방문: visited }), '현장 단서 검사 통과, 콘솔 오류 0');
+    console.log(JSON.stringify({ ...checked, 건물방문: visited, 거리: streets }), '현장 단서 검사 통과, 콘솔 오류 0');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

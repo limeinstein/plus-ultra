@@ -17,6 +17,8 @@
     var m = spec(id || 'walk');
     if (!G.ExpeditionFormation || !G.ExpeditionFormation.hasArt(id || 'walk')) ['walk', 'walkFront', 'turn'].forEach(function (action) { picture(asset(m, action)); });
     if (G.ExpeditionFormation) G.ExpeditionFormation.preload(id);
+    var camp = G.FX.party && G.FX.party.camp;
+    if (camp && camp.restArt[id]) picture(camp.restArt[id]);
     picture(asset(m, 'camp'));
   };
   E.ready = function (id, action) {

@@ -16,7 +16,7 @@
   function duelFx() {
     return (G.FX && G.FX.duel) || { spriteSize: 230, idleFrame: 0, breathRate: 1.35, breathScale: 0.0018, shakeX: 10, shakeY: 6, shakeHit: 0.25, shakeBig: 0.6, shakeDecay: 2.5,
       flashHit: 0.10, flashTaken: 0.16, flashBig: 0.25, flashDecay: 6, hitMs: 220, hitLean: 0.045,
-      downMs: [100, 380, 500, 280], downAngle: 1.45, downNarrow: 0.3, downSink: 0.18, downBlend: 0.35, downHoldMs: 280,
+      downMs: [100, 380, 500, 280], downAngle: 1.45, downNarrow: 0.3, downSink: 0.18, downKnee: 0.36, downRest: 0.26, restTilt: 0.58, downHoldMs: 280,
       knockback: 8, downKnockback: 20, knockReturnMs: 260, hitParticles: 10, particleLife: 0.42 };
   }
 
@@ -163,10 +163,10 @@
     me.side = 'me'; en.side = 'en';
     var place = opt.place || (G.Game.sceneName === 'battle' || G.Game.sceneName === 'sea' ? 'deck' : 'tavern');
     var art = G.DUEL_ART || {}, D = duelFx(), bgImg = null;
-    var impact = D.impact || defaultImpact();
+    var impact = D.impact || defaultImpact(), M = D.motion, motion = G.DuelMotion;
     var result = G.Games.lastDuel = { how: null, stance: null, mate: opt.mate || null, swapped: null, secret: false };
     var stance = null, myNext = 'auto', enIntent = null, intentSeen = false, round = 0, over = false, busy = false, paused = false, fast = false;
-    var flags = { first: false, feintMe: false, feintEn: false, bluffEn: 0, lureEn: false };
+    var flags = { first: false, feintMe: false, bluffEn: 0 };
     var freezeUntil = 0, lastStop = -Infinity, lastScreen = -Infinity, slowStart = 0, slowEnd = 0;
     var springs = [], shakeOffset = { x: 0, y: 0 }, vignette = 0, tintUntil = 0, saturation = 1;
     var fx = [], shakeT = 0, screenFlash = 0, screenFlashRgb = '255,244,220', logs = [], swapped = false;
@@ -194,6 +194,7 @@
         var key = (art.fighterFiles && art.fighterFiles[id]) || ('duel/fighters/' + id);
         f.spriteKey = key;
         f.spriteImg = I.get(key);
+        motion.loadSteps(f);
         I.load(key).then(function (im) { if (f.spriteId === id && im) f.spriteImg = im; });
         ['atk', 'react'].forEach(function (type) {
           var ext = 'duel/fighters_ext/' + id + '_' + type;
@@ -344,35 +345,7 @@
         brawler: { coat: '#6a5030', trim: '#3a2a18', pants: '#4a3a28', hat: 'none', hatc: '#000', skin: '#d8a070', hair: '#3a2010', beard: 1, bare: 1 },
         rival: { coat: '#2a4a3a', trim: '#e0c890', pants: '#d8ccb0', hat: 'bicorne', hatc: '#161616', skin: '#e2b890', hair: '#6a4a2a' }
       };
-      var attackColumns = { wind: 0, swing: 2, contact: 3, follow: 4, recover: 5 };
-      var attackRows = { slash: 0, thrust: 1, bash: 2, rise: 3 };
-      function spriteFrame(f, t) {
-        var col = attackColumns[f.pose], step = Math.min(2, Math.floor((f.pt || 0) * 3));
-        if (col != null) {
-          if (f.pose === 'wind' && f.pt >= 0.45) col = 1;
-          if (f.atkSheet && f.variant === 'rise') return [3, col < 3 ? 0 : col === 3 ? 1 : 2, f.atkSheet];
-          return [f.atkSheet ? attackRows[f.move] : 0, col, f.atkSheet];
-        }
-        if (f.pose === 'rebound') return f.atkSheet ? [3, 3 + step, f.atkSheet] : [1, 2];
-        if (f.pose === 'guard') return [1, 0];
-        if (f.pose === 'guardHit') return [1, 2];
-        if (f.pose === 'parry') return f.reactSheet ? [2, step, f.reactSheet] : [1, step ? 3 : 2];
-        if (f.preFall > 0) return f.reactSheet && !f.fly ? [3, Math.min(2, Math.floor(3 * (1 - f.preFall / f.preTotal))), f.reactSheet] : [2, 0];
-        if (f.pose === 'hit' && f.reactSheet && f.reaction) {
-          if (f.reaction === 'bash' && !f.hardHit) return [3, D.idleFrame || 0];
-          var low = f.reaction === 'bash', slide = f.reaction === 'rise';
-          return [low || slide ? 1 : 0, (slide || f.reaction === 'thrust' ? 3 : 0) + step, f.reactSheet];
-        }
-        var p = Math.max(0, Math.min(0.999, f.pt || 0)), pose = f.pose;
-        if (pose === 'windup') return [0, 1];
-        if (pose === 'lunge') return [0, Math.min(5, 2 + Math.floor(p * 4))];
-        if (pose === 'block') return [1, Math.min(3, Math.floor(p * 4))];
-        if (pose === 'hit') return [3, D.idleFrame == null ? 0 : D.idleFrame]; // 가벼운 피격은 선 자세의 반동만
-        if (pose === 'kneel') return [2, 1];                      // 비틀거리며 주저앉음(항복·생포)
-        if (pose === 'shout' || pose === 'shoot') return [3, 4];
-        if (pose === 'run') return [3, Math.floor(t * 8) % 4];    // 물러설 때는 대기 동작을 빨리
-        return [3, D.idleFrame == null ? 0 : D.idleFrame];       // 대기: 고개가 까닥이지 않도록 안정된 자세 한 장
-      }
+      var attackColumns = motion.columns, attackRows = motion.rows;
       function smooth(q) { q = Math.max(0, Math.min(1, q)); return q * q * (3 - 2 * q); }
       /** 무릎을 굽힌 그림을 바닥에 붙여 천천히 기울인 뒤 실제 누운 그림으로 잇는다.
           외곽점으로 매 순간 바닥 접촉을 맞추므로 외투·장화가 땅 밑으로 내려가지 않는다. */
@@ -380,27 +353,56 @@
         var times = D.downMs, ms = Math.min(1, progress == null ? f.pt || 0 : progress) * downDuration() * 1000;
         var geo = L.cw / L.f === art.sheet.cell[0] && art.fallGeometry && art.fallGeometry[f.spriteId];
         var floor = geo ? geo.ground : L.py / L.f;
-        function cell(col, alpha, bottom) {
-          if (alpha <= 0) return;
-          ctx.save(); ctx.globalAlpha *= alpha;
+        function cell(col, bottom) {
           ctx.drawImage(f.spriteImg, col * L.cw, 2 * L.ch, L.cw, L.ch,
             -L.px * k, (floor - bottom - L.py / L.f) * L.f * k, L.cw * k, L.ch * k);
-          ctx.restore();
         }
         var hitBottom = geo ? geo.hit : L.py / L.f, kneeBottom = geo ? geo.knee : L.py / L.f;
-        if (ms < times[0]) { cell(0, 1, hitBottom); return; }
+        if (ms < times[0]) { cell(0, hitBottom); return; }
         if (ms < times[0] + times[1]) {
           var sit = smooth((ms - times[0]) / times[1]);
-          cell(0, 1 - sit, hitBottom);
+          // 머리와 팔이 반투명하게 두 벌로 겹치지 않게 한 번에 한 자세만 보인다.
           ctx.save(); ctx.translate(0, (floor - L.py / L.f) * L.f * k);
           ctx.scale(1, 1 - D.downSink * sit);
           // 정규 발밑으로 옮겨 줄인 뒤 원래 바닥 높이에 둔다.
           ctx.translate(0, -(floor - L.py / L.f) * L.f * k);
-          cell(1, sit, kneeBottom); ctx.restore(); return;
+          if (sit < D.downKnee) cell(0, hitBottom);
+          else cell(1, kneeBottom);
+          ctx.restore(); return;
         }
         var fall = smooth((ms - times[0] - times[1]) / times[2]);
-        var blend = smooth((fall - D.downBlend) / (1 - D.downBlend));
-        if (blend < 1) {
+        // 빠른 착지에서 화면 갱신이 늦으면 무릎을 굽힌 채 기울어지는 구간을 통째로 건너뛸 수 있다.
+        // 그때만 중간 자세를 한 번 보인다. 착지 시각과 실제 이동은 그대로 둔다.
+        if (progress != null && !f.tiltShown && fall >= D.downRest / 2) {
+          f.tiltShown = true;
+          if (fall >= D.downRest) fall = D.downRest / 2;
+        }
+        if (fall === 1) { cell(2, geo && geo.restBottom || L.py / L.f); return; }
+        if (geo && geo.restEdge && fall >= D.downRest) {
+          // 쓰러지는 후반에는 무릎 자세를 작게 찌그러뜨리지 않는다.
+          // 이미 다리를 편 원화의 크기는 유지하고, 남은 높이에 맞는 기울기를 찾는다.
+          var upright = 0;
+          geo.edge.forEach(function (v) { upright = Math.max(upright, -v[1]); });
+          var targetHeight = upright * (1 - D.downSink) * (1 - fall) + geo.rest * fall;
+          var lo = 0, hi = D.restTilt, tilt, high, low;
+          for (var i = 0; i < 12; i++) {
+            tilt = (lo + hi) / 2;
+            var c = Math.cos(tilt), s = Math.sin(tilt);
+            high = Infinity; low = -Infinity;
+            for (var j = 0; j < geo.restEdge.length; j++) {
+              var v = geo.restEdge[j], projected = s * v[0] + c * v[1];
+              high = Math.min(high, projected); low = Math.max(low, projected);
+            }
+            if (low - high < targetHeight) lo = tilt; else hi = tilt;
+          }
+          ctx.save();
+          ctx.translate(0, (floor - L.py / L.f - low) * L.f * k);
+          ctx.rotate(tilt);
+          ctx.drawImage(f.spriteImg, 2 * L.cw, 2 * L.ch, L.cw, L.ch, -L.px * k,
+            -(geo.restBottom || L.py / L.f) * L.f * k, L.cw * k, L.ch * k);
+          ctx.restore(); return;
+        }
+        if (fall < 1) {
           var angle = -D.downAngle * fall, cs = Math.cos(angle), sn = Math.sin(angle);
           var xs = 1 - (1 - D.downNarrow) * fall, ys = 1 - D.downSink * (1 - fall);
           var edge = geo ? geo.edge : [[-90, 0], [90, 0], [-90, -180], [90, -180]];
@@ -413,7 +415,7 @@
           // 기울어지는 중에도 머리가 위로 튀지 않고 바닥 쪽으로 계속 낮아진다.
           var height = kneeHeight * (1 - D.downSink) * (1 - fall) + (geo ? geo.rest : 60) * fall;
           var sink = height / Math.max(1, bottom - top);
-          ctx.save(); ctx.globalAlpha *= 1 - blend;
+          ctx.save();
           ctx.translate(-(left + right) * 0.5 * fall * L.f * k, (floor - L.py / L.f - bottom * sink) * L.f * k);
           ctx.scale(1, sink);
           ctx.rotate(angle); ctx.scale(xs, ys);
@@ -421,7 +423,6 @@
             -L.px * k, -kneeBottom * L.f * k, L.cw * k, L.ch * k);
           ctx.restore();
         }
-        cell(2, blend, L.py / L.f);
       }
       // 팔을 뻗는 쪽만 접점 높이로 맞춘다. 밑창 아래의 픽셀은 옮기지 않는다.
       var armCell = document.createElement('canvas'), armCtx = armCell.getContext('2d'), armCache = {};
@@ -461,13 +462,20 @@
         return armCell;
       }
       function drawSpriteFighter(f, bx, by, face, t) {
-        var fr = spriteFrame(f, t), img = fr[2] || f.spriteImg, L = art.layout ? art.layout(img) : { cw: 256, ch: 256, px: 128, py: 246, f: 1 };
+        var fr = motion.sample(f), img = fr[2] || f.spriteImg, L = art.layout(img);
+        var geo = art.fallGeometry[f.spriteId], step = motion.stepFrame(f);
         // spriteSize = 원본 256px이 화면에서 차지하는 크기 (줄인 사본이면 그만큼 키운다)
         var k = (D.spriteSize || 230) / 256 / (L.f || 1), w = L.cw * k, h = L.ch * k, sx = fr[1] * L.cw, sy = fr[0] * L.ch;
         // 발밑은 고정하고 몸만 천천히 0.2% 안팎 늘여, 고개 흔들림 대신 거의 정적인 호흡만 보인다.
         var breathing = f.pose === 'idle' ? (Math.sin(t * (D.breathRate || 1.35) + (face > 0 ? 0 : 1.5)) + 1) * 0.5 : 0;
         var breathScale = 1 + breathing * (D.breathScale == null ? 0.0018 : D.breathScale);
-        ctx.save(); ctx.translate(bx + f.x * face, by); ctx.scale(face * (1 + (breathScale - 1) * 0.35), breathScale);
+        ctx.save(); ctx.translate(bx + f.x * face, by); ctx.scale(face * (step && step.flip ? -1 : 1), breathScale);
+        if (step && step.source) {
+          if (geo) ctx.translate(0, (geo.ground - art.sheet.pivot[1]) * L.f * k);
+          motion.drawStep(ctx, f, step); ctx.restore(); return;
+        }
+        if (step) ctx.translate(0, -step.lift);
+        if (f.pose === 'idle' && !f.stun) ctx.transform(1, 0, breathing * M.idleShift / motion.height(f), 1, 0, 0);
         if (f.pose === 'down' && (!f.preFall || f.fly)) {
           var airborne = f.preFall > 0 && f.fly;
           drawDown(f, L, k, airborne ? (1 - f.preFall / f.preTotal) * f.landingPt : null);
@@ -481,8 +489,9 @@
           var recoil = Math.sin(Math.PI * Math.pow(Math.min(1, f.pt || 0), 0.55));
           ctx.transform(1, 0, D.hitLean * recoil, 1, 0, 0);
         }
-        var q = Math.min(1, (f.pt || 0) * (f.poseDur || 0.35) / 0.45);
-        if (f.pose === 'kneel') ctx.translate(0, q * 12);
+        if (geo && !fr[2] && fr[0] === 2) {
+          ctx.translate(0, (geo.ground - (fr[1] === 1 ? geo.knee : geo.hit)) * L.f * k);
+        }
         if (attackColumns[f.pose] != null && Math.abs(f.armLift || 0) > 1) {
           var aimed = aimedCell(img, sx, sy, L, k, f.armLift, weaponTip(f,3).x);
           ctx.drawImage(aimed, -L.px*k, (-L.py-aimed.duelPad)*k, w, aimed.height*k);
@@ -524,6 +533,11 @@
         ctx.scale(1 + (f.sq || 0) * 0.4, 1 - (f.sq || 0));
         ctx.translate(-x, -by);
         paintFighter(f, bx, by, face, t);
+        if (f.pose === 'bound' && strips.seize) {
+          var knot = M.fx;
+          drawEffect({ id: 'seize', dir: face, x: x, y: by - motion.height(f)*knot.knotY,
+            scale: knot.knotScale, speed: 1, t: f.pt * M.bound / 1000 }, f.pt);
+        }
         if (!f.spriteImg && f.flash > 0 && !(I && f.spriteKey && I.pending(f.spriteKey))) {
           resetMask(440, 320);
           var sceneCtx = ctx;
@@ -537,6 +551,13 @@
         if (f.spriteImg) { drawSpriteFighter(f, bx, by, face, t); return; }
         if (f.spriteKey && I && I.pending(f.spriteKey)) return;   // 전투원 그림을 받는 중: 코드 그림을 내보이지 않고 기다린다
         var L = LOOK[f.look] || LOOK.brawler, k = f.pt, pose = f.pose;
+        if (motion.moving[pose]) { if (pose === 'leave') face = -face; pose = 'run'; }
+        if (pose === 'bound' || pose === 'yield' || pose === 'trip') pose = 'kneel';
+        if (pose === 'parley' || pose === 'roar' || pose === 'bluff' || pose === 'victory') pose = 'shout';
+        if (pose === 'seize' || pose === 'whiff' || pose === 'toss') pose = 'lunge';
+        if (pose === 'ready' || pose === 'first' || pose === 'flourish') pose = 'windup';
+        if (pose === 'resist' || pose === 'check' || pose === 'turn') pose = 'block';
+        if (pose === 'dazed' || pose === 'startled') pose = 'hit';
         if (attackColumns[pose] != null) { k = (attackColumns[pose] + k) / 5; pose = pose === 'wind' ? 'windup' : 'lunge'; }
         if (pose === 'guard' || pose === 'guardHit' || pose === 'parry') pose = 'block';
         if (pose === 'rebound' || (f.preFall > 0 && !f.fly)) pose = 'hit';
@@ -682,18 +703,25 @@
         if (f.poseT > 0) {
           f.poseT = Math.max(0, f.poseT - dt);
           f.pt = 1 - f.poseT / f.poseDur;
+          if (f.pose === 'approach') {
+            f.x = f.stepStart * (1 - f.pt);
+            if (!f.poseT) cue(f, 'ready', M.ready);
+          }
           if (!f.poseT && f.pose === 'down' && f.hp <= 0 && !f.dropPlayed) {
             f.dropPlayed = true;
             if (f === en && !f.fly) { sound('land', 'duelLand'); sound('drop', 'duelDrop'); }
           }
-          if (!f.poseT && attackColumns[f.pose] == null && ['down','kneel','run','guard'].indexOf(f.pose) < 0) f.pose = 'idle';
+          if (!f.poseT && !f.travel && attackColumns[f.pose] == null &&
+            ['down','bound','yield','victory','accept','keep','leave','guard'].indexOf(f.pose) < 0) f.pose = 'idle';
         }
         if (f.travel) {
-          var ease = f.pose === 'swing' ? f.pt * f.pt : 1 - (1 - f.pt) * (1 - f.pt);
+          var ease = f.pose === 'swing' ? Math.pow(f.pt, M.swingEase[f.variant]) :
+            motion.moving[f.pose] ? f.pt : smooth(f.pt);
           f.x = f.travel.from + (f.travel.to - f.travel.from) * ease;
           f.armLift = f.travel.liftFrom + (f.travel.liftTo - f.travel.liftFrom) * ease;
+          if (f.pose === 'flank') f.depth = -M.flankDepth * Math.sin(f.pt * Math.PI);
+          if (f.pose === 'swing') f.depth = -M.swingLift[f.variant] * Math.sin(f.pt * Math.PI);
         } else if (f.tx != null) f.x += (f.tx - f.x) * Math.min(1, dt * 10);
-        if (f.pose === 'run') f.x -= dt * 260;
       }
       var simTime = 0, sleepers = [];
       function sceneWait(ms) { return new Promise(function (resolve) { sleepers.push({ end: simTime + ms, resolve: resolve }); }); }
@@ -727,12 +755,15 @@
           if (motionFighter === f || (f.spriteKey && !f.spriteImg && I && I.pending(f.spriteKey))) return;
           var radius = f.spriteImg ? D.shadow.spriteRadius : D.shadow.fallbackRadius;
           if (f.pose === 'down') radius *= D.shadow.downSpread;
-          A.drawGroundShadow(ctx, fighterX(f), gy + D.shadow.y, radius, D.shadow.depth, D.shadow.opacity, -(f.ky || 0));
+          var step = motion.stepFrame(f), side = f.pose === 'flank' ? f.depth || 0 : 0;
+          A.drawGroundShadow(ctx, fighterX(f), gy + D.shadow.y + side, radius, D.shadow.depth, D.shadow.opacity,
+            (step ? step.lift : 0) - (f.ky || 0) - (f.depth || 0) + side);
         });
-        if (motionFighter !== me) drawFighter(me, W / 2 - 160, gy, 1, t);
-        if (motionFighter !== en) drawFighter(en, W / 2 + 160, gy, -1, t);
-        if (en.pose === 'wind' && en.pt >= 0.45 && motionFighter !== en) {
-          var tip = weaponTip(en, 1), glow = (en.pt - 0.45) / 0.55;
+        if (motionFighter !== me) drawFighter(me, posX(me), gy + (me.depth || 0), 1, t);
+        if (motionFighter !== en) drawFighter(en, posX(en), gy + (en.depth || 0), -1, t);
+        var signal = M.wind[en.variant || en.move];
+        if (en.pose === 'wind' && en.pt >= signal && motionFighter !== en) {
+          var tip = weaponTip(en, 1), glow = (en.pt - signal) / (1 - signal);
           drawEffect({ id: 'glint', dir: -1, x: fighterX(en) - tip.x, y: gy + tip.y, t: glow * 0.21, speed: 1,
             tint: intentSeen ? { slash: '#ffd368', thrust: '#abecff', bash: '#ff9658' }[en.move] : null,
             scale: intentSeen ? 0.37 : 0.2 }, glow);
@@ -781,12 +812,17 @@
 
       // ------------------------------------------------ 연출 도우미
       function sleep(ms) { return new Promise(function (r) { setTimeout(r, fast ? ms * 0.5 : ms); }); }
-      function pose(f, name, dur) { f.pose = name; f.pt = 0; f.poseT = dur || 0.35; f.poseDur = dur || 0.35; }
+      function pose(f, name, dur) {
+        f.pose = name; f.pt = 0; f.poseT = f.poseDur = dur || M.announce / 1000;
+        f.stepStart = f.x; f.depth = 0;
+        trace('pose', { side: f.side, name: name, move: f.variant || f.move });
+      }
       function faceOf(f) { return f === me ? 1 : -1; }
       function fighterX(f) { return posX(f) + f.x * faceOf(f) + (f.kx || 0); }
       function weaponTip(a, col) {
         var data = art.contact && art.contact[a.spriteId];
         var row = data && (a.atkSheet && data[attackRows[a.variant === 'rise' ? 'rise' : a.move]] || data.base);
+        if (!a.atkSheet && col === 3 && a.variant === 'bash' && row && row[4]) col = 4;
         var tip = row && row[col], k = D.spriteSize / 256;
         if (!tip || !a.spriteImg) return col === 1 ? { x: 35, y: -158 } : { x: 130, y: -120 };
         return { x: (tip[0] - art.sheet.pivot[0]) * k, y: (tip[1] - art.sheet.pivot[1]) * k };
@@ -892,18 +928,23 @@
         var level = ko ? (b === me ? 'koMe' : 'ko') : opts.combo ? (opts.last ? 'comboEnd' : 'comboHit')
           : opts.big ? 'heavy' : opts.adv > 0 ? 'adv' : 'light';
         var strong = level === 'heavy' || level === 'adv' || level === 'comboEnd', index = ko ? 2 : strong ? 1 : 0;
+        b.matchup = opts.adv || 0;
         b.hardHit = strong || ko;
         b.flash = F.whiteMs + F.fadeMs; b.reaction = opts.projectile ? null : mv;
         b.preFall = 0; b.fly = false;
-        pose(b, captured ? 'kneel' : ko ? 'down' : 'hit', (ko ? downDuration() : D.hitMs / 1000) * (fast ? 0.5 : 1));
-        if (ko && b !== me) {
-          b.fly = mv === 'bash' || opts.big || opts.finisher;
+        var reactionMs = opts.projectile ? D.hitMs : M.reactionMs[strong ? 2 : b.matchup + 1];
+        pose(b, captured ? 'bound' : ko ? 'down' : 'hit',
+          (ko ? downDuration() : (captured ? M.bound : reactionMs) / 1000) * (fast ? 0.5 : 1));
+        if (ko) {
+          b.tiltShown = false;
+          b.fly = b !== me && (mv === 'bash' || opts.big || opts.finisher);
           b.preFall = b.preTotal = (b.fly ? impact.finish.flyMs : impact.finish.braceMs) * (fast ? 0.5 : 1) / 1000;
           b.finishDx = dir * K.dx[2];
           b.landingPt = 1 - D.downMs[D.downMs.length - 1] / (downDuration() * 1000);
         }
         var deform = b.reactSheet ? 0.5 : 1;
-        pushBody(b, dir*K.dx[index]*(level === 'comboHit' ? 0.6 : 1), K.dy[index],
+        var scale = strong || dead ? 1 : M.recoilScale[b.matchup + 1];
+        pushBody(b, dir*K.dx[index]*(level === 'comboHit' ? 0.6 : scale), K.dy[index],
           opts.projectile || dead ? 0 : dir*K.rot*deform, dead ? 0 : (K.squash || K.fold || 0)*deform, strong || ko, opts.projectile);
         if (opts.seed != null) debris(a, point, mat, false, opts.seed);
         effect(mv === 'thrust' ? 'impact_pierce' : mv === 'bash' ? 'impact_blunt' : 'impact_cut', point, dir, strong || ko ? 0.56 : 0.39);
@@ -912,7 +953,8 @@
         a.spirit = Math.min(100, a.spirit + 10); b.spirit = Math.min(100, b.spirit + 4);
         gauges();
         cheer[b === me ? 1 : 0] = 1.2;
-        trace('contact', { kind: 'hit', move: mv, level: level, x: point.x, y: point.y, front: point.front, dir: dir, material: mat });
+        trace('contact', { kind: 'hit', move: mv, level: level, adv: b.matchup, outcome: captured ? 'capture' : ko ? 'down' : 'hit',
+          x: point.x, y: point.y, front: point.front, dir: dir, material: mat });
         var amplitude = level === 'comboEnd' ? impact.shake.heavy : impact.shake[level];
         if (b === me && !ko && level !== 'comboHit') amplitude = Math.max(amplitude, impact.shake.taken);
         shake(amplitude, dir, mv === 'bash' ? 0.5 : b === me ? 0.4 : 0);
@@ -952,10 +994,32 @@
       function advOf(m1, m2) { return BEATS[m1] === m2 ? 1 : BEATS[m2] === m1 ? -1 : 0; }
       async function stage(a, name, ms, x, lift) {
         var duration = ms * (fast ? impact.fastMotion : 1);
+        if (x == null) x = a.x;
         pose(a, name, duration / 1000);
         a.travel = { from: a.x, to: x, liftFrom: a.armLift || 0, liftTo: lift || 0 }; a.tx = null;
         await sceneWait(duration);
-        a.x = x; a.armLift = lift || 0; a.travel = null;
+        a.x = x; a.armLift = lift || 0; a.travel = null; a.depth = 0;
+        if (attackColumns[name] == null && name !== 'leave') a.pose = 'idle';
+      }
+      function cue(f, name, ms) {
+        pose(f, name, ms * (fast ? impact.fastMotion : 1) / 1000);
+      }
+      function gust(f) {
+        var dir = faceOf(f);
+        effect('sidestep', { x: fighterX(f) - dir * M.fx.windX, y: H * 0.86 - motion.height(f) * M.fx.windY }, dir, M.fx.slipScale);
+        footDust(f);
+      }
+      async function miss(a, b, mv) {
+        a.move = a.variant = mv;
+        await Promise.all([stage(a, 'pursue', M.pursuit, M.pursuitX), stage(b, 'retreat', M.pursuit, M.feintX)]);
+        await Promise.all([stage(a, 'whiff', M.whiff, M.whiffX), stage(b, 'turn', M.whiff)]);
+        num(a, '헛침', '220,220,220');
+        await Promise.all([stage(a, 'exposed', M.turn, 0), stage(b, 'return', M.turn, 0)]);
+      }
+      function target(a, b, kind) {
+        var point = contactPoint(a, b, a.variant, kind), tip = weaponTip(a, 3);
+        return { point: point, lift: U.clamp(point.y - H * 0.86 - tip.y, -68, 58),
+          x: U.clamp((point.x - posX(a) - (a.kx || 0)) * faceOf(a) - tip.x, 40, 255) };
       }
       /** 판정은 한 번만 뽑고, 그 결과를 다섯 구간에 걸쳐 보여 준다. */
       async function strike(a, mv, opts) {
@@ -974,16 +1038,14 @@
           if (ok) a.lastHitRound = round;
           streakHeavy = ok && a.hitStreak % Math.max(1, impact.streak.n) === 0;
         }
-        var kind = ok ? 'hit' : advOf(b.move || b.style, mv) > 0 || b.sword - a.sword >= 2 ? 'parry' : 'block';
+        var kind = ok ? 'hit' : adv < 0 || b.sword - a.sword >= 2 ? 'parry' : 'block';
         var combo = opts.combo, lastHit = combo && combo.i === combo.n - 1;
         a.move = mv; a.variant = lastHit ? 'rise' : mv;
-        var dir = faceOf(a), timing = impact.timing[mv], pull = -impact.timing.windPull;
+        var dir = faceOf(a), timing = impact.timing[mv], pull = a.x - impact.timing.windPull;
         var wind = timing.wind + (timing.peakHold || 0);
+        if (!ok) cue(b, 'guard', Math.min(wind, M.guardMs));
         await stage(a, 'wind', wind, pull, 0);
-        if (!ok) pose(b, 'guard', timing.swing / 1000 + 0.1);
-        var point = contactPoint(a, b, a.variant, kind), tip = weaponTip(a, 3);
-        var lift = U.clamp(point.y - H * 0.86 - tip.y, -68, 58);
-        var lunge = U.clamp((point.x - posX(a) - (a.kx || 0)) * dir - tip.x, 40, 255);
+        var aim = target(a, b, kind), point = aim.point, lift = aim.lift, lunge = aim.x;
         var trail = mv === 'thrust' ? 'trail_thrust' : (art.material && art.material.longWeapon.indexOf(a.spriteId) >= 0 && !combo) ? 'trail_heavy'
           : mv === 'bash' ? 'trail_bash' : 'trail_slash_' + (lastHit ? 'up' : combo && combo.i === 1 ? 'flat' : 'down');
         sound('swing', 'swing' + mv[0].toUpperCase() + mv.slice(1));
@@ -1010,12 +1072,8 @@
           sound('contact', parry ? 'duelParry' : 'block'); if (shield) sound('shield','hitShield');
           if (parry) flashScreen(impact.flash.screenParry * (b === me ? 1 : 2/3), kind);
           shake(impact.shake[kind], dir, 0);
-          trace('contact', { kind: kind, move: mv, x: point.x, y: point.y, dir: dir, front: point.front });
+          trace('contact', { kind: kind, move: mv, adv: adv, x: point.x, y: point.y, dir: dir, front: point.front });
           await hitstop(kind); recoil = parry ? impact.recoil.parried : impact.recoil.block;
-        }
-        if (ok && b === me && b.hp === 0) {
-          pose(a, 'idle', 0.01); a.tx = 0; a.armLift = 0;
-          return { ok: true, adv: adv, kind: kind };
         }
         if (recoil) pushBody(a, -dir * recoil, 0, -dir * 0.03, 0, false);
         var gap = ok ? timing.follow + timing.recover : impact.gapAfter[kind];
@@ -1024,7 +1082,7 @@
           pose(a, 'rebound', impact.recoil.parriedMs * speed / 1000); a.tx = 0;
           await sceneWait(gap * speed);
         } else {
-          await stage(a, 'follow', follow, lunge, lift * 0.5);
+          await stage(a, 'follow', follow, lunge + (ok ? M.followX[a.variant] : 0), lift * 0.5);
           await stage(a, 'recover', gap - follow, 0, 0);
         }
         if (kind !== 'parry') pose(a, 'idle', 0.01);
@@ -1060,10 +1118,9 @@
         for (var i = 0; i < 2; i++) {
           var a = order[i], b = other(a);
           if (a.hp <= 0 || b.hp <= 0) break;
-          if (a.stun > 0) { a.stun--; bubble(a, '...!'); await sleep(300); continue; }
-          if (a === en && flags.lureEn) { flags.lureEn = false; continue; }
+          if (a.stun > 0) { a.stun--; bubble(a, '...!'); await stage(a, 'dazed', M.dazed, 0); continue; }
           if (a === en && flags.feintMe) {                                   // 거짓퇴각에 걸려 헛친다
-            flags.feintMe = false; a.move = emv; pose(a, 'lunge', 0.3); a.tx = 90; await sleep(260); a.tx = 0; num(a, '헛침', '220,220,220');
+            flags.feintMe = false; await miss(a, me, emv);
             await strike(me, mv, { k: 1.5, sure: true, big: true }); continue;
           }
           var k = 1;
@@ -1092,42 +1149,89 @@
         f.spirit -= tc.cost; f.used[id] = (f.used[id] || 0) + 1;
         var who = f === me ? (me.m ? U.esc(me.name) : '제독') : U.esc(en.name);
         banner(tc.name, (f === me ? '' : U.esc(en.name) + ' — ') + tc.en);
-        await sleep(350);
+        await sleep(M.announce);
         var pr = function (base) { return U.clamp(base, 0.05, 0.95); };
+        var dir = faceOf(f);
         if (id === 'deathblow') {
           var p1 = pr(0.3 + (power(f) - power(o)) / 150 + (1 - o.hp / o.maxHp) * 0.35 + (f === me && stance === 'allout' ? 0.1 : 0));
           var deathMotion = await startMotion(finisherKey(f, 'deathblow'), f, true, true, '일격필살', (f === me ? (me.m ? me.name : '제독') : en.name) + ' — ' + MOVE[f.style]);
-          f.move = f.style; pose(f, 'windup', 0.35); await sleep(deathMotion ? 430 : 380); pose(f, 'lunge', 0.35); f.tx = 90;
+          if (deathMotion) { await sleep(M.cutin); stopMotion(); }
+          f.move = f.variant = f.style;
+          await stage(f, 'wind', M.flourish, -impact.timing.windPull);
+          var aim = target(f, o, 'hit'), deathPoint = aim.point;
           sound('swing', 'swing' + f.style[0].toUpperCase() + f.style.slice(1));
-          var deathPoint = contactPoint(f, o, f.style, 'hit');
-          effect(f.style === 'slash' ? 'trail_slash_down' : 'trail_' + f.style, deathPoint, faceOf(f), 0.5);
-          await sleep(200);
+          effect(f.style === 'slash' ? 'trail_slash_down' : 'trail_' + f.style, deathPoint, dir, 0.5);
+          await stage(f, 'swing', impact.timing[f.style].swing, aim.x, aim.lift);
+          pose(f, 'contact', 1);
           var deathHit = U.chance(p1);
           var wardD = deathHit && o === me && !me.m && G.Ward ? G.Ward.item('deathblow') : null;   // 수호 유물(아이아스의 방패): 일격필살이 방패에 걸린다
           if (wardD) deathHit = false;
           if (deathHit) { await impactHit(f, o, Math.max(o.hp, o.maxHp * 0.6), { mv: f.style, point: deathPoint, big: true, finisher: true }); say(who + '의 일격필살! 단칼에 베어 넘겼다!'); }
-          else if (wardD) { effect('clash_block', deathPoint, faceOf(f), 0.42); pose(o, 'block', 0.4); num(o, '막음', '255,226,150'); bubble(o, '어림없다!'); say(who + '의 일격필살이 ' + wardD.name + '에 걸려 멈췄다! 크게 빈틈을 드러냈다.'); setTimeout(function () { f.tx = 0; }, 200); }
-          else { pose(o, 'block', 0.3); num(o, '빗나감', '220,220,220'); say(who + '의 일격필살이 빗나갔다! 크게 빈틈을 드러냈다.'); setTimeout(function () { f.tx = 0; }, 200); }
-          if (deathMotion) { await sleep(420); stopMotion(); }
-          if (!deathHit) { await sleep(deathMotion ? 0 : 300); await strike(o, o.style, { k: 1.4, sure: true, big: true }); }
-          f.tx = 0;
-        } else if (id === 'first') { flags.first = f === me; bubble(f, '먼저 간다!'); say(who + U.jx(f === me && !me.m ? '제독' : f.name, '이/가') + ' 칼끝을 겨누며 선수를 노린다.'); if (f === en) { var r0 = await strike(en, en.style, { hitK: 0.25 }); } }
-        else if (id === 'flank') { f.tx = 40; await sleep(150); await strike(f, f.style, { noAdv: true, k: 1.3, hitK: 0.2, ignoreArmor: true }); say(who + U.jx(f === me && !me.m ? '제독' : f.name, '이/가') + ' 옆으로 돌아 파고들었다!'); }
-        else if (id === 'capture') {
+          else if (wardD) {
+            effect('clash_block', deathPoint, dir, 0.42); cue(o, 'guardHit', M.resist);
+            num(o, '막음', '255,226,150'); bubble(o, '어림없다!');
+            say(who + '의 일격필살이 ' + wardD.name + '에 걸려 멈췄다! 크게 빈틈을 드러냈다.');
+          } else {
+            cue(o, 'check', M.resist); num(o, '빗나감', '220,220,220');
+            say(who + '의 일격필살이 빗나갔다! 크게 빈틈을 드러냈다.');
+          }
+          await stage(f, deathHit ? 'follow' : 'exposed', M.turn, aim.x, aim.lift * M.pullBack);
+          await stage(f, 'recover', M.recover, 0);
+          if (!deathHit) await strike(o, o.style, { k: 1.4, sure: true, big: true });
+        } else if (id === 'first') {
+          flags.first = f === me; bubble(f, '먼저 간다!');
+          say(who + U.jx(f === me && !me.m ? '제독' : f.name, '이/가') + ' 칼끝을 겨누며 선수를 노린다.');
+          await stage(f, 'first', M.first, M.offerX);
+          if (f === en) await strike(en, en.style, { hitK: 0.25 });
+          else await stage(f, 'release', M.turn, 0);
+        } else if (id === 'flank') {
+          gust(f); await stage(f, 'flank', M.flank, M.flankX);
+          await strike(f, f.style, { noAdv: true, k: 1.3, hitK: 0.2, ignoreArmor: true });
+          say(who + U.jx(f === me && !me.m ? '제독' : f.name, '이/가') + ' 옆으로 돌아 파고들었다!');
+        } else if (id === 'capture') {
           var p2 = pr(0.35 + (f.might - o.might) / 120 + (f === me && stance === 'capture' ? 0.2 : 0) + (1 - o.hp / o.maxHp) * 0.3);
-          f.move = 'bash'; pose(f, 'lunge', 0.3); f.tx = 80; await sleep(300);
-          if (U.chance(p2)) { effect('clash_block', contactPoint(f, o, 'bash', 'block'), faceOf(f), 0.34); pose(o, 'kneel', 5); bubble(o, '크윽... 졌다'); say(who + U.jx(f === me && !me.m ? '제독' : f.name, '이/가') + ' 칼을 쳐 떨어뜨리고 ' + U.esc(o.name) + U.jx(o.name, '을/를') + ' 사로잡았다!'); f.tx = 0; end(f === me ? 'capture' : 'captured'); return 'end'; }
-          say('생포에 실패했다! ' + U.esc(o.name) + U.jx(o.name, '이/가') + ' 뿌리치고 받아친다.'); f.tx = 0; await sleep(200); await strike(o, o.style, { k: 1.2 });
+          f.move = f.variant = 'bash';
+          cue(o, 'guard', M.seize);
+          await stage(f, 'seize', M.seize, M.seizeX);
+          effect('clash_block', contactPoint(f, o, 'bash', 'block'), dir, 0.34);
+          if (U.chance(p2)) {
+            cue(o, 'bound', M.bound); bubble(o, '크윽... 졌다');
+            await stage(f, 'lock', M.lock);
+            say(who + U.jx(f === me && !me.m ? '제독' : f.name, '이/가') + ' 칼을 쳐 떨어뜨리고 ' + U.esc(o.name) + U.jx(o.name, '을/를') + ' 사로잡았다!');
+            await stage(f, 'release', M.release, M.offerX);
+            end(f === me ? 'capture' : 'captured'); return 'end';
+          }
+          say('생포에 실패했다! ' + U.esc(o.name) + U.jx(o.name, '이/가') + ' 뿌리치고 받아친다.');
+          await Promise.all([stage(o, 'resist', M.resist), stage(f, 'rebound', M.resist, 0)]);
+          await strike(o, o.style, { k: 1.2 });
         } else if (id === 'feint') {
-          var p3 = pr(0.5 + (f.int - o.int) / 150); f.tx = -60; pose(f, 'run', 0.25); await sleep(260); f.pose = 'idle'; f.tx = 0;
-          if (U.chance(p3)) { if (f === me) flags.feintMe = true; else flags.feintEn = true; bubble(o, '거기 서라!'); say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 물러서는 척에 속아 쫓아온다 — 다음에 헛친다!'); }
-          else { f.spirit = Math.max(0, f.spirit - 10); o.spirit = Math.min(100, o.spirit + 10); say(U.esc(o.name) + U.jx(o.name, '은/는') + ' 속지 않았다.'); }
+          var p3 = 0.5 + (f.int - o.int) / 150;
+          gust(f); await stage(f, 'retreat', M.feint, M.feintX);
+          if (U.chance(f === me ? pr(p3) : p3)) {
+            if (f === me) {
+              flags.feintMe = true; bubble(o, '거기 서라!');
+              say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 물러서는 척에 속아 쫓아온다 — 다음에 헛친다!');
+              await stage(f, 'turn', M.turn);
+              await stage(f, 'return', M.recover, 0);
+            } else {
+              say(U.esc(en.name) + U.jx(en.name, '이/가') + ' 물러서는 척한다 — 쫓아 들어가다 헛쳤다!');
+              await miss(o, f, myMove());
+              await strike(f, f.style, { k: 1.4, sure: true, big: true });
+            }
+          } else {
+            if (f === me) {
+              f.spirit = Math.max(0, f.spirit - 10); o.spirit = Math.min(100, o.spirit + 10);
+              say(U.esc(o.name) + U.jx(o.name, '은/는') + ' 속지 않았다.');
+            } else say(U.esc(en.name) + '의 거짓퇴각을 알아챘다.');
+            await Promise.all([stage(o, 'check', M.resist), stage(f, 'return', M.resist, 0)]);
+          }
         } else if (id === 'secret') {
           var gun = f === me ? f.shoot >= 1 : (en.look === 'pirate' || en.look === 'captain') && U.chance(0.6);
           var secretMotion = await startMotion(finisherKey(f, 'secret', gun), f, false);
-          pose(f, 'shoot', 0.5); if (!gun && G.Audio) G.Audio.sfx('draw'); await sleep(200);   // 품에서 단검을 뽑는다
+          if (!gun && G.Audio) G.Audio.sfx('draw');
+          await stage(f, 'draw', M.secretDraw);
           if (gun) { fx.push({ kind: 'flashS', x: posX(f) + (f === me ? 60 : -60), y: H * 0.86 - 56, t: 0, life: 0.2 }); for (var sm = 0; sm < 3; sm++) fx.push({ kind: 'smoke', x: posX(f) + (f === me ? 66 : -66), y: H * 0.86 - 56, d: f === me ? 1 : -1, t: -sm * 0.05, life: 1.4 }); if (G.Audio) G.Audio.sfx('gun'); }
-          await sleep(150);
+          await stage(f, gun ? 'shoot' : 'toss', M.secretThrow, M.offerX);
           var dd = o.maxHp * U.rf(gun ? 0.22 : 0.16, gun ? 0.3 : 0.22);
           var wardG = o === me && !me.m && G.Ward ? G.Ward.item('gun') : null;   // 수호 유물(아이기스): 탄환·던진 단검이 튕겨 나간다
           if (wardG) { effect('clash_block', contactPoint(f, o, 'thrust', 'block'), faceOf(f), 0.42); pose(o, 'block', 0.4); num(o, '막음', '255,226,150'); }
@@ -1135,62 +1239,79 @@
           result.secret = result.secret || f === me;
           bubble(o, gun ? '비겁한 놈!' : '단검이라니!'); say(who + U.jx(f === me && !me.m ? '제독' : f.name, '이/가') + ' 품에서 ' + (gun ? '권총을 꺼내 쏘았다!' : '단검을 던졌다!') + (wardG ? ' 그러나 ' + (gun ? '탄환' : '단검') + U.jx(gun ? '탄환' : '단검', '이/가') + ' ' + wardG.name + '에 맞고 튕겨 나갔다!' : '') + ' 구경꾼들이 야유한다.');
           cheer[f === me ? 0 : 1] = 0; cheer[f === me ? 1 : 0] = 1.5;
-          if (secretMotion) { await sleep(260); stopMotion(); }
+          await stage(f, 'pocket', M.secretRecover, 0);
+          if (secretMotion) stopMotion();
           if (o.preFall > 0) await sceneWait((o.preFall + 0.02) * 1000);
         } else if (id === 'lure') {
           var p4 = pr(0.45 + (f.int - o.int) / 150 + (place === 'deck' ? 0.08 : 0));
-          f.tx = -30; await sleep(200); f.tx = 0;
-          if (U.chance(p4)) { o.stun = 1; o.spirit = Math.max(0, o.spirit - 10); pose(o, 'hit', 0.5); bubble(o, place === 'deck' ? '으악, 밧줄이!' : '어이쿠!'); say(U.esc(o.name) + U.jx(o.name, '이/가') + (place === 'deck' ? ' 젖은 갑판에 미끄러져 밧줄에 걸려 넘어졌다!' : ' 의자에 걸려 넘어졌다!') + ' (한 합 쉰다)'); }
-          else say(U.esc(o.name) + U.jx(o.name, '은/는') + ' 유인에 넘어가지 않았다.');
+          await stage(f, 'lure', M.lure, M.lureX);
+          if (U.chance(p4)) {
+            o.stun = 1; o.spirit = Math.max(0, o.spirit - 10);
+            await stage(o, 'pursue', M.pursuit, M.pursuitX);
+            footDust(o); bubble(o, place === 'deck' ? '으악, 밧줄이!' : '어이쿠!');
+            say(U.esc(o.name) + U.jx(o.name, '이/가') + (place === 'deck' ? ' 젖은 갑판에 미끄러져 밧줄에 걸려 넘어졌다!' : ' 의자에 걸려 넘어졌다!') + ' (한 합 쉰다)');
+            await stage(o, 'trip', M.trip, M.staggerX);
+            await Promise.all([stage(f, 'return', M.recover, 0), stage(o, 'dazed', M.recover, 0)]);
+          } else {
+            say(U.esc(o.name) + U.jx(o.name, '은/는') + ' 유인에 넘어가지 않았다.');
+            await Promise.all([stage(o, 'check', M.resist), stage(f, 'return', M.resist, 0)]);
+          }
         } else if (id === 'swap') {
           var nf = swapCandidate(me); swapped = true; result.swapped = nf.m || 'admiral';
           var oldM = me.m;
-          me.tx = -200; pose(me, 'run', 0.6); await sleep(500);
+          await stage(me, 'leave', M.leave, M.exitX);
           // 물러난 사람: 다친 만큼 기록
           if (oldM) { if (me.hp < me.maxHp * 0.5) oldM.hurt = G.Game.state.day + 10; }
           else G.Game.state.player.hp = U.clamp(Math.round(100 * me.hp / me.maxHp), 5, 100);
           var keep = { spirit: Math.max(20, me.spirit * 0.5), used: me.used };
           Object.keys(me).forEach(function (kk) { if (kk !== 'side') delete me[kk]; });
-          Object.assign(me, nf, { side: 'me', spirit: keep.spirit, used: keep.used, x: -200, tx: 0, pose: 'idle', pt: 0, stun: 0, dizzy: 0, flash: 0,
-            sprite: null, spriteImg: null, spriteId: null });
+          Object.assign(me, nf, { side: 'me', spirit: keep.spirit, used: keep.used, x: M.exitX, tx: null, pose: 'idle', pt: 0, stun: 0, dizzy: 0, flash: 0 });
           fighterSprite(me);
           if (me.hp == null) me.hp = me.maxHp;
           result.mate = nf.m || null;
-          setPortrait(me, '.rd-side.me'); bubble(me, '제가 상대하겠습니다!');
+          setPortrait(me, '.rd-side.me'); bars();
+          if (me.spriteKey) await I.load(me.spriteKey);
+          await stage(me, 'enter', M.entry, 0); footDust(me); bubble(me, '제가 상대하겠습니다!');
           say('<b>' + U.esc(nf.name) + '</b>' + U.jx(nf.name, '이/가') + ' 대신 나섰다! (무력 ' + nf.might + ' · 검술 ' + nf.sword + ')');
-          await sleep(500);
+          await stage(me, 'ready', M.settle);
         } else if (id === 'persuade') {
           var p5 = pr(0.2 + (f.cha - 50) / 150 + (f.speech || 0) * 0.1 + (1 - o.hp / o.maxHp) * 0.3 - (o.look === 'rival' ? 0.15 : 0));
-          pose(f, 'shout', 0.6); bubble(f, U.pick(['칼을 거두시오! 더 피를 볼 것 없소.', '이만하면 됐소. 항복하시오.', '당신 같은 사람을 잃기는 아깝소.']));
-          await sleep(900);
+          bubble(f, U.pick(['칼을 거두시오! 더 피를 볼 것 없소.', '이만하면 됐소. 항복하시오.', '당신 같은 사람을 잃기는 아깝소.']));
+          cue(o, 'listen', M.listen);
+          effect('parley', { x: fighterX(f) + dir*M.fx.voiceX, y: H*0.86 - motion.height(f)*M.fx.voiceY }, dir, M.fx.voiceScale);
+          await stage(f, 'parley', M.parley, M.offerX);
           var p5ok = U.chance(p5); if (f === me && !me.m && G.Growth) G.Growth.persuade(p5ok, p5ok ? '설득 경험 — 칼을 거두게 했다' : null);
-          if (p5ok) { pose(o, 'kneel', 5); bubble(o, '...알았다. 내가 졌소.'); say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 칼을 내려놓았다!'); end(f === me ? 'persuade' : 'persuaded'); return 'end'; }
+          if (p5ok) { cue(o, 'yield', M.yield); bubble(o, '...알았다. 내가 졌소.'); say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 칼을 내려놓았다!'); end(f === me ? 'persuade' : 'persuaded'); return 'end'; }
           o.spirit = Math.min(100, o.spirit + 25); bubble(o, '웃기지 마라!'); say('설득이 먹히지 않았다. ' + U.esc(o.name) + U.jx(o.name, '이/가') + ' 더욱 격앙했다! (상대 기세 +25)');
+          await Promise.all([stage(o, 'roar', M.roar), stage(f, 'release', M.release, 0)]);
         } else if (id === 'bluff') {
           var p6 = pr(0.45 + (f.int - o.int) / 120);
-          pose(f, 'shout', 0.6); bubble(f, place === 'deck' ? U.pick(['네 배에 불이 붙었다!', '저기 해군이 온다!', '네 부하들이 달아난다!']) : U.pick(['경비대가 온다!', '네 지갑이 없어졌다!']));
-          await sleep(800);
-          if (U.chance(p6)) { o.spirit = Math.max(0, o.spirit - 30); if (f === me) flags.bluffEn = 2; pose(o, 'hit', 0.5); bubble(o, '뭐, 뭐라고?!'); say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 허보에 흔들렸다! (기세 −30, 두 합 동안 덜 맞힌다)'); }
-          else { bubble(o, '어림없다!'); say(U.esc(o.name) + U.jx(o.name, '은/는') + ' 흔들리지 않았다.'); }
+          bubble(f, place === 'deck' ? U.pick(['네 배에 불이 붙었다!', '저기 해군이 온다!', '네 부하들이 달아난다!']) : U.pick(['경비대가 온다!', '네 지갑이 없어졌다!']));
+          await stage(f, 'bluff', M.bluff);
+          if (U.chance(p6)) { o.spirit = Math.max(0, o.spirit - 30); if (f === me) flags.bluffEn = 2; bubble(o, '뭐, 뭐라고?!'); say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 허보에 흔들렸다! (기세 −30, 두 합 동안 덜 맞힌다)'); await stage(o, 'startled', M.dazed); }
+          else { bubble(o, '어림없다!'); say(U.esc(o.name) + U.jx(o.name, '은/는') + ' 흔들리지 않았다.'); await stage(o, 'check', M.resist); }
         } else if (id === 'roar') {
           var p7 = pr(0.4 + (f.might + f.cha - o.might - o.int) / 250);
           var shout = U.pick(['물러서라!!', '덤벼라, 이 겁쟁이!', '누구 앞이라고!']);
           // 호통: 먼저 인물 컷인이 화면을 덮고 고함을 띄운 뒤, 원래의 호통 기운(roar GIF)이 퍼진다
-          if (await startMotion(finisherKey(f, 'cutin'), f, true, true, '호통', shout)) { shakeT = 0.35; await sleep(900); stopMotion(); }
+          if (await startMotion(finisherKey(f, 'cutin'), f, true, true, '호통', shout)) { shakeT = 0.35; await sleep(M.cutin); stopMotion(); }
           var roarMotion = await startMotion(finisherKey(f, 'roar'), f, false);
-          pose(f, 'shout', 0.7); bubble(f, shout);
-          shakeT = 0.5; await sleep(700);
+          bubble(f, shout);
+          shakeT = 0.5; await stage(f, 'roar', M.roar);
           if (roarMotion) stopMotion();
           var wardR = o === me && !me.m && G.Ward ? G.Ward.item('roar') : null;   // 수호 유물(만파식적): 호통에 흔들리지 않는다
           if (wardR) { f.spirit = Math.max(0, f.spirit - 5); bubble(o, '……'); say('귓가에 ' + wardR.name + ' 소리가 감도는 듯하다 — 제독은 호통에 조금도 흔들리지 않았다.'); }
           else if (U.chance(p7)) {
-            if (o.hp <= o.maxHp * 0.25 && f === me) { pose(o, 'run', 3); bubble(o, '히익!'); say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 호통에 겁을 먹고 달아났다!'); await sleep(700); end('rout'); return 'end'; }
+            if (o.hp <= o.maxHp * 0.25 && f === me) { bubble(o, '히익!'); say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 호통에 겁을 먹고 달아났다!'); await stage(o, 'leave', M.leave, M.exitX); end('rout'); return 'end'; }
             o.stun = 1; o.spirit = Math.max(0, o.spirit - 20); bubble(o, '...!'); say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 호통에 얼어붙었다! (한 합 쉰다, 기세 −20)');
+            await stage(o, 'dazed', M.dazed);
           } else { f.spirit = Math.max(0, f.spirit - 5); say(U.esc(o.name) + U.jx(o.name, '은/는') + ' 코웃음을 쳤다.'); }
+          if (!o.stun) await stage(o, 'resist', M.resist);
         } else if (id === 'special') {
           var lid = legendId(f), sp = lid ? LEGEND_SPECIAL[lid] : SPECIAL[f.style]; banner(sp[0] + '!', sp[1] + ' — ' + sp[2]);
           var specialMotion = await startMotion(finisherKey(f, 'special'), f, true, true, sp[0], sp[1]);
-          if (specialMotion) { await sleep(900); stopMotion(); }
+          if (specialMotion) { await sleep(M.cutin); stopMotion(); }
+          else await stage(f, 'flourish', M.flourish);
           if (f.style === 'slash') { for (var h3 = 0; h3 < 3 && o.hp > 0; h3++) await strike(f, 'slash', { k: 0.75, sure: !(o === me && stance === 'guard' && U.chance(0.3)), noAdv: true, combo: { i: h3, n: 3 }, big: h3 === 2 }); }
           else if (f.style === 'thrust') await strike(f, 'thrust', { k: 2.4, sure: true, noAdv: true, ignoreArmor: true, big: true });
           else { await strike(f, 'bash', { k: 2.0, sure: !(o === me && stance === 'guard' && U.chance(0.3)), noAdv: true, big: true }); if (o.hp > 0) { o.stun = 1; say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 비틀거린다!'); } }
@@ -1222,15 +1343,15 @@
           if (queued) { var q = queued; queued = null; r = await useTech(q); }
           else {
             var et = enemyTech();
-            if (et) {
-              // 적의 기술: 거짓퇴각은 제독 쪽 다음 공격을 헛치게
-              if (et === 'feint') { banner('거짓퇴각', U.esc(en.name) + ' — Retreat feint'); en.spirit -= 15; en.used.feint = 1; en.tx = -60; pose(en, 'run', 0.25); await sleep(260); en.tx = 0; if (U.chance(0.5 + (en.int - me.int) / 150)) { say(U.esc(en.name) + U.jx(en.name, '이/가') + ' 물러서는 척한다 — 쫓아 들어가다 헛쳤다!'); pose(me, 'lunge', 0.3); me.tx = 90; await sleep(260); me.tx = 0; await strike(en, en.style, { k: 1.4, sure: true, big: true }); } else say(U.esc(en.name) + '의 거짓퇴각을 알아챘다.'); }
-              else r = await useTech(et, en);
-            } else await exchange();
+            if (et) r = await useTech(et, en);
+            else await exchange();
           }
           if (r) return;
           if (en.hp <= 0) return end(stance === 'capture' ? 'capture' : 'ko');
-          if (stance === 'capture' && en.hp <= en.maxHp * 0.15 && me.hp > 0) { pose(en, 'kneel', 5); bubble(en, '그, 그만! 항복한다!'); say(U.esc(en.name) + U.jx(en.name, '이/가') + ' 무릎을 꿇었다 — 사로잡았다!'); await sleep(500); return end('capture'); }
+          if (stance === 'capture' && en.hp <= en.maxHp * 0.15 && me.hp > 0) {
+            bubble(en, '그, 그만! 항복한다!'); say(U.esc(en.name) + U.jx(en.name, '이/가') + ' 무릎을 꿇었다 — 사로잡았다!');
+            return end('capture');
+          }
           if (me.hp <= 0) return end('lose');
           round++; bars();
           prepareIntent(); techBtns();
@@ -1246,20 +1367,30 @@
         var res = winHow[how] ? 'win' : how === 'flee' ? 'flee' : 'lose';
         result.how = how === 'captured' || how === 'persuaded' ? 'lose' : how; result.stance = stance;
         if (['capture','captured','persuade','persuaded'].indexOf(how) >= 0) sound('drop', 'duelDrop');
-        if (res === 'win') { if (how === 'ko' && en.pose !== 'down') { pose(en, 'down', downDuration() * (fast ? 0.5 : 1)); } cheer[0] = 3; banner({ ko: '승리!', capture: '생포!', persuade: '설득 성공!', rout: '상대가 달아났다!' }[how]); }
-        else if (res === 'lose') { if (me.pose !== 'down') pose(me, how === 'captured' || how === 'persuaded' ? 'kneel' : 'down', downDuration() * (fast ? 0.5 : 1)); cheer[1] = 3; banner('패배...'); }
-        else banner('물러섰다');
+        if (res !== 'flee') {
+          var winner = res === 'win' ? me : en, loser = other(winner);
+          var bound = how === 'capture' || how === 'captured', conceded = how === 'persuade' || how === 'persuaded';
+          if (bound && loser.pose !== 'bound') cue(loser, 'bound', M.bound);
+          if (conceded && loser.pose !== 'yield') cue(loser, 'yield', M.yield);
+          if (!bound && !conceded && how !== 'rout' && loser.pose !== 'down') pose(loser, 'down', downDuration() * (fast ? 0.5 : 1));
+          cue(winner, bound ? 'keep' : conceded ? 'accept' : 'victory', M.victory);
+          cheer[winner === me ? 0 : 1] = 3;
+          banner({ ko: '승리!', capture: '생포!', persuade: '설득 성공!', rout: '상대가 달아났다!' }[how] || '패배...');
+        } else banner('물러섰다');
         if (!me.m && me.admiral) p.hp = U.clamp(Math.round(100 * me.hp / me.maxHp), 5, 100);
         if (res === 'lose' && G.Hell) G.Hell.lost('duel', me.m || null);   // 헬: 일기토에서 지면 싸운 사람이 죽는다 (js/systems/hell.js)
         if (!me.m && me.admiral && G.Growth) G.Growth.duel(res);   // 제독이 직접 칼을 맞댄 일기토만 경험이 된다 (js/systems/growth.js)
         say(res === 'win' ? '<span class="good-text">' + ({ ko: U.esc(en.name) + U.jx(en.name, '이/가') + ' 쓰러졌다!', capture: U.esc(en.name) + U.jx(en.name, '을/를') + ' 사로잡았다!', persuade: U.esc(en.name) + U.jx(en.name, '이/가') + ' 칼을 거두었다!', rout: U.esc(en.name) + U.jx(en.name, '이/가') + ' 달아났다!' }[how]) + '</span>'
           : res === 'lose' ? '<span class="warn-text">' + (me.m ? U.esc(me.name) + U.jx(me.name, '이/가') : '제독이') + ' 쓰러지고 말았다...</span>' : '싸움을 피해 물러섰다.');
         el.querySelector('.rd-ctrl').classList.add('done');
-        var falling = [me, en].filter(function (f) { return f.pose === 'down'; })[0];
-        var closeDelay = Math.max(opt.fastEnd ? 60 : 1900, falling ? landingRemaining(falling) + D.downHoldMs : 0);
+        var falling = [me, en].filter(function (f) { return ['down','bound','yield'].indexOf(f.pose) >= 0; })[0];
+        var closeDelay = Math.max(opt.fastEnd ? 60 : 1900, falling ? landingRemaining(falling) + D.downHoldMs : 0,
+          winner ? winner.poseT * 1000 : 0);
         setTimeout(function closeAfterLanding() {
           // 느린 기기에서도 마지막 타격 뒤의 착지가 잘리지 않게 실제 재생 완료를 기다린다.
-          if (live && falling && (falling.poseT > 0 || falling.preFall > 0)) { setTimeout(closeAfterLanding, Math.max(50, D.downHoldMs)); return; }
+          if (live && ((falling && (falling.poseT > 0 || falling.preFall > 0)) || (winner && winner.poseT > 0))) {
+            setTimeout(closeAfterLanding, Math.max(50, D.downHoldMs)); return;
+          }
           live = false; win.close(res);
           if (G.Audio) G.Audio.music(musicBack && musicBack !== 'duel' ? musicBack : G.Game.sceneName === 'sea' || G.Game.sceneName === 'battle' ? 'sea' : 'town');
           resolve(res);
@@ -1299,7 +1430,9 @@
           if (over || busy || stance === 'allout') return;
           if (!stance) return end('flee');
           busy = true; clearTimeout(timer);
-          if (stance === 'guard' || U.chance(0.6)) { me.tx = -200; pose(me, 'run', 1); await sleep(500); busy = false; return end('flee'); }
+          if (stance === 'guard' || U.chance(0.6)) { await stage(me, 'leave', M.leave, M.exitX); return end('flee'); }
+          await stage(me, 'retreat', M.fleeFail, M.recoilX);
+          await stage(me, 'turn', M.turn, 0);
           say('물러서지 못했다! 등 뒤를 노린다!'); await strike(en, en.style, { k: 1.2 }); busy = false; bars();
           if (me.hp <= 0) return end('lose'); schedule();
         };
@@ -1324,6 +1457,9 @@
         if (stance) return;
         stance = k; me.spirit = Math.min(100, me.spirit + STANCE[k].spirit);
         el.querySelector('.rd-stance').classList.add('gone');
+        [me, en].forEach(function (f) {
+          f.x = M.readyX; f.tx = null; cue(f, 'approach', M.approach);
+        });
         banner(STANCE[k].name, STANCE[k].en);
         if (G.Audio) G.Audio.sfx('draw');                           // 일기토 시작: 칼을 뽑는다
         say('방침: <b>' + STANCE[k].name + '</b> — ' + STANCE[k].desc);

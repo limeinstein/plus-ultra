@@ -4,6 +4,7 @@
    콘솔 오류 0. */
 'use strict';
 const path = require('path');
+const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
@@ -24,13 +25,14 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       s.settings.res = 0.35; s.date = { y: 1500, m: 6, d: 1 }; s.player.home = 0;   // 22살로 시작한 해(1480)에서 20년 — 수명이 다해 눈을 감지 않게
       if (G.BALANCE.disaster) G.BALANCE.disaster.random = 0;
     });
-    // ⓪ 첫 화면: 항해(태평양) · 곡 파일 41개가 모두 읽힌다
+    // ⓪ 첫 화면의 항해(태평양)와 팡파르·노래 녹음을 포함한 전체 음원
     const t0 = await page.evaluate(async () => {
       const files = Object.keys(G.MUSIC_FILES), bad = [];
       await Promise.all(files.map(t => new Promise(res => { const a = new Audio(); a.preload = 'metadata'; a.onloadedmetadata = () => res(); a.onerror = () => { bad.push(t); res(); }; a.src = G.MUSIC_FILES[t].split('/').map(encodeURIComponent).join('/'); })));
       return { files: files.length, bad, pick: G.Audio.pick('title') };
     });
-    ok(t0.files === 45 && !t0.bad.length, '팡파르를 포함한 곡 파일 ' + t0.files + '개를 모두 읽었다 ' + t0.bad.join(','));
+    const fileCount = fs.readdirSync(path.join(ROOT, 'music')).filter(f => /\.mp3$/i.test(f)).length;
+    ok(t0.files === fileCount && !t0.bad.length, '등록한 음원 ' + t0.files + '개와 원본 ' + fileCount + '개를 대조했다 ' + t0.bad.join(','));
     ok(t0.pick === '항해(태평양)', '첫 화면의 곡: ' + t0.pick);
     await page.evaluate(() => { G.Game.state = null; G.Game.go('title'); });
     await page.mouse.click(5, 5); await page.waitForTimeout(400);
@@ -52,7 +54,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const seas = { med: sea(15, 37), black: sea(33, 43), ind: sea(70, 5), red: sea(38, 20), cape: sea(25, -37), atl: sea(-30, 30), north: sea(3, 56), carib: sea(-75, 15), gulf: sea(-90, 25),
         eastchina: sea(124, 30), javasea: sea(110, -5), pacN: sea(-150, 20), pacS: sea(-140, -20), peru: sea(-80, -12), panamaP: sea(-79, 7), chileP: sea(-75, -40), argA: sea(-60, -40), arctic: sea(20, 75), horn: sea(-65, -58), waus: sea(112, -25) };
       const land = (lon, lat) => { s.loc = { mode: 'land', lon, lat }; return G.Geo.terrain(lon, lat) + ':' + A.pick('land'); };
-      const lands = { sahara: land(5, 25), mojave: land(-115, 35), gobi: land(103, 42), amazon: land(-60, -3), siberia: land(100, 55), scandinavia: land(15, 60), china: land(112, 33), spain: land(-3.7, 40.4), tibet: land(88, 32), india: land(78, 22), middleEast: land(35, 38), seAsia: land(105, 12), seForest: land(99, 12), seNorth: land(103, 18), mongol: land(103, 47), savanna: land(25, -15), kenya: land(37, 0), plains: land(-100, 40), germany: land(10, 50), france: land(2, 47), russia: land(40, 52), ukraine: land(33, 48) };
+      const lands = { sahara: land(5, 25), mojave: land(-115, 35), gobi: land(103, 42), amazon: land(-60, -3), siberia: land(100, 55), scandinavia: land(15, 60), china: land(112, 33), spain: land(-3.7, 40.4),
+        tibet: land(88.25, 29.5), tibetSnow: land(88, 32), india: land(78, 22), middleEast: land(35, 38), seAsia: land(105, 12),
+        seForest: land(98.5, 13), seNorth: land(105.75, 18.75), seJungle: land(99, 12), seRiver: land(103, 18),
+        mongol: land(103, 47), savanna: land(25, -15), kenya: land(37, 0), plains: land(-100, 40), germany: land(10, 50), france: land(2, 47), russia: land(40, 52), ukraine: land(33, 48) };
       return { T, fnNull, used, seas, lands };
     });
     console.log(JSON.stringify({ used: r.used, seas: r.seas, lands: r.lands }));
@@ -74,6 +79,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(S.pacS === '항해(남태평양)' && S.peru === '항해(남태평양)' && S.chileP === '항해(남태평양)', '남태평양 (폴리네시아·페루·칠레 앞바다)');
     ok(S.arctic === '항해(남극해 북극해)' && S.horn === '항해(남극해 북극해)', '북극해·혼곶 남쪽');
     const L = r.lands;
+    ok(L.tibetSnow === 'snow:탐험(북부 탐험)' && L.seJungle === 'jungle:탐험(정글 탐험)' && L.seRiver === 'river:탐험(정글 탐험)', '티베트 눈밭과 동남아시아 정글·강에서 지형에 맞는 곡을 고른다');
     ok(/:탐험 \(사막 탐험\)$/.test(L.sahara) && /:탐험\(정글 탐험\)$/.test(L.amazon) && /:탐험\(북부 탐험\)$/.test(L.siberia), '뭍: 사막·정글·시베리아 ' + [L.sahara, L.amazon, L.siberia].join(' · '));
     ok(/:탐험 \(동아시아\)$/.test(L.china), '뭍: 중국 ' + L.china);
     const all = Object.values(L).join(' · ');

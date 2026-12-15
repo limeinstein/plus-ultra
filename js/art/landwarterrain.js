@@ -86,53 +86,134 @@
       }
       sourceArt = img;
     }
+    // 전투 구역 바깥의 야영지. 출발 위치가 달라도 병사가 지나는 중앙은 가리지 않는다.
+    function camp(c,x,y,side) {
+      var tent=side<0?'#365a79':'#934331', sun='#e1c494', roof='#b9a580';
+      function poly(color,coords) {
+        c.fillStyle=color;c.beginPath();c.moveTo(coords[0],coords[1]);
+        for(var j=2;j<coords.length;j+=2)c.lineTo(coords[j],coords[j+1]);
+        c.closePath();c.fill();
+      }
+      c.save();c.translate(x,y);c.scale(-side,1);
+      for(var i=0;i<3;i++){
+        c.save();c.translate((i-1)*25,i===1?8:0);c.scale(i===1?1.2:.73,i===1?1.2:.73);
+        oval(c,-3,0,24,4,'rgba(36,28,17,.34)');
+        poly('#67563f',[-16,-8,4,-10,17,-7,16,0,3,3,-16,0]);
+        poly(roof,[-19,-8,-4,-24,4,-9,3,3,-17,0]);
+        poly(sun,[-4,-24,18,-8,6,-6,-19,-8]);
+        poly('#947957',[-4,-24,18,-8,7,-6]);
+        poly(tent,[-4,-24,-7,-7,-2,-7,-4,-19,10,-7,13,-8]);
+        poly('#312922',[6,-8,12,.8,2,3]);
+        c.fillStyle='#412d1e';c.fillRect(-4.5,-34,1,12);
+        poly(tent,[-4,-34,7,-32,-4,-29]);
+        c.strokeStyle='rgba(59,39,19,.75)';c.lineWidth=.7;
+        for(var p=-1;p<=1;p+=2){c.beginPath();c.moveTo(p*17,-8);c.lineTo(p*23,3);c.stroke();}
+        c.restore();
+      }
+      for(i=0;i<16;i++){
+        var xx=-47+i*6, yy=13+Math.sin(i*.4)*3;
+        if(i>6&&i<11)continue;
+        c.fillStyle='#463828';c.fillRect(xx,yy-7,2,10);
+        c.fillStyle='#a08358';c.fillRect(xx,yy-7,.8,9);
+        if(i!==6&&i!==15){c.fillStyle='#594631';c.fillRect(xx,yy-4,6,1.8);}
+      }
+      c.restore();
+    }
+    // 전장 전체의 바닥을 하나의 높이·재질 그림으로 만든다. 양 진영으로 이어지는 흙길과
+    // 양옆의 단차는 같은 좌표에서 평가해 발밑의 풀과 바위가 길 위로 번지지 않게 한다.
     function buildFloor() {
-      var F = K.floor, height = H - F.horizon, seed = R.course[0] + 121;
-      var light = rgb(P.light), loam = rgb(P.earth), grass = rgb(P.grass), dark = rgb(P.dark);
-      var soil = document.createElement('canvas');
-      soil.width = F.width; soil.height = Math.round(F.width * height / W);
-      var s = soil.getContext('2d'), tex = s.createImageData(soil.width, soil.height);
-      // 가운데를 비워 부대가 지나갈 마른 흙길을 내고 가장자리에는 풀·바위가 모여 보이게 한다.
-      for (var y = 0; y < soil.height; y++) {
-        var depth = y / soil.height, spread = mix(.67, 1, depth), fade = Math.min(1, depth * height / F.fade);
-        for (var x = 0; x < soil.width; x++) {
-          var u = x / soil.width, warp = noise(u * 6, depth * 3, seed);
-          var lane = .47 + .12 * depth + .04 * Math.sin(depth * 4.7);
-          var clearing = Math.max(0, 1 - Math.abs(u - lane) / (F.trackWidth * spread + warp * .1));
-          var patches = noise(u * 16 / spread + warp, depth * 9, seed + 23);
-          var grit = noise(u * 72 / spread, depth * 46, seed + 57);
-          var edges = Math.pow(Math.abs(u - .5) * 2, 2) * (.36 + .57 * depth);
-          var shade = (patches - .48) * F.relief + (grit - .5) * .19;
-          var vegetation = (1 - clearing) * Math.max(0, (patches - .22) * 1.3) * (1 - R.snow);
-          var i = (y * soil.width + x) * 4;
-          for (var j = 0; j < 3; j++) {
-            var base = mix(loam[j], grass[j], vegetation);
-            tex.data[i + j] = mix(mix(base, light[j], clearing * .48 + R.snow * .33), dark[j], edges * .32) * (1 + shade);
+      var F=K.floor, height=H-F.horizon, seed=R.course[0]+121;
+      var soil=document.createElement('canvas'), rockFace=rgb(P.rock), light=rgb(P.light);
+      var loam=rgb(P.earth), grass=rgb(P.grass), dark=rgb(P.dark);
+      var sand=terr==='desert', ice=terr==='ice', cold=ice||terr==='snow';
+      var zone=F.zone[terr], ridge=sand? .25:cold? .62:terr==='mountain'?1:.73;
+      function sat(x){return Math.max(0,Math.min(x,1));}
+      function road(u,d,warp) {
+        var y=d+(warp-.5)*.115+Math.sin(u*7+seed)*.024, dist=1;
+        for(var k=0;k<F.tracks.length;k++)dist=Math.min(dist,Math.abs(y-F.tracks[k]));
+        var bend=Math.abs(u-.5)-.21-.055*Math.sin(d*6+seed);
+        return Math.min(dist,Math.abs(bend)*2.8);
+      }
+      soil.width=F.width;soil.height=Math.round(F.width*height/W);
+      var s=soil.getContext('2d'), im=s.createImageData(soil.width,soil.height);
+      for(var y=0;y<soil.height;y++){
+        var d=y/soil.height, perspective=.62+d*.58;
+        for(var x=0;x<soil.width;x++){
+          var u=x/soil.width, warp=noise(u*8,d*6,seed);
+          var patch=noise(21*u+warp,18*d,seed+9), grit=noise(86*u,74*d,seed+58);
+          var dist=road(u,d,warp), trail=sat(1-dist/(F.trackWidth*perspective+patch*.025));
+          var cut=Math.abs(u-.5)*W-W*.5+F.ridgeWidth*(.28+.62*d+.32*Math.sin(7*d+3*u+seed)+.6*(warp-.46));
+          var edge=sat((cut+32)/47), ledge=sat(1-Math.abs(cut+6*(patch-.5))/16)*ridge;
+          var grain=rnd(y*soil.width+x);
+          var glade=warp*.7+patch*.3;
+          var sun=.99+(glade-.48)*F.relief+(grit-.5)*.115+(grain-.5)*.092;
+          var ruts=sat(1-Math.abs(dist-.014*perspective)*540)*(.12+.27*patch);
+          var green=sand||cold? .06:sat(.79+.65*(glade-.5)-trail*.83);
+          var glint=trail*.59+sat(glade-.51)*.55;
+          if(cold)glint=.74-.28*trail+glade*.13;
+          if(sand)glint=.54+.15*Math.sin(d*19+u*14+warp*3);
+          sun-=ruts*(sand? .12:.25)+edge*F.shade;
+          sun+=ledge*(cut>0? .28:-.35)+ledge*(grit-.5)*.86;
+          var idx=(y*soil.width+x)*4;
+          for(var j=0;j<3;j++) {
+            var color=mix(mix(loam[j],grass[j],green),light[j],glint);
+            im.data[idx+j]=mix(color,rockFace[j],ledge)*sun;
           }
-          tex.data[i + 3] = 255 * fade * F.opacity;
+          im.data[idx+3]=255*sat(d*height/F.fade)*(F.opacity-.15*(1-d));
         }
       }
-      s.putImageData(tex, 0, 0);
-      floor = document.createElement('canvas'); floor.width = W * K.resolution; floor.height = height * K.resolution;
-      var c = floor.getContext('2d'); c.scale(K.resolution, K.resolution); c.drawImage(soil, 0, 0, W, height);
-      for (var n = 0; n < F.clusters; n++) {
-        var a = seed + n * 23, side = n % 2 ? 1 : -1, at = .18 + rnd(a) * .78;
-        var xx = W * (.51 + side * (.24 + rnd(a + 1) * .24)), yy = at * height;
-        var size = mix(F.rockSize[0], F.rockSize[1], rnd(a + 2)) * (.56 + at * .52);
-        if (R.tufts > .1) {
-          var leaves = foliage(K, P, n % 3);
-          c.save(); c.globalAlpha = .68 * (1 - R.snow); c.drawImage(leaves, xx - size * 3, yy - size, size * 5.5, size * 2.2); c.restore();
-          for (var k = 0; k < 12 * R.tufts; k++) {
-            var gx = xx + (rnd(a + k * 2) - .5) * size * 5, gy = yy + (rnd(a + k * 3) - .5) * size * 1.65;
-            c.strokeStyle = rgba(k % 2 ? P.leaf : P.light, .36); c.lineWidth = .8; c.beginPath();
-            c.moveTo(gx, gy); c.quadraticCurveTo(gx + 1, gy - size * .42, gx + 4, gy - size * (.27 + rnd(k + a) * .4)); c.stroke();
+      s.putImageData(im,0,0);
+      floor=document.createElement('canvas');floor.width=W*K.resolution;floor.height=height*K.resolution;
+      var c=floor.getContext('2d');c.scale(K.resolution,K.resolution);c.drawImage(soil,0,0,W,height);
+      // 가까운 곳의 잔풀과 돌은 탐험 지도에서 쓰는 같은 지역 그림을 재사용한다.
+      for(var i=0;i<F.grain;i++){
+        var a=seed+i*13, xx=rnd(a)*W, dd=rnd(a+1), yy=dd*height;
+        var onRoad=road(xx/W,dd,noise(xx/W*8,dd*6,seed))<F.trackWidth;
+        var blade=!cold&&!sand&&!onRoad&&rnd(a+2)<R.tufts*.63;
+        var length=(.3+dd)*(1+rnd(a+3)*3);
+        c.strokeStyle=rgba(i%3?P.light:P.dark,Math.min(.46,dd*2)*(.2+.63*rnd(a+4)));
+        c.lineWidth=.3+dd*.6;c.beginPath();c.moveTo(xx,yy);
+        if(blade)c.lineTo(xx+length*.39,yy-length);
+        else c.lineTo(xx+length*(sand?2:1),yy+length*(onRoad? .15:-.20));
+        c.stroke();
+      }
+      for(var n=0;n<F.clusters;n++) {
+        var h=n*61+seed, du=rnd(h), dep=.07+rnd(h+1)*.93;
+        if(road(du,dep,noise(du*8,dep*6,seed))<F.trackWidth)continue;
+        var ww=mix(F.rockSize[0],F.rockSize[1],rnd(h+2))*(.53+dep)*1.65;
+        var leaf=!cold&&rnd(h+3)<R.tufts*.74;
+        if(sand&&rnd(h+6)<.76)continue;
+        if(!G.BiomeArt)continue;
+        var im1=G.BiomeArt.picture('detail-'+(leaf?'tuft':'stonelet')+'-'+zone+'-'+n%7+'-0');
+        var hh=ww*im1.height/im1.width;
+        c.globalAlpha=.54+dep*.36;c.drawImage(im1,du*W-ww*.5,dep*height-hh,ww,hh);
+      }
+      c.globalAlpha=1;
+      [-1,1].forEach(function(side) {
+        // 양옆 지형을 감싸는 바위턱과 숲. 가운데 인원과 이동 경로는 비운다.
+        for(var j=0;j<F.fringe;j++){
+          var a=seed+73*j+side,dep=(j+rnd(a))/F.fringe;
+          var x=(side<0?0:W)-side*(rnd(a+1)*.68*F.ridgeWidth-15),y=dep*height;
+          var wide=(18+rnd(a+2)*39)*(.5+dep);
+          if(ice&&rnd(a+5)<.66)continue;
+          if(sand&&rnd(a+3)<.8)continue;
+          if(G.BiomeArt){
+            var stamp=G.BiomeArt.picture('detail-stonelet-'+zone+'-'+j%7+'-0');
+            var h=wide*stamp.height/stamp.width;
+            c.drawImage(stamp,x-wide*.5,y-h*.88,wide,h);
           }
         }
-        c.globalAlpha = .86;
-        rock(c, xx, yy, size * Math.min(1.35, R.rocks), P, a);
-        rock(c, xx + size * 1.53, yy + size * .26, size * .44, P, a + 6);
-        c.globalAlpha = 1;
-      }
+        if(terr==='steppe'||terr==='grass'||terr==='mountain'||sand)camp(c,side<0?55:W-55,51,side);
+        if(!ice && !sand)for(var m=0;m<F.canopy*R.trees;m++){
+          var v=seed+m*31+side*177,t=(m+rnd(v))/(F.canopy*R.trees);
+          var tree={x:(side<0?0:W)-side*(rnd(v+1)*52-10),y:t*height+26,
+            h:K.woods.height*R.treeHeight*(.62+.73*t+.27*rnd(v+2)),seed:v,
+            kind:R.tree==='mixed'?(m%2?'fir':'oak'):R.tree==='tropical'&&m%3===0?'palm':R.tree};
+          treeSprite(tree);
+          oval(c,tree.x,tree.y,tree.h*.51,tree.h*.17,rgba(P.dark,.23));
+          c.drawImage(tree.canvas,tree.left,tree.top,tree.width,tree.height);
+        }
+      });
     }
     function course(k) {
       var points = R.course, f = Math.max(0, Math.min(1, k)) * (points.length - 1), i = Math.min(points.length - 2, Math.floor(f)), u = f - i;
@@ -165,6 +246,11 @@
       var surface = document.createElement('canvas'); surface.width = patch.width; surface.height = patch.height;
       var sc = surface.getContext('2d'), im = sc.createImageData(surface.width, surface.height);
       var water = rgb(P.water), shallow = rgb(P.shallow), earth = rgb(P.earth), grass = rgb(P.grass);
+      var fresh=G.FX.terrainWorld.fresh;
+      for(var ch=0;ch<3;ch++){
+        water[ch]=mix(water[ch],fresh.channel[ch]*255,.68);
+        shallow[ch]=mix(shallow[ch],fresh.shelf[ch]*255,.61);
+      }
       for (var py = 0; py < surface.height; py++) {
         var yy = y0 + py / scale, center = at(pts, py / surface.height);
         for (var px = 0; px < surface.width; px++) {
@@ -222,14 +308,14 @@
       for (var py = 0; py < surface.height; py++) for (var px = 0; px < surface.width; px++) {
         var xx = x - w + px / scale, yy = sy + py / scale, u0 = (xx - x) / w;
         var crest = ridge(u0), down = (yy - crest) / Math.max(1, base + 15 - crest);
-        var n = noise(xx / 23, yy / 12, seed), fine = noise(xx / 1.2, yy / 1.2, 43);
+        var n = noise(xx / 23, yy / 12, seed), fine = noise(xx / 3 + n, yy / 1.3 + u0, 43);
         var alpha = Math.max(0, Math.min(1, (yy - crest + (n - .5) * 3) * .5)) * Math.max(0, Math.min(1, (1 - down) * 3));
         alpha *= Math.max(0, Math.min(1, (1 - Math.abs(u0)) * 8));
-        var shade = .82 + n * .25 + (fine - .5) * (R.hill === 'dune' ? .12 : R.hill === 'scree' ? .7 : .4), at0 = (py * surface.width + px) * 4;
+        var shade = .86 + n * .16 + (fine - .5) * (R.hill === 'dune' ? .06 : R.hill === 'scree' ? .22 : .14), at0 = (py * surface.width + px) * 4;
         if (R.hill === 'dune') shade += Math.sin(xx * .12 + yy * .9 + n) * .035;
         if (R.hill === 'ice') shade += Math.pow(Math.max(0, Math.sin(xx * .08 + yy * .6 + n * 3)), 16) * .24;
         for (var j = 0; j < 3; j++) im.data[at0 + j] = mix(mix(light[j], grass[j], Math.min(1, down * 2.8)), soil[j], Math.max(0, down - .35) * .7) * shade;
-        im.data[at0 + 3] = alpha * 255;
+        im.data[at0 + 3] = alpha * (181 - 58 * Math.max(0, down));
       }
       sc.putImageData(im, 0, 0); c.drawImage(surface, x - w, sy, w * 2, surface.height / scale);
       // 비탈의 골은 굴곡을 따라 내려오고 가장자리는 땅에 스며든다.
@@ -260,9 +346,9 @@
       c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-h * .04, -h * .3, h * .07, -h * .6, h * .025, -h); c.stroke();
       var pine = kind === 'fir' || kind === 'spruce';
       // 가지도 잎 아래까지 이어 그려 나무 전체와 함께 휘게 한다.
-      for (var b = 0; b < 8; b++) {
-        var side = b % 2 ? -1 : 1, k = b / 8, by = -h * (.2 + k * .62);
-        c.lineWidth = h * (.028 - k * .017); c.beginPath(); c.moveTo(0, by);
+      for (var b = 0; kind!=='palm' && b < 8; b++) {
+        var side = b % 2 ? -1 : 1, k = b / 8, by = -h * ((pine? .21:.42) + k * .41 + rnd(seed+b+18)*.08);
+        c.lineWidth = h * (.021 - k * .015); c.beginPath(); c.moveTo(0, by);
         c.quadraticCurveTo(side * h * .15, by - h * .08, side * h * (pine ? .32 * (1 - k) : .2 + rnd(seed + b) * .16), by - h * .18); c.stroke();
       }
       if (kind === 'palm') {
@@ -302,13 +388,13 @@
     function woods(c, ln, y) {
       y = Math.max(y, R.groundY + 17);
       [-1, 1].forEach(function (side) {
-        var center = side < 0 ? 210 : W - 210, count = Math.max(2, Math.round(K.woods.trees * R.trees));
+        var center = side < 0 ? 164 : W - 164, count = Math.max(2, Math.round(K.woods.trees * R.trees));
         for (var i = 0; i < count; i++) {
           var seed = ln * 171 + i * 19 + (side + 1) * 43;
           // 앞뒤 두 줄의 불규칙한 숲 가장자리로 배치한다.
           var kind = R.tree === 'mixed' ? (i % 3 === 0 ? 'fir' : 'oak') : R.tree === 'tropical' && i % 3 === 0 ? 'palm' : R.tree;
           var tree = {x: center - K.woods.spread + (i + .2 + rnd(seed) * .55) / count * K.woods.spread * 2,
-            y: y - 17 + (i % 2) * 10 + rnd(seed + 1) * 8,
+            y: y-22+Math.sin(i*1.76)*13+rnd(seed+1)*16,
             h: K.woods.height * R.treeHeight * (.72 + rnd(seed + 2) * .45), seed: seed, kind: kind};
           oval(c, tree.x + 8, tree.y + 2, tree.h * .52, tree.h * .11, rgba(P.dark, .17));
           treeSprite(tree); trees.push(tree);

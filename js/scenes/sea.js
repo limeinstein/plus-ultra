@@ -1564,6 +1564,19 @@
     var k = (st.storm > 0 ? 0.6 : 1) * (st.slowDays > 0 ? 0.7 : 1) * (G.Rain ? G.Rain.speedK() : 1);
     return G.Disaster ? k * G.Disaster.travelSlow(l) : k;
   }
+  // 지금은 길목까지 트여 있어도 선회 중 한 걸음 옆으로 밀리면 섬에 가릴 수 있다.
+  // 긴 항로를 매번 끝까지 검사하지 않고, 현재 침로 위의 같은 지점까지 두 물길을 비교한다.
+  function losesPassage(l, md, dist, P) {
+    if (!st.path || st.direct || st.stopping || Math.abs(U.angDiff(st.crs, md)) < 1e-6) return false;
+    var reach = Math.min(st.dW, P.pathLookAhead);
+    if (G.Ships.offshore(l.lon, l.lat) > reach + P.pathStep) return false;
+    // 화면 갱신이 잦아도 물가에 바짝 붙기 전에 한 걸음 앞을 본다.
+    var probe = Math.min(st.dW, Math.max(dist, P.pathStep));
+    var side = [l.lon + Math.cos(md) * probe, l.lat + Math.sin(md) * probe];
+    var ahead = st.dW <= reach ? st.path[st.pathI] :
+      [l.lon + Math.cos(st.crs) * reach, l.lat + Math.sin(st.crs) * reach];
+    return !G.Nav.clear(side, ahead) && G.Nav.clear([l.lon, l.lat], ahead);
+  }
   function move(days, dtR) {
     var s = S(), l = s.loc, P = FXS();
     if (!st.path && !st.manual && st.dirCrs == null && !st.stopping && shipSpeed() < P.stopSpeed) return;
@@ -1646,14 +1659,21 @@
     vel[0] = fw * hx - lt * hy; vel[1] = fw * hy + lt * hx;
     var navSp = shipSpeed();
     if (navSp > pathLimit) { var brakeK = pathLimit / navSp; vel[0] *= brakeK; vel[1] *= brakeK; fw *= brakeK; lt *= brakeK; }
+    var sp = shipSpeed(), md = Math.atan2(vel[1], vel[0]);
+    if (!riverGuide && sp > 0 && losesPassage(l, md, sp * days, P)) {
+      // 항로 쪽으로 나아가는 성분만 남긴다. 반대편을 보고 있으면 먼저 뱃머리를 돌린다.
+      sp = Math.min(st.dW / days, Math.max(0, sp * Math.cos(md - st.crs)));
+      md = st.crs;
+      vel[0] = Math.cos(md) * sp; vel[1] = Math.sin(md) * sp;
+      fw = vel[0] * hx + vel[1] * hy; lt = -vel[0] * hy + vel[1] * hx;
+      st.xt = 0; st.tackTheta = 0; st.noTack = 1;
+    }
     st.lat = lt; st.fwd = fw;
-    var sp = shipSpeed();
     st.accel = st.accel * 0.8 + ((sp - prevSp) / Math.max(days, 1e-4)) * 0.2;
     // 다 멈췄다
     if (sp < P.stopSpeed && v < P.stopSpeed) {
       if (st.stopping || (st.manual && !(st.thr > 0.001))) { vel[0] = vel[1] = 0; st.stopping = false; st.thr = 0; st.braking = false; st.paused = true; st.lastStep = 0; refreshBar(); return; }
     }
-    var md = Math.atan2(vel[1], vel[0]);
     var dist = sp * days;
     st.lastStep = dist;
     if (dist <= 0) { watch(days, m ? m.vmg * k0 : 0); return; }
@@ -2609,9 +2629,10 @@
     if (G.SeaMonsters) G.SeaMonsters.drawSea(ctx, toScreen, z, st.t);
     // npcs
     st.npcs.forEach(function (n) {
-      if (G.ShipSprite && n.ships) G.ShipSprite.want(n.ships, true);
       var NP = npcViewPx(), margin = Math.max(50, NP * 3);
       var p = toScreen(n.lon, n.lat); if (p[0] < -margin || p[0] > viewport.width + margin || p[1] < -margin || p[1] > viewport.height + margin) return;
+      // 멀어진 함대의 모형이 보관함에서 빠져도 보이는 범위에 들기 전까지 다시 짓지 않는다.
+      if (G.ShipSprite && n.ships) G.ShipSprite.want(n.ships, true);
       var kk = NPC_KIND[n.kind];
       for (var j = 0; j < Math.min(3, n.n); j++) {
         var nty = n.ships && n.ships[j], nlook = nty ? A.shipLook(nty, { flag: kk.flag, cross: false }) : { sails: ['sq', 'sq', 'lat'], hull: kk.hull, sail: kk.sail, flag: kk.flag };

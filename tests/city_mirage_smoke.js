@@ -37,8 +37,13 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       s.date = { y: 1485, m: 12, d: 31 }; let seen85 = 0;
       for (let i = 0; i < 100; i++) { s.portVisit = (s.portVisit || 0) + 1; if (D.cityBuildings(city).includes(d)) seen85++; }
       out.y85 = { built: D.built(d), seen: seen85 };
-      // 1486년부터: 입항마다 10% 안팎
+      // 출현하는 입항에도 단서를 얻기 전에는 거리와 메뉴 모두 숨긴다.
+      out.earlyHint = D.addHint(d.id, 'tavern:' + city);
       s.date = { y: 1490, m: 1, d: 1 }; let seen = 0; const N = 3000;
+      s.mirageVisit = { v: s.portVisit, c: { [city]: 1 } };
+      out.noHint = !D.inTown(d) && !D.cityBuildings(city).includes(d);
+      out.hint = D.addHint(d.id, 'tavern:' + city);
+      // 단서를 얻은 뒤에는 입항마다 10% 안팎
       for (let i = 0; i < N; i++) { s.portVisit++; if (D.cityBuildings(city).includes(d)) seen++; }
       out.rate = seen / N; out.built90 = D.built(d);
       // 한 입항 안에서는 같은 결과 (몇 번을 물어도 · 이어하기도)
@@ -61,7 +66,8 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     console.log('   ' + JSON.stringify(r));
     ok(r.count > 0 && r.early > 0, '도시의 신기루 건물 ' + r.count + '개 (그 가운데 예전엔 1480년부터 보이던 것 ' + r.early + '개) — 예: ' + r.d);
     ok(r.y85.built === false && r.y85.seen === 0, '1485년까지는 입항을 백 번 해도 나오지 않는다 (소문·단서도)');
-    ok(r.built90 && r.rate > 0.08 && r.rate < 0.12, '1486년부터는 입항할 때 10% 확률 — 3000번 입항에 ' + (r.rate * 100).toFixed(1) + '%');
+    ok(!r.earlyHint && r.noHint && r.hint, '해당 연도부터 단서를 얻을 수 있고 단서가 있어야 보인다');
+    ok(r.built90 && r.rate > 0.08 && r.rate < 0.12, '단서를 얻은 뒤 입항할 때 10% 확률 — 3000번 입항에 ' + (r.rate * 100).toFixed(1) + '%');
     ok(r.same, '한 번 입항한 동안에는 결과가 바뀌지 않는다');
     ok(r.closedPort, '1490년에는 개항 전인 뉴욕에 자유의 여신상이 나오지 않는다');
     ok(r.shownOk && r.hiddenOk, '떴을 때만 메뉴·거리에 서고 눌러서 찾을 수 있다');

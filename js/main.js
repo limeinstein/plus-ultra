@@ -85,6 +85,8 @@
     var k = Math.min(2, s * dpr);
     function size(canvas, density) {
       var w = Math.max(1, Math.round(v.width * density)), h = Math.max(1, Math.round(v.height * density));
+      // 세로 화면을 가로로 돌릴 때 긴 변 두 개로 중간 버퍼를 만들지 않는다.
+      if (canvas.height > h) canvas.height = h;
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
     }
@@ -94,6 +96,7 @@
   }
   Game.canvases = function () { return { world: worldCanvas, overlay: overlayCanvas, scene: sceneCanvas }; };
   Game.showLayers = function (world, overlay, scene) {
+    if (!world && worldCanvas.style.display === 'block' && Game.renderer && Game.renderer.releaseSpare) Game.renderer.releaseSpare();
     worldCanvas.style.display = world ? 'block' : 'none';
     overlayCanvas.style.display = overlay ? 'block' : 'none';
     sceneCanvas.style.display = scene ? 'block' : 'none';
@@ -131,6 +134,25 @@
     try { Game.renderer = new G.WorldRenderer(worldCanvas); return true; }
     catch (e) { console.error(e); Game.rendererError = e.message; return false; }
   };
+  // 브라우저가 복구 이벤트를 보내지 않을 때만 지도 캔버스를 교체한다. 장면·일지·음악은 그대로 둔다.
+  async function replaceLostMap(old) {
+    var canvas = worldCanvas.cloneNode(false), generation = old.stats.lost;
+    try {
+      canvas.width = canvas.height = 1;
+      await G.WorldRenderer.compileAhead(canvas);
+      if (!old.lost || Game.renderer !== old || old.stats.lost !== generation) return;
+      canvas.width = worldCanvas.width; canvas.height = worldCanvas.height;
+      canvas.style.cssText = worldCanvas.style.cssText;
+      var next = new G.WorldRenderer(canvas);
+      if (next.lost) throw new Error('새 지도 판을 준비하지 못했습니다.');
+      worldCanvas.replaceWith(canvas);
+      old.detach();
+      worldCanvas = canvas; Game.renderer = next;
+    } catch (err) {
+      console.warn('[지도] 장치 복구 대기 중', err);
+      if (Game.renderer === old && old.lost) UI.toast('그리기 장치를 아직 사용할 수 없어 지도 복구를 기다리고 있습니다.', 'gear');
+    }
+  }
   var preparingRenderer = null;
   Game.prepareRenderer = function () {
     if (preparingRenderer) return preparingRenderer;
@@ -196,8 +218,9 @@
     }
     if (LD) LD.text('배와 탐험대를 꾸리는 중…');
     if (G.VoyageFX && G.VoyageFX.preload) G.VoyageFX.preload();
-    if (G.EventFx) { G.EventFx.preload('sea'); G.EventFx.preload('land'); }
-    if (G.Party && G.Party.preloadSprites) G.Party.preloadSprites((s.loc && s.loc.mount && s.loc.mount.id) || 'walk');
+    var onLand = s.loc && s.loc.mode === 'land';
+    if (G.EventFx) G.EventFx.preload(onLand ? 'land' : 'sea');
+    if (onLand && G.Party && G.Party.preloadSprites) G.Party.preloadSprites((s.loc.mount && s.loc.mount.id) || 'walk');
     if (G.Img && G.Img.prefetchCrew) G.Img.prefetchCrew();
     if (G.Ship3D && fl && (s.loc.mode === 'city' || s.loc.mode === 'sea')) {
       for (var i = 0; i < fl.ships.length && Game.state === s; i++) {
@@ -272,7 +295,10 @@
     if (Game.scene && Game.scene.exit) Game.scene.exit(name);   // 바다↔해전처럼 장면 사이에 이어져야 하는 날씨·소리를 위해 다음 장면을 알려 준다
     UI.clearScreen();
     if (G.Ship3D && (name === 'title' || name === 'create')) G.Ship3D.dispose();
+    else if (G.Ship3D && G.Ship3D.leaveWater && (Game.sceneName === 'sea' || Game.sceneName === 'battle') &&
+             name !== 'sea' && name !== 'battle') G.Ship3D.leaveWater();
     Game.sceneName = name;
+    if (G.Img && G.Img.enterScene) G.Img.enterScene();
     if (G.RecruitPoll && Game.state && ['city', 'sea', 'land', 'battle'].indexOf(name) >= 0) G.RecruitPoll.played();
     Game.applyFx();
     if (G.ShipSprite) G.ShipSprite.want(G.ShipSprite.fleetTypes(), true);   // 3D를 쓸 수 없을 때만 대체 배 그림을 미리 푼다
@@ -305,12 +331,23 @@
     if (!Game.frameDue(frameClock, t)) { requestAnimationFrame(loop); return; }
     var raw = (t - last) / 1000 || 0; last = t;
     if (launchPreparing || Game.passingDays) { previousTravelScene = null; requestAnimationFrame(loop); return; }
+    var name = Game.sceneName, travel = name === 'land' || name === 'sea' || name === 'battle';
+    // 지도가 사라진 동안 함대나 탐험대가 보이지 않는 곳에서 움직이지 않게 한다.
+    if (travel && Game.renderer && Game.renderer.lost) {
+      previousTravelScene = null;
+      var r = Game.renderer;
+      if (r.notice !== r.stats.lost) {
+        r.notice = r.stats.lost; r.retryAt = t + LP().restoreWaitMs;
+        UI.toast('지도를 다시 그리는 중입니다. 화면이 돌아올 때까지 잠시 멈춥니다.', 'gear');
+      }
+      if (!document.hidden && t >= r.retryAt) { r.retryAt = Infinity; replaceLostMap(r); }
+      requestAnimationFrame(loop); return;
+    }
     var K = LP(), dt = Math.min(K.maxDt, Math.max(0, raw));   // 오래 멈췄던 장면(탭 전환·무거운 일) 뒤에 배가 순간 이동하지 않게
     watchSpeed(raw, K);
     Game.time += dt;
     // 느린 프레임에서도 사용자가 고른 해상도를 유지한다. 버퍼 크기 왕복으로 생기는 끊김도 피한다.
     var pausedScene = UI.scenePaused && UI.scenePaused();
-    var name = Game.sceneName, travel = name === 'land' || name === 'sea' || name === 'battle';
     var runtime = travel && Game.scene.runtime && Game.scene.runtime();
     var continuous = travel && !pausedScene && !document.hidden && !UI.busy() &&
       !(runtime && (runtime.busy || (name !== 'land' && runtime.paused)));

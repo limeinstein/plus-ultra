@@ -4,6 +4,10 @@
    시간 단위: 'd' = 게임 속 하루(×1 배속에서 실제 1.25초). 거리 단위: 경도·위도의 도(°). 기본 항해 확대에서 1° ≈ 110px, 기함 길이 ≈ 0.35°. */
 (function (G) {
   'use strict';
+  // 메모리가 작은 기기와 터치 위주의 기기에서는 다시 만들 수 있는 그림을 적게 쥔다.
+  var nav = window.navigator || {};
+  var compact = (nav.deviceMemory > 0 && nav.deviceMemory <= 4) ||
+    (nav.maxTouchPoints > 0 && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   G.FX = {
     skyDoor: { streetHeight: 250, clearance: 34, portHeight: 94 }, // 리스본에 떠 있는 문과 다른 항구에 서는 문
     title: {                    // 타이틀 전용. 거리와 좌표는 1600×900 무대, 시간은 실제 초
@@ -724,6 +728,7 @@
     wantedBoard: { paperMax: 216, paperMin: 78, gap: 10, windowHeight: 740, frameSpace: 150, frameWidth: 120, cardRatio: 1.75, tilt: [-3, 1.5, -2, 2.5, -2.5], portraitFocus: 0.25 },
     wantedReveal: { near: 1.4, scanSeconds: 0.5, flyMs: 1080, inkMs: 1460, hoverMs: 2200, leaveMs: 560, roam: 1.8 },
     loop: {
+      restoreWaitMs: 8000, // 지도 그리기 장치가 돌아오지 않으면 같은 해상도의 새 캔버스로 한 번 복구한다
       workBudgetMs: 4,      // 항로 탐색·날짜 정산을 한 번에 처리하는 시간
       routeNodeBatch: 64,   // 시간 몫을 확인할 때까지 조사할 바다 격자 수
       maxDt: 0.1,         // 한 번의 이동·충돌 계산에 쓰는 가장 긴 시간(초)
@@ -801,6 +806,7 @@
       arriveSlow: 0.3,    // 목적지 이만큼(°) 안에서 속력을 줄인다
       pathTurnAngle: 0.35, pathTurnBrake: 0.5, // 바닷길 선회: 이 각(rad) 이상 틀어졌으면 거리·선회력에 맞춰 관성 속력도 제한
       pathStep: 0.05,     // 바닷길을 따를 때 한 번에 나아갈 최대 거리(°). 빠른 배도 작은 길목을 놓치지 않는다
+      pathLookAhead: 4,   // 선회할 때 옆으로 밀려 섬 뒤로 들어가는지 앞쪽 물길을 확인할 거리(°)
       riverGuide: { lookAhead:[.09,.21], waypoint:[.018,.065], turnAngles:[.35,.48], endReach:.008 },
       portApproach: 2.0,  // 항구를 눌러 가는 길: 그 항구가 이만큼(°) 안이면 지그재그 없이 곧장 붙는다 (다가가는 빠르기는 같다). 0이면 끔
       openReach: 0.6,     // 설정 「맞바람 지그재그 — 먼바다에서만」: 두 다리 쪽 모두 이만큼(°)까지 바다여야 지그재그를 한다
@@ -850,7 +856,7 @@
     party: {              // 육상 탐험대 모형 (js/art/party.js) — 지원 동물의 속력·피로 수치는 js/data/mounts.js
       zoom: { min:80, start:220, max:700 }, // 탐험을 시작할 때 항해 2배와 같은 지면 폭
       wagonScale: { min: 0.38, start: 0.5, max: 0.58 }, // 육상 지도에서 마차 행렬이 도시와 길을 가리지 않게 줄인다
-      size: 1.3,          // 크기 (1 = 사람 키 약 34px — 1.3이면 사람 44px, 말 탄 대원 약 70px: 예전 탐험대의 약 2.5배)
+      size: 1.3,          // 원화의 사람 기준 키 52px와 곱한다. 마차의 배율은 해당 그림에만 쓴다.
       spacing: 1.0,       // 줄 선 대원 사이 간격
       dust: 1.0,          // 발밑 먼지·눈보라·풀잎의 양
       maxStepHz: 2.2,     // 한 초에 넘길 최대 걸음 주기
@@ -859,15 +865,63 @@
         light:'255,227,178', shade:'20,30,46', lightAlpha:.16, shadeAlpha:.34, supersample:1.5 },
       cover: { bucket:96, footGap:3, leader:.44, follower:.62, mount:.53, camp:.45, upperAlpha:.42,
         ringAlpha:.86, leaderEdge:1.2, leaderEdgeColor:'rgba(245,220,164,.46)' },
+      // 한 걸음의 길이는 아래 formation.follow.strides에 있다. fast는 빠를 때의 보폭 배율,
+      // hz는 한 초에 반복하는 상한, roll은 좌우 흔들림, sink는 여울에서 잠기는 높이,
+      // span은 앞뒤 발 간격의 절반, width는 발자국·물결의 폭, ease는 지형별 부담 비율이다.
+      march: {
+        foot:     {fast:1.48, hz:2.2, roll:.55, sink:18, span:0,  width:2.8},
+        porter:   {fast:1.22, hz:1.9, roll:.85, sink:18, span:0,  width:3,   ease:{forest:.83,jungle:.78}},
+        horse:    {fast:1.62, hz:2.1, roll:.8,  sink:14, span:15, width:4,   ease:{desert:1.32,jungle:1.14}},
+        camel:    {fast:1.32, hz:1.8, roll:2.1, sink:15, span:14, width:4.4, ease:{desert:.25,jungle:1.22}},
+        camel2:   {fast:1.27, hz:1.7, roll:1.8, sink:14, span:13, width:4.6, ease:{desert:.33,jungle:1.18,snow:.75}},
+        donkey:   {fast:1.18, hz:1.9, roll:.65, sink:13, span:8,  width:3,   ease:{mountain:.76,desert:.85}},
+        llama:    {fast:1.25, hz:2,   roll:1,   sink:14, span:11, width:3.3, ease:{mountain:.51,snow:.62}},
+        yak:      {fast:1.13, hz:1.6, roll:1.2, sink:10, span:12, width:5,   ease:{mountain:.58,snow:.42,jungle:1.18}},
+        wagon:    {fast:1.42, hz:1.9, roll:0,   sink:6,  span:11, width:8,   draft:26, axle:-22, ease:{mountain:1.35,forest:1.3,jungle:1.4,desert:1.5}},
+        oxwagon:  {fast:1.1,  hz:1.5, roll:0,   sink:7,  span:10, width:9,   draft:25, axle:-23, ease:{mountain:1.2,forest:1.18,jungle:1.32,desert:1.4}},
+        elephant: {fast:1.13, hz:1.4, roll:1.6, sink:12, span:23, width:9,   ease:{forest:.6,jungle:.56,desert:1.47}},
+        reindeer: {fast:1.46, hz:2,   roll:0,   sink:6,  span:12, width:8,   draft:27, axle:-28, ease:{snow:.28,ice:.35,tundra:.3,jungle:1.4,desert:1.7}}
+      },
+      pose: {
+        tired:[45,90], tiredWalk:.58, tiredLoad:.56, tiredLean:.16, breath:[.42,.83], breathDrop:1.6,
+        gradeScale:.0000765, turnSample:.8, highStep:.22, sandDrag:.085, bootLift:4, kneeLift:7,
+        hip:23, leg:11.6, ankle:2.6, stance:.58, toe:3.9, staff:33, staffAhead:9,
+        hem:{captain_m:16,captain_f:18,crew_m:21,scout_f:21,porter:19},
+        grip:{captain_m:[10,10,5,9,7],captain_f:[11,10,9,11,9],crew_m:[9,9,5,11,9],scout_f:[8,9,5,10,8]},
+        // 옆모습에서 엉덩이·어깨 축, 몸통 아랫선, 다리 굵기와 털빛. 모두 사람 키 52 기준이다.
+        legs:{
+          horse:    {joints:[-18,13],belly:21,thick:6.5,coat:'#985333',sock:'#4b3027',hoof:'#34251f',
+            tail:-29,nose:26,tailWidth:10,tailDrop:9,tailLight:'#624237',tailDark:'#34251f'},
+          camel:    {joints:[-19,8], belly:22,thick:5.2,coat:'#c89660',sock:'#a06b42',hoof:'#70513b',
+            tail:-27,nose:21,tailWidth:5,tailDrop:5,tailLight:'#a97042',tailDark:'#68432c'},
+          camel2:   {joints:[-19,7], belly:19,thick:6,  coat:'#b47944',sock:'#87522e',hoof:'#513729',
+            tail:-27,nose:20,tailWidth:8,tailDrop:6,tailLight:'#87522e',tailDark:'#573729'}
+        },
+        trotLift:1.6, gallopLift:3.1, gallopPx:125, fastBump:.22, rollAngle:.014, climbPitch:.105,
+        gait:{pace:[0,0,.5,.5],gallop:[0,.46,.12,.58],trot:[0,.5,.5,0],walk:[0,.25,.5,.75]},
+        gallopStance:.36, gallopReach:2.6, walkReach:1.8,
+        campEmbers:6, campRise:21, campDrift:5, emberHz:.74,
+        shadeWidth:.85, shadeDepth:.24, splashSide:.7, splashDepth:.18
+      },
       camp: { fireLight:32, parkScale:.96,
-        parking:[[79,1],[-79,1],[76,21],[-76,21],[50,-25],[-50,-25]],
-        restArt:{horse:{key:'goods/horses',cell:[10,16,172,160],height:42},
-          elephant:{key:'creature-combat-extra24-20261117/elephant',cell:[23,85,217,153],height:55}} },
+        parking:[[79,1],[-79,1],[76,21],[-76,21],[60,-25],[-60,-25]], clear:51,
+        // 발의 중심을 기준으로 서 있는 짐승과 세워 둔 수레 부분만 남긴다. 짐꾸러미는 [가로, 높이, 너비, 두께].
+        restSide:{
+          llama:   {range:[-45,16],top:55,trim:6},
+          yak:     {range:[-15,46],top:48},
+          donkey:  {range:[-10,27],top:46,trimLeft:26},
+          camel:   {range:[-38,38],top:56,seat:[-30,39,10],bag:[-23,44,32,15]},
+          camel2:  {range:[-38,38],top:56,seat:[-22,40,14],bag:[-19,46,33,18]},
+          wagon:   {range:[-50,50],top:45,seat:[-12,25,9],bag:[-13,29,20,11]},
+          oxwagon: {range:[-54,54],top:45,seat:[-14,21,9],bag:[-14,25,20,7]},
+          reindeer:{range:[-70,70],top:67,seat:[-48,18,-8],bag:[-43,25,34,11]}
+        },
+        restArt:{horse:{key:'goods/horses',cell:[10,16,172,160],height:58},
+          elephant:{key:'creature-combat-extra24-20261117/elephant',cell:[23,85,217,153],height:88}} },
       wading: { kneeDepth:1.6, creekDepth:.45, footSink:18, mountSink:13, wheelSink:6,
         stepLift:.17, brace:.17, currentLean:.075, ripple:12, splash:7 },
       effort: { probe:.026, sampleEvery:.09, ease:6, grade:[.12,.92], strideShorten:.23, cadenceDrop:.28,
         walkOnly:.40, fileNarrow:.78, climbLean:.24, descentLean:.16, roughLean:.075, crouch:.10, plantStep:.045,
-        forestMount:{porter:.83,pack:.94,rider:1.08,cart:1.32,elephant:.70,sled:1.25},
         riderLoad:.55, elephantLoad:.33, wagonPitch:.053, sledPitch:.036, slopePitch:.065,
         terrain:{steppe:.04,forest:.24,jungle:.43,mountain:.52,snow:.40,ice:.48,desert:.24,tundra:.23,river:.30,frozenriver:.24} }
     },
@@ -905,7 +959,7 @@
       fade: 0.14,         // 배 이름이 있을 때: 칸이 바뀌면 앞 칸 위에 새 칸을 이 초 동안 서서히 올린다 (0이면 바로 바뀜)
       dashAt: 0.72,       // 기준 속력 대비 이 값부터 질주 동작
       fps: { idle: 2.2, drift: 4.0, dash: 11.5 },
-      keep: 12,           // 풀어 둘 배 시트 수 (한 장 약 25~31MB). 넘으면 오래 안 쓴 것부터 놓아 준다 — 그림 장치 메모리 보호
+      keep: compact ? 4 : 8, // 한 장 약 25~31MB. 화면에 쓰는 시트는 아래 시간 동안 보존한다.
       keepSec: 20         // 이 초 안에 쓴 시트는 수가 넘어도 놓지 않는다
     },
     img: {                // 그림 읽기 (js/core/images.js) — 해상도는 건드리지 않고, 못 받거나 늦게 오는 그림을 다룬다
@@ -917,6 +971,8 @@
       slowMs: 500,        // 기다림이 이보다 길어지면 「그림을 불러오는 중」 표시
       keep: 900,          // 작은 그림도 무한히 쌓이지 않게 장수와 픽셀 메모리 한도를 함께 본다
       keepBytes: 256 * 1024 * 1024, // 원본 픽셀 보관 예산 256MiB. 최근 쓰지 않은 그림의 참조만 놓고 해상도는 유지한다
+      travelBytes: (compact ? 80 : 144) * 1024 * 1024, // 항해·해전·탐험 중에는 떠난 도시의 원화를 오래 쥐지 않는다
+      prefetchInteriors: !compact, // 터치 기기는 건물 앞에서 그 건물 안을 미리 읽는다
       trimRatio: 0.8,    // 한도를 넘으면 80%까지 비워 다음 그림마다 정리하지 않게 한다
       listKeep: 64,       // 걷기·달리기 등 자주 찾는 파일 목록을 보관할 가짓수
       decodeMs: 1200,     // 받은 그림을 미리 풀어 두기(decode)를 기다리는 가장 긴 시간
@@ -1254,6 +1310,32 @@
       }
     },
     duel: {               // 일기토 스프라이트와 타격감 (js/games/duel.js)
+      motion: {
+        // 길이는 무대 픽셀, 시간은 밀리초. 걷는 동안에만 이동 거리로 발을 바꾼다.
+        walk: { stride: 148, runStride: 210, height: 275, floor: 295, mateHeight: 421, mateFloor: 440,
+          storyHeight: 408, storyFloor: 436, mateCellHeight: 444, cycle: 8, stepLift: 4 },
+        approach: 300, ready: 500, readyX: -74, settle: 320, idleShift: 2.6,
+        leave: 640, exitX: -570, entry: 640, fleeFail: 270, recoilX: -48,
+        first: 330, flank: 340, flankX: 58, flankDepth: 22,
+        feint: 390, feintX: -86, pursuit: 245, pursuitX: 58, turn: 180,
+        whiff: 260, whiffX: 106, recover: 280, resist: 360, dazed: 510,
+        lure: 440, lureX: -45, trip: 730, staggerX: 32,
+        seize: 300, seizeX: 144, lock: 290, bound: 620, release: 360,
+        parley: 920, listen: 600, offerX: 27, yield: 750, bluff: 690, roar: 700,
+        secretDraw: 200, secretThrow: 150, secretRecover: 260,
+        flourish: 340, victory: 800, cutin: 900, announce: 350,
+        reactionMs: [170, 220, 305],        // 불리한 수로 적중 · 같은 수 · 유리한 수
+        hitEase: [0.66, 1, 1.55],
+        recoilScale: [0.64, 1, 1],         // 밀리는 거리. 유리한 수는 강한 반동 표를 쓴다
+        wind: { slash: 0.44, thrust: 0.63, bash: 0.34, rise: 0.52 },
+        swingEase: { slash: 1.55, thrust: 2.25, bash: 1.85, rise: 1.4 },
+        followX: { slash: 9, thrust: 4, bash: 6, rise: 11 },
+        swingLift: { slash: 3, thrust: 0, bash: 6, rise: 8 },
+        guardMs: 145, pullBack: 0.38,
+        fx: { seize: [60,60,75,80,85,90,100,110], parley: [65,75,80,85,90,95,100,110],
+          sidestep: [28,32,34,38,40,44,50,55], voiceScale: 0.63, slipScale: 0.73,
+          voiceX: 103, voiceY: 0.76, windX: 32, windY: 0.46, knotY: 0.44, knotScale: 0.96 }
+      },
       shadow: { spriteRadius: 74, fallbackRadius: 53, depth: 13, opacity: 0.9, y: 3, downSpread: 1.45 }, // 발의 지면 접촉 그림자
       impact: {
         hitstop:  { light: 45, adv: 60, heavy: 90, comboHit: 35, comboEnd: 110, ko: 140, koMe: 100, block: 30, parry: 70 }, // ms
@@ -1302,7 +1384,9 @@
       downAngle: 1.45,    // 주저앉은 몸이 뒤로 기우는 각도(rad)
       downNarrow: 0.3,    // 옆으로 누우면서 굽힌 다리를 펴는 폭
       downSink: 0.18,     // 무릎을 굽힐 때 몸이 낮아지는 비율
-      downBlend: 0.35,    // 넘어짐 중 누운 그림으로 이어지기 시작하는 지점
+      downKnee: 0.36,     // 충격에서 무릎 자세로 바뀌는 지점
+      downRest: 0.26,     // 다리가 펴지는 순간부터 누운 자세로 기울인다
+      restTilt: 0.58,     // 누운 자세에서 상체가 들린 최대 각도(rad)
       downHoldMs: 280,    // 결과창을 닫기 전 바닥에 누운 자세를 보여 주는 시간
       knockback: 8,       // 보통 피격자가 살짝 밀리는 거리(px)
       downKnockback: 20,  // 마지막 일격의 반동
@@ -1406,31 +1490,42 @@
   // 육상전 동작·화약 연출. 병력·위력·사거리 판정과는 분리한다. 시간은 초, 거리는 전장 px.
   G.FX.landwar = {
     autoMotionRate: 1.7, autoTurnGapMs: 400,
-    resolution: 2, attackLife: 0.96, release: 0.30, recoilHold: 0.16, reloadAt: 0.68, recovery: 0.24, deathTilt: 1.3,
-    chargeLife: 0.86, chargeContact: 0.40, chargeReach: 0.88, meleeReach: 0.64,
+    resolution: 2, attackLife: 0.96, release: 0.30, recoilHold: 0.16, reloadAt: 0.68, recovery: 0.24,
+    chargeLife: 1.16, chargeContact: 0.48,
     gunFlight: 0.25, bowFlight: 0.60, cannonFlight: 0.70, volleyGap: 0.055,
     muzzleForward: 34, muzzleHeight: 30, cannonForward: 43, cannonHeight: 20,
     blastLife: 1.65, smokeLife: 2.6, blastRadius: 42, smokeRadius: 18, smokeRise: 43,
     gunFlashLife: 0.12, cannonFlashLife: 0.18, gunFlashRadius: 8, cannonFlashRadius: 19,
     sparkSpeed: [55, 210], sparkLife: [0.4, 0.9], debrisLife: 0.9, debrisGravity: 420, dustLife: 0.8,
     debris: 14, sparks: 18, dustPuffs: 12, maxFx: 210, textureSize: 96,
-    infantryGap: 26, artilleryGap: 58, beastGap: 42, strideFps: 7, chargeFps: 11, gaitBob: 2.4, chargeDustGap: 0.075,
-    motion: { footStride: 27, mountStride: 43, stepPhase: .17, rowPhase: .21, stepLift: 1.6,
+    infantryGap: 28, artilleryGap: 57, beastGap: 36, gaitBob: 2.4, chargeDustGap: 0.073,
+    motion: { footStride: 39, mountStride: 76, stepPhase: .17, rowPhase: .21, stepLift: 1.6,
       stopSpeed: 9, backSpeed: 12, braceAt: .76, braceTilt: .12, stepTilt: .07, runTilt: .15, returnLift: 2,
-      meleeHold: .10, meleeFollow: .24, rankFollow: .025, settle: .16, hurtLife: .34, hurtLean: .26,
-      advance: { cut: 6, thrust: 10, heavy: 8 }, contactGap: { cut: 49, thrust: 63, heavy: 39, min: 22 },
+      meleeHold: .09, meleeFollow: .23, rankFollow: .021, settle: .16, hurtLife: .39, hurtLean: .19,
+      advance: { cut: 6, thrust: 10, heavy: 8 }, contactGap: { cut: 34, thrust: 43, heavy: 39 },
       recoil: { gun: 5, cannon: 12, throw: 3 },
-      aim: { gun: .54, cannon: .34, bow: .66, throw: .42 } },
+      aim: { gun: .24, cannon: .16, bow: .27, throw: .34 },
+      // 시간은 전투 시계의 초. 돌격 전 힘 모으기·접촉 유지·받아치기를 같은 시계로 잰다.
+      load: .084, heavyLoad: .12, contactHold: .24, counterAt: .18, counterLoad: .105,
+      idleCycle: 4.03, readyCycle: 1.73, weightShift: 1.35, backRank: 17, stagger: 8,
+      ranks: [3,3], strideMax: 4.1, pushBack: 9,
+      fall: { length: .69, mount: .85, scatter: .033, hold: .36, fade: .68, skid: 13, limit: 52, bend: .79, tilt: 1.525, contactShade: .29 },
+      shadow: { lean: .48, rise: .215, opacity: .34, size: 112, cache: 160 },
+      guidon: { offset: 46, height: 57, width: 22, wind: 5.1 },
+      colors: { me: '#164a77', ally: '#35613f', en: '#a13727', trim: '#eac985' } },
     groundFire: { life: 6.6, radius: 34, limit: 7, overlap: 27, growth: 1.3, fade: 2.4, spread: .24,
       wind: .44, fuel: { grass: .78, steppe: .84, forest: 1.24, jungle: .88, mountain: .63, desert: .34 } },
     terrain: { // 지형 그림 전용. 땅의 시작선·원근·물살·수풀 밀도를 한곳에서 조정한다.
       groundY: 118, resolution: 2, textureSize: 128,
-      floor: { horizon: 94, frameBleed: 20, sourceShift: .045, frameBands: 60, minScale: .33, width: 512, fade: 54, opacity: .57,
-        trackWidth: .19, relief: .14, clusters: 14, rockSize: [4, 18] },
-      stream: { segments: 96, width: [7, 42], foregroundBleed: 28, headFade: 0.06, bank: 13,
+      floor: { horizon: 83, frameBleed: 20, sourceShift: .045, frameBands: 60, minScale: .33, width: 896, fade: 77, opacity: .91,
+        trackWidth: .052, relief: .17, clusters: 82, rockSize: [6, 19], tracks: [.17,.50,.84],
+        fringe: 24, grain: 6900, ridgeWidth: 105, canopy: 11, shade: .22,
+        zone: {grass:'field',steppe:'field',desert:'sand',forest:'temperate',jungle:'rain',
+          mountain:'alpine',snow:'north',tundra:'tundra',ice:'south'} },
+      stream: { segments: 96, width: [9, 51], foregroundBleed: 28, headFade: 0.06, bank: 16,
         flowSpeed: 0.14, textureSpeed: 32, textureOpacity: 0.55, ripples: 52, stones: 18, reeds: 30, foam: 9 },
       hill: { width: 192, height: 37, tufts: 95, stones: 12 },
-      woods: { trees: 9, height: 56, spread: 168, foliage: 24, sway: 4.2, windRate: 1.65, gustRate: 0.63, bendStrips: 14 },
+      woods: { trees: 12, height: 49, spread: 148, foliage: 24, sway: 3.6, windRate: 1.65, gustRate: 0.63, bendStrips: 14 },
       regions: { // 9개 배경마다 별도 색·식생·지형. 모양과 움직임의 배율이며 전투 규칙은 바꾸지 않는다.
         grass: { course: [0, -15, 18, -12, 34, 80], groundY: 180, name: '초원', tree: 'oak', trees: 0.8, treeHeight: 1, wind: 1, flow: 1, width: 1, bank: 1,
           hill: 'meadow', hillHeight: 0.9, tufts: 1, rocks: 1, reeds: 1, snow: 0,
@@ -1497,18 +1592,52 @@
           acceleration: 210, turnRate: 4.1, speedSmooth: 6,
           separation: 18, separationGap: 0.42, separationWeight: 0.9,
           groundStep: 7, lookAhead: 32,
-          strides: { foot: 20, porter: 20, horse: 40, camel: 46, camel2: 46, donkey: 22,
-            llama: 24, yak: 30, wagon: 34, oxwagon: 34, elephant: 50, reindeer: 36 }
+          strides: { foot: 30, porter: 26, horse: 45, camel: 48, camel2: 44, donkey: 28,
+            llama: 32, yak: 30, wagon: 38, oxwagon: 32, elephant: 52, reindeer: 41 }
         },
-        // 인원수는 유지하고 앞뒤·좌우 간격을 약 25% 줄인다. 큰 마차·코끼리는 여유를 더 둔다.
-        gaps: { walk: [32, 26], porter: [36, 28], horse: [48, 42], camel: [54, 46],
-          donkey: [44, 36], llama: [44, 36], yak: [48, 42], wagon: [78, 66], elephant: [78, 68], reindeer: [72, 60] }
+        // 짐승과 짐칸의 길이를 포함한다. 좁은 길에서 한 줄이 되어도 앞 대원의 발을 밟지 않게 한다.
+        gaps: { walk: [32, 26], porter: [36, 28], horse: [68, 44], camel: [65, 44],
+          donkey: [49, 36], llama: [69, 39], yak: [74, 42], wagon: [94, 54], elephant: [100, 76], reindeer: [100, 60] }
       }
     },
     battle: true,        // 육상전 부대를 그림 시트로
-    unitH: 56,           // 육상전 병사 몸 키(px, 1000×430 판 기준 — 치켜든 무기는 빼고) · 짐승은 beastH
-    beastH: 40,
-    mountH: { '말': 76, '낙타': 80, '코끼리': 98 },       // 기병은 탈것까지 포함해 병사보다 크게
+    unitH: 50, // 줄·직책·등급과 무관한 사람의 기준 키. 탈것은 기수까지, 짐승은 지면에서 머리까지의 비율.
+    mountRatio: { '말': 1.62, '낙타': 1.76, '코끼리': 2.22 },
+    animalRatio: { boar:.52, lion:.72, jaguar:.52, tiger:.66, bear:.85, hyena:.55, crocodile:.32,
+      whitetiger:.66, cheetah:.55, cloudleopard:.44, moonbear:.72, polarbear:.98, komodo:.36,
+      boa:.28, gorilla:.83, elephant:1.83, rhino:1.03, hippo:.93, warthog:.49, unicorn:1.22,
+      smilodon:.75, mammoth:2.05, trex:2.15, brachio:2.43, trike:1.67, stego:1.8, reddragon:2.2,
+      phoenix:1.2, roc:1.9, mokele:1.7, nessie:1.6, default:.82, giantLimit:2.44 },
+    // 대기 첫 칸의 발바닥부터 머리까지 실제로 그려진 높이. 적의 색상 교체판은 원본과 같은 규격이다.
+    standingH: {
+        swordsmen:[191,180,175,172],
+        musketeers:[216,216,217,216],
+        cannons:[148,140,136,134],
+        officers:[182,178,185,159],
+        cavalry_horse:[164,160,164,175],
+        cavalry_camel:[188,175,180,183],
+        cavalry_elephant:[215,206,203,202],
+        regional_africa_a:[159,207,158,210,175,204],
+        regional_africa_b:[169,203,194,206,192,212],
+        regional_america_a:[166,213,180,197,187,180],
+        regional_america_b:[167,212,200,205,165,207],
+        regional_pacific_a:[187,206,180,200,175,195],
+        regional_pacific_b:[178,215,183,213,173,205],
+        regional_pacific_c:[174,200,186,189],
+        animals_hd:[155,155,131,133,161,133,86],
+        east_fighters:[214,204,211,206,182],
+        ottoman:[209,164,217],
+        west_europe:[184,168,217,145,205],
+        india_central:[210,206,190,191,200],
+        southeast_asia:[211,216,146,156,216],
+        regional_mounts:[184,191,196,194],
+        animals:[155,155,131,133,161,133], crocodile:[86],
+        cb_tiger:[126], cb_trex:[125], cb_komodo:[74], cb_reddragon:[130], cb_lion:[137], cb_hyena:[163],
+        cb_elephant:[152], cb_rhino:[134], cb_gorilla:[181], cb_cheetah:[131], cb_whitetiger:[129],
+        cb_cloudleopard:[109], cb_moonbear:[157], cb_boa:[96], cb_mammoth:[154], cb_unicorn:[171],
+        cb_phoenix:[155], cb_smilodon:[126], cb_brachio:[201], cb_trike:[120], cb_stego:[133], cb_hippo:[119],
+        cb_crocodile:[64], cb_polarbear:[131], cb_roc:[150], cb_mokele:[154], cb_nessie:[132], cb_warthog:[145]
+    },
     mountN: { '말': 2, '낙타': 2, '코끼리': 1 },          // 한 부대를 그릴 때 겹치는 기수 수
     mountGap: { '말': 58, '낙타': 62, '코끼리': 78 },     // 여러 기수를 나란히 놓는 간격
     sheetK: { natives: 1.3 },   // 시트마다 덧붙이는 배율 — 원주민 주술 전사는 머리 위로 늘 지팡이가 솟아 몸이 작게 재진다
@@ -1641,9 +1770,10 @@
   Object.assign(G.FX.ship3d, {
     boundsPadding: 10, oarRate: 2.8, oarSweep: .42, oarLift: 3,
     sailRopeRadius: .19, reefRopeLength: 1.25, sailWrinkle: .32,
-    idleModels: 10,           // 화면에서 사라진 선종은 최근 10종까지 보관 (전 3종 — 다시 보이면 40~135ms씩 다시 지어 항해가 멈칫했다, 성능 점검 2026-12-13). 보이는 배는 같은 모형을 재사용한다.
-    batch: true,              // 장면 안에서 새로 그릴 배는 먼저 그린 그림을 쓰고 endFrame에서 한 판에 모아 그린다 — 그래픽 장치 기다림이 배마다가 아니라 장면당 한 번 (false면 예전처럼 바로)
-    atlasMax: 4096,           // 모아 그리는 판의 가로 최대 (px)
+    idleModels: compact ? 6 : 10, // 보이는 선종 외에, 출항 준비 중인 함대와 호위선까지 보관한다.
+    batch: true,              // 장면 안에서 새로 그릴 배는 먼저 그린 그림을 쓰고 endFrame에서 모아 그린다.
+    atlasMax: compact ? 1536 : 2048, // 한 판의 가로·세로 한도(px). 넘으면 배 크기 그대로 다음 묶음에서 그린다.
+    reuseHoldMs: 5000,        // 보이지 않는 배의 그림을 잠시 남겨 두는 시간
     checkShaderErrors: false, // 셰이더 오류 검사(getProgramInfoLog)가 컴파일을 기다리게 해 새 선종이 처음 보일 때 멈칫했다. 셰이더를 고칠 때만 true
     bufferShrinkFrames: 8, bufferShrinkRatio: .72, // 축소 뒤 전체 함대가 작은 버퍼에 들어가는 상태가 8프레임 이어지면 한 번만 축소
     bufferReserve: 64,       // 타격 확대나 다른 함선으로 넘어갈 때 그리는 판에 픽셀 여유를 둔다.

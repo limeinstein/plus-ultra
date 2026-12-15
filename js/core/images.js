@@ -185,6 +185,9 @@
     var keys = [];
     function add(chain) { var k = I.pick(chain); if (k) keys.push(k); }
     add(K.bg(c));
+    // 작은 메모리에서는 주변 항구마다 거리·실내·주민 원화를 전부 풀지 않는다.
+    // 입항 때 거리를 읽고, 건물 접근·선택 때 C.warm이 해당 실내를 먼저 읽는다.
+    if (CF('prefetchInteriors') === false) return level === 'near' ? I.prefetchKeys(keys) : 0;
     I.INTERIORS.forEach(function (b) { add(K.exterior(b[0], c)); });
     // 거리를 열 때 쓰는 나머지 그림(길바닥·볼거리·제독의 걷기·뛰기·문 들어가기 동작)도 다가가는 동안 받아 둔다 (js/scenes/town.js T.streetKeys)
     if (G.Town && G.Town.streetKeys) { try { G.Town.streetKeys(c).forEach(function (k) { keys.push(k); }); } catch (e) { /* 시험용 가짜 도시 등 */ } }
@@ -233,8 +236,18 @@
   /* 장수와 원본 픽셀의 메모리(가로×세로×4)를 함께 제한한다. 큰 장면 판 수십 장도 수백 MB가 된다.
      캐시의 참조만 놓는다. 재생 중인 쪽이 가진 그림·주소·해상도는 그대로 유지한다. */
   var used = {}, bytes = {}, clock = 0, okN = 0, cacheBytes = 0, evictions = 0;
+  function byteLimit() {
+    var name = G.Game && G.Game.sceneName, budget = CF('keepBytes');
+    if (name === 'sea' || name === 'battle' || name === 'land') budget = Math.min(budget, CF('travelBytes') || budget);
+    return Math.max(1, budget);
+  }
+  I.enterScene = function () {
+    // 이미 요청한 그림과 직접 기다리는 작업은 그대로 두고, 지난 장면의 미리 받기 줄만 걷는다.
+    queue.length = 0; queued = {}; cityAsked = {};
+    trimCache(null);
+  };
   function trimCache(newest) {
-    var keep = Math.max(1, CF('keep')), budget = Math.max(1, CF('keepBytes'));
+    var keep = Math.max(1, CF('keep')), budget = byteLimit();
     if (okN <= keep && cacheBytes <= budget) return;
     var ratio = CF('trimRatio');
     var countTarget = okN > keep ? Math.max(1, Math.floor(keep * ratio)) : keep;
@@ -247,7 +260,7 @@
     }
   }
   /** 그림 캐시가 보유한 원본 픽셀의 추정 메모리. 재생 중인 그림·브라우저 내부 메모리는 별도다. */
-  I.cacheStats = function () { return { count: okN, bytes: cacheBytes, limitBytes: CF('keepBytes'), evictions: evictions }; };
+  I.cacheStats = function () { return { count: okN, bytes: cacheBytes, limitBytes: byteLimit(), evictions: evictions }; };
   I.status = function (k) { return state[k] || (man()[k] ? 'idle' : 'none'); };
   /** 그림 하나를 읽는다 → Promise<img|null>. 못 받으면 몇 번 다시 받고(tries), 받은 뒤에는 미리 풀어 둔다(decode —
       처음 그릴 때 멈칫하거나 덜 풀린 채 그려지지 않게). 끝내 못 받아야 null (그때에만 코드 그림으로 돌아간다) */

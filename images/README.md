@@ -299,7 +299,10 @@ Claude 작업본에 추가된 함포와 신기전 화차, 사건 물품은 `item
 
 ## 일기토 시트 규격
 
-- 자세한 인물 목록과 좌표는 `images/duel/README.md`, 게임에서 읽는 값은 `js/data/duelart.js`에 있습니다.
+- 전투원과 좌표는 `js/data/duelart.js`에 있습니다. `duel/fighters`의 72종에 `fighterFiles`에 따로 등록한 해적 41명과 `js/data/creatures.js`의 8종을 더해 121종입니다. 해적 후보 `concept_zahra`와 육상전 그림은 포함하지 않습니다.
+- `js/games/duelmotion.js`에서 각 동작이 읽을 칸을 고릅니다. 72종의 전용 공격·반응 시트는 `duel/fighters_ext/<이름>_atk`, `_react`입니다. 나머지는 같은 인물의 기본 시트에서 동작별로 순서를 달리해 읽습니다. 시트를 교체하면 `python tools/duel_contact_points.py`와 `python tools/duel_fall_geometry.py`로 접점과 착지 좌표를 다시 잽니다.
+- 이동에는 제독 외형 40종의 `characters/<이름>/motion/stride_walk`·`stride_run`과 동료 9명의 `characters/mates/<이름>/walk`를 사용합니다. 일반 제독은 전투 이름 `main_admiral`을 걷기 이름 `admiral`로 연결합니다. 전용 걸음이 없으면 자기 전투 자세로 발을 바꿉니다.
+- 생포·설득·이동의 효과는 `duel/fx/seize.png`, `parley.png`, `sidestep.png`입니다. 가로 8칸, 칸당 256×192, 투명 배경입니다. 원본은 `tools/procedural_art/duel_gestures.cjs`, 재생 시간과 거리는 `js/data/seafx.js`의 `G.FX.duel.motion`에서 조정합니다.
 - 모든 시트는 6열×4행입니다. 1행 공격 6장, 2행 방어 4장, 3행 피격 3장, 4행 행동 6장입니다. 남는 칸은 완전히 투명합니다. 상대편은 게임에서 좌우 반전합니다.
 - 그림을 만들 때 규격은 1536×1024(셀 256, 발밑 피벗 `(128, 246)`)입니다. 그런데 찌르기 칼날·긴 병기·대기 동작의 머리가 옆 칸으로 60~125px 넘어가는 일이 잦아, 게임에는 `python tools/duel_repack.py 원본폴더 images/duel/fighters`로 **칸 432×304, 피벗 `(165, 278)`** 시트(2592×1216)로 다시 짜서 넣습니다. 도구가 장면마다 몸통에서 이어진 픽셀을 따라가 어느 장면의 것인지 가려 옮기므로 그림 크기(픽셀)는 그대로이고 잘리지 않습니다. 원본은 `images/_extra/duel_fighters_src/`(저장소 밖)에 둡니다.
 - 게임(`js/data/duelart.js` `layout`)은 그림 너비로 두 규격을 알아봅니다 — 1536 너비 원본을 그대로 넣어도 그려지지만 넘친 칼날은 잘립니다. 점검: `node tests/duel_assets_smoke.js`, `python tools/duel_repack.py --check images/duel/fighters`.

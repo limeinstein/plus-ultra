@@ -703,7 +703,8 @@ input[type=range] { accent-color: #2a4a70; width: 100%; }
 ::-webkit-scrollbar-thumb { background: rgba(122,92,51,.6); border-radius: 5px; }
 ::-webkit-scrollbar-track { background: rgba(0,0,0,.08); }
 .fade-black { position: absolute; inset: 0; background: #000; z-index: 200; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .28s, visibility .28s; }
-.fade-black.on { opacity: 1; visibility: visible; }
+/* 첫 화면이 늦게 그려져도 전환 중에는 바로 입력을 막는다. 걷을 때만 숨김을 늦춘다. */
+.fade-black.on { opacity: 1; visibility: visible; transition-property: opacity; }
 .cardgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
 .card { padding: 12px; border: 1px solid rgba(110,80,40,.35); background: rgba(255,250,236,.4); cursor: pointer; }
 .card:hover { background: rgba(255,250,236,.8); }

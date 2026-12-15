@@ -460,6 +460,14 @@
     var reach = Math.min(look.ripple * size * (.5 + .5 * water.immersion), water.shorePx * .85);
     if (reach < 1) return;
     var flow = water.flow, drift = reach * step * .35, x = it.x + flow[0] * drift, y = it.y - flow[1] * drift;
+    if (it.pose) {
+      var p = it.motion.profile, c = FXP().pose;
+      var side = ((it.phase % 1) < .5 ? 1 : -1) * p.width * c.splashSide;
+      var forward = (p.draft || 0) + p.span * c.splashSide;
+      var span = Math.min(size, water.shorePx / Math.max(1, Math.hypot(side, forward) + reach));
+      x += (it.pose.across * forward + it.pose.away * side) * span;
+      y += (it.pose.across * side - it.pose.away * forward) * span * c.splashDepth;
+    }
     ctx.save(); ctx.lineWidth = .9 * size;
     ctx.strokeStyle = 'rgba(212,235,222,' + (.18 + .38 * kick).toFixed(3) + ')';
     ctx.beginPath(); ctx.ellipse(x, y, reach * (.7 + .3 * step), reach * .29, 0, .10, Math.PI - .18); ctx.stroke();
@@ -495,13 +503,19 @@
       var device = ctx.getTransform();
       ctx.filter = 'brightness(0) blur(' + c.castBlur * size * Math.hypot(device.a, device.b) + 'px)';
       ctx.transform(1, 0, -c.castX, -c.castY, x, y);
+      // 흐림 효과는 윤곽 전체에 한 번만 건다. 관절마다 적용하면 짙은 경계가 겹친다.
+      if (it.pose) ctx.rotate(it.pose.angle);
       if (it.flip) ctx.scale(-1, 1);
       ctx.drawImage(it.im, cell[0], cell[1], cell[2], cell[3], ox, oy, w, h);
       ctx.restore();
     }
     var foot = it.onFoot !== false, rx = foot ? c.contact[0] * size : w * c.mountContact[0];
     var ry = foot ? c.contact[1] * size : h * c.mountContact[1];
-    if (!foot) x += (ox + w / 2) * (it.flip ? -1 : 1);
+    if (!foot && it.pose) {
+      var p = it.motion.profile, pose = fx.pose;
+      rx = Math.min(rx, size * (p.width + pose.shadeWidth * (p.span + Math.abs(p.draft || 0)) * Math.abs(it.pose.across) + c.contact[0]));
+      ry = size * (c.contact[1] + p.width * pose.shadeDepth);
+    } else if (!foot) x += (ox + w / 2) * (it.flip ? -1 : 1);
     ctx.save(); ctx.translate(x, y + c.contactY * size); ctx.scale(rx, ry);
     var shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     var alpha = c.contactAlpha * (1 - immersed * c.waterFade);
@@ -536,7 +550,9 @@
     var fx = FXP(), cfg = fx.effort, look = fx.wading, water = look && it.water, size = u.size || fx.size || 1;
     var effort = cfg && it.moving && !u.camping ? Math.max(u.effort || 0, water ? water.effort : 0) : 0;
     var shear = 0, pitch = 0, heightScale = 1, step = (it.phase || 0) * 2 % 1, sink = 0;
-    if (effort > 0) {
+    if (it.pose) {
+      shear = it.lean; pitch = it.pitch; sink = it.sink;
+    } else if (effort > 0) {
       var grade = (u.grade || 0) * Math.cos(it.heading - u.head), hx = Math.cos(it.heading);
       if (it.rigid) {
         var bump = it.kind === 'reindeer' ? cfg.sledPitch : cfg.wagonPitch;
@@ -552,7 +568,7 @@
         heightScale += Math.sin(it.heading) * lean * .28 - effort * load * (cfg.crouch + plant * cfg.plantStep);
       }
     }
-    if (water) {
+    if (water && !it.pose) {
       var raised = it.moving ? Math.sin(step * Math.PI) * look.stepLift : 0;
       sink = size * (it.rigid ? look.wheelSink : it.onFoot ? look.footSink : look.mountSink) * water.immersion * (1 - raised);
     }
@@ -560,19 +576,29 @@
     var ox = -cell[4] * k, oy = -cell[5] * k, w = cell[2] * k, h = cell[3] * k;
     var lit = fx.lighting && !u.camping && shadeCell(ctx, u, it, fx.lighting, w, h);
     var pad = Math.max(Math.abs(oy), Math.abs(oy + h)) * Math.abs(shear), rise = Math.max(Math.abs(ox), Math.abs(ox + w)) * Math.abs(pitch);
+    if (it.pose) {
+      pad = Math.abs(oy * it.pose.angle) + (Math.abs(it.pose.x) + (it.pose.hike ? fx.pose.staffAhead * 2 : 0)) * size;
+      rise = Math.max(Math.abs(ox), Math.abs(ox + w)) * Math.abs(it.pose.angle) + (Math.abs(it.pose.y) + fx.pose.bootLift) * size;
+    }
     var x = it.x + (it.flip ? -ox - w : ox) - pad, top = it.y + oy * heightScale + sink - rise;
     var bottom = top + h * heightScale + 2 * rise;
     if (sink > 0) bottom = Math.min(bottom, it.y);
+    function body(target) {
+      if (it.flip) target.scale(-1, 1);
+      if (lit) target.drawImage(litCell, 0, 0, lit[0], lit[1], ox, oy, w, h);
+      else target.drawImage(im, cell[0], cell[1], cell[2], cell[3], ox, oy, w, h);
+    }
     function paint(target) {
       target.save();
       if (sink > 0) {
         target.beginPath(); target.rect(x - 1, top - 1, w + 2 * pad + 2, bottom - top + 1); target.clip();
       }
       target.translate(it.x, it.y + sink);
-      if (effort > 0) target.transform(1, pitch, -shear, heightScale, 0, 0);
-      if (it.flip) target.scale(-1, 1);
-      if (lit) target.drawImage(litCell, 0, 0, lit[0], lit[1], ox, oy, w, h);
-      else target.drawImage(im, cell[0], cell[1], cell[2], cell[3], ox, oy, w, h);
+      if (it.pose) G.ExpeditionPose.draw(target, it, body);
+      else {
+        if (effort > 0) target.transform(1, pitch, -shear, heightScale, 0, 0);
+        body(target);
+      }
       target.restore();
     }
     if (u.cover) {
@@ -586,21 +612,61 @@
     var id = u.mount && u.mount.id;
     if (!id || id === 'walk' || id === 'porter' || !u.campGround) return null;
     var modelType = id === 'wagon' ? 'cart' : id === 'reindeer' ? 'sled' : id === 'elephant' ? 'elephant' : 'beast';
-    var m = P.compose(u.mount, u.party, u.draft, u.region).find(function (m) { return m.t === modelType; });
+    var m = P.compose(u.mount, u.party, u.draft || u.mount.draft, u.region || u.mount.style).find(function (m) { return m.t === modelType; });
     if (!m) return null;
     m.rider = null; m.parked = true;
     var k = size * look.parkScale, front = (ext(m, 0) + 9) * k, back = (ext(m, 1) + 9) * k;
     var height = (modelType === 'elephant' ? 80 : modelType === 'sled' ? 62 : 57) * k;
-    var art = look.restArt[id], im = art && G.Img && G.Img.get(art.key);
+    var kind = G.ExpeditionFormation ? G.ExpeditionFormation.variant(u) : id;
+    var side = look.restSide[kind], art = look.restArt[id];
+    if (side && G.EXPEDITION_MOUNT_ART) {
+      var s = G.EXPEDITION_MOUNT_ART.sheets['captain_m_' + kind], row = s.directionRows[2][0];
+      var factor = s.targetHeight / s.rowHeights[row];
+      if (modelType === 'cart') factor *= FXP().wagonScale.start;
+      art = {key:s.key, cell:s.cells[row * s.columns + 1], side:side, factor:factor};
+    }
+    var im = art && G.Img && G.Img.get(art.key);
     if (art && !im && G.Img) G.Img.want(art.key);
+    if (im) {
+      front = back = (side ? side.range[1]-side.range[0] : art.height * art.cell[2] / art.cell[3]) * k / 2;
+      height = (side ? side.top : art.height) * k;
+    }
     for (var i = 0; i < look.parking.length; i++) {
       var slot = look.parking[i], face = slot[0] < 0 ? -1 : 1;
-      var x = camp.x + slot[0] * size, y = camp.y + slot[1] * size;
+      var x = camp.x + face * Math.max(Math.abs(slot[0]) * size, look.clear * size + back), y = camp.y + slot[1] * size;
       if (!u.campGround(x, y) || !u.campGround(x + face * front * .79, y) || !u.campGround(x - face * back * .72, y)) continue;
       return { x:x, y:y, face:face, onFoot:false, parked:id, m:m, k:k, art:art, im:im,
-        bounds:[x - (face > 0 ? back : front), y - height, front+back, height + 6*k] };
+        bounds:[x - (face > 0 ? back : front) - 3*k, y - height - 3*k, front+back+6*k, height + 9*k] };
     }
     return null;
+  }
+
+  function campSide(ctx, parked) {
+    var art = parked.art, c = art.cell, scale = art.factor, side = art.side, edge = side.range;
+    var seat = side.seat, bag = side.bag;
+    ctx.translate(-(edge[0] + edge[1]) / 2,0);
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(edge[0],0);
+    if (side.trimLeft) { ctx.lineTo(edge[0],-side.trimLeft); ctx.lineTo(0,-side.trimLeft); }
+    ctx.lineTo(side.trimLeft ? 0 : edge[0],-side.top);
+    if (seat) {
+      ctx.lineTo(seat[0],-side.top); ctx.lineTo(seat[0],-seat[1]);
+      ctx.lineTo(seat[2],-seat[1]); ctx.lineTo(seat[2],-side.top);
+    }
+    ctx.lineTo(edge[1],-side.top);
+    if (side.trim) { ctx.lineTo(edge[1],-39); ctx.lineTo(side.trim,-27); }
+    ctx.lineTo(side.trim || edge[1],0); ctx.closePath(); ctx.clip();
+    ctx.drawImage(parked.im,c[0],c[1],c[2],c[3],-c[4]*scale,-c[5]*scale,c[2]*scale,c[3]*scale);
+    ctx.restore();
+    if (!bag) return;
+    // 한쪽으로 내려 묶은 담요와 가죽 끈
+    var x = bag[0], y = -bag[1], w = bag[2], h = bag[3], cloth = ctx.createLinearGradient(x,y,x,y+h);
+    cloth.addColorStop(0,'#976146'); cloth.addColorStop(.19,'#ce9363');
+    cloth.addColorStop(.48,'#965437'); cloth.addColorStop(.53,'#64341e'); cloth.addColorStop(1,'#422819');
+    ctx.fillStyle = cloth; ctx.strokeStyle = '#492d20'; ctx.lineWidth = 1;
+    rr(ctx,x,y,w,h,h*.28); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#422919'; ctx.fillRect(x+w*.22,y,2,h); ctx.fillRect(x+w*.73,y,2,h);
+    ctx.fillStyle = '#e8bc77'; ctx.fillRect(x+w*.22,y+h*.55,2,1); ctx.fillRect(x+w*.73,y+h*.55,2,1);
   }
 
   P.drawCamp = function (ctx, u, camp) {
@@ -611,10 +677,16 @@
           member(target, parked.m, parked.x, parked.y, parked.face, parked.k, { t:u.t || 0, phase:0, moving:false, dist:0 });
           return;
         }
-        var c = parked.art.cell, h = parked.art.height * parked.k, w = h * c[2] / c[3];
-        target.save(); target.translate(parked.x, parked.y); target.scale(parked.face, 1);
-        shadow(target, 0, 0, w * .49, 3 * parked.k);
-        target.drawImage(parked.im, c[0], c[1], c[2], c[3], -w / 2, -h, w, h); target.restore();
+        var c = parked.art.cell, h = parked.art.height, side = parked.art.side;
+        var w = side ? side.range[1] - side.range[0] : h * c[2] / c[3];
+        target.save(); target.translate(parked.x, parked.y); target.scale(parked.face * parked.k, parked.k);
+        shadow(target, 0, 0, w * .46, 3);
+        if (parked.m.t === 'beast' || parked.m.t === 'elephant') {
+          target.rotate(Math.sin((u.t || 0) * TAU * fx.pose.breath[0]) * fx.pose.rollAngle);
+        }
+        if (side) campSide(target,parked);
+        else target.drawImage(parked.im, c[0], c[1], c[2], c[3], -w / 2, -h, w, h);
+        target.restore();
       }
       if (u.cover) parked.covered = u.cover(ctx, parked, parked.bounds, paint);
       else paint(ctx);
@@ -641,6 +713,16 @@
       }
       if (u.cover) camp.covered = u.cover(ctx, camp, [camp.x-30*size,camp.y-40*size,60*size,49*size], paintTent);
       else paintTent(ctx);
+    }
+    if (camp.im) {
+      var c = fx.pose;
+      ctx.save(); ctx.translate(camp.x,camp.y); ctx.scale(size,size);
+      for (var i = 0; i < c.campEmbers; i++) {
+        var age = ((u.t || 0) * c.emberHz + i / c.campEmbers) % 1;
+        ctx.globalAlpha = 1 - age; ctx.fillStyle = i % 2 ? '#ffac53' : '#ffe196';
+        ctx.fillRect(Math.sin(age * TAU + i) * c.campDrift, -18 - age * c.campRise, 1, 1.5);
+      }
+      ctx.restore();
     }
     if (parked && parked.y >= camp.y) paintMount();
     return parked ? [camp, parked] : [camp];

@@ -11,13 +11,15 @@
    · 계약·큰 항로 이야기(lead)·유물·연쇄·유산·부하·원주민·항해 중 소식은 갈래와 상관없다 (js/systems/discovery.js D.clueOk). */
 (function (G) {
   'use strict';
-  var inBook = {};
-  (G.BOOKS || []).forEach(function (b) { (b.discs || []).forEach(function (id) { inBook[id] = 1; }); });
+  var firstEdition = {};
+  (G.BOOKS || []).forEach(function (b) { (b.discs || []).forEach(function (id) {
+    if (firstEdition[id] == null || firstEdition[id] > (b.y || 0)) firstEdition[id] = b.y || 0;
+  }); });
   function rule(d) {
     if (G.CLUE_FORCE && G.CLUE_FORCE[d.id]) return 'book';   // 새 발견물의 사료 책(js/data/cluebooks.js)에 실린 것 — 도서관에서
     if (d.bookOnly) return 'book';
     if (d.cat === 'trade') return 'talk';
-    if (!inBook[d.id]) return 'talk';
+    if (firstEdition[d.id] == null) return 'talk';
     switch (d.cat) {
       case 'treasure': return 'book';
       case 'ruin': return d.how === 'city' && d.built >= 1400 && d.built < 1800 ? 'talk' : 'book';
@@ -30,10 +32,16 @@
   (G.DISCOVERIES || []).forEach(function (d) { var ch = d.clueVia || d.clue; G.CLUE[d.id] = ch === 'talk' || ch === 'book' ? ch : rule(d); });
 
   G.CLUE_NAME = { talk: '이야기', book: '사료' };
-  /** 이야기 갈래 안에서 주로 듣는 곳 */
+  // 도시 신기루를 다룬 책이 모두 항해가 끝난 뒤에 나오면 사람에게서도 단서를 듣는다.
+  G.cityMirageRumor = function (d) {
+    var end = G.BALANCE.bookEarly.after;
+    return !!d && d.how === 'city' && d.cat === 'ruin' && !d.bookOnly &&
+      (d.built >= end || d.alwaysMirage) && firstEdition[d.id] >= end;
+  };
+  /** 단서를 주로 얻는 곳 */
   G.clueVenue = function (d) {
     if (!d) return null;
-    if (G.CLUE[d.id] === 'book') return 'library';
+    if (G.CLUE[d.id] === 'book' && !G.cityMirageRumor(d)) return 'library';
     return d.cat === 'trade' || d.cat === 'treasure' ? 'trade' : 'tavern';
   };
   G.CLUE_WHERE = { library: '도서관 사료', trade: '교역소 상인 · 후원자의 이야기', tavern: '주점의 소문 · 후원자의 이야기' };

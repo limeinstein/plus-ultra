@@ -67,6 +67,7 @@
     var sr = String(src || ''), want = TALK_SRC.test(sr) ? 'talk' : BOOK_SRC.test(sr) ? 'book' : null;
     if (!want) return true;
     if (G.Frontier && G.Frontier.hot && G.Frontier.hot(d)) return true;
+    if (want === 'talk' && G.cityMirageRumor(d)) return true;
     return D.clue(d) === want;
   };
   /* 단서 겹치기 — 이미 단서가 있는 발견을 다른 곳(다른 도시의 술집·교역소, 다른 후원자·책, 망루·원주민…)에서 또 들으면 겹친다(최대 4겹).
@@ -199,8 +200,9 @@
   D.isFuture = function (d) { return !!(d && d.built && (d.alwaysMirage || d.built >= (MC().future || 1700))); };   // alwaysMirage: 세운 해와 상관없이 늘 신기루로 본다 (아메리카의 대학 — js/data/amer1630.js)
   /** 지금은 아직 세워지지 않은 미래의 건물인가 (그 해가 지나면 여느 발견물) */
   D.mirageNow = function (d) { return D.isFuture(d) && (d.alwaysMirage || S().date.y < d.built); };
-  /** 신기루 발견물은 기존 방식으로 만난다. 바다 괴물의 목격담도 전설 단서다. */
+  /** 도시의 건물은 신기루도 단서가 필요하다. 야외 신기루의 출현 조건은 그대로 둔다. */
   D.clueRequired = function (d) {
+    if (D.isBuilding(d)) return true;
     return !!d && !D.isFuture(d) && (G.tasteHit(G.BALANCE.discoveryClueKinds, d) || !!(G.SEA_MONSTERS && G.SEA_MONSTERS[d.id]));
   };
   D.hasFieldClue = function (d) {
@@ -223,12 +225,18 @@
     if (r.c[cityId] == null) r.c[cityId] = U.chance(MC().cityChance != null ? MC().cityChance : 0.1) ? 1 : 0;
     return !!r.c[cityId];
   };
-  /** 도시 거리·메뉴에 이 건물 발견물이 서 있는가 — 신기루는 그 입항에 떴을 때만 */
   function discoveryCityExists(cityId) {
     var city = G.CITY_DATA[cityId];
     return !!(city && R.cityExists(city));
   }
-  D.inTown = function (d) { return !!d && discoveryCityExists(d.city) && D.built(d) && (!D.cityMirage(d) || D.mirageRoll(d.city)); };
+  /** 거리와 도시 메뉴에 함께 적용한다. 기본 시설은 문이 열려 있으면 단서 없이도 들어간다. */
+  D.inTown = function (d, buildings) {
+    if (!d || !discoveryCityExists(d.city) || !D.built(d)) return false;
+    if (!D.isBuilding(d)) return true;
+    if (D.cityMirage(d)) return !D.foundByMe(d.id) && D.mirageRoll(d.city) && D.hasFieldClue(d);
+    if (D.foundByMe(d.id) || D.hasFieldClue(d)) return true;
+    return (buildings || G.Scenes.city.buildings(G.CITY_DATA[d.city])).some(function (b) { return b.discovery === d.id; });
+  };
   D.built = function (d) {
     if (d && d.goneOn && U.dateNum(S().date) >= d.goneOn) return false;
     if (d && d.goneY && S().date.y >= d.goneY && !D.foundByMe(d.id)) return false;   // 허물어져 사라졌다 — 그 전에 찾지 못하면 찾을 수 없다 (셉티조디움 1588 · 콘스탄티누스 욕장 1605 — js/data/heritage1030disc.js)
@@ -1084,12 +1092,12 @@
   D.checkPerson = function (mateId) {
     return G.DISCOVERIES.filter(function (d) { return d.by === mateId && !D.foundByMe(d.id) && D.artistWorking(d) && D.hasFieldClue(d); });
   };
-  /** 도시 안 건물 발견물(유적·건축): 들어가는 것만으로는 안 찾고, 그 건물(거리의 볼거리나 메뉴의 이름)을 눌러야 찾는다 */
+  /** 도시 안 건물 발견물은 해당 시설에 들어가거나 거리의 볼거리를 살펴봐야 찾는다. */
   D.isBuilding = function (d) { return d && d.how === 'city' && d.cat === 'ruin'; };
   D.cityBuildings = function (cityId, buildings) {
     if (!discoveryCityExists(cityId)) return [];
-    var doors = (buildings || G.Scenes.city.buildings(G.CITY_DATA[cityId])).map(function (b) { return b.discovery; });
-    return G.DISCOVERIES.filter(function (d) { return D.isBuilding(d) && d.city === cityId && !D.foundByMe(d.id) && D.inTown(d) && (doors.includes(d.id) || D.hasFieldClue(d)); });
+    buildings = buildings || G.Scenes.city.buildings(G.CITY_DATA[cityId]);
+    return G.DISCOVERIES.filter(function (d) { return D.isBuilding(d) && d.city === cityId && !D.foundByMe(d.id) && D.inTown(d, buildings); });
   };
   D.checkCity = function (cityId, kind) {
     if (!discoveryCityExists(cityId)) return [];

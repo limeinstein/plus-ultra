@@ -263,6 +263,26 @@
     loot: ['약탈', 'loot', 3, 1.2]
   };
 
+  // 뒤에 합류한 이야기 동료는 원래 쓰던 일반 특기의 효과와 소모량을 그대로 쓴다.
+  var personal = {
+    h_curaocllo: ['코야의 기개', 'charge'],
+    h_rumi: ['돌의 눈', 'charge'],
+    edison: ['한밤의 등불', 'raid'],
+    az_chimal: ['연기 구름', 'charge'],
+    fg_lee: ['도령의 셈법', 'loot'],
+    fg_jo: ['풍양의 기세', 'charge'],
+    fg_jeong: ['접힌 해도', 'raid'],
+    fg_song: ['두 줄의 화음', 'pincer'],
+    fj_shin: ['나가사키 바람', 'charge'],
+    fc_wen: ['책 속의 묘수', 'raid'],
+    fv_an: ['용선의 기세', 'charge'],
+    fi_qais: ['두 연의 시', 'pincer']
+  };
+  Object.keys(personal).forEach(function (id) {
+    var pair = personal[id];
+    UNIQUE[id] = [pair[0]].concat(GENERAL[pair[1]].slice(1));
+  });
+
   // 적장 특기 (적의 종류마다) — 게이지가 cost 만큼 차면 쓴다
   var FOE = {
     native: { name: '전쟁 함성', kind: 'rally', cost: 3, k: 1.3, desc: '이번 적 차례, 적 모두의 공격 ×1.3' },

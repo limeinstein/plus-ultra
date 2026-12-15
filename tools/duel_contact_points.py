@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+from duel_fall_geometry import fighter_sheets
 
 ROOT = Path(__file__).resolve().parents[1]
 CW, CH = 432, 304
@@ -53,9 +54,12 @@ def main():
     args = ap.parse_args()
     directory = ROOT / 'images/duel'
     lines = []
-    for path in sorted((directory/'fighters').glob('*.png')):
+    for path in fighter_sheets():
         with Image.open(path) as im:
             base = row(im, 0)
+            # 전용 공격 줄이 없는 해적·괴물은 내려친 자세에서 치기 접점을 잰다.
+            if path.parent != directory/'fighters':
+                base[4] = tip(im.crop((CW*4, 0, CW*5, CH)), wooden=True)
             idle = im.crop((0, CH*3, CW, CH*4)).getchannel('A').point(lambda a: 255 if a > 80 else 0).getbbox()
         data = {'base': base, 'height': idle[3]-idle[1]}
         extra = directory/'fighters_ext'/(path.stem+'_atk.png')

@@ -53,6 +53,8 @@
     if (!d || !d.built || !s) return false;
     var y = s.date.y;
     if (d.openY && y < d.openY) return false;   // 아직 드러나지 않은 곳 (js/data/amer1630.js — 1630년부터)
+    // 도시 신기루는 출현 가능한 해부터 단서를 들을 수 있다. 입항 추첨은 거리에 보일 때만 적용한다.
+    if (G.Disc && G.Disc.cityMirage(d)) return G.Disc.built(d);
     if (G.Disc && G.Disc.isFuture && G.Disc.isFuture(d)) return (d.alwaysMirage || y < d.built) && y >= (d.mirageFrom || c.from || 1600);   // 미래의 건물: 1600년부터(mirageFrom이 있으면 그 해부터) 소문이 돈다 (찾는 것은 언제든)
     return d.built > (c.after || 1600) && y >= (c.from || 1600) && y < d.built;
   };

@@ -23,7 +23,7 @@
   function angd(a) { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }
 
   /* ── 시트 준비: 키 → {st:'loading'|'ok'|'fail', full, half, img} ── */
-  var sheets = {};
+  var sheets = {}, trimTimer = null;
   var canBitmap = typeof window.createImageBitmap === 'function';
   function bitmap(img, w, h) {
     if (!canBitmap) return Promise.resolve(null);
@@ -83,9 +83,16 @@
     ks.sort(function (a, b) { return sheets[a].used - sheets[b].used; });
     for (var i = 0; i < ks.length - keep; i++) {
       var sh = sheets[ks[i]];
-      if (t - sh.used < hold) break;
+      if (t - sh.used < hold) {
+        // 여러 장이 함께 도착한 뒤 새로 읽는 그림이 없어도 보존 시간이 지나면 다시 살핀다.
+        if (!trimTimer) trimTimer = setTimeout(function () {
+          trimTimer = null; trim();
+        }, Math.ceil((hold - (t - sh.used)) * 1000));
+        break;
+      }
       if (sh.full && sh.full.close) sh.full.close();
       if (sh.half && sh.half.close) sh.half.close();
+      else if (sh.half && sh.half !== sh.img) sh.half.width = 0;
       delete sheets[ks[i]];
     }
   }

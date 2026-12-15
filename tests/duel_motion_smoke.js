@@ -108,8 +108,8 @@ const OUT = process.env.OUT;
       await page.evaluate(() => window.__exchange);
       const hits = await page.evaluate(() => window.__duelFrames.filter(f => f.pose === 'hit'));
       assert(hits.some(f => f.id === 'athos') && hits.some(f => f.id === 'aramis'), '실제 한 합에서 양쪽이 피격됨');
-      assert(hits.every(f => f.reaction === 'bash' && !f.hard ? f.file === f.id && f.r === 3 && f.c === 0 :
-        f.file === f.id + '_react' && f.r <= 1), '실제 수에 맞는 피격 자세 후 반격');
+      assert(hits.every(f => f.file === f.id + '_react' && f.r === (f.reaction === 'bash' ? 1 : 0)
+        && (f.c >= 3) === (f.reaction === 'thrust')), '실제 수에 맞는 피격 자세 후 반격');
       console.log('실제 공격·반격: 서서 피격:', fast ? '빠르게' : '보통');
     }
     for (const fast of [false, true]) for (const target of ['en', 'me']) {
@@ -142,12 +142,14 @@ const OUT = process.env.OUT;
         const f = G.Games._duelDebug.me; f.pose = 'down'; f.poseT = 0; f.pt = pt; f.x = 0; f.tx = 0;
         window.__duelFrames = [];
       }, pt);
-      await page.waitForTimeout(80);
+      await page.waitForFunction(() => window.__duelFrames.some(f => f.id === 'aramis' && f.r === 2 && (f.c === 1 || f.c === 2)));
       const bounds = await page.evaluate(() => {
-        const f = window.__duelFrames.filter(f => f.id === 'aramis' && f.r === 2 && f.c === 1).pop();
+        const f = window.__duelFrames.filter(f => f.id === 'aramis' && f.r === 2 && (f.c === 1 || f.c === 2)).pop();
         const geo = G.DUEL_ART.fallGeometry.aramis;
-        const ys = geo.edge.map(v => {
-          const x = f.dx + (v[0] + 165) * f.scale, y = f.dy + (v[1] + geo.knee) * f.scale;
+        const edge = f.c === 1 ? geo.edge : geo.restEdge;
+        const foot = f.c === 1 ? geo.knee : (geo.restBottom || 278);
+        const ys = edge.map(v => {
+          const x = f.dx + (v[0] + 165) * f.scale, y = f.dy + (v[1] + foot) * f.scale;
           return f.b * x + f.d * y + f.y;
         });
         return { top: Math.min(...ys), bottom: Math.max(...ys), floor: 380 * 0.86 + (geo.ground - 278) * f.scale };

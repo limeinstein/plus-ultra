@@ -536,7 +536,6 @@
   }
   /* 걸음 리듬: 간 거리(화면 px)를 걸음 폭으로 나눠 걸음 주기를 돌린다 — 빨리 가면 걸음도 빨라지지만 FX.party.maxStepHz를 넘지 않는다.
      멈추면 대원들이 모이고(gather), 짐승은 풀을 뜯는다. 발밑에서는 지형마다 먼지·눈·풀잎이 인다 */
-  var STRIDE = { walk: 20, porter: 20, donkey: 22, horse: 40, camel: 46, llama: 24, yak: 30, wagon: 34, elephant: 50, reindeer: 36 };
   // 같은 물가 판정으로 각 대원의 발 위치를 읽고, 물가부터 강 가운데까지 잠기는 깊이를 잇는다.
   function expeditionWade(lon, lat) {
     var hydro = G.Hydro, look = G.FX.party.wading;
@@ -550,48 +549,39 @@
       effort: Math.min(1, .34 + .32 * (1 - e.speed) + .42 * immersion) };
   }
   // 실제 진행 방향의 고도차와 그 자리에 적용되는 지형을 읽어 보행 자세에 쓴다.
-  function animateEffort(l, dx, dy, moved, dt, cfg) {
-    var view = st.effort || (st.effort = { value:0, grade:0, target:0, targetGrade:0, next:0 });
-    var walking = moved > .02;
-    if (walking) {
-      var x = dx / moved, y = dy / moved;
-      if (st.t >= view.next || x * view.x + y * view.y < .8) {
-        var sample = cfg.probe, grade = 0;
-        if (G.Terrain && G.Terrain.ready) {
-          var a = G.Terrain.sample(l.lon - x * sample, l.lat - y * sample).elevation;
-          var b = G.Terrain.sample(l.lon + x * sample, l.lat + y * sample).elevation;
-          var rise = (b - a) * .0000765 / (2 * sample);
-          grade = Math.sign(rise) * U.clamp((Math.abs(rise) - cfg.grade[0]) / (cfg.grade[1] - cfg.grade[0]), 0, 1);
-        }
-        var terrain = G.Geo.terrain(l.lon, l.lat), rough = cfg.terrain[terrain] || 0;
-        if (terrain === 'forest' || terrain === 'jungle') {
-          var kind = G.Mounts.get(MT().id).look.kind;
-          rough *= cfg.forestMount[kind] || 1;
-        }
-        var water = terrain === 'river' && expeditionWade(l.lon, l.lat);
-        view.target = Math.max(rough + (1 - rough) * Math.abs(grade), water ? water.effort : 0);
-        view.targetGrade = grade; view.next = st.t + cfg.sampleEvery; view.x = x; view.y = y;
+  function readGround(view, kind, lon, lat, head, dt, walking, speed, water) {
+    var fx = G.FX.party, cfg = fx.effort, sample = cfg.probe;
+    if (!view.ground || walking && (st.t >= view.next || Math.cos(head - view.head) < fx.pose.turnSample)) {
+      var x = Math.cos(head) * sample, y = Math.sin(head) * sample;
+      view.slope = 0;
+      if (G.Terrain && G.Terrain.ready) {
+        var a = G.Terrain.sample(lon - x, lat - y).elevation;
+        var b = G.Terrain.sample(lon + x, lat + y).elevation;
+        var rise = (b - a) * fx.pose.gradeScale / (2 * sample);
+        view.slope = Math.sign(rise) * U.clamp((Math.abs(rise) - cfg.grade[0]) / (cfg.grade[1] - cfg.grade[0]), 0, 1);
       }
-    } else view.next = 0;
-    var k = 1 - Math.exp(-dt * cfg.ease);
-    view.value += ((walking ? view.target : 0) - view.value) * k;
-    view.grade += ((walking ? view.targetGrade : 0) - view.grade) * k;
-    return view.value;
+      view.ground = G.Geo.terrain(lon, lat);
+      view.next = st.t + cfg.sampleEvery;
+      view.head = head;
+    }
+    if (!walking) view.next = 0;
+    return G.ExpeditionFormation.motion(view, kind, view.ground, water ? 0 : view.slope, water,
+      S().fleet.fatigue, walking, speed, st.fastDays > 0, dt);
   }
   function animate(dt, px0, py0) {
     var l = S().loc, z = st.cam.zoom, FP = (G.FX && G.FX.party) || {};
     var dx = G.Geo.wrapLon(l.lon - px0) * z, dy = (l.lat - py0) * z, moved = Math.hypot(dx, dy);
     if (moved > 60) moved = 0;                                  // 순간 이동(도시에서 다시 나올 때)
-    var cfg = FP.effort, effort = cfg ? animateEffort(l, dx, dy, moved, dt, cfg) : 0;
-    var s = FP.size || 1, stride = (STRIDE[MT().id] || 20) * s * (1 - effort * (cfg ? cfg.strideShorten : 0));
-    var cadence = (FP.maxStepHz || 2.2) * (1 - effort * (cfg ? cfg.cadenceDrop : 0));
-    st.gph += Math.min(moved / stride, cadence * dt);
+    var s = FP.size || 1, kind = G.ExpeditionFormation.variant(l);
+    st.pxs = (st.pxs || 0) + (moved / Math.max(dt, 1e-3) - (st.pxs || 0)) * Math.min(1, dt * 3);
+    var motion = readGround(st.effort || (st.effort = {}), kind === 'porter' ? 'foot' : kind,
+      l.lon, l.lat, moved ? Math.atan2(dy, dx) : l.heading, dt, moved > .02, st.pxs, expeditionWade(l.lon, l.lat));
+    st.gph += G.ExpeditionFormation.advance(motion, moved / s, dt);
     st.gdist += moved / s;
     st.movT = moved > 0.02 ? 0.3 : Math.max(0, (st.movT || 0) - dt);
-    st.pxs = (st.pxs || 0) + (moved / Math.max(dt, 1e-3) - (st.pxs || 0)) * Math.min(1, dt * 3);   // 화면에서 초당 움직인 거리 (뛰기·질주 그림을 고른다)
     var mv = st.movT > 0;
     if (G.Audio && G.Audio.travel) {
-      var travelKind = MT().id === 'wagon' ? 'wagon' : MT().id === 'horse' ? 'horse' : MT().id === 'walk' && (!cfg || effort < cfg.walkOnly) && (st.fastDays > 0 || (st.pxs || 0) > 55) ? 'run' : 'walk';
+      var travelKind = MT().id === 'wagon' ? 'wagon' : MT().id === 'horse' ? 'horse' : motion.running ? 'run' : 'walk';
       G.Audio.travel(travelKind, mv ? Math.min(1, 0.25 + (st.pxs || 0) / 80) : 0);   // 숨소리·말발굽·마차 바퀴
     }
     if (G.Audio && G.Audio.amb && Date.now() >= (st.ambAt || 0)) {   // 배경 소리: 땅에 따라 새·밀림 · 야영하는 밤엔 부엉이 · 가끔 짐승·새 소리 (0.4초마다)
@@ -604,10 +594,6 @@
     st.gather += ((mv ? 0 : 1) - st.gather) * Math.min(1, dt * (mv ? 5 : 1.1));
     if (Math.abs(dx) > moved * 0.3 && moved > 0.02) st.face = dx > 0 ? 1 : -1;
     G.Party.age(st.pfx, dt);
-    if (moved > 0 && st.unitItems) {
-      var terr = G.Geo.terrain(l.lon, l.lat), feet = st.unitItems.map(function (it) { return toWorld(it.x, it.y); });
-      G.Party.emit(st.pfx, terr, moved, feet, st.mk || 1);
-    }
   }
   /** 물가에 막히면 물가를 따라 비켜 걷는다 (한쪽으로 정하면 그쪽을 고집해 오락가락하지 않는다) */
   function slideAround(h, len) {
@@ -1453,10 +1439,8 @@
       lastP=p;lastSoil=t[3];
     });ctx.setLineDash([]);
     var mt = MT(), terrNow = G.Geo.terrain(l.lon, l.lat), psz = (G.FX && G.FX.party && G.FX.party.size) || 1;
-    if (mt.id === 'wagon' && !st.camping) {
-      var wagon = G.FX.party.wagonScale;
-      psz *= U.clamp(wagon.start * Math.sqrt(st.cam.zoom / G.FX.party.zoom.start), wagon.min, wagon.max);
-    }
+    var wagon = G.FX.party.wagonScale;
+    var wagonScale = U.clamp(wagon.start * Math.sqrt(st.cam.zoom / G.FX.party.zoom.start), wagon.min, wagon.max);
     var tp = [toScreen(l.lon, l.lat)];tp[0][2]=st.t;
     for (var ti = st.trail.length - 1; ti >= 0 && tp.length < 220; ti--) { var q = toScreen(st.trail[ti][0], st.trail[ti][1]), pv = tp[tp.length - 1]; if (Math.abs(q[0] - pv[0]) + Math.abs(q[1] - pv[1]) > 40) break; q[2]=st.trail[ti][2];tp.push(q); }
     if (!G.ExpeditionTracks || G.FX.sprites.expedition.formation.enabled === false) G.Party.drawTracks(ctx, tp.slice(0, 140), mt.id, terrNow, psz, st.t);
@@ -1477,7 +1461,8 @@
     st.unitItems = G.Party.draw(ctx, { pts: tp, head: l.heading, moving: mvg && !st.camping, camping: !!st.camping, campGround:campGround,
       phase: st.gph, dist: st.gdist, t: st.t, mount: mt, size: psz, party: l.party, draft: mt.draft, region: mt.style,
       gather: st.gather, face: st.face, flag: '#1d3f7a', gait: !walkOnly && mt.id === 'horse' && (st.mk || 1) > 2.1 ? 'trot' : 'walk',
-      fast: !walkOnly && (st.pxs || 0) > (G.FX.sprites.partyFastPx || 70), terr: terrNow,
+      fast: st.effort && st.effort.running, terr: terrNow, wagonScale: wagonScale, pfx: st.pfx,
+      leadMotion: st.effort, readGround: readGround,
       effort: effort, grade: st.effort && st.effort.grade || 0, light: weather, cover: cover, wadeAt: expeditionWade, cache: st.unit, canStand: expeditionGround,
       follow: { x: l.lon, y: -l.lat, zoom: st.cam.zoom, wrap: 360, lift: G.Terrain && G.Terrain.lift,
         canStand: walkable, trail: st.trail, trailCount: tp.length - 1 } });

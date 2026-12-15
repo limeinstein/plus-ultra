@@ -94,7 +94,7 @@
   function unitName(u) {
     if (u.side === 'en') return u.name;
     if (u.ally) return u.name || '사냥꾼';
-    var t = TYPES[u.type]; return u.type === 'cav' && u.ride === '코끼리' ? (u.up ? '중장 코끼리대' : '코끼리대') : u.type === 'cav' && u.ride === '낙타' ? (u.up ? '중장 낙타 기병' : '낙타 기병') : (u.up ? t.up : t.name);
+    var t = TYPES[u.type]; return u.type === 'cav' && u.ride === '코끼리' ? (u.up ? '중장 코끼리대' : '코끼리대') : u.type === 'cav' && u.ride === '낙타' ? (u.up ? '중장 낙타 기병' : '낙타 기병') : (u.up && t.up ? t.up : t.name);
   }
   function clsOf(u) { return u.side === 'me' ? TYPES[u.type].cls : u.cls; }
   function reachOf(u) { var c = clsOf(u); return c === 'cav' ? 'cav' : c === 'missile' || c === 'horsearcher' ? 'shot' : c === 'art' ? 'art' : 'melee'; }
@@ -163,7 +163,7 @@
     // 부대장 특기 · 전술 (2026-12-10)
     var SKD = G.LANDWAR_SK || null, GK = K.gauge || {}, TK = K.tac || {}, MAXU = K.units || 6;
     var silenceT = 0, curse = null, shieldE = null, rallyE = null, foeRallyK = 0, foeG = 0, seqN = 0, hits = [], lootGold = 0, summoned = {}, trapK = 1, autoSk = false, skUsed = {};
-    var fx = [], fxS = [], decals = [], fires = [], shakeT = 0, freezeT = 0, t0 = performance.now(), log = [], cam = null, finalRes = null, hover = null, formSaid = false;   // fxS: 화면에 붙는 연출(배너·차례 카드·번쩍임) · decals: 땅에 남는 자국
+    var fx = [], fxS = [], decals = [], fires = [], shakeT = 0, freezeT = 0, log = [], cam = null, finalRes = null, hover = null, formSaid = false;   // fxS: 화면에 붙는 연출(배너·차례 카드·번쩍임) · decals: 땅에 남는 자국
     var mi = mountInfo();
     mine.forEach(function (u) { if (u.type === 'cav') u.ride = mi.name; });
     var CBN = G.Cabins, STAFF = CBN ? CBN.fx('staff', 'staff') : 0, STAFF_DMG = 1 + (CBN ? CBN.fx('staff', 'staffDmg') : 0);   // 참모실의 힘 (G.BALANCE.cabins.fx.staff·staffDmg)
@@ -173,6 +173,7 @@
     var hillSide = feat.map(function () { return U.chance(0.5) ? 'me' : 'en'; });
     var weather = terr === 'desert' ? 'heat' : (G.Rain && G.Rain.raining && G.Rain.raining()) || (terr === 'jungle' && U.chance(0.35)) ? 'rain' : 'clear';
     var SPR = G.Sprites, SFX = (G.FX && G.FX.sprites) || {}, LFX = G.FX.landwar, WFX = G.LandWarFx, MFX = LFX.motion;
+    var Pose=G.LandWarPose, fallen=[], motionClock=0, pending=[];
     var useSpr = !!(SPR && LA && reg) && SFX.battle !== false;
     var regionalHD = (G.LANDWAR_REGIONAL_HD || {})[regKey];
     var bgImg = null, bgChain = I && I.chain && I.chain.landWarBackground ? I.chain.landWarBackground(terr) : [];
@@ -253,7 +254,7 @@
       function say(t) { log.push(t); logEl.innerHTML = log.slice(-2).map(function (x, i, a) { return '<div' + (i < a.length - 1 ? ' class="old"' : '') + '>' + x + '</div>'; }).join(''); }
       function finishBattle(result) {
         if (!live) return;
-        over = true; auto = false; live = false; win.close(result.res);
+        over = true; auto = false; live = false; wakeBattle(); win.close(result.res);
         if (G.Audio) {
           if (musicBack && musicBack.want && musicBack.want !== 'landwar') { if (G.Audio.setPlace) G.Audio.setPlace(musicBack.place, true); G.Audio.music(musicBack.want); }
           else G.Audio.music('land');
@@ -400,29 +401,24 @@
         return r;
       }
       function actOf(u) {
+        if (u.fleeCount) return 'walk';
         if (u.n <= 0) return 'dead';
+        if (u.act === 'blocked' && u.actT < MFX.hurtLife) return 'blocked';
         if (u.act === 'hurt' && u.actT < MFX.hurtLife) return 'hurt';
+        if (u.rush && u.act === 'hurt') return 'back';
         if (u.rush && u.rush.t < LFX.chargeContact) return 'charge';
         if (u.act === 'attack' && u.actT < (u.actLife || LFX.attackLife) && (u.attackKind !== 'melee' || u.rush)) return 'attack';
         if (u.moveSpeed > MFX.stopSpeed || Math.abs(u.tx - u.x) + Math.abs(u.ty - u.y) > 4) return u.moveBack ? 'back' : 'walk';
-        return u.stance === 'guard' ? 'ready' : 'idle';
+        return u.stance==='guard'||(phase==='fight'&&!over&&u.ord&&!u.ord.auto&&u.ord.act!=='wait')?'ready':'idle';
       }
       function weaponOf(u) {
         var sp = sprOf(u), m = sp && sp.id && SPR.meta(sp.id);
         if (m && m.weapons && m.weapons[sp.row]) return m.weapons[sp.row];
         return u.side === 'me' ? u.type === 'gun' || u.type === 'drg' ? 'gun' : u.type === 'art' ? 'cannon' : 'sword' : u.look === 'musket' ? 'gun' : u.look === 'cannon' ? 'cannon' : u.look;
       }
-      function sprLayout(u, sp, x, y, face) {
-        var big = weaponOf(u) === 'cannon' || sp.mounted, mountN = sp.mounted && (SFX.mountN || {})[sp.mounted];
-        var nf = sp.giant ? 1 : U.clamp(Math.ceil(u.n / 4), 1, sp.mounted ? (mountN || 2) : big ? 2 : sp.beast ? 3 : 6);
-        var gap = sp.mounted ? (((SFX.mountGap || {})[sp.mounted]) || 58) : big ? LFX.artilleryGap : sp.beast ? LFX.beastGap : LFX.infantryGap, out = [];
-        for (var i = 0; i < nf; i++) { var col = i % 3, back = i >= 3, inRow = back ? nf - 3 : Math.min(nf, 3); out.push([x + (col - (inRow - 1) / 2) * gap * face - (back ? 10 * face : 0), y - (back ? 14 : 0) + (col === 1 ? 5 : 0)]); }
-        return out;
-      }
-      function spriteScale(u, sp) {
-        var mountH = sp.mounted && (SFX.mountH || {})[sp.mounted];
-        return ((mountH || (sp.beast ? SFX.beastH : SFX.unitH)) || 46) / SPR.bodyH(sp.id, sp.row)
-          * (u.leader ? 1.22 : 1) * ((SFX.sheetK || {})[sp.id] || 1) * (sp.giant || 1);
+      function spriteScale(u, sp) { return Pose.scale(sp); }
+      function sprLayout(u, sp, x, y, face, count) {
+        return Pose.layout(u,sp,x,y,face,weaponOf(u)==='cannon',count==null?u.fleeCount||u.n:count);
       }
       function shotOrigins(u, art) {
         var face = u.side === 'me' ? 1 : -1, sp = sprOf(u), sm = sp && sp.id && SPR.meta(sp.id);
@@ -444,103 +440,74 @@
         u.act = 'attack'; u.actT = 0; u.attackKind = kind;
         u.attackStart = start || 0; u.actLife = life || LFX.attackLife;
       }
-      // 각 병사의 발 디딤과 자세. 타격·발사 기준 시각은 부대가 함께 쓰고, 뒷줄의 후속 동작만 늦춘다.
-      function soldierPose(u, act, kind, mounted, i, t) {
-        var p = { act: act, time: u.actT || 0, frame: -1, x: 0, y: 0, tilt: 0, height: 1 };
-        var row = i >= 3 ? 1 : 0, step = i % 3 * MFX.stepPhase + row * MFX.rowPhase;
-        var stride = mounted ? MFX.mountStride : MFX.footStride;
-        if (act === 'walk' || act === 'back' || act === 'charge') {
-          var running = act === 'charge', run = running ? u.rush.t / LFX.chargeContact : 0;
-          var phase = (running ? u.rush.t * LFX.chargeFps / 2 : (u.walked || 0) / stride) + step;
-          var bounce = Math.abs(Math.sin(phase * Math.PI * 2));
-          var lift = running ? LFX.gaitBob : MFX.stepLift * U.clamp((u.moveSpeed || 0) * MFX.settle / stride, .18, 1);
-          p.time = phase; p.y = -bounce * lift; p.tilt = act === 'back' ? -MFX.stepTilt * .6 : running ? MFX.runTilt : MFX.stepTilt;
-          p.x = (row ? -2 : 2) * bounce;
-          if (running && run >= MFX.braceAt) {
-            var load = (run - MFX.braceAt) / (1 - MFX.braceAt);
-            p.act = 'attack'; p.frame = 0; p.y *= 1 - load; p.tilt = MFX.runTilt * (1 - load); p.height = 1 - .045 * load;
-          }
-        } else if (act === 'attack') {
-          var at = p.time - (u.attackStart || 0);
-          if (u.attackKind === 'melee' || u.attackKind === 'counter') {
-            var hit = u.attackKind === 'counter' ? at - LFX.release : at;
-            var follow = MFX.meleeFollow + row * MFX.rankFollow, push = MFX.advance[mounted ? 'heavy' : kind] || MFX.advance.cut;
-            p.frame = hit < 0 ? 0 : hit < MFX.meleeHold ? 1 : hit < follow ? 2 : 3;
-            var reach = hit < 0 ? 0 : Math.max(0, 1 - hit / follow);
-            p.x = push * reach; p.tilt = MFX.braceTilt * reach; p.height = 1 - (.045 * reach);
-            if (u.rush && hit >= follow) {
-              p.act = 'back'; p.frame = -1; p.time = u.rush.t * LFX.strideFps / 2 + step;
-              p.y = -Math.abs(Math.sin(p.time * Math.PI * 2)) * MFX.returnLift;
-            }
-          } else {
-            var fireAt = at - i * LFX.volleyGap, aim = (MFX.aim[kind] || MFX.aim.throw) * LFX.release;
-            var recoil = MFX.recoil[kind] || MFX.recoil.throw;
-            var kick = Math.sin(Math.PI * U.clamp((fireAt - LFX.release) / LFX.recoilHold, 0, 1));
-            p.act = fireAt < aim ? 'idle' : 'attack';
-            p.frame = fireAt < LFX.release ? 0 : fireAt < LFX.release + LFX.recoilHold ? 1 : fireAt < LFX.reloadAt ? 2 : 3;
-            p.x = -recoil * kick; p.tilt = -MFX.braceTilt * kick; p.height = 1 - .05 * kick;
-          }
-        } else if (act === 'hurt' || act === 'dead') {
-          var flinch = Math.sin(Math.PI * .79 * U.clamp(1 - p.time / MFX.hurtLife, 0, 1));
-          p.x = -MFX.advance.cut * flinch; p.tilt = -MFX.hurtLean * flinch; p.height = 1 - .08 * flinch;
-          if (act === 'dead') p.tilt = -Math.min(1, 1 - (u.fade || 0)) * LFX.deathTilt;
-        } else if (act === 'ready') {
-          p.tilt = MFX.braceTilt * .46; p.height = .95;
-        } else if (act === 'idle') {
-          p.height += Math.sin(t * 2.3 + step * Math.PI * 2 + u.lane) * .012;
-        }
-        return p;
+      function soldierPose(u, act, kind, sp, i, t) {
+        return Pose.soldier(u,act,kind,sp||{},i,t);
       }
-      /** 그림 시트로 부대를 그린다 — 그림이 없거나 끝내 못 받았으면 false (코드 그림으로) */
       function drawSprUnit(u, sp, x, y, face, t) {
-        var act = actOf(u), fps = SFX.battleFps || {}, kind = weaponMotion(weaponOf(u));
-        if (sp.party) {
-          if (!SPR.partyReady(sp.party)) return SPR.partyPending(sp.party);   // 받는 중이면 비워 두고 기다린다
-          var nfp = SPR.partyFrames(sp.party), kk = (SFX.unitH || 50) * 1.2 / SPR.partyHeight(sp.party) * (u.leader ? 1.22 : 1);
-          var pp = soldierPose(u, act, kind, true, 0, t);
-          var moving = pp.act === 'walk' || pp.act === 'back' || pp.act === 'charge';
-          var pf = moving ? Math.floor(pp.time * nfp) % nfp : 0;
-          SPR.drawParty(ctx, sp.party, face > 0 ? 2 : 6, pf, x + face * pp.x, y + pp.y, kk * pp.height);
-          return true;
-        }
-        var id = sp.id, row = sp.row;
-        if (!SPR.ready(id)) return SPR.pending(id);
-        var k = spriteScale(u, sp);
-        var layout = sprLayout(u, sp, x, y, face), m = SPR.meta(id);
-        var order = layout.map(function (p, i) { return i; }).sort(function (a, b) { return layout[a][1] - layout[b][1]; });
-        for (var j = 0; j < order.length; j++) {
-          var i = order[j], p = soldierPose(u, act, kind, sp.mounted || sp.beast, i, t);
-          var frames = SPR.frames(id, row, p.act);
-          var walking = p.act === 'walk' || p.act === 'back' || p.act === 'charge';
-          var fr = walking ? frames[Math.floor(p.time * frames.length) % frames.length]
-            : p.frame >= 0 ? frames[Math.min(p.frame, frames.length - 1)]
-            : SPR.at(id, row, p.act, p.act === 'dead' ? 99 : p.time, fps[p.act] || 10, false);
-          ctx.save();
-          ctx.translate(layout[i][0] + face * p.x, layout[i][1] + p.y);
-          ctx.rotate(face * (act !== 'dead' || m.hd ? p.tilt : 0)); ctx.scale(1, p.height);
-          SPR.draw(ctx, id, row, fr, 0, 0, k, face < 0);
-          ctx.restore();
-        }
+        var act=actOf(u), kind=weaponMotion(weaponOf(u)), id=sp.id;
+        if (sp.party ? !SPR.partyReady(sp.party) : !SPR.ready(id)) return sp.party?SPR.partyPending(sp.party):SPR.pending(id);
+        var scale=sp.party?SFX.unitH/SPR.partyHeight(sp.party):spriteScale(u,sp);
+        var layout=sprLayout(u,sp,x,y,face);
+        var soldiers=layout.map(function (pair,i) {
+          var p=soldierPose(u,act,kind,sp,i,t);
+          var frames=sp.party?null:SPR.frames(id,sp.row,p.act);
+          var moving=p.act==='walk'||p.act==='back'||p.act==='charge';
+          var count=sp.party?SPR.partyFrames(sp.party):frames.length;
+          var index=moving?Math.floor(p.time*count)%count:Math.max(0,Math.min(count-1,p.frame));
+          return {x:pair[0],y:pair[1],pose:p,frame:sp.party?index:frames[index]};
+        }).sort(function(a,b){return a.y-b.y;});
+        soldiers.forEach(function(s) {
+          if (!sp.party) Pose.shadow(ctx,sp,s.frame,s.x+face*s.pose.x,s.y,scale,face,1);
+        });
+        if (!sp.beast && !u.fleeCount && !u.rush) Pose.flag(ctx,u,x,y,face,t,sp.mounted?18:0);
+        soldiers.forEach(function(s) {
+          Pose.paint(ctx,sp,s.pose,s.frame,s.x,s.y,scale,face);
+        });
         return true;
       }
-      /** 부대가 달려 나가 접촉한 뒤 돌아오는 몸놀림. 소요 시간·접촉 시점은 G.FX.landwar에서 정한다. */
-      function rushOff(u) {
-        if (!u.rush) return [0, 0];
-        var p = U.clamp(u.rush.t / LFX.chargeLife, 0, 1), contact = LFX.chargeContact / LFX.chargeLife;
-        var progress = p <= contact ? p / contact : (1 - p) / (1 - contact);
-        var k = progress * progress * (3 - 2 * progress);
-        return [u.rush.dx * k, u.rush.dy * k];
+      function rushOff(u) { return Pose.rush(u.rush); }
+      function position(u) {
+        var v=rushOff(u);return {x:u.x+v[0],y:u.y+v[1]};
+      }
+      function fallenRanks(u, n, hard) {
+        var sp=sprOf(u), face=u.side==='me'?1:-1, origin=position(u), k=MFX.fall;
+        var old=sprLayout(u,sp||{},origin.x,origin.y,face,u.n);
+        var left=sprLayout(u,sp||{},origin.x,origin.y,face,u.n-n);
+        // 살아남을 자리에 가장 가까운 병사를 빼고 나머지만 쓰러뜨린다.
+        left.forEach(function(q){
+          var best=0, near=Infinity;
+          old.forEach(function(p,i){var d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<near){near=d;best=i;}});
+          old.splice(best,1);
+        });
+        old.forEach(function(pair,i) {
+          var mount=sp&&(sp.beast||sp.mounted), cannon=weaponOf(u)==='cannon';
+          var d={sp:sp||{},x:pair[0],y:pair[1],face:face,hard:hard,cannon:cannon,me:u.side==='me',
+            t:-i*k.scatter,duration:mount?k.mount:k.length,side:i%3===1?1:-1};
+          fallen.push(d); if(fallen.length>k.limit)fallen.shift();
+        });
+      }
+      function drawFallen(d) {
+        var sp=d.sp, p=Pose.fall(d);
+        if (!sp.id || !SPR.ready(sp.id)) {
+          ctx.save();ctx.translate(d.x+p.x*d.face,d.y+p.y);ctx.globalAlpha=p.alpha;
+          ctx.rotate(p.tilt*d.face);ctx.scale(1,p.height);
+          fig(0,0,'sword',d.me?['#20457b','#cbb88e']:Fk.col,SFX.unitH/30,d.face,0);ctx.restore();return;
+        }
+        var k=Pose.scale(sp), fr=SPR.frames(sp.id,sp.row,p.act)[0];
+        Pose.shadow(ctx,sp,fr,d.x+p.x*d.face,d.y,k,d.face,p.alpha*Math.max(0,1-d.t/d.duration));
+        Pose.paint(ctx,sp,p,fr,d.x,d.y,k,d.face);
       }
       function drawUnit(u, t) {
         if (u.n <= 0 && !(u.fade > 0)) return;
         var me = u.side === 'me', face = me ? 1 : -1, ro = rushOff(u), x = u.x + ro[0], y = u.y + ro[1];
+        if (u.fleeCount || (over && u.march && u.moveBack)) face = -face;
         if (u.cheer && u.n > 0) y -= Math.abs(Math.sin(t * 7 + u.lane * 1.7 + u.line)) * 9;   // 이겼다 — 펄쩍펄쩍
         var look = me ? (u.type === 'inf' ? 'sword' : u.type === 'gun' || u.type === 'drg' ? 'musket' : u.type === 'cav' ? 'cav' : u.type === 'art' ? 'cannon' : 'adm') : u.look;
         var col = me ? (u.type === 'adm' ? ['#1d3f7a', '#e8dcc0'] : u.ally ? ['#4a6a3a', '#d8ccb0'] : ['#2a4a7a', '#d8ccb0']) : Fk.col;
-        var nf = U.clamp(Math.ceil(u.n / 4), 1, look === 'cav' || look === 'cannon' ? 3 : 6), k = u.leader ? 1.25 : 1;
+        var nf = U.clamp(Math.ceil(u.n / 4), 1, look === 'cav' || look === 'cannon' ? 3 : 6), k = SFX.unitH/30;
         ctx.save(); if (u.n <= 0) ctx.globalAlpha = Math.max(0, u.fade);
         if (me && hiddenMe && u.n > 0) ctx.globalAlpha = 0.55;   // 매복 중 (숨어 있다)
-        ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(x, y + 4, 52, 12, 0, 0, 7); ctx.fill();
+        ctx.fillStyle='rgba(15,18,15,.18)';ctx.beginPath();ctx.ellipse(x,y,46,7,0,0,7);ctx.fill();
         if (sel === u) { ctx.strokeStyle = 'rgba(120,220,255,' + (0.7 + 0.3 * Math.sin(t * 6)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y + 4, 60, 16, 0, 0, 7); ctx.stroke(); }
         else if (hover === u && u.n > 0 && !over) { ctx.strokeStyle = me ? 'rgba(200,240,255,.55)' : 'rgba(255,200,170,.55)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y + 4, 58, 15, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
         if (sel && sel.ord && sel.ord.target === u) { ctx.strokeStyle = 'rgba(255,90,60,' + (0.6 + 0.3 * Math.sin(t * 6)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y + 4, 60, 16, 0, 0, 7); ctx.stroke(); }
@@ -549,32 +516,44 @@
           var act = actOf(u), kind = weaponMotion(weaponOf(u));
           for (var i = 0; i < nf; i++) {
             var fx0 = x + ((i % 3) - 1) * (look === 'cav' ? 30 : 17) - (i >= 3 ? 8 : 0), fy0 = y - (i >= 3 ? 14 : 0) + ((i % 3) === 1 ? 5 : 0);
-            var p = soldierPose(u, act, kind, look === 'cav' || look === 'beast', i, t);
+            var p = soldierPose(u, act, kind, {mounted:look==='cav',beast:look==='beast'}, i, t);
             ctx.save(); ctx.translate(fx0 + p.x * face, fy0 + p.y); ctx.rotate(p.tilt * face); ctx.scale(1, p.height);
             fig(0, 0, look, col, k, face, t + i * MFX.stepPhase); ctx.restore();
           }
         }
-        if (u.hitT > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,160,120,' + u.hitT * 1.2 + ')'; ctx.beginPath(); ctx.ellipse(x, y - 16, 55, 28, 0, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+        if(u.hitT>0){
+          var glow=ctx.createRadialGradient(x,y-19,0,x,y-19,42);
+          glow.addColorStop(0,'rgba(255,208,136,'+u.hitT+')');glow.addColorStop(1,'rgba(255,148,84,0)');
+          ctx.globalCompositeOperation='lighter';ctx.fillStyle=glow;ctx.fillRect(x-42,y-61,84,84);
+        }
         ctx.restore();
-        if (u.n <= 0) return;
-        // 이름·인원·막대
-        var fam = getComputedStyle(document.body).fontFamily;
-        ctx.font = '700 14px ' + fam; ctx.textAlign = 'center';
-        var known = me || revealed || scouted;
-        var label = (u.leader ? '★ ' : '') + (known ? unitName(u) : '적 부대') + ' ' + (known ? u.n : '약 ' + Math.max(5, Math.round(u.n / 5) * 5));
-        var tw = ctx.measureText(label).width + 12;
-        ctx.fillStyle = me ? (u.ally ? 'rgba(30,60,30,.82)' : 'rgba(20,34,64,.82)') : 'rgba(70,20,16,.82)'; ctx.fillRect(x - tw / 2, y + 12, tw, 19);
-        ctx.fillStyle = u.leader ? '#ffe08a' : '#f2e7cc'; ctx.fillText(label, x, y + 26);
-        ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x - 36, y + 33, 72, 5);
-        ctx.fillStyle = me ? '#6aa86a' : '#d05040'; ctx.fillRect(x - 36, y + 33, 72 * U.clamp(u.n / u.n0, 0, 1), 5);
+      }
+      function drawName(u) {
+        if(u.n<=0 || u.rush)return;
+        var t=motionClock;
+        var me=u.side==='me',face=me?1:-1,x=u.x,y=u.y, fam=FAM;
+        var known=me||revealed||scouted;
+        var label=(u.leader?'★ ':'')+(known?unitName(u):'적 부대')+' '+(known?u.n:'약 '+Math.max(5,Math.round(u.n/5)*5));
+        ctx.font='700 13px '+fam;ctx.textAlign='center';
+        var tw=Math.min(123,Math.ceil(ctx.measureText(label).width)+22);
+        var left=x-tw/2, top=y+10, palette=MFX.colors;
+        var ink=ctx.createLinearGradient(0,top,0,top+21);
+        ink.addColorStop(0,palette[u.ally?'ally':u.side]);ink.addColorStop(1,me?'#101e30':'#351b1b');
+        ctx.beginPath();ctx.moveTo(left+5,top);ctx.lineTo(left+tw-5,top);ctx.lineTo(left+tw,top+10);
+        ctx.lineTo(left+tw-5,top+21);ctx.lineTo(left+5,top+21);ctx.lineTo(left,top+10);ctx.closePath();
+        ctx.fillStyle=ink;ctx.fill();ctx.lineWidth=sel===u?1.7:.8;
+        ctx.strokeStyle=sel===u?'#a8efff':u.leader?'#ffda87':'#bbab84';ctx.stroke();
+        ctx.fillStyle=u.leader?'#ffe29e':'#fff6df';ctx.fillText(label,x,top+14,tw-14);
+        ctx.fillStyle='rgba(14,17,20,.94)';ctx.fillRect(left+6,top+17,tw-12,3);
+        ctx.fillStyle=me?'#72cbbc':'#f0966a';ctx.fillRect(left+6,top+17,(tw-12)*U.clamp(u.n/u.n0,0,1),2.5);
         // 지휘관 · 이름난 병사 · 독
         ctx.font = '600 11px ' + fam;
         var tag = me && u.cmdr && G.MATE[u.cmdr] ? '부대장 ' + G.MATE[u.cmdr].name.split(' ')[0] : (!me && known && u.special ? LD().ABILITY[u.special.ability] || LD().CLS_NAME[u.cls] || '' : '');
-        if (tag) { var tw2 = ctx.measureText(tag).width + 8; ctx.fillStyle = me ? 'rgba(200,170,90,.9)' : 'rgba(150,60,40,.9)'; ctx.fillRect(x - tw2 / 2, y + 40, tw2, 14); ctx.fillStyle = '#1a1208'; ctx.fillText(tag, x, y + 51); }
+        if (tag) { var tw2 = ctx.measureText(tag).width + 8; ctx.fillStyle = me ? 'rgba(200,170,90,.9)' : 'rgba(150,60,40,.9)'; ctx.fillRect(x - tw2 / 2, y + 31, tw2, 13); ctx.fillStyle = '#1a1208'; ctx.fillText(tag, x, y + 41); }
         // 특기 게이지 (칸) — 우리 부대장 · 적장. 다 차면 금빛으로 깜빡인다
         var gs = me ? skOf(u) : (u.leader && known ? foeSk() : null);
         if (gs && phase === 'fight') {
-          var gv = me ? (u.g || 0) : foeG, cells = Math.max(gs.cost, Math.min(gMax(), gv)), ready = gv >= gs.cost && !(!me && silenceT > 0), gy = y + (tag ? 60 : 46), gx0 = x - (cells * 11) / 2 + 5;
+          var gv = me ? (u.g || 0) : foeG, cells = Math.max(gs.cost, Math.min(gMax(), gv)), ready = gv >= gs.cost && !(!me && silenceT > 0), gy = y + (tag ? 50 : 37), gx0 = x - (cells * 11) / 2 + 5;
           for (var gi = 0; gi < cells; gi++) {
             ctx.beginPath(); ctx.arc(gx0 + gi * 11, gy, 4, 0, 7);
             ctx.fillStyle = gi < gv ? (ready ? 'rgba(255,214,90,' + (0.75 + 0.25 * Math.sin(t * 6)) + ')' : (me ? '#e8c060' : '#e07050')) : 'rgba(0,0,0,.45)'; ctx.fill();
@@ -617,7 +596,8 @@
           var ft = feat[ln], y = LY[ln];
           if (!ft) continue;
           var x = ft === 'hill' ? (hillSide[ln] === 'me' ? 280 : W - 280) : ft === 'stream' ? W / 2 + 53 : W / 2;
-          var labelY = ft === 'stream' ? terrainArt.top(y) + 12 : y - 60;
+          var labelY=ft==='stream'?terrainArt.top(y)+12:ft==='hill'?y-23:y-50;
+          if(ft==='hill') x=hillSide[ln]==='me'?56:W-56;
           var text = FEAT_NAME[ft] + (ft === 'hill' ? (hillSide[ln] === 'me' ? ' (우리 쪽)' : ' (적 쪽)') : '');
           ctx.save(); ctx.font = '700 12px ' + FAM; ctx.textAlign = 'center';
           var tw = ctx.measureText(text).width + 14;
@@ -679,12 +659,26 @@
           else if (e.kind === 'slash') { ctx.strokeStyle = 'rgba(255,255,255,' + (1 - k2) + ')'; ctx.lineWidth = 4 * (1 - k2) + 1; ctx.beginPath(); ctx.arc(e.x, e.y, 30, e.a0, e.a0 + Math.min(1, k2 * 3) * 2.2); ctx.stroke(); }
           else if (e.kind === 'ring') { ctx.strokeStyle = 'rgba(' + e.col + ',' + (1 - k2) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, 40 + k2 * 40, 12 + k2 * 12, 0, 0, 7); ctx.stroke(); }
           else if (e.kind === 'num') { ctx.font = fontOf(800, e.big ? 28 : 22); ctx.textAlign = 'center'; ctx.lineWidth = 4; var ny = e.y - k2 * 40 - (k2 < 0.15 ? (0.15 - k2) * 60 : 0); ctx.strokeStyle = 'rgba(0,0,0,' + (1 - k2) + ')'; ctx.strokeText(e.text, e.x, ny); ctx.fillStyle = 'rgba(' + e.col + ',' + (1 - k2) + ')'; ctx.fillText(e.text, e.x, ny); }
-          else if (e.kind === 'word') { var sc = k2 < 0.12 ? 0.6 + k2 / 0.12 * 0.6 : 1.2 - Math.min(0.2, (k2 - 0.12)); ctx.save(); ctx.translate(e.x, e.y - k2 * 20); ctx.scale(sc, sc); ctx.font = fontOf(900, 26); ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(60,10,0,' + (1 - k2) + ')'; ctx.strokeText(e.text, 0, 0); ctx.fillStyle = 'rgba(255,' + (e.col || '220,60') + ',' + (1 - k2) + ')'; ctx.fillText(e.text, 0, 0); ctx.restore(); }
+          else if (e.kind === 'word') {
+            var sc = .7 + .3 * Math.min(1, k2 / .1);
+            ctx.save(); ctx.translate(e.x, e.y - k2 * 6); ctx.scale(sc, sc);
+            ctx.font = fontOf(900, 18); ctx.textAlign = 'center'; ctx.lineWidth = 3.5;
+            ctx.globalAlpha = Math.min(1, (1-k2)*2);
+            ctx.strokeStyle = '#3c180c'; ctx.strokeText(e.text, 0, 0, 146);
+            ctx.fillStyle = 'rgb(255,' + (e.col || '220,60') + ')'; ctx.fillText(e.text, 0, 0, 146); ctx.restore();
+          }
           else if (e.kind === 'spike') { ctx.fillStyle = 'rgba(90,60,30,' + (1 - k2) + ')'; for (var sp = 0; sp < 7; sp++) { var sx = e.x - 50 + sp * 16; ctx.beginPath(); ctx.moveTo(sx - 5, e.y + 8); ctx.lineTo(sx, e.y - 14 * Math.min(1, k2 * 4)); ctx.lineTo(sx + 5, e.y + 8); ctx.fill(); } }
           else if (e.kind === 'flag') { var al2 = 1 - k2 * 0.3; ctx.strokeStyle = 'rgba(60,40,20,' + al2 + ')'; ctx.lineWidth = 3; ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(Math.min(1.3, k2 * 4)); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -40); ctx.stroke(); ctx.fillStyle = e.me ? 'rgba(40,70,140,' + al2 + ')' : 'rgba(150,40,30,' + al2 + ')'; ctx.fillRect(0, -40, 22, 14); ctx.restore(); }
           else if (e.kind === 'pop') { var pk = Math.min(1, k2 * 5), py2 = e.u.y - 104 - Math.sin(Math.min(1, k2 * 4) * Math.PI) * 8; ctx.save(); ctx.globalAlpha = k2 > 0.7 ? (1 - k2) / 0.3 : 1; ctx.translate(e.u.x + 44, py2); ctx.scale(pk, pk); ctx.fillStyle = '#d83a20'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = fontOf(900, 16); ctx.textAlign = 'center'; ctx.fillText('!', 0, 6); ctx.restore(); }
           else if (e.kind === 'bubble') {
-            var u2 = e.u, bx = u2.x + rushOff(u2)[0], by = u2.y - 112, pk2 = Math.min(1, k2 * 6), al3 = k2 > 0.8 ? (1 - k2) / 0.2 : 1;
+            var u2=e.u, pos=position(u2), bx=pos.x, by=pos.y-79, pk2=Math.min(1,k2*6), al3=k2>.8?(1-k2)/.2:1;
+            if (u2.n<=0) return;
+            var sprite=sprOf(u2);
+            if (sprite && (sprite.mounted || sprite.giant)) {
+              by=Math.max(20,pos.y-101);
+              // 기수 위로 공간이 모자라면 대열 옆으로 비킨다.
+              if (pos.y>170) { bx+=u2.side==='me'?82:-82; by=pos.y-75; }
+            }
             ctx.save(); ctx.globalAlpha = al3; ctx.translate(bx, by); ctx.scale(pk2, pk2);
             ctx.font = fontOf(800, 14); var bw = ctx.measureText(e.text).width + 18, me2 = u2.side === 'me';
             ctx.fillStyle = me2 ? 'rgba(255,252,240,.96)' : 'rgba(255,236,226,.96)'; ctx.strokeStyle = me2 ? '#2a4a7a' : '#8a2a1a'; ctx.lineWidth = 2;
@@ -737,7 +731,7 @@
         if (tl.length) { ctx.font = fontOf(700, 12); var tt = '전술 · ' + tl.join(' · '), ttw = ctx.measureText(tt).width + 20; ctx.fillStyle = 'rgba(60,40,10,.66)'; rrect(10, 40, ttw, 21, 10); ctx.fill(); ctx.fillStyle = '#ffe2a0'; ctx.fillText(tt, 20, 55); }
       }
       function draw() {
-        var t = (performance.now() - t0) / 1000;
+        var t = motionClock;
         var bg = TERR_BG[terr] || TERR_BG.grass;
         ctx.save();
         if (shakeT > 0 && S().settings.shake !== false) ctx.translate(U.rf(-1, 1) * shakeT * 14, U.rf(-1, 1) * shakeT * 10);
@@ -765,7 +759,9 @@
           if (sel && sel.ord && sel.ord.target && sel.ord.target.n > 0) { ctx.strokeStyle = 'rgba(120,220,255,.8)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sel.x, sel.y - 30); ctx.lineTo(sel.ord.target.x, sel.ord.target.y - 30); ctx.stroke(); }
           ctx.restore();
         }
-        mine.concat(foes).slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (u) { drawUnit(u, t); });
+        fallen.forEach(drawFallen);
+        mine.concat(foes).slice().sort(function (a,b) { return position(a).y-position(b).y; }).forEach(function (u) { drawUnit(u,t); });
+        mine.concat(foes).forEach(drawName);
         drawWorldFx();
         drawWeather(t);
         ctx.restore();
@@ -787,12 +783,21 @@
         if (UI.scenePaused(win.back)) { last = now; requestAnimationFrame(loop); return; }
         if (!G.Game.frameDue(drawClock, now)) { requestAnimationFrame(loop); return; }
         var dt0 = Math.min(0.05, (now - last) / 1000); last = now;
+        advance(dt0);
+        draw();placePop();
+        requestAnimationFrame(loop);
+      }
+      function advance(dt0) {
         var motionDt = dt0 * motionRate();
         var dt = cam && cam.t > 0 ? motionDt * 0.4 : motionDt;   // 결정적인 순간에는 느리게
         if (freezeT > 0) { freezeT -= motionDt; dt = 0; }     // 세게 맞는 순간 아주 잠깐 멈춘다 (타격감)
         if (cam) { cam.t -= motionDt; if (cam.t <= 0) cam = null; }
+        motionClock+=dt;
+        fallen=fallen.filter(function(d){
+          d.t+=dt; return d.t<d.duration+MFX.fall.hold+MFX.fall.fade;
+        });
         mine.concat(foes).forEach(function (u) {
-          if (u.tx != null && dt > 0) {
+          if (u.tx != null && dt > 0 && !u.rush && (u.n>0 || (u.fleeCount && u.fade>0))) {
             var sp = Math.min(1, dt * (u.march ? 1.6 : 4)), dx = (u.tx - u.x) * sp, dy = (u.ty - u.y) * sp;
             var distance = Math.hypot(dx, dy);
             u.x += dx; u.y += dy; u.walked = (u.walked || 0) + distance; u.moveSpeed = distance / dt;
@@ -801,8 +806,9 @@
           }
           if (u.hitT > 0) u.hitT = Math.max(0, u.hitT - dt * 2.5);
           if (u.rush) {
+            if(u.rush.t<LFX.chargeContact+MFX.contactHold)aimRush(u);
             u.rush.t += dt;
-            if (u.rush.t < LFX.chargeContact && (u.rush.dustAt == null || u.rush.t - u.rush.dustAt >= LFX.chargeDustGap)) {
+            if (u.rush.t >= (u.rush.heavy?MFX.heavyLoad:MFX.load) && u.rush.t < LFX.chargeContact && (u.rush.dustAt == null || u.rush.t - u.rush.dustAt >= LFX.chargeDustGap)) {
               u.rush.dustAt = u.rush.t; var off = rushOff(u), face = u.side === 'me' ? 1 : -1;
               WFX.push(fx, { kind: 'dust', x: u.x + off[0] - face * 24, y: u.y + off[1] + 3, vx: -face * 30, vy: -5, r: clsOf(u) === 'elephant' ? 15 : 8, t: 0, life: LFX.dustLife });
             }
@@ -811,19 +817,20 @@
           if (u.act) u.actT = (u.actT || 0) + dt;
           if (u.n <= 0 && u.fade > 0) u.fade = Math.max(0, u.fade - dt * 1.2);
         });
-        fx.forEach(function (e) { e.t += dt; }); fx = fx.filter(function (e) { return e.t < e.life; });
+        fx.forEach(function (e) { if(e.target)trackRound(e);e.t += dt; }); fx = fx.filter(function (e) { return e.t < e.life; });
+        wakeBattle();
         WFX.stepFires(fires, dt, weather === 'rain');
         fxS.forEach(function (e) { e.t += dt0; }); fxS = fxS.filter(function (e) { return e.t < e.life; });
         if (shakeT > 0) shakeT = Math.max(0, shakeT - dt * 2.2);
-        draw();
-        placePop();
-        requestAnimationFrame(loop);
+
       }
       requestAnimationFrame(loop);
       G.Games._landDebug = { mine: mine, foes: foes, step: function (n) { for (var i = 0; i < (n || 1); i++) { mine.concat(foes).forEach(function (u) { if (u.tx != null) { u.x = u.tx; u.y = u.ty; } }); fx.forEach(function (e) { e.t += 0.1; }); } draw(); }, draw: draw, tier: tierOf, sprite: sprOf,
         state: function () { return { phase: phase, turn: turnNo, formation: formation, weather: weather, feat: feat, revealed: revealed, scouted: scouted, used: used, sel: sel, captured: captured }; },
         run: function () { return turn(); }, setOrder: function (u, act, tg) { setOrder(u, act, tg); }, plan: function () { planEnemy(); },
-        motion: actOf, weapon: weaponOf, strike: strike, special: runSpecial, effects: function () { return fx; },
+        advance:advance, clock:function(){return motionClock;}, fallen:function(){return fallen;}, position:position,
+        pose:function(u,i){return soldierPose(u,actOf(u),weaponMotion(weaponOf(u)),sprOf(u),i||0,motionClock);},
+        scale:spriteScale, motion: actOf, weapon: weaponOf, strike: strike, special: runSpecial, effects: function () { return fx; },
         fires: function () { return fires; }, close: function () { finishBattle({ res: 'skip', dead: 0, back: 0, left: P0, spoils: {} }); },
         // 부대장·특기·전술 (2026-12-10)
         skill: skOf, canSkill: function (u) { return canSkill(u); }, toggleSkill: function (u) { toggleSkill(u); }, useSkill: function (u) { return useSkill(u); }, cmdStat: cmdStat, tactics: function () { return formTactics(); },
@@ -985,20 +992,33 @@
         var n = Math.round(base); if (n < 1 && U.chance(base)) n = 1;
         return Math.min(def.n, n);
       }
-      function hurt(u, n, big) {
-        if (n <= 0) { fx.push({ kind: 'num', text: '막음', col: '200,220,255', x: u.x, y: u.y - 50, t: 0, life: 0.9 }); return; }
-        u.n -= n; u.hitT = 0.5;
-        for (var di = 0, dn = Math.min(4, Math.ceil(n / 3)); di < dn; di++) addDecal('body', u.x + U.rf(-46, 46), u.y + U.rf(-6, 12), { me: u.side === 'me' });   // 쓰러진 병사
+      function hurt(u, n, big, volley) {
+        if (!u || u.n<=0) return;
+        var at=position(u);
+        if (n<=0) {
+          u.act='blocked';u.actT=0;
+          fx.push({kind:'num',text:'막음',col:'200,220,255',x:at.x,y:at.y-50,t:0,life:.9});return;
+        }
+        n=Math.min(n,u.n);
+        fallenRanks(u,n,big);
+        u.n-=n;u.hitT=.28;u.hardHit=!!big;
         if (big && n >= 3) freezeT = Math.max(freezeT, 0.06);
         if (u.n <= 0) {
-          u.n = 0; u.fade = 1; fx.push({ kind: 'flag', x: u.x, y: u.y, me: u.side === 'me', t: 0, life: 2.4 });
-          fx.push({ kind: 'word', text: u.side === 'me' ? unitName(u) + ' 무너짐' : u.name + ' 격파!', col: u.side === 'me' ? '170,150' : '220,60', x: u.x, y: u.y - 70, t: 0, life: 1.4 });
-          if (u.side === 'en' && u.leader) { focus(u.x, u.y - 20, 1.4); flashScreen('255,240,200', 0.45, 0.5); }
+          u.n = 0; u.fade = 0; u.rush=null; fx.push({ kind: 'flag', x: at.x, y: at.y, me: u.side === 'me', t: 0, life: 2.4 });
+          fx.push({ kind: 'word', text: u.side === 'me' ? unitName(u) + ' 무너짐' : u.name + ' 격파!', col: u.side === 'me' ? '170,150' : '220,60', x: at.x, y: at.y + 26, t: 0, life: 1.4 });
+          if (u.side === 'en' && u.leader) { focus(at.x, at.y - 20, 1.4); flashScreen('255,240,200', 0.45, 0.5); }
           else if (u.side === 'en') { var nb2 = alive(foes).filter(function (x) { return !x.leader; })[0]; if (nb2) shout(nb2, 'flee', 0.5); }
           if (u.side === 'en' && !u.leader) routGain(u);
         }
-        if (u.act !== 'attack' || u.actT > 0.3) { u.act = 'hurt'; u.actT = 0; }
-        fx.push({ kind: 'num', text: '−' + n, col: u.side === 'me' ? '255,140,120' : '255,236,160', x: u.x + U.rf(-10, 10), y: u.y - 52, big: big, t: 0, life: 1.1 });
+        u.act = 'hurt'; u.actT = 0;
+        // 같은 부대의 연속 명중은 한 숫자에 누적한다. 피해 판정과 움찔하는 동작은 매번 처리한다.
+        var number=volley && volley.number;
+        if (!number) {
+          number={kind:'num',sum:0,col:u.side==='me'?'255,140,120':'255,236,160',x:at.x,y:at.y-52,big:big,t:0,life:1.1};
+          fx.push(number);
+          if (volley) volley.number=number;
+        }
+        number.sum+=n;number.text='−'+number.sum;
         shakeT = Math.min(1, shakeT + (big ? 0.5 : 0.18));
       }
       // ------------------------------------------------ 특기 게이지
@@ -1019,7 +1039,7 @@
       /** 적 부대 하나를 겁에 질려 달아나게 한다 (퇴각) */
       function routFoe(f, why) {
         if (!f || f.n <= 0) return;
-        f.n = 0; f.fade = 1; f.tx = (f.x || W) + 420; f.march = true; f.intent = { act: 'flee' };
+        f.fleeCount=f.n; f.n = 0; f.fade = 1; f.tx = (f.x || W) + 420; f.march = true; f.intent = { act: 'flee' };
         fx.push({ kind: 'word', text: (why || '도주') + '!', col: '220,60', x: f.x, y: f.y - 70, t: 0, life: 1.4 });
         shout(f, 'flee');
         routGain(f);
@@ -1048,16 +1068,80 @@
       }
       function motionRate() { return auto && busy ? LFX.autoMotionRate : 1; }
       function sleep(ms) { return new Promise(function (r) { setTimeout(r, opt.fastEnd ? Math.min(ms, 5) : ms / motionRate()); }); }
-      // 화면이 느리거나 결정적인 순간에 시간이 느려져도, 동작·탄의 도착보다 피해가 앞서지 않는다.
-      function waitMotion(u, at) {
-        if (opt.fastEnd) return sleep(5);
-        return new Promise(function (resolve) { function check() { if (!live || over || u.actT >= at) resolve(); else setTimeout(check, 16); } check(); });
+      // 동작과 화면을 함께 멈춘다. 배속·일시 정지·결정타 정지 중에도 명중 시각은 전투 시계를 쓴다.
+      function waitBattle(test) {
+        if(opt.fastEnd)return sleep(5);
+        if(!live||over||test())return Promise.resolve();
+        return new Promise(function(done){ pending.push({test:test,done:done}); });
+      }
+      function wakeBattle() {
+        pending=pending.filter(function(w){
+          if(live&&!over&&!w.test())return true;
+          w.done();return false;
+        });
+      }
+      function waitMotion(u,at) {
+        return waitBattle(function(){return u.n<=0 || u.actT>=at;});
       }
       function waitProjectiles(list) {
-        if (opt.fastEnd) return sleep(5);
-        return new Promise(function (resolve) { function check() { if (!live || over || list.every(function (e) { return e.t >= e.life; })) resolve(); else setTimeout(check, 16); } check(); });
+        return waitBattle(function(){return list.every(function(e){return e.t>=e.life;});});
       }
-
+      // 부대 앞뒤 줄 중 한 자리에 도착한다. 이동 중인 표적은 그림과 판정이 같은 지점을 따라간다.
+      function sendRound(round,target,index) {
+        var sp=sprOf(target),face=target.side==='me'?1:-1;
+        var rank=sprLayout(target,sp||{},0,0,face);
+        var point=rank[index%rank.length]||[0,0];
+        var height=sp && sp.id ? Pose.height(sp) : SFX.unitH;
+        round.target=target;round.dx=point[0];round.dy=point[1]-(round.kind==='ball'?Math.min(9,height*.4):height*.46);
+        trackRound(round);
+        // 연기나 파편이 많더라도 판정에 쓰는 비행체는 끝까지 보존한다.
+        if(!WFX.push(fx,round))fx.push(round);
+        return round;
+      }
+      function trackRound(round) {
+        var pt=position(round.target);
+        round.x1=pt.x+round.dx;round.y1=pt.y+round.dy;
+      }
+      async function salvo(u,targets,power,damage) {
+        beginAttack(u,'ranged',0,LFX.attackLife+targets.length*LFX.volleyGap);
+        await waitMotion(u,LFX.release);
+        if(!live||over||u.n<=0)return;
+        var muzzle=shotOrigins(u,true);
+        var balls=targets.map(function(target,i) {
+          var o=muzzle[i%muzzle.length], delay=i*LFX.volleyGap;
+          WFX.muzzle(fx,o[0],o[1],1,true,delay);
+          return sendRound({kind:'ball',x0:o[0],y0:o[1],t:-delay,life:LFX.cannonFlight},target,i);
+        });
+        if(G.Audio)G.Audio.sfx('cannon');
+        for(var i=0;i<balls.length;i++){
+          await waitProjectiles([balls[i]]);
+          if(!live||over)return;
+          var target=targets[i];
+          if(target.n>0){
+            battleBlast(target,power);
+            addDecal('crater',target.x,target.y+8);
+            hurt(target,damage(target),true);
+          }
+        }
+      }
+      function aimRush(u) {
+        var r=u.rush, to=position(r.target), face=r.face;
+        var distance=Math.max(0,(to.x-u.x)*face-r.gap);
+        r.dx=face*distance;r.dy=to.y-u.y;
+      }
+      function front(u) {
+        var face=u.side==='me'?1:-1, sp=sprOf(u);
+        return Math.max.apply(null,sprLayout(u,sp||{},0,0,face).map(function(q){return q[0]*face;}));
+      }
+      function startRush(u,t,heavy,kind) {
+        var face=u.side==='me'?1:-1;
+        var gap=MFX.contactGap[heavy?'heavy':kind]||MFX.contactGap.cut;
+        var r=u.rush={target:t,face:face,gap:gap+front(u)+front(t),heavy:heavy,t:0,
+          curve:(u.lane-t.lane)*MFX.stagger};
+        u.attackStart=LFX.chargeContact;u.actLife=LFX.chargeLife;
+        aimRush(u);
+        return r;
+      }
       // ------------------------------------------------ 우리 편 명령
       function autoOrder(u) {
         var ts = targetsOf(u);
@@ -1515,18 +1599,16 @@
         if (me && u.cmdr && !u.cried) { u.cried = cried = true; bubble(u, CMDR_CRY[u.cmdr] || '나를 따르라!', 1.8); }
         if (r === 'melee' || r === 'cav') {
           var heavy = mode === 'charge' || r === 'cav' || clsOf(u) === 'elephant' || (clsOf(u) === 'beast' && roared);
-          u.attackStart = LFX.chargeContact; u.actLife = LFX.chargeLife;
-          var kind = weaponMotion(weaponOf(u)), dx = t.x - u.x, dy = t.y - u.y, distance = Math.hypot(dx, dy);
-          var gap = MFX.contactGap[heavy ? 'heavy' : kind] || MFX.contactGap.cut;
-          var reach = Math.max(heavy ? LFX.chargeReach : LFX.meleeReach, 1 - gap / (distance || 1));
-          reach = U.clamp(reach, 0, Math.max(0, 1 - MFX.contactGap.min / (distance || 1)));
-          u.rush = { dx: dx * reach, dy: dy * reach, t: 0 };
+          var kind = weaponMotion(weaponOf(u));
+          startRush(u,t,heavy,kind);
           if (heavy) for (var di = 0; di < 9; di++) fx.push({ kind: 'dust', x: u.x + U.rf(-34, 34), y: u.y + U.rf(-2, 10), vx: -face * U.rf(20, 60), vy: U.rf(-18, -4), r: U.rf(6, 12), t: -di * 0.035, life: 0.9 });
           if (!cried) { if (!me) shout(u, e.kind, 0.35); else if (mode === 'charge') shout(u, 'charge'); else shout(u, 'attack', 0.25); }
           if (G.Audio && (look === 'cav' || clsOf(u) === 'cav' || clsOf(u) === 'elephant')) G.Audio.sfx('horse');
           await waitMotion(u, LFX.chargeContact);
-          contactFx(t, face, heavy, kind, U.rand() * 6);
+          if (!live || over || t.n<=0 || u.n<=0) return;
           if (trapOn && !me) { trapOn = false; fx.push({ kind: 'spike', x: u.x, y: u.y, t: 0, life: 1.2 }); var tk = Math.max(1, Math.round(u.n * Math.min(0.9, U.rf(0.25, 0.4) * STAFF_DMG * trapK))); trapK = 1; hurt(u, tk, true); fx.push({ kind: 'word', text: '함정!', col: '200,80', x: u.x, y: u.y - 76, t: 0, life: 1.1 }); say(u.name + U.jx(u.name, '이/가') + ' 함정에 걸렸다!'); if (u.n <= 0) return; }
+          var targetPos=position(t);
+          contactFx({x:targetPos.x-face*front(t),y:targetPos.y}, face, heavy, kind, U.rand()*6);
           var n = crit(kills(u, t, (mode === 'volley' ? 1.3 : 1) * xk), t);
           if (abil(u) === 'capture' && t.side === 'me') { var cp = Math.round(n * 0.35); captured += cp; if (cp) { say(u.name + U.jx(u.name, '이/가') + ' 우리 대원 ' + cp + '명을 사로잡아 끌고 간다!'); fx.push({ kind: 'word', text: '사로잡힘!', col: '200,80', x: t.x, y: t.y - 100, t: 0, life: 1.2 }); } }
           hurt(t, n, look === 'cav' || u.leader || u.stance === 'charge' || heavy);
@@ -1541,12 +1623,15 @@
             if (t.counterK) ck *= t.counterK;
             var cn = Math.round(kills(t, u) * ck);
             if (cn > 0) {
-              await sleep(120);
-              beginAttack(t, stakes ? 'ranged' : 'counter', -LFX.release);
+              await waitMotion(t,MFX.counterAt-MFX.counterLoad);
+              if(!live||over||t.n<=0||u.n<=0)return;
+              beginAttack(t, stakes?'ranged':'counter', MFX.counterLoad-LFX.release);
+              await waitMotion(t,MFX.counterLoad);
+              if(!live||over||t.n<=0||u.n<=0)return;
               if (stakes) { var port = shotOrigins(t, false)[0]; fx.push({ kind: 'word', text: '방책 사격!', col: '230,120', x: u.x, y: u.y - 76, t: 0, life: 1 }); WFX.muzzle(fx, port[0], port[1], -face, false, 0); if (G.Audio) G.Audio.sfx('gun'); }
               else {
-                if (t.stance === 'guard') { fx.push({ kind: 'word', text: t.counterK ? '반격!' : '받아치기!', col: '230,120', x: u.x, y: u.y - 76, t: 0, life: 1 }); if (t.side === 'me') shout(t, 'guard', 0.6); }
-                var contact = rushOff(u);
+                if (t.stance === 'guard') { fx.push({ kind: 'word', text: t.counterK ? '반격!' : '받아치기!', col: '230,120', x: t.x + face*MFX.guidon.offset, y: t.y - 61, t: 0, life: 1 }); if (t.side === 'me') shout(t, 'guard', 0.6); }
+                var contact = rushOff(u);contact[0]+=face*front(u);
                 contactFx({x:u.x+contact[0], y:u.y+contact[1]}, -face, false, weaponMotion(weaponOf(t)));
               }
               hurt(u, cn, false);
@@ -1556,32 +1641,44 @@
           var weapon = weaponOf(u), art = clsOf(u) === 'art' || look === 'art' || look === 'cannon', bow = !art && weapon !== 'gun';
           // 겨눔·점화 장면이 먼저 나온 뒤 실제 포구에서 탄이 출발한다.
           await waitMotion(u, LFX.release);
+          if(!live||over||u.n<=0||t.n<=0)return;
           var units = shotOrigins(u, art), origin = function (i) { return units[i]; };
           var projectiles = [];
-          function launch(e) { if (WFX.push(fx, e)) projectiles.push(e); }
+          function launch(e) { projectiles.push(sendRound(e,t,projectiles.length)); }
+          u.actLife+=LFX.volleyGap*(units.length-1);
           if (art) {
             u.actLife = LFX.release + LFX.cannonFlight + LFX.recovery;
-            units.forEach(function (_, i) { var o = origin(i); WFX.muzzle(fx, o[0], o[1], face, true, i * LFX.volleyGap); launch({ kind: 'ball', x0: o[0], y0: o[1], x1: t.x + i * 9, y1: t.y - 10, t: -i * LFX.volleyGap, life: LFX.cannonFlight }); });
+            units.forEach(function (_, i) { var o = origin(i); WFX.muzzle(fx, o[0], o[1], face, true, i * LFX.volleyGap); launch({ kind: 'ball', x0: o[0], y0: o[1], t: -i * LFX.volleyGap, life: LFX.cannonFlight }); });
           } else if (bow) {
             var projectile = weapon === 'sling' ? 'stone' : weapon === 'javelin' ? 'javelin' : weapon === 'boomerang' ? 'boomerang' : weapon === 'blowpipe' ? 'dart' : 'arrow';
-            for (var a = 0; a < units.length; a++) { var o = origin(a); launch({ kind: projectile, x0: o[0], y0: o[1], x1: t.x + U.rf(-30, 30), y1: t.y - 14 + U.rf(-8, 8), t: -a * LFX.volleyGap, life: LFX.bowFlight }); }
+            for (var a = 0; a < units.length; a++) { var o = origin(a); launch({ kind: projectile, x0: o[0], y0: o[1], t: -a * LFX.volleyGap, life: LFX.bowFlight }); }
           }
           else {
             if (me && mode !== 'volley') shout(u, 'shoot', 0.35);
-            units.forEach(function (_, i) { var o = origin(i); WFX.muzzle(fx, o[0], o[1], face, false, i * LFX.volleyGap); launch({ kind: 'shot', x0: o[0], y0: o[1], x1: t.x + U.rf(-30, 30), y1: t.y - 20 + U.rf(-10, 10), t: -i * LFX.volleyGap, life: LFX.gunFlight }); });
+            units.forEach(function (_, i) { var o = origin(i); WFX.muzzle(fx, o[0], o[1], face, false, i * LFX.volleyGap); launch({ kind: 'shot', x0: o[0], y0: o[1], t: -i * LFX.volleyGap, life: LFX.gunFlight }); });
           }
           if (isGunLike(u) && clsOf(u) !== 'art') look = 'musket';
           if (G.Audio) { if (clsOf(u) === 'art') G.Audio.sfx('cannon'); else if (look === 'gun' || look === 'musket') G.Audio.sfx('gun'); }
-          await waitProjectiles(projectiles);
-          if (art) {
-            battleBlast(t, 1); addDecal('crater', t.x + U.rf(-20, 20), t.y + 8);
-            shakeT = Math.min(1, shakeT + 0.4);
-          } else {
-            for (var p2 = 0; p2 < 4; p2++) fx.push({ kind: 'dust', x: t.x + U.rf(-40, 40), y: t.y + U.rf(-4, 6), vx: U.rf(-10, 10), vy: U.rf(-14, -4), r: U.rf(3, 6), t: 0, life: 0.6 });
-            if (bow && (weapon === 'bow' || weapon === 'crossbow' || weapon === 'javelin')) for (var p3 = 0; p3 < 3; p3++) addDecal('arrow', t.x + U.rf(-50, 50), t.y + U.rf(0, 14), { r: U.rf(-1, 1) });
+          // 한 명령의 총피해는 한 번만 뽑는다. 화면에 닿은 순서만큼 나눠 적용한다.
+          var total=0, paid=0, volley={};
+          for(var j=0;j<projectiles.length;j++){
+            var round=projectiles[j];
+            await waitProjectiles([round]);
+            if(!live||over||u.n<=0||t.n<=0)break;
+            if(!j)total=crit(kills(u,t,(mode==='volley'?1.3:mode==='ambush'?1.4:1)*xk),t);
+            var due=Math.round(total*(j+1)/projectiles.length);
+            if(art){
+              battleBlast({x:round.x1,y:round.y1+9,lane:t.lane},1);
+              addDecal('crater',round.x1,round.y1+12);
+              shakeT=Math.min(1,shakeT+.4);
+            }else{
+              WFX.push(fx,{kind:'dust',x:round.x1,y:round.y1+14,vx:face*12,vy:-6,r:5,t:0,life:.53});
+              if(bow && (weapon==='bow'||weapon==='crossbow'||weapon==='javelin'))addDecal('arrow',round.x1,round.y1+18,{r:face});
+            }
+            if(due>paid || (!total && !j))hurt(t,due-paid,art,volley);
+            paid=due;
           }
-          var nn = crit(kills(u, t, (mode === 'volley' ? 1.3 : mode === 'ambush' ? 1.4 : 1) * xk), t);
-          hurt(t, nn, clsOf(u) === 'art');
+          if(!live||over)return;
           var ourRocket = u.side === 'me' && u.type === 'art' && R.hasItem && R.hasItem('hwacha');   // 신기전 화차를 지녔으면 우리 포병도 옆 부대까지 번진다 (2026-12-10)
           if (abil(u) === 'rocket' || ourRocket) { var spl = ourRocket ? ((G.BALANCE.navalGear || {}).land || {}).hwachaSplash || 0.35 : 0.35; alive(sideOf(t)).filter(function (x) { return x !== t; }).forEach(function (x) { battleBlast(x, .7); hurt(x, Math.round(kills(u, x) * spl), false); }); }
           if (abil(u) === 'poison' && t.n > 0) t.poison = 2;
@@ -1589,7 +1686,8 @@
         if (me && !u.ally) hits.push({ u: u, t: t, ranged: r === 'shot' || r === 'art', gun: isGunUnit(u) });
         if (tac && tac.stun && t.n > 0) { t.stun = 1; t.intent = { act: 'stun' }; fx.push({ kind: 'word', text: '겁에 질림!', col: '180,220', x: t.x, y: t.y - 76, t: 0, life: 1.2 }); }
         u._cap = false;
-        await sleep(LFX.recovery * 1000);
+        if(u.rush)await waitBattle(function(){return !u.rush||u.n<=0;});
+        else await sleep(LFX.recovery*1000);
       }
       function moveUnit(u, dir) {
         var list = sideOf(u), nl = u.line + dir; if (nl < 0 || nl > 2) return false;
@@ -1647,22 +1745,22 @@
           if (sniper) { beginAttack(sniper, 'ranged'); await waitMotion(sniper, LFX.release); point = shotOrigins(sniper, false)[0]; }
           WFX.muzzle(fx, point[0], point[1], 1, false, 0);
           var bullet = { kind: 'shot', x0: point[0], y0: point[1], x1: L.x, y1: L.y - 24, t: 0, life: LFX.gunFlight };
-          WFX.push(fx, bullet);
+          if(!live||over||L.n<=0)return;
+          sendRound(bullet,L,0);
+          if (!ok) { bullet.dx+=SFX.unitH; bullet.dy-=SFX.unitH; trackRound(bullet); }
           if (G.Audio) G.Audio.sfx('gun');
           await waitProjectiles([bullet]);
+          if(!live||over||L.n<=0)return;
           if (ok) { var sn = Math.max(1, Math.round(L.n * (L.n <= 3 ? 1 : Math.min(1, 0.5 * STAFF_DMG)))); hurt(L, sn, true); say('저격 성공! ' + L.name + '에게 명중했다!'); }
-          else { hurt(L, 0); say('저격이 빗나갔다...'); }
+          else {
+            fx.push({kind:'num',text:'빗나감',col:'200,220,255',x:bullet.x1,y:bullet.y1,t:0,life:.9});
+            say('저격이 빗나갔다...');
+          }
         } else if (id === 'shells') {
           R.useCharge('shells');
           var art = alive(mine).filter(function (u) { return u.type === 'art'; })[0];
           banner('작렬탄!', 1.2);
-          beginAttack(art, 'ranged', 0, LFX.attackLife + foes.length * LFX.volleyGap);
-          await waitMotion(art, LFX.release);
-          var muzzle = shotOrigins(art, true), rounds = [];
-          alive(foes).forEach(function (t, i) { var o = muzzle[i % muzzle.length], ball = { kind: 'ball', x0: o[0], y0: o[1], x1: t.x, y1: t.y - 10, t: -i * LFX.volleyGap, life: LFX.cannonFlight }; WFX.muzzle(fx, o[0], o[1], 1, true, i * LFX.volleyGap); if (WFX.push(fx, ball)) rounds.push(ball); });
-          if (G.Audio) G.Audio.sfx('cannon');
-          await waitProjectiles(rounds);
-          alive(foes).forEach(function (t) { battleBlast(t, 1.15); hurt(t, Math.max(1, Math.round(t.n * Math.min(0.95, U.rf(0.35, 0.5) * STAFF_DMG))), true); });
+          await salvo(art,alive(foes),1.15,function(t){return Math.max(1,Math.round(t.n*Math.min(.95,U.rf(.35,.5)*STAFF_DMG)));});
           say('작렬탄이 적진 한가운데서 터졌다!');
         } else if (id === 'volley') {
           var gs = alive(mine).filter(function (u) { return u.type === 'gun'; });
@@ -1758,9 +1856,15 @@
             await strike(u, row[0], 'charge', { k: k, noCounter: true });
             for (i = 1; i < row.length; i++) {
               if (u.n <= 0 || outcome()) break; t = row[i]; if (t.n <= 0) continue;
-              await sleep(160);
-              fx.push({ kind: 'slash', x: t.x + 10, y: t.y - 24, a0: -2.2, t: 0, life: 0.35 }); for (var di = 0; di < 5; di++) fx.push({ kind: 'dust', x: t.x + U.rf(-30, 30), y: t.y + U.rf(-2, 8), vx: U.rf(20, 60), vy: U.rf(-14, -4), r: U.rf(5, 10), t: 0, life: 0.7 });
+              var pushKind=weaponMotion(weaponOf(u));
+              beginAttack(u,'melee');
+              startRush(u,t,true,pushKind);
+              await waitMotion(u,LFX.chargeContact);
+              if (!live || over || u.n<=0 || t.n<=0) break;
+              var point=position(t);
+              contactFx({x:point.x-front(t),y:point.y},1,true,pushKind,U.rand()*6);
               hurt(t, crit(kills(u, t, k), t), true);
+              await waitBattle(function(){return !u.rush||u.n<=0;});
             }
             say(who + U.jx(who, '이/가') + ' 적 ' + row.length + '부대를 한 줄로 꿰뚫었다!');
             break;
@@ -1782,17 +1886,20 @@
             break;
           }
           case 'barrage':
-            alive(foes).forEach(function (f, j) { fx.push({ kind: 'ball', x0: u.x, y0: u.y - 40, x1: f.x, y1: f.y - 10, t: -j * 0.06, life: 0.55 }); });
-            if (G.Audio) G.Audio.sfx('cannon');
-            await sleep(opt.fastEnd ? 5 : 620);
-            alive(foes).forEach(function (f) { battleBlast(f, 1); addDecal('crater', f.x + U.rf(-20, 20), f.y + 8); hurt(f, Math.max(1, Math.round(kills(u, f, k))), true); });
+            await salvo(u,alive(foes),1,function(f){return Math.max(1,Math.round(kills(u,f,k)));});
             break;
           case 'snipe':
             if (!L) break;
-            var bl = { kind: 'shot', x0: u.x + 20, y0: u.y - 30, x1: L.x, y1: L.y - 24, t: 0, life: LFX.gunFlight };
-            WFX.muzzle(fx, u.x + 20, u.y - 30, 1, false, 0); WFX.push(fx, bl); if (G.Audio) G.Audio.sfx('gun');
+            beginAttack(u,'ranged');
+            await waitMotion(u,LFX.release);
+            if(!live||over||L.n<=0||u.n<=0)return;
+            var origin=shotOrigins(u,false)[0];
+            WFX.muzzle(fx,origin[0],origin[1],1,false,0);
+            var bl=sendRound({kind:'shot',x0:origin[0],y0:origin[1],t:0,life:LFX.gunFlight},L,0);
+            if(G.Audio)G.Audio.sfx('gun');
             await waitProjectiles([bl]);
-            hurt(L, Math.max(1, Math.round(L.n * k)), true); focus(L.x, L.y - 20, 0.9);
+            if(!live||over||L.n<=0)return;
+            hurt(L,Math.max(1,Math.round(L.n*k)),true);focus(L.x,L.y-20,.9);
             break;
           case 'heal':
             alive(mine).forEach(function (x) { if (x.ally) return; var add = Math.round((x.n0 - x.n) * k); if (add > 0) { x.n += add; fx.push({ kind: 'num', text: '+' + add, col: '140,240,150', x: x.x, y: x.y - 52, t: 0, life: 1.2 }); } });

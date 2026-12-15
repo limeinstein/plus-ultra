@@ -65,7 +65,7 @@
     giralda: { name: '히랄다 탑', desc: '세비야 대성당 곁에 우뚝 선 탑. 본디 12세기 알모하드 왕조가 세운 대모스크의 첨탑이었으나, 도시가 카스티야 왕국에 넘어간 뒤 대성당의 종탑이 되었다. 성당 안뜰에는 모스크 시절의 오렌지 나무 정원이 남아 있다.' },
     columns: { name: '로마의 기둥', desc: '세비야가 로마의 도시 히스팔리스였던 시절의 신전 기둥. 천 년이 넘도록 거리 한쪽에 서 있어, 사람들은 도시를 세웠다는 헤라클레스와 율리우스 카이사르의 이야기를 이 기둥에 얹어 들려준다.' }
   };
-  // 도시 발견물은 landmarks/<발견물 id> 그림이 있을 때 자동으로 거리에 선다 — 건물 줄 사이에 광장 한 칸을 비워, 그 고장 돌로 깐 단 위에 건물과 같은 깊이로.
+  // 단서를 얻은 건축 발견물은 건물 줄 사이 광장 한 칸에 세운다.
   var PLAZA = 46;            // 볼거리 양옆 광장 너비
   var MARK_MAXW = 820;       // 볼거리 그림이 이보다 넓으면 높이를 줄인다
   var MARK_SET = 10;
@@ -108,7 +108,6 @@
 
   /* 미래의 건물(1800년 이후): 발견하기 전까지는 거리에 신기루로 일렁이며 서 있고, 발견하면 흩어져 사라진다 (T.vanish) */
   function mirageNow(d) { return !!(d && G.Disc && G.Disc.mirageNow && G.Disc.mirageNow(d)); }
-  function mirageGone(d) { return mirageNow(d) && G.Disc.foundByMe(d.id); }
   var VANISH_MS = 2600;
   /** 신기루 건물이 흩어진다: 거리에서 천천히 옅어지며 위로 일렁이다 사라진다. 끝나면 풀린다 */
   T.vanish = function (id) {
@@ -119,14 +118,18 @@
   };
   /** 전용 그림이 있는 도시 건축 발견물을, 이미 놓인 수동 볼거리와 덜 겹치는 자리에 더한다. */
   function landmarksFor(c, buildings) {
+    var D = G.Disc;
     var entrances = G.FaithVenues.list(c).map(function (p) { return p.discovery || p.monument; });
-    buildings.forEach(function (b) { if (b.site) entrances.push(b.site); });
-    var out = (LANDMARKS[c.id] || []).filter(function (l) { return !entrances.includes(l[0]); }), seen = {}, used = [0, 1];
+    buildings.forEach(function (b) { if (b.site || b.discovery) entrances.push(b.site || b.discovery); });
+    var out = (LANDMARKS[c.id] || []).filter(function (l) {
+      var d = G.DISC[l[0]];
+      return !entrances.includes(l[0]) && (!D.isBuilding(d) || D.inTown(d, buildings));
+    }), seen = {}, used = [0, 1];
     entrances.forEach(function (id) { if (id) seen[id] = true; });
     out.forEach(function (l) { seen[l[0]] = true; used.push(l[1]); });
     (G.DISCOVERIES || []).filter(function (d) {
-      return d.cat === 'ruin' && d.how === 'city' && d.city === c.id && !seen[d.id] && !d.noStreet &&
-        (!G.Disc || !G.Disc.built || (G.Disc.inTown ? G.Disc.inTown(d) : G.Disc.built(d))) && !mirageGone(d) && I.pick(streetLandmark(d.id));   // 도시의 신기루는 이번 입항에 떴을 때만 (js/systems/discovery.js D.inTown)
+      return D.isBuilding(d) && d.city === c.id && !seen[d.id] && !d.noStreet &&
+        D.inTown(d, buildings) && I.pick(streetLandmark(d.id));
     }).forEach(function (d) {
       var best = 0.5, bestGap = -1;
       for (var i = 1; i < 20; i++) {
@@ -190,10 +193,10 @@
   }
 
   function patronBuilding(b) { return b.site || b.kind === 'palace' || b.kind === 'mansion' || b.kind === 'church'; }
-  function patronStreet(c, buildings) {
+  function streetLayout(c, buildings, landmarks) {
     return buildings.filter(patronBuilding).map(function (b) {
       return [b.kind, b.arg, b.site, b.name, I.pick(streetExterior(b.kind, c, b.arg, b.site).chain)].join(':');
-    }).join('|');
+    }).concat(landmarks.map(function (l) { return l[0]; })).join('|');
   }
 
   function streetChains(c, buildings, landmarks) {
@@ -267,20 +270,22 @@
     return st && !st.hidden ? [(st.hero.x - st.cam) * k, (GROUND + 34) * k, st.hero.dir] : null;
   };
   T.city = function () { return st && st.city; };
-  T.hidden = function (v) {
+  T.hidden = function (v, buildings) {
     if (st && v != null) {
       if (v) finishHeroGesture();
       var back = st.hidden && !v;          // 건물에서 거리로 나왔다 — 거리를 오가는 사람이 바뀐다
       st.hidden = !!v; st.keys = {}; if (!st.hidden) { st.hero.fade = 1; st.hero.enterT = 0; st.hero.entering = false; st.dirty = true; }
       if (st.hidden && G.Audio && G.Audio.travel) { G.Audio.travel('townstep', 0); G.Audio.travel('run', 0); }
       if (back) spawnFolk();
-      // 건물 안에서 하루가 지나 후견인·궁궐이 바뀌거나, 작위를 받아 새 집이 생긴 경우.
-      var c = st.city, buildings = back && G.Scenes.city.buildings(c);
-      var courtChanged = back && st.patronStreet !== patronStreet(c, buildings);
+      // 건물 안이나 거리 대화에서 새 단서를 얻으면 같은 입항 중에도 볼거리가 나타난다.
+      var c = st.city;
+      if (back && !buildings) buildings = G.Scenes.city.buildings(c);
+      var landmarks = buildings && landmarksFor(c, buildings);
+      var layoutChanged = buildings && st.layout !== streetLayout(c, buildings, landmarks);
       var homeChanged = back && G.HomeBuilding && st.homeTier !== G.HomeBuilding.tier();
       var colonyChanged = back && c.colonyNation && (st.bgKey !== c.bgKey || buildings.length !== st.buildingCount);
-      if (courtChanged || homeChanged || colonyChanged) {
-        var old = st, landmarks = landmarksFor(c, buildings);
+      if (layoutChanged || homeChanged || colonyChanged) {
+        var old = st;
         var load = preloadStreet(streetChains(c, buildings, landmarks));
         load.done.then(function () {
           if (st !== old || st.hidden) return;
@@ -526,7 +531,7 @@
       m.plaza = plazaCanvas(m.cv, m.base, m.foot, ground, gs, m.pull);
     });
     st = {
-      patronStreet: patronStreet(c, buildings),
+      layout: streetLayout(c, buildings, landmarks),
       bgKey: c.bgKey, buildingCount: buildings.length,
       city: c, items: items, marks: marks,
       streetW: streetW, homeTier: G.HomeBuilding ? G.HomeBuilding.tier() : 0,
@@ -1091,8 +1096,11 @@
   /** 볼거리를 누르거나 그 앞에서 ↑: 아직 찾지 않은 도시 건물 발견물이면 발견(city.lookAt), 그 밖에는 들여다보기 */
   T.lookMark = function (m) {
     if (!st || !m) return;
-    if (m.d && G.Disc && G.Disc.isBuilding && G.Disc.isBuilding(m.d) && !G.Disc.foundByMe(m.id) && (G.Disc.inTown ? G.Disc.inTown(m.d) : G.Disc.built(m.d)) && st.onPick) st.onPick('landmark', m.id);
-    else T.inspect(m);
+    if (G.Disc.isBuilding(m.d) && !G.Disc.foundByMe(m.id)) {
+      if (st.onPick && G.Disc.inTown(m.d)) st.onPick('landmark', m.id);
+      return;
+    }
+    T.inspect(m);
   };
 
   // ---------------------------------------------------------------- 입력

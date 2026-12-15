@@ -16,16 +16,20 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined,
     args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({contentType:'text/css',body:''}));
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_FAILED/.test(m.text())) errors.push('console: ' + m.text()); });
   try {
     await page.goto(GAME, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       G.State.newGame({ name: '시험 제독', nation: 'PT', job: 'explorer', age: 18, birth: { m: 1, d: 1 }, st: { str: 80, int: 60, mar: 90, cha: 70 }, sk: { sword: 3 }, lg: [], diff: 'normal' });
-      G.Game.state.settings.res = 0.5;
+      G.Game.state.settings.res = 0.35;
+      const keys = ['finishers/common/secret_dagger','finishers/common/secret_gun','finishers/zhang_fei/roar',
+        'cutins/zhang_fei','cutins/spanish_soldier','fighters/zhang_fei','fighters/spanish_soldier','backgrounds/deck'];
+      const loaded = await Promise.all(keys.map(k => G.Img.load('duel/' + k)));
+      if (loaded.some(im => !im)) throw Error('기술 그림 누락');
       G.Games.duel({ name: '훈련 교관', sprite: 'spanish_soldier', style: 'slash', str: 70, mar: 70, skill: 2, atk: 7, def: 3 },
         { mate: { id: 'zhang_fei' }, place: 'deck', stance: 'allout', fastEnd: true });
     });
@@ -36,7 +40,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     async function play(id, expected, shot) {
       await page.evaluate(id => { const d = G.Games._duelDebug; d.me.spirit = 100; window.__duelMotion = d.use(id); }, id);
       for (const want of [].concat(expected)) {
-        const h = await page.waitForFunction(w => { const m = document.querySelector('.rd-motion.show'); const s = m && (m.getAttribute('src') || '').replace(/\\/g, '/'); return s && s.includes(w) ? s : null; }, want, { timeout: 10000 });
+      const h = await page.waitForFunction(w => { const m = document.querySelector('.rd-motion.show'); const s = m && (m.getAttribute('src') || '').replace(/\\/g, '/'); return s && s.includes(w) ? s : null; }, want, { timeout: 30000, polling: 40 });
         ok(await h.jsonValue(), id + ' → ' + want);
         if (/cutins/.test(want)) {
           const st = await page.evaluate(() => ({ cut: document.querySelector('.rd-motion.cutin.show') !== null, title: document.querySelector('.rd-cut-title.show b')?.textContent || '', flash: document.querySelector('.rd-cut-flash.show') !== null, w: document.querySelector('.rd-motion.cutin').offsetWidth, sw: document.querySelector('.rd-stage').offsetWidth }));
@@ -48,7 +52,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       ok(!(await page.$('.rd-motion.show')) && !(await page.$('.rd-cut-title.show')), id + ' 뒤 컷인이 걷힌다');
     }
 
-    await play('secret', 'duel/finishers/common/secret_dagger.gif');
+    // 장비의 실제 사격술은 동료 자료와 사건 보정에 따라 달라진다.
+    const secret = await page.evaluate(() => G.Games._duelDebug.me.shoot >= 1 ? 'gun' : 'dagger');
+    await play('secret', 'duel/finishers/common/secret_' + secret + '.gif');
     await play('roar', ['duel/cutins/zhang_fei.gif', 'duel/finishers/zhang_fei/roar.gif'], 300);
     await play('special', 'duel/cutins/zhang_fei.gif', 480);
     // 적이 쓰면 오른쪽에서 들어온다

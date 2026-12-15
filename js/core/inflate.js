@@ -111,13 +111,25 @@
   G.unpackB64 = function (b64, outSize) { return inflateRaw(b64ToBytes(b64), 2, outSize); };
   // 지도의 큰 자료는 브라우저에서 풀고, 예전 브라우저와 동기 호출은 기존 해독기를 쓴다.
   G.unpackB64Async = async function (b64, outSize) {
-    var bytes = b64ToBytes(b64);
-    if (typeof DecompressionStream === 'function') {
+    if (outSize && typeof DecompressionStream === 'function' && typeof ReadableStream === 'function') {
       try {
-        var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
-        return new Uint8Array(await new Response(stream).arrayBuffer());
+        // 원문·압축 바이트·Blob·응답 사본을 한꺼번에 쥐지 않는다. 4글자 경계에서 잘라 최종 배열에 바로 푼다.
+        var pos = 0, chunk = 64 * 1024;
+        var input = new ReadableStream({ pull: function (controller) {
+          if (pos >= b64.length) { controller.close(); return; }
+          controller.enqueue(b64ToBytes(b64.slice(pos, pos + chunk)));
+          pos += chunk;
+        } });
+        var reader = input.pipeThrough(new DecompressionStream('deflate')).getReader();
+        var out = new Uint8Array(outSize), written = 0;
+        for (;;) {
+          var part = await reader.read();
+          if (part.done) return out.subarray(0, written);
+          if (written + part.value.length > outSize) { await reader.cancel(); break; }
+          out.set(part.value, written); written += part.value.length;
+        }
       } catch (e) { /* 브라우저에서 풀 수 없는 자료는 기존 해독기로 다시 읽는다. */ }
     }
-    return inflateRaw(bytes, 2, outSize);
+    return G.unpackB64(b64, outSize);
   };
 })(typeof window !== 'undefined' ? (window.G = window.G || {}) : (global.G = global.G || {}));

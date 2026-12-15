@@ -33,6 +33,10 @@ const executablePath=[process.env.CHROME_PATH,'C:/Program Files/Google/Chrome/Ap
    const cityMissing=[],citySize=[];
    for(const row of city){
     const c=G.CITY_DATA[row.how];
+    // 뉴욕처럼 1610년에 아직 없는 도시는 문을 연 뒤의 거리에서 확인한다.
+    s.date.y=Math.max(1610,c.founded||0);
+    G.DiscMove.apply();
+    s.hints[row.id]={src:'tavern:'+c.id,d:G.U.dateNum(s.date)};
     await G.Town.open(c,[]);
     const mark=G.Town.runtime().marks.find(m=>m.id===row.id);
     if(!mark||!mark.mirage)cityMissing.push(row.id);
@@ -47,12 +51,16 @@ const executablePath=[process.env.CHROME_PATH,'C:/Program Files/Google/Chrome/Ap
    const cityGone=!G.Town.runtime().marks.some(m=>m.id===city[0].id);G.Town.close();
    const old=G.DISC.stonehenge;s.disc[old.id]={found:1,me:true};
    const legacyVisible=G.DiscoveryIcon.visible().some(d=>d.id===old.id);
-   const keep=G.BALANCE.mirage.vanish;G.BALANCE.mirage.vanish=.15;
+   // 지도 목록을 250ms 동안 다시 쓰므로 소멸 중과 소멸 뒤에 한 번씩 갱신을 기다린다.
+   const keep=G.BALANCE.mirage.vanish;G.BALANCE.mirage.vanish=.75;
+   const refreshMap=()=>new Promise(resolve=>setTimeout(resolve,300));
    const fieldChecks=[];
    for(const row of field){
     const d=G.DISC[row.id];s.disc[d.id]={found:1,me:true,mirage:1};
+    await G.DiscoveryIcon.preload([d]);
     const hiddenBefore=!G.DiscoveryIcon.visible().some(x=>x.id===d.id);
     const done=G.Mirage.vanish(d);
+    await refreshMap();
     const visibleDuring=G.DiscoveryIcon.visible().some(x=>x.id===d.id);
     const picture=document.querySelector('.mirage.vanish .mirage-exterior img');
     const srcCorrect=!!picture&&picture.getAttribute('src').endsWith(row.target);
@@ -61,6 +69,7 @@ const executablePath=[process.env.CHROME_PATH,'C:/Program Files/Google/Chrome/Ap
     const pixels=ctx.getImageData(0,0,96,96).data;
     let ink=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i])ink++;
     await done;
+    await refreshMap();
     const gone=!G.DiscoveryIcon.visible().some(x=>x.id===d.id)&&!G.Mirage.mapAlpha(d);
     fieldChecks.push({id:d.id,hiddenBefore,visibleDuring,srcCorrect,ink,gone});
    }
@@ -80,7 +89,12 @@ const executablePath=[process.env.CHROME_PATH,'C:/Program Files/Google/Chrome/Ap
   assert(!result.earlyCity&&result.cityGone&&result.legacyVisible,JSON.stringify({earlyCity:result.earlyCity,cityGone:result.cityGone,legacyVisible:result.legacyVisible,fieldChecks:result.fieldChecks}));
   assert.equal(result.citySize.length,rows.filter(r=>r.kind==='city').length);
   assert(result.fieldChecks.length===rows.filter(r=>r.kind!=='city').length&&result.fieldChecks.every(r=>r.hiddenBefore&&r.visibleDuring&&r.srcCorrect&&r.ink>5&&r.gone),JSON.stringify(result.fieldChecks));
-  await page.screenshot({path:path.join(ROOT,'docs/art/mirage50-exteriors-runtime.png'),fullPage:true});
+  if(!process.argv.includes('--no-capture')){
+    await page.waitForFunction(()=>!G.Img.busy());
+    const missing=await page.evaluate(()=>G.Img.list('').filter(k=>!G.Img.has(k)&&!(G.PORTRAIT_REJECTED_HALVES||{})[k]).map(k=>G.Img.file(k)));
+    assert.deepEqual(missing,[]);
+    await page.screenshot({path:path.join(ROOT,'docs/art/mirage50-exteriors-runtime.png'),fullPage:true});
+  }
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({count:rows.length,city:result.citySize.length,field:result.fieldChecks.length,gate1609:true,vanish:true,legacyVisible:result.legacyVisible,errors}));
  }finally{await browser.close();}

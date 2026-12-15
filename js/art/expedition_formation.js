@@ -142,12 +142,37 @@
   };
   function angle(a) { return mod(a + Math.PI, TAU) - Math.PI; }
   function approach(a, b, step) { return a + Math.max(-step, Math.min(step, b - a)); }
+  // 보폭과 발을 바꿀 때만 사용한다. 날짜·경로·소모품은 육상 장면에서 계산한 그대로 둔다.
+  F.motion = function (view, kind, terrain, grade, water, fatigue, moving, speed, fast, dt) {
+    var fx = G.FX.party, c = fx.effort, pose = fx.pose, gait = cfg().gait;
+    var profile = fx.march[kind] || fx.march.foot;
+    var rough = (c.terrain[terrain] || 0) * (profile.ease && profile.ease[terrain] || 1);
+    var tired = Math.min(1, Math.max(0, ((fatigue || 0) - pose.tired[0]) / (pose.tired[1] - pose.tired[0])));
+    var load = rough + (1 - rough) * Math.abs(grade);
+    load = Math.max(load, water ? water.effort : 0);
+    load += (1 - load) * tired * pose.tiredLoad;
+    var k = view.value == null ? 1 : 1 - Math.exp(-dt * c.ease);
+    view.grade = (view.grade || 0) + ((moving ? grade : 0) - (view.grade || 0)) * k;
+    view.value = (view.value || 0) + ((moving ? load : 0) - (view.value || 0)) * k;
+    view.tired = (view.tired || 0) + (tired - (view.tired || 0)) * k;
+    view.terrain = terrain;
+    view.profile = profile;
+    var threshold = view.running ? gait.runExitPx : gait.runEnterPx;
+    view.running = moving && !water && Math.max(load, view.value) < c.walkOnly && tired < pose.tiredWalk && (fast || speed >= threshold);
+    var strides = cfg().follow.strides;
+    view.stride = (strides[kind] || strides.foot) * (view.running ? profile.fast : 1) * (1 - view.value * c.strideShorten);
+    view.hz = Math.min(fx.maxStepHz, profile.hz) * (1 - view.value * c.cadenceDrop);
+    return view;
+  };
+  F.advance = function (view, distance, dt) {
+    return Math.min(distance / view.stride, view.hz * dt);
+  };
   /** 카메라가 움직여도 대원의 위치는 지도 위에 남는다. 새 저장 필드는 만들지 않는다. */
   F.follow = function (u, chosen, size) {
     var c = cfg(), fc = c.follow, cache = u.cache || {}, space = u.follow;
     var partyFX = G.FX && G.FX.party || {}, gaitFX = partyFX.effort, effort = gaitFX && u.effort || 0;
     var zoom = space ? space.zoom : 1, root = space ? { x: space.x, y: space.y } : { x: u.pts[0][0], y: u.pts[0][1] };
-    var roles = F.roles(u), key = roles.join(':') + ':' + (space ? 'map' : 'screen'), time = Number(u.t) || 0;
+    var roles = F.roles(u), key = variant(u) + ':' + roles.join(':') + ':' + (space ? 'map' : 'screen'), time = Number(u.t) || 0;
     var state = cache.formation, scale = size * ((G.FX && G.FX.party && G.FX.party.spacing) || 1);
     var gap = (c.gaps || {})[(u.mount && u.mount.id) || 'walk'] || c.gaps.walk;
     var back = gap[0] * scale / zoom, side = gap[1] * scale / zoom;
@@ -239,6 +264,7 @@
     state.members[0].heading = chosen.heading; state.members[0].phase = chosen.phase; state.members[0].moving = !!u.moving;
     var separation = Math.max(fc.separation * size, gap[0] * scale * fc.separationGap) / zoom;
     state.members.slice(1).forEach(function (m, i) {
+      m.advance = 0;
       if (!space && !state.travelled) {
         if (u.moving) m.phase = chosen.phase + ((c.phaseOffsets || [])[i + 1] || 0);
         // 시트 비교 화면은 이동 경로가 없다. 방향 선택·자동 회전 때 모든 대원이 같은 방위를 향한다.
@@ -293,10 +319,7 @@
       if (distance <= stop || (!ford && !clear(m, next))) advance = 0;
       if (advance > 0) {
         m.x = next.x; m.y = next.y;
-        var load = m.water ? Math.max(effort, m.water.effort) : effort;
-        var stride = (fc.strides[roles[i + 1]] || fc.strides.foot) * size * (1 - load * (gaitFX ? gaitFX.strideShorten : 0));
-        var cadence = (partyFX.maxStepHz || 2.2) * (1 - load * (gaitFX ? gaitFX.cadenceDrop : 0));
-        m.phase += Math.min(advance * zoom / stride, cadence * dt);
+        m.advance = advance * zoom / size;
       }
       m.moving = advance * zoom > 0.01;
       if (!desired) { m.speed = 0; m.heading = previousHeading; m.arrived = true; }
@@ -305,11 +328,17 @@
     return roles.map(function (role, i) {
       var m = state.members[i], p = toScreen(m);
       if (lift && i) p.y -= (lift(m.x, -m.y) - rootLift) * zoom;
-      m.water = space && u.wadeAt ? u.wadeAt(m.x, -m.y) : null;
-      var speed = i ? m.speed : state.speed, gait = c.gait || {}, threshold = m.running ? (gait.runExitPx || 56) : (gait.runEnterPx || 70);
-      m.running = !!m.moving && !m.water && (!gaitFX || effort < gaitFX.walkOnly) && (!!u.fast || speed / size >= threshold);
+      var water = space && u.wadeAt ? u.wadeAt(m.x, -m.y) : u.water || null;
+      var speed = i ? m.speed : state.speed, kind = i ? role : variant(u);
+      // 짐꾼을 거느린 제독은 빈손이다. 일행의 끝은 아직 여울이나 반대쪽 비탈에 있을 수 있다.
+      if (!i && kind === 'porter') kind = 'foot';
+      var motion = m.motion || (m.motion = {});
+      if (!i && u.leadMotion) motion = u.leadMotion;
+      else if (u.readGround) u.readGround(motion, kind, m.x, -m.y, m.heading, dt, m.moving, speed, water);
+      else F.motion(motion, kind, u.terr || 'grass', u.grade || 0, water, u.fatigue, m.moving, speed / size, u.fast, dt);
+      if (i && m.advance) m.phase += F.advance(motion, m.advance, dt);
       return { index: i, role: role, leader: i === 0, gender: F.gender(u, i, roles.length), x: p.x, y: p.y, heading: m.heading, phase: m.phase, moving: m.moving,
-        speed: speed, water: m.water, gait: !m.moving ? 'idle' : m.running ? 'run' : 'walk',
+        speed: speed, water: water, motion: motion, gait: !m.moving ? 'idle' : motion.running ? 'run' : 'walk',
         worldX: m.x, worldY: m.y, m: { t: role === 'foot' || role === 'porter' ? 'person' : 'beast' } };
     });
   };
@@ -350,6 +379,8 @@
         var frame = mod(Math.floor(it.phase * count), count);
         it.sheet = sheet; it.im = im; it.cell = sheet.cells[row * count + frame]; it.frame = frame; it.row = row; it.direction = dir; it.flip = directionRow[1];
         it.scale = s * sheet.targetHeight / ((sheet.rowHeights || [])[row] || sheet.bodyHeight);
+        // 지도에서 줄이는 것은 마차 원화뿐이다. 발자국·대열·사람의 단위는 동일하다.
+        if (kind === 'wagon' || kind === 'oxwagon') it.scale *= u.wagonScale || G.FX.party.wagonScale.start;
         it.appearance = appearance || 'male_' + kind;
       } else {
         // 파일이 늦거나 없어도 편대는 남긴다. 같은 탈것의 기존 원화를 안전하게 쓴다.
@@ -363,7 +394,10 @@
     });
     // 땅에서 뒤쪽인 대원부터 그려 앞뒤 가림을 맞춘다.
     items.sort(function (a, b) { return a.y - b.y || a.index - b.index; });
-    items.forEach(function (it) { G.Party.drawCellShadow(ctx, u, it); });
+    items.forEach(function (it) {
+      if (G.ExpeditionPose && it.cell) G.ExpeditionPose.prepare(it, u, s);
+      G.Party.drawCellShadow(ctx, u, it);
+    });
     items.forEach(function (it) { G.Party.drawCell(ctx, u, it); });
     return items;
   };

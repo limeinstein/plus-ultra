@@ -15,15 +15,27 @@
     root.traverse(function(o){if(!o.isMesh)return;originals.add(o.geometry);
       var n=o.isInstancedMesh?o.count:1;
       for(var i=0;i<n;i++){
-        var g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();
+        // 같은 꼭짓점을 쓰는 삼각형은 번호만 잇는다. 위치·법선·무늬 좌표를 삼각형마다 복제하지 않는다.
+        var g=o.geometry.clone();
         if(o.isInstancedMesh){o.getMatrixAt(i,im);world.multiplyMatrices(o.matrixWorld,im);}else world.copy(o.matrixWorld);
-        g.applyMatrix4(world);var key=o.material.uuid,b=bins[key]||(bins[key]={mat:o.material,parts:[],n:0});b.parts.push(g);b.n+=g.attributes.position.count;
+        g.applyMatrix4(world);var key=o.material.uuid,b=bins[key]||(bins[key]={mat:o.material,parts:[],n:0,indices:0});
+        b.parts.push(g);b.n+=g.attributes.position.count;b.indices+=g.index?g.index.count:g.attributes.position.count;
       }
     });
     Object.keys(bins).forEach(function(key){var b=bins[key],g=new T.BufferGeometry();
       ['position','normal','uv'].forEach(function(name){var size=name==='uv'?2:3,arr=new Float32Array(b.n*size),off=0;
         b.parts.forEach(function(p){var a=p.attributes[name];if(a)arr.set(a.array,off);off+=p.attributes.position.count*size;});g.setAttribute(name,new T.BufferAttribute(arr,size));
-      });g.computeBoundingSphere();var m=new T.Mesh(g,b.mat);m.castShadow=m.receiveShadow=true;result.add(m);b.parts.forEach(function(p){p.dispose();});
+      });
+      if(b.parts.some(function(p){return p.index;})){
+        var Index=b.n>65535?Uint32Array:Uint16Array,indices=new Index(b.indices),base=0,at=0;
+        b.parts.forEach(function(p){
+          var n=p.attributes.position.count,idx=p.index&&p.index.array;
+          for(var j=0;j<(idx?idx.length:n);j++)indices[at++]=base+(idx?idx[j]:j);
+          base+=n;
+        });
+        g.setIndex(new T.BufferAttribute(indices,1));
+      }
+      g.computeBoundingSphere();var m=new T.Mesh(g,b.mat);m.castShadow=m.receiveShadow=true;result.add(m);b.parts.forEach(function(p){p.dispose();});
     });originals.forEach(function(g){g.dispose();});return result;
   }
   function setup(){
@@ -245,8 +257,8 @@
     r.frame++;r.inFrame=true;r.drawn=0;r.neededPixels=0;r.renders=0;r.jobs=[];r.jobKeys={};return true;
   };
   /* 모아 그리기 (2026-12-13 성능 점검 1번): 장면 안에서 새로 그려야 하는 배는 먼저 그린 그림을 이번 장면에 그대로 쓰고,
-     endFrame에서 한 판(아틀라스)의 칸마다 몰아 3D로 그린 뒤 한꺼번에 옮겨 담는다.
-     WebGL → 2D 복사는 그래픽 장치가 일을 마칠 때까지 기다리게 하므로, 배마다 하던 기다림이 장면당 한 번이 된다 (새 그림은 다음 장면부터). */
+     endFrame에서 한 판에 들어가는 만큼 모아 3D로 그린 뒤 한꺼번에 옮겨 담는다.
+     WebGL → 2D 복사는 그래픽 장치가 일을 마칠 때까지 기다리므로 한 묶음씩 복사한다. */
   function ensureBuffer(r,w,h,exact){
     var W=exact?w:Math.max(w,r.bufW||r.buffer),H=exact?h:Math.max(h,r.bufH||r.buffer);
     if(W!==(r.bufW||r.buffer)||H!==(r.bufH||r.buffer)){r.renderer.setSize(W,H,false);r.bufW=W;r.bufH=H;r.buffer=Math.max(W,H);}
@@ -254,13 +266,21 @@
   }
   function flushJobs(r){
     var jobs=r.jobs;if(!jobs||!jobs.length)return;
-    var c=cfg(),maxW=c.atlasMax||4096,x=0,y=0,row=0,W=0;
+    // 확대·고밀도 화면에서는 깊이·다중 표본 버퍼까지 함께 커진다. 판 하나만 확보하고 돌려 쓴다.
+    var c=cfg(),limit=Math.max(c.maxBuffer,c.atlasMax),x=0,y=0,row=0,W=0,H=0;
+    var group=[],groups=[group];
     jobs.slice().sort(function(a,b){return b.pixels-a.pixels;}).forEach(function(j){
-      if(x+j.pixels>maxW&&x>0){y+=row;x=0;row=0;}
-      j.sx=x;j.sy=y;x+=j.pixels;row=Math.max(row,j.pixels);W=Math.max(W,x);
+      if(x+j.pixels>limit){y+=row;x=0;row=0;}
+      if(y+j.pixels>limit){group=[];groups.push(group);x=y=row=0;}
+      group.push(j);j.sx=x;j.sy=y;x+=j.pixels;row=Math.max(row,j.pixels);
+      W=Math.max(W,x);H=Math.max(H,y+row);
     });
-    ensureBuffer(r,W,y+row,false);r.atlasW=Math.max(r.atlasW||0,W);r.atlasH=Math.max(r.atlasH||0,y+row);
+    ensureBuffer(r,W,H,false);r.atlasW=W;r.atlasH=H;
     r.renderer.setScissorTest(true);
+    groups.forEach(function(batch){drawBatch(r,batch);});
+    r.jobs=[];r.jobKeys={};
+  }
+  function drawBatch(r,jobs){
     var done=[];
     jobs.forEach(function(j){
       if(!select(r,j.spec.type,j.spec))return;
@@ -278,7 +298,7 @@
       var kc=k.cv.getContext('2d');kc.clearRect(0,0,j.pixels,j.pixels);kc.drawImage(src,j.sx,H-j.sy-j.pixels,j.pixels,j.pixels,0,0,j.pixels,j.pixels);
       stamp(k,j.spec,j.pixels,j.at,j.angle,j.len,j.projected,j.overcast,j.view);
     });
-    r.batched=(r.batched||0)+done.length;r.jobs=[];r.jobKeys={};
+    r.batched=(r.batched||0)+done.length;
   }
   function stamp(k,spec,pixels,at,angle,len,projected,overcast,view){
     var light=spec.voyageLight;
@@ -294,6 +314,13 @@
     var needW=Math.max(rt.neededPixels||0,rt.atlasW||0),needH=Math.max(rt.neededPixels||0,rt.atlasH||0);rt.atlasW=rt.atlasH=0;
     rt.smallFrames=needW>0&&needW*needH<(rt.bufW||rt.buffer)*(rt.bufH||rt.buffer)*c.bufferShrinkRatio*c.bufferShrinkRatio?(rt.smallFrames||0)+1:0;
     if(rt.smallFrames>=c.bufferShrinkFrames){ensureBuffer(rt,Math.max(c.minBuffer,needW),Math.max(c.minBuffer,needH),true);rt.smallFrames=0;}
+    var now=performance.now();
+    if(now>=(rt.nextSweep||0)){
+      rt.nextSweep=now+c.reuseHoldMs;
+      Object.keys(reuse).forEach(function(id){
+        if(now-reuse[id].seen>c.reuseHoldMs){reuse[id].cv.width=0;delete reuse[id];}
+      });
+    }
     trimModels(rt,Math.max(0,c.idleModels||0));rt.inFrame=false;
   };
   // 항구의 같은 함선과 같은 조명으로 먼저 그린다. 항해를 시작한 뒤 첫 돛·그림자 셰이더를 기다리지 않는다.
@@ -367,7 +394,7 @@
     // 바로 앞에 그린 다른 선종이 아니라 이 배의 모형과 그림자 폭으로 버퍼 크기를 정한다.
     // 선종을 번갈아 그릴 때 같은 배의 해상도가 바뀌어 캔버스를 다시 할당하던 것을 막는다.
     var key=c.reuseMs>0&&spec.sid!=null?String(spec.sid):null,k=key?reuse[key]:null;
-    var scene=G.Game.scene,rig=G.SailDesign?G.SailDesign.rigKey(spec.type,spec):'';
+    var scene=G.Game&&G.Game.scene,rig=G.SailDesign?G.SailDesign.rigKey(spec.type,spec):'';
     var visibleModel=r.models[spec.type+(rig?'@'+rig:'')];
     if(visibleModel&&r.inFrame)visibleModel.seen=r.frame;
     if(!preparing&&r.inFrame&&key&&scene&&scene.runtime&&G.ShipSprite&&
@@ -419,8 +446,7 @@
     if(light)model.voyageReady=(model.voyageReady||0)|(projected?2:1);
     contactShadow(ctx,x,y,angle,len,spec,r.ship.s,c,projected);
     if(key){
-      if(!k){k=reuse[key]={cv:document.createElement('canvas')};
-        if(Object.keys(reuse).length>24)Object.keys(reuse).forEach(function(id){if(start-(reuse[id].seen||0)>5000)delete reuse[id];});}   // 오래 안 보인 배의 그림은 버린다
+      if(!k)k=reuse[key]={cv:document.createElement('canvas')};
       if(k.cv.width!==pixels){k.cv.width=pixels;k.cv.height=pixels;}
       var kc=k.cv.getContext('2d');kc.clearRect(0,0,pixels,pixels);kc.drawImage(r.renderer.domElement,0,r.bufH-pixels,pixels,pixels,0,0,pixels,pixels);
       stamp(k,spec,pixels,start,angle,len,projected,overcast,view);
@@ -433,6 +459,17 @@
   var PI2=Math.PI*2;
   P.stats=function(){return rt?Object.assign({},rt.stats,{ready:!!rt.type,lost:rt.lost,failures:Object.assign({},failedTypes),builds:rt.builds,cachedTypes:Object.keys(rt.models),drawn:rt.drawn,geometries:rt.renderer.info.memory.geometries,textures:rt.renderer.info.memory.textures}):{ready:false,failure:failure,failures:Object.assign({},failedTypes)};};
   P.debug=function(){return rt?{batched:rt.batched||0,deferred:rt.deferred||0,reused:rt.reused||0,frames:rt.frames,buf:[rt.bufW,rt.bufH],models:Object.keys(rt.models).length,builds:rt.builds}:null;};
+  // 입항·상륙 뒤에는 완성된 모형은 남기고, 지난 항해의 자세별 그림과 확대용 버퍼만 비운다.
+  P.leaveWater=function(){
+    warmQ=[];firstPictures.clear();
+    Object.keys(reuse).forEach(function(id){reuse[id].cv.width=0;});
+    reuse={};
+    if(rt&&!rt.lost){
+      Object.keys(rt.models).forEach(function(id){rt.models[id].voyageReady=0;});
+      ensureBuffer(rt,cfg().minBuffer,cfg().minBuffer,true);
+      rt.smallFrames=0;
+    }
+  };
   P.dispose=function(){reuse={};warmQ=[];firstPictures.clear();if(rt){Object.keys(rt.models).forEach(function(id){dropModel(rt,id);});release(rt.scene);if(rt.sun.shadow.map)rt.sun.shadow.map.dispose();if(rt.sun.shadow.mapPass)rt.sun.shadow.mapPass.dispose();rt.renderer.dispose();rt.renderer.forceContextLoss();rt=null;}failure=null;failedTypes={};};
   window.addEventListener('pagehide',P.dispose);
   // 초기 갤리온 시제품의 공개 이름은 범위를 유지한 채 호환한다.

@@ -54,9 +54,8 @@
     }
   }
   /** squared distance to nearest pixel where feat(x,y) is true, horizontal wrap handled by padding */
-  function edt2d(isFeat, w, h, pad) {
+  function edt2d(isFeat, w, h, pad, grid) {
     var ew = w + pad * 2;
-    var grid = new Float32Array(ew * h);
     var INF = 1e20, x, y;
     for (y = 0; y < h; y++) {
       var row = y * ew;
@@ -80,7 +79,6 @@
       edt1d(f, ew, d, v, z);
       for (x = 0; x < ew; x++) grid[r + x] = d[x];
     }
-    return grid;
   }
 
   // ---------------------------------------------------------------- 좁은 물길
@@ -172,16 +170,17 @@
     geoTex = new Uint8Array(W * H * 4);
     var x, y, idx, gi, s, o, fr, cr;
     // pass 1: land pixels -> distance to nearest water
-    var dist = edt2d(function (x, y) { return land[y * W + x] === 0; }, W, H, pad);
+    // 해안 양쪽과 강을 차례로 계산한다. 다음 단계가 앞 단계의 임시 공간을 덮어 쓴다.
+    var dist = new Float32Array(ew * H);
+    edt2d(function (x, y) { return land[y * W + x] === 0; }, W, H, pad, dist);
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       idx = y * W + x; if (!land[idx]) continue;
       s = Math.sqrt(dist[y * ew + x + pad]) - 0.5; o = idx * 4;
       fr = 128 + s * 16; geoTex[o] = fr > 255 ? 255 : fr;
       cr = 128 + s * 2; geoTex[o + 1] = cr > 255 ? 255 : cr;
     }
-    dist = null;
     // pass 2: water pixels -> distance to nearest land
-    dist = edt2d(function (x, y) { return land[y * W + x] === 1; }, W, H, pad);
+    edt2d(function (x, y) { return land[y * W + x] === 1; }, W, H, pad, dist);
     var t2 = performance.now();
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       idx = y * W + x; o = idx * 4;
@@ -191,11 +190,10 @@
         cr = 128 + s * 2; geoTex[o + 1] = cr < 0 ? 0 : cr;
       }
     }
-    dist = null;
     var t3 = performance.now();
-    Geo.mouths = linkRiverMouths(rivBits, land);
+    Geo.mouths = linkRiverMouths(rivBits, land, new Uint8Array(dist.buffer, 0, W * H));
     Geo.timingMouths = performance.now() - t3;
-    riverField(rivBits);
+    riverField(rivBits, dist);
     Geo.landMask = land;
     Geo.timing = { unpack: t1 - t0, edt: t2 - t1, pack: performance.now() - t2 };
     Geo.ready = true;
@@ -216,16 +214,17 @@
   /** 강 하구 잇기: 강 자료의 줄기가 바다 몇 칸 앞에서 끊긴 곳(예: 테주강·리스본)이 있어, 강물이 땅 한가운데서 멈춘 것처럼 보인다.
       이어진 강 줄기마다 끝점 가운데 바다에 가장 가까운 한 곳(하구)만 골라, 흐르던 방향으로 가장 가까운 바다까지 강 칸을 잇는다.
       강은 보기용이라 배의 판정(육지·바다)에는 영향이 없다. */
-  function linkRiverMouths(rivBits, land) {
+  function linkRiverMouths(rivBits, land, visited) {
     var N = W * H, i, x, y, k;
     function isR(j) { return (rivBits[j >> 3] >> (j & 7)) & 1; }
     function setR(j) { rivBits[j >> 3] |= 1 << (j & 7); }
     function idx(xx, yy) { return yy * W + ((xx % W) + W) % W; }
-    var comp = new Int32Array(N), nComp = 0, stack = [], ends = {}, hasMouth = {}, linked = 0;
+    var nComp = 0, stack = [], ends = {}, hasMouth = {}, linked = 0;
+    visited.fill(0);
     var DX = [-1, 0, 1, -1, 1, -1, 0, 1], DY = [-1, -1, -1, 0, 0, 1, 1, 1];
     for (i = 0; i < N; i++) {
-      if (comp[i] || !isR(i) || !land[i]) continue;
-      nComp++; comp[i] = nComp; stack.push(i);
+      if (visited[i] || !isR(i) || !land[i]) continue;
+      nComp++; visited[i] = 1; stack.push(i);
       while (stack.length) {
         var c = stack.pop(), cx = c % W, cy = (c / W) | 0, nb = 0, last = -1;
         for (k = 0; k < 8; k++) {
@@ -234,7 +233,7 @@
           if (!land[j]) hasMouth[nComp] = 1;   // 이미 바다에 닿은 강 줄기는 건드리지 않는다
           if (!isR(j)) continue;
           nb++; last = j;
-          if (!comp[j] && land[j]) { comp[j] = nComp; stack.push(j); }
+          if (!visited[j] && land[j]) { visited[j] = 1; stack.push(j); }
         }
         if (nb <= 1) {   // 끝점: 가장 가까운 바다 칸을 찾는다 (흐르던 방향 쪽을 조금 더 친다)
           var dxr = 0, dyr = 0;
@@ -269,8 +268,8 @@
 
   /** 강 거리장 → geo 텍스처 B: 가장 가까운 강 칸까지의 거리(칸, 0~8)를 255-거리×31.9 로 담는다.
       셰이더가 이것으로 강폭·굽이·강변·골짜기·하구를 그린다. 모따기 거리 변환 두 번 (가로는 이어 붙임) */
-  function riverField(rivBits) {
-    var N = W * H, D = new Uint16Array(N), INF = 8 * 16 + 40, x, y, i, v;
+  function riverField(rivBits, tmp) {
+    var N = W * H, D = new Uint16Array(tmp.buffer, 0, N), INF = 8 * 16 + 40, x, y, i, v;
     for (i = 0; i < N; i++) D[i] = (rivBits[i >> 3] >> (i & 7)) & 1 ? 0 : INF;
     var A = 16, B = 23;
     for (var rep = 0; rep < 2; rep++) {
@@ -297,10 +296,11 @@
     }
     for (i = 0; i < N; i++) { var d = D[i] / 16 * 31.875; geoTex[i * 4 + 2] = d >= 255 ? 0 : 255 - Math.round(d); }
     // A: 강 줄기를 가우스로 흐린 값 (σ 0.75칸) — 대각선으로 이어진 강 칸도 끊기지 않는 매끈한 강줄기가 된다
-    var K = [0.0561, 0.2342, 0.4194, 0.2342, 0.0561], tmp = new Float32Array(N), NORM = 1 / 0.53;
+    // D와 tmp는 같은 공간이다. 거리가 0인 칸은 원래 강 비트에서 직접 읽는다.
+    var K = [0.0561, 0.2342, 0.4194, 0.2342, 0.0561], NORM = 1 / 0.53;
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       i = y * W + x; var acc = 0;
-      for (var k = -2; k <= 2; k++) { var xx = (x + k + W) % W, j = y * W + xx; if (!D[j]) acc += K[k + 2]; }
+      for (var k = -2; k <= 2; k++) { var xx = (x + k + W) % W, j = y * W + xx; if ((rivBits[j >> 3] >> (j & 7)) & 1) acc += K[k + 2]; }
       tmp[i] = acc;
     }
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {

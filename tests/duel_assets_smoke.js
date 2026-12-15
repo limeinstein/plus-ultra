@@ -79,7 +79,11 @@ ok(S.source && S.source.width === 1536 && S.source.height === 1024 && S.source.c
 ok(art.sheet.animations.attack.frames === 6 && art.sheet.animations.defense.frames === 4 && art.sheet.animations.hit.frames === 3 && art.sheet.animations.action.frames === 6, '동작별 프레임 수');
 const duelFx = sandbox.G.FX.duel, duelCode = fs.readFileSync(path.join(ROOT, 'js/games/duel.js'), 'utf8');
 ok(duelFx.idleFrame === 0 && duelFx.breathRate <= 1.5 && duelFx.breathScale <= 0.002, '대기 자세는 고정하고 호흡만 느리고 작게');
-ok(/return \[3, D\.idleFrame == null \? 0 : D\.idleFrame\]/.test(duelCode) && !/Math\.floor\(t \* 5\.5\) % 4/.test(duelCode), '대기 중 행동 프레임을 빠르게 순환하지 않음');
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/games/duelmotion.js'), 'utf8'), sandbox);
+for (const pt of [0, .3, .7, 1]) {
+  const [row, col] = sandbox.G.DuelMotion.sample({ pose: 'idle', pt });
+  ok(row === 3 && col === duelFx.idleFrame, '대기 중 행동 프레임을 빠르게 순환하지 않음');
+}
 
 const fighterDir = path.join(ROOT, 'images/duel/fighters');
 // 제독 생김새 시트(이강희 = ganghui 등): 21종 밖의 파일이 있으면 같은 규격으로 점검 — 없으면 main_admiral로 대신 나온다

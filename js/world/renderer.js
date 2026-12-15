@@ -1641,29 +1641,47 @@ void main(){
        배가 움직여 여유의 40%를 쓰면 진행 방향으로 앞선 새 판을 한 장면에 1/4씩 뒤에서 그려 두었다가 바꿔 끼운다(끊김 없이).
        확대가 바뀌거나 판 밖으로 나가면 그 자리에서 한 번에 다시 그린다.
      · 화면 — 바다(물결·포말·빙산)는 매 장면 새로 그리고, 육지는 캐시에서 읽어 섞은 뒤 구름·색보정 */
+  var pendingCompiles = new WeakMap(), owners = new WeakMap();
   function context(canvas) {
-    return canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    var gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    // 표지에서 미리 컴파일할 때부터 복구를 허용한다. 아직 Renderer가 없을 때도 장치를 잃을 수 있다.
+    if (gl && !owners.has(canvas)) {
+      owners.set(canvas, null);
+      canvas.addEventListener('webglcontextlost', function (e) {
+        e.preventDefault();
+        var pending = pendingCompiles.get(canvas), renderer = owners.get(canvas);
+        if (pending) { pending.lost = true; pendingCompiles.delete(canvas); }
+        if (renderer) { renderer.lost = true; renderer.stats.lost++; }
+      });
+      canvas.addEventListener('webglcontextrestored', function () {
+        var renderer = owners.get(canvas);
+        if (!renderer) return;
+        try { renderer._init(); renderer.lost = false; }
+        catch (err) { console.warn('[지도] 그리기 장치를 되살리지 못했습니다: ' + err.message); }
+      });
+    }
+    return gl;
   }
-  var pendingCompiles = new WeakMap();
   function Renderer(canvas) {
     this.canvas = canvas;
     var gl = context(canvas);
-    if (!gl || gl.isContextLost()) throw new Error('WebGL2 not available');
+    if (!gl) throw new Error('WebGL2 not available');
     this.gl = gl;
-    this.lost = false;
+    this.lost = gl.isContextLost();
+    this.caches = [null, null];
     this.stats = { full: 0, strips: 0, swaps: 0, lost: 0 };
     var pending = pendingCompiles.get(canvas);
     pendingCompiles.delete(canvas);
-    this._init(pending && pending.gl === gl && !pending.lost ? pending.programs : null);
-    /* GPU 메모리가 모자라거나 드라이버가 다시 시작하면 브라우저가 WebGL 컨텍스트를 거둬 간다.
-       그대로 두면 바다·지도가 검게 남으므로, 돌려받을 수 있게 알리고(preventDefault) 돌아오면 셰이더·텍스처를 다시 만든다. */
-    var self = this;
-    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); self.lost = true; self.stats.lost++; }, false);
-    canvas.addEventListener('webglcontextrestored', function () {
-      try { self._init(); self.lost = false; }
-      catch (err) { if (window.console) console.warn('[지도] 그리기 장치를 되살리지 못했습니다: ' + err.message); }
-    }, false);
+    owners.set(canvas, this);
+    if (this.lost) return;   // 복구 이벤트가 처음부터 다시 준비한다.
+    try { this._init(pending && pending.gl === gl && !pending.lost ? pending.programs : null); }
+    catch (err) {
+      if (!gl.isContextLost()) { owners.set(canvas, null); throw err; }
+      this.lost = true;
+    }
   }
+  // 이미 교체한 캔버스가 늦게 복구돼도 전 세계 지도와 수로를 한 벌 더 올리지 않는다.
+  Renderer.prototype.detach = function () { owners.set(this.canvas, null); };
   /** 그래픽 가속 없이 소프트웨어로 그리는가 (SwiftShader·llvmpipe 등) — 셰이더 컴파일이 수 분 걸릴 수 있다 (QA 2026-12-05) */
   Renderer.softwareGL = function (canvas) {
     try {
@@ -1683,7 +1701,7 @@ void main(){
     gl.flush();
     pending.ready = new Promise(function (resolve) {
       function poll() {
-        pending.lost = gl.isContextLost();
+        pending.lost = pending.lost || gl.isContextLost();
         if (pending.lost || pending.programs.every(function (program) { return gl.getProgramParameter(program, ext.COMPLETION_STATUS_KHR); })) return resolve();
         setTimeout(poll, 32);
       }
@@ -1989,12 +2007,31 @@ void main(){
   };
   /** 뒤에서 판을 몇 줄로 나눠 그릴지: 판이 클수록 잘게 (한 장면에 무거운 육지 패스를 조금씩) */
   function stripsFor(cw, ch) { return Math.max(4, Math.min(10, Math.round(cw * ch / 450000))); }
-  Renderer.prototype._ensureCache = function (view, W, H, zoom) {
-    var gl = this.gl, self = this, key = cacheKey(view,W);
-    var cw = Math.min(this.maxTex, Math.ceil(W * 1.45)), ch = Math.min(this.maxTex, Math.ceil(H * 1.45));
-    // 뒤 판은 늘 지금 크기로 — 앞 판은 크기가 달라도(해상도를 막 바꿨을 때) 화면을 덮는 동안 그대로 쓴다
+  function freeCache(gl, c) {
+    if (!c) return;
+    gl.deleteTexture(c.tex); gl.deleteFramebuffer(c.fbo); freeHydro(gl, c.hydro);
+  }
+  // 항구에서는 바로 쓸 앞판 하나만 남긴다. 빗방울의 화면 복사본도 다음 비가 올 때 다시 만든다.
+  Renderer.prototype.releaseSpare = function () {
+    if (this.lost || this.gl.isContextLost()) return;
+    freeCache(this.gl, this.caches[1]);
+    this.caches[1] = null; this.job = null;
+    var wet = this._weatherOptics;
+    if (wet) {
+      this.gl.deleteTexture(wet.tex); this.gl.deleteBuffer(wet.buffer); this.gl.deleteVertexArray(wet.vao);
+      this._weatherOptics = null;
+    }
+  };
+  Renderer.prototype._backCache = function (w, h) {
     var bk = this.caches[1];
-    if (!bk || bk.w !== cw || bk.h !== ch) { if (bk) { gl.deleteTexture(bk.tex); gl.deleteFramebuffer(bk.fbo); freeHydro(gl,bk.hydro); } this.caches[1] = this._newCache(cw, ch); this.job = null; }
+    if (bk && bk.w === w && bk.h === h) return bk;
+    freeCache(this.gl, bk);
+    this.job = null;
+    return this.caches[1] = this._newCache(w, h);
+  };
+  Renderer.prototype._ensureCache = function (view, W, H, zoom) {
+    var self = this, key = cacheKey(view,W);
+    var cw = Math.min(this.maxTex, Math.ceil(W * 1.45)), ch = Math.min(this.maxTex, Math.ceil(H * 1.45));
     // 카메라가 움직이는 빠르기 (화면 px/장면, 부드럽게)
     var lv = this._lastView, vx = 0, vy = 0;
     if (lv && lv.zoom === zoom) { vx = wrap(view.lon - lv.lon) * zoom; vy = (view.lat - lv.lat) * zoom; }
@@ -2008,6 +2045,7 @@ void main(){
       c.lon = wrap(view.lon + lx / zoom); c.lat = view.lat + ly / zoom; c.zoom = zoom; c.key = key; c.ready = false; c.hydroReady=false;
     }
     var front = this.caches[0], back = this.caches[1], j = this.job;
+    if (j && (back.w !== cw || back.h !== ch)) this.job = j = null;
     // 날짜만 넘겼다면 기존 그림 위에서 새 계절을 여러 프레임에 걸쳐 그린다.
     var seasonChanged = front && front.ready && front.key !== key &&
       front.key.slice(0, front.key.lastIndexOf('|')) === key.slice(0, key.lastIndexOf('|'));
@@ -2017,6 +2055,9 @@ void main(){
         back.ready = true; var okBack = this._covers(back, view.lon, view.lat, zoom, W, H, key, 1); back.ready = false;
         if (okBack) { for (var k = j.i; k < j.n; k++) this._renderStrip(back, view, Math.floor(k * ch / j.n), Math.floor((k + 1) * ch / j.n)); back.ready = true; this.job = null; this.caches = [back, front]; this.stats.swaps++; return this.caches[0]; }
       }
+      // 단번에 다시 그릴 때는 기존 판을 그대로 쓴다. 두 번째 판은 이동 중에 여러 장면으로 나눠 그릴 때 필요하다.
+      if (!back && front && front.w === cw && front.h === ch) { back = front; front = null; }
+      else back = this._backCache(cw, ch);
       plan(back);
       this._renderStrip(back, view, 0, ch); back.ready = true; this.job = null;
       this.caches = [back, front]; this.stats.full++;
@@ -2031,7 +2072,9 @@ void main(){
       // 확대·해상도가 바뀐 판(늘여 쓰는 중)은 확대가 멈추면 새로, 아니면 여유의 40%를 쓰면 진행 방향으로 앞선 판을
       var stale = front.zoom !== zoom || front.w !== cw || front.h !== ch;
       var used = Math.max(Math.abs(wrap(view.lon - front.lon)) * zoom / Math.max(1, mX), Math.abs(view.lat - front.lat) * zoom / Math.max(1, mY));
-      if (seasonChanged || (stale && this._zoomStill >= 3) || (!stale && used > 0.4)) { plan(back); this.job = { i: 0, n: stripsFor(cw, ch) }; }
+      if (seasonChanged || (stale && this._zoomStill >= 3) || (!stale && used > 0.4)) {
+        plan(this._backCache(cw, ch)); this.job = { i: 0, n: stripsFor(cw, ch) };
+      }
     }
     return this.caches[0];
   };
@@ -2050,7 +2093,7 @@ void main(){
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.deleteTexture(c.tex); gl.deleteFramebuffer(c.fbo); freeHydro(gl,c.hydro);this._activeHydro=null;
+    freeCache(gl,c);this._activeHydro=null;
     this._warmed = true;
   };
   /** 이 화면(view — draw 와 같은 모양)을 덮는 육지 판을 미리 그려 둔다. step 이면 한 번에 한 줄씩(부를 때마다) — 다 되면 true.
@@ -2059,8 +2102,8 @@ void main(){
     var gl = this.gl, cv = this.canvas; if (this.lost || gl.isContextLost()) return true;
     var W = cv.width, H = cv.height, zoom = view.zoom * (W / (view.cssWidth || W)), key = cacheKey(view,W);
     if (this.prepared(view)) return true;
-    var cw = Math.min(this.maxTex, Math.ceil(W * 1.45)), ch = Math.min(this.maxTex, Math.ceil(H * 1.45)), bk = this.caches[1];
-    if (!bk || bk.w !== cw || bk.h !== ch) { if (bk) { gl.deleteTexture(bk.tex); gl.deleteFramebuffer(bk.fbo); freeHydro(gl,bk.hydro); } bk = this.caches[1] = this._newCache(cw, ch); this.job = null; }
+    var cw = Math.min(this.maxTex, Math.ceil(W * 1.45)), ch = Math.min(this.maxTex, Math.ceil(H * 1.45));
+    var bk = this._backCache(cw, ch);
     var pw = this.job;
     if (!pw || bk.lon !== view.lon || bk.lat !== view.lat || bk.zoom !== zoom || bk.key !== key) {
       bk.lon = view.lon; bk.lat = view.lat; bk.zoom = zoom; bk.key = key; bk.ready = false; bk.hydroReady=false;
@@ -2075,12 +2118,13 @@ void main(){
   /** 화면과 입력을 갱신하면서 앞서 맡긴 GPU 작업이 끝나기를 기다린다. */
   Renderer.prototype.finish = function () {
     var gl = this.gl; if (this.lost || gl.isContextLost()) return Promise.resolve();
-    var fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    var fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), stats = this.stats, generation = stats.lost;
     if (!fence) return Promise.resolve();
     gl.flush();
     return new Promise(function (resolve) {
       function poll() {
-        if (!gl.isContextLost() && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) { setTimeout(poll, 16); return; }
+        if (gl.isContextLost() || generation !== stats.lost) return resolve();
+        if (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) { setTimeout(poll, 16); return; }
         gl.deleteSync(fence); resolve();
       }
       setTimeout(poll, 0);

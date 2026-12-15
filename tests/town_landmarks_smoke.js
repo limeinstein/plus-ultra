@@ -11,7 +11,7 @@ const ROOT = path.resolve(__dirname, '..');
 const GAME = pathToFileURL(path.join(ROOT, process.env.PAGE || 'index.html')).href;
 const OUT = process.env.OUT || path.join(require('os').tmpdir(), 'town_landmark_shots');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
-const CITIES = [112, 33, 14, 7, 145];   // 이스탄불·로마·파리·세비야·델리
+const CITIES = [112, 33, 14, 7, 145, 38, 0];   // 이스탄불·로마·파리·세비야·델리·런던·리스본
 
 (async function () {
   fs.mkdirSync(OUT, { recursive: true });
@@ -24,18 +24,25 @@ const CITIES = [112, 33, 14, 7, 145];   // 이스탄불·로마·파리·세비�
   try {
     await page.goto(GAME);
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
-    await page.evaluate(() => G.Game.go('create'));
-    await page.waitForSelector('#nm', { timeout: 30000 });
-    await page.fill('#nm', '이강희');   // 시험 캐릭터 — 엔터로 바로 시작
-    await page.evaluate(() => { G.Scenes.city.prologue = async function () { G.Game.state.flags.prologue = true; }; });
-    await page.press('#nm', 'Enter');
-    await page.waitForFunction(() => G.Game.sceneName === 'city' && G.Game.state && G.Game.state.player, null, { timeout: 90000 });
-    await page.waitForTimeout(1200);
+    await page.evaluate(async () => {
+      const s = G.State.newGame({ name: '거리 배치 검사', nation: 'PT', job: 'explorer', age: 24, birth: { m: 1, d: 1 },
+        st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
+      s.settings.res = .35;
+      await G.Game.ensureGeo();
+      s.date = { y: 1655, m: 5, d: 1 };
+      G.DiscMove.apply();
+    });
     let total = 0;
     for (const cid of CITIES) {
-      await page.evaluate((cid) => { const s = G.Game.state, c = G.CITY_DATA[cid]; s.date = { y: 1700, m: 5, d: 1 }; s.loc = { mode: 'city', city: cid, lon: c.lon, lat: c.lat }; document.querySelectorAll('.modal-back,.dlg').forEach(w => w.remove()); G.Game.go('city', { cityId: cid }); }, cid);
-      await page.waitForFunction(() => G.Town.active() && G.Town.runtime() && G.Town.runtime().marks, null, { timeout: 30000 });
-      await page.waitForTimeout(2500);
+      await page.evaluate(cid => {
+        const s = G.Game.state;
+        // 단서가 있는 입항의 그림 배치를 본다. 출현 확률은 city_mirage_smoke.js에서 확인한다.
+        s.mirageVisit = { v: s.portVisit || 0, c: { [cid]: 1 } };
+        G.DISCOVERIES.filter(d => d.city === cid && G.Disc.isBuilding(d) && !d.chainStudy)
+          .forEach(d => G.Disc.addHint(d.id, 'contract:test'));
+        G.Game.go('city', { cityId: cid, load: true });
+      }, cid);
+      await page.waitForFunction(cid => G.Town.city()?.id === cid && !G.Scenes.city.isBusy(), cid, { timeout: 30000 });
       const r = await page.evaluate(() => {
         const st = G.Town.runtime(), out = { city: st.city.name, marks: [], overlap: [], floating: [], small: [], noName: [] };
         const hMin = Math.min.apply(null, st.items.map(it => it.h));
@@ -44,7 +51,7 @@ const CITIES = [112, 33, 14, 7, 145];   // 이스탄불·로마·파리·세비�
           const a = m.x, b = m.x + m.cv.width;
           st.items.forEach(it => { if (it.x < b && it.x + it.w > a) out.overlap.push(m.id + '×' + it.kind); });
           if (Math.abs(m.y - 768) > 20) out.floating.push(m.id + '@' + m.y);
-          if (m.d && m.cv.height < Math.min(hMin, 300) && m.cv.width < 800)   // 로마의 기둥 같은 작은 옛 자취는 빼고 — 건축 발견물만 out.small.push(m.id + ' ' + m.cv.width + '×' + m.cv.height);
+          if (m.d && m.cv.height < Math.min(hMin, 300) && m.cv.width < 800) out.small.push(m.id + ' ' + m.cv.width + '×' + m.cv.height);
           if (!m.name) out.noName.push(m.id);
         });
         return out;
@@ -70,6 +77,9 @@ const CITIES = [112, 33, 14, 7, 145];   // 이스탄불·로마·파리·세비�
         ok(n.near, r.city + ' — 「' + n.id + '」 앞에 서면 「↑ 살펴보기」');
         ok(n.picked && (n.building ? n.picked[0] === 'landmark' && n.picked[1] === n.id : n.picked[0] === 'inspect'), r.city + ' — 누르면 ' + (n.building ? '발견(city.lookAt)으로' : '설명을 본다'));
         await page.waitForTimeout(400);
+        await page.waitForFunction(() => !G.Img.busy());
+        const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+        ok(!missing.length, r.city + ' — 그림 누락 0 ' + missing.join(', '));
         await page.screenshot({ path: path.join(OUT, cid + '_' + n.id + '.png') });
       }
     }
@@ -78,6 +88,5 @@ const CITIES = [112, 33, 14, 7, 145];   // 이스탄불·로마·파리·세비�
     console.log('OK');
   } catch (e) {
     console.error('FAIL:', e.message); process.exitCode = 1;
-    await page.screenshot({ path: path.join(OUT, 'fail.png') }).catch(() => {});
   } finally { await browser.close(); }
 })();

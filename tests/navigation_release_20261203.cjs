@@ -144,6 +144,7 @@ async function main() {
 
       const laterCity = G.CITY_DATA.find(city => city?.founded > 1480 && !city.until);
       const building = { ...G.DISC.colosseum, city: laterCity.id };
+      b.hints[building.id] = { src: 'book:test' };
       b.date.y = laterCity.founded - 1;
       const earlyCityHidden = !G.Disc.inTown(building) && !G.Disc.checkCity(laterCity.id).length;
       b.date.y = laterCity.founded;
