@@ -20,8 +20,12 @@ const root=path.resolve(__dirname,'..'),out=(process.env.OUT || path.join(root,'
    G.State.newGame({name:'동물 흔적 검사',nation:'PT',job:'explorer',age:24,birth:{m:1,d:1},st:{str:60,int:60,mar:60,cha:60},sk:{},lg:[],diff:'normal'});
    G.Game.state.settings.res=.35;
    const A=G.AnimalTracking,rows=Object.keys(G.ANIMAL_TRACKING).map(id=>G.DISC[id]);
-   check(rows.length===261,'전체 종 수');
-   G.DISCOVERIES.filter(d=>d.animal).forEach(d=>check(A.is(d),'동물 누락 '+d.id));
+   check(rows.length===262&&rows.includes(G.DISC.antpeople),'전체 종 수와 남극의 얼음새 연결');
+   // 발자국이 없는 관찰종은 현장 원화로만 등록된다.
+   G.DISCOVERIES.filter(d=>d.animal&&!G.KrBeasts.isLegend(d)&&!G.INTERESTS.myth.has(d)).forEach(d=>{
+     const profile=G.AnimalMotion.profile(d.id);
+     check(A.is(d)||(profile?.natural&&G.Img.has(profile.key)),'동물 누락 '+d.id);
+   });
    ['rubber','sakura','mangrove','bullocho'].forEach(id=>check(!A.is(G.DISC[id]),'식물 제외 '+id));
    const keys=[...new Set(['animal-tracking/footprints',...rows.map(d=>{const p=A.profile(d);return p.slot!=null?'animal-tracking/animals-'+p.sheet:p.key;})])];
    for(let i=0;i<keys.length;i+=24)await G.Img.preload(keys.slice(i,i+24).map(k=>[k]));
@@ -33,6 +37,7 @@ const root=path.resolve(__dirname,'..'),out=(process.env.OUT || path.join(root,'
    const disc=G.Disc,old={needMet:disc.needMet,opened:disc.opened,built:disc.built,noClueRoll:disc.noClueRoll,findK:disc.findK};
    const tiger=G.DISC.tiger,dolphin=G.DISC.dolphin;
    disc.needMet=d=>d===tiger||d===dolphin;disc.opened=()=>true;disc.built=()=>true;disc.noClueRoll=()=>true;disc.findK=()=>1;
+   await G.Game.ensureGeo();
    const pos=A.position(tiger);
    check(!disc.checkLand(pos.lon+1,pos.lat).hits.some(d=>d===tiger),'발자국에서 즉시 발견 금지');
    check(disc.checkLand(pos.lon,pos.lat).hits.some(d=>d===tiger),'동물 앞에서 발견');
@@ -40,7 +45,6 @@ const root=path.resolve(__dirname,'..'),out=(process.env.OUT || path.join(root,'
    check(disc.checkSea(dolphin.lon,dolphin.lat).some(d=>d===dolphin),'수중 동물 앞에서 발견');
    Object.assign(disc,old);
    delete G.Game.state.discDay;
-   await G.Game.ensureGeo();
    // 실제 뭍·바다 장면이 새 그리기 함수를 부르는지 확인한다.
    const draw=A.draw,calls=[];A.draw=function(){calls.push(arguments[2]);return draw.apply(A,arguments);};
    await G.Game.go('land',{from:0});for(let i=0;i<6;i++)G.Scenes.land.update(0);

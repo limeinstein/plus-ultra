@@ -14,6 +14,7 @@
   const RADIUS = fx.radius;
   const bounce = fx.rebound;
   const instrumentFx = fx.instrument;
+  const impact = fx.impact;
   // 등불 앞에서 모자 챙, 두건, 머리카락과 소매의 모양이 서로 다른 윤곽을 만든다.
   const fanHeads = [
     'M-11 14 -12 3 Q-18 1-20-1 L-14-6 -10-17 Q-1-20 12-16 L16-6 22-2 Q21 2 13 4 L11 14 7 18-6 18Z',
@@ -214,6 +215,7 @@
       this.nearFloor = nearFloor;
       this.motion = matchMedia('(prefers-reduced-motion: reduce)');
       this.crowd = 0;
+      this.aspect = 1;
       this.births = [];
       this.clock = 0;
       this.clear();
@@ -221,6 +223,8 @@
         const ratio = Math.min(2, window.devicePixelRatio || 1);
         canvas.width = Math.round(canvas.clientWidth * ratio);
         canvas.height = Math.round(canvas.clientHeight * ratio);
+        // 넓고 낮은 무대에서도 주사위와 눈금이 납작해지지 않게 그릴 때만 비율을 보정한다.
+        this.aspect = Math.sqrt(Math.max(1, canvas.width * H / (Math.max(1, canvas.height) * W)));
         this.render();
       });
       this.resize.observe(canvas);
@@ -266,12 +270,13 @@
     drop(model, index, lane, effects, danger) {
       const beat = Math.sin(this.clock * 2.9 + index * 2.4);
       const swing = Math.abs(lane) === 1 ? -lane : Math.sign(lane) || (beat < 0 ? -.48 : .48);
+      const entry = fx.drop;
       const die = {
         model, index, effects, danger: danger && this.clock >= this.rubberUntil,
         bonuses: new Map(), born: this.clock, changeAt: -Infinity,
-        radius: RADIUS, x: W / 2 + lane * fx.dropSpread + beat * 12, y: 306 + beat * 20,
-        vx: swing * (407 + index * 12 + beat * 32), vy: 28 + beat * 25,
-        spin: [3.8 + index * .44, 4.7 * swing, -4.1 * swing],
+        radius: RADIUS, x: W / 2 + lane * fx.dropSpread + beat * 12, y: entry.height + beat * 20,
+        vx: swing * (entry.across + index * 12 + beat * 32), vy: -entry.down + beat * 25,
+        spin: [3.8 + index * .44, 4.7 * swing, -4.1 * swing].map(n => n * entry.spin),
         q: randomPose(),
         nextTapAt: 0, bounces: 0, boosted: false, rest: 0, settled: false, trail: [], trailClock: 0
       };
@@ -334,7 +339,7 @@
       }
       this.burst('floor', W / 2, FLOOR, 1);
       this.onHit('floor', 1, W / 2);
-      if (this.motion.matches) return;
+      if (!this.canShake()) return;
       this.boardShake?.cancel();
       const span = instrumentFx.drumShake;
       this.boardShake = this.canvas.parentElement.animate(
@@ -347,6 +352,7 @@
         die.rest = 0;
         die.bounces = 0;
         die.windborne = true;
+        die.launched = false;
         const aim = FLOOR + die.radius * instrumentFx.windClearance;
         const lift = Math.sqrt(2 * GRAVITY * Math.max(0, aim - die.y)) * instrumentFx.windLift;
         die.vy = Math.max(die.vy, lift);
@@ -370,11 +376,19 @@
       die.rest = 0;
       const apex = Math.max(die.y + 14, CEILING - die.radius - 12);
       const inward = die.x < W / 2 ? 1 : -1;
-      const launch = clamp(Math.sqrt(2 * GRAVITY * (apex - die.y)), 115, speed);
+      // 바닥에서는 높이 쏘고 천장에 가까우면 옆으로 보낸다. 꼭대기부터는 원래 중력으로 떨어진다.
+      die.launched = !die.windborne;
+      const launch = Math.min(speed, Math.sqrt(2 * bounce.riseGravity * (apex - die.y)));
       die.vy = die.windborne ? Math.max(die.vy, launch) : launch;
-      die.vx = die.x < 155 || die.x > W - 155 ? inward * 244 : die.vx * .58 + inward * 70;
-      die.spin = [die.spin[0] * .55 + 5.3, die.spin[1] * .56 + inward * 3.3, die.spin[2] * .68 + inward * 5.3];
-      die.spring = { axis: 'floor', until: this.clock + .16, span: .16, strength: .16 };
+      const sideSpeed = bounce.tapSide * (1.35 - .65 * launch / bounce.tapSpeed);
+      const direction = die.x < 155 || die.x > W - 155 ? inward : Math.sign(die.vx) || inward;
+      die.vx = direction * (sideSpeed + .24 * Math.abs(die.vx));
+      const axis = unit([die.spin[0] * .32 + 6, die.spin[1] * .31 + direction * 4, die.spin[2] * .28 + direction * 9]);
+      die.spin = axis.map(n => n * bounce.tapSpin);
+      die.trail.length = 0;
+      this.recordTrail(die);
+      this.recoil(die, 0, 1, 1);
+      this.shakeAt(impact.tapShake, -direction);
       die.flare = { type, until: this.clock + fx.flare[type].life };
       this.burst(type, die.x, FLOOR - die.y, 1, 0, -1);
     }
@@ -421,11 +435,11 @@
 
     burst(type, x, y, power, nx = 0, ny = -1) {
       const { color, white, life: span, sparks } = fx.flare[type];
-      const reduced = this.motion.matches;
+      const reduced = !this.canShake();
       const count = reduced ? 3 : Math.round(sparks * (.52 + power * .48));
       const angle = Math.atan2(ny, nx);
       const wind = type === 'wind';
-      const spread = Math.PI * (wind ? .23 : type === 'wall' || type === 'rescue' ? .99 : .81);
+      const spread = Math.PI * (wind ? .23 : type === 'clash' ? 2 : type === 'wall' || type === 'rescue' ? .99 : .81);
       // 불꽃의 난수는 주사위 눈과 관객 구제 확률에 섞이지 않게 따로 만든다.
       let seed = (Math.round(this.clock * 120) * 1664525 ^ Math.round(x * 71 + y * 113)) || 1;
       const mote = () => {
@@ -443,7 +457,7 @@
           vx: Math.cos(direction) * velocity, vy: Math.sin(direction) * velocity,
           gravity: wind ? 0 : type === 'rescue' ? 236 : 406, life, duration: life, glint, size: .85 + mote() * 2.7 });
       }
-      this.waves.push({ x, y, nx, color, white, life: span, span, power, type });
+      this.waves.push({ x, y, nx, ny, color, white, life: span, span, power, type });
     }
 
     label(x, y, text, color) {
@@ -456,15 +470,24 @@
       this.label(die.x, y - gap > 48 ? y - gap : y + gap, text, color);
     }
 
+    canShake() {
+      return !this.motion.matches && G.Game?.state?.settings?.shake !== false;
+    }
+
+    shakeAt(amount, direction) {
+      if (!this.canShake() || amount < this.shake) return;
+      this.shake = amount;
+      this.shakeDir = direction;
+      this.shakeTime = 0;
+    }
+
     impact(type, x, y, speed, direction) {
       const wall = type === 'wall';
-      const power = clamp(speed / (wall ? 410 : 550), .10, 1.18);
+      const power = clamp(speed / (wall ? impact.wallSpeed : impact.floorSpeed), .10, 1.18);
       this.burst(type, x, y, power, wall ? direction : 0, wall ? 0 : -1);
       this.onHit(type, power, x);
-      if (this.motion.matches) return;
-      this.shake = Math.max(this.shake, power * fx.flare[type].shake);
-      this.shakeDir = wall ? direction : 0;
-      this.shakeTime = 0;
+      if (!this.canShake()) return;
+      this.shakeAt(power * fx.flare[type].shake, wall ? direction : 0);
       if (wall) {
         const rail = this.rails[direction > 0 ? 0 : 1];
         rail.getAnimations().forEach(animation => animation.cancel());
@@ -476,11 +499,25 @@
       }
     }
 
+    // 1초에 120번 계산하는 위치를 따라가되 꺾이는 지점은 빠짐없이 남긴다.
+    recordTrail(die) {
+      die.trailClock = 0;
+      if (this.motion.matches) return;
+      die.trail.push([die.x, die.y]);
+      if (die.trail.length > fx.trail.samples) die.trail.shift();
+    }
+
+    recoil(die, nx, ny, strength) {
+      const span = impact.spring;
+      die.spring = { nx, ny, until: this.clock + span, span, strength: strength * impact.recoil };
+    }
+
     strike(die, type, x, y, speed, direction) {
-      const span = type === 'wall' ? .18 : .14;
-      const strength = clamp(speed / 530, .12, 1) * (type === 'wall' ? .27 : .24);
-      die.spring = { axis: type, normal: direction, until: this.clock + span, span, strength };
-      die.trail.push([die.x, FLOOR - die.y]);
+      const wall = type === 'wall';
+      const force = clamp(speed / (wall ? impact.wallSpeed : impact.floorSpeed), .08, 1);
+      this.recoil(die, direction, wall ? 0 : 1, force);
+      this.recordTrail(die);
+      if (force >= impact.threshold) die.flare = { type, until: this.clock + fx.flare[type].life };
       this.impact(type, x, y, speed, direction);
     }
 
@@ -503,8 +540,10 @@
         }
         return;
       }
-      die.vx *= Math.exp(-bounce.airDrag * dt);
-      die.vy -= GRAVITY * dt;
+      const entering = !die.bounces && !die.launched && !die.windborne && this.clock - die.born < fx.drop.brakeTime;
+      die.vx *= Math.exp(-(bounce.airDrag + (entering ? fx.drop.brake : 0)) * dt);
+      die.vy -= (die.launched ? bounce.riseGravity : GRAVITY) * dt;
+      if (die.vy <= 0) die.launched = false;
       die.x += die.vx * dt;
       die.y += die.vy * dt;
       const spin = length(die.spin);
@@ -536,6 +575,7 @@
       if (!die.windborne && die.y + top > CEILING) {
         die.y = CEILING - top;
         if (die.vy > 0) die.vy *= -bounce.ceiling;
+        die.launched = false;
       }
       const altitude = die.y + low[1];
       if (die.vy < 0 && altitude > 0 && altitude < fx.helpHeight && this.nearFloor(die)) return;
@@ -563,11 +603,7 @@
         }
       }
       die.trailClock += dt;
-      if (die.trailClock >= .028) {
-        die.trailClock = 0;
-        die.trail.push([die.x, FLOOR - die.y]);
-        if (die.trail.length > 9) die.trail.shift();
-      }
+      if (die.trailClock >= fx.trail.interval) this.recordTrail(die);
     }
 
     landingSpot(die) {
@@ -613,7 +649,10 @@
       this.addFacePoint(b, [-nx, -ny, 0]);
       if (speed < bounce.clashSpeed) return;
       const x = (a.x + b.x) / 2, y = FLOOR - (a.y + b.y) / 2;
-      this.burst('clash', x, y, clamp(speed / 440, .45, 1));
+      const power = clamp(speed / impact.clashSpeed, .25, 1);
+      this.recoil(a, -nx, -ny, power);
+      this.recoil(b, nx, ny, power);
+      this.burst('clash', x, y, power, nx, -ny);
       this.onHit('clash', clamp(speed / 520, .18, .55), x);
     }
 
@@ -629,7 +668,7 @@
       die.y = Math.max(0, die.y + ny * correction);
       die.vx += nx * impulse;
       die.vy += ny * impulse;
-      die.spin[2] += nx * impulse / (die.radius * 3);
+      die.spin[2] = clamp(die.spin[2] + nx * impulse / die.radius * bounce.spinKick, -bounce.spinMax, bounce.spinMax);
     }
 
     tick(dt) {
@@ -653,6 +692,10 @@
       this.hands = this.hands.filter(hand => hand.life > 0);
     }
 
+    displayHeight(y, radius) {
+      return y + (this.aspect - 1) * radius * clamp(1 - y / FLOOR, 0, 1);
+    }
+
     render(alpha = 1) {
       const {ctx, canvas} = this;
       if (!canvas.width || !canvas.height) return;
@@ -660,17 +703,21 @@
       ctx.clearRect(0, 0, W, H);
       ctx.save();
       this.drawCrowd();
-      const motion = this.motion.matches ? 0 : this.shake;
+      const motion = this.canShake() ? this.shake : 0;
       const shiftX = this.shakeDir * motion * Math.cos(this.shakeTime * 79);
       const shiftY = motion * Math.sin(this.shakeTime * 93) * .66;
       ctx.translate(shiftX, shiftY);
       for (const wave of this.waves) this.drawFlare(wave);
       const visible = this.dice.filter(die => !die.cancelled).map(die => {
         const past = die.previous || die;
-        return { die, x: mix(past.x, die.x, alpha), y: mix(past.y, die.y, alpha),
+        const y = mix(past.y, die.y, alpha);
+        return { die, x: mix(past.x, die.x, alpha),
+          y: this.displayHeight(y, die.radius),
           q: die.settled || alpha === 1 || past.q === die.q ? die.q : interpolatePose(past.q, die.q, alpha) };
       });
       for (const view of visible) this.drawShadow(view);
+      // 빛꼬리는 모든 주사위 뒤에 둔다. 다른 주사위를 가로질러도 윗면과 번호를 읽을 수 있다.
+      if (!this.motion.matches) for (const view of visible) this.drawTrail(view);
       // 붉은 징조가 있는 주사위는 겹쳐도 위에 그린다.
       visible.sort((a, b) => Number(a.die.danger) - Number(b.die.danger));
       for (const view of visible) this.drawMovingDie(view, shiftX, shiftY);
@@ -698,8 +745,12 @@
         const y = label.y - (1 - label.life / .78) * 38;
         const halfWidth = ctx.measureText(label.text).width / 2 + 12;
         const x = clamp(label.x, halfWidth, W - halfWidth);
-        ctx.strokeText(label.text, x, y);
-        ctx.fillText(label.text, x, y);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1 / this.aspect, this.aspect);
+        ctx.strokeText(label.text, 0, 0);
+        ctx.fillText(label.text, 0, 0);
+        ctx.restore();
       }
       ctx.globalAlpha = 1;
       const badges = [];
@@ -709,13 +760,40 @@
       ctx.restore();
     }
 
-    drawFlare({ x, y, nx, type, color, white, life, span, power }) {
+    // 강한 타격이 닿은 곳에서만 부채살처럼 빛이 뻗는다. 벽과 바닥이면 무대 안쪽 절반만 그린다.
+    drawRays(x, y, nx, ny, type, power, color, white, age) {
+      const ctx = this.ctx, edge = type === 'floor' || type === 'wall';
+      const t = age / impact.seconds;
+      const reach = impact.radius * power * (1 - (1 - t) ** 3);
+      const full = Math.PI * 2, step = full / impact.rays;
+      const count = edge ? impact.rays / 2 : impact.rays;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1 / this.aspect, this.aspect);
+      ctx.rotate(Math.atan2(ny, nx) + (edge ? (step - Math.PI) / 2 : 0));
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < count; i++) {
+        const outer = reach * (i % 2 ? .72 : 1.12);
+        const inner = outer * t * t;
+        const half = (outer - inner) * .074;
+        ctx.globalAlpha = (1 - t) * .93;
+        ctx.fillStyle = i % 2 ? white : color;
+        ctx.beginPath(); ctx.moveTo(inner, 0);
+        ctx.lineTo(inner + half, -half); ctx.lineTo(outer, 0);
+        ctx.lineTo(inner + half, half); ctx.closePath(); ctx.fill();
+        ctx.rotate(step);
+      }
+      ctx.restore();
+    }
+
+    drawFlare({ x, y, nx, ny, type, color, white, life, span, power }) {
       const ctx = this.ctx;
-      const reduced = this.motion.matches;
+      const reduced = !this.canShake();
       const t = 1 - life / span;
       const wall = type === 'wall';
       const floor = type === 'floor';
       const rescue = type === 'rescue';
+      const strong = power >= impact.threshold;
       const radius = (wall ? 91 : floor ? 53 : rescue ? 134 : 92) * (.68 + power * .32);
       ctx.save();
       if (type === 'wind') {
@@ -733,6 +811,9 @@
         return;
       }
       if (!reduced) {
+        if (strong && span - life < impact.seconds) {
+          this.drawRays(x, y, nx, ny, type, power, color, white, span - life);
+        }
         const glowRadius = radius * (.33 + t * .72);
         const glow = ctx.createRadialGradient(x, y, 0, x, y, glowRadius);
         glow.addColorStop(0, white);
@@ -742,12 +823,13 @@
         ctx.fillStyle = glow;
         ctx.fillRect(x - glowRadius, y - glowRadius, glowRadius * 2, glowRadius * 2);
       }
-      const rings = reduced || floor ? 1 : rescue ? 3 : 2;
+      const rings = reduced || (floor && !strong) ? 1 : rescue ? 3 : 2;
       const start = wall && nx < 0 ? Math.PI / 2 : -Math.PI / 2;
       for (let i = 0; i < rings; i++) {
         const wave = (t - i * .095) / (1 - i * .095);
         if (wave < 0) continue;
-        const r = radius * (.11 + .89 * (1 - (1 - wave) ** 2));
+        const reach = strong && !reduced ? Math.max(radius, impact.radius) : radius;
+        const r = reach * (.11 + .89 * (1 - (1 - wave) ** 2));
         ctx.globalAlpha = (1 - wave) ** 1.8 * (reduced ? .41 : .92 - i * .17);
         ctx.lineWidth = (i === 0 ? 2.9 : 1.4) * (.65 + power * .35);
         ctx.strokeStyle = i === 0 ? white : color;
@@ -880,43 +962,72 @@
       ctx.fill();
     }
 
+    drawTrail({ die, x, y }) {
+      if (die.rest || die.trail.length < 2) return;
+      const fxTrail = fx.trail;
+      const speed = clamp((Math.hypot(die.vx, die.vy) - fxTrail.threshold) / (fxTrail.fullSpeed - fxTrail.threshold), 0, 1);
+      if (!speed) return;
+      const ctx = this.ctx;
+      const flare = die.flare && die.flare.until > this.clock ? fx.flare[die.flare.type] : null;
+      const color = die.danger ? '#ff5547' : flare ? flare.color : die.model.color;
+      const points = die.trail.map(([px, py]) => [px, FLOOR - this.displayHeight(py, die.radius)]);
+      points.push([x, FLOOR - y]);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.globalCompositeOperation = 'lighter';
+      // 각 구간의 진행 방향에 직각으로 두 가닥을 벌려, 벽을 맞고 꺾여도 빛이 튕긴 자리를 따라간다.
+      for (let i = 1; i < points.length; i++) {
+        const [x0, y0] = points[i - 1], [x1, y1] = points[i];
+        const dx = x1 - x0, dy = y1 - y0, length = Math.hypot(dx, dy);
+        if (!length) continue;
+        const t = i / (points.length - 1), strength = speed * t;
+        const width = fxTrail.width * (flare ? 1.3 : .88) * (.15 + .85 * strength);
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = strength * (flare ? .50 : .34);
+        ctx.lineWidth = width * 1.7;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.strokeStyle = flare ? flare.white : color;
+        ctx.globalAlpha = strength * .89;
+        ctx.lineWidth = width * .23;
+        ctx.stroke();
+        if (strength > .12) {
+          ctx.lineWidth = width * .1;
+          ctx.beginPath();
+          for (const side of [-1, 1]) {
+            const offset = side * width * 1.18 / length;
+            ctx.moveTo(x0 - dy * offset, y0 + dx * offset);
+            ctx.lineTo(x1 - dy * offset, y1 + dx * offset);
+          }
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
     drawMovingDie(view, shiftX, shiftY) {
       const ctx = this.ctx;
       const { die, x, q } = view;
       const y = FLOOR - view.y;
-      if (!die.rest && !this.motion.matches) {
-        const count = die.trail.length;
-        const flare = die.flare && die.flare.until > this.clock ? fx.flare[die.flare.type] : null;
-        for (let i = 0; i < count - 1; i++) {
-          const amount = (i + 1) / count;
-          ctx.globalAlpha = amount ** 2 * (flare ? .81 : .40);
-          ctx.strokeStyle = flare ? (i > count - 4 ? flare.white : flare.color) : die.danger ? '#f27464' : die.model.color;
-          ctx.lineWidth = 1.5 + amount * (flare ? 15 : 8);
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(...die.trail[i]);
-          ctx.lineTo(...die.trail[i + 1]);
-          ctx.stroke();
-        }
-      }
-      ctx.globalAlpha = 1;
-      let sx = 1, sy = 1, dx = 0, dy = 0;
+      let dx = 0, dy = 0, squeeze = 0;
       const spring = die.spring;
       if (!this.motion.matches && spring && spring.until > this.clock && !die.settled) {
         const remain = (spring.until - this.clock) / spring.span;
-        const squeeze = Math.cos((1 - remain) * Math.PI * 2) * remain * spring.strength;
-        if (spring.axis === 'wall') {
-          sx -= squeeze; sy += squeeze * .72; dx -= squeeze * spring.normal * die.radius * .80;
-        } else {
-          sy -= squeeze; sx += squeeze * .72; dy += squeeze * die.radius * .80;
-        }
+        squeeze = Math.cos((1 - remain) * Math.PI * 2) * remain * spring.strength;
+        dx = -squeeze * spring.nx * die.radius * .8 / this.aspect;
+        dy = squeeze * spring.ny * die.radius * .8 * this.aspect;
       }
       ctx.save();
       ctx.translate(x + dx, y + dy);
-      ctx.scale(sx, sy);
+      ctx.scale(1 / this.aspect, this.aspect);
+      if (squeeze) {
+        const angle = Math.atan2(-spring.ny, spring.nx);
+        ctx.rotate(angle);
+        ctx.scale(1 - squeeze, 1 + squeeze * .72);
+        ctx.rotate(-angle);
+      }
       if (!die.rest && !this.motion.matches) {
         const tilt = Math.atan2(-die.vy, die.vx);
-        const stretch = clamp(Math.hypot(die.vx, die.vy) / 680, 0, 1) * .11;
+        const stretch = clamp(Math.hypot(die.vx, die.vy) / fx.trail.fullSpeed, 0, 1) * fx.trail.stretch;
         ctx.rotate(tilt);
         ctx.scale(1 + stretch, 1 - stretch * .44);
         ctx.rotate(-tilt);
@@ -926,10 +1037,10 @@
       ctx.restore();
       if (die.target) {
         const target = die.target;
-        target.style.left = ((x + shiftX) / W * 100) + '%';
-        target.style.top = ((y + shiftY) / H * 100) + '%';
+        target.style.left = ((x + dx + shiftX) / W * 100) + '%';
+        target.style.top = ((y + dy + shiftY) / H * 100) + '%';
         target.style.width = (die.radius * 2 / W * 100) + '%';
-        target.style.height = (die.radius * 2 / H * 100) + '%';
+        target.style.height = (die.radius * 2 * this.aspect / H * 100) + '%';
       }
     }
 
@@ -966,16 +1077,16 @@
       ctx.font = font;
       const width = Math.max(40, Math.ceil(ctx.measureText(text).width) + 18) + (key ? 27 : 0);
       const gap = die.radius + 13;
-      const baseY = y - gap;
+      const baseY = y - gap * this.aspect;
       const inner = Math.min(width / 2 + 4, 100);
       const choices = [[0, 0], [0, -38], [-width * .76, 0], [width * .76, 0], [0, -76],
         [-width * .80, -38], [width * .80, -38], [0, gap * 2]];
       let screenX, screenY;
       for (const [dx, dy] of choices) {
         screenX = clamp(x + dx, LEFT + inner, RIGHT - inner);
-        screenY = clamp(baseY + dy, 20, FLOOR - 1);
+        screenY = clamp(baseY + dy * this.aspect, 20 * this.aspect, FLOOR - 1);
         if (!occupied.some(b => Math.abs(b.x - screenX) < (b.width + width) / 2 + 4 &&
-          Math.abs(b.y - screenY) < 36)) break;
+          Math.abs(b.y - screenY) < 36 * this.aspect)) break;
       }
       return { x: screenX, y: screenY, dieX: x, dieY: y, width, key, font, text, danger, rolling,
         flash: changed, flashColor: die.changeColor || '#ffe7a6' };
@@ -995,6 +1106,9 @@
         ctx.strokeStyle = danger ? '#ff9179c0' : '#e9bd759c';
         ctx.lineWidth = 1.4; ctx.stroke();
       }
+      ctx.translate(x, y);
+      ctx.scale(1 / this.aspect, this.aspect);
+      ctx.translate(-x, -y);
       const panel = ctx.createLinearGradient(x, y - 16, x, y + 16);
       panel.addColorStop(0, danger ? '#9a342d' : '#293145');
       panel.addColorStop(1, danger ? '#4c1b23' : '#171a2a');

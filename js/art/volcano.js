@@ -19,7 +19,15 @@
     jungle:[65,83,58],mountain:[99,96,86],tundra:[110,109,105],snow:[137,142,145],ice:[141,151,155]
   };
   function conf(){return G.FX.groundDisaster.volcano;}
-  A.skin=function(site){return conf().craterLakes[site.id]||conf().summitArt[discoveryFor[site.id]]||conf().nearbyArt[site.id];};
+  A.skin=function(site){
+    var c=conf(),local=c.craterLakes[site.id]||c.summitArt[discoveryFor[site.id]]||c.nearbyArt[site.id];
+    // 넓은 칼데라와 갈라진 지형은 개별 지형을 계산해 그린다.
+    if(local||site.shape>1||!G.Terrain||!G.Terrain.ready||!G.TerrainArt||!G.TerrainArt.metrics(c.cones.bare.sprite,1))return local;
+    var ground=G.Geo.terrain(site.lon,site.lat);
+    if(site.elevation>G.Terrain.heightLimits(site.lat).snow||ground==='ice')return c.cones.snow;
+    if(site.shape===1)return c.cones.broad;
+    return ground==='jungle'||ground==='forest'||ground==='grass'?c.cones.green:c.cones.bare;
+  };
   A.radius=function(site,zoom){
     var c=conf(), scale=site?U.clamp(.72+site.elevation/9900,.73,1.27):1;
     if(site&&site.smallIsland)scale*=.52;
@@ -193,7 +201,7 @@
     var skin=A.skin(site),w=r*2.5;
     var size=skin&&G.TerrainArt&&G.TerrainArt.metrics(skin.sprite,w);
     if(!size)return {width:w,height:r*1.7,left:-w/2,right:w/2,top:-r*.18,base:r*1.52,radius:r};
-    var h=size.height,left=-w*skin.center[0],top=-h*skin.center[1];
+    var h=skin.aspect?w*skin.aspect:size.height,left=-w*skin.center[0],top=-h*skin.center[1];
     return {width:w,height:h,left:left,right:left+w,top:top,base:top+h,radius:r};
   };
   function summitPicture(v,wintry){
@@ -201,10 +209,10 @@
     if(!skin||!G.TerrainArt)return null;
     var month=G.Game&&G.Game.state&&G.Game.state.date?G.Game.state.date.m:5;
     var season=wintry&&(skin.summerSprite||skin.frost)?Math.round(G.FX.natureAir.season[(month-1+(v.lat<0?6:0))%12]*4):0;
-    var key=v.id+'-'+season;
+    var key=skin.sprite+'-'+season;
     if(summitPictures.has(key))return summitPictures.get(key);
     var w=360,size=G.TerrainArt.metrics(skin.sprite,w);if(!size)return null;
-    var c=document.createElement('canvas');c.width=w;c.height=Math.round(size.height);
+    var c=document.createElement('canvas');c.width=w;c.height=Math.round(skin.aspect?w*skin.aspect:size.height);
     var ctx=c.getContext('2d');
     if(!G.TerrainArt.sprite(ctx,skin.summerSprite||skin.sprite,0,0,c.width,c.height))return null;
     if(skin.summerSprite&&season){

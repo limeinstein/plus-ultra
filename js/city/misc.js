@@ -861,6 +861,8 @@
     var pdays = R.portDays();
     var ok = await C.mateAsk('탐험을 떠납니까? ' + (mt.id === 'walk' ? '걸어서 갑니다. ' : G.Mounts.get(mt.id).name + ' ' + mt.n + unitOf(mt.id) + U.jx(unitOf(mt.id), '과/와') + ' 함께 갑니다. ') + '준비하는 데 ' + pdays + '일 걸립니다. 좋습니까?', [{ label: '떠난다', value: true }, { label: '그만둔다', value: false }]);
     if (!ok) { GT.undo(c, mt); return; }
+    // 출발 준비와 화면 전환 동안 선택한 대열의 그림을 먼저 풀어 둔다.
+    if (G.Party && G.Party.preloadSprites) G.Party.preloadSprites(mt.id);
     await UI.fade(async function () {
       if (pdays > 0) await G.Game.passDays(pdays, true);
       if (S() !== s || (s.life && s.life.end)) { if (S() === s) GT.undo(c, mt); return; }
@@ -870,6 +872,7 @@
   GT.backToParty = async function (c) {
     var mt = await GT.outfit(c, 'resume');
     if (!mt) return;
+    if (G.Party && G.Party.preloadSprites) G.Party.preloadSprites(mt.id);
     await UI.fade(function () { G.Game.go('land', { resumeFrom: c.id, mount: mt }); });
   };
   GT.stableMenu = async function (c) { await GT.outfit(c, 'stable'); };

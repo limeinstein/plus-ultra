@@ -1,5 +1,6 @@
 /* 녹음 효과음과 배경 소리
    sounds/rpg/    — Kenney 「RPG Audio」 (CC0 공개 저작물 · sounds/rpg/License.txt): 발걸음·동전·칼·책·문·천·삐걱임
+   sounds/landwar/ — 육상전 전용으로 만든 Higgsfield 효과음. 원음·제작표는 art_sources/landwar-heroes-20261216.
    sounds/nature/ — Mixkit·Pixabay 효과음 (무료 사용 허가 · sounds/nature/License.txt): 파도·항구·비·폭풍·새·짐승·동전·북·폭발
    G.Audio.sfx(이름)이 불리면 sets에 적힌 녹음을 먼저 낸다. 녹음을 못 내는 환경(ogg를 못 트는 브라우저·파일이 없음)이면 예전 합성음을 낸다.
    항목: f 파일들(하나를 무작위로, 바로 전과 다르게) · v 크기(0~1, 효과음 크기 설정에 곱한다) · rate 빠르기 [가장 느리게, 가장 빠르게](음높이도 함께 바뀐다)
@@ -12,6 +13,7 @@
   'use strict';
   function rpg(a) { return a.map(function (n) { return 'rpg/' + n; }); }
   function nat(a) { return a.map(function (n) { return 'nature/' + n; }); }
+  function land(a) { return a.map(function (n) { return 'landwar/' + n; }); }
   var STEPS = rpg(['footstep00', 'footstep01', 'footstep02', 'footstep03', 'footstep04', 'footstep05', 'footstep06', 'footstep07', 'footstep08', 'footstep09']);
   G.SFX_FILES = {
     dir: 'sounds/',
@@ -43,6 +45,16 @@
       dock:     { f: rpg(['creak1', 'creak3']), v: 0.45, rate: [0.8, 0.95], mode: 'layer' },
       seamonster: { f: nat(['dragon_roar']), v: 0.75, rate: [0.8, 0.9] },                 // 바다 괴물이 배를 덮친다
       // ---- 싸움: 일기토 · 백병전 · 육상전 · 해전
+      landCry:    { f: land(['rally','chargecry','roar']), v: .80, rate: [.88,1.02], cycle: true },
+      landEffort: { f: land(['effort','grunt']), v: .57, rate: [.86,1.05], cycle: true },
+      landBreath: { f: land(['breath','pant']), v: .43, rate: [.88,1.06], cycle: true },
+      landBlast:  { f: land(['earth','fire','thunder']), v: .84, rate: [.84,1.02], cycle: true },
+      landCannon: { f: land(['siege','field','cannon']), v: .79, rate: [.85,1.03], cycle: true },
+      landVolley: { f: land(['volley','crack','rattle']), v: .63, rate: [.89,1.08], cycle: true },
+      landArrow:  { f: land(['arrows']).concat(rpg(['knifeSlice','knifeSlice2'])), v: .38, rate: [1.04,1.29] },
+      landCharge: { f: land(['hooves']).concat(nat(['horse_snort'])), v: .39, rate: [.88,1.16], mode: 'layer' },
+      landClash:  { f: land(['steel','clash']), also: rpg(['knifeSlice','knifeSlice2','chop']), v: .59, rate: [.82,1.06], cycle: true },
+      landCall:   { f: nat(['war_drums']).concat(rpg(['drawKnife1','drawKnife2','drawKnife3'])), v: .48, rate: [.81,1.05] },
       sword:    { f: rpg(['knifeSlice', 'knifeSlice2']), v: 0.5, rate: [0.9, 1.1], mode: 'layer' },   // 칼을 휘두르는 쉭 소리 (+ 합성 쇳소리)
       draw:     { f: rpg(['drawKnife1', 'drawKnife2', 'drawKnife3']), v: 0.75, rate: [0.92, 1.05] },   // 칼을 뽑는다: 일기토·육상전·백병전 시작
       cut:      { f: rpg(['chop', 'knifeSlice2']), v: 0.55, rate: [0.85, 1.05] },        // 일기토에서 칼이 들어갔을 때

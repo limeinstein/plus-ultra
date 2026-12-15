@@ -239,7 +239,7 @@
     Object.values(sp.portraitStages || {}).forEach(stages => stages.forEach(s => specialSponsors.add(s[1])));
     const c = CITY[sp.city];
     const spec0 = A.sponsorSpec(sp, 0);
-    const hasAudienceFame = !sp.regionalRuler && sp.type !== 'pope' && (sp.type !== 'king' || sp.id === 'it_doge');
+    const hasAudienceFame = sp.bld === 'palace' || (!sp.regionalRuler && sp.type !== 'pope' && (sp.type !== 'king' || sp.id === 'it_doge'));
     add(tPeople, {
       group: 'sponsor', portrait: true, name: sp.title, sub: '후원자 · ' + c.name + ' · ' + G.SPONSOR_TYPE[sp.type],
       meta: (hs => hs.slice(0, 6).map(h => KO ? h[2] : TR(h[2])).join(' → ') + (hs.length > 6 ? (!ENGLISH ? ' → … (' + hs.length + '대)' : ' → … (' + hs.length + ' holders)') : ''))(sp.holders.filter(h => h[4] !== 'g')), key: 'portraits/sponsors/' + sp.id, kind: 'png', chain: A.portraitKeys(spec0), ar: '1 / 1', half: I.chain.matchedHalf(A.portraitKeys(spec0)),

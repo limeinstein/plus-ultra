@@ -175,6 +175,10 @@
     return m || null;
   };
   M.active = function () { var m = M.st(); return !!m && !m.end && m.stage >= 1; };
+  M.kingAudience = function (sp) {
+    var m = M.st();
+    return !!(m && !m.end && m.stage === 2 && sp.id === CFG.king);
+  };
   M.storyHolder = function (sp) { return sp.id === CFG.sponsor && campaign() && M.active() ? CFG.lorenzo : null; };
   function today() { return U.dateNum(S().date); }
   function lorenzoHere() {
@@ -467,7 +471,7 @@
       return function (c, arg) {
         var list = orig.apply(this, arguments) || [], B = CC.B.palace, sp = B.sp ? B.sp(c, arg) : null, m = M.st();
         if (!sp || !m) return list;
-        if (sp.id === CFG.king && m.stage === 2 && !m.end) list.push({ label: '메디치 은행의 빚을 청한다', icon: 'coin', sub: '20만 두카트', onClick: function () { return demandKing(c, sp); } });
+        if (M.kingAudience(sp)) list.push({ label: '메디치 은행의 빚을 청한다', icon: 'coin', sub: '20만 두카트', onClick: function () { return demandKing(c, sp); } });
         if (sp.id === CFG.sponsor && (m.stage === 1 || m.stage === 2) && !m.end) list.push({ label: L.visitNote, icon: 'people', sub: (m.visit || {})[m.stage] ? '' : '새 이야기', onClick: function () { return visitLuc(); } });
         if (sp.id === CFG.sponsor && m.stage === 3 && !m.end) list.push({ label: L.deliver, icon: 'coin', sub: '사례 3만 두카트', onClick: function () { return deliver(c, sp); } });
         if (sp.id === CFG.sponsor && m.stage === 0 && !m.end && lorenzoHere()) list.push({ label: '은행의 빚 이야기', icon: 'scroll', onClick: function () { return askAgain(); } });

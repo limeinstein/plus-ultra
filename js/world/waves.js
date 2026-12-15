@@ -60,11 +60,12 @@
     var rough = roughK() * (cst && cst.abyss != null ? cst.abyss : 1);   // 먼바다일수록 물결이 높다
     for (var i = 0; i < 7; i++) {
       var lam = (i < 2 ? (0.62 - i * 0.22) : (0.17 / (1 + (i - 2) * 0.42))) * wk;
+      // 셰이더처럼 보이지 않는 짧은 파장부터는 방향과 위상 계산도 생략한다.
+      var lf = smooth(3, 10, lam * pxD);
+      if (lf <= 0) break;
       var spr = i < 2 ? (i * 0.45 - 0.25) : ((i - 4) * 0.45 + 0.1);
       var dx = wdx * Math.cos(spr) + wpx * Math.sin(spr), dy = wdy * Math.cos(spr) + wpy * Math.sin(spr), dl = Math.sqrt(dx * dx + dy * dy); dx /= dl; dy /= dl;
       // 세계 좌표의 방향·파장은 연안에서도 고정: 거리마다 위상이 압축되는 현상을 막는다.
-      var lf = smooth(3, 10, lam * pxD);
-      if (lf <= 0) continue;
       var k = 6.2832 / lam, omega = 0.020 * Math.sqrt(lam / 0.5) * k * (i < 2 ? 1 : 1.3);
       var amp = lam * (i < 2 ? (0.07 + 0.05 * wstr) : (0.05 + 0.10 * wstr)) * (i < 2 ? (1 - 0.5 * nearC) : 1) * (1 + rough * (i < 2 ? 0.35 : 0.55));
       var xp = (px * dx + py * dy) * k;
@@ -86,12 +87,12 @@
     var wk = waveK(), h = 0, gx = 0, gy = 0;
     for (var i = 0; i < 8; i++) {
       var lam = (i < 2 ? (7.5 - i * 2.6) : (2.2 / (1 + (i - 2) * 0.55))) * wk;
+      var lf = smooth(4, 14, lam * pxU);
+      if (lf <= 0) break;
       var spr = i < 2 ? (i * 0.5 - 0.2) : Math.sin(i * 2.3) * 0.75;
       var dx = wdx * Math.cos(spr) + wpx * Math.sin(spr), dy = wdy * Math.cos(spr) + wpy * Math.sin(spr), dl = Math.sqrt(dx * dx + dy * dy); dx /= dl; dy /= dl;
       var k = 6.2832 / lam, omega = Math.sqrt(9.8 * k / 33) * 0.65;
       var steep = i < 2 ? 0.05 + 0.03 * wstr : 0.03 + 0.07 * wstr, amp = steep / k;
-      var lf = smooth(4, 14, lam * pxU);
-      if (lf <= 0) continue;
       var xp = (qx * dx + qy * dy) * k;
       var env = 0.55 + 0.45 * Math.sin(xp * 0.17 - omega * 0.17 * t + i * 2.1 + n1 * (3 + i));
       var ph = xp - omega * t + i * 1.7 + n2 * (3 - i * 0.25);

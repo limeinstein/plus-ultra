@@ -71,12 +71,17 @@
       p.tilt = (i < cols ? -1 : 1) * m.stepTilt * u.part;
       p.y = -Math.abs(Math.sin(p.time * TAU)) * m.stepLift;
     } else if (act==='idle' || act==='ready') {
-      var brace=act==='ready', wave=TAU*(t/(brace?m.readyCycle:m.idleCycle)+seed);
-      var breath=Math.sin(wave), shift=Math.cos(wave);
-      p.time=t+seed;
-      p.height=1+(artillery? .003:mounted? .009:.017)*breath-(brace? .047:0);
-      p.tilt=(artillery? .002:mounted? .007:.018)*shift+(brace?m.braceTilt*.43:0);
-      p.x=artillery?0:shift*m.weightShift;
+      var brace=act==='ready', b=f.breath, gun=artillery && i===1;
+      var lungs=u.lungs==null?t/(brace?m.readyCycle:m.idleCycle):u.lungs;
+      var cycle=(lungs*(1+.039*Math.sin(seed*17))+seed)%1;
+      // 짧게 들이쉬고 길게 내쉰다. 돌격에서 돌아온 병사는 어깨도 크게 움직인다.
+      var breath=-Math.cos(Math.PI*(cycle<b.mist?cycle/b.mist:1+(cycle-b.mist)/(1-b.mist)));
+      var shift=Math.sin(TAU*cycle), size=gun?0:(mounted ? .48:1)*(1+b.strain*(u.exertion||0));
+      p.time=lungs*b.rest+seed;
+      p.height=1+size*b.lift*breath-(brace? .047:0);
+      p.tilt=size*b.lean*shift+(brace?m.braceTilt*.43:0);
+      p.x=gun?0:shift*m.weightShift;
+      if(u.cold && !gun && cycle>b.mist)p.exhale=(cycle-b.mist)/(1-b.mist);
       if (brace) p.frame=0;
     } else if (act==='walk'||act==='back'||act==='charge'||(act==='attack' && r && at>m.meleeFollow+lag)) {
       var running=act==='charge', returning=r&&!running, progress=r?clamp(r.t/f.chargeContact):0;

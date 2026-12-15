@@ -31,8 +31,19 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       out.animal = all.every(d => d.cat === 'creature' && d.animal && d.insect);
       out.relics = all.filter(d => (G.RELICS[d.id] || []).length).length;
       out.front = all.filter(d => !Object.keys(G.WONDERS.front).some(f => G.WONDERS.front[f].some(t => t.indexOf(d.id) >= 0))).map(d => d.id);
-      // 실제로 그 자리에서 찾아진다 (호랑나비 · 모르포)
-      out.find = ['swallowtail', 'morpho', 'sunsetmoth'].map(id => { const d = G.DISC[id]; if (!d) return id + ':없음'; s.hints[id] = { src: 'lib', d: 0 }; const h = D.checkLand(d.lon, d.lat, { search: true }).hits; return id + ':' + (h.some(x => x.id === id) ? 'ok' : (D.opened(d) ? 'opened-miss' : 'closed')); });
+      // 숨어 있는 동안 발견되지 않고, 덤불을 먼저 찾으면 같은 자리에서 드러난다.
+      out.find = ['swallowtail', 'morpho', 'sunsetmoth'].map(id => {
+        const d = G.DISC[id]; if (!d) return id + ':없음';
+        s.hints[id] = { src: 'lib', d: 0 };
+        const found = () => D.checkLand(d.lon, d.lat, { search: true }).hits.some(x => x.id === id);
+        const plant = G.BioHide.hidingPlant(d);
+        if (plant) {
+          if (found()) return id + ':숨은 동안 발견됨';
+          s.disc[plant.id] = { me: true, found: G.U.dateNum(s.date) };
+          s.date.d++; // 같은 날 같은 자리의 재탐색 제한이 풀린 뒤 다시 찾는다.
+        }
+        return id + ':' + (found() ? 'ok' : (D.opened(d) ? 'opened-miss' : 'closed'));
+      });
       return out;
     });
     console.log('   ' + r.names.join(' · '));

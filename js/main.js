@@ -621,7 +621,26 @@
   };
   // 느린 기기: 바다·해전·육지에서 오래 느리면 「가볍게」를 한 번 권한다 (자동으로 바꾸지는 않는다)
   var slowT = 0, slowAvg = 0;
+  // 한두 번 늦은 장면이나 탭 이동은 제외한다. 해상도나 사용자 설정을 바꾸지 않고 원경의 작업량만 낮춘다.
+  var frameAvg=0,steadyTime=0;
+  function scenerySpeed(raw,K){
+    var f=K.scenery;
+    if(!f)return;
+    if((Game.sceneName!=='sea'&&Game.sceneName!=='land')||document.hidden){
+      frameAvg=steadyTime=0;Game.sceneryBusy=false;return;
+    }
+    if(raw<=0||raw>K.travelFrameLimit||UI.busy())return;
+    raw=Math.min(raw,K.maxDt);
+    frameAvg+=Math.min(1,raw/f.response)*(raw-frameAvg);
+    if(!Game.sceneryBusy){
+      if(frameAvg>f.reduceAt)Game.sceneryBusy=true;
+    }else{
+      steadyTime=frameAvg<f.recoverAt?steadyTime+raw:0;
+      if(steadyTime>=f.recoverFor){Game.sceneryBusy=false;steadyTime=0;}
+    }
+  }
   function watchSpeed(raw, K) {
+    scenerySpeed(raw,K);
     var nm = Game.sceneName, s = Game.state;
     if (Game.fxHinted || !s || !s.settings || s.settings.fx === 'lite' || (nm !== 'sea' && nm !== 'battle' && nm !== 'land') || UI.busy() || document.hidden || raw > 0.5) { slowT = 0; return; }
     slowAvg += (raw - slowAvg) * 0.05;

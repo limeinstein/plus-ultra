@@ -300,11 +300,16 @@
     if (!art) return false;
     var profile = G.AnimalTracking.profile(d);
     var idle = opt.motion === 'idle', h = 2 * (art.bottom - .5), look = appearance(d, opt, h);
+    var kind = style(d, opt, profile);
+    if (art.feet && G.Wildlife.walk(ctx, art, t, opt, kind)) {
+      greeting(ctx, d, t, opt, h);
+      return true;
+    }
     if (idle && !opt.pet && look.filter === 'none' && !look.cub && look.top === -1) {
       plain(ctx, art);
       return true;
     }
-    var kind = style(d, opt, profile), tail = opt.pet && cfg().tail[opt.pet];
+    var tail = opt.pet && cfg().tail[opt.pet];
     var hz = idle ? (tail ? tail.hz : 1.15) : kind.hz;
     var cycle = t * hz, count = kind.step && kind.step.frames || cfg().frames;
     var index = Math.floor(frac(cycle) * count), phase = index / count;

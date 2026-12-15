@@ -49,6 +49,38 @@
     var img = G.Img.get(key); if (!img) G.Img.want(key);
     return img;
   }
+  // 탐험 단서와 재관찰에서 같은 원화의 활공·날갯짓을 쓴다.
+  function flightFrame(d, pose) {
+    var c = G.FX.wildlife.sky;
+    return pose.active < c.glideThreshold ? c.glideFrame : Math.floor(pose.phase * 8) % 8;
+  }
+  function drawCell(ctx, sprite, id, i, w, h) {
+    var sw = sprite.width / 4, sh = sprite.height / 2, row = Math.floor(i / 4) * sh;
+    if (id === 'eagle') {
+      var r = G.FX.wildlife.sky.eagle[i], k = sprite.width / 1024, width = r[1] - r[0];
+      var height = h * 256 / width;
+      ctx.drawImage(sprite, r[0] * k, row, width * k, sh, -w / 2, -height * r[2] / 256, w, height);
+      return;
+    }
+    var edges = G.FX.wildlife.sky.edges[id], col = i % 4, base = i < 4 ? 0 : 3;
+    if (edges) {
+      var start = col ? edges[base + col - 1] : 0;
+      var end = col === 3 ? 1024 : edges[base + col];
+      var dw = w * (end - start) / 256;
+      ctx.drawImage(sprite, start * sw / 256, row, (end - start) * sw / 256, sh, -dw / 2, -h / 2, dw, h);
+    } else ctx.drawImage(sprite, col * sw, row, sw, sh, -w / 2, -h / 2, w, h);
+  }
+  B.drawFlight = function (ctx, d, pose, sex) {
+    if (!B.isButterfly(d) && B.kinds[d.id] !== 'fly') return false;
+    var img = image(d.id);
+    if (!img) return false;
+    var i = flightFrame(d, pose), w = img.width / 4, h = img.height / 2;
+    ctx.save();
+    if (sex === 'female' && G.FX.animalEncounter.plumage[d.id]) ctx.filter = 'sepia(.85) saturate(.64)';
+    drawCell(ctx, img, d.id, i, 1, h / w);
+    ctx.restore();
+    return true;
+  };
   // 걷는 새는 발견 단서에서도 발 디딤과 물속 날갯짓이 그려진 원화를 쓴다.
   B.drawGroundMotion = function (ctx, d, t, motion, sex) {
     var shore = motion !== 'swim' && B.kinds[d.id] === 'swim';
@@ -122,6 +154,14 @@
       var a = [land[0] - dx * back, land[1] - dy * back];
       if (!surface(a[0], a[1], true)) break;
       walk.push(a);
+    }
+    // 좁은 곶에서는 해안에 수직인 첫 걸음이 다시 물에 빠진다. 뭍 쪽으로 방향을 돌려 걷는다.
+    if (walk.length === 1) {
+      var shore = B.groundPath({ lon: land[0], lat: land[1] }, 'run', 0, Math.atan2(-dy, -dx));
+      for (var j = 1; j < shore.length && j * c.groundStep <= c.shoreWalk; j++) {
+        if (shore[j] === shore[j - 1]) break;
+        walk.push(shore[j]);
+      }
     }
     walk.reverse();
     // 바닷가의 첫 물 칸에서 시작해 땅을 가로지르지 않고 물속으로 나아간다.
@@ -258,13 +298,22 @@
         var w = c.size * b.scale * ((c.sizeById && c.sizeById[f.id]) || 1) * distanceScale, h = w * ch / cw;
         var frameMs = (c.frameById && c.frameById[f.id]) || c.frameMs;
         var frame = (b.phase + Math.floor(t * 1000 / (frameMs * b.flap))) % 8;
+        var bank = 0;
+        if (mode === 'land' && fly) {
+          var d = G.DISC[f.id], air = G.AnimalMotion.flight(d, t / b.flap + b.phase / 8);
+          frame = flightFrame(d, air);
+          bank = air.pitch;
+          y += Math.sin(air.phase * 2 * Math.PI) * air.active * h * G.FX.wildlife.sky.rise;
+        }
         if (pose && pose.phase === 'walk') frame %= 4;
         if (pose && pose.phase === 'dive') frame = 4 + Math.min(3, Math.floor(pose.progress * 4));
         var fade = b.fade || (fly ? c.flightFade : c.fade);
         ctx.save(); ctx.globalAlpha = smooth(Math.min(1, t / fade, (life - t) / fade));
         ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
+        if (bank) ctx.rotate(bank);
         if (flutter) ctx.rotate(Math.sin(t * b.frequency + b.angle) * c.tilt);
-        ctx.drawImage(sprite, (frame % 4) * cw, Math.floor(frame / 4) * ch, cw, ch, -w / 2, -h / 2, w, h);
+        if (mode === 'land' && fly) drawCell(ctx, sprite, f.id, frame, w, h);
+        else ctx.drawImage(sprite, (frame % 4) * cw, Math.floor(frame / 4) * ch, cw, ch, -w / 2, -h / 2, w, h);
         if (pose && pose.phase === 'dive') {
           var splash = Math.max(0, (pose.progress - 0.45) / 0.55), r = c.splashSize * splash;
           ctx.globalAlpha *= 1 - splash; ctx.strokeStyle = '#e6fbff'; ctx.lineWidth = 2;

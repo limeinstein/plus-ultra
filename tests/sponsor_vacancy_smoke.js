@@ -24,7 +24,8 @@ const SHOTS = process.env.SHOT_DIR || '';
     if (message.type() === 'error') errors.push(message.text());
   });
   try {
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href));
+    await page.goto(process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href,
+      { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.Sponsor && !G.Scenes.title.bootPending, null, { timeout: 120000 });
     const r = await page.evaluate(async () => {
       await G.Game.ensureGeo();
@@ -76,7 +77,7 @@ const SHOTS = process.env.SHOT_DIR || '';
       const seen = []; G.UI.say = async (t, sp2) => { seen.push(((sp2 && sp2.name) || '') + '|' + String(t).slice(0, 90)); };
       // 교황: 1521년 레오 10세가 죽고 1522년 하드리아노 6세 — 사이에는 시종장
       const pope = G.SPONSOR.it_pope, rome = G.CITY_DATA[pope.city];
-      s.date = { y: 1521, m: 6, d: 1 }; mk('it_pope');
+      s.date = { y: 1521, m: 12, d: 2 }; mk('it_pope');
       out.pope = { present: SP.present(pope), pal: C.buildings(rome).filter(b => b.kind === 'palace').length, sp: (C.B.palace.sp(rome) || {}).id, steward: SP.stewardName(pope), voice: SP.voiceKey(pope), note: SP.vacancyNote(pope), menu: C.B.palace.menu(rome).map(m => m.label) };
       seen.length = 0; out.pope.entered = await C.B.palace.enter(rome); out.pope.say = seen.slice();
       // 레오나르도: 1519년 세상을 떠남 — 제자가 맞는다
@@ -86,10 +87,11 @@ const SHOTS = process.env.SHOT_DIR || '';
       // 아라곤 국왕: 1516년이 마지막 — 시종장
       const ara = G.SPONSOR.es_aragon; s.date = { y: 1520, m: 1, d: 1 }; mk('es_aragon');
       out.ara = { steward: SP.stewardName(ara), note: SP.vacancyNote(ara), open: SP.open(ara) };
-      // 아즈텍 황제: 테노치티틀란이 무너지면 계약은 없던 일
+      // 테노치티틀란 함락 뒤에는 멕시코의 시종장이 옛 왕실 계약을 받는다.
       s.date = { y: 1522, m: 1, d: 1 }; mk('az_king'); const g0 = s.player.gold;
       const news = G.Succession.year().map(m => m.text);
-      out.az = { contract: s.contract, news: news.filter(t => /계약/.test(t)), gold: s.player.gold - g0 };
+      const az = G.SPONSOR.az_king;
+      out.az = { contract: s.contract, news: news.filter(t => /계약/.test(t)), gold: s.player.gold - g0, city: az.city, caretaker: SP.caretaker(az) };
       // 뉴암스테르담(1664 뉴욕) — 빌린 배는 제독의 배가 된다
       s.date = { y: 1665, m: 1, d: 1 }; mk('nl_stuyvesant'); const sh = s.fleet.ships[0]; s.contract.loan = sh.uid; s.contract.loanName = sh.name; sh.loan = true;
       out.ny = { news: G.Succession.year().map(m => m.text).filter(t => /계약/.test(t)), contract: s.contract, loanFlag: !!sh.loan, city:G.SPONSOR.nl_stuyvesant.city, caretaker:SP.caretaker(G.SPONSOR.nl_stuyvesant) };
@@ -107,7 +109,9 @@ const SHOTS = process.env.SHOT_DIR || '';
     assert.strictEqual(o.leo.present, false); assert.strictEqual(o.leo.mansion, 1); assert(/의 제자$/.test(o.leo.steward), o.leo.steward);
     assert(/1519년에 세상을 떠나셨습니다.*이제 그 자리를 이으실 분은 없습니다/.test(o.leo.note), o.leo.note);
     assert(/아라곤 국왕의 시종장/.test(o.ara.steward) && o.ara.open);
-    assert.strictEqual(o.az.contract, null, '테노치티틀란이 사라지면 계약은 없던 일'); assert(o.az.news.length === 1 && /테노치티틀란이 사라져/.test(o.az.news[0]), o.az.news.join(' / '));
+    assert.strictEqual(o.az.city, 201, '함락 뒤 멕시코로 이전');
+    assert.strictEqual(o.az.contract.sponsor, 'az_king', '옛 왕실 계약 보존');
+    assert(o.az.caretaker && o.az.news.length === 1 && /멕시코에서.*시종장이 대신 받는다/.test(o.az.news[0]), o.az.news.join(' / '));
     assert.strictEqual(o.az.gold, 0, '선금은 돌려주지 않는다');
     assert.strictEqual(o.ny.city,255,'같은 도시의 뉴욕 후원자 자리로 이어진다');assert.strictEqual(o.ny.contract.sponsor,'nl_stuyvesant','이전한 후원자의 계약 ID 유지');assert.strictEqual(o.ny.loanFlag,true,'계약이 이어지므로 대여선 표식 유지');assert.strictEqual(o.ny.caretaker,true,'공백기에 서기관에게 보고');assert.deepStrictEqual(o.ny.news,[],'도시가 없어졌다는 취소 소식을 만들지 않는다');
     assert.strictEqual(o.keep, false, '도시가 있으면 계약은 그대로');

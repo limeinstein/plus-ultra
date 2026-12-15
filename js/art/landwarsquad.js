@@ -96,6 +96,7 @@
   }
   A.preload = function (units) {
     var keys = new Set([page(60)]);
+    if (G.LandOfficers) G.LandOfficers.preload(units);
     units.forEach(function (u) {
       if (A.cell(u) == null) return;
       for (var i=0; i<A.size(u); i++) keys.add(page(member(u, i)));
@@ -221,7 +222,7 @@
   A.paint = function (ctx,u,face,layout,poses,t) {
     var people = layout.map(function (at,i) {
       var n = member(u,i);
-      return {n:n, frame:frame(n,poses[i]), p:poses[i], x:at[0], y:at[1]};
+      return {n:n, frame:frame(n,poses[i]), p:poses[i], x:at[0], y:at[1], lead:i===A.front(u)-1};
     }).sort(function (a,b) { return a.y-b.y; });
     if (people.some(function (s) { return !G.Img.get(page(s.frame)); })) return false;
     ctx.save();
@@ -231,7 +232,14 @@
       ctx.ellipse(s.x - 3, s.y, wide ? 18 : 10, wide ? 4 : 3, -.12, 0, Math.PI*2); ctx.fill();
     });
     if (!u.rush && !u.defeated && !u.part) G.LandWarPose.flag(ctx,u,u.x-face*(A.size(u)===m.size ? m.offset : 0),u.y,face,t,A.size(u)===m.size ? m.depth : 0);
-    people.forEach(function (s) { paint(ctx,u,s,face); });
+    people.forEach(function (s) {
+      var officer=s.lead && G.LandOfficers && G.LandOfficers.member(ctx,u,s,face,t);
+      if (!officer) paint(ctx,u,s,face);
+      if (s.p.exhale && !gun(s.n) && !(officer && (u.detached || u.signalUntil>t))) {
+        var z=officer?fx.officer.size:height(s.n);
+        G.LandWarFx.breath(ctx,s.x+face*(s.p.x+5),s.y-z*s.p.height*.78,face,s.p.exhale);
+      }
+    });
     ctx.restore();
     return true;
   };

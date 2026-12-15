@@ -1,4 +1,4 @@
-/* 본편 공연 중간 원화, 점수별 객석과 한 번의 구제 추첨, 앵콜과 결산. */
+/* 밤 항구 무대와 미러볼, 공연 중간 원화, 점수별 객석과 한 번의 구제 추첨, 앵콜과 결산. */
 'use strict';
 const assert = require('node:assert/strict');
 const { pathToFileURL } = require('node:url');
@@ -8,11 +8,12 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    args: ['--no-sandbox', '--allow-file-access-from-files', '--use-angle=swiftshader',
+    args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader',
       '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required']
   });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page.setDefaultTimeout(90000);
     const errors = [];
     page.on('pageerror', error => errors.push(String(error)));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -24,6 +25,39 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     await page.goto((process.env.WEB_BASE ? new URL('index.html', process.env.WEB_BASE).href : pathToFileURL(path.resolve(__dirname, '../index.html')).href), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => G?.Game?.sceneName === 'title', null, { polling: 100, timeout: 120000 });
 
+    // 따로 띄운 판에서 다섯 종류를 차례로 던진다. 실제 공연의 점수와 악기 판정은 건드리지 않는다.
+    const throws = await page.evaluate(() => {
+      const Stage = G.HarborDiceStage, fx = G.FX.concertDice;
+      const el = () => document.createElement('div');
+      const board = new Stage(document.createElement('canvas'), el(), [el(), el()], () => {}, () => {}, () => {}, () => false);
+      try {
+        return Object.values(G.HarborDiceMeshes).map(model => {
+          board.clear();
+          const d = board.drop(model, 0, 0, {}, false);
+          d.q = [0, 0, 0, 1];
+          const entry = d.vy;
+          let first, peak = 0, maxTrail = 0;
+          for (let i = 0; i < 8 / Stage.step && !d.settled; i++) {
+            board.tick(Stage.step);
+            maxTrail = Math.max(maxTrail, d.trail.length);
+            if (!first && d.bounces === 1) {
+              first = { at: board.clock - d.born, y: d.y, rebound: d.vy };
+              board.boost(d, false);
+              first.tap = d.vy;
+              first.spin = Math.hypot(...d.spin);
+            }
+            if (first && d.bounces === 0) peak = Math.max(peak, d.y - first.y);
+          }
+          return { entry, ...first, peak, settled: d.settled && !d.target && d.value > 0,
+            trail: maxTrail === fx.trail.samples, sides: model.faces.length };
+        });
+      } finally { board.destroy(); }
+    });
+    for (const row of throws) {
+      assert.ok(row.entry < 0 && row.at < 1 && row.rebound > 0 && row.tap > row.rebound &&
+        row.spin >= 15 && row.peak > 225 && row.settled && row.trail, JSON.stringify(row));
+    }
+
     await page.evaluate(() => {
       G.UI.say = async () => {};
       G.UI.ask = async (_, options) => options.find(o => o.value === 'learn')?.value || options[0].value;
@@ -32,6 +66,16 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       const now = Date.now;
       Date.now = () => now() + diceQA.clock;
       G.Audio.trackAudio = id => (diceQA.audio = getAudio(id));
+      const lights = G.HarborLights.prototype, begin = lights.begin, accent = lights.accent;
+      diceQA.accents = [];
+      lights.begin = function (...args) {
+        diceQA.lights = this;
+        return begin.apply(this, args);
+      };
+      lights.accent = function (kind, x) {
+        diceQA.accents.push(kind);
+        return accent.call(this, kind, x);
+      };
       const proto = G.HarborDiceStage.prototype;
       const drop = proto.drop;
       const impact = proto.impact;
@@ -128,6 +172,22 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     assert.deepEqual(await instruments.allTextContents(), ['거문고', '꽹과리·북']);
     assert.equal(await instruments.filter({ hasText: '꽹과리·북' }).getAttribute('aria-pressed'), 'true');
     assert.equal(await stage.locator('.cd-lamp .cd-flame').count(), 6);
+    await stage.locator('.bg[data-img="song/stages/0"]').waitFor();
+    assert.match(await page.locator('.cd-place').textContent(), /이베리아/);
+    assert.equal(await stage.locator('.cd-song').textContent(), await page.evaluate(() => G.SONG_RECORDINGS.iberia.title));
+    const checkLights = async () => {
+      await page.waitForFunction(() => document.querySelector('.cd-lights')?.width > 300, null, { polling: 100 });
+      const geometry = await page.evaluate(() => {
+        const cv = document.querySelector('.cd-lights'), board = document.querySelector('.cd-board');
+        const a = cv.getBoundingClientRect(), b = board.getBoundingClientRect();
+        const y = cv.height * G.FX.concertDice.lights.center;
+        return { height: a.height - b.height, top: a.top - b.top, pointer: getComputedStyle(cv).pointerEvents,
+          opacity: cv.getContext('2d').getImageData(cv.width / 2, y, 1, 1).data[3] };
+      });
+      assert.ok(Math.abs(geometry.height) < 1 && Math.abs(geometry.top) < 1 &&
+        geometry.pointer === 'none' && geometry.opacity === 255, JSON.stringify(geometry));
+    };
+    await checkLights();
     await page.waitForFunction(() => {
       const window = document.querySelector('.concert-dice-win');
       return ['.cd-title-plate .dialog-art-nameplate img', '.cd-footer .dialog-art-panel img', '.cd-start .dialog-art-button img']
@@ -138,6 +198,8 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     await stage.locator('[data-sides="20"]').click();
     await start.click();
     await page.waitForFunction(() => diceQA.audio?.currentTime > 0 && diceQA.stage?.qaFirstWave);
+    assert.ok(await page.evaluate(() => diceQA.lights.audio === diceQA.audio &&
+      diceQA.lights.timing === G.FX.concertDice.lights.beats.iberia));
     assert.equal(await start.isVisible(), false);
     assert.deepEqual(await page.evaluate(() => diceQA.stage.qaFirstWave), { dropped: 5, sameBeat: true, spread: 5 });
     await page.waitForFunction(() => diceQA.wall > 0);
@@ -148,6 +210,8 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     await page.waitForFunction(() => Number(document.querySelector('.concert-dice').dataset.score) >= 100);
     assert.ok(await page.evaluate(() => diceQA.floor >= 3), '큰 반동 뒤에 작은 반동이 이어진다.');
     assert.ok(Number(await concert.getAttribute('data-cheering')) >= 1);
+    await page.evaluate(() => { diceQA.audio.currentTime = 95; });
+    await stage.locator('.cd-lights.chorus').waitFor();
     await page.evaluate(() => {
       diceQA.audio.currentTime = diceQA.audio.duration * .51;
     });
@@ -161,6 +225,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     }), '0');
     await page.waitForFunction(() => diceQA.stage.hands.length > 0);
     assert.equal(await concert.getAttribute('data-saves'), '1');
+    assert.ok(await page.evaluate(() => ['cheer', 'rescue'].every(kind => diceQA.accents.includes(kind))));
     assert.equal(await page.evaluate(() => diceQA.rolls), 1);
     if (process.env.OUT) await page.screenshot({ path: path.join(process.env.OUT, 'concert-shot-and-save.png') });
     await page.waitForFunction(() => diceQA.rescuedSettled === 1);
@@ -173,6 +238,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     assert.equal(await page.evaluate(() => diceQA.audio.paused && !diceQA.audio.getAttribute('src')), true);
     await finish.click();
     const saved = await page.evaluate(() => concertResult);
+    assert.ok(await page.evaluate(() => diceQA.lights.stopped && !diceQA.lights.audio && !diceQA.lights.canvas.isConnected));
     assert.equal(saved.score, savedScore);
     assert.equal(saved.cheering, Math.floor(savedScore / 100));
 
@@ -197,6 +263,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     const encore = page.getByRole('button', { name: '앵콜 공연', exact: true });
     await page.evaluate(() => { diceQA.clock += diceQA.generatedStart + 123000 - Date.now(); });
     await encore.click();
+    assert.ok(await page.evaluate(() => !diceQA.lights.stopped && !diceQA.lights.audio && Number.isFinite(diceQA.lights.wave)));
     assert.equal(await concert.getAttribute('data-cheering'), '15');
     await page.waitForSelector('.die-target');
     await page.evaluate(() => settleTo(3000));
@@ -215,8 +282,10 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     assert.equal(encoreResult.cheering, 30);
 
     await page.setViewportSize({ width: 960, height: 540 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(() => openDice(229, 0, 30, true));
     await start.waitFor();
+    await checkLights();
     assert.deepEqual(await instruments.allTextContents(), ['거문고', '꽹과리·북', '아쟁', '해금']);
     assert.equal(await stage.locator('.cd-guest-wing .who').count(), 1, '주연과 음악실 인원이 중복되지 않는다.');
     assert.equal(await stage.locator('[data-sides="20"]').getAttribute('aria-disabled'), 'false', '누적 관객만으로도 해금한다.');
@@ -255,6 +324,8 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     }), '정착하기 전에 회전 방향을 바꾸면 위쪽 눈도 바뀐다.');
     await page.keyboard.press('1');
     await page.waitForFunction(() => diceQA.stage.dice[0].boosted);
+    assert.ok(await page.evaluate(() => diceQA.lights.motion.matches && diceQA.lights.hit === -Infinity &&
+      diceQA.accents.includes('drum') && !diceQA.stage.shake && diceQA.stage.dice.every(d => !d.trail.length)));
     const firstTap = await page.evaluate(() => diceQA.stage.dice[0].nextTapAt);
     await page.waitForFunction(tap => diceQA.stage.clock > tap, firstTap);
     await page.keyboard.press('1');

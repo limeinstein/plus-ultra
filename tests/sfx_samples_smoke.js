@@ -4,12 +4,13 @@
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
 const ROOT = path.resolve(__dirname, '..');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
-  const opt = { args: ['--no-sandbox', '--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required'] };
-  if (process.env.BROWSER_EXE) opt.executablePath = process.env.BROWSER_EXE;
+  const opt = { args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required'] };
+  const chrome = process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  if (fs.existsSync(chrome)) opt.executablePath = chrome;
   const browser = await chromium.launch(opt);
   const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
   const errors = [];
@@ -22,9 +23,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     const F = await page.evaluate(() => G.SFX_FILES);
     const bank = await page.evaluate(() => Object.keys(G.SFX_BANK || {}).filter(k => k.indexOf('/') > 0));
     const files = [...new Set(Object.values(F.sets).flatMap(e => e.f.concat(e.also || [])).concat(Object.values(F.amb).map(e => e.f)))];
-    const all = fs.readdirSync(path.join(ROOT, F.dir, 'rpg')).filter(f => /\.ogg$/.test(f)).map(f => 'rpg/' + f.replace(/\.ogg$/, '')).concat(bank);
+    const all = ['rpg','landwar'].flatMap(dir => fs.readdirSync(path.join(ROOT,F.dir,dir)).filter(f=>/\.ogg$/.test(f)).map(f=>dir+'/'+f.replace(/\.ogg$/,''))).concat(bank);
     const unused = all.filter(f => files.indexOf(f) < 0);
-    ok(!unused.length, '녹음 ' + all.length + '개(rpg ' + all.filter(f => /^rpg/.test(f)).length + ' · nature ' + all.filter(f => /^nature/.test(f)).length + ')를 모두 어딘가에 쓴다' + (unused.length ? ' — 안 씀: ' + unused.join(', ') : ''));
+    ok(!unused.length, '녹음 ' + all.length + '개(육상전 ' + all.filter(f => /^landwar/.test(f)).length + '개 포함)를 모두 어딘가에 쓴다' + (unused.length ? ' — 안 씀 ' + unused.join(', ') : ''));
     ok(fs.existsSync(path.join(ROOT, 'sounds/rpg/License.txt')) && fs.existsSync(path.join(ROOT, 'sounds/nature/License.txt')), '출처·허가 안내문이 함께 있다');
     ok(files.every(f => bank.indexOf(f) >= 0 || fs.existsSync(path.join(ROOT, F.dir + f + F.ext))), '녹음 ' + files.length + '개가 모두 sounds/(rpg 낱개 · nature 묶음 ' + bank.length + '개)에 있다');
     // 파일마다 실제로 풀리는가 (길이를 읽는다)
@@ -97,8 +98,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     // 장면에 이어져 있다
     const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
     const hooks = [['js/games/duel.js', "sfx('draw')", '일기토 시작 칼 뽑기'], ['js/games/duel.js', "sound('contact', 'hit'", '일기토 재질별 명중'], ['js/games/duel.js', "sound('contact', parry ? 'duelParry' : 'block')", '일기토 막기·받아넘김'],
-      ['js/games/landwar.js', "sfx('draw')", '육상전 개시'], ['js/scenes/battle.js', "sfx('creak')", '백병전 뱃전 부딪침'], ['js/games/poker.js', "sfx('shuffle')", '포카 섞기'], ['js/games/poker.js', "sfx('card')", '포카 나누기'],
-      ['js/games/poker.js', "sfx('reveal')", '포카 펼치기'], ['js/ui/info.js', "sfx('book')", '수첩 펴기'], ['js/ui/info.js', "'equip'", '장비'], ['js/systems/audio.js', "AU.sample('purse')", '매출'], ['js/systems/audio.js', "'landstep'", '뭍 걷기'],
+      ['js/games/landwar.js', "sfx('draw')", '육상전 개시'], ['js/scenes/battle.js', "sfx('creak')", '백병전 뱃전 부딪침'], ['js/games/poker.js', "play('shuffle')", '포카 섞기'], ['js/games/poker.js', "play('card')", '포카 나누기'],
+      ['js/games/poker.js', "G.Audio.sfx(key)", '포카 효과음 재생'], ['js/games/poker.js', "play('reveal')", '포카 펼치기'], ['js/ui/info.js', "sfx('book')", '수첩 펴기'], ['js/ui/info.js', "'equip'", '장비'], ['js/systems/audio.js', "AU.sample('purse')", '매출'], ['js/systems/audio.js', "'landstep'", '뭍 걷기'],
       ['js/systems/audio.js', "AU.sample('creak')", '항해 삐걱임'], ['js/city/restaurant.js', "sfx('pot')", '식당'], ['js/systems/treasurehunt.js', "sfx('latch')", '보물 상자'], ['js/scenes/city.js', "sfx('doorClose')", '건물 나서기'], ['js/ui/info.js', "sfx('bookClose')", '수첩 덮기'],
       ['js/scenes/sea.js', 'G.Audio.amb({ sea_waves', '항해 물결·바람·폭풍'], ['js/scenes/battle.js', "sea_close", '해전 물결'], ['js/scenes/battle.js', "sfx('drums')", '해전 북소리'], ['js/scenes/battle.js', "sfx('boom')", '침몰 폭발'],
       ['js/scenes/town.js', 'harbor', '항구 물결'], ['js/scenes/land.js', 'meadow', '뭍의 새·밀림·밤'], ['js/scenes/land.js', 'G.Audio.wild(', '뭍의 짐승 소리'], ['js/scenes/land.js', 'G.Audio.beast(', '덮치는 짐승'],

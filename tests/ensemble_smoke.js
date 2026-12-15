@@ -158,6 +158,9 @@ const ROOT = path.resolve(__dirname, '..');
     const p = G.CabinView.open ? G.CabinView.open() : null; await sleep(500);
     const txt = document.body.innerText;
     ok(/콰트로/.test(txt) && /따끈한 밥상/.test(txt) && /음악실 앙상블/.test(txt), '선실 화면: 카드 꼬리표(콰트로·따끈한 밥상)와 효과 줄');
+    const effects = document.querySelector('.cb-tfxs'), deals = effects.querySelector('.cb-tfx-detail b');
+    ok(deals && deals.innerText.split('\n').length === 4 && effects.scrollWidth <= effects.clientWidth + 1,
+      '음악실 흥정과 자금 교섭 수치 4줄을 가로로 밀지 않고 읽는다');
     const t = G.CabinView._totals(); const ens = t.fx.find(x => x.k === 'ens'), fb = t.fx.find(x => x.k === 'fadb');
     R.push('   효과 줄: ' + ens.label + ' 「' + ens.text + '」 · ' + fb.label + ' ' + fb.text);
     window.__shot = true; await new Promise(r => { window.__go = r; });

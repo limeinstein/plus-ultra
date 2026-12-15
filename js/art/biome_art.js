@@ -106,9 +106,25 @@
     var z=habitat(y,t,alpine,false)||(Math.abs(y)<25?'tropic':'temperate');
     var grass=!alpine&&hash(ix+87,iy+11)<.17+.67*s/d;
     var w=Math.min((s-f.gap*.5)*1.14,mix(f.width[0],f.width[1],hash(ix+15,iy+821)));
+    // 실제 물길에만 원화를 얹는다. 강폭과 고도를 물빛과 같이 읽고 호수와 해협에는 기존 자갈을 남긴다.
+    if(q&&!q.strait&&q.signed<d&&G.EXPLORATION_RIVER&&hash(ix+405,iy)<f.artShare){
+      var reach=G.FX.terrainWorld.fresh.reach,limits=G.Terrain.heightLimits(y);
+      var high=smooth(reach[2],reach[3],t.elevation)*(1-.68*smooth(reach[0],reach[1],q.half));
+      var upper=alpine||hash(ix+717,iy)<high;
+      var fourth=upper?!grass&&t.elevation>limits.snow:!grass||Math.abs(y)<f.tropicalLat;
+      var part=(upper?0:8)+(grass?4:0)+Math.floor(hash(ix+315,iy-23)*(fourth?4:3));
+      var id=G.EXPLORATION_RIVER.parts[part][0];
+      var size=G.TerrainArt&&G.TerrainArt.metrics(id,w);
+      if(size){
+        // 밑동부터 가장 먼 모서리까지도 물가 안쪽으로 둔다.
+        w=Math.min(w*f.bankScale,(s-f.gap*.5)/Math.hypot(.5,size.height/w));
+        return {id:id,lon:x,lat:y,form:grass?'grass':null,zone:z,herb:grass,
+          worldSize:w,priority:.27,opacity:f.opacity};
+      }
+    }
     var j=Math.floor(hash(ix+472,iy+183)*fx().scatter.forms);
     return {id:'detail-'+(grass?'tuft':'stonelet')+'-'+z+'-'+j+'-0',lon:x,lat:y,form:grass?'grass':null,
-      zone:z,herb:grass,worldSize:w,priority:.27,opacity:f.opacity};
+      zone:z,herb:grass,worldSize:w,aspect:grass?null:f.stoneHeight,priority:.27,opacity:f.opacity};
   };
   B.scatter=function(x,y,t,s,slope,ix,iy,ice){
     var f=fx().scatter,r=hash(ix+74,iy+808);
@@ -539,6 +555,49 @@
       }
     }
   }
+  // 위치와 고도에 맞춰 이미 뽑은 종류를 따른다. 특히 열대와 고산의 바위, 맨바위와 설봉을 구분한다.
+  var reliefArt={
+    alpine:['spire','twin','serac','twin','slate'],
+    temperate:['granite','karst','fold','granite','basalt'],
+    tropic:['fold','karst','fold','karst','basalt'],
+    sand:['crescent','erg','erg','crescent','erg'],
+    north:[null,'glacier',null,'nunatak',null],south:[null,'glacier',null,'nunatak',null]
+  };
+  var plantArt={
+    field:['steppe','oats','meadow','savanna',null],
+    tundra:['berry','cotton','lichen',null,'juniper'],
+    alpine:['dwarf','saxifrage',null,'lichen',null],
+    rain:[null,'cattail','taro','fern','heliconia'],
+    sand:['straw','sage',null,null,null]
+  };
+  // 다섯 갈래 중 두 갈래는 원래 절차 그림을 남긴다. 나머지는 발치를 고정하고 곁봉과 포기의 크기를 달리한다.
+  function paintScenery(c,z,j,v,plant){
+    var row=(plant?plantArt:reliefArt)[z],art=G.TerrainArt;
+    var id=(plant?'plant-':'landform-')+row[j],w=c.canvas.width,h=c.canvas.height;
+    var f=fx(),parts=f.scenery[v],height=f.profileHeight[z];
+    var ratio=plant?f.plantHeight[j]:height?height[j]:1;
+    if(plant){
+      c.globalAlpha=f.plantShadow;
+      soft(c,w*.51,h*.89,w*.45,h*.11,'#211e10');
+      c.globalAlpha=1;
+    }
+    for(var i=0;i<parts.length;i++){
+      var a=parts[i],dh=h*a[2]*ratio;
+      var pick=id;
+      if(i===0&&parts.length>1&&!plant){
+        if(z==='alpine'&&j<4)pick='landform-'+row[(j+v)%3];
+        if(z==='sand')pick='landform-'+(row[j]==='erg'?'crescent':'erg');
+      }
+      art.sprite(c,pick,a[0]*w,plant?(h-dh)*.88:h-dh,w*a[1],dh);
+    }
+    if(!plant){
+      var feather=f.footFade[z==='sand'?'sand':z==='north'||z==='south'?'ice':'stone'];
+      var fall=c.createLinearGradient(0,h*feather[0],0,h);
+      fall.addColorStop(0,'#000');fall.addColorStop(1,'rgba(0,0,0,'+feather[1]+')');
+      c.globalCompositeOperation='destination-in';c.fillStyle=fall;c.fillRect(0,0,w,h);
+      c.globalCompositeOperation='source-over';
+    }
+  }
   // 항해 중에는 암벽 높이와 채색을 몇 줄씩 나눈다. 완성된 그림만 보관한다.
   B.preparePicture=function*(id){
     if(painted.has(id))return painted.get(id);
@@ -550,8 +609,15 @@
     var drift=!plant&&(z==='sand'||(z==='north'||z==='south')&&j!==3);
     if(drift)w=z==='sand'?area.dunes.pixels:area.drifts.pixels;
     else if(!plant&&(z==='north'||z==='south'))w=area.drifts.pixels;
+    // 수치로 그리는 바위와 원화의 크기를 분리한다. 원화는 크게 보아도 능선을 살린다.
+    var row=(plant?plantArt:reliefArt)[z];
+    // 겹겹이 누운 판암은 같은 기울기가 잇따르지 않도록 나머지 네 모양을 지형별로 깎아 그린다.
+    var illustrated=!small&&row&&row[j]&&v<area.scenery.length&&(row[j]!=='slate'||v===0)&&G.TerrainArt&&
+      G.TerrainArt.metrics((plant?'plant-':'landform-')+row[j],w);
+    if(illustrated&&!plant)w=Math.max(w,area.stonePixels);
     var c=canvas(w,Math.round(B.metrics(id,w).height));
     if(small)smallPatch(c,z,j,p[1]==='tuft');
+    else if(illustrated)paintScenery(c,z,j,v,plant);
     else if(drift)windBed(c,z,j,v);
     else if(!plant&&z==='tundra'&&j===3)pingo(c,v);
     else if(!plant&&z!=='rain'&&z!=='field'&&z!=='tundra')yield* massif(c,z,j,v);

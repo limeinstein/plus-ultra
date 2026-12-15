@@ -483,7 +483,9 @@
     ctx.restore();
   }
 
-  var litCell;
+  // 대원별로 한 장씩 쓴다. 앞사람을 화면에 옮기기 전에 같은 판을 지워 다시 그리지 않는다.
+  // 탐험대의 합성판을 놓으면 조명판도 함께 사라진다. 공용 원화에는 별도의 한 장만 쓴다.
+  var litCells = new WeakMap(), commonLight = {};
   function lightStrength(u, c) {
     var light = u.light || {};
     return 1 - c.cloudLoss * Math.min(1, Math.max(light.cloud || 0, light.storm || 0));
@@ -542,7 +544,11 @@
   function shadeCell(ctx, u, it, c, w, h) {
     var cell = it.cell, m = ctx.getTransform(), density = Math.hypot(m.a, m.b) * c.supersample;
     var sw = Math.min(cell[2], Math.ceil(w * density)), sh = Math.min(cell[3], Math.ceil(h * density));
-    if (!litCell) { litCell = document.createElement('canvas'); litCell.width = litCell.height = 1; }
+    var key = it.voyager ? it.im : commonLight, litCell = litCells.get(key);
+    if (!litCell) {
+      litCell = document.createElement('canvas'); litCell.width = sw; litCell.height = sh;
+      litCells.set(key, litCell);
+    }
     if (litCell.width < sw) litCell.width = sw;
     if (litCell.height < sh) litCell.height = sh;
     var layer = litCell.getContext('2d'), direct = lightStrength(u, c);
@@ -554,7 +560,7 @@
     ramp.addColorStop(.42, 'rgba(' + c.shade + ',0)');
     ramp.addColorStop(1, 'rgba(' + c.shade + ',' + c.shadeAlpha * direct + ')');
     layer.globalCompositeOperation = 'source-atop'; layer.fillStyle = ramp; layer.fillRect(0, 0, sw, sh);
-    return [sw, sh];
+    return { canvas: litCell, w: sw, h: sh };
   }
 
   /** 발 위치를 중심으로 오르막에 몸을 싣고, 수레는 바퀴 축을 중심으로 기운다. */
@@ -599,7 +605,7 @@
     if (sink > 0) bottom = Math.min(bottom, it.y);
     function body(target) {
       if (it.flip) target.scale(-1, 1);
-      if (lit) target.drawImage(litCell, 0, 0, lit[0], lit[1], ox, oy, w, h);
+      if (lit) target.drawImage(lit.canvas, 0, 0, lit.w, lit.h, ox, oy, w, h);
       else target.drawImage(im, cell[0], cell[1], cell[2], cell[3], ox, oy, w, h);
     }
     function paint(target) {

@@ -60,6 +60,14 @@
       key: 'animal-tracking/field-motion-' + (1 + Math.floor(i / 16)) };
     (overrides[id] || (overrides[id] = [])).push(name);
   });
+  // 관찰용 새의 그림은 발견 반경이나 재관찰 보상에 등록하지 않는다.
+  ['ds_487', 'ds_788', 'ds_789', 'ds_792', 'ds_793'].forEach(function (id, i) {
+    var r = G.WILD_ATLAS && G.WILD_ATLAS[id + '0'];
+    if (!r) return;
+    field[id] = { kind: 'bird', natural: true, slot: 0, bounds: r.slice(1, 5),
+      key: 'animal-tracking/wild-' + r[0] };
+    overrides[id] = [['dart', 'flap', 'soar', 'glide', 'dart'][i]];
+  });
   M.profile = function (id) { return field[id] || null; };
   M.originalFlight = function (d) {
     var profile = G.AnimalTracking.profile(d);
@@ -77,6 +85,7 @@
   M.scene = function (d, scene) {
     var kind = G.AnimalTracking.profile(d).kind;
     if (scene === 'sea') return kind === 'bird' || kind === 'flutter' ? 'fly' : 'swim';
+    if (G.FX.animalEncounter.groundBirds.indexOf(d.id) >= 0) return 'walk';
     if (kind === 'bird' || kind === 'flutter' || (overrides[d.id] || []).indexOf('buzz') >= 0) return 'fly';
     return M.kind(d, 'walk') === 'canopy' ? 'climb' : 'walk';
   };

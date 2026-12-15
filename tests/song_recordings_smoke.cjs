@@ -11,13 +11,13 @@ const chinese = lang === 'zh-Hans' || lang === 'zh-Hant';
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    args: ['--no-sandbox', '--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required']
+    args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required']
   });
   try {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
-    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text() + ' ' + msg.location().url); });
     if (chinese) await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
     await page.addInitScript(lang => {
       localStorage.setItem('pu.lang', lang);
@@ -82,13 +82,14 @@ const chinese = lang === 'zh-Hans' || lang === 'zh-Hant';
       }
       return durations;
     });
-    assert.equal(Object.keys(tracks).length, 6);
+    assert.equal(Object.keys(tracks).length, 7);
+    assert.ok(Math.abs(tracks.africa.duration - 160.76) < 0.1);
     for (const track of Object.values(tracks)) assert.ok(track.duration > 50 && track.verses >= 7);
     const songText = text => page.evaluate(text => G.SingAlong.lyricText(text), text);
     const button = async text => page.getByRole('button', { name: await page.evaluate(text => G.I18N.tx(text), text), exact: true });
     if (chinese) {
       const lyrics = await page.evaluate(() => [...new Set(Object.values(G.SONG_RECORDINGS).flatMap(track => [track.title, ...track.lyrics.flatMap(verse => verse.split('\n'))]))].map(text => [text, G.SingAlong.lyricText(text)]));
-      assert.equal(lyrics.length, 143);
+      assert.equal(lyrics.length, 171);
       for (const [original, translated] of lyrics) {
         assert.notEqual(translated, original, '가사 원문 ' + original);
         assert.match(translated, /\p{Script=Han}/u);
@@ -136,6 +137,34 @@ const chinese = lang === 'zh-Hans' || lang === 'zh-Hant';
       return { learned: result.learn, stopped: activeSong.audio.paused && !activeSong.audio.getAttribute('src'), once: G.Game.state.song.concerts === 1 };
     });
     assert.deepEqual(concert, { learned: true, stopped: true, once: true });
+
+    // 잔지바르에서 배운 뒤 일지를 다시 열어 시에라리온에서도 같은 곡을 부른다.
+    for (const [city, choice] of [[106, 'learn'], [91, '3']]) {
+      await page.evaluate(({ city, choice }) => {
+        const s = choice === 'learn' ? G.SongStory.start() : (G.Game.state = G.State.deserialize(G.State.serialize()));
+        const c = G.CITY_DATA[city];
+        s.song.prologue = 1;
+        s.player.lg[c.lang] = 1;
+        Object.assign(s.loc, { city, lon: c.lon, lat: c.lat });
+        if (choice !== 'learn') G.Game.passDays(G.SONG.concert.rest);
+        G.UI.ask = async (text, options) => options.find(o => o.value === choice && o.label.includes('Tucheze pamoja')).value;
+        window.concertResult = G.SongStory.concert(c);
+      }, { city, choice });
+      await page.locator('.song-stage .cd-start').click();
+      await page.waitForFunction(() => activeSong.id === 'song-africa' && activeSong.audio.currentTime > 0.15, null, { polling: 100 });
+      await page.locator('.song-stage .bg[data-img="song/stages/3"]').waitFor();
+      const caption = page.locator('.song-stage .song-singalong.on');
+      assert.ok((await caption.getAttribute('aria-label')).includes(await songText('Tucheze pamoja — 함께 춤추자')));
+      await page.evaluate(() => { activeSong.audio.currentTime = 96; });
+      await caption.locator('.sa-cur').getByText(await songText('Tucheze pamoja'), { exact: true }).waitFor({ timeout: 5000 });
+      assert.equal(await caption.locator('.sa-next').textContent(), await songText('한 발 더, 이 리듬을 따라'));
+      await (await button('공연 건너뛰기')).click();
+      await (await button('무대를 정리한다')).click();
+      assert.deepEqual(await page.evaluate(async () => ({
+        learned: (await concertResult).learn, rep: G.Game.state.song.rep,
+        stopped: activeSong.audio.paused && !activeSong.audio.getAttribute('src')
+      })), { learned: choice === 'learn', rep: [3], stopped: true });
+    }
 
     await page.evaluate(() => {
       const s = G.SongStory.start();

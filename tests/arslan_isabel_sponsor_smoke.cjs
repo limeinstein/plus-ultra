@@ -46,7 +46,9 @@ const lang = process.env.LOGH_PALACE_LANG || 'ko';
       let s = await G.Arslan.start();
       s.loc = { mode: 'city', city: city.id, lon: city.lon, lat: city.lat };
       check(G.Sponsor.langLv(queen) === 0 && s.player.fame === 0, '아르슬란의 시작 언어와 명성');
-      check(await buildings.palace.enter(city, queen.id), '공개 접견 입장');
+      check(!(await buildings.palace.enter(city, queen.id)) && !G.Sponsor.rel(queen.id).met, '명성 0에서는 이사벨 1세를 만날 수 없다');
+      s.player.fame = G.Sponsor.fameNeed(queen);
+      check(await buildings.palace.enter(city, queen.id), '명성이 충분하면 공개 접견 입장');
       check(heard.some(text => text.includes('궁정 통역')) && G.Sponsor.face(queen).lang > 0, '궁정 통역');
       check(item('왕명') && item('모험 제안') && !item('모험 제안').dim, '왕명과 모험 제안이 함께 표시된다');
       for (const id of ['pt_king', 'it_pope', 'in_zamorin']) {
@@ -73,15 +75,20 @@ const lang = process.env.LOGH_PALACE_LANG || 'ko';
       check(s.contract?.sponsor === queen.id && s.contract.disc === discovery.id && s.player.gold > gold, '계약과 선금');
       check(item('모험 제안').dim && !item('보고').dim, '계약 중 메뉴');
 
+      s.player.fame = 0;
+      s = G.Game.state = G.State.deserialize(G.State.serialize());
+      check(await buildings.palace.enter(city, queen.id), '일지 복원 뒤 명성이 낮아도 계약 보고를 위한 알현 허용');
       s.disc[discovery.id] = { me: true, found: true, day: s.day, grade: 'chart' };
       await item('보고').onClick();
       check(!s.contract && s.disc[discovery.id].reported === queen.id, '보고 정산');
+      s.player.fame = G.Sponsor.fameNeed(queen);
 
-      const found = G.DISCOVERIES.find(d => d !== discovery && d.cat === 'geo' && d.pw <= queen.pw && !s.disc[d.id]?.rival && d.lon != null);
-      check(found, '이미 찾아 둔 지리 발견');
+      const found = G.DISCOVERIES.find(d => d !== discovery && !G.Disc.requiresReportContract(d) &&
+        G.tasteHit(queen.taste, d) && d.pw <= queen.pw && !s.disc[d.id] && d.lon != null);
+      check(found, '별도 계약 없이 보고할 수 있는 발견');
       s.disc[found.id] = { me: true, found: true, day: s.day, grade: 'chart' };
       G.UI.choose = async (title, options) => {
-        const choice = options.find(option => option.label.startsWith(found.name + ' <span'));
+        const choice = options.find(option => option.label.startsWith(G.Disc.valueStar(found) + found.name + ' <span'));
         check(title === '제안 선택' && choice, '이미 찾은 발견이 모험 제안 목록에 나온다');
         return choice.value;
       };

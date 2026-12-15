@@ -145,9 +145,17 @@
     var bottom=Math.min(base.anchor-base.span,-rad*c.elevation+Math.min(0,dy)-pad);
     return {left:left,anchor:top,span:Math.max(right-left,top-bottom)};
   }
+  // 보관 중인 모형 밖에는 원본을 붙들어 두지 않는다. 감상용 모형은 따로 만들어 따로 해제한다.
+  function findSurface(key){
+    if(!rt)return;
+    for(var id in rt.models){
+      var maps=rt.models[id].ship.artMaps;
+      if(maps&&maps.has(key))return maps.get(key);
+    }
+  }
   // 모형이 완성되기 전에는 화면에 쓰는 선체·돛·카메라를 바꾸지 않는다.
   function* buildParts(id,opt){
-    var T=G.Three,ship=G.ShipModels.create(T,id,opt);
+    var T=G.Three,ship=G.ShipModels.create(T,id,opt,findSurface);
     yield;
     var hull=ship.buildHull();
     yield;

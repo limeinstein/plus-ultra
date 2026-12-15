@@ -129,6 +129,10 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       city(s, king.city);
       await G.Court.onEnter(king);
       check(s.tudor.div.stage === 1, '런던에서 친분 조건을 채워 헨리의 의뢰를 받음');
+      s.date = { y: 1534, m: 9, d: 24 };
+      G.Game.newDay();
+      check(!G.Sponsor.present(pope), '클레멘스 7세 사후 교황 공위');
+      s.date = { y: 1534, m: 10, d: 12 };
       G.Game.newDay();
       check(G.Sponsor.holder(pope) === '바오로 3세' && Object.values(s.spDepartures || {}).some(d => d.id === pope.id), '교황 교체 뒤에도 클레멘스의 부고 보류');
       s = reload();
@@ -138,7 +142,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       check(!!petition, '교황 교체 뒤에도 특사 메뉴 표시');
       await petition.onClick();
       check(s.tudor.div.stage === 2 && said.some(entry => entry.name === '클레멘스 7세'), '클레멘스가 직접 답변');
-      s.date = { y: 1546, m: 12, d: 31 };
+      s.date = { y: 1547, m: 1, d: 27 };
       G.Game.newDay();
       check(G.Sponsor.holder(king) === '에드워드 6세' && Object.values(s.spDepartures || {}).some(d => d.id === king.id), '후임 국왕 즉위 뒤에도 헨리의 부고 보류');
       s = reload();
@@ -172,7 +176,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       await G.Barb.check();
       check(s.barb.stage === 'done' && G.Barb.daily().some(msg => /하이레딘 파샤의 죽음/.test(msg.text)), '제노바 협상 뒤 바르바로사 부고');
 
-      s = fresh(1612, 1, 2);
+      s = fresh(1610, 5, 12); // 부고가 아직 소식 기한 안에 있을 때 책을 받는다.
       s.gold = {};
       s.ricci = { zq: 'boat', beijing: 1, owe: 1, told: {} };
       city(s, 188);

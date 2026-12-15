@@ -102,24 +102,54 @@
     concertDice: {
       width: 1000, height: 515, floor: 420, left: 44, ceiling: 406,
       dropLanes: [-1, -.7, -.36, 0, .36, .7, 1], dropSpread: 320,
-      step: 1 / 120, gravity: 608, restTime: .24, radius: 43, viewTilt: .48,
-      rebound: { floor: [.71, .56, .42], stopSpeed: 84, wall: .90, wallKick: 18, wallLift: 53, ceiling: .44,
-        airDrag: .075, spinDrag: .18, tapSpeed: 405, saveSpeed: 392,
-        diceRadius: .79, diceRestitution: .67, clashSpeed: 80 },
+      step: 1 / 120, gravity: 766, restTime: .24, radius: 43, viewTilt: .48,
+      // 처음에는 비스듬히 내리꽂고 첫 반동을 크게 준다. 두 번째부터는 힘을 빨리 빼서 득점할 틈을 둔다.
+      drop: { height: 331, down: 145, across: 610, spin: 1.78, brake: 1.4, brakeTime: .29 },
+      rebound: { floor: [.85, .55, .36], stopSpeed: 84, wall: .91, wallKick: 28, wallLift: 67, ceiling: .44,
+        airDrag: .10, spinDrag: .34, tapSpeed: 816, saveSpeed: 778, riseGravity: 1260,
+        tapSide: 335, tapSpin: 17, spinMax: 22, spinKick: .48,
+        diceRadius: .79, diceRestitution: .76, clashSpeed: 80 },
+      // 빛꼬리는 실제 궤적을 따라간다. 충격파는 강한 충돌과 받아치기에서만 보인다.
+      trail: { interval: .018, samples: 13, threshold: 125, fullSpeed: 640, width: 18, stretch: .17 },
+      impact: { threshold: .68, rays: 14, radius: 123, seconds: .215, spring: .18, recoil: .29,
+        floorSpeed: 685, wallSpeed: 510, clashSpeed: 645, tapShake: 4.4 },
       instrument: { drumShake: 11, drumShakeMs: 360, windClearance: 1.5, windLift: 1.12,
         stringRebound: .90, stringMinBounce: 245 },
       flare: {
         wind: { color: '#a7dfff', white: '#f2fcff', life: .64, sparks: 16 },
         wall: { color: '#ffc36e', white: '#fff0bb', life: .40, sparks: 28, shake: 7.2 },
-        floor: { color: '#e2aa70', white: '#ffd28e', life: .25, sparks: 9, shake: 2.9 },
-        tap: { color: '#ffd686', white: '#fff3cb', life: .38, sparks: 19 },
+        floor: { color: '#ff9b42', white: '#fff1c6', life: .32, sparks: 17, shake: 3.6 },
+        tap: { color: '#ffb638', white: '#fff7d5', life: .45, sparks: 31 },
         rescue: { color: '#81f1c8', white: '#f3ffdb', life: .63, sparks: 37 },
         clash: { color: '#8eceff', white: '#f7faff', life: .43, sparks: 24 },
         blank: { color: '#ff836f', white: '#ffe0b2', life: .38, sparks: 18 }
       },
       helpHeight: 35, helpLife: .44, shotAt: .5, shotSeconds: 3.8, cheerFlash: 440,
       valueFlash: .38,
-      lanterns: [[8, 12], [25, 7], [40, 16], [60, 16], [75, 7], [92, 12]],
+      lanterns: [[6, 6], [15, 15], [25, 5], [75, 5], [85, 15], [94, 6]],
+      lights: {
+        // 음원의 낮은 소리에서 잰 분당 박자와 첫 박(초). 조명만 재생 위치를 따라간다.
+        beats: { africa: [136, 0], america: [128, .405], china: [93.35, .297], iberia: [126.05, 0],
+          japan: [124.05, .132], night: [62.1, .327], steppe: [125.8, .031] },
+        // 후렴과 마지막 합창 구간(초). 녹음이 없을 때는 반주 박자에 맞춘다.
+        chorus: { africa: [[42.7, 57.1], [102.7, 130.9]], america: [[59.7, 83], [129.4, 164]],
+          china: [[50.4, 78.6], [114.6, 158.6]], iberia: [[88.6, 112], [176, 209]],
+          japan: [[57.8, 86.8], [153.4, 198]], night: [[33.9, 62.2], [148.3, 176]],
+          steppe: [[60.8, 87.1], [137.3, 168.1]] },
+        chorusBeats: [8, 20], bloomSeconds: .85, petals: 16, bloomRadius: .37,
+        // 고장별 왼편과 오른편 등불. 한양의 단청, 북해의 청색 유리, 인도양의 비단처럼 배경에서 색을 따왔다.
+        lanternColors: {
+          kr: ['#44efcd', '#ff7065'], 0: ['#4edaff', '#ffc96d'], 1: ['#73baff', '#59f6d3'],
+          2: ['#ff8ecf', '#ab94ff'], 3: ['#31f7e3', '#ff68ac'], 4: ['#4addfe', '#ffc059'],
+          5: ['#ff9a42', '#ff60bd'], 6: ['#ffc357', '#ff5a5a'], 7: ['#73dfff', '#ffa654'],
+          8: ['#51ecc2', '#ffd144'], 9: ['#82adff', '#ff8bc9'], 10: ['#3ae8ed', '#ff7957']
+        },
+        fps: 30, maxPixels: 1600, previewSpeed: .42, turnSeconds: 12,
+        radius: .084, center: .103, rows: 14, columns: 28, flecks: 126, lightsPerSide: 95, nearPerSide: 22,
+        colors: ['#59edff', '#ff68bb', '#ffdd85', '#c5acff'],
+        accent: { drum: '#ffb854', wind: '#61e9ff', strings: '#ff83d5', rescue: '#80ffd1', cheer: '#ffe38f' },
+        accentSeconds: .86, ribbonSeconds: 2.4, ribbons: 76, waveSeconds: 2.1
+      },
       fanRise: .33, fanPulse: 5.1
     },
     // 항해·탐험의 시가지와 부두는 3배 시점에서 한 번 배치한 뒤 지면과 함께 확대한다.
@@ -201,6 +231,8 @@
       search:[.05,.10,.17,.25,.34,.45,.59,.76,.95,1.18,1.45,1.75,2.10,2.55,3.05,3.65,4.35,5.1] },
     // 숲은 수종과 가지 모양, 높이로 구분하고, 온대 산기슭은 햇빛에 따라 잎의 녹색을 달리한다.
     terrainWorld: { enabled:true, atlasSide:768, forestDensity:.92, nearZoom:96, farZoom:52, chunkBudgetMs:4, forestPaintBudgetMs:3, forestPaintBatch:24,
+      plateBatch:4, // 가까운 첫 구역을 보여 준 뒤 아직 준비 중인 숲은 이만큼씩 모아서 합성한다.
+      busyBudget:.55, // 화면이 느릴 때 새 구역 계산과 그림 합성에 나눠 쓸 시간의 비율
       projectionKeep:24000, projectionTrim:3000, // 투영 높이 보관 한도와 한 번에 놓아 줄 오래된 좌표 수
       plantsPerChunk:760, forestTileZoom:160, forestDetailZoom:330, forestDetailTiles:32, forestZoomReuse:1.22,
       treeCell:.047, treeWorld:.113, tropicalDensity:1.28, tropicalScale:1.13, forestCacheMargin:120,
@@ -208,12 +240,16 @@
       // 담수의 얕은 턱·강심·호심 색. 네 번째 값은 각각 호수·강의 얕은 폭 배율과 흙탕물 농도다.
       fresh:{shelf:[.30,.661,.572,1.93],channel:[.057,.373,.363,.64],basin:[.047,.248,.345,.39],
         // 초당 흐르는 거리, 잔잔한 물의 속도, 반짝임, 여울의 흰 물거품
-        ripple:[.053,.009,.18,.46],bed:[.45,.69,.69,.85],
-        // 물결이 한 번 반복되는 거리, 물마루 밝기, 강심의 휘어짐, 여울의 꼬리 밝기
-        current:[.206,.34,1.6,.27],
-        broad:[.035,.084,.55,2.9], // 넓은 본류의 중심부 시작과 끝, 물마루 밝기와 굽이
+        ripple:[.053,.009,.067,.14],bed:[.38,.32,.61,.41],
+        // 한 바퀴의 물길 거리, 물가 그늘의 진하기와 폭, 얕은 물빛의 비율
+        current:[.48,.29,.53,.53],
+        // 상류와 하류를 구분할 반쪽 강폭과 해발고도, 물빛과 얕은 가장자리의 너비
+        reach:[.021,.085,85,580],high:[.075,.443,.477,.014],low:[.063,.355,.401,.025],
+        motion:[1.24,.79,.064,89], // 상류·하류의 속도 배율, 하류의 반짝임, 물살의 가로 밀도
+        broad:[.035,.084,.096,2.23], // 본류의 중심부 시작과 끝, 잔결 밝기와 휘어짐
         // 물가 작은 돌과 풀의 최소·최대 거리, 무리의 밀도와 너비
-        verge:{gap:.017,reach:.101,chance:.43,width:[.035,.084],opacity:.87}},
+        verge:{gap:.024,reach:.096,chance:.19,width:[.045,.081],opacity:.78,
+          artShare:.74,bankScale:1.32,stoneHeight:.54,tropicalLat:25}},
       estuaryMix:[.14,.075,.47], // 해안에서 담수색이 사라지는 거리·수로 밖 혼합 폭·바다 쪽 담수색 상한
       reliefLift:.000025, reliefBase:250, reliefCell:.35, reliefMax:.075, reliefShoreStart:.06, reliefShoreSlope:.60,
       bridgeMaxSpan:.16, ferryPierLength:.028, ferrySearch:1.2, ferryStep:.012, bridgeWidth:.024,
@@ -282,8 +318,8 @@
         steepHeight:600, steepSlope:.58, // 기존에 나무를 비워 둔 급경사
         elevation:[280,900], // 낮은 들과 산등성이의 높이
         patchMix:.34, upland:.20, lowland:.048, scrub:.43,
-        sunGrass:[.715,.655,.398], softGrass:[.435,.51,.265], moss:[.25,.34,.15],
-        cliffLight:[.58,.54,.48], cliffShade:[.415,.425,.44],
+        sunGrass:[.704,.651,.415], softGrass:[.414,.501,.274], moss:[.223,.318,.172],
+        cliffLight:[.593,.565,.519], cliffShade:[.394,.419,.448],
         // 낮은 풀과 묘목, 숲 안쪽의 큰 나무, 뿌리 아래의 그늘
         size:[.58,.99],
         // 같은 수종의 두 원형에 다섯 수형을 각각 쓴다. 각 갈래는 [너비, 높이, 꼭대기의 가로 치우침]이다.
@@ -296,17 +332,24 @@
           [[.51,.64,.18],[.66,.98,-.17]]                     // 바람 쪽으로 기운 수관
         ],
         crownPixels:152, leafBreaks:[.30,.77],
+        // 흙 위로 보이는 줄기와 곁잎의 높이. 발치에서 지면이 조금씩 비친다.
+        rootTrim:{emergent:.68,fanpalm:.91},branchTrim:.76,footBlend:.083,
+        amazonTrim:{'tree-kapok-amazon':.59,'tree-fig-amazon':.76,'tree-acai-amazon':.86},
         // 우산소나무와 잎 원형을 공유하는 기본 아카시아의 높은 줄기와 납작한 가지
-        acacia:{crownHeight:.54, fork:.66, spread:.30, trunk:.040, bark:'#493a27'},
+        acacia:{crownHeight:.54, fork:.66, spread:.30, trunk:.040, bark:'#493a27',cuts:[.69,.52]},
+        // 양지의 노란 잎을 주변 풀빛에 맞추고 그늘진 산비탈에서는 조금 더 푸르게 보인다.
+        treeLight:{broad:'saturate(68%) hue-rotate(9deg) brightness(79%)',
+          green:'saturate(78%) hue-rotate(5deg) brightness(91%)',neutral:'saturate(85%) brightness(94%)'},
         leafFilters:[
-          'saturate(103%) contrast(108%) brightness(98%)',
-          'saturate(111%) contrast(108%) hue-rotate(10deg) brightness(94%)',
-          'saturate(108%) contrast(107%) hue-rotate(-10deg) brightness(103%)'
+          'saturate(92%) contrast(103%) brightness(98%)',
+          'saturate(88%) contrast(104%) hue-rotate(7deg) brightness(91%)',
+          'saturate(90%) contrast(103%) hue-rotate(-5deg) brightness(103%)'
         ],
-        shadow:.42, tufts:.61, tuftWidth:.063,
+        shadow:.32,rootShade:.46, tufts:.44, tuftWidth:.068,
         crag:{
           side:128, rows:8, seeds:12, start:420, full:870, slope:.19, chance:.39, width:[.25,.54],
-          opacity:.96, baseShade:.50, footGap:.54, crownGap:.65, crownRise:.42,
+          opacity:.93, baseShade:.42, footGap:.54, crownGap:.65, crownRise:.42,
+          woodedShare:.58, bareSlope:[.23,.46], // 완만한 산자락에는 숲이 덮인 능선, 가파른 쪽에는 맨바위
           // 바위의 12가지 결마다 외봉·쌍봉·톱날·긴 등성이·층진 암벽. [주봉 높이, 곁봉 높이, 끝봉 높이, 주봉 경사, 윗면을 자를 높이]
           profiles:[[1.07,.54,.36,1.12,1.12],[.92,.94,.29,1.25,1.08],
             [.96,.76,.69,1.38,1.06],[.68,.53,.41,.78,.85],[1.05,.74,.44,.94,.68]]
@@ -317,9 +360,17 @@
         color:[.91,.947,.49,.17], // 채도, 대비, 중간 밝기, 설면 하이라이트 완화
         frost:[59,.62,510,.22], // 극지 최소 위도, 얼음 비율, 해안 고도와 폭
         marsh:[50,210,.30,.71], // 우림 습지의 저지대·상한, 강둑 폭과 물빛
-        relief:[.155,.76,.39,.56], // 설릉 최소 경사, 알프스 배치 확률, 다른 산지 확률, 바위 최대 폭
+        relief:[.155,.54,.33,.59], // 설릉 최소 경사, 알프스 배치 확률, 다른 산지 확률, 바위 최대 폭
         alps:[5.25,15.85,44.15,48.08], highStart:1370, iceStart:.91,
         rockPixels:124, rockRows:4, placeBatch:64, leafPixels:88, gap:.017, cacheLimit:584,
+        // 원화의 왼쪽·너비·높이. 같은 땅은 확대해도 같은 곁봉과 수풀을 쓴다.
+        scenery:[[[0,1,1]],[[.43,.57,.56],[0,.79,.92]],[[0,.54,.62],[.18,.82,.82]]],
+        plantHeight:[.74,.87,.64,1,.94],plantShadow:.4,
+        profileHeight:{alpine:[1,.87,.81,.76,.88],sand:[.86,.84,.79,.74,.94],
+          temperate:[1,.97,.96,.84,.95],tropic:[1,.98,.97,.86,.94]},
+        // 산기슭과 모래등에서 바탕이 비치기 시작하는 위치와 아래쪽 투명도
+        footFade:{stone:[.48,.09],sand:[.31,.12],ice:[.46,.20]},
+        stonePixels:200,
         // 산림 아래 돌산, 바위 기둥, 숲 능선, 층진 절벽, 현무암 벼랑
         cliffs:{pixels:168,base:360,tropicBase:230,coastBase:68,slope:.103,coast:.285,
           chance:.175,spacing:2,width:[.22,.55],opacity:.95,
@@ -342,7 +393,7 @@
         // 지면의 다섯 모습, 식물의 다섯 모습은 지역마다 다시 다섯 갈래로 자란다.
         // [지면 빈도, 최소 폭, 최대 폭, 식생 빈도, 최소 폭, 최대 폭]
         zones:{
-          rain:[.38,.11,.23,.82,.063,.134], alpine:[.42,.235,.49,.41,.064,.115],
+          rain:[.28,.11,.23,.72,.063,.134], alpine:[.28,.235,.49,.32,.064,.115],
           north:[.034,.60,1.24,.18,.06,.103], south:[.029,.66,1.42,.08,.05,.087],
           tundra:[.31,.105,.202,.70,.076,.148], sand:[.030,.37,.86,.35,.074,.148],
           field:[.16,.09,.23,.91,.067,.153]
@@ -576,6 +627,47 @@
         'leopard', 'baboon', 'wildebeest', 'okapi', 'asianelephant', 'snowmonkey', 'bison', 'beaver',
         'jaguar', 'toucan', 'capybara', 'redfox', 'lynx', 'wombat', 'emu']
     },
+    // 지도에서 보는 생물의 크기, 발 디딤과 날개. 거리는 몸길이에 대한 비율이다.
+    wildlife: {
+      groundScale: 1.18, flightScale: 1.38, beetleScale: .68,
+      shadow: .72, shadeAtStart: .74, shadeAtRun: .12, reveal: .83,
+      legs: { approach: .39, knee: .47, ankle: .84, swing: .21, reach: .37, takeoff: .056, bend: .19,
+        depth: .12, toe: .065, pawShadow: .32, bounce: .038, breath: .93, roll: .023, sweep: .076 },
+      sky: { glideFrame: 0, glideThreshold: .12, rise: .055,
+        crossing: 3.45, flutter: 4.9, travel: 2.85, flutterSpan: 1.64, arc: .52, bank: .22, fade: .14,
+        // 각 줄에서 날개가 겹치지 않는 세 경계. 폭을 1024로 맞춰 잰다.
+        edges: {
+          bncrane: [262,512,768,263,514,768], budgie: [256,512,761,256,512,765],
+          condor: [313,512,768,293,534,747], falcon: [297,512,768,287,517,766],
+          flamingo: [259,516,768,259,514,764], frigatebird: [264,521,768,263,517,768],
+          hornbill: [256,512,768,256,512,771], hummingbird: [273,520,768,257,512,762],
+          paradise: [256,515,771,267,523,771], parrot: [268,509,764,261,512,763],
+          peacock: [260,516,771,264,514,769], phoenix: [257,516,768,258,512,768],
+          ploverbird: [261,520,768,256,514,768], roc: [299,512,755,283,537,732],
+          sacredibis: [256,512,768,262,518,769], turkey: [266,523,768,263,521,762],
+          vinousbird: [257,512,768,263,512,768], atlasmoth: [299,571,768,260,548,760],
+          bhutanglory: [319,550,787,256,537,812], birdwing: [320,542,768,256,533,818],
+          cometmoth: [319,522,768,256,530,799], deadleaf: [267,512,768,256,512,802],
+          eightyeight: [309,514,793,256,527,817], emeraldswallow: [290,545,768,256,528,797],
+          giantswallow: [304,544,768,268,538,819], glasswing: [281,512,768,256,528,799],
+          lunamoth: [273,521,768,256,515,787], monarchwinter: [275,512,768,256,512,778],
+          morpho: [275,512,768,256,512,799], motherpearl: [286,526,774,256,536,816],
+          peacockbf: [289,540,768,256,512,786], sasakia: [320,543,768,256,529,817],
+          sunsetmoth: [285,530,794,256,531,799], swallowtail: [275,512,768,256,517,795]
+        },
+        // 독수리의 깃 끝은 칸을 넘는다. 1024 폭 기준 양끝과 가슴 높이.
+        eagle: [[0,292,171],[292,516,172],[536,760,178],[792,1024,172],
+          [0,266,105],[266,516,102],[533,763,159],[765,1024,159]],
+        anchors: { flyingfox: [.72, .65, .21, .78], siberiancrane: [.58, .52, .23, .22],
+          ds_487: [.67, .67, .67, .64], ds_788: [.45, .57, .27, .33], ds_789: [.76, .28, .28, .47],
+          ds_792: [.65, .65, .65, .68], ds_793: [.73, .66, .22, .68] },
+        batOrder: [0, 3, 1, 2, 1, 3], craneOrder: [0, 1, 2, 3, 2, 1] },
+      insect: { angle: .68, walkHz: 3.1, reach: .115, footLift: .058,
+        legWidth: .032, webWidth: .071, wingWidth: .15, wingLength: .48,
+        glow: '#fffba1', pulseHz: 1.26, cast: '#d9f879' },
+      females: { moose: 'mooseDoe', reindeer: 'reindeerDoe', nubianibex: 'ibexDoe', argali: 'argaliDoe',
+        bighorn: 'argaliDoe', chiru: 'chiruDoe', saiga: 'saigaDoe' }
+    },
     animalStride: {
       frames: 12, cacheSpecies: 16, columns: [-.5, -.38, -.28, -.18, -.065, .065, .19, .30, .40, .5], footBlend: .117,
       walk: { hz: 1.66, contact: .62, reach: .081, swing: .051, phases: [0, .72, .5, .22] },
@@ -767,6 +859,7 @@
       maxDt: 0.1,         // 한 번의 이동·충돌 계산에 쓰는 가장 긴 시간(초)
       travelFrameLimit: 0.5, // 이 안에서 늦어진 항해·해전·탐험 프레임은 작은 걸음으로 나누고 한 번 그린다
       maxFps: 60,         // 고주사율 화면에서도 초당 최대 60번 갱신. 해상도·날짜·음악의 빠르기는 그대로
+      scenery:{response:.45,reduceAt:.026,recoverAt:.020,recoverFor:2.5}, // 평균 간격과 회복 대기 시간(초)
       slowFrame: 0.045,  // 바다·해전·육지에서 한 장면이 평균 이 초보다 오래 걸리고(약 22fps 아래)
       slowFor: 15        //   이 초 동안 이어지면 「그림 효과: 가볍게」를 한 번 권한다 (성능 점검 11번 — 느린 기기에 맞춰 권하기)
     },
@@ -803,6 +896,9 @@
       flow: 0.74,                       // 큰 너울을 따라 흐르는 넓은 청록 명암 (0이면 끔)
       ripple: 0.32,                     // 가까이서만 보이는 잔물결 법선의 세기
       crest: 0.56,                      // 강풍의 파도 꼭대기에서만 부서지는 포말
+      swellLight:.76,                   // 바람받이의 청록빛과 너울 뒤편의 그늘
+      crestLace:.83,                    // 물마루에 흩어지는 밝은 포말
+      iceFace:.84,                      // 빙산의 푸른 단면과 균열
       optics: {                        // Blender 원본과 같은 물 재질. 깊이는 해안 거리에서 추정한 연출용 수심이다
         ior: 1.333, transmission: 0.76, specular: 0.5, roughness: 0.22,
         absorption: [0.24, 0.065, 0.028], depth: 3.2, // RGB 광흡수 / 수심 배율
@@ -1581,6 +1677,22 @@
   // 육상전 동작·화약 연출. 병력·위력·사거리 판정과는 분리한다. 시간은 초, 거리는 전장 px.
   G.FX.landwar = {
     autoMotionRate: 2.6, autoTurnGapMs: 400,
+    // 숨과 화약 연기는 실제 시간으로 움직인다. 화면을 빨리 돌려도 목소리가 몰리지 않게 한다.
+    breath: { rest: 3.1, winded: 1.18, settle: 3.9, lift: .019, lean: .017, strain: .94,
+      mist: .41, mistReach: 22, mistRise: 12, voiceGap: .64, distant: .71,
+      gaps: {landCry: 4.55, landBreath: 2.7, landEffort: 1.45} },
+    air: { limit: 30, life: {blast: 2.85, cannon: 2.24, shot: 1.58},
+      radius: {blast: 55, cannon: 39, shot: 23}, rise: 112, drift: 33, rain: 1.58,
+      merge: 38, mergeTime: .17, bloom: .31, wisps: 6 },
+    impact: { hold: .049, gap: .46, recoil: .29, offset: [5, 2.8], flash: .16 },
+    // 지휘관의 발 위치는 앞줄 한 사람과 공유한다. 이름띠만 실제 시간(초)으로 읽는다.
+    officer: { size: 65, activeSize: 78, step: 14, skillLife: 1.55, signLife: 1.18,
+      skillSignLife: 1.55, hitLife: .62, auraLife: 1.55, reliefRun: .88, reliefBack: .65,
+      reliefGap: 36, reliefSize: 91, zoom: 1.12, zoomLife: 1.45, sortieZoomLife: 2.56,
+      windLength: 395, shieldWidth: 38, shieldHeight: 66 },
+    powder: { salvoStep: .068, muzzleLife: .49, gunWidth: 63, cannonWidth: 125,
+      blastWidth: 139, trail: .18, impactLife: .53, wave: .34, windBlast: 1.14,
+      echoAfter: 4, echoVolume: .52, soundGapMs: 100, fastVolume: .65 },
     scenery: {
       // 배경 화폭, 각 풍경의 바라보는 쪽·시야·하늘빛
       width: 2400, height: 818, groundAlpha: .19, cityAlpha: .08,
@@ -1770,6 +1882,13 @@
       dust:{ spacing:36, limit:10, rise:.47, drift:.87, opacity:.70,
         soil:[154,123,90], sand:[189,151,103], stone:[148,136,118], frost:[190,187,175] } },
     volcano:{ minZoom:68, fullZoom:132, scale:.144, maxRadius:70, terrainCache:36, grainRows:12, faceBatch:64, ventHeight:3.75,artFoot:.84,
+      // 전용 그림이 없는 산의 분화구 중심과 폭에 대한 높이의 비율
+      cones:{
+        bare:{sprite:'landform-cone',center:[.49,.112],aspect:.64},
+        broad:{sprite:'landform-shield',center:[.55,.116],aspect:.51},
+        snow:{sprite:'landform-icecone',center:[.49,.117],aspect:.64},
+        green:{sprite:'landform-greencone',center:[.50,.102],aspect:.64}
+      },
       // 산마루 원화에서 분화구의 중심을 잡는다. 분화가 일어나는 세계 좌표와 같다.
       summitArt:{
         klyuchevskaya:{sprite:'detail-klyuchevskaya-0',center:[.5429,.0241],frost:.55,frostClear:[.032,.022]},

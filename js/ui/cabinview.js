@@ -542,7 +542,10 @@
     var noneHtml = none.length ? '<div class="cb-tnone-sk muted" title="이 특기를 가진 부하를 그 특기를 쓰는 방이나 역할에 두면 함대에 쓰인다">쓰지 않음 · ' + none.map(function (x) { return U.esc(x.name); }).join(' · ') + '</div>' : '';
     var on = t.fx.filter(function (o) { return o.v > 0; });
     var fxHtml = on.length ? on.map(function (o) {
-      return '<div class="cb-tfx" title="' + U.esc(o.rooms) + '">' + G.icon(o.ic) + '<span>' + U.esc(o.label) + '</span><b>' + U.esc(o.text) + '</b>' + delta(o.v, pfx[o.k]) + '</div>';
+      // 좁은 선실 효과 창에서도 흥정과 선금의 네 수치를 모두 읽을 수 있게 한다.
+      var detail = o.k === 'musicDeals';
+      var value = detail ? o.text.split(' · ').map(function (part) { return U.esc(part); }).join('<br>') : U.esc(o.text);
+      return '<div class="cb-tfx' + (detail ? ' cb-tfx-detail' : '') + '" title="' + U.esc(o.rooms) + '">' + G.icon(o.ic) + '<span>' + U.esc(o.label) + '</span><b>' + value + '</b>' + delta(o.v, pfx[o.k]) + '</div>';
     }).join('') : '<div class="muted cb-tnone">아직 효과를 내는 방이 없습니다. 방에 맞는 특기를 가진 부하를 배치하십시오.</div>';
     var n = t.sk.filter(function (x) { return x.lv; }).length;
     return '<div class="cb-totals"><div class="cb-sub">함대에 적용되는 능력 <small class="muted">— 지금 배치</small></div>' +

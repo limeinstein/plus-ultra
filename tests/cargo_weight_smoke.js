@@ -11,9 +11,16 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('requestfailed', q => { if (/^file:/.test(q.url())) console.log('  (없는 파일) ' + q.url().split('/game/')[1]); });
+  page.on('requestfailed', q => { if (/^file:/.test(q.url())) console.log('  (파일 요청 실패) ' + q.url().split('/').pop(), q.failure().errorText); });
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL/.test(m.text())) errors.push(m.text()); });
   try {
+    async function capture(name) {
+      if (!process.env.OUT) return;
+      await page.waitForFunction(() => !G.Img.busy());
+      const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+      ok(!missing.length, '그림 누락 0건 ' + missing.join(', '));
+      await page.screenshot({ path: path.join(process.env.OUT, name) });
+    }
     await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && G.Game.geoReady, null, { timeout: 90000 });
     await page.evaluate(() => { if (G.BALANCE && G.BALANCE.noClueFind) G.BALANCE.noClueFind.on = false; });   // 단서 없이 찾는 확률은 tests/noclue_find_smoke.js — 여기서는 반경 규칙만
@@ -55,15 +62,27 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.rot < 100, '보관 두 배를 넘긴 밀 100통이 두 달에 ' + r.rot + '통으로');
 
     // 육상: 식량·물은 쓰지 않고 금화 경비만 · 야영의 사냥·물 긷기는 배(출발한 항구)가 보이는 곳에서만
-    await page.evaluate(() => { const s = G.Game.state; s.fleet.ships = [G.R.newShip('caravel')]; s.fleet.crew = 40; s.fleet.food = 60; s.fleet.water = 60; s.fleet.cargo = {}; s.player.gold = 5000; G.Game.go('land', { from: 0 }); });
+    await page.evaluate(() => { const s = G.Game.state; s.settings.res = 0.35; s.fleet.ships = [G.R.newShip('caravel')]; s.fleet.crew = 40; s.fleet.food = 60; s.fleet.water = 60; s.fleet.cargo = {}; s.player.gold = 5000; G.Game.go('land', { from: 0 }); });
     await page.waitForFunction(() => G.Game.sceneName === 'land', null, { timeout: 30000 });
     await page.evaluate(() => { if (G.BALANCE && G.BALANCE.noClueFind) G.BALANCE.noClueFind.on = false; });   // 단서 없이 찾는 확률은 tests/noclue_find_smoke.js — 여기서는 반경 규칙만
     await page.waitForTimeout(1500);
-    const L1 = await page.evaluate(() => {
+    const L1 = await page.evaluate(async () => {
       const s = G.Game.state, l = s.loc, f = s.fleet, L = G.Scenes.land, out = {};
       out.near0 = G.Cargo.nearShip(l);
       const g0 = s.player.gold, food0 = f.food, water0 = f.water;
-      for (let i = 0; i < 3; i++) L._test.runDay();
+      // 경비 시험 도중 우연한 만남이나 발견 보고로 야영 메뉴가 막히지 않게 한다.
+      const chance = G.U.chance, sense = G.Explore.sense, find = G.Disc.checkLand;
+      G.U.chance = () => false;
+      G.Explore.sense = () => [];
+      G.Disc.checkLand = () => ({ hits: [] });
+      try {
+        for (let i = 0; i < 3; i++) {
+          let timer;
+          try { await Promise.race([L._test.runDay(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('하루 진행 지연 ' + document.body.innerText.slice(-230))), 10000); })]); }
+          finally { clearTimeout(timer); }
+        }
+      }
+      finally { G.U.chance = chance; G.Explore.sense = sense; G.Disc.checkLand = find; }
       out.days3 = { gold: g0 - s.player.gold, food: food0 - f.food, water: water0 - f.water, cost: L.dailyCost() };
       l.lon += 4; l.lat += 0.5; out.nearFar = G.Cargo.nearShip(l);
       return out;
@@ -73,19 +92,32 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(L1.days3.food === 0 && L1.days3.water === 0 && L1.days3.gold > 0, '육상 3일: 식량·물은 그대로, 금화 경비만 ' + L1.days3.gold + '닢');
     // 멀리서 야영: 사냥·물 긷기가 막혀 있다
     await page.evaluate(() => { G.Scenes.land._test.camp(); });
-    await page.waitForTimeout(800);
+    await page.getByRole('button', { name: /사냥한다/ }).waitFor({ timeout: 10000 });
     const farBtns = await page.evaluate(() => [...document.querySelectorAll('.askrow button')].map(b => ({ t: b.textContent, dis: b.classList.contains('disabled') })));
     ok(farBtns.some(b => /사냥한다/.test(b.t) && b.dis && /배가 보이는 곳에서만/.test(b.t)) && farBtns.some(b => /물을 긷는다/.test(b.t) && b.dis), '배가 안 보이는 곳 야영: 「사냥한다」「물을 긷는다」 막힘 (배가 보이는 곳에서만)');
-    await page.screenshot({ path: '/tmp/cargo_camp_far.png' });
-    await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    await capture('cargo_camp_far.png');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !G.UI.busy() && !G.Scenes.land.runtime().busy);
     // 배 곁에서 야영: 물을 길으면 배의 식수가 는다
-    await page.evaluate(() => { const l = G.Game.state.loc; l.lon -= 4; l.lat -= 0.5; G.Scenes.land._test.camp(); });
-    await page.waitForTimeout(800);
+    // 항구 좌표는 강이나 만 위일 수 있어 배가 보이는 마른 땅을 찾는다.
+    await page.evaluate(() => {
+      const l = G.Game.state.loc;
+      for (let i = 1; i <= 10; i++) {
+        l.lon = l.base.lon + i / 20;
+        l.lat = l.base.lat + i / 20;
+        if (G.Cargo.nearShip(l) && G.Geo.isLand(l.lon, l.lat) && !(G.Terrain.ready && G.Terrain.isLake(l.lon, l.lat))) {
+          G.Scenes.land._test.camp();
+          return;
+        }
+      }
+      throw new Error('출발 항구 부근에 야영할 땅이 없다.');
+    });
+    await page.getByRole('button', { name: /물을 긷는다/ }).waitFor({ timeout: 10000 });
     const nearBtns = await page.evaluate(() => [...document.querySelectorAll('.askrow button')].map(b => ({ t: b.textContent, dis: b.classList.contains('disabled') })));
     ok(nearBtns.some(b => /물을 긷는다/.test(b.t) && !b.dis), '배가 보이는 곳 야영: 물 긷기 가능');
     const w0 = await page.evaluate(() => G.Game.state.fleet.water);
     await page.locator('.askrow button', { hasText: '물을 긷는다' }).click();
-    await page.waitForTimeout(1200);
+    await page.waitForFunction(() => !G.UI.busy() && !G.Scenes.land.runtime().busy);
     const w1 = await page.evaluate(() => G.Game.state.fleet.water);
     ok(w1 > w0, '물을 길어 배의 식수 ' + Math.round(w0) + ' → ' + Math.round(w1));
 
@@ -95,10 +127,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.evaluate(() => { if (G.BALANCE && G.BALANCE.noClueFind) G.BALANCE.noClueFind.on = false; });   // 단서 없이 찾는 확률은 tests/noclue_find_smoke.js — 여기서는 반경 규칙만
     await page.waitForTimeout(1200);
     await page.evaluate(() => { document.querySelectorAll('.modal-back').forEach(e => e.remove()); G.Scenes.city.B.trade.buy(G.CITY_DATA[0]).catch(e => console.error(e)); });
-    await page.waitForTimeout(1200);
+    await page.locator('.win').filter({ hasText: '무게 여유' }).first().waitFor({ timeout: 10000 });
     const tx = await page.evaluate(() => document.querySelector('.win').innerText);
     ok(/무게 여유/.test(tx) && /무게 /.test(tx), '구입 창에 무게 여유·품목 무게');
-    await page.screenshot({ path: '/tmp/cargo_buy.png' });
+    await capture('cargo_buy.png');
     ok(!errors.length, '콘솔 오류 0 ' + errors.join(' | '));
   } catch (e) { console.error('✗', e.message); console.error(errors.join('\n')); process.exitCode = 1; } finally { await browser.close(); }
 })();

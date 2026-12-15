@@ -203,6 +203,17 @@
   };
 
   // ---------------------------------------------------------------- audience (palace / mansion)
+  // 명성이 내려가도 왕명·특명을 맡겼거나 특사를 기다리는 궁정에는 들어갈 수 있다.
+  function royalBusiness(sp) {
+    var task = G.Court && G.Court.task(), p = G.Princess && G.Princess.st(), cl = G.Colony && G.Colony.st();
+    if (task && (task.sp === sp.id || G.Court.missionAt(sp))) return true;
+    if (p && !p.end && p.sp === sp.id) return true;
+    if (cl && cl.call && cl.call.sp === sp.id) return true;
+    if (G.Barb && G.Barb.callDue(sp)) return true;
+    if (G.Tudor && (G.Tudor.envoyAudience(sp) || G.Tudor.knightDue(sp) || G.Tudor.calaisDue(sp))) return true;
+    return !!(G.Medici && G.Medici.kingAudience(sp));
+  }
+
   /** returns true if the audience goes ahead */
   SP.audience = async function (sp) {
     var s = S(), rel = SP.rel(sp.id), bt = SP.butler(sp);
@@ -217,22 +228,23 @@
       return true;
     }
     if (rel.banned && U.dateNum(s.date) < rel.banned) { await UI.say('만날 수 없는 사람은 만날 수 없습니다. 돌아가 주십시오.', bt); return false; }
-    if (!needsSponsorAudience(sp)) {
-      if (!rel.met && SP.langLv(sp) === 0) await UI.say('궁정 통역이 접견석 곁에서 두 분의 말을 전합니다.', {name:'궁정 통역'});
-      rel.met = (rel.met || 0) + 1;
-      if (G.Succession) { G.Succession.sync(); G.Succession.meet(sp); }
-      return true;
-    }
-    if (G.Tudor && G.Tudor.knightDue && G.Tudor.knightDue(sp)) return true;   // 런던 탑의 은혜를 갚으려는 엘리자베스 1세는 말이 서툴러도·명성이 모자라도 만나 준다 (QA 2026-10-18)
-    if (SP.langLv(sp) === 0) { await UI.say('……', bt); await G.Scenes.city.mate('말이 통하지 않아서 상대해 주지 않았습니다.'); return false; }
-    var need = SP.fameNeed(sp);
+    var publicCourt = !needsSponsorAudience(sp);
+    if (!publicCourt && SP.langLv(sp) === 0) { await UI.say('……', bt); await G.Scenes.city.mate('말이 통하지 않아서 상대해 주지 않았습니다.'); return false; }
+    var need = publicCourt && sp.bld !== 'palace' ? 0 : SP.fameNeed(sp);
     var ownContract = s.contract && s.contract.sponsor === sp.id;
     // 명성이 내려가거나 기준이 올라도 이미 맺은 모험 계약은 보고할 수 있다.
-    if (s.player.fame < need && !(ownContract && !s.contract.small)) {
+    var reporting = ownContract && !s.contract.small;
+    if ((s.player.fame || 0) < need && !reporting && !(publicCourt && royalBusiness(sp))) {
+      if (publicCourt) { bt.name = SP.stewardName(sp); bt.lang = 4; }
       // 명성이 모자라 만나지 못해도, 작은 일거리는 집사를 통해 맡고 보고할 수 있다
       if (ownContract && s.contract.small && G.Errand) {
         await UI.say('주인께서 맡기신 일 말씀이시군요. 제가 대신 받아 전해 드리지요.', bt);
         await G.Errand.report(sp, bt);
+        return false;
+      }
+      if (publicCourt) {
+        bt.raw = true;
+        await UI.say('명성치가 모자랍니다. (필요 명성 ' + U.num(need) + ')', bt);
         return false;
       }
       await UI.say('죄송하지만, ' + SP.holderName(sp) + ' ' + SP.honor(sp) + '께서는 바쁘셔서 만나실 수 없습니다. 다른 날에 와 주십시오.', bt);
@@ -256,6 +268,8 @@
       s.player.gold -= bribe; G.Game.refreshHud();
       if (U.chance(0.55 + R.skill('speech') * 0.1)) { await UI.say('……어쩔 수 없군요. 주인께 여쭈어 보지요. 무기는 여기서 보관하겠습니다.', bt); }
       else { await UI.say('이런 것을 받을 수는 없습니다. 돌아가 주십시오.', bt); return false; }
+    } else if (publicCourt) {
+      if (!rel.met && SP.langLv(sp) === 0) await UI.say('궁정 통역이 접견석 곁에서 두 분의 말을 전합니다.', {name:'궁정 통역'});
     } else {
       if (!rel.met) await UI.say('오래 기다리셨습니다. 제가 ' + SP.holderName(sp) + ' ' + SP.honor(sp) + '의 집사입니다. 무기는 여기서 보관하겠습니다. 그러면 안으로 들어가십시오.', bt);
     }
@@ -355,7 +369,7 @@
     return hj + ' ' + why + '로 아직 노여워하고 있습니다';
   };
   SP.apologyCost = function (sp, left) { return Math.max(2000, Math.round((left == null ? SP.angerLeft(sp) : left) * 100 * Math.max(1, sp.pw || 1) / 100) * 100); };
-  // 군주의 공개 접견에는 일반 후원자 접견의 명성·언어 조건을 적용하지 않는다.
+  // 군주의 공개 접견에는 통역이 있다. 왕궁의 명성 기준은 통역과 별개로 확인한다.
   function needsSponsorAudience(sp) {
     if (sp.regionalRuler || sp.type === 'pope') return false;
     if (sp.governorOffice || sp.id === 'it_doge') return true;

@@ -635,6 +635,8 @@ def valid_keys(d):
         k['song/cuts/' + cut] = '바닷길 노래 · 사건 원화'
     for region in ('kr', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'):
         k['song/concerts/' + region] = '바닷길 노래 · 네 사람의 지역별 공연'
+        k['song/stages/' + region] = '바닷길 공연 · 고장별 축제 무대와 관람석'
+    k['song/concerts/harbor-night'] = '바닷길 공연 · 밤 항구의 무대와 관람석'
     for person in ('Y', 'mom', 'clerk', 'keeper_qufu', 'heir_qufu', 'longmen', 'monk_nara', 'broker', 'wako', 'angkor', 'boro', 'ajanta', 'bandit', 'guide', 'lisbon_kid', 'RO', 'hook_mate', 'blacksail', 'child', 'village'):
         for suffix in ('', '_half'):
             k['portraits/npc/song_' + person + suffix] = '바닷길 노래 · 조연 초상'

@@ -5,7 +5,7 @@
        저장 상태에 s.song = { act, beats: {사건 id: 날 번호}, rep: [배운 노래], venues: {도시: 날}, … } 이 붙는다. 없으면 아무것도 바꾸지 않는다.
      · 사건(G.SONG.beats)은 도시에 들어설 때(js/scenes/city.js) · 바다의 하루 끝(js/scenes/sea.js) · 발견했을 때 · 공연 뒤에 조건을 보고 하나씩 일어난다.
        대사에서 '?'가 붙은 동료의 줄은 그 동료가 배에 없으면 건너뛴다 — 순서를 바꿔 와도 이야기가 이어진다.
-     · 바닷길 공연(SS.concert): 어느 도시에서든 「이 도시에서 할 일」 판의 맨 위 「바닷길 공연」 — 그 도시의 거리 그림이 무대가 되고,
+     · 바닷길 공연(SS.concert): 어느 도시에서든 「이 도시에서 할 일」 판의 맨 위 「바닷길 공연」 — 고장에 맞는 축제 그림이 무대가 되고,
        소영의 노래와 월담(거문고)·규(타악·저음 현악)·처사(아쟁·기타·바이올린)의 반주가 Web Audio로 흐른다. 관객·사례·사교 명성·선원 피로·규율,
        그 고장에서 처음 공연하면 그 고장 노래를 배운다(수첩 「소영의 지도」). 목소리를 잃은 동안은 열 수 없다.
      · 조선 사람 제독(nation 'KR'): R.nationName·R.nativeLang·R.isHomeNation 을 감싸 조선·조선어로. 명나라 항구는 사또가 준 노인(路引)으로 든다.
@@ -1108,10 +1108,6 @@
     '.song-stage .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.52) saturate(.85)}' +
     '.song-stage .glow{position:absolute;left:8%;right:8%;bottom:70px;height:330px;background:radial-gradient(ellipse at 50% 100%,rgba(255,186,104,.34),rgba(255,186,104,0) 68%);pointer-events:none}' +
     '.song-stage .night{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,8,30,.55),rgba(10,8,30,.1) 40%,rgba(0,0,0,.65))}' +
-    '.song-stage .beam{position:absolute;top:-40px;width:240px;height:620px;background:linear-gradient(180deg,rgba(255,236,170,.2),rgba(255,236,170,0));filter:blur(5px);clip-path:polygon(45% 0,55% 0,100% 100%,0 100%);mix-blend-mode:screen;transform-origin:50% 0;animation:songBeam 4.6s ease-in-out infinite alternate}' +
-    '.song-stage .beam.b2{animation-duration:5.4s;animation-direction:alternate-reverse}' +
-    '@keyframes songBeam{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}' +
-    '.song-stage .mat{position:absolute;left:20%;right:20%;bottom:100px;height:64px;border-radius:50%;background:radial-gradient(ellipse at 50% 45%,rgba(150,112,62,.9),rgba(92,64,32,.7) 55%,rgba(0,0,0,0) 72%)}' +
     '.song-stage .cast{position:absolute;left:0;right:0;bottom:126px;display:flex;justify-content:center;align-items:flex-end;gap:0}' +
     '.song-stage .who.drum{animation:songDrum .78s ease-in-out infinite alternate}.song-stage .who.strings{animation:songLean 2.6s ease-in-out infinite alternate}.song-stage .who.bow{animation:songLean 3.4s ease-in-out infinite alternate-reverse}.song-stage .who.singer{animation:songSing 2.1s ease-in-out infinite alternate;z-index:2}' +
     '@keyframes songDrum{from{transform:translateY(0) rotate(-1.2deg)}to{transform:translateY(-7px) rotate(1.4deg)}}' +
@@ -1138,7 +1134,7 @@
     '.song-stage .result{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);min-width:460px;padding:18px 26px;background:rgba(244,232,204,.97);color:#2b1d0d;border:2px solid #9b7a3c;border-radius:8px;font-size:17px;line-height:1.65;box-shadow:0 8px 28px rgba(0,0,0,.6);z-index:6;animation:songPop .5s ease-out both}' +
     '@keyframes songPop{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}' +
     '.song-stage .result h4{margin:0 0 6px;font-size:21px}' +
-    '.song-stage.performers-live .beam{display:none}.song-stage.performers-live .who{transform-origin:50% 87%}' +
+    '.song-stage.performers-live .who{transform-origin:50% 87%}' +
     '.song-stage.performers-live.surge:not(.bowing) .drum{animation:songGong .63s cubic-bezier(.33,0,.62,1) infinite}' +
     '.song-stage.performers-live.surge:not(.bowing) .djembe{animation:songDrumHands .67s cubic-bezier(.33,0,.62,1) infinite}' +
     '.song-stage.performers-live.surge:not(.bowing) .strings{animation:songStrike 1.26s cubic-bezier(.2,.75,.3,1) infinite}' +
@@ -1229,9 +1225,9 @@
     var leadInstrument = leadWho && leadWho.instrument.name.split('·')[0];
     var introCap = leadWho ? G.MATE[leadWho.id].name + '의 ' + leadInstrument + U.jx(leadInstrument, '이/가') + ' 길을 연다 — 사람들이 하나둘 모여든다' : '사람들이 하나둘 모여든다';
     css();
-    var html = '<div class="song-stage"><div class="night"></div><div class="glow"></div><div class="beam" style="left:20%"></div><div class="beam b2" style="left:56%"></div>' +
+    var html = '<div class="song-stage"><div class="night"></div><div class="glow"></div>' +
       '<div class="phase"></div>' +
-      '<div class="mat"></div><div class="cast"></div><div class="lyric"><div class="prev"></div><div class="cur"></div></div></div>';
+      '<div class="cast"></div><div class="lyric"><div class="prev"></div><div class="cur"></div></div></div>';
     var finished = false, awaitingEncore = false, encore = false, dice, running = false, requested = false, shotTimer = null;
     var diceK = G.BALANCE.concertDice, diceFx = G.FX.concertDice;
     var win = UI.window({ title: '바닷길 공연 — ' + c.name, icon: 'star', width: 1150, parch: false, html: html, clickAny: false,
@@ -1252,6 +1248,10 @@
     var titlePlate = win.el.querySelector('.title > span:not(.x)');
     titlePlate.classList.add('cd-title-plate');
     UI.attachDialogArt(titlePlate, 'nameplate');
+    var place = document.createElement('span');
+    place.className = 'cd-place';
+    place.textContent = [s.date.y, s.date.m, s.date.d].join('.') + '　✦　' + G.T(G.subRegion(c) || G.REGIONS[c.region]);
+    win.el.querySelector('.foot').prepend(place);
     var buttons = win.el.querySelectorAll('.foot button'), finishButton = buttons[0], encoreButton = buttons[1];
     buttons.forEach(function (button) { button.classList.add('cd-dialog-button'); UI.attachDialogArt(button, 'button'); });
     function labelButton(button, text) {
@@ -1262,7 +1262,7 @@
     var parts = {};
     players.forEach(function (x) { parts[x.id] = x.part; });
     dice = G.Games.concertDice.mount(stage, {
-      state: s, players: players.concat(guests), leadPart: leadWho && leadWho.part,
+      state: s, players: players.concat(guests), leadPart: leadWho && leadWho.part, title: songTitle(v, rinfo), region: rk,
       canPlay: canPlay, onStart: startPerformance, onBlank: function () { finish('blank'); }
     });
     var shot = document.createElement('figure'), shotTitle = event ? event.data.title : c.name;
@@ -1296,7 +1296,13 @@
     try {
       if (live) stage.classList.add('performers-live');
       if (event) stage.dataset.concertEvent = event.id;
-      var bg = G.Img.make(G.Img.chain.city(c, 'night').concat(G.Img.chain.bg(c)), 1100, 560, function () { var x = document.createElement('canvas'); x.width = 1100; x.height = 560; var g = x.getContext('2d'); var gr = g.createLinearGradient(0, 0, 0, 560); gr.addColorStop(0, '#1b1640'); gr.addColorStop(1, '#3a2a2a'); g.fillStyle = gr; g.fillRect(0, 0, 1100, 560); return x; }, { fit: 'cover' });
+      // 이베리아의 에스파냐 쪽에서는 포르투갈의 탑과 십자 돛 대신 범선 관람석을 쓴다.
+      var backdrop = ['song/concerts/harbor-night'].concat(G.Img.chain.city(c, 'night'), G.Img.chain.bg(c));
+      if (sk !== '0es') backdrop.unshift('song/stages/' + rk);
+      var bg = G.Img.make(backdrop, 1450, 630, function () {
+        var x = document.createElement('canvas'); x.width = 1; x.height = 2;
+        var g = x.getContext('2d'); g.fillStyle = '#171538'; g.fillRect(0, 0, 1, 2); return x;
+      }, { fit: 'cover' });
       bg.className = 'bg'; stage.insertBefore(bg, stage.firstChild);
       var cast = stage.querySelector('.cast');
       var add = function (chain, label, lead, w, h, role) {
@@ -1334,7 +1340,7 @@
     function startDice() {
       if (running) return;
       running = true;
-      dice.begin(encore ? diceK.encoreCap : diceK.firstCap);
+      dice.begin(encore ? diceK.encoreCap : diceK.firstCap, media && media.audio, recordingId, tp.tempo);
     }
     function canPlay() {
       if (!running || finished || awaitingEncore) return false;

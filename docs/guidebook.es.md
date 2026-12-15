@@ -421,7 +421,7 @@ Cada siete días llega hasta un medicamento y cambian hasta tres instrumentos. L
 | 4 | Órdenes reales | Convocatoria real: una de 3 órdenes, plazo de 2 años. Cumplir eleva un grado nobiliario |
 | 5 | Carta de privilegio | Requiere título de ese país: patente de corso (ataques piratas −80%) o exención fiscal |
 
-- Con monarcas y el papa solo conversas e informas de contratos ya firmados. Las nuevas propuestas de aventura las aceptan otros mecenas y los gobernadores.
+- Para proponer un viaje a un monarca o al papa en palacio, necesitas fama acorde con su influencia. El rey en Londres exige 30.000 puntos. Aunque baje tu fama, puedes informar de un contrato vigente.
 - Tu monarca te ofrece la primera misión real al alcanzar 35,000 de fama total. Los seis primeros rangos están separados por 25,000 puntos. El séptimo exige 200,000 y el octavo 300,000.
 - **Informe cartográfico** (reyes y sabios): paga oro y fama por lo nuevo desde el último informe. Los reyes pagan más oro; los sabios, más fama y una pista de ese mar por mapas grandes. Mecenas geógrafo: +20%.
 - Revisitar detalla la carta: ① contorno → ② ríos → ③ montañas → ④ terreno. Valor por casilla: 1 · 2.5 · 4.5 · 7.5; más detalle, más recompensa.

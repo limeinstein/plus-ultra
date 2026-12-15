@@ -2434,15 +2434,16 @@ html[data-font="nanumgothic"] body, html[data-font="notosans"] body { letter-spa
 .cb-dots { display: inline-flex; gap: 2px; }
 .cb-dot { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(110,80,40,.55); background: transparent; display: inline-block; }
 .cb-dot.on { background: #b07a2c; border-color: #7a5c33; }
-.cb-tfxs { max-height: 150px; overflow-y: auto; }
-.cb-tfx { display: grid; grid-template-columns: 18px 1fr auto 12px; align-items: center; gap: 5px; font-size: 13px; line-height: 1.55; color: var(--ink); }
+.cb-tfxs { max-height: 330px; overflow-y: auto; }
+.cb-tfx { display: grid; grid-template-columns: 18px minmax(0, 1fr) fit-content(48%) 12px; align-items: center; gap: 5px; font-size: 13px; line-height: 1.55; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
 .cb-tfx svg.ic { width: 15px; height: 15px; color: #7a5c33; }
-.cb-tfx b { color: #2a4a70; font-weight: 700; white-space: nowrap; }
+.cb-tfx b { color: #2a4a70; font-weight: 700; text-align: right; }
+.cb-tfx-detail { grid-template-columns: 18px minmax(0, 1fr) 12px; row-gap: 0; margin: 4px 0; }
+.cb-tfx-detail b { grid-area: 2 / 2; text-align: left; }
 .cb-up { color: #2e7a34; font-style: normal; font-size: 11px; }
 .cb-dn { color: #a33a2a; font-style: normal; font-size: 11px; }
 .cb-tnone { font-size: 13px; }
 .cb-tnone-sk { font-size: 12px; line-height: 1.4; margin-top: 3px; }
-.cb-tfxs { max-height: 124px; }
 
 /* 술집: 마주 앉은 사람의 인물 카드 (js/city/tavern.js T.showCard) */
 .mcard-solo { max-height: 74vh; }

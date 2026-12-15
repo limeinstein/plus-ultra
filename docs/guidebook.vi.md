@@ -425,7 +425,7 @@ Cứ bảy ngày, chợ nhập tối đa một đơn vị thuốc và đổi t�
 | 4 | Vương lệnh | Khi quốc vương triệu kiến: nhận một trong 3 vương lệnh (hạn 2 năm) — thành công thì tước vị lên một bậc |
 | 5 | Đặc quyền | Cần tước vị của nước đó — Thư cho phép tàu tư nhân (hải tặc tấn công ít hơn 80%) · Miễn thuế |
 
-- Với quân chủ và Giáo hoàng, bạn trò chuyện và báo cáo các hợp đồng đã ký. Đề xuất mạo hiểm mới thì do các nhà bảo trợ khác và thống đốc nhận.
+- Để yết kiến quân chủ hoặc Giáo hoàng tại cung điện và đề xuất chuyến thám hiểm, bạn cần có danh tiếng tương xứng với thế lực của họ. Nhà vua ở Luân Đôn yêu cầu 30.000 điểm. Dù danh tiếng giảm, bạn vẫn có thể báo cáo hợp đồng đã ký.
 - Quốc vương giao nhiệm vụ đầu tiên khi tổng danh tiếng đạt 35.000. Sáu bậc đầu cách nhau 25.000 điểm. Bậc thứ bảy cần 200.000 và bậc thứ tám cần 300.000.
 - **Báo cáo hải đồ** (chỉ nhà bảo trợ là vua và học giả): nhận vàng và danh tiếng thám hiểm theo phần hải đồ mới vẽ thêm kể từ lần báo cáo trước. Vua trả nhiều vàng hơn; học giả cho nhiều danh tiếng hơn, và với hải đồ lớn sẽ cho một manh mối về vùng biển đó. Nhà bảo trợ am hiểu địa lý cho thêm +20%.
   - Hải đồ chi tiết dần mỗi lần đi qua cùng một nơi — ① đường viền → ② sông → ③ núi → ④ địa hình. Mỗi ô trị giá ① 1 · ② 2,5 · ③ 4,5 · ④ 7,5, nên càng chi tiết càng được nhiều.

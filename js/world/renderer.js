@@ -67,7 +67,7 @@ uniform vec3 uAlpineMeadow, uAlpineRock, uAlpineSnow;
 uniform vec4 uLandLook; // 잔기복, 암벽 경사 시작·끝, 얕은 수면 폭
 uniform float uRiverBank;
 uniform vec4 uShelfTint,uChannelTint,uBasinTint,uFreshRipple,uFreshBed,uFreshCurrent;
-uniform vec4 uBroadRiver;
+uniform vec4 uBroadRiver,uRiverReach,uRiverMotion,uRiverHigh,uRiverLow;
 uniform vec3 uEstuaryMix;
 uniform vec4 uLandProjection; // 고도 투영 배율·기준 고도·물가 완충 범위
 uniform float uReliefCell;
@@ -104,6 +104,7 @@ uniform vec4 uW2;   // deep rgb, cloud
 uniform vec4 uW3;   // lagoon rgb, berg
 uniform vec4 uW4;   // abyss rgb (가장 깊은 바다 색), rough (먼바다일수록 거칠어지는 정도)
 uniform vec4 uW5;   // 큰 너울 청록 명암, 잔물결, 배경 물마루 선, 여분
+uniform vec4 uWavePaint; // 너울의 빛, 부서지는 거품, 빙산 단면, 원경을 간략히 그릴지
 uniform vec4 uPackIce; // 유빙 간격의 기준 크기, 물길 폭, 피복률, 시작 위도
 uniform vec4 uSurface; // 항해/해전 법선 세기, 파면 반사, 하늘빛
 uniform vec4 uSheen;   // 반짝임 폭, 밝기 상한, 따뜻한 빛, 기본 지도 명암
@@ -225,7 +226,7 @@ vec2 groundCoordinate(vec2 screenLL){
   return ll;
 }
 bool frozenRiver(vec2 ll){float m=ll.y<0.0?mod(uCalendar.x+5.0,12.0)+1.0:uCalendar.x;return abs(ll.y)>=uCalendar.z&&mod(floor(uCalendar.w/pow(2.0,m-1.0)),2.0)>.5;}
-// 물가 안팎에서 같은 자갈밭을 쓴다. 굵은 돌 곁은 그늘지고 물에 잠길수록 윤곽이 사라진다.
+// 호숫가 자갈밭은 물에 잠길수록 윤곽이 사라진다.
 vec3 gravel(vec2 p,float grain){
   vec3 v=voro(ROT*p*vec2(89.,108.)+.24*grain);
   float r=.12+.31*v.z;
@@ -233,73 +234,115 @@ vec3 gravel(vec2 p,float grain){
   float light=clamp(.62+.28*v.z+.53*(grain-.5)-.52*v.x,0.,1.);
   return vec3(stone,light,v.z);
 }
+// 강을 따라 잰 거리가 한 바퀴 돌아도 앞뒤의 물결이 끊어지지 않게 양 끝의 값을 이어 쓴다.
+float currentNoise(float phase,float lane,int period){
+  vec2 cell=vec2(fract(phase)*float(period),lane);
+  ivec2 a=ivec2(floor(cell)),b=ivec2((a.x+1)%period,a.y);
+  vec2 f=fract(cell);f=f*f*(3.-2.*f);
+  return mix(mix(hash(a),hash(b),f.x),mix(hash(a+ivec2(0,1)),hash(b+ivec2(0,1)),f.x),f.y);
+}
+// 물길 중앙으로 갈수록 깊어지는 물빛. 둑에서 강심까지의 거리를 따라 길게 빛나는 결만 흘린다.
+vec3 riverSurface(vec2 ll,vec2 p,float d,float flag,float height,float moisture,float nearView){
+  vec2 uv=hydroUV(ll),arc=texture(uCourse,uv).rg*2.-1.;
+  // 굽이에서 이웃한 두 선분의 위상이 상쇄돼도 얕은 물빛이 가느다란 틈처럼 끊기지 않게 한다.
+  vec2 stride=1./vec2(textureSize(uCourse,0));
+  float breadth=max(length(arc),max(length(texture(uCourse,uv+stride).rg*2.-1.),
+                                    length(texture(uCourse,uv-stride).rg*2.-1.)));
+  float wide=max(smoothstep(.61,.99,breadth),smoothstep(uBroadRiver.x,uBroadRiver.y,d));
+  float upper=smoothstep(uRiverReach.z,uRiverReach.w,height)*(1.-.68*wide);
+  float pool=gnoise(ROT*p*4.6),bend=gnoise(p*10.7+.58*pool);
+  // 강의 경계는 그대로 두고 두 둑이 빛을 받는 방향만 다르게 정한다.
+  vec2 sun=SUNXY*uRiverBank*.45;
+  float light=smoothstep(-.015,.015,hydroAt(ll-sun).x-hydroAt(ll+sun).x);
+  float shelfWidth=mix(uRiverHigh.a,uRiverLow.a,wide)*(.26+.74*light+.74*bend);
+  float shelf=1.-smoothstep(0.,shelfWidth,d);
+  float lip=1.-smoothstep(0.,shelfWidth*uFreshCurrent.z,d);
+  vec3 deep=mix(uRiverLow.rgb,uRiverHigh.rgb,upper);
+  float dry=1.-smoothstep(.19,.55,moisture);
+  float flood=smoothstep(.51,.56,flag)*(1.-upper);
+  vec3 sediment=vec3(.30,.43,.37);
+  deep=mix(deep,sediment,max(dry,flood)*uBasinTint.w);
+  vec3 edge=mix(uShelfTint.rgb,vec3(.54,.70,.55),max(dry,wide*(1.-upper))*smoothstep(.26,.78,pool));
+  vec3 col=mix(deep,edge,shelf*uFreshCurrent.w*mix(.23,1.,light));
+  col*=1.+.22*(pool-.5)+.085*(bend-.5)-lip*uFreshCurrent.y*(1.2-.54*light);
+  if(nearView<=.001)return col;
+  // 세로는 굽이를 따라 잰 거리, 가로는 실제 둑까지 거리다. 두 속도를 섞어 경계에서 결이 늘어나지 않는다.
+  float along=atan(arc.y,arc.x+1.e-7)/6.2831853+.024*(pool-.5);
+  float clock=uTime*uFreshRipple.x/uFreshCurrent.x;
+  float lane=d*uRiverMotion.w+(bend-.5)*uBroadRiver.w+pool*4.6+light*1.7;
+  float downstream=along-clock*uRiverMotion.y;
+  float upstream=along-clock*uRiverMotion.x;
+  float curl=.38*sin(6.2831853*(along*3.-clock*3.+pool));
+  float wash=currentNoise(downstream,lane*.62+curl,13);
+  float rush=currentNoise(upstream,lane*.92+17.-curl,19);
+  float motion=mix(wash,rush,upper);
+  float middle=smoothstep(.0,.009,d);
+  float shine=smoothstep(.57,.94,motion);
+  // 잔결은 화면에서 두세 화소 이상으로 보일 때만 그린다. 가장 밝은 여울은 상류의 좁은 물길에 국한한다.
+  float thread=0.;
+  if(uWavePaint.w<.5&&uZoom>190.){
+    float glint=currentNoise(along-clock,lane*2.28+.74*motion+9.,18);
+    thread=smoothstep(.59,.94,glint)*smoothstep(.39,.77,motion)*smoothstep(190.,460.,uZoom);
+  }
+  float ripple=(motion-.5)*uFreshRipple.z;
+  float glow=(shine*mix(uRiverMotion.z,uFreshRipple.w,upper)+thread*mix(uBroadRiver.z,uFreshRipple.w,upper))*(.46+.83*bend);
+  float visible=nearView*middle*smoothstep(.14,.48,length(arc));
+  col+=vec3(.54,.93,1.)*ripple*visible;
+  // 긴 반사광 사이에는 가늘게 휘는 하늘빛을 남긴다. 강 전체를 가로지르는 물마루는 그리지 않는다.
+  float silk=1.-smoothstep(.01,.17,abs(fract(lane*.51+curl+.4*motion)-.5));
+  glow+=silk*shine*mix(uBroadRiver.z,uFreshRipple.w,upper);
+  return mix(col,vec3(.82,.963,.955),glow*visible);
+}
 vec3 freshWater(vec2 ll,vec4 hyd,float shore,float coast,bool lake,float moisture){
   vec2 p=ll+vec2(180.0,90.0);
-  // 강과 호수를 합친 물가까지의 거리만 쓴다. 호수 안으로 들어간 강 중심선 양옆에 여울이 생기지 않는다.
   float d=shore/TPD;
   float river=hyd.y>.15&&hyd.y<.69?1.-smoothstep(.0,uLandLook.w,hyd.x):0.;
   float still=lake?1.-river*smoothstep(-uLandLook.w,0.,coast/TPD):0.;
   float flowing=river*(1.-still);
+  if(!lake&&frozenRiver(ll)){
+    float crack=abs(vnoise(p*120.0)-.5);
+    return mix(vec3(.57,.68,.68),vec3(.77,.81,.77),smoothstep(.02,.12,crack));
+  }
   float nearView=smoothstep(90.,320.,uZoom);
+  float height=uDetailOn>.5?coarseHeight(ll):0.;
+  vec3 stream=vec3(0.);
+  if(flowing>.0){
+    stream=riverSurface(ll,p,d,hyd.y,height,moisture,nearView);
+    if(flowing>=1.)return stream;
+  }
+  // 호수와 강어귀의 잔잔한 물은 물가까지의 거리만 따른다. 호수 한가운데 여울이 생기지 않는다.
   float pool=gnoise(ROT*p*6.3),bar=gnoise(p*19.+pool*1.8);
-  float sand=gnoise(ROT*p*46.+bar),grain=vnoise(p*156.);
+  float sand=gnoise(ROT*p*46.+bar);
   float bed=clamp(.52*pool+.32*bar+.16*sand,0.,1.);
   float reach=uLandLook.w*mix(uChannelTint.w,uShelfTint.w,still);
   float depth=d/max(.001,reach*clamp(1.+(bed-.5)*1.76+(sand-.5)*.23,.54,1.53));
   float shelf=1.-smoothstep(.03,1.05,depth);
   float silt=(1.-smoothstep(.19,.55,moisture))*uBasinTint.w;
-  float height=uDetailOn>.5?coarseHeight(ll):0.;
-  float upland=smoothstep(110.,710.,height);
-  // 저지대 홍수 때의 흙빛. 우림 수로는 늪과 구분이 되도록 청록빛을 남긴다.
-  silt=max(silt,uBasinTint.w*smoothstep(.51,.56,hyd.y)*(1.-upland)*flowing);
   vec3 deep=mix(uChannelTint.rgb,uBasinTint.rgb,.39+.61*still);
-  vec3 jade=mix(uChannelTint.rgb,uShelfTint.rgb,.12+.23*still+.12*upland);
+  vec3 jade=mix(uChannelTint.rgb,uShelfTint.rgb,.12+.23*still+.12*smoothstep(uRiverReach.z,uRiverReach.w,height));
   vec3 color=mix(deep,jade,1.-smoothstep(.14,1.63,depth));
-  color=mix(color,uShelfTint.rgb,shelf*(.16+.63*bar));
+  // 강이 넓어져 호수가 되는 곳의 물빛을 맞춰 지형 자료의 직선 경계를 누그러뜨린다.
+  float join=hyd.y>.15&&hyd.y<.69?1.-smoothstep(.0,reach,max(.0,hyd.x)):0.;
+  color=mix(color,uShelfTint.rgb,shelf*(.16+.63*bar)*(1.-join));
+  color=mix(color,mix(uRiverLow.rgb,uRiverHigh.rgb,smoothstep(uRiverReach.z,uRiverReach.w,height)),join*.69);
   color=mix(color,vec3(.19,.33,.25)+shelf*vec3(.33,.25,.14),silt);
   color*=.84+.22*pool+.10*bar+shelf*(sand-.5)*.26;
-  // 숲 가장자리와 바위가 만드는 얼룩은 지면에 두고, 위를 지나는 잔물결만 흘린다.
   float rim=1.-smoothstep(.0,uRiverBank*(.42+1.37*bar),d);
   float shadow=smoothstep(.32,.66,sand+.24*(bar-.5));
   color*=1.-rim*uFreshBed.x*(.28+1.15*shadow);
   float shoal=nearView*shelf*smoothstep(.33,.66,bar+.36*(sand-.5));
-  float rock=0.;
   if(shoal>.001){
-    vec3 stone=gravel(p,grain);
-    rock=stone.x*shoal;
+    vec3 stone=gravel(p,vnoise(p*156.));
     vec3 wet=mix(vec3(.085,.17,.151),vec3(.68,.74,.56),stone.y);
-    color=mix(color,wet,rock*uFreshBed.y*(.51+.49*rim));
+    color=mix(color,wet,stone.x*shoal*uFreshBed.y*(.51+.49*rim));
   }
-  float a=hyd.z*6.2831853-3.1415927;
-  vec2 drift=mix(vec2(.68,-.73)*uFreshRipple.y,vec2(cos(a),sin(a))*uFreshRipple.x,flowing);
-  vec2 q=p-drift*uTime;
+  vec2 q=p-vec2(.68,-.73)*uFreshRipple.y*uTime;
   float wave=gnoise(q*vec2(37.,123.)+.94*sand);
   float ripple=gnoise(ROT*q*vec2(41.,102.)+.73*wave);
   float fleck=smoothstep(.57,.81,wave)*smoothstep(.39,.72,ripple);
-  float foam=0.;
-  if(flowing>.001&&nearView>.0){
-    // 굽이를 따라 물마루가 진행하고 느린 양쪽 가장자리가 뒤로 처진다.
-    vec2 arc=texture(uCourse,hydroUV(ll)).rg*2.-1.;
-    float travel=atan(arc.y,arc.x+1.e-7)-6.2831853*uTime*uFreshRipple.x/uFreshCurrent.x;
-    float theta=travel*2.-uFreshCurrent.z*smoothstep(.0,.047,d)+1.32*(bar-.5);
-    // 넓은 본류에서는 물마루가 강폭을 가로질러 한 줄로 뻗지 않도록 짧게 끊는다.
-    float broad=smoothstep(uBroadRiver.x,uBroadRiver.y,d);
-    theta+=broad*uBroadRiver.w*(bed-.5+.42*sin(travel+bar*3.1));
-    float curl=theta+.51*sin(theta*2.+4.1*sand)+.49*(ripple-.5);
-    float crest=pow(.5+.5*cos(curl),14.);
-    float tail=pow(.5+.5*cos(2.*theta+.91+1.8*wave),18.);
-    float strands=smoothstep(.26,.73,wave*.63+bar*.37+.23*(grain-.5));
-    float rapid=upland*smoothstep(.55,.76,bar+.15*(pool-.5)+rock*.30);
-    float breaker=rapid*(.41+.59*shelf)*smoothstep(.40,.66,ripple+.21*(grain-.5)+.18*rock);
-    float wake=crest*strands*uFreshCurrent.y+tail*smoothstep(.46,.76,ripple)*uFreshCurrent.w;
-    wake*=mix(1.,uBroadRiver.z*smoothstep(.22,.56,bar),broad);
-    foam=flowing*nearView*min(1.,length(arc)*1.7)*(breaker*uFreshRipple.w+wake*(1.-.67*rim));
-    color*=1.+.086*flowing*nearView*cos(theta+.77)*(1.-.64*broad);
-  }
   color+=vec3(.04,.066,.07)*(wave-.5)*nearView;
-  color=mix(color,vec3(.82,.965,.946),min(.76,fleck*uFreshRipple.z*nearView*(.46+.54*shelf)+foam));
-  if(!lake&&frozenRiver(ll)){float crack=abs(vnoise(p*120.0)-.5);color=mix(vec3(.57,.68,.68),vec3(.77,.81,.77),smoothstep(.02,.12,crack));}
-  return color;
+  color=mix(color,vec3(.82,.965,.946),fleck*uFreshRipple.z*nearView*(.46+.54*shelf));
+  return mix(color,stream,flowing);
 }
 // 해안의 성격 (모래사장·바위 해안·절벽): 육지와 바다가 같은 값을 쓴다
 float coastType(vec2 p){ return fbm(p*1.25 + vec2(40.0, 13.0), 3); }
@@ -771,9 +814,14 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
     if(wetSoil>.001){
       float reeds=smoothstep(.31,.65,gnoise(p*19.+gnoise(ROT*p*6.3)*1.8));
       bankColor=mix(bankColor,vec3(.19,.31,.128)+.18*grain,(1.-reeds)*uFreshBed.z);
-      vec3 pebble=gravel(p,vnoise(p*156.));
-      bankColor=mix(bankColor,vec3(.79,.74,.60)*pebble.y,reeds*pebble.x*uFreshBed.w*lod);
-      col=mix(col,bankColor*(.81+.39*grain),wetSoil*.78);
+      if(sharedRiver.y>.15&&sharedRiver.y<.69){
+        // 강둑은 수면과 겹치는 돌무늬를 빼고 젖은 흙색만 남긴다.
+        col=mix(col,bankColor,wetSoil*.53);
+      }else{
+        vec3 pebble=gravel(p,vnoise(p*156.));
+        bankColor=mix(bankColor,vec3(.79,.74,.60)*pebble.y,reeds*pebble.x*uFreshBed.w*lod);
+        col=mix(col,bankColor*(.81+.39*grain),wetSoil*.78);
+      }
     }
   }
   // 메마른 땅의 강: 넓게 번진 녹색 띠가 아니라, 강가를 따라 끊겼다 이어지는 좁은 경작지·풀밭
@@ -1031,7 +1079,8 @@ vec4 bergs(vec2 p, float dens, out float skirt, out float shadow, out float ring
   float bestH = -1.0;
   for (int j=-uNeighborRadius;j<=uNeighborRadius;j++) for (int i=-uNeighborRadius;i<=uNeighborRadius;i++){
     ivec2 c = ivec2(ci) + ivec2(i,j);
-    if (hash(c + ivec2(5,5)) > dens*0.40) continue;
+    float iceMargin=dens*.40-hash(c+ivec2(5,5));
+    if (iceMargin<.0) continue;
     vec2 ctr = (vec2(c) + 0.2 + 0.6*vec2(hash(c+ivec2(13,1)), hash(c+ivec2(1,13)))) * CB;
     float hr = hash(c + ivec2(19,7));
     float R = CB*(0.09 + 0.22*hr*hr);
@@ -1046,12 +1095,13 @@ vec4 bergs(vec2 p, float dens, out float skirt, out float shadow, out float ring
     float sd;   // 1 = 가장자리
     if (tab > 0.5) { vec2 a = abs(q)/R*vec2(1.0, asp); a = a*a; sd = pow(dot(a, a), 0.25); }
     else sd = dd / (R*(0.62 + 0.38*vnoise(dir*3.0 + vec2(id*13.1, hr*7.3))));
-    float rr = dd / max(sd, 1e-4);           // 이 방향의 가장자리까지 거리
-    skirt = max(skirt, smoothstep(1.7, 0.95, sd));
-    ring = max(ring, smoothstep(1.13, 1.0, sd) * step(1.0, sd));
+    // 따뜻한 물과 닿아 잘린 쪽에도 얇은 단면을 낸다. 빙산이 있는 범위는 그대로다.
+    float melt=smoothstep(.0,.026,iceMargin);
+    skirt = max(skirt, smoothstep(1.7, 0.95, sd)*melt);
+    ring = max(ring, smoothstep(1.13, 1.0, sd) * step(1.0, sd)*melt);
     vec2 ds = d - SUNXY*R*0.5; float dds = length(ds);
     float sds = tab > 0.5 ? pow(dot(pow(abs(vec2(ca*ds.x + sa*ds.y, -sa*ds.x + ca*ds.y))/R*vec2(1.0, asp), vec2(4.0)), vec2(1.0)), 0.25) : dds/(R*0.85);
-    shadow = max(shadow, smoothstep(1.02, 0.9, sds) * step(1.0, sd));
+    shadow = max(shadow, smoothstep(1.02, 0.9, sds) * step(1.0, sd)*melt);
     if (sd < 1.0) {
       vec3 nn; float top;
       if (tab > 0.5) {
@@ -1070,13 +1120,22 @@ vec4 bergs(vec2 p, float dens, out float skirt, out float shadow, out float ring
         float l = clamp(dot(nn, SUN), 0.0, 1.0);
         // 원래 빙산의 경계 안에서 바람에 부서진 윗면과 그늘진 수직 단면을 구분한다.
         float breakage=vnoise(q/R*5.2+id*21.0);
-        float face=tab>.5?smoothstep(.79,.90,sd-d.y/R*.23+(breakage-.5)*.105):
-          smoothstep(.55,.86,sd-d.y/R*.13+(breakage-.5)*.34);
+        float face=tab>.5?smoothstep(.71,.83,sd-d.y/R*.39+(breakage-.5)*.21):
+          smoothstep(.51,.82,sd-d.y/R*.22+(breakage-.5)*.34);
+        face=max(face,1.-smoothstep(.03,.64,melt));
         vec3 c2=mix(vec3(.60,.74,.85),vec3(.965,.979,1.0),l);
         vec3 pane=mix(vec3(.16,.43,.60),vec3(.52,.77,.86),l*.65+breakage*.35);
         if(tab>.5){c2=vec3(.86,.924,.968)+.056*breakage;pane+=.11*(vnoise(d/R*vec2(22.0,3.0))-.5);}
+        // 얼음 위에 쌓인 눈과 물가의 푸른 층. 빙산의 윤곽과 항해 판정은 그대로 둔다.
+        float grain=vnoise(d/R*12.0+id*3.0);
+        float fracture=abs(breakage-.49+(grain-.5)*.17);
+        float split=1.0-smoothstep(.008,.049,fracture);
+        float rim=4.0*face*(1.0-face);
+        float detail=uWavePaint.z*smoothstep(3.0,17.0,R*uZoom);
+        pane=mix(pane,vec3(.065,.446,.61),smoothstep(.71,1.0,sd)*detail*.69);
         c2=mix(c2,pane,.94*face);
-        c2*=.92+.11*vnoise(d/R*12.0+id*3.0);
+        c2=c2*(.92+.11*grain)+detail*(vec3(.14,.18,.16)*rim-
+           vec3(.26,.15,.09)*split*(.35+.65*face));
         res = vec4(c2, 1.0);
       }
     }
@@ -1087,6 +1146,7 @@ vec4 bergs(vec2 p, float dens, out float skirt, out float shadow, out float ring
 // 지도 위 수면의 공통 조명. 큰 파도의 높이는 G.Waves와 공유하고 미세한 법선만 빛에 더한다.
 // Blender Ocean 평가 메시의 법선·foam 속성. 세계 좌표/바람 방향에 붙이고 밉맵으로 잔결의 깜빡임을 막는다.
 vec3 oceanDetail(vec2 p, vec2 wd, float px, float t){
+  if(px<=65.0)return vec3(0.0);
   vec2 wp = vec2(-wd.y,wd.x);
   vec2 uv = vec2(dot(p,wd),dot(p,wp))*uOceanFlow.y - vec2(t*uOceanFlow.z,t*uOceanFlow.z*.23);
   float phase = mod(t/max(.1,uOceanTime.y),1.0)*uOceanTime.x;
@@ -1107,7 +1167,7 @@ vec2 waterRipples(vec2 p, vec2 wd, float px, float t, float wind){
     vec3 r = fbmd(q*vec2(13.0, 7.0) - vec2(t*.12, t*.045),2);
     g += r.yz*vec2(1.0, .54)*a;
   }
-  if (b > 0.0) {
+  if (b > 0.0 && (uWavePaint.w<.5 || px>300.0)) {
     vec3 r = fbmd(q*vec2(17.0, 29.0) + vec2(t*.075, -t*.17) + 37.0,2);
     g += r.yz*vec2(.59, 1.0)*b*.56;
   }
@@ -1174,9 +1234,10 @@ vec3 waterCol(vec2 ll, vec2 p, float d, vec2 gS, float rivD, vec4 cl, float pxT,
   col = mix(col, col*vec3(0.84,0.95,0.98) + vec3(0.0,0.015,0.02), smoothstep(0.32, 0.12, Tw));
   col = mix(col, col*vec3(0.90,1.07,1.05), smoothstep(0.70, 0.86, Tw)*exp(-z*1.2));
   col *= 0.95 + 0.10*fbm(p*0.55 + vec2(t*0.004, 0.0), 2);
-  float ct = coastType(p);
+  // 먼바다에서 해안 바위와 모래밭의 무늬를 다시 계산하지 않는다.
+  float ct = d<3.0 || z<1.64 ? coastType(p) : 0.0;
   float rockyC = smoothstep(0.44, 0.58, ct);
-  vec2 beachMood=coastMood(ll);rockyC*=1.0-beachMood.x*.65;
+  vec2 beachMood=d<uCoastLook.z*TPD||d<3.0?coastMood(ll):vec2(0.0);rockyC*=1.0-beachMood.x*.65;
   // 얕은 물의 바닥 투과량. 굴절 위치는 수면 기울기를 구한 뒤 정한다.
   float vis = exp(-z*2.4) * (1.0 - battle);
   // 강어귀의 흙탕물
@@ -1201,12 +1262,12 @@ vec3 waterCol(vec2 ll, vec2 p, float d, vec2 gS, float rivD, vec4 cl, float pxT,
   for (int i=0;i<7;i++){
     float fi = float(i);
     float lam = (i < 2 ? (0.62 - fi*0.22) : (0.17 / (1.0 + (fi - 2.0)*0.42))) * uW0.y;
+    float lf = smoothstep(3.0, 10.0, lam*pxD);
+    if (lf <= 0.0) break; // 뒤의 파장은 더 짧아 화면에 나타나지 않는다.
     float spr = i < 2 ? (fi*0.45 - 0.25) : ((fi - 4.0)*0.45 + 0.1);
     vec2 dir = normalize(wd*cos(spr) + wp*sin(spr));
     // 절대 세계 좌표에 곱하는 방향·파장은 고정한다. 해안 거리로 바꾸면 위상이 압축되어 모아레가 생긴다.
     // 연안의 약한 너울은 아래 amp에서 반영하며 해안 쇄파는 별도로 그린다(G.Waves.sea와 같은 식).
-    float lf = smoothstep(3.0, 10.0, lam*pxD);
-    if (lf <= 0.0) continue;
     float k = 6.2832/lam;
     float omega = 0.020*sqrt(lam/0.5)*k*(i < 2 ? 1.0 : 1.3);
     float amp = lam*(i < 2 ? (0.07 + 0.05*wstr) : (0.05 + 0.10*wstr)) * (i < 2 ? (1.0 - 0.5*nearC) : 1.0) * (1.0 + rough*(i < 2 ? 0.35 : 0.55));
@@ -1234,25 +1295,41 @@ vec3 waterCol(vec2 ll, vec2 p, float d, vec2 gS, float rivD, vec4 cl, float pxT,
     vec3 bed = col*vec3(1.10,1.07,.94)*(.93+.14*rip);
     bed = mix(bed,bed*vec3(.58,.64,.66),rockBed*.75);
     bed = mix(bed,bed*vec3(.70,.84,.70),weed*.45);
-    float caustic = pow(max(0.0,1.0-abs(sin(dot(bedP,wd)*85.0+t*.32+fbm(bedP*18.0,2)*5.0))),10.0);
-    bed += vec3(.18,.26,.20)*caustic*smoothstep(110.0,450.0,pxD)*.24;
+    if(pxD>110.0 && (uWavePaint.w<.5||pxD>300.0)){
+      float caustic = pow(max(0.0,1.0-abs(sin(dot(bedP,wd)*85.0+t*.32+fbm(bedP*18.0,2)*5.0))),10.0);
+      bed += vec3(.18,.26,.20)*caustic*smoothstep(110.0,450.0,pxD)*.24;
+    }
     col = mix(col,bed*exp(-uAbsorption.rgb*opticalDepth*.35),vis*uOptics.y);
   }
   // 연안은 예전의 맑은 청록 물빛을 유지한다. 확대해도 반사광이 거친 능선처럼 솟지 않는다.
   float detail = mix(uSheen.w,1.0,smoothstep(110.0,300.0,pxD)) * mix(uCoastSurface.y,uCoastSurface.z,offshore);
   col = mix(col,waterLight(col,slope,swellH/max(.025,.085*uW0.y)),detail);
 
+  // 같은 높이와 기울기로 바람받이의 맑은 물빛과 너울 뒤의 그늘을 낸다. 고정된 선을 덧그리지 않는다.
+  float waveLight=uWavePaint.x*smoothstep(28.0,135.0,pxD)*smoothstep(.28,5.0,d);
+  float back=dot(grad,wd);
+  float lip=smoothstep(.016,.104,hs)*smoothstep(-.35,1.20,-back);
+  // 파장 하나의 마루를 따라가면 직선들이 격자로 겹친다. 잔물결이 너울에 얹힌 높이를 쓴다.
+  float breaking=hs-swellH*.72;
+  float shine=lip*(.37+.63*nW1)+.25*smoothstep(.006,.058,breaking)*smoothstep(-.4,.6,-back);
+  col*=1.0-.14*waveLight*smoothstep(.0,.09,-hs);
+  col+=waveLight*vec3(.046,.173,.164)*shine*(1.0-.42*uStorm);
+
   // 배경 흰 물마루: 높이 파형의 능선에만 가늘게 붙고, 긴 구간이 드문드문 끊어진다.
   // 셀마다 생기는 반달·점 입자를 쓰지 않아 비처럼 같은 모양이 흘러내리지 않는다.
   float wcT = 0.68 - 0.04*rough;
-  if (wstr > wcT && pxD > 48.0) {
+  if (wstr > wcT && pxD > 48.0 && breaking>.027 && d>.7) {
     vec2 cq = vec2(dot(p, wp), dot(p, wd));
-    float seg = smoothstep(0.53, 0.70, fbm(vec2(cq.x*1.35, cq.y*0.32) + vec2(t*0.006, -t*0.004), 3));
-    float fine = smoothstep(0.47, 0.63, vnoise(vec2(cq.x*5.2, cq.y*1.1) + 19.0));
-    float ridge = smoothstep(0.74, 0.94, crest);
+    float seg = smoothstep(.37,.77,vnoise(cq*vec2(7.5,3.)-vec2(0.,t*.06)+nW2));
+    float fine = smoothstep(.30,.72,vnoise(cq*vec2(24.,16.)-vec2(0.,t*.22)+nW1*4.));
+    float ridge = smoothstep(.027,.073,breaking)*(.78+.22*crest);
     float amount = smoothstep(wcT, 0.95, wstr) * uW0.z * uW5.z * (0.38 + 0.34*rough);
     float caps = ridge * seg * (0.58 + 0.42*fine + ocean.z*uOceanFlow.w) * amount * smoothstep(0.7, 2.2, d) * mix(.25,1.0,offshore);
-    col = mix(col, vec3(0.58,0.84,0.84), clamp(caps, 0.0, 0.30));
+    // 파도를 따라 흐르는 거품은 바람을 마주한 높은 쪽에서만 잘게 끊긴다.
+    float lace=smoothstep(.31,.78,fine*.52+ocean.z*.77+nW2*.34);
+    caps+=uWavePaint.y*ridge*lace*(.25+.75*lip)*smoothstep(.7,.98,wstr)*offshore*uW0.z*uW5.z;
+    caps*=smoothstep(.13,.75,fine+.32*ocean.z);
+    col = mix(col, vec3(0.68,0.89,0.89), clamp(caps, 0.0, 0.30));
   }
 
   // ---------------- 해안 포말: 밀려와 부서지는 물결 (늘 켜진 외곽선이 아니다)
@@ -1263,7 +1340,8 @@ vec3 waterCol(vec2 ll, vec2 p, float d, vec2 gS, float rivD, vec4 cl, float pxT,
     float gaps = smoothstep(0.38, 0.62, fbm(p*8.0 + vec2(t*0.05, -t*0.04), 2));
     float sw = smoothstep(0.24, 0.03, d) * (0.35 + 0.65*(0.5 + 0.5*sin(t*1.05 + fbm(p*12.0, 2)*9.0))) * smoothstep(0.30, 0.60, fbm(p*16.0 + t*0.07, 2));
     float spray = rockyC * smoothstep(0.40, 0.02, d) * smoothstep(0.6, 0.85, vnoise(p*34.0 + vec2(t*0.5, -t*0.3)));
-    float foam = (bnd*gaps*(0.55 + 0.35*(1.0 - rockyC)) + sw*0.75 + spray*0.8) * lineOK;
+    float comb=smoothstep(.24,.73,gaps*.55+ocean.z*.84+.21*nW1);
+    float foam = (bnd*(gaps+uWavePaint.y*comb)*(0.55 + 0.35*(1.0 - rockyC)) + sw*0.75 + spray*0.8) * lineOK;
     foam*=mix(1.0,1.0-smoothstep(.02,.18,d),beachMood.x*.85);
     foam *= .70 + .30*smoothstep(.06,.6,ocean.z + gaps*.32);
     foam += (1.0 - lineOK) * smoothstep(0.7, 0.0, d) * 0.22 * (0.6 + 0.4*gaps);
@@ -1308,15 +1386,18 @@ vec3 waterCol(vec2 ll, vec2 p, float d, vec2 gS, float rivD, vec4 cl, float pxT,
   if (bergD > 0.01) {
     float sk, shd, rg;
     vec4 b = bergs(p, bergD, sk, shd, rg);
-    col = mix(col, vec3(0.36,0.70,0.78), sk*0.45*(1.0 - b.a));
+    float keel=sk*sk*(.72+.28*nW1);
+    col = mix(col, vec3(0.27,0.76,0.81), mix(sk,keel,uWavePaint.z)*.56*(1.0 - b.a));
     col *= 1.0 - 0.28*shd*(1.0 - b.a);
     col = mix(col, vec3(0.92,0.96,0.97), rg*(0.45 + 0.25*sin(t*1.4 + p.x*40.0))*(1.0 - b.a));
     col = mix(col, b.rgb, b.a);
     // 작은 얼음 조각
     if (pxD > 45.0) {
       vec3 fv = voro(p*9.0 + 50.0);
-      float bit = step(fv.z, bergD*0.08) * smoothstep(0.24, 0.17, fv.x + (vnoise(p*60.0) - 0.5)*0.10);
-      col = mix(col, vec3(0.90,0.95,0.98), bit*0.9);
+      float chipEdge=fv.x+(vnoise(p*60.0)-.5)*.15;
+      float bit=step(fv.z,bergD*.08)*(1.-smoothstep(.18,.225,chipEdge));
+      vec3 chip=mix(vec3(.23,.57,.71),vec3(.93,.97,1.0),1.-smoothstep(.10,.185,chipEdge));
+      col = mix(col, chip, bit*0.9);
     }
   }
   return col;
@@ -1334,13 +1415,14 @@ vec3 battleSea(vec2 q, float pxU, float coastD){
   for (int i = 0; i < 8; i++){
     float fi = float(i);
     float lam = (i < 2 ? (7.5 - fi*2.6) : (2.2 / (1.0 + (fi - 2.0)*0.55))) * uW0.y;
+    float lf = smoothstep(4.0, 14.0, lam*pxU);
+    if (lf <= 0.0) break;
     float spr = i < 2 ? (fi*0.5 - 0.2) : sin(fi*2.3)*0.75;
     vec2 dir = normalize(wd*cos(spr) + wp*sin(spr));
     float k = 6.2832/lam;
     float omega = sqrt(9.8*k/33.0)*0.65;                 // 1단위 ≈ 33m: 긴 물결일수록 빠르다(분산), 화면에서 서두르지 않게 조금 늦춤
     float steep = i < 2 ? 0.05 + 0.03*wstr : 0.03 + 0.07*wstr;
     float amp = steep/k;
-    float lf = smoothstep(4.0, 14.0, lam*pxU);
     float xp = dot(q, dir)*k;
     float env = 0.55 + 0.45*sin(xp*0.17 - omega*0.17*t + fi*2.1 + n1*(3.0 + fi));
     float ph = xp - omega*t + fi*1.7 + n2*(3.0 - fi*0.25);
@@ -1630,9 +1712,10 @@ void main(){
   UNIFORMS = UNIFORMS.concat(['uOcean', 'uOptics', 'uAbsorption', 'uOceanFlow', 'uOceanTime','uTerrainDetail','uDetailSize','uDetailOn','uHydro','uHydroRect','uHydroOn','uCalendar','uTerrainPatches','uPatchRects[0]','uPatchLayers[0]','uTreeLevels','uSnowLevels','uLatitudeBands','uPatchCount','uPatchSide','uInlandRects[0]','uInlandCount','uInlandFeather','uGround','uGroundLook','uPlainLook','uSavannaBounds','uSavannaTint','uSeasonSnow','uSnowFeather']);
 
   UNIFORMS=UNIFORMS.concat(['uAlpineArea','uAlpineElevations','uAlpineShape','uAlpineMeadow','uAlpineRock','uAlpineSnow']);
-  UNIFORMS=UNIFORMS.concat(['uCoastSites[0]','uCoastCount','uCoastLook','uMicroSites[0]','uMicroCount','uOasisGreen','uBiomeRelief','uSandRipple','uDuneTexture','uReliefIterations','uNeighborRadius','uNoiseOctaves','uPackIce']);
+  UNIFORMS=UNIFORMS.concat(['uCoastSites[0]','uCoastCount','uCoastLook','uMicroSites[0]','uMicroCount','uOasisGreen','uBiomeRelief','uSandRipple','uDuneTexture','uReliefIterations','uNeighborRadius','uNoiseOctaves','uPackIce','uWavePaint']);
   UNIFORMS.push('uBeachSwash','uTideFlat','uMapTone','uMarsh','uPolar','uFloeLook','uGlacier','uHeadland');
-  UNIFORMS.push('uShelfTint','uChannelTint','uBasinTint','uFreshRipple','uFreshBed','uGrassTone','uFreshCurrent','uCourse','uBroadRiver');
+  UNIFORMS.push('uShelfTint','uChannelTint','uBasinTint','uFreshRipple','uFreshBed','uGrassTone','uFreshCurrent','uCourse','uBroadRiver',
+    'uRiverReach','uRiverMotion','uRiverHigh','uRiverLow');
   UNIFORMS.push('uSnowDrift','uSnowPile','uSnowGrain','uSnowDust');
 
   /* 두 패스:
@@ -1807,6 +1890,7 @@ uniform vec4 uRect;uniform float uSide;
 flat in vec4 vSegment;flat in vec4 vShape;
 flat in vec2 vCourse;
 uniform float uRepeat;
+uniform vec2 uWidths;
 layout(location=0) out vec4 outColor;
 layout(location=1) out vec2 outCourse;
 void main(){
@@ -1818,7 +1902,9 @@ void main(){
   outColor=vec4(floor(n/256.0),mod(n,256.0),vShape.z,floor(vShape.w*255.0+.5))/255.0;
   // 원 위에 두면 한 바퀴가 넘어갈 때도 이웃 픽셀 사이를 바로 보간할 수 있다.
   float angle=mix(vCourse.x,vCourse.y,t)*6.2831853/uRepeat;
-  outCourse=.5+.5*vec2(cos(angle),sin(angle));
+  // 방향을 저장한 두 채널만으로 강폭까지 전달한다. 통행과 맞춘 거리·깊이 채널은 건드리지 않는다.
+  float width=smoothstep(uWidths.x,uWidths.y,mix(vShape.x,vShape.y,t));
+  outCourse=.5+(.30+.20*width)*vec2(cos(angle),sin(angle));
 }`;
   function freeHydro(gl,h){
     if(!h)return;
@@ -1831,6 +1917,7 @@ void main(){
       var corners=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,0,1,1,0,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
       this.hydroBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.hydroBuffer);
       this.hydroUniform.repeat=gl.getUniformLocation(prog,'uRepeat');
+      this.hydroUniform.widths=gl.getUniformLocation(prog,'uWidths');
       for(var i=1;i<=3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?2:4,gl.FLOAT,false,40,(i-1)*16);gl.vertexAttribDivisor(i,1);}
     }
     if(!h||h.side!==side){
@@ -1849,6 +1936,7 @@ void main(){
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,h.fbo);gl.viewport(0,0,side,side);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);gl.clearDepth(1);gl.clearColor(1,1,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.hydroProgram);gl.uniform1f(this.hydroUniform.repeat,f.fresh.current[0]);
+    gl.uniform2f(this.hydroUniform.widths,f.fresh.reach[0],f.fresh.reach[1]);
     gl.bindVertexArray(this.hydroVAO);gl.bindBuffer(gl.ARRAY_BUFFER,this.hydroBuffer);gl.bufferData(gl.ARRAY_BUFFER,batch.data,gl.DYNAMIC_DRAW);gl.uniform4fv(this.hydroUniform.rect,batch.rect);gl.uniform1f(this.hydroUniform.side,side);gl.drawArraysInstanced(gl.TRIANGLES,0,6,batch.count);gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     h.rect=batch.rect;c.hydroReady=true;this.stats.hydroSegments=batch.count;this.stats.hydroBackend='GPU';
   };
@@ -1938,6 +2026,10 @@ void main(){
     gl.uniform4fv(u.uFreshRipple,fresh.ripple);
     gl.uniform4fv(u.uFreshCurrent,fresh.current);
     gl.uniform4fv(u.uBroadRiver,fresh.broad);
+    gl.uniform4fv(u.uRiverReach,fresh.reach);
+    gl.uniform4fv(u.uRiverMotion,fresh.motion);
+    gl.uniform4fv(u.uRiverHigh,fresh.high);
+    gl.uniform4fv(u.uRiverLow,fresh.low);
     gl.uniform4fv(u.uFreshBed,fresh.bed);
     gl.uniform4f(u.uLandProjection,fxv(landLook,'reliefLift',.000025),fxv(landLook,'reliefBase',250),fxv(landLook,'reliefShoreStart',.06),fxv(landLook,'reliefShoreSlope',.60));gl.uniform1f(u.uReliefCell,fxv(landLook,'reliefCell',.35));gl.uniform1f(u.uReliefMax,fxv(landLook,'reliefMax',.075));
     var inland=landLook.inlandWaterRegions||[];gl.uniform1i(u.uInlandCount,Math.min(4,inland.length));if(inland.length)gl.uniform4fv(u['uInlandRects[0]'],new Float32Array(inland.slice(0,4).flat()));gl.uniform1f(u.uInlandFeather,landLook.inlandWaterFeather||.24);
@@ -1950,6 +2042,8 @@ void main(){
     else gl.uniform4f(u.uPackIce,1,0,0,91);
     if (u.uW4) gl.uniform4f(u.uW4, ab[0], ab[1], ab[2], fxv(Wt, 'rough', 1));
     if (u.uW5) gl.uniform4f(u.uW5, fxv(Wt, 'flow', 0.74), fxv(Wt, 'ripple', 0.52), fxv(Wt, 'crest', 0.56), 0);
+    if(u.uWavePaint)gl.uniform4f(u.uWavePaint,Wt.swellLight,Wt.crestLace,Wt.iceFace,
+      !view.mode&&G.Game&&(G.Game.sceneryBusy||G.Game.fxLite)?1:0);
     var sf = Wt && Wt.surface, light = G.WaterLight(view);
     gl.uniform4f(u.uSurface, fxv(sf,'seaNormal',.22), fxv(sf,'battleNormal',1.5), fxv(sf,'reflection',.30), fxv(sf,'sky',.30));
     gl.uniform4f(u.uCoastSurface, fxv(sf,'coastNormal',.35), fxv(sf,'coastDetail',.14), fxv(sf,'openDetail',.70), fxv(sf,'coastFade',24));

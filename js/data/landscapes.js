@@ -18,6 +18,31 @@
  };
  // 기존 오아시스 발견 위치에 붙이는 게임용 샘의 세부 지형. 반경은 화면 가독성을 위한 설정이다.
  G.LANDSCAPE_MICRO=[{id:'siwa-spring',discovery:'siwa',kind:'oasis',offset:[.08,-.025],radius:.045,freshRadius:.11}];
+ // 항해와 탐험에 같은 원화를 쓴다. 수종마다 첫 원형만 갈고 둘째 원형과 지역 전용 군락은 유지한다.
+ function scenery(name,w,h,ids){
+   return {key:'terrain/exploration-'+name,width:w*4,height:h*4,parts:ids.map(function(id,i){
+     return [id,i%4*w,Math.floor(i/4)*h,w,h];
+   })};
+ }
+ G.EXPLORATION_TREES=scenery('trees',192,192,[
+   'oak','pine','beech','birch','fir','cedar','willow','poplar',
+   'umbrella','bamboo','snowpine','tamarisk','kapok','palm','mangrove','tropical'
+ ].map(function(id){return 'tree-'+id+'-0';}));
+ G.EXPLORATION_CANOPY=scenery('canopy',192,192,G.EXPLORATION_TREES.parts.map(function(p){
+   return p[0].slice(0,-1)+'1';
+ }));
+ G.EXPLORATION_RELIEF=scenery('relief',256,208,[
+   'spire','twin','serac','slate','granite','karst','fold','basalt',
+   'crescent','erg','nunatak','glacier','cone','shield','icecone','greencone'
+ ].map(function(id){return 'landform-'+id;}));
+ G.EXPLORATION_PLANTS=scenery('plants',144,112,[
+   'steppe','meadow','savanna','oats','berry','lichen','cotton','juniper',
+   'taro','fern','cattail','heliconia','sage','straw','dwarf','saxifrage'
+ ].map(function(id){return 'plant-'+id;}));
+ G.EXPLORATION_RIVER=scenery('river',144,112,[
+   'granite','slate','moss','snow','fern','saxifrage','willow','sedge',
+   'gravel','shingle','driftwood','clay','reeds','cattail','marsh','taro'
+ ].map(function(id){return 'bank-'+id;}));
  // 아마존 식생 그림판의 각 수종과 잘라 쓸 영역 [그림, 왼쪽, 위, 너비, 높이].
  G.AMAZON_FOLIAGE={key:'terrain/amazon-foliage',width:768,height:1024,parts:[
   ['tree-kapok-amazon',0,0,254,253],['tree-fig-amazon',260,0,245,252],['tree-acai-amazon',533,0,230,251],

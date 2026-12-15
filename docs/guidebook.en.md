@@ -425,7 +425,7 @@ Every seven days the market receives up to one medicine and changes up to three 
 | 4 | Royal Commands | When the monarch summons you: take one of 3 royal commands (deadline 2 years) — succeed and your title rises one step |
 | 5 | Charters | Need a title from that nation — Letter of marque (pirates attack 80% less often) · Tax exemption |
 
-- With monarchs and the Pope you talk and report contracts you already have. New voyage proposals go to other sponsors and governors.
+- To propose a voyage to a monarch or the Pope at a palace, you need enough fame for their influence level. The king in London requires 30,000 fame. You can still report an existing contract if your fame drops.
 - Your monarch offers the first royal commission at 35,000 total fame. Ranks through the sixth are 25,000 points apart. The seventh requires 200,000 and the eighth 300,000.
 - **Chart reports** (king and scholar sponsors only): receive gold and exploration fame for the share of new chart drawn since your last report. Kings pay more gold; scholars give more fame, and for a large chart they tell you a clue about that sea. Sponsors versed in geography give +20%.
   - The chart grows more detailed each time you pass the same place — ① outline → ② rivers → ③ mountains → ④ terrain. Each square is worth ① 1 · ② 2.5 · ③ 4.5 · ④ 7.5, so the more detailed, the more you get.

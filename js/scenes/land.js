@@ -773,8 +773,9 @@
       if (v2) await landBattle('도적 떼', foeSize(0.4, 0.9, 10), false, { kind: 'bandit' });
       else { var lost = Math.min(s.player.gold, G.Hell ? G.Hell.cost(Math.round(150 + s.player.gold * 0.08)) : Math.round(150 + s.player.gold * 0.08)); s.player.gold -= lost; UI.toast('도적에게 금화 ' + U.num(lost) + '닢을 주었다.', 'coin'); }   // 바다의 통행료처럼 150 + 가진 돈의 8%
     } else if (r < 0.85) {
-      await UI.say('맑은 샘을 발견했다! 물을 가득 채우고 잠시 쉬었다.', {});
-      s.fleet.water += R.dailyUse() * 5; s.fleet.fatigue = Math.max(0, s.fleet.fatigue - 10);
+      var spring = stow('water', R.dailyUse() * 5);
+      await UI.say('맑은 샘을 발견했다! ' + (spring ? '물 ' + spring + '통을 싣고' : '짐칸이 가득해 물만 마시고') + ' 잠시 쉬었다.', {});
+      s.fleet.fatigue = Math.max(0, s.fleet.fatigue - 10);
     } else {
       var gold = U.ri(50, 400);
       await UI.say('버려진 야영지에서 금화 ' + gold + '닢이 든 주머니를 주웠다.', {});
@@ -803,12 +804,14 @@
     var days = Math.round(U.rf(6, 10) * worth), roll = U.rand();
     var extra = roll < 0.28 + (worth - 1) * 0.2, fire = !extra && roll < 0.28 + (worth - 1) * 0.2 + 0.3 + (f.fatigue > 40 ? 0.15 : 0);
     if (extra) days = Math.round(days * 1.8);
-    f.food += Math.round(use * days); f.water += Math.round(use * days);
+    var share = Math.round(use * days), food = stow('food', Math.min(share, Math.ceil(R.free() / 2))), water = stow('water', share);
     G.Fame.add('so', 1);
     if (extra) {
       await UI.say(U.pick(['(손짓으로) 먼 길을 가는 손님이니 넉넉히 가져가라고 한다.', '(웃으며) 선물이 마음에 든 모양이다. 광주리 가득 먹을 것을 내온다.']), who);
-      UI.toast('추가 보급! 식량과 물을 약 ' + days + '일분씩 얻었다.', 'bread', 4800);
-    } else UI.toast('원주민들이 기뻐하며 식량과 물을 약 ' + days + '일분씩 나누어 주었다.', 'bread', 4200);
+    }
+    if (food < share || water < share) UI.toast(food || water ? '남은 짐칸에 식량 ' + food + '통과 물 ' + water + '통을 실었다.' : '짐칸이 가득해 식량과 물을 싣지 못했다.', 'bread', 4200);
+    else if (extra) UI.toast('추가 보급! 식량과 물을 약 ' + days + '일분씩 얻었다.', 'bread', 4800);
+    else UI.toast('원주민들이 기뻐하며 식량과 물을 약 ' + days + '일분씩 나누어 주었다.', 'bread', 4200);
     if (fire) await campfire(who);
     var d = U.chance(fire ? 0.8 : 0.45) ? nearHint() : null;
     if (d) { G.Disc.addHint(d.id, 'native'); await UI.say('(손짓발짓으로) ' + G.Disc.hintText(d), who); UI.toast('단서를 얻었다: 「' + d.name + '」', 'scroll'); }
@@ -919,10 +922,10 @@
     if (res === 'win') {
       G.Fame.add('bt', kind === 'beast' ? 2 : 5 + (r.leaderDown ? 3 : 0));
       if (kind === 'beast' && !o.giant) {
-        var meat = Math.round(R.dailyUse() * U.rf(1.5, 3) * Math.min(3, n / 8)); s.fleet.food += meat;
+        var meat = stow('food', R.dailyUse() * U.rf(1.5, 3) * Math.min(3, n / 8));
         // 사냥 전리품: 호랑이 → 호피 · 곰·사자·재규어 → 모피 · 멧돼지·하이에나 → 피혁 — 짐칸에 실어 교역소에서 판다 (js/systems/hunt.js)
         var hide = G.Hunt ? G.Hunt.give(G.Hunt.loot(n, l.lon, l.lat)) : null, ht = G.Hunt ? G.Hunt.text(hide) : '';
-        UI.toast((G.Hunt ? G.Hunt.label(l.lon, l.lat) + ' 떼를' : '짐승들을') + ' 물리쳤다! 고기로 식량 약 ' + Math.round(meat / R.dailyUse()) + '일분을 얻었다.' + (ht ? ' ' + ht + '.' : ''), hide && hide.got.length ? 'sack' : 'bread', ht ? 6000 : 4200);
+        UI.toast((G.Hunt ? G.Hunt.label(l.lon, l.lat) + ' 떼를' : '짐승들을') + ' 물리쳤다! ' + (meat ? '고기로 식량 ' + meat + '통을 얻었다.' : '짐칸이 가득해 고기를 싣지 못했다.') + (ht ? ' ' + ht + '.' : ''), hide && hide.got.length ? 'sack' : 'bread', ht ? 6000 : 4200);
         if (hide && hide.got.length) G.State.log('뭍에서 ' + G.Hunt.label(l.lon, l.lat) + ' 떼를 물리치고 ' + hide.got.map(function (x) { return G.GOOD[x.id].name + ' ' + x.q + '통'; }).join(' · ') + U.jx(hide.got.map(function (x) { return G.GOOD[x.id].name + ' ' + x.q + '통'; }).join(' · '), '을/를') + ' 얻었다.');
       }
       else if (o.winText) UI.toast(o.winText, 'sword');
@@ -1130,14 +1133,19 @@
     var near = null, bd = 25;
     G.CITY_DATA.forEach(function (c) { if (!c.goods || !c.goods.length) return; var dd = G.Geo.dist(l.lon, l.lat, c.lon, c.lat); if (dd < bd) { bd = dd; near = c; } });
     var good = near ? U.pick(near.goods.filter(function (id) { return !(G.Slave && G.Slave.is(id)); })) : null;
-    var qty = U.ri(4, 12), cost = 60 + qty * 12;
-    var v = await UI.ask('(손짓으로) 우리가 가진 것과 바꾸자고 한다. 식량과 ' + (good && G.GOOD[good] ? G.GOOD[good].name + ' ' + qty + '통' : '털가죽') + '을 내민다. 대신 금화 ' + cost + '닢어치의 물건을 원한다.', [{ label: '바꾼다', value: 1 }, { label: '그만둔다', value: 0 }], who);
+    var qty = U.ri(4, 12), cost = 60 + qty * 12, food = Math.round(R.dailyUse() * 4);
+    var goods = good && G.GOOD[good] ? qty : 0;
+    var v = await UI.ask('(손짓으로) 우리가 가진 것과 바꾸자고 한다. 식량 ' + food + '통' + (goods ? '과 ' + G.GOOD[good].name + ' ' + qty + '통' : '') + '을 내민다. 대신 금화 ' + cost + '닢어치의 물건을 원한다.', [{ label: '바꾼다', value: 1 }, { label: '그만둔다', value: 0 }], who);
     if (!v) return;
     if (s.player.gold < cost) { UI.toast('바꿀 만한 것이 없다.', 'coin'); return; }
+    // 식량과 특산품을 모두 실을 수 있을 때만 값을 치른다.
+    if (goods && !f.cargo[good] && Object.keys(f.cargo).length >= R.maxKinds()) { UI.toast('교역품 종류가 가득해 바꾸지 못했다.', 'sack'); return; }
+    if (R.freeVol() < food + goods || (G.Cargo && G.Cargo.wfree() < food * G.BALANCE.cargo.supWt + goods * G.Cargo.wt(good))) {
+      UI.toast('짐칸이나 실을 수 있는 무게가 모자라 바꾸지 못했다.', 'sack'); return;
+    }
     s.player.gold -= cost;
-    f.food += Math.round(R.dailyUse() * 4);
-    var roomKind = f.cargo[good] || Object.keys(f.cargo).length < R.maxKinds();
-    if (good && G.GOOD[good] && R.free() >= qty && roomKind) {
+    f.food += food;
+    if (goods) {
       var cg = f.cargo[good] || (f.cargo[good] = { q: 0, cost: 0, from: null, d: s.day });
       cg.cost = Math.round(((cg.cost || 0) * cg.q + cost * 0.7) / (cg.q + qty)); cg.q += qty;
       UI.toast(G.GOOD[good].name + ' ' + qty + '통과 식량을 얻었다.', 'sack', 4200);
@@ -1155,8 +1163,8 @@
       var fxR = EF ? EF.show('shower', { bg: terr }) : null;
       await UI.say('하늘이 순식간에 어두워지더니 굵은 소나기가 쏟아진다! 대원들이 가죽 부대와 통을 펼쳐 빗물을 받는다.', sp);
       if (fxR) fxR.stop();
-      var rainW = Math.round(R.dailyUse() * U.rf(2, 4)); f.water += rainW; f.fatigue = Math.min(100, f.fatigue + 4);
-      UI.toast('빗물로 물 ' + rainW + '통을 채웠다. 젖은 길에 조금 지쳤다.', 'drop', 4000);
+      var rainW = stow('water', R.dailyUse() * U.rf(2, 4)); f.fatigue = Math.min(100, f.fatigue + 4);
+      UI.toast((rainW ? '빗물로 물 ' + rainW + '통을 채웠다.' : '짐칸이 가득해 빗물을 싣지 못했다.') + ' 젖은 길에 조금 지쳤다.', 'drop', 4000);
       return true;
     }
     if (terr === 'desert') {
@@ -1178,8 +1186,8 @@
       } else {
         var oasisSay = function () { return UI.say('야자나무 그늘 아래 맑은 물이 고인 오아시스다!', sp); };
         await (G.JourneyEv ? G.JourneyEv.during('oasis', oasisSay) : oasisSay());   // 오아시스 그림 (js/systems/journeyev.js)
-        f.water += R.dailyUse() * 8; f.fatigue = Math.max(0, f.fatigue - 15);
-        UI.toast('물을 가득 채우고 쉬었다.', 'drop');
+        var oasis = stow('water', R.dailyUse() * 8); f.fatigue = Math.max(0, f.fatigue - 15);
+        UI.toast(oasis ? '물 ' + oasis + '통을 싣고 쉬었다.' : '짐칸이 가득해 물만 마시고 쉬었다.', 'drop');
       }
       return true;
     }
@@ -1209,8 +1217,8 @@
     if (terr === 'grass' || terr === 'steppe') {
       if (U.chance(0.55)) {
         await UI.say('들소 떼가 지평선을 가득 메우고 지나간다. 사냥하기 좋은 기회다!', sp);
-        var got = Math.round(R.dailyUse() * U.rf(3, 7) * (1 + R.skill('shoot') * 0.3));
-        f.food += got; UI.toast('식량 ' + got + '통을 얻었다.', 'bread');
+        var got = stow('food', R.dailyUse() * U.rf(3, 7) * (1 + R.skill('shoot') * 0.3));
+        UI.toast(got ? '식량 ' + got + '통을 얻었다.' : '짐칸이 가득해 고기를 싣지 못했다.', 'bread');
       } else {
         await UI.say('말을 탄 유목민 무리가 다가와 물끄러미 바라본다. 적의는 없어 보인다.', sp);
         if (U.chance(0.5)) { st.fastDays = 4; UI.toast('유목민이 지름길을 알려 주었다. 걸음이 빨라진다.', 'boot', 4000); }
@@ -1220,7 +1228,7 @@
     }
     if (terr === 'forest') {
       if (U.chance(0.5)) { await UI.say('숲이 깊어 길을 잃었다... 하루를 헤맸다.', {}); spendDays(1); f.fatigue = Math.min(100, f.fatigue + 5); }
-      else { var got2 = Math.round(R.dailyUse() * U.rf(2, 4)); f.food += got2; await UI.say('숲에서 열매와 버섯을 넉넉히 모았다. (식량 ' + got2 + '통)', sp); }
+      else { var got2 = stow('food', R.dailyUse() * U.rf(2, 4)); await UI.say(got2 ? '숲에서 열매와 버섯을 모았다. (식량 ' + got2 + '통)' : '숲에서 열매와 버섯을 찾았지만 짐칸이 가득해 싣지 못했다.', sp); }
       return true;
     }
     return false;

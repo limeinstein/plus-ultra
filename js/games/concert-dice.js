@@ -51,6 +51,7 @@
     panel.className = 'concert-dice';
     panel.innerHTML =
       '<div class="cd-hud"><div class="cd-scoreboard"><strong class="cd-score"></strong><span class="cd-fans"></span></div>' +
+      '<div class="cd-song"><span class="cd-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span></span></div>' +
       '<div class="cd-faces" role="group" aria-label="' + G.T('공연 주사위') + '"></div>' +
       '<div class="cd-instruments" role="group" aria-label="' + G.T('악기') + '"><span>' + G.T('악기') + '</span></div>' +
       '<progress class="cd-time" value="0" max="1" aria-label="' + G.T('곡 진행률') + '"></progress></div>' +
@@ -62,6 +63,9 @@
       '<div class="cd-controls"><button type="button" class="cd-start cd-dialog-button"></button>' +
       '<details class="cd-rules"><summary></summary><div class="cd-rulebook"></div></details></div></div>';
     parent.appendChild(panel);
+    const title = panel.querySelector('.cd-song > span:last-child');
+    title.textContent = title.title = G.SingAlong.lyricText(opts.title);
+    const lights = new G.HarborLights(parent, opts.region);
     G.UI.attachDialogArt(panel.querySelector('.cd-footer'), 'panel');
     const scoreEl = panel.querySelector('.cd-score');
     const fansEl = panel.querySelector('.cd-fans');
@@ -201,7 +205,8 @@
       panel.dataset.score = score;
       panel.dataset.cheering = fans;
       panel.dataset.saves = saves;
-      parent.style.setProperty('--cd-heat', Math.min(1, fans / maxFans));
+      lights.heat = Math.min(1, fans / maxFans);
+      parent.style.setProperty('--cd-heat', lights.heat);
       stage.setCrowd(fans);
       for (const button of faces) {
         button.setAttribute('aria-pressed', button.dataset.sides === sides);
@@ -221,6 +226,7 @@
       const cast = moves[family] && stage.clock >= nextMove;
       const rescued = die.danger && ((cast && family === 'strings') || Math.random() * 100 < die.effects.rescue);
       stage.boost(die, rescued);
+      lights.accent(rescued ? 'rescue' : family, die.x);
       if (cast) {
         nextMove = stage.clock + K.instrumentCooldown;
         stage.playInstrument(family, K.stringDuration);
@@ -235,6 +241,7 @@
       die.crowdChecked = true;
       if (Math.random() >= K.cheerSave) return false;
       stage.rescue(die);
+      lights.accent('rescue', die.x);
       saves++;
       G.Audio.sfx('concertSave');
       say('관객이 손을 뻗어 주사위를 살렸습니다.');
@@ -260,6 +267,7 @@
         });
       }
       if (audienceFor(score) > before) {
+        lights.accent('cheer', die.x);
         G.Audio.sfx('cheer');
         if (!still.matches) {
           fansEl.getAnimations().forEach(effect => effect.cancel());
@@ -296,9 +304,10 @@
       get score() { return score; },
       get fans() { return stage.crowd; },
       setTime(fraction) { time.value = Math.max(0, Math.min(1, fraction)); },
-      begin(limit) {
+      begin(limit, audio, recording, tempo) {
         cap = limit;
         live = true;
+        lights.begin(audio, recording, tempo, cap === K.encoreCap);
         parent.classList.add('cd-playing');
         time.value = 0;
         stage.clear();
@@ -313,6 +322,7 @@
       },
       stop(reason) {
         live = false;
+        lights.stop();
         parent.classList.remove('cd-playing');
         start.hidden = true;
         stage.stop();
@@ -336,6 +346,7 @@
       dispose() {
         live = false;
         cancelAnimationFrame(animation);
+        lights.dispose();
         stage.destroy();
       }
     };

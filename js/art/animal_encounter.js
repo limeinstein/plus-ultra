@@ -66,6 +66,9 @@
   function along(leg, p) {
     return leg.path ? at(leg.path, leg.start + (leg.end - leg.start) * p) : mix(leg.a, leg.b, p);
   }
+  function travel(view, leg, u) {
+    return (leg.path ? Math.abs(leg.end - leg.start) : dist(leg.a, leg.b)) * view.zoom * u;
+  }
   function face(view, p, toward) {
     var a = screen(view, p), b = screen(view, toward), dx = b[0] - a[0], dy = b[1] - a[1];
     return { dir: dx < 0 ? -1 : 1, width: .66 + .34 * Math.abs(dx) / (Math.hypot(dx, dy) || 1), heading: Math.atan2(dy, dx) };
@@ -175,7 +178,12 @@
     return function (leg, step, x, y) {
       var id = key + ':' + leg, before = land.feet[id];
       if (before && before.step === step && before.motion === opt.motion && view.time - before.t < .74) return;
-      var pos = view.toWorld(q[0] + angle.dir * angle.width * x * size, q[1] + y * size);
+      var dx = angle.dir * angle.width * x, dy = y;
+      if (opt.dorsal) {
+        dx = x * Math.cos(angle.heading) - y * Math.sin(angle.heading);
+        dy = x * Math.sin(angle.heading) + y * Math.cos(angle.heading);
+      }
+      var pos = view.toWorld(q[0] + dx * size, q[1] + dy * size);
       if (!clear(pos, pos)) return;
       var width = clamp(size * (kind === 'serpent' ? .18 : .108), c.size[0], c.size[1]);
       var repeats = before && dist(before.pos, pos) * view.zoom < width * (kind === 'serpent' ? .34 : .80);
@@ -212,11 +220,17 @@
     if (q[0] < -size || q[0] > G.Viewport.width + size || q[1] < -size || q[1] > G.Viewport.height + size) return;
     var sp = G.Sprites, id = 'cb_' + d.id;
     var maneless = opt.pride && opt.pride.role !== 'male';
-    var native = (motion === 'charge' || opt.ancient || d.id === 'lion' || G.AnimalMotion.originalFlight(d)) &&
+    var land = !!view.zoom && !opt.shimmer && !opt.native && motion !== 'swim';
+    var flying = land && motion === 'fly' && G.AnimalMotion.kind(d, 'fly') !== 'buzz';
+    var wild = land && !flying && G.Wildlife.art(d, opt);
+    if (wild === G.Wildlife.pending) return;
+    var native = !wild && !flying && (motion === 'charge' || opt.ancient || d.id === 'lion' || G.AnimalMotion.originalFlight(d)) &&
       !opt.pet && !maneless && (!opt.sex || !!opt.pride || opt.native) &&
       (!G.AnimalStride.sprints(d) || motion === 'charge');
     var sheet = native && sp && sp.meta(id) && sp.ready(id);
-    var a = sheet ? null : art(maneless ? G.DISC.puma : d);
+    var a = sheet || flying ? null : wild || art(maneless ? G.DISC.puma : d);
+    var insect = wild && wild.insect;
+    if (insect && motion !== 'fly') size *= G.FX.wildlife.beetleScale;
     if (!scratch) scratch = document.createElement('canvas');
     var lift = opt.lift || 0, swimming = motion === 'swim';
     var vertical = swimming ? Math.abs(lift) * 2 : Math.max(0, lift);
@@ -232,13 +246,21 @@
     var pitch = opt.lean || 0;
     var birds = G.Birds, birdKind = birds && birds.kinds[d.id];
     var birdArt = birds && !opt.ancient && !opt.shimmer &&
-      (birdKind === 'run' || birdKind === 'swim') && (d.id !== 'roadrunner' || motion !== 'idle');
+      (birdKind === 'run' || birdKind === 'swim');
+    opt.dorsal = insect;
     opt.foot = footfall(view, d, q, angle, size, opt);
+    opt.depth = Math.sin(angle.heading || 0) * angle.dir;
     s.save();
     s.translate(pivot[0], pivot[1] - lift);
-    s.rotate(angle.dir * pitch);
-    s.scale(angle.width, 1);
-    if (sheet) {
+    s.rotate(insect ? angle.heading + Math.PI / 2 + pitch : angle.dir * pitch);
+    s.scale(insect ? 1 : angle.width, 1);
+    if (insect) {
+      s.scale(size, size);
+      G.Wildlife.insect(s, a, t, opt);
+    } else if (flying) {
+      s.scale(size * angle.dir, size);
+      if (!G.Wildlife.flight(s, d, t, opt)) { s.restore(); return; }
+    } else if (sheet) {
       var hz = running ? 8 : 5, action = motion === 'fly' ? 'run' : motion;
       var frame = sp.at(id, 0, action, t, hz, motion !== 'charge');
       sp.draw(s, id, 0, frame, 0, 0, size / 242, angle.dir < 0);
@@ -267,13 +289,15 @@
       s.fillStyle = G.FX.animalMotion.sea.tint; s.fillRect(0, 0, sw, sh);
       s.globalAlpha = 1; s.globalCompositeOperation = 'source-over';
     }
-    if (motion !== 'swim' && (opt.sprintShadow || (!opt.ink && !opt.shimmer)) && G.Art && G.Art.drawGroundShadow) {
-      var airborne = opt.sprintShadow ? G.AnimalStride.sprintLift(t) * size : 0;
+    if (motion !== 'swim' && (land || opt.sprintShadow || (!opt.ink && !opt.shimmer)) && G.Art && G.Art.drawGroundShadow) {
+      var airborne = size * (opt.airborne != null ? opt.airborne : opt.sprintShadow ? G.AnimalStride.sprintLift(t) : 0);
       s.globalCompositeOperation = 'destination-over';
-      G.Art.drawGroundShadow(s, pivot[0], pivot[1], size * .28, size * .061, opt.sprintShadow || .47, lift + airborne);
+      var radius = insect ? .19 : .28;
+      G.Art.drawGroundShadow(s, pivot[0], pivot[1], size * radius, size * (insect ? .14 : .061),
+        opt.sprintShadow || (land ? G.FX.wildlife.shadow : .47), lift + airborne);
       s.globalCompositeOperation = 'source-over';
     }
-    if (view.cover && (motion !== 'fly' || G.AnimalMotion.originalFlight(d)) && G.TerrainArt && G.TerrainArt.maskWildlife) {
+    if (view.cover && (motion !== 'fly' || opt.shimmer) && G.TerrainArt && G.TerrainArt.maskWildlife) {
       G.TerrainArt.maskWildlife(s, q[0], q[1], pivot, size);
     }
     ctx.save(); ctx.globalAlpha *= opt.alpha;
@@ -290,9 +314,27 @@
     ctx.restore();
   }
 
+  // 깃털과 나비의 단서가 나타나는 범위는 그대로 두고, 그 둘레 하늘을 가로지른다.
+  E.flyBy = function (ctx, view, d, pos, t, progress) {
+    var sky = G.FX.wildlife.sky, phase = (G.U.strHash(d.id) >>> 0) / 4294967296;
+    var flutter = G.Birds.isButterfly(d), duration = flutter ? sky.flutter : sky.crossing;
+    var clock = t / duration + phase, u = clock - Math.floor(clock);
+    var pose = G.AnimalMotion.flight(d, t + duration * phase);
+    var dir = Math.floor(clock) % 2 ? -1 : 1, angle = u * Math.PI, arc = Math.sin(angle);
+    var size = clamp(28 + Math.sqrt(view.zoom) * 2.35, cfg().mapSize[0], cfg().mapSize[1]);
+    var center = view.toScreen(pos.lon, pos.lat), x = (u - .5) * size * (flutter ? sky.flutterSpan : sky.travel);
+    var sway = Math.sin(angle * (flutter ? 4 : 2)) * size * sky.arc * (flutter ? 1 : .45);
+    var p = view.toWorld(center[0] + dir * x, center[1] + sway);
+    var bank = Math.cos(angle * (flutter ? 4 : 2)) * sky.bank;
+    drawAnimal(ctx, view, d, p, { dir: dir, width: 1 - Math.abs(bank) * .4 }, t + duration * phase,
+      { motion: 'fly', lean: pose.pitch + bank, lift: pose.lift * (.65 + .35 * arc),
+        size: size * pose.scale * G.FX.wildlife.flightScale * (.86 + .14 * arc),
+        alpha: fade(u, 0, 1, sky.fade) * (.83 + .17 * progress) });
+  };
+
   function group(ctx, view, d, data, here, t, size, mode) {
     var c = cfg()[mode], pack = mode === 'pack';
-    data.members.forEach(function (leg, i) {
+    var members = data.members.map(function (leg, i) {
       var age = t - i * c.stagger;
       var progress = G.AnimalMotion.progress(d, age, pack ? c.enter : c.flee, pack ? 'walk' : 'run');
       var move = pack ? ease(progress) : Math.pow(progress, 1.3);
@@ -301,10 +343,13 @@
       var scale = leg.pride ? leg.pride.size : (1 - i * .037) * (leg.sex === 'female' ? .87 : 1);
       var fly = (d.id === 'paradise' || d.id === 'mallard') && move > .22;
       var pause = d.id === 'roadrunner' && progress > .639 && progress < .641;
-      drawAnimal(ctx, view, d, p, hold ? face(view, p, here) : motionFace(view, leg, move), t + i * .113,
-        { size: size * scale, alpha: alpha * (pack ? .93 : .86), motion: fly ? 'fly' : hold || pause ? 'idle' : pack ? 'walk' : 'run',
+      return { p: p, y: screen(view, p)[1], angle: hold ? face(view, p, here) : motionFace(view, leg, move),
+        time: t + i * .113, opt: { size: size * scale, alpha: alpha * (pack ? .93 : .86), motion: fly ? 'fly' : hold || pause ? 'idle' : pack ? 'walk' : 'run',
           lift: fly ? size * .56 * ease((move - .22) / .39) : 0,
-          pride: leg.pride, sex: leg.sex, trackKey: d.id + ':' + i });
+          travel: travel(view, leg, move), pride: leg.pride, sex: leg.sex, trackKey: d.id + ':' + i } };
+    });
+    members.sort(function (a, b) { return a.y - b.y; }).forEach(function (m) {
+      drawAnimal(ctx, view, d, m.p, m.angle, m.time, m.opt);
     });
   }
   function shadow(ctx, view, d, data, t, size, mode) {
@@ -319,9 +364,11 @@
         fade(t, 0, 3.32, data.covered ? .22 : .59);
       var direction = motionFace(view, data.run, move), shown = sprint && running ? sprint.coat * ease((t - linger) / sprint.reveal) : 0;
       if (shown) direction.width = Math.max(direction.width, sprint.profileWidth);
+      var light = G.FX.wildlife, shade = sprint ? 1 - shown :
+        light.shadeAtStart + (light.shadeAtRun - light.shadeAtStart) * ease(t / light.reveal);
       drawAnimal(ctx, view, d, along(data.run, move), direction, sprint && running ? t - linger : t,
-        { size: size, alpha: alpha * .94, ink: '#141719', shade: 1 - shown, sprintShadow: shown ? sprint.shadow * shown : 0,
-          motion: running ? 'run' : 'walk', trackKey: d.id, lean: running ? 0 : .045 });
+        { size: size, alpha: alpha * .94, ink: '#141719', shade: shade, sprintShadow: shown ? sprint.shadow * shown : 0,
+          travel: travel(view, data.run, running ? move - advance : move), motion: running ? 'run' : 'walk', trackKey: d.id, lean: running ? 0 : .045 });
       return;
     }
     // 같은 자리를 번져 나가며 지운 뒤, 비어 있는 한 박자를 두고 발견물 쪽에서 다시 선다.
@@ -348,7 +395,7 @@
     var leg = leaving ? data.guide : data.approach;
     var move = leaving ? ease((t - 2.57) / 1.95) : ease(t / (kind === 'dog' ? .92 : 1.43));
     var p = along(leg, move), opt = petPose(kind, t, greeting || (move >= .999 && !leaving), !leaving && move > .59);
-    opt.size = size * .83; opt.alpha = fade(t, 0, 4.82, .36); opt.trackKey = d.id;
+    opt.travel = travel(view, leg, move); opt.size = size * .83; opt.alpha = fade(t, 0, 4.82, .36); opt.trackKey = d.id;
     if (leaving && data.canopy) {
       leg = data.canopy;
       p = along(leg, move);
@@ -369,6 +416,7 @@
     var move = G.AnimalMotion.progress(d, t, duration, motion) * slow;
     var p = along(data.run, slow ? move : .69), angle = motionFace(view, data.run, slow ? move : .69);
     var opt = { size: size, alpha: fade(t, 0, duration + .18, .61) * .91, motion: motion, trackKey: d.id };
+    if (motion === 'walk') opt.travel = travel(view, data.run, move);
     if (fly) {
       var pose = G.AnimalMotion.flight(d, t);
       var bow = Math.sin(move * Math.PI);
@@ -376,7 +424,7 @@
       var q = screen(view, p), ahead = screen(view, along(data.run, Math.min(1, move + .08)));
       var dx = ahead[0] - q[0], dy = ahead[1] - q[1], mag = Math.hypot(dx, dy) || 1;
       if (view.toWorld) p = view.toWorld(q[0] - dy / mag * bend, q[1] + dx / mag * bend);
-      opt.lift = pose.lift; opt.lean = pose.pitch; opt.size *= pose.scale;
+      opt.lift = pose.lift; opt.lean = pose.pitch; opt.size *= pose.scale * G.FX.wildlife.flightScale;
       angle.width = Math.max(.81, angle.width);
     } else if (swim) {
       var water = G.FX.animalMotion.water[name], sea = G.FX.animalMotion.sea;
@@ -431,6 +479,7 @@
     var data = row.plan;
     if (!data) return;
     var size = clamp(28 + Math.sqrt(view.zoom) * 2.35, c.mapSize[0], c.mapSize[1]) * (c.scale[d.id] || 1);
+    if (data.motion !== 'fly' && mode !== 'mirage') size *= G.FX.wildlife.groundScale;
     if (mode === 'pack' || mode === 'herd') group(ctx, view, d, data, here, age, size, mode);
     else if (mode === 'pet') guidePet(ctx, view, d, data, here, age, size);
     else if (mode === 'observed') {

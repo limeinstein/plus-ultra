@@ -3,14 +3,25 @@
 const assert = require('assert/strict'), fs = require('fs'), path = require('path');
 const { pathToFileURL } = require('url');
 let chromium; try { ({ chromium } = require('playwright')); } catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
-const root = path.resolve(__dirname, '..'), out = path.join(root, 'artifacts/companion-instruments-20261101');
+const root = path.resolve(__dirname, '..'), out = path.resolve(process.env.OUT || path.join(root, 'artifacts/companion-instruments-20261101'));
 fs.mkdirSync(out, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), errors = [];
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
+  async function capture(name) {
+    await page.waitForFunction(() => !G.Img.busy());
+    const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+    assert.deepEqual(missing, []);
+    await page.screenshot({ path: path.join(out, name) });
+  }
   try {
+    page.setDefaultNavigationTimeout(180000);
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.addInitScript(() => {
+      const frame = requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = fn => fn.name === 'loop' ? 0 : frame(fn);
+    });
     await page.goto(pathToFileURL(path.join(root, 'index.html')).href);
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
     const checks = await page.evaluate(async () => {
@@ -65,7 +76,13 @@ fs.mkdirSync(out, { recursive: true });
       G.Game.go('city', { cityId: 190, load: true });
       return checks;
     });
-    await page.waitForFunction(() => G.Game.sceneName === 'city');
+    // 한양 입장 대화가 끝나야 수첩에서 다음 동료를 선택할 수 있다.
+    await page.waitForFunction(() => G.Game.sceneName === 'city' && (!G.Scenes.city.isBusy() || G.WangMoon?._busy));
+    for (let i = 0; i < 60 && await page.evaluate(() => !!G.WangMoon?._busy); i++) {
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(180);
+    }
+    await page.waitForFunction(() => !G.Scenes.city.isBusy() && !G.UI.busy());
     await page.evaluate(() => { G.Info.open('mates'); });
     await page.locator('[data-mate="little_mermaid"] .mb-person').click();
     await page.locator('.mb-owned-item[data-item="nagak"]').waitFor();
@@ -82,11 +99,11 @@ fs.mkdirSync(out, { recursive: true });
     assert.equal(await page.locator('.mb-owned-item[data-item="nagak"] .mb-owned-qty').innerText(), '×2');
     assert.equal(await page.locator('.mb-owned-item[data-item="perfume"]').count(), 0);
     await page.evaluate(async () => { await G.Img.preload(G.R.mateItems(G.Game.state.mates.find(m => m.id === 'little_mermaid')).map(it => G.Img.chain.item(G.ITEM[it.id]))); });
-    await page.screenshot({ path: path.join(out, 'mermaid-owned-nagak.png') });
+    await capture('mermaid-owned-nagak.png');
     await page.locator('.mb-nav-person[data-mate="rosenthal"]').click();
     assert((await page.locator('.mb-owned').innerText()).includes('바이올린 효과 3배'));
     await page.evaluate(async () => { await G.Img.preload(G.R.mateItems(G.Game.state.mates.find(m => m.id === 'rosenthal')).map(it => G.Img.chain.item(G.ITEM[it.id]))); });
-    await page.screenshot({ path: path.join(out, 'bruno-owned-violin.png') });
+    await capture('bruno-owned-violin.png');
     await page.locator('.win .title .x').click();
     const final = await page.evaluate(async () => {
       const s = G.Game.state, m = s.mates.find(x => x.id === 'rosenthal'), expected = JSON.stringify(m.items), confirm = G.UI.confirm, chance = G.U.chance;
@@ -108,7 +125,7 @@ fs.mkdirSync(out, { recursive: true });
     await page.locator('.win .foot .btn.navy').click();
     await page.locator('.item-show img').evaluate(el => el.decode());
     assert((await page.locator('.item-show img').getAttribute('src')).endsWith('/items/nagak.webp'));
-    await page.screenshot({ path: path.join(out, 'nagak-market.png') });
+    await capture('nagak-market.png');
     await page.locator('.win .foot .btn.navy').click();
     await page.waitForFunction(() => G.R.itemCount('nagak') === 1);
     await page.locator('.choices').waitFor(); await page.locator('.win .title .x').click();
@@ -117,7 +134,7 @@ fs.mkdirSync(out, { recursive: true });
     await page.locator('#grid .card .name').filter({ hasText: /^나각$/ }).click();
     await page.locator('#dHero canvas').waitFor();
     assert.equal(await page.evaluate(() => G.Img.pick(G.Img.chain.item(G.ITEM.nagak))), 'items/nagak');
-    await page.screenshot({ path: path.join(out, 'nagak-catalog.png') });
+    await capture('nagak-catalog.png');
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ checks, uiGiftConsumed: true, uiNagakStored: true, ...final, errors }, null, 2));
     console.log('통과: 동료 전달·보관·수량·증거/장비 보호·저장·재등용·음악실 1.5/3배·중첩 방지·나각 외형·실제 수첩 조작·콘솔 오류 0');

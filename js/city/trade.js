@@ -641,13 +641,16 @@
     var s = S(), q = {}, freeV = Math.floor(R.freeVol()), freeW = G.Cargo ? G.Cargo.wfree() : 1e12, gold = s.player.gold;
     var kinds = Object.keys(s.fleet.cargo).length, maxK = R.maxKinds();
     var ok = ids.filter(function (id) { if (s.fleet.cargo[id]) return true; if (kinds < maxK) { kinds++; return true; } return false; });
-    ok.forEach(function (id) { q[id] = 0; });
+    // 기본 수량을 나눌 동안 시세와 재고는 변하지 않는다. 한 통마다 시장 전체를 다시 조회하지 않는다.
+    var offers = ok.map(function (id) {
+      q[id] = 0;
+      return { id: id, p: buyP(c, id), w: G.Cargo ? G.Cargo.wt(id) : 0, supply: R.supply(c, id) };
+    });
     var moved = true, guard = 0;
     while (moved && guard++ < 20000) {
       moved = false;
-      ok.forEach(function (id) {
-        var p = buyP(c, id), w = G.Cargo ? G.Cargo.wt(id) : 0;
-        if (q[id] < R.supply(c, id) && freeV >= 1 && freeW >= w && gold >= p) { q[id]++; freeV--; freeW -= w; gold -= p; moved = true; }
+      offers.forEach(function (o) {
+        if (q[o.id] < o.supply && freeV >= 1 && freeW >= o.w && gold >= o.p) { q[o.id]++; freeV--; freeW -= o.w; gold -= o.p; moved = true; }
       });
     }
     return { q: q, skipped: ids.filter(function (id) { return ok.indexOf(id) < 0; }) };
@@ -679,61 +682,88 @@
     if (!cur) { var mh = R.market(c.id).hag, mSame = mh && R.sameStay(mh.day, mh.pv); cur = { haggle: mSame ? mh.h : null, hagN: mSame ? (mh.n || (mh.h ? 99 : 0)) : 0 }; }   // 교역소 밖에서 불렀을 때는 남겨 둔 흥정 기록으로
     var capE = batchCap(buy, K), used = bs.used || 0, fails = bs.fails || 0, disc = Math.min(capE, bs[mode] || 0);
     function keepBat() { bs.used = used; bs.fails = fails; bs[mode] = disc; R.market(c.id).hag = { day: S().day, pv: R.stayNo(), h: cur.haggle || null, n: cur.hagN || 0 }; }
-    var talkOK = C.langLv(c) > 0, bqT = 0, bqFocus = null;   // 수량 막대 (아래 onBuild)
+    var talkOK = C.langLv(c) > 0;
     function batchBonus(id, otherTotal) { return R.sells(c, id) ? 0 : Math.round(otherTotal * disc * K.sellK); }
-    function rows() {
-      return ids.map(function (id) {
-        var g = G.GOOD[id], n = Math.max(0, Math.floor(qty[id] || 0));
-        if (buy) { var p = buyP(c, id); return { id: id, q: n, p: p, sub: n * Math.max(1, Math.round(p * (1 - disc))), base: n * p }; }
-        var es = n ? estimate(c, id, n) : { total: 0, profit: 0, otherTotal: 0 }, cg = s.fleet.cargo[id];
-        var bonus = batchBonus(id, es.otherTotal);
-        return { id: id, q: n, p: n ? Math.round(es.total / n) : sellP(c, id), sub: es.total + bonus, base: es.total, profit: es.profit + bonus, bonus: bonus, max: cg.q, noBonus: R.sells(c, id) || !es.otherTotal };
-      });
+    function quote(id) {
+      var n = Math.max(0, Math.floor(qty[id] || 0));
+      if (buy) { var p = buyP(c, id); return { id: id, q: n, p: p, sub: n * Math.max(1, Math.round(p * (1 - disc))), base: n * p }; }
+      var es = n ? estimate(c, id, n) : { total: 0, profit: 0, otherTotal: 0 }, cg = s.fleet.cargo[id];
+      var bonus = batchBonus(id, es.otherTotal);
+      return { id: id, q: n, p: n ? Math.round(es.total / n) : sellP(c, id), sub: es.total + bonus, base: es.total, profit: es.profit + bonus, bonus: bonus, max: cg.q, noBonus: R.sells(c, id) || !es.otherTotal };
+    }
+    function subtotal(r) { return U.num(r.sub) + (r.bonus ? ' <small class="down">(+' + U.num(r.bonus) + ')</small>' : ''); }
+    function amount() { return '<b>' + U.num(tot) + '</b>' + (disc && tot !== base ? ' <s class="muted">' + U.num(base) + '</s>' : ''); }
+    function proceeds() { return '<div style="margin-top:8px">이번 매각 이익 <b>' + U.num(estimatedProfit) + '닢</b></div>' + dealNote(c, estimatedProfit); }
+    var rs, tot, base, nq, estimatedProfit, why, step;
+    function sum() {
+      tot = base = nq = estimatedProfit = 0;
+      rs.forEach(function (r) { tot += r.sub; base += r.base; nq += r.q; estimatedProfit += r.profit || 0; });
+      why = buy ? checkBuy(c, rs, disc) : null;
+      step = T.batchStep(c, nq);
     }
     for (;;) {
-      var rs = rows(), tot = 0, base = 0, nq = 0, estimatedProfit = 0;
-      rs.forEach(function (r) { tot += r.sub; base += r.base; nq += r.q; estimatedProfit += r.profit || 0; });
-      var why = buy ? checkBuy(c, rs, disc) : null;
+      rs = ids.map(quote);
+      sum();
+      var pay = { id: 'pay', label: buy ? '산다' : '판다', value: 'go', cls: 'green', disabled: !!why || !nq };
       var left = Math.max(0, max - (cur.hagN || 0));
-      var step = T.batchStep(c, nq);
       var html = '<div class="flex" style="margin-bottom:8px;font-size:17px"><span>소지금 <b>' + U.num(s.player.gold) + '</b>닢</span><span class="right">' +
         (buy ? '적재 여유 <b>' + Math.max(0, Math.floor(R.freeVol())) + '</b>통' + (G.Cargo ? ' · 무게 여유 <b>' + Math.max(0, Math.floor(G.Cargo.wfree())) + '</b>' : '') : '고른 짐 ' + ids.length + '가지') + '</span></div>' +
         '<table class="tbl batch"><tr><th>품목</th><th class="num">' + (buy ? '1통 값' : '1통 평균') + '</th><th class="num">수량</th><th class="num">' + (buy ? '치를 돈' : '받을 돈') + '</th></tr>' +
         rs.map(function (r) {
           var g = G.GOOD[r.id], mx = buy ? R.supply(c, r.id) : r.max;
-          return '<tr><td>' + G.goodDot(r.id) + '<b>' + g.name + '</b>' + (!buy && r.noBonus && disc ? ' <small class="muted" title="이 도시에서 나는 물건이거나 이 교역소에서 산 몫 — 웃돈 없이 시세대로">웃돈 없음</small>' : '') + '</td>' +
+          return '<tr><td>' + G.goodDot(r.id) + '<b>' + g.name + '</b>' + (!buy && disc ? ' <small class="muted bq-no-bonus"' + (r.noBonus ? '' : ' hidden') + ' title="이 도시에서 나는 물건이거나 이 교역소에서 산 몫 — 웃돈 없이 시세대로">웃돈 없음</small>' : '') + '</td>' +
             '<td class="num">' + U.num(buy ? Math.max(1, Math.round(r.p * (1 - disc))) : r.p) + (buy && disc ? ' <s class="muted">' + U.num(r.p) + '</s>' : '') + '</td>' +
-            // 수량: 막대를 끌거나(놓으면 셈을 다시) 칸에 바로 친다 (2026-10-28)
+            // 수량을 바꿀 때 막대와 숫자 칸은 그대로 두고 금액만 고친다.
             '<td class="num"><div class="bqwrap"><input type="range" class="bqr" data-id="' + r.id + '" min="0" max="' + mx + '" value="' + Math.min(r.q, mx) + '" title="끌어서 수량을 정한다">' +
             '<input type="number" class="bq" data-id="' + r.id + '" min="0" max="' + mx + '" value="' + r.q + '" style="width:84px;text-align:right;font:inherit"> <small class="muted">/ ' + U.num(mx) + '</small></div></td>' +
-            '<td class="num">' + U.num(r.sub) + (r.bonus ? ' <small class="down">(+' + U.num(r.bonus) + ')</small>' : '') + '</td></tr>';
+            '<td class="num">' + subtotal(r) + '</td></tr>';
         }).join('') +
-        '<tr><td colspan="3" class="num"><b>합계</b>' + (disc ? ' <span class="good-text">일괄 흥정 ' + (buy ? '−' : '+') + Math.round(disc * (buy ? 100 : 100 * K.sellK)) + '%</span>' : '') + '</td><td class="num"><b>' + U.num(tot) + '</b>' + (disc && tot !== base ? ' <s class="muted">' + U.num(base) + '</s>' : '') + '</td></tr></table>' +
-        (buy ? '' : '<div style="margin-top:8px">이번 매각 이익 <b>' + U.num(estimatedProfit) + '닢</b></div>' + dealNote(c, estimatedProfit)) +
+        '<tr><td colspan="3" class="num"><b>합계</b>' + (disc ? ' <span class="good-text">일괄 흥정 ' + (buy ? '−' : '+') + Math.round(disc * (buy ? 100 : 100 * K.sellK)) + '%</span>' : '') + '</td><td class="num bq-total">' + amount() + '</td></tr></table>' +
+        (buy ? '' : '<div class="bq-profit">' + proceeds() + '</div>') +
         (plan && plan.skipped.length ? '<div class="warn-text" style="margin-top:6px">배에 실을 수 있는 품목 수(' + R.maxKinds() + '종)를 넘어 뺐습니다: ' + plan.skipped.map(function (id) { return G.GOOD[id].name; }).join('·') + '</div>' : '') +
-        (why ? '<div class="warn-text" style="margin-top:6px">' + why + '</div>' : '') +
-        '<div class="muted" style="margin-top:8px;font-size:15px">' + (talkOK ? '결제 전에 「한꺼번에 ' + (buy ? '사니 더 깎아 달라' : '넘기니 더 쳐 달라') + '」고 흥정할 수 있습니다 — 회계 ' + (G.Acct ? G.Acct.lv() : 0) + (R.purser() ? ' · 경리 ' + R.purser().name : '') + ' · 남은 흥정 ' + left + '번 (한 번에 약 ' + Math.round(step * (buy ? 100 : 100 * K.sellK)) + '%). 거절당해도 그때까지 깎은 값은 그대로입니다.' : '말이 통하지 않아 흥정은 할 수 없습니다.') +
+        '<div class="warn-text bq-warning" style="margin-top:6px"' + (why ? '' : ' hidden') + '>' + (why || '') + '</div>' +
+        '<div class="muted" style="margin-top:8px;font-size:15px">' + (talkOK ? '결제 전에 「한꺼번에 ' + (buy ? '사니 더 깎아 달라' : '넘기니 더 쳐 달라') + '」고 흥정할 수 있습니다 — 회계 ' + (G.Acct ? G.Acct.lv() : 0) + (R.purser() ? ' · 경리 ' + R.purser().name : '') + ' · 남은 흥정 ' + left + '번 (한 번에 약 <span class="bq-step">' + Math.round(step * (buy ? 100 : 100 * K.sellK)) + '%</span>). 거절당해도 그때까지 깎은 값은 그대로입니다.' : '말이 통하지 않아 흥정은 할 수 없습니다.') +
         (talkOK && capE < K.cap - 1e-9 ? '<br>값 깎기로 이미 ' + (buy ? '깎은' : '더 받는') + ' 몫과 합쳐 ' + Math.round(K.cap * (buy ? 100 : 100 * K.sellK)) + '%를 넘지 않게 — 일괄 흥정은 ' + (capE > 1e-9 ? Math.round(capE * (buy ? 100 : 100 * K.sellK)) + '%까지' : '더 할 수 없습니다') + '.' : '') +
         (lines.length ? '<br>' + lines.join(' · ') : '') + '</div>';
       var win = UI.window({ title: (buy ? '일괄 구입' : '일괄 매각') + ' — ' + c.name, icon: buy ? 'coin' : 'sack', width: 820, html: html,
         buttons: [
           talkOK && left > 0 && disc < capE - 1e-9 ? { label: '흥정한다 (' + (used + 1) + '차)', value: 'deal', cls: '' } : null,
-          { label: buy ? '산다' : '판다', value: 'go', cls: 'green', disabled: !!why || !nq },
+          pay,
           { label: '돌아간다', value: null }
         ].filter(Boolean),
         onBuild: function (el, w) {
-          U.$$('input.bq', el).forEach(function (inp) { inp.onchange = function () { var v = Math.max(0, Math.min(+inp.max || 0, Math.floor(+inp.value || 0))); qty[inp.dataset.id] = v; w.close('re'); }; inp.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Enter') inp.onchange(); }; });
-          U.$$('input.bqr', el).forEach(function (rg) {
-            var fld = el.querySelector('input.bq[data-id="' + rg.dataset.id + '"]');
-            rg.oninput = function () { if (fld) fld.value = rg.value; };                         // 끄는 동안은 숫자만
-            // 놓으면 받을 돈·치를 돈을 다시 셈 — 방향키로 한 통씩 움직일 때는 잠깐 멈춘 뒤에 한 번만, 다시 그린 창에서도 그 막대를 잡고 있게
-            rg.onchange = function () { clearTimeout(bqT); bqT = setTimeout(function () { qty[rg.dataset.id] = Math.max(0, Math.floor(+rg.value || 0)); bqFocus = document.activeElement === rg ? rg.dataset.id : null; w.close('re'); }, 220); };
-            rg.onkeydown = function (e) { e.stopPropagation(); };                              // ←→로 한 통씩 (창의 방향키 고르기로 새지 않게)
-            if (bqFocus === rg.dataset.id) setTimeout(function () { rg.focus(); }, 0);
+          var warning = el.querySelector('.bq-warning'), total = el.querySelector('.bq-total'), profitEl = el.querySelector('.bq-profit');
+          var percent = el.querySelector('.bq-step');
+          U.$$('input.bqr', el).forEach(function (rg, i) {
+            var row = rg.closest('tr'), fld = row.querySelector('input.bq'), id = rg.dataset.id;
+            function change(input, commit) {
+              var n = Math.max(0, Math.min(+input.max || 0, Math.floor(+input.value || 0)));
+              if (input !== fld || commit) fld.value = n;
+              if (input !== rg) rg.value = n;
+              if (qty[id] === n) return;
+              // 수량을 놓자마자 결제해도 화면에 보이는 값으로 거래해야 한다.
+              qty[id] = n;
+              var r = rs[i] = quote(id);
+              sum();
+              if (!buy) {
+                row.cells[1].textContent = U.num(r.p);
+                if (disc) row.querySelector('.bq-no-bonus').hidden = !r.noBonus;
+                profitEl.innerHTML = proceeds();
+              }
+              row.cells[3].innerHTML = subtotal(r);
+              total.innerHTML = amount();
+              if (percent) percent.textContent = Math.round(step * (buy ? 100 : 100 * K.sellK)) + '%';
+              warning.hidden = !why; warning.textContent = why || '';
+              pay.disabled = w.pay.disabled = !!why || !nq;
+              w.pay.classList.toggle('disabled', pay.disabled);
+            }
+            rg.oninput = rg.onchange = function () { change(rg, true); };
+            fld.oninput = function () { change(fld, false); };
+            fld.onchange = function () { change(fld, true); };
+            rg.onkeydown = fld.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Enter') change(this, true); };
           });
         } });
       var v = await win.result;
-      if (v === 're') continue;
       if (v === 'deal') {
         used++; cur.hagN = (cur.hagN || 0) + 1;
         var odds = T.haggleOdds(c), p = odds.p * Math.pow(K.fade, used - 1 - fails) * Math.pow((G.BALANCE && G.BALANCE.acct && G.BALANCE.acct.retryK) || 0.7, fails);
@@ -758,7 +788,7 @@
       }
       if (v !== 'go') return false;
       // 결제
-      rs = rows();
+      rs = ids.map(quote);
       if (buy) {
         if (checkBuy(c, rs, disc)) continue;
         var paid = 0, got = [];

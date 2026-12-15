@@ -40,13 +40,14 @@
   function holder() { return SP() && king() ? SP().holder(king()) : null; }
   var HENRY = '헨리 8세', CLEMENT = '클레멘스 7세', ELIZABETH = '엘리자베스 1세';
   function story() { return !!(G.Story && G.Story.isCampaign()); }
-  TD.storyAudience = function (sp) {
+  TD.envoyAudience = function (sp) {
     var t = S().tudor, div = t && t.div;
-    if (!story() || !div) return false;
-    if (sp.id === 'en_king' && div.stage === 2) return 'henry';
+    if (!div) return false;
+    if (sp.id === 'en_king' && div.stage === 2 && (story() || holder() === HENRY)) return 'henry';
     if (sp.id === 'it_pope' && div.stage === 1 && dn(S().date) <= div.due) return 'pope';
     return false;
   };
+  TD.storyAudience = function (sp) { return story() && TD.envoyAudience(sp); };
   TD.storyRetains = function (s, sp, name) {
     var t = s.tudor;
     if (!t) return false;

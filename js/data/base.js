@@ -640,6 +640,8 @@
         shaman: { cost: 6, heal: .16, guard: .82, arrows: 1.2, spears: 1.2 }
       },
       gauge: { turn: 3, cost: 2, foeCost: 3 }, thresholds: [3, 6],
+      // 촉 장수의 첫 일반 공격에 조운이 한 번 합류한다. 별도 인원·보상은 없다.
+      relief: { callers: ['guan_yu', 'zhang_fei', 'liu_bei', 'zhuge_liang'], power: .7 },
       formation: { pike: .7, tercio: .6, forestGun: 1.25, forestGuard: .8, mix: 1.1,
         smallN: 12, smallAtk: 1.2, smallDef: .9, flank: 1.3, drg: 1.1, evade: .8, salvo: 1.3 },
       attack: { inf: 1, cav: 1.45, gun: .8, drg: .85, art: .5, adm: 1.35 },
@@ -768,7 +770,7 @@
     starve: [0.03, 0.07],
     // 모든 것을 잃고 고향에서 다시 시작할 때 받는 배 (잃은 기함이 더 싼 배였으면 그 배)
     restartShip: 'caravel',
-    sponsorAudienceFame: [0, 0, 500, 1800, 8600, 30000],  // 세력 E~A 일반 후원자 접견
+    sponsorAudienceFame: [0, 0, 500, 1800, 8600, 30000],  // 세력 E~A 후원자 접견과 왕궁 알현
     // 후원자 신뢰의 상한 (sponsor.js, errand.js)
     trustMax: 100,
     // 후원자의 관심사 (sponsor.js): 관심사에 맞는 이야기는 선금 ×advance, 성공 보수·보고 사례 ×reward 로 후하게 쳐 준다.

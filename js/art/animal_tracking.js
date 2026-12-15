@@ -252,6 +252,12 @@
       ctx.globalAlpha=0.35+0.45*k;ctx.strokeStyle='#fff2c8';ctx.lineWidth=2;ctx.beginPath();ctx.arc(np[0],np[1],7+k*4,0,Math.PI*2);ctx.stroke();}
     ctx.restore();
   }
+  function progressRing(ctx,q,size,p){
+    ctx.save();ctx.globalAlpha=0.8;ctx.strokeStyle='rgba(20,14,8,.5)';ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(q[0],q[1]-size/2-6,6,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#f0c060';ctx.beginPath();ctx.arc(q[0],q[1]-size/2-6,6,-Math.PI/2,-Math.PI/2+Math.PI*2*p);ctx.stroke();
+    ctx.restore();
+  }
   A.drawTrail=marks;
   A.draw=function(ctx,toScreen,mode,lon,lat,t,view){
     var c=cfg();if(c.enabled===false)return;
@@ -270,7 +276,9 @@
     var pos=A.position(d);if(!pos)return;
     if(!A.is(d)){
       if(!A.profile(d)||!G.AnimalEncounter)return;
-      if(animate)G.AnimalEncounter.draw(ctx,view,d,pos,lon,lat,t,kind);
+      if(mode==='land'&&view&&G.AnimalMotion.originalFlight(d)){
+        if(G.Geo.dist(lon,lat,pos.lon,pos.lat)<=c.silhouetteRadius)G.AnimalEncounter.flyBy(ctx,view,d,pos,t,0);
+      }else if(animate)G.AnimalEncounter.draw(ctx,view,d,pos,lon,lat,t,kind);
       else if(mode==='sea'&&showSea!==false)G.AnimalEncounter.drawSea(ctx,toScreen,d,pos,lon,lat,t);
       return;
     }
@@ -297,6 +305,11 @@
       return;
     }
     var p=A.progress(d),show=(st.hit>=0&&p>0)||distance<=c.silhouetteRadius;if(!show)return;
+    if(mode==='land'&&view&&G.AnimalEncounter&&G.AnimalMotion.originalFlight(d)){
+      G.AnimalEncounter.flyBy(ctx,view,d,pos,t,p);
+      if(st.hit>=0)progressRing(ctx,q,c.followAnimal||84,p);
+      return;
+    }
     var col=A.sprite(d,false),gray=A.graySprite(d);if(!col)return;
     // 흑백에서 색으로: 따라간 만큼 색이 올라오고, 투명하게 희미하게 점멸한다
     // 점멸: 투명하게 희미한 빛이 숨 쉬듯 (따라갈수록 또렷해진다) · 크기도 조금씩 커진다
@@ -310,8 +323,7 @@
     if(mix>0){ctx.globalAlpha=pulse*vis*mix;ctx.drawImage(col,q[0]-size/2,q[1]-size/2,size,size);}
     // 지도 위에는 글자를 쓰지 않는다 (2026-11-17 사용자 요청) — 무엇인지는 부하의 말(25·50·75%)로만 짐작한다
     // 따라간 정도: 작은 고리 게이지
-    if(st.hit>=0){ctx.globalAlpha=0.8;ctx.strokeStyle='rgba(20,14,8,.5)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(q[0],q[1]-size/2-6,6,0,Math.PI*2);ctx.stroke();
-      ctx.strokeStyle='#f0c060';ctx.beginPath();ctx.arc(q[0],q[1]-size/2-6,6,-Math.PI/2,-Math.PI/2+Math.PI*2*p);ctx.stroke();}
+    if(st.hit>=0)progressRing(ctx,q,size,p);
     ctx.restore();
   };
 })(window.G=window.G||{});

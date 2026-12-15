@@ -25,7 +25,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       G.State.newGame({ name: '시험', nation: 'PT', job: 'trader', age: 24, birth: { m: 1, d: 1 }, st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
       const s = G.Game.state, R = G.R, CB = G.Cabins, UI = G.UI, out = {};
       const said = []; G.Scenes.city.say = async (w, t) => { said.push(String(t)); }; G.Scenes.city.mate = async (t) => { said.push(String(t)); };
-      UI.fade = async (fn) => { fn && fn(); }; UI.toast = (t) => said.push('T:' + t);
+      // 공사 날짜를 나눠 처리해도 마지막 날까지 기다린 뒤 결과를 읽는다.
+      UI.fade = async (fn) => fn && fn(); UI.toast = (t) => said.push('T:' + t);
       let confirmTxt = []; UI.confirm = async (t) => { confirmTxt.push(String(t)); return true; };
       s.player.gold = 200000; s.fleet.cargo = {}; s.fleet.food = 0; s.fleet.water = 0; s.fleet.mat = 0;
       const fl = s.fleet.ships[0]; Object.assign(fl, R.newShip('hcarrack', '기함')); fl.cabins = null; s.fleet.cabinUid = null; CB.rooms();

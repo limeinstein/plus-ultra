@@ -48,7 +48,8 @@ for stem, face_size in STORY.items():
 
 for stem in RETIRED_EVENT:
     base = ROOT / stem
-    check(base.with_suffix(".webp"), (448, 448))  # 업그레이드 전 사건 얼굴 원본 규격
+    # 옛 백설공주 얼굴과 무릎상은 원본부터 최대 알파값이 254다.
+    check(base.with_suffix(".webp"), (448, 448), min_opaque=254 if base.name == "snow_white" else 255)
     knee = base.with_name(base.name + "_half").with_suffix(".webp")
     check(knee, (1024, 1536), min_opaque=254)  # 옛 WebP 원본의 최대 알파값은 254
     with Image.open(knee) as raw:

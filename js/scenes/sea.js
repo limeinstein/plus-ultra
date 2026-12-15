@@ -785,6 +785,7 @@
     st.busy = Math.max(0, st.busy - 1);
     if (!ok) return;
     st.paused = true; st.path = null;
+    if (G.Party && G.Party.preloadSprites) G.Party.preloadSprites('walk');
     await UI.fade(function () { G.Game.go('land', { landing: { lon: p[0], lat: p[1], shipLon: s.loc.lon, shipLat: s.loc.lat, shipHeading: s.loc.heading } }); });
   }
 

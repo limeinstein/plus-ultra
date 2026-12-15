@@ -161,6 +161,19 @@
       return { atk: U.clamp(1 + (main - 50) * c.main + (sub - 50) * c.sub, c.atk[0], c.atk[1]),
         def: U.clamp(1 - (st[0] - 50) * c.def - (st[3] - 50) * c.cha, c.dk[0], c.dk[1]) };
     }
+    // 자동 편성과 실제 공격에 똑같은 병종·지형 조건을 쓴다.
+    function personalPower(u,p) {
+      if (!p) return 1;
+      if ((p.kind === 'melee' && !ranged(u)) || (p.kind === 'shot' && group(u) === 'gun') ||
+          (p.kind === 'art' && u.type === 'art') || (p.kind === 'charge' && u.type === 'cav'))
+        return p.vs && p.vs[e.kind] || p.k;
+      if (p.kind === 'scheme' && (!p.terr || p.terr === field.terr)) return 1 + p.k;
+      return 1;
+    }
+    b.attackTrait = function (u) {
+      var p=passive(u);
+      return personalPower(u,p)>1 ? p.name : '';
+    };
     b.autoCmdr = function (fill) {
       if (b.turn) return;
       var taken = new Set(), pairs = [], cache = new Map();
@@ -171,8 +184,10 @@
         pool.forEach(function (m) {
           var key = u.type + '/' + m.id;
           if (!cache.has(key)) {
-            var cs = cmdStat(u.type, m.id);
-            cache.set(key, cs.atk * (1 + R.mateSkill(m, TYPES[u.type].sk) * K.cmdr.sk) / cs.def);
+            var cs = cmdStat(u.type, m.id), trait=LD.MATE_SKILL[m.id];
+            var fit = personalPower(u,trait);
+            if (trait && trait.kind==='guard') fit/=trait.k;
+            cache.set(key, fit * cs.atk * (1 + R.mateSkill(m, TYPES[u.type].sk) * K.cmdr.sk) / cs.def);
           }
           pairs.push({ score: cache.get(key), u: u, id: m.id });
         });
@@ -293,12 +308,7 @@
       if (type === 'adm' && R.hasItem('leo_tank')) k *= gear.tank;
       if (type === 'gun' && R.hasItem('leo_organ')) k *= gear.organ;
       if (type === 'art' && R.hasItem('hwacha')) k *= gear.hwacha;
-      if (p) {
-        if ((p.kind === 'melee' && !ranged(u)) || (p.kind === 'shot' && group(u) === 'gun') ||
-            (p.kind === 'art' && type === 'art') || (p.kind === 'charge' && type === 'cav')) k *= p.vs && p.vs[e.kind] || p.k;
-        if (p.kind === 'scheme' && (!p.terr || p.terr === field.terr)) k *= 1 + p.k;
-      }
-      return k;
+      return k * personalPower(u,p);
     }
     function damage(a, d, factor) {
       var k = (LD.VS[clsOf(a)] || {})[clsOf(d)] || 1, f = field.feat, h = field.hillSide;
@@ -379,6 +389,21 @@
       return null;
     }
     b.outcome = outcome;
+    // 조운은 동료 명부에 없는 원군이다. 전투마다 한 번, 전열에 남은 적 하나를 추격한다.
+    b.callsRelief = function (u) {
+      return u.side === 'me' && !u.leader && K.relief.callers.includes(u.cmdr);
+    };
+    async function relief(u, event) {
+      if (b.used.zhao_yun || !b.callsRelief(u) || !u.n || u.stun || outcome() || (event.cancelled && event.cancelled())) return;
+      var list = alive(foes).sort(order);
+      var target = nearest(u, list.filter(function (v) { return v.line === list[0].line; }));
+      if (!target) return;
+      b.used.zhao_yun = 1;
+      if (event.relief) await event.relief(u, target);
+      if (event.cancelled && event.cancelled()) return;
+      b.hit(target, damage(u, target, K.relief.power), event);
+      if (event.returnRelief) await event.returnRelief();
+    }
     async function attack(u, targets, factor, event, mode) {
       targets = alive(targets);
       if (u.n <= 0 || !targets.length) return 0;
@@ -548,6 +573,7 @@
           if (ab === 'trample') targets = alive(mine).filter(function (v) { return v.line === targets[0].line; });
           var scale = g === 'inf' || g === 'adm' ? 1 : Math.max(K.spread[g], 1 / targets.length);
           await attack(u, targets, scale, event);
+          if (!r && u.side === 'me') await relief(u, event);
           if (!event.enemyOnly) await commands(event);
           if (u.stun) break;
         }

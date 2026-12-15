@@ -132,9 +132,19 @@
     var F = G.SFX_FILES, e = F && F.sets && F.sets[name];
     return !!(e && canOgg() && e.f.some(function (f) { return !smpBad[f] && sReady(f); }));
   };
+  var playedInCycle = {};
   function playOne(e, name, level) {
     var fs = e.f.filter(function (f) { return !smpBad[f] && sReady(f); }); if (!fs.length) return false;
-    var pick = fs.length > 1 ? fs.filter(function (x) { return x !== smpLast[name]; }) : fs, f = pick[Math.floor(Math.random() * pick.length)];
+    var pick = fs.length > 1 ? fs.filter(function (x) { return x !== smpLast[name]; }) : fs;
+    // 포성과 폭발은 준비된 녹음을 모두 한 번씩 쓴다. 다음 묶음도 직전 소리로 시작하지 않는다.
+    if (e.cycle) {
+      var used = playedInCycle[name] || (playedInCycle[name] = new Set());
+      var rest = pick.filter(function (x) { return !used.has(x); });
+      if (rest.length) pick = rest;
+      else used.clear();
+    }
+    var f = pick[Math.floor(Math.random() * pick.length)];
+    if (e.cycle) used.add(f);
     smpLast[name] = f;
     var a = smpEl(f), r = e.rate ? e.rate[0] + Math.random() * (e.rate[1] - e.rate[0]) : 1;
     try { a.currentTime = 0; } catch (x) { /* 아직 못 읽음 */ }
@@ -154,6 +164,9 @@
   };
   // 녹음만 있는 이름을 녹음 없이 부르면 비슷한 합성음으로
   var SAMPLE_FALLBACK = { hitCloth: 'sword', hitLeather: 'sword', hitArmor: 'sword', hitShield: 'sword', block: 'sword', duelLand: 'breath', duelDrop: 'sword', draw: 'sword', cut: 'sword', parry: 'sword', card: 'page', shuffle: 'page', reveal: 'page', book: 'page', landstep: 'breath', purse: 'coinland',
+    landBlast: 'cannon', landCannon: 'cannon', landVolley: 'gun', landArrow: 'swingThrust',
+    landCharge: 'horse', landClash: 'sword', landCall: 'duelRing',
+    landBreath: 'breath', landEffort: 'swingThrust', landCry: 'cheer',
     prize: 'coin', bet: 'coinland', drums: 'cannon', boom: 'cannon', seamonster: 'growl', roarBeast: 'growl', roarBig: 'growl', roarLion: 'growl', wolfAttack: 'growl' };
 
   // ---------------------------------------------------------------- 배경 소리 (파도·항구·비·새 — js/data/sfxfiles.js amb)
@@ -291,6 +304,7 @@
         noise(t, 0.85, 0.08, 170, 0.8); knock(t + 0.04, 0.15); knock(t + 0.46, 0.11);
         sweep(410, 250, t + 0.12, 0.48, 'triangle', 0.025, 0.12); sweep(260, 390, t + 0.48, 0.31, 'triangle', 0.018, 0.08);
         break;
+      case 'landCharge':
       case 'horse':
         [0, 0.12, 0.34, 0.47].forEach(function (d, i) { noise(t + d, 0.075, i < 2 ? 0.16 : 0.13, 520 + (i % 2) * 190, 2.8, null, 'bandpass'); tone(92 + (i % 2) * 18, t + d, 0.09, 'triangle', 0.05); });
         break;

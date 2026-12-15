@@ -1,10 +1,18 @@
 # images — 그림 교체 폴더
 
+### 육상 탐험의 움직이는 동물
+
+`animal-tracking/wild-*.webp` 12장은 각각 768×1152 투명 그림이다. 한 칸은 192×288이며 위쪽 192×192에는 온몸이, 아래쪽 192×96에는 움직일 다리의 각 마디가 들어간다. 칸의 위치와 기준점은 `js/data/wild_atlas.js`에 있다. 그림과 관절을 함께 다시 만드는 법은 `art_sources/land-wildlife-20261216/README.md`를 따른다.
+
+기존 `effects/birds/`와 `effects/butterflies/`의 새·나비는 육상 단서와 재관찰에 함께 쓴다. 날갯짓 여덟 칸의 경계가 달라지면 `js/data/seafx.js`에서 `G.FX.wildlife.sky.edges`와 독수리의 `eagle` 좌표도 맞춘다. 기존 발자국, 도감, 특수 연출의 그림은 별도로 유지한다.
+
 ### 네 명의 탐험대
 
 - `sprites/expedition-voyagers/*.webp`에 투명 원화 16장이 있다. 칸별 위치와 다리 범위는 `js/data/expedition_atlas.js`, 사람 키와 탈것 크기, 안장·바퀴 위치는 `js/data/seafx.js`의 `G.FX.party.voyagers`에서 조정한다. [원화와 교체 방법](../art_sources/expedition-crew-20261215/README.md) · [동작 확인](../test_expedition_formation.html)
 
 ### 가로 육상전
+
+- `sprites/lw_{shu,swords,voyagers}.webp`는 전열의 장수 12명, `sprites/lw_powder.webp`는 불꽃·포연·흙기둥 그림이다. [원화와 다시 만드는 법](../art_sources/landwar-heroes-20261216/README.md)에 칸 순서와 발 위치를 적었다.
 
 - `sprites/lw_squad_{crew,ranks,east,south,west,action}.webp`는 4×3칸, 칸마다 320×320, 발 기준은 (160,306)이다. 일반 병사와 지역 부대의 짝은 `js/art/landwarsquad.js`에 있다. 일반 병사와 지휘부 호위에는 `js/data/landwarmotion.js`의 지역별 동작 시트도 함께 쓴다. 추장·주술사 등 지휘부의 얼굴은 `js/data/landwarforces.js`에서 기존 초상 키로 고른다.
 - `landwar/backgrounds/hf_{meadow,steppe,jungle,dunes,frost,stone}.webp`는 전장의 바탕이다. `js/art/landwarfield.js`가 도시 배경과 지역별 건물·산세를 함께 그린다. 원화와 다시 만드는 법은 [제작 기록](../art_sources/landwar-grid-20261215/README.md)에 있다.
@@ -29,6 +37,8 @@
 조선 자택 잔치의 이도겸·조무현·정해람·송현우는 `portraits/mates/fg_*`, 도깨비는 `portraits/legendary/dokkaebi`에서 읽습니다. 얼굴상은 448×448, 같은 이름의 `_half.webp`는 1024×1536 투명 무릎상입니다. [다섯 쌍 모아 보기](../art_sources/joseon-feast-20261213/preview.jpg)
 
 개척 도시의 거리 전경은 `backgrounds/colonies/`에서 읽습니다. 첫 상륙지는 `shore_pioneer`, 1~2단계는 후보지의 해안 환경, 3~4단계는 `town_국가코드`를 씁니다. 거리의 정면 건물은 `exteriors/front/colonies/`에 높이 520px의 투명 WebP로, 같은 건물의 실내는 `interiors/colonies/`에 1536×864 WebP로 넣습니다. 새 정면 원화의 문턱은 `tools/exterior_doors.py`에서 맞춥니다. [건물별 제작 요청과 파일 목록](../art_sources/colony-towns-20261212/prompts.json)
+
+항해·육상 탐험의 지형과 식생은 `terrain/exploration-trees.webp`와 `exploration-canopy.webp`(각각 768×768), `exploration-relief.webp`(1024×832), `exploration-plants.webp`와 `exploration-river.webp`(각각 576×448)에 나눠 담습니다. 모두 4×4 투명 WebP이며 `js/data/landscapes.js`의 `G.EXPLORATION_*` 순서를 따릅니다. 나무는 두 판에서 같은 칸이 같은 수종입니다. 밑동 아래로 뿌리가 나오지 않도록 원화 여백을 조정합니다. 강둑 그림은 윗줄부터 상류 바위·상류 풀·하류 자갈·하류 풀입니다. [원화와 그림판 갱신 방법](../art_sources/exploration-20261216/README.md)
 
 아프리카의 열대 초원 식생은 `terrain/savanna-foliage.webp`(768×1024, 투명 WebP)를 씁니다. 아카시아와 관목은 각각 세 가지, 마른 풀은 네 가지, 물가 풀은 두 가지입니다. 그림 영역은 `js/data/landscapes.js`의 `G.SAVANNA_FOLIAGE`, 군락 밀도와 수종별 크기는 `js/data/seafx.js`의 `terrainBiomes.vegetation.savanna`에 있습니다.
 
@@ -357,6 +367,10 @@ Claude 작업본에 추가된 함포와 신기전 화차, 사건 물품은 `item
 인물 사건 7장과 후크 피아노 특별 장면 1장, 조선·11개 지역의 네 사람 공연 12장을 추가했다. `song/cuts/`와 `song/concerts/`에 게임용 WebP를 두며 네 명이 동승할 때 지역별 공연 원화를 표시한다. 후크 동승 후 「소영의 지도」에서 피아노 특별 원화를 볼 수 있다. [그림·참고·원본·ZIP·게임 연결·검증](../docs/art/song-events-performances-20261120.md).
 
 ## 「바닷길 노래」 초반 공연 — 셋의 원화 자리 (2026-11-24, 그림은 아직 없음)
+
+밤 항구의 공연 무대(2026-12-16)는 `song/stages/<지역>.webp`(1450×630)를 쓴다. 지역은 조선 `kr`과 `G.REGIONS` 번호 0~10이다. Higgsfield로 만든 [아시아 여섯 무대](../art_sources/concert-harbor-20261216/hf_20261215_165414_9d88861a-7210-4f4f-89e0-e330f4deb370.webp)와 [다른 여섯 무대](../art_sources/concert-harbor-20261216/hf_20261215_165421_1efa0999-73a0-4920-85f6-eb8ed0ce90d6.webp)에서 각 칸을 잘라 저장했다. 지역별 건축과 의복을 바탕으로 상상한 축제 풍경이다. 가운데를 비워 동승한 연주자만 올리고 미러볼·빛띠·응원봉을 따로 그린다.
+
+에스파냐 쪽 무대와 지역 그림이 없는 곳은 [범선 관람석](../art_sources/concert-harbor-20261216/hf_20261215_163255_52088106-9b06-4f76-a4ae-6d9e863f9467.webp)을 줄인 `song/concerts/harbor-night.webp`(1792×768)를 쓴다. 두 그림이 모두 없으면 해당 도시의 밤 풍경을 쓴다. 곡 중간에는 아래의 인원별 공연 원화가 잠시 뜬다.
 
 네 명 공연 원화(`song/concerts/kr`·`0`~`10`)에는 탈 쓴 임처사가 있어, 그가 합류하는 3막 전에는 띄우지 않는다. 그 전(1~2막)의 공연은 소영·황규·박월담 **셋**이다.
 `images/song/concerts/<지역>_trio.webp`(`kr_trio` · `0_trio` … `10_trio`, 네 명 원화와 같은 크기·구도, 임처사 없이 소영 노래·월담 거문고·황규 꽹과리)를 두고 manifest에 올리면 코드 수정 없이 초반 공연에 쓰인다 (`js/systems/song.js` `SS.concertArt`).
