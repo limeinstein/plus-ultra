@@ -16,11 +16,22 @@
     if (G.MAID && !G.MAID[d.id]) G.MAID[d.id] = { id: d.id, city: d.city, name: d.name, like: 'brave', royal: true };
   });
 
-  P.st = function () { var s = S(); return s && s.princess ? s.princess : null; };
+  // 아르슬란 본인에게는 큰아버지의 궁정에서 왕녀 특명을 내리지 않는다. 종막 뒤에도 같다.
+  function arslan() {
+    var s = S();
+    return s && s.arslan && !(s.player.generation > 1) ? s.arslan : null;
+  }
+  function excluded(d) { return d.realm === 'OT' && !!arslan(); }
   function lady(id) {
-    var key = id || (P.st() || {}).lady;
+    var s = S(), key = id || (s && s.princess && s.princess.lady);
     return stories.find(function (d) { return d.id === key; }) || G.PRINCESS;
   }
+  P.st = function () {
+    var s = S(), p = s && s.princess;
+    // 옛 일지에서 수락 전인 부름만 다음 추첨으로 넘긴다. 수락한 일과 혼인 기록은 유지한다.
+    if (p && !p.end && p.stage === 0 && excluded(lady())) return null;
+    return p || null;
+  };
   function trail() {
     var d = lady();
     return d.port == null ? '레반트 바다(알렉산드리아·베이루트·안티오키아 앞바다)' : G.CITY_DATA[d.port].name + ' 앞바다';
@@ -48,8 +59,9 @@
     return String(t).replace(/\{(\w+)\}/g, function (m, a) { return o[a] != null ? o[a] : m; });
   }
   async function say(lines, who, extra) { lines = [].concat(lines); for (var i = 0; i < lines.length; i++) await UI.say(fill(lines[i], extra), who); }
-  /** 해당 왕녀의 궁정에서 지금 알현할 수 있는 군주 */
+  /** 소문과 전령이 함께 확인하는 궁정. 이미 수락한 특명은 군주가 바뀌어도 이어진다. */
   function crown(d) {
+    if (d && excluded(d)) return null;
     var ids = G.COURT.realms[(d || lady()).realm].sponsors;
     for (var i = 0; i < ids.length; i++) { var sp = G.SPONSOR[ids[i]]; if (sp && SP().present(sp)) return sp; }
     return null;
@@ -58,6 +70,10 @@
   function realm() { return G.COURT.realms[lady().realm]; }
   function single() { var p = S().player; return !p.wife && !G.R.heroFemale(p); }   // 뒤를 이은 딸 제독은 p.g 가 비어 있다 (2026-10-23)
   P.single = single;
+  function canPropose(d) {
+    var t = arslan();
+    return single() && !excluded(d) && (!t || t.finale != null);
+  }
   /** 왕녀의 고유 얼굴·무릎상 */
   P.speaker = function (id) {
     var D = lady(id), A = G.Art, sp = { name: D.name, lang: 3, special: true };
@@ -84,7 +100,7 @@
     var p = P.st();
     if (!p || p.end) {
       if (G.Tutorial && G.Tutorial.active && G.Tutorial.active()) return out;
-      if ((s.player.fame || 0) < b.fame || (!p && !single())) return out;
+      if ((s.player.fame || 0) < b.fame || (!s.princess && !single())) return out;
       if (p) {
         // 옛 저장의 day0도 전령이 처음 온 날이다.
         if (!p.nextCall) p.nextCall = nextCall(U.addDays(s.date, p.day0 == null ? 0 : p.day0 - s.day));
@@ -306,7 +322,7 @@
     G.Fame.add('bt', b.fameBt - Math.round(b.fameBt / 3)); G.Fame.add('so', b.fameSo);
     if (SP().rel && SP().addTrust) { var rel = SP().rel(sp.id); SP().addTrust(rel, 20); }
     s.stats.princess = 1;
-    if (single()) {
+    if (canPropose(D)) {
       await UI.say(L.proposeKing, who);
       await UI.say(D.proposal || L.proposePrincess, w);
       var v = await UI.ask(L.proposeAsk, [{ label: '왕녀와 혼인한다', value: 'yes' }, { label: '정중히 사양한다', value: 'no' }], me());
@@ -316,7 +332,7 @@
         try { return await wed(sp, who, w); } finally { if (pw) await pw.stop(); }
       }
       await UI.say(L.wedNo, w);
-    } else await UI.say(L.marriedKing, who);
+    } else if (!single()) await UI.say(L.marriedKing, who);
     await UI.say(L.reward, who);
     s.player.gold += b.gold;
     G.State.log(SP().holderName(sp) + '에게 ' + D.name + U.jx(D.name, '을/를') + ' 모셔 왔다 — 하사금 금화 ' + U.num(b.gold) + '닢.');
@@ -357,7 +373,7 @@
   // ================================================================ 칭호 · 수첩 · 할 일
   /** 「부마」 — 왕녀가 아내일 때만 (대를 이은 자녀에게는 이어지지 않는다) */
   P.title = function () {
-    var s = S(), p = P.st(), wife = s && s.player.wife;
+    var s = S(), p = s && s.princess, wife = s && s.player.wife;
     if (!p || !wife) return '';
     var record = lady().id === wife ? p : (s.princessPast || {})[wife];
     return record && record.wed ? '부마' : '';
@@ -376,7 +392,7 @@
       '<div>군주</div><div>' + SP().holderName(sp) + ' (' + sp.title + ', ' + G.CITY_DATA[sp.city].name + ')</div>' +
       '<div>할 일</div><div>' + step + '</div>' +
       '<div>기한</div><div>' + (p.stage === 0 ? '수락한 날부터 ' + K().years + '년' : dueText(p) + (p.stage === 3 ? ' (구출 완료)' : ' (남은 ' + Math.max(0, left) + '일)')) + '</div>' +
-      '<div>보상</div><div>하사금·명성' + (single() ? ' — 그리고 왕녀의 마음' : '') + '</div></div>';
+      '<div>보상</div><div>하사금·명성' + (canPropose(D) ? ' — 그리고 왕녀의 마음' : '') + '</div></div>';
   };
   /** 「이 도시에서 할 일」 판 */
   P.todo = function (c) {

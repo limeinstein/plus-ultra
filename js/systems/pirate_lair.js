@@ -116,6 +116,8 @@
     if (!S()) return;
     LR.inherit();   // 이전 판에서 이미 뒤를 이은 제독의 일지도 한 번만 정리한다.
     LR.list().forEach(function (d) { if (LR.revealed(d.zone)) inject(d); });
+    // 일지를 열 때 소굴의 기본 품목을 다시 만든 뒤 이 섬에 심어 둔 특산물도 복원한다.
+    if (injected.length && S().plantTrade && G.PlantTrade) G.PlantTrade.sync();
   };
 
   /** 소굴 섬의 시설 (rules.js R.facilities) */

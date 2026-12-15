@@ -1,4 +1,4 @@
-/* 파일판에서 술집 → 낚시 → 선체 수습 → 조선소를 잇고, 일지 복원과 장착 제한을 검사한다. */
+/* 파일판에서 항구 → 낚시 → 선체 수습 → 조선소를 잇고, 일지 복원과 장착 제한을 검사한다. */
 'use strict';
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -59,7 +59,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       return G.Shipwrecks.atSite(w.id);
     });
     assert.equal(menu,false);
-    await page.evaluate(()=>{G.Shipwrecks.tavern(G.CITY_DATA[0],{name:'술집 주인'});});
+    await page.evaluate(()=>{G.Shipwrecks.harbor(G.CITY_DATA[0],{name:'항구 관리인'});});
     await page.locator('.choice').filter({hasText:'아르고호'}).click();
     await page.waitForSelector('.dlg');
     for(let i=0;i<28 && await page.locator('.dlg').count();i++){
@@ -83,10 +83,10 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       try {
         G.UI.choose=async()=>id; G.UI.say=async(_,speaker)=>speakers.push(speaker.name);
         G.UI.confirm=async()=>true; s.wreckCycle.got=s.wreckCycle.got.filter(x=>x!==id);
-        await W.tavern(africa,{name:'주인'}); report.push(!W.ready(id));   // 5년 주기로 아직 열리지 않은 소문
-        s.wreckCycle.got.push(id); await W.tavern(home,{name:'주인'}); report.push(!W.ready(id));
-        G.UI.confirm=async()=>false; await W.tavern(africa,{name:'주인'}); report.push(!W.ready(id));
-        G.UI.confirm=async()=>true; await W.tavern(africa,{name:'주인'});
+        await W.harbor(africa,{name:'항구 관리인'}); report.push(!W.ready(id));   // 5년 주기로 아직 열리지 않은 소문
+        s.wreckCycle.got.push(id); await W.harbor(home,{name:'항구 관리인'}); report.push(!W.ready(id));
+        G.UI.confirm=async()=>false; await W.harbor(africa,{name:'항구 관리인'}); report.push(!W.ready(id));
+        G.UI.confirm=async()=>true; await W.harbor(africa,{name:'항구 관리인'});
         report.push(W.ready(id) && speakers.at(-1).includes('로버츠'));
       } finally { Object.assign(G.UI,{choose,say,confirm}); }
       return report;
@@ -114,7 +114,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       return [G.Disc.foundByMe(w.id),sh.wreckId,sh.hp,sh.maxHp===G.SHIP.galley.hp,sh.fig===w.figure,s.fleet.fatigue===63,!G.Shipwrecks.near().some(x=>x===w)];
     });
     assert.deepEqual(result,[true,'wreck_argo',3,true,true,true,true]);
-    console.log('통과 · 26척의 해상 위치·선수상, 술집 소문·인물·연도 조건, 실제 낚시 인양');
+    console.log('통과 · 26척의 해상 위치·선수상, 항구 소문·인물·연도 조건, 실제 낚시 인양');
     await page.evaluate(()=>G.Game.go('city',{cityId:0,load:true}));
     await page.waitForFunction(()=>G.Scenes.city.city()?.id===0 && !G.Loader.shown() && !G.UI.busy());
 

@@ -35,7 +35,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const out = {};
       out.n = G.PIRATE_LAIRS.length;
       out.zones = G.PIRATE_LAIRS.map(d => d.zone).sort().join(',');
-      out.geo = G.PIRATE_LAIRS.map(d => d.zone + ':' + (G.Ships.zone(d.lon, d.lat) === d.zone) + ':' + G.Geo.isSea(d.dock[1], d.dock[0], 0.05) + ':' + (G.CITY_DATA[d.id] ? 'TAKEN' : 'free') + ':' + d.chiefs.length + ':' + d.mates.length).join(' ');
+      out.geo = G.PIRATE_LAIRS.map(d => d.zone + ':' + (G.Ships.zone(d.lon, d.lat) === d.zone) + ':' + G.Geo.isSea(d.dock[1], d.dock[0], -G.Nav.TIGHT) + ':' + (G.CITY_DATA[d.id] ? 'TAKEN' : 'free') + ':' + d.chiefs.length + ':' + d.mates.length).join(' ');
       out.mates = G.SEA_PIRATES.filter(p => p.lair).length;
       out.pool = G.Captains.pirates().filter(p => p.lair).length;
       return out;
@@ -171,8 +171,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const hq = C.B.lairhq;
       out.title = hq.title(c);
       out.menu = hq.menu(c).filter(Boolean).map(x => x.label).join(',');
+      const canBring = () => hq.menu(c).find(x => x && x.label === '부인을 데려온다');
+      out.beforeMove = !!canBring() && !canBring().dim;
       const w = W.of(maid.id);
       LR.moveHere(w, c);
+      out.afterMove = !!canBring() && !!canBring().dim;
       out.moved = w.city === 1200 && w.lodge && w.lodge.kind === 'lair' && w.lodge.from === maid.city && s.player.kids[s.player.kids.length - 1].house === 1200;
       out.place = W.placeName(w);
       s.loc = { mode: 'city', city: 1200, lon: c.lon, lat: c.lat };
@@ -206,7 +209,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.moved && r.place === '해적 본부 — ' + r.place.split(' — ')[1], '둘째 부인과 그 아이를 해적 본부로 데려온다 (본래 집을 기억) — ' + r.place);
     ok(r.blds === 'harbor,trade,shipyard,tavern,inn,lairhq,house2', '거리: 항구·교역소·선박 수리소·술집·여관·해적 본부·데려온 부인의 집 — ' + r.blds);
     ok(/부인 1명/.test(r.sub) && r.caught === 0, '본부에 부인이 있음을 표시 · 외딴 섬이라 달마다 본부인에게 들키지 않는다');
-    ok(/제르바 섬/.test(r.banner) && /쉰다/.test(r.cmds) && /부인을 데려온다/.test(r.cmds), '실제 도시 화면에서 해적 본부에 들어가 메뉴를 본다 — ' + r.cmds + ' / 거리: ' + r.street + ' / ' + r.dbg);
+    ok(r.beforeMove && r.afterMove, '본부로 데려올 부인이 있을 때만 데려오기 명령을 쓸 수 있다');
+    ok(/제르바 섬/.test(r.banner) && /쉰다/.test(r.cmds) && /금고/.test(r.cmds) && /보관함/.test(r.cmds) && !/부인을 데려온다/.test(r.cmds), '실제 해적 본부에서 쓸 수 있는 명령만 보인다 — ' + r.cmds + ' / 거리: ' + r.street + ' / ' + r.dbg);
 
     // ---------------------------------------------------------------- ⑥ 저장·불러오기 · 해적왕
     r = await page.evaluate(async () => {

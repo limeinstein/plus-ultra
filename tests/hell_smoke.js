@@ -26,10 +26,17 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       const panel = document.querySelector('.cr-career'), rules = document.querySelector('#hellrules');
       const skip = document.querySelector('#skipintro'), bottom = panel.getBoundingClientRect().bottom;
       const within = skip.getBoundingClientRect().bottom <= bottom + 1 && bottom <= innerHeight + 1;
+      const summary = document.querySelector('.create .selection-summary');
+      if (!summary.open) await new Promise(resolve => {
+        summary.addEventListener('toggle', resolve, { once: true });
+        summary.open = true;
+      });
+      const desc = /자동 저장 없음/.test(summary.querySelector('.selection-description').textContent);
+      summary.open = false;
       if (rules) rules.click();
       const win = document.querySelector('.win'), details = win && win.querySelector('.content').textContent;
       if (win) win.querySelector('.foot button').click();
-      return { has: !!el, desc: /자동 저장 없음/.test(panel.textContent), within,
+      return { has: !!el, desc, within,
         details: /작위/.test(details) && /반란/.test(details) && /감옥/.test(details),
         closed: !document.querySelector('.win') && !!panel.querySelector('[data-v="hell"].on') };
     });
@@ -61,6 +68,9 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       out.save0 = G.State.save(0);
       out.auto = await G.State.autoSaveNow();
       out.pc = G.Scenes.sea.pirateChance(-20, 30) / out.normal.pc;
+      s.arslan = { v: 2, act: 1 };
+      out.storyPc = G.Scenes.sea.pirateChance(-20, 30) / out.normal.pc;
+      delete s.arslan;
       out.pirateN = [H.pirateN(1), H.pirateN(6)];
       const sh = { crew: 40, crewMax: 100, hp: 200, maxHp: 200, guns: { n: 10 } };
       H.pirateShip(sh, { ports: 12 });
@@ -96,6 +106,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     ok(r.portDays === 10, '출항·성문 10일');
     ok(r.save0 === false && r.auto === false, '자동 저장 없음');
     ok(Math.abs(r.pc - 1.5) < 0.01, '해적 빈도 ×1.5 (' + r.pc.toFixed(2) + ')');
+    ok(Math.abs(r.storyPc - r.pc * 0.2) < 0.001, '이야기 1장에서도 헬의 해적 빈도 배수를 유지한다');
     ok(r.pirateN[0] === 2 && r.pirateN[1] === 6, '해적 떼 +1척 (최대 6)');
     ok(r.ship[0] === 54 && r.ship[1] === 12 && r.ship[2] === 250, '해적선 선원·포문·내구 ' + r.ship.join('/'));
     ok(r.land[0] === 28 && r.land[1] === 1.6 && r.foes[0] === 2.5, '육상 공격자 머릿수 ×1.4 · 만남 ×1.6 · 힘 ×1.25');
@@ -113,7 +124,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       const said = [];
       UI.alert = async (h, title) => { said.push((title || '') + ': ' + String(h).replace(/<[^>]+>/g, ' ')); };
       UI.say = async (t) => { said.push('say: ' + t); };
-      UI.fade = async (fn) => { fn && fn(); };
+      UI.fade = async (fn) => fn && fn();   // 여러 날을 넘기는 동안에도 기다린다.
       let ended = null; G.Ending.show = async (reason, cause) => { ended = [reason, cause]; return 'end'; };
       const wait = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < (ms || 8000)) await new Promise(r => setTimeout(r, 100)); return f(); };
       G.Game.go('city', { cityId: s.player.home });

@@ -851,11 +851,12 @@
   function seaShips() { var fs0 = S().fleet.ships; return G.Escort ? G.Escort.seaShips(fs0) : fs0; }
   SEA.pirateK = pirateK;
   /** 하루에 해적 떼가 나타날 확률: 바다의 해적 빈도 × 난이도 × 상선 호위(해적이 더 꾄다) × 사략선장(같은 패로 여겨 덜 덤빈다 — js/systems/court.js) */
-  function pirateChance(lon, lat) {
-    var s = S();
+  function pirateChance(lon, lat, opt) {
+    var s = S(), squad = opt && opt.squad;
     return pirateRate(lon, lat) * (s.settings.diff === 'easy' ? 0.6 : 1) * (G.Escort ? G.Escort.pirateK() : 1) * (G.Court && G.Court.pirateK ? G.Court.pirateK() : 1) *
       (G.PirateAct ? G.PirateAct.kAt(lon, lat) : 1) *   // 지리상 발견과 보고가 쌓인 바다부터 해적이 점점 늘어난다 (js/systems/pirate_activity.js)
-      (G.Squads ? G.Squads.pirateK(lon, lat) : 1) *     // 우리 해적단이 도는 바다에서는 해적이 덜 덤빈다 (js/systems/squads.js)
+      (!squad && G.PirateAct ? G.PirateAct.storyK() : 1) *   // 이야기 초반의 제독 함대
+      (!squad && G.Squads ? G.Squads.pirateK(lon, lat) : 1) *   // 따로 보낸 상선대는 항로 전체의 호위를 따진다
       (G.Hell ? G.Hell.k('pirateRate') : 1);            // 헬: 해적이 더 자주 (js/systems/hell.js)
   }
   SEA.pirateChance = pirateChance;
@@ -981,7 +982,7 @@
       if (n.exp && G.SeaFolk && G.SeaFolk.place(n, st.dayAcc)) { if (n.gone || d > 9) st.npcs.splice(i, 1); continue; }   // 탐험 함대는 날짜대로 항로를 간다
       if (n.wantedRumor && !n.wantedSeen) {
         if (G.Geo.dist(n.lon, n.lat, n.roamLon, n.roamLat) > G.FX.wantedReveal.roam) n.heading = Math.atan2(n.roamLat - n.lat, G.Geo.wrapLon(n.roamLon - n.lon));
-      } else if (n.hostile && d < pursuit && !n.fled) n.heading = Math.atan2(l.lat - n.lat, G.Geo.wrapLon(l.lon - n.lon));
+      } else if (n.hostile && d < pursuit && !n.fled && !G.PirateAct.passesBy(n)) n.heading = Math.atan2(l.lat - n.lat, G.Geo.wrapLon(l.lon - n.lon));
       else if (patrol && G.Geo.dist(n.lon, n.lat, n.roamLon, n.roamLat) > cfg.roam) n.heading = Math.atan2(n.roamLat - n.lat, G.Geo.wrapLon(n.roamLon - n.lon));
       else if ((n.kind === 'merchant' || n.awed) && d < 1.2 && !n.squad) { n.heading = Math.atan2(n.lat - l.lat, G.Geo.wrapLon(n.lon - l.lon)); if (n.awed && !n.awedTold) { n.awedTold = true; UI.toast(G.Ships.pirateLabel(n.zone) + '의 배가 ' + s.fleet.ships[0].name + '호의 거대한 모습을 보고 달아난다.', 'ship', 3600); } }
       var sp = (isQuarry(n) ? Math.min(n.spd, quarryV()) : n.spd) * days;
@@ -993,7 +994,7 @@
   }
   async function checkEncounters() {
     if (st.busy || UI.busy() || !st.alive) return;
-    var target = st.npcs.filter(function (n) { return n.wantedRumor && !n.wantedSeen && n.cap && G.Geo.dist(S().loc.lon, S().loc.lat, n.lon, n.lat) <= G.FX.wantedReveal.near; })[0];
+    var target = st.npcs.filter(function (n) { return n.wantedRumor && !n.wantedSeen && n.cap && !G.PirateAct.passesBy(n) && G.Geo.dist(S().loc.lon, S().loc.lat, n.lon, n.lat) <= G.FX.wantedReveal.near; })[0];
     if (target && G.Wanted) {
       var here = st; here.busy++;
       try { await G.Wanted.reveal(target); } finally { here.busy = Math.max(0, here.busy - 1); }
@@ -1003,7 +1004,7 @@
     var s = S(), l = s.loc;
     for (var i = 0; i < st.npcs.length; i++) {
       var n = st.npcs[i];
-      if (!n.hostile || n.cooldown > 0) continue;
+      if (!n.hostile || n.cooldown > 0 || G.PirateAct.passesBy(n)) continue;
       if (G.Geo.dist(l.lon, l.lat, n.lon, n.lat) < 0.3) {
         // 이야기의 배(추격자·왕녀·왕명·이름난 해적·전쟁 군함·추적 함대·튜토리얼 등)는 막지 않는다 — kind만 봐서 사건 간격에 막히던 것 (QA 2026-10-23)
         var story = n.princess || n.court || n.cap || n.chaser || n.war || n.hunt || n.tut || n.great || n.tip;
@@ -1015,7 +1016,7 @@
     }
   }
   /** 정해 둔 배와 바로 마주친다 — 우리 배가 서 있어도 (튜토리얼의 해적, js/systems/tutorial.js) */
-  SEA.meet = function (n) { if (!st || !st.alive || st.busy || UI.busy() || !n) return false; encounter(n, false); return true; };
+  SEA.meet = function (n) { if (!st || !st.alive || st.busy || UI.busy() || !n || G.PirateAct.passesBy(n)) return false; encounter(n, false); return true; };
   async function encounterMonster(monster) {
     if (!st || !st.alive || st.busy || UI.busy() || !monster || !monster.active) return false;
     var here = st, s = S(), wasSailing = !st.paused || st.wasSailing, passed = false;
@@ -1043,6 +1044,7 @@
     if (wasSailing && st.alive && st.paused && !st.manual && (st.path || st.dirCrs != null)) { st.paused = false; st.stopping = false; st.prog = null; refreshBar(); }
   }
   async function encounter(n, byMe) {
+    if (!byMe && G.PirateAct.passesBy(n)) return false;
     var s = S(), wasSailing = !st.paused || st.wasSailing;
     st.wasSailing = false;
     st.busy++;
@@ -1078,9 +1080,9 @@
     // 회피는 전투의 실패가 아니라 따로 고르는 운영 선택이다 — 가능성을 미리 보여 준다
     var fleeP = U.clamp(0.35 + (R.fleetSpeed(S().loc.heading, curWind()) - n.spd) * 0.5 + R.skill('nav') * 0.08, 0.1, 0.9);
     var opts = [{ label: '싸운다', value: 'fight' }, { label: '도망친다 (약 ' + Math.round(fleeP * 100) + '%)', value: 'flee' }];
-    if (byMe && n.calm) opts = [{ label: '싸운다', value: 'fight' }];   // 먼저 덤비지 않는 이름난 해적: 싸우거나 그냥 둔다
+    if (byMe && (n.calm || G.PirateAct.passesBy(n))) opts = [{ label: '싸운다', value: 'fight' }];   // 먼저 덤비지 않는 해적은 싸우거나 그냥 둔다
     if (!byMe && n.kind === 'pirate' && !n.court && !n.princess) {
-      opts.push({ label: '통행료를 낸다 (금화 ' + U.num(tollOf()) + '닢)', value: 'pay' });
+      opts.push({ label: '통행료를 낸다 (금화 ' + U.num(tollOf()) + '닢' + (n.tut ? '' : ' · ' + G.BALANCE.pirateAct.truceDays + '일 휴전') + ')', value: 'pay' });
       if (canPlead()) opts.push({ label: '사정한다 (털어 갈 것이 없다)', value: 'plead' });
     }
     if (!byMe && n.hunt && G.Hostile) opts.push({ label: '배상금을 낸다 (금화 ' + U.num(G.Hostile.fee(n.nation)) + '닢 · 적대 −' + G.BALANCE.hostility.payCut + ')', value: 'repay' });
@@ -1100,7 +1102,14 @@
     }
     if (v === 'pay') {
       var toll = tollOf();
-      if (s.player.gold >= toll) { s.player.gold -= toll; UI.toast('해적에게 금화 ' + U.num(toll) + '닢을 주고 지나갔다.', 'coin'); n.hostile = false; n.fled = true; n.cooldown = 10; refreshHud(); goOnAfter(wasSailing); return; }
+      if (s.player.gold >= toll) {
+        s.player.gold -= toll;
+        if (!n.tut) G.PirateAct.startTruce();
+        var paid = '해적에게 금화 ' + U.num(toll) + '닢을 주고 지나갔다.' + (n.tut ? '' : ' 해적과 ' + G.PirateAct.truceLeft() + '일간 휴전한다.');
+        UI.toast(paid, 'coin'); G.State.log(paid);
+        n.hostile = false; n.fled = true; n.cooldown = 10; n.heading += Math.PI;
+        refreshHud(); goOnAfter(wasSailing); return;
+      }
       UI.toast('줄 돈이 없다!', 'coin'); v = 'fight';
     }
     if (v === 'flee') {
@@ -1117,7 +1126,7 @@
   function approachNpc(n) {
     var s = S();
     if (G.Geo.dist(s.loc.lon, s.loc.lat, n.lon, n.lat) > 0.8) { setTarget(n.lon, n.lat, null, function () { st.chase = n; }); return; }   // 붙을 때까지 따라간다 (chaseStep)
-    if (!n.hostile && !n.awed && !n.calm) { hail(n); return; }   // calm: 처음 몇 해 먼저 덤비지 않는 이름난 해적 — 다가가면 싸울지 고른다
+    if (!n.hostile && !n.awed && !n.calm && !G.PirateAct.passesBy(n)) { hail(n); return; }   // 먼저 덤비지 않는 해적에게 다가가면 싸울지 고른다
     encounter(n, true);
   }
   /** 적의가 없는 배와 신호를 주고받는다: 소식·시세·보급, 또는 공격 */
@@ -2552,6 +2561,8 @@
     if (!st.manual && st.tackTheta && !st.paused) tgt += ' · <span style="color:#ffd98a">맞바람 — 지그재그로 거슬러 오르는 중</span>';
     else if (!st.manual && st.upwind && !st.paused && (st.path || st.dirCrs != null)) tgt += ' · <span style="color:#ffd98a">맞바람 — 바람을 안고 천천히 거슬러 오르는 중</span>';
     if (st.handSteer) tgt += ' · 키를 잡는 동안 ×1';
+    var truce = G.PirateAct.truceLeft();
+    if (truce) tgt = '해적 휴전 ' + truce + '일 · ' + tgt;
     var v, vTxt;
     var now = st.paused ? 0 : shipSpeed();
     if (st.manual) { var mm = R.fleetMotion(l.heading, curWind()); v = now; vTxt = v.toFixed(2) + '°/일 (이 방향 최고 ' + mm.straight.toFixed(2) + ')'; }

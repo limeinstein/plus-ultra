@@ -895,6 +895,7 @@
     // 육상 탐험: 식량·물은 쓰지 않고 금화 경비(landCost)만 나간다. 야영의 사냥·물 긷기(배의 식량·물 보급)는
     // 배(출발한 항구)가 near도 안에 보일 때만 할 수 있다 (js/systems/cargo.js G.Cargo.nearShip)
     // 주점 소문 (js/systems/tavernrumor.js): 한 주점이 품는 소문 n건, days일마다 새로, 가까움 무게의 실제 거리 눈금 geo(도), 온 세상이 떠드는 이야기 무게 hotK, 증거품 값 배율 evK
+    tavernInfoLimit: 2,   // 한 번 들른 술집에서 계약·보물 지도 이야기를 물을 수 있는 횟수
     tavernRumor: { n: 3, days: 30, geo: 15, hotK: 3, evK: 1 },
     landPack: { near: 1.2 },
     // 회계 단계(R.skill('acct'), 0~3)의 혜택 (js/systems/blackmarket.js G.Acct): 한 번 들를 때 흥정 횟수 tries[단계](경리가 있으면 +puTry, 거절될 때마다 성공률 ×retryK),
@@ -919,6 +920,9 @@
     //   reports: 그 바다의 발견물이 몇 개 보고되어야 해적이 나타나기 시작하나 · start: 처음 빈도(본래의 몇 배) · rampYears: 본래 빈도가 될 때까지(년)
     //   always: 처음부터 활동하는 바다(왜구 · 바르바리 해적 · 모로코의 해적) · gate: 그 바다의 지리상 발견(이 발견물이 알려져야) · calmYears: 이름난 해적이 먼저 덤비지 않는 해(게임 시작부터)
     pirateAct: { reports: 5, start: 0.2, rampYears: 10, always: ['east', 'med', 'atl'], gate: { amer: 'westroute', ind: 'indiaroute', sea: 'malacca' }, calmYears: 5,
+      truceDays: 90,   // 통행료를 내면 모든 바다에서 해적이 먼저 덤비지 않는 기간
+      // 이야기 초반에는 통합 명성이 한도 이하일 때만 일반 해적과 순찰 함대의 출현 확률을 줄인다.
+      story: { maxAct: 2, maxFame: 30000, rate: 0.2 },
       // 이름난 해적의 순찰: 일반 출현 확률 × rate, 출현 거리·배회 반경·추격 거리(°), 머무는 기간·조우 뒤 간격(일)
       patrol: { rate: 4, near: [1.8, 2.8], roam: 4, pursue: 1.5, days: 12, rest: 10 } },
     lair: { kills: 3, chiefs: 2, near: 2.5, spawn: [0.9, 1.6], cool: 20, nextChief: 2, ships: [4, 5], K: [0.75, 0.9], fame: 300, gold: 20000 },

@@ -68,8 +68,10 @@ function ok(v, msg) { if (v) { passed++; return true; } fails.push(msg); console
       await page.evaluate(() => {
         const sk = {}; G.SKILLS.forEach(x => { sk[x.id] = 2; });
         G.Game.state = G.State.newGame({ name: '검사', nation: 'PT', job: 'merchant', age: 30, birth: { m: 4, d: 12 }, st: { str: 60, int: 60, mar: 60, cha: 60 }, sk, lg: G.LANGS.map(() => 3), diff: 'normal' });
-        const s = G.Game.state; s.flags.prologue = true; s.player.gold = 500000;
+        const s = G.Game.state; s.flags.prologue = true; s.player.gold = 500000; s.settings.res = 0.35;
         const UI = G.UI; UI.say = async () => {}; UI.ask = async () => null; UI.alert = async () => {}; UI.confirm = async () => false; UI.choose = async () => null;
+        // 성당 등에서 첫 방문 발견 연출이 메뉴를 가리지 않게 한다.
+        G.Disc.find = async () => {};
       });
       for (const cid of CITIES) {
         const kinds = await page.evaluate(async cid => {
@@ -100,6 +102,11 @@ function ok(v, msg) { if (v) { passed++; return true; } fails.push(msg); console
           const st = await page.evaluate(() => ({ cmds: __T.cmds(), over: __T.overflow(), bub: __T.bubbles(), many: document.querySelector('.cmdmenu').classList.contains('many'),
             kbd: !!document.querySelector('.cmdmenu .cmd.kbd-focus') }));
           st.cmds.forEach(c => { if (c.sub) seenInline.push({ where, t: c.sub }); if (c.tip) seenTip.push({ where, t: c.tip }); });
+          if (await page.locator('.building-menu').count()) {
+            const first = st.cmds[0].rect;
+            ok(st.many && st.cmds.every(c => !c.dim && Math.abs((c.rect.r - c.rect.l) - (first.r - first.l)) < 1 &&
+              Math.abs((c.rect.b - c.rect.t) - (first.b - first.t)) < 1), where + ': 실내 명령은 모두 같은 크기로 활성 항목만 표시');
+          }
           ok(!st.over.length, where + ': 버튼 글이 넘치지 않는다 ' + JSON.stringify(st.over));
           ok(!st.bub.length, where + ': 막 열었을 때 풍선이 없다 (키보드 표시 ' + st.kbd + ') ' + JSON.stringify(st.bub.map(b => b.text.slice(0, 20))));
           if (SHOTS && /library|tavern|gate|harbor|market|home/.test(bd.kind)) await page.screenshot({ path: path.join(SHOTS, tag + '_' + cid + '_' + bd.kind + '_open.png') });
@@ -144,12 +151,13 @@ function ok(v, msg) { if (v) { passed++; return true; } fails.push(msg); console
       }
       await page.close();
     }
-    // 짧은 수치·상태는 버튼 안에 (한 번이라도 나왔다면 풍선으로 숨지 않았는지)
+    // 짧은 수치는 버튼 안에, 여러 정보가 붙으면 자택 외에는 선택 요약에 둔다.
     const want = [[/자재 \d/, '항구 보급 「…일 · 자재 n」'], [/\d+명 \/ \d/, '술집 선원 「n명 / a~b」'], [/물건 값 \d+%/, '시장 「물건 값 n%」'], [/조선 기술 \d+등급/, '조선소 「조선 기술 n등급」'], [/소지품 \d+\/\d+/, '자택 보관함 「소지품 n/40」'], [/술 한 잔 \d+닢/, '술집 「술 한 잔 n닢」']];
     for (const [re, name] of want) {
       const tip = seenTip.filter(x => re.test(x.t)), inl = seenInline.filter(x => re.test(x.t));
       if (!tip.length && !inl.length) { console.log('  - ' + name + ': 이번에 연 메뉴에는 나오지 않았다'); continue; }
-      ok(!tip.length && inl.length > 0, name + ' 는 버튼 안에 보인다 (안 ' + inl.length + ' · 풍선 ' + tip.length + (tip[0] ? ' 예: ' + tip[0].where + ' ' + tip[0].t : '') + ')');
+      ok(tip.every(x => x.t.includes(' · ') && !x.where.endsWith(' home')), name + ' 짧은 수치는 단추에 보인다 ' + JSON.stringify(tip));
+      ok(inl.every(x => !x.t.includes(' · ')), name + ' 여러 설명을 한 줄에 겹쳐 쓰지 않는다');
     }
     ok(!errors.length, '콘솔 오류 0 ' + JSON.stringify(errors.slice(0, 5)));
   } finally {

@@ -507,9 +507,9 @@
       var talk = function (t) { return C.say ? C.say(m, t) : UI.say(t, m); };
       if (C.langLv && C.langLv(c) === 0) return info.apply(this, arguments);
       var what = 'map';
-      if (s.contract) { what = await UI.choose('무엇을 물을까', [{ label: '계약한 일', value: 'k', icon: 'scroll' }, { label: '보물 지도', value: 'map', icon: 'chest' }], { width: 420 }); if (!what) return; }
+      if (T.infoContract()) { what = await UI.choose('무엇을 물을까', [{ label: '계약한 일', value: 'k', icon: 'scroll' }, { label: '보물 지도', value: 'map', icon: 'chest' }], { width: 420 }); if (!what) return; }
       if (what === 'k') return info.apply(this, arguments);
-      if ((cur.asked || 0) >= 2) { await talk('정보? 오늘은 더 이상 그런 것은 없네.'); return; }
+      if ((cur.asked || 0) >= G.BALANCE.tavernInfoLimit) { await talk('정보? 오늘은 더 이상 그런 것은 없네.'); return; }
       var price = 20 + c.size * 15;
       var v = C.ask ? await C.ask(m, '보물 지도라고? 자, 우리 가게 술을 마시면 들은 대로 말해 주지. 한 잔에 금화 ' + price + '닢이네.', [{ label: '술을 산다', value: 1 }, { label: '그만둔다', value: 0 }]) : 1;
       if (!v) return;

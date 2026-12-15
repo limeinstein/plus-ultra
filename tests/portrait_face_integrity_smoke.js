@@ -56,18 +56,23 @@ const BROWSER = process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Appli
     async function probe(noHalf) {
       await page.evaluate(noHalf => { window.__faceIntegrityPending = window.__faceIntegrity(noHalf); }, noHalf);
       await page.waitForSelector('.dlg-actor .portrait-rig .rig-fallback');
-      await page.waitForFunction(() => [...document.querySelectorAll('.dlg-actor .rig-fallback')].every(im => im.complete && im.naturalWidth > 0), null, { timeout: 30000 });
+      // 얼굴상은 지정된 구도대로 무릎상에서 잘라 캔버스에 그리기도 한다.
+      await page.waitForFunction(() => [...document.querySelectorAll('.dlg-actor .rig-fallback')].every(im =>
+        im instanceof HTMLCanvasElement ? !!im.dataset.img : im.complete && im.naturalWidth > 0), null, { timeout: 30000 });
       const out = await page.evaluate(() => ({
         tall: document.querySelectorAll('.dlg-actor.tall').length,
         bust: document.querySelectorAll('.dlg-actor.bust').length,
         actors: [...document.querySelectorAll('.dlg-actor .portrait-rig')].map(root => {
           const im = root.querySelector('.rig-fallback');
+          const key = im.dataset.portraitFrame || im.dataset.img;
+          const frame = G.PORTRAIT_LAYOUT && G.PORTRAIT_LAYOUT[key];
           return {
             single: root.classList.contains('rig-single'),
             pieces: root.querySelectorAll('.rig-piece, .rig-facefx').length,
-            width: im && im.naturalWidth,
-            height: im && im.naturalHeight,
-            src: im && decodeURIComponent(im.src)
+            width: im.naturalWidth || im.width,
+            height: im.naturalHeight || im.height,
+            src: im.src ? decodeURIComponent(im.src) : G.Img.file(key),
+            sourceMatches: im.tagName === 'IMG' || im.dataset.img === (frame && frame.source || key)
           };
         })
       }));
@@ -88,6 +93,7 @@ const BROWSER = process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Appli
     assert.strictEqual(bust.tall, 0, '대체 장면은 무릎상 없음');
     assert.strictEqual(bust.bust, 2, '대체 장면은 얼굴상 둘');
     assert(bust.actors.every(a => a.single && a.pieces === 0), '얼굴상도 원본 한 장만 표시');
+    assert(bust.actors.every(a => a.sourceMatches), '얼굴상 구도에 지정한 원화로 그린다');
     assert(bust.actors.some(a => /portraits\/player\/navigator_white\.(png|webp)/.test(a.src)), '선택한 제독 얼굴 유지');
     assert(bust.actors.some(a => /portraits\/pools\/sponsors\/es\/m\/02\.webp/.test(a.src)), '전령의 기존 얼굴 유지');
     assert.deepStrictEqual(errors, [], '콘솔 오류 0');

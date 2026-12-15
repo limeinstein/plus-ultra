@@ -326,15 +326,15 @@ Mở **So sánh tàu** rồi chọn tàu để đối chiếu sức chứa hàng
 
 | # | Nút | Chức năng |
 | --- | --- | --- |
-| 1 | Uống rượu | 4 + cỡ thành × 2 đồng vàng, mệt mỏi −4. Từ ly thứ 4 có thể say gục |
-| 2 | Mời cả quán | Kỷ luật +12, mệt mỏi −15, trung thành của mọi thuộc hạ +3, danh tiếng giao tế +1 |
+| 1 | Gọi đồ uống → Uống rượu | 4 + cỡ thành × 2 đồng vàng, mệt mỏi −4. Từ ly thứ 4 có thể say gục |
+| 2 | Gọi đồ uống → Mời cả quán | Kỷ luật +12, mệt mỏi −15, trung thành của mọi thuộc hạ +3, danh tiếng giao tế +1 |
 | 3 | Nghe chuyện buôn bán | Giá một ly rượu, hai lần mỗi ngày |
 | 4 | Nghe ngóng tin tức | Chỉ khi có hợp đồng — hỏi về mục tiêu của hợp đồng |
-| 5 | Nhìn quanh khách khứa | Mỗi lần ghé một lần. Gặp được ai đó, hoặc vướng vào cãi vã |
+| 5 | Tìm hoa tiêu → Nhìn quanh khách khứa | Mỗi lần ghé một lần. Gặp được ai đó, hoặc vướng vào cãi vã |
 | 6 | Thuê thủy thủ | Đặt số thủy thủ của hạm đội. Nút nhanh: tối thiểu · đủ để đổi ca (tối thiểu × 1,3) · tối đa |
 | 7 | Tìm hoa tiêu | Danh sách hoa tiêu đang lưu lại thành này (trang sau) |
 | 8 | Nói chuyện với cô hầu bàn | Chỉ ở thành có cô hầu bàn |
-| 9 | Rủ chơi poker | Tiền cược 100 · 500 · 1.000 · 5.000 đồng vàng |
+| 9 | Rủ chơi poker | Poker Stud 7 lá / Poker đổi 5 lá |
 | 10 | Bố trí thuộc hạ | Chức vụ của thuộc hạ và các khoang trên kỳ hạm |
 | 11 | Nói chuyện với thuộc hạ | Ngồi xuống cùng một thuộc hạ (chỉ tặng quà cho thuộc hạ khác giới) |
 
@@ -673,7 +673,7 @@ Mệt mỏi do ướt sũng khác nhau tùy vùng biển — trong vòng 25° v�
 
 ### Câu cá (F)
 
-Tại quán rượu, chọn tin đồn về tàu đắm để biết vùng biển và nhân chứng cần gặp. Tin về tàu của nhân vật lịch sử bắt đầu từ năm tàu chìm. Sau tin đồn đầu tiên, cứ năm năm lại có tin về một xác tàu cổ đại, huyền thoại hoặc thuộc thời sau, ưu tiên chiếc gần nhất. Bạn có thể gặp ảo ảnh của các thuyền trưởng thời sau tại quán rượu trong vùng được chỉ dẫn. Tại điểm trục vớt, mở mục câu cá, chọn con tàu, ném xa và thu dây.
+Tại cảng, chọn tin đồn về tàu đắm để biết vùng biển và nhân chứng cần gặp. Tin về tàu của nhân vật lịch sử bắt đầu từ năm tàu chìm. Sau tin đồn đầu tiên, cứ năm năm lại có tin về một xác tàu cổ đại, huyền thoại hoặc thuộc thời sau, ưu tiên chiếc gần nhất. Bạn có thể gặp ảo ảnh của các thuyền trưởng thời sau tại bến cảng trong vùng được chỉ dẫn. Tại điểm trục vớt, mở mục câu cá, chọn con tàu, ném xa và thu dây.
 
 Trục vớt làm thủy thủ tăng 15 mệt mỏi. Tàu vào hạm đội với độ bền hiện tại là 3 và mang tượng mũi riêng. Có thể sửa tại xưởng tàu. Nếu từ chối hoặc hạm đội đã đầy, hãy quay lại câu lần nữa. Mỗi chiếc trong số 26 con tàu chỉ có thể thu hồi một lần.
 

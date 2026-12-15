@@ -455,7 +455,7 @@
   });
   G.DISCOVERIES.forEach(d => {
     const where = d.how === 'trade' ? (d.regions || [d.reg]).map(r => G.REGIONS[r]).join('·') : (G.Disc && G.Disc.regName ? G.Disc.regName(d) : d.how === 'city' && CITY[d.city] && CITY[d.city].region === d.reg && G.regionLabel ? G.regionLabel(CITY[d.city]) : G.regionLabelAt ? G.regionLabelAt(d.reg, d.lon, d.lat) : G.REGIONS[d.reg]);   // 도감에는 discovery.js 가 없다 — 동아시아는 좌표로 「동아시아 · 조선 / 중국 / 일본」 (2026-10-23)
-    const method = d.wreck ? '술집 소문을 들은 뒤 바다 낚시로 인양' : d.fossil ? '교역소 등에서 단서를 듣고 뭍에서 화석 조사' : HOW[d.how];
+    const method = d.wreck ? '항구에서 난파선 소문을 들은 뒤 바다 낚시로 인양' : d.fossil ? '교역소 등에서 단서를 듣고 뭍에서 화석 조사' : HOW[d.how];
     const place = d.how === 'city' ? CITY[d.city].name + (d.cat === 'ruin' ? ' 시내 (그 건물을 누르면)' : d.by && G.MATE[d.by] ? ' — ' + G.MATE[d.by].name + '을(를) 만나면 (세상을 떠난 뒤에는 시내 건물에서)' : ' 시내 (건물에 들어가면)')
       : d.outskirts && d.homeCity != null ? CITY[d.homeCity].name + ' 근처 뭍 (도시 밖을 탐험하면)' : d.how === 'trade' ? goodName(d.good) + ' — ' + where + '에서 처음 살 때' : d.id === 'circum' ? '세계 일주를 마치고 출발한 항구로 돌아올 때' : lat(d.lat) + ', ' + lon(d.lon);
     const moving = d.cat === 'geo' || d.cat === 'ruin' || d.cat === 'nature' || d.natural || ((d.cat === 'creature' || d.cat === 'treasure' || d.cat === 'trade' || d.cat === 'people') && !!(G.Reel && G.Reel.has(d)));

@@ -338,6 +338,8 @@ body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: v
 .choice:hover { background: linear-gradient(180deg, #fff6e0, #efdfbc); border-color: var(--brass-dk); }
 .choice.kbd-focus, .btn.kbd-focus, .opt.kbd-focus, .tab.kbd-focus { outline: 3px solid #c99a3c; outline-offset: 2px; box-shadow: 0 0 0 2px rgba(255,244,205,.75); }
 .choice .r { margin-left: auto; color: var(--ink-soft); font-size: 16px; }
+.maid-gifts .choice > span:not(.r) { min-width: 0; overflow-wrap: anywhere; }
+.maid-gifts .choice .r { flex: none; white-space: nowrap; }
 .choice.dis { opacity: .45; pointer-events: none; }
 .choice svg { width: 22px; height: 22px; color: var(--brass-deep); }
 /* 제독 만들기: 생김새 이름 */
@@ -362,8 +364,23 @@ body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: v
 .selection-summary[hidden], .selection-summary [hidden] { display: none; }
 .win > .selection-summary { margin: 0 10px 8px; }
 .cmdmenu > .selection-summary { margin-top: 5px; }
-.building-menu:has(.selection-summary[open]) { display: flex; flex-direction: column; max-height: calc(100% - 95px); box-sizing: border-box; }
-.building-menu:has(.selection-summary[open]) .items { min-height: 0; overflow-y: auto; }
+.cmdmenu.building-menu.many {
+  display: flex; flex-direction: column; width: 540px; max-width: calc(100% - 52px);
+  max-height: calc(100% - 95px); box-sizing: border-box;
+}
+.cmdmenu.building-menu.many .items {
+  min-height: 0; overflow-y: auto; grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 58px; gap: 4px 6px;
+}
+.cmdmenu.building-menu.many .cmd {
+  min-width: 0; margin: 0; padding-block: 2px; align-content: center;
+  word-break: keep-all; overflow-wrap: anywhere; line-height: 1.2;
+}
+.cmdmenu.building-menu.many .cmd .sub { line-height: 1.15; }
+.cmdmenu.building-menu.many .cmd.exit { grid-column: auto; }
+.cmdmenu.building-menu.many .cmd.exit:last-child:nth-child(odd) {
+  grid-column: 1 / -1; justify-self: center; width: calc(50% - 3px); box-sizing: border-box;
+}
 .battle-command-column > .selection-summary { width: 100%; }
 #ui .battle-command-column:has(> .selection-summary) { grid-template-rows: minmax(max-content, 1fr) auto auto; overflow-y: auto; }
 .cr-footer { grid-column: 1/-1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
@@ -2628,6 +2645,11 @@ tr.mk-stale td.pp { filter: grayscale(.7); }
 /* 2026-10-29 갈래 거르기·정렬 · 소지품 고정(📌) — js/ui/sortfilter.js · UI.checkTools · UI.choose */
 .ck-cats { display: flex; flex-wrap: wrap; gap: 5px; flex-basis: 100%; margin: 2px 0 0; }
 .choice-cats, .st-cats, .icf-bar .ck-cats { margin: 0 0 8px; }
+/* 제안처럼 갈래가 있는 창은 안내와 단추를 남기고 목록만 내린다. 테두리 안쪽에 키보드 선택선 자리도 둔다. */
+.win .content:has(> .choice-cats) { display: flex; flex-direction: column; }
+.choice-cats { flex: none; }
+.choice-cats + .choices { min-height: 0; overflow-y: auto; margin: -5px; padding: 5px; scroll-padding: 5px; }
+.choice-cats + .choices > .choice { flex: none; }
 .ck-cat { font-family: var(--serif); font-size: 15px; line-height: 1.2; padding: 3px 10px; border: 1px solid rgba(110,80,40,.45); background: rgba(255,250,236,.6); color: var(--ink-2); border-radius: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .ck-cat small { color: var(--ink-soft); font-size: 12px; }
 .ck-cat:hover { background: #fff6e0; border-color: var(--brass-dk); }

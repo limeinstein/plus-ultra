@@ -324,15 +324,15 @@ Ouvrez **Comparer les navires** et choisissez un navire pour comparer sa cale ut
 
 | # | Bouton | Fonction |
 | --- | --- | --- |
-| 1 | Boire un verre | 4 + taille de la ville × 2 pièces, fatigue −4. À partir du quatrième verre, risque de s’effondrer ivre |
-| 2 | Offrir une tournée | Discipline +12, fatigue −15, loyauté de tous les compagnons +3, renommée sociale +1 |
+| 1 | Commander à boire → Boire un verre | 4 + taille de la ville × 2 pièces, fatigue −4. À partir du quatrième verre, risque de s’effondrer ivre |
+| 2 | Commander à boire → Offrir une tournée | Discipline +12, fatigue −15, loyauté de tous les compagnons +3, renommée sociale +1 |
 | 3 | Écouter les rumeurs commerciales | Le prix d’un verre, deux fois par jour |
 | 4 | Demander des renseignements | Seulement avec un contrat : renseignements sur son objectif |
-| 5 | Observer les clients | Une fois par visite : rencontrer quelqu’un ou provoquer une querelle |
+| 5 | Chercher des navigateurs → Observer les clients | Une fois par visite : rencontrer quelqu’un ou provoquer une querelle |
 | 6 | Recruter des marins | Régler les effectifs. Raccourcis : minimum, relève confortable (minimum × 1,3), maximum |
 | 7 | Chercher des navigateurs | Liste des navigateurs actuellement dans cette ville (page suivante) |
 | 8 | Parler à la serveuse | Seulement dans les villes disposant d’une serveuse |
-| 9 | Proposer une partie de poker | Mises : 100, 500, 1 000 ou 5 000 pièces |
+| 9 | Proposer un poker | Stud à 7 cartes / Poker fermé à 5 cartes |
 | 10 | Affecter les officiers | Rôles des compagnons et cabines du navire amiral |
 | 11 | Parler aux compagnons | S’asseoir face à un compagnon ; les cadeaux sont réservés au sexe opposé |
 
@@ -671,7 +671,7 @@ La fatigue due à l’humidité dépend de la mer : à moins de 25° de latitude
 
 ### Pêche (F)
 
-À la taverne, choisissez une rumeur d’épave pour connaître les eaux à fouiller et le témoin à rencontrer. Les rumeurs sur les navires historiques circulent dès l’année de leur naufrage. Après votre première rumeur, une épave antique, légendaire ou d’une époque ultérieure se dévoile tous les cinq ans, en commençant par la plus proche. Les capitaines d’époques ultérieures apparaissent en mirage dans les tavernes de la région indiquée. Sur place, ouvrez la pêche, choisissez l’épave, lancez loin et ramenez la ligne.
+Au port, choisissez une rumeur d’épave pour connaître les eaux à fouiller et le témoin à rencontrer. Les rumeurs sur les navires historiques circulent dès l’année de leur naufrage. Après votre première rumeur, une épave antique, légendaire ou d’une époque ultérieure se dévoile tous les cinq ans, en commençant par la plus proche. Les capitaines d’époques ultérieures apparaissent en mirage sur les quais de la région indiquée. Sur place, ouvrez la pêche, choisissez l’épave, lancez loin et ramenez la ligne.
 
 Le renflouement ajoute 15 de fatigue. Le navire rejoint la flotte avec 3 points de solidité et sa propre figure de proue. Faites-le réparer au chantier naval. Si vous refusez ou si la flotte est pleine, vous pourrez revenir. Chacune des 26 coques ne peut être récupérée qu’une fois.
 

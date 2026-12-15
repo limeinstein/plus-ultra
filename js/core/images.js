@@ -673,12 +673,26 @@
     keys.some(function (x) { m = /^portraits\/family\/(?:([a-z0-9_]+)\/)?(son|daughter).*?(?:_v(\d+))?(?:_half)?$/.exec(String(x)); return !!m; });
     return m ? { sex: m[2] === 'daughter' ? 'f' : 'm', folder: m[1] || '', variant: +(m[3] || 0) } : null;
   };
-  // 번호형과 폴더형 모두 얼굴과 무릎상이 함께 있는 같은 나이의 키만 돌려준다.
-  I.childPortrait = function (sex, id, stage, half) {
+  // 제독은 얼굴과 무릎상의 경로가 서로 다르다. 이야기 진행이나 실제 인물의 나이와 무관하게 자녀의 단계로 한 쌍을 고른다.
+  I.childPair = function (sex, id, stage) {
     if (!id) return null;
-    var variant = /^v\d+$/.test(id), name = sex === 'f' ? 'daughter' : 'son';
-    var key = 'portraits/family/' + (variant ? '' : id + '/') + name + '_age' + stage + (variant ? '_' + id : '');
-    return I.has(key) && I.has(key + '_half') ? key + (half ? '_half' : '') : null;
+    var pair, source = G.KID_LOOK && G.KID_LOOK.growth[id];
+    if (source && source.sex !== sex) return null;
+    if (source && source.kind === 'player') {
+      var hero = { look: source.id };
+      pair = { img: I.pick(K.heroPortrait(hero, stage)), half: I.pick(K.heroHalf(hero, stage)) };
+    } else if (source && source.kind === 'mate') {
+      pair = G.StoryArt && G.StoryArt.matePair(source.id, stage);
+    } else {
+      var variant = /^v\d+$/.test(id), name = sex === 'f' ? 'daughter' : 'son';
+      var key = 'portraits/family/' + (variant ? '' : id + '/') + name + '_age' + stage + (variant ? '_' + id : '');
+      pair = { img: key, half: key + '_half' };
+    }
+    return pair && I.has(pair.img) && I.has(pair.half) ? pair : null;
+  };
+  I.childPortrait = function (sex, id, stage, half) {
+    var pair = I.childPair(sex, id, stage);
+    return pair && (half ? pair.half : pair.img);
   };
   I.childStage = function (age) {
     var stage = 5;
@@ -860,14 +874,16 @@
     if (k && k.indexOf('portraits/npc-roles/') === 0 && G.Art && G.Art.rolePortraitGender) return G.Art.rolePortraitGender(NPC_ROLE_PORTRAIT[id], I.folkStyle(c));
     return !k ? null : /_f$/.test(k) ? 'f' : /_m$/.test(k) ? 'm' : null;
   };
+  function siblingPair(d) {
+    if (!d || !d.sib || !d.born || !(d.portraitId || d.portraitVariant)) return null;
+    return I.childPair(d.g, d.portraitId || 'v' + d.portraitVariant, I.childStage(G.Family.kidAge(d)));
+  }
   K.mate = function (id) {
     var own = 'portraits/mates/' + id;
     var story = G.StoryArt && G.StoryArt.mate ? G.StoryArt.mate(id) : null;
     var d = G.MATE && G.MATE[id];
-    if (d && d.sib && d.born && (d.portraitId || d.portraitVariant)) {
-      var key = I.childPortrait(d.g, d.portraitId || 'v' + d.portraitVariant, I.childStage(G.Family.kidAge(d)), false);
-      if (key) return [key, own];
-    }
+    var pair = siblingPair(d);
+    if (pair) return [pair.img, own];
     if (d && d.witch && d.face) return [d.face];
     if (d && d.wantedFace && I.has(d.wantedFace)) return [d.wantedFace, own];
     return story && I.has(story) ? [story, own] : [own];
@@ -1030,7 +1046,8 @@
       두 사람 다 무릎상이 있으면 대화창이 서 있는 모습으로 크게 바뀐다 (js/ui/ui.js dialogShell) */
   K.mateHalf = function (id) {
     var d = G.MATE && G.MATE[id];
-    if (d && d.sib && (d.portraitId || d.portraitVariant) && d.born) return K.matchedHalf(K.mate(id));
+    var pair = siblingPair(d);
+    if (pair) return [pair.half];
     if (d && d.wd && !d.ret && d.face) return [d.face + '_half'];
     if (d && d.witch && d.face) return [d.face + '_half'];
     var out = K.halfOf(K.mate(id));

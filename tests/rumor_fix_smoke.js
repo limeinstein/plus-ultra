@@ -63,6 +63,15 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         kiev: G.CITY_DATA.filter(c => /키예프|키이우|칸디아|간디아/.test(c.name)).map(c => c.name + ':' + (ER.near(sche, c) ? 'Y' : 'n')) };
       // ---- 22 왕녀: 결혼하지 않은 남자 제독
       s = fresh(1500); out.pr = { single: live('princess') };
+      const present = G.Sponsor.present;
+      try {
+        G.Sponsor.present = sp => sp.id === 'ot_sultan';
+        out.pr.ottoman = live('princess');
+        s.arslan = {};
+        out.pr.arslanOttoman = live('princess');
+      } finally { G.Sponsor.present = present; }
+      out.pr.arslanForeign = live('princess');
+      delete s.arslan;
       s.player.wife = 'm_lis'; out.pr.married = live('princess');
       s.player.wife = null; s.player.heir = { sex: 'f', folder: '' }; out.pr.female = live('princess');
       delete s.player.heir; s.princess = { stage: 0, sp: 'es_crown' }; out.pr.started = live('princess');
@@ -84,10 +93,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       s.log = [{ d: 15400101, t: '카르멘과 결혼했다.' }, { d: 15450101, t: '모르간 르 페이를 둘째 부인으로 맞았다.' }, { d: 15500101, t: '이네스를 셋째 부인으로 맞았다.' }, { d: 15600101, t: '페르난두가 은퇴하고 주앙이 뒤를 이었다.' }];
       const lis = G.MaidSwap.at(0), sev2 = G.MaidSwap.at(7);
       out.mig2 = { lis: lis && lis.id, lisName: lis && lis.name, sev: sev2 && sev2.id };
-      // 지금 제독의 아내(이네스)는 그대로 둔다
+      // 옛 일지에서도 이네스는 지금 제독의 아내로 남고 술집에는 다른 여급이 선다.
       s = fresh(1560); s.player.generation = 2; delete s.pwMig; delete s.maidGen; delete s.tavernMaid; s.player.wife = 'm_lis';
       s.player.elders = [{ id: 'm_lis', kind: 'main', city: 0, title: '어머니', gen: 1 }];
-      out.mig3 = G.MaidSwap.at(0).id;
+      const tavern = G.MaidSwap.at(0);
+      out.mig3 = { wife: s.player.wife, past: G.MaidSwap.isPast('m_lis'), tavern: tavern && tavern.id };
       // ---- 14 새 여급 이름: 모든 여급·부하 이름과 겹치지 않는다 (같은 술집을 여러 번 바꿔도)
       s = fresh(1560); s.pwMig = 1;
       const dup = [], made = [];
@@ -120,12 +130,13 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.inca.declined.live && !/동업자/.test(r.inca.declined.t) && r.inca.declined1534.live && !r.inca.allDone.live, '잉카: 사양해도 쿠스코·반란 이야기는 남는다 · 둘 다 겪으면 끝');
     ok(!r.isl.scheBad.length && !r.isl.lampBad.length && r.isl.scheCities > 3, '이슬람 소문은 이슬람 도시(알라딘은 오스만 도시)에서만 — ' + r.isl.kiev.join(' '));
     ok(r.pr.single && !r.pr.married && !r.pr.female && !r.pr.started, '왕녀 소문: 결혼하지 않은 남자 제독에게만 (기혼·여성 제독·이미 시작 → 없음)');
+    ok(r.pr.ottoman && !r.pr.arslanOttoman && r.pr.arslanForeign, '아르슬란에게는 외국 왕녀의 특명이 있을 때만 소문이 돈다');
     ok(!r.regMissing.length, '모든 소문 말에 해요체·하오체가 있다 ' + r.regMissing.join(','));
     ok(r.reg.womanYo && r.reg.manNoYo, '말투: 마을 여자 「' + r.reg.sampleW + '」 · 마을 사람 「' + r.reg.sampleM + '」');
     // 4
     ok(r.mig1.sev && r.mig1.sev !== 'm_sev' && r.mig1.sevName !== '카르멘' && !r.mig1.morgan && r.mig1.gone && r.mig1.past, '옛 저장(p.elders 만): 세비야 술집 카르멘 → ' + r.mig1.sevName + ', 모르간은 함대에서 내림');
     ok(r.mig2.lis && r.mig2.lis !== 'm_lis' && r.mig2.lisName !== '이네스' && r.mig2.sev !== 'm_sev', '옛 저장(「셋째 부인으로 맞았다」 줄): 리스본 이네스 → ' + r.mig2.lisName);
-    ok(r.mig3 === 'm_lis', '지금 제독의 아내인 여급은 그대로');
+    ok(r.mig3.wife === 'm_lis' && !r.mig3.past && r.mig3.tavern !== 'm_lis', '이네스는 지금 제독의 아내로 남고 술집에서 일하지 않는다');
     // 14
     ok(!r.names.dup.length && r.names.made > 60, '새 여급 ' + r.names.made + '명: 이름이 다른 여급·부하와 겹치지 않는다 (' + r.names.sample.join('·') + ') ' + r.names.dup.join(','));
     ok(!errors.length, '콘솔 오류 0 ' + errors.join(' | '));

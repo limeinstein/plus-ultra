@@ -53,7 +53,8 @@
       var mine = k && k.sponsor === sp.id;
       if (SP.caretaker(sp)) return [{ label: '보고', icon: 'seal', sub: G.Errand.done(k) ? (k.task ? '완료' : '발견 완료') + ' · 집사가 대신 받는다' : '계약 중 · 집사가 대신 받는다', onClick: function () { return SP.report(sp); } }];
       var canPropose = SP.canProposeDiscovery(sp), items = [];
-      if (canPropose) items.push({ label: '모험 제안', icon: 'scroll', sub: !k && SP.angerLeft(sp) ? '노여움 ' + SP.angerLeft(sp) + '일' : '', dim: !!k || !!SP.angerLeft(sp), onClick: function () { return SP.propose(sp); } });
+      // 노여움이 남아 있어도 제안하러 가면 사죄할 수 있다.
+      if (canPropose) items.push({ label: '모험 제안', icon: 'scroll', sub: !k && SP.angerLeft(sp) ? '노여움 ' + SP.angerLeft(sp) + '일' : '', dim: !!k, onClick: function () { return SP.propose(sp); } });
       if (canPropose || mine) items.push({ label: '보고', icon: 'seal', sub: mine ? (G.Errand.done(k) ? (k.task ? '완료' : '발견 완료') : '계약 중') : '', dim: !mine, onClick: function () { return SP.report(sp); } });
       items.push({ label: '이야기', icon:'people', onClick:function () { return chat(sp); } });
       return items.concat(G.Carto && G.Carto.canHear(sp) ? [G.Carto.menuItem(sp)] : []).concat(G.Princess ? G.Princess.palaceItems(sp) : []).concat(G.Colony ? G.Colony.palaceItems(sp) : []).concat(G.Court ? G.Court.palaceItems(sp) : []);

@@ -7,20 +7,20 @@
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require(process.env.LOGH_PLAYWRIGHT || '../tools/procedural_art/node_modules/playwright-core');
 const ROOT = path.resolve(__dirname, '..');
 let passed = 0;
 function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓ ' + msg); }
 (async function () {
-  const opt = { args: ['--no-sandbox', '--allow-file-access-from-files'] };
-  if (process.env.BROWSER_EXE) opt.executablePath = process.env.BROWSER_EXE;
+  const opt = { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--allow-file-access-from-files'] };
+  if (process.env.BROWSER_EXE || process.platform === 'win32') opt.executablePath = process.env.BROWSER_EXE || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
   const browser = await chromium.launch(opt);
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
-    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href), {waitUntil:'domcontentloaded'});
+    await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT, 'index.html')).href), {waitUntil:'domcontentloaded',timeout:120000});
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
     const a = await page.evaluate(() => {
       const T = G.DISC_RELICS, ids = T.map(r => r[1]), out = { n: T.length, groups: {} };
@@ -32,12 +32,25 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       T.forEach(r => { const g = /_baby$/.test(r[1]) ? 'baby' : /_legend$/.test(r[1]) ? 'legend' : 'faith'; out.groups[g] = (out.groups[g] || 0) + 1; });
       const myth = G.DISCOVERIES.filter(d => d.cat === 'creature' && !d.plant && G.INTERESTS.myth.has(d) && d.id !== 'bullocho');
       out.mythBaby = myth.filter(d => G.RELIC['r_' + d.id + '_baby'] && !(G.GUARDIANS || {})[d.id]).map(d => d.id);   // 새끼를 지키는 거대한 괴물(js/data/creatures.js)의 새끼·알은 예외 (2026-11-17)
-      out.mythNoLegend = myth.filter(d => !G.RELIC['r_' + d.id + '_legend']).map(d => d.id);
+      // 12월 1일 추가한 생물은 증거품 표의 번호와 이름을 따른다. 후대의 목격담은 물건 대신 기록으로 남긴다.
+      const proofs = new Map(G.DiscoveryProofs.rows.map(r => [r.disc, r]));
+      function registeredProof(d) {
+        const row = proofs.get(d.id);
+        if (!row) return false;
+        if (row.mode === 'evidence') return row.future && G.Disc.isFuture(d) &&
+          d.proofKind === 'record' && d.evidence === row.name && d.proofDesc === row.desc;
+        const relic = G.RELIC[row.id], item = G.ITEM[row.id];
+        return row.mode === 'relic' && row.id === 'r_' + d.id + '_proof' && relic && item &&
+          relic.relic === d.id && relic.name === row.name && item.name === row.name && relic.kind === row.kind &&
+          G.RELICS[d.id].some(r => r.id === row.id);
+      }
+      out.mythNoLegend = myth.filter(d => !G.RELIC['r_' + d.id + '_legend'] && !registeredProof(d)).map(d => d.id);
       const animals = G.DISCOVERIES.filter(d => d.cat === 'creature' && !d.plant && !G.INTERESTS.myth.has(d) && !d.legendBeast && !G.Disc.isFuture(d));   // 1700년 뒤에 생긴 품종(신기루로만 보임)은 새끼가 없다
-      out.animalNoBaby = animals.filter(d => !G.RELIC['r_' + d.id + '_baby'] && !G.RELIC['r_' + d.id + '_legend']).map(d => d.id);
+      out.animalNoBaby = animals.filter(d => !G.RELIC['r_' + d.id + '_baby'] && !G.RELIC['r_' + d.id + '_legend'] && !registeredProof(d)).map(d => d.id);
       const faith = G.DISCOVERIES.filter(d => G.INTERESTS.faith.has(d) && !(d.mirageFrom || d.alwaysMirage || (d.built && d.built >= 1700)));
       // 올림포스 성소는 전용 선수상·무기·방어구를 성물 대신 주는 설계다 (olympiandisc.js).
       out.faithNoHoly = faith.filter(d => { const special = G.RELIC['r_' + d.id]; return !G.RELIC['r_' + d.id + '_holy'] && !((G.OLYMPIAN_DISCOVERIES || []).includes(d.id) && special && special.olympian && special.relic === d.id && G.ITEM[special.id]); }).map(d => d.id);
+      out.missingProofs = [...myth, ...animals].filter(d => proofs.has(d.id) && !registeredProof(d)).map(d => d.id);
       out.babyKinds = [...new Set(T.filter(r => /_baby$/.test(r[1])).map(r => r[3]))];
       out.samples = ['r_tiger_baby', 'r_shiba_baby', 'r_shire_baby', 'r_morpho_baby', 'r_f_bluefin_baby', 'r_trex_legend', 'r_mermaid_legend', 'r_dragon_legend', 'r_notredame_holy', 'r_kaaba_holy', 'r_bulguksa_holy', 'r_tripitaka_holy'].map(id => id + '=' + (G.RELIC[id] ? G.RELIC[id].name + '/' + G.RELIC[id].kind + '/' + G.RELIC[id].price : '없음'));
       // 코드 그림
@@ -50,8 +63,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
     ok(a.n === 413 && a.unique && !a.missingDisc.length && !a.notReg.length, '표 ' + a.n + '줄 모두 G.RELIC·G.ITEM 에 등록, id 겹침 없음 — ' + JSON.stringify(a.groups));
     ok(!a.dupName.length, '새 유물 이름이 서로·예전 유물과 겹치지 않는다' + (a.dupName.length ? ' — ' + a.dupName.join(',') : ''));
     ok(a.old.every(x => !/없음/.test(x)), '예전 유물 id 그대로: ' + a.old.join(' · '));
-    ok(!a.mythBaby.length && !a.mythNoLegend.length, '전설 생물에는 새끼 대신 전설의 물건' + (a.mythNoLegend.length ? ' — 빠짐 ' + a.mythNoLegend : ''));
-    ok(!a.animalNoBaby.length && a.babyKinds.join() === 'animal', '실제 동물은 모두 새끼(동식물)' + (a.animalNoBaby.length ? ' — 빠짐 ' + a.animalNoBaby : ''));
+    ok(!a.missingProofs.length, '생물 증거품과 목격 기록이 제작표와 일치' + (a.missingProofs.length ? ' — ' + a.missingProofs.join(', ') : ''));
+    ok(!a.mythBaby.length && !a.mythNoLegend.length, '전설 생물의 전설 유물·증거품·목격 기록' + (a.mythNoLegend.length ? ' — 빠짐 ' + a.mythNoLegend : ''));
+    ok(!a.animalNoBaby.length && a.babyKinds.join() === 'animal', '동물의 새끼와 전용 증거품' + (a.animalNoBaby.length ? ' — 빠짐 ' + a.animalNoBaby : ''));
     ok(!a.faithNoHoly.length, '종교 발견물(신기루 빼고)은 모두 성물' + (a.faithNoHoly.length ? ' — 빠짐 ' + a.faithNoHoly : ''));
     ok(!a.artErr.length, '코드 그림 ' + a.n + '장 오류 없음' + (a.artErr.length ? ' — ' + a.artErr.slice(0, 5) : ''));
     if (process.env.ART) ok(a.noImg === 0, 'images/relics/ 그림 모두 있음 (없는 것 ' + a.noImg + ')');
@@ -68,6 +82,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       if (G.Names) G.Names.offer = async () => {};
       const s = G.Game.state, D = G.Disc, got = {};
       for (const id of ['tiger', 'trex', 'mermaid', 'notredame', 'shiba']) {
+        D.addHint(id, 'lead:relic');
         const before = s.player.items.length; await D.find(G.DISC[id], G.DISC[id].how);
         got[id] = s.player.items.slice(before).map(i => (G.ITEM[i.id] || {}).name || i.id);
       }

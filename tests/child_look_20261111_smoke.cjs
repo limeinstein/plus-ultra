@@ -211,9 +211,9 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
   const expected = await p.evaluate(src => {
    const k = G.Game.state.player.kids[0], I = G.Img;
    if (!k.portraitChoice || I.src(I.childPortrait('f', k.portraitChoice, 5, false)) !== src) throw Error('고른 모습 저장');
-   return I.childPortrait('f', k.portraitChoice, 10, false);
+   return I.childPair('f', k.portraitChoice, 10);
   }, firstThumb);
-  assert.deepEqual(reloaded,[true,expected,expected+'_half']);
+  assert.deepEqual(reloaded,[true,expected.img,expected.half]);
   await choose('성장 초상 고르기');
   const next = p.locator('.kid-look:not(.selected)').first(), second = await next.innerText();
   await next.click();

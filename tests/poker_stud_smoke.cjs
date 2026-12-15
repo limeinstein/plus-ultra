@@ -40,7 +40,7 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
       G.Game.go('city', { cityId: 0, load: true });
     });
     await page.locator('.cmdmenu .cmd').filter({ hasText: '술집' }).first().click();
-    const open = page.getByText('7포커를 권한다', { exact: true });
+    const open = page.getByText('포커를 권한다', { exact: true });
     const choices = page.locator('.choices .choice');
     const action = id => page.locator('.poker-actions button[data-action="' + id + '"]');
     const status = page.locator('.poker-street');
@@ -54,6 +54,7 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
       await open.waitFor();
       await page.evaluate(([amount, random]) => { G.Game.state.player.gold = amount; Math.random = () => random; }, [amount, random]);
       await open.click();
+      await page.getByText('7포커를 권한다', { exact: true }).click();
       await choices.first().waitFor();
     }
     async function firstDeal() {
@@ -111,7 +112,7 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
     await checkStreet(5, '술집 손님', 4, 3);
     assert.equal(await action('call').textContent(), '콜 3,750닢');
     assert.equal(await action('quarter').textContent(), '쿼터 9,375닢');
-    assert.equal(await action('quarter').getAttribute('title'), '콜 3,750닢 + 올리기 5,625닢');
+    assert.equal(await action('quarter').getAttribute('data-summary-text'), '콜 3,750닢 + 올리기 5,625닢');
     assert.equal(await action('all-in').textContent(), '올인 12,500닢');
     await action('call').click();
 
@@ -195,10 +196,12 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
 
     const openDraw = page.getByText('5포커를 권한다', { exact: true });
     await page.evaluate(() => { G.Game.state.player.gold = 99; });
+    await open.click();
     await openDraw.click();
     assert.equal(await choices.first().getAttribute('aria-disabled'), 'true');
     await choices.last().click();
     await page.evaluate(() => { G.Game.state.player.gold = 100; });
+    await open.click();
     await openDraw.click();
     assert.equal(await choices.first().getAttribute('aria-disabled'), null);
     assert.equal(await choices.nth(1).getAttribute('aria-disabled'), 'true');
@@ -238,7 +241,7 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
     await drawHand([6, 7, 8, 9, 10], [[0, 12], [0, 0], [0, 1], [0, 2], [0, 3]], [], '술집 손님의 승리', 100, true);
     await drawHand([0, 1, 2, 3, 4], [], [0, 1, 2, 3, 4], '무승부', 100, false);
     await open.waitFor();
-    await openDraw.waitFor();
+    assert.equal(await openDraw.count(), 0);
     assert.deepEqual(errors, []);
     console.log('통과: 술집의 두 포커 메뉴, 7포커 베팅·정산, 5포커 유지·교환·승패·무승부·재경기, 콘솔 오류 0');
   } finally {

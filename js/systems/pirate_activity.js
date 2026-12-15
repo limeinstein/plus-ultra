@@ -24,6 +24,17 @@
   PA.always = function (zone) { return (K().always || ['east', 'med', 'atl']).indexOf(zone) >= 0; };
   PA.gate = function (zone) { var g = K().gate || {}; return g[zone] || null; };
 
+  // 배 한 척의 상태와 별도로 일지에 만료일을 둔다. 항구에 머문 날도 센다.
+  PA.startTruce = function () { st().truceUntil = S().day + K().truceDays; };
+  PA.truceLeft = function () {
+    var s = S(), until = s && s.pirateAct && s.pirateAct.truceUntil;
+    return until ? Math.max(0, until - s.day) : 0;
+  };
+  PA.passesBy = function (n) {
+    // 왕명·왕녀 구출·회사 임무·튜토리얼·소굴 전투는 그대로 진행한다.
+    return n.kind === 'pirate' && !n.court && !n.princess && !n.co && !n.tut && !n.lairChief && !n.squad && PA.truceLeft() > 0;
+  };
+
   // ---------------------------------------------------------------- 바다마다 보고된 발견물 수 (하루에 한 번 센다)
   var cacheKey = '', cache = null, zoneOfDisc = null;
   function discZone(d) {
@@ -86,6 +97,17 @@
     return ramp <= 0 ? 1 : Math.min(1, start + (1 - start) * Math.max(0, s.day - t0) / ramp);
   };
   PA.kAt = function (lon, lat) { return G.Ships ? PA.k(G.Ships.zone(lon, lat)) : 1; };
+  /** 제독이 항해 중 우연히 만나는 해적만 줄인다. 장과 명성은 지금 일지를 기준으로 한다. */
+  PA.storyK = function () {
+    var s = S(), cfg = K().story;
+    if (!s || !cfg || s.player.fame > cfg.maxFame) return 1;
+    // 「아버지의 사진」은 장 번호 대신 다음에 찾을 흔적의 순서를 쓴다.
+    if (s.story) return s.story.end !== 'done' && (s.story.found || []).length < cfg.maxAct ? cfg.rate : 1;
+    var t = s.arslan || s.gold || s.jhook || s.song;
+    if (!t || t.finale != null) return 1;
+    var act = s.arslan ? G.Arslan.mainAct() : t.act || 1;
+    return act <= cfg.maxAct ? cfg.rate : 1;
+  };
   /** 게임을 시작하고 calmYears 동안: 이름난 해적이 먼저 덤비지 않는다 */
   PA.calm = function () { var s = S(); return !!(s && s.day < (K().calmYears == null ? 5 : K().calmYears) * 365); };
   PA.patrolReady = function (zone) {

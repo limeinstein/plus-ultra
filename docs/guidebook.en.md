@@ -326,15 +326,15 @@ Open **Compare ships** and choose a ship to compare usable cargo space, maximum 
 
 | # | Button | What it does |
 | --- | --- | --- |
-| 1 | Have a Drink | 4 + city size × 2 gold, fatigue −4. From the 4th cup you may pass out drunk |
-| 2 | Buy a Round | Discipline +12, fatigue −15, all mates' loyalty +3, social fame +1 |
+| 1 | Order Drinks → Have a Drink | 4 + city size × 2 gold, fatigue −4. From the 4th cup you may pass out drunk |
+| 2 | Order Drinks → Buy a Round | Discipline +12, fatigue −15, all mates' loyalty +3, social fame +1 |
 | 3 | Hear Trade Gossip | The price of a drink, twice a day |
 | 4 | Ask for Information | Only with a contract — talk about your contract's goal |
-| 5 | Look Around the Room | Once per visit. You meet someone, or get into a quarrel |
+| 5 | Look for Navigators → Look Around the Room | Once per visit. You meet someone, or get into a quarrel |
 | 6 | Hire Sailors | Set the fleet's crew size. Quick buttons: minimum · comfortable for shifts (minimum × 1.3) · maximum |
 | 7 | Look for Navigators | The roster of navigators staying in this city right now (next page) |
 | 8 | Talk to the Barmaid | Only in cities that have one |
-| 9 | Offer a Game of Poker | Stakes 100 · 500 · 1,000 · 5,000 gold |
+| 9 | Offer a Game of Poker | 7-card stud / 5-card draw |
 | 10 | Assign Crew | Your mates' roles and flagship cabins |
 | 11 | Talk to Your Crew | Sit down with a mate (gifts only to mates of the opposite sex) |
 
@@ -673,7 +673,7 @@ Fatigue from getting soaked differs by sea — within 25° latitude, showers act
 
 ### Fishing (F)
 
-Choose a wreck rumor at the tavern for its waters and witness. Meet the named witness in person. Rumors about historical ships begin in the year they sank. After your first wreck rumor, one nearby ancient, legendary or later wreck is revealed every five years. Captains from beyond the game’s era appear as mirages in the indicated region’s taverns. At the site, open Fishing, select the wreck and cast deep. Reel in to secure the towline.
+Choose a wreck rumor at the harbor for its waters and witness. Meet the named witness in person. Rumors about historical ships begin in the year they sank. After your first wreck rumor, one nearby ancient, legendary or later wreck is revealed every five years. Captains from beyond the game’s era appear as mirages in the ports of the indicated region. At the site, open Fishing, select the wreck and cast deep. Reel in to secure the towline.
 
 Recovering the hull costs 15 fatigue. The ship joins your fleet at 3 current durability with its own figurehead. Repair it at a shipyard. If you decline or your fleet is full, return and fish again. Each of the 26 hulls can be recovered once.
 

@@ -3,6 +3,8 @@
    ② 아메리카: 관문(서쪽 항로)이 알려지고 그 바다의 발견물 다섯이 보고되어야 시작 — 넷이면 아직, 관문 없이 다섯이어도 아직, 찾기만 하고 알리지 않은 것은 빼고, 경쟁자의 발표는 센다
    ③ 점점 늘어난다: 시작한 날 20% → 5년 60% → 10년 100% · 「해적이 나타나기 시작했다」 소문 한 번 · 옛 저장(오래전에 열린 바다)은 처음부터 100%, 소문 없이
    ④ 처음 5년: 이름난 해적은 먼저 덤비지 않는다(다가가면 「싸운다 / 교전하지 않고 지나간다」) — 5년 뒤에는 덤빈다 · 소굴 두목은 예외
+   ⑤ 다섯 이야기의 1~2장과 명성 3만 경계 · 아르슬란의 동료 사건 · 일반 항해와 파견 상선대
+   ⑥ 통행료 납부·일지 복원·휴전 89일과 90일 경계
    콘솔 오류 0. */
 'use strict';
 const path = require('path');
@@ -121,6 +123,72 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       s.loc = { mode: 'sea', lon: d.dock[1] + 0.8, lat: d.dock[0] + 0.3, heading: 0 };
       const ch = G.Lair.spawn([]);
       out.chief = ch ? ch.hostile === true && !ch.calm : 'none';
+      // ⑤ 같은 지중해에서 장과 명성만 바꾼다. 출현을 판정할 때의 확률도 직접 비교한다.
+      s = fresh(1494);
+      const chance = () => SEA.pirateChance(15, 36);
+      const normal = chance(), early = normal * 0.2;
+      out.normal = normal;
+      out.campaigns = ['arslan', 'gold', 'jhook', 'song'].filter(mode => {
+        const t = s[mode] = { act: 1, beats: {} };
+        s.player.fame = 0;
+        const first = chance() === early;
+        t.act = 2;
+        s.player.fame = 30000;
+        const second = chance() === early && SEA.pirateChance(15, 36, { squad: true }) === normal && SEA.pirateChance(-80, 22) === 0;
+        G.Fame.add('ex', 1);
+        const famous = chance() === normal;
+        s.player.fame = 0;
+        t.act = 3;
+        const third = chance() === normal;
+        delete s[mode];
+        return first && second && famous && third;
+      });
+      s.story = { found: [] };
+      s.player.fame = 30001;
+      out.photoFamous = chance() === normal;
+      s.player.fame = 30000;
+      out.photo = [chance()];
+      for (const trace of G.STORY.traces.slice(0, 2)) { s.story.found.push(trace[0]); out.photo.push(chance()); }
+      delete s.story;
+      s.arslan = { act: 6, beats: { a2_convoy_after: 1, r_sche: 6 } };
+      G.Game.state = s = G.State.deserialize(G.State.serialize());
+      out.side = chance() === early;
+      s.arslan.beats.a3_news = 7;
+      out.side = out.side && chance() === normal;
+      delete s.arslan;
+      out.free = chance() === normal;
+      // ⑥ 옛 일지에서도 성공한 교섭만 휴전을 시작한다.
+      s = fresh(1520); s.day = 365 * 10; s.settings.autosave = false; s.flags.prologue = true;
+      s.loc = { mode: 'sea', lon: 15, lat: 36, heading: 0 };
+      G.Game.go('sea', { fresh: true });
+      delete s.pirateAct;
+      s.player.gold = 0;
+      UI.ask = async () => 'pay';
+      let battle = false;
+      UI.fade = async () => { battle = true; };
+      const broke = mkPirate(); SEA.runtime().npcs = [broke];
+      await SEA.encounterForTest(broke, false);
+      out.unpaid = battle && PA.truceLeft() === 0;
+      s.player.gold = 10000;
+      const cost = SEA.tollOf();
+      await SEA.encounterForTest(mkPirate(), false);
+      out.paid = PA.truceLeft() === 90 && s.player.gold === 10000 - cost && chance() > 0;
+      out.exempt = !PA.passesBy(ch) && !PA.passesBy({ kind: 'navy' }) && !PA.passesBy({ kind: 'pirate', tut: true });
+      s.loc = { mode: 'city', city: 0, via: 'sea' };
+      s.day += 89; s.date = U.addDays(s.date, 89);
+      G.Game.state = s = G.State.deserialize(G.State.serialize());
+      G.Game.go('sea', { depart: 0 });
+      const rt = SEA.runtime();
+      Object.assign(s.loc, { lon: 15, lat: 36 });
+      Object.assign(n2, { lon: 15.1, lat: 36, heading: 0, patrol: true, roamLon: 15.1, roamLat: 36 });
+      rt.paused = true; rt.npcs = [n2]; rt.tipScan = 0;
+      let encounters = 0;
+      UI.ask = async () => { encounters++; return null; };
+      SEA.update(1 / 30);
+      out.day89 = PA.truceLeft() === 1 && PA.passesBy(mkPirate()) && !encounters && n2.lon > 15.1 && n2.hostile;
+      s.day++; s.date = U.addDays(s.date, 1); rt.tipScan = 0;
+      SEA.update(1 / 30);
+      out.day90 = PA.truceLeft() === 0 && encounters === 1;
       return out;
     });
     ok(r.k0 === 'med=1 atl=1 north=0 amer=0 ind=0 sea=0 east=1', '1480년: 지중해·대서양·동아시아(왜구)만 해적이 있다 — ' + r.k0);
@@ -139,6 +207,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.after, '5년이 지나면 이름난 해적도 덤빈다');
     ok(r.ask && r.ask.o.join(',') === '싸운다,교전하지 않고 지나간다', '먼저 덤비지 않는 이름난 해적에게 다가가면: 싸운다 / 교전하지 않고 지나간다');
     ok(r.chief === true, '해적 소굴의 두목은 처음 5년에도 덤빈다');
+    ok(r.normal > 0 && r.free && r.campaigns.length === 4, '1~2장 명성 30,000까지 평소의 20%, 30,001 또는 3장부터 원래 확률 · ' + r.campaigns.join(' · '));
+    ok(r.photoFamous && r.photo[0] === r.normal * 0.2 && r.photo[1] === r.photo[0] && r.photo[2] === r.normal, '아버지의 사진 첫 두 흔적 · 지중해 출현 확률 ' + r.photo.map(p => (p * 100).toFixed(1) + '%').join(' → '));
+    ok(r.side, '아르슬란 2막 도중 6막 동료를 만나도 본편 3막부터 해적 빈도가 돌아온다');
+    ok(r.unpaid && r.paid && r.exempt, '통행료를 낸 뒤에만 90일 휴전, 해적 출현·군함·소굴 두목·튜토리얼은 유지');
+    ok(r.day89 && r.day90, '항구에서 89일 뒤 일지를 불러와 재출항하면 이름난 해적도 지나가고, 90일이 지나면 같은 배가 먼저 교전');
     ok(!errors.length, '콘솔 오류 0' + (errors.length ? ' — ' + errors.slice(0, 3).join(' / ') : ''));
     console.log('통과: 해적이 활동하는 바다');
   } finally { await browser.close(); }

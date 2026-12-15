@@ -3,7 +3,8 @@
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
 const ROOT = path.resolve(__dirname, '..');
 let fail = 0;
 function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail++; }
@@ -67,6 +68,9 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
       out.bn.both = has('bonny') && has('mread'); out.bn.jack = said.some(t => /사내답게 싸웠으면/.test(t)); out.bn.pistol = hasItem('calico_pistol');
       // ⑩ 검은 수염 — 통행세를 내면 싸우지 않는다 / 싸워 이기면 동료
       s = fresh(1695, 5, 1, [-76.0, 35.0], { gold: 10000 }); picks = ['pay']; await RV.atSea(); out.tc = { gold: s.player.gold, how: s.rovers.teachHow, smoke: said.some(t => /수염에서 연기/.test(t)) };
+      s.loc.lon = -77; s.loc.lat = 19; s.day += 89;
+      out.tc.truce = G.PirateAct.truceLeft() === 1 && !RV.seaPending();
+      s.day++; out.tc.expired = !G.PirateAct.truceLeft() && RV.seaPending();
       s = fresh(1695, 5, 1, [-76.0, 35.0]); picks = ['fight']; await RV.atSea(); G.Rel.afterBattle({ great: 'rv_teach' }, 'win', []); await RV.atSea(); out.tc.mate = has('blackbeard'); out.tc.fuse = hasItem('blackbeard_fuse');
       out.tcEarly = (fresh(1680, 5, 1, [-76.0, 35.0]), RV.seaPending());
       // 소식
@@ -88,6 +92,7 @@ function ok(v, msg) { console.log((v ? '  ✓ ' : '  ✗ ') + msg); if (!v) fail
     ok(r.omPend && r.om.st === 'fighting' && r.om.boss === 'rv_grace' && r.om.ships === 4 && r.om.after && r.om.st2 === 'friends' && r.om.mate && r.om.brooch && r.om.whisky, '⑧ 그레이스 오말리 — 갤리선과 맞붙어 이기면 털고, 그날 밤 위스키 → 동료');
     ok(r.bn.gold === 8000 && r.bn.how === 'lost' && !r.bn.mates && r.bn.again === false && r.bn.both && r.bn.jack && r.bn.pistol, '⑨ 앤 보니·메리 리드 — 지면 20% 털리고 웃으며 떠남 → 180일 뒤 다시 붙어 이기면 둘 다 동료');
     ok(r.tc.gold === 8500 && r.tc.how === 'paid' && r.tc.smoke && r.tc.mate && r.tc.fuse && r.tcEarly === false, '⑩ 검은 수염 — 통행세 15% / 맞붙어 이기면 동료 · 1685년 전엔 없다');
+    ok(r.tc.truce && r.tc.expired, '검은 수염에게 통행세를 내면 다른 해역의 보니도 90일이 지나야 나타남');
     ok(JSON.stringify(r.news) === JSON.stringify(['메이플라워 서약', '플리머스', '왐파노아그와의 약속', '스페르베르호의 난파', '하멜의 탈출', '하멜 표류기']) && r.old === 0, '소식 · 옛 저장');
     ok(!errors.length, '콘솔 오류 0 ' + errors.slice(0, 3).join(' | '));
     console.log(fail ? '\n실패 ' + fail : '\n통과');

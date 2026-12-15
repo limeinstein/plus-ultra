@@ -268,7 +268,7 @@
   };
   RV.PIRATE = PIRATE;
   function pirateFree(key) { return PIRATE[key].mates.every(free); }
-  function pirateOpen(key) { var b = st(); return !!(b && !b[key] && pirateFree(key) && cooled(key) && inWin(K()[key]) && inBox(K()[key])); }
+  function pirateOpen(key) { var b = st(); return !!(b && !b[key] && !G.PirateAct.truceLeft() && pirateFree(key) && cooled(key) && inWin(K()[key]) && inBox(K()[key])); }
   function pirateAfter(key) { var b = st(); return !!(b && (b[key] === 'won' || b[key] === 'lost') && S().loc.mode === 'sea'); }
   function roll(key) {   // 하루에 한 번만 굴린다
     var b = st(), s = S(), d = b.roll || (b.roll = {});
@@ -282,9 +282,14 @@
     var toll = Math.max(100, Math.round(s.player.gold * k.toll));
     var v = await UI.ask(P.title + ' — 통행세를 내든지 싸우든지', [
       { label: '맞서 싸운다', value: 'fight' },
-      { label: '통행세 금화 ' + num(toll) + '닢을 낸다', value: 'pay', dis: s.player.gold < toll },
+      { label: '통행세 금화 ' + num(toll) + '닢을 낸다 (' + G.BALANCE.pirateAct.truceDays + '일 휴전)', value: 'pay', dis: s.player.gold < toll },
       { label: '돛을 올려 달아난다', value: 'flee' }], who(P.boss));
-    if (v === 'pay' && s.player.gold >= toll) { s.player.gold -= toll; later(key, 'paid'); await play([[P.boss, '현명하군! 이 바다에서 또 보자.']]); log(P.title + '에 통행세 금화 ' + num(toll) + '닢을 냈다.'); refresh(); return true; }
+    if (v === 'pay' && s.player.gold >= toll) {
+      s.player.gold -= toll; G.PirateAct.startTruce(); later(key, 'paid');
+      await play([[P.boss, '현명하군! 이 바다에서 또 보자.']]);
+      log(P.title + '에 통행세 금화 ' + num(toll) + '닢을 냈다. 해적과 ' + G.PirateAct.truceLeft() + '일간 휴전한다.');
+      refresh(); return true;
+    }
     if (v !== 'fight') { later(key, 'fled'); await play([[null, '돛을 한껏 올려 바람을 탔다. 뒤에서 해적들의 웃음소리와 함께 포탄 하나가 물기둥을 세웠다.']]); refresh(); return true; }
     b[key] = 'fighting';
     var sp = P.spec, spec = { id: 'rv_' + key, foe: sp.foe, foeLabel: sp.foeLabel, ships: sp.ships.slice(), names: sp.names.slice(), boss: sp.boss,

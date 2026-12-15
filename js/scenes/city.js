@@ -745,7 +745,7 @@
     var host = B.resident && B.resident(c, arg);
     if (host && host.courtshipSex) items.push(G.Residents.talkCommand(c, host));
     items.push({ label: B.exitLabel || U.j(title, '을/를') + ' 나온다', icon: 'boot', exit: true, onClick: function () { C.run(function () { return C.leave(); }); } });
-    UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true, building: true, cityName: c.name, help: B.help && B.help(c, arg) });
+    UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true, building: true, home: B === C.B.home, cityName: c.name, help: B.help && B.help(c, arg) });
     if (B.panel) { var pn = B.panel(c, arg); if (pn) UI.add(pn); }
     if (host) UI.add(G.Residents.panel(host, host.name, function () { return G.Residents.talk(c, host); }));
     // 어느 건물에서든 구석의 책 아이콘으로 수첩을 열고, 닫으면 이 메뉴로 돌아온다.

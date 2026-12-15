@@ -391,6 +391,15 @@
     if (['regional_jewel_6_2', 'regional_jewel_6_3', 'regional_medicine_0', 'regional_medicine_2', 'regional_medicine_3'].indexOf(it.id) >= 0) it.subRegion = '조선';
   });
   G.ITEM = {}; G.ITEMS.forEach(function (it) { G.ITEM[it.id] = it; });
+  // 호감도가 따로 없는 장신구는 가격이 가장 가까운 일반 선물과 같은 호감을 준다.
+  var ordinaryGifts = G.ITEMS.filter(function (it) {
+    return it.kind === 'gift' && !it.ring && !it.rare && !it.marketCollection && it.gv > 0;
+  });
+  G.giftValueByPrice = function (price) {
+    return ordinaryGifts.reduce(function (best, it) {
+      return Math.abs(it.price - price) < Math.abs(best.price - price) ? it : best;
+    }).gv;
+  };
   // 이미 팔던 군악 악기는 새 품목을 중복해서 만들지 않고 용도 표시만 보탠다.
   ['flute', 'piccolo', 'oboe', 'clarinet', 'bassclarinet', 'eflatclarinet', 'bassoon', 'saxophone', 'frenchhorn', 'trumpet', 'cornet', 'trombone', 'basstrombone', 'tuba', 'snaredrum', 'tenordrum', 'bassdrum', 'cymbals', 'glockenspiel', 'bagpipes', 'taepyeongso', 'janggu', 'zurna', 'davul', 'naqqara', 'nafir', 'karna', 'nakers', 'medievaltrumpet'].forEach(function (id) { G.ITEM[id].military = '군악 합주·행진'; });
   G.ITEM_KIND = { weapon: '무기', armor: '방어구', tool: '항해도구', gift: '장신구', mgift: '남자 선물', instrument: '악기', medicine: '약', special: '특수', treasure: '보물', evidence: '증거품' };

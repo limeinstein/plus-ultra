@@ -119,6 +119,21 @@
     return Object.keys(towns).find(function (r) { return towns[r].indexOf(c.id) >= 0; }) ||
       (G.Img.maidPool(c) || [])[0] || '';
   }
+  function parentRegion(id) {
+    if (!id) return '';
+    var growth = KL().growth['mate:' + id];
+    if (growth) return growth.home;
+    // 여급의 임시 그림 묶음이나 이야기 동료가 합류한 항구는 본인의 출신지와 다를 수 있다.
+    var maid = G.MAID[id], mate = G.MATE[id], range = G.MATE_RANGE && G.MATE_RANGE[id];
+    var city = maid ? maid.city : mate && mate.home;
+    if (city == null && mate && range) {
+      // 같은 양식을 쓰는 런던·함부르크·암스테르담도 처음 머물던 항구로 가른다.
+      // 고유 복식이 따로 있는 타지 사람의 경우에는 그 고장과 맞을 때만 쓴다.
+      var town = G.CITY_DATA[range.home], local = hometown(town);
+      if (town && (!mate.style || G.Img.folkStyle(town) === mate.style || regionsOf(id).indexOf(local) >= 0)) return local;
+    }
+    return hometown(G.CITY_DATA[city]) || regionsOf(id)[0];
+  }
   // 제독의 고향과 아이의 실제 부모를 함께 본다. 옛 일지에 도시 양식의 여러 고장이 섞여 있으면 다시 찾는다.
   HL.parentRegions = function (k) {
     if (k.parentRegions && k.parentRegions.length && k.parentRegions.length <= 2) return k.parentRegions.slice();
@@ -127,27 +142,29 @@
     var saved = (k.artFamily || '').replace(/^from_/, '');
     if (saved && !G.MAID[saved] && !G.MATE[saved]) saved = saved.replace(/_\d+$/, '');
     var other = k.father || k.mother || (G.MAID[saved] || G.MATE[saved] ? saved : p.wife);
-    var mate = G.MATE[other];
-    add((mate && hometown(G.CITY_DATA[mate.home])) || regionsOf(other)[0]);
+    add(parentRegion(other));
     add(hometown(c));
     return result;
   };
   function chosen(k) {
     return k.portraitChoice || (k.sex === 'f' && KL().daughterGrowth[k.daughterPortrait] ? 'v' + k.daughterPortrait : '');
   }
-  function matches(areas, regions) {
-    return areas.split(' ').some(function (a) {
-      return (KL().areas[a] || a).split(' ').some(function (r) { return regions.indexOf(r) >= 0; });
+  // 제독·동료 그림이 빠져 원래 나이의 그림으로 대체된 경우도 걸러 낸다.
+  function completePortrait(sex, id) {
+    if (!KL().growth[id]) return LOOK().stages.every(function (entry) { return G.Img.childPair(sex, id, entry[1]); });
+    var faces = new Set(), halves = new Set();
+    return Object.values(G.FX.heroPortraitAge).every(function (age) {
+      var pair = G.Img.childPair(sex, id, age);
+      if (!pair || faces.has(pair.img) || halves.has(pair.half)) return false;
+      faces.add(pair.img); halves.add(pair.half);
+      return true;
     });
   }
-  /** 같은 지역에 속해도 그림 한 쌍이라도 빠지면 선택 후보에서 제외한다. */
+  /** 양쪽 고장에 모두 맞는 사람도 목록에서 한 번만 센다. */
   HL.portraitPool = function (k) {
     var L = KL(), sex = k.sex === 'f' ? 'f' : 'm', regions = HL.parentRegions(k);
     return L.portraits[sex].concat(L.families).filter(function (item) {
-      if (!matches(item[2], regions)) return false;
-      return LOOK().stages.every(function (entry) {
-        return G.Img.childPortrait(sex, item[0], entry[1], false);
-      });
+      return L.matches(item[2], regions) && completePortrait(sex, item[0]);
     });
   };
   // 남은 후보 수로 똑같이 나뉘지 않는 끝부분은 버린다. 항해·사건의 난수 순서는 바꾸지 않는다.
@@ -170,6 +187,13 @@
   }
   HL.portraitChoices = function (k) {
     k.parentRegions = HL.parentRegions(k);
+    // 이미 뽑은 네 명은 고장표를 고쳐도 그대로다. 옛 일지에 기록한 순서를 우선한다.
+    var ids = k.portraitOptions, L = KL(), sex = k.sex === 'f' ? 'f' : 'm';
+    if (Array.isArray(ids) && ids.length === G.BALANCE.family.portraitChoices && new Set(ids).size === ids.length) {
+      var all = L.portraits[sex].concat(L.families);
+      var saved = ids.map(function (id) { return all.find(function (item) { return item[0] === id; }); });
+      if (saved.every(function (item) { return item && completePortrait(sex, item[0]); })) return saved;
+    }
     return portraitOptions(k, HL.portraitPool(k));
   };
   /** 직접 지정 > 이전 딸 성장 초상 > 태어날 때의 모습 > 이전 일지의 전용 그림·변형·지역 순서. */
@@ -553,11 +577,11 @@
   HL.chooseKidPortrait = async function (k) {
     var current = chosen(k), stage = HL.stage(k) || 5;
     var opts = HL.portraitChoices(k).map(function (item) {
-      var key = G.Img.childPortrait(k.sex, item[0], stage, false);
+      var pair = G.Img.childPair(k.sex, item[0], stage);
       var active = current === item[0];
       return { label: item[1], value: item[0], cls: 'kid-look' + (active ? ' selected' : ''),
-        html: '<div class="kid-look-art"><img class="kid-knee" alt="" src="' + U.esc(G.Img.src(key + '_half')) +
-          '"><img class="choice-thumb" alt="" src="' + U.esc(G.Img.src(key)) + '"></div><span>' + U.esc(item[1]) +
+        html: '<div class="kid-look-art"><img class="kid-knee" alt="" src="' + U.esc(G.Img.src(pair.half)) +
+          '"><img class="choice-thumb" alt="" src="' + U.esc(G.Img.src(pair.img)) + '"></div><span>' + U.esc(item[1]) +
           '</span>' + (active ? '<small>선택 중</small>' : '') };
     });
     opts.push({ label: '자동 배정', value: 0, right: current ? '' : '선택 중', icon: 'heart' });

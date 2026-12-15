@@ -192,6 +192,7 @@
       r = { id: id, name: x.name, kind: x.kind, desc: x.desc, relic: x.disc, rare: true, reg: [],
         price: Math.max(300, Math.round(d.val * x.v / 50) * 50) };
       for (var k in x.extra) if (k !== 'rid') r[k] = x.extra[k];
+      if (r.kind === 'gift' && r.gv == null) r.gv = G.giftValueByPrice(r.price);
       // 실존 소장품·출토품으로 바꾼 이름과 설명 (tools/heritage → js/data/heritage.js)
       var RH = G.HERITAGE && G.HERITAGE.relic[id];
       if (RH) { r.real = RH; if (RH.name) { r.name0 = r.name; r.name = RH.name; } if (RH.desc) { r.desc0 = r.desc; r.desc = RH.desc; } }

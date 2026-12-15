@@ -197,15 +197,20 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const q = SQ.form(c, 'pirate', s.fleet.ships.slice(1, 4), s.mates.slice(1, 4));
       if (!q) return { fail: SQ.check(c, 'pirate', s.fleet.ships.slice(1, 4), s.mates.slice(1, 4)).why };
       const after = G.Scenes.sea.pirateChance(lon, lat), mRisk1 = SQ.legRisk(SQ.list()[0], SQ.list()[0].route.a, SQ.list()[0].route.b, 20);
+      s.arslan = { v: 2, act: 1 };
+      const storyRisk = SQ.legRisk(SQ.list()[0], SQ.list()[0].route.a, SQ.list()[0].route.b, 20);
+      const storyChance = G.Scenes.sea.pirateChance(lon, lat);
+      delete s.arslan;
       const far = G.Scenes.sea.pirateChance(-70, 15), farK = SQ.pirateK(-70, 15);
       const bt0 = s.player.fameBy.bt || 0, v0 = SQ.vault(c.id);
       G.Game.passDays(150);
-      return { zone: q.zone, before, after, mRisk0, mRisk1, farK, raids: q.raids || 0, profit: q.profit || 0, bt: (s.player.fameBy.bt || 0) - bt0, fameGiven: q.fameGiven || 0, vault: SQ.vault(c.id) - v0, win: SQ.winP(q), log: (q.log || []).slice(0, 2).map(e => e.t) };
+      return { zone: q.zone, before, after, mRisk0, mRisk1, storyRisk, storyChance, farK, raids: q.raids || 0, profit: q.profit || 0, bt: (s.player.fameBy.bt || 0) - bt0, fameGiven: q.fameGiven || 0, vault: SQ.vault(c.id) - v0, win: SQ.winP(q), log: (q.log || []).slice(0, 2).map(e => e.t) };
     });
     if (r.fail) throw new Error('해적단을 꾸리지 못했다: ' + r.fail);
     r.log.forEach(t => console.log('      · ' + t));
     ok(r.zone === 'med' && Math.abs(r.after / r.before - 0.5) < 0.01 && r.farK === 1, '해적단이 지중해를 돈다 — 그 바다에서 해적을 만날 확률 ' + (r.before * 100).toFixed(1) + '% → ' + (r.after * 100).toFixed(1) + '% (다른 바다는 그대로)');
     ok(r.mRisk1 < r.mRisk0, '지중해를 지나는 우리 상선대의 습격 확률도 준다 (' + Math.round(r.mRisk0 * 100) + '% → ' + Math.round(r.mRisk1 * 100) + '%)');
+    ok(r.storyRisk === r.mRisk1 && r.storyChance < r.after, '이야기 초반에는 제독이 만나는 해적만 줄고 파견 상선대의 습격 확률은 유지된다');
     ok(r.raids >= 3 && r.profit > 0, '다섯 달 동안 상선 ' + r.raids + '척을 털고 ' + r.profit + '닢을 남겼다 (이길 확률 ' + Math.round(r.win * 100) + '%)');
     ok(r.fameGiven >= 1 && r.bt >= r.fameGiven, '해적질 명성의 10%가 제독에게 (전투 +' + r.fameGiven + ')');
 
@@ -310,9 +315,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         out.boarded = limit === 114 && s.fleet.crew === 200 && SQ.waitingCrew(c.id) === 0;
 
         const pirate = SQ.form(c, 'pirate', s.fleet.ships.slice(1), s.mates.filter(m => mates.some(mm => mm.id === m.id)));
-        s.fleet.ships.push(...[4, 5, 6, 7].map(ship));
+        for (let i = 4; s.fleet.ships.length < G.MAX_SHIPS; i++) s.fleet.ships.push(ship(i));
         s.fleet.crew = R.crewMax();
-        for (let i = 0; i < 3; i++) Dock.put(c, ship(8 + i));
+        for (let i = 0; i < 3; i++) Dock.put(c, ship(3 + G.MAX_SHIPS + i));
         pirate.crew = 31; // 이미 잃은 선원은 해산으로 돌아오지 않는다.
         pirate.at.cargo = { q: 2, q0: 4, cost: 1000 };
         const moneyBefore = SQ.vault(c.id), waitingBefore = SQ.waitingCrew(c.id), crewBefore = s.fleet.crew;

@@ -32,7 +32,7 @@
   witness('every', '헨리 에브리', '1694~1696년 인도양·대서양의 팬시호 선원단', ['pr_every']);
   witness('kidd', '윌리엄 키드', '1695년부터 인도양·대서양의 어드벤처 갤리호 선원단', ['pr_kidd']);
   witness('wang', '왕직', '1540~1559년 동아시아 바다의 오봉 선단', ['pr_wangzhi']);
-  // 게임 연표가 끝난 뒤 활동하는 선장은 해당 해역 술집의 신기루에서 직접 대면한다.
+  // 게임 연표가 끝난 뒤 활동하는 선장은 해당 해역 부두의 신기루에서 직접 대면한다.
   witness('roberts', '바솔로뮤 로버츠', '아프리카 항구', ['pr_roberts'], null, '내 배들은 모두 같은 이름을 이어받았소. 로페스곶에서 선미의 글자를 찾아보시오.');
   witness('bellamy', '새뮤얼 벨러미', '아메리카 항구', ['pr_bellamy'], null, '안개가 걷히거든 케이프코드 동쪽으로 가시오. 모래 속에 우리 배의 종이 있소.');
   witness('redflag', '정일수', '동아시아 항구', ['pr_chingshih','pr_zhangbao'], null, '주강 어귀에서 붉은 기폭을 찾으시오. 물이 빠지면 기함의 깃대가 먼저 보일 것이오.');
@@ -53,7 +53,8 @@
   function heard(id) {
     if (record(id).wreckRumor) return true;
     var h = state().hints[id];
-    return !!(h && [h].concat(h.more || []).some(function (entry) { return /^tavern(:|$)/.test(entry.src); }));
+    // 옛 일지에는 난파선 소문의 출처가 술집으로 남아 있다.
+    return !!(h && [h].concat(h.more || []).some(function (entry) { return entry.src === 'harbor:wreck' || /^tavern(:|$)/.test(entry.src); }));
   }
   /* 소문이 도는 때 (2026-12-13): 실제 인물의 배는 가라앉은 해부터, 나머지는 첫 난파선 소문을 들은 뒤 5년마다 하나씩.
      s.wreckCycle = { start: 첫 소문을 들은 달(년×12+월), got: [그 뒤 5년마다 소문이 돈 배] } */
@@ -75,7 +76,7 @@
     }
     return added;
   };
-  /** 술집에서 이 배의 소문을 들을 수 있는가 */
+  /** 항구에서 이 배의 소문을 들을 수 있는가 */
   function rumorOpen(w) {
     if (w.kind === 'hist') return state().date.y >= w.from;   // 아직 가라앉지 않은 배는 소문을 들었더라도(옛 일지) 건질 수 없다
     if (record(w.id).wreckRumor) return true;
@@ -91,6 +92,11 @@
     return !!(l && l.mode === 'sea' && W.ready(id) && G.Geo.dist(l.lon, l.lat, w.lon, w.lat) <= rules().radius);
   };
   function collected(id) { return !!record(id).wreckRaised; }
+  function listed(w) { return rumorOpen(w) || collected(w.id); }
+  W.hasNews = function (c) {
+    W.refresh(c.lon, c.lat);
+    return Object.values(ships).some(listed);
+  };
   W.near = function () { return Object.values(ships).filter(function (w) { return !collected(w.id) && W.atSite(w.id); }); };
   function fresh() { return Object.values(ships).filter(function (w) { return rumorOpen(w) && !heard(w.id) && !collected(w.id); }); }
   W.count = function (c) {
@@ -109,16 +115,16 @@
     return location(w);
   }
   function J(word, pair) { return U.j(word, pair).slice(word.length); }
-  /** 술집 주인이 들려주는 소문 — 배의 갈래에 따라 */
+  /** 항구에서 들려주는 소문 — 배의 갈래에 따라 */
   function rumorLine(w) {
     if (w.kind === 'ancient') return w.waters + '에서 그물을 걷던 어부들이 아주 먼 옛날 배의 뼈대를 보았다더군. 이 고장에서는 그 배를 ' + w.name + J(w.name, '이라/라') + ' 부르네.';
     if (w.kind === 'legend') return '믿거나 말거나지만, ' + w.waters + '에서 ' + w.name + J(w.name, '을/를') + ' 보았다는 어부들이 있다네. 물이 잠잠한 날이면 물 밑에 그 모습이 비친다더군.';
     if (w.kind === 'future') return '이상한 이야기가 있네. ' + w.waters + '에서 아무도 본 적 없는 배, ' + w.name + J(w.name, '이/가') + ' 신기루처럼 가라앉는 것을 보았다는군.';
     return '뱃사람들 말로는 ' + w.waters + ' 물 밑에 ' + w.name + J(w.name, '이/가') + ' 가라앉아 있다더군.';
   }
-  W.tavern = async function (c, keeper) {
+  W.harbor = async function (c, keeper) {
     W.refresh(c.lon, c.lat);
-    var all = Object.values(ships).filter(function (w) { return rumorOpen(w) || collected(w.id); }).sort(function (a, b) {
+    var all = Object.values(ships).filter(listed).sort(function (a, b) {
       return G.Geo.dist(c.lon,c.lat,a.lon,a.lat) - G.Geo.dist(c.lon,c.lat,b.lon,b.lat);
     });
     if (!all.length) { await UI.say('요즘은 가라앉은 배 이야기가 들리지 않는군. 바다가 조용하다는 뜻이니 다행이지.', keeper); return; }
@@ -130,7 +136,7 @@
     if (!rumorOpen(w) && !collected(id)) return;
     if (collected(id)) { await UI.say(w.waters + '에서 건져 낸 그 ' + G.SHIP[w.type].name + '형 배 말인가. 이제는 자네 함대에서 다시 바다를 달리고 있지 않나.', keeper); return; }
     var lines = [rumorLine(w)];
-    if (p && !met(w.witness)) lines.push(p.echo ? '그 배를 몰던 ' + p.name + '의 신기루가 ' + p.where + '의 술집 창가에 나타난다는 말도 있네. 만나서 이야기를 들어 보게.'
+    if (p && !met(w.witness)) lines.push(p.echo ? '그 배를 몰던 ' + p.name + '의 신기루가 ' + p.where + ' 부두에 나타난다는 말도 있네. 만나서 이야기를 들어 보게.'
       : '그 배를 알아보려면 ' + p.name + '에게 직접 이야기를 들어야 할 걸세.');
     lines.push('그 바다에 닿거든 낚싯줄을 아주 깊이 드리워 보게. 무거운 것이 걸리면 그게 그 배일 걸세.');
     await UI.say(lines.join('\n'), keeper);
@@ -138,13 +144,13 @@
     if (!heard(id)) {
       (s.disc[id] || (s.disc[id] = {})).wreckRumor = true;
       if (!s.wreckCycle) s.wreckCycle = { start: monthNow(), got: [] };   // 첫 난파선 소문 — 여기서부터 5년마다 다른 배의 소문이 돈다
-      G.Disc.addHint(id, 'tavern:wreck');
-      G.State.log('술집에서 들은 난파선 소문 · ' + w.name + ' — ' + location(w) + ' · ' + lines.join(' '));
+      G.Disc.addHint(id, 'harbor:wreck');
+      G.State.log('항구에서 들은 난파선 소문 · ' + w.name + ' — ' + location(w) + ' · ' + lines.join(' '));
       UI.toast(location(w) + ' — 그 바다에서 낚시를 열고 「' + w.name + ' 인양」을 고르십시오.', 'ship', 6000);
     }
     var sameRegion = c.region === w.reg || (w.reg === 6 && c.region === 9);
     if (p && p.echo && !met(w.witness) && sameRegion &&
-        await UI.confirm('창가에 ' + p.name + '의 신기루가 나타났다. 다가가 이야기를 듣겠습니까?', '만난다', '나중에')) {
+        await UI.confirm('부두에 ' + p.name + '의 신기루가 나타났다. 다가가 이야기를 듣겠습니까?', '만난다', '나중에')) {
       var person = (G.SEA_PIRATES || []).find(function (x) { return x.id === p.ids[0]; });
       var speaker = person && G.Captains ? G.Captains.speaker({ cap: person, kind: 'pirate', zone: person.zones[0] }) : { name: p.name };
       await UI.say(p.echo, speaker);

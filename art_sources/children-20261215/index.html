@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>자녀 성장 초상첩 · Loop of Good Hope</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#2b2017;background:#f3ebd9;font:16px/1.55 'Malgun Gothic',sans-serif}
+header{background:#173d40;color:#fbf3e3;padding:36px max(4vw,18px) 26px;border-bottom:4px solid #cfa968}
+header small{letter-spacing:.17em;color:#e7c991;font:bold 13px Georgia}
+h1,h2{font-family:Georgia,'Batang',serif;margin:5px 0}h1{font-size:clamp(27px,4vw,42px)}
+p{margin:0}main{max-width:1650px;margin:auto;padding:0 clamp(12px,4vw,60px) 60px}
+nav{position:sticky;top:0;z-index:2;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 0;background:#f3ebd9;border-bottom:1px solid #cfbd9f}
+button,select{font:inherit;cursor:pointer;padding:6px 14px;border-radius:5px;border:1px solid #bbaa89;background:#fffaf1;color:inherit}
+button[aria-pressed=true]{background:#205555;color:white;border-color:#205555}
+button:focus-visible,select:focus-visible{outline:3px solid #b47618}
+output{margin-left:auto;font-size:15px}article{margin-top:24px;content-visibility:auto;contain-intrinsic-size:auto 300px}
+h2{font-size:22px} h2 small{font:normal 14px 'Malgun Gothic',sans-serif;color:#70583e;margin-left:14px}
+.row{display:grid;grid-template-columns:repeat(7,minmax(114px,1fr));overflow-x:auto;gap:7px;padding:3px}
+.cell{background:#e6d6b8;padding:0;border-color:#d3bf9b;overflow:hidden}
+.cell:hover{border-color:#84531c;background:#f5ddac}
+.cell b{display:block;font-size:14px;padding:3px;background:#fffbef}
+.art{display:block;position:relative;aspect-ratio:2/3;background:radial-gradient(ellipse,#fff9ea,transparent)}
+img{max-width:100%;object-fit:contain}.art>img:first-child{width:100%;height:100%}
+.art>img+img{position:absolute;bottom:3%;right:2%;width:40%;border:1px solid #a68a58;border-radius:50%;background:#fdf3de}
+dialog{max-width:95vw;border:none;border-radius:8px;padding:14px;color:#f7e6ca;background:#223941}
+dialog::backdrop{background:#14110ed9}
+dialog div{display:flex;gap:12px;align-items:center}dialog img{width:min(42vw,56vh);max-height:79vh}
+dialog form{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+dialog button{background:#315655;border-color:#d1bd94}
+@media(max-width:650px){select,button{font-size:14px;padding:6px 10px}header p{font-size:14px}output{margin-left:0}h2{font-size:18px}}
+</style>
+<header><small>LOOP OF GOOD HOPE　/　FAMILY</small><h1>자녀 성장 초상첩</h1>
+<p id="summary"></p><p>그림을 누르면 같은 시기의 얼굴상과 무릎상을 크게 볼 수 있습니다. 제독과 동료의 다섯 시기 초상은 8~12세에 어린 시절, 30대에 청년기 그림을 함께 씁니다.</p></header>
+<main><nav><button data-sex="m" aria-pressed="true">아들</button><button data-sex="f" aria-pressed="false">딸</button>
+<select aria-label="고장" id="area"><option value="">모든 고장</option></select>
+<select aria-label="외형 구분" id="source"><option value="">모든 외형</option><option value="player">제독</option><option value="mate">동료</option><option value="family">가족 전용</option></select>
+<output id="count"></output></nav><section></section></main>
+<dialog><form method="dialog"><strong></strong><button>닫기</button></form><div><img alt="얼굴상"><img alt="무릎상"></div></dialog>
+<script src="../../images/manifest.js"></script>
+<script src="../../js/core/images.js"></script>
+<script src="../../js/data/homelife.js"></script>
+<script src="../../js/data/seafx.js"></script>
+<script src="../../js/systems/storyart.js"></script>
+<script>
+(function(G){
+ 'use strict';
+ var L=G.KID_LOOK,area=document.querySelector('select'),sex='m',panel=document.querySelector('section'),dlg=document.querySelector('dialog');
+ var source=document.querySelector('#source');
+ document.querySelector('#summary').textContent='아들 '+(L.portraits.m.length+L.families.length)+'종과 딸 '+(L.portraits.f.length+L.families.length)+'종을 부모의 고장별로 살펴보세요. 자코모와 카사노바는 같은 모습으로 한 번만 뽑힙니다.';
+ var names={iberia:'이베리아',france:'프랑스',westeurope:'서유럽',britain:'영국',germany:'독일',lowlands:'저지대',slav:'슬라브',russia:'러시아',italy:'이탈리아',greece:'그리스',ottoman:'오스만',arabia:'아라비아',persia:'페르시아',india:'인도',seasia:'동남아시아',tropic:'태평양',china:'중국',japan:'일본',korea:'조선',africa:'아프리카',native:'아메리카',inca:'잉카'};
+ Object.keys(names).forEach(function(id){area.add(new Option(names[id],id))});
+ function url(key){if(!G.IMAGE_FILES[key])throw Error(key);return '../../images/'+G.IMAGE_FILES[key]}
+ // 고장을 바꾸는 동안 화면 밖의 수백 쌍이 확대 그림보다 먼저 읽히지 않게 한다.
+ var nearby=new IntersectionObserver(function(entries){
+   entries.forEach(function(entry){
+     if(!entry.isIntersecting||!entry.target.isConnected)return;
+     nearby.unobserve(entry.target);
+     entry.target.querySelectorAll('img').forEach(function(im){im.src=im.dataset.src});
+   });
+ },{rootMargin:'220px'});
+ function render(){
+   var all=L.portraits[sex].concat(L.families),n=0;
+   nearby.disconnect();
+   panel.replaceChildren();
+   all.forEach(function(row,index){
+     if(area.value&&!L.matches(row[2],[area.value]))return;
+     var id=row[0],growth=L.growth[id],isMate=growth&&growth.kind==='mate';
+     var isPlayer=growth?!isMate||id==='mate:giacomo':sex==='m'&&G.Img.hasHeroGrowth(id)&&!L.growth['player:'+id]&&id!=='casanova';
+     if(source.value==='player'&&!isPlayer||source.value==='mate'&&!isMate||source.value==='family'&&(isMate||isPlayer))return;
+     n++;
+     var article=document.createElement('article');
+     var name=(sex==='f'?'딸':'아들')+' '+String(index+1).padStart(2,'0')+'　'+row[1];
+     var regions=row[2].split(' ').map(function(r){return names[r]||({west:'유럽 공용',east:'동아시아 공용',silk:'서아시아·그리스 공용',coast:'해안 지역 공용'})[r]}).join(' · ');
+     article.innerHTML='<h2>'+name+'<small>'+regions+'</small></h2><div class="row"></div>';
+     var line=article.querySelector('.row');
+     G.FAMILY_LOOK.stages.forEach(function(entry,i){
+       var a=entry[1],label=['7세까지','8~12세','13~19세','20대','30대','40~69세','70세부터'][i];
+       var pair=G.Img.childPair(sex,id,a);
+       var b=document.createElement('button');
+       b.className='cell';b.setAttribute('aria-label',name+' '+label);
+       b.innerHTML='<b>'+label+'</b><span class="art"><img alt="" data-src="'+url(pair.half)+'"><img alt="" data-src="'+url(pair.img)+'"></span>';
+       b.onclick=function(){dlg.querySelector('strong').textContent=name+' · '+label;
+         var imgs=dlg.querySelectorAll('img');imgs[0].src=url(pair.img);imgs[1].src=url(pair.half);dlg.showModal()};
+       line.append(b);
+     });
+     panel.append(article);nearby.observe(article);
+   });
+   document.querySelector('output').textContent=n+'종 · 일곱 시기';
+ }
+ document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){sex=b.dataset.sex;
+    document.querySelectorAll('nav button').forEach(function(c){c.setAttribute('aria-pressed',c===b)});
+    render();window.scrollTo(0,0)}});
+ area.onchange=source.onchange=function(){render();window.scrollTo(0,0)};render();
+})(window.G=window.G||{});
+</script>
+</html>

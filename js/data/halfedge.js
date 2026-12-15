@@ -142,7 +142,6 @@ G.HALF_EDGE = {
 "portraits/npc-roles/ru/sailor_half": "lr",
 "portraits/npc-roles/ru/soldier_half": "lr",
 "portraits/npc-roles/st/priest_half": "lr",
-"portraits/npc/guard_europe_half": "l",
 "portraits/npc/story_mother_half": "lr",
 "portraits/pools/mates/az/m/10_half": "r",
 "portraits/pools/mates/de/m/10_half": "lr",

@@ -31,7 +31,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       State.saveAsync = async () => ({ ok: false });
       G.Disc.checkSea = () => [];   // 순찰과 무관한 발견 영상은 건너뛴다.
       G.Disc.rivals = () => [];   // 해역을 여는 보고는 시험에서 직접 채운다.
-      const cfg = G.BALANCE.pirateAct.patrol;
+      const cfg = G.BALANCE.pirateAct.patrol, rate = cfg.rate;
       cfg.rate = 100;   // 물 위 자리를 고르는 과정과 해역·연도 조건은 그대로 돌린다.
       G.BALANCE.captains.namedPirate = 0;
       function fresh(year, lon = 15, lat = 36) {
@@ -69,7 +69,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         }
         return sea.runtime().npcs.find(n => n.patrol);
       }
-      window.patrolTest = { fresh, day };
+      window.patrolTest = { fresh, day, rate };
       const s = fresh(1480), rt = sea.runtime();
       delete s.pirateAct;   // 순찰 기록이 없는 옛 일지
       G.Pace.mark('ship:pirate');
@@ -148,8 +148,38 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       restedAfterLoad: true, ready: true, closedWater: true, opened: 'amer', hostile: true,
       sameCaptain: true, secondDay: true, eligible: true, expired: true, joined: true
     });
+    const story = await page.evaluate(async () => {
+      const { fresh, day, rate } = window.patrolTest;
+      G.BALANCE.pirateAct.patrol.rate = rate;
+      G.Pace.reset();   // 앞 시험에서 표시한 해적 조우의 실제 시간 기록을 비운다.
+      const s = fresh(1494), sea = G.Scenes.sea, roll = G.U.chance;
+      const normal = sea.pirateChance(15, 36);
+      s.arslan = { v: 2, act: 2, beats: {}, flags: {}, prologue: 1 };
+      s.player.fame = 30000;
+      // 두 확률 사이의 같은 난수로 일반 해적과 순찰을 각각 판정한다.
+      const ordinary = (value = normal / 2) => {
+        sea.runtime().npcs.length = 0;
+        G.U.chance = p => value < p;
+        sea.spawnNpcsForTest();
+        return sea.runtime().npcs.some(n => n.kind === 'pirate' && n.hostile);
+      };
+      const patrol = async () => {
+        sea.runtime().npcs.length = 0;
+        const chance = sea.pirateChance(15, 36) * rate;
+        G.U.chance = p => p === chance ? normal * rate / 2 < p : roll(p);
+        const n = await day();
+        return !!(n && n.hostile);
+      };
+      try {
+        const rare = ordinary(normal / 10);
+        const early = [ordinary(), await patrol()];
+        s.player.fame = 30001;
+        return { rare, early, famous: [ordinary(), await patrol()] };
+      } finally { G.U.chance = roll; }
+    });
+    assert.deepEqual(story, { rare: true, early: [false, false], famous: [true, true] });
     assert.deepEqual(errors, []);
-    console.log('통과: 소문 없는 순찰과 조우, 해역·활동 연도·휴전·저장, 소문과 같은 함대 연결');
+    console.log('통과: 순찰과 조우, 해역·활동 연도·휴전·저장, 소문 연결, 아르슬란 2막 명성에 따른 일반 해적과 순찰 출현');
   } finally {
     await browser.close();
   }

@@ -322,15 +322,15 @@ Abre **Comparar barcos** y elige un barco para comparar bodega útil, portas má
 
 | # | Botón | Función |
 | --- | --- | --- |
-| 1 | Beber | 4 + tamaño de ciudad ×2 monedas; fatiga −4. Desde la cuarta copa puedes caer borracho |
-| 2 | Invitar a una ronda | Disciplina +12, fatiga −15, lealtad de todos +3, fama social +1 |
+| 1 | Pedir bebidas → Beber | 4 + tamaño de ciudad ×2 monedas; fatiga −4. Desde la cuarta copa puedes caer borracho |
+| 2 | Pedir bebidas → Invitar a una ronda | Disciplina +12, fatiga −15, lealtad de todos +3, fama social +1 |
 | 3 | Oír rumores de negocios | Una copa de coste; dos veces al día |
 | 4 | Escuchar noticias | Solo con contrato: información sobre el objetivo |
-| 5 | Mirar a los clientes | Una vez por visita: conocer personas o meterse en una pelea |
+| 5 | Buscar navegante → Mirar a los clientes | Una vez por visita: conocer personas o meterse en una pelea |
 | 6 | Contratar marineros | Fijar marineros. Atajos: mínimo, relevos holgados (mínimo ×1.3), máximo |
 | 7 | Buscar navegante | Navegantes que están ahora en la ciudad (siguiente página) |
 | 8 | Hablar con la camarera | Solo en ciudades con camarera |
-| 9 | Proponer una partida de póquer | Apuestas de 100 · 500 · 1,000 · 5,000 monedas |
+| 9 | Proponer póquer | Stud de 7 cartas / Póquer de 5 cartas |
 | 10 | Asignar tripulación | Funciones de compañeros y camarotes de la capitana |
 | 11 | Hablar con un oficial | Conversar con compañeros (regalos solo al otro sexo) |
 
@@ -669,7 +669,7 @@ La fatiga por mojarse varía: dentro de 25° de latitud el chubasco la reduce �
 
 ### Pesca (F)
 
-Pregunta por un naufragio en la taberna para conocer sus aguas y su testigo. Debes conocer en persona al testigo indicado. Los rumores sobre barcos históricos comienzan el año de su hundimiento. Tras el primer rumor, cada cinco años se revela un pecio antiguo, legendario o de época posterior, empezando por el más cercano. Los capitanes de épocas posteriores aparecen como espejismos en las tabernas de la región indicada. En el lugar, abre la pesca, elige el pecio, lanza lejos y recoge el sedal.
+Pregunta por un naufragio en el puerto para conocer sus aguas y su testigo. Debes conocer en persona al testigo indicado. Los rumores sobre barcos históricos comienzan el año de su hundimiento. Tras el primer rumor, cada cinco años se revela un pecio antiguo, legendario o de época posterior, empezando por el más cercano. Los capitanes de épocas posteriores aparecen como espejismos en los muelles de la región indicada. En el lugar, abre la pesca, elige el pecio, lanza lejos y recoge el sedal.
 
 Recuperar el barco suma 15 de fatiga. Se incorpora a la flota con 3 de durabilidad actual y un mascarón propio. Puedes repararlo en el astillero. Si lo dejas o la flota está llena, puedes volver a pescarlo. Cada uno de los 26 barcos se recupera una sola vez.
 

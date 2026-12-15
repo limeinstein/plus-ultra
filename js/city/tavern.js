@@ -74,24 +74,35 @@
   T.sub = function (c) { var m = maidOf(c); return m ? '여급 ' + U.j(m.name, '이/가') + ' 일하고 있다' : '뱃사람들로 북적인다'; };
   T.menu = function (c) {
     var cur = C.current(), m = maidOf(c), cand = T.hireList(c);   // 머무는 경쟁 탐험가(콜론)도 명부에 — 고용은 안 된다
+    var tutorial = G.Tutorial && G.Tutorial.active();
     return [
-      { label: '술을 마신다', icon: 'mug', onClick: function () { return T.drink(c); } },
-      { label: '한턱 낸다', icon: 'coin', onClick: function () { return T.treat(c); } },
+      // 첫 항해에서 루카가 짚어 주는 단추는 그대로 둔다.
+      tutorial ? { label: '술을 마신다', icon: 'mug', onClick: function () { return T.drink(c); } }
+        : { label: '술을 주문한다', icon: 'mug', onClick: function () { return orderDrink(c); } },
+      tutorial ? { label: '한턱 낸다', icon: 'coin', onClick: function () { return T.treat(c); } } : null,
       { label: '보너스를 지급한다', icon: 'coin', sub: T.bonusSub(), dim: !T.bonusOk(), onClick: function () { return T.bonus(c); } },   // 부하 충성 보너스 (금화 100만 닢부터 — 2026-10-28)
       G.Econ ? { label: '장사 소문을 듣는다', icon: 'scales', sub: T.rumorSub(c), dim: T.rumorLeft(c) <= 0, onClick: function () { return T.rumor(c); } } : null,
       G.Disc.studyMenu('tavern', function (trail) { return C.say(master(), trail); }),
-      { label: '난파선 소문', icon: 'ship', sub: G.Shipwrecks.count(c), onClick: function () { return G.Shipwrecks.tavern(c, master()); } },
       G.Arslan && G.Arslan.tavernLeads(c).length ? { label: '〈달무리〉의 단서를 묻는다', icon: 'scroll', onClick: function () { return T.askStoryLead(c); } } : null,
-      (function () { var k = S().contract, tm = G.TreasureHunt ? G.TreasureHunt.list().length : 0; return { label: '정보를 듣는다', icon: 'scroll', sub: k ? '계약: ' + G.Errand.name(k) + (tm ? ' · 보물 지도' : '') : tm ? '보물 지도 이야기' : '계약한 일이 없다', dim: !k && !tm, onClick: function () { return T.info(c); } }; })(),
+      (function () {
+        var k = T.infoContract(), tm = G.TreasureHunt && G.TreasureHunt.list().length;
+        if ((!k && !tm) || (cur && cur.asked >= G.BALANCE.tavernInfoLimit)) return null;
+        return { label: '정보를 듣는다', icon: 'scroll', sub: k ? '계약: ' + G.Errand.name(k) + (tm ? ' · 보물 지도' : '') : '보물 지도 이야기', onClick: function () { return T.info(c); } };
+      })(),
       (function () { var tg = T.targets(c); return tg.length ? { label: '목표를 수소문한다', icon: 'map', sub: tg.length + '곳', onClick: function () { return T.askTarget(c); } } : null; })(),
-      { label: '손님을 둘러본다', icon: 'eye', dim: cur && cur.looked, onClick: function () { return T.look(c); } },
       { label: '선원을 모은다', icon: 'people', sub: T.crewSub(), onClick: function () { return T.crew(c); } },
-      { label: '항해사를 찾는다', icon: 'people', sub: cand.length ? cand.length + '명' : '없다', dim: !cand.length, onClick: function () { return T.hire(c); } },
+      cand.length ? { label: '항해사를 찾는다', icon: 'people', sub: cand.length + '명', onClick: function () { return T.hire(c); } }
+        : cur && !cur.looked ? { label: '손님을 둘러본다', icon: 'eye', onClick: function () { return T.look(c); } } : null,
       m ? { label: '여급과 이야기', icon: 'heart', sub: m.name, onClick: function () { return T.maid(c, m); } }
         : (G.Img && G.Img.pick(G.Img.chain.maidCity(c)) ? { label: '여급과 이야기', icon: 'heart', onClick: function () { return T.servant(c); } } : null),
-      { label: '7포커를 권한다', icon: 'dice', onClick: function () { return G.Games.poker(c); } },
-      { label: '5포커를 권한다', icon: 'dice', onClick: function () { return G.Games.poker(c, 'draw'); } },
-      { label: '부하편성', icon: 'people', sub: S().mates.length + '명', onClick: function () { return T.organize(); } },
+      { label: '포커를 권한다', icon: 'dice', onClick: async function () {
+        var mode = await UI.choose('포커를 권한다', [
+          { label: '7포커를 권한다', icon: 'dice', value: 'stud' },
+          { label: '5포커를 권한다', icon: 'dice', value: 'draw' }
+        ]);
+        if (mode) return G.Games.poker(c, mode);
+      } },
+      S().mates.length ? { label: '부하편성', icon: 'people', sub: S().mates.length + '명', onClick: function () { return T.organize(); } } : null,
       G.MateTalk ? G.MateTalk.menuItem(c) : null,
       G.FamEv && G.FamEv.aboardWife('tavern') ? { label: G.R.heroFemale() ? '남편과 한잔한다' : '아내와 한잔한다', icon: 'heart', sub: G.FamEv.aboardWife('tavern').name + (G.Wives && G.Wives.aboard().length > 1 ? ' 차례' : ''), dim: !G.FamEv.canWifeDate(), onClick: function () { if (!G.FamEv.canWifeDate()) { UI.toast(G.FamEv.aboardWife('tavern').name + U.jx(G.FamEv.aboardWife('tavern').name, '와/과') + '는 며칠 전에도 함께했다. ' + (G.FamEv.wifeDateWait ? G.FamEv.wifeDateWait() + '일 뒤에 다시.' : '조금 뒤에 다시.'), 'heart'); return; } return G.FamEv.wifeDate(c); } } : null
     ];
@@ -117,9 +128,9 @@
   // 나갔다 들어오면 하루가 흘러 또 들을 수 있던 것 — 이번 입항(R.sameStay)에도 rumorAsk번으로 막는다 (QA 2026-10-23)
   function rumorUsed(c) { var mk = R.market(c.id), r = mk.rum; return r && R.sameStay(r.day, r.pv) ? r.n : 0; }
   T.rumorLeft = function (c) { return ((G.BALANCE.econ || {}).rumorAsk || 2) - rumorUsed(c); };
-  T.rumorSub = function (c) { var k = G.Econ.knownList().length; return T.rumorLeft(c) <= 0 ? '오늘은 다 들었다' : '술 한 잔 ' + (4 + c.size * 2) + '닢' + (k ? ' · 아는 소식 ' + k : ''); };
+  T.rumorSub = function (c) { var k = G.Econ.knownList().length; return T.rumorLeft(c) <= 0 ? '오늘은 다 들었다' : '술 한 잔 ' + drinkCost(c) + '닢' + (k ? ' · 아는 소식 ' + k : ''); };
   T.rumor = async function (c) {
-    var s = S(), m = master(), K = G.BALANCE.econ || {}, price = 4 + c.size * 2;
+    var s = S(), m = master(), K = G.BALANCE.econ || {}, price = drinkCost(c);
     if (C.langLv(c) === 0) { await C.say(m, '……?'); await C.mate('말이 통하지 않으니 장사 이야기는 들을 수가 없군요.'); return; }
     if (T.rumorLeft(c) <= 0) { await C.say(m, '오늘 들은 이야기는 그게 다일세. 며칠 지나면 새 배들이 새 소식을 싣고 오겠지.'); return; }
     if (s.player.gold < price) { await C.say(m, '술 한 잔도 못 시키는 손님한테 해 줄 이야기는 없네.'); return; }
@@ -139,8 +150,18 @@
   };
 
   // ---------------------------------------------------------------- drink / treat
+  function drinkCost(c) { return 4 + c.size * 2; }
+  function treatCost(c) { return Math.max(20, Math.round(S().fleet.crew * (1.5 + c.size * 0.5))); }
+  async function orderDrink(c) {
+    var order = await UI.choose('술을 주문한다', [
+      { label: '술을 마신다', icon: 'mug', right: '피로 회복·소문 · 금화 ' + U.num(drinkCost(c)) + '닢', value: 'drink' },
+      { label: '한턱 낸다', icon: 'coin', right: '피로 회복·규율·충성 · 금화 ' + U.num(treatCost(c)) + '닢', value: 'treat' }
+    ], { width: 620 });
+    if (order === 'drink') return T.drink(c);
+    if (order === 'treat') return T.treat(c);
+  }
   T.drink = async function (c) {
-    var s = S(), cur = C.current(), price = 4 + c.size * 2;
+    var s = S(), cur = C.current(), price = drinkCost(c);
     if (s.player.gold < price) { await C.say(master(), '공짜로 마시게 할 술은 없다!'); return; }
     s.player.gold -= price; cur.drinks++;
     if (G.Audio) G.Audio.sfx('glasses');
@@ -175,7 +196,7 @@
     return { gain: gain, raised: raised };
   };
   T.treat = async function (c) {
-    var s = S(), cost = Math.max(20, Math.round(s.fleet.crew * (1.5 + c.size * 0.5)));
+    var s = S(), cost = treatCost(c);
     var ok = await UI.confirm('선원과 손님들에게 한턱 내면 금화 ' + U.num(cost) + '닢이 듭니다. 한턱 내겠습니까?', '한턱 낸다', '그만둔다');
     if (!ok) return;
     if (s.player.gold < cost) { await C.mate('제독, 안됐지만 빈털터리입니다!'); return; }
@@ -260,13 +281,23 @@
   };
 
   // ---------------------------------------------------------------- information (rumours about discoveries)
+  function askedOnChart(id) {
+    var marks = S().marks, mark = marks && marks[id];
+    return mark && (mark.mode === 'rumor' || mark.u != null);
+  }
+  // 같은 위치를 「정보를 듣는다」에서 다시 사지 않게 한다. 조달·측량·세계일주는 별도 안내가 있다.
+  T.infoContract = function () {
+    var k = S().contract;
+    return k && k.disc && !k.circ && askedOnChart(k.disc) ? null : k;
+  };
   /* 정보: 후원자와 계약을 맺었을 때만 — 그 계약(발견·해도 작성·물건 조달·세계일주)에 관한 이야기를 들려준다.
      무엇을 맡았는지 모르면 술집 주인도 들려줄 말이 없다. (가벼운 소문은 손님·동료·후원자에게서 따로 듣는다) */
   T.info = async function (c) {
     var s = S(), cur = C.current(), m = master(), k = s.contract;
+    if (k && !T.infoContract()) return;
     if (C.langLv(c) === 0) { await C.say(m, '……?'); await C.mate('말이 통하지 않는 것만은 어쩔 수가 없군요.'); return; }
     if (!k) { await C.say(m, '정보라... 자네가 무슨 일을 맡았는지 알아야 그에 맞는 이야기를 해 주지. 먼저 후원자와 계약을 맺고 오게.'); return; }
-    if (cur.asked >= 2) { await C.say(m, '정보? 오늘은 더 이상 그런 것은 없네.'); return; }
+    if (cur.asked >= G.BALANCE.tavernInfoLimit) { await C.say(m, '정보? 오늘은 더 이상 그런 것은 없네.'); return; }
     var price = 20 + c.size * 15;
     var v = await C.ask(m, '「' + G.Errand.name(k) + '」 일이라고? 자, 우리 가게 술을 마시면 아는 대로 가르쳐 주지. 한 잔에 금화 ' + price + '닢이네.', [{ label: '술을 산다', value: 1 }, { label: '그만둔다', value: 0 }]);
     if (!v) return;
@@ -321,11 +352,11 @@
   T.targets = function (c) {
     var s = S(), ids = Object.keys(s.hints);
     if (s.contract && !s.contract.circ && s.contract.disc && ids.indexOf(s.contract.disc) < 0) ids.push(s.contract.disc);
-    var mk = s.marks || {};
     return ids.map(function (id) { return G.DISC[id]; }).filter(function (d) {
       if (!d || G.Disc.foundByMe(d.id) || d.how === 'trade' || d.how === 'city' || d.id === 'circum') return false;
       if (d.chainStudy && !G.Disc.available(d)) return false;
-      if (mk[d.id] && mk[d.id].u != null && mk[d.id].u <= 0.35) return false;      // 이미 충분히 좁혔다
+      // 수소문으로 해도에 올린 곳은 거리가 멀어 표시 범위가 넓어도 다시 묻지 않는다.
+      if (d.wreck || askedOnChart(d.id)) return false;
       var at = G.Disc.position(d);
       return at && G.Geo.dist(c.lon, c.lat, at.lon, at.lat) <= ASK_RANGE;
     }).sort(function (a, b) {
@@ -411,9 +442,9 @@
     var v = await C.ask(m, '「' + d.name + '」에 대해서라? 한 잔 사면 아는 대로 말해 주지. 금화 ' + price + '닢이네.', [{ label: '술을 산다', value: 1 }, { label: '그만둔다', value: 0 }]);
     if (!v) return;
     if (s.player.gold < price) { await C.say(m, '돈 먼저 지불하게.'); return; }
-    s.player.gold -= price;
     await C.say(m, '「' + d.name + '」 말인가? ' + T.whereText(c, d));
-    T.markRumour(c, d);
+    if (S() !== s || !T.markRumour(c, d)) return;
+    s.player.gold -= price;
     if (cur) cur.asked = (cur.asked || 0) + 1;
   };
 
@@ -634,7 +665,9 @@
       return;
     }
     for (;;) {
-      var m = await pickMate(c, cands);
+      var cur = C.current(), canLook = !keeper && cur && cur.kind === 'tavern' && !cur.looked;
+      var m = await pickMate(c, cands, canLook);
+      if (m === 'look') return T.look(c);
       if (!m) return;
       if (m.rival) await T.rivalTalk(c, m.rival);   // 이야기는 하지만 고용은 안 된다
       else await T.talkMate(c, m);
@@ -653,7 +686,7 @@
   };
 
   /** 항해사 명부: 왼쪽에 이름, 오른쪽에 능력치·특기·말. 고르면 그 사람을 돌려준다 */
-  function pickMate(c, cands) {
+  function pickMate(c, cands, canLook) {
     var s = S();
     var list = cands.slice().sort(function (a, b) {
       var al = s.player.fame < a.fame ? 1 : 0, bl = s.player.fame < b.fame ? 1 : 0;
@@ -661,6 +694,7 @@
     });
     var win = UI.window({
       title: '항해사를 찾는다', icon: 'people', width: 1180, height: 700, parch: false,
+      clickAny: false, buttons: canLook ? [{ label: '손님을 둘러본다', icon: 'eye', value: 'look' }] : null,
       html: '<div class="hirebox"><div class="hire-list"></div><div class="hire-card parch"></div></div>'
     });
     var listEl = win.content.querySelector('.hire-list');
@@ -909,6 +943,8 @@
   // ---------------------------------------------------------------- barmaid
   T.maid = async function (c, m) {
     var s = S(), st = s.maids[m.id] || (s.maids[m.id] = { aff: 0, met: 0 }), who = T.maidSpeaker(m), like = G.LIKES[m.like];
+    // 호감 값이 빠진 선물을 이미 건넨 옛 일지에는 호감이 null로 남을 수 있다.
+    if (!Number.isFinite(st.aff)) st.aff = 0;
     function scene(emotion, asking) {
       var o = {}, k; for (k in who) o[k] = who[k];
       o.layout = 'duo'; o.side = 'right'; o.partner = T.playerSpeaker(); o.emotion = emotion || 'warm';
@@ -958,12 +994,19 @@
         }
       } else if (v === 'gift') {
         // 아직 보고·발표하지 않은 발견의 유물(증거)은 선물로 내놓지 않는다
-        var gifts = s.player.items.filter(function (it) { return G.ITEM[it.id] && G.ITEM[it.id].kind === 'gift' && !G.ITEM[it.id].ring && !R.isProof(it); });
+        var gifts = s.player.items.filter(function (it) { return R.affinityGift(it) && G.ITEM[it.id].kind === 'gift' && !G.ITEM[it.id].ring && !R.isProof(it); });
         if (!gifts.length) { UI.toast('선물할 장신구가 없습니다. 시장에서 살 수 있습니다.' + (s.player.items.some(function (it) { return G.ITEM[it.id] && G.ITEM[it.id].kind === 'gift' && R.isProof(it); }) ? ' (발견의 증거인 장신구는 보고·발표한 뒤에 선물할 수 있습니다)' : ''), 'info'); continue; }
-        var gi = await UI.choose('선물', gifts.map(function (it, i) { return { label: G.ITEM[it.id].name + (G.RELIC && G.RELIC[it.id] ? ' <span class="tag">유물</span>' : ''), right: '♥' + G.ITEM[it.id].gv, value: i, icon: 'heart', thumb: G.Img.itemSrc(it) }; }), { width: 460 });
+        var bonus = likeBonus(like) + R.skill('craft');
+        var options = gifts.map(function (it, i) {
+          var item = G.ITEM[it.id], amount = item.gv + bonus;
+          var gain = Math.min(100 - st.aff, G.Hell ? G.Hell.aff(amount) : amount);
+          return { label: item.name + (G.RELIC && G.RELIC[it.id] ? ' <span class="tag">유물</span>' : ''),
+            right: '♥' + (Math.round(gain * 100) / 100), value: i, gain: gain, icon: 'heart', thumb: G.Img.itemSrc(it) };
+        });
+        var gi = await UI.choose('선물', options, { width: 560, cls: 'maid-gifts' });
         if (gi == null) continue;
         var it = gifts[gi]; R.removeItemObject(it);
-        st.aff = Math.min(100, st.aff + (G.Hell ? G.Hell.aff(G.ITEM[it.id].gv + likeBonus(like) + R.skill('craft')) : G.ITEM[it.id].gv + likeBonus(like) + R.skill('craft')));
+        st.aff += options[gi].gain;
         await say(U.pick(['어머, 이렇게 고운 걸 저에게요? 정말 고마워요!', '예뻐라! 소중히 간직할게요.']), 'happy');
       } else if (v === 'wed') {
         if (R.isClergy(m)) continue;

@@ -235,7 +235,13 @@
     var keep = {}; Object.keys(patch).forEach(function (k) { keep[k] = sh[k]; sh[k] = patch[k]; });
     try { return R.shipCargoCap(sh); } finally { Object.keys(keep).forEach(function (k) { sh[k] = keep[k]; }); }
   }
-  function capArrow(a, b) { return a === b ? '적재량 ' + U.num(a) + '통 그대로' : '적재량 ' + U.num(a) + ' → <b class="' + (b < a ? 'warn-text' : 'good-text') + '">' + U.num(b) + '</b>통'; }
+  function capArrow(a, b, plain) {
+    if (a === b) return '적재량 ' + U.num(a) + '통 그대로';
+    var next = U.num(b);
+    // 선택 요약은 글자로만 표시한다. 개조 확인 창에서는 바뀐 수치에 색을 입힌다.
+    if (!plain) next = '<b class="' + (b < a ? 'warn-text' : 'good-text') + '">' + next + '</b>';
+    return '적재량 ' + U.num(a) + ' → ' + next + '통';
+  }
   function hpArrow(sh, to) { return to == null || to === sh.maxHp ? '내구력 ' + Math.round(sh.hp) + '/' + sh.maxHp + ' 그대로' : '내구력 ' + sh.maxHp + ' → <b class="' + (to < sh.maxHp ? 'warn-text' : 'good-text') + '">' + to + '</b>'; }
   /** 새 배가 처음 다는 대포(사커 4문)를 뺀 실제 짐칸 — R.newShip과 같은 셈 */
   function newShipCap(t) { var g = G.CANNON.saker; return Math.max(0, Math.floor(t.cap - Math.min(4, t.ports) * (g ? g.load : 1))); }
@@ -692,7 +698,7 @@
       var lock = gunLock(c, g), ok = !lock, mine = g.id === sh.guns.type;
       return { label: gunLabel(g, mine),
         right: (ok || mine ? '1문 ' + gp(g) + '닢 · 사정 ' + g.range + ' · 위력 ' + g.dmg + ' · 무게 ' + g.load : lock) + ' · <span title="' + n0 + '문을 달 때의 적재량">적재 ' + U.num(capIf(sh, { guns: { type: g.id, n: n0 } })) + '통</span>',
-        value: g.id, desc: gunDesc(g) + (!ok && mine ? ' — 이 조선소에서는 줄이거나 떼어낼 수만 있다' : '') + ' · ' + n0 + '문이면 ' + capArrow(cap0, capIf(sh, { guns: { type: g.id, n: n0 } })).replace(/<[^>]+>/g, ''),
+        value: g.id, desc: gunDesc(g) + (!ok && mine ? ' — 이 조선소에서는 줄이거나 떼어낼 수만 있다' : '') + ' · ' + n0 + '문이면 ' + capArrow(cap0, capIf(sh, { guns: { type: g.id, n: n0 } }), true),
         icon: 'cannon', thumb: navalArt('gun', g.id), cls: 'yard-naval-choice', disabled: !ok && !mine };
     }), { width: 760, text: sh.name + '호 — ' + capHp(sh) + '<br>같은 종류로 수를 바꾸거나 다른 종류로 바꿔 달 수 있습니다. 떼어낸 대포는 반값에 사들입니다. 대포가 무거울수록 짐칸이 줄어듭니다 (오른쪽 「적재」는 ' + n0 + '문을 달 때).' +
       (more.length ? ' 이 조선소의 조선 기술은 <b>' + tech + '등급</b> — 「기술 투자」로 올리면 ' + more.map(function (g) { return g.name; }).join('·') + U.jx(more[more.length - 1].name, '을/를') + ' 부어 달 수 있습니다.' : '') });
@@ -744,10 +750,12 @@
       var n = sh.rig || 0;
       var opts = T.map(function (r, i) {
         var price = Math.round(t.price * r.cost * R.priceLevel(c, 'ship') / 10) * 10, done = i < n, next = i === n, lock = next && tech < r.lv;
-        var capTxt = r.cap ? ' · 적재 ' + (next ? U.num(R.shipCargoCap(sh)) + '→' + U.num(capIf(sh, { cap: Math.round(sh.cap * (1 + r.cap)) })) + '통' : (r.cap > 0 ? '+' : '') + Math.round(r.cap * 100) + '%') : '';
+        var before = next && r.cap ? R.shipCargoCap(sh) : null;
+        var after = next && r.cap ? capIf(sh, { cap: Math.round(sh.cap * (1 + r.cap)) }) : null;
+        var capTxt = r.cap ? ' · 적재 ' + (next ? U.num(before) + '→' + U.num(after) + '통' : (r.cap > 0 ? '+' : '') + Math.round(r.cap * 100) + '%') : '';
         return { label: (i + 1) + '단 · ' + r.name, right: (done ? '해 둠' : next ? (lock ? '조선 기술 ' + r.lv + '등급 필요' : '금화 ' + U.num(price) + '닢') : '앞 단계를 먼저') + capTxt,
           value: i, icon: done ? 'check' : 'gear', disabled: !next || lock,
-          desc: r.desc + (r.cap ? ' (적재량 ' + Math.round(r.cap * 100) + '%' + (next ? ' — ' + capArrow(R.shipCargoCap(sh), capIf(sh, { cap: Math.round(sh.cap * (1 + r.cap)) })) : '') + ')' : '') + (next ? ' — 맞바람 속력 ' + upTxt(sh, n) + ' → ' + upTxt(sh, n + 1) + '°/일 (무역풍 세기)' : '') };
+          desc: r.desc + (r.cap ? ' (적재량 ' + Math.round(r.cap * 100) + '%' + (next ? ' — ' + capArrow(before, after, true) : '') + ')' : '') + (next ? ' — 맞바람 속력 ' + upTxt(sh, n) + ' → ' + upTxt(sh, n + 1) + '°/일 (무역풍 세기)' : '') };
       });
       var i = await UI.choose(sh.name + '호 삭구 개량', opts, { width: 720,
         text: sh.name + '호 — ' + capHp(sh) + '<br>바람을 거슬러 오르는 힘을 키웁니다. 사각돛이 많은 배일수록 효과가 크고(삼각돛·살돛뿐인 배는 절반), 순풍 속력은 그대로입니다. 이 조선소의 조선 기술은 ' + tech + '등급입니다. 소지금 ' + U.num(s.player.gold) + '닢.' });

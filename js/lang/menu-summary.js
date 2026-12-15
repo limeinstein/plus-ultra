@@ -36,10 +36,24 @@
     "zh-Hans": ["同伴成长画像", "东海 — 龙王之海", "钓线上的铁柱", "朗基努斯之枪", "海底之物", "如意金箍棒", "听说东海中央有一片海水蓝得发黑。夜里，海底深处会传出金铁鸣响。头戴金箍的姑娘经过时，响声还会更大呢！", "听说东海深处有一片海水格外幽暗。每到夜里，水底就有金铁鸣响。把钓线放深些，说不定能钓起什么沉甸甸的东西。"],
     "zh-Hant": ["同伴成長畫像", "東海 — 龍王之海", "釣線上的鐵柱", "朗基努斯之槍", "海底之物", "如意金箍棒", "聽說東海中央有一片海水藍得發黑。夜裡，海底深處會傳出金鐵鳴響。頭戴金箍的姑娘經過時，響聲還會更大呢！", "聽說東海深處有一片海水格外幽暗。每到夜裡，水底就有金鐵鳴響。把釣線放深些，說不定能釣起什麼沉甸甸的東西。"]
   };
+  // 술집에서 고르는 두 갈래와 항구로 옮긴 난파선 소문.
+  var cityKeys = ['술을 주문한다', '포커를 권한다', '7포커를 권한다', '5포커를 권한다', '난파선 소문'];
+  var city = {
+    en: ['Order Drinks', 'Offer a Game of Poker', 'Seven-Card Stud', 'Five-Card Draw', 'Wreck Rumors'],
+    de: ['Getränke bestellen', 'Poker vorschlagen', 'Seven Card Stud', 'Five Card Draw', 'Wrackgerüchte'],
+    pt: ['Pedir bebidas', 'Propor póquer', 'Stud de 7 cartas', 'Póquer de 5 cartas', 'Rumores de naufrágios'],
+    es: ['Pedir bebidas', 'Proponer póquer', 'Stud de 7 cartas', 'Póquer de 5 cartas', 'Rumores de naufragios'],
+    fr: ['Commander à boire', 'Proposer un poker', 'Stud à 7 cartes', 'Poker fermé à 5 cartes', 'Rumeurs d’épaves'],
+    ja: ['酒を注文する', 'ポーカーに誘う', 'セブンカード・スタッド', 'ファイブカード・ドロー', '難破船の噂'],
+    vi: ['Gọi đồ uống', 'Rủ chơi poker', 'Poker Stud 7 lá', 'Poker đổi 5 lá', 'Tin đồn tàu đắm'],
+    'zh-Hans': ['点酒', '邀请玩扑克', '七张梭哈', '五张换牌扑克', '沉船传闻'],
+    'zh-Hant': ['點酒', '邀請玩撲克', '七張梭哈', '五張換牌撲克', '沉船傳聞']
+  };
   Object.keys(labels).forEach(function (lang) {
     var text = {};
     keys.forEach(function (key, i) { text[key] = labels[lang][i]; });
     if (extra[lang]) extraKeys.forEach(function (key, i) { text[key] = extra[lang][i]; });
+    if (city[lang]) cityKeys.forEach(function (key, i) { text[key] = city[lang][i]; });
     G.I18N.add(lang, { text: text });
   });
 })(window.G = window.G || {});

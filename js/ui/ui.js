@@ -1686,7 +1686,8 @@
     var selected = null;
     // 설정 창의 새 항목(글자 크기·글꼴·조작 감도…)도 방향키로 고르게 — .opt-row 안의 선택지 전체 (QA 2026-10-23)
     function candidates() { return Array.prototype.slice.call(w.querySelectorAll('.choice:not(.dis), button:not([disabled]):not(.disabled):not(.selection-summary button), .shipcard[tabindex], .opt[data-res], .opt[data-uisz], .opt[data-as], .opt[data-sh], .opt[data-bt], .opt[data-km], .opt[data-ms], .opt-row .opt:not(.dis), .tab')); }
-    function moveSelection(step) { selected = selectKeyItem(candidates(), selected && selected.isConnected ? selected : w.querySelector('.kbd-focus'), step); return selected; }
+    function currentSelection() { return selected && selected.classList.contains('kbd-focus') && usable(selected) ? selected : w.querySelector('.kbd-focus'); }
+    function moveSelection(step) { selected = selectKeyItem(candidates(), currentSelection(), step); return selected; }
     function pressSolo() { if (closed || Date.now() - openedAt < 400) return; if (solo.onClick) { var r = solo.onClick(api); if (r === false) return; } api.close(solo.value); }
     var unkey = pushKey(function (e) {
       var typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
@@ -1702,7 +1703,7 @@
       if (opts.onKey && opts.onKey(e) === true) return true;
       if (!typing && (keyIs(e, 'up') || keyIs(e, 'left'))) { moveSelection(-1); return true; }
       if (!typing && (keyIs(e, 'down') || keyIs(e, 'right'))) { moveSelection(1); return true; }
-      if (!typing && (keyIs(e, 'confirm') || keyIs(e, 'confirmAlt'))) { selected = (selected && selected.isConnected ? selected : w.querySelector('.kbd-focus')) || moveSelection(1); if (selected) selected.click(); return true; }
+      if (!typing && (keyIs(e, 'confirm') || keyIs(e, 'confirmAlt'))) { selected = currentSelection() || moveSelection(1); if (selected) selected.click(); return true; }
       return false;
     });
     if (solo) {
@@ -1766,7 +1767,9 @@
       var lead = o.thumb ? '<img class="choice-thumb" src="' + o.thumb + '" alt="">' : (o.icon ? G.icon(o.icon) : '');
       var d = U.el('div', 'choice' + (o.disabled ? ' dis' : '') + (o.cls ? ' ' + o.cls : ''), o.html != null ? o.html : lead + '<span>' + o.label + '</span>' + (o.right != null ? '<span class="r">' + o.right + '</span>' : ''));
       if (o.desc) {
-        d.dataset.summaryLabel = d.querySelector('b') ? d.querySelector('b').textContent : d.textContent.trim();
+        var bold = d.querySelector('b');
+        d.dataset.summaryLabel = bold ? bold.textContent : o.html == null && o.right != null
+          ? d.querySelector('span').textContent.trim() + ' · ' + d.lastElementChild.textContent.trim() : d.textContent.trim();
         d.dataset.summaryText = o.desc;
       }
       if (o.disabled) d.setAttribute('aria-disabled', 'true');
@@ -1786,11 +1789,21 @@
           return '<button type="button" class="ck-cat' + (cur === k ? ' on' : '') + '" data-cat="' + U.esc(k) + '">' + U.esc(opts.catName ? opts.catName(k) : k) + ' <small>' + catN[k] + '</small></button>';
         }).join('');
         U.$$('.ck-cat', bar).forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); cur = b.getAttribute('data-cat'); cst.cat = cur; drawC(); } ; });
-        U.$$('.choice', ch).forEach(function (d, i) { var o = list[i]; d.style.display = !cur || o.cat == null || o.cat === '' || o.cat === cur ? '' : 'none'; });
+        // 갈래를 바꾸면 첫 줄부터 다시 본다. Enter도 이전 갈래의 숨은 줄을 고르지 않게 한다.
+        var focused = false;
+        U.$$('.choice', ch).forEach(function (d, i) {
+          var o = list[i], show = !cur || o.cat == null || o.cat === '' || o.cat === cur;
+          d.style.display = show ? '' : 'none';
+          var focus = !focused && show && !o.disabled;
+          d.classList.toggle('kbd-focus', focus);
+          if (focus) focused = true;
+        });
+        ch.scrollTop = 0;
       };
       drawC();
+    } else {
+      var first = ch.querySelector('.choice:not(.dis)'); if (first) first.classList.add('kbd-focus');
     }
-    var first = ch.querySelector('.choice:not(.dis)'); if (first) first.classList.add('kbd-focus');
     return win.result;
   };
 
@@ -1950,8 +1963,9 @@
   // ---------------------------------------------------------------- command menu (right side)
   /** items: [{label, icon, sub, tipOnly, dim, exit, onClick}]. tipOnly인 설명은 하단 요약에 둔다. opts.shortcuts: 바로가기, opts.building: 실내 명령판, opts.cityName: 명패의 도시 이름. */
   UI.cmdMenu = function (title, sub, items, opts) {
-    var m = U.el('div', 'cmdmenu wood brass-frame' + (items.filter(Boolean).length > 9 ? ' many' : ''));
-    if (opts && opts.building) m.classList.add('building-menu');
+    var building = opts && opts.building, home = opts && opts.home;
+    var m = U.el('div', 'cmdmenu wood brass-frame' + (building || items.filter(Boolean).length > 9 ? ' many' : ''));
+    if (building) m.classList.add('building-menu');
     var town = opts && opts.town, townCfg = G.FX.townMenu;
     if (town) {
       m.classList.remove('wood', 'brass-frame'); m.classList.add('town-menu');
@@ -1969,10 +1983,14 @@
     var box = m.querySelector('.items');
     var shortcutIndex = 0;
     items.forEach(function (it) {
-      if (!it) return;
-      // 설명(sub): 짧은 수치·상태(「20·20일 · 자재 10」 「물건 값 131%」 「저장 가능」 따위)는 버튼 안 오른쪽에, 긴 설명은 버튼을 키우지 않게 하단 요약으로
-      var subTxt = it.sub != null ? String(it.sub).replace(/<[^>]*>/g, '').trim() : '', inline = subTxt && !it.tipOnly && subInline(subTxt, opts);
-      var d = U.el('div', 'cmd' + (it.dim ? ' dim' : '') + (it.exit ? ' exit' : ''), G.icon(it.icon || 'chev') + '<span>' + it.label + '</span>' + (inline ? '<span class="sub">' + it.sub + '</span>' : ''));
+      if (!it || (building && it.dim)) return;   // 비활성 명령은 번호도 차지하지 않는다.
+      var subTxt = it.sub != null ? String(it.sub).replace(/<[^>]*>/g, '').trim() : '';
+      // 실내 단추에는 짧은 수치만 남긴다. 자택은 서고·보관함의 수치를 한 줄씩 나눈다.
+      var parts = home ? subTxt.split(/\s+·\s+/) : [subTxt];
+      var inline = subTxt && !it.tipOnly && (!building || home || (/\d/.test(subTxt) && !/\s·\s/.test(subTxt))) &&
+        parts.every(function (p) { return subInline(p, opts); });
+      var detail = parts.length > 1 ? parts.map(U.esc).join('<br>') : it.sub;
+      var d = U.el('div', 'cmd' + (it.dim ? ' dim' : '') + (it.exit ? ' exit' : ''), G.icon(it.icon || 'chev') + '<span>' + it.label + '</span>' + (inline ? '<span class="sub">' + detail + '</span>' : ''));
       if (shortcuts) {
         var shortcut = it.exit ? 'Escape' : shortcuts.charAt(shortcutIndex++);
         if (shortcut) {
@@ -1981,7 +1999,7 @@
           d.appendChild(U.el('kbd', 'cmd-key', shortcut === 'Escape' ? 'Esc' : shortcut.toUpperCase())).setAttribute('aria-hidden', 'true');
         }
       }
-      if (subTxt && !inline) setCommandSummary(d, subTxt, it.label);
+      if (subTxt && !inline) setCommandSummary(d, parts.join('\n'), it.label);
       d.onclick = function () { if (!UI.busy() && it.onClick) it.onClick(); };
       d.addEventListener('mouseenter', function () { if (!m._fitted) fitCmdMenu(m); });
       box.appendChild(d);
@@ -2032,7 +2050,7 @@
       d.classList.remove('tight', 'sub2');
       if (!sub) { d.classList.add('tight'); return; }
       var lab = d.querySelector(':scope > span:not(.sub)');
-      var txt = sub.textContent.trim(); sub.remove(); setCommandSummary(d, txt, lab ? lab.textContent : '');
+      var txt = sub.innerText.trim(); sub.remove(); setCommandSummary(d, txt, lab ? lab.textContent : '');
       if (cmdOver(d)) d.classList.add('tight');
     });
   }

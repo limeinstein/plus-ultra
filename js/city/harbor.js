@@ -43,7 +43,10 @@
     var monsoon = G.Monsoon && G.Monsoon.rim(c) ? { label: '계절풍 형편', icon: 'wind', sub: G.Monsoon.NAME[G.Monsoon.portNote(c).phase], onClick: function () { return H.monsoon(c); } } : null;
     var town = { label: '마을정보', icon: 'map', onClick: function () { return H.townInfo(c); } };
     var announce = { label: '발표', icon: 'flag', sub: unrep ? unrep + '건' : '', dim: !unrep, onClick: function () { return H.announce(c); } };
-    if (s.loc.via === 'land') return colonyItems.concat([town, monsoon, announce]);
+    var wrecks = G.Shipwrecks && G.Shipwrecks.hasNews(c) ? { label: '난파선 소문', icon: 'ship', sub: G.Shipwrecks.count(),
+      onClick: function () { return G.Shipwrecks.harbor(c, H.resident(c) || G.Scenes.mateSpeaker('first')); } } : null;
+    if (s.loc.via === 'land') return colonyItems.concat([town, monsoon, wrecks, announce]);
+    var monsterNews = G.SeaMonsters && G.SeaMonsters.news(c).length;
     return [
       { label: '출항 준비', icon: 'check', sub: H.prepNote(c), onClick: function () { return H.prep(c); } },
       { label: '출항', icon: 'sail', onClick: function () { return H.depart(c); } },
@@ -55,7 +58,8 @@
       { label: '급료 계획', icon: 'coin', sub: wageText(monthlyWages()), onClick: H.wagePlan },
       G.VoyagePlans ? { label: '탐험·교역 계획', icon: 'map', sub: '사건 예고·기한·재조사', onClick: function () { return G.VoyagePlans.open(); } } : null,
       town,
-      G.SeaMonsters ? { label: '해상 괴물 소식', icon: 'skull', sub: G.SeaMonsters.news(c).length + '건', onClick: function () { return G.SeaMonsters.tell(c, G.Scenes.mateSpeaker('first'), true); } } : null,
+      wrecks,
+      monsterNews ? { label: '해상 괴물 소식', icon: 'skull', sub: monsterNews + '건', onClick: function () { return G.SeaMonsters.tell(c, G.Scenes.mateSpeaker('first'), true); } } : null,
       announce
     ].concat(colonyItems);
   };

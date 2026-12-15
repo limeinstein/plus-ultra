@@ -22,7 +22,7 @@
     return m.id;
   });
   var rewards=G.UNINVITED_APOSTLE_REWARDS=[
-    { id:'ua_ivy_cup',name:'암펠리오스의 담쟁이 잔',kind:'gift',wave:1,price:K.rewards.cupPrice,statBonus:{k:'cha',v:K.rewards.cupCha},
+    { id:'ua_ivy_cup',name:'암펠리오스의 담쟁이 잔',kind:'gift',wave:1,price:K.rewards.cupPrice,gv:G.giftValueByPrice(K.rewards.cupPrice),statBonus:{k:'cha',v:K.rewards.cupCha},
       desc:'유령선의 연회탁에서 건진 담쟁이 무늬 술잔. 술의 흥보다 말의 책임을 떠올리게 한다. 소지하면 매력 +'+K.rewards.cupCha+'. 같은 능력치 보너스는 가장 높은 물건 하나만 적용한다.' },
     { id:'ua_underworld_key',name:'명부의 봉인 열쇠',kind:'tool',wave:1,price:K.rewards.keyPrice,statBonus:{k:'int',v:K.rewards.keyInt},
       desc:'멜란티오스가 유령선에 걸어 둔 봉인을 푸는 청동 열쇠. 닫힌 문의 부호를 헤아리며 죽은 자의 경계를 배운다. 소지하면 지력 +'+K.rewards.keyInt+'. 같은 능력치 보너스는 가장 높은 물건 하나만 적용한다.' },

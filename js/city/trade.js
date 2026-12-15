@@ -161,7 +161,12 @@
     if (await blocked(c, null, 'buy')) return;
     var s = S(), sel = {};
     for (;;) {
-      var goods = R.cityGoods(c).filter(function (id) { return G.GOOD[id] && (!G.GOOD[id].nw || c.region === 10 || R.S().date.y >= 1520); });
+      // 이 항구에 직접 심은 특산물은 신대륙 교역이 열리기 전에도 바로 살 수 있다.
+      var planted = G.PlantTrade ? G.PlantTrade.planted(c) : [];
+      var goods = R.cityGoods(c).filter(function (id) {
+        var g = G.GOOD[id];
+        return g && (!g.nw || c.region === 10 || s.date.y >= 1520 || planted.indexOf(id) >= 0);
+      });
       var rows = goods.map(function (id) {
         var g = G.GOOD[id], have = s.fleet.cargo[id] ? s.fleet.cargo[id].q : 0;
         var bs = G.Ledger ? G.Ledger.bestSell(id, c.id) : null, gain = bs ? bs.price - buyP(c, id) : null;

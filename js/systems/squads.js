@@ -374,7 +374,7 @@
   SQ.legRisk = function (q, a, b, days) {
     var A = G.CITY_DATA[a], B = G.CITY_DATA[b]; if (!A || !B) return 0;
     var p = legPath(a, b), mid = p ? p[Math.floor(p.length / 2)] : [(A.lon + B.lon) / 2, (A.lat + B.lat) / 2];
-    var sea = 0; try { sea = G.Scenes.sea && G.Scenes.sea.pirateChance ? G.Scenes.sea.pirateChance(mid[0], mid[1]) / SQ.pirateK(mid[0], mid[1]) : 0.06; } catch (e) { sea = 0.06; }   // 해적단의 보호는 아래 guard로 한 번만
+    var sea = 0; try { sea = G.Scenes.sea && G.Scenes.sea.pirateChance ? G.Scenes.sea.pirateChance(mid[0], mid[1], { squad: true }) : 0.06; } catch (e) { sea = 0.06; }   // 해적단의 보호는 아래 guard로 한 번만
     var r = (K().risk + sea * K().riskSea) * Math.sqrt(Math.max(1, days) / 15);
     var def = Math.min(K().defMax, K().defGun * guns(q) / Math.max(1, q.ships.length) / 4 + K().defSword * SQ.best(q, 'sword') + K().defSword * SQ.best(q, 'gun'));
     r *= 1 - def;

@@ -463,6 +463,14 @@
 
   // ================================================================ 지금 할 일 · 수첩
   function kindOf(b) { return /^r_/.test(b.id) ? 'crew' : /^w_/.test(b.id) ? 'wed' : /^s_/.test(b.id) ? 'scene' : 'main'; }
+  // 2막 도중에도 동료를 만나면 일지의 가장 높은 막이 6막으로 바뀐다. 본편은 따로 센다.
+  AR.mainAct = function () {
+    var t = T(); if (!t) return 0;
+    if (t.act !== 6 && t.act !== 7) return t.act || 1;
+    return D.beats.reduce(function (act, b) {
+      return b.act > act && kindOf(b) === 'main' && done(b.id) ? b.act : act;
+    }, 0) || t.act;
+  };
   function openBeats() { return (D.beats || []).filter(function (x) { return x.guide && !done(x.id) && (!x.after || x.after.every(done)); }); }
   function cityLead(b, c) {
     var place = '아무 도시';

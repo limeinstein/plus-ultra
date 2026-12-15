@@ -1,8 +1,8 @@
 /* 자택에서 아이와 보내는 시간 — 할 일(G.HOME_ACTS)과 집에 들어설 때 생기는 일(G.HOME_HAPPEN), 아이 그림 고르기(G.FAMILY_LOOK).
    규칙은 js/systems/homelife.js, 장면 그림은 js/art/homeart.js, 조정값은 G.BALANCE.homelife (js/data/base.js).
 
-   자녀 그림은 portraits/family/ 아래에 있다. 공용 번호(v1 등), 고장, 어머니와 제독의 외형별로
-   5·10·15·20·30·40·70세에 얼굴과 무릎상을 한 쌍씩 쓴다. 이름을 짓거나 집에서 직접 고를 수 있다.
+   가족 전용 그림은 일곱 시기에, 제독과 동료의 성장 그림은 다섯 시기에 얼굴과 무릎상을 한 쌍씩 쓴다.
+   이름을 짓거나 집에서 직접 고를 수 있다.
 
    할 일 한 가지 = { id, name, icon, min·max(나이), pic(장면 그림 이름), cost(금화), days(걸리는 날), need(조건 이름), once(평생 한 번),
      intro: [줄…], pick: {text, opts:[{label, cost, fx, say}]}, fx: {bond, str, int, mar, cha, sk:{특기:상한}, keep:'추억 이름'}, done: [줄…], cold: [줄…] }
@@ -23,12 +23,16 @@
   G.KID_LOOK = {
     // 도시 양식 하나에 여러 고장이 섞일 때 출신 도시로 좁힌다. 나머지는 해당 양식의 대표 고장을 쓴다.
     hometowns: {
-      france: [14, 15, 16, 17, 18, 19, 20, 21], lowlands: [22, 23, 24, 25],
-      britain: [38, 39, 40, 41, 42, 43], germany: [44, 45, 46, 47, 48, 49, 50, 51, 52, 54],
-      slav: [53, 56, 57, 58, 61, 62, 63, 69, 70, 76, 77], ottoman: [112, 113, 114, 115, 116, 117],
-      persia: [128], china: [139, 143, 144, 295, 296, 310, 313]
+      france: [14, 15, 16, 17, 18, 19, 20, 21, 248, 249, 251, 257, 261, 266], lowlands: [22, 23, 24, 25, 254, 280, 329],
+      britain: [38, 39, 40, 41, 42, 43, 247, 250, 253, 255, 256, 258, 259, 262, 263, 264, 271, 282, 283, 284, 285],
+      germany: [44, 45, 46, 47, 48, 49, 50, 51, 52, 54, 333],
+      slav: [53, 56, 57, 58, 61, 62, 63, 69, 70, 76, 77, 330, 331], ottoman: [112, 113, 114, 115, 116, 117, 118, 121],
+      persia: [128], china: [139, 143, 144, 295, 296, 310, 313], tropic: [316, 317, 318, 319],
+      seasia: [164, 165], native: [211, 212, 213, 218]
     },
-    // 한 줄은 [그림 폴더 또는 변형 번호, 창에 보일 이름, 이 옷을 쓰는 고장들]이다.
+    // 한 줄은 [저장 번호, 창에 보일 이름, 이 옷을 쓰는 고장들]이다.
+    // player:와 mate:는 본인의 성장 초상이다. 같은 이름의 가족 폴더는 별도로 그린 자녀다.
+    // 이야기 동료는 합류한 항구보다 소개에 나오는 고향을 우선한다. 국적이 없는 공용 복식만 권역으로 묶는다.
     // 여러 고장이 함께 입는 옷은 아래 권역 이름을 쓴다.
     areas: {
       west: 'iberia france westeurope britain germany lowlands slav russia italy greece',
@@ -45,11 +49,31 @@
         ['army_officer', '남색 제복', 'west'], ['blackcoat_captain', '검은 코트', 'west'],
         ['casanova', '금발과 남빛 외투', 'west'], ['muscle_swordsman', '붉은 허리띠', 'west'],
         ['lisboa_pilot', '은빛 갑옷과 망토', 'iberia'], ['voc_pilot', '푸른 깃털 모자', 'lowlands'],
-        ['eng_log', '검은 옷의 기록관', 'britain'], ['ste_marie_log', '올리브색 긴 외투', 'west'],
-        ['ottoman_pilot', '터번과 해도', 'silk'], ['joseon_courier', '남빛 도포', 'korea'],
+        ['eng_log', '검은 옷의 기록관', 'britain'], ['ste_marie_log', '올리브색 긴 외투', 'britain'],
+        ['ottoman_pilot', '터번과 해도', 'ottoman'], ['joseon_courier', '남빛 도포', 'korea'],
         ['v6', '비취색 매듭', 'east'], ['v7', '대나무 피리', 'east'], ['v8', '감색 두루마기', 'east'], ['v9', '단풍빛 띠', 'east'],
         ['v10', '쪽빛 목도리', 'africa'], ['v11', '호박색 구슬', 'africa'], ['v12', '상아색 줄무늬', 'africa'], ['v13', '붉은 어깨천', 'africa'],
-        ['v14', '푸른 유리 구슬', 'coast'], ['v15', '산호빛 머리띠', 'coast'], ['v16', '황금빛 매듭', 'coast silk'], ['v17', '풀빛 자수', 'coast']
+        ['v14', '푸른 유리 구슬', 'coast'], ['v15', '산호빛 머리띠', 'coast'], ['v16', '황금빛 매듭', 'coast silk'], ['v17', '풀빛 자수', 'coast persia'],
+        // 위 지역 제독 6명과 아래 두 주인공은 가족 폴더에 어린 시절과 30대 그림까지 있다.
+        ['arslan', '아르슬란', 'ottoman'], ['adrian', '아드리안', 'lowlands'],
+        ['player:navigator_white', '마테우스', 'iberia'], ['player:ganghui', '중세의 연금술사', 'korea'],
+        ['player:blackcoat_captain', '검은 코트의 선장', 'east'], ['player:admiral', '기본 제독', 'west'],
+        ['player:armored_navigator', '철갑 항해사', 'west'], ['player:army_officer', '정규군 장교', 'west'],
+        ['player:battle_vanguard', '돌격대장', 'west'], ['player:charismatic_admiral', '카리스마 제독', 'west'],
+        ['player:hat_spinner', '모자를 돌리는 항해사', 'west'], ['player:muscle_swordsman', '근육질 검사', 'west'],
+        ['player:noble_scholar', '귀족 학자 제독', 'west'], ['player:sea_dog', '망원경을 든 뱃사람', 'west'],
+        ['player:sky_adventurer', '비행 안경의 모험가', 'west'],
+        // 자코모는 제독 카사노바와 다섯 그림이 같다. 리스본과 베네치아 양쪽에 한 번씩만 넣는다.
+        ['mate:giacomo', '자코모 카사노바', 'iberia italy'], ['mate:anselmo', '안셀무', 'iberia'],
+        ['mate:estevao', '에스테방', 'iberia'], ['mate:sy_hwanggyu', '황규', 'korea'],
+        ['mate:sy_woldam', '박월담', 'korea'], ['mate:sy_imcheosa', '임처사', 'korea'],
+        ['mate:sy_hook', '후크', 'britain'], ['mate:gyeonwoo', '견우', 'china'],
+        ['mate:jh_smith', '스미스', 'britain'], ['mate:jh_william', '윌리엄', 'britain'],
+        ['mate:jh_conan', '코난', 'britain'], ['mate:jh_kofi', '코피', 'africa'],
+        ['mate:jh_chenlei', '첸레이', 'china'], ['mate:gs_bram', '브람', 'lowlands'],
+        ['mate:gs_lucas', '루카스', 'lowlands'], ['mate:gs_pieter', '피터르', 'lowlands'],
+        ['mate:gs_yusuf', '유수프', 'arabia'], ['mate:gs_jin', '진문량', 'china'],
+        ['mate:gs_kwame', '콰메', 'africa'], ['mate:little_prince', '사하라의 별길잡이', 'africa']
       ],
       f: [
         ['v1', '붉은 곱슬머리', 'west'], ['v2', '검은 머리와 깃펜', 'west east'], ['v3', '청록색 여행복', 'africa coast'],
@@ -64,7 +88,30 @@
         ['slav', '붉은 꽃자수', 'slav'], ['tropic', '하늘빛 구슬', 'tropic'],
         ['v10', '노을빛 비즈', 'africa'], ['v11', '남빛 줄무늬', 'africa'],
         ['v12', '흰 꽃 머리핀', 'coast'], ['v13', '호박색 귀고리', 'coast'],
-        ['v14', '은빛 비녀', 'east'], ['v15', '연두색 옷깃', 'east']
+        ['v14', '은빛 비녀', 'east'], ['v15', '연두색 옷깃', 'east'],
+        ['player:soyoung', '김소영', 'korea'], ['player:jessica', '제시카 후크', 'britain'],
+        ['player:castilla_f', '에스파냐 궁정 사절', 'iberia'], ['player:djerba_f', '제르바 연안 길잡이', 'arabia'],
+        ['player:newfoundland_f', '뉴펀들랜드 사략선장', 'britain'], ['player:tortuga_f', '토르투가 슬루프 선장', 'france'],
+        ['player:black_hunter_f', '검은 머리 사냥꾼', 'west'], ['player:conqueror_f', '정복자', 'west'],
+        ['player:excavator_f', '발굴자', 'west'], ['player:explorer_f', '탐험가', 'west'],
+        ['player:gold_surveyor_f', '금발 측량사', 'west'], ['player:hunter_f', '숲의 사냥꾼', 'west'],
+        ['player:lookout_f', '파수꾼', 'west'], ['player:missionary_f', '선교사', 'west'],
+        ['player:navigator_f', '항해사', 'west'], ['player:noble_navigator_f', '귀족 항해사', 'west'],
+        ['player:soldier_f', '군인', 'west'], ['player:surveyor_f', '측량사', 'west'],
+        ['player:white_navigator_f', '백발 항해사', 'west'],
+        ['mate:sy_malindi', '말린디', 'france'], ['mate:jiknyeo', '직녀', 'japan'],
+        ['mate:jina', '지나', 'china'], ['mate:jh_lucia', '루시아', 'iberia'],
+        ['mate:jh_mariam', '마리암', 'arabia'], ['mate:jh_jane', '제인 그레이', 'britain'],
+        ['mate:gs_eleonore', '엘리너르', 'lowlands'], ['mate:gs_marieke', '마리커', 'lowlands'],
+        ['mate:ar_firuze', '훈디', 'ottoman'], ['mate:ar_gulizar', '니사이', 'ottoman'],
+        ['mate:ar_aylin', '미흐뤼마흐', 'ottoman'], ['mate:ar_inaya', '카라야', 'native'],
+        ['mate:ar_ceiba', '세이바', 'native'], ['mate:ar_mahina', '마히나', 'tropic'],
+        ['mate:ar_leonor', '브리트스', 'iberia'], ['mate:ar_yasin', '펜다', 'africa'],
+        ['mate:ar_emotan', '에모탄', 'africa'], ['mate:ar_diouma', '시가', 'africa'],
+        ['mate:ar_devi', '바사비', 'india'], ['mate:ar_soyara', '소야라', 'india'],
+        ['mate:ar_viola', '에스텔리나', 'italy'], ['mate:ar_kya', '촉토', 'inca'],
+        ['mate:ar_sayo', '오토즈루', 'japan'], ['mate:ar_yunxian', '당윤현', 'china'],
+        ['mate:ar_wulan', '울란', 'seasia'], ['mate:scheherazade', '셰헤라자드', 'arabia']
       ]
     },
     // 어머니 한 사람마다 아들·딸 한 쌍. 그 집의 첫째라면 자동 배정에서도 이 그림을 쓴다.
@@ -125,6 +172,21 @@
       sleeping_beauty: { skin: ['white'], hair: ['blond'] },
       little_mermaid: { skin: ['white'], hair: ['red'] }
     }
+  };
+
+  // 동료가 부모일 때도 같은 고장표를 읽는다. 고장이 둘인 자코모는 자란 곳인 리스본을 먼저 적었다.
+  var look = G.KID_LOOK;
+  look.growth = Object.create(null);
+  ['m', 'f'].forEach(function (sex) {
+    look.portraits[sex].forEach(function (row) {
+      var source = row[0].split(':');
+      if (source.length === 2) look.growth[row[0]] = { kind: source[0], id: source[1], sex: sex, home: row[2].split(' ')[0] };
+    });
+  });
+  look.matches = function (areas, regions) {
+    return areas.split(' ').some(function (a) {
+      return (look.areas[a] || a).split(' ').some(function (r) { return regions.indexOf(r) >= 0; });
+    });
   };
 
   G.HOME_ACTS = [
