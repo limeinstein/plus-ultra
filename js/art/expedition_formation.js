@@ -74,10 +74,10 @@
   F.preload = function (id) {
     var loc = G.Game && G.Game.state && G.Game.state.loc;
     if (G.ExpeditionVoyagers) {
-      var request = loc && loc.mount && loc.mount.id === id ? loc : {mount:{id:id}};
+      var walking = loc && loc.mode === 'land' && loc.mount && loc.mount.id === id;
+      var request = {mount:walking ? loc.mount : {id:id},follow:true};
       if (G.ExpeditionVoyagers.available(request)) {
         G.ExpeditionVoyagers.ready(request);
-        if (id === 'camel' || id === 'wagon') G.ExpeditionVoyagers.ready({mount:{id:id},draft:'ox',region:'st'});
         return;
       }
     }
@@ -252,12 +252,13 @@
     if (Math.hypot(root.x - first[0], root.y - first[1]) * zoom >= fc.trailStep) {
       state.trail.unshift([root.x, root.y]); if (state.trail.length > fc.trailPoints) state.trail.length = fc.trailPoints;
     }
-    var trail = [[root.x, root.y]].concat(state.trail);
+    var trail = [[root.x, root.y]].concat(state.trail), lengths = [];
     // 지나온 길 밖으로 현재 방향을 연장하지 않는다. 회전 때 대열이 휘둘리는 일을 막는다.
     function at(distance) {
       var remaining = distance;
       for (var i = 1; i < trail.length; i++) {
-        var a = trail[i - 1], b = trail[i], len = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        var a = trail[i - 1], b = trail[i], len = lengths[i];
+        if (len === undefined) len = lengths[i] = Math.hypot(a[0] - b[0], a[1] - b[1]);
         if (len < 1e-8) continue;
         if (remaining <= len) return { x: a[0] + (b[0] - a[0]) * remaining / len, y: a[1] + (b[1] - a[1]) * remaining / len, dx: (a[0] - b[0]) / len, dy: (a[1] - b[1]) / len };
         remaining -= len;

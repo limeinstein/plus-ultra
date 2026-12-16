@@ -774,6 +774,8 @@
     if (chain && G.Img.pick(chain)) {
       var faceKey = G.Img.pick(chain), frames = G.FX && G.FX.portraitFace && G.FX.portraitFace.frames;
       var frame = (G.PORTRAIT_LAYOUT && G.PORTRAIT_LAYOUT[faceKey]) || (frames && frames[faceKey]);
+      // 작은 부대장 칸은 같은 인물의 전용 얼굴상이 있으면 쓴다. 별도 지정 원화와 대화 구도는 유지한다.
+      if (opts.compactFace && frame && frame.source === faceKey + '_half' && !dockBottom) frame = null;
       if (frame && frame.source) {
         if (G.Img.has(frame.source)) chain = [frame.source];
         else frame = null;

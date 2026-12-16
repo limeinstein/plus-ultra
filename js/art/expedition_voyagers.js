@@ -7,10 +7,15 @@
   var base = ['castA','backs','sprint','hike','trek','rest','ford','carts','deck','brush','front'];
   var sets = {foot:base,pack:base.concat('pack','toward'),steeds:base.concat('steeds','toward','ride','rideBack'),
     carts:base.concat('toward','ride','rideBack')};
+  // 천막과 모닥불, 앉은 자세는 야영할 때만 읽는다. 짐꾼과 수레는 행군 중에도 짐칸이 필요하다.
+  var march = ['castA','hike','backs','deck'];
+  var walking = {foot:march,porter:march.concat('carts'),pack:march.concat('pack','toward'),
+    steeds:march.concat('steeds','toward','ride','rideBack','ford'),carts:march.concat('carts','toward','ride','rideBack','ford')};
   function cfg() { return G.FX.party.voyagers; }
   function key(name) { return 'sprites/expedition-voyagers/' + name; }
   function files(u) {
-    var a = cfg().mounts[G.ExpeditionFormation.variant(u)];
+    var kind = G.ExpeditionFormation.variant(u), a = cfg().mounts[kind];
+    if ((u.follow || u.preview) && !u.camping) return walking[a ? a.sheet : kind] || march;
     return a ? sets[a.sheet] : base;
   }
   V.available = function (u) {
@@ -27,10 +32,13 @@
     return ok;
   }
   V.ready = function (u) {
-    var list=files(u), cache=u.follow && u.cache;
+    var list=files(u), cache=(u.follow || u.preview) && u.cache;
     // 이동 중 배경을 읽으며 공용 그림 캐시가 정리돼도 지금 걷는 대열은 사라지지 않는다.
     // 탈것을 바꾸거나 육상 장면을 떠나면 함께 놓이는 참조다.
-    if(cache && cache.walkList!==list){ cache.walkList=list;cache.walkArt={}; }
+    if(cache && (!cache.walkArt || (!u.camping && cache.walkList!==list))){
+      cache.walkList=list;cache.walkArt={};cache.voyagers={};
+      cache.walkFrames=G.Img.frameCache && G.Img.frameCache(cfg().density,cfg().frameMiB);
+    }
     return load(list,cache && cache.walkArt);
   };
   V.allReady = function () { return load(Object.keys(G.EXPEDITION_ATLAS)); };
@@ -43,7 +51,11 @@
     ctx.save(); ctx.translate(x,y);
     if (flip) ctx.scale(-1,1);
     var im=a.im || ctx.canvas.walkArt[a.name];
-    ctx.drawImage(im,cell[0],cell[1],cell[2],cell[3],-a.w/2,-a.h,a.w,a.h); ctx.restore();
+    // 팔과 다리를 잘라 움직일 때에도 같은 원화 칸을 쓴다. 자세와 가림은 매번 합성한다.
+    var frame=ctx.canvas.walkFrames, pic=frame && (a.small || (a.small=frame(im,cell[0],cell[1],cell[2],cell[3],a.w,a.h)));
+    if(pic)ctx.drawImage(pic,-a.w/2,-a.h,a.w,a.h);
+    else ctx.drawImage(im,cell[0],cell[1],cell[2],cell[3],-a.w/2,-a.h,a.w,a.h);
+    ctx.restore();
   }
   function mounted(a,v,h) {
     if (v===4) return sprite('toward',({steeds:0,pack:4,carts:8})[a.sheet]+a.row,h);
@@ -62,6 +74,7 @@
     var d = u.detail ? cfg().detail : cfg().density, cache = u.cache || {}, pool = cache.voyagers || (cache.voyagers = {});
     var id = it.camp ? 'camp' : it.index, cv = pool[id] || (pool[id] = document.createElement('canvas'));
     cv.walkArt=cache.walkArt;
+    cv.walkFrames=(u.follow || u.preview) && !u.detail && cache.walkFrames;
     if (cv.width!==w*d || cv.height!==(above+below)*d) { cv.width=w*d; cv.height=(above+below)*d; }
     var ctx=cv.getContext('2d');
     ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height);
@@ -328,6 +341,17 @@
       steps[it.index]={time:time,phase:it.phase,weight:it.walkWeight};
     }
     var person=humanFrame(it,v);
+    // 달리기·도하·등산·수풀 자세는 실제 필요한 순간에만 받는다.
+    // 아직 도착하지 않은 동안에도 같은 인물의 같은 방향 보행을 이어 간다.
+    if((u.follow || u.preview) && !it.riding && !march.includes(person.name)){
+      var held=ctx.canvas.walkArt;
+      if(person.im && held)held[person.name]=person.im;
+      if(!person.im && !(held && held[person.name])){
+        G.Img.want(key(person.name));
+        var id=characters.indexOf(it.costume), slot=id%4+(id>=4?8:0);
+        person=v===4?sprite('deck',slot,c.portrait):sprite('castA',slot+(v===1?4:0),c.portrait);
+      }
+    }
     it.sheet={key:key(person.name),character:it.costume,kind:a?kind:null,action:it.gait,targetHeight:c.portrait};
     it.tile=person.index;
     if(!a) { walker(ctx,it,person,0,0); return; }

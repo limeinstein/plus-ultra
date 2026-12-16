@@ -93,7 +93,13 @@
   };
   // 사진을 전투 중 매번 합성하지 않는다. 측면 건물 사이에는 병사들이 움직일 자리를 비워 둔다.
   A.load = async function (p) {
-    var images = await Promise.all(p.keys.map(function (keys) { return I.resolve(keys); }));
+    // 탐험에는 도시 건물 전부가 필요하지 않다. 바탕의 대체 후보는 첫 사슬에 들어 있다.
+    var images = await Promise.all(p.keys.map(function (keys, i) {
+      if (i===1 && (!p.city || p.index===3)) return null;
+      if (i===4 && !p.city) return null;
+      if (i===6 && (p.city ? p.index===0 : p.index!==1 && p.index!==4)) return null;
+      return I.resolve(keys);
+    }));
     var im = images.map(function (r) { return r && r.img; }), i=p.index, base=images[0]||images[1];
     if (!base) return null;
     var cv=document.createElement('canvas');cv.width=K.width;cv.height=K.height;

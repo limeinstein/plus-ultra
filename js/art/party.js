@@ -843,7 +843,7 @@
   };
 
   /** 성문 마구간 미리보기: 작은 캔버스에 그 탈것의 탐험대가 제자리에서 걷는다 */
-  P.preview = function (cv, id, draft, t, region) {
+  P.preview = function (cv, id, draft, t, region, cache) {
     var ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
     var best = G.Mounts ? G.Mounts.best(id).terr : 'grass';
@@ -853,6 +853,7 @@
     ctx.fillStyle = 'rgba(0,0,0,.08)'; for (var i = 0; i < 26; i++) { var rx = (i * 97.3 + t * 30) % (W + 20) - 10, ry = (i * 53.7) % H; ctx.fillRect(W - rx, ry, 3, 1.5); }
     var sc = G.ExpeditionFormation ? Math.min(W / 400, H / 240) : H / 120, pts = [];
     for (var k = 0; k < 40; k++) pts.push([W * 0.78 - k * 8 * sc, H * (G.ExpeditionFormation ? 0.7 : 0.8)]);
-    P.draw(ctx, { pts: pts, head: 0, moving: true, phase: t * 1.4, dist: t * 60, t: t, mount: { id: id, n: 99 }, party: 12, draft: draft, region: region, gather: 0, face: 1, flag: '#1d3f7a', gait: id === 'horse' ? 'trot' : 'walk', size: sc * 0.95 });
+    var items = P.draw(ctx, { pts: pts, head: 0, moving: true, phase: t * 1.4, dist: t * 60, t: t, mount: { id: id, n: 99 }, party: 12, draft: draft, region: region, gather: 0, face: 1, flag: '#1d3f7a', gait: id === 'horse' ? 'trot' : 'walk', size: sc * 0.95, preview:true, cache:cache || {} });
+    return items && items.length && items[0].voyager;
   };
 })(window.G = window.G || {});

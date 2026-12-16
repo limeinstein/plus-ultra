@@ -227,7 +227,8 @@
   /** 장면에 들어갈 때 그 장면의 사건 그림을 미리 받아 둔다 (사건이 일어난 뒤에 받느라 창이 늦게 뜨지 않게) */
   EF.preload = function (where) {
     var S = SPR(); if (!S || C().events === false) return;
-    S.preload(where === 'land' ? ['animals', 'crocodile', 'raincloud', 'rain', 'sun'] : ['whale', 'dolphin', 'mermaid', 'storm', 'raincloud', 'rain', 'sun']);
+    // 육상 짐승은 조우가 정해지면 show에서 해당 무리만 읽는다.
+    S.preload(where === 'land' ? ['raincloud', 'rain', 'sun'] : ['whale', 'dolphin', 'mermaid', 'storm', 'raincloud', 'rain', 'sun']);
   };
   /** 육상 탐험: 지금 자리의 짐승 떼 [떼, 우두머리] (육상전과 같은 규칙, js/data/landwarart.js) */
   EF.beastsHere = function () {

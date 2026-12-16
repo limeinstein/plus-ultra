@@ -3,6 +3,15 @@
 (function (G) {
   'use strict';
   var A = G.LandSquad = {}, fx = G.FX.landwar, m = fx.squad;
+  var stores = new WeakMap();
+  A.prepare = function (c, scale) {
+    if (G.Img.frameCache) stores.set(c, G.Img.frameCache(scale * fx.render.headroom, fx.render.frameMiB));
+  };
+  A.release = function (c) { stores.delete(c); };
+  A.frameImage = function (c, im, x, y, w, h, dw, dh) {
+    var frame = stores.get(c);
+    return frame && frame(im, x, y, w, h, dw, dh);
+  };
   // 그림 수만 정한다. 실제 인원과 전투력은 부대 정보에 남는다.
   A.size = function (u) { return u.figures === m.small ? m.small : m.size; };
   A.front = function (u) { return Math.ceil(A.size(u)/2); };
@@ -104,6 +113,15 @@
     keys.forEach(function (k) { if (G.Img.has(k)) G.Img.want(k); });
   };
   A.key = page;
+  A.loading = function (u) {
+    var slow = false;
+    for (var i=0; i<A.size(u); i++) {
+      var k = page(member(u,i));
+      if (G.Img.pending(k)) return 'pending';
+      if (G.Img.status(k) === 'loading') slow = true;
+    }
+    return slow ? 'slow' : null;
+  };
   function mounted(n) { return (n && n.mounted) || [3,7,10,11,15,16,26,29,30,31,32,41].includes(n); }
   function gun(n) { return [2,12,20,35].includes(n); }
   function height(n) { return mounted(n) ? m.ride : gun(n) ? m.gun : m.foot; }
@@ -133,15 +151,15 @@
     return active && action[n] != null && G.Img.get(page(action[n])) ? action[n] : n;
   }
   // 걸음을 내디딜 때 뒷발과 앞발의 지면 접촉 시점을 어긋나게 한다. 기수는 말의 보폭과 다른 주기로 반동을 받는다.
-  function step(c, source, x, y, size, pose, ride) {
+  function step(c, source, x, y, size, pose, ride, cell) {
     var phase = pose.time * Math.PI * 2, top = size * (ride ? .78 : .70);
-    c.drawImage(source,x,y,320,320*top/size,0,0,size,top);
+    c.drawImage(source,x,y,cell,cell*top/size,0,0,size,top);
     var legs = ride ? 4 : 2, span = size / legs;
     for (var i = 0; i < legs; i++) {
       var beat = phase + (ride ? [0, .73, 3.14, 3.87][i] : i * Math.PI);
       var pivot = (i+.5) * span;
       c.save(); c.translate(pivot,top-.5); c.rotate(m.swing * Math.sin(beat));
-      c.drawImage(source,x+i*320/legs,y+320*top/size,320/legs,320*(1-top/size),-span/2,0,span,size-top);
+      c.drawImage(source,x+i*cell/legs,y+cell*top/size,cell/legs,cell*(1-top/size),-span/2,0,span,size-top);
       c.restore();
     }
   }
@@ -150,7 +168,10 @@
     var walk = ['walk','charge','back'].includes(p.act);
     var j = walk ? Math.floor(Math.abs(p.time) * anim.length) % anim.length : Math.max(0, Math.min(anim.length-1,p.frame));
     var ratio = height / meta.bhs[n.row];
-    c.drawImage(im,anim[j]*meta.cw,n.row*meta.ch,meta.cw,meta.ch,-meta.px*ratio,-meta.py*ratio,meta.cw*ratio,meta.ch*ratio);
+    var w=meta.cw*ratio,h=meta.ch*ratio;
+    var pic=A.frameImage(c,im,anim[j]*meta.cw,n.row*meta.ch,meta.cw,meta.ch,w,h);
+    if(pic)c.drawImage(pic,-meta.px*ratio,-meta.py*ratio,w,h);
+    else c.drawImage(im,anim[j]*meta.cw,n.row*meta.ch,meta.cw,meta.ch,-meta.px*ratio,-meta.py*ratio,w,h);
   }
   // 공용 궁병·총병의 머리 위치에 전립, 삿갓, 투구를 맞춘다. 당긴 자세에서는 머리도 앞으로 숙인다.
   var headAt = { 21:[137,51], 71:[129,101], 18:[123,51], 70:[111,63] };
@@ -214,7 +235,9 @@
     c.translate(s.x + face*p.x, s.y + p.y);
     c.scale(face, 1); c.rotate(p.tilt); c.scale(1, p.height);
     c.translate(-z/2,-z*306/320);
-    if (moving && !gun(n)) step(c,source,x,y,z,p,mounted(n));
+    var pic=A.frameImage(c,source,x,y,320,320,z,z);
+    if (moving && !gun(n)) step(c,pic||source,pic?0:x,pic?0:y,z,p,mounted(n),pic?pic.width:320);
+    else if(pic)c.drawImage(pic,0,0,z,z);
     else c.drawImage(source,x,y,320,320,0,0,z,z);
     if (u && u.region && headAt[s.frame]) { c.scale(z/320,z/320); headwear(c,u.region,s.frame); }
     c.restore();
@@ -226,7 +249,11 @@
       return {n:n, frame:frame(n,poses[i]), p:poses[i], x:at[0], y:at[1],
         lead:i===(chief?1:A.front(u)-1),aide:u.side==='me'&&u.leader&&u.cmdr&&i===1};
     }).sort(function (a,b) { return a.y-b.y; });
-    if (people.some(function (s) { return !G.Img.get(page(s.frame)); })) return false;
+    if (people.some(function (s) {
+      var key=page(s.frame);
+      if(G.Img.get(key))return false;
+      G.Img.want(key);return true;
+    })) return false;
     ctx.save();
     people.forEach(function (s) {
       var wide = mounted(s.n) || gun(s.n);

@@ -53,8 +53,8 @@
     // 스코틀랜드의 작은 섬에 상륙: 견습 아이가 피터를 찾아 사라진다 (js/systems/peterpan.js)
     if (arg.landing && G.Peter) { var st0 = st; st0.busy++; setTimeout(function () { (st0.alive ? G.Peter.onLanding(S().loc.lon, S().loc.lat) : Promise.resolve()).catch(function (e) { console.error(e); }).then(function () { st0.busy--; if (st0.alive) refreshHud(); }); }, 700); }
     if (G.Audio) G.Audio.music('land');
-    if (G.EventFx) G.EventFx.preload('land');
     if (G.Party.preloadSprites) G.Party.preloadSprites(MT().id);
+    if (G.EventFx) G.EventFx.preload('land');
   };
   // 탐험 배속 (바다와 같은 ×0.5 · ×1 · ×2 · ×4) — 고른 배속은 설정(settings.landSpeed)에 남아 다음 상륙에도 이어진다
   var LSPEEDS = [0.5, 1, 2, 4];
@@ -72,7 +72,21 @@
   function cleanMount(m) { return m && m.id && m.id !== 'walk' && m.n > 0 ? { id: m.id, n: m.n, draft: m.draft || 'horse', style: m.style || null } : { id: 'walk', n: 0 }; }
   function MT() { var l = S().loc; return l.mount || (l.mount = { id: 'walk', n: 0 }); }
   L.mount = MT;
-  L.exit = function () { pendingWalk=null; if(G.Rain)G.Rain.leave(); if (G.Audio && G.Audio.travel) { G.Audio.travel('walk', 0); G.Audio.travel('run', 0); G.Audio.travel('horse', 0); G.Audio.travel('wagon', 0); } if (st) { st.alive = false; finishCharge(false); if (st.unkey) st.unkey(); } };
+  L.exit = function () {
+    pendingWalk = null;
+    if (G.Rain) G.Rain.leave();
+    if (G.Audio && G.Audio.travel) {
+      G.Audio.travel('walk', 0); G.Audio.travel('run', 0); G.Audio.travel('horse', 0); G.Audio.travel('wagon', 0);
+    }
+    if (!st) return;
+    st.alive = false; finishCharge(false);
+    if (st.unkey) st.unkey();
+    // 성문에서 돌아올 때 이어 쓸 대열과 경로는 두고 다시 그릴 수 있는 그림만 놓는다.
+    if (st.unit) {
+      delete st.unit.walkList; delete st.unit.walkArt; delete st.unit.walkFrames; delete st.unit.voyagers;
+    }
+    st.unitItems = null; st.cityMarks = {};
+  };
 
   // ---------------------------------------------------------------- UI
   var el = {};
@@ -1397,7 +1411,13 @@
     G.GreatWall.drawRelief(ctx, st.cam, toScreen, viewport);
     if (G.Rain) G.Rain.drawGroundSnow(ctx, st.cam, toScreen, st.t, Math.atan2(.2,.4));
     if (G.RuinTraces) G.RuinTraces.draw(ctx, toScreen, 'land', l.lon, l.lat, st.cam.zoom, st.t, weather);
-    var soilTrail=G.TerrainArt&&G.TerrainArt.drawSoilTrail(ctx,st.trail,st.cam,toScreen,st.t);
+    // 한 화면에서 흙길·점선·대열이 같은 지형 높이와 화면 좌표를 쓴다.
+    var trailScreen=[];
+    function trailAt(i){
+      var t=st.trail[i];
+      return trailScreen[i] || (trailScreen[i]=toScreen(t[0],t[1]));
+    }
+    var soilTrail=G.TerrainArt&&G.TerrainArt.drawSoilTrail(ctx,st.trail,st.cam,toScreen,st.t,trailAt);
     var cover = G.TerrainArt && G.TerrainArt.draw(ctx, st.cam, toScreen, l, st.t);
     if(G.VolcanoArt)G.VolcanoArt.map(ctx,st.cam,toScreen);
     G.GreatWall.draw(ctx, st.cam, toScreen, viewport);
@@ -1422,9 +1442,14 @@
     // 내륙 도시도 항해와 같은 투명 문화권 모형으로 표시한다.
     if (G.CityIcon.beginModels) G.CityIcon.beginModels();
     st.cityMarks = {};
+    var visibleCities = [];
     knownInland().forEach(function (c) {
-      var p = toScreen(c.lon, c.lat), pad = G.CityIcon.cullPadding ? G.CityIcon.cullPadding(c, st.cam.zoom) : 130;
-      if (p[0] < -pad || p[0] > viewport.width + pad || p[1] < -pad || p[1] > viewport.height + pad) return;
+      var pad = G.CityIcon.cullPadding ? G.CityIcon.cullPadding(c, st.cam.zoom) : 130;
+      var x = viewport.cx + G.Geo.wrapLon(c.lon - st.cam.lon) * st.cam.zoom + (st.qo ? st.qo[0] : 0);
+      if (x < -pad || x > viewport.width + pad) return;
+      var p = toScreen(c.lon, c.lat);
+      if (p[1] < -pad || p[1] > viewport.height + pad) return;
+      visibleCities.push(c);
       var mark = G.CityIcon.draw(ctx, c, p[0], p[1], { zoom: st.cam.zoom, scale: 1.15, visited: s.visited && s.visited[c.id] });
       ctx.font = '700 17px ' + ff;
       var tw = labelW[c.id] || (labelW[c.id] = ctx.measureText(c.name).width);
@@ -1459,9 +1484,12 @@
     var jungleTrail=G.TerrainArt&&G.TerrainArt.rainforestTrailAt(l.lon,l.lat);
     ctx.lineWidth = 2; ctx.setLineDash([3, 6]);
     var lastP = null, lastSoil = false;
-    st.trail.forEach(function (t) {
-      var p=toScreen(t[0],t[1]),fade=G.Party.trackFade(t[2]==null?Infinity:st.t-t[2]);
-      if(fade&&lastP&&!(soilTrail&&lastSoil&&t[3])&&Math.abs(p[0]-lastP[0])+Math.abs(p[1]-lastP[1])<80){
+    st.trail.forEach(function (t,i) {
+      var fade=G.Party.trackFade(t[2]==null?Infinity:st.t-t[2]);
+      if(!fade){lastP=null;return;}
+      if(!lastP&&i){lastP=trailAt(i-1);lastSoil=st.trail[i-1][3];}
+      var p=trailAt(i);
+      if(lastP&&!(soilTrail&&lastSoil&&t[3])&&Math.abs(p[0]-lastP[0])+Math.abs(p[1]-lastP[1])<80){
         ctx.strokeStyle='rgba('+(jungleTrail?jungleTrail.trailInk:'90,40,20')+','+((jungleTrail?jungleTrail.trailAlpha:.3)*fade).toFixed(3)+')';
         ctx.beginPath();ctx.moveTo(lastP[0],lastP[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();
       }
@@ -1471,7 +1499,7 @@
     var wagon = G.FX.party.wagonScale;
     var wagonScale = U.clamp(wagon.start * Math.sqrt(st.cam.zoom / G.FX.party.zoom.start), wagon.min, wagon.max);
     var tp = [toScreen(l.lon, l.lat)];tp[0][2]=st.t;
-    for (var ti = st.trail.length - 1; ti >= 0 && tp.length < 220; ti--) { var q = toScreen(st.trail[ti][0], st.trail[ti][1]), pv = tp[tp.length - 1]; if (Math.abs(q[0] - pv[0]) + Math.abs(q[1] - pv[1]) > 40) break; q[2]=st.trail[ti][2];tp.push(q); }
+    for (var ti = st.trail.length - 1; ti >= 0 && tp.length < 220; ti--) { var q = trailAt(ti), pv = tp[tp.length - 1]; if (Math.abs(q[0] - pv[0]) + Math.abs(q[1] - pv[1]) > 40) break; q[2]=st.trail[ti][2];tp.push(q); }
     if (!G.ExpeditionTracks || G.FX.sprites.expedition.formation.enabled === false) G.Party.drawTracks(ctx, tp.slice(0, 140), mt.id, terrNow, psz, st.t);
     // destination
     if (st.path) {
@@ -1505,7 +1533,7 @@
       G.TreasureHunt.drawDig(ctx, pit || [pp[0], pp[1]], digProgress);
     }
     // 도시 이름은 탐험대 위에 (가려지지 않게)
-    knownInland().forEach(function (c) {
+    visibleCities.forEach(function (c) {
       var mark = st.cityMarks[c.id], label = mark && mark.label;
       if (!label || Math.abs(label[0] - pp[0]) > 160 || Math.abs(label[1] - pp[1]) > 90) return;
       ctx.font = '700 17px ' + ff;

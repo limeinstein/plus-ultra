@@ -281,14 +281,19 @@
     }, { delayMs: delay });
   };
   /** 도시에 머무는 동안 그 항구 앞바다의 육지 판을 한 줄씩 그려 둔다 (출항·성문 밖 탐험이 멈칫하지 않게) */
-  var pwTok = 0;
-  Game.prewarmCity = function (c) {
+  var pwTok = 0, gateVisit = null;
+  Game.prewarmCity = function (c, destination) {
     if (!Game.state || !c) return;
-    var tok = ++pwTok, state = Game.state, v = Game.warmView(state, 'sea'), ship = 0;
+    var land = destination === 'land';
+    // 입항 직후 성문을 열었다면 뒤늦은 항구 준비가 탐험 지도를 덮어쓰지 않게 한다.
+    if (!destination && gateVisit === Game.state.loc) return;
+    gateVisit = land ? Game.state.loc : null;
+    var tok = ++pwTok, state = Game.state, v = Game.warmView(state, land ? 'land' : 'sea'), ship = 0;
     if (!v || document.hidden) return;
     function active() { return tok === pwTok && !launchPreparing && Game.sceneName === 'city' && Game.state === state && state.loc.city === c.id; }
     function schedule() {
-      if (window.requestIdleCallback) window.requestIdleCallback(step);
+      if (land) setTimeout(step, 0);
+      else if (window.requestIdleCallback) window.requestIdleCallback(step);
       else setTimeout(step, 30);
     }
     function step(deadline) {
@@ -297,6 +302,7 @@
       if (deadline && deadline.timeRemaining() < 4) { schedule(); return; }
       try {
         if (!Game.renderer.prewarm(v, true)) { Game.renderer.finish().then(schedule); return; }
+        if (land) return;
         if (G.Ship3D && ship < state.fleet.ships.length) {
           if (G.Ship3D.prewarmVoyage(state.fleet.ships[ship], ship, true) !== false) ship++;
           schedule();
@@ -304,11 +310,19 @@
       } catch (e) { console.warn('[준비] 항구 앞바다:', e); }
     }
     // 비동기로 연결 중인 셰이더에 곧장 LINK_STATUS를 묻지 않는다. 드라이버가 끝낼 때까지 도시 조작은 이어진다.
-    Game.prepareRenderer().then(function (ok) { if (ok && active()) schedule(); });
+    Game.prepareRenderer().then(function (ok) {
+      if (!ok || !active()) return;
+      if (land && G.Scenes.land.landPoint) {
+        var gate = G.Scenes.land.landPoint(v.lon, v.lat);
+        v.lon = gate[0]; v.lat = gate[1];
+      }
+      schedule();
+    });
   };
 
   // ---------------------------------------------------------------- scenes
   Game.go = function (name, arg) {
+    gateVisit = null;
     previousTravelScene = null;
     if (Game.scene && Game.scene.exit) Game.scene.exit(name);   // 바다↔해전처럼 장면 사이에 이어져야 하는 날씨·소리를 위해 다음 장면을 알려 준다
     UI.clearScreen();

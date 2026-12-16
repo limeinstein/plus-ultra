@@ -537,7 +537,7 @@
     var terrain=G.Geo.terrain(lon,lat);
     return terrain==='steppe'||terrain==='grass';
   };
-  A.drawSoilTrail=function(ctx,trail,cam,toScreen,time){
+  A.drawSoilTrail=function(ctx,trail,cam,toScreen,time,project){
     var look=G.FX.terrainBiomes.plains.trail,source=G.TerrainMaterials&&G.TerrainMaterials.soilCanvas();
     if(cam.zoom<look.nearZoom||!source||trail.length<2)return false;
     var pattern=soilPatterns.get(ctx);
@@ -545,8 +545,8 @@
     var origin=toScreen(cam.lon,cam.lat),scale=look.strokeGrain*cam.zoom/source.width;
     pattern.setTransform(new DOMMatrix().translate(origin[0]-cam.lon*cam.zoom,origin[1]+cam.lat*cam.zoom).scale(scale));
     var runs=[],run=[],previous=null;
-    trail.forEach(function(point){
-      var fade=point[3]&&G.Party.trackFade(time-point[2]),screen=fade&&toScreen(point[0],point[1]);
+    trail.forEach(function(point,i){
+      var fade=point[3]&&G.Party.trackFade(time-point[2]),screen=fade&&(project?project(i):toScreen(point[0],point[1]));
       if(!screen||previous&&Math.hypot(screen[0]-previous[0],screen[1]-previous[1])>80){
         if(run.length>1)runs.push(run);
         run=[];

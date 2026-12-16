@@ -45,20 +45,6 @@
     var useSpr = !!(SPR && LA && reg) && SFX.battle !== false;
     var regionalHD = (G.LANDWAR_REGIONAL_HD || {})[regKey];
     var bgImg = null;
-    G.LandField.load(landscape).then(function (img) { bgImg = img; });
-    if (useSpr) {
-      var need = ['swordsmen', 'musketeers', 'cannons', 'officers', 'animals', 'crocodile'];
-      if (e.kind === 'bandit' || e.kind === 'garrison') ['swordsmen_enemy', 'musketeers_enemy', 'cannons_enemy', 'officers_enemy'].forEach(function (id) { if (need.indexOf(id) < 0) need.push(id); });
-      var preloadArt = regionalHD || reg;
-      ['m', 'r', 'l', 'c', 'bandit'].forEach(function (k) { if (preloadArt[k] && need.indexOf(preloadArt[k][0]) < 0) need.push(preloadArt[k][0]); });
-      if (regionalHD) ['m', 'r', 'l'].forEach(function (k) { if (regionalHD[k] && need.indexOf(regionalHD[k][0]) < 0) need.push(regionalHD[k][0]); });
-      ['cavalry_horse', 'cavalry_camel', 'cavalry_elephant'].forEach(function (id) { if (foes.some(function (u) { return u.cls === 'cav' || u.cls === 'elephant' || u.cls === 'horsearcher'; })) need.push(id); });
-      if (SPR.meta('regional_mounts') && foes.some(function (u) { return u.special && (u.cls === 'cav' || u.cls === 'elephant' || u.cls === 'horsearcher'); })) need.push('regional_mounts');
-      if (LA.cav[mi.name] && need.indexOf(LA.cav[mi.name]) < 0) need.push(LA.cav[mi.name]);
-      if (e.giant && e.giant.sheet) need.push(e.giant.sheet);
-      SPR.preload(need);
-      foes.forEach(function (u) { if (u.special && u.special.party) SPR.partyReady(u.special.party); });
-    }
     // 끝나면 시작할 때의 곡(장면·건물)으로 돌린다 — 늘 뭍 곡('land')으로 바꿔 도시·바다에서 맞지 않던 것 (QA 2026-10-23)
     var musicBack = G.Audio ? { want: G.Audio.want, place: G.Audio.place } : null;
     if (G.Audio) G.Audio.music('landwar');
@@ -80,17 +66,36 @@
       title.append(status,topRank);
       var portraits = new Map(), log = [];
       // 함선처럼 크게 그린 뒤 줄여 보여 준다. 전장과 클릭은 같은 논리 좌표를 쓴다.
-      var pixelRatio = Math.max(1, LFX.resolution);
+      var pixelRatio=0, observer=null, live=true;
       cv.style.aspectRatio = W + ' / ' + H;
-      cv.width = W * pixelRatio; cv.height = H * pixelRatio; ctx.scale(pixelRatio, pixelRatio); ctx.imageSmoothingQuality = 'high';
+      // 작은 창에서만 실제 표시 면적에 맞춘다. 전장의 논리 좌표와 확대 상한은 그대로다.
+      function resizeField(){
+        // 작은 화면에서는 창 전체에 확대·축소가 걸리므로 레이아웃 너비와 표시 너비가 다르다.
+        var width=cv.getBoundingClientRect().width;
+        if(!live||!width)return;
+        var steps=LFX.render.scaleSteps;
+        var ratio=U.clamp(Math.round(width*LFX.resolution/W*steps)/steps,1,LFX.resolution);
+        if(pixelRatio===ratio)return;
+        pixelRatio=ratio;cv.width=Math.round(W*ratio);cv.height=Math.round(H*ratio);
+        ctx.scale(cv.width/W,cv.height/H);
+        Squad.prepare(ctx,ratio);
+      }
 
       function say(t) {
         log.push(t); if (log.length > 2) log.shift();
         logEl.innerHTML = log.map(function (x) { return '<div>' + U.esc(x) + '</div>'; }).join('');
       }
+      function releaseField() {
+        if (!live) return;
+        live = false; wakeBattle();
+        if (observer) observer.disconnect();
+        window.removeEventListener('resize', resizeField);
+        if (G.Games._landDebug && G.Games._landDebug.board === board) delete G.Games._landDebug;
+        Squad.release(ctx); Officers.release(); portraits.clear(); bgImg = null;
+      }
       function finishBattle(result) {
         if (!live) return;
-        over = true; live = false; wakeBattle(); win.close(result.res);
+        over = true; releaseField(); win.close(result.res);
         if (G.Audio) {
           if (musicBack && musicBack.want && musicBack.want !== 'landwar') { if (G.Audio.setPlace) G.Audio.setPlace(musicBack.place, true); G.Audio.music(musicBack.want); }
           else G.Audio.music('land');
@@ -262,6 +267,10 @@
           var points = sprLayout(u,sp,x,y,face);
           var poses = points.map(function (_,i) { return soldierPose(u,act,kind,sp,i,t); });
           if (Squad.paint(ctx,u,face,points,poses,t)) return true;
+          // 오래 걸리는 원화를 기다리며 같은 부대의 옛 시트까지 다시 읽지 않는다.
+          // 유예 시간이 지나면 이미 있는 코드 그림으로 표시하고 원화가 오면 교체한다.
+          var loading=Squad.loading(u);
+          if (loading) return loading==='pending';
         }
         if (sp.party ? !SPR.partyReady(sp.party) : !SPR.ready(id)) return sp.party?SPR.partyPending(sp.party):SPR.pending(id);
         var scale=sp.party?SFX.unitH/SPR.partyHeight(sp.party):spriteScale(u,sp);
@@ -350,10 +359,30 @@
       }
       // 재질·나무 원화는 전투별로 저장하고 물살·갈대·줄기·수관의 움직임을 갱신한다.
       var terrainArt = G.LandWarTerrain.create(terr, W, H);
+      var fieldAlpha = siege ? .22 : .62;
+      var floorReady = false;
+      var landscapeImage = G.LandField.load(landscape);
+      var groundWork = terrainArt.prepare(function () { return live; }).then(function (ok) { floorReady = ok; });
+      // 배경은 전투마다 새로 만들어진다. 카메라가 흔들릴 때 보이는 여백까지 맞춰 합성한다.
+      var painting = Promise.all([landscapeImage, groundWork]).then(function (parts) {
+        var img = parts[0];
+        if (!live || !img) return;
+        var pen = img.getContext('2d');
+        pen.save(); pen.setTransform(img.width / (W + 12), 0, 0, img.height / (H + 6), 0, 0);
+        pen.translate(6, 3);
+        var shade = pen.createLinearGradient(0, 0, 0, H);
+        shade.addColorStop(0, 'rgba(10,14,20,.02)'); shade.addColorStop(0.62, 'rgba(18,12,8,.03)'); shade.addColorStop(1, 'rgba(18,10,6,.12)');
+        pen.fillStyle = shade; pen.fillRect(-20, -20, W + 40, H + 40);
+        pen.imageSmoothingQuality = 'low';
+        terrainArt.compose(pen, feat, hillSide, LY, siege ? LFX.scenery.cityAlpha : LFX.scenery.groundAlpha, fieldAlpha);
+        pen.restore(); bgImg = img;
+      });
+      I.wait(painting);
       function drawField(t) {
         ctx.save();
-        ctx.globalAlpha = siege ? .22 : .62;
-        terrainArt.draw(ctx, feat, hillSide, LY, t);
+        ctx.globalAlpha = fieldAlpha;
+        if (bgImg) terrainArt.motion(ctx, t);
+        else terrainArt.draw(ctx, feat, hillSide, LY, t);
         ctx.restore();
         drawGrid();
       }
@@ -465,21 +494,16 @@
           ctx.translate(impulse.offset[0]*kick*Math.sin(5*angle),impulse.offset[1]*kick*Math.cos(7*angle));
         }
         if (cam && cam.t > 0) { var z = 1 + (cam.z - 1) * Math.min(1, (cam.life - cam.t) / 0.25, cam.t / 0.3); ctx.translate(cam.x, cam.y); ctx.scale(z, z); ctx.translate(-cam.x, -cam.y); }
-        if (bgImg && I) {
+        if (bgImg) {
           ctx.drawImage(bgImg, -6, -3, W+12, H+6);
-          var shade = ctx.createLinearGradient(0, 0, 0, H);
-          shade.addColorStop(0, 'rgba(10,14,20,.02)'); shade.addColorStop(0.62, 'rgba(18,12,8,.03)'); shade.addColorStop(1, 'rgba(18,10,6,.12)');
-          ctx.fillStyle = shade; ctx.fillRect(-20, -20, W + 40, H + 40);
         } else {
           var horizon = LFX.terrain.floor.horizon / H;
           var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#9ab8d0'); g.addColorStop(horizon, '#c8d6d8'); g.addColorStop(horizon + .01, bg[0]); g.addColorStop(1, bg[1]);
           ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
           var rng = U.makeRng(11);
           for (var i = 0; i < 70; i++) { ctx.fillStyle = 'rgba(0,0,0,' + rng() * 0.07 + ')'; ctx.fillRect(rng() * W, H * 0.25 + rng() * H * 0.75, 3 + rng() * 20, 2); }
+          if (floorReady) terrainArt.ground(ctx);
         }
-        ctx.save();
-        if (bgImg) ctx.globalAlpha = siege ? LFX.scenery.cityAlpha : LFX.scenery.groundAlpha;
-        terrainArt.ground(ctx); ctx.restore();
         drawField(t);
         drawDecals();
         WFX.drawFires(ctx, fires);
@@ -506,7 +530,7 @@
       }
       function banner(text, life) { fxS = fxS.filter(function (e) { return e.kind !== 'banner'; }); fxS.push({ kind: 'banner', text: text, t: 0, life: life || 1.3 }); }
       function flashScreen(col, a, life) { fxS.push({ kind: 'flashS', col: col, a: a, t: 0, life: life || 0.3 }); }
-      var last = performance.now(), live = true, drawClock = {};
+      var last = performance.now(), drawClock = {};
       function loop() {
         if (!live) return;
         var now = performance.now();
@@ -689,8 +713,11 @@
         }
       }
 
+      function rankPortrait(spec, size) {
+        return G.Art.portraitCanvas(spec, size || 68, {compactFace:true});
+      }
       function portrait(id) {
-        if (!portraits.has(id)) portraits.set(id, G.Art.portraitCanvas(G.Scenes.mateSpec(id), 88));
+        if (!portraits.has(id)) portraits.set(id, rankPortrait(G.Scenes.mateSpec(id), 88));
         return portraits.get(id);
       }
       function label(u) {
@@ -699,10 +726,10 @@
       // 윗줄은 적 지휘부와 부대, 아랫줄은 제독·부관과 전열부터 세운 부대장이다.
       var faces = [], inspected = null;
       function officerFace(u, role) {
-        if (role === '적장' && e.portrait) return G.Art.portraitCanvas(e.portrait,68);
-        if (role === '적장' && u.face) return G.Art.portraitCanvas({ img:[u.face], noRole:true },68);
-        if (role === '부장' && u.deputy) return G.Art.portraitCanvas({ img:[u.deputy.face], noRole:true },68);
-        if (role === '제독') return G.Art.portraitCanvas(s.player.portrait || { img: I.chain.heroPortrait(s.player) }, 68);
+        if (role === '적장' && e.portrait) return rankPortrait(e.portrait);
+        if (role === '적장' && u.face) return rankPortrait({ img:[u.face], noRole:true });
+        if (role === '부장' && u.deputy) return rankPortrait({ img:[u.deputy.face], noRole:true });
+        if (role === '제독') return rankPortrait(s.player.portrait || { img: I.chain.heroPortrait(s.player) });
         if (u.side === 'me' && u.cmdr) return portrait(u.cmdr);
         if (role === '부관') return U.el('span', 'lw-empty', '＋');
         var n = Squad.cell(u);
@@ -1079,7 +1106,16 @@
         if (phase !== 'form' || over) return;
         var figures = s.settings.landFigures === LFX.squad.small ? LFX.squad.small : LFX.squad.size;
         mine.concat(foes).forEach(function (u) { u.figures=figures; });
-        Squad.preload(mine.concat(foes)); place(); makeRanks(); refresh();
+        var units=mine.concat(foes);
+        Squad.preload(units);
+        // 지역 그림과 부대 그림이 있으면 옛 시트까지 풀지 않는다. 짐승과 특수 조우는 원래 시트를 쓴다.
+        if(useSpr)units.forEach(function(u){
+          if(Squad.cell(u)!=null)return;
+          var sp=sprOf(u);
+          if(sp&&sp.party)SPR.partyReady(sp.party);
+          else if(sp&&sp.id)SPR.preload(sp.id);
+        });
+        place(); makeRanks(); refresh();
         btns.replaceChildren(); editor.replaceChildren();
         var adm = mine[mine.length - 1], count = mine.length - 1;
         var bar = U.el('div', 'lw-types'), note = U.el('div', 'lw-note');
@@ -1251,7 +1287,7 @@
         }
         return false;
       });
-      win.result.then(function () { live = false; unkey(); wakeBattle(); });
+      win.result.then(function () { releaseField(); unkey(); });
       G.Games._landDebug = {
         board: board, landscape: landscape, mine: mine, foes: foes, draw: draw, tier: tierOf, sprite: sprOf,
         state: function () { return { phase: phase, turn: board.turn, sel: sel, weather: weather, feat: feat }; },
@@ -1263,6 +1299,12 @@
         close: skipBattle, start: function () { return start(false); }
       };
       form();
+      resizeField();
+      window.addEventListener('resize',resizeField);
+      if(window.ResizeObserver){
+        observer=new ResizeObserver(resizeField);
+        observer.observe(cv);
+      }
     });
   };
 })(window.G = window.G || {});

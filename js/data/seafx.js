@@ -991,6 +991,7 @@
       maxStepHz: 2.2,     // 한 초에 넘길 최대 걸음 주기
       // 도시는 G.REGIONS 순서. 세 가지 외형은 탐험대 그림에만 쓴다.
       voyagers: {
+        frameMiB: 4,   // 원정 중 실제로 그린 몸과 탈것의 축소본
         regions:['west','west','west','africa','west','east','east','east','east','east','west'],
         hues:['#38302f','#e0c595','#a98862','#4f3d36','#35455c','#46362e','#544235','#373135'],
         boots:['#352829','#41281e','#553021','#855131','#493327','#342524','#3e2a20','#32231e'],
@@ -1162,6 +1163,7 @@
       trimRatio: 0.8,    // 한도를 넘으면 80%까지 비워 다음 그림마다 정리하지 않게 한다
       listKeep: 64,       // 걷기·달리기 등 자주 찾는 파일 목록을 보관할 가짓수
       decodeMs: 1200,     // 받은 그림을 미리 풀어 두기(decode)를 기다리는 가장 긴 시간
+      decodeSlots: compact ? 2 : 6, // 한꺼번에 큰 그림이 풀려 프레임을 가로막지 않게 한다
       graceMs: 8000       // 배·부대·사람 그림을 받는 동안 코드 그림 대신 비워 두는 가장 긴 시간
     },
     portraitFace: {       // 작은 얼굴상: 머리카락·모자 대신 눈과 입을 가운데에 맞춘다
@@ -1712,6 +1714,8 @@
       building: [[918,171,146],[70,168,125],[917,416,127],[70,414,126],[927,174,154]],
       wild: [[114,108,75],[782,93,58],[870,126,92],[260,87,59],[548,102,70]]
     },
+    // 부대 그림은 전장별로 보관한다. 최대 확대와 기울임에 필요한 여유만 남긴다.
+    render: { frameMiB: 6, headroom: 1.18, scaleSteps: 2, floorBudgetMs: 5 },
     squad: { size: 8, small: 5, localScale: .88, foot: 54, ride: 56, gun: 56, gap: 32, rideGap: 33, depth: 20, offset: 15, slope: 3.5,
       gunFront: 10, gunDown: 2, open: 16, stagger: 4, swing: .30, sidestep: .33, salute: 1.2, retreat: 1.7,
       gunPort: [23, 29], shotPort: [19, 32], rise: 9, retreatRange: 158 },

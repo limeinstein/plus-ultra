@@ -5,6 +5,30 @@
   'use strict';
   var I = {};
   G.Img = I;
+  // 움직이는 그림의 원본 칸만 한 번 줄인다. 장면이 끝나면 보관함도 함께 버린다.
+  // 원본은 약한 참조로 구분해 교체한 그림과 지난 장면을 붙잡지 않는다.
+  I.frameCache = function (scale, maxMiB) {
+    var codes = new WeakMap(), next = 0, images = new Map(), used = 0, limit = maxMiB * 1048576;
+    return function (im, x, y, w, h, dw, dh) {
+      var width = Math.min(w, Math.ceil(dw * scale)), height = Math.min(h, Math.ceil(dh * scale));
+      var bytes = width * height * 4;
+      if (!bytes || bytes > limit) return null;
+      var code = codes.get(im);
+      if (!code) { code = ++next; codes.set(im, code); }
+      var key = [code, x, y, w, h, width, height].join(' '), pic = images.get(key);
+      if (pic) { images.delete(key); images.set(key, pic); return pic; }
+      while (used + bytes > limit) {
+        var first = images.keys().next().value, old = images.get(first);
+        used -= old.width * old.height * 4;
+        images.delete(first);
+      }
+      pic = document.createElement('canvas'); pic.width = width; pic.height = height;
+      var pen = pic.getContext('2d'); pen.imageSmoothingQuality = 'high';
+      pen.drawImage(im, x, y, w, h, 0, 0, width, height);
+      images.set(key, pic); used += bytes;
+      return pic;
+    };
+  };
   var LOCAL_BASE = 'images/';
   var BASE = G.IMAGE_BASE || LOCAL_BASE;   // 웹 배포는 버전이 고정된 그림 주소를 쓸 수 있다. 파일 실행은 기존 폴더를 쓴다.
   var bundledFiles = new Set(G.IMAGE_LOCAL || []);
@@ -31,6 +55,11 @@
   I.base = function (b) { if (b != null) BASE = b; return BASE; };
   /** re-read G.IMAGE_FILES (e.g. after the manifest changed) */
   I.reset = function () {
+    // 초기화 이전에 읽던 그림이 같은 이름의 새 요청을 덮어쓰지 않게 한다.
+    var previous = waiters;
+    decodeQueue.length = 0;
+    queue.length = 0; queued = {};
+    Object.keys(previous).forEach(function (k) { flush(k, null); });
     for (var b in blobs) { try { URL.revokeObjectURL(blobs[b]); } catch (e) { /* 무시 */ } }
     files = null; fileKeys = null; lists.clear(); imgs = {}; state = {}; waiters = {}; blobs = {}; cityAsked = {}; failAt = {}; askedAt = {}; packs = {}; used = {}; bytes = {}; okN = 0; cacheBytes = 0; evictions = 0;
   };
@@ -45,7 +74,9 @@
     while (lists.size > Math.max(1, CF('listKeep'))) lists.delete(lists.keys().next().value);
     return list.slice();     // 호출한 쪽에서 정렬·추가해도 다음 화면의 목록은 바뀌지 않는다
   };
-  function natural(a, b) { return a.localeCompare(b, undefined, { numeric: true }); }
+  // 수만 개의 키를 정렬할 때 비교마다 같은 언어 규칙을 다시 만들지 않는다.
+  var collator = new Intl.Collator(undefined, { numeric: true });
+  function natural(a, b) { return collator.compare(a, b); }
   /** 이 그림 파일이 있나. 끝내 못 받은 그림은 얼마 동안(failHold) 없는 것으로 치고(코드 그림·다음 후보), 그 뒤에는 다시 받아 본다 */
   I.has = function (k) {
     if (!k || !man()[k]) return false;
@@ -283,20 +314,31 @@
       fetchImg(k, 0);
     });
   };
+  // 전송은 동시에 시작하되 압축 풀기는 따로 나눈다. 대기열에서 보낸 시간은 실패 시간에 넣지 않는다.
+  var decodeQueue = [], decoding = 0;
+  function pumpDecode() {
+    var limit = Math.max(1, CF('decodeSlots') || 4);
+    while (decoding < limit && decodeQueue.length) {
+      var run = decodeQueue.shift();
+      decoding++;
+      run();
+    }
+  }
   function fetchImg(k, n) {
+    var owner = state;
     var im = new Image(), over = false, timer = 0;
     im.decoding = 'async';
     function end(ok) {
       if (over) return; over = true;
       if (timer) clearTimeout(timer);
       im.onload = im.onerror = null;
-      if (state[k] !== 'loading') return;                       // 그 사이 I.reset
+      if (state !== owner || state[k] !== 'loading') return;
       if (ok) {
         state[k] = 'ok'; imgs[k] = im; used[k] = ++clock; okN++;
         bytes[k] = (im.naturalWidth || im.width) * (im.naturalHeight || im.height) * 4; cacheBytes += bytes[k];
         trimCache(k); flush(k, im); return;
       }
-      if (n + 1 < CF('tries')) { setTimeout(function () { if (state[k] === 'loading') fetchImg(k, n + 1); }, retryDelay(n + 1)); return; }
+      if (n + 1 < CF('tries')) { setTimeout(function () { if (state === owner && state[k] === 'loading') fetchImg(k, n + 1); }, retryDelay(n + 1)); return; }
       failed(k);
       if (window.console) console.warn('[그림 교체] 파일을 불러오지 못했습니다: ' + (I.path(k) || k));
       flush(k, null);
@@ -304,12 +346,23 @@
     im.onload = function () {
       var fin = function () { end(!!(im.naturalWidth || im.width)); };
       // 미리 풀기는 화면이 그려질 때 처리된다 — 탭이 가려져 있거나 화면 갱신이 멈춰 있으면 끝나지 않으므로 오래 기다리지 않는다
-      if (im.decode && !document.hidden) {
-        // 읽기는 끝났다. 풀기가 먼저 끝나면 end에서 대기 시간과 그림 참조도 바로 정리한다.
-        clearTimeout(timer);
-        timer = setTimeout(fin, CF('decodeMs'));
-        im.decode().then(fin, fin);
-      } else fin();
+      clearTimeout(timer);
+      if (!im.decode || document.hidden || state !== owner) { fin(); return; }
+      decodeQueue.push(function () {
+        var released = false;
+        function release() {
+          if (released) return;
+          released = true;
+          decoding--;
+          fin();
+          if (decodeQueue.length) pumpDecode();
+        }
+        if (document.hidden) { Promise.resolve().then(release); return; }
+        timer = setTimeout(release, CF('decodeMs'));
+        try { im.decode().then(release, release); }
+        catch (e) { release(); }
+      });
+      pumpDecode();
     };
     im.onerror = function () { end(false); };
     timer = setTimeout(function () { try { im.src = ''; } catch (e) { /* 무시 */ } end(false); }, CF('stallMs'));

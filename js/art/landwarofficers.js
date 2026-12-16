@@ -28,19 +28,22 @@
   function key(id) { return 'sprites/lw_'+role(id)[0]; }
   // 전용 그림이 없는 동료만 같은 문화권의 옷 위에 그 인물의 무릎상 색을 입힌다.
   var costumes=new Map();
+  O.release=function(){costumes.clear();};
   function image(id) {
-    var base=G.Img.get(key(id)), palette=G.LAND_CAPTAIN_COLORS[id];
-    if(!base||!palette||C.people.includes(id)||role(id)[4]!==192)return base;
     if(costumes.has(id))return costumes.get(id);
+    var base=G.Img.get(key(id)), palette=G.LAND_CAPTAIN_COLORS[id];
+    if(!base){G.Img.want(key(id));return null;}
+    if(!palette||C.people.includes(id)||role(id)[4]!==192)return base;
+    // 네 줄짜리 원화에서 색을 입힐 한 사람의 동작만 보관한다.
     var cv=document.createElement('canvas'),c=cv.getContext('2d');
-    cv.width=base.width;cv.height=base.height;
+    cv.width=base.width;cv.height=192;
     var y=role(id)[1]*192;
-    c.drawImage(base,0,y,cv.width,192,0,y,cv.width,192);
+    c.drawImage(base,0,y,cv.width,192,0,0,cv.width,192);
     c.globalCompositeOperation='source-atop';
-    var fabric=c.createLinearGradient(0,y,0,y+192);
+    var fabric=c.createLinearGradient(0,0,0,192);
     fabric.addColorStop(.23,palette[1]+'00');fabric.addColorStop(.37,palette[1]+'73');
     fabric.addColorStop(.75,palette[1]+'45');fabric.addColorStop(.94,palette[1]+'00');
-    c.fillStyle=fabric;c.fillRect(0,y,cv.width,192);
+    c.fillStyle=fabric;c.fillRect(0,0,cv.width,192);
     if(costumes.size>=16)costumes.delete(costumes.keys().next().value);
     costumes.set(id,cv);return cv;
   }
@@ -65,7 +68,10 @@
   };
   function figure(c,id,frame,size) {
     var info=role(id),d=info[4]||256;
-    c.drawImage(image(id),frame*d,info[1]*d,d,d,-size/2,-size*244/256,size,size);
+    var src=image(id), y=costumes.has(id)?0:info[1]*d;
+    var pic=G.LandSquad&&G.LandSquad.frameImage(c,src,frame*d,y,d,d,size,size);
+    if(pic)c.drawImage(pic,-size/2,-size*244/256,size,size);
+    else c.drawImage(src,frame*d,y,d,d,-size/2,-size*244/256,size,size);
   }
   function ellipse(c,x,y,w,h) {
     c.beginPath(); c.ellipse(x,y,w,h,0,0,Math.PI*2);
@@ -83,7 +89,9 @@
     if(branch==='cav'){
       c.save();c.translate(x,y+12);kit(c,branch,ally,pose,M.rider,phase,false,up);c.restore();
     }
-    c.drawImage(img,f*192,m*192,192,192,-w*.5,-w*183/192,w,w);
+    var pic=G.LandSquad&&G.LandSquad.frameImage(c,img,f*192,m*192,192,192,w,w);
+    if(pic)c.drawImage(pic,-w*.5,-w*183/192,w,w);
+    else c.drawImage(img,f*192,m*192,192,192,-w*.5,-w*183/192,w,w);
     c.save();c.translate(x,y);
     if(branch==='bow'){
       c.save();c.translate(-4,11);kit(c,branch,ally,pose,M.rider,phase,false,up);c.restore();

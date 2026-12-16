@@ -90,11 +90,15 @@
     function undiscovered(d){return !G.Disc.foundByMe(d.id);}
     if(nearby&&nearby.state===state&&nearby.mode===mode&&now-nearby.at<250&&G.Geo.dist(lon,lat,nearby.lon,nearby.lat)<0.1)return nearby.rows.filter(undiscovered);
     var list=G.DISCOVERIES.filter(function(d){
-      if(!A.profile(d)||(mode==='land'?d.how!=='land':d.how!=='sea'&&d.how!=='special'))return false;
-      if(!undiscovered(d)||!G.Disc.built(d)||!G.Disc.opened(d)||!G.Disc.needMet(d))return false;
+      if(mode==='land'?d.how!=='land':d.how!=='sea'&&d.how!=='special')return false;
+      // 그냥 지나간 동물의 추적 기록을 만들지 않는다. 해안 보정과 달아난 거리를 모두 포함한다.
+      var track=state&&state.track&&state.track[d.id],shift=track&&track.shift;
+      var radius=c.senseRadius+(shift&&A.is(d)?TC().boltDist:0);
+      if(mode==='land'&&Math.abs(d.lat+(shift?shift[1]:0)-lat)>radius+c.shoreSearch)return false;
+      if(!A.profile(d))return false;
       if(G.SeaMonsters&&G.SeaMonsters.is(d.id))return false; // 실제 이동하는 괴물은 기존 출몰 좌표·그림을 쓴다.
-      var radius=c.senseRadius+(A.is(d)&&TS(d.id).shift?TC().boltDist:0);
-      var pos=A.position(d);return G.Geo.dist(lon,lat,pos.lon,pos.lat)<radius;
+      var pos=A.position(d);
+      return G.Geo.dist(lon,lat,pos.lon,pos.lat)<radius&&undiscovered(d)&&G.Disc.built(d)&&G.Disc.opened(d)&&G.Disc.needMet(d);
     });
     function byDistance(a,b){var ap=A.position(a),bp=A.position(b);return G.Geo.dist(lon,lat,ap.lon,ap.lat)-G.Geo.dist(lon,lat,bp.lon,bp.lat);}
     list.sort(byDistance);

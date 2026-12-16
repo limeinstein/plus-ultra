@@ -881,6 +881,7 @@
      mode 'depart' 새 탐험 · 'resume' 도시를 들른 탐험대 · 'stable' 둘러보기(사서 맡기기·팔기). 고른 것 {id, n, draft, style} 또는 null */
   GT.outfit = function (c, mode) {
     var s = S(), M = G.Mounts, yr = s.date.y;
+    if (mode !== 'stable' && G.Game.prewarmCity) G.Game.prewarmCity(c, 'land');
     var landParty = s.loc.via === 'land' && s.landReturn;               // 뭍길로 들른 탐험대: 사 두는 짐승도 그 대원 수에 맞춘다
     var party = (mode === 'resume' || (mode === 'stable' && landParty)) && s.landReturn ? s.landReturn.party : GT.partySize();
     var have = mode === 'resume' ? (s.landReturn && s.landReturn.mount) : (s.stable && s.stable[c.id]);
@@ -1049,12 +1050,22 @@
     var cvs = cards.map(function (e) { return { cv: e.querySelector('canvas'), id: e.getAttribute('data-id') }; });
     function loop() {
       var t = (performance.now() - t0) / 1000;
-      cvs.forEach(function (o) { var p = plan(o.id); G.Party.preview(o.cv, o.id, p.draft, o.id === sel ? t : t * 0.0 + 0.4, c.style); });
+      // 멈춘 카드는 그림이 도착하면 한 번만 완성한다. 고른 카드만 계속 움직인다.
+      cvs.forEach(function (o) {
+        var active = o.id === sel;
+        if (!active && o.done) return;
+        var ready = G.Party.preview(o.cv, o.id, plan(o.id).draft, active ? t : .4, c.style, o.cache || (o.cache = {}));
+        o.done = !active && ready;
+        if (o.done) o.cache = null;
+      });
       raf = requestAnimationFrame(loop);
     }
     loop();
     return win.result.then(function (v) {
-      if (!v) return null;
+      if (!v) {
+        if (mode !== 'stable' && G.Game.prewarmCity && S() === s && s.loc.city === c.id) G.Game.prewarmCity(c, 'sea');
+        return null;
+      }
       var p = plan(sel), m = M.get(sel);
       s.stable = s.stable || {};
       if (v === 'sell' && have) { s.player.gold += sellValue(have); delete s.stable[c.id]; UI.toast(m.name ? M.get(have.id).name + ' ' + have.n + unitOf(have.id) + U.jx(unitOf(have.id), '을/를') + ' 되팔았다.' : '', 'coin'); return null; }
@@ -1093,6 +1104,7 @@
   /** 떠나기를 그만두면 산 것을 무른다 */
   GT.undo = function (c, mt) {
     var s = S();
+    if (G.Game.prewarmCity && s.loc.city === c.id) G.Game.prewarmCity(c, 'sea');
     if (!mt || mt.id === 'walk') return;
     s.player.gold += mt.bought || 0;
     s.stable = s.stable || {};
