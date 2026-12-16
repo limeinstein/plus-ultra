@@ -9,6 +9,7 @@
   function who(d) { return { name: d.name, portrait: G.Scenes.mateSpec(d.id), half: G.Img.chain.mateHalf(d.id), lang: 3 }; }
   DG.eligible = function (id, c) {
     var t = st(); if (!c || t.joined[id] || aboard(id)) return false;
+    if (t.declined && t.declined[id] && G.Arslan && G.Arslan.refuses(id)) return false;
     if (id === 'ds_tenzing') return c.lon >= 80 && c.lon <= 94 && c.lat >= 18 && c.lat <= 30 && found('ds_557') && (found('yak') || found('folk_tibet') || found('everest'));
     if (id === 'ds_kaitau') return c.lat >= -45 && c.lat <= -10 && (c.lon >= 165 || c.lon <= -165) && (found('folk_maori') || found('ds_547'));
     if (id === 'ds_tekle') return c.lon >= 35 && c.lon <= 46 && c.lat >= 9 && c.lat <= 23 && found('prester');
@@ -21,6 +22,10 @@
     if (!DG.eligible(d.id, c)) return false;
     var t = st();
     for (var i = 0; i < d.meet.length; i++) await UI.say(d.meet[i], who(d));
+    if (G.Arslan && await G.Arslan.refuseOffer(d.id)) {
+      (t.declined || (t.declined = {}))[d.id] = true;
+      return false;
+    }
     var gift = null;
     if (d.key === 'tekle') {
       var gifts = DG.gifts(); if (!gifts.length) { await UI.say('수도원에 남길 책이나 종 하나를 구해 다시 와 주시오.', who(d)); return false; }

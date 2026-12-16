@@ -8,6 +8,7 @@
 
   // 부관(또는 앞장선 부하)이 외치는 말
   T.SHOUT = {
+    kielcanal: ['제독, 밭 한가운데로 배가 지나갑니다! 돛도 없이 연기를 뿜으며 갑니다.', '저 물길 양쪽이 자로 그은 듯 나란합니다. 강이 아닙니다, 제독. 사람이 판 것입니다!'],
     titan: ['제독, 저 거대한 어깨를 보십시오. 하늘을 떠받친다는 아틀라스의 전승이 눈앞에 펼쳐져 있습니다!', '구름에 잠긴 저 봉우리가 거인의 어깨처럼 보입니다. 이곳을 「하늘의 기둥」이라 부른 까닭을 알겠습니다.'],
     geo: ['제독, 해도에 없는 물길입니다! 이 바다는 아직 누구의 지도에도 없습니다.', '측심줄이 바닥에 닿질 않습니다, 제독. 우리가 처음 지나는 바다가 틀림없습니다.',
       '저기 보십시오, 바다가 저쪽으로 열려 있습니다! 이게 바로 {d}입니다.', '나침반을 몇 번이나 다시 봤습니다. 틀림없습니다, 제독. 여기가 {d}입니다.',
@@ -124,7 +125,7 @@
   /** 부하의 첫 외침 */
   T.shout = function (d, ctx) {
     ctx = ctx || T.context(d);
-    if (d.id === 'titan') return pick('titan', T.SHOUT.titan, ctx);
+    if (d.id === 'titan' || d.id === 'kielcanal') return pick(d.id, T.SHOUT[d.id], ctx);
     if (ctx.close && G.U.chance(0.7)) return pick('rival', T.SHOUT.rival, ctx);
     if (ctx.contract && G.U.chance(0.6)) return pick('contract', T.SHOUT.contract, ctx);
     if (ctx.legend && G.U.chance(0.6)) return pick('legend', T.SHOUT.legend, ctx);

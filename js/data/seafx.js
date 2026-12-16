@@ -984,8 +984,17 @@
     },
     party: {              // 육상 탐험대 모형 (js/art/party.js) — 지원 동물의 속력·피로 수치는 js/data/mounts.js
       zoom: { min:80, start:220, max:700 }, // 탐험을 시작할 때 항해 2배와 같은 지면 폭
-      wagonScale: { min: 0.38, start: 0.5, max: 0.58 }, // 육상 지도에서 마차 행렬이 도시와 길을 가리지 않게 줄인다
-      size: 1.3,          // 원화의 사람 기준 키 52px와 곱한다. 마차의 배율은 해당 그림에만 쓴다.
+      size: 1.3,          // 원화의 사람 기준 키 52px와 곱한다.
+      // 육상 지도 전용. 이 배율부터는 더 키우지 않는다. 그 아래는 지도와 같은 비율로 줄인다.
+      mapSize: { fullZoom: 380,
+        scale: { foot:1, porter:1, horse:.84, camel:.8, camel2:.8, donkey:.85, llama:.85,
+          yak:.78, wagon:.7, oxwagon:.62, elephant:.6, reindeer:.68 },
+        // 발·발굽·수레바퀴가 닿는 구간의 가로 반폭(원화 기준)
+        footprint: { foot:9, porter:9, horse:24, camel:28, camel2:28, donkey:32, llama:32,
+          yak:40, wagon:43, oxwagon:50, elephant:42, reindeer:49 }
+      },
+      cityClearance: { depth: 5, fade: 14, camp: 40 }, // 건물이 발·바퀴를 덮기 전에 지면을 드러내는 폭
+      wagonScale: { start: .5 }, // 옛 마차 그림의 원화 크기 보정
       spacing: 1.0,       // 줄 선 대원 사이 간격
       dust: 1.0,          // 발밑 먼지·눈보라·풀잎의 양
       maxStepHz: 2.2,     // 한 초에 넘길 최대 걸음 주기
@@ -1629,6 +1638,8 @@
   // 양피지 해도: 실제 탐사한 범위만 단계별로 드러낸다.
   G.FX.chart = {
     miniRows: 12, // 작은 해도의 지형 계산을 나눌 줄 수
+    detailRows: 6, detailDelayMs: 90, // 큰 해도를 선명하게 그릴 때 한 번에 처리할 줄 수와 이동 뒤 대기 시간
+    backupWidth: 360, backupPad: .15, // 지도 장치가 없을 때 쓸 해안 그림의 너비와 여유 폭
     viewPadding: 4, viewMinSpan: 48,
     mooredShip: { radius: 18, tip: 7, ink: '#152d52', paper: '#fff1d4', focusSpan: 12 },
     city: {
@@ -1819,10 +1830,10 @@
           maxDelta: 0.1, teleportPx: 120, trailStep: 0.7, trailPoints: 600,
           backSlots: [0, 1, 1.3, 2.15], lineSlots: [0, 1, 2, 3], sideSlots: [0, -0.8, 0.8, 0],
           bendAngle: 1.3, closeRate: 4.5, openRate: 0.75,
-          stopDistance: 2.5, arrivalSeconds: 0.3, minSpeed: 22, catchup: 1.32, catchupExtra: 12,
+          stopDistance: 2.5, arrivalSeconds: 0.3, lagGap: .4, minSpeed: 22, catchup: 1.32, catchupExtra: 12,
           acceleration: 210, turnRate: 4.1, speedSmooth: 6,
           separation: 18, separationGap: 0.42, separationWeight: 0.9,
-          groundStep: 7, lookAhead: 32,
+          groundStep: 7, lookAhead: 32, regroupGaps: 4,
           strides: { foot: 30, porter: 26, horse: 45, camel: 48, camel2: 44, donkey: 28,
             llama: 32, yak: 30, wagon: 38, oxwagon: 32, elephant: 52, reindeer: 41 }
         },
@@ -2020,6 +2031,7 @@
     fair: true, reuseCap: 4, reuseHard: 250, reuseFloor: 1, // 기함을 포함한 한 장면 상한. 오래된 그림부터 갱신한다.
     shoreHoldMs: 12000, // 짧은 상륙 뒤에는 같은 그림판으로 돌아간다.
     reuseBudget: 2, reuseMax: 120, // 기함을 포함한 기본 갱신 수와 추가 갱신을 시작하는 대기 시간(ms)
+    voyageBusy: { leadMs: 50, otherMs: 100, budget: 1, maxTurn: .055 }, // 느린 항해 중 직진하는 배의 모형 갱신 간격과 한 장면의 몫
     pirateSailTint: '#444b59' // 옛 선박 감상 화면의 호환값. 실제 해적선은 아래 두 도색을 쓴다.
   });
   G.FX.voyageLighting = { sunBoost:1.15, skyFill:.80, cloudFill:.98, rimFill:.82, weatherStep:.08,

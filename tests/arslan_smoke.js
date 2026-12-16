@@ -65,11 +65,12 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     ok(a.name === '아르슬란 젬오을루' && a.nation === 'OT' && a.nat === '오스만 제국' && a.home && a.date.y === 1494 && a.date.m === 4 && a.age === 18 && a.city === 112, '제독: ' + a.name + ' · ' + a.nat + ' · ' + a.date.y + '년 ' + a.date.m + '월 · ' + a.age + '세 · 이스탄불');
     ok(a.ship === '달무리/tartane' && a.mates === 0 && a.myNation === null, '타르타나 「달무리」 · 처음엔 혼자 · 이야기 주인공의 나라 규칙');
     ok(a.crew === 8 && a.gold === 600 && a.food > 0 && a.water === a.food, '선원 8명 · 금화 600닢 · 식량과 물 ' + a.food + '씩');
-    ok(a.face === 'portraits/story-player/arslan_teen' && a.half === a.face + '_half', '프롤로그에 열여덟 아르슬란의 얼굴상·무릎상');
+    ok(a.face === 'portraits/story-player/arslan' && a.half === a.face + '_half', '프롤로그에 청년 아르슬란의 얼굴상·무릎상');
     const portraits = await page.evaluate(() => {
       const mode = G.StorySelect.list().find(m => m.id === 'arslan');
       const ready = G.ARSLAN.mates.filter(m => G.Img.has('portraits/mates/' + m.id));
-      return mode.face === G.Img.pick(G.Img.chain.heroPortrait()) && mode.party.includes('훈디') && mode.party.includes('열아홉') &&
+      return mode.face === G.Img.pick(G.Img.chain.heroPortrait()) && mode.half === G.Img.pick(G.Img.chain.heroHalf()) &&
+        mode.party.includes('훈디') && mode.party.includes('열아홉') &&
         ['ar_firuze', 'ar_aylin', 'ar_gulizar'].every(id => ready.some(m => m.id === id)) &&
         ready.every(m => {
           const key = 'portraits/mates/' + m.id;
@@ -159,7 +160,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     await step('4막 세 번의 항차(각 금화 800 · 열흘 간격) → 선주회의 보증', async () => {
       GOLD(5000); await SEA(-16.2, 11.3); const tooSoon = DONE('a4_grain1');
       const got = []; for (let i = 0; i < 3; i++) { ADV(10); await SEA(-16.2, 11.3); got.push(['ar_yunxian', 'ar_wulan', 'ar_soyara'].filter(HAS).length); }
-      const t = G.Game.state.arslan; return { ok: !tooSoon && got.join() === '1,2,3' && SAID.some(x => /^아르슬란 젬오을루: 우리 배엔 문턱이 없소/.test(x)) && DONE('a4_grain3') && DONE('a4_guild') && t.flags.guild != null && G.Game.state.player.gold === 2600 && t.titles.includes('선주회가 보증하는 선장'), note: '금화 ' + G.Game.state.player.gold + ' · 항차마다 한 사람(윤현 · 울란 · 소야라)' };
+      const t = G.Game.state.arslan; return { ok: !tooSoon && got.join() === '1,2,3' && SAID.some(x => /^아르슬란 젬오을루: 우리 배엔 문턱이 없어/.test(x)) && DONE('a4_grain3') && DONE('a4_guild') && t.flags.guild != null && G.Game.state.player.gold === 2600 && t.titles.includes('선주회가 보증하는 선장'), note: '금화 ' + G.Game.state.player.gold + ' · 항차마다 한 사람(윤현 · 울란 · 소야라)' };
     });
     await step('세 바다 ① 로도스 구호기사단: 그 바다의 해전 3승 → 노에 묶인 사람들(당부아즈 · 해전) → 오루츠 · 딜샤드의 원장', async () => {
       await SEA(28, 36.2); const early = DONE('a4_rho_head'); WIN(28, 36, 2); const two = G.Game.state.arslan.fleet.rho; WIN(-40, 40, 3); const stray = G.Game.state.arslan.fleet.rho; WIN(28, 36, 1);
@@ -188,7 +189,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     await step('종막: 체사레 보르자의 거래 → 로마행 전날 → 자선 공연 → 준비한 질문 → 수프와 편지 → 「승객. 편도 한 사람.」', async () => {
       await AT(28); const off = DONE('f_offer') && SAID.some(x => /저 사람들 없는 데서 정하지 마/.test(x)) && SAID.some(x => /^체사레 보르자/.test(x)); await SEA(-40, 40); const eve = DONE('f_eve') && ITEM('ar_oar') && SAID.some(x => /팔자걸음/.test(x));
       await SEA(12.2, 41.7); const t = G.Game.state.arslan;
-      return { ok: off && eve && DONE('f_rome') && DONE('f_bed') && DONE('f_soup') && DONE('f_roster') && t.finale != null && SAID.some(x => /^젬: 갈 수 있었던 날이 있었다/.test(x)) && SAID.some(x => /카슴 베이가 배신했다면서요/.test(x)) && SAID.some(x => /승객\. 편도 한 사람/.test(x)) && !G.Arslan.guide(), note: SAID.length + '줄 · 바다가 부른 이름 ' + t.titles.join(' · ') };
+      return { ok: off && eve && DONE('f_rome') && DONE('f_bed') && DONE('f_soup') && DONE('f_roster') && t.finale != null && SAID.some(x => /^젬: 갈 수 있었다/.test(x)) && SAID.some(x => /카슴 베이가 배신했다면서요/.test(x)) && SAID.some(x => /승객\. 편도 한 사람/.test(x)) && !G.Arslan.guide(), note: SAID.length + '줄 · 바다가 부른 이름 ' + t.titles.join(' · ') };
     });
     // 동료 이름: 서로 다르고, 게임의 다른 동료·인물과 겹치지 않는다 (부르는 이름까지)
     const nm = await page.evaluate(() => { const D = G.ARSLAN, mine = {}; D.mates.forEach(m => { mine[m.id] = 1; }); const names = D.mates.map(m => m.name), shorts = D.mates.map(m => m.short || m.name);

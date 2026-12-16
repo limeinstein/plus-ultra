@@ -73,9 +73,8 @@
   function shares(coId) { var b = G.Company && G.Company.state ? G.Company.state() : null; return b ? b.shares[coId] || 0 : 0; }
   function num(n) { return U.num(Math.round(n)); }
   function join(id, cityId) {
-    var s = S(), c = G.CITY_DATA[cityId];
-    var nm = G.Legend && G.Legend.join ? G.Legend.join(id, c) : null;
-    if (!nm) { nm = { id: id, role: 'none', joined: today(), loyal: K().loyal }; G.State.recruitMate(s, nm, 'event'); }
+    var nm = G.Legend.join(id, G.CITY_DATA[cityId]);
+    if (!nm) return null;
     nm.loyal = Math.max(nm.loyal || 0, K().loyal || 80);
     known[id] = true;
     if (G.Achieve && G.Achieve.afterHire) { try { G.Achieve.afterHire(id); } catch (e) { console.error(e); } }
@@ -233,10 +232,10 @@
       ['idris', '나는 이드리스. 반다 오랑 카야의 아들이오. 오늘 아버지가 저 요새 앞에서… (말을 잇지 못한다) 이 나무가 이 섬들에만 자라니, 저들은 섬을 통째로 가지려 하오. 이 나무가 세상 곳곳에 자란다면 아무도 한 섬의 사람들을 죽이지 않겠지.', 'name'],
       ['idris', '나는 바다를 아오. 별과 바람으로 길을 찾고, 쪽배로 화산섬 사이를 누볐소. 그대의 배에서 이 바다를 함께 읽겠소. 그리고 언젠가 이 묘목을 심을 땅을 찾겠소.']
     ]); });
-    join('idris', k.city); item('nutmeg_seedling');
+    var aboard = join('idris', k.city); item('nutmeg_seedling');
     var bt = fame('bt', 120);
-    log('1621년 쿤의 함대가 반다를 짓밟던 날, 육두구 묘목을 안고 달아난 반다 오랑 카야의 아들 이드리스를 구했다. 이드리스가 동료가 되었다. (전투 명성 +' + bt + ')');
-    UI.toast('이드리스가 동료가 되었다 — 항해술 3 · 조선기술·측량 2 · 육두구 묘목', 'heart', 5200);
+    log('1621년 쿤의 함대가 반다를 짓밟던 날, 육두구 묘목을 안고 달아난 반다 오랑 카야의 아들 이드리스를 구했다.' + (aboard ? ' 이드리스가 동료가 되었다.' : '') + ' (전투 명성 +' + bt + ')');
+    if (aboard) UI.toast('이드리스가 동료가 되었다 — 항해술 3 · 조선기술·측량 2 · 육두구 묘목', 'heart', 5200);
     refresh(); return true;
   };
 
@@ -292,10 +291,10 @@
       ['edmund', '두고 보시오. 이 일은 회사의 장부로 끝나지 않을 거요. 런던이 알면 왕이 알고, 왕이 알면 헤이그가 대답해야 하오. 상인들의 다툼이 두 나라의 다툼이 되는 거요.'],
       ['edmund', '그대의 배에 장부를 볼 사람이 필요하다면 — 나는 숫자 하나 틀리지 않소. 목숨을 빚졌으니, 이 빚은 장부에 적지 않고 평생 갚겠소.']
     ]); });
-    join('edmund', k.city); item('hale_ledger');
+    var aboard = join('edmund', k.city); item('hale_ledger');
     var so = fame('so', b.amboyna === 'plead' ? 160 : 80);
-    log('1623년 암보이나 사건 — 반역 누명을 쓴 잉글랜드 동인도 회사의 서기 에드먼드 헤일을 ' + (b.amboyna === 'plead' ? '판스페울트 앞에서 변호해 살려 냈다' : '처형 전날 밤 감옥에서 빼냈다') + '. 에드먼드가 동료가 되었다. (사교 명성 +' + so + ')');
-    UI.toast('에드먼드 헤일이 동료가 되었다 — 회계 3 · 역사학·웅변 2', 'heart', 5200);
+    log('1623년 암보이나 사건 — 반역 누명을 쓴 잉글랜드 동인도 회사의 서기 에드먼드 헤일을 ' + (b.amboyna === 'plead' ? '판스페울트 앞에서 변호해 살려 냈다' : '처형 전날 밤 감옥에서 빼냈다') + '.' + (aboard ? ' 에드먼드가 동료가 되었다.' : '') + ' (사교 명성 +' + so + ')');
+    if (aboard) UI.toast('에드먼드 헤일이 동료가 되었다 — 회계 3 · 역사학·웅변 2', 'heart', 5200);
     refresh(); return true;
   };
 

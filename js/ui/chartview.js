@@ -105,15 +105,13 @@
   // 도시와 표식은 따로 그린다. 같은 일지의 바탕은 답사 단계나 그림이 바뀔 때만 갱신한다.
   // 일지를 닫으면 그 일지의 화소 자료도 함께 정리할 수 있게 한다.
   var worldMaps = new WeakMap();
-  function worldTerrain() {
-    var s=S(), k=s.known.length+':'+(s.chartRevision||0)+':'+G.ChartArt.revision;
-    var cache=worldMaps.get(s);
-    if(!cache){cache={};worldMaps.set(s,cache);}
-    if(cache.key!==k){
-      cache.canvas=G.ChartArt.terrain(1440,620,{lon0:-180,lon1:180,lat0:LAT_MIN,lat1:LAT_MAX},cache);
-      cache.key=k;
+  function paper(s) {
+    var cache = worldMaps.get(s);
+    if (!cache || cache.rev !== s.chartRevision || cache.bits !== s.chartBits) {
+      cache = {rev:s.chartRevision, bits:s.chartBits, preview:G.ChartArt.overview(LAT_MIN, LAT_MAX)};
+      worldMaps.set(s, cache);
     }
-    return cache.canvas;
+    return cache;
   }
   CV.invalidate = function () { worldMaps=new WeakMap(); };
   /** 알고 있는 해도의 테두리에 맞춘다. 새 대륙을 그리면 다음에 펼칠 범위도 넓어진다. */
@@ -136,16 +134,24 @@
              seaAction(lon,lat) → {label, fn}, select: 도시 id} */
   /** 항로 선의 바닷길 (두 항구 부두 사이 G.Nav.path) — 한 번 찾으면 기억한다. null = 길 없음(곧은 줄) */
   var ROUTE_PATH = {};
-  function routePath(a, b) {
+  function* routeSteps(a, b) {
     var k = a < b ? a + '-' + b : b + '-' + a;
     if (ROUTE_PATH[k] !== undefined) return ROUTE_PATH[k];
     if (!G.Nav || !G.Nav.path) return (ROUTE_PATH[k] = null);
     var A = G.CITY_DATA[Math.min(a, b)], B = G.CITY_DATA[Math.max(a, b)], da = A.dock || [A.lat, A.lon], db = B.dock || [B.lat, B.lon], p = null;
-    try { var s0 = G.Nav.nearestSea(da[1], da[0], 12) || [da[1], da[0]]; p = G.Nav.path(s0[0], s0[1], db[1], db[0]); } catch (e) { p = null; }
+    try {
+      var s0 = G.Nav.nearestSea(da[1], da[0], 12) || [da[1], da[0]];
+      if (G.Nav.pathSteps) p = yield* G.Nav.pathSteps(s0, [db[1], db[0]]);
+      else p = G.Nav.path(s0[0], s0[1], db[1], db[0]);
+    } catch (e) { p = null; }
     if (p) p = [[da[1], da[0]]].concat(p);
     return (ROUTE_PATH[k] = p);
   }
-  CV.routePath = routePath;
+  CV.routePath = function (a, b) {
+    var steps = routeSteps(a, b), part;
+    do { part = steps.next(); } while (!part.done);
+    return part.value;
+  };
   CV.mount = function (host, opts) {
     opts = opts || {};
     var s = S(), W = opts.w || 1100, H = opts.h || 560;
@@ -167,11 +173,15 @@
     host.appendChild(wrap);
     var cv = wrap.querySelector('canvas'), ctx = cv.getContext('2d'), info = wrap.querySelector('.cv-info');
     cv.style.width = '100%'; cv.style.height = 'auto'; cv.style.display = 'block';
-    var layers = G.DiscoverySign.paperLayers(cv, W, H);
+    var layers = G.DiscoverySign.paperLayers(cv, W, H, function () {
+      if (!dead) { worldMaps.delete(s); stopDetail(); draw(); }
+    });
     var fit = CV.exploredView(W, H);
     var view = !opts.center && !opts.span ? fit : { lon: opts.center ? opts.center[0] : (here ? U.clamp(here.lon, -150, 150) : 0), lat: opts.center ? opts.center[1] : (here ? here.lat : 20), span: opts.span || fit.span };
     var drawnMarks = [], hoverMark = null;   // 단서 문양에 마우스를 올리면 이름, 누르면 단서.
-    var crisp = null, crispKey = '', idleT = null, hover = null, hoverDisc = null, sel = opts.select != null ? G.CITY_DATA[opts.select] : null, seaSel = null, dead = false;
+    var pending = null, idleT = null, detailFrame = null, masks = {};
+    var routeFrame = null, routes = new Map(), routeNet, routeLines;
+    var hover = null, hoverDisc = null, sel = opts.select != null ? G.CITY_DATA[opts.select] : null, seaSel = null, dead = false;
     var landmarkImages = new Set(), landmarkRedraw = null, cityMarks = [];
     function pendingLandmarkImage(key) {
       if (landmarkImages.has(key)) return;
@@ -196,18 +206,56 @@
     function evPos(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }
 
     // ------------------------------------------------ 그리기
+    function stopDetail() {
+      clearTimeout(idleT);
+      if (detailFrame != null) cancelAnimationFrame(detailFrame);
+      pending = detailFrame = idleT = null;
+    }
+    // 열자마자 단서와 항구를 누를 수 있다. 마지막으로 멈춘 위치의 지형만 나누어 그리고 완성된 판을 교체한다.
+    function detail(cache, key, b, wide) {
+      if (pending && pending.key === key && pending.cache === cache) return;
+      stopDetail();
+      var job = pending = {key:key, cache:cache};
+      var area = wide ? {lon0:-180,lon1:180,lat0:LAT_MIN,lat1:LAT_MAX} : b;
+      var steps = G.ChartArt.terrainSteps(wide ? 1440 : W, wide ? 620 : H, area, null, masks);
+      function part() {
+        if (dead || job !== pending || s !== S()) { stopDetail(); return; }
+        if (cache !== paper(s) || job.art !== G.ChartArt.revision) { stopDetail(); draw(); return; }
+        var until = performance.now() + G.FX.loop.workBudgetMs, next;
+        do { next = steps.next(); } while (!next.done && performance.now() < until);
+        if (!next.done) { detailFrame = requestAnimationFrame(part); return; }
+        cache.key = key; cache.canvas = next.value;
+        pending = detailFrame = null;
+        draw();
+      }
+      job.art = G.ChartArt.revision;
+      idleT = setTimeout(function () { detailFrame = requestAnimationFrame(part); }, G.FX.chart.detailDelayMs);
+    }
     function terrain() {
-      var b = box(), key = b.lon0.toFixed(3) + ':' + b.lat0.toFixed(3) + ':' + view.span.toFixed(3) + ':' + (S().chartRevision || 0) + ':' + G.ChartArt.revision;
-      if (crisp && crispKey === key) { ctx.drawImage(crisp, 0, 0); return; }
-      var wc = worldTerrain(), sx = (b.lon0 + 180) / 360 * wc.width, sy = (LAT_MAX - b.lat1) / (LAT_MAX - LAT_MIN) * wc.height;
+      var b = box(), cache = paper(s), wide = view.span >= 300;
+      var key = (wide ? 'world' : [W,H,b.lon0.toFixed(3),b.lat0.toFixed(3),view.span.toFixed(3)].join(':')) + ':' + G.ChartArt.revision;
+      if (cache.key !== key) detail(cache, key, b, wide);
+      else {
+        if (pending) stopDetail();
+        if (!wide) { ctx.drawImage(cache.canvas, 0, 0); return; }
+      }
+      var wc = cache.key === key ? cache.canvas : cache.preview;
+      var sx = (b.lon0 + 180) / 360 * wc.width, sy = (LAT_MAX - b.lat1) / (LAT_MAX - LAT_MIN) * wc.height;
       var sw = view.span / 360 * wc.width, sh = latSpan() / (LAT_MAX - LAT_MIN) * wc.height;
       ctx.imageSmoothingEnabled = true; ctx.fillStyle = '#d6c49c'; ctx.fillRect(0, 0, W, H);
       ctx.drawImage(wc, sx, sy, sw, sh, 0, 0, W, H);
-      // 확대했으면 잠시 뒤 선명하게 다시 그린다
-      if (view.span < 300) {
-        clearTimeout(idleT);
-        idleT = setTimeout(function () { if (dead) return; crisp = I.chartTerrain(W, H, box()); crispKey = key; draw(); }, 160);
+    }
+    // 긴 항로 한 줄도 여러 화면에 나눠 계산한다. 마우스를 움직여도 같은 길을 중복해서 찾지 않는다.
+    function drawRoutes() {
+      routeFrame = null;
+      if (dead || s !== S()) return;
+      var changed = false, until = performance.now() + G.FX.loop.workBudgetMs;
+      while (routes.size && detailFrame == null && performance.now() < until) {
+        var first = routes.entries().next().value;
+        if (first[1].next().done) { routes.delete(first[0]); changed = true; }
       }
+      if (routes.size) routeFrame = requestAnimationFrame(drawRoutes);
+      if (changed) draw();
     }
     function draw() {
       if (dead) return;
@@ -216,12 +264,17 @@
       ctx = layers.ground;
       ctx.save(); terrain(); G.ChartArt.finish(ctx, W, H);
       // 항로 경험 (열린 항로 진한 선, 익히는 중 점선)
-      // 바닷길은 한 그리기에 몇 개씩만 찾고(한 개에 수십 ms), 남으면 곧 다시 그린다
-      var budget = 3, more = false;
-      if (G.Routes) G.Routes.list().forEach(function (r) {
+      // 같은 항로망으로 지도를 끌거나 선을 이어 그릴 때 목록 전체를 다시 정렬하지 않는다.
+      var net = G.Routes && G.Routes.net();
+      if (net && routeNet !== net) { routeNet = net; routeLines = G.Routes.list(); }
+      if (routeLines) routeLines.forEach(function (r) {
         var A = G.CITY_DATA[r.a], B = G.CITY_DATA[r.b];
         var k = r.a < r.b ? r.a + '-' + r.b : r.b + '-' + r.a, path;
-        if (ROUTE_PATH[k] === undefined) { if (budget-- > 0) path = routePath(r.a, r.b); else { more = true; return; } } else path = ROUTE_PATH[k];
+        if (ROUTE_PATH[k] === undefined) {
+          if (!routes.has(k)) routes.set(k, routeSteps(r.a, r.b));
+          return;
+        }
+        path = ROUTE_PATH[k];
         ctx.strokeStyle = r.open ? 'rgba(31,122,120,.8)' : 'rgba(90,60,30,.45)'; ctx.lineWidth = r.open ? 2.2 : 1.2; ctx.setLineDash(r.open ? [] : [4, 4]);
         ctx.beginPath();
         if (path && path.length > 1) {
@@ -233,7 +286,7 @@
         }
         ctx.stroke(); ctx.setLineDash([]);
       });
-      if (more) setTimeout(function () { if (!dead) draw(); }, 40);
+      if (routes.size && routeFrame == null) routeFrame = requestAnimationFrame(drawRoutes);
       if (G.Treaty) G.Treaty.drawChart(ctx, function (lon, lat) { return px(lon, lat, b); }, W, H);   // 토르데시야스·사라고사 선
       var fs = 13, font = getComputedStyle(document.body).fontFamily;
       // 제독이 직접 발견한 도시 밖 유적·자연 경관만 지도에 남긴다.
@@ -463,16 +516,24 @@
       };
     });
     // 창이 닫히면 전역 이벤트를 떼어 낸다
-    var mo = new MutationObserver(function () { if (!document.body.contains(wrap)) { dead = true; window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); mo.disconnect(); } });
+    var mo = new MutationObserver(function () {
+      if (!document.body.contains(wrap)) {
+        dead = true; stopDetail(); clearTimeout(landmarkRedraw); masks = null;
+        if (routeFrame != null) cancelAnimationFrame(routeFrame);
+        routes.forEach(function (steps) { steps.return(); }); routes.clear();
+        window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); mo.disconnect();
+      }
+    });
     mo.observe(document.body, { childList: true, subtree: true });
     cv.style.cursor = 'grab';
     clampView(); draw();
     if(G.TerrainArt)G.TerrainArt.ready.then(function(){if(!dead)draw();});
     // 이미 읽은 문양은 창을 다시 열어도 같은 그림이다. 첫 로딩이 끝난 때만 새 판을 그린다.
     var artBefore=G.ChartArt.revision;
-    G.ChartArt.preload().then(function () { if (!dead && G.ChartArt.revision!==artBefore) { crisp=null; draw(); } });
+    G.ChartArt.preload().then(function () { if (!dead && G.ChartArt.revision!==artBefore) draw(); });
     if (sel) showCity(sel);
-    var api = { el: wrap, redraw: draw, view: view, select: showCity, marks: function () { return drawnMarks; }, showMark: showMark };
+    var api = { el: wrap, redraw: draw, view: view, select: showCity, marks: function () { return drawnMarks; }, showMark: showMark,
+      pending: function () { return !!pending || !!routes.size; } };
     wrap._cv = api;   // 시험용 (tests/chart_hint_marks_smoke.js)
     return api;
   };

@@ -7,7 +7,7 @@
      · 왕명은 한 번에 하나만 맡는다. 기한(years)을 넘기거나 내려놓으면 신뢰·명성이 깎이고 again일 뒤에 다시 부른다.
    ■ 왕명: 지리상의 발견·보물 발견·동물원 건설 / 교역품 납품·비용 지불 / 적국 선박 나포·왕녀 구출·해적 토벌 / 외교 문서·외교 특사
    ■ 작위가 있으면 유럽·이슬람 도시의 사람들이 공손해진다 (C.hail — 건물에 들어설 때의 인사, 위병·집사).
-     작위는 가문의 것이라 제독의 뒤를 이은 자녀에게 그대로 이어진다.
+     대를 이을 때 자국의 직급만 물려받는다. 서양과 오스만은 장남 여부에 따라 달라지고, 조선의 관직은 맨 아래에서 시작한다.
    ■ 2026-10-16 왕명은 모든 종류 가운데 무작위로 셋(choices)이 나오고, 그 가운데 하나를 맡는다. 새 왕명 「박물관 건립」 — 발견 유물이나 명작(화실·조각실)을 셋 바친다.
      동물원·박물관 왕명을 마치면 그 군주의 도시에 왕립 동물원·왕립 박물관이 서고, 거기 들어가면 제독이 바친 동물·유물·명작을 볼 수 있다 (js/city/museum.js).
    ■ 2026-10-21 왕실 정원: 식물(생물 발견물 가운데 나무·꽃·풀 — isPlant)과 식물 유물(씨앗·묘목·분재 — plantItem)은 박물관·미술관·동물원이 아니라
@@ -70,6 +70,9 @@
   CT.realmOf = function (sp) {
     if (G.CourtHistory && G.CourtHistory.civilOffice(sp)) return null;
     var realm = sp && G.COURT.realms[G.COURT.bySponsor[sp.id]];
+    // 후금의 접견과 막부의 공석 안내는 유지하되, 왕명과 외교 사절은 받지 않는다.
+    if (realm && sp.honorFrom && today() < sp.honorFrom) return null;
+    if (realm && sp.id === 'jp_shogun' && /^쇼군 공석/.test(SP().holder(sp))) return null;
     return realm && (!realm.civic || CT.isHome(realm)) ? realm : null;
   };
   /** 작위를 선포하는 군주별 전속 신하. 얼굴과 무릎상은 반드시 같은 생성 그림을 쓴다. */
@@ -90,6 +93,22 @@
   CT.ladder = function (realm) { return CT.isHome(realm) ? realm.ranks : realm.honor; };
   /** 이 나라에서 받은 작위의 칸 (0 = 없음) */
   CT.rank = function (realm) { return st().titles[realm.id] || 0; };
+  CT.inherit = function (eldestSon) {
+    var c = st(), drop = G.BALANCE.succession.eldestRankDrop;
+    Object.keys(c.titles).forEach(function (id) {
+      var realm = G.COURT.realms[id], rank = c.titles[id];
+      if (!realm || !rank) return;
+      if (!CT.isHome(realm)) {
+        delete c.titles[id];
+        delete c.promotions[id];
+        return;
+      }
+      c.titles[id] = eldestSon && id !== 'KR' ? Math.max(1, rank - drop) : 1;
+      c.promotions[id].rank = c.titles[id];
+    });
+    // 선대에게 온 부름은 거둔다. 맡아 둔 왕명과 지어 둔 시설은 남는다.
+    c.called = {}; c.herald = {}; c.seen = {}; c.offers = {};
+  };
   // 왕명과 시의회 의뢰 뒤 다음 단계와 그 나라에서 오를 수 있는 마지막 자리를 함께 보여 준다.
   function stepText(realm, n) {
     var ladder = CT.ladder(realm);
@@ -424,7 +443,8 @@
   CT.offers = function (sp) {
     var realm = CT.realmOf(sp), c = st(), n = CT.rank(realm), s = S();
     var o = c.offers[realm.id];
-    if (o && o.rank === n && o.version === 3 && s.day - o.day < CB().offerDays && o.list.length) return o.list;
+    // 같은 작위라도 교토와 에도처럼 물목과 사절의 출발지가 다른 궁정은 의뢰를 다시 정한다.
+    if (o && (o.city == null || o.city === sp.city) && o.rank === n && o.version === 3 && s.day - o.day < CB().offerDays && o.list.length) return o.list;
     var rng = U.makeRng(U.strHash('court:' + realm.id + ':' + n + ':' + s.seed + ':' + Math.floor(s.day / CB().offerDays)));
     // 발견물이 소진돼도 마지막 작위까지 갈 수 있도록 헌납·분할 납품을 함께 남긴다.
     var assured = ['supply', 'tribute'].map(function (kind) { return make(kind, sp, realm, n, rng); }).filter(Boolean);
@@ -432,7 +452,7 @@
     var kinds = Object.keys(G.COURT.kinds).filter(function (kind) { return kind !== 'supply' && kind !== 'tribute'; }), list = assured;
     for (var i = kinds.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)), x = kinds[i]; kinds[i] = kinds[j]; kinds[j] = x; }
     for (var k = 0; k < kinds.length && list.length < (B().choices || 3); k++) { var got = make(kinds[k], sp, realm, n, rng); if (got) list.push(got); }
-    c.offers[realm.id] = { rank: n, day: s.day, list: list, version: 3 };
+    c.offers[realm.id] = { city: sp.city, rank: n, day: s.day, list: list, version: 3 };
     return list;
   };
 
@@ -463,6 +483,11 @@
 
   // ================================================================ 알현
   function line(realm, eu, is, as) { return realm.kind === 'is' ? (is || eu) : realm.kind === 'as' ? (as || eu) : eu; }
+  // 왕명을 내리는 군주와 외교 사절을 맞는 군주를 모두 현재 재위자 기준으로 고른다.
+  function royal(sp, king, queen) {
+    if (!SP().eastRuler(sp) || !SP().present(sp)) return '';
+    return SP().voiceKey(sp) === 'eastQueen' ? queen : king;
+  }
   /** 왕궁 메뉴의 「왕명」: 부름에 답해 왕명을 고르거나, 맡은 왕명을 아뢴다 */
   CT.audience = async function (sp, auto) {
     var realm = CT.realmOf(sp); if (!realm) return;
@@ -470,17 +495,22 @@
     var label = taskLabel(realm), receive = label + U.jx(label, '을/를');
     c.seen[realm.id] = CT.level();
     if (t && t.sp === sp.id) return CT.report(sp);
-    if (t) { await UI.say('그대는 지금 ' + G.SPONSOR[t.sp].title + '의 일을 맡고 있다 들었소. 한 번에 두 군주를 섬길 수는 없는 법이오. 그 일부터 마치고 오시오.', who); return; }
+    if (t) { await UI.say(royal(sp, '이미 다른 군주에게서 명을 받았다지. 먼저 그 일부터 마치고 오라.', '이미 맡은 일이 있다 들었어요. 그 일부터 마치고 오세요.') || '그대는 지금 ' + G.SPONSOR[t.sp].title + '의 일을 맡고 있다 들었소. 한 번에 두 군주를 섬길 수는 없는 법이오. 그 일부터 마치고 오시오.', who); return; }
     if (!CT.pending(sp)) {
-      if (n >= lad.length) await UI.say(home ? me + ', 그대는 이미 이 나라에서 오를 수 있는 가장 높은 자리에 있소. 이제 그 이름에 걸맞게 살아가시오.' : '그대에게는 이미 이 나라가 이방인에게 내릴 수 있는 가장 큰 영예를 내렸소.', who);
-      else if (CT.waitDays(realm) > 0) await UI.say('새 일을 맡기기까지 준비할 시간이 필요하오. 그동안 항로와 사업을 돌보시오.\n(다음 ' + label + '까지 ' + CT.waitDays(realm) + '일)', who);
-      else await UI.say((n ? '그대의 공은 잘 알고 있소. ' : '') + '허나 더 큰 일을 맡기기에는 아직 이르구려. 그대의 이름이 더 널리 알려지거든 다시 이야기합시다.\n(통합 명성 ' + U.num(CT.fameNeed(n)) + '이 되면 ' + receive + ' 받을 수 있습니다 — 지금 ' + U.num(s.player.fame) + ')', who);
+      if (n >= lad.length) await UI.say(royal(sp, '이미 그대에게 내릴 수 있는 가장 높은 자리를 내렸다. 그 이름에 부끄럽지 않게 처신하라.', '이미 가장 높은 자리에 올랐군요. 앞으로도 나라를 위해 힘써 주세요.') || (home ? me + ', 그대는 이미 이 나라에서 오를 수 있는 가장 높은 자리에 있소. 이제 그 이름에 걸맞게 살아가시오.' : '그대에게는 이미 이 나라가 이방인에게 내릴 수 있는 가장 큰 영예를 내렸소.'), who);
+      else if (CT.waitDays(realm) > 0) await UI.say((royal(sp, '다음 분부가 있을 때까지 항로를 살피며 기다리게.', '다시 부를 때까지 항로를 살피며 기다리세요.') || '새 일을 맡기기까지 준비할 시간이 필요하오. 그동안 항로와 사업을 돌보시오.') + '\n(다음 ' + label + '까지 ' + CT.waitDays(realm) + '일)', who);
+      else await UI.say((royal(sp, '아직은 큰일을 맡기기 이르다. 그대의 이름이 널리 알려지거든 다시 들라.', '그대에게 큰일을 맡기려면 아직은 이르군요. 이름을 좀 더 떨치고 오세요.') || (n ? '그대의 공은 잘 알고 있소. ' : '') + '허나 더 큰 일을 맡기기에는 아직 이르구려. 그대의 이름이 더 널리 알려지거든 다시 이야기합시다.') + '\n(본인 명성 ' + U.num(CT.fameNeed(n)) + '이 되면 ' + receive + ' 받을 수 있습니다 — 지금 ' + U.num(s.player.fame) + ')', who);
       return;
     }
     var next = titleObj(realm, n + 1);
     // 부름의 말
     if (realm.civic) {
       await UI.say(me + ', 암스테르담 시의회에서 그대에게 맡길 일이 있소. 그 일을 해내면 그대에게 ' + next.ko + '(' + next.native + ')의 직함을 드리겠소.', who);
+    } else if (SP().eastRuler(sp)) {
+      var post = next.ko + U.jx(next.ko, '으로/로');
+      await UI.say(royal(sp, me + ', ' + (n ? '경이 바다에서 세운 공을 잘 알고 있네.' : '그대의 이름이 조정에까지 들리는구나.') +
+        '\f이번에 맡기는 일을 해내면 그대를 ' + post + ' 삼겠다. 어느 일을 맡겠는가?',
+        me + ', 그대의 공은 조정에서도 잘 알고 있어요. 이번 일을 마치면 그대를 ' + post + ' 삼겠어요. 무슨 일을 맡아 보겠어요?'), who);
     } else if (home) {
       await UI.say(n === 0
         ? me + ', 그대의 이름이 이 궁정에까지 들려오고 있소. 바다에서 세운 공이 그만하면, 나라가 그대를 귀족의 반열에 올려도 좋겠지.\f다만 작위는 그냥 내리는 것이 아니오. 내가 맡기는 일 하나를 해내시오. 그러면 그대를 ' + next.ko + '(' + next.native + ')에 봉하겠소.'
@@ -493,13 +523,13 @@
     }
     for (;;) {
       var list = CT.offers(sp);
-      if (!list.length) { await UI.say('…지금은 그대에게 맡길 만한 일이 없구려. 달이 바뀌거든 다시 오시오.', who); return; }
+      if (!list.length) { await UI.say(royal(sp, '지금은 맡길 일이 없네. 달이 바뀌거든 다시 오게.', '지금은 맡길 일이 없군요. 다음 달에 다시 오세요.') || '…지금은 그대에게 맡길 만한 일이 없구려. 달이 바뀌거든 다시 오시오.', who); return; }
       var pickd = await UI.choose(label + ' — ' + SP().holderName(sp), list.map(function (o) {
         var K = kindOf(o);
         return { value: o, icon: K.icon, label: '<b>' + U.esc(o.title) + '</b><br><small class="muted">' + K.name + ' · ' + G.Fame.NAME[o.cat] + ' 명성 +' + G.Fame.mul(o.cat, o.fame) + '</small>',
           right: o.gold ? U.num(o.gold) + '닢' : '—' };
       }), { width: 860, icon: 'crown', text: '하나를 골라 해내고 돌아와 아뢰면 <b>' + U.esc(CT.fullName(next, true)) + '</b>' + (realm.civic ? ' 직함을' : '의 작위를') + ' 받습니다. ' + label + U.jx(label, '은/는') + ' 한 번에 하나만 맡을 수 있고, 기한은 ' + CT.taskYears(realm) + '년입니다.' });
-      if (!pickd) { if (!auto) await UI.say('마음이 정해지거든 다시 오시오.', who); return; }
+      if (!pickd) { if (!auto) await UI.say(royal(sp, '뜻을 정하거든 다시 아뢰어라.', '마음이 정해지면 다시 들르세요.') || '마음이 정해지거든 다시 오시오.', who); return; }
       var K = kindOf(pickd);
       if (pickd.kind === 'tribute') {
         var okPay = await UI.confirm('<b>' + U.esc(pickd.title) + '</b><br><br>' + U.esc(pickd.desc) + '<br><br>지금 가진 금화 ' + U.num(s.player.gold) + '닢', '바친다', '그만둔다', label + ' — ' + K.name);
@@ -508,7 +538,8 @@
         s.player.gold -= pickd.amount; G.Game.refreshHud();
         pickd.sp = sp.id; pickd.realm = realm.id;
         delete c.offers[realm.id];
-        await UI.say(realm.civic ? '그대가 내어 준 금화는 항구를 지키는 데 쓰겠소. 고맙소.' : line(realm, '나라가 어려울 때 곳간을 여는 사람이야말로 참된 귀족이오. 고맙소.', '그대의 손은 넉넉하구려. 그 마음을 잊지 않겠소.', '그대의 정성을 잘 받았소.'), who);
+        await UI.say(royal(sp, '나라가 어려울 때 선뜻 곳간을 열었구나. 경의 정성을 잊지 않으마.', '경이 곳간을 열어 주니 한시름 놓이는군요. 그 정성 잊지 않겠어요.') ||
+          (realm.civic ? '그대가 내어 준 금화는 항구를 지키는 데 쓰겠소. 고맙소.' : line(realm, '나라가 어려울 때 곳간을 여는 사람이야말로 참된 귀족이오. 고맙소.', '그대의 손은 넉넉하구려. 그 마음을 잊지 않겠소.', '그대의 정성을 잘 받았소.')), who);
         await finish(sp, realm, pickd);
         return;
       }
@@ -519,12 +550,30 @@
         s.player.gold -= pickd.funds; G.Game.refreshHud();
       }
       accept(sp, realm, pickd);
-      await UI.say(acceptLine(pickd, realm), who);
+      await UI.say(acceptLine(pickd, realm, sp), who);
       UI.toast(receive + ' 받았다 — ' + pickd.title, 'crown', 5000);
       return;
     }
   };
-  function acceptLine(t, realm) {
+  function acceptLine(t, realm, sp) {
+    if (SP().eastRuler(sp)) {
+      var orders = {
+        geo: ['바닷길이 어디까지 이어지는지 경의 눈으로 보고 와서 아뢰어라.', '그 물길 끝에 무엇이 있는지 직접 보고 와서 내게 들려주세요.'],
+        treasure: ['옛사람들이 감춘 보물의 행방을 낱낱이 밝혀 오라.', '옛사람들이 남긴 보물을 찾아오세요. 그 사연도 궁금하군요.'],
+        zoo: ['글로만 접하던 뭇 짐승을 백성에게도 보이고 싶구나. 경이 그 길을 열어 보라.', '책에서나 보던 짐승들을 백성들도 볼 수 있게 해 주세요.'],
+        garden: ['바다 건너 귀한 초목을 구해 후원을 가꾸도록 하라. 가져오거든 정원사에게 맡기면 된다.', '먼 나라의 꽃과 나무로 후원을 가꾸고 싶어요. 가져오거든 정원사에게 맡기세요.'],
+        museum: ['귀한 유물을 모아 백성에게 두루 보이도록 하라.', '그대가 모은 귀한 유물을 백성들도 볼 수 있게 해 주세요.'],
+        gallery: ['경이 아끼는 명작을 한데 모아 백성과 더불어 감상하고 싶네. 그리해 주겠는가?', '경이 아끼는 명작을 백성들도 함께 볼 수 있게 해 주겠어요?'],
+        supply: ['곳간이 비어 간다. 분부한 물목을 지체 없이 들여오라.', '곳간이 비어 갑니다. 일러 둔 물목을 지체 없이 들여오세요.'],
+        capture: ['나라의 명을 받들어 적선을 나포하라. 무고한 뱃사람을 해쳐서는 아니 된다.', '명을 받은 대로 적선을 나포하세요. 무고한 뱃사람을 해쳐서는 안 됩니다.'],
+        rescue: ['그 아이가 무사해야 할 터인데… 경만 믿을 테니 반드시 데려오게.', '그 아이가 염려되어 잠을 이룰 수 없어요. 부디 무사히 데려오세요.'],
+        pirates: ['해적의 횡포로 백성이 고통받고 있다. 당장 해적을 토벌하라.', '백성이 해적 때문에 불안에 떨고 있어요. 지체 말고 토벌하세요.'],
+        letter: ['이 친서를 그대가 직접 전하라. 답서도 잊지 말고 받아 오라.', '이 친서는 그대 손으로 전하세요. 답서도 꼭 받아 오시고요.'],
+        envoy: ['그대의 말 한마디에 나라의 체통이 달렸다. 예를 다하되 당당히 임하라.', '그대가 곧 이 나라의 얼굴이에요. 예를 다하되 당당히 임하세요.']
+      };
+      var order = orders[t.kind] || orders.envoy;
+      return royal(sp, order[0], order[1]);
+    }
     if (t.kind === 'geo') return '세상의 끝이 어디인지, 그대의 눈으로 보고 와서 내게 들려주시오.';
     if (t.kind === 'treasure') return '옛사람들이 감춘 것을 찾아내시오. 그 이야기만으로도 ' + (realm.civic ? '시의회가' : '궁정이') + ' 떠들썩해질 것이오.';
     if (t.kind === 'zoo') return '코끼리며 기린이며, 책에서만 보던 짐승들을 내 백성에게 보여 주고 싶소. 그대가 그 길을 열어 주시오.';
@@ -567,7 +616,7 @@
     var c = st(), s = S(), t = c.task, realm = CT.realmOf(sp), who = SP().speaker(sp);
     if (!realm || !t || t.sp !== sp.id) return;
     var label = taskLabel(realm), drop = label + U.jx(label, '을/를');
-    if (CT.waitDays(realm) > 0) { await UI.say('지난 서임 뒤의 준비 기간이 아직 끝나지 않았소. ' + CT.waitDays(realm) + '일 뒤 다시 아뢰시오.', who); return; }
+    if (CT.waitDays(realm) > 0) { await UI.say(royal(sp, '지난 교지를 내린 지 얼마 되지 않았다. ' + CT.waitDays(realm) + '일 뒤 다시 아뢰어라.', '' + CT.waitDays(realm) + '일 뒤에 다시 아뢰세요.') || '지난 서임 뒤의 준비 기간이 아직 끝나지 않았소. ' + CT.waitDays(realm) + '일 뒤 다시 아뢰시오.', who); return; }
     if (t.kind === 'supply') {
       var held = s.fleet.cargo[t.good], left = Math.max(0, t.qty - (t.got || 0)), canGive = Math.min(left, held ? held.q : 0);
       if (canGive > 0) {
@@ -577,14 +626,14 @@
     }
     var p = CT.progress(t);
     if (!p.done) {
-      var v = await UI.ask('맡긴 일은 어찌 되었소?\n(' + t.title + ' — ' + p.text + ' · 남은 ' + Math.max(0, CT.remain(t)) + '일)' + (t.kind === 'garden' ? '\n식물은 이 왕궁 안 「왕실 정원」에서 정원사에게 넘기시오.' : ''), [
+      var v = await UI.ask((royal(sp, '경에게 맡긴 일은 어찌 되었는가?', '경에게 맡긴 일은 어찌 되어 가나요?') || '맡긴 일은 어찌 되었소?') + '\n(' + t.title + ' — ' + p.text + ' · 남은 ' + Math.max(0, CT.remain(t)) + '일)' + (t.kind === 'garden' ? '\n식물은 이 왕궁 안 「왕실 정원」에서 정원사에게 넘깁니다.' : ''), [
         { label: '아직 하는 중이라고 아뢴다', value: 0 },
         { label: drop + ' 내려놓는다 (신뢰 −' + B().failTrust + ' · 명성 −' + B().failFame + ')', value: 'quit' }], who);
       if (v === 'quit') {
         if (!(await UI.confirm(drop + ' 내려놓겠습니까? 신뢰와 명성이 깎이고, ' + B().again + '일 동안은 다시 부르지 않습니다.', '내려놓는다', '그만둔다'))) return;
         fail(t, 'quit');
-        await UI.say('…그렇소? 그대를 너무 크게 보았나 보구려. 물러가시오.', who);
-      } else await UI.say('서두르되 그르치지는 마시오. 좋은 소식을 기다리겠소.', who);
+        await UI.say(royal(sp, '더는 변명을 듣고 싶지 않다. 물러가 자숙하도록 하라.', '그대에게 걸었던 기대가 컸는데 실망이군요. 물러가세요.') || '…그렇소? 그대를 너무 크게 보았나 보구려. 물러가시오.', who);
+      } else await UI.say(royal(sp, '서두르되 일을 그르치지는 말게. 좋은 소식을 기다리겠네.', '마음만 앞서서 일을 그르치지 않도록 하세요. 기다리겠어요.') || '서두르되 그르치지는 마시오. 좋은 소식을 기다리겠소.', who);
       return;
     }
     if (t.kind === 'museum') {
@@ -615,7 +664,12 @@
     var pcR = t.kind === 'rescue' && G.EventShot ? await G.EventShot.princess('court_rescue', { realm: realm, name: t.who, city: G.CITY_DATA[sp.city] }) : null;   // 이벤트 샷: 돌아온 왕녀
     var guest = t.kind === 'rescue' && G.RoyalCourtship && G.RoyalCourtship.rescued(realm, t.who);
     try {
-      await UI.say(thanks, who);
+      var praise = { rescue: '그 아이를 무사히 데려왔구나!', zoo: '이런 짐승이 있다니! 당장 동물원을 짓도록 하라.',
+        garden: '경 덕분에 궁궐 뜰에 온 세상의 꽃이 피겠구나.', museum: '이 귀한 유물을 모아 박물관을 세우도록 하라.',
+        gallery: '이 명작들을 백성에게 보일 미술관을 세우도록 하라.', supply: '이제야 곳간이 넉넉해졌구나.',
+        pirates: '뱃사람들이 비로소 마음 놓고 바다에 나서겠구나.', letter: '답서를 가져왔구나.', envoy: '두 나라가 뜻을 모았으니 참으로 다행이네.' };
+      await UI.say(royal(sp, (praise[t.kind] || '경의 공이 참으로 크구나.') + ' 그간 수고가 많았다.',
+        '경이 밤낮으로 애쓴 덕분에 큰 시름을 덜었어요. 그 공을 잊지 않겠어요.') || thanks, who);
       if (pcR && !guest) await UI.say(U.pick(['…해적선 선창에서 저를 꺼내 주신 분이 바로 이 제독이에요. 그 밤의 일은 평생 잊지 않을게요.', '제독, 다시 이 궁정의 바닥을 밟게 될 줄은 몰랐어요. 고마워요 — 정말로.']), G.EventShot.princessSpeaker(realm, t.who));
     } finally { if (pcR) await pcR.stop(); }
     if (guest) {
@@ -638,7 +692,7 @@
           label: '<b>' + U.esc(R.itemName(it)) + '</b><br><small class="muted">' + (it.mw ? '명작 · ' + U.esc(G.MATE[it.by] ? G.MATE[it.by].name : '') : '발견 유물 · ' + U.esc((G.RELIC_KIND || {})[(G.RELIC[it.id] || {}).kind] || '보물')) + '</small>',
           right: U.num(itemValueOf(it)) + '닢' };
       }), { width: 760, icon: artOnly ? 'palette' : 'bust', text: '바친 것은 소지품에서 빠지고, ' + (artOnly ? '미술관' : '박물관') + '에 걸려 누구나 볼 수 있게 됩니다.' });
-      if (!v) { await UI.say('서두를 것 없소. 마음이 정해지거든 다시 오시오.', who); return null; }
+      if (!v) { await UI.say(royal(G.SPONSOR[t.sp], '뜻을 정하거든 다시 오게.', '마음이 정해지면 다시 들르세요.') || '서두를 것 없소. 마음이 정해지거든 다시 오시오.', who); return null; }
       chosen.push(v);
     }
     return chosen.map(function (it) {
@@ -772,7 +826,11 @@
     delete c.called[realm.id]; delete c.herald[realm.id];
     G.Game.refreshHud();
     if (G.Audio) G.Audio.sfx('discover');
-    await UI.say(realm.civic ? '시의회에서 그대의 공을 인정했소. 오늘부로 그대를 ' + tt.ko + U.jx(tt.ko, '으로/로') + ' 임명하오. 이 임명장을 받으시오.' : line(realm,
+    if (SP().eastRuler(sp)) {
+      var rankName = tt.ko + U.jx(tt.ko, '으로/로');
+      await UI.say(royal(sp, me + ', 앞으로 나와 교지를 받으라.\f오늘부로 그대를 ' + rankName + ' 삼노라. 백성을 위해 힘쓰도록 하라.',
+        me + ', 가까이 와서 교지를 받으세요. 오늘부터 그대를 ' + rankName + ' 삼겠어요. 백성을 위해 힘써 주세요.'), who);
+    } else await UI.say(realm.civic ? '시의회에서 그대의 공을 인정했소. 오늘부로 그대를 ' + tt.ko + U.jx(tt.ko, '으로/로') + ' 임명하오. 이 임명장을 받으시오.' : line(realm,
       '무릎을 꿇으시오, ' + me + '.\f…이 칼이 그대의 어깨에 닿는 순간부터, 그대는 ' + (home ? '' : '이 나라의 ') + tt.ko + '이오. 일어나시오, ' + (tt.call || tt.ko) + '.',
       '가까이 오시오, ' + me + '.\f이 예복과 칼을 받으시오. 오늘부터 그대는 ' + tt.ko + '이오. 내 땅 어디서든 그 이름으로 대접받을 것이오.',
       '가까이 오시오, ' + me + '.\f이 교지를 받으시오. 오늘부터 그대는 ' + tt.ko + '이오.'), who);
@@ -805,7 +863,7 @@
     s.player.gold += extra;
     delete c.called[realm.id]; delete c.herald[realm.id];
     if (G.Audio) G.Audio.sfx('coin');
-    await UI.say(line(realm,
+    await UI.say(royal(sp, '경은 이미 가장 높은 자리에 있으니 하사금으로 그 공을 치하하겠다.', '더 높은 자리가 없으니 하사금으로 그 공을 기리겠어요.') || line(realm,
       '그대는 이미 이 나라가 내릴 수 있는 가장 높은 작위를 지녔소. 더 올려 줄 자리가 없으니, 이 금고를 열어 그 공을 갚겠소.',
       '그대에게 더 줄 작위가 없구려. 대신 이 금을 받으시오. 그대의 공은 잊지 않겠소.',
       '그대는 이미 가장 높은 자리에 있소. 이 하사금으로 공을 갚겠소.'), who);
@@ -838,18 +896,18 @@
     var s = S(), who = SP().speaker(sp), from = G.SPONSOR[t.sp], fromName = SP().holderName(from), rel = SP().rel(sp.id);
     if (t.kind === 'letter') {
       await UI.say(from.title + ' ' + fromName + '의 친서를 가져왔습니다. 직접 전해 올리라는 분부였습니다.', SP().me(sp));
-      await UI.say('…' + fromName + '의 인장이 맞구려. 먼 길을 왔소.\f(한참 뒤) 답서를 썼소. 이것을 그대의 군주에게 전하시오. 그리고 길에서 본 것 가운데 재미있는 이야기가 있으면 다음에 들려주시오.', who);
+      await UI.say(royal(sp, '…' + fromName + '의 인장이 틀림없구나. 먼 길에 수고가 많았다.\f답서를 써 두었으니 그대의 군주에게 전하라.', '' + fromName + '의 인장이 맞군요. 먼 길에 고생이 많았어요.\f이 답서를 그대의 군주께 전하세요.') || '…' + fromName + '의 인장이 맞구려. 먼 길을 왔소.\f(한참 뒤) 답서를 썼소. 이것을 그대의 군주에게 전하시오. 그리고 길에서 본 것 가운데 재미있는 이야기가 있으면 다음에 들려주시오.', who);
       t.stage = 1; SP().addTrust(rel, 3);
       G.State.log(SP().holderName(sp) + '에게 ' + fromName + '의 친서를 전하고 답서를 받았다.');
       UI.toast('답서를 받았다. ' + G.CITY_DATA[from.city].name + '로 돌아가 아뢰자.', 'scroll', 5000);
       return;
     }
-    if (t.retry && s.day < t.retry) { await UI.say('그 이야기는 지난번에 끝났소. 생각이 바뀌려면 시간이 더 필요하오.\n(' + (t.retry - s.day) + '일 뒤에 다시 교섭할 수 있습니다)', who); return; }
+    if (t.retry && s.day < t.retry) { await UI.say((royal(sp, '이미 뜻을 밝혔으니 더 재촉하지 마라.', '생각할 시간이 더 필요해요.') || '그 이야기는 지난번에 끝났소. 생각이 바뀌려면 시간이 더 필요하오.') + '\n(' + (t.retry - s.day) + '일 뒤에 다시 교섭할 수 있습니다)', who); return; }
     var lang = SP().langLv(sp), sp1 = R.skill('speech'), cha = R.stat('cha'), score = 0, b = B();
     function p(base, sk, stat) { return U.clamp(base + sk * 0.15 + (stat - 50) * 0.006 + (lang - 1) * 0.06, 0.08, 0.95); }
     function pct(x) { return Math.round(x * 100) + '%'; }
     await UI.say(from.title + ' ' + fromName + '의 특사로 왔습니다. 두 나라의 우의를 글로 남기고자 합니다.', SP().me(sp));
-    await UI.say('특사라… 좋소, 들어 보겠소. 그대의 군주는 내게 무엇을 바라오?', who);
+    await UI.say(royal(sp, '특사라 하였느냐. 그대의 군주가 무엇을 바라는지 아뢰어라.', '특사로 오셨군요. 그대의 군주는 무엇을 바라나요?') || '특사라… 좋소, 들어 보겠소. 그대의 군주는 내게 무엇을 바라오?', who);
     // ① 첫인사
     var gift = 1500 + sp.pw * 700, p1 = p(0.4, sp1, cha);
     var a = await UI.ask('어떻게 말을 꺼낼까?', [
@@ -857,9 +915,9 @@
       { label: '격식을 갖춰 길게 인사한다 (' + pct(p1) + ')', value: 'bow' },
       { label: '곧바로 용건을 꺼낸다', value: 'go' }], SP().me(sp));
     if (a === 'gift' && s.player.gold < gift) { UI.toast('예물을 살 금화가 모자랍니다.', 'coin'); a = 'go'; }
-    if (a === 'gift') { s.player.gold -= gift; score += 2; G.Game.refreshHud(); await UI.say('호오, 이런 것을 다. 그대의 군주는 예를 아는 사람이구려.', who); }
-    else if (a === 'bow') { if (U.chance(p1)) { score += 1; await UI.say('말솜씨가 좋구려. 듣기 싫지 않소.', who); } else await UI.say('…인사가 길구려. 요점을 말하시오.', who); }
-    else await UI.say('성미가 급하구려. 뭐, 좋소.', who);
+    if (a === 'gift') { s.player.gold -= gift; score += 2; G.Game.refreshHud(); await UI.say(royal(sp, '그대의 군주가 예를 아는구나.', '참으로 귀한 선물이군요.') || '호오, 이런 것을 다. 그대의 군주는 예를 아는 사람이구려.', who); }
+    else if (a === 'bow') { if (U.chance(p1)) { score += 1; await UI.say(royal(sp, '말솜씨가 제법이구나.', '참으로 말을 잘하는군요.') || '말솜씨가 좋구려. 듣기 싫지 않소.', who); } else await UI.say(royal(sp, '인사가 길다. 요지만 아뢰어라.', '인사는 그만하면 됐어요. 요점을 말하세요.') || '…인사가 길구려. 요점을 말하시오.', who); }
+    else await UI.say(royal(sp, '성미가 급하구나. 그래, 말해 보라.', '마음이 급하신가 보군요. 말씀해 보세요.') || '성미가 급하구려. 뭐, 좋소.', who);
     // ② 무엇을 내세울까
     var by = G.Fame.sync(), p2a = p(0.3 + Math.min(0.2, by.tr / 60000), R.skill('acct'), cha), p2b = p(0.3 + Math.min(0.2, by.bt / 60000), sp1, R.stat('mar')), p2c = p(0.35, sp1, cha);
     var v2 = await UI.ask('무엇을 내세울까?', [
@@ -867,8 +925,8 @@
       { label: '함께 맞설 적이 있음을 일깨운다 (' + pct(p2b) + ')', value: 'b' },
       { label: '두 군주의 오랜 우의를 말한다 (' + pct(p2c) + ')', value: 'c' }], SP().me(sp));
     var ok2 = U.chance(v2 === 'a' ? p2a : v2 === 'b' ? p2b : p2c);
-    if (ok2) { score += 2; await UI.say(v2 === 'a' ? '…셈이 맞구려. 내 재무관도 같은 말을 하더이다.' : v2 === 'b' ? '그 말은 옳소. 적의 적은 벗이지.' : '그대의 군주가 그리 생각한다니 반가운 일이오.', who); }
-    else await UI.say(v2 === 'a' ? '그 셈은 그대들에게만 좋은 셈이 아니오?' : v2 === 'b' ? '내 적은 내가 정하오.' : '말은 듣기 좋구려. 허나 말뿐이라면 곤란하오.', who);
+    if (ok2) { score += 2; await UI.say(royal(sp, v2 === 'a' ? '셈이 맞는구나. 조정에서도 같은 말이 나왔지.' : v2 === 'b' ? '옳은 말이네. 함께 맞서면 든든하겠지.' : '그대의 군주도 같은 뜻이라니 반갑구나.', '그대의 말에 일리가 있군요. 두 나라에 다행한 일이에요.') || (v2 === 'a' ? '…셈이 맞구려. 내 재무관도 같은 말을 하더이다.' : v2 === 'b' ? '그 말은 옳소. 적의 적은 벗이지.' : '그대의 군주가 그리 생각한다니 반가운 일이오.'), who); }
+    else await UI.say(royal(sp, v2 === 'a' ? '그 셈으로 이득을 보는 것은 그대들뿐이 아니냐?' : v2 === 'b' ? '누구를 적으로 삼을지는 내가 정한다.' : '말뿐인 우의가 무슨 소용이겠느냐.', '말은 그럴듯하군요. 허나 우리에게 무슨 이득이 있나요?') || (v2 === 'a' ? '그 셈은 그대들에게만 좋은 셈이 아니오?' : v2 === 'b' ? '내 적은 내가 정하오.' : '말은 듣기 좋구려. 허나 말뿐이라면 곤란하오.'), who);
     // ③ 마무리
     var p3 = p(0.35, sp1, cha);
     var v3 = await UI.ask('조약문의 마지막 조항을 두고 맞서고 있다.', [
@@ -878,12 +936,12 @@
     if (G.Growth) G.Growth.persuade(score >= 2, score >= 2 ? '설득 경험 — ' + SP().holderName(sp) + U.jx(SP().holderName(sp), '과/와') + '의 조약' : null);
     if (score >= 2) {
       t.stage = 1; t.grade = score >= 5 ? 2 : 1; SP().addTrust(rel, 5);
-      await UI.say(t.grade === 2 ? '…졌소. 그대 같은 사람을 특사로 보낸 그대의 군주가 부럽구려. 조약문에 인장을 찍겠소.' : '좋소. 이 정도면 두 나라 모두 체면이 서겠지. 인장을 찍겠소.', who);
+      await UI.say(royal(sp, '좋다. 그대의 뜻을 받아들여 조약문에 인장을 찍겠다.', '두 나라가 뜻을 모았으니 기꺼이 인장을 찍겠어요.') || (t.grade === 2 ? '…졌소. 그대 같은 사람을 특사로 보낸 그대의 군주가 부럽구려. 조약문에 인장을 찍겠소.' : '좋소. 이 정도면 두 나라 모두 체면이 서겠지. 인장을 찍겠소.'), who);
       G.State.log(SP().holderName(sp) + U.jx(SP().holderName(sp), '과/와') + ' ' + fromName + '의 우호 조약을 맺었다.' + (t.grade === 2 ? ' (크게 유리한 조건)' : ''));
       UI.toast('조약을 맺었다. ' + G.CITY_DATA[from.city].name + '로 돌아가 아뢰자.', 'handshake', 5000);
     } else {
       t.retry = s.day + b.envoyRetry;
-      await UI.say('이야기는 여기까지 하겠소. 오늘은 뜻이 맞지 않는구려.', who);
+      await UI.say(royal(sp, '오늘은 뜻이 맞지 않는구나. 이만 물러가라.', '오늘은 더 이야기해도 소용없겠군요. 이만 물러가세요.') || '이야기는 여기까지 하겠소. 오늘은 뜻이 맞지 않는구려.', who);
       UI.toast('교섭이 깨졌다. ' + b.envoyRetry + '일 뒤에 다시 교섭할 수 있다.', 'handshake', 5000);
     }
   };
@@ -1022,8 +1080,8 @@
   CT.charters = async function (sp) {
     var realm = CT.realmOf(sp); if (!realm) return;
     var s = S(), who = SP().speaker(sp), pp = PP(), pa = papers(), tt = CT.title(realm);
-    if (!tt) { await UI.say('특허장은 내 사람에게만 내리는 것이오. 먼저 내가 맡기는 일을 해내고 작위를 받으시오.', who); return; }
-    await UI.say(line(realm, tt.ko + ' ' + s.player.name + ', 무엇을 청하러 왔소? 내 인장이 필요한 일이라면 말해 보시오.', tt.ko + ' ' + s.player.name + ', 무엇을 청하러 왔소? 내 투그라가 필요한 일이라면 말해 보시오.', tt.ko + ' ' + s.player.name + ', 무엇을 청하러 왔소?'), who);
+    if (!tt) { await UI.say(royal(sp, '먼저 명을 받들어 공을 세워라. 벼슬을 받은 뒤에 다시 청하도록 하라.', '먼저 공을 세워 벼슬을 받은 뒤에 청하세요.') || '특허장은 내 사람에게만 내리는 것이오. 먼저 내가 맡기는 일을 해내고 작위를 받으시오.', who); return; }
+    await UI.say(royal(sp, '경은 무슨 일로 어전에 들었는가? 청이 있거든 아뢰어라.', '경이 청할 것이 있다지요? 들어 볼까요?') || line(realm, tt.ko + ' ' + s.player.name + ', 무엇을 청하러 왔소? 내 인장이 필요한 일이라면 말해 보시오.', tt.ko + ' ' + s.player.name + ', 무엇을 청하러 왔소? 내 투그라가 필요한 일이라면 말해 보시오.', tt.ko + ' ' + s.player.name + ', 무엇을 청하러 왔소?'), who);
     for (;;) {
       var mq = pa.marque[realm.id], mqOn = mq && mq.until >= today(), exOn = pa.exempt[realm.id] && pa.exempt[realm.id] >= today();
       var foes = foesNow(realm), mFee = paperFee(pp.marqueFee, realm), eFee = paperFee(pp.exemptFee, realm);
@@ -1033,7 +1091,7 @@
       ], { width: 860, icon: 'seal', text: '작위가 높을수록 값이 쌉니다. 이미 가진 특허장을 다시 받으면 기한이 오늘부터 새로 잡힙니다. 소지금 ' + U.num(s.player.gold) + '닢' });
       if (!v) return;
       if (v.kind === 'marque') {
-        if (!foes.length) { await UI.say('지금은 칼을 겨눌 나라가 없소. 평화는 좋은 것이지.', who); continue; }
+        if (!foes.length) { await UI.say(royal(sp, '지금은 적국이 없다. 태평한 세상이 좋은 것 아니겠느냐.', '지금은 적국이 없어요. 참으로 다행한 일이지요.') || '지금은 칼을 겨눌 나라가 없소. 평화는 좋은 것이지.', who); continue; }
         var nat = await UI.choose('어느 나라의 배를 칠 것인가', foes.map(function (f) { return { value: { kind: 'nation', nation: f }, icon: 'flag', label: U.esc(f), right: G.Hostile ? '적대 ' + G.Hostile.get(f) : '' }; }),
           { width: 520, icon: 'sword', text: '사략허가장에는 한 나라만 적습니다. 그 나라의 적대는 예전대로 오릅니다(사략함대가 제독을 쫓을 수 있습니다).' });
         if (!nat) continue;
@@ -1041,7 +1099,7 @@
         var wasPriv = CT.privateer();
         s.player.gold -= mFee;
         pa.marque[realm.id] = { nation: nat.nation, until: U.dateNum(U.addDays(s.date, Math.round(pp.marqueYears * 365))) };
-        await UI.say(nat.nation + '의 깃발을 단 배라면 상선이든 군함이든 그대의 것이오. 다만 그 밖의 배에 손을 대면 그대는 그저 해적일 뿐이오. 명심하시오.', who);
+        await UI.say(royal(sp, '' + nat.nation + '의 깃발을 단 배에 한해 허락하겠다. 그 밖의 배를 건드리면 해적으로 다스릴 것이니 명심하라.', '' + nat.nation + '의 배에만 허락한 일이에요. 그 밖의 배를 건드리면 해적으로 다스리겠어요.') || nat.nation + '의 깃발을 단 배라면 상선이든 군함이든 그대의 것이오. 다만 그 밖의 배에 손을 대면 그대는 그저 해적일 뿐이오. 명심하시오.', who);
         G.State.log(SP().holderName(sp) + '에게서 ' + nat.nation + '에 대한 사략허가장을 받았다. (' + U.fmtDate(dateOfNum(pa.marque[realm.id].until)) + '까지, ' + U.num(mFee) + '닢)');
         UI.toast('사략허가장을 받았다 — ' + nat.nation + ' · ' + U.fmtDate(dateOfNum(pa.marque[realm.id].until)) + '까지', 'sword', 5500);
         if (G.Game.refreshHud) G.Game.refreshHud();   // 윗줄 직위에 「사략선장」
@@ -1055,7 +1113,7 @@
         if (s.player.gold < eFee) { UI.toast('금화가 모자랍니다. (' + U.num(eFee) + '닢)', 'coin'); continue; }
         s.player.gold -= eFee; G.Game.refreshHud();
         pa.exempt[realm.id] = U.dateNum(U.addDays(s.date, Math.round(pp.exemptYears * 365)));
-        await UI.say('이 문서를 세관에 보이시오. 내 항구에서는 누구도 그대의 짐에 관세를 매기지 못할 것이오.', who);
+        await UI.say(royal(sp, '이 문서를 세관에 보이라. 이 나라 항구에서는 경의 짐에 관세를 물리지 않을 것이다.', '이 문서를 세관에 보이세요. 이 나라 항구에서는 그대의 관세를 면해 주겠어요.') || '이 문서를 세관에 보이시오. 내 항구에서는 누구도 그대의 짐에 관세를 매기지 못할 것이오.', who);
         G.State.log(SP().holderName(sp) + '에게서 ' + realm.name + '의 면세증을 받았다. (' + U.fmtDate(dateOfNum(pa.exempt[realm.id])) + '까지, ' + U.num(eFee) + '닢)');
         UI.toast(realm.name + '의 면세증을 받았다 — ' + U.fmtDate(dateOfNum(pa.exempt[realm.id])) + '까지', 'seal', 5500);
       }

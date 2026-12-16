@@ -254,10 +254,10 @@
     ]);
     var y = G.MATE.h_yuanchonghuan; if (y && y.y && y.y[1] < 1650) y.y = [y.y[0], 1650];
     if (!row('h_yuanchonghuan') && G.Legend && G.Legend.join) { var m = G.Legend.join('h_yuanchonghuan', G.CITY_DATA[PEKING]); if (m) m.loyal = 90; }
-    b.joined = 1;
+    b.joined = row('h_yuanchonghuan') ? 1 : 0;
     var so = fame('so', 'yuan');
-    log('북경의 옥에서 원숭환을 빼냈다. 「이 나라에서 원숭환은 오늘 죽었소」 — 원숭환이 제독의 배에 올랐다. (사교 명성 +' + so + ')');
-    UI.toast('원숭환 — 옥에서 빼내 배에 태웠다', 'heart', 6000);
+    log('북경의 옥에서 원숭환을 빼냈다.' + (b.joined ? ' 「이 나라에서 원숭환은 오늘 죽었소」 — 원숭환이 제독의 배에 올랐다.' : '') + ' (사교 명성 +' + so + ')');
+    if (b.joined) UI.toast('원숭환 — 옥에서 빼내 배에 태웠다', 'heart', 6000);
     refresh();
   }
 

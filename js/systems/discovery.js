@@ -559,7 +559,7 @@
     if (rel.length && !s.flags.relicTip) {
       s.flags.relicTip = 1;
       await UI.say(U.pick(['제독, 이걸 보십시오. 이만한 물건이 있으면 누구도 우리 말을 의심하지 못할 겁니다. 후원자께 바칠지, 우리가 지니고 있다가 팔지는 제독께서 정하십시오.', '이건 잘 싸 두겠습니다, 제독. 궁정에 내놓으면 더할 나위 없는 증거가 되겠지만, 시장에 내놓아도 값이 꽤 나갈 겁니다.']), G.Scenes.mateSpeaker(R.skill('hist') ? 'surveyor' : 'first'));
-      UI.toast('유물은 후원자에게 보고하면 증거로 바치고, 항구에서 직접 발표하면 제독의 것이 된다. 서적은 소지품에서 읽는다.', 'chest', 6500);
+      UI.toast('후원자에게 바친 유물 중 서적은 항상 돌려받아 소지품에서 읽을 수 있다. 항구에서 직접 발표하면 모든 유물을 갖는다.', 'chest', 6500);
     }
     // 곶·해협·항로·대륙: 처음 찾은 사람이 이름을 붙인다
     if (G.Names) await G.Names.offer(d);
@@ -673,8 +673,8 @@
     var d = G.DISC && G.DISC[it.disc];
     if (mode === 'announce') return it.evidence ? (it.proofRecord || d && d.proofKind === 'record' ? '발표하면 왕실 기록 보관소에 넘긴다' : '발표하면 왕실 해도소에 넘긴다') : '발표해도 제독이 갖는다 (팔거나 쓸 수 있다)';
     if (it.evidence) return '보고하면 후원자에게 넘긴다';
-    if (rl && rl.keepAfterReport) return '후원자에게 보여 주고 돌려받는다';
-    return rl && (rl.kind === 'book' || rl.lead) ? '보고하면 후원자에게 넘긴다 — 서적·이어지는 물건은 돌려받기도 한다' : '보고하면 후원자에게 넘긴다';
+    if (G.relicAlwaysReturned(rl)) return '후원자에게 보여 주고 돌려받는다';
+    return rl && rl.lead ? '후원자에게 바치지만 돌려받기도 한다' : '보고하면 후원자에게 넘긴다';
   };
   /** 목록 줄에 붙일 작은 그림 줄 (HTML) — 증거품이 없으면 '' */
   D.proofThumbs = function (id, mode) {

@@ -360,10 +360,14 @@
   };
   H2.menu = function (c, id) {
     var w = W.of(id); if (!w) return [];
+    var home = C().B.home;
     var kids = W.kidsOf(w).filter(function (k) { return !k.unnamed; }), play = kids.filter(function (k) { return Fm().kidAge(k) >= 3; });
     return [
       { label: '쉰다', icon: 'bed', onClick: function () { return H2.rest(c, w); } },
       { label: '이야기한다', icon: 'heart', onClick: function () { return W.talk(w); } },
+      { label: '금고', icon: 'chest', sub: U.num(P().bank) + '닢', onClick: function () { return home.bank(c); } },
+      { label: '소지품', icon: 'chest', sub: R.slotsUsed() + '/' + R.ITEM_MAX, onClick: function () { return G.Info.open('items'); } },
+      { label: '보관함', icon: 'chest', sub: '맡긴 물건 ' + R.storage().length + '점', onClick: function () { return home.storage(c); } },
       play.length && G.HomeLife ? { label: '아이와 함께', icon: 'star', sub: play.map(function (k) { return k.name; }).join('·'), onClick: function () { return H2.kids(w); } } : null,
       kids.length ? { label: '아이를 본국으로 데려간다', icon: 'ship', sub: '고향 ' + G.CITY_DATA[P().home].name + ' 자택으로', onClick: function () { return W.sendHome(w); } } : null,
       w.lodge ? { label: '본래 집으로 돌려보낸다', icon: 'boot', sub: (G.CITY_DATA[w.lodge.from] || {}).name || '', onClick: function () { return W.lodgeBack(w); } } : null,

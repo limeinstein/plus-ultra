@@ -260,8 +260,17 @@
     } catch (e) { console.error(e); }
     return {};
   }
+  // {ago}: 지금 살피는 흔적이 남은 지 몇 해인지 (「스물세 해」). 언제 닿아도, 대를 이은 뒤에도 셈이 맞게
+  var TENS = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'], ONES = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'];
+  function agoText() {
+    var tr = (D.traces || []).filter(function (t) { return t[0] === curTrace; })[0], n = tr ? S().date.y - tr[3] : 0;
+    if (n < 1) return '몇 해';
+    if (n > 99) return '백 해도 더';
+    return (n === 20 ? '스무' : TENS[Math.floor(n / 10)] + ONES[n % 10]) + ' 해';
+  }
   function fmt(t) {
     var p = S().player;
+    t = String(t).replace(/\{ago\}/g, agoText);
     var wife = G.Family && p.wife ? G.Family.wifeName() : '', k0 = homeKid() || (p.kids || [])[0], kid = k0 && G.Family ? G.Family.kidName(k0) : '';
     // 대를 이은 뒤: {dad} 아버지(물러난 제독) · {mom} 어머니 · {gm} 할머니 · {gf} 도앙과의 촌수 · {dadNote}·{dadNote2}·{gmFrom} 아버지의 형편
     var L = lineRec(), hh = (D.homeLife && D.homeLife.heir) || {}, gone = !!(L && L.forced);
@@ -292,13 +301,13 @@
   var CUTS = {
     prologue: ['story/cuts/prologue', '리스본, 1480년', '어머니는 사진을 기름종이에 싸서 아들의 품에 넣어 주었다.'],
     ft_granada: ['story/cuts/granada', '그라나다 — 사자의 뜰', '아버지가 남긴 낯선 글자와 작은 아이 얼굴.'],
-    ft_cairo: ['story/cuts/cairo', '카이로 — 얼음 장수의 기억', '먹을 찍지 않아도 글이 써지던 쇠막대 같은 붓.'],
+    ft_cairo: ['story/cuts/cairo', '카이로 — 얼음 장수의 기억', '먹을 찍지 않아도 글이 써지던 작은 막대 같은 붓.'],
     ft_delhi: ['story/cuts/delhi', '델리 — 녹슬지 않는 쇠기둥', '천 년 묵은 글자들 사이에 새겨진 아버지의 이름.'],
     ft_cuzco: ['story/cuts/cuzco', '쿠스코 — 돌 다섯 개의 놀이', '세상 반대편 아이들이 아버지에게 배운 놀이를 하고 있었다.'],
     ft_hangzhou: ['story/cuts/hangzhou', '항주 — 스물아홉 점의 판', '찻집 탁자에 새겨진 윷판이 조선을 가리켰다.'],
     ft_sakai: ['story/cuts/sakai', '사카이 — 제비와 박씨 이야기', '아버지가 마지막 밤에 들려준 이야기가 바다를 건너와 있었다.'],
-    ft_hanyang: ['story/cuts/hanyang', '한양 — 사진 속의 자리', '사진 속 유적은 먼 옛날이 아니라 먼 미래의 경복궁이었다.'],
-    atlantis: ['story/cuts/atlantis', '아틀란티스 — 바다 끝의 사람', '스물네 해가 지나도 아버지는 사진 속 모습 그대로였다.']
+    ft_hanyang: ['story/cuts/hanyang', '한양 — 사진 속의 자리', '사진 속 강가는 먼 옛날이 아니라 아직 오지 않은 날이었다.'],
+    atlantis: ['story/cuts/atlantis', '아틀란티스 — 바다 끝의 사람', '아버지는 사진 속 모습 그대로였다.']
   };
   ST.cut = function (id) {
     var c = CUTS[id], key = c && c[0];
@@ -321,6 +330,7 @@
     for (j = i + 1; j < lines.length; j++) { k = speakerOf(lines[j]); if (!k || k === 'N') break; if (k !== 'P') return k; }
     return null;
   }
+  ST.who = who;   // 꾸린 이벤트 샷이 같은 얼굴을 쓴다 (js/systems/storyart.js)
   function facing(k, lines, i) {
     var sp = who(k);
     if (k !== 'P') return sp;
@@ -335,16 +345,20 @@
     if (pt && pt.portrait) { sp.layout = 'duo'; sp.side = k === pair[0] ? 'left' : 'right'; sp.partner = pt; sp.emotion = sp.emotion || 'neutral'; }
     return sp;
   }
-  async function play(lines, pair) {
+  /* art: 이벤트 샷을 거는 장면 이름 (js/data/storyart.js 「photo」 — 'scene:ft_cairo' 꼴) */
+  async function play(lines, pair, art, branch) {
+    try {
     for (var i = 0; i < (lines || []).length; i++) {
       var ln = lines[i];
+      if (art && G.StoryArt) await G.StoryArt.line('photo', art, ln, branch ? -1 : i);
       if (Array.isArray(ln)) await UI.say(fmt(ln[1]), paired(ln[0], facing(ln[0], lines, i), pair));
       else if (ln && ln.ask) {
         var v = await UI.ask(fmt(ln.ask), ln.opts.map(function (o, k) { return { label: o[0], value: k }; }), facing(ln.by || 'P', lines, i));
         var o = ln.opts[v == null ? 0 : v];
-        if (Array.isArray(o[1])) await play(o[1], pair);
+        if (Array.isArray(o[1])) await play(o[1], pair, art, true);
       }
     }
+    } finally { if (art && !branch && G.StoryArt) await G.StoryArt.end(); }
   }
   ST.play = play;
 
@@ -393,11 +407,11 @@
     var s = S(), t = T(); if (!t || t.prologue) return;
     var P = D.prologue;
     await ST.cut('prologue');
-    await play(P.intro);
-    await play(P.harbor);
-    await play(P.baron);
+    await play(P.intro, null, 'prologue:intro');
+    await play(P.harbor, null, 'prologue:harbor');
+    await play(P.baron, null, 'prologue:baron');
     ST.contract();
-    await play(P.after);
+    await play(P.after, null, 'prologue:after');
     t.prologue = 1; s.flags.prologue = true;
     G.Game.refreshHud();
   };
@@ -466,8 +480,8 @@
       curTrace = d.id;
       try {
         await ST.cut(d.id);
-        await play(scene);
-        if (mem && mem.length) await play(mem);
+        await play(scene, null, 'scene:' + d.id);
+        if (mem && mem.length) await play(mem, null, 'memory:' + d.id);
       } catch (e) { console.error(e); }
       curTrace = null;
       (sc.next || []).forEach(function (id) { ST.hint(id); });
@@ -513,7 +527,7 @@
     t.end = 'done'; t.endDate = U.dateNum(s.date);
     await ST.cut('atlantis');
     var heir = ST.heirMode() && D.ending.heirMeet, done = fmt(heir ? D.ending.heirDone : D.ending.done);
-    await play(heir ? D.ending.heirMeet : D.ending.meet);
+    await play(heir ? D.ending.heirMeet : D.ending.meet, null, heir ? 'ending:heirMeet' : 'ending:meet');
     s.player.items.forEach(function (it) { if (it.id === 'watch') { it.desc = '다시 돌기 시작한 작은 시계. 두 해마다 한 번, 아틀란티스에서 ' + ST.kin() + '를 만날 수 있다.'; } });
     G.Fame.add('ex', 1200);
     G.State.log(done + ' (명성 +1,200)');
@@ -595,7 +609,7 @@
       '<h4 style="margin:12px 0 6px">' + U.esc(ST.photoName()) + '</h4><div class="muted" style="font-size:15px;line-height:1.6">' + U.esc(ph.desc) + '</div>' +
       '<div class="sep"></div><div style="font-size:15px;line-height:1.6"><b>사람</b> — ' + U.esc(ph.look) + '<br><b>뒤편</b> — ' + U.esc(ph.back) + '<br><b>틈새</b> — ' + U.esc(ph.people) + '</div>' +
       '</div><div>' +
-      '<h4 style="margin:0 0 8px">' + kin + '의 흔적 <small class="muted">두 해마다 한 번, 머물렀던 자리로 다시 떨어진다</small></h4>' +
+      '<h4 style="margin:0 0 8px">' + kin + '의 흔적' + (t.letter ? ' <small class="muted">두 해마다 한 번, 머물렀던 자리로 다시 떨어진다</small>' : '') + '</h4>' +
       '<table class="tbl"><tr><th></th><th>흔적</th><th>곳</th><th>때</th><th></th></tr>' + rows + '</table>' +
       '<div class="sep"></div><div><b>지금 할 일</b> — ' + nextTxt + '</div>' +
       (t.letter ? '<div class="sep"></div><h4 style="margin:0 0 6px">' + kin + '의 편지</h4><div class="muted" style="font-size:15px;line-height:1.65;white-space:pre-line">' + U.esc(fmt(letterText())) + '</div>' : '') +

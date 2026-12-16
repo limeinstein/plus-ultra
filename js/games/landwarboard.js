@@ -112,8 +112,8 @@
     var skills = { sword: sk('sword'), shoot: sk('shoot'), gun: sk('gun') };
     if (G.Hell && !opt.practice) G.Hell.landFoes(foes);
     foes.forEach(function (u) { u.region = field.region; u.army = e.kind; });
-    var rows = foes.slice(0, -1).sort(function (a, b) { return Number(ranged(a)) - Number(ranged(b)); });
-    rows.forEach(function (u, i) { locate(u, i); });
+    var foeRows = foes.slice(0, -1).sort(function (a, b) { return Number(ranged(a)) - Number(ranged(b)); });
+    foeRows.forEach(function (u, i) { locate(u, i); });
     locate(head(foes), K.units + 1);
     var leader = head(foes), bossSkill = !e.giant && SK.FOE[e.kind];
     if (bossSkill) leader.skill = Object.assign({}, bossSkill, { cost: bossSkill.cost * K.gauge.foeCost });
@@ -123,10 +123,14 @@
       leader.skill.desc = '원거리 부대가 한 부대를 집중 공격한다.';
     }
     var shaman = leader.deputy && leader.deputy.skill && leader.deputy;
-    b.maxUnits = Math.min(K.units, party - adm);
+    b.maxUnits = Math.min(K.units, Math.floor((party - adm) / K.minTroops));
+    if (!b.maxUnits) adm = party;
+    // 편성표에는 다음에도 쓸 선택을 남긴다. 인원·장비·동료 부족으로 이번에만 바뀐 값은 덮어쓰지 않는다.
+    var rows, aide, preferred;
     function assign(u, id) {
-      u.cmdr = id || null;
-      u.skill = u.leader ? (u.captain ? SK.of(u.captain) : null) : id ? SK.of(id) : null;
+      u.wantedCmdr = id || null;
+      u.cmdr = roster.has(id) ? id : null;
+      u.skill = u.leader ? (u.captain ? SK.of(u.captain) : null) : u.cmdr ? SK.of(u.cmdr) : null;
       u.g = 0;
     }
     b.assign = function (u, id) {
@@ -138,13 +142,17 @@
     b.allowed = function (u, type) { return !!TYPES[type] && allowed(mine, u, type, opt.guns); };
     b.change = function (u, type) {
       if (b.turn || !b.allowed(u, type)) return false;
-      u.type = type; u.up = upgraded(type); u.ride = type === 'cav' || type === 'drg' ? mi.name : null;
+      u.wantedType = u.type = type; u.up = upgraded(type); u.ride = type === 'cav' || type === 'drg' ? mi.name : null;
       return true;
     };
     b.move = function (u, pos) {
       if (b.turn || !mine.includes(u) || u.leader || !Number.isInteger(pos) || pos < 0 || pos >= K.units) return;
       var v = mine.find(function (x) { return slot(x) === pos; });
       if (v) locate(v, slot(u));
+      else {
+        var reserve = rows.slice(mine.length - 1).find(function (x) { return x.pos === pos; });
+        if (reserve) reserve.pos = slot(u);
+      }
       locate(u, pos);
     };
     b.admiral = function () {
@@ -177,10 +185,10 @@
     b.autoCmdr = function (fill) {
       if (b.turn) return;
       var taken = new Set(), pairs = [], cache = new Map();
-      mine.forEach(function (u) {
+      mine.forEach(function (u, i) {
         if (!fill && !u.leader) assign(u, null);
         if (u.cmdr) taken.add(u.cmdr);
-        if (u.leader || u.cmdr) return;
+        if (u.leader || u.cmdr || (fill && (u.wantedCmdr || (rows[i] && rows[i].type)))) return;
         pool.forEach(function (m) {
           var key = u.type + '/' + m.id;
           if (!cache.has(key)) {
@@ -196,25 +204,31 @@
         if (!p.u.cmdr && !taken.has(p.id)) { assign(p.u, p.id); taken.add(p.id); }
       });
     };
-    function plan() {
-      return { aide: head(mine).cmdr, units: mine.slice(0, -1).map(function (u) { return { type: u.type, pos: slot(u), cmdr: u.cmdr }; }) };
+    function copyRows(list, count) {
+      return list.slice(0, count).map(function (row) { return Object.assign({}, row); });
+    }
+    function remember() {
+      aide = head(mine).wantedCmdr;
+      mine.slice(0, -1).forEach(function (u, i) {
+        rows[i] = { type: u.wantedType, pos: slot(u), cmdr: u.wantedCmdr };
+      });
     }
     b.save = function () {
-      s.landFormation = plan();
+      remember();
+      s.landFormation = { aide: aide, units: copyRows(rows, preferred || K.units), autoSize: !preferred };
       s.landCmdr = s.landFormation.units.map(function (u) { return u.cmdr; });
     };
-    b.regroup = function (count) {
-      if (b.turn) return;
-      var old = mine.length ? plan() : saved, slots = new Set(), used = new Set();
-      var k = U.clamp(count, b.maxUnits ? 1 : 0, b.maxUnits), rest = party - adm;
+    function deploy() {
+      var slots = new Set(), used = new Set();
+      var k = Math.min(preferred || b.maxUnits, b.maxUnits), rest = party - adm;
       var ch = { side: 'me', type: 'adm', n: adm, n0: adm, up: upgraded('adm'), leader: true };
       if(G.LandCaptains)ch.captain=G.LandCaptains.player(s);
       locate(ch, K.units + 1);
-      var aide = old.aide === null ? null : roster.has(old.aide) ? old.aide : first && first.id;
-      assign(ch, aide); used.add(aide);
+      assign(ch, aide);
+      used.add(aide);
       mine.length = 0;
       for (var i = 0; i < k; i++) {
-        var n = Math.floor(rest / k) + (i < rest % k ? 1 : 0), row = (old.units || [])[i] || {};
+        var n = Math.floor(rest / k) + (i < rest % k ? 1 : 0), row = rows[i] || {};
         var u = { side: 'me', n: n, n0: n, type: 'inf' }, pos = row.pos;
         if (!Number.isInteger(pos) || pos < 0 || pos >= K.units || slots.has(pos)) {
           pos = 0; while (slots.has(pos)) pos++;
@@ -222,14 +236,35 @@
         slots.add(pos); locate(u, pos); mine.push(u);
         var ty = i < K.ranks ? 'inf' : i < K.ranks * 2 && b.allowed(u, 'cav') ? 'cav' : 'gun';
         if (opt.guns && i === k - 1 && k > 1) ty = 'art';
-        if (!b.change(u, row.type || ty)) b.change(u, ty);
-        var id = row.cmdr !== undefined ? row.cmdr : (s.landCmdr || [])[i];
-        assign(u, roster.has(id) && !used.has(id) ? id : null); used.add(id);
+        if (!b.change(u, row.type || ty)) {
+          // 임시 병종이 다른 부대 몫의 탈것이나 포를 가져가지 않게 한다.
+          b.change(u, i < K.ranks ? 'inf' : 'gun');
+          if (TYPES[row.type] && row.type !== 'adm') u.wantedType = row.type;
+        }
+        var id = row.cmdr;
+        if (used.has(id) || !G.MATE[id]) id = null;
+        assign(u, id);
+        used.add(id);
       }
       mine.push(ch);
-      if (!old.units || old.units.length < k) b.autoCmdr(true);
+      if (rows.length < k || rows.slice(0, k).some(function (row) { return !row.type; })) b.autoCmdr(true);
     };
-    b.regroup(saved.units && saved.units.length || b.maxUnits);
+    b.regroup = function (count) {
+      if (b.turn || !b.maxUnits) return;
+      remember();
+      preferred = U.clamp(count, 1, b.maxUnits);
+      deploy();
+    };
+    b.hasFormation = !!(saved.units || (s.landCmdr || []).length);
+    b.restore = function () {
+      if (b.turn) return;
+      // 부대장 목록만 있는 옛 일지도 이번에 출전하지 못한 자리까지 옮겨 둔다.
+      rows = copyRows(saved.units || (s.landCmdr || []).map(function (id) { return { cmdr: id }; }), K.units);
+      aide = saved.aide === undefined ? (first && first.id || null) : saved.aide;
+      preferred = saved.units && !saved.autoSize ? rows.length : 0;
+      deploy();
+    };
+    b.restore();
     b.counts = function () {
       var out = { inf: 0, gun: 0, cav: 0, art: 0 };
       alive(mine).forEach(function (u) { if (!u.leader) out[group(u)]++; });
@@ -305,10 +340,9 @@
       if (u.up) k *= u.leader ? K.admElite : K.elite;
       if (type === 'cav' || type === 'drg') k *= 1 + G.Mounts.combat(s.loc.mount, party) * (type === 'cav' ? K.mounted : K.dragoon);
       if (group(u) === 'gun') k *= 1 + K.kitK.musket * cover('musket', function (x) { return group(x) === 'gun'; });
-      var gear = (G.BALANCE.navalGear || {}).land || { tank: 1, organ: 1, hwacha: 1 };
-      if (type === 'adm' && R.hasItem('leo_tank')) k *= gear.tank;
-      if (type === 'gun' && R.hasItem('leo_organ')) k *= gear.organ;
-      if (type === 'art' && R.hasItem('hwacha')) k *= gear.hwacha;
+      if (type === 'adm') k *= 1 + R.inventionBonus('leo_tank', 'power');
+      if (type === 'gun') k *= 1 + R.inventionBonus('leo_organ', 'power');
+      if (type === 'art' && R.hasItem('hwacha')) k *= ((G.BALANCE.navalGear || {}).land || {}).hwacha || 1;
       return k * personalPower(u,p);
     }
     function damage(a, d, factor) {
@@ -366,7 +400,9 @@
       var guards = alive(friends(d)).filter(function (x) { return x.line === d.line && x !== d && x.type === 'inf'; });
       function take(u, val) {
         if (u.type === 'inf') val *= K.armor * (b.level(u) ? K.wall : 1);
-        return wound(u, val, event);
+        var before = u.n, lost = wound(u, val, event);
+        if (event.glance && u === d && val > 0 && before > 0 && u.n === before) event.glance(u);
+        return lost;
       }
       if (!guards.length) return take(d, value);
       var lost = take(d, value * (1 - K.share));
@@ -410,6 +446,7 @@
       if (u.n <= 0 || !targets.length) return 0;
       if (event.attack) await event.attack(u, targets, mode);
       if (event.cancelled && event.cancelled()) return 0;
+      if (!mode) factor *= K.normalAttack[u.side];
       var loss = 0, g = group(u), special = ability(u), burn = (g === 'art' && b.level(u) >= 2) || special === 'rocket';
       targets.forEach(function (d) {
         if (!d.n) return;

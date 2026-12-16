@@ -62,11 +62,8 @@
     if (v===3 && a.sheet==='carts') return sprite('toward',12+a.row,h);
     return sprite(a.sheet,4*a.row+v,h);
   }
-  function height(a,u) {
-    return a.sheet==='carts' && a.row<2 ? a.h*(u.wagonScale||G.FX.party.wagonScale.start)/G.FX.party.wagonScale.start : a.h;
-  }
   V.park = function (kind,u) {
-    var a=cfg().mounts[kind], body=mounted(a,1,height(a,u));
+    var a=cfg().mounts[kind], body=mounted(a,1,a.h);
     return {key:key(body.name),cell:body.cell,height:body.h,im:body.im || (u.cache.walkArt && u.cache.walkArt[body.name])};
   };
   // 대원별 합성판은 그림자와 나무 가림에도 함께 쓰고 다음 화면에서 다시 쓴다.
@@ -355,7 +352,7 @@
     it.sheet={key:key(person.name),character:it.costume,kind:a?kind:null,action:it.gait,targetHeight:c.portrait};
     it.tile=person.index;
     if(!a) { walker(ctx,it,person,0,0); return; }
-    var body=mounted(a,v,height(a,u));
+    var body=mounted(a,v,a.h);
     it.mountTile=[body.name,body.index];
     var spread=a.lead||0, px=spread*(.78*r.across+.56*r.away), py=spread*(-.46*r.away+.20*r.across);
     if(spread&&py<0) walker(ctx,it,person,px,py);

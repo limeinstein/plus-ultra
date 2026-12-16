@@ -186,7 +186,7 @@
         ['G', '(계단을 내려오며) 교수님들이 저를 가만두지 않겠죠. 계약이 끝나면 피사를 떠나야 할 거예요. …그런데 선장님, 저는 늘 궁금했어요. 흔들리는 배 위에서도 물체는 똑바로 떨어질까요? 돛대 꼭대기에서 돌을 떨어뜨리면 배가 나아가는 사이 고물 쪽에 떨어질까요, 돛대 밑에 떨어질까요?'],
         ['G', '그걸 보려면 배를 타야 해요. 선장님 배에 태워 주시겠어요? 별도 재고, 물살도 재고, 배의 판자도 셈해 드릴게요.']
       ]);
-      var j = await UI.ask('갈릴레오가 배에 타고 싶다고 한다. (' + (G.wageNote ? G.wageNote('galileo') : '월급 ' + (G.MATE.galileo.wage || 0) + '닢') + ' · 과학 3 · 측량 2 · 조선 1)', [
+      var j = G.Arslan && await G.Arslan.refuseOffer('galileo') ? 'no' : await UI.ask('갈릴레오가 배에 타고 싶다고 한다. (' + (G.wageNote ? G.wageNote('galileo') : '월급 ' + (G.MATE.galileo.wage || 0) + '닢') + ' · 과학 3 · 측량 2 · 조선 1)', [
         { label: '태운다 — 「돛대 밑에 떨어지는지 직접 보시오」', value: 'yes', icon: 'ship' }, { label: '파도바 대학이 그대를 기다릴 거요', value: 'no' }], me());
       b.join = j === 'yes' ? 'yes' : 'no';
       if (b.join === 'yes') {

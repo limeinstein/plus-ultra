@@ -11,13 +11,44 @@
     await current.ready;
     return true;
   };
-  SA.end = function () { var h = current; current = null; return h ? h.stop() : Promise.resolve(); };
+  // 원화가 없는 장면은 그 자리의 배경과 사람들의 무릎상으로 꾸린다 (js/art/eventshot.js). 이야기마다 말하는 사람을 찾는 곳이 다르다.
+  var TELLER = { arslan: 'Arslan', jhook: 'JHook', gold: 'GoldSea', photo: 'Story' }, staged = 0;
+  function stageBg(o) {
+    var K = G.Img.chain, s = G.Game && G.Game.state, loc = s && s.loc;
+    if (Array.isArray(o.bg)) return o.bg;
+    var c = G.CITY_DATA[o.city != null ? o.city : loc && loc.mode === 'city' ? loc.city : (s && s.player.home)];
+    if (!c) return [];
+    if (o.place) return K.interior(o.place, c);
+    return o.bg === 'night' ? K.city(c, 'night').concat(K.bg(c)) : K.bg(c);
+  }
+  /** stage: { bg: [그림 열쇠] | 'city' | 'night', place: 건물 종류, city: 도시 번호, cast: [[말하는 기호, 가로 자리 0~1, 주인공인가]], light } */
+  SA.stage = async function (mode, shot, beat) {
+    var o = shot.stage, teller = G[TELLER[mode]], mine = ++staged;
+    if (!G.EventShot || !G.EventShot.compose || !G.FamEv || !teller || !teller.who) return false;
+    var bg = stageBg(o);
+    var cast = (o.cast || []).map(function (c) {
+      var sp = teller.who(c[0], beat);
+      return { half: (sp && sp.half) || [], x: c[1], lead: !!c[2] };
+    }).filter(function (c) { return G.Img.pick(c.half); });
+    if (!G.Img.pick(bg) || !cast.length) return false;
+    var cv = await G.EventShot.compose({ bg: bg, cast: cast, light: o.light || 'day', sparkle: false, bgY: o.bgY });
+    if (mine !== staged) return false;   // 그리는 사이 다음 장면으로 넘어갔다
+    if (current) await SA.end();
+    current = G.FamEv.showPic({ canvas: cv, title: shot.title || '', noStand: true });
+    if (!current || !current.box) { current = null; return false; }
+    current.box.classList.add('story-art-shot');
+    return true;
+  };
+  SA.end = function () { var h = current; current = null; staged++; return h ? h.stop() : Promise.resolve(); };
   /** 저장된 진행은 바꾸지 않고, 각 대사 원문에 맞는 장면을 보여 준다. */
   SA.line = async function (mode, beat, line, index) {
     var plan = (G.STORY_ART[mode] || {}).beats || {}, shots = plan[beat] || [];
     for (var j = 0; j < shots.length; j++) {
       var shot = shots[j], text = Array.isArray(line) ? line[1] : (line && line.ask) || '';
-      if ((shot.at != null && shot.at === index) || (shot.text && text.indexOf(shot.text) >= 0)) await SA.show(shot.img, shot.title);
+      if ((shot.at != null && shot.at === index) || (shot.text && text.indexOf(shot.text) >= 0)) {
+        if (shot.stage) { try { await SA.stage(mode, shot, beat); } catch (e) { console.error(e); } }
+        else await SA.show(shot.img, shot.title);
+      }
     }
   };
   // 나이별 기본 초상은 일반 제독과 함께 고른다. 이야기에서 얻은 복장만 여기서 바꾼다.

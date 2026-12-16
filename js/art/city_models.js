@@ -481,8 +481,16 @@
     if(principalCache.size>cfg.limit)principalCache.delete(principalCache.keys().next().value);
     return cv;
   }
-  function paint(ctx,art,im,x,y,w,bounds,shadow,highlight){
+  function paint(ctx,art,im,x,y,w,bounds,shadow,highlight,opacity){
     var r=art.r, l=x-r[4]*w, t=y-r[5]*w, h=w*r[3]/r[2];
+    // 탐험대가 지나가는 건물만 걷어낸다. 이름표와 도시 선택 범위는 움직이지 않는다.
+    bounds.push([l,t,l+w,t+h]);
+    var alpha=ctx.globalAlpha;
+    if(opacity){
+      var k=opacity(l,t,l+w,t+h);
+      if(!k)return;
+      ctx.globalAlpha=alpha*k;
+    }
     if(shadow){
       ctx.fillStyle=fx().shade;ctx.beginPath();
       ctx.ellipse(x+w*.03,y+w*.032,w*.31,w*.105,-.23,0,Math.PI*2);ctx.fill();
@@ -490,7 +498,7 @@
     var sprite=highlight&&principalSprite(art,im);
     if(sprite)ctx.drawImage(sprite,l,t,w,h);
     else ctx.drawImage(im,r[0],r[1],r[2],r[3],l,t,w,h);
-    bounds.push([l,t,l+w,t+h]);
+    if(opacity)ctx.globalAlpha=alpha;
   }
   function boundsOf(all,y,artX,artY,width){
     var a={left:artX-7,top:artY-y-7,right:artX+7,bottom:artY-y+7};
@@ -524,20 +532,20 @@
       // 외관이 읽히기 전에는 같은 역할의 지역 모형을 쓴다.
       if(!pic){art=atlas(model.culture,FALLBACK[item.p.role]||item.p.role);pic=im;}
       var main=model.main,highlight=view.zoom&&main&&item.p.role===main.role&&item.p.id===main.id;
-      if(art)paint(ctx,art,pic,x+item.x*ratio,y+item.y*ratio,item.w*ratio,all,true,highlight);
+      if(art)paint(ctx,art,pic,x+item.x*ratio,y+item.y*ratio,item.w*ratio,all,true,highlight,opts.opacity);
     });
     var prop=plan.prop, propBox=null;
     if(prop){
       var propImage=asset(prop.art.key,opts);
       if(propImage){
-        paint(ctx,prop.art,propImage,x+prop.x*ratio,y+prop.y*ratio,prop.w*ratio,all,!!view.zoom);
+        paint(ctx,prop.art,propImage,x+prop.x*ratio,y+prop.y*ratio,prop.w*ratio,all,!!view.zoom,false,opts.opacity);
         propBox=all[all.length-1];
       }
     }
     // 쌍서에서는 부두까지 포함해 이름표가 가리지 않도록 한다.
     var mark=model.hideBuildings?null:boundsOf(all,y,ax,ay,width);
     var q=plan.dock;
-    if(q&&q.art){var qm=asset(q.art.key,opts);if(qm)paint(ctx,q.art,qm,x+q.x*ratio,y+q.y*ratio,q.w*ratio,all,false);}
+    if(q&&q.art){var qm=asset(q.art.key,opts);if(qm)paint(ctx,q.art,qm,x+q.x*ratio,y+q.y*ratio,q.w*ratio,all,false,false,opts.opacity);}
     if(!mark)mark=boundsOf(all,y,ax,ay,width);
     if(propBox)mark.prop={id:prop.id,box:propBox};
     var own=!model.hideBuildings&&opts.owner!==false&&G.Dominion&&G.R.cityOwner(c), color=own&&G.Dominion.color(own);

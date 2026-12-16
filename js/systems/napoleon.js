@@ -46,12 +46,17 @@
     return null;
   }
   NP.howWon = howWon;
+  /** 개전과 승리 처리 때 같은 조건으로 구출 사건을 판별한다. */
+  NP.battlePending = function (npc) {
+    var s = S();
+    if (!s || !npc || npc.kind !== 'pirate' || !G.MATE[NAP] || gone(NAP)) return false;
+    var phase = s.napo && s.napo.phase, l = s.loc || {};
+    return phase === 'rescued' || (!phase && s.date.y >= NP.FROM && NP.inBox(l.lon, l.lat));
+  };
   NP.afterBattle = function (npc, res, ships, lines) {
-    var s = S(), p = st(); if (!s || !npc || npc.kind !== 'pirate' || res !== 'win' || p.phase === 'done') return;
-    if (!G.MATE[NAP] || gone(NAP)) return;
-    var how = howWon(ships), l = s.loc || {};
+    if (res !== 'win' || !NP.battlePending(npc)) return;
+    var p = st(), how = howWon(ships);
     if (!p.phase) {
-      if (s.date.y < NP.FROM || !NP.inBox(l.lon, l.lat)) return;
       if (how === 'gun') { p.tell = 'rescue'; if (lines) lines.push('<b>가라앉는 해적선 둘레의 바다에서 누군가 손을 흔든다…</b>'); }
       return;
     }
@@ -94,8 +99,9 @@
       await UI.say('(동생들을 안아 주고 나서, 한참 바다를 바라보다가) …어머니, 저는 아작시오로 돌아가지 않겠습니다.\f제독, 나는 이번에 알았소. 섬에 앉아 있으면 해적이 와도 기다리는 수밖에 없소. 바다를 아는 사람만이 바다에서 가족을 지킬 수 있소.\f나를 데려가 주시오. 대포라면 누구보다 빨리 배우겠소. 오늘부터 나는 바다 사나이요!', sp(NAP));
     });
     var nmRow = G.Legend && G.Legend.join ? G.Legend.join(NAP, null) : null;
-    p.phase = 'joined'; p.at = s.day;
-    G.State.log('해적을 백병전으로 무찌르고 짐칸에 갇혀 있던 나폴레옹의 가족을 구했다. 가족은 코르시카로 가는 배에 태워 보냈다. 나폴레옹이 바다 사나이가 되겠다며 동료가 되었다.');
+    p.phase = nmRow ? 'joined' : 'done'; p.at = s.day;
+    G.State.log(nmRow ? '해적을 백병전으로 무찌르고 짐칸에 갇혀 있던 나폴레옹의 가족을 구했다. 가족은 코르시카로 가는 배에 태워 보냈다. 나폴레옹이 바다 사나이가 되겠다며 동료가 되었다.'
+      : '해적선에 갇혀 있던 보나파르트 가족을 구했다. 나폴레옹도 가족과 함께 코르시카로 떠났다.');
     G.Fame.add('so', 80); G.Fame.add('bt', 40);
     if (nmRow) {
       UI.toast('나폴레옹 보나파르트 — 동료가 되었다 (' + G.wageNote(NAP) + ')', 'heart', 5000);

@@ -26,6 +26,7 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
       const B = G.Scenes.battle;
       window.battleFixture = (seed, n, p = {}) => {
         Math.random = G.U.makeRng(seed);
+        G.U.rng = G.U.makeRng(seed);
         const s = G.Game.state = G.State.newGame({ name: '진형 시험', nation: 'PT', job: 'explorer', age: 25,
           birth: { m: 3, d: 3 }, st: { mar: 60, str: 60, cha: 60, int: 60 }, sk: { gun: 1 },
           lg: G.LANGS.map(() => 1), diff: 'normal' });
@@ -160,7 +161,8 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
     const flagClick = await page.evaluate(() => {
       const B = G.Scenes.battle, st = battleFixture(82, 7), flag = st.myFlag;
       st.ships.forEach(b => { b.guns.n = 0; });
-      st.ships.filter(b => b.side === 'en').forEach(b => { b.halt = true; });
+      // 속력이 오른 기함이 선회 중 정지한 적선과 충돌하지 않도록 항로를 비운다.
+      st.ships.filter(b => b.side === 'en').forEach(b => { b.halt = true; b.x = 2300; });
       flag.halt = true;
       document.querySelectorAll('.formation-btn')[1].click();
       advanceBattle(10);
@@ -324,11 +326,15 @@ catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwr
       return results;
     });
     const fleetTrials = approach.filter(r => r.n === 7);
-    console.log('접현 시험', { total: approach.length, reached: approach.filter(r => r.board).length,
+    // 단독 돌격은 직접 백병전까지 진행한다. 양쪽에서 여섯 척씩 엄호하면 접현 전에 기함이 침몰할 수도 있다.
+    const reached = r => r.board && r.us > 0 && r.them > 0 && r.distance < 60;
+    const sunk = r => r.n === 7 && !r.board && (r.us === 0 || r.them === 0);
+    console.log('접현 시험', { total: approach.length, reached: approach.filter(reached).length, sunk: fleetTrials.filter(sunk).length,
       minFleetHp: Object.fromEntries(['demicannon', 'demiculverin'].map(gun => [gun,
         Math.min(...fleetTrials.filter(r => r.gun === gun).flatMap(r => [r.us, r.them]))])),
-      failures: approach.filter(r => !r.board || r.us <= 0 || r.them <= 0 || r.distance >= 60) });
-    assert(approach.every(r => r.board && r.us > 0 && r.them > 0 && r.firstFire > 0 && r.distance < 60));
+      failures: approach.filter(r => !r.firstFire || !(reached(r) || sunk(r))) });
+    assert(approach.every(r => r.firstFire > 0 && (reached(r) || sunk(r))));
+    assert(fleetTrials.some(reached) && fleetTrials.some(sunk), '함대전에서 직접 접현과 포격에 의한 저지 모두 확인');
     assert(fleetTrials.every(r => r.onUs === 6 && r.onThem === 6 && r.us < 88 && r.them < 88));
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }

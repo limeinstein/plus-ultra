@@ -46,11 +46,18 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.lamp = { v: s.galPisa.lamp, iso: s.galPisa.iso, q: asked[1] && asked[1].opts, pulse: said.some(x => /맥박을 세고 있어요/.test(x)), clock: said.some(x => /시계를 만들 수도/.test(x)), log: s.log.some(x => /흔들리는 등불/.test(x.t)) };
       // ── ② 사탑: 동시에 걸고, 둘에 놓았다가 다시 셋에, 깃털도, 합류
       at(s, 1590, 4, 1); let g0 = s.player.gold;
+      // 피렌체 대성당을 발견하고 사탑의 선행 조사를 마쳐야 사건 단서가 겹친다.
+      s.disc.florenceduomo = { found: true, me: true };
+      if (!G.Disc.finishStudy(G.DISC.pisa, G.DISC.pisa.chainSource)) throw Error('피사 선행 조사');
       await go(['same', 'two', 'three', 'yes', 'yes']);
       out.tower = { done: s.galPisa.tower, bet: s.galPisa.bet, win: s.galPisa.betWin, gold: s.player.gold - g0, tries: s.galPisa.tries, drop: s.galPisa.drop,
         remember: said.some(x => /대성당의 그 선장님/.test(x)), aristotle: said.some(x => /아리스토텔레스 만세/.test(x)), fingers: said.some(x => /손가락 두 마디/.test(x)), feather: said.some(x => /공기가 없는 곳이 있다면/.test(x)),
-        ball: G.R.hasItem('galileo_ball'), hint: !!(s.hints && s.hints.pisa), hired: hired(s), mast: said.some(x => /돛대 꼭대기에서 돌을/.test(x)) };
+        ball: G.R.hasItem('galileo_ball'), hint: G.Disc.hintSrcs('pisa').includes('lead:galpisa'), hired: hired(s), mast: said.some(x => /돛대 꼭대기에서 돌을/.test(x)) };
       out.again = (at(s, 1591, 1, 1), GP.pending());
+      s = fresh(); at(s, 1590, 4, 1); s.arslan = { v: 2, act: 3, prologue: 1, beats: {}, flags: {} };
+      await go(['same', 'three', 'yes']);
+      out.arslan = !hired(s) && s.galPisa.join === 'no' && said.some(x => x.includes(G.ARSLAN.refuse.line)) &&
+        !asked.some(a => /배에 타고 싶다/.test(a.t)) && G.R.hasItem('galileo_ball') && !GP.pending();
       // ── 가벼운 쪽에 걸고, 합류를 사양
       s = fresh(); at(s, 1591, 5, 1); g0 = s.player.gold;
       await go(['light', 'watch', 'no', 'no']);
@@ -77,6 +84,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(t.done === 'done' && t.remember && t.bet === 'same' && t.win && t.gold === 500, '② 사탑 — 등불의 선장을 기억 · 「동시에」에 건 내기 금화 +500');
     ok(t.tries === 2 && t.aristotle && t.drop === 'three' && t.fingers, '「둘」에 놓으면 대포알이 먼저 — 교수들이 「아리스토텔레스 만세」 → 다시 「셋」에 · 손가락 두 마디');
     ok(t.feather && t.ball && t.hint && t.mast && t.hired && !r.again, '깃털과 공기 · 사탑에서 떨어뜨린 쇠공 · 사탑 단서 · 「돛대 꼭대기에서 돌을」 → 갈릴레오 합류 · 다시 열리지 않는다');
+    ok(r.arslan, '아르슬란은 갈릴레오의 영입을 거절하고 쇠공을 받는다');
     ok(r.lose.gold === 500 && r.lose.drop === 'late' && !r.lose.hired && r.lose.join === 'no' && r.lose.lampNone, '가벼운 쪽에 걸면 −500 · 「보고 놓는다」는 조금 늦게 · 합류 사양');
     ok(/파도바/.test(r.padua) && /코레시오/.test(r.coresio) && /손가락 두 마디/.test(r.coresio) && /비비아니/.test(r.viviani) && /대포알이 있었다는 이야기는 적혀 있지 않다/.test(r.viviani), '소식 — 1592 파도바로 · 1612 코레시오의 반박 · 1654 비비아니의 기록');
     ok(r.aboard.done === 'done' && r.aboard.bet === 'none' && r.aboard.line && r.aboard.noJoinAsk, '갈릴레오가 이미 배에 있으면 「우리 배의 대포알」 · 합류를 다시 묻지 않는다');

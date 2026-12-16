@@ -168,11 +168,15 @@
       await narrate('사내는 제독의 손을 오래 바라본다. 그리고 제 손을 펼쳐 본다. 다섯 손가락, 손톱, 손금— 털 많은 유인원의 손과도, 사자의 발과도 다르다. 그는 대원들 하나하나의 얼굴을 들여다보고, 물웅덩이에 비친 제 얼굴을 들여다본다. 똑같다.');
       await UI.say('(제 가슴을 짚었다가 제독의 가슴을 짚는다. 다시 제 가슴, 제독의 가슴. 목 안에서 말이 되지 못한 소리가 떨린다.)', stranger());
       await narrate('그의 목에는 낡은 가죽끈에 꿴 작은 금붙이가 걸려 있다. 문장이 새겨진 반지 — 오래전 이 해안에서 부서진 어느 배의 것이다. 젖먹이일 때부터 지녔을 그것이, 그가 짐승이 아니라 사람의 아이였다는 것을 말해 준다.');
+      if (G.Arslan && G.Arslan.refuses(G.MATE[ID])) {
+        await narrate('사내는 제독과 손바닥을 맞댄 뒤, 그를 기다리는 유인원들과 함께 밀림으로 돌아갔다.');
+        o.done = s.day; return true;
+      }
       await UI.say('…너도 우리와 같은 사람이로구나. 바다 건너에 너와 같은 사람들이 사는 곳이 있다. 우리와 함께 가지 않겠나?', me());
       if (pc) { await pc.stop(); pc = null; }
       await narrate('말을 알아들었을 리 없다. 그런데도 사내는 숨을 고르더니— 본능처럼, 천천히 고개를 끄덕였다. 늙은 유인원이 그의 등을 한 번 두드리고 밀림 속으로 돌아간다. 사자가 길게 한 번 울었다.');
-      var nm = G.Legend && G.Legend.join ? G.Legend.join(ID, G.CITY_DATA[SIERRA]) : null;
-      if (!nm) { nm = { id: ID, role: 'none', joined: U.dateNum(s.date), loyal: 85 }; G.State.recruitMate(s, nm, 'event'); }
+      var nm = G.Legend.join(ID, G.CITY_DATA[SIERRA]);
+      if (!nm) return false;
       nm.loyal = Math.max(nm.loyal || 0, 85);
       nm.tz = { days: 0, learned: 0, list: [] };
       o.done = s.day;

@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), cp = requi
 const ROOT = path.resolve(__dirname, '..');
 function world(before) {
   const ctx = vm.createContext({ window: {}, console, setTimeout });
-  for (const file of ['js/core/util.js', 'js/data/base.js', 'js/data/cities.js', 'js/data/tradegoods.js', 'js/core/rules.js', 'js/data/eratrade.js', 'js/data/tradefleets.js', 'js/systems/era.js', 'js/systems/sakoku.js', 'js/systems/tradefleets.js', 'js/systems/cargo.js']) {
+  for (const file of ['js/core/util.js', 'js/data/base.js', 'js/data/cities.js', 'js/data/tradegoods.js', 'js/data/localgoods.js', 'js/core/rules.js', 'js/data/eratrade.js', 'js/data/tradefleets.js', 'js/systems/era.js', 'js/systems/sakoku.js', 'js/systems/tradefleets.js', 'js/systems/cargo.js']) {
     const source = before && file === 'js/data/eratrade.js' ? cp.execFileSync('git', ['show', 'HEAD:' + file], { cwd: ROOT, encoding: 'utf8' }) : fs.readFileSync(path.join(ROOT, file), 'utf8');
     vm.runInContext(source, ctx, { filename: file });
   }

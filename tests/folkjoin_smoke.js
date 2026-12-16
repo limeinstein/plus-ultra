@@ -87,7 +87,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       return out;
     });
     console.log(JSON.stringify(r, null, 1));
-    ok(!r.noData.length && r.nData === r.nPeople, '민족 발견물 ' + r.nPeople + '종 모두 채용 자료가 있다');
+    ok(r.noData.join() === 'santa_village' && r.nData === r.nPeople - 1, '특수 발견물인 산타클로스 마을을 뺀 민족 발견물 ' + r.nData + '종에 채용 자료가 있다');
     ok(r.icebird.cat === 'creature' && !r.icebird.can, '남극의 얼음새는 동물이다');
     ok(!r.badData.length, '이름(남녀 넷씩)·갈래·말이 모두 맞다 ' + r.badData.join(','));
     ok(!r.noFace.length, '모든 민족의 남녀 얼굴(그 고장 양식 완성 초상) ' + r.noFace.join(','));

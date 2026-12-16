@@ -314,6 +314,7 @@ def game_data():
     # 중국·인도·중동 47곳과 신규 민족 36곳의 GIF도 실제 게임 이름으로 점검한다.
     for rel, funcs in (
         ('js/data/amerdisc_20261211.js', (('mirage', 'ruin'), (r'A\.nat', 'nature'))),
+        ('js/data/eurodisc_20261217.js', ((r'A\.ruin', 'ruin'),)),
         ('js/data/eastgeo_20261214.js', (('geo', 'geo'),)),
         ('js/data/eastdisc.js', (('nat', 'nature'), ('ruin', 'ruin'))),
         ('js/data/folkdisc.js', (('tribe', 'people'), ('people', 'people'))),
@@ -674,10 +675,10 @@ def valid_keys(d):
     return k
 
 
-def scan():
-    found, dups = {}, []
+def picture_files():
+    """목록 생성과 관리 도구가 같은 폴더와 확장자를 본다."""
     if not os.path.isdir(IMG):
-        return found, dups
+        return
     for dirpath, dirnames, filenames in os.walk(IMG):
         dirnames[:] = sorted(d for d in dirnames if not d.startswith('_') and d != 'npc-walk')  # npc-walk: 걷는 그림 원본 시트(4×2) — 게임은 street-folk의 나눈 그림만 쓴다  # _extra 같은 보관 폴더는 건너뛴다
         for fn in sorted(filenames):
@@ -685,18 +686,56 @@ def scan():
             if ext.lower() not in EXTS:
                 continue
             rel = os.path.relpath(os.path.join(dirpath, fn), IMG).replace(os.sep, '/')
-            key = unicodedata.normalize('NFC', rel[:-len(ext)])
-            if key in found:
-                dups.append((key, found[key], rel))
-                continue
-            found[key] = unicodedata.normalize('NFC', rel)
+            yield rel
+
+
+OFF_FILE = '_links-off.json'
+
+
+def read_off(path):
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    if not isinstance(data, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k,v in data.items()):
+        raise ValueError('그림 연결 해제 목록을 확인하세요.')
+    return data
+
+
+def scan():
+    return resolve_files(picture_files(), read_off(os.path.join(IMG, OFF_FILE)))
+
+
+def resolve_files(paths, off=None):
+    """별칭을 먼저 확정하고, 분리 폴더의 그림은 그 코드에만 적용한다."""
+    found, single, dups, available = {}, {}, [], set()
+    for path in paths:
+        rel = unicodedata.normalize('NFC', path)
+        available.add(rel)
+        key = os.path.splitext(rel)[0]
+        target = found
+        if key.startswith('managed/'):
+            target = single
+            key = key[len('managed/'):]
+        if key in target:
+            dups.append((key, target[key], rel))
+            continue
+        target[key] = rel
     # 제독별 아들 그림은 같은 성장 원화를 공유한다. 이전 가족 저장의 10세 키도 받는다.
     found.update(regional_son_files(found))
     found.update(story_player_files(found))
     for key, rel in PREFERRED_FILES.items():
-        if not os.path.isfile(os.path.join(IMG, rel.replace('/', os.sep))):
+        if rel not in available:
             raise FileNotFoundError('우선 교체 그림이 없습니다: ' + rel)
         found[key] = rel
+    for key, rel in single.items():
+        if key not in found:
+            raise ValueError('분리할 원래 코드가 없습니다. ' + key)
+        found[key] = rel
+    for key, rel in (off or {}).items():
+        if found.get(key) != rel:
+            raise ValueError('연결을 해제한 뒤 원본 경로가 달라졌습니다. ' + key)
+        del found[key]
     return found, dups
 
 
@@ -748,10 +787,15 @@ def regional_son_files(found):
     return aliases
 
 
-def write_manifest(found):
+def manifest_text(found):
     body = ',\n'.join('  %s: %s' % (json.dumps(k, ensure_ascii=False), json.dumps(v, ensure_ascii=False)) for k, v in sorted(found.items()))
     text = ('/* 자동 생성 파일입니다. images 폴더에 그림을 넣은 뒤 WebGame 폴더에서 python tools/images.py 를 실행하면 다시 만들어집니다. */\n'
             'window.G = window.G || {};\nG.IMAGE_FILES = {\n' + body + ('\n' if body else '') + '};\n')
+    return text
+
+
+def write_manifest(found):
+    text = manifest_text(found)
     os.makedirs(IMG, exist_ok=True)
     with open(os.path.join(IMG, 'manifest.js'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(text)
@@ -787,7 +831,7 @@ def report(found, dups, keys):
             print('  %-10s %d' % (label, n))
     bad = [found[k] for k in sorted(found) if not is_valid(k, keys)]
     if bad:
-        print('\n게임에서 찾지 않는 이름입니다. 철자나 번호를 확인하세요:')
+        print('\n이름 규칙만으로 확인하지 못했습니다. 조합 이름과 다른 코드의 연결을 확인하세요. 삭제 근거로 쓰지 마세요.')
         for b in bad:
             print('  images/' + b)
     for key, a, b in dups:

@@ -431,12 +431,32 @@
   seat("se_king", "스웨덴 국왕", 64, "king", "스톡홀름 왕궁");
   seat("jp_emperor", "일본 천황", 193, "king", "교토 어소").pw = 4;
   seat("cn_ming", "명 황제", 188, "king", "자금성");
-  seat("cn_qing", "후금 칸", 312, "king", "후금·청 궁정");
+  var qingStart = 16360515;
+  seat("cn_qing", "후금 칸", 312, "king", "후금·청 궁정").honorFrom = qingStart;
   seat("cn_shun", "대순 황제", 188, "king", "대순 정권");
   seat("sm_nanjing", "남명 황제", 178, "king", "남경 궁정");
   seat("sm_fuzhou", "남명 황제", 176, "king", "복주 궁정");
   seat("sm_guangzhou", "남명 황제", 174, "king", "광주 궁정");
   seat("sm_yongli", "남명 황제", 181, "king", "영력 조정 연락처");
+  // 교도(탕롱)는 레 왕조와 막 왕조가 번갈아 차지한다. 왕명과 신뢰는 한 왕궁에서 이어진다.
+  var viet = seat("vn_king", "대월 황제", 165, "king", "탕롱 왕궁");
+  var vietFaces = { '레꿍호앙':'portraits/history/md_cung', '막당중':'portraits/history/md_mac' };
+  var owners = G.DOMINION[viet.city];
+  owners.forEach(function (entry, i) {
+    if (entry[0] >= 1701) return;
+    var next = owners[i + 1], rulers = G.NATION_LEADERS[entry[1]];
+    var from = H.time({y:entry[0], m:entry[2]}), until = next ? Math.min(1701, H.time({y:next[0], m:next[2]})) : 1701;
+    rulers.forEach(function (r, j) {
+      // 군주 표에는 해만 있어 왕조가 바뀌는 해에는 도시 표의 달을 따른다.
+      var a = Math.max(from, r[0]), b = Math.min(until, rulers[j + 1] ? rulers[j + 1][0] : r[1]);
+      if (a >= b) return;
+      viet.holders.push([a, b, r[2], vietFaces[r[2]] || 'portraits/npc-roles/cn/king', b === until ? 'x' : '']);
+    });
+    if (entry[2]) {
+      var n = entry[0] * 10000 + entry[2] * 100 + 1;
+      (H.changes[n] || (H.changes[n] = [])).push(viet);
+    }
+  });
   seat("de_brandenburg", "브란덴부르크 선제후", 333, "noble", "베를린 선제후궁");
   seat("de_prussia", "프로이센 공작", 57, "noble", "쾨니히스베르크성");
   seat("it_naples", "나폴리 국왕", 34, "king", "나폴리 왕실 연락처");
@@ -765,8 +785,8 @@
   ]);
   register('cn_qing', [
     [16160217,16261001,"nurhaci","누르하치 (후금 칸)"],
-    [16261020,16360515,"hongtaiji","홍타이지 (후금 칸)"],
-    [16360515,16430922,"hongtaiji","홍타이지 (청 태종)"],
+    [16261020,qingStart,"hongtaiji","홍타이지 (후금 칸)"],
+    [qingStart,16430922,"hongtaiji","홍타이지 (청 태종)"],
     [16431008,16610205,"shunzhi"],
     [16610205,17010101,"kangxi"]
   ]);
@@ -1127,7 +1147,7 @@
   titles('en_king', [[15800101,"잉글랜드 국왕"],[16490130,"잉글랜드 공화국"],[16531216,"잉글랜드 호국경"],[16590525,"잉글랜드 공화국"],[16600529,"잉글랜드 국왕"]]);
   titles('sc_king', [[15800101,"스코틀랜드 국왕"],[16510903,"연방 행정청"],[16531216,"연방 호국경"],[16590525,"연방 행정청"],[16600529,"스코틀랜드 국왕"]]);
   titles('jp_shogun', [[15800101,"천하의 실권자"],[16030324,"도쿠가와 쇼군"]]);
-  titles('cn_qing', [[16160217,"후금 칸"],[16360515,"청 황제"]]);
+  titles('cn_qing', [[16160217,"후금 칸"],[qingStart,"청 황제"]]);
   titles('it_moro', [[15800101,"밀라노 공작"]]);
   titles('jp_tenka', [[15800101,"도요토미 가문"]]);
   titles('kr_apgujeong', [[15800101,"청주 한씨 가문"]]);

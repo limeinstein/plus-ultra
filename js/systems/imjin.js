@@ -520,7 +520,7 @@
   };
   async function askGwak(where) {
     var b = st();
-    var v = await UI.ask('곽재우와 김덕령을 부하로 맞이하겠는가?', [
+    var v = G.Arslan && await G.Arslan.refuseOffer('h_gwakjaeu') ? 'no' : await UI.ask('곽재우와 김덕령을 부하로 맞이하겠는가?', [
       { label: '맞이한다 — 「뭍과 바다에서 함께 싸웁시다」', value: 'yes', icon: 'people' },
       { label: '「그대들은 이 땅에 필요하오」 — 보낸다', value: 'no' }], me());
     if (v === 'yes') {
@@ -702,10 +702,10 @@
       ]);
       b.yi = 'saved';
       var y = G.MATE.h_yisunsin; if (y && y.y && y.y[1] < 1625) y.y = [y.y[0], 1625];
-      join('h_yisunsin', 95);
+      var aboard = join('h_yisunsin', 95);
       var so = G.Fame.add('so', 200);
-      log('노량의 새벽, 총에 맞은 이순신을 ' + hn + U.jx(hn, '이/가') + ' 살려 냈다. 「나의 죽음을 알리지 마라」 — 이순신은 세상에서 사라져 제독의 배에 올랐다. (사교 명성 +' + so + ')');
-      UI.toast('이순신 — 「나의 죽음을 알리지 마라」 · 제독의 배에 올랐다', 'heart', 7000);
+      log('노량의 새벽, 총에 맞은 이순신을 ' + hn + U.jx(hn, '이/가') + ' 살려 냈다.' + (aboard ? ' 「나의 죽음을 알리지 마라」 — 이순신은 세상에서 사라져 제독의 배에 올랐다.' : '') + ' (사교 명성 +' + so + ')');
+      if (aboard) UI.toast('이순신 — 「나의 죽음을 알리지 마라」 · 제독의 배에 올랐다', 'heart', 7000);
     } else {
       await play([
         [null, '배에 의술을 아는 사람이 없다. 상처를 누르는 손 사이로 피가 멈추지 않는다.'],

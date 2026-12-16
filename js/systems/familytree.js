@@ -53,7 +53,7 @@
       gen: gen, name: p.name, nation: p.nation, born: p.born ? p.born.y : null,
       from: p.since != null ? p.since : startYear(s, p, gen), to: s.date.y,
       end: end === 'death' ? 'death' : 'retire', age: R.age ? R.age() : null,
-      title: R.fameTitle ? R.fameTitle(p.fame || 0) : '', chain: heroKeys(p),
+      fame: p.fame || 0, title: R.fameTitle ? R.fameTitle(p.fame || 0) : '', chain: heroKeys(p),
       wife: wife, wives: wives,
       sex: R.heroSex ? R.heroSex(p) : 'm', husbands: (p.husbandNames || []).slice(),   // 여성 제독과 그 남편들 (H.retire가 적어 둔 이름 — js/systems/husbands.js)
       kids: (p.kids || []).map(function (k) { return kidRow(k, heir, nextGen); }),
@@ -164,7 +164,7 @@
     if (p.wife) { var ws = Fm.wifeSpeaker(); wife = { name: Fm.wifeName(), chain: keys(ws.portrait) }; }
     var cur = {
       gen: p.generation || 1, name: p.name, born: p.born ? p.born.y : null, from: p.since, to: null, now: true, age: G.R.age ? G.R.age() : null,
-      title: G.R.fameTitle ? G.R.fameTitle(p.fame || 0) : '', chain: heroKeys(p), wife: wife,
+      fame: p.fame || 0, title: G.R.fameTitle ? G.R.fameTitle(p.fame || 0) : '', chain: heroKeys(p), wife: wife,
       sex: G.R.heroSex ? G.R.heroSex(p) : 'm', husbands: G.Husbands ? G.Husbands.list().map(function (h) { return G.Husbands.name(h); }) : [],
       wives: (p.wives2 || []).map(function (w) { return G.Wives ? G.Wives.name(w) : '부인'; })
     };
@@ -199,7 +199,7 @@
       var e = g.e, last = gi === gens.length - 1;
       var couple = '<div class="ft-couple' + (e.now ? ' now' : '') + '">' +
         '<div class="ft-person"><div class="ft-face" data-face="a' + gi + '"></div><div><div class="ft-gen">' + e.gen + '대 제독' + (e.now ? ' <span class="ft-now">지금</span>' : '') + '</div>' +
-        '<b class="ft-name">' + (e.name ? nameHtml(e.name) : '이름이 전하지 않는 선대') + '</b><div class="ft-sub">' + U.esc(years(e)) + '</div>' + (e.title ? '<div class="ft-sub">' + U.esc(e.title) + '</div>' : '') + '</div></div>' +
+        '<b class="ft-name">' + (e.name ? nameHtml(e.name) : '이름이 전하지 않는 선대') + '</b><div class="ft-sub">' + U.esc(years(e)) + '</div>' + (e.title ? '<div class="ft-sub">' + U.esc(e.title) + (e.fame != null ? ' · 명성 ' + U.num(e.fame) : '') + '</div>' : '') + '</div></div>' +
         (e.husbands && e.husbands.length ? '<div class="ft-tie">═</div><div class="ft-person"><div><div class="ft-gen">남편</div><b class="ft-name">' + U.esc(e.husbands.join(' · ')) + '</b></div></div>' :   // 여성 제독의 남편들
         (e.wife ? '<div class="ft-tie">═</div><div class="ft-person"><div class="ft-face" data-face="w' + gi + '"></div><div><div class="ft-gen">본처</div><b class="ft-name">' + U.esc(e.wife.name) + '</b>' +
           (e.wives && e.wives.length ? '<div class="ft-sub">둘째 부인: ' + U.esc(e.wives.join(' · ')) + '</div>' : '') + '</div></div>' :

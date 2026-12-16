@@ -22,7 +22,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     await page.goto(BASE);
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title' && !document.querySelector('.title-menu .btn.disabled'), null, { timeout: 120000 });
     const t = await page.evaluate(() => ({ btns: Array.from(document.querySelectorAll('.title-menu .btn')).map(b => b.textContent.trim()), list: G.StorySelect.list().map(m => m.id), rel: G.SONG && G.SONG.release }));
-    ok(t.btns.some(b => /이야기 모드/.test(b)) && !t.btns.some(b => /아버지의 사진|바닷길 노래/.test(b)), '타이틀: 이야기 단추 하나 「이야기 모드」 — ' + t.btns.join(' · '));
+    ok(t.btns.some(b => /이야기 모드|Story Mode/.test(b)) && !t.btns.some(b => /아버지의 사진|바닷길 노래/.test(b)), '타이틀: 이야기 단추 하나 「이야기 모드」 — ' + t.btns.join(' · '));
     ok(t.list.includes('photo') && t.list.includes('jhook') && (Date.now() >= Date.parse(t.rel) || !t.list.includes('song')), '고르기 지도의 주인공: ' + t.list.join(' · '));
 
     // 대화창은 저절로 — 이야기 고르기 창만 진짜 창

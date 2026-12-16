@@ -74,6 +74,11 @@
     var b=A.state();if(b.stage!==3)return false;
     var firstOffer=!b.offerSeen;
     if(firstOffer){await A.scene('reconciliation');b.offerSeen=true;}
+    if(G.Arslan && G.UNINVITED_APOSTLES.every(function(id){return G.Arslan.refuses(id);})){
+      await G.Arslan.refuse();
+      b.stage=4;delete b.next;
+      return true;
+    }
     await A.highFive();
     var pc=picture(b.highFiveSeen?E().highfive:E().reconciliation);
     try{

@@ -280,18 +280,21 @@
     return null;
   };
   H.landEffect=function(lon,lat,ctx){
-    if(T.isLake(lon,lat))return {allowed:false,speed:0,risk:0,river:null};
-    var q=H.at(lon,lat);if(!q||!H.isWater(q,lon,lat))return {allowed:original.sdf(lon,lat)>0,speed:1,risk:0,river:null};
+    // 배가 드나들도록 바다까지 늘린 하구에는 여울·나루·결빙 통행을 적용하지 않는다.
+    if(T.isLake(lon,lat)||original.sdf(lon,lat)<=0)return {allowed:false,speed:0,risk:0,river:null};
+    var q=H.at(lon,lat);if(!q||!H.isWater(q,lon,lat))return {allowed:true,speed:1,risk:0,river:null};
     if(q.strait)return {allowed:false,speed:0,risk:0,river:null};
     var se=H.season(q,lon,lat,ctx),m=mount(ctx),id=m.id||m,bridge=H.crossing(lon,lat,q,ctx),k=rules();
     if(bridge)return {allowed:true,speed:1,risk:0,river:q,bridge:bridge};
     if(se.frozen)return {allowed:true,speed:id==='reindeer'?2.6:1.05,risk:id==='reindeer'?0:.008,river:q,frozen:true};
     if(se.flood)return {allowed:false,speed:0,risk:0,river:q,flood:true,reason:'불어난 강물 때문에 지금은 건널 수 없습니다.'};
-    var big=q.width>250,a=k.mounts[id]||k.mounts.walk;
-    return {allowed:!(big&&id==='wagon'),speed:a[big?1:0],risk:a[2]*(big?1:.4),river:q,
+    var big=q.width>250,a=k.mounts[id]||k.mounts.walk,allowed=!(big&&id==='wagon'),speed=a[big?1:0];
+    // 건널 수 있는 여울에서만 속도 손실을 던다. 다리·결빙·홍수와 마차 제한은 그대로 둔다.
+    if(allowed&&speed<1&&G.R&&G.R.inventionBonus)speed+=(1-speed)*G.R.inventionBonus('leo_waterwalk','river');
+    return {allowed:allowed,speed:speed,risk:a[2]*(big?1:.4),river:q,
       reason:big&&id==='wagon'?'마차로 큰 강을 건널 수 없습니다. 다리나 나루가 있는 도시를 찾으십시오.':null};
   };
-  H.canWalk=function(lon,lat,ctx){if(T.isLake(lon,lat))return false;return H.landEffect(lon,lat,ctx).allowed;};
+  H.canWalk=function(lon,lat,ctx){return H.landEffect(lon,lat,ctx).allowed;};
   // 한 번의 큰 걸음이 강 전체를 건너뛰어도 물속 구간에 든 시간을 지불한다.
   H.landStep=function(a,dir,length,startFactor){
     if(length<=0)return length;var n=Math.max(1,Math.ceil(length/.012)),ds=length/n,budget=length/Math.max(.01,startFactor),spent=0;

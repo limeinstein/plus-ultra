@@ -52,6 +52,11 @@
     return id;
   }
   F.variant = variant;
+  // 기수와 탈것, 대열 간격, 발자국은 같은 단위로 그린다. 마구간 미리보기에는 적용하지 않는다.
+  F.mapSize = function (u, zoom) {
+    var fx = G.FX.party, map = fx.mapSize;
+    return fx.size * (map.scale[variant(u)] || 1) * Math.min(1, zoom / map.fullZoom);
+  };
   /** 표시 수는 선장 포함 최대 네 명. 대원이 적으면 없는 사람을 만들지 않는다. */
   F.count = function (party) { return Math.max(1, Math.min(cfg().maxMembers || 4, Math.floor(Number(party) || 1))); };
   F.roles = function (u) {
@@ -141,22 +146,23 @@
     return out;
   };
   // 물가에서는 발밑이 땅인 가까운 자리로 비켜 선다. 넓은 땅의 다이아 편대는 그대로 둔다.
-  F.constrain = function (items, u, size) {
-    if (!u.canStand) return items;
+  F.constrain = function (items, u, size, canPlace) {
+    canPlace = canPlace || u.canStand;
+    if (!canPlace) return items;
     var c = cfg(), leader = items[0], angles = c.groundAngles || 24;
     var radii = c.groundRadii || [1, 0.85, 0.7, 0.55, 0.4, 0.25, 0.1];
-    var minGap = (c.groundMinGap || 20) * size;
+    var gap = c.gaps[u.mount && u.mount.id] || c.gaps.walk;
+    var minGap = Math.max(c.groundMinGap, gap[0] * c.follow.separationGap) * size;
     items.slice(1).forEach(function (it) {
-      if (u.canStand(it.x, it.y)) return;
+      if (canPlace(it.x, it.y, it)) return;
       var dx = it.x - leader.x, dy = it.y - leader.y, radius = Math.hypot(dx, dy), best = null;
       radii.forEach(function (r) {
         for (var a = 0; a < angles; a++) {
           var ang = Math.atan2(dy, dx) + a * TAU / angles;
           var x = leader.x + Math.cos(ang) * radius * r, y = leader.y + Math.sin(ang) * radius * r;
-          if (!u.canStand(x, y)) continue;
           var clear = items.every(function (other) { return other === it || Math.hypot(x - other.x, y - other.y) >= minGap; });
           var score = Math.hypot(x - it.x, y - it.y) + (clear ? 0 : radius * 10);
-          if (!best || score < best.score) best = { x: x, y: y, score: score };
+          if ((!best || score < best.score) && canPlace(x, y, it)) best = { x: x, y: y, score: score };
         }
       });
       if (best) { it.x = best.x; it.y = best.y; it.constrained = true; }
@@ -205,10 +211,12 @@
       if (space && space.canStand) return space.canStand(p.x, -p.y);
       var q = toScreen(p); return !u.canStand || u.canStand(q.x, q.y);
     }
-    function clear(a, b) {
-      if (!u.canStand) return true;
+    function dry(p) { return space && space.dry ? space.dry(p.x, -p.y) : stand(p); }
+    function clear(a, b, test) {
+      if (!u.canStand && !(space && space.canStand)) return true;
+      test = test || stand;
       var n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * zoom / fc.groundStep));
-      for (var i = 1; i <= n; i++) if (!stand({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n })) return false;
+      for (var i = n; i > 0; i--) if (!test({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n })) return false;
       return true;
     }
     if (state && state.members && space) {
@@ -216,9 +224,23 @@
       if (space.wrap) dx -= Math.round(dx / space.wrap) * space.wrap;
       root.x = state.root.x + dx;
     }
+    var lift = space && space.lift, rootLift = lift ? lift(root.x, -root.y) : 0;
     var jumped = state && state.members && Math.hypot(root.x - state.root.x, root.y - state.root.y) * zoom > fc.teleportPx * size;
     if (!state || !state.members || state.key !== key || time < state.time || jumped) {
-      var initial = F.constrain(F.layout(u, chosen.heading, size), u, size);
+      // 첫 대열과 가상의 발자국은 같은 쪽 둑에 둔다. 비탈에서는 검사한 화면 위치를 그대로 역투영한다.
+      var dryStart = space && space.dry && dry(root), startGround = dryStart ? dry : stand;
+      function initialPoint(x, y) {
+        var px = root.x + (x - u.pts[0][0]) / zoom, py = root.y + (y - u.pts[0][1]) / zoom;
+        if (lift && space.unproject) py = -space.unproject(px, rootLift - py)[1];
+        return { x: px, y: py };
+      }
+      var initial = F.constrain(F.layout(u, chosen.heading, size), u, size, function (x, y, it) {
+        var point = initialPoint(x, y);
+        if (!clear(root, point, startGround)) return false;
+        if (!dryStart) return true;
+        var reach = partyFX.mapSize.footprint[it.role] * size / zoom;
+        return space.dry(point.x - reach, -point.y) && space.dry(point.x + reach, -point.y);
+      });
       state = cache.formation = { key: key, time: time, root: root, inputX: space ? space.x : root.x, speed: 0, width: 1, travelled: 0, trail: [[root.x, root.y]], members: [] };
       // 기존 발자국이 있으면 화면에 들어온 직후에도 실제로 걸었던 땅에서 시작한다.
       if (space && space.trail) {
@@ -233,12 +255,12 @@
         for (var d = fc.groundStep * size / zoom; d <= back * fc.lineSlots[roles.length - 1]; d += fc.groundStep * size / zoom) {
           var seed = { x: root.x - Math.cos(chosen.heading) * d, y: root.y + Math.sin(chosen.heading) * d };
           var tail = state.trail[state.trail.length - 1];
-          if (!clear({ x: tail[0], y: tail[1] }, seed)) break;
+          if (!clear({ x: tail[0], y: tail[1] }, seed, startGround)) break;
           state.trail.push([seed.x, seed.y]);
         }
       }
       initial.forEach(function (it) {
-        var p = { x: root.x + (it.x - u.pts[0][0]) / zoom, y: root.y + (it.y - u.pts[0][1]) / zoom };
+        var p = it.leader ? root : initialPoint(it.x, it.y);
         state.members[it.index] = { x: p.x, y: p.y, goal: { x: p.x, y: p.y }, speed: 0, heading: it.heading,
           phase: chosen.phase + ((c.phaseOffsets || [])[it.index] || 0), moving: false };
       });
@@ -273,14 +295,14 @@
       for (var j = 1; j < roles.length; j++) {
         var q = at(back * fc.backSlots[j]), lateral = side * fc.sideSlots[j];
         var wide = { x: q.x - q.dy * lateral, y: q.y + q.dx * lateral * c.lateralY };
-        if (!stand(wide) || !clear(q, wide)) width = 0;
+        if (!dry(q) || !clear(q, wide, dry)) width = 0;
       }
       state.width += (width - state.width) * (1 - Math.exp(-dt * (width < state.width ? fc.closeRate : fc.openRate)));
       for (var j = 1; j < roles.length; j++) {
         var delay = fc.lineSlots[j] + (fc.backSlots[j] - fc.lineSlots[j]) * state.width;
         var q = at(back * delay), lateral = roles.length === 2 ? 0 : side * fc.sideSlots[j] * state.width;
         var goal = { x: q.x - q.dy * lateral, y: q.y + q.dx * lateral * c.lateralY };
-        state.members[j].goal = stand(goal) && clear(q, goal) ? goal : { x: q.x, y: q.y };
+        state.members[j].goal = lateral && dry(q) && clear(q, goal, dry) ? goal : { x: q.x, y: q.y };
         state.members[j].pathHeading = Math.atan2(-q.dy, q.dx);
         state.members[j].arrived = false;
       }
@@ -297,14 +319,25 @@
         m.moving = !!u.moving; return;
       }
       if (!dt) return;
+      var goal = m.goal, distance = Math.hypot(goal.x - m.x, goal.y - m.y), stop = fc.stopDistance * size / zoom;
+      // 물길이 닫히거나 굽이에서 멀리 뒤처지면 제독이 실제로 지난 자리에서 다시 합류한다.
+      if (space && space.dry && (!stand(m) || moved && m.blocked && distance > back * fc.regroupGaps)) {
+        var join = at(back * fc.backSlots[i + 1]);
+        if (!stand(join)) join = root;
+        m.x = join.x; m.y = join.y; m.speed = 0; m.moving = false; m.arrived = m.blocked = false;
+        if (state.trackMembers) state.trackMembers[i + 1] = null;
+        return;
+      }
       if (m.arrived) { m.speed = 0; m.moving = false; return; }
-      var goal = m.goal, distance = Math.hypot(goal.x - m.x, goal.y - m.y), stop = fc.stopDistance * size / zoom, ford = false;
-      if (!clear(m, goal)) {
+      // 제독이 강에 들기 전에는 동료도 옆으로 벌어지거나 모퉁이를 돌면서 물에 들어가지 않는다.
+      var ground = space && space.dry && dry(m) && dry(goal) ? dry : stand;
+      m.blocked = !clear(m, goal, ground);
+      if (m.blocked) {
         // 안전하게 갈 수 있는 앞쪽 발자국으로 향한다. 물 건너로 옆걸음치지 않는다.
         var best = null;
         trail.forEach(function (p) {
           var q = { x: p[0], y: p[1] }, d = Math.hypot(q.x - m.x, q.y - m.y);
-          if (d < stop || d * zoom > fc.lookAhead * size || !clear(m, q)) return;
+          if (d < stop || d * zoom > fc.lookAhead * size || !clear(m, q, dry(q) ? ground : stand)) return;
           var score = Math.hypot(q.x - goal.x, q.y - goal.y) + d * 0.25;
           if (!best || score < best.score) best = { x: q.x, y: q.y, score: score };
         });
@@ -317,8 +350,9 @@
           for (var ti = 0; ti < trail.length; ti++) { var td = Math.hypot(trail[ti][0] - m.x, trail[ti][1] - m.y); if (td < nd) { nd = td; ni = ti; } }
           var ti2 = ni; while (ti2 > 0 && Math.hypot(trail[ti2][0] - m.x, trail[ti2][1] - m.y) < stop * 2) ti2--;
           if (ni < 0 || Math.hypot(trail[ti2][0] - m.x, trail[ti2][1] - m.y) < stop) { m.speed = 0; m.moving = false; return; }
-          goal = { x: trail[ti2][0], y: trail[ti2][1] }; ford = true;
+          goal = { x: trail[ti2][0], y: trail[ti2][1] };
         }
+        if (!dry(goal)) ground = stand;
       }
       distance = Math.hypot(goal.x - m.x, goal.y - m.y);
       var vx = goal.x - m.x, vy = goal.y - m.y;
@@ -330,18 +364,22 @@
       });
       var targetHeading = Math.atan2(-vy, vx), diff = angle(targetHeading - m.heading);
       var maxSpeed = Math.max(fc.minSpeed * size, state.speed * fc.catchup + fc.catchupExtra * size);
-      var desired = distance > stop ? Math.min(maxSpeed, distance * zoom / fc.arrivalSeconds) : 0;
+      // 지도 확대·배속에 따라 선두가 한 초에 이동하는 화면 거리도 달라진다.
+      // 빠를 때는 한 자리 간격의 일부만큼 늦게 따르고, 멈춘 뒤에는 남은 거리로 감속한다.
+      var pace = space && moved ? state.speed : 0;
+      var arrival = pace ? Math.min(fc.arrivalSeconds, back * zoom * fc.lagGap / pace) : fc.arrivalSeconds;
+      var desired = distance > stop ? Math.min(maxSpeed, distance * zoom / arrival) : 0;
       // 줄을 좁히려고 뒤로 돌아가 자리를 맞추지 않는다. 간격이 생길 때까지 기다린다.
       if (m.pathHeading != null && Math.abs(angle(m.pathHeading - m.heading)) < Math.PI / 2 &&
           (goal.x - m.x) * Math.cos(m.pathHeading) - (goal.y - m.y) * Math.sin(m.pathHeading) < -stop) desired = 0;
       var previousHeading = m.heading;
       if (desired > 0) m.heading = angle(m.heading + Math.max(-fc.turnRate * dt, Math.min(fc.turnRate * dt, diff)));
-      m.speed = approach(m.speed, desired, fc.acceleration * size * dt);
+      m.speed = approach(m.speed, desired, Math.max(fc.acceleration * size, pace * fc.speedSmooth) * dt);
       // 가려는 쪽으로 돌아선 뒤 걷는다. 뒤나 옆으로 미끄러지지 않게 한다.
       var advance = Math.min(distance, m.speed * dt / zoom) * Math.max(0, Math.cos(angle(targetHeading - m.heading)));
       var next = { x: m.x + Math.cos(m.heading) * advance, y: m.y - Math.sin(m.heading) * advance };
-      if (!ford && !stand(m)) ford = true;   // 이미 물에 들어서 있으면 마저 건너 나온다 (물가에서 한 걸음도 못 떼고 서 있지 않게)
-      if (distance <= stop || (!ford && !clear(m, next))) advance = 0;
+      if (distance <= stop) advance = 0;
+      else if (!clear(m, next, ground)) { m.blocked = true; advance = 0; }
       if (advance > 0) {
         m.x = next.x; m.y = next.y;
         m.advance = advance * zoom / size;
@@ -349,7 +387,6 @@
       m.moving = advance * zoom > 0.01;
       if (!desired) { m.speed = 0; m.heading = previousHeading; m.arrived = true; }
     });
-    var lift = space && space.lift, rootLift = lift ? lift(root.x, -root.y) : 0;
     return roles.map(function (role, i) {
       var m = state.members[i], p = toScreen(m);
       if (lift && i) p.y -= (lift(m.x, -m.y) - rootLift) * zoom;
@@ -369,7 +406,7 @@
   };
   F.draw = function (ctx, u, chosen, captainImage) {
     if (cfg().enabled === false || chosen.action === 'camp') return false;
-    var s = u.size || (G.FX && G.FX.party && G.FX.party.size) || 1, items = F.follow(u, chosen, s);
+    var s = u.size || (G.FX && G.FX.party && G.FX.party.size) || 1, items = u.members || F.follow(u, chosen, s);
     var art = G.ExpeditionVoyagers, roster = art && art.available(u) && art.ready(u) && G.CrewOrigins.roster(u,items.length);
     if (G.ExpeditionTracks) { G.ExpeditionTracks.update(u, items, s); G.ExpeditionTracks.draw(ctx, u); }
     if (u.ring && G.Party.ring) G.Party.ring(ctx, u.pts[0][0], u.pts[0][1], chosen.heading, u.moving, u.t || 0, s);
@@ -414,8 +451,7 @@
         var frame = mod(Math.floor(it.phase * count), count);
         it.sheet = sheet; it.im = im; it.cell = sheet.cells[row * count + frame]; it.frame = frame; it.row = row; it.direction = dir; it.flip = directionRow[1];
         it.scale = s * sheet.targetHeight / ((sheet.rowHeights || [])[row] || sheet.bodyHeight);
-        // 지도에서 줄이는 것은 마차 원화뿐이다. 발자국·대열·사람의 단위는 동일하다.
-        if (kind === 'wagon' || kind === 'oxwagon') it.scale *= u.wagonScale || G.FX.party.wagonScale.start;
+        if (kind === 'wagon' || kind === 'oxwagon') it.scale *= G.FX.party.wagonScale.start;
         it.appearance = appearance || 'male_' + kind;
       } else {
         // 파일이 늦거나 없어도 편대는 남긴다. 같은 탈것의 기존 원화를 안전하게 쓴다.

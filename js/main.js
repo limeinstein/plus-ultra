@@ -131,8 +131,12 @@
   };
   Game.ensureRenderer = function () {
     if (Game.renderer) return true;
-    try { Game.renderer = new G.WorldRenderer(worldCanvas); return true; }
-    catch (e) { console.error(e); Game.rendererError = e.message; return false; }
+    try { Game.renderer = new G.WorldRenderer(worldCanvas); Game.rendererError = null; return true; }
+    catch (e) {
+      if (e.message !== 'WebGL2 not available') console.error(e);
+      else if (!Game.rendererError) console.warn('[지도] WebGL2 연결 실패. 항해용 해안 지도를 준비합니다.');
+      Game.rendererError = e.message; return false;
+    }
   };
   // 브라우저가 복구 이벤트를 보내지 않을 때만 지도 캔버스를 교체한다. 장면·일지·음악은 그대로 둔다.
   async function replaceLostMap(old) {
@@ -150,7 +154,16 @@
       worldCanvas = canvas; Game.renderer = next;
     } catch (err) {
       console.warn('[지도] 장치 복구 대기 중', err);
-      if (Game.renderer === old && old.lost) UI.toast('그리기 장치를 아직 사용할 수 없어 지도 복구를 기다리고 있습니다.', 'gear');
+      if (Game.renderer === old && old.lost && old.stats.lost === generation) {
+        old.retryAt = performance.now() + LP().restoreWaitMs;
+        if (Game.sceneName === 'sea') {
+          if (!old.backup) {
+            Game.scene.runtime().paused = true;
+            UI.toast('간이 해도로 전환했습니다. 위치를 확인한 뒤 항해를 재개하세요.', 'gear');
+          }
+          old.backup = true;
+        } else UI.toast('그리기 장치를 아직 사용할 수 없어 지도 복구를 기다리고 있습니다.', 'gear');
+      }
     }
   }
   var preparingRenderer = null;
@@ -202,7 +215,7 @@
     fit();                                          // 이 저장의 화질(settings.res)로 캔버스 크기를 맞춘 뒤에 그려 둔다
     var ps = [], fl = s && s.fleet;
     if (G.ShipSprite && fl) ps.push(G.ShipSprite.preload(fl.ships.map(function (sh) { return sh.type; }), 4000, true));
-    if (s.loc && s.loc.mode === 'city' && G.Scenes.city && G.Scenes.city.preloadImages && G.CITY_DATA[s.loc.city]) ps.push(G.Scenes.city.preloadImages(G.CITY_DATA[s.loc.city]));
+    if (destination !== 'sea' && s.loc && s.loc.mode === 'city' && G.Scenes.city && G.Scenes.city.preloadImages && G.CITY_DATA[s.loc.city]) ps.push(G.Scenes.city.preloadImages(G.CITY_DATA[s.loc.city]));
     var cap = ((G.FX && G.FX.loader) || {}).prepareMs || 5000;
     var art = Promise.race([Promise.all(ps), new Promise(function (r) { setTimeout(r, cap); })]);
     var city = s.loc && s.loc.mode === 'city' && G.CITY_DATA[s.loc.city];
@@ -268,6 +281,8 @@
   var launchPreparing = 0;
   /** 빠른 장면 전환은 그대로 보여 주고, 준비가 길면 불러오는 그림을 띄운다. */
   Game.launch = function (text, goFn, destination) {
+    // 지도를 기다리는 동안 떠날 항구의 실내 그림이 배와 대원 그림을 밀어내지 않게 한다.
+    if (Game.sceneName === 'city' && destination === 'sea' && G.Img.cancelPrefetch) G.Img.cancelPrefetch();
     if (!G.Loader) { goFn(); return Promise.resolve(); }
     var delay = (G.FX.loader || {}).launchDelayMs;
     // 그리는 판이 새 크기로 바뀌면 준비가 끝날 때까지 기존 장면 대신 불러오는 그림을 보여 준다.
@@ -372,11 +387,11 @@
       previousTravelScene = null;
       var r = Game.renderer;
       if (r.notice !== r.stats.lost) {
-        r.notice = r.stats.lost; r.retryAt = t + LP().restoreWaitMs;
+        r.notice = r.stats.lost; r.retryAt = t + LP().restoreWaitMs; r.backup = false;
         UI.toast('지도를 다시 그리는 중입니다. 화면이 돌아올 때까지 잠시 멈춥니다.', 'gear');
       }
       if (!document.hidden && t >= r.retryAt) { r.retryAt = Infinity; replaceLostMap(r); }
-      requestAnimationFrame(loop); return;
+      if (!r.backup || name !== 'sea') { requestAnimationFrame(loop); return; }
     }
     var K = LP(), dt = Math.min(K.maxDt, Math.max(0, raw));   // 오래 멈췄던 장면(탭 전환·무거운 일) 뒤에 배가 순간 이동하지 않게
     watchSpeed(raw, K);

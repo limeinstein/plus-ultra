@@ -78,7 +78,7 @@
     var role = G.ROLES.map(function (r) { return r.id; }).filter(function (rid) { return !s.mates.some(function (x) { return x.role === rid; }); })[0] || 'none';
     var nm = { id: id, role: role, ev: 1, joined: today(), loyal: loyal || 75, from: cityNow() };   // ev: 사건으로 얻은 부하 (js/systems/mateleave.js)
     if (role === 'none') { var free = s.fleet.ships.slice(1).filter(function (x) { return !R.captain(x); })[0]; if (free) { nm.role = 'captain'; nm.ship = free.uid; } }
-    G.State.recruitMate(s, nm, 'event');
+    if (!G.State.recruitMate(s, nm, 'event')) return false;
     if (G.CrewAuto) G.CrewAuto.refresh();
     log(U.j(m.name, '이/가') + ' 동료가 되었다.');
     UI.toast(m.name + ' 동료가 되었다. (' + (R.roleName ? R.roleName(nm) : nm.role) + ')', 'people', 5000);
@@ -470,7 +470,7 @@
       ['rumi', '바다의 사람. 나는 평생 이 산과 저 길을 지켰소. 오늘 처음으로, 저 바다 너머에서 무엇이 오는지 궁금해졌소.'],
       ['rumi', '주인께 허락을 받았소 — 바다 너머를 보고 와서 이 나라에 알리라 하셨소. 당신의 배에 나를 태우겠소?']
     ]);
-    var v = await UI.ask('「돌의 눈」 루미냐위가 배에 오르겠다고 한다.', [
+    var v = G.Arslan && G.Arslan.rejectJoin(G.MATE.h_rumi) ? 'no' : await UI.ask('「돌의 눈」 루미냐위가 배에 오르겠다고 한다.', [
       { label: '함께 가자고 한다', value: 'yes' },
       { label: '이 산을 지켜 달라고 한다', value: 'no' }], me());
     if (v !== 'yes') {

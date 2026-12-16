@@ -49,7 +49,19 @@ const path=require('path'),url=require('url'),fs=require('fs'),assert=require('a
    }
    check(Object.keys(G.LANDWAR.SPECIAL).length===A.regions.length,'지역 부대 수');
    check(make({party:1}).mine.length===1,'제독 혼자');
-   check(make({party:4}).mine.length===4,'소규모');
+   for(let party=1;party<=120;party++){
+    const b=make({party});
+    check(B.sum(b.mine)===party && b.mine.at(-1).leader,'편성 인원 '+party);
+    check(b.mine.length===b.maxUnits+1 && b.mine.slice(0,-1).every(u=>u.n>=8),'최소 8명 '+party);
+    check((party<=8)===(b.maxUnits===0),'소규모 제독대 '+party);
+   }
+   const small=make({party:24});
+   check(small.maxUnits===2,'24명 편성');
+   small.regroup(9);check(small.mine.length===3,'부대 늘리기 제한');
+   let glanced=0,hit=0;
+   const partial={glance(){glanced++;},hit(u,n){hit+=n;}};
+   small.hit(small.foes[0],.3,partial);small.hit(small.foes[0],.3,partial);
+   check(glanced===1&&hit===1,'작은 피격과 누적 피해');
    const old=make({guns:false});check(!old.allowed(old.mine[0],'art'),'포병 조건');
    for(const group of ['inf','cav','gun','art']){
     const b=make(),u=b.mine[0];
@@ -92,7 +104,34 @@ const path=require('path'),url=require('url'),fs=require('fs'),assert=require('a
    check(b.admiral()[2]===Math.max(G.R.stat('mar'),G.R.mateStats(s.mates[0]).st[2])*2,'부관 능력');
    b.turn=1;let v=b.mine[0];v.g=v.skill.cost;check(b.request(v)&&!b.request(v),'한 번만 예약');
    v.n=0;await b.round();check(!b.used[v.cmdr],'전멸한 부대장 발동 취소');
-   delete s.landCmdr;
+   s.landCmdr=['juliet','guan_yu','zhang_fei'];
+   make({party:4}).save();
+   check(make().mine.slice(0,3).map(u=>u.cmdr).join()==='juliet,guan_yu,zhang_fei','옛 부대장 복귀');
+   delete s.landCmdr;delete s.landFormation;
+   const team=make();
+   team.regroup(6);
+   const [a,c,d]=team.mine;
+   team.change(a,'cav');team.change(c,'art');team.change(d,'drg');
+   team.assign(a,'guan_yu');team.assign(c,'juliet');team.assign(team.mine.at(-1),'liu_bei');
+   team.move(a,8);team.move(c,4);team.save();
+   const layout=b=>b.mine.map(u=>[B.slot(u),u.type,u.cmdr]);
+   const expected=JSON.stringify(layout(team));
+   const saved=G.State.deserialize(G.State.serialize());
+   check(JSON.stringify(saved.landFormation)===JSON.stringify(s.landFormation),'편성 일지');
+   s.landFormation=saved.landFormation;
+   s.loc.mount={id:'walk',n:0};
+   s.mates.find(m=>m.id==='guan_yu').hurt=s.day+1;
+   const reduced=make({party:24,guns:false});
+   check(reduced.mine.length===3&&reduced.mine[0].type==='inf'&&!reduced.mine[0].cmdr&&reduced.mine[1].type!=='art','임시 편성');
+   reduced.save();make({party:4}).save();
+   s.loc.mount={id:'horse',n:140};
+   delete s.mates.find(m=>m.id==='guan_yu').hurt;
+   const restored=make();
+   check(JSON.stringify(layout(restored))===expected,'병력·장비·부대장 복귀');
+   restored.regroup(2);restored.regroup(6);
+   check(JSON.stringify(layout(restored))===expected,'부대 수 변경과 복원');
+   delete s.landFormation;delete s.landCmdr;
+   const initial=make();initial.save();
    const native=window.requestAnimationFrame.bind(window);
    window.requestAnimationFrame=fn=>native(function again(t){if(window.freezeLand)native(again);else fn(t);});
    window.endLand=G.Games.landWar({enemy:{name:'한양 수비대',kind:'garrison',n:174},party:100,terr:'grass',guns:true,cityId:190,conquest:true});
@@ -101,6 +140,14 @@ const path=require('path'),url=require('url'),fs=require('fs'),assert=require('a
   await page.waitForFunction(()=>!document.querySelector('#boot-loader')?.getBoundingClientRect().height||getComputedStyle(document.querySelector('#boot-loader')).opacity==='0',null,{polling:100});
   await page.evaluate(()=>G.Games._landDebug.draw());
   await shot('form');
+  const restore=page.locator('.lw-restore');
+  await page.locator('.lw-types button[data-type=gun]').click();
+  await page.locator('.lw-commander[aria-label=부대장]').selectOption('');
+  await restore.click();
+  assert(await page.evaluate(()=>{
+   const u=G.Games._landDebug.mine[0];
+   return u.type==='inf'&&u.cmdr&&u.cmdr===G.Game.state.landFormation.units[0].cmdr;
+  }),'이전 편성 단추');
   for(const num of [5,8]){
    await page.locator('.lw-size').click();
    assert.equal(await page.evaluate(()=>G.Games._landDebug.mine.concat(G.Games._landDebug.foes).reduce((n,u)=>n+G.LandSquad.layout(u,0,0,1,u.n).length,0)),20*num);

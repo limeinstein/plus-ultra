@@ -349,13 +349,13 @@
     var tt = await titleUp('남한산성의 화약으로', '병자년, 남한산성의 군량과 강화도의 바다와 탄천의 담판으로 임금의 무릎을 지킨 공으로.');
     b.title = tt || 'none';
     // 최명길 · 임경업
-    var v = await UI.ask('최명길이 말한다 — 「조정은 저를 오랑캐와 화친한 자라 욕할 것이오. 한동안 바다에 나가 있고 싶소」', [
+    var v = G.Arslan && await G.Arslan.refuseOffer('h_choemyeonggil') ? 'no' : await UI.ask('최명길이 말한다 — 「조정은 저를 오랑캐와 화친한 자라 욕할 것이오. 한동안 바다에 나가 있고 싶소」', [
       { label: '최명길을 배에 태운다', value: 'yes', icon: 'people' },
       { label: '「조정에 그대가 필요하오」', value: 'no' }], me());
     b.joinChoi = v;
     if (v === 'yes') { join('h_choemyeonggil', 85); await play([['C', '하하, 붓보다 노가 무겁구려. 그래도 배 위에서는 아무도 내 국서를 찢지 않겠지.']]); }
     if (b.baekma === 'cut') {
-      var w = await UI.ask('임경업이 말한다 — 「오랑캐는 다시 올 것이오. 나는 바다에서 명과 손잡을 길을 찾겠소」', [
+      var w = G.Arslan && await G.Arslan.refuseOffer('h_imgyeongeop') ? 'no' : await UI.ask('임경업이 말한다 — 「오랑캐는 다시 올 것이오. 나는 바다에서 명과 손잡을 길을 찾겠소」', [
         { label: '임경업을 배에 태운다', value: 'yes', icon: 'sword' },
         { label: '「백마산성을 지켜 주시오」', value: 'no' }], me());
       b.joinIm = w;

@@ -2,7 +2,8 @@
    cities.js(도시 특산물)는 그대로 두고, 읽어 들인 뒤 여기서 고쳐 끼운다 — 도시가 늘어나도 규칙대로 나뉜다.
 
    1) 이름은 같아도 산지마다 다른 물건을 나눈다 (SPLIT)
-      · 도자기  → 중국 도자기(porcelain: 명·조선·대월의 자기) / 유럽 도기(faience: 이베리아·이탈리아·오스만의 채색 도기)
+      · 도자기  → 중국 도자기(porcelain: 명·대월의 자기) / 유럽 도기(faience: 이베리아·이탈리아·오스만의 채색 도기)
+        한양·경주는 시세 수첩의 기존 순번을 유지하도록 localgoods.js에서 고려 청자(celadon)로 나눈다.
       · 견직물  → 견직물(silk: 유럽·이슬람 세계) / 중국 비단(cnsilk: 명·조선·대월)
       · 면직물  → 면직물(cottoncloth) / 인도 캘리코(calico: 인도에서 짠 무명)
       · 미술품  → 미술품(art: 유럽·아프리카) / 동양 서화(eaart: 명·조선·일본)
@@ -122,8 +123,7 @@
   };
 
   /** 옛 저장 파일: 나뉘기 전에 산 짐을 산지에 맞는 새 물건으로 바꾼다 (발렌시아에서 산 '도자기' → 유럽 도기) */
-  TG.migrate = function (S) {
-    if (!S || S.tradeGoodsVersion >= 1) return;
+  function migrateCargo(S) {
     var cargo = S && S.fleet && S.fleet.cargo; if (!cargo) return;
     Object.keys(cargo).forEach(function (id) {
       var cg = cargo[id], c = cg && cg.from != null ? G.CITY_DATA[cg.from] : null;
@@ -137,6 +137,11 @@
       else cargo[to] = cg;
       delete cargo[id];
     });
-    S.tradeGoodsVersion = 1;
+  }
+  TG.migrate = function (S) {
+    if (!S || S.tradeGoodsVersion >= 2) return;
+    if (!S.tradeGoodsVersion) migrateCargo(S);
+    if (TG.migrateLocalGoods) TG.migrateLocalGoods(S);
+    S.tradeGoodsVersion = 2;
   };
 })(window.G = window.G || {});

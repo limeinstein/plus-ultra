@@ -93,7 +93,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       // ── 숙종 (1690)
       at(1690, 6, 1); out.who4 = KB.who(sp); out.menu4 = menu(G.Scenes.city).filter(l => /짐승|동물원|금묘/.test(l));
       SP.rel(sp.id).trust = 10;
-      said.length = 0; await KB.intro(sp); out.intro4 = said.some(x => /금묘라 하오/.test(x));
+      said.length = 0; await KB.intro(sp); out.intro4 = said.some(x => /금묘라 하네/.test(x));
       ['persian', 'koreancat', 'angora', 'russianblue', 'moose'].forEach(id => find(id, 16800101));
       G.R.addItem('r_vancat_baby');
       out.mult4 = { cat: KB.mult('숙종', G.DISC.persian), moose: KB.mult('숙종', G.DISC.moose) };

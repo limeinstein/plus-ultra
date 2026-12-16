@@ -28,7 +28,8 @@
   KC.row = row;
   KC.hired = function (k) { return !!row(k); };
   /** 배에 태울 수 있는 자식 (어른 · 시집가지 않음 · 집을 떠나지 않음) */
-  KC.can = function (k) { return !!k && !k.unnamed && !k.lost && !k.married && !k.away && age(k) >= adultAge() && !KC.hired(k); };
+  function refused(k) { return G.Arslan && G.Arslan.refuses({ g: k.sex === 'f' ? 'f' : 'm' }); }
+  KC.can = function (k) { return !!k && !k.unnamed && !k.lost && !k.married && !k.away && age(k) >= adultAge() && !KC.hired(k) && !refused(k); };
   function kidSp(k) { return G.HomeLife && G.HomeLife.speaker ? G.HomeLife.speaker(k, true) : { name: k.name, portrait: F().kidSpec(k), lang: 3 }; }
   function wifeSp() { return S().player.wife ? F().wifeSpeaker() : null; }
 
@@ -146,7 +147,7 @@
     k.awayLetterY = s.date.y;
     var line = nm(k) + U.jx(nm(k), '이/가') + ' 편지를 보냈어요. ' + (a.title || '제 길') + U.jx(a.title || '제 길', '으로/로') + ' 잘 지낸대요. 「아버지 뒤를 이을 날이 오면 언제든 부르세요」라고 적었네요.';
     if (w) await UI.say(line, w); else await UI.say(line, {});
-    var v = await UI.ask(nm(k) + '에게 답장을 쓸까?', [{ label: '「내 배로 오너라」 — 불러서 함께 항해한다', value: 'call', dis: s.loc.via === 'land' }, { label: '안부만 전한다', value: 'note' }], {});
+    var v = await UI.ask(nm(k) + '에게 답장을 쓸까?', [{ label: '「내 배로 오너라」 — 불러서 함께 항해한다', value: 'call', dis: s.loc.via === 'land' || refused(k) }, { label: '안부만 전한다', value: 'note' }], {});
     if (v === 'call') {
       delete k.away;
       if (KC.board(k, c)) { F().addBond(k, 5); UI.toast(nm(k) + U.jx(nm(k), '이/가') + ' 아버지의 부름을 받고 돌아와 함대에 올랐다.', 'ship', 4500); }

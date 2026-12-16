@@ -155,9 +155,11 @@
     var h = sp.holders[SP.holderIndex(sp)];
     return h && h[5] ? h[5] === 'f' : femRe().test(h ? h[2] : sp.title);
   };
-  /** 이 후원자의 말투: king · queen · noble · merchant · scholar · priest · official (왕궁의 왕명·특허장 대사도 군주 말투(하오체)로 맞췄다 — js/systems/court.js) */
+  SP.eastRuler = function (sp) { return sp.type === 'king' && /^(kr|cn|sm|jp|vn)_/.test(sp.id); };
+  /** 동아시아 군주는 여제와 수렴청정 중인 왕후의 말씨를 따로 둔다. */
   SP.voiceKey = function (sp) {
     if (!SP.present(sp)) return 'official';   // 빈 자리: 집사·시종장·서기관이 대신 말한다 (높임말 — SP.caretaker)
+    if (SP.eastRuler(sp)) return SP.female(sp) || /수렴청정/.test(SP.holder(sp)) ? 'eastQueen' : 'eastKing';
     if (sp.voice) return sp.voice;
     if (SP.female(sp)) return sp.type === 'king' ? 'king' : 'queen';    // 여왕(군주)은 군주의 말투, 왕비·귀부인은 해요체
     return (G.SPONSOR_VOICE_OF || {})[sp.type] || 'noble';
@@ -214,7 +216,22 @@
     return !!(G.Medici && G.Medici.kingAudience(sp));
   }
 
-  /** returns true if the audience goes ahead */
+  // 선대와 친분이 깊었던 바로 그 사람에게만 적용한다. 가문 명성을 본인 명성에 더하지 않는다.
+  SP.audienceNeed = function (sp) {
+    if (!needsSponsorAudience(sp) && sp.bld !== 'palace') return 0;
+    var need = SP.fameNeed(sp), rel = S().sponsors[sp.id], sc = G.BALANCE.succession;
+    if (S().player.generation > 1 && rel && rel.parentTrust >= sc.parentTrust && rel.parentHolder &&
+        rel.parentHolder === G.Succession.curKey(sp)) return Math.ceil(need * sc.heirFameRatio);
+    return need;
+  };
+  SP.familyGreeting = function (sp) {
+    var s = S(), need = SP.audienceNeed(sp);
+    if (!need || s.player.fame < need || s.player.fame >= SP.fameNeed(sp)) return '';
+    var prev = (s.lineage || []).find(function (e) { return e.gen === s.player.generation - 1; });
+    var parent = prev ? (prev.sex === 'f' ? '어머니' : '아버지') : '선대 제독';
+    return SP.line(sp, 'greetFamily', { parent: parent });
+  };
+  /** 접견이 허락되면 참을 돌려준다. */
   SP.audience = async function (sp) {
     var s = S(), rel = SP.rel(sp.id), bt = SP.butler(sp);
     if (!SP.present(sp)) {        // 빈 자리: 계약 중이면 집사가 대신 맞고, 아니면 돌려보낸다
@@ -230,7 +247,7 @@
     if (rel.banned && U.dateNum(s.date) < rel.banned) { await UI.say('만날 수 없는 사람은 만날 수 없습니다. 돌아가 주십시오.', bt); return false; }
     var publicCourt = !needsSponsorAudience(sp);
     if (!publicCourt && SP.langLv(sp) === 0) { await UI.say('……', bt); await G.Scenes.city.mate('말이 통하지 않아서 상대해 주지 않았습니다.'); return false; }
-    var need = publicCourt && sp.bld !== 'palace' ? 0 : SP.fameNeed(sp);
+    var need = SP.audienceNeed(sp);
     var ownContract = s.contract && s.contract.sponsor === sp.id;
     // 명성이 내려가거나 기준이 올라도 이미 맺은 모험 계약은 보고할 수 있다.
     var reporting = ownContract && !s.contract.small;
@@ -251,7 +268,7 @@
       UI.toast('명성치가 모자랍니다. (필요 명성 ' + need + ')', 'laurel');
       var gap = need - s.player.fame;
       var bribe = Math.round(gap * 3 + sp.pw * 300);
-      var canBribe = !(gap > need * 0.5 && need > 0);
+      var canBribe = gap <= SP.fameNeed(sp) * 0.5 && need === SP.fameNeed(sp);
       var opts = [];
       if (!s.contract && G.Errand) opts.push({ label: '주인께서 맡기실 작은 일이 없는지 묻는다', value: 'errand' });
       if (canBribe) opts.push({ label: '집사에게 뇌물을 준다 (금화 ' + U.num(bribe) + '닢)', value: 1 });
@@ -558,7 +575,7 @@
     if (pr.noProof) { pay = Math.round(pay * SP.noProofK(sp) / 100) * 100; fame = Math.round(fame * 0.8); }
     if (ev === 'both') { G.Fakes.give(d.id, -1); pay = Math.round(pay * ((G.BALANCE.fakes && G.BALANCE.fakes.bothK) || 1.3) / 100) * 100; bothUp = (G.BALANCE.fakes && G.BALANCE.fakes.bothTrust) || 10; }
     var survey = G.Disc.isChartSurvey(d.id);
-    var lateHead = SP.proofLine(pr, d, true, sp) + (survey ? '이미 알려진 항로의 해도를 보완했군요. ' : G.Disc.isLate(d.id) ? L('lateRival', { rival: st.rival }) : st.rival ? st.rival + '의 발표 뒤에 직접 조사한 기록이군요. 증거를 보겠습니다. ' : L('lateGood') + (U.chance(0.55) ? SP.catLine(sp, d) + ' ' : ''));
+    var lateHead = SP.proofLine(pr, d, true, sp) + (survey ? L('lateSurvey') || '이미 알려진 항로의 해도를 보완했군요. ' : G.Disc.isLate(d.id) ? L('lateRival', { rival: st.rival }) : st.rival ? L('afterRival', { rival: st.rival }) || st.rival + '의 발표 뒤에 직접 조사한 기록이군요. 증거를 보겠습니다. ' : L('lateGood') + (U.chance(0.55) ? SP.catLine(sp, d) + ' ' : ''));
     if (batch) {   // 일괄 보고: 말·창 없이 기록만
       st = s.disc[d.id] || st; st.reported = sp.id; s.disc[d.id] = st; if (G.VoyagePlans) G.VoyagePlans.first(d); if (G.Tudor && G.Tudor.onReport) G.Tudor.onReport(sp, d);
       s.player.gold += pay; var fGot = G.Fame.add('ex', fame); SP.addTrust(rel, 6 + pr.bonus + (tp === 'generous' ? 3 : 0)); rel.done = (rel.done || 0) + 1; rel.promise = 0;
@@ -645,7 +662,7 @@
       if (r) { res.push(r); gold += r.pay; fame += r.fame; }
     }
     if (!res.length) return false;
-    await UI.say(SP.line(sp, 'lateGood') + ' ' + res.length + '건이나 되는군요. 사례로 금화 ' + U.num(gold) + '닢을 드리지요.', who);
+    await UI.say(SP.line(sp, 'batchPay', { n: res.length, pay: U.num(gold) }) || SP.line(sp, 'lateGood') + ' ' + res.length + '건이나 되는군요. 사례로 금화 ' + U.num(gold) + '닢을 드리지요.', who);
     var tbl = res.map(function (r) { return '<tr><td>' + U.esc(r.d.name) + rivalReportTag(r.d) + (r.noProof ? ' <span class="tag">증거 없음</span>' : '') + '</td><td class="num">' + U.num(r.pay) + '닢' + (r.cut ? ' <small class="muted">(깎임)</small>' : '') + '</td><td class="num">+' + U.num(r.fame) + '</td></tr>'; }).join('');
     var proofs = res.map(function (r) { return r.proof; }).filter(Boolean);
     proofs.forEach(function (pr) { SP.proofToast(pr); });
@@ -786,16 +803,18 @@
     return null;
   };
 
-  /** 돌려줄 가능성: 서적·다음 탐험으로 이어지는 물건 (후원자 성격·신뢰·아직 못 찾은 이어지는 발견) */
+  /** 서적은 항상 돌려준다. 다음 탐험으로 이어지는 다른 물건은 후원자 성격과 신뢰 등을 따진다. */
   var GIVE_BACK = { king: 0.55, pope: 0.35, gov: 0.55, noble: 0.5, priest: 0.4, official: 0.55, scholar: 0.4, merchant: 0.75 };
   SP.giveBackChance = function (sp, r) {
+    if (G.relicAlwaysReturned(r)) return 1;
+    if (!r.lead) return 0;
     var p = GIVE_BACK[sp.type] != null ? GIVE_BACK[sp.type] : 0.5;
     p += (SP.rel(sp.id).trust || 0) / 400;
-    if (r.lead && r.lead.some(function (id) { return G.DISC[id] && !G.Disc.foundByMe(id); })) p += 0.2;
+    if (r.lead.some(function (id) { return G.DISC[id] && !G.Disc.foundByMe(id); })) p += 0.2;
     var tp = SP.temper(sp); if (tp === 'greedy') p -= 0.2; else if (tp === 'generous') p += 0.1;   // 성품
     return U.clamp(p, 0.1, 0.95);
   };
-  /** 보고할 때 증거를 건넨다: 해도·지도와 유물은 후원자가 가져가고, 서적·이어지는 물건은 돌려받기도 한다.
+  /** 증거를 하나씩 확인하고 돌려받은 유물은 소지품에 그대로 둔다.
       {ev, given, back, noProof, bonus} */
   SP.submitProof = function (sp, d) {
     var s = S(), proof = G.Disc.proofItems(d.id), given = [], back = [];
@@ -803,8 +822,8 @@
     for (var i = proof.length - 1; i >= 0; i--) {
       var it = proof[i], r = G.RELIC[it.id];
       if (it.evidence || !r) continue;
-      if ((r.kind === 'book' || r.lead) && U.chance(SP.giveBackChance(sp, r))) { it.done = true; back.unshift(it); continue; }
-      if (r.ward || r.keepAfterReport) { it.done = true; back.unshift(it); continue; }   // 수호 유물·신의 보상: 증거만 확인하고 소지품은 돌려준다
+      var chance = SP.giveBackChance(sp, r);
+      if (chance === 1 || (chance > 0 && U.chance(chance))) { it.done = true; back.unshift(it); continue; }
       var items = s.player.items, holder = null;
       if (items.indexOf(it) < 0) { holder = s.mates.find(function (m) { return R.mateItems(m).indexOf(it) >= 0; }); items = R.mateItems(holder); }
       var at = items.indexOf(it); if (at < 0) continue;
@@ -814,7 +833,7 @@
       if (s.player.equip.armor === it.id && !R.hasItem(it.id)) s.player.equip.armor = null;
     }
     var st = s.disc[d.id]; if (st) st.gaveTo = sp.id;
-    var bonus = Math.min(4, given.filter(function (it) { var r = G.RELIC[it.id]; return r.kind !== 'book'; }).length);
+    var bonus = Math.min(4, given.length);
     return { ev: ev, given: given, back: back, noProof: G.Disc.needsProof(d) && !proof.length, bonus: bonus };
   };
   /** 증거를 받는 후원자의 말 (sp: 말투) */
@@ -914,9 +933,9 @@
       if (G.Outcome) await G.Outcome.show('win', { title: '교섭 성공!', sub: w === 'money' ? '자금을 더 받아 냈다' : '기한을 늘려 받았다' });
       var better = SP.improveTerms(o, w, pu, speech, sp); o.advance = better.advance; o.years = better.years;
       if (w === 'money' && pu) await UI.say(L('moneyPurser', { adv: U.num(o.advance), yrs: o.years }), who);
-      else if (w === 'money' && speech >= 2) await UI.say('자네 말에 일리가 있군. 선금을 ' + U.num(o.advance) + '닢으로 올리고, 기한도 ' + o.years + '년 그대로 두겠네.', who);
+      else if (w === 'money' && speech >= 2) await UI.say(SP.eastRuler(sp) ? L('moneyPurser', { adv: U.num(o.advance), yrs: o.years }) : '자네 말에 일리가 있군. 선금을 ' + U.num(o.advance) + '닢으로 올리고, 기한도 ' + o.years + '년 그대로 두겠네.', who);
       else if (w === 'money') await UI.say(L('moneyUp', { yrs: o.years }), who);
-      else if (better.keep >= 1) await UI.say((speech >= 3 && better.addYears > 1 ? '말솜씨가 대단하군. 기간을 ' + o.years + '년으로 넉넉히 늘리고, 선금도 그대로 두겠네.' : L('timePurserSame', { yrs: o.years, adv: U.num(o.advance) })), who);
+      else if (better.keep >= 1) await UI.say((speech >= 3 && better.addYears > 1 ? L('speechTime', { yrs: o.years }) || '말솜씨가 대단하군. 기간을 ' + o.years + '년으로 넉넉히 늘리고, 선금도 그대로 두겠네.' : L('timePurserSame', { yrs: o.years, adv: U.num(o.advance) })), who);
       else if (pu) await UI.say(L('timePurserCut', { yrs: o.years, adv: U.num(o.advance) }), who);
       else await UI.say(L('timeUp', { yrs: o.years, adv: U.num(o.advance) }), who);
       if (speech) UI.toast('웅변 ' + speech + ' · ' + (w === 'money' ? '선금 증액 폭이 커지고 기한 손해를 줄였다' : '선금 삭감을 줄이고 기한을 더 확보했다'), 'scroll', 4200);
@@ -945,7 +964,7 @@
     if (loanShip) setTimeout(function () { UI.toast(loanShip.name + '호(' + G.SHIP[lt].name + ')를 빌렸다. 계약을 마치면 돌려준다. 선원을 채워야 움직일 수 있다.', 'ship', 5500); }, 600);
     G.State.log(U.j(SP.holderName(sp), '과/와') + ' 「' + (circ ? '세계일주' : d.name) + '」 ' + (found ? '보고' : '탐색') + ' 계약을 맺었다. (선금 ' + o.advance + '닢, 기한 ' + U.fmtDate(due) + ')');
     if (G.Outcome) await G.Outcome.show('win', { title: '계약 성립!', sub: found ? '「' + d.name + '」의 조사 기록을 ' + SP.holderName(sp) + '에게 보고할 수 있다.' : SP.holderName(sp) + '의 후원으로 「' + (circ ? '세계일주' : d.name) + '」' + U.jx(circ ? '세계일주' : d.name, '을/를') + ' 찾아 나선다' });
-    await UI.say(found ? '계약이 성립했습니다. 준비한 조사 기록을 보고해 주십시오.' : L('sealed'), who);
+    await UI.say(found ? L('foundDeal') || '계약이 성립했습니다. 준비한 조사 기록을 보고해 주십시오.' : L('sealed'), who);
     UI.toast('계약 성립! 선금 ' + U.num(o.advance) + '닢을 받았다.', 'seal', 4000);
     G.Game.refreshHud();
   };
@@ -1019,7 +1038,7 @@
       reward = Math.round(reward * G.BALANCE.knownRouteSurvey.goldK);
       fame = Math.round(fame * G.BALANCE.knownRouteSurvey.fameK);
     }   // 경쟁자보다 늦은 보고: 사례금도 절반
-    // 증거: 해도·지도와 유물을 건넨다 (서적·다음 탐험으로 이어지는 물건은 돌려받기도 한다). 하나도 없으면 반신반의
+    // 증거를 하나도 제시하지 못하면 반신반의한다.
     if (ev === 'fake' && !(await G.Fakes.tryFake(sp, d, reward))) return;     // 들켰다 — 벌을 받고 계약도 끝
     var pr = k.circ || ev === 'fake' ? { noProof: false, given: [], back: [], bonus: 0 } : SP.submitProof(sp, d), noProof = pr.noProof;
     if (noProof) { reward = Math.round(reward * SP.noProofK(sp)); fame = Math.round(fame * 0.8); }
@@ -1042,7 +1061,7 @@
     // 맞이하는 말: 늦었는지, 몇 번째 거래인지, 무엇을 찾았는지에 따라 (js/data/sponsorvoice.js)
     var hailKey = late ? 'hailLate' : ((rel.done || 0) >= 3 && U.chance(0.5) ? 'hailFriend' : 'hail');
     var catLine = !k.circ && !survey && d && U.chance(0.55) && SP.catLine(sp, d);       // 무엇을 찾았는지에 맞춘 한마디 (늘 하지는 않는다)
-    var greeting = survey ? '이미 알려진 항로를 다시 조사했군요. 기록을 보겠소.' : k.circ ? L('hailCirc') : L(hailKey, { d: d.name });
+    var greeting = survey ? L('survey') || '이미 알려진 항로를 다시 조사했군요. 기록을 보겠소.' : k.circ ? L('hailCirc') : L(hailKey, { d: d.name });
     if (catLine) {
       var joinedGreeting = greeting + ' ' + catLine;
       var i18n = G.I18N;

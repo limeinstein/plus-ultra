@@ -20,6 +20,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined,
     args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  async function capture(file) {
+    await page.waitForFunction(() => !G.Img.busy());
+    const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+    if (!missing.length) await page.screenshot({ path: path.join(OUT, file) });
+    else console.log('그림 누락으로 촬영 생략', file, missing.length);
+  }
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text() + ' ' + ((m.location() || {}).url || ''))) errors.push('console: ' + m.text()); });
@@ -67,19 +73,22 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       ok(sub.indexOf(nm) >= 0, G_NAME(cid) + ' 술집: ' + sub);
       await page.evaluate((id) => { const c = G.CITY_DATA[G.Game.state.loc.city]; G.Scenes.city.B.tavern.maid(c, G.MAID[id]).catch(e => console.error(e)); }, id);
       await page.waitForTimeout(2500);
-      const shown = await page.evaluate(() => document.body.innerText);
-      ok(shown.indexOf(nm) >= 0 && shown.indexOf('처음 뵙는 분') >= 0, nm + ' 대화창이 열림');
-      await page.screenshot({ path: path.join(OUT, id + '_talk.png') });
+      await page.waitForFunction(() => {
+        const address = G.Court.address(G.CITY_DATA[G.Game.state.loc.city]) || '나으리';
+        return G.MAID_GREETINGS.first.some(line => document.body.innerText.includes(line.replace('{호칭}', address)));
+      }, null, { timeout: 10000 });
+      ok((await page.evaluate(() => document.body.innerText)).includes(nm), nm + ' 첫 만남 대화창이 열림');
+      await capture(id + '_talk.png');
     }
 
-    // 3) 도감 여급 항목
-    await page.goto(pathToFileURL(path.join(ROOT, 'catalog.html')).href);
+    // 3) 만난 사람만 보이는 개인 도감 대신 전체 인물 목록에서 확인한다.
+    await page.goto(pathToFileURL(path.join(ROOT, 'catalog.html')).href + '?all=1');
     await page.waitForTimeout(6000);
     await page.evaluate(() => { document.querySelector('#tab-people').click(); const ch = document.querySelector('[data-chip="maid"]'); if (ch) ch.click(); });
     await page.waitForTimeout(1500);
     const cat = await page.evaluate(() => { const t = document.querySelector('#grid').innerText; return t.indexOf('아누시') >= 0 && t.indexOf('에스클라르몽드') >= 0 && document.querySelectorAll('#grid .card').length; });
     ok(cat === 185, '도감 인물 › 여급 ' + cat + '명 (1550년 신규 10명 포함)');
-    await page.screenshot({ path: path.join(OUT, 'catalog_maids.png') });
+    await capture('catalog_maids.png');
     ok(!errors.length, '콘솔 오류 0 ' + errors.join('\n'));
   } catch (e) {
     console.error('✗', e.message); console.error(errors.join('\n')); process.exitCode = 1;

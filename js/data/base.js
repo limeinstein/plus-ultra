@@ -345,18 +345,34 @@
     // 해전의 첫 자리 (2026-11-02 사용자 요청 「해전 시작 거리를 넓혀서 처음부터 백병전으로 안 들어가게 균형 있게 배치」 — battle.js settleStartingShips)
     // separation: 두 함대 사이 (예전 1800은 상선을 못 잡았고 520은 붙자마자 백병전) · merchantSeparation: 달아나는 상선은 조금 가까이 (나포할 수 있게)
     // sepSteps·minSeparation: 해안이 좁아 자리가 없을 때 간격을 이 비율로 차례로 줄이되 이 끝까지만 · spacing·rowGap·perRow: 줄의 배 간격·두 줄 사이·한 줄 척수 · startJitter: 자리마다 흩뜨림(px)
-    // boardDelay·boardAfterFire: 해전이 시작되고 boardDelay초, 첫 포성 뒤로 boardAfterFire초(멈춤을 뺀 해전 시간)가 지나기 전에는 적이 갈고리를 걸지 않고 포격전부터 한다
+    // 자동 접현은 개전과 첫 포성 뒤에 각각 기다린다. 일반 전술은 상대 내구가 autoBoardHp 이하일 때만 접현한다.
     fleetSize: 7,
-    navalField: { startMargin: 120, radius: 3200, escapeClearance: 120, escapeFanSteps: 6, tacticRadius: 0.75, separation: 1700, merchantSeparation: 550, minSeparation: 850, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 7, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 10, boardAfterFire: 5 },
+    navalField: { startMargin: 120, radius: 3200, escapeClearance: 120, escapeFanSteps: 6, tacticRadius: 0.75, separation: 1700, merchantSeparation: 550, minSeparation: 850, sepSteps: [1, 0.85, 0.72, 0.6], spacing: 170, rowGap: 170, perRow: 7, startJitter: 14, monsterSeparation: 1050, lakeSeparation: 900, boardDelay: 15, boardAfterFire: 10, autoBoardHp: .6 },
     // 포격 기본 피해와 같은 배에 연이어 명중했을 때의 피해 감쇠. 압박은 해전 시간이 흐르면 풀린다.
-    navalGunnery: { damage: 0.66, rangeBase: 90, rangeStep: 55, pressureScale: 0.085, pressureRecovery: 0.055, rigCap: 0.38, rigSeconds: 10, mastBreak: 0.23, mastDrag: 0.12, burnSeconds: 10, burnK: 0.22 },
+    // 사거리의 기본값과 등급당 증가량을 함께 2.4배로 늘려 포별 거리 비율을 유지한다.
+    navalGunnery: { damage: 0.66, rangeBase: 216, rangeStep: 132, pressureScale: 0.085, pressureRecovery: 0.055, rigCap: 0.38, rigSeconds: 10, mastBreak: 0.23, mastDrag: 0.12, burnSeconds: 10, burnK: 0.22 },
+    // 속사포의 두 번째 포격까지 걸리는 해전 시간(초), 잠수 폭탄으로 잃는 최대 내구의 비율
+    navalItems: { rapidDelay: 0.4, diveHull: 0.25 },
+    // 다 빈치의 발명품. 제독이 지닌 동안만 적용한다. 공책은 itemStats의 귀한 책 규칙을 따른다.
+    inventions: {
+      leo_ornithopter: { sight: 0.5 },       // 육상 지도와 도시를 찾는 반경
+      leo_parachute: { mountain: 0.5 },      // 산악에서 걷는 피로 감소
+      leo_diving: { hull: 0.2 },             // 기함의 포격 내구 피해 감소
+      leo_odometer: { cost: 0.15, sell: 0.05 }, // 탐험 경비 절감과 수입품 매각 가산
+      leo_anemometer: { storm: 0.3 },        // 폭풍으로 잃는 선체 내구 감소
+      leo_hygrometer: { keep: 0.5 },         // 교역품 보관 기간 연장
+      leo_screw: { chart: 0.4 },             // 항해 중 해도 작성 반경
+      leo_tank: { power: 0.2 }, leo_organ: { power: 0.2 }, // 제독대와 총병의 공격력
+      leo_spit: { fatigue: 0.3 },            // 하루 식사로 덜어 주는 피로
+      leo_waterwalk: { river: 0.5 }          // 강에서 줄어드는 속력의 회복 비율
+    },
     // 아군이 적의 정뒤에서 좌우 45도 안으로 들어가면 직접 공격이 치명타가 된다.
     navalRearHit: { halfAngle: Math.PI / 4, damage: 1.5 },
     // 기함의 합주단이 아군 일제사격마다 연주할 확률. 첫 연주만 해전 시간으로 seconds 동안 이어진다.
     navalMusic: { minPlayers: 3, chance: 0.05, seconds: 10, cannonPower: 2, speed: 1.5 },
     navalFormation: { gap: 170, pace: 0.70, catchup: 0.38, settle: 25, lag: 110, lead: 1.8, wingDepth: 0.24 },
-    // speed: 해전의 배 속력 배수 (2026-11-02 사용자 요청 「해전의 배의 속도감을 높여줘」 — 양쪽 모두, 바다 장면 항해와는 별개)
-    navalControl: { turn: 1.1, accel: 0.8, decel: 1, lateral: 0.22, turnSlow: 0.35, slowRadius: 100, speed: 1.4,
+    // 해전에서 양쪽의 기본 속력은 종전의 두 배. 돛으로 받는 바람의 세기에 따라 최대 20%를 더한다.
+    navalControl: { turn: 1.1, accel: 0.8, decel: 1, lateral: 0.22, turnSlow: 0.35, slowRadius: 100, speed: 2.8, windBoost: .2,
       orderTurn: 3.6, orderBrake: 0.18 }, // 후퇴·일제 공격 때 선회율(라디안/초)과 이전 진행 방향을 감속하는 시간(초)
     // 적의 생각 (js/scenes/battle.js enemyBrain · rakeApproach · loadedSide · spread — 2026-11-05)
     //   표적 점수 = 거리/사거리 + 남은 내구×hpW + 이미 노리는 동료 수×crowdW − 기함이면 flagW − 지금 표적이면 stickW (작을수록 고른다), retarget초마다
@@ -631,7 +647,7 @@
     pirateLoot: 1400, prizeSale: 0.8,
     // 육상전. 한 칸에는 한 부대를 두며 지휘부는 아홉 칸 바깥에서 싸운다.
     landwar: {
-      units: 9, ranks: 3, admShare: .12, admMax: 12, leaderShare: .15, enemyGroup: 10,
+      units: 9, ranks: 3, minTroops: 8, admShare: .12, admMax: 12, leaderShare: .15, enemyGroup: 10,
       eliteSize: 20, artillerySize: 60, elephantSeats: 6, upgrade: 3,
       // 지역 편성. 창병과 궁병을 남기고 세 번째 자리부터 새 총병과 별동대를 더한다.
       localArmy: {
@@ -645,6 +661,8 @@
       formation: { pike: .7, tercio: .6, forestGun: 1.25, forestGuard: .8, mix: 1.1,
         smallN: 12, smallAtk: 1.2, smallDef: .9, flank: 1.3, drg: 1.1, evade: .8, salvo: 1.3 },
       attack: { inf: 1, cav: 1.45, gun: .8, drg: .85, art: .5, adm: 1.35 },
+      // 일반 공격만 조정한다. 특기·원군·반격·지속 피해는 기존 위력을 쓴다.
+      normalAttack: { me: 1.4, en: 1.35 },
       // 여러 부대를 동시에 공격할 때 목표 하나당 위력과 다음 열 관통 비율
       spread: { inf: 1, cav: .49, gun: .64, art: .36, adm: 1 }, pierce: .62,
       armor: .72, wall: .75, share: .5, burn: .06, burnTurns: 2, poison: .06, poisonTurns: 2,
@@ -825,6 +843,7 @@
       fast: { seaDeadPx: 38, landDeadPx: 30, seaTurn: 0, landTurn: 0, deadDeg: 0, arrowK: 1.3, leadK: 1 }
     },
     // 항해·육상 탐험 중 가까운 도시에 들어갈지 물었을 때 거절하면, 같은 도시의 물음을 실제 시간으로 이만큼 쉬었다가 다시 띄운다.
+    landStart: { bankInset: .125 },   // 물에 걸친 성문·상륙 지점에서 마른 땅 안쪽으로 더 들어갈 거리(°)
     cityEntryPrompt: { cooldownMs: 30000 },   // 「지나간다」를 고른 뒤 같은 항구·성문을 다시 묻기까지 (실제 시간 ms) — 그 사이에도 도시를 직접 누르면 바로 들어간다
     seaSearch: { days: 1, senseBoost: 1.8, chartBonus: 1.2 },
     // 해상 괴물: 처치한 달·날부터 자료의 years년 뒤 새 해역에 재등장한다.
@@ -948,7 +967,7 @@
     voyagePlans: { noticeDays: 730, subscriptionDays: 730, deferDays: 30, investigationDays: 730,
       investigationGold: 600, investigationFame: 15, maxTasks: 3, firstGold: 1000, firstFame: 30,
       tradeQty: 8, tradeValue: 300, contactDays: 14, contactLevels: [1, 3, 6], archiveFame: 5,
-      heirAge: 20, heirStat: 55, heirSkill: 1, inheritSkill: 0.5, inheritFame: 0.5 },
+      heirAge: 20, heirStat: 55, heirSkill: 1, inheritSkill: 0.5 },
     // 알림(갈색 쪽지 — js/ui/ui.js UI.toast): 보이는 시간 = baseMs + 글자 수×perChar (minMs~maxMs) · 같은 말 다시 띄우지 않는 시간 · 「지난 소식」에 남기는 수
     // 민족 발견물에서 나서는 동료 (js/systems/folkjoin.js): 민족 발견마다 chance로 · 품삯은 철새 셈의 payK배
     folkJoin: { chance: 0.03, payK: 0.8,
@@ -983,6 +1002,8 @@
     fairy: { chance: 0.3, coolDays: 45, nearR: 2.5 },   // 숲에서 만나는 옛이야기의 아가씨: 날마다 확률·거절 뒤 쉬는 날·도시 근처 거리
     // 거리를 거니는 동료 (js/systems/matestroll.js · 2026-11-07): 공주·셰에라자드·엘리자베타·마녀가 일행에 있으면 입항마다 이 확률로 한 명이 거리에 나온다 (출항 전까지 그 한 명만)
     mateStroll: { chance: 0.1 },
+    // 여급의 인사 — 이번 만남을 포함한 단골 기준과 호감에 따른 말씨
+    maidGreeting: { regular: 4, fond: 20, dear: 50, close: 80 },
     // 여급과 혼인한 뒤 그 술집 (js/systems/maidswap.js · 2026-11-09 베타 피드백 #162): 부인이 그 술집에 들르는 확률(술집에 들어설 때)·다시 들르기까지 날수 ·
     //   새 여급에게 부인의 안부를 전하면 오르는 호감 (한 번 들른 사이 한 번)
     maidWife: { dropChance: 0.35, dropGap: 20, sisAff: 3 },
@@ -1096,7 +1117,8 @@
     driftAmp: [0.08, 0.15], driftPeriod: [70, 200],
     // 후원자의 대가 바뀔 때 (succession.js): 그 자리의 신뢰는 sponsorKeep만 남고, 제독의 자녀가 뒤를 이으면 모든 신뢰가 heirKeep만 남는다.
     // 유산: 떠난 사람과의 신뢰가 legacyTrust 이상이면 legacyBase + (신뢰 − legacyTrust)/60 확률로 물건·돈(재력 × 세력 × legacyGold)을 남긴다
-    succession: { sponsorKeep: 0.5, heirKeep: 0.3, legacyTrust: 70, legacyBase: 0.35, legacyGold: 250 },
+    succession: { sponsorKeep: 0.5, heirKeep: 0.3, legacyTrust: 70, legacyBase: 0.35, legacyGold: 250,
+      eldestRankDrop: 3, parentTrust: 70, heirFameRatio: 0.5 },
     // 가족 (family.js): 결혼 뒤 자택에 들르거나 쉴 때 conceive 확률로 아이가 생긴다(마지막 출산 뒤 gapDays일이 지나야).
     // 아이 수 (wives.js W.sexesOpen, 2026-10-24): 부인 한 사람에게 perMother명까지 · 아들은 모든 부인을 합쳐 sons명까지 · 딸은 부인마다 daughtersPer명까지
     // 배우자 (wives.js): 본처를 포함해 maxSpouses명까지. 옛 저장에 더 많아도 없애지는 않고 새 혼인만 막는다.
@@ -1132,8 +1154,8 @@
     //  craneStep/craneMax: 학익진 날개 한 칸의 벌림(라디안)·가장 많이 벌리는 각 · craneR: 적에게서 사정거리의 몇 배 거리에 서는가
     //  envSpread: 우리 배들이 적을 감싼 각(라디안)이 이만큼(2척 / 3척 이상)이면 포위 · envelop: 포위한 적에게 포격 피해 + [2척, 3척 이상]
     //  focusR: 일제 공격에서 붙는 거리(사정거리 배수) · volley: 두 척 넘게 한 적을 함께 쏘면 피해 + · board: 선원이 적의 이만큼 배면 올라탄다
-    //  gunR: 포격전에서 서는 거리(사정거리 배수) · gunKeep: 적이 이만큼 다가오면 물러난다 · guardR: 호위하는 배가 기함에서 떨어진 거리 · slotR: 자리에 왔다고 보는 거리
-    fleetOrders: { craneStep: 0.62, craneMax: 1.45, craneR: 0.72, envSpread: [1.6, 2.6], envelop: [0.2, 0.35], focusR: 0.55, volley: 0.15, board: 1.5, gunR: 0.82, gunKeep: 170, guardR: 120, slotR: 35 },
+    //  gunR·gunKeep: 포격전에서 서는 거리와 물러나기 시작하는 거리(사거리 비율) · guardR: 호위하는 배가 기함에서 떨어진 거리 · slotR: 자리에 왔다고 보는 거리
+    fleetOrders: { craneStep: 0.62, craneMax: 1.45, craneR: 0.72, envSpread: [1.6, 2.6], envelop: [0.2, 0.35], focusR: 0.55, volley: 0.15, board: 1.5, gunR: 0.82, gunKeep: .55, guardR: 120, slotR: 35 },
     // 시대의 유행·세상의 유행 (js/systems/era.js · js/data/eratrade.js)
     //  strength: 시대 수요 배수의 세기(1 = 자료 그대로) · worldPerYear: 저절로 이는 유행이 한 해에 몇 번 · worldMin: 그 시대 수요가 이만큼 넘는 물건만 · worldMult/worldDays: 그 유행의 값 배수·날
     //  discChance/discGoods/discMult/discDays: 발견이 알려졌을 때 유행이 일 확률·물건 수·배수·날 · spreadDays/spreadChance: 세상의 유행이 이웃 유럽 지역으로 번지는 때·확률

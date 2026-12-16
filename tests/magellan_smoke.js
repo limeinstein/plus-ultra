@@ -111,6 +111,14 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const ask3 = asked.find(a => a.opts.includes('save'));
       out.I = { smP, trust: MG.trust(), saveOpen: ask3 ? !ask3.dis.includes('save') : null, rescue: b().rescue, hired: hired('mg_magellan'), smMactan: s.spiceMactan.mactan, smRes: s.spiceMactan.mactanRes,
         feast: saidAny(/너는 여전히 노예다/), en: hired('h_enrique'), seaAfter: (s.date = { y: 1521, m: 4, d: 20 }, s.loc = { mode: 'sea', lon: 124.3, lat: 10 }, MG.seaPending()) };
+      // 아르슬란도 막탄에서 구조할 수 있다. 마가야네스와 엔리케 모두 항해사로 영입하지 않는다.
+      s = fresh(1521, 3, 10); s.arslan = { v: 2, act: 3, beats: {}, flags: {}, prologue: 1 }; s.mates = [];
+      s.goaMal = { told: {}, side: 'pt', mal: 'pt' }; s.spiceMactan = { told: {}, letter: 'given', bond: 0 }; b().trust = 1;
+      at(s, 1521, 3, 10, 171); reset(['go', 'save'], ['win']);
+      if (SM.pending()) await SM.check();
+      out.arslan = b().rescue === 'saved' && has('mg_astrolabe') && !hired('mg_magellan') && !hired('h_enrique') &&
+        s.spiceMactan.enrique === 'free' && !asked.some(a => /엔리케 데 말라카가 서쪽/.test(a.t)) &&
+        !s.log.some(e => e.t.includes('그가 부하가 되었다'));
       // 같은 길에서 지면 역사대로
       s = fresh(1521, 3, 10); s.goaMal = { told: {}, side: 'pt', mal: 'pt' }; s.spiceMactan = { told: {}, letter: 'given', bond: 0 }; b().trust = 1;
       at(s, 1521, 3, 10, 171); reset(['go', 'save', 'free'], ['lose']); if (SM && SM.pending()) await SM.check();
@@ -147,7 +155,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.E.winter === 'give' && r.E.trust === 7 && r.E.santiago, '⑤ 겨울 — 신호를 보내 「선장과 이야기한다」로도 열린다');
     ok(r.F.strait === 'scout' && r.F.cry && r.F.pacPend && r.F.pac === 'give' && r.F.rat && r.F.guam === 'buy' && r.F.trust === 11, '⑥ 해협 · ⑦ 큰 바다(PAC 항로 곁) · ⑧ 도둑의 섬');
     ok(r.G.pend && r.G.saveDis === false && r.G.date === '4.26' && r.G.rescue === 'saved' && r.G.hired && r.G.astro && r.G.noSell && r.G.fight && r.G.helm && r.G.dead && r.G.smCebu === 'mg' && r.G.smMactan === 'save' && r.G.smClosed, '⑨ 세부 → ⑩ 막탄 — 살린다(26) · 동료 · 아스트롤라베 · 향료제도·막탄의 세부 장면은 닫힌다');
-    ok(/투구와 흉갑만/.test(r.G.smNews) && r.news.mut && r.news.pac && r.news.lad && r.news.gom && r.news.cap && r.news.vic && r.news.paid === 3200 && !r.news.share, '소식 — 막탄(몸을 찾지 못했다) · 반란 · 평화의 바다 · 도둑의 섬 · 고메스 · 빅토리아호(몫 3,200 · 그의 한마디)');
+    ok(r.arslan, '아르슬란은 막탄에서 마가야네스를 구하고 아스트롤라베만 받는다');
+    ok(!/【막탄의 여울】/.test(r.G.smNews) && /【세부의 잔치】/.test(r.G.smNews) && r.news.mut && r.news.pac && r.news.lad && r.news.gom && r.news.cap && r.news.vic && r.news.paid === 3200 && !r.news.share, '소식 — 구조 뒤 막탄 전사 소식 생략 · 세부의 잔치 · 반란 · 평화의 바다 · 도둑의 섬 · 고메스 · 빅토리아호(몫 3,200 · 그의 한마디)');
     ok(r.H.saveDis === true && r.H.rescue === 'none' && !r.H.hired && r.H.fall && r.H.piga, '믿음이 모자라면 「사령관을 살린다」가 닫혀 있다 — 역사대로');
     ok(r.I.smP && r.I.trust === 3 && r.I.saveOpen && r.I.rescue === 'saved' && r.I.hired && r.I.smMactan === 'save' && r.I.smRes === 'win' && r.I.feast && r.I.en && r.I.seaAfter === false, '향료제도·막탄의 길 — 그 막탄 장면에서 살린다 → 동료 · 세부의 잔치는 그대로');
     ok(r.I2.rescue === 'fail' && !r.I2.hired && r.I2.piga && r.I2.news, '같은 길에서 지면 — 역사대로 쓰러진다 · 소식(닿지 못했다)');

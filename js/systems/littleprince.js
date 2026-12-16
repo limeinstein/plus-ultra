@@ -158,7 +158,7 @@
     await LP.showMap();
     await UI.say('있잖아… 나도 같이 가도 돼? 지도를 따라가서 진짜로 우물을 찾는 거, 한 번도 해 본 적 없어. 정말 재미있을 것 같아!\f그리고 너희 배도 보고 싶어. 바람으로 가는 집이라니, 그런 건 어느 별에서도 못 봤어.', boy('happy'));
     var nmRow = G.Legend && G.Legend.join ? G.Legend.join(ID, null) : null;
-    G.State.log('사막의 야영지에서 별에서 왔다는 소년에게 음식을 나눠 주고, 그가 말하는 우물의 지도를 그려 주었다. 별에서 온 소년이 따라왔다.', 'A');
+    G.State.log('사막의 야영지에서 별에서 왔다는 소년에게 음식을 나눠 주고, 그가 말하는 우물의 지도를 그려 주었다.' + (nmRow ? ' 별에서 온 소년이 따라왔다.' : ''), 'A');
     if (nmRow) {
       UI.toast('별에서 온 소년 — 동료가 되었다 (' + G.wageNote(ID) + ')', 'heart', 4200);
       if (G.Achieve && G.Achieve.afterHire) { try { await G.Achieve.afterHire(ID); } catch (e) { console.error(e); } }

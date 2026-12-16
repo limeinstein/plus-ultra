@@ -142,7 +142,7 @@
       await UI.say('…이 섬은 너무 작아. 어느 쪽으로 날아도 하루면 바다에 닿고, 늘 같은 갈매기만 날아. 해적도 안 오고.\f이 섬을 나갈 수만 있다면 어디든 좋아! 너희 배에 태워 줘. 품삯은 남들만큼만 줘 — 대신 해적이 나오면 내가 다 해치울게. 별을 보고 길도 찾아 줄게.', peter('happy'));
       var nmRow = G.Legend && G.Legend.join ? G.Legend.join(ID, null) : null;
       p.phase = 'done'; p.back = s.day;
-      G.State.log(nm + '에서 ' + sonDau(k) + ' ' + k.name + U.jx(k.name, '을/를') + ' 되찾았다. 피터 팬이 따라왔다.');
+      G.State.log(nm + '에서 ' + sonDau(k) + ' ' + k.name + U.jx(k.name, '을/를') + ' 되찾았다.' + (nmRow ? ' 피터 팬이 따라왔다.' : ''));
       if (nmRow) {
         UI.toast('피터 팬 — 항해사 (' + G.wageNote('peter_pan') + ')', 'heart', 4200);
         if (G.Achieve && G.Achieve.afterHire) { try { await G.Achieve.afterHire(ID); } catch (e) { console.error(e); } }

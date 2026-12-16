@@ -135,7 +135,9 @@
     var cv = document.createElement('canvas');
     var side = ringed ? chartTileSize : size;
     cv.width = cv.height = side;
-    var ctx = cv.getContext('2d'), image = ctx.createImageData(side,side);
+    // 작은 원본은 메모리에 남겨 두고 그래픽 장치 복구 때 빈 판이 재사용되지 않게 한다.
+    var ctx = cv.getContext('2d', {willReadFrequently:true}), image = ctx.createImageData(side,side);
+    cv.addEventListener('contextlost', function () { if (sheets.get(id) === cv) sheets.delete(id); });
     var field = ringed ? chartMist() : mist(frame), colors = palette(key,paper), opacity = paper ? F.chartAlpha : F.worldAlpha;
     for (var i = 0; i < side*side; i++) {
       var dest = i*4, src = field[i*2+1]*4;
@@ -167,7 +169,7 @@
   };
 
   // 정지해 있는 해도는 종이와 지명 사이의 연기 판만 흐려진다. 확대하거나 창을 닫을 때 별도 타이머가 필요 없다.
-  sign.paperLayers = function (front, w, h) {
+  sign.paperLayers = function (front, w, h, repaint) {
     var stack = document.createElement('div');
     stack.className = 'discovery-map-layers';
     stack.style.setProperty('--mist-period', F.blinkSeconds + 's');
@@ -181,6 +183,34 @@
       stack.appendChild(cv);
       return cv.getContext('2d');
     }
-    return { ground:layer('discovery-map-ground'), mist:layer('discovery-map-mist') };
+    var layers = { ground:layer('discovery-map-ground'), mist:layer('discovery-map-mist') };
+    // 브라우저가 잃었던 2D 판을 돌려줄 때는 내용이 비어 있다. 세 겹이 함께 돌아와도 한 번만 그린다.
+    if (repaint) {
+      var queued = false;
+      function restore() {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(function () {
+          queued = false;
+          if (stack.isConnected) repaint();
+        });
+      }
+      [front, layers.ground.canvas, layers.mist.canvas].forEach(function (canvas) {
+        canvas.addEventListener('contextrestored', restore);
+      });
+      stack.addEventListener('restorechart', restore);
+    }
+    return layers;
   };
+  // 그래픽 장치가 재시작되거나 잠자던 탭으로 돌아오면 배가 제자리에 있어도 표식을 확인한다.
+  function refreshCharts() {
+    if (document.hidden) return;
+    document.querySelectorAll('.discovery-map-layers').forEach(function (stack) {
+      stack.dispatchEvent(new Event('restorechart'));
+    });
+  }
+  document.addEventListener('visibilitychange', refreshCharts);
+  document.addEventListener('webglcontextrestored', function (ev) {
+    if (ev.target.id === 'world') refreshCharts();
+  }, true);
 })(window.G = window.G || {});

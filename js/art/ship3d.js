@@ -311,11 +311,13 @@
   P.supports=function(id){return !!(G.ShipModels&&G.ShipModels.has(id));};
   // 미리 읽을 대체 시트 판정용. 실제 생성·그리기 실패는 draw의 반환값으로 처리한다.
   P.canRender=function(id){var c=cfg();return !!(c&&c.enabled&&P.supports(id)&&!failure&&!failedTypes[id]&&(!rt||(!rt.lost&&!rt.renderer.getContext().isContextLost())));};
-  P.beginFrame=function(){
+  P.beginFrame=function(voyage){
     var c=cfg();if(!c||!c.enabled)return false;
     var r=setup();if(!r||r.lost)return false;
     if(shrinkTimer!==null){clearTimeout(shrinkTimer);shrinkTimer=null;}
     r.renderer.shadowMap.enabled=c.shadows;
+    // 효과가 밀리는 항해와 가벼운 설정에서만 직전 모형을 조금 더 쓴다. 출항 준비와 해전은 별도로 처리한다.
+    r.voyageBusy = voyage && (G.Game.sceneryBusy || G.Game.fxLite || G.Game.softwareWarned) ? c.voyageBusy : null;
     r.frame++;r.inFrame=true;r.drawn=0;r.neededPixels=0;r.renders=0;r.jobs=[];r.jobKeys={};return true;
   };
   /* 모아 그리기 (2026-12-13 성능 점검 1번): 장면 안에서 새로 그려야 하는 배는 먼저 그린 그림을 이번 장면에 그대로 쓰고,
@@ -346,7 +348,12 @@
       var lead=jobs[0].lead, now=performance.now();
       // 빠른 장면은 기함도 기본 몫에 포함한다. 기다린 배가 있으면 한 척씩 더 갱신한다.
       var count=Math.max(c.reuseBudget,lead+c.reuseFloor);
-      if(jobs[lead]&&now-jobs[lead].previous>=c.reuseHard)count=c.reuseCap;
+      if (r.voyageBusy) {
+        // 한동안 밀렸다고 모든 배를 한꺼번에 그리지 않는다. 급선회 중에도 가장 오래 기다린 동행선에 차례를 준다.
+        count = r.voyageBusy.budget;
+        if (jobs[lead] && now-jobs[lead].previous >= c.reuseHard) count = Math.max(count,lead+1);
+      }
+      else if(jobs[lead]&&now-jobs[lead].previous>=c.reuseHard)count=c.reuseCap;
       else while(count<Math.min(c.reuseCap,jobs.length) && now-jobs[count].previous>=c.reuseMax)count++;
       var direct=r.renders-jobs.length;
       jobs.length=Math.min(jobs.length,count,Math.max(0,c.reuseCap-direct));
@@ -484,6 +491,10 @@
     var da=Math.abs(angle-k.angle)%PI2;if(da>Math.PI)da=PI2-da;
     var age=now-k.at,fu=Math.abs((spec.furl||0)-k.furl);
     if(c.fair&&r.inFrame&&c.batch!==false){
+      if (r.voyageBusy) {
+        var busy=r.voyageBusy, lead=spec.sid==='f0'||spec.lead;
+        return age < (lead ? busy.leadMs : busy.otherMs) && da < (lead ? c.reuseTurn : busy.maxTurn) && fu < .04;
+      }
       if(spec.sid==='f0'||spec.lead)return false;
       return age<c.reuseMs&&da<(c.reuseTurn||.02)&&fu<.04;
     }
@@ -571,7 +582,8 @@
       cpuMs:performance.now()-start,buildMs:r.buildMs,heading:angle,furl:spec.furl||0,sails:r.rig.sails.length,oars:r.rig.oars};return true;
   };
   var PI2=Math.PI*2;
-  P.stats=function(){return rt?Object.assign({},rt.stats,{ready:!!rt.type,lost:rt.lost,failures:Object.assign({},failedTypes),builds:rt.builds,cachedTypes:Object.keys(rt.models),drawn:rt.drawn,geometries:rt.renderer.info.memory.geometries,textures:rt.renderer.info.memory.textures}):{ready:false,failure:failure,failures:Object.assign({},failedTypes)};};
+  // 묶어서 그린 배도 실시간 누계에 들어간다. 개별 그림을 마지막으로 그린 시점의 수치로 덮지 않는다.
+  P.stats=function(){return rt?Object.assign({},rt.stats,{frames:rt.frames,ready:!!rt.type,lost:rt.lost,failures:Object.assign({},failedTypes),builds:rt.builds,cachedTypes:Object.keys(rt.models),drawn:rt.drawn,geometries:rt.renderer.info.memory.geometries,textures:rt.renderer.info.memory.textures}):{ready:false,failure:failure,failures:Object.assign({},failedTypes)};};
   P.debug=function(){return rt?{batched:rt.batched||0,deferred:rt.deferred||0,reused:rt.reused||0,frames:rt.frames,buf:[rt.bufW,rt.bufH],models:Object.keys(rt.models).length,builds:rt.builds}:null;};
   // 입항 때는 즉시 줄이고, 짧은 상륙 때는 재할당을 피한다. 자세별 그림은 바로 비운다.
   P.leaveWater=function(next){

@@ -238,6 +238,7 @@
   // 첫 거리가 지도보다 먼저 열렸을 때도 성문을 나서는 동안 입력과 불러오는 그림은 멈추지 않는다.
   C.leaveForLand = async function (arg) {
     var s = S(), city = s.loc.city;
+    if (G.Img.cancelPrefetch) G.Img.cancelPrefetch();
     if (!G.Game.renderer) await G.Game.prepareRenderer();
     if (S() === s && G.Game.sceneName === 'city' && s.loc.city === city) G.Game.go('land', arg);
   };

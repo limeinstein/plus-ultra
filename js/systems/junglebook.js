@@ -127,13 +127,14 @@
       await UI.say(U.pick(['어머, 바나나를 주는 거예요? …고마워요, 모글리.', '후후, 정글에서는 그렇게 마음을 전하나요? 고마워요.', '…저, 저요? 바나나는 고맙게 받을게요.']), mateSp(w));
       await UI.say('하하! 사람 새끼가 사람 여자에게 반했구나! 가거라, 모글리. 사람이 되려면 사람들 곁으로 가야지. 바나나 몇 송이만 놓고 가면 우리는 그걸로 됐다.', A);
       if (pc) { await pc.stop(); pc = null; }
+      if (G.Arslan && G.Arslan.refuses(G.MATE[ID])) { await G.Arslan.refuse(); o.done = s.day; return true; }
       // 떠나기 전, 자기를 키운 어미 늑대와의 작별 (Codex 장면 mowgli_farewell)
       pc = pic('mowgli_farewell', '어미 늑대와의 작별');
       await narrate('숲 가장자리에서 회갈색 늑대 한 마리가 그를 기다리고 있었다. 모글리는 무릎을 꿇고 어미 늑대와 이마를 맞댄 채 한참을 머물렀다. 이윽고 그가 환하게 웃으며 일어나, 제독이 내민 손을 잡았다.');
       if (pc) { await pc.stop(); pc = null; }
+      var nm = G.Legend.join(ID, G.CITY_DATA[K().city != null ? K().city : 145]);
+      if (!nm) return false;
       var fee = takeBananas(k.fee || 3);
-      var nm = G.Legend && G.Legend.join ? G.Legend.join(ID, G.CITY_DATA[K().city != null ? K().city : 145]) : null;
-      if (!nm) { nm = { id: ID, role: 'none', joined: U.dateNum(s.date), loyal: 85 }; G.State.recruitMate(s, nm, 'event'); }
       nm.loyal = Math.max(nm.loyal || 0, 85);
       nm.mg = { days: 0 };
       o.done = s.day; o.crush = w.id; o.riddle = RIDDLES.indexOf(rd);

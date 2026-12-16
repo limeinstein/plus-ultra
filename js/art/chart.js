@@ -12,11 +12,14 @@
   }
   /* 속 판 다시 쓰기 (성능 점검 6번): 그릴 때마다 만들던 속 판(미지·3·4단계 가림·먹선)과 픽셀 판을 크기별로 두고 다시 쓴다. 돌려주는 판(out)은 늘 새로 */
   var pool = {};
-  function scratch(name, w, h) {
-    var k = name + ':' + w + 'x' + h, e = pool[k];
-    if (!e) { if (Object.keys(pool).length > 24) pool = {}; e = pool[k] = { c: cv(w, h) }; e.x = paperContext(e.c); }
+  function scratch(name, w, h, local, drawingOnly) {
+    // 작업을 여러 화면에 나눌 때 같은 크기의 다른 해도가 가림판을 지우지 않게 한다.
+    var k = name + ':' + w + 'x' + h, e = (local || pool)[k];
+    if (!e) { if (!local && Object.keys(pool).length > 24) pool = {}; e = (local || pool)[k] = { c: cv(w, h) }; e.x = paperContext(e.c); }
     e.x.setTransform(1, 0, 0, 1, 0, 0); e.x.globalAlpha = 1; e.x.globalCompositeOperation = 'source-over'; e.x.clearRect(0, 0, w, h);
-    if (e.img) e.img.data.fill(0); else e.img = e.x.createImageData(w, h);
+    if (!drawingOnly) {
+      if (e.img) e.img.data.fill(0); else e.img = e.x.createImageData(w, h);
+    }
     return e;
   }
   function hash(x, y) { var n = Math.imul(x, 374761393) + Math.imul(y, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; }
@@ -26,7 +29,13 @@
     return (hash(ix, iy) * (1 - fx) + hash(ix + 1, iy) * fx) * (1 - fy) + (hash(ix, iy + 1) * (1 - fx) + hash(ix + 1, iy + 1) * fx) * fy;
   }
   A.preload = function () {
-    if (!ready) ready = Promise.all(C().motifs.map(function (id) { return G.Img.load('chart/' + id); })).then(function () { A.revision++; });
+    if (ready) return ready;
+    var missing = C().motifs.map(function (id) { return 'chart/' + id; })
+      .filter(function (key) { return !G.Img.get(key) && G.Img.has(key); });
+    if (!missing.length) return Promise.resolve();
+    ready = Promise.all(missing.map(function (key) { return G.Img.load(key); })).then(function (loaded) {
+      if (loaded.some(Boolean)) A.revision++;
+    }).finally(function () { ready = null; });
     return ready;
   };
   function data(i) {
@@ -41,6 +50,19 @@
     sampled[i] = 1;
   }
   function level(s, i) { return Math.max(s.chartPasses ? s.chartPasses[i] : 0, s.chartBits && (s.chartBits[i >> 3] & (1 << (i & 7))) ? 1 : 0); }
+  // 처음 펼치거나 끌 때는 해도 한 칸을 한 화소로 표시한다. 살피지 않은 곳은 종이로 남긴다.
+  A.overview = function (south, north) {
+    var s = G.Game.state, c = C(), w = 720, h = (north - south) * 2, top = (90 - north) * 2;
+    var out = cv(w, h), ctx = out.getContext('2d', {willReadFrequently:true}), img = ctx.createImageData(w, h);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var i = y*w+x, col = c.paper;
+      if (level(s, i + top*w)) col = (G.Geo.baseSdfRaw || G.Geo.sdfRaw)((x+.5)/2-180, north-(y+.5)/2)>0 ? c.land : c.sea;
+      var p = i*4;
+      img.data[p] = col[0]; img.data[p+1] = col[1]; img.data[p+2] = col[2]; img.data[p+3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return out;
+  };
   function mountain(ctx, x, y, size) {
     ctx.beginPath(); ctx.moveTo(x - size, y + size * 0.4); ctx.lineTo(x, y - size); ctx.lineTo(x + size, y + size * 0.4); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x, y - size); ctx.lineTo(x + size * 0.1, y - size * 0.35); ctx.lineTo(x - size * 0.12, y - size * 0.14); ctx.stroke();
@@ -102,7 +124,7 @@
   };
   // 큰 해도는 바탕색을 보관한다. 작은 해도는 한 화소 단위로 옮겨 겹치는 해안만 이어 쓴다.
   // 가림판과 먹선은 매번 현재 답사 단계로 합쳐 미지의 땅이 드러나지 않게 한다.
-  A.terrainSteps = function* (w, h, box, cache) {
+  A.terrainSteps = function* (w, h, box, cache, local) {
     var c = C(), s = G.Game.state, lonSpan = box.lon1 - box.lon0, latSpan = box.lat1 - box.lat0;
     var out = cv(w, h), ctx = paperContext(out), img = ctx.createImageData(w, h), d = img.data;
     var mini=cache&&cache.mini, tag=mini?'mini':'', prev=cache&&cache.image;
@@ -116,7 +138,12 @@
     var dist=prev?prev.dist:new Uint16Array(w*h);
     if(prev)dist.fill(0);
     var raw=cache&&!mini?(fixed?prev.raw:new Uint32Array(w*h)):null, pixels=new Uint32Array(d.buffer);
-    var su = scratch(tag+'u', w, h), s3 = scratch(tag+'3', w, h), s4 = scratch(tag+'4', w, h);
+    if (local) yield;
+    var su = scratch(tag+'u', w, h, local);
+    if (local) yield;
+    var s3 = scratch(tag+'3', w, h, local);
+    if (local) yield;
+    var s4 = scratch(tag+'4', w, h, local);
     var unknown = su.c, ux = su.x, ui = su.img;
     var mask3 = s3.c, m3 = s3.x, i3 = s3.img;
     var mask4 = s4.c, m4 = s4.x, i4 = s4.img;
@@ -125,8 +152,10 @@
     var paper = prev?prev.paper:new Float32Array(w * h);
     var rivers=raw?(fixed?prev.rivers:new Uint8Array(w*h)):null;
     for (var x = 0; x < w; x++) { xs[x] = box.lon0 + (x + 0.5) / w * lonSpan; gx[x] = U.clamp(Math.floor((G.Geo.wrapLon(xs[x]) + 180) * 2), 0, 719); }
+    var rows = local ? c.detailRows : mini ? c.miniRows : 0;
+    if (local) yield;
     for (var y = 0; y < h; y++) {
-      if(mini && y && y%c.miniRows===0)yield;
+      if(rows && y && y%rows===0)yield;
       var lat = box.lat1 - (y + 0.5) / h * latSpan, gy = Math.floor((90 - lat) * 2), valid = gy >= 0 && gy < 360;
       for (x = 0; x < w; x++) {
         var pi = y * w + x, o = pi * 4, gi = U.clamp(gy, 0, 359) * 720 + gx[x], lv = valid ? level(s, gi) : 0;
@@ -173,14 +202,16 @@
     }
     if(cache)cache.image={state:s,w:w,h:h,west:box.lon0,north:box.lat1,span:lonSpan,height:latSpan,
       reveal:box.reveal,revision:A.revision,cls:cls,levels:levels,dist:dist,raw:raw,paper:paper,rivers:rivers};
-    if(mini)yield;
+    if(rows)yield;
     // 탐사 경계는 종이로 스며드는 먹처럼. 미지의 쪽에는 실제 땅·강을 그리지 않는다.
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      if(local && !x && y%c.detailRows===0)yield;
       var p = y * w + x; if (!dist[p]) continue;
       if (x) dist[p] = Math.min(dist[p], dist[p - 1] + 1);
       if (y) dist[p] = Math.min(dist[p], dist[p - w] + 1);
     }
     for (y = h - 1; y >= 0; y--) for (x = w - 1; x >= 0; x--) {
+      if(local && x===w-1 && y%c.detailRows===0)yield;
       p = y * w + x; if (!dist[p]) continue;
       if (x < w - 1) dist[p] = Math.min(dist[p], dist[p + 1] + 1);
       if (y < h - 1) dist[p] = Math.min(dist[p], dist[p + w] + 1);
@@ -193,12 +224,16 @@
         for (k = 0; k < 3; k++) d[o + k] = d[o + k] * 0.3 + c.ink[k] * 0.7;
       }
     }
+    if(local)yield;
     ctx.putImageData(img, 0, 0); ux.putImageData(ui, 0, 0); m3.putImageData(i3, 0, 0); m4.putImageData(i4, 0, 0);
+    if(local)yield;
     function px(lon, lat) { return [(lon - box.lon0) / lonSpan * w, (box.lat1 - lat) / latSpan * h]; }
     // 먹선으로 그린 산과 숲도 각각 세 번·네 번 살핀 범위에만 남긴다.
-    var sd = scratch('d', w, h), detail = sd.c, dx = sd.x, step = Math.max(c.detailMinStep, lonSpan / w * c.detailGap), size = c.mountainSize;
+    var sd = scratch('d', w, h, local, true), detail = sd.c, dx = sd.x, step = Math.max(c.detailMinStep, lonSpan / w * c.detailGap), size = c.mountainSize;
     dx.strokeStyle = c.mountainInk; dx.lineWidth = 0.75;
-    for (var lt = Math.ceil(box.lat0 / step) * step; lt <= box.lat1; lt += step) for (var ln = Math.ceil(box.lon0 / step) * step; ln <= box.lon1; ln += step) {
+    var firstLon = Math.ceil(box.lon0 / step) * step;
+    for (var lt = Math.ceil(box.lat0 / step) * step; lt <= box.lat1; lt += step) for (var ln = firstLon; ln <= box.lon1; ln += step) {
+      if (local && ln === firstLon) yield;
       if (G.State.chartLevel(ln, lt) < 3 || !G.Geo.isLand(ln, lt)) continue;
       var e = G.Geo.climate(ln, lt).e, kind = G.Geo.terrain(ln, lt);
       if (kind !== 'mountain' && kind !== 'snow' && e < c.mountainFrom) continue;
@@ -206,7 +241,8 @@
     }
     dx.globalCompositeOperation = 'destination-in'; dx.drawImage(mask3, 0, 0); ctx.drawImage(detail, 0, 0);
     dx.globalCompositeOperation = 'source-over'; dx.clearRect(0, 0, w, h); dx.strokeStyle = c.forestInk;
-    for (lt = Math.ceil(box.lat0 / step) * step; lt <= box.lat1; lt += step) for (ln = Math.ceil(box.lon0 / step) * step; ln <= box.lon1; ln += step) {
+    for (lt = Math.ceil(box.lat0 / step) * step; lt <= box.lat1; lt += step) for (ln = firstLon; ln <= box.lon1; ln += step) {
+      if (local && ln === firstLon) yield;
       if (G.State.chartLevel(ln, lt) < 4) continue;
       kind = G.Geo.terrain(ln, lt); if (kind !== 'forest' && kind !== 'jungle') continue;
       q = px(ln, lt); tree(dx, q[0], q[1], c.treeSize);

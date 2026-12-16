@@ -134,6 +134,9 @@ const lang = process.env.LOGH_INVEST_LANG || 'ko';
     const screens = [];
     for (const [width, height, columns] of [[960, 540, 2], [390, 640, 1]]) {
       await page.setViewportSize({ width, height });
+      // 창 크기를 바꾸면 다음 화면에서 장부의 축척을 다시 맞춘다.
+      await page.waitForFunction(() => document.querySelector('.invest-book').getBoundingClientRect().right <= innerWidth,
+        null, { timeout: 5000 });
       const layout = await book.evaluate(el => {
         const content = el.querySelector('.content');
         const spread = el.querySelector('.invest-spread');
@@ -154,7 +157,15 @@ const lang = process.env.LOGH_INVEST_LANG || 'ko';
       }
     }
     await book.locator('[data-invest-page="works"]').click();
-    assert.ok(await book.locator('.content').evaluate(el => el.scrollTop > 0));
+    // 창 전체가 축소되어 한 화면에 들어오면 스크롤 없이도 도시 사업이 보인다.
+    const works = book.locator('[data-invest-section="works"]');
+    await page.waitForFunction(() => {
+      const content = document.querySelector('.invest-book .content');
+      const section = content.querySelector('[data-invest-section="works"]').getBoundingClientRect();
+      const box = content.getBoundingClientRect();
+      return section.top >= box.top - 1 && section.bottom <= box.bottom + 1;
+    }, null, { timeout: 5000 });
+    assert.ok(await works.isVisible());
     await page.keyboard.press('Escape');
     await book.waitFor({ state: 'hidden' });
     await page.setViewportSize({ width: 960, height: 540 });

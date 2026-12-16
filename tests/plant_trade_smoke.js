@@ -32,7 +32,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.asked = ['매화', '난초', '국화', '대나무', '송', '진달래', '랄레', '다마스크 장미', '흰 장미', '파란 장미'].map(k => P.some(d => (d.realName || d.name).indexOf(k) >= 0));
       const baseNames = G.GOODS.filter(g => !g.plant).map(g => g.name);
       out.dupGood = P.map(d => G.PlantTrade.crop(d)).filter(g => !g || baseNames.indexOf(g.name) >= 0).map(g => g ? g.name : 'none');
-      out.goodsTail = G.GOODS.slice(-P.length).every(g => g.plant) && G.GOODS.every((g, i) => g.idx === i);
+      // 시세 수첩의 식물 순번은 호피 바로 다음부터다. 뒤에 새 일반 교역품을 붙여도 밀리지 않아야 한다.
+      const firstPlant = G.GOOD.tigerskin.idx + 1;
+      out.goodsOrder = G.PLANTS.every((id, i) => G.GOODS[firstPlant + i] === G.PLANT_CROP[id] && G.PLANT_CROP[id].plant) &&
+        G.GOODS.every((g, i) => g.idx === i);
       out.allPlant = P.every(d => G.Court.isPlant(d) && d.cat === 'creature');
       out.clue = P.every(d => d.clue ? d.clue !== d.realName : (G.DISC_NAMES[d.id] && G.DISC_NAMES[d.id].clue === d.name)) && P.some(d => d.clue) && P.some(d => !d.clue);   // 2026-10-23: 이름 그대로인 것도 있다
       out.noCityGoods = G.CITY_DATA.every(c => !c || !c.goods || !c.goods.some(id => G.GOOD[id] && G.GOOD[id].plant));
@@ -124,7 +127,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(new Set(r.trees).size === 11 && r.trees.length === 11 && r.cacti === 3, '지역 대표 나무 11(지역마다 하나) · 선인장 3');
     ok(r.asked.every(Boolean), '매화·난초·국화·대나무·적송·진달래·튤립·장미·흰 장미·파란 장미');
     ok(!r.dupGood.length, '식물 교역품은 이미 있던 교역품과 이름이 겹치지 않는다 ' + r.dupGood.join(','));
-    ok(r.goodsTail, '식물 교역품은 G.GOODS 끝에 (순번 그대로)');
+    ok(r.goodsOrder, '식물 교역품은 호피 바로 다음부터 기존 순번 유지');
     ok(r.allPlant && r.clue, '모두 식물(왕실 정원) · 단서 이름이 따로 있거나 처음부터 이름 그대로');
     ok(r.noCityGoods, '처음에는 어느 교역소도 식물 교역품을 팔지 않는다');
     ok(r.local.includes('mango') && r.local.includes('tamarind') && r.hintOk, '고아의 현지 식물 목록과 타마린드 단서 — ' + r.local.join(','));

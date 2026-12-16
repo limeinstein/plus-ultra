@@ -297,7 +297,7 @@
     if (!row('h_qijiguang')) opts.push({ label: '척계광을 맞는다 — 「원앙진을 바다에서도 짜 봅시다」', value: 'qi', icon: 'people' });
     if (!row('h_yudayou')) opts.push({ label: '유대유를 맞는다 — 「곤봉을 뱃전에 걸어 둡시다」', value: 'yu', icon: 'people' });
     opts.push({ label: '「두 분은 이 바다에 필요하오」', value: 'none' });
-    var v = await UI.ask('척계광과 유대유', opts, me());
+    var v = G.Arslan && await G.Arslan.refuseOffer('h_qijiguang') ? 'none' : await UI.ask('척계광과 유대유', opts, me());
     b.join = v;
     if (v === 'qi') { join('h_qijiguang', 88); await play([['QI', '장성은 다른 사람이 쌓겠지. …좋소, 바다에서 원앙진을 짜 봅시다. 뱃전이 방패요, 돛대가 낭선이오.']]); }
     else if (v === 'yu') { join('h_yudayou', 88); await play([['YU', '하하, 곤봉이 바다를 건너는구려. 좋소. 내 늙은 팔이 아직 쓸 만하오.']]); }

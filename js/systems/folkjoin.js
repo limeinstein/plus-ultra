@@ -156,6 +156,12 @@
   /** 그 민족의 한 사람이 나선다 — 받아들이면 동료가 된다 (시험·사건에서 바로 부를 수도 있다) */
   FJ.offer = async function (d, g) {
     var s = S(), def = FJ.make(d, g); if (!def) return false;
+    // 임시 명부에 올리거나 승선 선택지를 띄우기 전에 거절한다.
+    if (G.Arslan && G.Arslan.refuses(def)) {
+      await UI.say(def.name + U.jx(def.name, '이/가') + ' 배에 태워 달라고 청한다.', {});
+      await G.Arslan.refuse();
+      return false;
+    }
     var profile = G.FOLK_JOIN[d.id], recruit = !g && profile.recruit, sp;
     if (recruit) {
       sp = await greet(recruit, profile.style);
@@ -184,8 +190,7 @@
       return false;
     }
     if (recruit) register(def);
-    var nm = G.Legend && G.Legend.join ? G.Legend.join(def.id, null) : null;
-    if (!nm) { G.State.recruitMate(s, { id: def.id, role: 'none', joined: U.dateNum(s.date), loyal: 80 }, 'event'); G.State.log(def.name + U.jx(def.name, '이/가') + ' 동료가 되었다.'); }
+    if (!G.Legend.join(def.id, null)) { unregister(def.id); return false; }
     st().joined.push(def.id);
     await UI.say(U.pick(['고마워요! 바다가 어떤 얼굴을 하고 있는지, 이제 내 눈으로 보겠어요.', '약속할게요. 당신들이 길을 잃지 않게, 내가 아는 것을 다 쓰겠어요.']), sp);
     if (G.Game.refreshHud) G.Game.refreshHud();

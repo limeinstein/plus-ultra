@@ -32,7 +32,7 @@
   var LOCAL_BASE = 'images/';
   var BASE = G.IMAGE_BASE || LOCAL_BASE;   // 웹 배포는 버전이 고정된 그림 주소를 쓸 수 있다. 파일 실행은 기존 폴더를 쓴다.
   var bundledFiles = new Set(G.IMAGE_LOCAL || []);
-  var files = null, fileKeys = null, lists = new Map();
+  var files = null, fileKeys = null, lists = new Map(), aliases = new Map();
   var imgs = {}, state = {}, waiters = {};
   var failAt = {}, askedAt = {};        // 못 읽은 때 · 읽기 시작한 때 (ms)
   /* 그림 읽기 조정값 (js/data/seafx.js 의 G.FX.img — 이 파일이 먼저 읽히므로 쓸 때마다 본다)
@@ -46,17 +46,29 @@
   function man() {
     if (!files) {
       files = {};
-      var m = G.IMAGE_FILES || {};
-      for (var k in m) if (Object.prototype.hasOwnProperty.call(m, k) && m[k]) files[k] = m[k];
+      var m = G.IMAGE_FILES || {}, first = new Map();
+      for (var k in m) if (Object.prototype.hasOwnProperty.call(m, k) && m[k]) {
+        var path = files[k] = m[k];
+        // 같은 판본, 같은 상대 경로의 정지 그림만 공유한다. 묶음·영상은 재생 시점이 다르다.
+        if (path.length > 512 || /[:?#]|^\/|\.anim\.webp$/i.test(path) || !/\.(png|jpe?g|webp|avif)$/i.test(path)) continue;
+        if (first.has(path)) aliases.set(k, first.get(path));
+        else first.set(path, k);
+      }
       fileKeys = Object.keys(files);
     }
     return files;
   }
-  I.base = function (b) { if (b != null) BASE = b; return BASE; };
+  function rejected(k) { return G.PORTRAIT_REJECTED_HALVES && G.PORTRAIT_REJECTED_HALVES[k]; }
+  function cacheKey(k) {
+    var first = aliases.get(k);
+    return first && !rejected(first) && !rejected(k) ? first : k;
+  }
+  I.base = function (b) { if (b != null && BASE !== b) { BASE = b; I.reset(); } return BASE; };
   /** re-read G.IMAGE_FILES (e.g. after the manifest changed) */
   I.reset = function () {
     // 초기화 이전에 읽던 그림이 같은 이름의 새 요청을 덮어쓰지 않게 한다.
     var previous = waiters;
+    aliases.clear();
     decodeQueue.length = 0;
     queue.length = 0; queued = {};
     Object.keys(previous).forEach(function (k) { flush(k, null); });
@@ -81,7 +93,8 @@
   I.has = function (k) {
     if (!k || !man()[k]) return false;
     // 목·어깨 합성이 확인된 옛 무릎상은 얼굴상으로 대체한다. 원본 파일은 보존한다.
-    if (G.PORTRAIT_REJECTED_HALVES && G.PORTRAIT_REJECTED_HALVES[k]) return false;
+    if (rejected(k)) return false;
+    k = cacheKey(k);
     if (state[k] !== 'fail') return true;
     if (now() - failAt[k] < CF('failHold')) return false;
     delete state[k]; delete failAt[k]; delete askedAt[k];
@@ -191,7 +204,8 @@
   I.prefetchKeys = function (keys, front) {
     var jobs = [];
     [].concat(keys || []).forEach(function (k) {
-      if (!k || !man()[k]) return;
+      if (!I.has(k)) return;
+      k = cacheKey(k);
       var pk = packOf(k), job = pk >= 0 ? 'p:' + pk : 'k:' + k;
       if (pk >= 0 ? packs[pk] : state[k]) return;
       if (queued[job] || jobs.indexOf(job) >= 0) return;
@@ -263,7 +277,7 @@
     if (/^(blob:|https?:|file:|\/_blob\/)/.test(f)) return f;   // 아티팩트의 자산 저장소(/_blob/…)·설치형 게임의 GIF 팩(file:)에 있는 그림은 그 주소 그대로
     return (bundledFiles.has(f) ? LOCAL_BASE : BASE) + f.split('/').map(encodeURIComponent).join('/');
   };
-  I.get = function (k) { if (state[k] !== 'ok') return null; used[k] = ++clock; return imgs[k]; };
+  I.get = function (k) { k = cacheKey(k); if (state[k] !== 'ok' || rejected(k)) return null; used[k] = ++clock; return imgs[k]; };
   /* 장수와 원본 픽셀의 메모리(가로×세로×4)를 함께 제한한다. 큰 장면 판 수십 장도 수백 MB가 된다.
      캐시의 참조만 놓는다. 재생 중인 쪽이 가진 그림·주소·해상도는 그대로 유지한다. */
   var used = {}, bytes = {}, clock = 0, okN = 0, cacheBytes = 0, evictions = 0;
@@ -272,9 +286,12 @@
     if (name === 'sea' || name === 'battle' || name === 'land') budget = Math.min(budget, CF('travelBytes') || budget);
     return Math.max(1, budget);
   }
-  I.enterScene = function () {
+  I.cancelPrefetch = function () {
     // 이미 요청한 그림과 직접 기다리는 작업은 그대로 두고, 지난 장면의 미리 받기 줄만 걷는다.
     queue.length = 0; queued = {}; cityAsked = {};
+  };
+  I.enterScene = function () {
+    I.cancelPrefetch();
     trimCache(null);
   };
   function trimCache(newest) {
@@ -292,7 +309,7 @@
   }
   /** 그림 캐시가 보유한 원본 픽셀의 추정 메모리. 재생 중인 그림·브라우저 내부 메모리는 별도다. */
   I.cacheStats = function () { return { count: okN, bytes: cacheBytes, limitBytes: byteLimit(), evictions: evictions }; };
-  I.status = function (k) { return state[k] || (man()[k] ? 'idle' : 'none'); };
+  I.status = function (k) { return man()[k] ? state[cacheKey(k)] || 'idle' : 'none'; };
   /** 그림 하나를 읽는다 → Promise<img|null>. 못 받으면 몇 번 다시 받고(tries), 받은 뒤에는 미리 풀어 둔다(decode —
       처음 그릴 때 멈칫하거나 덜 풀린 채 그려지지 않게). 끝내 못 받아야 null (그때에만 코드 그림으로 돌아간다) */
   I.load = function (k) {
@@ -306,6 +323,7 @@
     }
     return new Promise(function (resolve) {
       if (!I.has(k)) return resolve(null);
+      k = cacheKey(k);
       if (state[k] === 'ok') { used[k] = ++clock; return resolve(imgs[k]); }
       (waiters[k] = waiters[k] || []).push(resolve);
       if (state[k] === 'loading') return;
@@ -371,11 +389,13 @@
     im.src = src;
   }
   /** 곧 그릴 그림: 기다리지 않고 읽기만 시작한다 (이미 읽는 중·읽었으면 아무 일도 하지 않는다 — 매 장면 불러도 가볍다) */
-  I.want = function (k) { if (k && !state[k] && man()[k]) I.load(k); };
+  I.want = function (k) { if (I.has(k) && !state[cacheKey(k)]) I.load(k); };
   /** 이 그림을 아직 받는 중인가 — 움직이는 그림(배·부대·사람)이 코드 그림을 잠깐 내보이는 대신 비워 두고 기다릴 때 쓴다.
       너무 오래(graceMs) 걸리면 false 를 돌려주어 코드 그림이라도 보이게 한다. 읽기 시작하지 않았으면 시작한다 */
   I.pending = function (k) {
-    if (!k || !man()[k] || state[k] === 'ok' || state[k] === 'fail') return false;
+    if (!I.has(k)) return false;
+    k = cacheKey(k);
+    if (state[k] === 'ok') return false;
     if (!state[k]) I.load(k);
     return now() - (askedAt[k] || now()) < CF('graceMs');
   };
@@ -712,16 +732,18 @@
   I.heroLookSex = function (id) { id = String(id || ''); return I.HERO_SEX[id] || (/_f$/.test(id) ? 'f' : 'm'); };
   /** 얼굴상·무릎상이 함께 보는 나이 단계. 만들기 화면은 age를 직접 넘긴다. */
   I.heroAgeStage = function (p, age) {
-    if (age == null) {
-      var s = G.Game && G.Game.state;
-      if (!p) p = s && s.player;
-      age = s && p === s.player && G.R && G.R.age ? G.R.age() : null;
-    }
+    var s = G.Game && G.Game.state;
+    if (!p) p = s && s.player;
+    if (age == null && s && p === s.player && G.R && G.R.age) age = G.R.age();
     var ages = (G.FX && G.FX.heroPortraitAge) || { middle: 40, elderly: 70 };
     if (age != null && age >= ages.elderly) return 'elderly';
     if (age != null && I.hasHeroGrowth(portraitLook(p))) {
       if (age < ages.teen) return 'child';
-      if (age < ages.adult) return 'teen';
+      // 아르슬란 본편은 프롤로그부터 이야기 선택 화면의 청년 모습으로 나온다.
+      if (age < ages.adult) {
+        if (s && s.arslan && p && p === s.player && !(p.generation > 1) && age >= G.ARSLAN.age) return 'young';
+        return 'teen';
+      }
     }
     return age != null && age >= ages.middle ? 'middle' : 'young';
   };

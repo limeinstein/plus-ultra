@@ -245,7 +245,7 @@ WebGL2를 사용할 수 없습니다	WebGL2 is not available
 입고	Stocked
 @일마다 품목 변경 · 시장마다 악기 최대 @종	Stock changes every @ days · at most @ kinds of instruments per market
 유물	relic
-발견한 자리에서 손에 넣는 물건 — 발견의 증거가 됩니다. 후원자에게 보고하면 바치고(서적·다음 탐험으로 이어지는 물건은 돌려받기도 함), 항구에서 스스로 발표하면 제독의 것이 되어 시장에 팔 수 있습니다. 파일: <code>images/relics/ID.png</code> · 권장 256×256 · 종류 공통 <code>relic-kinds/종류.png</code>	An object you take from the site of a discovery — proof of the find. Report to your sponsor and you hand it over (books and items that lead to the next expedition are sometimes given back); announce it yourself in port and it's yours to sell at market.
+발견 현장에서 얻은 유물은 후원자에게 증거로 바칩니다. 서적은 항상 돌려받고, 다음 탐험의 단서가 되는 다른 유물도 돌려받을 수 있습니다. 항구에서 스스로 발표하면 모든 유물을 갖고 시장에 팔 수 있습니다. 파일: <code>images/relics/ID.png</code> · 권장 256×256 · 종류 공통 <code>relic-kinds/종류.png</code>	An object you take from the site of a discovery — proof of the find. Report to your sponsor and you hand it over (books are always returned, and other items that lead to the next expedition may also be returned); announce it yourself in port and it's yours to sell at market.
 사기	Porcelain
 · 읽으면 「@」 단서	· Reading it gives the clue "@"
 나오는 발견	Leads to discovery
@@ -256,6 +256,7 @@ WebGL2를 사용할 수 없습니다	WebGL2 is not available
 읽으면	When read
 같은 지역의 발견 단서 하나	One clue to a discovery in the same region
 보고할 때	When reported
+후원자에게 보여 주고 돌려받는다	The patron examines it and gives it back
 후원자에게 바치지만 돌려받기도 한다	Handed to your sponsor, but sometimes given back
 후원자에게 바친다	Handed to your sponsor
 발표할 때	When announced

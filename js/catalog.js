@@ -239,9 +239,13 @@
     Object.values(sp.portraitStages || {}).forEach(stages => stages.forEach(s => specialSponsors.add(s[1])));
     const c = CITY[sp.city];
     const spec0 = A.sponsorSpec(sp, 0);
+    const realm = G.COURT.realms[G.COURT.bySponsor[sp.id]];
+    const office = sp.honorFrom && sp.historicTitles ? sp.historicTitles.map(row => TR(row[1])).join(' · ') : sp.title;
+    const honors = realm && realm.honor.map(row => TR(row[0])).join(' → ');
+    const since = sp.honorFrom ? String(sp.honorFrom).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3~') : '';
     const hasAudienceFame = sp.bld === 'palace' || (!sp.regionalRuler && sp.type !== 'pope' && (sp.type !== 'king' || sp.id === 'it_doge'));
     add(tPeople, {
-      group: 'sponsor', portrait: true, name: sp.title, sub: '후원자 · ' + c.name + ' · ' + G.SPONSOR_TYPE[sp.type],
+      group: 'sponsor', portrait: true, name: office, sub: '후원자 · ' + c.name + ' · ' + G.SPONSOR_TYPE[sp.type],
       meta: (hs => hs.slice(0, 6).map(h => KO ? h[2] : TR(h[2])).join(' → ') + (hs.length > 6 ? (!ENGLISH ? ' → … (' + hs.length + '대)' : ' → … (' + hs.length + ' holders)') : ''))(sp.holders.filter(h => h[4] !== 'g')), key: 'portraits/sponsors/' + sp.id, kind: 'png', chain: A.portraitKeys(spec0), ar: '1 / 1', half: I.chain.matchedHalf(A.portraitKeys(spec0)),
       pic: () => portrait(spec0),
       detail: () => ({
@@ -253,6 +257,7 @@
           ['사는 곳', c.name + ' · ' + (sp.place || (sp.bld === 'palace' ? palaceName(c) : '저택'))], ['신분', G.SPONSOR_TYPE[sp.type]],
           ['세력', G.POWER_NAME[sp.pw]], ['재력', '★'.repeat(sp.wealth)],
           hasAudienceFame ? ['후원 접견 명성', num(G.BALANCE.sponsorAudienceFame[sp.pw] || 0)] : null,
+          honors ? ['명예 작위', (since ? since + ' ' : '') + honors] : null,
           ['좋아하는 발견', sp.taste.map(G.tasteName).join(', ')], ['말', G.LANGS[sp.lang]],
           sp.nation ? ['나라', NATION[sp.nation]] : null
         ],
@@ -532,7 +537,8 @@
     note: '시장과 수첩 소지품에 쓰는 일반 장비·도구·장신구 그림입니다. 파일: <code>images/items/ID.webp</code> · 권장 256×256 투명 배경 · 종류 공통 <code>item-kinds/종류.webp</code>'
   });
   G.ITEMS.filter(it => !(G.RELIC && G.RELIC[it.id])).forEach(it => {
-    const stat = it.kind === 'weapon' ? '공격 ' + it.atk : it.kind === 'armor' ? '방어 ' + it.def : it.kind === 'gift' ? '호감 ' + it.gv : it.kind === 'mgift' ? '남자 선물 ' + it.gv : it.kind === 'medicine' ? '건강 +' + it.heal : ITEM_KIND[it.kind];
+    const stat = it.invention && G.Leo ? G.Leo.effectText(it.id) :
+      it.kind === 'weapon' ? '공격 ' + it.atk : it.kind === 'armor' ? '방어 ' + it.def : it.kind === 'gift' ? '호감 ' + it.gv : it.kind === 'mgift' ? '남자 선물 ' + it.gv : it.kind === 'medicine' ? '건강 +' + it.heal : ITEM_KIND[it.kind];
     add(tItems, {
       group: it.kind, name: it.name, sub: (ITEM_KIND[it.kind] || it.kind) + ' · ' + it.id,
       meta: stat + (it.military ? ' · 군악' : '') + (it.price ? ' · ' + num(it.price) + '닢' : ''), key: 'items/' + it.id, kind: 'webp', chain: I.chain.item(it), ar: '1 / 1', extra: [it.desc, it.tradition, (it.aliases || []).join(' '), it.military ? '군악 ' + it.military : ''].filter(Boolean).join(' '),
@@ -546,7 +552,7 @@
   if (G.RELIC) {
     const tRel = tab('relics', '유물', {
       chips: [['all', '전체']].concat(Object.keys(G.RELIC_KIND).map(k => [k, G.RELIC_KIND[k]])),
-      note: '발견한 자리에서 손에 넣는 물건 — 발견의 증거가 됩니다. 후원자에게 보고하면 바치고(서적·다음 탐험으로 이어지는 물건은 돌려받기도 함), 항구에서 스스로 발표하면 제독의 것이 되어 시장에 팔 수 있습니다. 파일: <code>images/relics/ID.png</code> · 권장 256×256 · 종류 공통 <code>relic-kinds/종류.png</code>'
+      note: '발견 현장에서 얻은 유물은 후원자에게 증거로 바칩니다. 서적은 항상 돌려받고, 다음 탐험의 단서가 되는 다른 유물도 돌려받을 수 있습니다. 항구에서 스스로 발표하면 모든 유물을 갖고 시장에 팔 수 있습니다. 파일: <code>images/relics/ID.png</code> · 권장 256×256 · 종류 공통 <code>relic-kinds/종류.png</code>'
     });
     const STAT = r => r.kind === 'weapon' ? '공격 ' + r.atk : r.kind === 'armor' ? '방어 ' + r.def : r.kind === 'gift' && r.gv ? '호감 ' + r.gv : r.kind === 'fig' ? Object.entries({ spd: '속도', storm: '폭풍', morale: '사기', battle: '해전', hp: '선체', luck: '행운', monster: '괴물 쫓기' }).filter(([k]) => r[k]).map(([k, n]) => n + ' +' + Math.round(r[k] * 100) + '%').join(' · ') : '';
     Object.keys(G.RELIC).forEach(id => {
@@ -560,7 +566,7 @@
           facts: [['종류', G.RELIC_KIND[r.kind]], ['나오는 발견', d.name + ' (' + G.DISC_CATS[d.cat] + ')'], ['값', num(r.price) + '닢 (세공 특기 1단계마다 +8%)'],
             STAT(r) ? ['효과', STAT(r)] : null,
             r.lead ? ['이어지는 발견', r.lead.map(x => G.DISC[x].name).join(', ') + ' — 소지품에서 읽으면 단서'] : r.kind === 'book' ? ['읽으면', '같은 지역의 발견 단서 하나'] : null,
-            ['보고할 때', r.kind === 'book' || r.lead ? '후원자에게 바치지만 돌려받기도 한다' : '후원자에게 바친다'], ['발표할 때', '제독의 것 — 팔거나 쓸 수 있다']],
+            ['보고할 때', G.relicAlwaysReturned(r) ? '후원자에게 보여 주고 돌려받는다' : r.lead ? '후원자에게 바치지만 돌려받기도 한다' : '후원자에게 바친다'], ['발표할 때', '제독의 것 — 팔거나 쓸 수 있다']],
           files: [{ key: 'relics/' + id, kind: 'png', note: '이 유물의 그림 (256×256, 배경 포함)' }, { key: 'relic-kinds/' + r.kind, kind: 'png', note: G.RELIC_KIND[r.kind] + ' 공통' }]
         })
       });
@@ -993,7 +999,7 @@
         if (s.key && I.has(s.key) && !(s.disc && G.Reel && G.Reel.has(s.disc))) {
           const frame = G.PORTRAIT_LAYOUT && G.PORTRAIT_LAYOUT[s.key];
           const loads = [[s.key]];
-          if (frame && frame.source && I.has(frame.source)) loads.push([frame.source]);
+          if (frame && frame.source && frame.source !== s.key && I.has(frame.source)) loads.push([frame.source]);
           await I.preload(loads, 4000);
         }
         if (serial !== detailSerial || !dlg.open) return;
@@ -1047,11 +1053,26 @@
     return false;
   }
   function manifestCheck() {
-    const keys = I.list(''), bad = keys.filter(k => !knownKey(k));
+    const keys = Object.keys(G.IMAGE_FILES || {}), bad = keys.filter(k => !knownKey(k));
     const box = $('#manifestCheck');
     if (!keys.length) { box.innerHTML = '<div class="check">지금 <code>images/manifest.js</code>에 등록된 그림이 없습니다. 모든 그림을 코드로 그리고 있습니다.</div>'; return; }
-    box.innerHTML = '<div class="check' + (bad.length ? ' warn' : '') + '">등록된 그림 ' + keys.length + '장' +
-      (bad.length ? ' — 게임에서 찾지 않는 이름이 ' + bad.length + '개 있습니다:<ul>' + bad.map(k => '<li><code>images/' + esc(I.path(k)) + '</code></li>').join('') + '</ul>' : ' — 이름이 모두 맞습니다.') + '</div>';
+    // 수천 줄을 한꺼번에 붙이면 안내 창을 여는 동안 화면이 멈춘다.
+    const pageSize = 50;
+    function show(start) {
+      const end = Math.min(start + pageSize, bad.length);
+      box.innerHTML = '<div class="check">등록된 그림 코드 ' + keys.length + '개' +
+        (bad.length ? ' 중 이름을 자동으로 확인하지 못한 코드가 ' + bad.length + '개입니다. ' +
+          '게임이 이름을 조합하거나 다른 그림을 함께 쓰기도 합니다. 이 목록만으로 파일을 지우지 마세요.' +
+          '<p><button type="button" data-prev' + (!start ? ' disabled' : '') + '>이전</button> ' +
+          (start + 1) + '–' + end + ' / ' + bad.length +
+          ' <button type="button" data-next' + (end === bad.length ? ' disabled' : '') + '>다음</button></p><ul>' +
+          bad.slice(start, end).map(k => '<li><code>' + esc(k) + ' → images/' + esc(I.path(k)) + '</code></li>').join('') +
+          '</ul>' : '의 이름을 모두 확인했습니다.') + '</div>';
+      if (!bad.length) return;
+      box.querySelector('[data-prev]').onclick = () => show(start - pageSize);
+      box.querySelector('[data-next]').onclick = () => show(end);
+    }
+    show(0);
   }
 
   // ---------------------------------------------------------------- events

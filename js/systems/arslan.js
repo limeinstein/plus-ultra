@@ -9,7 +9,7 @@
              · fleet [세력, 수](그 바다에서 꺾은 선단) · wedMin(맺은 혼약 수)
        then: join · items · fame · gold · loseGold · crew · discipline · notoriety · flag · title · battle · chain · wed · base · reveal · sche · redo · finale
        고르는 대답의 셋째 칸도 then 과 같은 꼴 — 고른 쪽의 일이 사건의 then 보다 먼저 일어난다.
-     · 남성은 부하로 들이지 않는다: 술집 고용(T.hireMate)과 사건 합류(G.Legend.join)에서 아르슬란이 「난 남자는 안 믿는 주의라.」 하고 거절한다.
+     · 남성은 부하로 들이지 않는다. 술집과 발견 현장에서 먼저 거절하고, 명부에 올릴 때도 확인한다. 젬은 승객이다.
      · 세 세력의 10대 함대(로도스 구호기사단 · 오스만 · 교황청과 프랑스): 선주회의 보증(a4_guild) 뒤, 세 바다(G.ARSLAN.fleets 의 box)에서 해전을 이길 때마다 그 세력의 선단이 하나씩 꺾인다.
        G.BALANCE.arslan.fleetNeed 척을 꺾으면 우두머리 사건이 열린다.
      · 혼약(then.wed)은 이 이야기 안의 약속이다 — 충성 100 · 수첩에 적힌다. 둘째 부인 규칙(js/systems/wives.js)과는 따로 간다.
@@ -33,18 +33,56 @@
     t.v = 2; return t;
   }
   function T() { var s = S(); return s && s.arslan ? mend(s.arslan) : null; }
-  function restorePairedCrew(s) {
-    // 동반 영입 결과가 승선 제한과 어긋나는 옛 일지를 바로잡는다.
-    var refused = ['romeo', 'gyeonwoo', 'landon', 'bat_hood', 'qamar', 'shakespeare', 'br_imhae'].filter(function (id) { return isMale(G.MATE[id]); });
-    function keep(m) { return refused.indexOf(m.id) < 0; }
+  function restoreCrew(s) {
+    // 불러오는 일지와 화면에 열린 일지가 다를 수 있다. 소지품과 명부는 불러오는 쪽만 고친다.
+    var removed = {}, p = s.player;
+    function giveBack(it) {
+      var items = p.items || (p.items = []);
+      if (!R.isProof(it) && items.filter(function (x) { return !R.isProof(x); }).length >= R.ITEM_MAX) {
+        (p.storage || (p.storage = [])).push(it);
+      } else items.push(it);
+    }
+    function keep(m) {
+      // 별길잡이의 본편 합류 기록은 있지만 정체를 밝힌 표시가 빠진 옛 일지.
+      if (m.id === 'little_prince' && (!s.lprince || (s.arslan.beats || {}).r_prince != null)) {
+        var lp = s.lprince || (s.lprince = {});
+        lp.revealed = true; lp.phase = 'done';
+      }
+      if (!AR.refuses(m, s)) return true;
+      removed[m.id] = true;
+      (m.items || []).forEach(giveBack);
+      return false;
+    }
     if (s.mates) s.mates = s.mates.filter(keep);
     ((s.squads && s.squads.list) || []).forEach(function (q) {
-      if (q.mates) q.mates = q.mates.filter(keep);
+      if (!q.mates) return;
+      var n = q.mates.length;
+      q.mates = q.mates.filter(keep);
+      if (q.mates.length !== n && q.ships && G.Squads) G.Squads.reassign(q);
     });
-    if (s.romeo && refused.indexOf('romeo') >= 0) s.romeo.joined = 0;
-    if (s.gw && s.gw.end === 'crew' && refused.indexOf('gyeonwoo') >= 0) s.gw.end = 'jiknyeo';
-    if (s.globe && s.globe.joined === 'yes' && refused.indexOf('shakespeare') >= 0) s.globe.joined = 'anne';
-    if (s.brothers && refused.indexOf('br_imhae') >= 0) {
+    if (s.leaving) s.leaving = s.leaving.filter(function (id) { return !removed[id]; });
+    (p.kids || []).forEach(function (k) {
+      if (k.crew && removed[k.mateId]) k.crew = k.aboard = false;
+      if (k.cfriend && removed[k.cfriend.id]) k.cfriend.st = 'met';
+    });
+    var love = s.romance;
+    if (love && love.pairs) Object.keys(love.pairs).forEach(function (key) {
+      var pair = love.pairs[key];
+      if (!removed[pair.m] && !removed[pair.f] && !AR.refuses(pair.m, s)) return;
+      delete love.pairs[key];
+      if (love.done === key) delete love.done;
+    });
+    if (s.leo && (s.leo.joined || removed.leonardo)) { delete s.leo.joined; s.leo.declined = 1; }
+    if (s.napo && (s.napo.phase === 'met' || s.napo.phase === 'joined')) {
+      var x = s.napo.stole;
+      if (x && x.it) giveBack(x.it);
+      else if (x && x.gold) p.gold += x.gold;
+      delete s.napo.stole; s.napo.phase = 'done';
+    }
+    if (s.romeo) s.romeo.joined = 0;
+    if (s.gw && s.gw.end === 'crew') s.gw.end = 'jiknyeo';
+    if (s.globe && s.globe.joined === 'yes') s.globe.joined = 'anne';
+    if (s.brothers) {
       if (s.brothers.seolhwa === 'imhae') s.brothers.seolhwa = 'ship';
       if (s.brothers.leave === 'yes' && !s.brothers.kyodong) s.brothers.leave = 'no';
     }
@@ -52,7 +90,7 @@
   // 구판에서는 동료 명단이 선원 수를 덮어써 보급량도 저장할 때 null이 될 수 있었다.
   AR.restoreSave = function (s) {
     var t = mend(s.arslan), f = s.fleet;
-    restorePairedCrew(s);
+    if (!(s.player.generation > 1)) restoreCrew(s);
     if (!Number.isFinite(f.crew)) {
       var crew = D.startingCrew;
       D.beats.forEach(function (b) { if (t.beats[b.id] != null && b.then.crew) crew += b.then.crew; });
@@ -227,11 +265,13 @@
       p.look = D.look;
     } catch (e) { console.error(e); }
     s.mates = [];
-    (D.mates0 || []).forEach(function (id) { s.mates.push({ id: id, role: (D.roles || {})[id] || 'none', joined: U.dateNum(s.date), loyal: 92, ev: 1, from: D.home }); });
     if (s.known.indexOf(D.home) < 0) s.known.push(D.home);
     s.log = [];
     var fl = {}; Object.keys(D.fleets || {}).forEach(function (k) { fl[k] = 0; });
     s.arslan = { v: 2, act: 1, beats: {}, flags: {}, pro: 0, fleet: fl, wed: {}, cool: {}, started: U.dateNum(s.date), startDay: U.dayIndex(s.date) };
+    (D.mates0 || []).forEach(function (id) {
+      if (!AR.refuses(id, s)) s.mates.push({ id: id, role: (D.roles || {})[id] || 'none', joined: U.dateNum(s.date), loyal: 92, ev: 1, from: D.home });
+    });
     G.State.log(D.start.y + '년 ' + D.start.m + '월, 이스탄불. 아르슬란 젬오을루의 이야기가 시작된다.');
     if (G.Frontier && G.Frontier.invalidate) G.Frontier.invalidate();
     return s;
@@ -248,7 +288,7 @@
     return st.at;
   }
   function proJoin(id) {
-    var s = S(); if (!G.MATE[id] || aboard(id)) return;
+    var s = S(); if (!G.MATE[id] || aboard(id) || AR.refuses(G.MATE[id])) return;
     s.mates.push({ id: id, role: (D.roles || {})[id] || 'none', joined: U.dateNum(s.date), loyal: 92, ev: 1, from: D.home });
     if (G.CrewAuto && G.CrewAuto.refresh) { try { G.CrewAuto.refresh(); } catch (e) { console.error(e); } }
     UI.toast(G.MATE[id].name + U.jx(G.MATE[id].name, '이/가') + ' 일행이 되었다.', 'people', 4200);
@@ -366,13 +406,8 @@
     if (th.sche) { var L = s.legend || (s.legend = {}); (L.sche || (L.sche = {})).done = 1; }            // 셰헤라자드의 이야기들이 열린다 (js/systems/nights.js)
     if (th.join) th.join.forEach(function (id) {
       if (!G.MATE[id] || aboard(id)) return;
-      delete s.flags['gone_' + id];
-      AR._joining = true;
-      var nm = null;
-      try { nm = G.Legend && G.Legend.join ? G.Legend.join(id, c) : null; } catch (e) { console.error(e); }
-      AR._joining = false;
-      if (!nm) { nm = { id: id, role: 'none', joined: U.dateNum(s.date), loyal: 88, ev: 1 }; G.State.recruitMate(s, nm, 'event'); UI.toast(G.MATE[id].name + ' 동료가 되었다.', 'people', 3600); }
-      nm.loyal = Math.max(nm.loyal || 0, 88);
+      var nm = G.Legend.join(id, c);
+      if (nm) nm.loyal = Math.max(nm.loyal || 0, 88);
     });
     if (th.items) giveItems(th.items);
     if (th.fame && G.Fame) for (var k in th.fame) G.Fame.add(k, th.fame[k]);
@@ -615,13 +650,38 @@
   };
 
   // ================================================================ 남성은 부하로 들이지 않는다
-  function isMale(m) { return !!m && m.g === 'm' && (D.refuse.ok || []).indexOf(m.id) < 0; }
+  function mateDef(m, s) {
+    var id = typeof m === 'string' ? m : m.id;
+    // 철새와 가족의 번호는 다른 일지에서도 쓸 수 있어 해당 일지의 자료가 우선이다.
+    return (s.wander && s.wander.defs && s.wander.defs[id]) ||
+      (s.sibs && s.sibs.defs && s.sibs.defs[id]) ||
+      (s.oldGuard && s.oldGuard.defs && s.oldGuard.defs[id]) || G.MATE[id] || m;
+  }
   async function refuse() {
     await UI.say(D.refuse.line, me());
     var pool = (D.refuse.after || []).filter(function (l) { return aboard(MATE_OF[l[0]]); });
     if (pool.length) { var l = U.pick(pool); await UI.say(l[1], who(l[0])); }
   }
-  AR.refuses = function (m) { return !!T() && isMale(m); };
+  AR.refuse = refuse;
+  AR.refuses = function (m, s) {
+    s = s || S();
+    if (!m || !s || !s.arslan || s.player.generation > 1) return false;
+    var d = mateDef(m, s);
+    if (d.id === 'little_prince') return !(s.lprince && s.lprince.revealed);
+    return d.g === 'm' && (D.refuse.ok || []).indexOf(d.id) < 0;
+  };
+  AR.rejectJoin = function (m, s) {
+    if (!AR.refuses(m, s)) return false;
+    m = mateDef(m, s || S());
+    UI.toast('아르슬란 — 「' + D.refuse.line + '」 ' + m.name + '의 입단을 거절했다.', 'people', 5200);
+    return true;
+  };
+  // 입단을 청하는 장면에서는 품삯이나 대가를 묻기 전에 제독이 직접 답한다.
+  AR.refuseOffer = async function (id) {
+    if (!AR.refuses(id)) return false;
+    await refuse();
+    return true;
+  };
 
   // ================================================================ 세 세력의 10대 함대 — 그 바다에서 이긴 해전
   /** 해전이 끝날 때 (js/scenes/battle.js → G.StoryBattle.finish 를 감싼 것) */
@@ -647,17 +707,7 @@
     // 술집에서 남성 항해사를 고용하려 하면 거절한다
     if (C && C.B && C.B.tavern) wrap(C.B.tavern, 'hireMate', function (orig) {
       return async function (c, m) {
-        if (T() && isMale(m)) { await refuse(); return false; }
-        return orig.apply(this, arguments);
-      };
-    });
-    // 사건으로 남성이 입단을 청해도 거절한다 (이 이야기가 직접 들이는 사람은 빼고)
-    if (G.Legend) wrap(G.Legend, 'join', function (orig) {
-      return function (id) {
-        if (T() && !AR._joining && isMale(G.MATE[id])) {
-          UI.toast('아르슬란 — 「' + D.refuse.line + '」 ' + G.MATE[id].name + '의 입단을 거절했다.', 'people', 5200);
-          return null;
-        }
+        if (AR.refuses(m)) { await refuse(); return false; }
         return orig.apply(this, arguments);
       };
     });

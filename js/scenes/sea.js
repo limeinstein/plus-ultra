@@ -22,7 +22,7 @@
     var s = S();
     G.Game.showLayers(true, true, false);
     if (G.SeaNews) G.SeaNews.on(true);   // 항해 중에는 소식·알림을 작게 (js/ui/seanews.js)
-    if (!G.Game.ensureRenderer()) { UI.alert('WebGL을 사용할 수 없어 바다를 그릴 수 없습니다.<br>' + (G.Game.rendererError || '')); }
+    if (!G.Game.ensureRenderer()) UI.toast('WebGL에 연결하지 못해 간이 해도로 항해합니다. 다음 출항 때 다시 연결합니다.', 'gear');
     if (!st || arg.depart != null || arg.fresh) st = newRuntime();
     st.alive = true; st.busy = 0; st.keys = {};   // 앞 장면에서 끝나지 않은 일의 「바쁨」은 털어 낸다 (끝날 때 0 아래로 내려가지 않는다 — Math.max)
     if (G.EventFx) G.EventFx.preload('sea');
@@ -118,7 +118,10 @@
   SEA.unstick = unstick;
   /** 시험용: 반란 장면을 바로 띄운다 */
   SEA._mutiny = function () { return mutiny(); };
-  function chartR() { return 1.2 + R.skill('survey') * 0.45 + (G.Ships.fleetHas('scout') ? 0.3 : 0) + (G.Cabins ? G.Cabins.fx('chart', 'chart') : 0); }
+  function chartR() {
+    var radius = 1.2 + R.skill('survey') * 0.45 + (G.Ships.fleetHas('scout') ? 0.3 : 0) + (G.Cabins ? G.Cabins.fx('chart', 'chart') : 0);
+    return radius * (1 + R.inventionBonus('leo_screw', 'chart'));
+  }
   /** 무풍이면 돛은 거의 힘을 못 쓰지만 노는 그대로 젓는다 */
   function curWind() { return st.calm > 0 ? { dir: st.wind.dir, spd: st.wind.spd, calm: true } : st.wind; }
 
@@ -158,7 +161,9 @@
     mm.onclick = function () { SEA.chart(); };
     UI.keyHint(mm.querySelector('.lbl'), 'chart');
     hudEl.mini = UI.add(mm).querySelector('canvas');
-    hudEl.miniLayers = G.DiscoverySign.paperLayers(hudEl.mini, hudEl.mini.width / 2, hudEl.mini.height / 2);
+    hudEl.miniLayers = G.DiscoverySign.paperLayers(hudEl.mini, hudEl.mini.width / 2, hudEl.mini.height / 2, function () {
+      if (st && st.alive) { st.lastMini = -1; st.miniJob = st.miniTerr = null; }
+    });
     // wind box
     var wb = U.el('div', 'windbox wood brass-frame', '<canvas width="260" height="260" style="width:130px;height:130px"></canvas><div class="wtxt"></div>');
     hudEl.windbox = UI.add(wb); hudEl.wind = wb.querySelector('canvas'); hudEl.wtxt = wb.querySelector('.wtxt');
@@ -1956,6 +1961,7 @@
       if (st.path || st.dirCrs != null || (st.manual && st.thr > 0.1)) { var row = st.manual ? (R.fleetMotion(l.heading, curWind()), R.fleetInfo && R.fleetInfo.row) : (R.fleetMotion(st.crs != null ? st.crs : l.heading, curWind()), R.rowing); if (row) { fb += 0.9; if (!st.rowWarned) { st.rowWarned = true; msgs.push({ icon: 'people', text: '돛이 바람을 못 받아 선원들이 노를 젓는다. 노를 오래 저으면 지친다.' }); } } else st.rowWarned = false; }
       var CC = BAL.crewCare || {};
       if (fed) fb -= R.skillRead('cook') * (CC.cookFatigue || 0.12);       // 요리: 따뜻한 끼니가 고단함을 덜어 준다
+      if (fed) fb -= R.inventionBonus('leo_spit', 'fatigue');
       var CBN = G.Cabins;                                          // 기함의 선실 (사람을 배치한 방만 힘을 낸다)
       if (CBN) fb -= (fed ? CBN.fx('galley', 'galley') + CBN.fx('mess', 'mess') : 0) + CBN.fx('helm', 'helm') + CBN.fx('musicroom', 'musicroom');   // 음악실: 날마다 가락을 들려준다
       var ENS = CBN && CBN.ensembleFx ? CBN.ensembleFx() : null;   // 맞닿은 음악실의 앙상블 (듀엣·트리오·콰트로·밴드·그룹) — 음악·웅변 단계만큼 피로와 규율을 돌본다
@@ -2232,9 +2238,10 @@
       var dmgK = dmgOf(f.ships[0]), hellK = G.Hell ? G.Hell.k('disaster') : 1;   // 헬: 자연재해 피해 ×3
       var lostCrew = 0, sunk = [];
       var offS = G.Ships.offshore(s.loc.lon, s.loc.lat), saved = [];
+      var windGuard = 1 - R.inventionBonus('leo_anemometer', 'storm');
       f.ships.forEach(function (sh) {
         var stormK = G.SkillCombos ? G.SkillCombos.factor('stormDamage') : 1;
-        var dm = sh.maxHp * U.rf(0.06, 0.24) * dmgOf(sh) * (1 - R.fleetBonus('hp')) * G.Ships.stormK(sh, offS) * stormK * hellK;
+        var dm = sh.maxHp * U.rf(0.06, 0.24) * dmgOf(sh) * (1 - R.fleetBonus('hp')) * G.Ships.stormK(sh, offS) * stormK * hellK * windGuard;
         sh.hp -= dm;
         if (sh.hp <= 0 && G.Ships.unsinkable(sh)) { sh.hp = 1; saved.push(sh); }
         if (sh.hp <= 0) sunk.push(sh);
@@ -2432,8 +2439,39 @@
     var wp = { cloud: Math.max(cloud, st.storm ? 0.8 : 0), storm: st.storm ? 0.85 : 0 };
     return G.Rain ? G.Rain.weather(wp) : wp;
   }
+  // 지도 장치를 열 수 없을 때도 배와 해안을 보며 항해한다. 바다·강 판정과 속력은 원래 규칙을 따른다.
+  function drawBackupMap(ctx) {
+    var cam = st.cam, f = G.FX.chart, z = cam.zoom, w = viewport.width, h = viewport.height;
+    var map = st.backupMap, dx = map && G.Geo.wrapLon(map.lon - cam.lon)*z, dy = map && (cam.lat - map.lat)*z;
+    if (!map || map.z !== z || map.w !== w || map.h !== h || Math.abs(dx)>w*f.backupPad || Math.abs(dy)>h*f.backupPad) {
+      var cv = map ? map.cv : document.createElement('canvas');
+      cv.width = f.backupWidth; cv.height = Math.ceil(cv.width*h/w);
+      var cx = cv.getContext('2d', {willReadFrequently:true}), image = cx.createImageData(cv.width, cv.height);
+      var sx = w*(1+2*f.backupPad)/z, sy = h*(1+2*f.backupPad)/z, coast = G.Geo.baseSdfRaw || G.Geo.sdfRaw;
+      for (var y=0; y<cv.height; y++) for (var x=0; x<cv.width; x++) {
+        var lon = cam.lon+((x+.5)/cv.width-.5)*sx, lat = cam.lat+(.5-(y+.5)/cv.height)*sy;
+        var col = coast(lon,lat)>0 ? f.land : f.sea, p = (y*cv.width+x)*4;
+        image.data[p]=col[0]; image.data[p+1]=col[1]; image.data[p+2]=col[2]; image.data[p+3]=255;
+      }
+      cx.putImageData(image,0,0);
+      if (G.Hydro && G.Hydro.ready) {
+        var lines = G.Hydro.rasterSegments(cam.lon,cam.lat,sx,sy,false).data;
+        cx.lineCap='round'; cx.strokeStyle='rgb('+f.river.join(',')+')';
+        for (var i=0; i<lines.length; i+=8) {
+          cx.lineWidth=Math.max(1,(lines[i+4]+lines[i+5])*cv.width/sx);
+          cx.beginPath(); cx.moveTo(lines[i]*cv.width/sx,cv.height-lines[i+1]*cv.height/sy);
+          cx.lineTo(lines[i+2]*cv.width/sx,cv.height-lines[i+3]*cv.height/sy); cx.stroke();
+        }
+      }
+      map = st.backupMap = {cv:cv, lon:cam.lon, lat:cam.lat, z:z, w:w, h:h};
+      dx = dy = 0;
+    }
+    ctx.drawImage(map.cv, dx-w*f.backupPad+(st.qo?st.qo[0]:0), dy-h*f.backupPad+(st.qo?st.qo[1]:0),
+      w*(1+2*f.backupPad), h*(1+2*f.backupPad));
+  }
   function render(dt) {
     var s = S(), l = s.loc, r = G.Game.renderer;
+    if (r && r.lost) r = null;
     var zoomText = (st.cam.zoom / FXS().zoom.reference).toFixed(1) + '×';
     if (hudEl.zoom && hudEl.zoom.textContent !== zoomText) hudEl.zoom.textContent = zoomText;
     var idle = st.busy > 0 || UI.busy();
@@ -2448,10 +2486,13 @@
     var qx = st.qo ? st.qo[0] : 0, qy = st.qo ? st.qo[1] : 0;
     if (r) r.draw({ lon: st.cam.lon - qx / st.cam.zoom, lat: st.cam.lat + qy / st.cam.zoom, zoom: st.cam.zoom, time: st.t, wind: [Math.cos(st.windVis.dir) * st.windVis.spd, Math.sin(st.windVis.dir) * st.windVis.spd], cloud: wp.cloud, cloudOpacity: wp.cloudOpacity, edge: 0.75, mode: 0, dusk: 0, storm: wp.storm, quality: s.settings.res && s.settings.res < 1 ? 0.5 : 1, cssWidth: viewport.width, clouds: clouds });
     // 기함·동행선·주변 함대를 한 장치로 그리며 이번 화면에서 쓰는 선종을 보관한다.
-    if (G.Ship3D) G.Ship3D.beginFrame();
+    if (G.Ship3D) G.Ship3D.beginFrame(true);
     try { drawOverlay(wp); } finally { if (G.Ship3D) G.Ship3D.endFrame(); }
     if ((st.frame2 = (st.frame2 || 0) + 1) % 6 === 0) { drawWind(); refreshButtons(); }
-    if (st.miniJob || st.lastMini < 0 || st.miniMarksVer !== G.Explore.ver || (st.t - (st.lastMiniT || 0) >= FXS().miniRefresh && st.lastMiniLoc && Math.hypot(G.Geo.wrapLon(l.lon - st.lastMiniLoc[0]), l.lat - st.lastMiniLoc[1]) >= FXS().miniMove)) drawMini();
+    var refreshMini = st.lastMini < 0 || st.miniMarksVer !== G.Explore.ver ||
+      (st.t - (st.lastMiniT || 0) >= FXS().miniRefresh && st.lastMiniLoc &&
+       Math.hypot(G.Geo.wrapLon(l.lon - st.lastMiniLoc[0]), l.lat - st.lastMiniLoc[1]) >= FXS().miniMove);
+    if (st.miniJob || refreshMini) drawMini(refreshMini);
   }
   /** 경로가 남은 거리(°) */
   function pathLeft() {
@@ -2583,6 +2624,8 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.setTransform(k, 0, 0, k, 0, 0);
     var s = S(), l = s.loc, z = st.cam.zoom;
+    if (!G.Game.renderer || G.Game.renderer.lost) drawBackupMap(ctx);
+    else if (st.backupMap) st.backupMap = null;
     var fish = G.FishSchool, fishClues = [];
     if (G.RuinTraces) G.RuinTraces.draw(ctx, toScreen, 'sea', l.lon, l.lat, z, st.t, weather);
     if(G.TerrainArt)G.TerrainArt.draw(ctx,st.cam,toScreen,l,st.t);
@@ -2631,8 +2674,14 @@
     }
     // 망루가 본 것. 가까워질수록 단서의 안개가 실제 자리로 모인다.
     if ((st.frame3 = (st.frame3 || 0) + 1) % 20 === 1 || !st.marks || st.marksVer !== G.Explore.ver) { st.marks = G.Explore.markers(l.lon, l.lat, 'sea'); st.marksVer = G.Explore.ver; }
+    // 멀리 있는 단서에 매번 지형 높이와 물길을 계산하지 않는다. 화면 밖에서 들어오는 꽃잎과 길잡이 물고기도 포함한다.
+    var plant = G.FX.plantSwirl, school = G.FX.fishSchool, margin = Math.ceil(plant.radiusMax * plant.travel + plant.leafMax);
+    var reachX = (viewport.cx + margin + Math.abs(st.qo ? st.qo[0] : 0)) / z;
+    var reachY = (viewport.cy + margin + Math.abs(st.qo ? st.qo[1] : 0)) / z + G.FX.terrainWorld.reliefMax;
+    var guideRange = school.guide.range + school.guide.ahead + school.coast.rings * school.coast.step;
     st.marks.forEach(function (m) {
-      if (fish && fish.is(m.d)) fishClues.push({ d: m.d, at: m });
+      if (fish && fish.is(m.d) && G.Geo.dist(l.lon, l.lat, m.lon, m.lat) <= guideRange) fishClues.push({ d: m.d, at: m });
+      if (Math.abs(m.lat - st.cam.lat) > reachY || Math.abs(G.Geo.wrapLon(m.lon - st.cam.lon)) > reachX) return;
       var mp = toScreen(m.lon, m.lat);
       if ((mp[0] < -200 || mp[0] > viewport.width + 200 || mp[1] < -200 || mp[1] > viewport.height + 200) && !G.Disc.isPlant(m.d)) return;
       G.Explore.drawMarker(ctx, m, mp, m.r * z, st.t);
@@ -2927,12 +2976,9 @@
   /* 작은 해도 — 양피지 지형(G.ChartArt.terrain)은 한 번 그리는 데 20ms 넘게 걸려, 0.3초마다 통째로 다시 그리면 항해가 툭툭 끊겼다 (2026-11-01).
      지형은 따로 담아 두고 배가 조금 움직일 때는 담아 둔 지형을 그만큼 옮겨 그린다. 도시·표식·배·가장자리는 늘 새로 그린다.
      지형을 새로 그리는 때: 처음 · 멀리(miniTerrMove°) 움직였을 때 · 새로 살핀 바다가 생기고 miniTerrAge초가 지났을 때 · 해도 그림이 새로 들어왔을 때 */
-  function drawMini() {
+  function drawMini(refresh) {
     if (!hudEl.mini) return;
     var s = S(), l = s.loc, P = FXS();
-    st.lastMini = st.dayCount;
-    st.miniMarksVer = G.Explore.ver;
-    st.lastMiniT = st.t; st.lastMiniLoc = [l.lon, l.lat];
     var W = 284, H = 194, w = 40, h = w * 388 / 568;
     var box = { lon0: l.lon - w / 2, lon1: l.lon + w / 2, lat0: l.lat - h / 2, lat1: l.lat + h / 2 };
     var mt = st.miniTerr, rev = s.chartRevision || 0, art = G.ChartArt ? G.ChartArt.revision : 0;
@@ -2951,12 +2997,17 @@
     if(st.miniJob){
       var job=st.miniJob, until=performance.now()+G.FX.loop.workBudgetMs, part;
       do { part=job.steps.next(); } while(!part.done&&performance.now()<until);
+      // 지형을 나누어 그리는 중에도 새 단서는 즉시 반영하고, 같은 표식·도시 판의 중복 복사는 건너뛴다.
+      if (!part.done && !refresh) return;
       if(part.done){
         st.miniJob=null;
         mt=st.miniTerr={cv:part.value,lon:job.lon,lat:job.lat,t:job.t,rev:job.rev,art:job.art,s:job.s};
         mdx=G.Geo.wrapLon(mt.lon-l.lon); mdy=mt.lat-l.lat;
       }
     }
+    st.lastMini = st.dayCount;
+    st.miniMarksVer = G.Explore.ver;
+    st.lastMiniT = st.t; st.lastMiniLoc = [l.lon, l.lat];
     var cv = st.miniCv || (st.miniCv = document.createElement('canvas'));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     var cx = cv.getContext('2d', {willReadFrequently:true}), paper = (G.FX.chart && G.FX.chart.paper) || [226, 206, 160];

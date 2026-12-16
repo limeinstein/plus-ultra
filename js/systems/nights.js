@@ -226,7 +226,7 @@
     // 동료가 될까
     await play([['sinbad', '세렌디브의 왕은 이제 없지만, 산과 골짜기는 그대로구려. 내 이야기는 거짓이 아니었소 — 그대가 증인이오.'],
       ['sinbad', '…그런데 말이오, 제독. 바스라로 돌아가 이야기만 하며 늙느니, 그대 배에서 여덟째 항해를 하고 싶소. 나를 뱃사람으로 써 주겠소?']]);
-    var j = await UI.ask('뱃사람 신드바드', [{ label: '함께 가자 — 동료로 맞는다', value: 'join' }, { label: '세렌디브에서 작별한다', value: 'bye' }], who('sinbad'));
+    var j = G.Arslan && await G.Arslan.refuseOffer('sinbad') ? 'bye' : await UI.ask('뱃사람 신드바드', [{ label: '함께 가자 — 동료로 맞는다', value: 'join' }, { label: '세렌디브에서 작별한다', value: 'bye' }], who('sinbad'));
     b.step = 5;
     b.joined = j === 'join' && !!joinMate('sinbad', '뱃사람 신드바드가 동료가 되었다 (항해술 3)');
     if (b.joined) await play([['sinbad', '하하! 여덟째 항해의 시작이오. 이번엔 배를 잃지 않게 해 주시오.']]);

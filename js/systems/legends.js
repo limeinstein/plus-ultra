@@ -47,7 +47,7 @@
     var role = G.ROLES.map(function (r) { return r.id; }).filter(function (rid) { return !s.mates.some(function (x) { return x.role === rid; }); })[0] || 'none';
     var nm = { id: id, role: role, ev: 1, joined: U.dateNum(s.date), loyal: K().loyal || 80, from: c ? c.id : (s.loc && s.loc.city != null ? s.loc.city : s.player.home) };
     if (role === 'none') { var free = s.fleet.ships.slice(1).filter(function (x) { return !R.captain(x); })[0]; if (free) { nm.role = 'captain'; nm.ship = free.uid; } }
-    G.State.recruitMate(s, nm, 'event');
+    if (!G.State.recruitMate(s, nm, 'event')) return null;
     if (G.CrewAuto) G.CrewAuto.refresh();   // 기함의 빈 방이나 다른 배 자리에 능력에 맞게 (js/systems/crewauto.js)
     delete s.flags['gone_' + id];
     G.State.log(U.j(m.name, '이/가') + ' 동료가 되었다.');
@@ -56,12 +56,15 @@
     return nm;
   };
   /** 부하로 맞을지 묻는다 */
-  function offer(ids, c, q) {
+  async function offer(ids, c, q) {
+    if (G.Arslan && ids.every(function (id) { return G.Arslan.refuses(id); })) {
+      await G.Arslan.refuse();
+      return false;
+    }
     var wage = U.sum(ids, R.mateWage);
     return UI.confirm((q || '') + (q ? '\n' : '') + ids.map(function (id) { return G.MATE[id].name; }).join('·') + U.jx(G.MATE[ids[ids.length - 1]].name, '을/를') + ' 부하로 맞이하겠습니까? (월급 금화 ' + U.num(wage) + '닢)', '부하로 맞이한다', '다음에').then(function (ok) {
       if (!ok) return false;
-      ids.forEach(function (id) { LG.join(id, c); });
-      return true;
+      return ids.map(function (id) { return LG.join(id, c); }).some(Boolean);
     });
   }
 
@@ -112,6 +115,7 @@
       await say('liu_bei', '고맙소, 제독. 오늘부터 우리 셋의 목숨은 제독의 배와 함께하오.');
       await say('zhang_fei', where === 'zhuo' ? '좋다! 오늘은 이 복숭아밭이 잔칫상이다! 남은 제사 술을 다 내오시오!' : '좋다! 오늘은 내가 산다! 주인장, 여기 술 한 동이!');
     } else {
+      if (G.Arslan && G.Arslan.refuses(BRO[0])) { T.done = 1; return; }
       T.met.pop();   // 다음에 또 청한다 (같은 곳이라도)
       await say('liu_bei', '아직 때가 아니라면 기다리겠소. 우리는 이 땅 어딘가의 ' + (where === 'zhuo' ? '들판이나 ' : '') + '술집에 있을 것이오.');
     }
@@ -159,6 +163,7 @@
     var cu = cur(), D = st().dart; if (!cu) return;
     cu.lgBuys = (cu.lgBuys || 0) + n;
     if (!LG.isFrance(c) || row('d_artagnan') || gone('d_artagnan') || D.done || cu.lgDart || cu.lgBuys < (K().dartBuys || 3)) return;
+    if (G.Arslan && G.Arslan.refuses('d_artagnan')) return;   // 영입할 수 없는 총사에게 준비금을 빌려 주지 않는다.
     cu.lgDart = 1;
     var s = S(), loan = K().dartLoan || 2000;
     // 이미 돈을 빌려준 뒤 합류를 거절했으면 다음 만남에서 또 빌려 가던 것 — 이번에는 빌리지 않고 합류만 청한다 (QA 2026-10-23)
@@ -288,7 +293,9 @@
     if (!sr || sr.role !== 'interp' || !LG.isOttoman(c)) return;
     if (O.cities.indexOf(c.id) >= 0) return;                   // 한 도시에서는 한 사람
     if ((R.investLv ? R.investLv(c.id) : 0) < (K().investLv || 5)) return;
-    var it = OTT.filter(function (o) { return !row(o.id) && !gone(o.id); })[0];
+    var it = OTT.filter(function (o) {
+      return !row(o.id) && !gone(o.id) && !(O.declined && O.declined[o.id] && G.Arslan && G.Arslan.refuses(o.id));
+    })[0];
     if (!it) return;
     // 알리바바: 부하가 aliBabaMates명을 넘어야 — 마흔 도적이 아직 그를 쫓으니, 그보다 많은 무리와 함께여야 바다로 나선다 (2026-11-08)
     if (it.id === 'ali_baba' && LG.mateCount() <= LG.aliBabaNeed()) {
@@ -307,7 +314,9 @@
       await say(it.id, it.lines[i]);
     }
     if (await offer([it.id], c, G.MATE[it.id].name + U.jx(G.MATE[it.id].name, '이/가') + ' 부하가 되기를 청한다.')) await say(it.id, it.id === 'aladdin' ? '마지막 소원은 이걸로 됐습니다. 아니, 램프를 쓸 필요도 없었네요!' : '참깨! ……아, 그냥 기뻐서요.');
-    else { O.cities.pop(); await say(it.id, '마음이 바뀌시면 이 교역소로 오세요.'); }
+    else if (G.Arslan && G.Arslan.refuses(it.id)) {
+      (O.declined || (O.declined = {}))[it.id] = true;
+    } else { O.cities.pop(); await say(it.id, '마음이 바뀌시면 이 교역소로 오세요.'); }
   }
 
   // ================================================================ 귀띔 (그 고장 사람들이 한 번씩 들려준다)
@@ -349,7 +358,7 @@
     wrapAfter(B.tavern, 'enter', async function (x, c) {
       if (x.r === false || (cur() && cur().kind !== 'tavern')) return;
       if (LG.isChina(c) && broReady()) await hint('tao', CC.npc('tavernkeeper', '술집 주인'), '요즘 이 고장 술집마다 세 사내가 돌아다닌다더군. 귀 큰 사내, 수염 긴 사내, 고리눈 사내. 탁군 복숭아밭에서 형제를 맺었다나.\f술을 시원하게 몇 잔 사는 손님한테는 저쪽에서 먼저 말을 건다지. 탁군은 북경에서 남서쪽으로 뭍길 하루 남짓일세.');
-      if (LG.isFrance(c) && !row('d_artagnan') && !st().dart.done) await hint('dart', CC.npc('tavernkeeper', '술집 주인'), '가스코뉴에서 올라온 촌뜨기 하나가 노란 말을 끌고 시장을 기웃거리더군. 물건을 잔뜩 사는 손님만 보면 눈을 반짝인다지 뭔가.');
+      if (LG.isFrance(c) && !row('d_artagnan') && !st().dart.done && !(G.Arslan && G.Arslan.refuses('d_artagnan'))) await hint('dart', CC.npc('tavernkeeper', '술집 주인'), '가스코뉴에서 올라온 촌뜨기 하나가 노란 말을 끌고 시장을 기웃거리더군. 물건을 잔뜩 사는 손님만 보면 눈을 반짝인다지 뭔가.');
       await muskDuel(c);
     });
     // 여관: 들를 때마다 (제갈량)

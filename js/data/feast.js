@@ -366,9 +366,9 @@
   /* 고장 — 이름과 열리는 길(그 고장 나라를 고를 수 있게 되거나, 그 고장 궁정의 작위를 받으면) */
   G.FEAST_CULTURES = {
     KR: { name: '조선', realms: ['KR'] },
-    JP: { name: '일본', realms: [] },
-    CN: { name: '명', realms: [] },
-    VN: { name: '대월', realms: [] },
+    JP: { name: '일본', realms: ['JP'] },
+    CN: { name: '명·청', realms: ['MING', 'QING'] },
+    VN: { name: '대월', realms: ['VN'] },
     IN: { name: '인도', realms: ['DL', 'GJ', 'VJ'] }
   };
 

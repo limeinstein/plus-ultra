@@ -19,6 +19,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.goto(game, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
     const r = await page.evaluate(async () => {
+      await G.Game.ensureGeo();
       const out = {}, UI = G.UI, CT = G.Court, F = G.Fame;
       function fresh(nation) {
         const sk = {}; G.SKILLS.forEach(x => { sk[x.id] = 2; });

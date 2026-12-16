@@ -59,16 +59,17 @@
     var b = st(); if (row() || gone() || today() >= K().death) return false;
     b.offerAt = today();
     await play([[ID, line]]);
+    if (G.Arslan && G.Arslan.refuses(G.MATE[ID])) { await G.Arslan.refuse(); return false; }
     var ok = await UI.confirm('아이작 뉴턴을 동료로 맞이하겠습니까? (월급 금화 ' + U.num(R.mateWage(ID)) + '닢)', '동료로 맞이한다', '다음에');
     if (!ok) { await play([[ID, '…그렇소. 나는 혼자 일하는 데 익숙하오.']]); return false; }
-    var nm = G.Legend && G.Legend.join ? G.Legend.join(ID, G.CITY_DATA[K().london]) : null;
-    if (!nm && !row()) { var s = S(); G.State.recruitMate(s, { id: ID, role: 'none', joined: today(), loyal: 80 }, 'event'); }
+    if (!G.Legend.join(ID, G.CITY_DATA[K().london])) return false;
     await play([[ID, '좋소. 내 공책과 프리즘, 그리고 달의 표를 가져가겠소. 바다 위에서 조수와 달을 재는 일 — 육지의 서재에서는 절대 못 하는 셈이오.']]);
     return true;
   }
   function offerOpen() {
     var b = st(), t = today();
     if (!b || !b.met || row() || gone() || cityNow() !== K().london) return false;
+    if (G.Arslan && G.Arslan.refuses(G.MATE[ID])) return false;
     if (t < 16900920 || t >= K().death) return false;
     return !b.offerAt || U.dayIndex(S().date) - dayIdx(b.offerAt) >= K().reOffer;
   }

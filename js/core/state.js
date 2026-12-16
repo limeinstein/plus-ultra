@@ -7,8 +7,11 @@
 
   // 실제 영입에서만 호출한다. 시작 일행 배치와 분함대 복귀는 영입에 포함하지 않는다.
   ST.recruitMate = function (s, row, source) {
+    // 사건이 명부에 바로 넣거나 영입 실패 뒤 다시 시도해도 같은 조건을 적용한다.
+    if (s.arslan && G.Arslan && G.Arslan.rejectJoin(row, s)) return null;
     s.mates.push(row);
     if (G.RecruitPoll) G.RecruitPoll.hired(s, row, source);
+    return row;
   };
 
   var CHART_W = 720, CHART_H = 360; // 0.5 degree cells
@@ -56,7 +59,7 @@
     var home = N ? N.home : p.nation === 'PT' ? 0 : 7;
     var S = {
       version: 1,
-      tradeGoodsVersion: 1,   // 이미 나뉜 교역품의 ID는 불러올 때 다시 추정하지 않는다.
+      tradeGoodsVersion: 2,   // 이미 나뉜 교역품과 도시별 판매품을 다시 보정하지 않는다.
       seed: Math.floor(U.rand() * 1e9),
       date: { y: 1480, m: 5, d: 1 },
       day: 0,

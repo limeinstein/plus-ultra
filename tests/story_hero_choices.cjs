@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require('../tools/procedural_art/node_modules/playwright-core');
-const root = path.resolve(__dirname, '..'), out = path.join(root, 'artifacts/story-heroes-20261215');
+const root = path.resolve(__dirname, '..'), out = process.env.SHOT_DIR || path.join(root, 'artifacts/story-heroes-20261215');
 const cast = {navigator_white:'photo',jessica:'jhook',soyoung:'song',arslan:'arslan',adrian:'gold'};
 fs.mkdirSync(out, {recursive:true});
 
@@ -98,9 +98,17 @@ fs.mkdirSync(out, {recursive:true});
         }
         const sel=G.STORY_MODES.find(m=>m.id===mode);
         const startAge={photo:22,jhook:20,song:18,arslan:18,gold:22}[mode];
+        if(id==='arslan'){
+          s.arslan={beats:{}}; hero.look='casanova';
+          for(const age of [17,18,19,20,40,70]){
+            const key='portraits/story-player/arslan'+(age<18?'_teen':age>=70?'_elderly':age>=40?'_thirties':'');
+            check(I.pick(K.heroPortrait(hero,age))===key && I.pick(K.heroHalf(hero,age))===key+'_half','본편 초상 '+age);
+          }
+          check(I.pick(K.heroPortrait({look:id},18))==='portraits/story-player/arslan_teen','일반 열여덟 살 미리보기');
+        }
         check(K.heroPortrait(hero,startAge)[0]===sel.face && K.heroHalf(hero,startAge)[0]===sel.half,'이야기 선택과 첫 장면');
         if(id==='arslan'){
-          s.arslan={beats:{a4_crown:1}}; hero.look='casanova';
+          s.arslan.beats.a4_crown=1;
           for (const [beat,outfit] of [['','crown'],['f_rome','cardinal']]){
             G.Arslan.currentBeat=beat;
             for (const [age,tail] of [[20,''],[40,'_thirties'],[70,'_elderly']]) {

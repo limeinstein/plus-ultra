@@ -60,7 +60,14 @@ async function depart(destHint) {
   const keep = { mate: C.mate, ask: C.mateAsk, fade: G.UI.fade, go: G.Game.go };
   let t0, asked = 0, went = null;
   C.mate = async () => {};
-  C.mateAsk = async (txt, opts) => { asked++; if (asked === 1) { out.askMs = +(now() - t0).toFixed(1); out.autoBtn = opts[1].label; out.autoDis = !!opts[1].dis; return 'auto'; } out.warn = txt; return true; };
+  C.mateAsk = async (txt, opts) => {
+    asked++;
+    if (asked === 1) { out.askMs = +(now() - t0).toFixed(1); out.autoBtn = opts[1].label; out.autoDis = !!opts[1].dis; return 'auto'; }
+    out.warn = txt;
+    // 출항 준비로 날짜가 넘어가면 예상 바람도 달라진다. 경고가 뜬 시점에 같은 항로를 독립적으로 다시 잰다.
+    if (destHint != null) out.exact = { measured: RT.measured(c.id, destHint), days: RT.days(c.id, destHint), date: { ...s.date } };
+    return true;
+  };
   G.UI.fade = async fn => fn();
   G.Game.go = (sc, arg) => { went = { sc, arg, ms: +(now() - t1).toFixed(1) }; };
   // 가장 먼 항로망 항구(곧장 오간 적 없는 곳)를 즐겨찾기에 올려 맨 위에 둔다
@@ -128,7 +135,7 @@ async function sail(arg) {
       return { sup, before, rough: G.Routes.roughDays ? G.Routes.roughDays(0, 77) : null };
     });
     T.chain.tight.d = await page.evaluate(depart, 77);
-    T.chain.tight.exact = await page.evaluate(() => ({ measured: G.Routes.measured ? G.Routes.measured(0, 77) : null, days: G.Routes.days(0, 77) }));
+    T.chain.tight.exact = T.chain.tight.d.exact || { measured: false, days: null };
     console.log('60항구 체인', JSON.stringify(T.chain));
     errs.push(...page.errs); await page.close();
     // ---------------- 180항구 + 항로 약 1500

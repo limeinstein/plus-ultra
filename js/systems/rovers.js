@@ -58,8 +58,8 @@
   function take(id, n) { var c = S().fleet.cargo, cg = c && c[id]; if (!cg) return 0; n = Math.min(cg.q, n); if (R.takeCargoLots) R.takeCargoLots(cg, null, n, 0); cg.q -= n; if (cg.q <= 0) delete c[id]; return n; }
   function foodNeed(days) { return Math.ceil(R.dailyUse() * days); }
   function join(id) {
-    var s = S(), nm = G.Legend && G.Legend.join ? G.Legend.join(id, null) : null;
-    if (!nm) { nm = { id: id, role: 'none', joined: today(), loyal: K().loyal }; G.State.recruitMate(s, nm, 'event'); }
+    var nm = G.Legend.join(id, null);
+    if (!nm) return null;
     nm.loyal = Math.max(nm.loyal || 0, K().loyal || 80);
     if (G.Achieve && G.Achieve.afterHire) { try { G.Achieve.afterHire(id); } catch (e) { console.error(e); } }
     return nm;
@@ -208,12 +208,13 @@
       ['hamel', knew ? '(배를 알아보고 눈을 크게 뜬다) 그 배! 그 이름! 제주 앞바다에서 우리를 건졌던… 열세 해 만이오! 일지에 적어 둔 그대로요!' : '(겁에 질려 노를 멈춘다) 조선 수군이 아니라 서양 배다! …나는 헨드릭 하멜. 스페르베르호의 서기였소. 열세 해 동안 이 나라에 붙잡혀 있었소. 나가사키로 가려 하오.'],
       ['hamel', '우리를 고발하지 말아 주시오. 이 작은 배로는 일본까지 갈 수 있을지 모르겠소. 동인도 회사는 우리에게 열세 해 치 품삯을 빚졌지. 그걸 받아 내려면 이 이야기를 적어 가야 하오.']
     ]); });
+    var canHire = !(G.Arslan && G.Arslan.refuses(G.MATE.hamel));
     var v = await UI.ask('달아나는 하멜의 작은 배', [
-      { label: '하멜을 우리 배에 태운다 (일곱은 나가사키로)', value: 'take' },
+      canHire && { label: '하멜을 우리 배에 태운다 (일곱은 나가사키로)', value: 'take' },
       { label: '나가사키로 가는 물길과 물·식량만 건넨다', value: 'guide' },
-      { label: '못 본 척 지나간다', value: 'pass' }], who('hamel'));
+      { label: '못 본 척 지나간다', value: 'pass' }].filter(Boolean), who('hamel'));
     if (v === 'pass') { later('hamel', 'pass'); refresh(); return true; }
-    if (v === 'take' && free('hamel')) {
+    if (v === 'take' && canHire && free('hamel')) {
       b.hamel = 'joined';
       await play([['hamel', '…좋소. 동료들은 나가사키의 데지마로 가고, 나는 그대 배에서 이 일지를 마저 적겠소. 조선말이라면 내가 그대 배에서 누구보다 잘하오. 장부도 볼 줄 알지 — 서기였으니까.']]);
       join('hamel'); item('hamel_journal');
@@ -305,10 +306,10 @@
     if (b[key] === 'won') {
       b[key] = 'friends';
       await withPic(P.pic + '_friends', '술잔을 나누다', function () { return play(P.win); });
-      P.mates.forEach(function (id) { if (free(id)) join(id); });
+      var joined = P.mates.filter(function (id) { return free(id) && join(id); }).map(function (id) { return G.MATE[id].name; });
       item(P.item);
-      log(P.title + '와 맞붙어 이기고 짐을 털었다. 그날 밤 술잔을 나눈 뒤 ' + P.mates.map(function (id) { return G.MATE[id].name; }).join('와 ') + U.jx(G.MATE[P.mates[P.mates.length - 1]].name, '이/가') + ' 동료가 되었다.');
-      UI.toast(P.mates.map(function (id) { return G.MATE[id].name; }).join(' · ') + ' — 동료가 되었다', 'heart', 5600);
+      log(P.title + '와 맞붙어 이기고 짐을 털었다.' + (joined.length ? ' 그날 밤 술잔을 나눈 뒤 ' + U.j(joined.join('와 '), '이/가') + ' 동료가 되었다.' : ' 그날 밤 함께 술잔을 나눴다.'));
+      if (joined.length) UI.toast(joined.join(' · ') + ' — 동료가 되었다', 'heart', 5600);
     } else {
       var loot = Math.round(s.player.gold * K().plunder); s.player.gold -= loot;
       await withPic(P.pic, P.title, function () { return play(P.lose); });

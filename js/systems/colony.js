@@ -1,12 +1,12 @@
 /* 개척 도시 (G.Colony) — 자료·대사·조정값: js/data/colony.js · 건물(감찰관 저택·총독부): js/city/colonyhall.js
-   ■ 언제: 통합 명성이 G.BALANCE.colony.fame[n](200,000 · 400,000)을 넘을 때마다 제독의 나라 국왕이 부른다 (소식 · 왕궁 메뉴 「새 도시 개척」).
+   ■ 언제: 제독마다 통합 명성이 G.BALANCE.colony.fame[n]에 이르면 남은 후보지에서 한 곳씩 고른다 (소식 · 왕궁 메뉴 「새 도시 개척」).
    ■ 흐름 (도시마다 state.colony.list[i].stage)
      부름 → 제 나라의 왕궁이나 시 참사회에서 전용 후보지를 고른다 → stage 0 「○○ 개척지」(항구만)
      0 → 개척지에 도착하면 제독이 이름을 지어 도시를 세운다 → 1 항구·술집·교역소·여관(+성문)
      1·2·3 → 개척민이 곡물(밀)이나 목재를 청한다 — 항구 메뉴 「개척 물자를 넘긴다」 → 2 시장·교회 / 3 조합·감찰관 저택 / 4 총독부
      4 → 총독부에서 총독에 오른다(칭호 「○○ 총독」) · 아내와 아이들을 총독 관저로 모실 수 있다(state.player.seat = 그 도시)
    ■ 개척 도시는 자료(G.CITY_DATA)에 없는 도시라, 일지를 열 때·새로 시작할 때 G.Colony.apply()가 1000번부터 끼워 넣는다 (옛 저장·자료와 번호가 겹치지 않게).
-   ■ 저장: state.colony = { list: [{ id, key, nat, owner, name, stage, founded, need: {good, qty}, nextDay, gov, built: [] }], call: { sp, day, heard, n } }
+   ■ 저장: state.colony = { list: [{ id, key, generation, nat, owner, name, stage, founded, need: {good, qty}, nextDay, gov, built: [] }], call: { sp, day, heard, n, generation } }
      없으면 아직 일어나지 않은 것 (옛 저장 그대로 열린다). state.player.seat — 가족이 사는 도시 (없으면 고향 player.home). */
 (function (G) {
   'use strict';
@@ -21,9 +21,23 @@
   // ================================================================ 자료
   CO.sites = function () { return G.COLONY_SITES || []; };
   CO.site = function (key) { return CO.sites().filter(function (x) { return x.key === key; })[0] || null; };
-  CO.st = function () { var s = S(); return s && s.colony ? s.colony : null; };
+  function generation() { return S().player.generation || 1; }
+  CO.st = function () {
+    var s = S(), cl = s && s.colony;
+    // 아직 터를 고르지 않은 선대의 부름은 새 제독의 명성으로 다시 판정한다.
+    if (cl && cl.call && (cl.call.generation || 1) !== generation()) cl.call = null;
+    return cl || null;
+  };
   function ensure() { var s = S(); if (!s.colony) s.colony = { list: [], call: null }; return s.colony; }
   CO.list = function () { var c = CO.st(); return c ? c.list : []; };
+  function chosenCount() {
+    var gen = generation(), since = S().player.since;
+    return CO.list().filter(function (e) {
+      if (e.generation != null) return e.generation === gen;
+      // 옛 일지는 터를 고른 해와 취임한 해만 비교할 수 있다. 같은 해라 구분이 안 되면 선대 몫으로 둔다.
+      return gen === 1 || (since != null && Math.floor(e.chosen / 10000) > since);
+    }).length;
+  }
   CO.get = function (id) { var l = CO.list(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; };
   CO.of = function (c) { return c && c.colony != null ? CO.get(c.colony) : null; };
   CO.isColony = function (c) { return !!(c && c.colony != null); };
@@ -115,11 +129,11 @@
     var s = S(), out = [], b = K(); if (!s || !s.player) return out;
     if (G.Tutorial && G.Tutorial.active && G.Tutorial.active()) return out;
     if (G.Story && G.Story.active && G.Story.active()) return out;   // 이야기 모드는 아버지를 찾는 이야기 — 개척은 하지 않는다
-    var cl = CO.st(), n = cl ? cl.list.length : 0, th = b.fame || [];
+    var cl = CO.st(), n = chosenCount(), th = b.fame;
     if ((!cl || !cl.call) && n < th.length && (s.player.fame || 0) >= th[n] && CO.candidates().length) {
       var sp = commissioner();
       if (sp) {
-        cl = ensure(); cl.call = { sp: sp.id, day: s.day, n: n };
+        cl = ensure(); cl.call = { sp: sp.id, day: s.day, n: n, generation: generation() };
         var msg = sp.bld === 'mansion' ? fill(L.councilNews, { seat: seatName(sp) }) : fill(n ? L.newsAgain : L.news);
         out.push({ icon: 'crown', text: msg, history: true });
         G.State.log(msg);
@@ -156,24 +170,25 @@
   CO.audience = async function (sp) {
     var cl = CO.st(), s = S(); if (!cl || !cl.call) return;
     var who = SP().speaker(sp);
-    if (!cl.call.heard) { cl.call.heard = 1; await say(sp.bld === 'mansion' ? L.councilPlea : cl.list.length ? L.again : L.plea, who); }
-    var v = await UI.ask(fill(L.ask), [{ label: '세울 곳을 고른다', value: 'pick' }, { label: '조금 더 생각해 본다', value: 'later' }], who);
-    if (v !== 'pick') { await say(L.later, who); return; }
+    var lines = sp.id === 'kr_king' ? (SP().voiceKey(sp) === 'eastQueen' ? L.krQueen : L.kr) : L;
+    if (!cl.call.heard) { cl.call.heard = 1; await say(sp.bld === 'mansion' ? L.councilPlea : cl.call.n ? lines.again : lines.plea, who); }
+    var v = await UI.ask(fill(lines.ask), [{ label: '세울 곳을 고른다', value: 'pick' }, { label: '조금 더 생각해 본다', value: 'later' }], who);
+    if (v !== 'pick') { await say(lines.later, who); return; }
     var key = await CO.chooseSite();
-    if (!key) { await say(L.later, who); return; }
+    if (!key) { await say(lines.later, who); return; }
     var site = CO.site(key), e = CO.plant(key);
     if (!e) return;
-    await say(L.chosen, who, { place: site.place, grant: U.num(K().grant || 0) });
+    await say(lines.chosen, who, { place: site.place, grant: U.num(K().grant || 0) });
     UI.toast('해도에 「' + G.CITY_DATA[e.id].name + '」 — ' + site.name + '. 그곳에 입항하면 도시를 세운다.', 'flag', 7000);
   };
   /** 개척지를 정한다: 도시 자료에 「○○ 개척지」(항구만)를 넣고 해도에 올린다 */
   CO.plant = function (key) {
     var s = S(), site = CO.site(key), b = K();
-    if (!site || site.nat !== natCode() || used(key)) return null;
+    if (!site || site.nat !== natCode() || used(key) || chosenCount() >= b.fame.length) return null;
     var cl = ensure();
     var id = (b.idBase || 1000) + cl.list.length;
     while (G.CITY_DATA[id]) id++;
-    var e = { id: id, key: key, nat: natCode(), owner: natName(), name: '', stage: 0, chosen: U.dateNum(s.date), built: [] };
+    var e = { id: id, key: key, generation: generation(), nat: natCode(), owner: natName(), name: '', stage: 0, chosen: U.dateNum(s.date), built: [] };
     cl.list.push(e); cl.call = null;
     var c = CO.sync(e);
     if (s.known.indexOf(id) < 0) s.known.push(id);
@@ -187,7 +202,7 @@
   /** 세울 곳 고르기 — 해도 위의 후보와 목록. 고른 key (그만두면 null) */
   CO.chooseSite = function () {
     var sites = CO.candidates();
-    if (!sites.length) return Promise.resolve(null);
+    if (!sites.length || chosenCount() >= K().fame.length) return Promise.resolve(null);
     sites.forEach(function (x) { x._why = CO.reach(x); });
     var lon0 = Math.min.apply(null, sites.map(function (x) { return x.lon; })) - 14, lon1 = Math.max.apply(null, sites.map(function (x) { return x.lon; })) + 14;
     var lat0 = Math.min.apply(null, sites.map(function (x) { return x.lat; })) - 12, lat1 = Math.max.apply(null, sites.map(function (x) { return x.lat; })) + 12;
@@ -429,6 +444,10 @@
   CO.html = function () {
     var cl = CO.st(); if (!cl || (!cl.list.length && !cl.call)) return '';
     var h = '<div class="sep"></div><h4 style="margin:0 0 8px">개척 도시</h4>';
+    var n = chosenCount(), th = K().fame, left = CO.candidates().length;
+    h += '<p>이번 제독이 고른 터 ' + n + '/' + th.length + '곳 · 남은 후보지 ' + left + '곳' +
+      (!left ? ' · 모든 터를 골랐습니다.' : n >= th.length ? ' · 다음 세대에 더 개척할 수 있습니다.' :
+        cl.call ? '' : ' · 다음 부름은 통합 명성 ' + U.num(th[n]) + '부터입니다.') + '</p>';
     if (cl.call) { var sp = G.SPONSOR[cl.call.sp]; if (sp) h += '<div class="hint-item"><div class="tx">' + U.esc(seatName(sp)) + '에서 새 도시를 세울 제독을 부른다.</div></div>'; }
     cl.list.forEach(function (e) {
       var site = CO.site(e.key) || {}, st = STAGES[e.stage] || {};

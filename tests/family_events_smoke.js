@@ -100,7 +100,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     console.log(JSON.stringify(sea));
     ok(sea.r1 && !sea.r2 && sea.said >= 4 && sea.pic && sea.love > 70 && /^sea_/.test(sea.seen[0]), '바다: 아내와 「' + sea.seen[0] + '」 (그림과 함께), 정이 쌓임 · 20일 안에는 다시 안 일어남');
 
-    // ④ 술집 데이트 · 배에 탄 아내와 한잔
+    // ④ 술집 데이트 · 배우자 동승 시 술집 메뉴
     const tav = await page.evaluate(async () => {
       const s = window.__fresh({ wife: false }), m = window.__maid2, c = G.CITY_DATA[m.city];
       s.maids[m.id] = { aff: 30, met: 1 };
@@ -110,11 +110,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const after = G.FamEv.canDate(m.id);
       const s2 = window.__fresh({ wife: true }); s2.player.wifeAboard = true;
       const menu = G.Scenes.city.B.tavern.menu(G.CITY_DATA[0]).filter(Boolean).map(x => x.label);
-      return { before: before.ok, can: can.ok, aff: s.maids[m.id].aff, after: after.ok, why: after.why, seen: Object.keys(s.player.famEv.seen), menu: menu.indexOf('아내와 한잔한다') >= 0 };
+      return { before: before.ok, can: can.ok, aff: s.maids[m.id].aff, after: after.ok, why: after.why, seen: Object.keys(s.player.famEv.seen), aboard: !!G.FamEv.aboardWife('tavern'), menu };
     });
     console.log(JSON.stringify(tav));
     ok(!tav.before && tav.can && tav.aff > 60 && !tav.after && /^tav_/.test(tav.seen[0]), '여급: 호감 40부터 「함께 시간을 보낸다」 → ' + tav.seen[0] + ' (호감 60 → ' + tav.aff + ', 다음은 ' + tav.why + ')');
-    ok(tav.menu, '배에 아내가 있으면 술집 메뉴에 「아내와 한잔한다」');
+    ok(tav.aboard && !tav.menu.some(label => label.includes('한잔한다')) && tav.menu.includes('술을 주문한다'), '배우자 동승 시에도 한잔한다 항목 없이 일반 술 주문 유지');
 
     // ⑤ 혼례: 여급 → 술집 잔치(본처·둘째), 부하 → 갑판 혼례
     const wed = await page.evaluate(async () => {
@@ -206,12 +206,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       }, [id, opt]);
       await page.waitForTimeout(1800);
       await page.keyboard.press('Enter'); await page.waitForTimeout(700);
-      await page.screenshot({ path: path.join(OUT, 'family_' + name + '.png') });
+      if (!process.env.NO_SCREENSHOTS) await page.screenshot({ path: path.join(OUT, 'family_' + name + '.png') });
       if (name === 'lanterns') { var vis = await page.evaluate(() => { const b = document.querySelector('.famscene img'); return b ? [b.naturalWidth, b.getBoundingClientRect().width | 0] : null; }); }
       for (let i = 0; i < 12 && !(await page.evaluate(() => window.__done)); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(400); }
     }
     ok(vis && vis[0] === 576, '그림이 화면에 뜬다 (원본 ' + (vis && vis[0]) + '×256)');
     ok(!errors.length, '콘솔 오류 0 ' + errors.join(' | '));
-    console.log('스크린샷: ' + OUT);
+    if (!process.env.NO_SCREENSHOTS) console.log('스크린샷: ' + OUT);
   } catch (e) { console.error('✗', e.message); console.error(errors.join('\n')); process.exitCode = 1; } finally { await browser.close(); }
 })();

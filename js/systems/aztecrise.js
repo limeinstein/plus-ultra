@@ -59,7 +59,7 @@
     var role = G.ROLES.map(function (r) { return r.id; }).filter(function (rid) { return !s.mates.some(function (x) { return x.role === rid; }); })[0] || 'none';
     var nm = { id: id, role: role, ev: 1, joined: today(), loyal: loyal || 60, from: cityNow() };
     if (role === 'none') { var free = s.fleet.ships.slice(1).filter(function (x) { return !R.captain(x); })[0]; if (free) { nm.role = 'captain'; nm.ship = free.uid; } }
-    G.State.recruitMate(s, nm, 'event');
+    if (!G.State.recruitMate(s, nm, 'event')) return false;
     if (G.CrewAuto) G.CrewAuto.refresh();
     log(U.j(m.name, '이/가') + ' 동료가 되었다.');
     UI.toast(m.name + ' 동료가 되었다. (' + (R.roleName ? R.roleName(nm) : nm.role) + ')', 'people', 5000);
@@ -318,6 +318,7 @@
         ['ar_noble', '와, 왕자님, 제발…! 무릎을 꿇으십시오! 저분의 노여움을 사면 우리 모두…!'],
         ['chimalpopoca', '꿇는 것은 네 무릎이다. 내 것은 아니다.']
       ]);
+      if (G.Arslan && G.Arslan.refuses(G.MATE.az_chimal)) return 'free';
       return UI.ask('엎드린 귀족들 사이에 홀로 서 있는 황태자 치말포포카 — 어떻게 하겠는가?', [
         { label: '「너 같은 사내라면 내 배에 태우겠다」 — 황태자를 동료로 맞는다 (귀족들도 살려 준다)', value: 'mate' },
         { label: '「모두 살려 주겠다. 너도 가라」 — 황태자를 풀어 준다', value: 'free' }], me());
@@ -370,6 +371,7 @@
         ['chimalpopoca', '바다의 사람. 남쪽 산을 돌아보고 왔다. 메시카의 사람들은 밭을 갈고 있고, 아무도 나를 틀라토아니라 부르지 않더군. 그것으로 됐다.'],
         ['chimalpopoca', '…그런데 빚은 아직 그대로다. 메시카의 아들은 진 빚을 안고 늙지 않는다. 네 배에 자리가 있다면 — 나는 네 곁에 서겠다. 주인으로는 부르지 않겠지만.']
       ]);
+      if (G.Arslan && G.Arslan.refuses(G.MATE.az_chimal)) { await G.Arslan.refuse(); return 'no'; }
       return UI.ask('황태자 치말포포카가 배에 오르겠다고 한다.', [
         { label: '배에 태운다', value: 'mate' },
         { label: '「빚은 없다. 네 산을 지켜라」 — 사양한다', value: 'no' }], me());

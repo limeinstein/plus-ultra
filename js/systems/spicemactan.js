@@ -432,7 +432,7 @@
       [null, '그날 밤, 바닷가의 맹그로브 숲. 엔리케가 혼자 앉아 있다. 그의 발치에 사슬 한 줄이 끊긴 채 놓였다.'],
       ['EN', '(제독을 보고 놀라지도 않는다) 오실 줄 알았어요. 저는 이제 정말로 아무의 것도 아니에요. 서쪽으로 가고 싶어요. 말라카로. 세상을 한 바퀴 다 돌아서요. …태워 주실래요?']
     ]); });
-    var v = await UI.ask('엔리케 데 말라카가 서쪽으로 가고 싶어 한다', [
+    var v = G.Arslan && await G.Arslan.refuseOffer('h_enrique') ? 'free' : await UI.ask('엔리케 데 말라카가 서쪽으로 가고 싶어 한다', [
       { label: '「타시오」 — 배에 태운다', value: 'ship', icon: 'ship' },
       { label: '그가 가는 길을 막지 않는다 — 혼자 가게 둔다', value: 'free' }], me());
     b.enrique = v === 'ship' ? 'joined' : 'free';
@@ -454,7 +454,7 @@
         ['BU', '흰 사람들은 다시 올 거요. 더 많은 배로. 나는 그들이 어디서 오는지, 그 바다가 얼마나 큰지 보고 싶소. 숙부(라푸라푸)께서도 가라 하셨소. 「바다를 아는 놈이 하나는 있어야 한다」고.'],
         ['BU', '(웃으며 금니를 반짝인다) 아낙들이 울겠지만 걱정 마시오. 나는 바다에 장가들었소. 그대 배의 갑판이면 신방으로 충분하오.']
       ]); });
-      var v = await UI.ask('불란이 배에 오르겠다고 한다', [
+      var v = G.Arslan && await G.Arslan.refuseOffer('sm_bulan') ? 'no' : await UI.ask('불란이 배에 오르겠다고 한다', [
         { label: '「오시오, 막탄의 달」 — 배에 태운다', value: 'yes', icon: 'people' },
         { label: '「그대의 바다를 지키시오」 — 남겨 둔다', value: 'no' }], me());
       if (v === 'yes') {

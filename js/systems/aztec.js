@@ -89,12 +89,12 @@
   /** 사건으로 부하가 된다 (술집의 고용 절차 없이 — 급료는 그대로) */
   function joinMate(id, loyal) {
     var s = S(), m = G.MATE && G.MATE[id]; if (!m || hasMate(id)) return false;
-    delete s.flags['gone_' + id];
     if (R.tidyCaptains) R.tidyCaptains();
     var role = G.ROLES.map(function (r) { return r.id; }).filter(function (rid) { return !s.mates.some(function (x) { return x.role === rid; }); })[0] || 'none';
     var nm = { id: id, role: role, ev: 1, joined: today(), loyal: loyal || 70, from: cityNow() };   // ev: 사건으로 얻은 부하 (이별에서 뺀다 — js/systems/mateleave.js)
     if (role === 'none') { var free = s.fleet.ships.slice(1).filter(function (x) { return !R.captain(x); })[0]; if (free) { nm.role = 'captain'; nm.ship = free.uid; } }
-    G.State.recruitMate(s, nm, 'event');
+    if (!G.State.recruitMate(s, nm, 'event')) return false;
+    delete s.flags['gone_' + id];
     if (G.CrewAuto) G.CrewAuto.refresh();   // 기함의 빈 방이나 다른 배 자리에 능력에 맞게 (js/systems/crewauto.js)
     log(U.j(m.name, '이/가') + ' 동료가 되었다.');
     UI.toast(m.name + ' 동료가 되었다. (' + (R.roleName ? R.roleName(nm) : nm.role) + ')', 'people', 5000);
@@ -215,8 +215,8 @@
         ['aguilar', '같이 떠밀려 온 곤살로 게레로는 오지 않겠다 하오. 마야 여자와 혼인해 아이가 셋이고, 얼굴에 문신까지 했소. 「나는 여기 사람이다」라더군.'],
         ['aguilar', '나를 구해 준 은혜를 갚겠소. 마야 말이라면 내가 다 옮겨 드리리다.']
       ]); });
-      joinMate('aguilar', 75);
-      await play([['cortes', '…허, 내 사람들보다 그대가 먼저 찾았구려. 할 수 없지. 대신 서쪽에서 통역이 필요하면 그대 배에 묻겠소.']]);
+      if (joinMate('aguilar', 75)) await play([['cortes', '…허, 내 사람들보다 그대가 먼저 찾았구려. 할 수 없지. 대신 서쪽에서 통역이 필요하면 그대 배에 묻겠소.']]);
+      else await play([['cortes', '수도사를 구해 줘서 고맙소. 내 배에 자리를 마련하겠소.']]);
       log('코수멜 섬 해안에서 여덟 해 동안 마야 사람들 사이에 살던 수도사 헤로니모 데 아길라르를 구했다.');
       G.Fame.add('so', 40);
     } else if (v === 'follow') {

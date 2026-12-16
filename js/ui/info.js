@@ -157,7 +157,8 @@
       (G.Court && G.Court.best() ? '<div class="center" style="margin-top:6px">' + G.Court.titlesHtml() + '</div>' : '') + '</div><div>' +
       '<div class="kv" style="grid-template-columns:110px 1fr 110px 1fr">' +
       (marriageTitles.length ? '<div>혼인 호칭</div><div style="grid-column:span 3">' + marriageTitles.map(U.esc).join(' · ') + '</div>' : '') +
-      '<div>나이</div><div>' + R.age() + '세 (' + p.born.m + '월 ' + p.born.d + '일생 · ' + z.name + ')</div><div>명성</div><div>' + U.num(p.fame) + '</div>' +
+      '<div>나이</div><div>' + R.age() + '세 (' + p.born.m + '월 ' + p.born.d + '일생 · ' + z.name + ')</div><div>' + (p.generation > 1 ? '본인 명성' : '명성') + '</div><div>' + U.num(p.fame) + '</div>' +
+      (p.generation > 1 ? '<div>가문 명성</div><div style="grid-column:span 3">' + U.num(G.Fame.family()) + ' <span class="muted">선대와 본인의 명성을 합한 값</span></div>' : '') +
       '<div>소지금</div><div>' + U.num(p.gold) + '닢</div><div>예금</div><div>' + U.num(p.bank) + '닢</div>' +
       '<div>악명</div><div>' + U.num(p.notoriety) + '</div><div>건강</div><div>' + Math.round(p.hp) + ' / 100</div>' +
       (G.Fame ? '<div>명성 갈래</div><div style="grid-column:span 3">' + G.Fame.html() + '</div>' : '') +
@@ -296,12 +297,16 @@
     var figure = kind === 'fig' && G.FIGUREHEAD[d.figureId || it.id];
     var stat = kind === 'weapon' ? '공격 ' + d.atk : kind === 'armor' ? '방어 ' + d.def : kind === 'gift' && d.gv ? '호감 ' + d.gv : kind === 'mgift' && d.gv ? '남자 선물 ' + d.gv : '';
     if (d.navTool && G.ITEM[d.navTool]) stat += (stat ? ' · ' : '') + '항해 도구: ' + G.ITEM[d.navTool].name;
-    var ist = R.itemStatText ? R.itemStatText(it.id) : ''; if (ist) stat = stat ? stat + ' · ' + ist : ist;   // 책 → 지력, 악기·장신구·놀이 도구 → 매력
+    var ist = R.itemStatText && it.id !== 'leo_notebook' ? R.itemStatText(it.id) : ''; if (ist) stat = stat ? stat + ' · ' + ist : ist;   // 거울 글씨 공책의 지력은 발명품 설명에서 안내한다.
     var tags = (R.isProof(it) ? ' <span class="tag warn-text">「' + U.esc(G.DISC[it.disc] ? G.DISC[it.disc].name : '') + '」 증거</span>' : rl ? ' <span class="tag">내 물품</span>' : '') + (it.read ? ' <span class="tag">읽음</span>' : '') + (G.FigFx && figure ? G.FigFx.tag(figure) : '') + (function () { var b = R.buysOf ? R.buysOf(it) : {}, ks = Object.keys(b).filter(function (k) { return G.CITY_DATA[k]; }); if (!ks.length && it.from != null && G.CITY_DATA[it.from]) return ' <small class="muted">' + G.CITY_DATA[it.from].name + '에서 삼</small>'; return ks.length ? ' <small class="muted">' + ks.map(function (k) { return G.CITY_DATA[k].name; }).join('·') + '에서 삼' + (ks.length === 1 ? ' · ' + U.num(b[ks[0]]) + '닢' : '') + '</small>' : ''; })();
     var ob = rl && rl.real && rl.real.obj;
     var extra = (ob ? '<div class="muted" style="font-size:13px">실존 유물 — ' + U.esc(ob.museum) + (ob.no ? ' ' + U.esc(ob.no) : '') + '</div>' : '') + (figure ? (G.FigFx ? G.FigFx.html(figure, true) : '') + '<div class="muted" style="font-size:14px">조선소의 「개조 → 선수상」에서 배에 달 수 있다 (품삯 150닢).</div>' : '');
     var val = rl ? '<div class="muted" style="font-size:14px">값 ' + U.num(G.Disc.relicValue(it)) + '닢' + (stat ? ' · ' + stat : '') + '</div>' : stat ? '<div class="muted" style="font-size:14px">' + stat + '</div>' : '';
     var itemDesc = it.id === 'photo' && G.STORY && G.STORY.photo ? G.STORY.photo.desc : (it.desc || d.desc || '');
+    if (d.invention && G.Leo) {
+      var effect = G.Leo.effectText(it.id);
+      if (effect) extra += '<div class="up"><b>' + (it.id === 'leo_notebook' ? '' : G.T('제독이 지니면') + ' · ') + U.esc(effect) + '</b></div>';
+    }
     return { kind: kind, kindName: rl && R.isProof(it) ? '미보고 유물' : G.ITEM_KIND[kind] || (kind === 'keepsake' ? '소중한 물건' : '') || (G.RELIC_KIND && G.RELIC_KIND[kind]) || '그 밖',
       tags: tags, remaining: it.n > 1 ? ' <small class="muted">(남은 사용 ' + it.n + '회)</small>' : '',
       description: U.esc(itemDesc) + val + extra };
@@ -537,7 +542,7 @@
         '<div>목적</div><div><b>' + U.esc(G.Errand.name(k)) + '</b>' + (k.small ? ' <span class="tag">작은 계약</span>' : '') + '</div><div>기한</div><div>' + U.fmtDate(due) + (U.dateNum(s.date) > k.due ? ' <span class="warn-text">(기한 초과)</span>' : '') + '</div>' +
         '<div>선금</div><div>' + U.num(k.advance) + '닢</div><div>성공 보수</div><div>' + U.num(k.reward) + '닢' + (tk && tk.fame ? ' · 명성 +' + G.Fame.mul(tk.kind === 'procure' ? 'tr' : 'ex', tk.fame) : '') + '</div>' +
         '<div>상태</div><div>' + (G.Errand.done(k) ? '<span class="good-text">' + G.Errand.status(k) + '</span>' : G.Errand.status(k)) + '</div></div>' +
-        (tk && tk.kind !== 'confirm' ? '<div class="hint-item" style="margin-top:10px"><div class="tx">' + U.esc(tk.desc || '') + (sp && G.Sponsor.fameNeed(sp) > s.player.fame ? ' (후원자를 만날 명성이 모자라면 집사에게 보고합니다)' : '') + '</div></div>' : d && !k.circ ? '<div class="hint-item" style="margin-top:10px"><div class="tx">' + U.esc(G.Disc.hintText(d)) + '</div></div>' : '') +
+        (tk && tk.kind !== 'confirm' ? '<div class="hint-item" style="margin-top:10px"><div class="tx">' + U.esc(tk.desc || '') + (sp && G.Sponsor.audienceNeed(sp) > s.player.fame ? ' (후원자를 만날 명성이 모자라면 집사에게 보고합니다)' : '') + '</div></div>' : d && !k.circ ? '<div class="hint-item" style="margin-top:10px"><div class="tx">' + U.esc(G.Disc.hintText(d)) + '</div></div>' : '') +
         (k.loan ? '<div class="muted" style="margin-top:6px;font-size:15px">빌린 배: ' + U.esc(k.loanName || '') + '호 — 정산할 때 돌려줍니다. 잃으면 배값을 물어야 합니다.</div>' : '') +
         (G.Plan && !tk && !G.Disc.foundByMe(k.disc) ? G.Plan.html(G.Plan.forContract()) : '');
     } else html += '<div class="muted">진행 중인 계약이 없습니다. 단서를 모아 왕궁이나 저택의 후원자를 찾아가 모험을 제안하십시오. 아직 이름이 없으면 후원자(또는 집사)에게 「작은 일거리」를 청해 해도 작성·물자 조달·소문 확인부터 시작할 수 있습니다.</div>';
@@ -664,7 +669,12 @@
       ctx.clearRect(0, 0, w, h);
     }
     var currentCity = !opts.ship && s.loc.mode === 'city' ? G.CITY_DATA[s.loc.city] : null, positionMarked = false;
-    function px(lon, lat) { return [(lon - lon0) / (lon1 - lon0) * w, (lat1 - lat) / (lat1 - lat0) * h]; }
+    function px(lon, lat) {
+      // 날짜 변경선을 걸친 작은 해도에도 맞은편 경도의 항구·단서를 표시한다.
+      var dx = lon - lon0;
+      if (lon0 < -180 || lon1 > 180) dx = G.Geo.wrapLon(lon - (lon0 + lon1) / 2) + (lon1 - lon0) / 2;
+      return [dx / (lon1 - lon0) * w, (lat1 - lat) / (lat1 - lat0) * h];
+    }
     var fs = Math.max(9, Math.round(w / 110));
     ctx.font = fs + 'px ' + getComputedStyle(document.body).fontFamily;
     s.known.forEach(function (id) {
@@ -697,7 +707,7 @@
     if (!opts.noMarks && G.Explore && shipPos) {
       var f = G.FX.discoverySign, radius = G.DiscoverySign.chartRadius(U.clamp(fs * f.chartScale, f.chartMin, f.chartMax));
       G.Explore.markers(shipPos.lon, shipPos.lat, 'sea').forEach(function (m) {
-        var p = px(m.lon, m.lat); if (p[0] < -radius || p[0] > w + radius || p[1] < -radius || p[1] > h + radius) return;
+        var p = px(G.Geo.wrapLon(m.lon), m.lat); if (p[0] < -radius || p[0] > w + radius || p[1] < -radius || p[1] > h + radius) return;
         drawn.push({ m: m, x: p[0], y: p[1], radius:radius });
         G.DiscoverySign.drawChart(mist || ctx, m.d, p[0], p[1], radius);
       });

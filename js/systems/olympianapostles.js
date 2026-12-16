@@ -68,7 +68,11 @@
   OP.near = function () {
     OP.sync(); var l = S().loc;
     if (!l || l.mode !== 'land') return [];
-    return list().filter(function (a) { var b=row(a), c=b.unlocked && !b.hired && OP.city(a); return c && !member(a.id) && G.Geo.dist(l.lon,l.lat,c.lon,c.lat) <= K().nearCity; });
+    return list().filter(function (a) {
+      if (G.Arslan && G.Arslan.refuses(a.id) && row(a).passed) return false;
+      var b=row(a), c=b.unlocked && !b.hired && OP.city(a);
+      return c && !member(a.id) && G.Geo.dist(l.lon,l.lat,c.lon,c.lat) <= K().nearCity;
+    });
   };
   function ready(a) { return (row(a).next || 0) <= S().day; }
   OP.canOpen = function () {
@@ -79,7 +83,7 @@
     if (G.UninvitedApostles) G.UninvitedApostles.claimRewards();
     var near=OP.near(), opts=list().map(function (a) {
       var b=row(a), c=b.unlocked && OP.city(a), available=near.indexOf(a)>=0 && ready(a);
-      var status=b.hired?'고용 완료':!b.unlocked?'성소 미발견':b.passed?'고용 대기':(b.next||0)>S().day?'하루 뒤 재도전':'';
+      var status=b.hired?'고용 완료':!b.unlocked?'성소 미발견':b.passed?(G.Arslan && G.Arslan.refuses(a.id)?'시련 통과':'고용 대기'):(b.next||0)>S().day?'하루 뒤 재도전':'';
       return {label:a.god+'의 시련 · '+(c?c.name+' 성문 밖':'「'+G.DISC[a.discovery].name+'」 발견 후')+(status?' · '+status:''),value:a.id,dis:!available};
     });
     opts.push({label:'돌아간다',value:'back'});
@@ -88,6 +92,7 @@
     return false;
   };
   async function recruit(a) {
+    if (G.Arslan && await G.Arslan.refuseOffer(a.id)) return;
     var b=row(a);
     var v=await UI.ask(a.name+'의 이름을 선원 명부에 올릴까? 월급 '+U.num(G.R.mateWage(a.id))+'닢.',[
       {label:a.name+U.jx(a.name,'을/를')+' 동료로 맞는다',value:'hire'},{label:'다음에 맞는다',value:'later'}],who(a));

@@ -75,6 +75,8 @@ uniform float uReliefMax;
 uniform int uReliefIterations;
 uniform int uNeighborRadius;
 uniform int uNoiseOctaves;
+uniform int uShadowSteps;
+uniform int uTreeLayers;
 uniform vec4 uInlandRects[4];
 uniform int uInlandCount;
 uniform float uInlandFeather;
@@ -549,7 +551,8 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
   // 큰 산맥이 드리우는 그림자 (해 쪽으로 몇 걸음 가며 높이를 어림한다)
   float msh = 0.0;
   if (Ew > 0.03) {
-    for (int i=1;i<=5;i++){
+    // 고도를 읽는 긴 경로를 컴파일 때 다섯 벌로 펼치지 않도록 반복 횟수를 따로 전한다.
+    for (int i=1;i<=uShadowSteps;i++){
       float t = float(i)*0.085;
       vec2 q = ll + SUNXY*t; vec2 uq = uvOf(q);
       float Eq = textureLod(uClim, uq, 0.0).b * textureLod(uClim, uq, 2.0).b;
@@ -889,23 +892,29 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
     canopy *= 0.85 + 0.3*fbm(p*9.0 + 7.0, 2);
     canopy *= 1.0+(patchF-.5)*.10; // 같은 지역 숲은 작은 명암 차이만 둔다    // 빛깔이 다른 숲 무리
     vec3 farC = mix(col, canopy, smoothstep(0.1, 0.8, dens));
-    if (tpx >= 2.4 && uQuality > 0.3 && uDetailOn<.5) {
+    // 같은 나무 계산을 한 곳에서만 한다. 먼 숲, 확대 시 두 겹, 탐험 시 한 겹은 종전과 같다.
+    bool nearTrees = tpx >= 2.4 && uQuality > 0.3 && uDetailOn<.5;
+    if (nearTrees || (uDetailOn>.5 && uMode>=.5)) {
+      float fine = nearTrees ? smoothstep(11.0, 16.0, tpx) : 0.0;
       float gsh = 0.0;
-      vec4 tl = treeLayer(p, dens, tsz, conif, trop, sav, gsh);
-      float fine = smoothstep(11.0, 16.0, tpx);
-      if (fine > 0.0) {
-        float gsh2 = 0.0; vec4 t2 = treeLayer(p + vec2(0.37, 0.61), dens, tsz*0.42, conif, trop, sav, gsh2);
-        tl = mix(tl, t2, fine); gsh = mix(gsh, gsh2, fine);
+      vec4 tl = vec4(0.0);
+      for (int layer=0;layer<uTreeLayers;layer++){
+        if (layer>0 && fine<=0.0) break;
+        float shade;
+        vec4 tree=treeLayer(layer==0?p:p+vec2(0.37,0.61),dens,
+          nearTrees?(layer==0?tsz:tsz*0.42):.085,conif,trop,sav,shade);
+        if (layer==0) { tl=tree; gsh=shade; }
+        else { tl=mix(tl,tree,fine); gsh=mix(gsh,shade,fine); }
       }
-      vec3 near = mix(col*(1.0 - 0.55*gsh), tl.rgb*(1.0 - 0.45*msh), tl.a);
-      col = mix(near, farC, smoothstep(4.0, 2.4, tpx));
-    } else if(uDetailOn>.5 && uMode<.5){
-      // 개별 나무는 항해·탐험 공통의 수종 그림으로만 그리고, 먼 숲에는 군락의 명암을 남긴다.
+      if (nearTrees) {
+        vec3 near = mix(col*(1.0 - 0.55*gsh), tl.rgb*(1.0 - 0.45*msh), tl.a);
+        col = mix(near, farC, smoothstep(4.0, 2.4, tpx));
+      } else {
+        vec3 grouped=mix(col*(1.0-gsh*.25),tl.rgb*(1.0-.30*msh),tl.a);
+        col=mix(grouped,col,smoothstep(105.0,235.0,pxD));
+      }
+    } else if(uDetailOn>.5) {
       col=mix(col,farC,mix(.82,.18,smoothstep(uForestZoom.x,uForestZoom.y,pxD)));
-    } else if(uDetailOn>.5){
-      float gsh=0.0;vec4 tl=treeLayer(p,dens,.085,conif,trop,sav,gsh);
-      vec3 grouped=mix(col*(1.0-gsh*.25),tl.rgb*(1.0-.30*msh),tl.a);
-      col=mix(grouped,col,smoothstep(105.0,235.0,pxD));
     } else col = farC;
   }
   // 맹그로브 (열대 해안의 짙은 숲 띠)
@@ -1729,7 +1738,7 @@ void main(){
   UNIFORMS.push('uBeachSwash','uTideFlat','uMapTone','uMarsh','uPolar','uFloeLook','uGlacier','uHeadland');
   UNIFORMS.push('uShelfTint','uChannelTint','uBasinTint','uFreshRipple','uFreshBed','uGrassTone','uFreshCurrent','uCourse','uBroadRiver',
     'uRiverReach','uRiverMotion','uRiverHigh','uRiverLow');
-  UNIFORMS.push('uSnowDrift','uSnowPile','uSnowGrain','uSnowDust');
+  UNIFORMS.push('uShadowSteps','uTreeLayers','uSnowDrift','uSnowPile','uSnowGrain','uSnowDust');
 
   /* 두 패스:
      · 지역 해안은 기존 해안 거리·포말 위에 물빛과 모래 폭만 조정한다. 세계 좌표·파도 식은 유지한다.
@@ -1957,6 +1966,7 @@ void main(){
     var gl = this.gl,ds=G.Terrain&&G.Terrain.size(),hyd=this._activeHydro;
     // 고정 반복을 드라이버가 펼쳐 큰 셰이더를 만드는 것을 피한다. 계산 순서와 횟수는 같다.
     gl.uniform1i(u.uReliefIterations,12);gl.uniform1i(u.uNeighborRadius,1);gl.uniform1i(u.uNoiseOctaves,6);
+    gl.uniform1i(u.uShadowSteps,5);gl.uniform1i(u.uTreeLayers,2);
     gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,this.texDetail);gl.uniform1i(u.uTerrainDetail,4);
     // 셰이더의 배열 크기만큼 한 번만 마련하고, 이번 화면에 쓴 앞부분만 넘긴다.
     var areas = this._areaData || (this._areaData = {

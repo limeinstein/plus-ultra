@@ -98,6 +98,7 @@
       await UI.say('제독! 기다렸소. 그동안 접시를 삼천 장 닦았소. 그사이에 접시 닦는 기계를 설계했는데, 주인장이 그것도 태울까 봐 못 만들게 하더군. 내가 천재인 걸 못 알아보는군.', ed());
     }
     await UI.say('나를 배에 태워 주시오. 바다 위라면 창고를 태워도 몽둥이 들고 쫓아올 주인이 없지 않소!\f장부 셈, 해도 그리기, 배 고치기, 사람 다루기, 흥정, 그림, 노래 — 시키면 다 하오. 다들 내가 천재인 걸 못 알아보지만, 제독은 다르리라 믿소.', ed('happy'));
+    if (G.Arslan && G.Arslan.refuses(G.MATE[ID])) { await G.Arslan.refuse(); e.done = s.day; return false; }
     var ok = await UI.ask('토마스 에디슨이 항해사로 함께 가겠다고 한다. (' + G.wageNote(ID) + ')', [
       { label: '배에 태운다', value: 1 },
       { label: '다음에 — 뉴욕에 남아 있으라', value: 0 }], Object.assign(me(), { cancel: false }));
@@ -106,8 +107,7 @@
       e.cool = s.day + (K().coolDays || 30);
       return false;
     }
-    var nm = G.Legend && G.Legend.join ? G.Legend.join(ID, c) : null;
-    if (!nm && !row()) { G.State.recruitMate(s, { id: ID, role: 'none', ev: 1, joined: U.dateNum(s.date), loyal: K().loyal || 85 }, 'event'); nm = row(); }
+    var nm = G.Legend.join(ID, c);
     if (!nm) return false;
     if (K().loyal) nm.loyal = Math.max(nm.loyal || 0, K().loyal);
     e.done = s.day;

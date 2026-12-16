@@ -77,8 +77,9 @@
   CG.keep = function (id) {
     var g = G.GOOD[id], k = K();
     if (!g) return 0;
-    if (k.keepGood && k.keepGood[id] != null) return k.keepGood[id];
-    return (k.keep && k.keep[g.cat]) || 0;
+    var days = k.keepGood && k.keepGood[id] != null ? k.keepGood[id] : (k.keep && k.keep[g.cat]) || 0;
+    if (!days || !R || !R.inventionBonus) return days;
+    return Math.round(days * (1 + R.inventionBonus('leo_hygrometer', 'keep')));
   };
   /** 이 짐(cg.d = 산 날, 여러 번 샀으면 양으로 가중한 날)의 파는 값 비율: 1 → decayMin */
   CG.fresh = function (id, cg, day) {

@@ -3,7 +3,7 @@
    · 제페토를 구해 둘을 태우고 가까운 도시에 내려 주면, 제페토가 「사내라면 본받을 만한 사람을 따라가는 거다」 하며 아들을 맡긴다.
    · 항해술·측량·과학·조선기술 3 / 로망스어(이탈리아 말) 3
    · 제페토가 떠나며 「아들의 분신」 피노키오 인형(소지품)을 준다 — 뱃노래가 울릴 때 50% 확률로 춤춰 음악 효과 ×1.5 (G.Pino.dance)
-   · 그림: images/portraits/legendary/pinocchio.png (얼굴상) · pinocchio_half.png (무릎상) — 없으면 코드 초상(이탈리아 양식).
+   · 그림: images/portraits/legendary/pinocchio.webp (얼굴상) · pinocchio_half.png (무릎상) — 없으면 코드 초상(이탈리아 양식).
      제페토: portraits/legendary/geppetto (없으면 코드 초상) · 장면: legend-events/pinocchio_whale · legend-events/geppetto_farewell
      카를로 콜로디의 소설(1883) 속 이야기를 빌렸지만, 여기서는 나무 인형이 아니라 바닷가 어촌의 진짜 사람 — 서른이 다 되도록 철이 안 든 어른이다 (2026-10-25 사용자 요청: 아이 아님). 뒤에 나온 영화의 모습(이름 붙은 고래, 귀뚜라미 따위)은 쓰지 않는다. */
 (function (G) {

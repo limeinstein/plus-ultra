@@ -467,7 +467,7 @@
     b.seen.cacafuego = v; refresh();
   }
   async function leg_guatulco() {
-    var b = st(), can = b.nuno || DC.trust() >= 2;
+    var b = st(), can = (b.nuno || DC.trust() >= 2) && !(G.Arslan && G.Arslan.refuses('dc_nuno'));
     await withPic('dc_guatulco', '과툴코의 바닷가 (1579)', function () { return play([
       [null, '누에바 에스파냐의 작은 항구 과툴코. 골든 하인드호가 물을 긷고 마을 교회에서 종을 떼어 간다. 보트 하나가 바닷가에 노인 하나를 내려 준다 — 해도 상자를 끌어안은 누누 다 실바다.'],
       ['dc_drake', '(보트를 가리키며) 누누는 여기 내려 주오. 열다섯 달 동안 좋은 길잡이였소. 이제부터 내가 갈 바다는 그도 모르는 바다요.'],

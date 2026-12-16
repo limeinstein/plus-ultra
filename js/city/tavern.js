@@ -91,8 +91,8 @@
       })(),
       (function () { var tg = T.targets(c); return tg.length ? { label: '목표를 수소문한다', icon: 'map', sub: tg.length + '곳', onClick: function () { return T.askTarget(c); } } : null; })(),
       { label: '선원을 모은다', icon: 'people', sub: T.crewSub(), onClick: function () { return T.crew(c); } },
-      cand.length ? { label: '항해사를 찾는다', icon: 'people', sub: cand.length + '명', onClick: function () { return T.hire(c); } }
-        : cur && !cur.looked ? { label: '손님을 둘러본다', icon: 'eye', onClick: function () { return T.look(c); } } : null,
+      { label: '항해사를 찾는다', icon: 'people', sub: cand.length + '명', onClick: function () { return T.hire(c); } },
+      !cand.length && cur && !cur.looked ? { label: '손님을 둘러본다', icon: 'eye', onClick: function () { return T.look(c); } } : null,
       m ? { label: '여급과 이야기', icon: 'heart', sub: m.name, onClick: function () { return T.maid(c, m); } }
         : (G.Img && G.Img.pick(G.Img.chain.maidCity(c)) ? { label: '여급과 이야기', icon: 'heart', onClick: function () { return T.servant(c); } } : null),
       { label: '포커를 권한다', icon: 'dice', onClick: async function () {
@@ -103,8 +103,7 @@
         if (mode) return G.Games.poker(c, mode);
       } },
       S().mates.length ? { label: '부하편성', icon: 'people', sub: S().mates.length + '명', onClick: function () { return T.organize(); } } : null,
-      G.MateTalk ? G.MateTalk.menuItem(c) : null,
-      G.FamEv && G.FamEv.aboardWife('tavern') ? { label: G.R.heroFemale() ? '남편과 한잔한다' : '아내와 한잔한다', icon: 'heart', sub: G.FamEv.aboardWife('tavern').name + (G.Wives && G.Wives.aboard().length > 1 ? ' 차례' : ''), dim: !G.FamEv.canWifeDate(), onClick: function () { if (!G.FamEv.canWifeDate()) { UI.toast(G.FamEv.aboardWife('tavern').name + U.jx(G.FamEv.aboardWife('tavern').name, '와/과') + '는 며칠 전에도 함께했다. ' + (G.FamEv.wifeDateWait ? G.FamEv.wifeDateWait() + '일 뒤에 다시.' : '조금 뒤에 다시.'), 'heart'); return; } return G.FamEv.wifeDate(c); } } : null
+      G.MateTalk ? G.MateTalk.menuItem(c) : null
     ];
   };
 
@@ -642,7 +641,8 @@
     var nm = { id: m.id, role: role, joined: U.dateNum(s.date), loyal: 40 + cm.lv * 10, from: c.id };   // from: 처음 만난 도시 (둘째 부인의 집 — wives.js)
     if (m.pirateRecruit) nm.loyal = Math.max(nm.loyal, G.BALANCE.wanted.recruit.loyalty);
     if (role === 'none') { var free = s.fleet.ships.slice(1).filter(function (x) { return !R.captain(x); })[0]; if (free) { nm.role = 'captain'; nm.ship = free.uid; } }   // 빈 배가 있으면 선장으로
-    G.State.recruitMate(s, nm, 'tavern'); role = nm;
+    if (!G.State.recruitMate(s, nm, 'tavern')) return false;
+    role = nm;
     if (G.MateDismiss) G.MateDismiss.hired(nm);
     if (G.CrewAuto) G.CrewAuto.refresh();   // 기함의 빈 방이나 다른 배 자리에 능력에 맞게 (js/systems/crewauto.js)
     G.State.log(U.j(m.name, '이/가') + ' 동료가 되었다.');
@@ -940,11 +940,39 @@
     }
   };
 
-  // ---------------------------------------------------------------- barmaid
+  // 호감은 달마다 줄어도 지난 만남은 남는다. 옛 일지에는 횟수 없이 호감이나 술을 산 날만 남기도 한다.
+  function maidGreeting(c, m, st) {
+    var k = G.BALANCE.maidGreeting, aff = st.aff, pv = R.stayNo();
+    var known = st.met > 0 || aff > 0 || st.last != null || st.lastPv != null || st.tipDay != null || st.lgMe || st.greetPv != null;
+    var friend = R.heroFemale() || R.isClergy(m), here = st.greetPv === pv, group;
+    st.met++;
+    if (st.giftThanks) group = !friend && aff >= k.close ? 'closeGift' : 'gift';
+    else if (!known) group = friend ? 'welcome' : 'first';
+    else if (friend && aff >= k.dear) group = 'confidante';
+    else if (!friend && aff >= k.close) group = here ? 'closeHere' : 'close';
+    else if (here) group = !friend && aff >= k.fond ? 'fondHere' : 'againHere';
+    else if (aff >= k.dear) group = 'dear';
+    else if (!friend && aff >= k.fond) group = 'fond';
+    else if (st.met >= k.regular) group = 'regular';
+    else group = friend ? 'friend' : 'again';
+
+    st.greetPv = pv;
+    delete st.giftThanks;
+    var text = U.pickFresh('maid:' + m.id + ':' + group, G.MAID_GREETINGS[group]);
+    // 새 대사가 아직 번역되지 않은 언어에서도 아는 사이에 초면 인사를 하지 않는다.
+    if (G.I18N && !G.I18N.isKo() && !G.I18N.tr(text, true)) {
+      if (!known) return '어서 오세요. 처음 뵙는 분이네요.';
+      if (!friend && aff >= k.close) return '당신 얼굴을 보니 정말 기뻐요.';
+      return aff >= k.dear ? '와 주셨군요! 기다리고 있었어요.' : '어머, 또 오셨네요!';
+    }
+    if (text.indexOf('{호칭}') >= 0) text = text.replace('{호칭}', (G.Court && G.Court.address(c)) || (friend ? '제독님' : '나으리'));
+    return text;
+  }
   T.maid = async function (c, m) {
     var s = S(), st = s.maids[m.id] || (s.maids[m.id] = { aff: 0, met: 0 }), who = T.maidSpeaker(m), like = G.LIKES[m.like];
     // 호감 값이 빠진 선물을 이미 건넨 옛 일지에는 호감이 null로 남을 수 있다.
     if (!Number.isFinite(st.aff)) st.aff = 0;
+    if (!Number.isFinite(st.met) || st.met < 0) st.met = 0;
     function scene(emotion, asking) {
       var o = {}, k; for (k in who) o[k] = who[k];
       o.layout = 'duo'; o.side = 'right'; o.partner = T.playerSpeaker(); o.emotion = emotion || 'warm';
@@ -953,12 +981,9 @@
     }
     function say(text, emotion) { return UI.say(text, scene(emotion, false)); }
     function ask(text, choices) { return UI.ask(text, choices, scene('warm', true)); }
-    st.met++;
     if (s.player.wife === m.id) { await say('어머, 당신! 여기서 뭐 해요? 집에서 기다릴게요.', 'happy'); return; }
     if (G.Wives && G.Wives.of(m.id)) { await say('어머, 당신! 옛 일터에 잠깐 들렀어요. 집으로 와요, 기다릴게요.', 'happy'); return; }
-    var greet = st.aff < 20 ? '어서 오세요. 처음 뵙는 분이네요.' : st.aff < 50 ? '어머, 또 오셨네요!' : st.aff < 80 ? '와 주셨군요! 기다리고 있었어요.' : '당신 얼굴을 보니 정말 기뻐요.';
-    if (G.R.heroFemale() && st.aff >= 80) greet = '제독님 오셨군요! 귀에 담아 둔 이야기가 있어요.';   // 여성 제독에게 여급은 정보원이다 (2026-11-23)
-    await say(greet, st.aff >= 50 ? 'happy' : 'warm');
+    await say(maidGreeting(c, m, st), st.aff >= G.BALANCE.maidGreeting.dear ? 'happy' : 'warm');
     // 이 술집을 혼인으로 떠난 부인의 안부 — 한 번 들른 사이 한 번 (js/systems/maidswap.js)
     var sisW = G.MaidSwap && G.MaidSwap.prevWife ? G.MaidSwap.prevWife(c.id) : null, cuS = C.current();
     if (sisW && cuS && !cuS.sisAsked) { cuS.sisAsked = 1; await say(G.MaidSwap.sisLine(c), 'warm'); }
@@ -1007,6 +1032,7 @@
         if (gi == null) continue;
         var it = gifts[gi]; R.removeItemObject(it);
         st.aff += options[gi].gain;
+        st.giftThanks = true;
         await say(U.pick(['어머, 이렇게 고운 걸 저에게요? 정말 고마워요!', '예뻐라! 소중히 간직할게요.']), 'happy');
       } else if (v === 'wed') {
         if (R.isClergy(m)) continue;

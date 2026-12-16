@@ -281,7 +281,7 @@
         [null, '그날 저녁, 시랑은 혼자 정성공의 사당에 들어가 오래 머물렀다. 문밖까지 울음소리가 들렸다.'],
         ['SL', '(사당을 나서며) …나는 그의 원수였소. 그래도 그는 이 바다에서 가장 큰 사람이었소. 이제 바다는 조용해질 것이오. 해금도 풀릴 것이고. 제독 같은 장사꾼들이 마음껏 오가겠지.']
       ]); });
-      var v = await UI.ask('시랑에게', [
+      var v = G.Arslan && await G.Arslan.refuseOffer('h_shilang') ? 'bye' : await UI.ask('시랑에게', [
         { label: '「함께 바다로 가시겠소?」 — 부하로 청한다', value: 'ask', icon: 'people' },
         { label: '「정해후(靖海侯)의 이름이 어울리시오」 — 작별한다', value: 'bye' }], me());
       if (v === 'ask' && !row('h_shilang')) { await play([['SL', '…황제께서 나를 정해후로 봉하신다는구려. 하지만 후작의 관복은 갑갑하오. 좋소! 몇 해쯤은 그대의 배에서 바람을 쐬어도 되겠지.']]); join('h_shilang', 85); b.shilang = 'join'; }

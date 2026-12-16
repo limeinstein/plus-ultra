@@ -97,14 +97,16 @@
       await lines(V.open, d.id, x, k);
       await lines(V.talk, d.id, x, k);
       var full = HP.pledgedRows().length >= keep();
-      var canPromise = !(G.Story && G.Story.noHeirs(s)), opts = [{ label: fill(V.join, x), value: 'join' }];
+      var canPromise = !(G.Story && G.Story.noHeirs(s)), opts = [];
+      if (!(G.Arslan && G.Arslan.refuses(d))) opts.push({ label: fill(V.join, x), value: 'join' });
       if (canPromise) opts.push({ label: fill(V.promise, x) + (full ? ' ' + V.promiseFull : ''), value: 'promise', dis: full });
       opts.push({ label: V.later, value: 'later' });
-      var v = await UI.ask(fill(V.ask, x), opts, mateSp(d.id));
+      var v = opts.length === 1 ? 'later' : await UI.ask(fill(V.ask, x), opts, mateSp(d.id));
       if (v === 'join') {
         await HP.stopPic(); await HP.pic('family-events/childfriend_join', '소꿉친구의 합류', { kind: 'join', k: k, people: [d] });
         var r = G.Legend && G.Legend.join ? G.Legend.join(d.id, c || G.CITY_DATA[s.player.home]) : null;
-        if (r) { delete r.ev; r.loyal = (G.BALANCE.oldGuard && G.BALANCE.oldGuard.kinLoyal) || 90; r.kin = 'friend'; }
+        if (!r) return false;
+        delete r.ev; r.loyal = (G.BALANCE.oldGuard && G.BALANCE.oldGuard.kinLoyal) || 90; r.kin = 'friend';
         k.cfriend.st = 'aboard';
         await lines(V.joinSay, d.id, x, k);
         var fc = d.friendClass && G.OLD_GUARD && G.OLD_GUARD.friendClasses && G.OLD_GUARD.friendClasses[d.friendClass];

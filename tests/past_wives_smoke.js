@@ -59,6 +59,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       G.Game.state.loc = { mode: 'city', city: 0, lon: lisbon.lon, lat: lisbon.lat };
       await T.maid(lisbon, nm);
       out.greet = said[0];
+      out.firstGreeting = G.MAID_GREETINGS.first.some(line => line.replace('{호칭}', G.Court.address(lisbon) || '나으리') === out.greet);
       // ---- 저장 · 불러오기
       const json = G.State.serialize();
       delete G.MAID[nm.id];
@@ -88,7 +89,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(/블랑카 왕녀·모르간 르 페이·이네스/.test(r.after.alert), '세대 교체 창: 「' + r.after.alert.trim() + '」');
     // 2026-11-09 (베타 피드백 #162): 여급은 혼인하는 순간 술집을 떠난다 — 은퇴 전부터 이미 새 여급이 서 있고(js/systems/maidswap.js MS.wed), 대가 바뀌어도 그대로
     ok(r.before.maid !== '이네스' && r.after.maidId !== 'm_lis' && r.after.maid !== '이네스' && r.after.newPic && r.after.newPic === r.after.oldPic, '리스본 술집: 혼인한 이네스 대신 새 여급 「' + r.after.maid + '」이 혼인 때부터 그대로 (얼굴 ' + r.after.newPic + ')');
-    ok(/처음 뵙는 분/.test(r.greet || ''), '새 여급은 처음 보는 사람처럼 맞는다: 「' + r.greet + '」');
+    ok(r.firstGreeting, '새 여급은 처음 보는 사람처럼 맞는다: 「' + r.greet + '」');
     ok(r.reload, '저장·불러오기 뒤에도 그 여급 그대로');
     ok(r.third.id !== r.after.maidId && r.third.name !== r.after.maid && r.third.pic !== r.after.newPic, '다음 대에도 또 다른 여급: ' + r.third.name + ' (' + r.third.pic + ')');
     ok(!r.old.morgan && r.old.sevId !== 'm_sev' && r.old.sev !== '카르멘', '옛 저장도 고친다: 모르간은 함대에서 내리고, 세비야 술집에는 카르멘 대신 ' + r.old.sev);
@@ -101,8 +102,10 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.evaluate(() => { const b = Array.from(document.querySelectorAll('button')).filter(x => x.offsetParent && x.textContent.trim() === '술집')[0]; if (b) b.click(); else G.Scenes.city.visit('tavern'); });
     for (let i = 0; i < 60; i++) { await page.waitForTimeout(500); if (await page.evaluate(() => !!document.querySelector('.tavern-maid'))) break; if (i % 6 === 5) await page.evaluate(() => { const b = Array.from(document.querySelectorAll('button')).filter(x => x.offsetParent && x.textContent.trim() === '술집')[0]; if (b && !G.UI.busy()) b.click(); }); if (await page.evaluate(() => G.UI.busy())) await page.keyboard.press('Enter'); }
     const tag = await page.evaluate(() => { const t = document.querySelector('.tavern-maid .tag'); return t ? t.textContent : ''; });
-    await page.screenshot({ path: path.join(OUT, 'past_wives_tavern.png') });
-    ok(tag && tag.indexOf('이네스') < 0 && tag.indexOf(r.thirdName) >= 0, '리스본 술집에 서 있는 여급: 「' + tag + '」 (그림: ' + path.join(OUT, 'past_wives_tavern.png') + ')');
+    await page.waitForFunction(() => !G.Img.busy());
+    const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+    if (!missing.length) await page.screenshot({ path: path.join(OUT, 'past_wives_tavern.png') });
+    ok(tag && tag.indexOf('이네스') < 0 && tag.indexOf(r.thirdName) >= 0, '리스본 술집에 서 있는 여급 「' + tag + '」' + (missing.length ? ' · 그림 누락으로 촬영 생략' : ''));
     ok(!errors.length, '콘솔 오류 0 ' + errors.join(' | '));
     console.log('\n통과');
   } catch (e) { console.error('✗', e.message); process.exitCode = 1; } finally { await browser.close(); }

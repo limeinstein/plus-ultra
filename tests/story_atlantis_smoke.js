@@ -21,7 +21,7 @@ async function boot(page) {
   await page.evaluate(() => { G.Scenes.discoveryCard = async () => {}; if (G.Names) G.Names.offer = async () => {}; });
 }
 (async function () {
-  const browser = await chromium.launch({ args: ['--no-sandbox', '--allow-file-access-from-files'] });
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--allow-file-access-from-files'] });
   const errors = [];
   try {
     // ① 편지를 먼저: 「지금 할 일」에 다음 고리가 곳과 함께, 고리를 찾을 때마다 다음 단서
@@ -46,7 +46,7 @@ async function boot(page) {
     ok(/크노소스/.test(a.g0) && /크레타/.test(a.g0) && /지브롤터 해협/.test(a.g0), '편지 뒤 수첩 「지금 할 일」: ' + a.g0.split('지금 할 일')[1].slice(0, 120));
     ok(/크노소스/.test(a.todo0), '도시 할 일에도 다음 고리');
     a.steps.forEach(st => ok(st.hinted, st.id + ' 찾음 → 다음: ' + st.next.join(',') + ' (단서 있음)'));
-    ok(/아소르스 남서쪽/.test(a.steps[5].g), '마지막 고리: 아소르스 남서쪽 바다');
+    ok(/아소르스 해저 고원 남동쪽/.test(a.steps[5].g), '마지막 고리: 아소르스 해저 고원 남동쪽 바다');
     ok(a.end === 'done' && a.said > 3, '아틀란티스 → 끝 (' + a.said + '줄)');
     await page.close();
 
@@ -64,7 +64,7 @@ async function boot(page) {
       // 바다에서 아틀란티스 자리로
       const d = G.DISC.atlantis; s.loc.mode = 'sea'; s.loc.lon = d.lon; s.loc.lat = d.lat; SAID.length = 0;
       try { G.Scenes.sea.update(0.016); } catch (e) { out.err = String(e); }
-      await new Promise(r => setTimeout(r, 300));
+      for (let i = 0, n = -1; i < 60 && (SAID.length !== n || !SAID.length); i++) { n = SAID.length; await new Promise(r => setTimeout(r, 1500)); }   // 이벤트 샷을 꾸리는 동안 대사가 잠깐 멎는다
       out.end = s.story.end; out.said = SAID.length;
       // 한 번 더 지나가도 다시 뜨지 않는다 (두 해가 안 지났다)
       SAID.length = 0; try { G.Scenes.sea.update(0.016); } catch (e) {} await new Promise(r => setTimeout(r, 200)); out.said2 = SAID.length;

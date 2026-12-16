@@ -242,7 +242,7 @@ WebGL2를 사용할 수 없습니다	WebGL2 no está disponible
 입고	En existencias
 @일마다 품목 변경 · 시장마다 악기 최대 @종	Las existencias cambian cada @ días · como mucho @ clases de instrumentos por mercado
 유물	reliquia
-발견한 자리에서 손에 넣는 물건 — 발견의 증거가 됩니다. 후원자에게 보고하면 바치고(서적·다음 탐험으로 이어지는 물건은 돌려받기도 함), 항구에서 스스로 발표하면 제독의 것이 되어 시장에 팔 수 있습니다. 파일: <code>images/relics/ID.png</code> · 권장 256×256 · 종류 공통 <code>relic-kinds/종류.png</code>	Un objeto que te llevas del lugar de un descubrimiento: la prueba del hallazgo. Si informas a tu patrocinador, se lo entregas (los libros y objetos que llevan a la siguiente expedición a veces te los devuelven); si lo anuncias tú mismo en puerto, es tuyo para venderlo en el mercado.
+발견 현장에서 얻은 유물은 후원자에게 증거로 바칩니다. 서적은 항상 돌려받고, 다음 탐험의 단서가 되는 다른 유물도 돌려받을 수 있습니다. 항구에서 스스로 발표하면 모든 유물을 갖고 시장에 팔 수 있습니다. 파일: <code>images/relics/ID.png</code> · 권장 256×256 · 종류 공통 <code>relic-kinds/종류.png</code>	Un objeto que te llevas del lugar de un descubrimiento: la prueba del hallazgo. Si informas a tu patrocinador, se lo entregas (siempre te devuelven los libros y a veces también otros objetos que conducen a la siguiente expedición); si lo anuncias tú mismo en puerto, es tuyo para venderlo en el mercado.
 사기	Porcelana
 · 읽으면 「@」 단서	· Leerlo da la pista «@»
 나오는 발견	Lleva al descubrimiento
@@ -253,6 +253,7 @@ WebGL2를 사용할 수 없습니다	WebGL2 no está disponible
 읽으면	Al leerlo
 같은 지역의 발견 단서 하나	Una pista de un descubrimiento de la misma región
 보고할 때	Al informar
+후원자에게 보여 주고 돌려받는다	Tu patrocinador lo examina y te lo devuelve
 후원자에게 바치지만 돌려받기도 한다	Se entrega a tu patrocinador, pero a veces te lo devuelven
 후원자에게 바친다	Se entrega a tu patrocinador
 발표할 때	Al anunciarlo
@@ -6787,3 +6788,4 @@ CC0 · CC BY · CC BY-SA (사진마다 다름)	CC0 · CC BY · CC BY-SA (varía 
 <button type="button" class="ck-cat@" data-cat="">전체 <small>@</small></button>@	<button type="button" class="ck-cat@" data-cat="">Todo <small>@</small></button>@
 원숭이 입 (보카 데 모노스)	La Boca de Monos
 뱀의 입 (보카 데 라 시에르페)	La Boca de la Sierpe
+후원자에게 바친 유물 중 서적은 항상 돌려받아 소지품에서 읽을 수 있다. 항구에서 직접 발표하면 모든 유물을 갖는다.	Tu patrocinador siempre devuelve los libros que presentas como prueba. Puedes leerlos en el inventario. Si anuncias el hallazgo en el puerto, conservas todas las reliquias.

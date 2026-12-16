@@ -40,7 +40,14 @@
     } else {
       if (arg.resumeFrom != null) L.resumeFromCity(G.CITY_DATA[arg.resumeFrom], arg.mount);
       else recoverCityReturn();
-      var lp0 = landPoint(s.loc.lon, s.loc.lat); s.loc.lon = lp0[0]; s.loc.lat = lp0[1];   // 성문으로 다시 나설 때·옛 저장 파일: 물 위면 가까운 뭍으로
+      // 옛 일지에서 성문을 막 나선 채 하구에 서 있는 경우도 복구한다. 도하 중이거나 도시에서 돌아올 때는 그 자리를 잇는다.
+      var loc = s.loc, home = loc.base;
+      var oldGate = arg.resumeFrom == null && !loc.days && home && home.type === 'city' &&
+        loc.lon === home.lon && loc.lat === home.lat && !dryGround(loc.lon, loc.lat);
+      if (oldGate || !walkable(loc.lon, loc.lat)) {
+        var lp0 = landPoint(loc.lon, loc.lat); loc.lon = lp0[0]; loc.lat = lp0[1];
+        if (st) { st.unit = {}; st.trail = []; }
+      }
       if (!st) st = newSt([s.loc.lon, s.loc.lat]);
       st.cam.lon = s.loc.lon; st.cam.lat = s.loc.lat; st.paused = true; st.path = null;
       if (arg.resumeFrom != null) st.cityPromptBlock = arg.resumeFrom;
@@ -71,6 +78,7 @@
   L.refreshBar = function () { if (st && st.alive) refreshBar(); };
   function cleanMount(m) { return m && m.id && m.id !== 'walk' && m.n > 0 ? { id: m.id, n: m.n, draft: m.draft || 'horse', style: m.style || null } : { id: 'walk', n: 0 }; }
   function MT() { var l = S().loc; return l.mount || (l.mount = { id: 'walk', n: 0 }); }
+  function scoutRadius(radius) { return radius * (1 + R.inventionBonus('leo_ornithopter', 'sight')); }
   L.mount = MT;
   L.exit = function () {
     pendingWalk = null;
@@ -275,14 +283,12 @@
   function toScreen(lon, lat) { var o = st.qo, rise = G.Terrain ? G.Terrain.lift(lon, lat) : 0; return [viewport.cx + G.Geo.wrapLon(lon - st.cam.lon) * st.cam.zoom + (o ? o[0] : 0), viewport.cy - (lat + rise - st.cam.lat) * st.cam.zoom + (o ? o[1] : 0)]; }
   L.toScreen = toScreen;
   function toWorld(x, y) { var o = st.qo, lon = st.cam.lon + (x - (o ? o[0] : 0) - viewport.cx) / st.cam.zoom, lat = st.cam.lat - (y - (o ? o[1] : 0) - viewport.cy) / st.cam.zoom; return G.Terrain ? G.Terrain.unproject(lon, lat) : [lon, lat]; }
-  // 편대의 표시 위치만 확인한다. 선장의 실제 이동·지형 판정과는 별개다.
-  function expeditionGround(x, y) { var p = toWorld(x, y); return walkable(p[0], p[1]); }
-  function dryCampGround(lon, lat) {
+  function dryGround(lon, lat) {
     return Math.abs(lat) < 90 && G.Geo.isLand(lon, lat) && !(G.Terrain && G.Terrain.ready && G.Terrain.isLake(lon, lat));
   }
-  function campGround(x, y) { var p = toWorld(x, y); return dryCampGround(p[0], p[1]); }
+  function campGround(x, y) { var p = toWorld(x, y); return dryGround(p[0], p[1]); }
   function refreshCampButton(l) {
-    var button = el.camp, disabled = !dryCampGround(l.lon, l.lat);
+    var button = el.camp, disabled = !dryGround(l.lon, l.lat);
     if (button.disabled === disabled && button.title) return;
     button.disabled = disabled;
     button.classList.toggle('disabled', disabled);
@@ -604,10 +610,10 @@
       S().fleet.fatigue, walking, speed, st.fastDays > 0, dt);
   }
   function animate(dt, px0, py0) {
-    var l = S().loc, z = st.cam.zoom, FP = (G.FX && G.FX.party) || {};
+    var l = S().loc, z = st.cam.zoom;
     var dx = G.Geo.wrapLon(l.lon - px0) * z, dy = (l.lat - py0) * z, moved = Math.hypot(dx, dy);
     if (moved > 60) moved = 0;                                  // 순간 이동(도시에서 다시 나올 때)
-    var s = FP.size || 1, kind = G.ExpeditionFormation.variant(l);
+    var s = G.ExpeditionFormation.mapSize(l, z), kind = G.ExpeditionFormation.variant(l);
     st.pxs = (st.pxs || 0) + (moved / Math.max(dt, 1e-3) - (st.pxs || 0)) * Math.min(1, dt * 3);
     var motion = readGround(st.effort || (st.effort = {}), kind === 'porter' ? 'foot' : kind,
       l.lon, l.lat, moved ? Math.atan2(dy, dx) : l.heading, dt, moved > .02, st.pxs, expeditionWade(l.lon, l.lat));
@@ -660,8 +666,9 @@
       payDay(msgs, terr);
       // 피로: 걸음의 피로는 탈것이 덜어 주고, 추위는 털옷·썰매가 조금 덜어 준다
       var landFat = G.SkillCombos ? G.SkillCombos.factor('landFatigue') : 1;
+      if (terr === 'mountain') landFat *= 1 - R.inventionBonus('leo_parachute', 'mountain');
       f.fatigue = U.clamp(f.fatigue + ((1.4 + (T.thirst ? 0.6 : 0)) * M.fatigue(mt, terr, l.party) + (T.cold ? 1 : 0) * M.cold(mt, l.party)) * landFat - R.skill('ops') * 0.3, 0, 100);
-      f.fatigue = Math.max(0, f.fatigue - R.skillRead('cook') * ((((G.BALANCE || {}).crewCare || {}).landCook) || 0.15));   // 요리: 야영지 끼니
+      f.fatigue = Math.max(0, f.fatigue - R.skillRead('cook') * ((((G.BALANCE || {}).crewCare || {}).landCook) || 0.15) - R.inventionBonus('leo_spit', 'fatigue'));   // 요리: 야영지 끼니
       if(G.Rain)G.Rain.landDay(msgs,terr,false);
       // 알맞지 않은 땅에서는 짐승을 잃는다
       var rk = M.risk(mt, terr);
@@ -671,9 +678,10 @@
       }
       var sickK = G.SkillCombos ? G.SkillCombos.factor('landSick') : 1;
       if (T.sick && U.chance((0.04 - R.skill('med') * 0.01) * (st.herbs > 0 ? 0.3 : 1) * sickK)) { var sk = U.ri(1, 2); l.party = Math.max(0, l.party - sk); f.crew = Math.max(0, f.crew - sk); if (f.crew <= 0) st.deathCause = 'illness'; msgs.push({ icon: 'skull', text: '열병으로 대원 ' + sk + '명을 잃었다.' }); }
-      G.State.revealChart(l.lon, l.lat, 0.6 + R.skill('survey') * 0.2 + G.Mounts.scout(MT(), l.party));
+      G.State.revealChart(l.lon, l.lat, scoutRadius(0.6 + R.skill('survey') * 0.2 + G.Mounts.scout(MT(), l.party)));
       // discover inland cities
-      G.CITY_DATA.forEach(function (c) { if (!R.cityExists(c) || s.known.indexOf(c.id) >= 0) return; if (G.Geo.dist(l.lon, l.lat, c.lon, c.lat) < 0.8) { s.known.push(c.id); UI.toast('새로운 도시 「' + c.name + '」' + U.jx(c.name, '을/를') + ' 발견했다!', 'castle', 4000); G.Fame.add('ex', 5); } });
+      var cityRadius = scoutRadius(0.8);
+      G.CITY_DATA.forEach(function (c) { if (!R.cityExists(c) || s.known.indexOf(c.id) >= 0) return; if (G.Geo.dist(l.lon, l.lat, c.lon, c.lat) < cityRadius) { s.known.push(c.id); UI.toast('새로운 도시 「' + c.name + '」' + U.jx(c.name, '을/를') + ' 발견했다!', 'castle', 4000); G.Fame.add('ex', 5); } });
       msgs.forEach(function (m) { UI.toast(m.text, m.icon, null, m.history ? { record: 'history', img: m.img, date: m.recordDate } : null); });
       refreshHud();
       if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();   // 기한을 넘긴·거둬들인 조합 의뢰 (js/systems/quest.js)
@@ -717,7 +725,7 @@
       if (G.Sekigahara) await G.Sekigahara.onLand(l.lon, l.lat, { battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 세키가하라의 들판 (js/systems/sekigahara.js)
       if (G.Princess) await G.Princess.onLand({ battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });
       // 정찰대: 가까운 발견물을 알아채고 지도에 표식을 남긴다
-      var sensed = G.Explore.sense('land', l.lon, l.lat, Math.max(st.scoutBoost || 1, 1 + G.Mounts.scout(MT(), l.party)));
+      var sensed = G.Explore.sense('land', l.lon, l.lat, scoutRadius(Math.max(st.scoutBoost || 1, 1 + G.Mounts.scout(MT(), l.party))));
       st.scoutBoost = 0;
       if (sensed.length) { await G.Explore.report(sensed, l.lon, l.lat, 'land'); st.marks = null; }
       if (st.herbs > 0) st.herbs--;
@@ -977,6 +985,7 @@
     var riverWater=G.Hydro&&G.Hydro.ready&&G.Hydro.freshwater(l.lon,l.lat);
     var waterSaving=riverWater||l.riverWaterUntil>=s.day ? .82 : 1;
     var cb = G.SkillCombos ? G.SkillCombos.factor('landCost') : 1;
+    cb *= 1 - R.inventionBonus('leo_odometer', 'cost');
     return Math.max(1, Math.round((K.base + K.perMan * (l.party || 0)) * mk * cw * cb * waterSaving * (1 + (K.thirsty || 0) * ((riverWater ? 1 : T.thirst || 1) - 1))));
   }
   L.dailyCost = function () { return dailyCost(); };
@@ -1007,7 +1016,7 @@
   async function camp() {
     var s = S(), l = s.loc, f = s.fleet, campState = st;
     if (!campState || !campState.alive || campState.busy || UI.busy() || l.mode !== 'land' || l.party <= 0) return;
-    if (!dryCampGround(l.lon, l.lat)) { UI.toast(CAMP_DRY_MESSAGE, 'tent'); return; }
+    if (!dryGround(l.lon, l.lat)) { UI.toast(CAMP_DRY_MESSAGE, 'tent'); return; }
     st.busy++;
     st.camping = true;
     try {
@@ -1040,7 +1049,7 @@
         refreshHud();
         await new Promise(function (resolve) { setTimeout(resolve, G.FX.treasure.digSeconds * 1000); });
         if (S() !== s || st !== campState || G.Game.scene !== L || !campState.alive) return;
-        var foundTreasure = dryCampGround(l.lon, l.lat) && await hunt.finishCampDig(site);
+        var foundTreasure = dryGround(l.lon, l.lat) && await hunt.finishCampDig(site);
         if (!foundTreasure) UI.toast('이 자리에서 파낼 수 있는 보물이 없다.', 'chest');
         campState.digging = null;
       } else if (v === 'rest') {
@@ -1076,11 +1085,11 @@
         f.fatigue = Math.min(100, f.fatigue + 3);
       } else if (v === 'scout') {
         spendDays(2);
-        G.State.revealChart(l.lon, l.lat, 2.2 + R.skill('survey') * 0.4);
-        var found = G.Explore.sense('land', l.lon, l.lat, 2.2);
+        G.State.revealChart(l.lon, l.lat, scoutRadius(2.2 + R.skill('survey') * 0.4));
+        var found = G.Explore.sense('land', l.lon, l.lat, scoutRadius(2.2));
         if (found.length) { await G.Explore.report(found, l.lon, l.lat, 'land'); st.marks = null; }
         else {
-          var c = null, bd = 6;
+          var c = null, bd = scoutRadius(6);
           G.CITY_DATA.forEach(function (x) { if (!R.cityExists(x) || s.known.indexOf(x.id) >= 0) return; var dd = G.Geo.dist(l.lon, l.lat, x.lon, x.lat); if (dd < bd) { bd = dd; c = x; } });
           if (c && U.chance(0.6)) { s.known.push(c.id); UI.toast('정찰대가 ' + U.dirName(Math.atan2(c.lat - l.lat, G.Geo.wrapLon(c.lon - l.lon))) + '쪽에서 마을을 찾았다 — ' + c.name, 'castle', 4500); }
           else UI.toast('사방을 둘러보았지만 눈에 띄는 것은 없었다. 주변 지도는 채웠다.', 'map', 4000);
@@ -1214,7 +1223,8 @@
     if (terr === 'jungle') {
       if (U.chance(0.5)) {
         await UI.say('발밑이 꺼지며 대원 하나가 늪에 빠졌다!', {});
-        if (U.chance(0.5 + R.skill('ops') * 0.15)) UI.toast('밧줄을 던져 간신히 끌어냈다.', 'people');
+        if (R.hasItem('leo_waterwalk')) UI.toast('물 위를 걷는 신발 덕분에 늪에 빠진 대원을 구했다.', 'boot');
+        else if (U.chance(0.5 + R.skill('ops') * 0.15)) UI.toast('밧줄을 던져 간신히 끌어냈다.', 'people');
         else { l.party = Math.max(0, l.party - 1); f.crew = Math.max(0, f.crew - 1); UI.toast('끝내 구하지 못했다...', 'skull'); }
       } else {
         await UI.say('나무 사이로 거대한 폭포가 보인다. 물보라에 무지개가 걸렸다.', sp);
@@ -1332,9 +1342,9 @@
     }
     await returnToBase(false);
   }
-  /** 뭍이면 그 자리, 물 위면 가장 가까운 뭍 (한 걸음이라도 걸을 수 있게 물가에서 조금 더 안쪽) — 못 찾으면 그 자리 */
+  /** 성문·상륙 지점은 나루나 여울도 피해서 가까운 마른 땅에 잡는다. */
   function landPoint(lon, lat) {
-    if (walkable(lon, lat)) return [lon, lat];
+    if (dryGround(lon, lat)) return [lon, lat];
     // 옛 일지에서 큰 호수 한가운데에 서 있더라도 그 호수의 가까운 기슭으로 복귀한다.
     var lake = G.Terrain && G.Terrain.isLake(lon, lat) && G.Terrain.lakeAt(lon, lat);
     var box = lake && lake.box, limit = box ? Math.max(1.2, Math.hypot(box[2]-box[0], box[3]-box[1])) : 1.2;
@@ -1342,9 +1352,10 @@
       var best = null;
       for (var a = 0; a < 32; a++) {
         var h = a / 32 * 6.283, x = lon + Math.cos(h) * r, y = lat + Math.sin(h) * r;
-        if (!walkable(x, y)) continue;
-        var x2 = lon + Math.cos(h) * (r + 0.03), y2 = lat + Math.sin(h) * (r + 0.03);   // 물가 한 줄 안쪽까지 뭍인 쪽을 먼저
-        var deep = walkable(x2, y2);
+        if (!dryGround(x, y)) continue;
+        var inset = G.BALANCE.landStart.bankInset;
+        var x2 = x + Math.cos(h) * inset, y2 = y + Math.sin(h) * inset;
+        var deep = dryGround(x2, y2) && dryGround((x+x2)/2, (y+y2)/2);
         if (!best || (deep && !best.deep)) best = { p: deep ? [x2, y2] : [x, y], deep: deep };
         if (deep) break;
       }
@@ -1397,6 +1408,71 @@
   }
 
   // ---------------------------------------------------------------- render
+  // 한쪽 발이나 바퀴가 바다로 돌출되면 그림만 물가 안쪽으로 붙인다. 실제 이동과 도하 좌표는 유지한다.
+  function alignToBank(it, size) {
+    if (it.water || !G.Geo.baseSdf) return;
+    var reach = it.footprint * size / st.cam.zoom, x = it.worldX, lat = -it.worldY;
+    function bank(dx) { return G.Geo.baseSdf(x + dx, lat) > 0 && !G.Terrain.isLake(x + dx, lat); }
+    var left = bank(-reach), right = bank(reach);
+    if (left === right || !dryGround(x, lat)) return;
+    var sign = left ? -1 : 1, lo = 0, hi = reach;
+    while ((hi - lo) * st.cam.zoom > .5) {
+      var mid = (lo + hi) / 2;
+      if (bank(sign * (mid - reach))) hi = mid;
+      else lo = mid;
+    }
+    var shift = sign * hi;
+    if (dryGround(x + shift, lat) && bank(shift + sign * reach)) it.x += shift * st.cam.zoom;
+  }
+  // 도시를 그리기 전에 이번 장면의 발 위치를 정한다. 대원을 그릴 때에도 같은 위치와 걸음 주기를 쓴다.
+  function partyView(l, trailAt, weather, cover) {
+    var mt = MT(), tp = [toScreen(l.lon, l.lat)]; tp[0][2] = st.t;
+    for (var ti = st.trail.length - 1; ti >= 0 && tp.length < 220; ti--) {
+      var q = trailAt(ti), pv = tp[tp.length - 1];
+      if (Math.abs(q[0] - pv[0]) + Math.abs(q[1] - pv[1]) > 40) break;
+      q[2] = st.trail[ti][2]; tp.push(q);
+    }
+    // 지진 때 대원들만 땅보다 조금 늦게 흔들린다.
+    if (st.qo && G.Quake) {
+      var stg = G.Quake.stagger(st.qo);
+      tp = tp.map(function (q) { return [q[0] + stg[0], q[1] + stg[1], q[2]]; });
+    }
+    var effort = st.effort && st.effort.value || 0, walkOnly = G.FX.party.effort && effort >= G.FX.party.effort.walkOnly;
+    var unit = { pts: tp, head: l.heading, moving: st.movT > 0 && !st.camping, camping: !!st.camping, campGround: campGround,
+      phase: st.gph, dist: st.gdist, t: st.t, mount: mt, size: G.ExpeditionFormation.mapSize(l, st.cam.zoom), party: l.party, draft: mt.draft, region: mt.style,
+      gather: st.gather, face: st.face, flag: '#1d3f7a', gait: !walkOnly && mt.id === 'horse' && (st.mk || 1) > 2.1 ? 'trot' : 'walk',
+      fast: st.effort && st.effort.running, terr: G.Geo.terrain(l.lon, l.lat), pfx: st.pfx,
+      leadMotion: st.effort, readGround: readGround,
+      effort: effort, grade: st.effort && st.effort.grade || 0, light: weather, cover: cover, wadeAt: expeditionWade, cache: st.unit, canStand: campGround,
+      follow: { x: l.lon, y: -l.lat, zoom: st.cam.zoom, wrap: 360, lift: G.Terrain && G.Terrain.lift,
+        unproject: G.Terrain && G.Terrain.unproject, canStand: walkable, dry: dryGround, trail: st.trail, trailCount: tp.length - 1 } };
+    unit.chosen = G.ExpeditionMotion.sample(unit);
+    if (!unit.camping && unit.chosen && G.FX.sprites.expedition.formation.enabled) {
+      unit.members = G.ExpeditionFormation.follow(unit, unit.chosen, unit.size);
+      unit.members.forEach(function (it) {
+        it.footprint = G.FX.party.mapSize.footprint[it.leader ? G.ExpeditionFormation.variant(unit) : it.role];
+        alignToBank(it, unit.size);
+      });
+      unit.leadPoint = [unit.members[0].x, unit.members[0].y];
+    }
+    return unit;
+  }
+  function buildingOpacity(unit) {
+    var cfg = G.FX.party.cityClearance, size = unit.size;
+    var feet = unit.members || [{ x: unit.pts[0][0], y: unit.pts[0][1] }];
+    return function (left, top, right, bottom) {
+      var alpha = 1;
+      for (var i = 0; i < feet.length; i++) {
+        var it = feet[i], dx = Math.max(left - it.x, it.x - right), dy = Math.max(top - it.y, it.y - bottom);
+        if (dy > (cfg.depth + cfg.fade) * size) continue;
+        var reach = it.footprint || cfg.camp;
+        var gap = Math.max(dx / size - reach, dy / size - cfg.depth);
+        if (gap <= 0) return 0;
+        alpha = Math.min(alpha, gap / cfg.fade);
+      }
+      return alpha * alpha * (3 - 2 * alpha);
+    };
+  }
   function render() {
     var s = S(), l = s.loc, r = G.Game.renderer;
     // 지진 흔들림: 이번 장면에서만 카메라를 옮겨 그린다 (st.cam은 그대로 — 카메라 추적과 흔들림이 서로 보정하지 않는다).
@@ -1439,6 +1515,7 @@
       G.DiscoveryIcon.draw(ctx, d, layout.x, layout.y, { scale: 1.15, zoom: st.cam.zoom, layout:layout, time:st.t });
     });
     if(G.TerrainArt)G.TerrainArt.drawMountainMist(ctx,st.cam,toScreen,st.t);
+    var unit = partyView(l, trailAt, weather, cover), opacity = buildingOpacity(unit);
     // 내륙 도시도 항해와 같은 투명 문화권 모형으로 표시한다.
     if (G.CityIcon.beginModels) G.CityIcon.beginModels();
     st.cityMarks = {};
@@ -1450,7 +1527,7 @@
       var p = toScreen(c.lon, c.lat);
       if (p[1] < -pad || p[1] > viewport.height + pad) return;
       visibleCities.push(c);
-      var mark = G.CityIcon.draw(ctx, c, p[0], p[1], { zoom: st.cam.zoom, scale: 1.15, visited: s.visited && s.visited[c.id] });
+      var mark = G.CityIcon.draw(ctx, c, p[0], p[1], { zoom: st.cam.zoom, scale: 1.15, visited: s.visited && s.visited[c.id], opacity: opacity });
       ctx.font = '700 17px ' + ff;
       var tw = labelW[c.id] || (labelW[c.id] = ctx.measureText(c.name).width);
       var lx = (mark.right == null ? p[0] + mark.radius : mark.right) + 4, ly = (mark.y == null ? p[1] : mark.y) - 11;
@@ -1495,12 +1572,7 @@
       }
       lastP=p;lastSoil=t[3];
     });ctx.setLineDash([]);
-    var mt = MT(), terrNow = G.Geo.terrain(l.lon, l.lat), psz = (G.FX && G.FX.party && G.FX.party.size) || 1;
-    var wagon = G.FX.party.wagonScale;
-    var wagonScale = U.clamp(wagon.start * Math.sqrt(st.cam.zoom / G.FX.party.zoom.start), wagon.min, wagon.max);
-    var tp = [toScreen(l.lon, l.lat)];tp[0][2]=st.t;
-    for (var ti = st.trail.length - 1; ti >= 0 && tp.length < 220; ti--) { var q = trailAt(ti), pv = tp[tp.length - 1]; if (Math.abs(q[0] - pv[0]) + Math.abs(q[1] - pv[1]) > 40) break; q[2]=st.trail[ti][2];tp.push(q); }
-    if (!G.ExpeditionTracks || G.FX.sprites.expedition.formation.enabled === false) G.Party.drawTracks(ctx, tp.slice(0, 140), mt.id, terrNow, psz, st.t);
+    if (!G.ExpeditionTracks || G.FX.sprites.expedition.formation.enabled === false) G.Party.drawTracks(ctx, unit.pts.slice(0, 140), unit.mount.id, unit.terr, unit.size, st.t);
     // destination
     if (st.path) {
       var dp=toScreen(st.path[0],st.path[1]),pp0=toScreen(l.lon,l.lat);
@@ -1509,22 +1581,12 @@
       ctx.strokeStyle='rgba(255,245,220,.8)';ctx.lineWidth=2;ctx.stroke();
       ctx.setLineDash([]);ctx.beginPath();ctx.arc(dp[0],dp[1],8,0,7);ctx.stroke();ctx.restore();
     }
-    // 흔들리는 땅 위에서 탐험대는 조금 늦게 따라가 휘청인다 (그림만 — 실제 자리·발밑 먼지 자리는 그대로)
-    if (st.qo && G.Quake) { var stg = G.Quake.stagger(st.qo); tp = tp.map(function (q) { return [q[0] + stg[0], q[1] + stg[1]]; }); }
     // 발밑 먼지와 대원들 뒤에, 조종하는 대장의 발표시를 한 번 그린다.
-    var pp = tp[0], mvg = (st.movT || 0) > 0;
-    var effort = st.effort && st.effort.value || 0, walkOnly = G.FX.party.effort && effort >= G.FX.party.effort.walkOnly;
+    var pp = unit.leadPoint || unit.pts[0];
     G.Party.drawFx(ctx, st.pfx, toScreen);
-    st.unitItems = G.Party.draw(ctx, { pts: tp, head: l.heading, moving: mvg && !st.camping, camping: !!st.camping, campGround:campGround,
-      phase: st.gph, dist: st.gdist, t: st.t, mount: mt, size: psz, party: l.party, draft: mt.draft, region: mt.style,
-      gather: st.gather, face: st.face, flag: '#1d3f7a', gait: !walkOnly && mt.id === 'horse' && (st.mk || 1) > 2.1 ? 'trot' : 'walk',
-      fast: st.effort && st.effort.running, terr: terrNow, wagonScale: wagonScale, pfx: st.pfx,
-      leadMotion: st.effort, readGround: readGround,
-      effort: effort, grade: st.effort && st.effort.grade || 0, light: weather, cover: cover, wadeAt: expeditionWade, cache: st.unit, canStand: expeditionGround,
-      follow: { x: l.lon, y: -l.lat, zoom: st.cam.zoom, wrap: 360, lift: G.Terrain && G.Terrain.lift,
-        canStand: walkable, trail: st.trail, trailCount: tp.length - 1 } });
+    st.unitItems = G.Party.draw(ctx, unit);
     var covered = !st.unitItems.length || st.unitItems.some(function (m) { return m.covered; });
-    G.Party.ring(ctx, pp[0], pp[1], l.heading, mvg && !st.camping, st.t, psz, covered);
+    G.Party.ring(ctx, pp[0], pp[1], l.heading, unit.moving, st.t, unit.size, covered);
     if (G.TreasureHunt) G.TreasureHunt.drawSites(ctx, toScreen, l.lon, l.lat, st.cam.zoom);
     if (st.digging && G.TreasureHunt) {
       var digProgress = U.clamp((performance.now() - st.digging.start) / (G.FX.treasure.digSeconds * 1000), 0, 1);

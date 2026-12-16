@@ -789,9 +789,9 @@
     if (alive && r.boss && G.MATE[r.boss]) {
       r.dead = today();
       var room = s.mates.length < (G.MAX_MATES || 8);
-      if (room) {
+      if (room && !(G.Arslan && G.Arslan.refuses(r.boss)) &&
+          G.State.recruitMate(s, { id: r.boss, role: 'none', joined: s.day, loyal: 70 }, 'event')) {
         delete s.flags['gone_' + r.boss];
-        G.State.recruitMate(s, { id: r.boss, role: 'none', joined: s.day, loyal: 70 }, 'event');
         boss = { name: r.bossName, joined: true };
       } else {
         if (branch != null) f.branch[branch].boss = r.boss;

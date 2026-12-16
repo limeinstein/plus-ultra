@@ -87,9 +87,9 @@
     { id: 'chess', name: '상아 체스판', kind: 'mgift', mg: 'game', price: 2200, gv: 16, reg: [2, 4], desc: '흑단과 상아로 짠 체스판과 말. 한 판 두자는 사람이 줄을 선다.' },
     { id: 'automaton', name: '태엽 장난감 기사', kind: 'mgift', mg: 'toy', price: 3600, gv: 22, reg: [1], from: 1500, desc: '뉘른베르크 장인의 태엽 인형. 감으면 칼을 휘두르며 걷는다.' },
     // special battle items
-    { id: 'rapidgun', name: '속사포', kind: 'special', price: 9000, reg: [], rare: true, desc: '해전에서 포격을 두 번 할 수 있다.' },
+    { id: 'rapidgun', name: '속사포', kind: 'special', price: 9000, reg: [], rare: true, desc: '제독이 지니면 기함이 한 번 장전해 같은 상대에게 자동으로 두 번 포격한다.' },
     { id: 'shells', name: '작렬탄', kind: 'special', price: 5200, reg: [1], from: 1510, consumable: 3, desc: '해전에서 포격 위력이 크게 오른다. (3회)' },
-    { id: 'divebomb', name: '잠수 폭탄', kind: 'special', price: 0, reg: [], rare: true, desc: '적의 배 밑에서 터지는 신기한 무기.' },
+    { id: 'divebomb', name: '잠수 폭탄', kind: 'special', price: 0, reg: [], rare: true, desc: '해전마다 한 번, 잠수 폭탄(D)을 눌러 적선 한 척의 내구를 낮춘다. 다음 해전에 다시 쓸 수 있다.' },
     { id: 'dango', name: '수수 경단', kind: 'special', price: 60, reg: [9], consumable: 1, desc: '먹으면 기분이 좋아져 피로가 풀린다.' },
     // 야영지에서 얻는 것 (js/systems/castaway.js)
     { id: 'wilson', name: '윌슨', kind: 'tool', price: 30, reg: [], rare: true, desc: '같은 야영지를 맴돌던 대원이 낡은 가죽 공에 숯으로 얼굴을 그려 넣은 말 없는 친구. 함께 있으면 야영에서 쉴 때 피로가 더 풀린다.' },

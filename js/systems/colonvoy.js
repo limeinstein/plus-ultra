@@ -501,20 +501,20 @@
 
   // ================================================================ 멘데스 — 부하가 된다
   async function joinMendez() {
-    var b = st(); if (b.mendezJoin || !G.MATE.cv_mendez) return;
+    var b = st(); if (b.mendezJoin || b.mendezDeclined || !G.MATE.cv_mendez) return;
     await play([
       ['ME', '(노를 쥐어 굳은 손바닥을 내밀며) 제독께서는 이제 세비야로 가시고, 저는 할 일이 없어졌습니다. 그대 배에 타겠습니다. 카누보다 크고, 오반도보다 빠른 배니까요.'],
       ['C', '(멘데스를 보며 웃는다) 데려가시오. 내가 가진 가장 쓸모 있는 것이오.']
     ]);
-    b.mendezJoin = 1;
     var c = cityNow() != null ? G.CITY_DATA[cityNow()] : G.CITY_DATA[SDOM];
     var m = (G.Legend && G.Legend.join) ? G.Legend.join('cv_mendez', c) : null;
-    if (m) m.loyal = 85;
+    if (!m) { b.mendezDeclined = 1; return; }
+    b.mendezJoin = 1; m.loyal = 85;
     var f = fame('so', 'mendez');
     log('디에고 멘데스가 부하가 되었다 — 자메이카에서 카누 한 척으로 바다를 건너려던 사람. (사교 명성 +' + f + ')');
     UI.toast('디에고 멘데스 — 카누로 바다를 건너려던 사람', 'people', 6000);
   }
-  function menOpen() { var b = st(), t = today(); return !!(b && !b.mendezJoin && (b.mendez || 0) >= 1 && (b.rescue || b.msg) && cityNow() === SDOM && t >= D.menFrom && t <= D.menTo && G.MATE.cv_mendez); }
+  function menOpen() { var b = st(), t = today(); return !!(b && !b.mendezJoin && !b.mendezDeclined && (b.mendez || 0) >= 1 && (b.rescue || b.msg) && cityNow() === SDOM && t >= D.menFrom && t <= D.menTo && G.MATE.cv_mendez); }
   async function mendezCity() {
     await play([[null, '산토도밍고의 부두. 굳은 손바닥의 사내가 판자 위에 앉아 바다를 보고 있다.'], ['ME', '선장! 그대를 기다렸소. 제독께서는 세비야로 가셨고, 이 섬에는 내 자리가 없소.']]);
     await joinMendez(); refresh();

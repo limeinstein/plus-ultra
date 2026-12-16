@@ -28,6 +28,8 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       throw error;
     }
     const results = await page.evaluate(async () => {
+      // 날짜를 넘기면 무작위 재해의 발생 지점을 찾으므로 먼저 지형을 준비한다.
+      await G.Game.ensureGeo();
       const checks = [], said = [];
       function check(condition, label) {
         if (!condition) throw new Error(label);
@@ -200,7 +202,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       check(G.Arslan.seaPending() && !G.EraEnd.over(s), '로마 공연 직후에 끊긴 옛 항해에서 종막 재개');
       await G.Arslan.atSea();
       check(G.Arslan.done('f_bed') && G.Arslan.done('f_soup') && G.Arslan.done('f_roster') && s.arslan.finale != null &&
-        said.some(entry => entry.name === '젬' && /갈 수 있었던 날/.test(entry.line)) && !G.Arslan.seaPending(), '젬이 생존해 합류 장면 뒤 종막 완료');
+        said.some(entry => entry.name === '젬' && /갈 수 있었다/.test(entry.line)) && !G.Arslan.seaPending(), '젬이 생존해 합류 장면 뒤 종막 완료');
 
       s = fresh(1700, 12, 31);
       s.player.born = { y: 1650, m: 1, d: 1 };

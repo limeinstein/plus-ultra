@@ -132,7 +132,7 @@
 
   // ---------------------------------------------------------------- 아이와 제독의 사이 (k.bond 0~100)
   /* 아이는 제독을 보고 자란다. 집에 자주 들르고, 놀아 주고, 가르치고, 견습으로 데리고 다니면 가까워지고
-     오래 떨어져 지내면 서먹해진다. 사이가 좋을수록 뒤를 이을 때 명성·특기를 많이 물려받는다. */
+     오래 떨어져 지내면 서먹해진다. 사이가 좋을수록 뒤를 이을 때 특기를 많이 물려받는다. */
   F.bond = function (k) { return k.bond == null ? 50 : k.bond; };
   F.addBond = function (k, n) { k.bond = Math.max(0, Math.min(100, F.bond(k) + n)); return k.bond; };
   F.bondWord = function (k) { var b = F.bond(k); var pw = G.R.heroParent(); return b >= 85 ? pw + '를 존경함' : b >= 65 ? pw + '를 따름' : b >= 40 ? '보통' : b >= 20 ? '서먹함' : '마음을 닫음'; };
@@ -734,15 +734,16 @@
   F.succeed = async function (k, forced) {
     if (G.Story && G.Story.noHeirs()) return false;
     var s = S(), p = s.player;
+    var eldestSon = p.kids.filter(function (child) { return child.sex !== 'f' && !child.lost; })
+      .sort(function (a, b) { return U.dayIndex(a.born) - U.dayIndex(b.born); })[0] === k;
     if (G.SeaNest) G.SeaNest.allHome();          // 어머니의 배에서 자라던 아이들은 집으로 (js/systems/seanest.js)
     if (G.KidCrew) G.KidCrew.beforeSucceed(k);   // 배에 탄 아들은 함대에서 내려 제독이 되고, 독립한 아들은 돌아온다 (js/systems/kidcrew.js)
     F.prepareHeir(k);
     var sur = await F.askSurname();   // 뒤를 잇는 아이는 아버지의 성을 그대로 (옛 일지면 이때 한 번 묻는다 — 지금 제독·아이들 이름에도 붙는다)
     var old = p.name;
     G.State.log(old + U.jx(old, '이/가') + (forced ? ' 세상을 떠났다. ' : ' 은퇴하고 ') + k.name + U.jx(k.name, '이/가') + ' 뒤를 이었다.');
-    // 아버지와의 사이가 물려받는 것을 정한다 — 가까울수록 명성(40~70%)과 특기(절반~3/4)를 많이, 견습으로 함께 다닌 해만큼 더
-    var bd = F.bond(k), sea = k.sea || 0, c = cfg();
-    var fameK = Math.max(G.BALANCE.voyagePlans.inheritFame, Math.min(0.8, 0.4 + 0.3 * bd / 100 + (sea >= 12 ? 0.05 : 0))), skK = Math.max(G.BALANCE.voyagePlans.inheritSkill, bd >= 70 ? 0.75 : bd >= 40 ? 0.5 : 0.35);
+    var bd = F.bond(k), sea = k.sea || 0, sc = G.BALANCE.succession, familyFame = G.Fame.family();
+    var skK = Math.max(G.BALANCE.voyagePlans.inheritSkill, bd >= 70 ? 0.75 : bd >= 40 ? 0.5 : 0.35);
     // 아버지의 아내들은 모두 아버지를 따라간다 — 배에 타 있던 부하 출신 아내도 함대에서 내리고, 여급 출신 아내의 술집에는 새 여급이 (js/systems/maidswap.js)
     var wifeIds = (p.wife ? [p.wife] : []).concat((p.wives2 || []).map(function (w) { return w.id; })).concat(G.Husbands ? G.Husbands.retire(p) : []);   // 어머니의 남자들(남편)도 어머니를 따라간다 (js/systems/husbands.js)
     var leftW = G.MaidSwap ? G.MaidSwap.retire(wifeIds) : [];
@@ -759,8 +760,11 @@
     }
     try {
       await UI.alert(old + '의 모험은 여기서 막을 내린다.<br>' + U.esc(sev.text) + '<br>그리고 그 뜻은 ' + k.name + '에게 이어진다...<br><br>' + k.name + ': ' + said +
-        '<br><br><span class="muted">' + PW + '와의 사이: ' + F.bondWord(k) + ' (' + bd + ')' + (sea ? ' · 견습 ' + sea + '달' : '') + ' — 명성의 ' + Math.round(fameK * 100) + '%, 특기의 ' + Math.round(skK * 100) + '%를 물려받는다.' +
-        '<br>후원자들은 새 제독을 아직 잘 모른다 — 쌓아 온 신뢰는 30%만 이어진다.' + wifeNote +
+        '<br><br><span class="muted">' + PW + '와의 사이: ' + F.bondWord(k) + ' (' + bd + ')' + (sea ? ' · 견습 ' + sea + '달' : '') + ' — 특기의 ' + Math.round(skK * 100) + '%를 물려받는다.' +
+        '<br>가문 명성 ' + U.num(familyFame) + ' · 본인 명성은 0부터 쌓는다.' +
+        (G.Court && G.Court.best() ? '<br>외국의 명예 작위는 선대에게만 남는다. ' +
+          (eldestSon && p.nation !== 'KR' ? '장남은 자국의 직급을 ' + sc.eldestRankDrop + '단계 낮춰 물려받되 최하위 직급은 지킨다.' : '자국에서 받은 직급은 가장 낮은 단계로 이어진다.') : '') +
+        '<br>후원자의 신뢰는 ' + Math.round(sc.heirKeep * 100) + '%가 남는다. ' + PW + '를 ' + sc.parentTrust + ' 이상 신뢰한 후원자는 본인 명성이 기준의 ' + Math.round(sc.heirFameRatio * 100) + '%에 이르면 만나 준다.' + wifeNote +
         (G.Lair && G.Lair.heldCount() ? '<br>' + G.Lair.inheritNote() : '') +
         ((p.storage || []).length ? '<br>자택 보관함은 비워진다 — 물려줄 물건은 다음 창에서 고른다.' : '') + '</span>', sev.title);
     } finally {
@@ -776,6 +780,7 @@
     function cl(v) { return Math.max(40, Math.min(85, Math.round(v))); }
     // 후원자들은 새 제독을 처음부터 다시 믿어야 한다 — 신뢰가 30%만 남는다
     if (G.Succession) G.Succession.heir();
+    if (G.Court) G.Court.inherit(eldestSon);
     var lg = p.lg.map(function (v, i) { return Math.max(k.lg[i] || 0, i === R.nativeLang(p.nation) ? 3 : Math.floor(v / 2)); });
     // 새 제독의 얼굴과 무릎상은 자녀 때의 외형을 잇는다. 걷는 그림과 일기토에는 선대의 제독 외형을 쓴다.
     var heirLook = G.Img.heroLook ? G.Img.heroLook(p) : (p.look || 'admiral');
@@ -790,7 +795,7 @@
       look: heirLook, heir: heirArt, g: heirArt.sex,   // 성별 — R.heroSex가 본다 (2026-11-23)
       name: F.fullName(F.given(k), k.surname != null ? k.surname : sur), given: F.given(k), surname: k.surname != null ? k.surname : sur,   // 아버지의 성을 이어 간다
       nation: p.nation, job: p.job, born: k.born, st: { str: cl(kst.str), int: cl(kst.int), mar: cl(kst.mar), cha: cl(kst.cha) },
-      luck: U.ri(30, 70), sk: sk, lg: lg, fame: Math.round(p.fame * fameK), fameBy: p.fameBy ? U.clone(p.fameBy) : undefined,   // 갈래의 비율은 그대로 (G.Fame.sync가 줄어든 합에 맞춘다)
+      luck: U.ri(30, 70), sk: sk, lg: lg, fame: 0, fameBy: { ex: 0, tr: 0, bt: 0, so: 0 }, familyFame: familyFame,
       notoriety: Math.round(p.notoriety * 0.3), gold: p.gold, bank: p.bank, bankInterest: p.bankInterest,
       items: p.items, equip: p.equip, storage: keepSt, hp: 100, home: p.home, wife: null, kids: [], siblings: sibs, since: s.date.y, generation: (p.generation || 1) + 1, jailed: 0,
       elders: G.Wives && G.Wives.retire ? G.Wives.retire(p, k) : [],   // 선대의 부인들 — 어머니·○째 부인 (예전엔 세대 교체 때 목록에서 사라졌다)

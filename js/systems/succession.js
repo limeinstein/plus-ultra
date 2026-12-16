@@ -216,7 +216,10 @@
     var s = S(), keep = cfg().heirKeep != null ? cfg().heirKeep : 0.3;
     for (var id in s.sponsors) {
       var r = s.sponsors[id];
-      r.trust = Math.round((r.trust || 0) * keep);
+      // 같은 자리에 다른 사람이 오면 선대와의 인연까지 이어지지는 않는다.
+      r.parentHolder = G.SPONSOR[id] ? SC.curKey(G.SPONSOR[id]) : null;
+      r.parentTrust = r.trust || 0;
+      r.trust = Math.round(r.parentTrust * keep);
       r.anger = 0;
       r.who = null;            // 새 제독은 처음 인사를 드려야 한다
     }

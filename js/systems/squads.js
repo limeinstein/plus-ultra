@@ -213,11 +213,16 @@
   }
 
   // ================================================================ 돈의 흐름
+  function sendToVault(q, gold) {
+    addVault(q.base, gold, q.company);
+    q.toVault = (q.toVault || 0) + gold;
+    q.monthVault = (q.monthVault || 0) + gold;
+  }
   /** 적립금에서 「임금 10년치 + 밑천」을 넘는 몫을 본부 금고로 */
   function sweep(q) {
     var keep = SQ.reserve(q) + (q.kind === 'merchant' ? (q.capital || 0) : 0);
     var over = Math.floor(q.purse - keep);
-    if (over > 0) { q.purse -= over; addVault(q.base, over, q.company); q.toVault = (q.toVault || 0) + over; q.monthVault = (q.monthVault || 0) + over; }
+    if (over > 0) { q.purse -= over; sendToVault(q, over); }
   }
   /** 상한 내구를 고친다 (항구·본부에서) */
   function repair(q) {
@@ -478,6 +483,14 @@
     if (profit > 0) fame(q, 'tr', profit / K().tradeFameDiv);
     if (cg && cg.q) log(q, cityName(to) + '에 닿아 ' + goodName(cg.g) + ' ' + U.num(cg.q) + '통을 금화 ' + U.num(got) + '닢에 팔았다 (' + (profit >= 0 ? '이익 ' : '손해 ') + U.num(Math.abs(profit)) + '닢' + (firmExtra > 0 ? ' · 단골 덤 ' + U.num(firmExtra) + '닢 포함' : '') + ').');
     else log(q, cityName(to) + '에 닿았다.');
+    // 항로를 바꾼 뒤 예전 목적지에 도착한 경우는 제외한다. 출자 배당은 교역 이익이나 밑천에 섞지 않는다.
+    if (q.route && (to === q.route.a || to === q.route.b)) {
+      var dividend = R.takeDividend(G.CITY_DATA[to]);
+      if (dividend) {
+        sendToVault(q, dividend);
+        log(q, cityName(to) + ' 교역소 배당 ' + U.num(dividend) + '닢을 ' + baseName(q.base, q.company) + ' 본부 금고에 넣었다.');
+      }
+    }
     if (!q.firstTrip && cg && cg.q) { q.firstTrip = dn(); q.alerts = (q.alerts || []).concat([{ icon: 'coin', text: q.name + '이 첫 장사를 마쳤다 — ' + cityName(to) + '에서 ' + goodName(cg.g) + U.jx(goodName(cg.g), '을/를') + ' 팔아 ' + (profit >= 0 ? '이익 ' : '손해 ') + U.num(Math.abs(profit)) + '닢.' }]); }
     sweep(q);
     q.at = { mode: 'port', city: to, since: S().day };
@@ -908,10 +921,26 @@
     var n = SQ.list(c.id, companyId).length;
     return { label: menuLabel(b), icon: 'ship', sub: n + '/' + K().perBase + ' · 금고 ' + U.num(SQ.vault(c.id, companyId)) + '닢', onClick: function () { return SQ.manage(c, companyId); } };
   };
+  function vaultOptions(c, companyId) {
+    var v = SQ.vault(c.id, companyId), gold = S().player.gold;
+    return [
+      { label: '본부 금고에서 꺼낸다', icon: 'coin', value: 'take', right: U.num(v) + '닢', disabled: v <= 0 },
+      { label: '본부 금고에 넣는다', icon: 'chest', value: 'put', right: '소지금 ' + U.num(gold) + '닢', disabled: gold <= 0 }
+    ];
+  }
+  SQ.vaultItem = function (c) {
+    return { label: '본부 금고', icon: 'chest', sub: U.num(SQ.vault(c.id)) + '닢', onClick: async function () {
+      if (!SQ.base(c)) return;
+      var k = await UI.choose(c.name + ' 본부 금고', vaultOptions(c), { width: 560,
+        text: '이곳에 소속된 상선대의 수익과 항로에서 거둔 교역소 배당이 쌓입니다.' });
+      if (k === 'take') await takeVault(c);
+      if (k === 'put') await putVault(c);
+    } };
+  };
   SQ.manage = async function (c, companyId) {
     for (;;) {
       var b = SQ.base(c, companyId); if (!b) return;
-      var s = S(), list = SQ.list(c.id, companyId), v = SQ.vault(c.id, companyId);
+      var list = SQ.list(c.id, companyId), v = SQ.vault(c.id, companyId);
       var opts = list.map(function (q) { return { label: U.esc(q.name), right: statusText(q), icon: q.kind === 'pirate' ? 'skull' : 'ship', value: 'q:' + q.id }; });
       if (b.canForm !== false && list.length < K().perBase) b.kinds.forEach(function (k) { opts.push({ label: '새 ' + SQ.KIND[k] + U.jx(SQ.KIND[k], '을/를') + ' 꾸린다', icon: 'flag', value: 'new:' + k, right: '배 ' + K().minShips + '~' + K().maxShips + '척 · 임금 ' + K().wageYears + '년치' }); });
       var waiting = SQ.waitingCrew(c.id, companyId);
@@ -920,8 +949,7 @@
         opts.push({ label: '대기 선원을 태운다', icon: 'people', value: 'board', disabled: !room,
           right: '대기 ' + waiting + '명 · ' + (here ? '함대 빈자리 ' + room + '명' : '먼저 함대를 이 항구로 데려오십시오') });
       }
-      opts.push({ label: '본부 금고에서 꺼낸다', icon: 'coin', value: 'take', right: U.num(v) + '닢', disabled: v <= 0 });
-      opts.push({ label: '본부 금고에 넣는다', icon: 'chest', value: 'put', right: '소지금 ' + U.num(s.player.gold) + '닢', disabled: s.player.gold <= 0 });
+      opts = opts.concat(vaultOptions(c, companyId));
       var k = await UI.choose(c.name + ' ' + b.name + ' — ' + menuLabel(b), opts, { width: 820,
         text: '<span style="font-size:16px">본부 금고 <b>' + U.num(v) + '닢</b> — ' + (b.type === 'company' ? '이 본부에 둔 개인 상선대의 수익이 쌓인다.' : '상선대·해적단이 벌어 온 돈이 쌓인다.') + ' 임금은 함대마다 적립금에서 달마다 저절로 치른다.<br>' +
           (b.canForm === false ? '<span class="muted">이사 이상이 되면 이 본부에서 새 상선대를 꾸릴 수 있다.</span><br>' : '') +

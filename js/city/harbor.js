@@ -199,7 +199,7 @@
       if (G.CrewAuto) G.CrewAuto.refresh();
       if (c.id === s.player.home) s.circ = { cum: 0, from: c.id };
       G.Game.go('sea', autoTo != null ? { depart: c.id, autoTo: autoTo } : { depart: c.id });
-    });
+    }, 'sea');
   };
   function autoIds(c) {
     if (!G.Routes) return [];

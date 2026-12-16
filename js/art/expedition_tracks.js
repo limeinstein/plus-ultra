@@ -72,8 +72,9 @@
       var soil=mark.terrain||terr;
       ctx.fillStyle=ctx.strokeStyle=/snow|ice|tundra/.test(soil)?colors.snow:soil==='desert'?colors.sand:colors.soil;
       var x=u.pts[0][0]+(mark.x-root.x)*zoom,y=u.pts[0][1]+(mark.y-root.y-mark.lift+rootLift)*zoom;
-      if(mark.x2!=null){ctx.lineWidth=(mark.type==='runner'?c.runnerLine:c.wheelLine)*mark.size;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u.pts[0][0]+(mark.x2-root.x)*zoom,u.pts[0][1]+(mark.y2-root.y-mark.lift2+rootLift)*zoom);ctx.stroke();}
-      else{ctx.save();ctx.translate(x,y);ctx.rotate(-mark.heading);ctx.scale(mark.size,mark.size*c.groundSquash);T.glyph(ctx,mark.type);ctx.restore();}
+      var size=u.size||mark.size;
+      if(mark.x2!=null){ctx.lineWidth=(mark.type==='runner'?c.runnerLine:c.wheelLine)*size;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u.pts[0][0]+(mark.x2-root.x)*zoom,u.pts[0][1]+(mark.y2-root.y-mark.lift2+rootLift)*zoom);ctx.stroke();}
+      else{ctx.save();ctx.translate(x,y);ctx.rotate(-mark.heading);ctx.scale(size,size*c.groundSquash);T.glyph(ctx,mark.type);ctx.restore();}
     });ctx.restore();
   };
 })(window.G=window.G||{});

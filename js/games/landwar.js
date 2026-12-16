@@ -53,7 +53,9 @@
       var win = UI.window({ title: '육상전', icon: 'sword', width: 1348, closable: false, pauseScene: true, parch: false,
         html: '<div class="lwar"><div class="lw-stage"><canvas aria-label="아군과 적군의 전장"></canvas></div>' +
           '<div class="lw-bottom"><div class="lw-row lw-friendly" aria-label="아군 지휘관"></div><div class="lw-buffs"></div></div><div class="lw-editor"></div><div class="lw-log" hidden></div><div class="lw-btns"></div></div>',
-        help: ['아군을 누르면 병종과 부대장을 바꾼다. 끌어 놓으면 두 부대가 자리를 바꾼다.',
+        help: ['지난 전투의 편성을 이어 쓴다. 고치다가 「이전 편성」을 누르면 처음 배치로 돌아간다.',
+          '일반 부대는 최소 ' + K.minTroops + '명씩 묶는다. 인원이 모자라면 모두 제독대에서 싸운다.',
+          '아군을 누르면 병종과 부대장을 바꾼다. 끌어 놓으면 두 부대가 자리를 바꾼다.',
           '같은 계열이 3부대, 6부대일 때 강화된다. 무너진 부대는 세지 않는다.',
           '사기는 차례마다 3씩 찬다. 금빛으로 빛나는 아래쪽 부대장을 누르면 특기를 쓴다.'] });
       win.el.classList.add('lw-window');
@@ -1016,6 +1018,11 @@
         await pause(grid.impact);
       }
       var hooks = {
+        // 병력이 줄지 않은 작은 타격은 짧게 받아낸다. 같은 공격에서 이미 입은 큰 피격은 유지한다.
+        glance: function (u) {
+          if (opt.fastEnd || u === current || actOf(u) === 'hurt') return;
+          u.act = 'blocked'; u.actT = 0;
+        },
         relief: function (u,target) { if (!opt.fastEnd) return sortie(u,'zhao_yun',[target]); },
         returnRelief: function () { return pause(officer.reliefBack); },
         attack: strike, recover: recover, refresh: refresh, hit: hit, cancelled: function () { return !live || over; },
@@ -1143,14 +1150,17 @@
         pickCommander(bar, adm, '부관');
         function resize(n) { board.regroup(n); sel = mine[0]; form(); }
         button(btns, '−', function () { resize(count - 1); }, '', '부대 줄이기', count <= 1);
-        btns.appendChild(U.el('b', '', count + '부대'));
+        btns.appendChild(U.el('b', '', count ? count + '부대' : '제독대만'));
         button(btns, '＋', function () { resize(count + 1); }, '', '부대 늘리기', count >= board.maxUnits);
         button(btns, '부대장 자동', function () { board.autoCmdr(); form(); }, '', '부관을 제외하고 병종과 지형에 맞는 솜씨와 특성이 있는 동료부터 배치합니다.');
+        if (board.hasFormation) button(btns, '이전 편성', function () {
+          board.restore(); sel = mine[0]; form();
+        }, 'lw-restore', '지난 전투의 병종·자리·부대장·부관으로 되돌립니다.');
         button(btns, '표시 ' + figures + '인', function () {
           s.settings.landFigures = figures === LFX.squad.size ? LFX.squad.small : LFX.squad.size;
           form();
         }, 'lw-size', '한 부대를 그리는 인원만 바꿉니다. 실제 병력과 위력은 같습니다.');
-        btns.appendChild(U.el('span', 'lw-hint', '끌어서 자리 교환 · 같은 계열 3 / 6부대 강화'));
+        btns.appendChild(U.el('span', 'lw-hint', '일반 부대 최소 ' + K.minTroops + '명 · 끌어서 자리 교환'));
         if (opt.flee !== false) {
           if (!parleyTried && e.kind === 'native' && board.pool.some(function (m) { return m.id === 'marina'; })) {
             button(btns, '말로 달랜다', function () {

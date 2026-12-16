@@ -141,10 +141,10 @@
       ['SA', '선장, 나는 할아버지의 이름을 칼 끝에 두고 싶지 않소. 그대의 배라면 — 별을 읽어 드리겠소. 할아버지의 책도 함께.'],
       ['SA', '(종이 묶음을 내밀며) 『이로움의 책』, 할아버지가 쓰신 것을 내가 베꼈소. 별자리 스물여덟 집과 계절풍의 달력이 들어 있소. …다만 하나, 나는 바다와 혼인한 사람이오. 바다 말고는 아무것도 붙잡지 않소.']
     ]); });
-    join('bx_said', 88); give('bx_fawaid'); b.said = 'joined';
+    b.said = join('bx_said', 88) ? 'joined' : 'left'; give('bx_fawaid');
     var sf = fame('ex', 'said');
-    log(c.name + '에서 이븐 마지드의 손자 사이드를 ' + (v === 'bribe' ? '금화로 빼내' : v === 'talk' ? '말로 빼내' : '포르투갈 선원들에게서 지켜') + ' 항해사로 맞았다. 『이로움의 책』 사본을 받았다. (탐험 명성 +' + sf + ')');
-    UI.toast('사이드 — 별을 읽는 길잡이가 배에 올랐다', 'star', 5600);
+    log(c.name + '에서 이븐 마지드의 손자 사이드를 ' + (v === 'bribe' ? '금화로 빼내' : v === 'talk' ? '말로 빼내' : '포르투갈 선원들에게서 지켜') + (b.said === 'joined' ? ' 항해사로 맞았다.' : ' 주었다.') + ' 『이로움의 책』 사본을 받았다. (탐험 명성 +' + sf + ')');
+    if (b.said === 'joined') UI.toast('사이드 — 별을 읽는 길잡이가 배에 올랐다', 'star', 5600);
     refresh();
   }
 
@@ -179,7 +179,7 @@
   }
 
   // ================================================================ 와이나 ② 툼베스의 해변
-  function tumbesOpen() { var b = st(), t = today(); return !!(b && b.wayna !== 'joined' && !row('bx_wayna') && cityNow() === TUMBES && t >= D.waynaFrom && t <= D.waynaTo); }
+  function tumbesOpen() { var b = st(), t = today(); return !!(b && b.wayna !== 'joined' && b.wayna !== 'stay' && !row('bx_wayna') && cityNow() === TUMBES && t >= D.waynaFrom && t <= D.waynaTo); }
   async function tumbes() {
     var b = st(), freed = b.wayna === 'freed';
     await withPic('bx_tumbes', '툼베스의 해변', function () { return play(freed
@@ -202,11 +202,11 @@
       [VILLAGE, '(처녀들이 웅성거린다) 와이나가 떠난대! …아이고, 해변이 쓸쓸해지겠네.'],
       ['WA', '(어깨를 으쓱하며) 나는 바다와 혼인한 사람이오. 툼베스의 처녀들도 다 알지.']
     ]); });
-    join('bx_wayna', freed ? 90 : 82); give('bx_guara'); b.wayna = 'joined';
+    b.wayna = join('bx_wayna', freed ? 90 : 82) ? 'joined' : 'stay'; give('bx_guara');
     if (q === 'guara') fame('ex', 'quiz');
     var wf = fame('ex', 'wayna');
-    log('툼베스에서 발사 뗏목 선장 와이나를 항해사로 맞았다. 「과라 판자」를 받았다. (탐험 명성 +' + wf + ')');
-    UI.toast('와이나 — 바람을 거스르는 뗏목 선장이 배에 올랐다', 'ship', 5600);
+    log('툼베스에서 발사 뗏목 선장 와이나를 ' + (b.wayna === 'joined' ? '항해사로 맞았다.' : '만났다.') + ' 「과라 판자」를 받았다. (탐험 명성 +' + wf + ')');
+    if (b.wayna === 'joined') UI.toast('와이나 — 바람을 거스르는 뗏목 선장이 배에 올랐다', 'ship', 5600);
     refresh();
   }
 

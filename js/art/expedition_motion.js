@@ -65,7 +65,7 @@
   };
   E.draw = function (ctx, u) {
     if (config().enabled === false || (G.FX && G.FX.sprites && G.FX.sprites.party === false) || !spec((u.mount && u.mount.id) || 'walk')) return false;
-    var chosen = E.sample(u);
+    var chosen = u.chosen || E.sample(u);
     // 새 편대는 각자의 원화가 모두 준비된 뒤 함께 표시한다. 옛 무리 시트를 중복으로 받지 않는다.
     if (chosen && chosen.action !== 'camp' && G.ExpeditionFormation && G.ExpeditionFormation.hasArt(chosen.id)) {
       return G.ExpeditionFormation.canDraw(u) ? G.ExpeditionFormation.draw(ctx, u, chosen, null) : [];

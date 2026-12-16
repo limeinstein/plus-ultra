@@ -37,12 +37,12 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         const box = document.querySelector('.modal-back .dlg'), stage = document.querySelector('.dlg-stage');
         const name = (box.querySelector('.name') || {}).textContent || '';
         const tall = document.querySelectorAll('.dlg-actor.tall').length, bust = document.querySelectorAll('.dlg-actor.bust').length;
-        return { name: name.trim(), stage: stage ? (stage.classList.contains('duo') ? 'duo' : 'solo') : null, tall, bust, pframe: !!box.querySelector('.pframe'),
+        return { name: name.trim(), stage: stage ? (stage.classList.contains('duo') ? 'duo' : 'solo') : null, tall, bust, pframe: !!box.querySelector('.pframe'), pic: !!document.querySelector('.story-art-shot'),   // 이벤트 샷이 떠 있으면 그림이 인물을 대신하고 얼굴은 대화창 안에 선다
           ask: !!box.querySelector('.askrow button'), text: ((box.querySelector('.body') || {}).innerText || '').slice(0, 30) };
       });
       seen.push(r);
       const person = r.name || r.pframe;
-      if (person && (r.pframe || !r.stage || (r.stage === 'duo' && r.tall < 2) || (r.stage === 'solo' && r.tall < 1))) bad.push(r);
+      if (person && !r.pic && (r.pframe || !r.stage || (r.stage === 'duo' && r.tall < 2) || (r.stage === 'solo' && r.tall < 1))) bad.push(r);
       if (i < 30) await page.screenshot({ path: path.join(OUT, String(i).padStart(2, '0') + '_' + (r.stage || 'box') + '.png') });
       if (r.ask) await page.locator('.askrow button').first().click(); else await page.keyboard.press('Enter');
       await page.waitForTimeout(350);
@@ -63,8 +63,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     console.log('    ' + JSON.stringify(where));
     ok(where.every(w => w[2] === 2 && !w[3] && !w[4]), '바다·뭍에서도 이야기 대화는 무릎상 둘 (제독 혼잣말도 방금 마주한 사람과)');
     seen.forEach(r => console.log('    ' + (r.stage || '내레이션') + ' 무릎상' + r.tall + (r.bust ? ' 흉상' + r.bust : '') + ' · ' + (r.name || '—') + ' · ' + r.text.replace(/\s+/g, ' ')));
+    ok(seen.some(r => r.pic), '이벤트 샷이 뜬 동안에도 대화가 이어진다 (' + seen.filter(r => r.pic).length + '줄)');
     ok(seen.length >= 8, '첫 장면부터 대화 ' + seen.length + '개를 넘겼다');
-    const people = seen.filter(r => r.name || r.pframe), solo = people.filter(r => r.stage === 'solo');
+    const people = seen.filter(r => (r.name || r.pframe) && !r.pic), solo = people.filter(r => r.stage === 'solo');
     ok(people.length && people.every(r => r.stage === 'duo' && r.tall === 2), '사람이 말하는 동안 늘 두 사람이 마주 선다 (무릎상 둘) — 혼자 서는 장면 ' + solo.length + '개');
     ok(!bad.length, '사람이 말하는 대화는 모두 무릎상 (흉상 대화창 없음) ' + JSON.stringify(bad.slice(0, 3)));
     ok(!errors.length, '콘솔 오류 0 ' + errors.join('\n'));

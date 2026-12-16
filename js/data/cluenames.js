@@ -857,6 +857,6 @@
     ft_cuzco: { clue: '쿠스코의 이방인' },
     ft_hangzhou: { clue: '찻집의 놀이판' },
     ft_sakai: { clue: '절의 옛이야기' },
-    ft_hanyang: { clue: '궁궐 밖 편지' }
+    ft_hanyang: { clue: '강가 정자의 편지' }
   };
 })(window.G = window.G || {});

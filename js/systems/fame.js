@@ -3,11 +3,16 @@
      후원자 알현·항해사 고용·해적의 세기처럼 예전부터 명성을 보던 곳은 그대로 통합 명성을 본다.
    · 명성을 줄 때는 G.Fame.add('갈래', 값)을 쓴다. 갈래를 모르는 감점은 G.Fame.add(null, −값) — 네 갈래에서 고르게 깎는다.
    · 다른 코드가 player.fame을 바로 고쳤더라도 G.Fame.sync()가 차이를 맞춘다(오른 몫은 탐험, 깎인 몫은 고르게).
-   · 옛 저장(fameBy 없음)은 처음 열 때 발견·교역·해전 기록을 보고 어림해 나눈다. 제독의 뒤를 이은 자녀는 비율대로 물려받는다. */
+   · 옛 저장(fameBy 없음)은 처음 열 때 발견·교역·해전 기록을 보고 어림해 나눈다. 후계자는 네 갈래 모두 처음부터 쌓는다. */
 (function (G) {
   'use strict';
   var F = {};
   G.Fame = F;
+  // 선대까지의 합만 저장하고, 현 제독의 명성은 볼 때마다 한 번만 더한다.
+  F.family = function () {
+    var p = G.Game.state.player;
+    return (p.familyFame || 0) + (p.fame || 0);
+  };
   F.CATS = [
     { id: 'ex', name: '탐험', icon: 'compass', desc: '발견·보고·새 항구와 새 바다·이름 붙이기' },
     { id: 'tr', name: '교역', icon: 'coin', desc: '교역 이익·투자·물자 조달과 납품' },

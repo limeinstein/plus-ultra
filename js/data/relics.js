@@ -1,5 +1,5 @@
 /* 발견 유물 (발견한 자리에서 손에 넣는 물건). 글은 이 게임을 위해 새로 썼다.
-   - 발견을 증명하는 증거가 된다: 후원자에게 보고하면 제출하고(서적·다음 탐험으로 이어지는 물건은 돌려받기도 한다),
+   - 발견의 증거로 후원자에게 제출하면 서적은 항상 돌려받는다. 다음 탐험으로 이어지는 다른 물건도 돌려받을 수 있다.
      항구에서 스스로 발표하면 제독의 것이 되어 시장에 팔거나 쓸 수 있다.
    - 모든 발견에 유물이 있지는 않다. 지리 발견은 해도·지도(증거품)가 따로 있다.
    add(발견 id, 이름, 종류, 값 비율(발견 가치에 곱함), 설명, 덧붙일 값)
@@ -8,6 +8,8 @@
 (function (G) {
   'use strict';
   G.RELIC_KIND = { treasure: '보물', gift: '장신구', weapon: '무기', armor: '방어구', book: '서적', fig: '선수상', animal: '동식물', medicine: '약재', tool: '항해 도구' };
+  // 보고 처리와 증거 미리보기, 도감이 같은 기준으로 판정한다.
+  G.relicAlwaysReturned = function (r) { return !!(r && (r.kind === 'book' || r.ward || r.keepAfterReport)); };
   var LIST = [];
   function add(disc, name, kind, v, desc, extra) { LIST.push({ disc: disc, name: name, kind: kind, v: v, desc: desc, extra: extra || {} }); }
 

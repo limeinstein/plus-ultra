@@ -85,6 +85,23 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     await page.waitForSelector('.hire-list');
     assert.equal(await page.locator('.win .foot .btn').count(), 0);
     await page.keyboard.press('Escape'); await ready();
+    // 명부가 비면 주인의 귀띔과 손님 둘러보기를 각각 쓸 수 있다.
+    const empty = await page.evaluateHandle(() => {
+      const C = G.Scenes.city, T = C.B.tavern, hireList = T.hireList, say = G.UI.say, lines = [];
+      T.hireList = () => [];
+      G.UI.say = async text => { lines.push(text); };
+      C.current().looked = false; C.menu();
+      return { lines, restore() { T.hireList = hireList; G.UI.say = say; C.menu(); } };
+    });
+    assert.equal(await cmd('항해사를 찾는다').locator('.sub').innerText(), '0명');
+    await cmd('항해사를 찾는다').click(); await ready();
+    assert.match(await empty.evaluate(x => x.lines.join('')), /지금 이 도시에는 눈에 띄는 자가 없군/);
+    await cmd('손님을 둘러본다').click(); await ready();
+    assert.equal(await cmd('손님을 둘러본다').count(), 0);
+    await cmd('항해사를 찾는다').click(); await ready();
+    assert.equal(await empty.evaluate(x => x.lines.filter(t => t.includes('눈에 띄는 자가 없군')).length), 2);
+    await empty.evaluate(x => x.restore());
+    console.log('항해사 0명일 때 손님을 둘러보기 전후로 항해사 찾기 통과');
     await cmd('술을 주문한다').click();
     assert.equal(await choice('한턱 낸다').count(), 1);
     await choice('술을 마신다').click(); await ready();

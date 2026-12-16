@@ -217,7 +217,7 @@
     ]); });
     give('br_jade');
     await play([['GH', '(옥패를 풀어 제독의 손에 쥐여 주며) 그대가 가지시오. 내가 거지였던 하루를 잊지 않게. …그리고 혜민서의 그 의녀에게는 말하지 마시오. 그 사람에게 나는 아직 물동이를 엎지르는 「막동」이오.']]);
-    var m = await UI.ask('막동이 제독을 바라본다 — 「바다에 데려가 주시면 안 돼요?」', [
+    var m = G.Arslan && await G.Arslan.refuseOffer('br_makdong') ? 'palace' : await UI.ask('막동이 제독을 바라본다 — 「바다에 데려가 주시면 안 돼요?」', [
       { label: '배에 태운다', value: 'ship', icon: 'ship' },
       { label: '「왕자님 곁에 있거라」 — 궁에 남긴다', value: 'palace' }], me());
     b.makdong = m;
@@ -458,7 +458,7 @@
       ['GH', '(굳은 얼굴로) 안 된다. 그들은 나를 강화로, 어쩌면 더 먼 곳으로 끌고 갈 것이다. 너를 대신 보낼 수는 없다.'],
       ['MD', '(웃으며) 도련님, 저는 궁궐 담장 밑에서 태어났어요. 거기서 하루 왕자가 돼 봤고요. 이제 귀양지에서 「왕」으로 늙는 것도 나쁘지 않아요. 밥은 주겠죠. …그리고 도련님은 바다로 가세요. 거지였던 그날처럼, 궁 밖을 보러.']
     ]); });
-    var v = await UI.ask('막동이 다시 옷을 바꿔 입자 한다', [
+    var v = G.Arslan && await G.Arslan.refuseOffer('br_gwanghae') ? 'history' : await UI.ask('막동이 다시 옷을 바꿔 입자 한다', [
       { label: '옷을 바꿔 입게 한다 — 광해를 배에 태운다', value: 'swap', icon: 'ship' },
       { label: '「그대를 대신 보낼 수는 없소」', value: 'history' }], me());
     b.last = v;

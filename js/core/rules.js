@@ -233,6 +233,11 @@
 
   // ---------------------------------------------------------------- items
   R.hasItem = function (id) { return R.S().player.items.some(function (it) { return it.id === id; }); };
+  // 보관함이나 동료에게 맡긴 발명품은 제외한다. 도감과 새 게임 준비 중에는 기본값으로 계산한다.
+  R.inventionBonus = function (id, key) {
+    var def = G.BALANCE.inventions[id], s = G.Game && G.Game.state;
+    return def && s && s.player && s.player.items && R.hasItem(id) ? def[key] || 0 : 0;
+  };
   /** 같은 항해 도구 역할을 하는 발견 증거품. 직접 발표해 보유한 유물만 쓸 수 있다.
       hasItem은 물건 자체를 주고받는 사건에서도 쓰므로 ID 비교 규칙을 그대로 둔다. */
   R.hasTool = function (role) {
@@ -1120,7 +1125,8 @@
   /** 도시의 매입가. 제독 함대 밖에서 파는 거래는 cabinEffects: false로 계산한다. */
   R.sellPrice = function (c, goodId, opts) {
     var g = G.GOOD[goodId], m = R.market(c.id), st = mg(m, goodId);
-    var base = R.isRelay(c, goodId) ? g.p * R.relayMult(c, goodId, 'sell') : R.sells(c, goodId) ? g.p * 0.55 : g.p * R.regionalMult(goodId, c.region);
+    var relay = R.isRelay(c, goodId), local = relay || R.sells(c, goodId);
+    var base = relay ? g.p * R.relayMult(c, goodId, 'sell') : local ? g.p * 0.55 : g.p * R.regionalMult(goodId, c.region);
     var p = base * R.satFactor(st.sat) * eventMult(m, g) * R.drift(c.id, g.cat) * R.investSellMult(c.id) * R.priceLevel(c, 'goods');   // 물가: 파는 도시의 물가
     if (G.Fad) {
       var fm = G.Fad.mult(c, goodId);
@@ -1135,6 +1141,8 @@
     if (G.Reform2) p *= G.Reform2.mult(c, goodId, 'sell');   // 종교 개혁: 개신교 도시의 성화·성물 · 인쇄소의 종이 (js/systems/reformation2.js)
     if (G.Influence) p *= G.Influence.mult(c, goodId, 'sell');   // 항구 영향도: 비싸게 판다
     if (G.SkillCombos) p *= G.SkillCombos.factor('sellPrice');
+    // 제독의 함대가 들여온 물건만 우대한다. 현지 판매품과 별도 상선대에는 적용하지 않는다.
+    if (!local && (!opts || opts.cabinEffects !== false)) p *= 1 + R.inventionBonus('leo_odometer', 'sell');
     return Math.max(1, Math.round(p));
   };
   // ---------------------------------------------------------------- 투자
@@ -1186,6 +1194,15 @@
     iv.t = S.day;
     return iv;
   };
+  /** 제독과 상선대가 같은 장부에서 배당을 받는다. 한 닢 미만은 다음 배당에 보탠다. */
+  R.takeDividend = function (c) {
+    var s = R.S();
+    if (!s.invest || !s.invest[c.id]) return 0;
+    var iv = R.investTick(c), gold = Math.floor(iv.div);
+    if (!(gold > 0)) return 0;
+    iv.div -= gold;
+    return gold;
+  };
   /** 이 도시에 투자해 두면 사고파는 값이 조금 유리해진다 */
   R.investBuyMult = function (cityId) { return 1 - G.BALANCE.commerce.buyPerLv * R.investLv(cityId); };
   R.investSellMult = function (cityId) { return 1 + G.BALANCE.commerce.sellPerLv * R.investLv(cityId); };
@@ -1215,13 +1232,19 @@
     if (G.Sakoku) base = base.filter(function (id) { return !G.Sakoku.tradeBlock(c, id, 'buy'); });
     if (!extra) return base;
     var rng = U.makeRng(U.strHash('inv' + c.id));
+    var local = G.TradeGoods && G.TradeGoods.localGoods && G.TradeGoods.localGoods[c.id];
+    // 원래 후보의 순서와 가격 조건을 유지해야 한 품목을 바꿔도 다른 등급이 달라지지 않는다.
     var pool = G.GOODS.filter(function (g) {
-      return base.indexOf(g.id) < 0 && !g.nw && !g.plant && R.regionalMult(g.id, c.region) < 1.25 && !(G.Sakoku && G.Sakoku.tradeBlock(c, g.id, 'buy'));   // 식물 특산물·금수품은 투자로 생기지 않는다
+      if (g.nw || g.plant || g.noInvest || base.indexOf(g.id) >= 0) return false;
+      var id = local && local[g.id] || g.id;
+      return (id === g.id || base.indexOf(id) < 0) && R.regionalMult(g.id, c.region) < 1.25 &&
+        !(G.Sakoku && G.Sakoku.tradeBlock(c, id, 'buy'));
     });
     var out = base.slice();
-    for (var i = 0; i < extra && pool.length; i++) {
+    while (out.length < base.length + extra && pool.length) {
       var k = Math.floor(rng() * pool.length);
-      out.push(pool[k].id); pool.splice(k, 1);
+      var drawn = pool.splice(k, 1)[0].id, id = local && local[drawn] || drawn;
+      if (out.indexOf(id) < 0) out.push(id);
     }
     return out;
   };

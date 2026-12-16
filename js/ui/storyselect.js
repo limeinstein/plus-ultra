@@ -41,7 +41,7 @@
       synopsis: '아버지는 해적에게 배를 잃고 빚만 남긴 채 죽었다. 스물두 살 상인에게 남은 것은 작은 배 한 척과 장부 마지막 줄의 한 문장. 밀린 급료를 받으러 온 공증인의 딸, 소문을 파는 소꿉친구, 돈을 빌려준 친구와 함께 — 연합 동인도 회사와 해적섬, 배신과 사랑을 지나 세계에서 가장 부유한 사람이 되는 서른 해.',
       ok: function () { return !!(G.GoldSea && G.GoldSea.begin); }, begin: function () { return G.GoldSea.begin(true); } },
     { id: 'arslan', hero: '아르슬란 젬오을루', title: '돌아오는 배의 값', sub: '어머니가 치른 뱃삯', city: 112, page: 'eu', year: '1494년 · 이스탄불', bg: '#27407a', dx: 60, dy: -150,
-      face: 'portraits/story-player/arslan_teen', half: 'portraits/story-player/arslan_teen_half',
+      face: 'portraits/story-player/arslan', half: 'portraits/story-player/arslan_half',
       party: '훈디 뒤르다네 · 미흐뤼마흐 바우니 · 니사이 투티를 비롯한 열아홉 동료', tag: '아버지가 지나간 바다를 거슬러 가는 항해',
       synopsis: '아버지 젬을 기다린 지 열두 해째. 열여덟 살 아르슬란은 시장에서 낡은 해도 한 장을 발견한다. 뒷면에는 어머니가 아버지의 뱃삯을 미리 냈다고 적혀 있다. 그런데 왜 아버지는 집에 오지 않으셨을까? 아르슬란은 소꿉친구 훈디, 조선소 누님 마흐, 사서 니사이와 함께 아버지를 찾아 떠난다.',
       ok: function () { return !!(G.Arslan && G.Arslan.begin); }, begin: function () { return G.Arslan.begin(true); } },

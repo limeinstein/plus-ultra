@@ -112,7 +112,7 @@ fs.mkdirSync(OUT, { recursive: true });
         try {
           await F.succeed(kin, true);
           check(JSON.stringify(s.date) === savedDate && s.fleet.ships[0] === hull && s.player.bank === 9000, '친족의 실제 계승은 세월·함대·예금을 보존');
-          check(s.hints === knowledge && s.player.sk.nav >= 1 && s.player.fame >= 500 && !!s.voyagePlans.contacts[0], '해도 단서·탐험 기초·명성·거래처 지식 계승');
+          check(s.hints === knowledge && s.player.sk.nav >= 1 && s.player.fame === 0 && G.Fame.family() === 1000 && !!s.voyagePlans.contacts[0], '해도 단서·탐험 기초·가문 명성·거래처 지식 계승');
         } finally { F.askSurname = helpers.surname; F.pickStorage = helpers.storage; G.OldGuard.atSucceed = helpers.guard; G.Siblings.fromRetire = helpers.siblings; }
         window.__voyageFresh = fresh;
         return { checks, deadline: due, companyWindow: win, tradeCost: pre - 800 };

@@ -504,8 +504,9 @@
         continue;
       }
       if (v === 'take') {
+        div = R.takeDividend(c);
         if (div < 1) { UI.toast('아직 받을 배당이 없습니다.', 'coin'); continue; }
-        iv.div -= div; s.player.gold += div; G.State.log(c.name + ' 교역소 배당 ' + U.num(div) + '닢을 받았다.'); G.Game.refreshHud(); continue;
+        s.player.gold += div; G.State.log(c.name + ' 교역소 배당 ' + U.num(div) + '닢을 받았다.'); G.Game.refreshHud(); continue;
       }
       if (v !== 'put') continue;
       var max = Math.min(s.player.gold, cfg.putMax);

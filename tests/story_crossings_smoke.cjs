@@ -86,7 +86,7 @@ const saves = qa ? Object.fromEntries(Object.entries(directories).map(([mode, di
         branches++;
         return options[1].value;
       };
-      G.StoryArt.show = async key => { if (!G.Img.has(key)) throw Error(key + ' 장면 원화 없음'); shots.add(key); return true; };
+      G.StoryArt.show = async key => { if (!G.Img.has(key)) throw Error(key + ' 장면 원화 없음'); if (/^crossings\//.test(key)) shots.add(key); return true; };   // 본편 장면이 쓰는 원화는 세지 않는다
       G.StoryArt.end = async () => {};
       G.UI.say = async (line, who) => {
         if (!line || who.name && !who.portrait) throw new Error('대사 또는 화자 누락');

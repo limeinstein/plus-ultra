@@ -32,7 +32,7 @@ def parse(page, langs='inline'):
     body = html[html.index('<body>') + 6:html.index('</body>')]
     scripts = re.findall(r'<script src="([^"]+)"></script>', body)
     if langs == 'inline' and LANG_LIST in scripts:
-        extra = [f for fs in lang_files().values() for f in fs]
+        extra = list(dict.fromkeys(f for fs in lang_files().values() for f in fs))   # 여러 언어가 함께 읽는 파일은 한 번만
         i = scripts.index('js/core/i18n.js') + 1 if 'js/core/i18n.js' in scripts else scripts.index(LANG_LIST) + 1
         scripts = scripts[:i] + [f for f in extra if f not in scripts] + scripts[i:]
     markup = re.sub(r'\s*<script src="[^"]+"></script>', '', body).strip()
