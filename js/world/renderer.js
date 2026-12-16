@@ -145,11 +145,12 @@ float fbm(vec2 p, int oct){ float s = 0.0, a = 0.5, n = 0.0; for(int i=0;i<min(o
 float gfbm(vec2 p, int oct){ float s = 0.0, a = 0.5, n = 0.0; for(int i=0;i<min(oct,uNoiseOctaves);i++){ s += a*gnoise(p); n += a; p = ROT*p*2.03 + vec2(13.1,7.7); a *= 0.5; } return s/n; }
 vec3 fbmd(vec2 p, int oct){ vec3 s = vec3(0.0); float a = 0.5, n = 0.0; mat2 m = mat2(1.0); for(int i=0;i<min(oct,uNoiseOctaves);i++){ vec3 v = vnoised(m*p + vec2(float(i)*13.1, float(i)*7.7)); s += a*vec3(v.x, v.yz*m); n += a; m = ROT*m*2.03; a *= 0.5; } return s/n; }
 // 보로노이: (가장 가까운 점까지, 두 번째까지, 가장 가까운 칸의 무작위 값)
-vec3 voro(vec2 x){ vec2 n = floor(x); vec2 f = x - n; float f1 = 8.0, f2 = 8.0, id = 0.0;
+// 가장 가까운 칸을 다 찾은 뒤 그 칸의 무늬 번호만 한 번 만든다.
+vec3 voro(vec2 x){ vec2 n = floor(x); vec2 f = x - n; float f1 = 8.0, f2 = 8.0; ivec2 nearest = ivec2(n);
   for(int j=-uNeighborRadius;j<=uNeighborRadius;j++) for(int i=-uNeighborRadius;i<=uNeighborRadius;i++){ ivec2 c = ivec2(n) + ivec2(i,j);
     vec2 r = vec2(float(i), float(j)) + vec2(hash(c), hash(c+ivec2(37,17))) - f; float d = dot(r,r);
-    if (d < f1) { f2 = f1; f1 = d; id = hash(c+ivec2(11,91)); } else if (d < f2) f2 = d; }
-  return vec3(sqrt(f1), sqrt(f2), id); }
+    if (d < f1) { f2 = f1; f1 = d; nearest = c; } else if (d < f2) f2 = d; }
+  return vec3(sqrt(f1), sqrt(f2), hash(nearest+ivec2(11,91))); }
 float dsmooth(float a, float b, float x){ float t = clamp((x-a)/(b-a), 0.0, 1.0); return 6.0*t*(1.0-t)/(b-a); }
 float band(float x, float a, float b, float c, float d){ return smoothstep(a, b, x) * (1.0 - smoothstep(c, d, x)); }
 
@@ -202,14 +203,18 @@ vec4 hydroAt(vec2 ll){
   return vec4(sd,d.b,d.a,1.0);
 }
 float oasisDistance(vec2 ll){float best=4.0;for(int i=0;i<uMicroCount;i++){vec4 r=uMicroSites[i];vec2 d=vec2((mod(ll.x-r.x+540.0,360.0)-180.0)*cos(ll.y*.01745329252)/1.15,(ll.y-r.y)*1.2);best=min(best,length(d)-r.z);}return best;}
-float baseShore(vec2 ll,float base){
-  if(uDetailOn<.5||textureLod(uTerrainDetail,uvOf(ll),0.0).a<=96.0/255.0)base+=coastNoise(ll);
-  if(uDetailOn>.5)base=min(base,oasisDistance(ll)*TPD);
+// 호수 판정과 오아시스 거리는 같은 지점의 물빛·물가·식생에도 쓴다.
+float baseShore(vec2 ll,float base,out bool lakeBed,out float oasis){
+  lakeBed=uDetailOn>.5&&textureLod(uTerrainDetail,uvOf(ll),0.0).a>96.0/255.0;
+  oasis=uDetailOn>.5?oasisDistance(ll):4.0;
+  if(!lakeBed)base+=coastNoise(ll);
+  if(uDetailOn>.5)base=min(base,oasis*TPD);
   return base;
 }
 float joinedShore(float base,vec4 hyd){return hyd.y>.1?min(base,hyd.x*TPD):base;}
 float terrainSdf(vec2 ll,float base){
-  return joinedShore(baseShore(ll,base),hydroAt(ll));
+  bool lakeBed; float oasis;
+  return joinedShore(baseShore(ll,base,lakeBed,oasis),hydroAt(ll));
 }
 float terrainLift(vec2 ll){
   if(uDetailOn<.5)return 0.0;
@@ -220,9 +225,15 @@ float terrainLift(vec2 ll){
   return min(uReliefMax,min(max(0.0,h-uLandProjection.y)*uLandProjection.x,max(0.0,s-uLandProjection.z)*uLandProjection.w));
 }
 vec2 groundCoordinate(vec2 screenLL){
-  if(terrainLift(screenLL)<=0.0)return screenLL;
   vec2 ll=screenLL;
-  for(int i=0;i<uReliefIterations;i++)ll.y=mix(ll.y,screenLL.y-terrainLift(ll),.65);
+  // 첫 높이를 다시 구하지 않고, 다음 위도가 완전히 같아지면 거기서 멈춘다.
+  for(int i=0;i<uReliefIterations;i++){
+    float lift=terrainLift(ll);
+    if(i==0&&lift<=0.0)break;
+    float y=mix(ll.y,screenLL.y-lift,.65);
+    if(y==ll.y)break;
+    ll.y=y;
+  }
   return ll;
 }
 bool frozenRiver(vec2 ll){float m=ll.y<0.0?mod(uCalendar.x+5.0,12.0)+1.0:uCalendar.x;return abs(ll.y)>=uCalendar.z&&mod(floor(uCalendar.w/pow(2.0,m-1.0)),2.0)>.5;}
@@ -399,7 +410,7 @@ vec4 treeLayer(vec2 p, float dens, float cs, float conif, float trop, float sav,
 }
 
 // ================================================================= 육지
-vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR, float pxT, float pxD){
+vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR, float pxT, float pxD, float oasis){
   vec2 uv = uvOf(ll);
   vec4 cl = textureLod(uClim, uv, 0.0);
   vec2 cu = vec2(1.0/1024.0, 0.0), cv = vec2(0.0, 1.0/512.0);
@@ -804,7 +815,7 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
 
   // 강변 (젖은 흙과 푸른 풀), 메마른 땅을 흐르는 강의 녹지
   col = mix(col, vec3(0.32,0.40,0.20), bank*0.55);
-  if(uDetailOn>.5){float oasis=oasisDistance(ll);float green=(1.0-smoothstep(0.0,uOasisGreen,oasis))*(1.0-sn);col=mix(col,vec3(.35,.41,.23)*(.94+.12*gnoise(p*50.0)),green);}
+  if(uDetailOn>.5){float green=(1.0-smoothstep(0.0,uOasisGreen,oasis))*(1.0-sn);col=mix(col,vec3(.35,.41,.23)*(.94+.12*gnoise(p*50.0)),green);}
   if(uDetailOn>.5){
     float shoreD=min(s/TPD,sharedRiver.y>.1?max(sharedRiver.x,0.0):4.0);
     float inlandBank=sharedRiver.y>.1?1.0:step(1.5,measured);
@@ -966,7 +977,7 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
       float crack=(1.0-smoothstep(.0,.076,fault.y-fault.x))*pan*detail;
       vec3 rock=mix(vec3(.80,.662,.445),vec3(.661,.49,.32),pan);
       rock*=.94+fleck*.15+ripples+.12*(ridge-.50)+.19*(dif-.55)-crack*.19;
-      float edge=smoothstep(.08,.35,bankD)*smoothstep(.04,.25,oasisDistance(ll));
+      float edge=smoothstep(.08,.35,bankD)*smoothstep(.04,.25,oasis);
       col=mix(col,rock,bio.x*edge*shores*(.14+.40*pan)*(1.0-sn));
       col+=bio.x*edge*(.65*ripples+.047*fleck);
     }
@@ -1475,7 +1486,8 @@ void main(){
   float pxT = uZoom / TPD, pxD = uLandZoom;
   vec4 g0 = texture(uGeo, uv);
   float s = sdfTex(g0);
-  float sn = terrainSdf(ll,s);
+  bool lakeBed; float oasis;
+  float sn = joinedShore(baseShore(ll,s,lakeBed,oasis),hydroAt(ll));
   float aa = 0.75 / max(pxT, 0.5);
   if (sn <= -aa) { outColor = vec4(0.0); return; }
   vec2 du = vec2(1.0/4096.0, 0.0), dv = vec2(0.0, 1.0/2048.0);
@@ -1492,7 +1504,7 @@ void main(){
   }
   vec2 gS = vec2(sdfTex(gx1) - sdfTex(gx0), sdfTex(gy1) - sdfTex(gy0)) * 0.5;
   vec2 gR = vec2(rivTex(gx1) - rivTex(gx0), rivTex(gy1) - rivTex(gy0)) * 0.5;
-  vec3 col = landCol(ll, p, max(sn, 0.0), rivD, rivC, gS, gR, pxD / TPD, pxD);
+  vec3 col = landCol(ll, p, max(sn, 0.0), rivD, rivC, gS, gR, pxD / TPD, pxD, oasis);
   outColor = vec4(col, smoothstep(-aa, aa, sn));
 }
 `;
@@ -1572,7 +1584,8 @@ void main(){
     vec4 g0 = texture(uGeo, uv);
     float s = sdfTex(g0);
     vec4 hyd=hydroAt(ll);
-    float coast=baseShore(ll,s),sn=joinedShore(coast,hyd);
+    bool lakeBed; float oasis;
+    float coast=baseShore(ll,s,lakeBed,oasis),sn=joinedShore(coast,hyd);
     float aa = 0.75 / max(pxT, 0.5);
     vec4 land = vec4(0.0);
     if (sn > -aa) {
@@ -1585,7 +1598,7 @@ void main(){
       vec4 gx1 = texture(uGeo, uv + du), gx0 = texture(uGeo, uv - du), gy1 = texture(uGeo, uv - dv), gy0 = texture(uGeo, uv + dv);
       vec2 gS = vec2(sdfTex(gx1) - sdfTex(gx0), sdfTex(gy1) - sdfTex(gy0)) * 0.5;
       vec4 cl = texture(uClim, uv);
-      bool lake=uDetailOn>.5&&(textureLod(uTerrainDetail,uvOf(ll),0.0).a>96.0/255.0||oasisDistance(ll)<=0.0);
+      bool lake=lakeBed||oasis<=0.0;
       float inland=0.0;if(uDetailOn>.5)for(int i=0;i<uInlandCount;i++){vec4 r=uInlandRects[i];float edge=min(min(ll.x-r.x,r.z-ll.x),min(ll.y-r.y,r.w-ll.y));inland=max(inland,smoothstep(0.0,uInlandFeather,edge));}
       // 바다 위의 강 끝은 해안과 수로에서 멀어질수록 본래 바닷빛과 잔물결로 이어진다.
       float waterBlend=smoothstep(-uEstuaryMix.x,uEstuaryMix.x*.65,coast/TPD);
@@ -1598,7 +1611,7 @@ void main(){
       col = mix(cw, land.rgb, land.a);
     } else col = land.rgb;
     if(uLandZoom>45.0 && abs(coast)<uBeachSwash.w*uTideFlat.y*2.3*TPD && abs(sn-coast)<.012*TPD &&
-       (uDetailOn<.5 || (textureLod(uTerrainDetail,uv,0.0).a<=96.0/255.0 && oasisDistance(ll)>.18))){
+       !lakeBed && oasis>.18){
       col=wetBeach(col,ll,p,coast/TPD,uLandZoom);
     }
   }
@@ -1945,10 +1958,24 @@ void main(){
     // 고정 반복을 드라이버가 펼쳐 큰 셰이더를 만드는 것을 피한다. 계산 순서와 횟수는 같다.
     gl.uniform1i(u.uReliefIterations,12);gl.uniform1i(u.uNeighborRadius,1);gl.uniform1i(u.uNoiseOctaves,6);
     gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,this.texDetail);gl.uniform1i(u.uTerrainDetail,4);
-    var patches=G.Terrain&&G.Terrain.patches(),rects=[],layers=[];
-    if(patches)patches.areas.forEach(function(p,i){var r=p.rect,mx=r[0]+r[2]/2,my=r[1]+r[3]/2;if(layers.length<32&&Math.abs(wrap(mx-view.lon))<r[2]/2+W/zoom*.65&&Math.abs(my-view.lat)<r[3]/2+H/zoom*.65){rects=rects.concat(r);layers.push(i);}});
-    gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D_ARRAY,this.texPatches);gl.uniform1i(u.uTerrainPatches,6);gl.uniform1i(u.uPatchCount,layers.length);gl.uniform1f(u.uPatchSide,patches?patches.side:1);
-    if(layers.length){gl.uniform4fv(u['uPatchRects[0]'],new Float32Array(rects));gl.uniform1fv(u['uPatchLayers[0]'],new Float32Array(layers));}
+    // 셰이더의 배열 크기만큼 한 번만 마련하고, 이번 화면에 쓴 앞부분만 넘긴다.
+    var areas = this._areaData || (this._areaData = {
+      rects: new Float32Array(32 * 4), layers: new Float32Array(32),
+      coast: new Float32Array(48 * 4), micro: new Float32Array(8 * 4), inland: new Float32Array(4 * 4)
+    });
+    var patches = G.Terrain && G.Terrain.patches(), count = 0, i;
+    if (patches) for (i = 0; i < patches.areas.length && count < areas.layers.length; i++) {
+      var r = patches.areas[i].rect, mx = r[0] + r[2] / 2, my = r[1] + r[3] / 2;
+      if (Math.abs(wrap(mx - view.lon)) < r[2] / 2 + W / zoom * .65 && Math.abs(my - view.lat) < r[3] / 2 + H / zoom * .65) {
+        areas.rects.set(r, count * 4);
+        areas.layers[count++] = i;
+      }
+    }
+    gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D_ARRAY,this.texPatches);gl.uniform1i(u.uTerrainPatches,6);gl.uniform1i(u.uPatchCount,count);gl.uniform1f(u.uPatchSide,patches?patches.side:1);
+    if (count) {
+      gl.uniform4fv(u['uPatchRects[0]'], areas.rects, 0, count * 4);
+      gl.uniform1fv(u['uPatchLayers[0]'], areas.layers, 0, count);
+    }
     gl.uniform2f(u.uDetailSize,ds?ds.W:1,ds?ds.H:1);gl.uniform1f(u.uDetailOn,ds&&(!G.FX.terrainWorld||G.FX.terrainWorld.enabled)?1:0);
     gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,hyd?hyd.tex:this.emptyHydro);gl.uniform1i(u.uHydro,5);gl.uniform1f(u.uHydroOn,hyd?1:0);
     gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,hyd?hyd.course:this.emptyHydro);gl.uniform1i(u.uCourse,8);
@@ -2004,11 +2031,29 @@ void main(){
     gl.uniform4f(u.uSnowPile,snowDrift.pileWidth,snowDrift.pileHeight,snowDrift.contactWidth,snowDrift.contactShade);
     gl.uniform3f(u.uSnowGrain,snowDrift.grainScale,snowDrift.grainStrength,snowDrift.edgeGrain);
     gl.uniform4f(u.uSnowDust,snowDrift.dustSeason[0],snowDrift.dustSeason[1],snowDrift.dustScale,snowDrift.dustOpacity);
-    var coastal=G.Terrain?G.Terrain.coastSites().filter(function(p){return Math.abs(wrap(p.lon-view.lon))*Math.max(.2,Math.cos(view.lat*Math.PI/180))<W/zoom+p.radius&&Math.abs(p.lat-view.lat)<H/zoom+p.radius;}).slice(0,48):[],cs=[];coastal.forEach(function(p){cs.push(p.lon,p.lat,p.radius,p.type);});gl.uniform1i(u.uCoastCount,coastal.length);if(cs.length)gl.uniform4fv(u['uCoastSites[0]'],new Float32Array(cs));var cfx=FX.terrainCoast||{};gl.uniform3f(u.uCoastLook,cfx.beachDegrees||.085,cfx.shallowDegrees||.22,cfx.clearDegrees||.85);
+    var coastal = G.Terrain ? G.Terrain.coastSites() : [], cs = areas.coast;
+    var cosLat = Math.max(.2, Math.cos(view.lat * Math.PI / 180)), p, used = 0;
+    for (i = 0; i < coastal.length && used < cs.length; i++) {
+      p = coastal[i];
+      if (Math.abs(p.lat - view.lat) < H / zoom + p.radius && Math.abs(wrap(p.lon - view.lon)) * cosLat < W / zoom + p.radius) {
+        cs[used++] = p.lon; cs[used++] = p.lat; cs[used++] = p.radius; cs[used++] = p.type;
+      }
+    }
+    gl.uniform1i(u.uCoastCount, used / 4);
+    if (used) gl.uniform4fv(u['uCoastSites[0]'], cs, 0, used);
+    var cfx=FX.terrainCoast||{};gl.uniform3f(u.uCoastLook,cfx.beachDegrees||.085,cfx.shallowDegrees||.22,cfx.clearDegrees||.85);
     var titleSurf=FX.title.sand.surf,cycle=titleSurf.rise+titleSurf.retreat+titleSurf.rest;
     gl.uniform4f(u.uBeachSwash,cfx.swashSeconds,titleSurf.rise/cycle,(titleSurf.rise+titleSurf.retreat)/cycle,cfx.swashDegrees);
     gl.uniform2f(u.uTideFlat,cfx.tideSeconds,cfx.tideReach);
-    var micro=G.Terrain?G.Terrain.microSites():[],mc=[];micro.slice(0,8).forEach(function(p){mc.push(p.lon,p.lat,p.radius,p.freshRadius);});gl.uniform1i(u.uMicroCount,Math.min(8,micro.length));if(mc.length)gl.uniform4fv(u['uMicroSites[0]'],new Float32Array(mc));gl.uniform1f(u.uOasisGreen,G.BALANCE.terrainLevels.oasisGreen);
+    var micro = G.Terrain ? G.Terrain.microSites() : [], mc = areas.micro;
+    used = 0;
+    for (i = 0; i < micro.length && used < mc.length; i++) {
+      p = micro[i];
+      mc[used++] = p.lon; mc[used++] = p.lat; mc[used++] = p.radius; mc[used++] = p.freshRadius;
+    }
+    gl.uniform1i(u.uMicroCount, used / 4);
+    if (used) gl.uniform4fv(u['uMicroSites[0]'], mc, 0, used);
+    gl.uniform1f(u.uOasisGreen,G.BALANCE.terrainLevels.oasisGreen);
     var op = Wt && Wt.optics, absorption = fxv(op, 'absorption', [.24,.065,.028]), baked = G.OceanBaked;
     gl.uniform4f(u.uOptics, fxv(op,'ior',1.333), fxv(op,'transmission',.76), fxv(op,'specular',.5), fxv(op,'roughness',.22));
     gl.uniform4f(u.uAbsorption, absorption[0], absorption[1], absorption[2], fxv(op,'depth',3.2));
@@ -2032,7 +2077,12 @@ void main(){
     gl.uniform4fv(u.uRiverLow,fresh.low);
     gl.uniform4fv(u.uFreshBed,fresh.bed);
     gl.uniform4f(u.uLandProjection,fxv(landLook,'reliefLift',.000025),fxv(landLook,'reliefBase',250),fxv(landLook,'reliefShoreStart',.06),fxv(landLook,'reliefShoreSlope',.60));gl.uniform1f(u.uReliefCell,fxv(landLook,'reliefCell',.35));gl.uniform1f(u.uReliefMax,fxv(landLook,'reliefMax',.075));
-    var inland=landLook.inlandWaterRegions||[];gl.uniform1i(u.uInlandCount,Math.min(4,inland.length));if(inland.length)gl.uniform4fv(u['uInlandRects[0]'],new Float32Array(inland.slice(0,4).flat()));gl.uniform1f(u.uInlandFeather,landLook.inlandWaterFeather||.24);
+    var inland = landLook.inlandWaterRegions || [];
+    count = Math.min(areas.inland.length / 4, inland.length);
+    for (i = 0; i < count; i++) areas.inland.set(inland[i], i * 4);
+    gl.uniform1i(u.uInlandCount, count);
+    if (count) gl.uniform4fv(u['uInlandRects[0]'], areas.inland, 0, count * 4);
+    gl.uniform1f(u.uInlandFeather,landLook.inlandWaterFeather||.24);
     gl.uniform4f(u.uW0, fxv(Wt, 'shelf', 1), fxv(Wt, 'wave', 1), fxv(Wt, 'whitecap', 1), fxv(Wt, 'glint', 1));
     gl.uniform4f(u.uW1, sh[0], sh[1], sh[2], fxv(Wt, 'foam', 1));
     gl.uniform4f(u.uW2, dp[0], dp[1], dp[2], fxv(Wt, 'cloud', 0.8) * (view.cloudOpacity == null ? 1 : view.cloudOpacity));
@@ -2088,9 +2138,30 @@ void main(){
   };
   /** 판 c가 이 화면을 덮는가 — 세상 좌표(°)로 따진다. 확대가 조금 달라도(ZOOM_KEEP 배 안) 늘이거나 줄여서 쓴다 */
   function seasonKey(){var d=G.Game&&G.Game.state&&G.Game.state.date;return d?d.m+':'+(d.d<=G.BALANCE.waterways.floodDays?1:0):'';}
+  // 지형 조정값은 중첩된 숫자와 배열까지 바로 반영한다. 같을 때는 긴 문자열을 다시 만들지 않는다.
+  var terrainStyle, styleVersion = 0;
+  function sameStyle(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a)) {
+      if (!Array.isArray(b) || a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) if (!sameStyle(a[i], b[i])) return false;
+      return true;
+    }
+    if (Array.isArray(b)) return false;
+    for (var k in a) if (!sameStyle(a[k], b[k])) return false;
+    for (var old in b) if (!(old in a)) return false;
+    return true;
+  }
   function cacheKey(view, canvasWidth) {
     var fx = G.FX || {};
-    return JSON.stringify(fx.terrain || {}) + JSON.stringify(fx.terrainWorld || {}) + JSON.stringify(fx.terrainBiomes || {}) + JSON.stringify(fx.terrainCoast || {}) + '|' + (view.quality == null ? 1 : view.quality) + '|' + (view.mode || 0) + '|' + canvasWidth/(view.cssWidth || canvasWidth) + '|' + seasonKey();
+    if (!terrainStyle || !sameStyle(fx.terrain, terrainStyle.terrain) || !sameStyle(fx.terrainWorld, terrainStyle.world) ||
+        !sameStyle(fx.terrainBiomes, terrainStyle.biomes) || !sameStyle(fx.terrainCoast, terrainStyle.coast)) {
+      terrainStyle = JSON.parse(JSON.stringify({ terrain: fx.terrain, world: fx.terrainWorld,
+        biomes: fx.terrainBiomes, coast: fx.terrainCoast }));
+      styleVersion++;
+    }
+    return styleVersion + '|' + (view.quality == null ? 1 : view.quality) + '|' + (view.mode || 0) + '|' + canvasWidth/(view.cssWidth || canvasWidth) + '|' + seasonKey();
   }
   var ZOOM_KEEP = 2;
   Renderer.prototype._covers = function (c, lon, lat, zoom, W, H, key, slack) {
@@ -2172,9 +2243,9 @@ void main(){
     }
     return this.caches[0];
   };
-  Renderer.prototype.prepared = function (view) {
+  Renderer.prototype.prepared = function (view, key) {
     var cv = this.canvas, zoom = view.zoom * (cv.width / (view.cssWidth || cv.width)), front = this.caches[0];
-    return !this.lost && front && front.zoom === zoom && this._covers(front, view.lon, view.lat, zoom, cv.width, cv.height, cacheKey(view,cv.width), 1);
+    return !this.lost && front && front.zoom === zoom && this._covers(front, view.lon, view.lat, zoom, cv.width, cv.height, key || cacheKey(view,cv.width), 1);
   };
   /** 셰이더를 미리 컴파일·연결해 둔다 — 아주 작은 판에 육지·바다 패스를 한 번씩 그린다 (불러오는 동안, 첫 바다 장면이 멈칫하지 않게) */
   Renderer.prototype.warmShaders = function () {
@@ -2195,7 +2266,7 @@ void main(){
   Renderer.prototype.prewarm = function (view, step) {
     var gl = this.gl, cv = this.canvas; if (this.lost || gl.isContextLost()) return true;
     var W = cv.width, H = cv.height, zoom = view.zoom * (W / (view.cssWidth || W)), key = cacheKey(view,W);
-    if (this.prepared(view)) return true;
+    if (this.prepared(view, key)) return true;
     var cw = Math.min(this.maxTex, Math.ceil(W * 1.45)), ch = Math.min(this.maxTex, Math.ceil(H * 1.45));
     var bk = this._backCache(cw, ch);
     var pw = this.job;

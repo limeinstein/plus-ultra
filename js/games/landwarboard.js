@@ -126,7 +126,7 @@
     b.maxUnits = Math.min(K.units, party - adm);
     function assign(u, id) {
       u.cmdr = id || null;
-      u.skill = id && !u.leader ? SK.of(id) : null;
+      u.skill = u.leader ? (u.captain ? SK.of(u.captain) : null) : id ? SK.of(id) : null;
       u.g = 0;
     }
     b.assign = function (u, id) {
@@ -138,7 +138,7 @@
     b.allowed = function (u, type) { return !!TYPES[type] && allowed(mine, u, type, opt.guns); };
     b.change = function (u, type) {
       if (b.turn || !b.allowed(u, type)) return false;
-      u.type = type; u.up = upgraded(type); u.ride = type === 'cav' ? mi.name : null;
+      u.type = type; u.up = upgraded(type); u.ride = type === 'cav' || type === 'drg' ? mi.name : null;
       return true;
     };
     b.move = function (u, pos) {
@@ -208,6 +208,7 @@
       var old = mine.length ? plan() : saved, slots = new Set(), used = new Set();
       var k = U.clamp(count, b.maxUnits ? 1 : 0, b.maxUnits), rest = party - adm;
       var ch = { side: 'me', type: 'adm', n: adm, n0: adm, up: upgraded('adm'), leader: true };
+      if(G.LandCaptains)ch.captain=G.LandCaptains.player(s);
       locate(ch, K.units + 1);
       var aide = old.aide === null ? null : roster.has(old.aide) ? old.aide : first && first.id;
       assign(ch, aide); used.add(aide);
@@ -452,7 +453,8 @@
       var target = b.targets(u)[0], aim = leader.n ? leader : target;
       var force = me ? 1 + staffDmg : 1;
       u.g -= skill.cost;
-      b.used[u.cmdr || 'enemy'] = (b.used[u.cmdr || 'enemy'] || 0) + 1;
+      var actor=u.captain||u.cmdr||'enemy';
+      b.used[actor]=(b.used[actor]||0)+1;
       if (event.skill) await event.skill(u, skill);
       if (event.cancelled && event.cancelled()) return;
       switch (kind) {

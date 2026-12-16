@@ -34,11 +34,19 @@
     } catch (e) { return Promise.resolve(null); }
   }
   function fullSize(sh) {
-    if(sh.full || sh.fullPending) return;
-    sh.fullPending = bitmap(sh.img).then(function(full) {
-      if(sheets[sh.key] !== sh) { if(full && full.close) full.close(); return; }
-      sh.full = full; sh.fullPending = null; sh.fullTried = true;
+    if (sh.full || sh.img || sh.fullPending) return sh.fullPending;
+    // 먼 배의 원본은 공용 그림 보관함에서만 관리한다. 확대할 때만 다시 가져온다.
+    sh.fullPending = I.load(sh.key).then(function (img) {
+      if (!img || sheets[sh.key] !== sh) return;
+      return bitmap(img).then(function (full) {
+        if (sheets[sh.key] !== sh) { if (full && full.close) full.close(); return; }
+        if (full) sh.full = full;
+        else sh.img = img;   // 비트맵을 만들 수 없는 환경에서도 원래 크기로 그린다
+      });
+    }).then(function () {
+      sh.fullPending = null;
     });
+    return sh.fullPending;
   }
   function smallCanvas(img, w, h) {
     // 이미 decode가 끝난 그림을 GPU에서 축소해 보관한다. 대형 시트를
@@ -49,7 +57,14 @@
   }
   function prepare(key, small) {
     var sh = sheets[key];
-    if (sh) return sh.p;
+    if (sh) {
+      sh.used = nowS();
+      if (small || sh.full) return sh.p;
+      // 작은 배를 준비하는 도중에 출항하면 큰 그림까지 기다린다.
+      return sh.p.then(function () {
+        if (sheets[key] === sh && sh.st === 'ok') return fullSize(sh);
+      }).then(function () { return sh; });
+    }
     sh = sheets[key] = { key: key, st: 'loading', used: nowS() };
     sh.p = I.load(key).then(function (img) {
       if (sheets[key] !== sh) return sh;
@@ -61,7 +76,10 @@
       // 작은 배는 기존 축소본만 준비한다. 큰 화면에서 필요해질 때 원본을 푼다.
       return (halfOnly ? Promise.resolve(smallCanvas(img, w, h)) : bitmap(img)).then(function (image) {
         if (sheets[key] !== sh) { if (image && image.close) image.close(); return sh; }
-        if(halfOnly) sh.half = image; else { sh.full = image; sh.fullTried = true; }
+        if (halfOnly) sh.half = image;
+        else sh.full = image;
+        // 그릴 사본이 완성되면 보관함에서 내보낸 원본(한 장 24.5MiB)을 붙잡지 않는다.
+        if (image && image !== img) sh.img = null;
         sh.st = 'ok';
         var hk = CF().halfBelow == null ? 0.55 : CF().halfBelow;
         if (!halfOnly && hk > 0) bitmap(img, Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2))).then(function (half) {
@@ -124,8 +142,12 @@
       seen[id] = true; ps.push(prepare(meta.key));
     });
     if (!ps.length) return Promise.resolve();
-    var all = Promise.all(ps);
-    return ms ? Promise.race([all, new Promise(function (r) { setTimeout(r, ms); })]) : all;
+    var all = Promise.all(ps), timer;
+    if (!ms) return all;
+    var ready = Promise.race([all, new Promise(function (r) { timer = setTimeout(r, ms); })]);
+    function finish() { clearTimeout(timer); }
+    ready.then(finish, finish);
+    return ready;
   };
   /** 곧 그릴 배(화면 밖에서 다가오는 배 등): 기다리지 않고 읽기만 시작한다. 매 장면 불러도 가볍다 */
   S.want = function (ids, prefer3d, small) {
@@ -166,8 +188,10 @@
     // 화면(장치 픽셀) 기준 배율이 halfBelow보다 작으면 반 크기 사본
     var hk = CF().halfBelow == null ? 0.55 : CF().halfBelow;
     if (sh.half && drawScale < hk) return { src: sh.half, k: sh.half.width / (meta.cols * meta.cell) };
-    if (!sh.full && !sh.fullTried) fullSize(sh);
-    if (!sh.full && sh.half) return { src: sh.half, k: sh.half.width / (meta.cols * meta.cell) };
+    if (!sh.full && !sh.img) {
+      fullSize(sh);
+      return { src: sh.half, k: sh.half.width / (meta.cols * meta.cell) };
+    }
     var src = sh.full || sh.img;
     return { src: src, k: (sh.w || src.width) / (meta.cols * meta.cell) };
   }

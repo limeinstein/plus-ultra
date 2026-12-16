@@ -328,7 +328,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
       G.Games.landWar = lw0;
       o.calls = calls.join(','); o.crew = crew0 + '→' + s.fleet.crew; o.gold = s.player.gold - gold0;
       o.found = !!G.Disc.foundByMe('herc_cave') + ':' + s.stats.found + ':' + (s.player.fame - fame0) + ':' + !!(s.disc.herc_cave && s.disc.herc_cave.reported);
-      o.said = ['법을 모르는 놈들이군', '우두머리를 쓰러뜨리면', '이제 반쯤 제독이시군요', '저 벼랑 아래요', '공작께 보고해야 받지', '마구간에 그대로 맡겨지오'].map(k => TT.log.some(x => x.indexOf(k) >= 0) ? 1 : 0).join('');
+      o.said = ['법을 모르는 놈들이군', '도적 두목을 쓰러뜨리면 이기오', '이제 반쯤 제독이시군요', '저 벼랑 아래요', '공작께 보고해야 받지', '마구간에 그대로 맡겨지오'].map(k => TT.log.some(x => x.indexOf(k) >= 0) ? 1 : 0).join('');
       o.days = s.loc.days; o.glow = [...document.querySelectorAll('.tut-glow')].map(e => e.textContent.trim()).join(',');
       return o;
     });

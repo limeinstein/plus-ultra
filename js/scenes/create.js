@@ -428,7 +428,7 @@
     S.player.look = faceKey.length ? faceKey[0].slice('portraits/player/'.length) : 'admiral';
     G.Game.state = S;
     if (p.skipIntro) { S.flags.prologue = true; G.State.markIntroSeen(); }
-    await G.Game.launch('첫 항해를 준비하는 중…', function () { G.Game.go('city', { cityId: S.player.home, prologue: !p.skipIntro }); });
+    await G.Game.launch('첫 항해를 준비하는 중…', function () { G.Game.go('city', { cityId: S.player.home, prologue: !p.skipIntro }); }, 'city');
   }
   C.exit = function () { };
 })(window.G = window.G || {});

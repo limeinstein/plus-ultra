@@ -222,7 +222,9 @@
   A.paint = function (ctx,u,face,layout,poses,t) {
     var people = layout.map(function (at,i) {
       var n = member(u,i);
-      return {n:n, frame:frame(n,poses[i]), p:poses[i], x:at[0], y:at[1], lead:i===A.front(u)-1};
+      var chief=u.side==='en'&&u.leader;
+      return {n:n, frame:frame(n,poses[i]), p:poses[i], x:at[0], y:at[1],
+        lead:i===(chief?1:A.front(u)-1),aide:u.side==='me'&&u.leader&&u.cmdr&&i===1};
     }).sort(function (a,b) { return a.y-b.y; });
     if (people.some(function (s) { return !G.Img.get(page(s.frame)); })) return false;
     ctx.save();
@@ -233,7 +235,7 @@
     });
     if (!u.rush && !u.defeated && !u.part) G.LandWarPose.flag(ctx,u,u.x-face*(A.size(u)===m.size ? m.offset : 0),u.y,face,t,A.size(u)===m.size ? m.depth : 0);
     people.forEach(function (s) {
-      var officer=s.lead && G.LandOfficers && G.LandOfficers.member(ctx,u,s,face,t);
+      var officer=(s.lead||s.aide) && G.LandOfficers && G.LandOfficers.member(ctx,u,s,face,t,s.aide);
       if (!officer) paint(ctx,u,s,face);
       if (s.p.exhale && !gun(s.n) && !(officer && (u.detached || u.signalUntil>t))) {
         var z=officer?fx.officer.size:height(s.n);

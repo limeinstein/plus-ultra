@@ -116,23 +116,26 @@ const capture=process.argv.includes('--capture');
     async function tick(dt){D.advance(dt);await Promise.resolve();await Promise.resolve();}
     const gun=D.mine.find(q=>q.type==='gun'), cavalry=D.mine.find(q=>q.type==='cav'),target=D.foes[0];
     target.n=target.n0=92;
-    const a=D.strike(gun,target,'attack');
-    let launch=false,paid=0;
-    for(let i=0;i<95;i++){
+    // 앞줄이 길을 열고 다시 닫을 때까지 시계를 돌린다. 사격 대형에 따라 걸리는 시간이 다르다.
+    let launch=false,paid=0,finished=false;
+    const a=D.strike(gun,target).then(()=>{finished=true;});
+    for(let i=0;i<320&&!finished;i++){
       let before=target.n;
       const arrivals=D.effects().filter(e=>e.kind==='shot'&&e.t+.016>=e.life).length;
       await tick(.016);
       if(D.effects().some(q=>q.kind==='shot'))launch=true;
       if(before!==target.n){
-        check(arrivals>0,'도착 전 피해');paid+=before-target.n;
+        check(arrivals>0&&!D.effects().some(e=>e.kind==='shot'),'도착 전 피해');paid+=before-target.n;
         outs.timeline.push(['도착',i,target.n]);
       }
     }
+    if(!finished)throw Error('일제 사격 뒤 대열 복귀 지연');
     await a;check(launch&&paid>0,'원거리 진행');
-    const numbers=D.effects().filter(e=>e.kind==='num'&&e.sum);
-    check(numbers.length===1&&numbers[0].sum===paid,'일제 사격의 누적 피해 표시');
+    const numbers=D.effects().filter(e=>e.kind==='num');
+    check(numbers.length===1&&numbers[0].text==='−'+paid,'일제 사격의 누적 피해 표시');
     target.n=target.n0=1;
-    const start=D.clock(), charge=D.strike(cavalry,target,'charge');
+    finished=false;
+    const start=D.clock(), charge=D.strike(cavalry,target).then(()=>{finished=true;});
     let hit=null;const seen=new Set(), fall=new Set();
     for(let i=0;i<160;i++){
       await tick(.016);
@@ -140,6 +143,7 @@ const capture=process.argv.includes('--capture');
       if(!target.n&&hit===null){hit=D.clock()-start;outs.timeline.push(['접촉',hit]);}
       for(const d of D.fallen())fall.add(P.fall(d).stage);
     }
+    if(!finished)throw Error('돌격 뒤 대열 복귀 지연');
     await charge;
     check(hit!==null&&hit>=F.chargeContact-.001&&hit<F.chargeContact+.017,'접촉 시각');
     for(let s of ['gather','charge','windup','impact','follow','return','idle'])check(seen.has(s),s);

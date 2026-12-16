@@ -1,5 +1,11 @@
 # images — 그림 교체 폴더
 
+### 육상전 부대장
+
+- `sprites/lw_cap_00.webp`부터 `lw_cap_27.webp`까지는 768×768 투명 그림입니다. 한 칸은 192×192이며, 오른쪽을 보는 인물의 발을 칸 안의 (96, 183)에 맞춥니다. 가로로 대기, 이동, 공격 준비, 공격 순입니다.
+- 00~09는 지역 지휘관과 공용 복식, 10~17은 이야기 주인공과 주요 동료, 18은 말·갑주를 입은 말·낙타·코끼리의 보행, 19~27은 주인공 외모입니다. 줄 순서는 `js/data/landcaptains.js`에 있습니다. 기존 `lw_shu`, `lw_swords`, `lw_voyagers`의 전용 장수는 원래 그림을 씁니다.
+- 공용 복식의 줄과 색은 `js/data/landcaptaincolors.js`에서 읽습니다. [그림 만드는 순서](../art_sources/landwar-captains-20261216/README.md)와 [부대장 도감](../art_sources/landwar-captains-20261216/index.html)에서 실제 무릎상과 결과를 비교할 수 있습니다. 얼굴상과 무릎상 키는 그대로 둡니다.
+
 ### 육상 탐험의 움직이는 동물
 
 `animal-tracking/wild-*.webp` 12장은 각각 768×1152 투명 그림이다. 한 칸은 192×288이며 위쪽 192×192에는 온몸이, 아래쪽 192×96에는 움직일 다리의 각 마디가 들어간다. 칸의 위치와 기준점은 `js/data/wild_atlas.js`에 있다. 그림과 관절을 함께 다시 만드는 법은 `art_sources/land-wildlife-20261216/README.md`를 따른다.

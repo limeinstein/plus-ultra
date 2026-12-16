@@ -629,6 +629,6 @@
       else if (s.loc.mode === 'sea') G.Game.go('sea', { resume: true });
       else if (s.loc.mode === 'land' && G.Scenes.land) G.Game.go('land', { resume: true });
       else G.Game.go('city', { cityId: s.loc.city, load: true });
-    });
+    }, s.battle ? 'battle' : s.loc.mode);
   };
 })(window.G = window.G || {});

@@ -866,14 +866,14 @@
     await UI.fade(async function () {
       if (pdays > 0) await G.Game.passDays(pdays, true);
       if (S() !== s || (s.life && s.life.end)) { if (S() === s) GT.undo(c, mt); return; }
-      G.Game.go('land', { from: c.id, mount: mt });
+      return C.leaveForLand({ from: c.id, mount: mt });
     });
   };
   GT.backToParty = async function (c) {
     var mt = await GT.outfit(c, 'resume');
     if (!mt) return;
     if (G.Party && G.Party.preloadSprites) G.Party.preloadSprites(mt.id);
-    await UI.fade(function () { G.Game.go('land', { resumeFrom: c.id, mount: mt }); });
+    await UI.fade(function () { return C.leaveForLand({ resumeFrom: c.id, mount: mt }); });
   };
   GT.stableMenu = async function (c) { await GT.outfit(c, 'stable'); };
 

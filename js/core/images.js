@@ -304,7 +304,12 @@
     im.onload = function () {
       var fin = function () { end(!!(im.naturalWidth || im.width)); };
       // 미리 풀기는 화면이 그려질 때 처리된다 — 탭이 가려져 있거나 화면 갱신이 멈춰 있으면 끝나지 않으므로 오래 기다리지 않는다
-      if (im.decode && !document.hidden) { im.decode().then(fin, fin); setTimeout(fin, CF('decodeMs')); } else fin();
+      if (im.decode && !document.hidden) {
+        // 읽기는 끝났다. 풀기가 먼저 끝나면 end에서 대기 시간과 그림 참조도 바로 정리한다.
+        clearTimeout(timer);
+        timer = setTimeout(fin, CF('decodeMs'));
+        im.decode().then(fin, fin);
+      } else fin();
     };
     im.onerror = function () { end(false); };
     timer = setTimeout(function () { try { im.src = ''; } catch (e) { /* 무시 */ } end(false); }, CF('stallMs'));
@@ -334,6 +339,17 @@
     }
     return next();
   };
+  // 먼저 끝난 작업의 시간 제한이 남아 있으면, 기다리던 그림 목록까지 다음 장면에 남을 수 있다.
+  function waitForPictures(work, ms, quiet, fallback) {
+    var timer, cap = Math.max(ms || 0, CF('waitMs'));
+    var p = Promise.race([work, new Promise(function (resolve) {
+      timer = setTimeout(function () { resolve(fallback); }, cap);
+    })]);
+    if (!quiet) busy(1);
+    function finish() { clearTimeout(timer); if (!quiet) busy(-1); }
+    p.then(finish, finish);
+    return p;
+  }
   /** 여러 자리의 그림을 읽는다. 다 읽으면(또는 끝내 못 읽으면) 풀린다. 장면은 이것을 기다렸다가 뜬다 —
       예전에는 1.5초만 기다리고 코드 그림으로 넘어가, 느린 연결에서는 코드 그림(각진 임시 그림)이나 빈 배경이 그대로 남았다.
       이제 waitMs(또는 더 긴 ms)까지 기다리고, slowMs 가 넘으면 「그림을 불러오는 중」을 띄운다. quiet: 표시 없이 */
@@ -341,10 +357,7 @@
     var list = (chains || []).filter(function (c) { return I.pick(c); });
     if (!list.length) return Promise.resolve();
     if (list.every(function (c) { return I.get(I.pick(c)); })) return Promise.resolve();
-    var all = Promise.all(list.map(I.resolve)), cap = Math.max(ms || 0, CF('waitMs'));
-    var p = Promise.race([all, new Promise(function (r) { setTimeout(r, cap); })]);
-    if (!quiet) { busy(1); p.then(function () { busy(-1); }); }
-    return p;
+    return waitForPictures(Promise.all(list.map(I.resolve)), ms, quiet);
   };
   /* 「그림을 불러오는 중」 표시 — 기다림이 slowMs 를 넘을 때만 보인다 */
   var busyN = 0, busyEl = null, busyTimer = 0;
@@ -359,10 +372,7 @@
   }
   /** 그림과 관계된 일(p)을 waitMs(또는 더 긴 ms)까지 기다린다 — 그동안 「그림을 불러오는 중」 표시. 시간이 넘으면 null */
   I.wait = function (p, ms) {
-    var cap = Math.max(ms || 0, CF('waitMs'));
-    var r = Promise.race([p, new Promise(function (res) { setTimeout(function () { res(null); }, cap); })]);
-    busy(1); r.then(function () { busy(-1); }, function () { busy(-1); });
-    return r;
+    return waitForPictures(p, ms, false, null);
   };
   /** 지금 장면이 그림을 기다리는 중인가 */
   I.busy = function () { return busyN > 0; };

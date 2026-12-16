@@ -231,7 +231,7 @@
         if (Squad.cell(u) != null) {
           var pts = sprLayout(u,sp,u.x,u.y,face), end = art ? LFX.squad.gunPort : LFX.squad.shotPort;
           return (art ? [pts[1]] : pts).map(function (p,i) {
-            if (!art && Officers.has(u) && i===Squad.front(u)-1) return null;
+            if (!art && Officers.identity(u) && i===(u.side==='en'&&u.leader?1:Squad.front(u)-1)) return null;
             return [p[0] + face*end[0],p[1]-end[1],i];
           }).filter(Boolean);
         }
@@ -285,7 +285,11 @@
       }
       function rushOff(u) { return Pose.rush(u.rush); }
       function position(u) {
-        var v=rushOff(u);return {x:u.x+v[0],y:u.y+v[1]};
+        var v=rushOff(u),k=u.shove;
+        if(!k)return {x:u.x+v[0],y:u.y+v[1]};
+        var p=k.t/k.life, peak=impulse.stop;
+        var push=p<peak?1-Math.pow(1-p/peak,3):Math.pow((1-p)/(1-peak),2);
+        return {x:u.x+v[0]+k.dx*push,y:u.y+v[1]-k.dy*Math.sin(Math.PI*Math.min(1,p*2))};
       }
       function fallenRanks(u, n, hard) {
         var sp=sprOf(u), face=u.side==='me'?1:-1, origin=position(u), k=MFX.fall;
@@ -318,7 +322,7 @@
       }
       function drawUnit(u, t) {
         if (u.n <= 0 && !(u.fade > 0)) return;
-        var me = u.side === 'me', face = me ? 1 : -1, ro = rushOff(u), x = u.x + ro[0], y = u.y + ro[1];
+        var me = u.side === 'me', face = me ? 1 : -1, at=position(u), x=at.x, y=at.y;
         if (u.defeated || u.retreat) face = -face;
         var look = me ? (u.type === 'inf' ? 'sword' : u.type === 'gun' || u.type === 'drg' ? 'musket' : u.type === 'cav' ? 'cav' : u.type === 'art' ? 'cannon' : 'adm') : u.look;
         var col = me ? (u.type === 'adm' ? ['#1d3f7a', '#e8dcc0'] : u.ally ? ['#4a6a3a', '#d8ccb0'] : ['#2a4a7a', '#d8ccb0']) : Fk.col;
@@ -341,6 +345,7 @@
           glow.addColorStop(0,'rgba(255,208,136,'+u.hitT+')');glow.addColorStop(1,'rgba(255,148,84,0)');
           ctx.globalCompositeOperation='lighter';ctx.fillStyle=glow;ctx.fillRect(x-42,y-61,84,84);
         }
+        if(u.shove && u.shove.t<impulse.flare)WFX.hitLight(ctx,x,y-27,u.shove.t/impulse.flare,me);
         ctx.restore();
       }
       // 재질·나무 원화는 전투별로 저장하고 물살·갈대·줄기·수관의 움직임을 갱신한다.
@@ -456,6 +461,7 @@
         ctx.save();
         if (shakeT > 0 && !still && s.settings.shake !== false) {
           var kick = shakeT*shakeT, angle = (1-shakeT)*Math.PI;
+          ctx.translate(W/2,H/2);ctx.scale(1+.021*kick,1+.021*kick);ctx.translate(-W/2,-H/2);
           ctx.translate(impulse.offset[0]*kick*Math.sin(5*angle),impulse.offset[1]*kick*Math.cos(7*angle));
         }
         if (cam && cam.t > 0) { var z = 1 + (cam.z - 1) * Math.min(1, (cam.life - cam.t) / 0.25, cam.t / 0.3); ctx.translate(cam.x, cam.y); ctx.scale(z, z); ctx.translate(-cam.x, -cam.y); }
@@ -490,6 +496,12 @@
         vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
         if (finalRes === 'win') { ctx.fillStyle = 'rgba(255,214,120,' + (0.1 + 0.04 * Math.sin(t * 2)) + ')'; ctx.fillRect(0, 0, W, H); }
         else if (finalRes === 'lose') { ctx.fillStyle = 'rgba(30,30,40,.35)'; ctx.fillRect(0, 0, W, H); }
+        if(!still && s.settings.shake!==false && realClock-lastImpact<impulse.edgeLife){
+          var edge=impulse.edge*(1-(realClock-lastImpact)/impulse.edgeLife);
+          var rim=ctx.createRadialGradient(W/2,H/2,H*.32,W/2,H/2,W*.51);
+          rim.addColorStop(0,'rgba(98,24,4,0)');rim.addColorStop(1,'rgba(185,43,8,'+edge+')');
+          ctx.fillStyle=rim;ctx.fillRect(0,0,W,H);
+        }
         drawScreenFx(); drawDrag();
       }
       function banner(text, life) { fxS = fxS.filter(function (e) { return e.kind !== 'banner'; }); fxS.push({ kind: 'banner', text: text, t: 0, life: life || 1.3 }); }
@@ -523,6 +535,7 @@
           u.exertion=Math.max(0,(u.exertion||0)-dt0/b.settle);
           u.lungs=(u.lungs||0)+dt0*((1-u.exertion)/b.rest+u.exertion/b.winded);
           u.cold=cold;
+          if(u.shove && (u.shove.t+=dt0)>=u.shove.life)u.shove=null;
           if (u.tx != null && dt > 0 && !u.rush && (u.n>0 || (u.fleeCount && u.fade>0))) {
             var sp = Math.min(1, dt * (u.march ? 1.6 : 4)), dx = (u.tx - u.x) * sp, dy = (u.ty - u.y) * sp;
             var distance = Math.hypot(dx, dy);
@@ -633,9 +646,20 @@
         if (speed!==1 || still || s.settings.shake===false || realClock-lastImpact<impulse.gap) return;
         lastImpact=realClock;shakeT=1;freezeT=impulse.hold;
       }
+      // 그림 좌표에만 반동을 준다. 원래 진형과 다음 차례의 공격 거리는 유지한다.
+      function recoil(u,heavy){
+        if(still||s.settings.shake===false||opt.fastEnd)return;
+        var i=heavy?1:0,d=u.side==='me'?-1:1;
+        if(u.shove && u.shove.t<impulse.flare && (u.shove.heavy||!heavy))return;
+        var room=Math.max(0,(d===1?W-u.x:u.x)-front(u)-18);
+        u.shove={t:0,life:impulse.duration[i]/Math.sqrt(speed),heavy:heavy,
+          dx:d*Math.min(room,impulse.shove[i]),dy:impulse.lift[i]};
+        WFX.push(fx,{kind:'shards',x:u.x-d*front(u),y:u.y-26,d:d,big:heavy,t:0,life:impulse.burst});
+      }
       function landRound(r) {
         if(r.kind==='ball'){
           battleBlast(r.x1,r.y1+9,r.target.lane,r.power);
+          recoil(r.target,true);
           if(r.report)sound('landBlast',r.report);
           addDecal('crater',r.x1,r.y1+9);
           if(r.report===1)impact();
@@ -738,7 +762,7 @@
       function refreshFaces() {
         faces.forEach(function (f) {
           var u = f.u, box = f.box, skill = f.skill, alive = u.n > 0, morale = f.actor.g || 0;
-          var combat = phase === 'fight', queued = combat && alive && !!u.requested;
+          var combat = phase === 'fight', queued = combat && alive && !!skill && !!u.requested;
           var ready = combat && f.ours && skill && !queued && board.canUse(u) && !board.outcome();
           var value = combat && skill ? morale + '/' + skill.cost : u.n;
           box.classList.toggle('is-ready', !!ready);
@@ -792,7 +816,7 @@
       }
       function drawName(u) {
         if (!u.n || u.rush || u.defeated || u.retreat || (drag && drag.moved && drag.u === u)) return;
-        var me = u.side === 'me', x = u.x, y = u.y + 9;
+        var at=position(u), me = u.side === 'me', x = at.x, y = at.y + 9;
         var danger = u.burn ? '화상' : u.poison ? '독' : u.stun ? '멈춤' : u.side === 'en' && board.silence ? '봉쇄' : '';
         ctx.save();
         ctx.fillStyle = me ? 'rgba(11,37,57,.95)' : 'rgba(68,22,20,.94)';
@@ -836,6 +860,8 @@
         u.exertion=Math.max(u.exertion||0,.66);
         var at = position(u), big = n >= 3;
         fallenRanks(u, n, big);
+        recoil(u,big);
+        if(big)impact();
         u.act = 'hurt'; u.actT = 0; u.hitT = .28; u.hardHit = big;
         fx.push({ kind: 'num', text: '−' + n, col: u.side === 'me' ? '255,146,114' : '255,238,155',
           x: at.x, y: at.y - 46, big: big, t: 0, life: 1.1 });
@@ -850,7 +876,7 @@
       function showOfficer(id, action, skill) {
         if (!skill && fxS.some(function (v) {return v.kind==='officer' && v.skill && v.t<v.life*.6;})) return;
         fxS=fxS.filter(function (v) {return v.kind!=='officer';});
-        fxS.push({kind:'officer', id:id, name:id==='zhao_yun'?'원군 · 조운':G.MATE[id].name,
+        fxS.push({kind:'officer', id:id, name:id==='zhao_yun'?'원군 · 조운':current&&current.captain===id?s.player.name:G.MATE[id].name,
           skill:skill, action:action, t:0, life:skill?officer.skillSignLife:officer.signLife});
       }
       function closeUp(u,duration) {
@@ -859,7 +885,7 @@
           cam={x:u.x,y:u.y-30,z:officer.zoom,t:time,life:time};
       }
       function commandAura(u,v,mode,delay) {
-        WFX.push(fx,{kind:'command',id:u.cmdr,x:v.x,y:v.y,mode:mode,t:-(delay||0),life:officer.auraLife});
+        WFX.push(fx,{kind:'command',id:Officers.identity(u),source:u===v,x:v.x,y:v.y,mode:mode,t:-(delay||0),life:officer.auraLife});
       }
       // 장수 혼자 나서는 특기는 포나 대형을 끌고 가지 않는다. 명중 순간에만 전투판에 제어를 돌려준다.
       async function sortie(u,id,targets) {
@@ -871,6 +897,7 @@
         }else u.detached=true;
         closeUp(goal,officer.sortieZoomLife);
         fx.push({kind:'relief',id:id,x:guest?LX[3]:u.x+front(u),y:guest?LY[1]:u.y,
+          mount:guest?0:id==='don_quixote'?1:G.LandCaptains.mount(u),
           toX:x-officer.reliefGap,toY:goal.y,t:0,life:officer.reliefRun+officer.reliefBack});
         sound(guest||id==='don_quixote'?'landCharge':'swingThrust');
         if(!voice(u,'landCry'))voice(u,'landEffort');
@@ -886,7 +913,7 @@
         u.exertion=1;
         var featured=Officers.has(u), special=featured && u.skill && mode===u.skill.kind;
         var wind=special && mode==='barrage';
-        var solo=special && ['leader','burst','pierce'].includes(mode);
+        var solo=special && ['leader','burst','pierce','raid','cleave'].includes(mode);
         u.openPath = wind||solo ? [] : board.clearPath(u,targets);
         if (u.openPath.length) await partRanks(u.openPath,true);
         if (!live || over) return;
@@ -897,8 +924,8 @@
         var name = u.leader && u.side === 'me' ? s.player.name : label(u);
         say(name + ' · ' + (mode && u.skill && mode === u.skill.kind ? u.skill.name : action) + ' → ' +
           unitName(first) + (targets.length > 1 ? ' 외 ' + (targets.length - 1) + '부대' : ''));
-        if (solo) { await sortie(u,u.cmdr,targets);return; }
-        if (featured && !special) showOfficer(u.cmdr,board.attackTrait(u)||action,false);
+        if (solo) { await sortie(u,Officers.actor(u),targets);return; }
+        if (featured && !special && (u.leader||(u.skill&&u.skill.unique)||board.attackTrait(u))) showOfficer(Officers.actor(u),board.attackTrait(u)||action,false);
         if (g !== 'gun' && !art && !wind) {
           var kind = weaponMotion(weapon);
           beginAttack(u, 'melee'); startRush(u, targets[targets.length - 1], heavy, kind);
@@ -909,7 +936,7 @@
           targets.forEach(function (d) {
             var x=d.x-face*front(d);
             contactFx({ x:x,y:d.y },face,heavy,kind);
-            if (featured) Officers.strike(fx,u.cmdr,x,d.y-28);
+            if (featured) Officers.strike(fx,Officers.actor(u),x,d.y-28);
           });
           sound('landClash', heavy?1:.86);
         } else {
@@ -975,15 +1002,15 @@
           await pause(grid.opening);
         },
         skill: async function (u, skill, caster) {
-          say((caster || label(u)) + ' · ' + skill.name + '  ' + skill.desc);
+          say((caster || (u.captain?s.player.name:label(u))) + ' · ' + skill.name + '  ' + skill.desc);
           current = u; refreshFaces();
           if (opt.fastEnd) return;
           if (Officers.has(u)) {
-            showOfficer(u.cmdr,skill.name,true);
+            showOfficer(Officers.actor(u),skill.name,true);
             u.signalUntil=motionClock+officer.skillLife;
-            var mode=skill.kind, allies=mode==='gauge'||mode==='heal';
+            var mode=skill.kind, allies=['gauge','heal','rally','fort','shield'].includes(mode);
             if (allies) mine.forEach(function (v) {
-              if (v.n>0 && (mode==='heal' ? v.n-(v.support||0)<v.n0 : v.skill && v!==u && v.g<v.skill.cost))
+              if (v.n>0 && v!==u && (mode==='heal' ? v.n-(v.support||0)<v.n0 : mode!=='gauge'||(v.skill && v.g<v.skill.cost)))
                 commandAura(u,v,mode,Math.abs(u.x-v.x)/W);
             });
             if (mode==='focus' && board.targets(u)[0]) commandAura(u,board.targets(u)[0],'mark');
@@ -992,7 +1019,13 @@
             if (mode==='silence'||mode==='gauge')voice(u,'landCry');
             sound(mode==='silence'?'landBlast':mode==='heal'?'duelRing':'landCall');
             await pause(mode==='barrage'||!G.LANDWAR_SK.ATTACK_KINDS.includes(mode)?officer.skillLife:grid.skill);
-          } else { bubble(u,skill.name,1.45);sound('landCall');await pause(grid.skill); }
+          } else {
+            if(u.leader&&!caster&&Officers.identity(u)){
+              u.signalUntil=motionClock+officer.skillLife;
+              commandAura(u,u,skill.kind);
+            }
+            bubble(u,skill.name,1.45);sound('landCall');await pause(grid.skill);
+          }
         }
       };
       function button(row, text, fn, cls, tip, off) {
@@ -1069,7 +1102,7 @@
           var st = board.admiral();
           bar.appendChild(U.el('b', '', unitName(adm) + '　' + U.esc(s.player.name)));
           bar.appendChild(U.el('span', '', '체력 ' + st[0] + '　지력 ' + st[1] + '　무력 ' + st[2] + '　매력 ' + st[3]));
-          note.textContent = '제독과 부관의 능력마다 높은 쪽의 두 배를 씁니다. 강타는 무력에 따라 한 부대에 큰 피해를 줍니다.';
+          note.textContent = '제독과 부관의 능력마다 높은 쪽의 두 배를 씁니다.　'+adm.skill.name+' · 사기 '+adm.skill.cost+'　'+adm.skill.desc;
         }
         pickCommander(bar, adm, '부관');
         function resize(n) { board.regroup(n); sel = mine[0]; form(); }

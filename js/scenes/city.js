@@ -235,6 +235,13 @@
     return short + ' 저택';
   };
 
+  // 첫 거리가 지도보다 먼저 열렸을 때도 성문을 나서는 동안 입력과 불러오는 그림은 멈추지 않는다.
+  C.leaveForLand = async function (arg) {
+    var s = S(), city = s.loc.city;
+    if (!G.Game.renderer) await G.Game.prepareRenderer();
+    if (S() === s && G.Game.sceneName === 'city' && s.loc.city === city) G.Game.go('land', arg);
+  };
+
   // ---------------------------------------------------------------- enter / arrival
   C.enter = async function (arg) {
     arg = arg || {};
@@ -475,7 +482,7 @@
       label: '탐험대로 돌아간다', icon: 'tent', onClick: async function () {
         if (busy || G.Game.timeStopped()) return;
         busy = true;
-        try { await UI.fade(function () { G.Game.go('land', { resumeFrom: c.id }); }); }
+        try { await UI.fade(function () { return C.leaveForLand({ resumeFrom: c.id }); }); }
         finally { busy = false; }
       }
     });

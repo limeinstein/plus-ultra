@@ -174,8 +174,8 @@
   };
 
   // ---------------------------------------------------------------- 미리 준비 (불러오는 그림이 떠 있는 동안)
-  /* 게임을 시작·이어하기·불러오기 할 때 바다·탐험이 바로 움직이도록 미리 해 둔다 (js/ui/loader.js 가 그동안 그림을 띄운다):
-     지도 → 이 저장의 화질로 캔버스 크기 맞추기 → 바다 셰이더 컴파일 → 지금 자리(항구라면 그 앞바다)의 육지 판 → 배·탐험대·사건 그림 */
+  /* 지도 셰이더를 연결하는 동안 배와 장면 그림도 준비한다. 도시에서는 거리를 먼저 열고
+     앞바다는 Game.prewarmCity가 맡는다. 바로 출항하면 같은 작업을 Game.prepare에서 이어받는다. */
   function sleepFrame() {
     return new Promise(function (resolve) {
       // 숨은 창에서 화면 갱신이 멎어도 일지 불러오기나 출항 준비를 끝낸다.
@@ -196,7 +196,7 @@
     return { lon: lon, lat: lat, zoom: land ? G.FX.party.zoom.start : G.FX.ship.zoom.start, time: 0, wind: [0.5, 0.3], cloud: 0.3, edge: 0.75, mode: 0, quality: land ? 1 : (res && res < 1 ? 0.5 : 1), cssWidth: G.Viewport.width };
   };
   /** 게임 상태가 정해진 뒤 첫 장면 전에 (Loader 가 떠 있는 동안) */
-  Game.prepare = async function (s) {
+  Game.prepare = async function (s, destination) {
     s = s || Game.state;
     var LD = G.Loader;
     fit();                                          // 이 저장의 화질(settings.res)로 캔버스 크기를 맞춘 뒤에 그려 둔다
@@ -205,7 +205,9 @@
     if (s.loc && s.loc.mode === 'city' && G.Scenes.city && G.Scenes.city.preloadImages && G.CITY_DATA[s.loc.city]) ps.push(G.Scenes.city.preloadImages(G.CITY_DATA[s.loc.city]));
     var cap = ((G.FX && G.FX.loader) || {}).prepareMs || 5000;
     var art = Promise.race([Promise.all(ps), new Promise(function (r) { setTimeout(r, cap); })]);
-    if (LD) LD.text('바다와 땅을 그릴 준비를 하는 중…');
+    var city = s.loc && s.loc.mode === 'city' && G.CITY_DATA[s.loc.city];
+    var openCity = destination === 'city' && city && !s.battle;
+    if (LD) LD.text(openCity ? '도시 거리를 준비하는 중…' : '바다와 땅을 그릴 준비를 하는 중…');
     await sleepFrame();
     var shoreFrame, shoreView;
     function prepareShore() {
@@ -216,19 +218,9 @@
       } catch (e) { console.warn('[준비] 항구 앞 지형:', e); }
     }
     // 셰이더와 배를 기다리는 동안만 작업한다. 남은 조각은 도시나 항해 화면에서 이어 그린다.
-    var city = s.loc && s.loc.mode === 'city' && G.CITY_DATA[s.loc.city];
     if (s.loc && (s.loc.mode === 'sea' || (city && city.port))) shoreFrame = requestAnimationFrame(prepareShore);
     try {
-      if (await Game.prepareRenderer()) {
-        try {
-          var v = shoreView || Game.warmView(s), renderer = Game.renderer;
-          if (v && !renderer.prepared(v)) {
-            while (!renderer.prewarm(v, true)) { await renderer.finish(); await sleepFrame(); }
-            await renderer.finish();
-          }
-        } catch (e) { console.warn('[준비] 바다 그림:', e); }
-      }
-      if (LD) LD.text('배와 탐험대를 꾸리는 중…');
+      var mapReady = Game.prepareRenderer();
       if (G.VoyageFX && G.VoyageFX.preload) G.VoyageFX.preload();
       var onLand = s.loc && s.loc.mode === 'land';
       if (G.EventFx) G.EventFx.preload(onLand ? 'land' : 'sea');
@@ -242,6 +234,18 @@
             while (Game.state === s && G.Ship3D.prewarmVoyage(fl.ships[i], i, true) === false) await sleepFrame();
           } catch (e) { console.warn('[준비] 선박 그림:', e); }
         }
+      }
+      if (openCity) {
+        // 거리와 교역에는 해도 자료만 필요하다. 출항·탐험할 때는 지도 그리기까지 기다린다.
+        await Game.ensureGeo();
+      } else if (await mapReady) {
+        try {
+          var v = shoreView || Game.warmView(s), renderer = Game.renderer;
+          if (v && !renderer.prepared(v)) {
+            while (!renderer.prewarm(v, true)) { await renderer.finish(); await sleepFrame(); }
+            await renderer.finish();
+          }
+        } catch (e) { console.warn('[준비] 바다 그림:', e); }
       }
       await art;
     } finally { if (shoreFrame != null) cancelAnimationFrame(shoreFrame); }
@@ -263,15 +267,15 @@
   };
   var launchPreparing = 0;
   /** 빠른 장면 전환은 그대로 보여 주고, 준비가 길면 불러오는 그림을 띄운다. */
-  Game.launch = function (text, goFn) {
+  Game.launch = function (text, goFn, destination) {
     if (!G.Loader) { goFn(); return Promise.resolve(); }
     var delay = (G.FX.loader || {}).launchDelayMs;
     // 그리는 판이 새 크기로 바뀌면 준비가 끝날 때까지 기존 장면 대신 불러오는 그림을 보여 준다.
     if (worldCanvas.style.display === 'block' && appliedResolution !== worldResolution()) delay = 0;
     return G.Loader.during(text || '항해를 준비하는 중…', async function () {
       launchPreparing++;
-      try { await Game.prepare(); } finally { launchPreparing--; }
-      if (G.Loader) G.Loader.text('닻을 올리는 중…');
+      try { await Game.prepare(Game.state, destination); } finally { launchPreparing--; }
+      if (G.Loader && destination !== 'city') G.Loader.text('닻을 올리는 중…');
       goFn();
       await Game.sceneShown();
     }, { delayMs: delay });

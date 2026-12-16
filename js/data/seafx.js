@@ -1684,7 +1684,12 @@
     air: { limit: 30, life: {blast: 2.85, cannon: 2.24, shot: 1.58},
       radius: {blast: 55, cannon: 39, shot: 23}, rise: 112, drift: 33, rain: 1.58,
       merge: 38, mergeTime: .17, bloom: .31, wisps: 6 },
-    impact: { hold: .049, gap: .46, recoil: .29, offset: [5, 2.8], flash: .16 },
+    impact: { hold: .064, gap: .42, recoil: .29, offset: [6, 4], flash: .16,
+      shove: [12,28], lift: [2,7], duration: [.25,.36], stop: .24, shards: 13, burst: .44,
+      edge: .12, edgeLife: .24, flare: .083, column: 98, streak: 46 },
+    captains: { rank: 57, aide: 55, mount: 72, rider: 50, stride: [1,2,3,2],
+      saddle: [[-3,38],[-4,39],[-10,44],[-10,39]], colors: ['#68ecff','#f49e74','#ffe289','#a7ed9b','#d3b3ff'],
+      emblem: 14, flare: 32, strideBob: 2.5 },
     // 지휘관의 발 위치는 앞줄 한 사람과 공유한다. 이름띠만 실제 시간(초)으로 읽는다.
     officer: { size: 65, activeSize: 78, step: 14, skillLife: 1.55, signLife: 1.18,
       skillSignLife: 1.55, hitLife: .62, auraLife: 1.55, reliefRun: .88, reliefBack: .65,

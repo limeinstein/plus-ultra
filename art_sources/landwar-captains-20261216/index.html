@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>육상전 부대장 도감 · Loop of Good Hope</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#213949,#0b1822 60%,#07121b);color:#f3ede1;margin:0;font:16px/1.55 "Malgun Gothic",sans-serif;min-height:100vh}
+main{width:min(1180px,95%);margin:auto;padding:24px 0}
+header,nav,footer,.controls,.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{margin-bottom:18px}a,small,em{color:#e9c789}a{font-size:.9em;text-underline-offset:5px}
+small{letter-spacing:.22em;font:12px Georgia;letter-spacing:.23em}h1,h2,p{margin:0}
+h1,h2{font-family:Batang,serif;font-weight:600}h1{font-size:clamp(25px,3vw,34px)}h2{font-size:26px}
+header div,.grow{flex:1}button,input,select{font:inherit;background:#0c1e2a;color:inherit;border:1px solid #62727b;border-radius:4px;padding:7px 13px;min-height:44px;min-width:0}
+button{cursor:pointer}button:hover,select:hover{border-color:#eac785}button[aria-pressed=true]{color:#141d23;background:#edd39d;border-color:#ffdb94}
+button:disabled{opacity:.5}input{width:180px}select{max-width:100%}#who{min-width:min(220px,100%)}#count{color:#b4cdd8;font-size:14px;min-width:68px;text-align:center}
+article{display:grid;grid-template-columns:29% 71%;border:1px solid #9a8054;border-radius:6px;overflow:hidden;margin:15px 0;background:#0b1c26}
+aside{position:relative;min-height:335px;background:radial-gradient(ellipse at 50% 68%,#586166,#23363c 61%,#11232e);border-right:1px solid #9a8054}
+aside div{position:absolute;z-index:1;top:14px;left:18px}aside img{position:absolute;bottom:0;left:3%;width:94%;height:78%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 9px 10px #07161988)}
+aside em{font-size:13px;font-style:normal}section{min-width:0;position:relative;display:flex;flex-direction:column}
+canvas{display:block;width:100%;aspect-ratio:2.25;background:#253640}#art{position:absolute;top:12px;left:13px;display:block;padding:3px 10px;border-radius:3px;background:#081a24ce;font-size:14px}
+.bar{padding:14px 19px 6px;font-size:15px;color:#b5cdd7}.bar strong{color:#ffdf9f;font-size:21px}
+p{font-size:15px;color:#d1dadb;padding:0 19px 16px;min-height:60px;word-break:keep-all}
+footer{border-top:1px solid #394a51;margin-top:18px;padding:12px 0;color:#b2c1c7;font-size:14px}#progress{width:100%;padding:0;min-height:16px;accent-color:#e4bb76;cursor:pointer;margin:0 0 14px}
+@media(max-width:830px){aside{min-height:260px}aside img{height:70%}header div{flex-basis:100%}h2{font-size:19px}nav{gap:6px}button,input,select{padding:6px 9px}.bar{padding-top:7px}aside div{left:7px;top:5px}}
+@media(max-width:620px){article{display:block}aside{min-height:125px;border:0}aside img{left:54%;width:45%;height:98%}aside div{width:54%;top:20px;left:12px}input{flex:1}#who{min-width:50%}#count{display:none}#art{font-size:11px;top:4px;left:4px}.controls{gap:6px}footer{font-size:13px}}
+</style>
+<main>
+<header><div><small>LOOP OF GOOD HOPE</small><h1>육상전 부대장 도감</h1></div><a href="../landwar-grid-20261215/index.html">부대 도감 ↗</a><a href="../../index.html">게임 열기 ↗</a></header>
+<nav>
+<select id="group" aria-label="명단"><option>전체</option><option>주인공</option><option>몬테이루 일행</option><option>천재와 명장</option><option>이벤트 동료</option><option>지역 부대장</option></select>
+<input id="query" aria-label="이름 검색" placeholder="이름 검색" type="search">
+<button id="prev" aria-label="이전 인물">←</button><select class="grow" id="who" aria-label="부대장"></select><button id="next" aria-label="다음 인물">→</button><span id="count"></span>
+</nav>
+<article>
+<aside><div><em id="tag"></em><h2 id="name"></h2></div><img id="half" alt="무릎상"></aside>
+<section><canvas width="1260" height="560" aria-label="부대장 전투 동작"></canvas><span id="art"></span>
+<div class="bar"><strong id="skill"></strong><span id="morale"></span></div><p id="desc"></p></section>
+</article>
+<input id="progress" type="range" aria-label="동작 시점" min="0" max="1000" value="0">
+<div class="controls">
+<select id="type" aria-label="병종" class="grow">
+<option value="adm">제독대</option><option value="inf">보병</option><option value="gun">총병</option><option value="art">포병</option><option value="cav">기병</option><option value="camel">낙타 기병</option><option value="elephant">코끼리대</option><option value="drg">용기병</option></select>
+<label><input style="width:auto;min-height:0" type="checkbox" id="up"> 상위 병종</label>
+<button data-act="idle" aria-pressed="true">대기</button><button data-act="walk">이동</button><button data-act="attack">공격</button><button data-act="skill">특기</button><button data-act="hurt">피격</button><button id="pause">멈춤</button>
+</div>
+<footer><span class="grow">병종을 바꿔 장비와 자세를 살펴보세요. 막대를 움직이면 원하는 순간에 멈춥니다.</span><a href="README.md">제작 기록 ↗</a></footer>
+</main>
+<script src="../../images/manifest.js"></script>
+<script src="../../js/core/util.js"></script>
+<script src="../../js/core/images.js"></script>
+<script src="../../js/data/base.js"></script>
+<script src="../../js/data/seafx.js"></script>
+<script src="../../js/data/cities.js"></script>
+<script src="../../js/data/landwarart.js"></script>
+<script src="../../js/art/landwarfield.js"></script>
+<script src="../../js/data/landwarunits.js"></script>
+<script src="../../js/data/landwarforces.js"></script>
+<script src="../../js/data/landwarskills.js"></script>
+<script src="../../js/data/landcaptaincolors.js"></script>
+<script src="../../js/data/landcaptains.js"></script>
+<script src="../../js/art/landwarpose.js"></script>
+<script src="../../js/art/landwarfx.js"></script>
+<script src="../../js/art/landwarofficers.js"></script>
+<script src="list.js"></script><script src="gallery.js"></script>
+</html>

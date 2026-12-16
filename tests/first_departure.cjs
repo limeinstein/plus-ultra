@@ -1,10 +1,12 @@
 /* 첫 출항을 새 브라우저에서 잰다. --port 는 리스본 항구의 출항 명령, 기본은 종전의 먼바다 시험이다.
-   node tests/first_departure.cjs [--port] [--trace] [--starter] */
+   --resume 은 도시 일지를 이어서 연 직후 출항한다.
+   node tests/first_departure.cjs [--port | --resume] [--trace] [--starter] */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
-const root = path.resolve(__dirname, '..'), port = process.argv.includes('--port');
+const resume = process.argv.includes('--resume');
+const root = path.resolve(__dirname, '..'), port = resume || process.argv.includes('--port');
 const trace = process.argv.includes('--trace'), starter = process.argv.includes('--starter');
 const out = path.resolve(process.env.OUT || 'tmp/first-departure.json');
 fs.mkdirSync(path.dirname(out), {recursive:true});
@@ -30,7 +32,7 @@ async function run() {
     await p.waitForFunction(() => window.G?.Game?.sceneName === 'title' && !G.Loader.shown());
     const egg = await require('../tools/qa_longrun/ganghui.cjs')(p, { nation: 'PT', job: 'explorer', seed: 31415 });
     if (!starter) await p.evaluate(require('../tools/qa_longrun/full_fleet.cjs'), true);
-    const setup = await p.evaluate(async port => {
+    const setup = await p.evaluate(async ({port,resume}) => {
       const {Game, Scenes, U} = G, s = Game.state, sea = Scenes.sea;
       U.rng = U.makeRng(31415);
       s.settings.res = 1; s.settings.autosave = false; s.flags.prologue = true;
@@ -40,9 +42,12 @@ async function run() {
       if (!port) s.loc = { mode:'sea', lon:-25, lat:32, heading:0 };
       await Game.ensureGeo();
       const startPrep = performance.now();
-      await Game.prepare(); Game.fit();
+      if (resume) {
+        await Game.resume();
+        if (Game.sceneName !== 'city' || G.Loader.busy() || s.loc.city !== s.player.home) throw Error('도시 복원 실패');
+      } else { await Game.prepare(); Game.fit(); }
       const prepareMs = Math.round(performance.now()-startPrep);
-      if (port) {
+      if (port && !resume) {
         Game.go('city', {cityId:s.player.home, load:true});
         await Game.sceneShown();
       }
@@ -73,7 +78,7 @@ async function run() {
           }
         };
       }
-      watch(Game.renderer,'draw','map'); watch(Game.renderer,'_ensureCache','terrain');
+      watch(G.WorldRenderer.prototype,'draw','map'); watch(G.WorldRenderer.prototype,'_ensureCache','terrain');
       watch(G.Ship3D,'draw','ship'); watch(G.Ship3D,'endFrame','batch'); watch(G.TerrainArt,'draw','trees');
       watch(G.SeaFX,'drawHull','wake'); watch(G.ShipModels,'makeRig','rig'); watch(Game,'newDay','day');
       watch(G.Art,'shipTop','preview'); watch(G.ShipSprite,'drawPreview','temporary');
@@ -122,14 +127,16 @@ async function run() {
           excess50:Math.round(values.reduce((a,v)=>a+Math.max(0,v-50),0)),
           over50:values.filter(v=>v>50).length, over100:values.filter(v=>v>100).length,
           wait:Math.round(enter-start), ready:Math.round(ready-start), first:Math.round(first-enter)};
+        const gl = Game.renderer.gl;
         return {stats, scene:Game.sceneName, origin, end:[s.loc.lon,s.loc.lat], busy:G.UI.busy(),
+          device:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL || gl.RENDERER),
           modal:G.UI.modalRoot().innerText.slice(0,100), enter, gaps:rel(gaps), slow:rel(slow), tasks:rel(tasks),
           map:Game.renderer.stats, ships:G.Ship3D.debug(), failures:G.Ship3D.stats().failures,
           gl:Game.renderer.gl.getError(), lost:Game.renderer.lost, frames, shore:G.TerrainArt.stats()};
       };
       return {version:Scenes.title.version, year:s.date.y, prepareMs, fleet:s.fleet.ships.map(sh=>sh.type), res:s.settings.res,
-        device:Game.renderer.gl.getParameter(Game.renderer.gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL || Game.renderer.gl.RENDERER)};
-    },port);
+        resume, mapReady:!!Game.renderer?._warmed};
+    },{port,resume});
     let cdp, events = [];
     if (trace) {
       cdp=await p.context().newCDPSession(p);
@@ -142,7 +149,8 @@ async function run() {
       await cdp.send('Tracing.end'); await done;
       fs.writeFileSync(out+'.trace',JSON.stringify(events));
     }
-    console.log({port,starter,...result.stats,scene:result.scene,modal:result.modal,errors});
+    setup.device = result.device; delete result.device;
+    console.log({port,starter,resume,prepareMs:setup.prepareMs,mapReady:setup.mapReady,...result.stats,scene:result.scene,modal:result.modal,errors});
     fs.writeFileSync(out,JSON.stringify({setup,egg,port,...result,errors,warnings},(key,v)=>typeof v==='number'?Math.round(v*100)/100:v));
     assert.deepEqual(setup.fleet,starter ? ['geobukseon','galleon'] : Array(7).fill('lgalleon'));
     assert.equal(setup.res,1); assert.equal(setup.year,starter ? 1480 : 1599);

@@ -4,6 +4,21 @@
 
   // [이름, 종류, 게이지 칸, 세기, 덧붙임] — 덧붙임: summon 은 합류하는 부대 이름
   var UNIQUE = {
+    // 몬테이루 일행. 동료의 일과 전투에서 맡는 일을 잇는다.
+    monteiro: ['선장의 약속', 'rally', 4, 1.25],
+    deleon: ['붉은 띠 돌파', 'cleave', 4, 1.45],
+    vandermeer: ['샛길 해도', 'gauge', 3, 1],
+    samios: ['섬 너머의 눈', 'snipe', 4, .36],
+    beaumont: ['따뜻한 한 끼', 'heal', 4, .21],
+    weiss: ['고산 약초', 'heal', 4, .32],
+    laskaris: ['비문 해독', 'stun', 4, 2],
+    ferraro: ['조선공의 방벽', 'fort', 4, .68],
+    rosenthal: ['현악 사중주', 'curse', 4, .71],
+    macleod: ['역조의 반격', 'counter', 4, 2.15],
+    gutenberg: ['활자 전령', 'gauge', 4, 2],
+    galileo: ['별자리 관측', 'focus', 4, 1.12],
+    h_jeongyagyong: ['수원성 수비', 'fort', 4, .7],
+    h_yisunsin: ['학익진', 'volley', 5, 1.4],
     // 삼국지 · 삼총사 — 사용자 지정
     guan_yu: ['천리행', 'leader', 4, 3],
     zhang_fei: ['사자후', 'silence', 4, 2],
@@ -335,6 +350,15 @@
   }
   /** 이 동료의 육상전 특기 {name, kind, cost, k, extra, desc, unique} */
   function of(id) {
+    if(id && id.indexOf('player_')===0){
+      var look=id.slice(7);
+      if(/scholar|ganghui|log|surveyor|pilot|explorer|excavator|courier/.test(look))return mk(['해도 판독','gauge',4,2]);
+      if(/hunter|lookout|sea_dog/.test(look))return mk(['먼바다의 눈','snipe',4,.32]);
+      if(/missionary/.test(look))return mk(['구호의 종','heal',4,.24]);
+      if(/armored|soldier|officer/.test(look))return mk(['강철 대열','fort',4,.72]);
+      if(/vanguard|swordsman|conqueror|tortuga/.test(look))return mk(['선봉 돌격','cleave',4,1.35]);
+      return mk(['제독의 깃발','rally',4,1.2]);
+    }
     var d = G.MATE && G.MATE[id];
     if (UNIQUE[id]) { var u = mk(UNIQUE[id]); u.unique = true; return u; }
     if (!d) return mk(GENERAL.charge);

@@ -47,5 +47,27 @@ for (const file of ['js/core/images.js', 'js/art/reel.js']) vm.runInContext(fs.r
   await I.load('a'); await I.load('b'); await I.load('c');
   assert.equal(I.cacheStats().count, 1, '작은 그림도 장수 한도를 지킨다');
   assert.equal(I.status('c'), 'ok');
-  console.log('그림 메모리·장수 한도, 최근 사용 우선, 동시 읽기 공유, 원본 재읽기, 재생 참조·목록 초기화 통과');
+  // 끝난 그림을 기다린 시간이 남아 있어도 참조와 안내 표시를 바로 놓는다.
+  const timers = new Set();
+  sandbox.setTimeout = (fn, ms) => {
+    const id = setTimeout(() => { timers.delete(id); fn(); }, ms);
+    timers.add(id);
+    return id;
+  };
+  sandbox.clearTimeout = id => { timers.delete(id); clearTimeout(id); };
+  sandbox.document.hidden = false;
+  TestImage.prototype.decode = () => Promise.resolve();
+  const opening = I.preload([['a'], ['b']]);
+  assert(I.busy());
+  assert.equal((await opening).length, 2);
+  assert(!I.busy());
+  assert.equal(timers.size, 0, '풀기·미리 읽기·안내 대기 모두 취소');
+  await assert.rejects(I.wait(Promise.reject(Error('시험용 오류'))), /시험용 오류/);
+  assert(!I.busy());
+  assert.equal(timers.size, 0);
+  G.FX.img.waitMs = 5;
+  assert.equal(await I.wait(new Promise(() => {})), null, '응답이 늦으면 기존 시간 제한을 적용한다');
+  assert(!I.busy());
+  assert.equal(timers.size, 0);
+  console.log('그림 보관 한도·읽기 공유·원본 복원·시간 제한·대기 정리 통과');
 })().catch(e => { console.error(e); process.exitCode = 1; });

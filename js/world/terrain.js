@@ -2,6 +2,7 @@
 (function(G){
   'use strict';
   var H=G.Hydro={}, T=G.Terrain={}, segments=[], grid=Object.create(null), detail=null, patches=null, original=null;
+  var patchRows=[];
   var routes=G.WATERWAYS||[], byId=Object.create(null), degrees=Math.PI/180;
   H.riverName=function(name){return name==='Loire'?'루아르강':name;};
   function rules(){return G.BALANCE.waterways;}
@@ -14,7 +15,10 @@
   function date(ctx){return ctx&&ctx.date||state()&&state().date||{y:1480,m:5,d:15};}
   function mount(ctx){return ctx&&ctx.mount||state()&&state().loc&&state().loc.mount||{id:'walk',n:0};}
   function pixels(lon,lat){return [(wrap(lon)+180)/360*detail.W-.5,(90-lat)/180*detail.H-.5];}
-  function atChannel(x,y,c){x=((x%detail.W)+detail.W)%detail.W;y=clamp(y,0,detail.H-1);return detail.raw[(y*detail.W+x)*4+c];}
+  function atChannel(x,y,c){
+    if(x<0||x>=detail.W)x=((x%detail.W)+detail.W)%detail.W;
+    y=clamp(y,0,detail.H-1);return detail.raw[(y*detail.W+x)*4+c];
+  }
   T.coarseHeight=function(lon,lat){
     var q=pixels(lon,lat),x=Math.floor(q[0]),y=Math.floor(q[1]),a=q[0]-x,b=q[1]-y;
     function h(x,y){return atChannel(x,y,0)*256+atChannel(x,y,1)-12000;}
@@ -26,9 +30,11 @@
     function elev(ix,iy){return atChannel(ix,iy,0)*256+atChannel(ix,iy,1)-12000;}
     var n=elev(x,y)*(1-a)+elev(x+1,y)*a,s=elev(x,y+1)*(1-a)+elev(x+1,y+1)*a;
     var ix=Math.floor(q[0]+.5),iy=Math.floor(q[1]+.5);
-    var height=n*(1-b)+s*b;
-    if(patches)for(var k=0;k<patches.areas.length;k++){
-      var r=patches.areas[k].rect,u=(wrap(lon)-r[0])/r[2],v=(r[1]+r[3]-lat)/r[3];if(u<0||u>1||v<0||v>1)continue;
+    var height=n*(1-b)+s*b,row=patchRows[Math.floor(lat)+90],wrappedLon=row&&wrap(lon);
+    if(row)for(var j=0;j<row.length;j++){
+      var k=row[j];
+      var r=patches.areas[k].rect,u=(wrappedLon-r[0])/r[2];if(u<0||u>1)continue;
+      var v=(r[1]+r[3]-lat)/r[3];if(v<0||v>1)continue;
       var side=patches.side,fx=u*side-.5,fy=v*side-.5,px=Math.floor(fx),py=Math.floor(fy),tx=fx-px,ty=fy-py;
       function value(x,y){var i=(k*side*side+clamp(y,0,side-1)*side+clamp(x,0,side-1))*2;return patches.raw[i]*256+patches.raw[i+1]-12000;}
       var upper=value(px,py)*(1-tx)+value(px+1,py)*tx,lower=value(px,py+1)*(1-tx)+value(px+1,py+1)*tx;
@@ -74,7 +80,17 @@
     return rememberLift(key,lift,f);
   };
   T.project=function(lon,lat){return[lon,lat+T.lift(lon,lat)];};
-  T.unproject=function(lon,lat){if(T.lift(lon,lat)<=0)return[lon,lat];var y=lat;for(var i=0;i<12;i++)y+=(lat-T.lift(lon,y)-y)*.65;return[lon,y];};
+  T.unproject=function(lon,lat){
+    var y=lat;
+    for(var i=0;i<12;i++){
+      var lift=T.lift(lon,y);
+      if(i===0&&lift<=0)break;
+      var next=y+(lat-lift-y)*.65;
+      if(next===y)break;
+      y=next;
+    }
+    return[lon,y];
+  };
   T.slope=function(lon,lat,elevation){var h=elevation==null?T.sample(lon,lat).elevation:elevation,dx=T.sample(lon+.025,lat).elevation-h,dy=T.sample(lon,lat+.025).elevation-h;return Math.hypot(dx,dy)/.025*.0000765;};
   var coastSites=null,coastGrid=Object.create(null);
   var microSites=null;
@@ -131,11 +147,6 @@
         var k=key(x+.01,y+.01);(grid[k]||(grid[k]=[])).push(id);
       }
   }
-  function project(s,lon,lat){
-    var k=Math.max(.12,Math.cos(lat*degrees)),px=wrap(lon-s.a[0])*k,py=lat-s.a[1],vx=s.dx*k,vy=s.dy;
-    var t=clamp((px*vx+py*vy)/(vx*vx+vy*vy),0,1),dx=px-vx*t,dy=py-vy*t;
-    return {distance:Math.hypot(dx,dy),t:t,point:[wrap(s.a[0]+s.dx*t),s.a[1]+s.dy*t]};
-  }
   function section(s,t){
     var r=s.r,progress=s.nav?(r.lengths?(r.lengths[s.index]+(r.lengths[s.index+1]-r.lengths[s.index])*t)/r.total:(s.index+t)/Math.max(1,r.pts.length-1)):.5;
     var w=s.nav?r.displayHalf*(1-.52*progress):r.half;
@@ -143,26 +154,15 @@
     if(s.nav&&r.harborUntil!=null&&progress<=r.harborUntil){depth=Math.max(depth,rules().harborDepth);turn=Math.max(turn,rules().harborTurn);}
     return {half:w,progress:progress,width:s.nav?r.width[0]+(r.width[1]-r.width[0])*progress:Math.max(8,25*(8-r.rank)),depth:depth,turn:turn};
   }
-  /* 강까지의 부호 거리만 — H.at과 같은 셈을 객체 없이 (성능 점검 5번: geo.sdf가 지형 그림·작은 해도에서 수십만 번 불려 장면마다 쓰레기를 만들던 것).
-     가까운 강이 없으면(H.at이 null일 때) null */
+  // 후보를 비교할 때는 수심과 회전 폭을 계산하지 않고 강폭의 절반만 구한다.
   function halfAt(s,t){
     var r=s.r;if(!s.nav)return r.half;
     var progress=r.lengths?(r.lengths[s.index]+(r.lengths[s.index+1]-r.lengths[s.index])*t)/r.total:(s.index+t)/Math.max(1,r.pts.length-1);
     return r.displayHalf*(1-.52*progress);
   }
-  H.signed=function(lon,lat){
-    var ids=grid[key(lon,lat)];if(!ids)return null;
-    var k=Math.max(.12,Math.cos(lat*degrees)),bd=1e9,found=false;
-    for(var i=0;i<ids.length;i++){
-      var s=segments[ids[i]],px=wrap(lon-s.a[0])*k,py=lat-s.a[1],vx=s.dx*k,vy=s.dy;
-      var t=(px*vx+py*vy)/(vx*vx+vy*vy);t=t<0?0:t>1?1:t;
-      var dx=px-vx*t,dy=py-vy*t,sd=Math.sqrt(dx*dx+dy*dy)-halfAt(s,t);
-      if(sd<bd&&sd<.20){bd=sd;found=true;}
-    }
-    return found?bd:null;
-  };
-  H.at=function(lon,lat,route){
-    var ids=grid[key(lon,lat)],best=null,bd=.20,point,shape;
+  // 한 칸 안의 강줄기마다 좌표와 수심 표를 만들지 않고, 가장 가까운 곳을 고른 뒤 한 번만 만든다.
+  function nearestRiver(lon,lat,route,distanceOnly){
+    var ids=grid[key(lon,lat)],best=null,bd=.20,bestT;
     if(!ids)return null;
     var cosLat=Math.max(.12,Math.cos(lat*degrees));
     for(var i=0;i<ids.length;i++){
@@ -172,15 +172,22 @@
       if(dy<Math.min(0,s.dy)-reach||dy>Math.max(0,s.dy)+reach)continue;
       var dx=wrap(lon-s.a[0])*cosLat,vx=s.dx*cosLat;
       if(dx<Math.min(0,vx)-reach||dx>Math.max(0,vx)+reach)continue;
-      var p=project(s,lon,lat),v=section(s,p.t),sd=p.distance-v.half;
-      if(sd<bd){bd=sd;best=s;point=p;shape=v;}
+      var t=clamp((dx*vx+dy*s.dy)/(vx*vx+s.dy*s.dy),0,1);
+      dx-=vx*t;dy-=s.dy*t;
+      // 두 호출의 기존 반올림과 동점 순서를 유지한다.
+      var sd=(distanceOnly?Math.sqrt(dx*dx+dy*dy):Math.hypot(dx,dy))-halfAt(s,t);
+      if(sd<bd){bd=sd;best=s;bestT=t;}
     }
     if(!best)return null;
-    var len=Math.hypot(best.dx,best.dy);
+    if(distanceOnly)return bd;
+    var len=Math.hypot(best.dx,best.dy),shape=section(best,bestT);
     return {id:best.r.id||'',name:best.r.name||'개울',route:best.nav&&!best.r.strait?best.r:null,strait:!!best.r.strait,
-      segment:best,index:best.index,t:point.t,point:point.point,signed:bd,half:shape.half,width:shape.width,
+      segment:best,index:best.index,t:bestT,point:[wrap(best.a[0]+best.dx*bestT),best.a[1]+best.dy*bestT],
+      signed:bd,half:shape.half,width:shape.width,
       depth:shape.depth,turn:shape.turn,progress:shape.progress,flow:[-best.dx/len,-best.dy/len]};
-  };
+  }
+  H.signed=function(lon,lat){return nearestRiver(lon,lat,null,true);};
+  H.at=function(lon,lat,route){return nearestRiver(lon,lat,route,false);};
   /** 실제 강줄기를 따라 범람 구간을 잘라 온다. 바다에 닿는 부분은 육상 범람에서 뺀다. */
   H.floodReach=function(lon,lat,reach){
     var q=H.at(lon,lat), shore=G.Geo.landmassSdf;if(!q||q.strait||shore(q.point[0],q.point[1])<=0)return null;
@@ -339,9 +346,17 @@
     return !H.segmentBlock(a,b,profile,ctx,channel);
   };
   function projectRoute(r,p){
-    var best=null,bd=1e9;
-    for(var i=1;i<r.full.length;i++){var a=r.full[i-1],b=r.full[i],s={a:a,b:b,dx:wrap(b[0]-a[0]),dy:b[1]-a[1]},v=project(s,p[0],p[1]);if(v.distance<bd){bd=v.distance;best={r:r,index:i-1,t:v.t,point:v.point};}}
-    return best;
+    var best=-1,bd=1e9,bestT,cosLat=Math.max(.12,Math.cos(p[1]*degrees));
+    for(var i=1;i<r.full.length;i++){
+      var a=r.full[i-1],b=r.full[i],dy=p[1]-a[1],vy=b[1]-a[1];
+      if(dy<Math.min(0,vy)-bd||dy>Math.max(0,vy)+bd)continue;
+      var dx=wrap(p[0]-a[0])*cosLat,vx=wrap(b[0]-a[0])*cosLat;
+      var t=clamp((dx*vx+dy*vy)/(vx*vx+vy*vy),0,1),distance=Math.hypot(dx-vx*t,dy-vy*t);
+      if(distance<bd){bd=distance;best=i-1;bestT=t;}
+    }
+    if(best<0)return null;
+    var start=r.full[best],end=r.full[best+1];
+    return {r:r,index:best,t:bestT,point:[wrap(start[0]+wrap(end[0]-start[0])*bestT),start[1]+(end[1]-start[1])*bestT]};
   }
   function tail(v){var out=[v.point];for(var i=v.index;i>=0;i--)out.push(v.r.full[i]);return out;}
   function head(v){return tail(v).reverse();}
@@ -453,6 +468,14 @@
     var D=G.TERRAIN_DETAIL,geo=G.Geo;
     detail={W:D.W,H:D.H,raw:decoded?decoded[0]:G.unpackB64(D.tex,D.W*D.H*4)};
     var P=G.TERRAIN_PATCHES;if(P)patches={side:P.side,areas:P.areas,raw:decoded?decoded[1]:G.unpackB64(P.data,P.side*P.side*2*P.areas.length)};
+    // 위도별로 걸치는 고도 자료만 찾는다. 경계가 겹치면 원래 목록의 앞쪽이 우선이다.
+    if(patches)patches.areas.forEach(function(area,index){
+      var r=area.rect;
+      for(var y=Math.floor(r[1]);y<=Math.floor(r[1]+r[3]);y++){
+        var row=y+90;
+        (patchRows[row]||(patchRows[row]=[])).push(index);
+      }
+    });
     original={sdf:geo.sdf,sdfRaw:geo.sdfRaw,isSea:geo.isSea,climate:geo.climate,terrain:geo.terrain};
     var noisy=original.sdf;original.sdf=function(lon,lat){return T.nearLake(lon,lat)?original.sdfRaw(lon,lat):noisy(lon,lat);};
     // 옛 isSea 함수도 Geo.sdf를 참조하므로 그대로 붙잡으면 새 강을 바다로 오인한다.
