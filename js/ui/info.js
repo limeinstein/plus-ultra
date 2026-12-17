@@ -735,6 +735,7 @@
     G.Keys.ensure(st);
     G.State.rememberSettings(st);
     var kl = function (a) { return G.Keys.label(a, st); };
+    var resAuto = !(typeof st.res === 'number' && st.res > 0), fxAuto = st.fx !== 'full' && st.fx !== 'lite', perfText = G.Perf ? G.Perf.describe() : '';
     var diffName = { easy: '쉬움', normal: '보통', original: '엄격 규칙', hell: '헬' }[st.diff] || st.diff;
     el.innerHTML = '<div class="flex" style="gap:12px">' +
       (st.diff === 'easy' ? '<button class="btn navy" data-act="save">항해 일지 기록</button>' : '') +
@@ -745,9 +746,11 @@
       '<div>음악</div><div><input type="range" min="0" max="100" data-k="music" value="' + Math.round((st.music != null ? st.music : 0.35) * 100) + '"></div>' +
       (UI.fs && UI.fs.can() ? '<div>전체 화면</div><div><div class="opt-row"><div class="opt' + (UI.fs.on() ? ' on' : '') + '" data-fs="1">켬</div><div class="opt' + (UI.fs.on() ? '' : ' on') + '" data-fs="0">끔</div></div>' +
         '<small class="muted">F11로도 켜고 끕니다. 게임이 켠 전체 화면에서는 마우스를 맨 위로 올려도 브라우저 메뉴가 내려오지 않습니다.</small></div>' : '') +
-      '<div>화질</div><div class="opt-row"><div class="opt' + ((st.res || 1) < 1 ? ' on' : '') + '" data-res="0.7">빠름</div><div class="opt' + ((st.res || 1) === 1 ? ' on' : '') + '" data-res="1">보통</div></div>' +
-      '<div>그림 효과</div><div><div class="opt-row"><div class="opt' + (st.fx !== 'lite' ? ' on' : '') + '" data-fxq="full">가득</div><div class="opt' + (st.fx === 'lite' ? ' on' : '') + '" data-fxq="lite">가볍게</div></div>' +
-        '<small class="muted">가볍게: 3D 배의 그림자와 촘촘히 그리기, 바다·육지의 숲·바위 미니어처를 줄입니다. 화면이 끊기거나 노트북이 뜨거울 때 고르십시오.</small></div>' +
+      // 화질·그림 효과: 고르지 않았으면 「자동」 — 이 기기에서 잰 그리기 속도에 맞춘다 (js/core/perf.js)
+      '<div>화질</div><div><div class="opt-row"><div class="opt' + (resAuto ? ' on' : '') + '" data-res="auto">자동</div><div class="opt' + (!resAuto && st.res < 1 ? ' on' : '') + '" data-res="0.7">빠름</div><div class="opt' + (!resAuto && st.res >= 1 ? ' on' : '') + '" data-res="1">보통</div></div>' +
+        (perfText ? '<small class="muted">' + U.esc(perfText) + '</small>' : '') + '</div>' +
+      '<div>그림 효과</div><div><div class="opt-row"><div class="opt' + (fxAuto ? ' on' : '') + '" data-fxq="auto">자동</div><div class="opt' + (st.fx === 'full' ? ' on' : '') + '" data-fxq="full">가득</div><div class="opt' + (st.fx === 'lite' ? ' on' : '') + '" data-fxq="lite">가볍게</div></div>' +
+        '<small class="muted">가볍게: 3D 배의 그림자와 촘촘히 그리기, 바다·육지의 숲·바위 미니어처를 줄입니다. 화면이 끊기거나 기기가 뜨거울 때 고르십시오. 자동은 느린 기기에서만 가볍게 그립니다.</small></div>' +
       (G.Display ? G.Display.panelHtml() : '') +   // 글자 크기(DEFAULT·제안값)·글꼴·렌더링 (js/ui/display.js, 2026-10-18)
       '<div>자동 저장</div><div class="opt-row"><div class="opt' + (st.autosave !== false ? ' on' : '') + '" data-as="1">켬</div><div class="opt' + (st.autosave === false ? ' on' : '') + '" data-as="0">끔</div></div>' +
       '<div>일지를 파일로도</div><div><div class="opt-row"><div class="opt' + (st.saveFile ? ' on' : '') + '" data-sf="1">켬</div><div class="opt' + (!st.saveFile ? ' on' : '') + '" data-sf="0">끔</div></div>' +
@@ -783,8 +786,14 @@
       '</div>';
     U.$$('input[type=range]', el).forEach(function (r) { r.oninput = function () { st[r.dataset.k] = r.value / 100; G.State.rememberSettings(st); if (G.Audio) G.Audio.setVolume(); }; });
     U.$$('[data-fs]', el).forEach(function (o) { o.onclick = function () { var want = o.dataset.fs === '1'; (want === UI.fs.on() ? Promise.resolve() : want ? UI.fs.enter() : UI.fs.exit()).then(function () { setTimeout(function () { PAGES.menu(el, win); }, 120); }); }; });
-    U.$$('[data-res]', el).forEach(function (o) { o.onclick = function () { st.res = +o.dataset.res; G.Game.fit(); PAGES.menu(el, win); }; });
-    U.$$('[data-fxq]', el).forEach(function (o) { o.onclick = function () { st.fx = o.dataset.fxq === 'lite' ? 'lite' : 'full'; G.State.rememberSettings(st); G.Game.applyFx(); PAGES.menu(el, win); }; });
+    U.$$('[data-res]', el).forEach(function (o) { o.onclick = function () {
+      if (o.dataset.res === 'auto') G.State.forgetSetting(st, 'res'); else { st.res = +o.dataset.res; G.State.rememberSettings(st); }
+      G.Game.fit(); G.Game.applyFx(); PAGES.menu(el, win);
+    }; });
+    U.$$('[data-fxq]', el).forEach(function (o) { o.onclick = function () {
+      if (o.dataset.fxq === 'auto') G.State.forgetSetting(st, 'fx'); else { st.fx = o.dataset.fxq === 'lite' ? 'lite' : 'full'; G.State.rememberSettings(st); }
+      G.Game.applyFx(); PAGES.menu(el, win);
+    }; });
     if (G.Display) G.Display.bind(el, function () { PAGES.menu(el, win); });
     U.$$('[data-as]', el).forEach(function (o) { o.onclick = function () { st.autosave = o.dataset.as === '1'; PAGES.menu(el, win); }; });
     U.$$('[data-sf]', el).forEach(function (o) { o.onclick = function () { st.saveFile = o.dataset.sf === '1'; G.State.rememberSettings(st); PAGES.menu(el, win); }; });

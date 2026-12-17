@@ -77,12 +77,15 @@
   /** UI 층의 너비·높이 (UI 좌표) — 창·그림 상자를 가운데에 놓을 때 1600·900 대신 쓴다 */
   Game.uiW = function () { return G.Viewport.width / (Game.uiZoom || 1); };
   Game.uiH = function () { return G.Viewport.height / (Game.uiZoom || 1); };
-  function worldResolution() { return Game.state && Game.state.settings ? (Game.state.settings.res || 1) : 1; }
+  // 직접 고른 화질(settings.res) 또는 이 기기에 맞춰 정한 배율 (js/core/perf.js)
+  function worldResolution() { return G.Perf ? G.Perf.worldScale() : (Game.state && Game.state.settings ? (Game.state.settings.res || 1) : 1); }
   function resizeCanvases() {
     var s = Game.scale || 1, dpr = window.devicePixelRatio || 1;
-    var q = appliedResolution = worldResolution();
     var v = G.Viewport, longest = Math.max(v.width, v.height);
     var k = Math.min(2, s * dpr);
+    var full = Math.min(k, 2880 / longest);
+    if (G.Perf) G.Perf.shape(v.width * v.height * full * full / 1e6, full / s);
+    var q = appliedResolution = worldResolution();
     function size(canvas, density) {
       var w = Math.max(1, Math.round(v.width * density)), h = Math.max(1, Math.round(v.height * density));
       // 세로 화면을 가로로 돌릴 때 긴 변 두 개로 중간 버퍼를 만들지 않는다.
@@ -91,7 +94,7 @@
       if (canvas.height !== h) canvas.height = h;
     }
     size(worldCanvas, Math.min(k * q, 2880 / longest));
-    size(overlayCanvas, Math.min(k, 3200 / longest));
+    size(overlayCanvas, Math.min(k * (G.Perf ? G.Perf.overlayScale() : 1), 3200 / longest));
     Game.overlayScale = overlayCanvas.width / v.width;
   }
   Game.canvases = function () { return { world: worldCanvas, overlay: overlayCanvas, scene: sceneCanvas }; };
@@ -254,9 +257,18 @@
       } else if (await mapReady) {
         try {
           var v = shoreView || Game.warmView(s), renderer = Game.renderer;
-          if (v && !renderer.prepared(v)) {
-            while (!renderer.prewarm(v, true)) { await renderer.finish(); await sleepFrame(); }
-            await renderer.finish();
+          var warmMap = async function () {
+            if (v && !renderer.prepared(v)) {
+              while (!renderer.prewarm(v, true)) { await renderer.finish(); await sleepFrame(); }
+              await renderer.finish();
+            }
+          };
+          await warmMap();
+          // 이 기기의 그리기 속도를 한 번 재서 지도 판 크기를 맞춘다. 판 크기가 바뀌면 그 크기의 육지 판을 여기서 다시 준비한다.
+          if (v && Game.state === s && G.Perf && G.Perf.probe(renderer, v)) {
+            fit(); Game.applyFx();
+            Game.perfNote = G.Perf.autoRes() && G.Perf.worldScale() < 1;
+            await warmMap();
           }
         } catch (e) { console.warn('[준비] 바다 그림:', e); }
       }
@@ -279,6 +291,13 @@
     });
   };
   var launchPreparing = 0;
+  // 지도를 줄여 그리기로 정한 기기에는 한 번만 알린다 (기기에 기억)
+  function perfNotice() {
+    if (!Game.perfNote) return;
+    Game.perfNote = false;
+    try { if (window.localStorage.getItem('pu.perfNote') === '1') return; window.localStorage.setItem('pu.perfNote', '1'); } catch (e) { /* 저장소를 못 쓰면 이번 실행에 한 번 */ }
+    UI.toast('이 기기의 그리기 속도에 맞춰 바다와 땅을 가볍게 그립니다. 설정의 「화질」·「그림 효과」에서 바꿀 수 있습니다.', 'gear', 8000);
+  }
   /** 빠른 장면 전환은 그대로 보여 주고, 준비가 길면 불러오는 그림을 띄운다. */
   Game.launch = function (text, goFn, destination) {
     // 지도를 기다리는 동안 떠날 항구의 실내 그림이 배와 대원 그림을 밀어내지 않게 한다.
@@ -293,6 +312,7 @@
       if (G.Loader && destination !== 'city') G.Loader.text('닻을 올리는 중…');
       goFn();
       await Game.sceneShown();
+      perfNotice();
     }, { delayMs: delay });
   };
   /** 도시에 머무는 동안 그 항구 앞바다의 육지 판을 한 줄씩 그려 둔다 (출항·성문 밖 탐험이 멈칫하지 않게) */
@@ -371,14 +391,16 @@
   function LP() { return (G.FX && G.FX.loop) || { maxDt: 0.1 }; }
   // 144Hz에서도 60번을 고르게 나눈다. 지난 실제 시간은 loop의 dt로 모두 넘겨 날짜·이동 속도를 유지한다.
   // 늦은 장면을 한꺼번에 따라 그리지 않으며, 미니게임의 독립된 그림 반복에도 같은 기준을 쓴다.
-  Game.frameDue = function (clock, t) {
-    var step = 1000 / (LP().maxFps || 60);
+  Game.frameDue = function (clock, t, fps) {
+    var step = 1000 / (fps || LP().maxFps || 60);
     if (clock.next != null && t + 0.5 < clock.next) return false;
     clock.next = clock.next == null || t > clock.next + step ? t + step : clock.next + step;
     return true;
   };
   function loop(t) {
-    if (!Game.frameDue(frameClock, t)) { requestAnimationFrame(loop); return; }
+    // 느린 기기의 항해·탐험·해전은 초당 30번으로 고르게 그린다 (js/core/perf.js). 지난 실제 시간은 dt로 모두 넘긴다.
+    var sn = Game.sceneName, slowFps = G.Perf && (sn === 'sea' || sn === 'land' || sn === 'battle') ? G.Perf.fps() : 0;
+    if (!Game.frameDue(frameClock, t, slowFps)) { requestAnimationFrame(loop); return; }
     var raw = (t - last) / 1000 || 0; last = t;
     if (launchPreparing || Game.passingDays) { previousTravelScene = null; requestAnimationFrame(loop); return; }
     var name = Game.sceneName, travel = name === 'land' || name === 'sea' || name === 'battle';
@@ -646,7 +668,7 @@
   Game.applyFx = function () {
     var L = G.FX && G.FX.lite; if (!L) return;
     if (!fxFull) { fxFull = {}; Object.keys(L).forEach(function (grp) { fxFull[grp] = {}; Object.keys(L[grp]).forEach(function (k) { fxFull[grp][k] = G.FX[grp] ? G.FX[grp][k] : undefined; }); }); }
-    var lite = !!(Game.state && Game.state.settings && Game.state.settings.fx === 'lite');
+    var lite = G.Perf ? G.Perf.lite() : !!(Game.state && Game.state.settings && Game.state.settings.fx === 'lite');   // 직접 고른 값 또는 이 기기에 맞춘 값
     if (Game.fxLite === lite) return;
     Game.fxLite = lite;
     Object.keys(L).forEach(function (grp) { if (!G.FX[grp]) return; Object.keys(L[grp]).forEach(function (k) { G.FX[grp][k] = lite ? L[grp][k] : fxFull[grp][k]; }); });
@@ -672,13 +694,25 @@
       if(steadyTime>=f.recoverFor){Game.sceneryBusy=false;steadyTime=0;}
     }
   }
+  var stepWait = 0;
   function watchSpeed(raw, K) {
     scenerySpeed(raw,K);
-    var nm = Game.sceneName, s = Game.state;
-    if (Game.fxHinted || !s || !s.settings || s.settings.fx === 'lite' || (nm !== 'sea' && nm !== 'battle' && nm !== 'land') || UI.busy() || document.hidden || raw > 0.5) { slowT = 0; return; }
+    var nm = Game.sceneName, s = Game.state, P = G.Perf, auto = P && P.autoRes();
+    stepWait = Math.max(0, stepWait - Math.min(raw, 0.5));
+    if (!s || !s.settings || (nm !== 'sea' && nm !== 'battle' && nm !== 'land') || UI.busy() || document.hidden || raw > 0.5) { slowT = 0; return; }
     slowAvg += (raw - slowAvg) * 0.05;
     slowT = slowAvg > (K.slowFrame || 0.045) ? slowT + raw : 0;
-    if (slowT > (K.slowFor || 15)) { Game.fxHinted = true; UI.toast('화면이 느립니다 — 설정의 「그림 효과」를 「가볍게」로 고르면 3D 배 그림자·숲 미니어처를 줄여 빨라집니다.', 'gear', 9000); }
+    // 「자동」: 오래 느리면(발열로 느려진 휴대폰 등) 지도 판을 한 단계 더 줄인다. 되올리지 않으므로 판 크기가 오르내리며 끊기지 않는다.
+    if (auto) {
+      var pf = G.FX.perf || {};
+      if (slowT > (pf.stepAfter || 8) && !stepWait) {
+        slowT = 0; stepWait = pf.stepGap || 25;
+        if (P.slower()) { fit(); Game.applyFx(); Game.perfNote = true; perfNotice(); }
+      }
+      return;
+    }
+    if (Game.fxHinted || (s.settings.fx === 'lite' && s.settings.res < 1)) return;
+    if (slowT > (K.slowFor || 15)) { Game.fxHinted = true; UI.toast('화면이 느립니다 — 설정의 「화질」과 「그림 효과」를 「자동」으로 고르면 이 기기에 맞춰 가볍게 그립니다.', 'gear', 9000); }
   }
 
   window.addEventListener('DOMContentLoaded', function () { Game.boot(); });

@@ -83,7 +83,10 @@
     if (pt && pt.portrait) { sp.layout = 'duo'; sp.side = 'left'; sp.choiceSide = 'left'; sp.partner = pt; sp.emotion = 'neutral'; }
     return sp;
   }
-  function keep(l) { if (!Array.isArray(l)) return true; var k = String(l[0]); if (k.charAt(0) !== '?') return true; var id = MATE_OF[k.slice(1)]; return !id || aboard(id); }
+  // 대사 셋째 칸 { done: 사건(들) } · { not: 사건(들) } — 사건 순서에 따라 다음 안내가 달라지는 줄 (2026-12-17)
+  function allDone(x) { return [].concat(x).every(done); }   // 사건 하나 또는 여러 개 (모두 끝났는가)
+  function cond(c) { return !c || typeof c !== 'object' || ((!c.done || allDone(c.done)) && (!c.not || !allDone(c.not))); }
+  function keep(l) { if (!Array.isArray(l)) return true; if (!cond(l[2])) return false; var k = String(l[0]); if (k.charAt(0) !== '?') return true; var id = MATE_OF[k.slice(1)]; return !id || aboard(id); }
   async function play(lines, beat, branch) {
     lines = (lines || []).filter(keep).map(function (l) { return Array.isArray(l) ? [String(l[0]).replace(/^\?/, ''), l[1]] : l; });
     try {

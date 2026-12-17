@@ -42,6 +42,8 @@
     }
   }
   ST.rememberSettings = function (st) { var p = readPrefs(); copyPrefs(st, p); lsSet(PREF_KEY, JSON.stringify(p)); };
+  /** 고른 값을 지워 「자동」으로 되돌린다 (화질 res · 그림 효과 fx — js/core/perf.js) */
+  ST.forgetSetting = function (st, k) { if (st) delete st[k]; var p = readPrefs(); delete p[k]; lsSet(PREF_KEY, JSON.stringify(p)); };
   ST.newSettings = function (diff) {
     var st = { diff: diff || 'normal', speed: 1, sound: 0.5, music: 0.35, keys: G.Keys ? G.Keys.defaults() : { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', confirm: 'Enter', confirmAlt: 'Space', cancel: 'Escape', speed1: 'Digit1', speed2: 'Digit2', speed3: 'Digit3' } };
     // 개인 설정을 따로 적기 전의 저장도 한 번 이어받는다. 이미 기기에 기억한 설정은 덮지 않는다.

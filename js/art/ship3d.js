@@ -317,7 +317,7 @@
     if(shrinkTimer!==null){clearTimeout(shrinkTimer);shrinkTimer=null;}
     r.renderer.shadowMap.enabled=c.shadows;
     // 효과가 밀리는 항해와 가벼운 설정에서만 직전 모형을 조금 더 쓴다. 출항 준비와 해전은 별도로 처리한다.
-    r.voyageBusy = voyage && (G.Game.sceneryBusy || G.Game.fxLite || G.Game.softwareWarned) ? c.voyageBusy : null;
+    r.voyageBusy = voyage && (G.Game.sceneryBusy || G.Game.fxLite || G.Game.softwareWarned) ? ((G.Perf && G.Perf.fps() && c.voyageSlow) || c.voyageBusy) : null;   // 초당 30번으로 맞춘 느린 기기는 모형 그림을 더 오래 쓴다
     r.frame++;r.inFrame=true;r.drawn=0;r.neededPixels=0;r.renders=0;r.jobs=[];r.jobKeys={};return true;
   };
   /* 모아 그리기 (2026-12-13 성능 점검 1번): 장면 안에서 새로 그려야 하는 배는 먼저 그린 그림을 이번 장면에 그대로 쓰고,

@@ -2257,6 +2257,50 @@ void main(){
     var cv = this.canvas, zoom = view.zoom * (cv.width / (view.cssWidth || cv.width)), front = this.caches[0];
     return !this.lost && front && front.zoom === zoom && this._covers(front, view.lon, view.lat, zoom, cv.width, cv.height, key || cacheKey(view,cv.width), 1);
   };
+  /** 이 기기에서 지도 화소 100만 개를 그리는 시간(ms)을 잰다 (js/core/perf.js).
+      화면 가운데의 두 넓이만 실제 합성 셰이더로 그리고 한 화소를 읽어 끝날 때까지 기다린다. 두 넓이의 차이로 호출 자체의 시간을 뺀다.
+      불러오는 그림 뒤에서, 그 자리의 육지 판이 준비된 다음에만 부른다. 육지 판은 건드리지 않는다. */
+  Renderer.prototype.fillCost = function (view, opt) {
+    var gl = this.gl, c = this.canvas, self = this;
+    if (this.lost || gl.isContextLost() || !view || !this.caches[0]) return null;
+    opt = opt || {};
+    var big = opt.large || [768, 432], small = opt.small || [160, 90];
+    var bw = Math.min(c.width, big[0]), bh = Math.min(c.height, big[1]), sw = Math.min(bw, small[0]), sh = Math.min(bh, small[1]);
+    if (bw * bh <= sw * sh * 2) return null;
+    var px = new Uint8Array(4), chunkMs = opt.chunkMs || 12, maxFrames = opt.maxFrames || 48;
+    function run(w, h, frames) {
+      gl.scissor((c.width - w) >> 1, (c.height - h) >> 1, w, h);
+      var t = performance.now();
+      for (var i = 0; i < frames; i++) self.draw(view);
+      gl.readPixels(c.width >> 1, c.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return (performance.now() - t) / frames;
+    }
+    var large = Infinity, little = Infinity, frames = 2;
+    this._ensureCache = function () { return this.caches[0]; };   // 재는 동안 육지 판을 새로 그리지 않는다
+    gl.enable(gl.SCISSOR_TEST);
+    try {
+      // 쉬고 있던 그래픽 장치는 처음 수백 ms 동안 느린 절전 상태로 그린다(실측: RTX 3050이 약 0.3초 동안 6배 느림).
+      // 일을 계속 주면서 시간이 더 줄지 않을 때까지 기다린 뒤의 값을 쓴다.
+      var start = performance.now(), recent = [], warmMs = opt.warmMs || 450, maxMs = opt.maxMs || 1400, elapsed = 0, steady = false;
+      while (elapsed < maxMs && !(elapsed >= warmMs && steady)) {
+        var ms = run(bw, bh, frames);
+        large = Math.min(large, ms);
+        recent.push(ms); if (recent.length > 3) recent.shift();
+        steady = recent.length === 3 && Math.max(recent[0], recent[1], recent[2]) <= large * (opt.steady || 1.12);
+        frames = Math.max(1, Math.min(maxFrames, Math.ceil(chunkMs / Math.max(0.05, large))));
+        elapsed = performance.now() - start;
+      }
+      for (var r = 0; r < (opt.rounds || 3); r++) {
+        little = Math.min(little, run(sw, sh, frames));
+        large = Math.min(large, run(bw, bh, frames));
+      }
+    } finally {
+      gl.disable(gl.SCISSOR_TEST);
+      delete this._ensureCache;
+    }
+    var cost = (large - little) / ((bw * bh - sw * sh) / 1e6);
+    return cost > 0 && isFinite(cost) ? cost : null;
+  };
   /** 셰이더를 미리 컴파일·연결해 둔다 — 아주 작은 판에 육지·바다 패스를 한 번씩 그린다 (불러오는 동안, 첫 바다 장면이 멈칫하지 않게) */
   Renderer.prototype.warmShaders = function () {
     var gl = this.gl; if (this.lost || gl.isContextLost() || this._warmed) return;

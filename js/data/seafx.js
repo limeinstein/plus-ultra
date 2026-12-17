@@ -863,6 +863,19 @@
       slowFrame: 0.045,  // 바다·해전·육지에서 한 장면이 평균 이 초보다 오래 걸리고(약 22fps 아래)
       slowFor: 15        //   이 초 동안 이어지면 「그림 효과: 가볍게」를 한 번 권한다 (성능 점검 11번 — 느린 기기에 맞춰 권하기)
     },
+    // 기기 성능에 맞춘 그리기 (js/core/perf.js). 설정의 「화질」·「그림 효과」가 「자동」일 때만 쓴다. 규칙·저장과 무관
+    perf: {
+      enabled: true,
+      probe: { small: [160, 90], large: [768, 432], chunkMs: 12, maxFrames: 48, rounds: 3, warmMs: 450, maxMs: 1400, steady: 1.12 }, // 준비 화면 뒤에서 실제 지도 셰이더로 재는 두 넓이(버퍼 화소) · 그래픽 장치가 절전 상태에서 깨어나기를 기다리는 시간
+      frame60: 8,        // 지도 한 장을 이 시간(ms) 안에 그리는 기기는 초당 60번을 목표로 한다 (RTX 3050 실측 약 1.3ms/100만 화소)
+      frame30: 15,       // 그보다 느린 기기는 초당 30번을 고르게 지키는 쪽으로 맞춘다
+      keep60: 0.5,       // 60번을 지키려고 지도 판을 이 배율 아래로 줄여야 하면 30번 목표로 바꾼다
+      liteBelow: 0.85,   // 지도 판 배율이 이보다 작게 정해진 기기는 「가볍게」 효과도 함께 쓴다
+      minScale: 0.3, minDensity: 0.5, // 지도 판의 하한: 배율, 그리고 CSS 화소당 버퍼 화소 (휴대폰은 배율 하한이, 일반 모니터는 이 값이 먼저 걸린다)
+      overlayBase: 0.5, overlayGain: 0.6, overlayMin: 0.7, // 배·항적을 그리는 판은 지도보다 덜 줄인다
+      slowFps: 30,       // 느린 기기의 갱신 횟수 (이동·날짜는 실제 지난 시간으로 계산하므로 빠르기는 같다)
+      stepAfter: 8, stepGap: 25, stepScale: 0.8, maxSteps: 3 // 항해 중 평균이 loop.slowFrame보다 느린 채 이 초가 이어지면 한 단계 더 낮춘다(되올리지 않음)
+    },
     // 그림 효과 「가볍게」 (설정 → 그림 효과, settings.fx = 'lite' — 성능 점검 11번): 아래 값을 덮어쓴다. 규칙·저장과 무관 (js/main.js Game.applyFx)
     lite: {
       ship3d: { shadows: false, supersample: 1, reuseMs: 66 },   // 3D 배: 자체 그림자 끔 · 2배 촘촘히 그리기 끔(화소 1/4) · 같은 그림을 조금 더 오래 씀
@@ -2032,6 +2045,7 @@
     shoreHoldMs: 12000, // 짧은 상륙 뒤에는 같은 그림판으로 돌아간다.
     reuseBudget: 2, reuseMax: 120, // 기함을 포함한 기본 갱신 수와 추가 갱신을 시작하는 대기 시간(ms)
     voyageBusy: { leadMs: 50, otherMs: 100, budget: 1, maxTurn: .055 }, // 느린 항해 중 직진하는 배의 모형 갱신 간격과 한 장면의 몫
+    voyageSlow: { leadMs: 100, otherMs: 200, budget: 1, maxTurn: .055 }, // 초당 30번으로 맞춘 느린 기기(js/core/perf.js). 배의 위치는 매 장면 옮기고 모형 그림만 덜 자주 새로 그린다
     pirateSailTint: '#444b59' // 옛 선박 감상 화면의 호환값. 실제 해적선은 아래 두 도색을 쓴다.
   });
   G.FX.voyageLighting = { sunBoost:1.15, skyFill:.80, cloudFill:.98, rimFill:.82, weatherStep:.08,
