@@ -830,6 +830,14 @@
       maze: { walkMs: 300, columns: 4, rows: 4 },
       grail: { liftMs: 300, pourMs: 560, perUnitMs: 45, settleMs: 260, tiltDeg: 55 },
       cube: { rollMs: 260 },
+      // 유적의 장치 3 (js/games/puzzle3.js): 한 칸 움직임 · 도굴꾼이 뜸 들이는 시간 · 기회를 잃고 다시 놓이기까지 · 풀린 뒤 · 닫힌 뒤 · 솜씨 보상을 보여 주는 시간
+      pz3: {
+        stepMs: 260, thinkMs: 160, resetMs: 1100, winMs: 1100, loseMs: 1600, bonusMs: 2600,
+        // 판의 좌표 기준. 널다리 폭과 간격은 한 쌍의 섬 사이에 걸린 다리 수(1~3개) 순서다.
+        chase: { cell: 132, pad: 82, top: 44, plankWidth: 26, inset: 17 },
+        bridge: { islandWidth: 226, roomWidth: 212, width: [44, 35, 30], spacing: [0, 39, 34], inset: 8 },
+        beads: { threadWidth: 0.14, overhang: 0.08 }
+      },
       // 포카: 덱을 섞고 한 장씩 나누며, 교환 때는 홀드하지 않은 패만 거두어 빈자리에 보충한다.
       poker: { shuffleMs: 720, dealMs: 170, discardMs: 260, actionMs: 480 }
     },
@@ -875,7 +883,7 @@
       minScale: 0.3, minDensity: 0.5, // 지도 판의 하한: 배율, 그리고 CSS 화소당 버퍼 화소 (휴대폰은 배율 하한이, 일반 모니터는 이 값이 먼저 걸린다)
       overlayBase: 0.5, overlayGain: 0.6, overlayMin: 0.7, // 배·항적을 그리는 판은 지도보다 덜 줄인다
       slowFps: 30,       // 느린 기기의 갱신 횟수 (이동·날짜는 실제 지난 시간으로 계산하므로 빠르기는 같다)
-      stepAfter: 8, stepGap: 25, stepScale: 0.8, maxSteps: 3 // 항해 중 평균이 loop.slowFrame보다 느린 채 이 초가 이어지면 한 단계 더 낮춘다(되올리지 않음)
+      stepAfter: 8, stepGap: 25, stepScale: 0.8, maxSteps: 3 // 항해 중 평균이 loop.slowFrame보다 느린 채 이 초가 이어지면 한 단계를 요청한다: 그 장면은 갱신 횟수만 줄이고 판 크기는 다음 준비 화면에서(되올리지 않음)
     },
     // 그림 효과 「가볍게」 (설정 → 그림 효과, settings.fx = 'lite' — 성능 점검 11번): 아래 값을 덮어쓴다. 규칙·저장과 무관 (js/main.js Game.applyFx)
     lite: {
@@ -1719,9 +1727,20 @@
     autoMotionRate: 2.6, autoTurnGapMs: 400,
     fieldBattle: {
       formSeconds: 8, settleAt: 31, overviewUnits: 12, overviewZoom: .93,
-      overviewRate: 4, contact: 31, footAdvance: 156, mountedAdvance: 193,
-      gunAdvance: 123, gunReach: 292, rearGap: 82, routeSpread: 25, approachLimit: 62,
-      march: 1.2, ready: .56, pairReach: 88, pairTravel: 18, pairCycle: .76,
+      overviewRate: 4, contact: 31, gunReach: 292, pairCycle: .88,
+      // 가로는 진격 방향, 깊이는 전장 안쪽에서 바깥쪽으로 잰다. 시간은 전투 시계 기준.
+      front: {
+        lens: 780, pitch: .68, center: 264, edge: 78, far: 137, near: 385,
+        lane: [151,258,362], ridge: 8, relief: 4, step: .034,
+        pace: { inf: 85, cav: 127, gun: 66, art: 0, adm: 91 },
+        charge: 290, gallop: 415, dash: 545, gunRun: 143, approach: 1.25,
+        frontage: 41, horseWidth: 49, row: 43, reach: 62, turn: 12,
+        spacing: 41, depth: 37, yield: .43, brake: 9, slip: 28, part: 20,
+        chase: 124, laneWeight: 103, engage: 85, escort: 148, push: 22, knock: 42,
+        pushLife: .46, muster: 18, flags: 12, dust: .37, footDust: 6, hoofDust: 11,
+        guard: 175, wings: 83, file: 58, spread: 144, arch: 1.22,
+        focus: 1.34, pan: 2.3, horizon: 86, parallax: .20, bands: 14
+      },
       pairGap: 15, pairRows: [0, -17, 14], ambushDelay: .72, ambushOffset: 46,
       launchHeight: 21, launchDistance: 46, launchLife: .79,
       depthScale: [.82, 1.12], duelZoom: 1.19, windWidth: 100, windLift: 35

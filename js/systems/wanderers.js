@@ -100,6 +100,11 @@
   var MALE_ROLES = ['sailor', 'captain', 'soldier', 'priest'], FEMALE_ROLES = ['maid', 'keeper', 'merchant', 'scholar', 'noble', 'official'];
   function faceOk(k) { return !G.Img || !G.Img.has || G.Img.has(k); }
   function facePairOk(k) { return faceOk(k) && faceOk(k + '_half'); }
+  function jobPortrait(nat, g, type) {
+    var local = G.WANDER_JOB_PORTRAITS && G.WANDER_JOB_PORTRAITS[nat];
+    var id = local && local[g] && local[g][type];
+    return id && 'portraits/mates/' + id;
+  }
   // 새 그림으로 바뀐 사건 인물의 예전 그림. 이름·이야기는 잇지 않고 북유럽권 여성 철새의 생김새로만 다시 쓴다.
   var RETIRED_EVENT_FACES = ['portraits/fairy-tales/snow_white', 'portraits/fairy-tales/little_mermaid'];
   /** 그 양식·성별의 얼굴 후보 (전용 후보 + 역할 그림) */
@@ -109,6 +114,8 @@
     // 명·대월처럼 같은 양식을 쓰는 고장도 국적 전용 그림은 따로 고른다.
     var ready = dedicated && (!dedicated.nat || !nat || dedicated.nat === nat) && dedicated[g] && dedicated[g].filter(facePairOk);
     if (ready && ready.length) return ready;
+    var job = jobPortrait(nat, g, type);
+    if (job && facePairOk(job)) out.push(job);
     var roles = (g === 'f' ? FEMALE_ROLES : MALE_ROLES).filter(function (r) { return !A || !A.rolePortraitGender || A.rolePortraitGender(r, style) === g; });
     var pref = (T.role || []).filter(function (r) { return roles.indexOf(r) >= 0; });
     (pref.length ? pref.concat(pref) : []).concat(roles).forEach(function (r) { var k = 'portraits/npc-roles/' + style + '/' + r; if (facePairOk(k)) out.push(k); });
@@ -143,7 +150,16 @@
   /** 옛 저장을 읽을 때도 같은 얼굴 파일을 다른 사람과 공유하지 않는다. */
   WD.fixPortrait = function (d, pool, avoid, roster) {
     if (!d || d.ret) return d;   // 스무 해 만에 돌아온 사건 동료는 제 얼굴 그대로 (js/systems/oldguard.js)
-    if (d.drawPortrait && !d.face) return d;
+    // 첫 도시 후보는 예전에 공용 초상을 빌려 쓴 일지에서도 자기 그림을 찾는다.
+    var own = /^wd_start_/.test(d.id) && 'portraits/mates/' + d.id;
+    var preferred = jobPortrait(d.nat, d.g, d.type);
+    if (own && G.Img && G.Img.has && facePairOk(own)) {
+      pool = [own];
+    } else if (d.drawPortrait && !d.face) {
+      // 고유 얼굴이 없던 사람에게만 새 직업 초상을 배정한다.
+      if (!preferred || !facePairOk(preferred)) return d;
+      pool = [preferred];
+    }
     if (!pool && d.folk && G.FolkJoin && G.FolkJoin.portraitPool) pool = G.FolkJoin.portraitPool(d);
     if (!pool) pool = WD.facePool(d.style || 'ib', d.g, d.type, d.nat || (d.local === 'china' ? 'CN' : d.local));
     var s = S(), list = roster || portraitRoster(d.id);
@@ -157,7 +173,11 @@
       var face = portraitFile(key), body = portraitFile(key + '_half');
       return face !== skipFace && body !== skipBody && !list.faces.has(face) && !list.bodies.has(body);
     });
-    if (pool.indexOf(d.face) < 0) d.face = pool.length ? pool[Math.abs(U.strHash('wander-pair:' + d.id)) % pool.length] : null;
+    if (pool.indexOf(d.face) < 0) {
+      d.face = preferred && pool.indexOf(preferred) >= 0 ? preferred :
+        pool.length ? pool[Math.abs(U.strHash('wander-pair:' + d.id)) % pool.length] : null;
+    }
+    if (d.face && d.borrowedFace) delete d.borrowedFace;
     d.halfKey = d.face ? d.face + '_half' : null;
     d.drawPortrait = !d.face;
     if (roster) { roster.names[d.name] = 1; roster.reserve(d); }

@@ -553,6 +553,14 @@
     return best;
   }
   T.comm = comm;
+  /** 명부에서 지금 바로 고용할 수 있는 사람만 센다. 경쟁자와 이야기의 영입 제한도 구별한다. */
+  T.hirable = function (c) {
+    var s = S();
+    return T.candidates(c).filter(function (m) {
+      return s.player.fame >= m.fame && (m.pirateRecruit || comm(m).lv > 0) &&
+        !(s.arslan && G.Arslan.refuses(m, s));
+    });
+  };
   T._mateCard = function (m, c) { return mateCard(m, c, function () {}); };   // 시험용
   T.mateSpeaker = function (m) { var cm = comm(m), li = cm.li; if (li < 0) for (var k in m.lg) { if (li < 0 || m.lg[k] > m.lg[li]) li = +k; } return { name: m.name, portrait: G.Scenes.mateSpec(m.id), half: G.Img.chain.mateHalf(m.id), lang: cm.lv, li: li >= 0 ? li : null }; };
   function skillLine(m) {
@@ -1015,7 +1023,7 @@
         else {
           var d = who.lang && U.chance(0.5) ? T.rumour(c, { stack: true }) : null;
           if (d) await tellDiscovery(c, d, 'maid', scene('warm', false));
-          else await say(U.pick(['바다 너머에는 뭐가 있을까요? 언젠가 저도 가 보고 싶어요.', '항해 이야기 더 들려주세요!', '몸조심하세요. 바다는 무서운 곳이니까요.']), 'warm');
+          else await say(U.pickFresh('maid:' + m.id, ['바다 너머에는 뭐가 있을까요? 언젠가 저도 가 보고 싶어요.', '항해 이야기 더 들려주세요!', '몸조심하세요. 바다는 무서운 곳이니까요.'].concat((G.Persona && G.Persona.npc(who)) || [])), 'warm');
         }
       } else if (v === 'gift') {
         // 아직 보고·발표하지 않은 발견의 유물(증거)은 선물로 내놓지 않는다

@@ -1,6 +1,8 @@
 /* 유적의 장치 (퍼즐) — 잠긴 보물·유적을 열 때 푸는 미니게임.
-   · 여섯 가지: 돌 원반(하노이의 탑) · 천칭 · 성배의 물 나누기 · 미궁 · 돌 입방체 · 스핑크스의 수수께끼(2차방정식)
-     미궁은 maze.js, 성배·입방체·스핑크스는 puzzle2.js에 있다 (G.Games.pz[종류](d, 난이도)).
+   · 아홉 가지: 돌 원반(하노이의 탑) · 천칭 · 성배의 물 나누기 · 돌 입방체 · 스핑크스의 수수께끼(2차방정식) · 추격 · 줄다리 · 암호 석판 · 세 알 꿰기
+     성배·입방체·스핑크스는 puzzle2.js, 추격·줄다리·암호 석판·세 알 꿰기는 puzzle3.js에 있다 (G.Games.pz[종류](d, 난이도)).
+   · 미궁(maze.js)은 쉬는 중이다 (2026-12-17 사용자 요청). 미궁이 걸리던 유적은 PUZZLE_SWAP의 새 장치가 대신한다 — 나눔 순서는 그대로 두어 다른 유적의 장치는 바뀌지 않는다.
+     되살리려면 index.html에 maze.js를 다시 넣고 MAZE_OFF를 false로.
    · 난이도(★1~3)는 발견물의 어려움(pw)에서 정한다: pw 1~2 → ★1, 3 → ★2, 4~5 → ★3.
    · 어느 발견물이 어떤 장치로 잠겨 있는지는 게임을 시작할 때마다 같다(발견물 id로 정함).
      한 지역(G.REGIONS)에 같은 장치가 몰리지 않도록, 지역마다 가장 적게 쓰인 장치부터 차례로 나눠 준다.
@@ -13,7 +15,13 @@
   GM.pz = GM.pz || {};
 
   GM.PUZZLE_TYPES = ['hanoi', 'balance', 'grail', 'maze', 'cube', 'sphinx'];
-  GM.PUZZLE_NAME = { hanoi: '돌 원반', balance: '천칭', grail: '성배의 물', maze: '미궁', cube: '돌 입방체', sphinx: '스핑크스의 수수께끼' };
+  GM.PUZZLE_NAME = { hanoi: '돌 원반', balance: '천칭', grail: '성배의 물', maze: '미궁', cube: '돌 입방체', sphinx: '스핑크스의 수수께끼',
+    chase: '추격', bridge: '끊어지는 줄다리', cipher: '암호 석판', beads: '세 알 꿰기' };
+  GM.MAZE_OFF = true;              // 미궁을 뺀다 — 미궁 자리는 아래 새 장치가 맡는다
+  GM.PUZZLE_NEW = ['chase', 'bridge', 'cipher', 'beads'];
+  // 미궁이 걸리던 유적마다 어울리는 새 장치 (표에 없는 곳은 그 지역에서 가장 적게 쓰인 것)
+  GM.PUZZLE_SWAP = { knossos: 'bridge', minotaur: 'chase', ds_689: 'cipher', nagyszentmiklos: 'beads', ds_774: 'cipher', meroe: 'chase', ds_429: 'beads', luxor: 'cipher',
+    kohinoor: 'beads', ds_471: 'bridge', xiaohetomb: 'chase', sydneyopera: 'bridge', daisenkofun: 'beads', lanseaux: 'bridge', uxmal: 'cipher' };
   GM.PUZZLE_LOCK = 0.15;           // 유적이 장치로 잠겨 있을 비율 (예전 0.5)
   GM.PUZZLE_LOCK_TREASURE = 0.25;  // 보물이 잠겨 있을 비율 (예전에는 늘)
   GM.PUZZLE_REST = 30;             // 장치를 하나 만난 뒤 이 날수 안에 닿은 잠긴 곳은 장치가 부서져 있어 그냥 들어간다 (이름난 곳 PUZZLE_FIX는 빼고)
@@ -53,6 +61,15 @@
         });
         MAP[d.id] = best; cnt[best]++; prev = best;
       });
+      if (!GM.MAZE_OFF) return;
+      // 미궁 자리 → 새 장치
+      var fresh = {}; GM.PUZZLE_NEW.forEach(function (t) { fresh[t] = 0; });
+      list.forEach(function (d) { if (MAP[d.id] === 'maze' && GM.PUZZLE_SWAP[d.id]) { MAP[d.id] = GM.PUZZLE_SWAP[d.id]; fresh[MAP[d.id]]++; } });
+      list.forEach(function (d) {
+        if (MAP[d.id] !== 'maze') return;
+        var pick = GM.PUZZLE_NEW.slice().sort(function (a, b) { return fresh[a] - fresh[b] || (U.strHash(d.id + ':' + a) % 10) - (U.strHash(d.id + ':' + b) % 10); })[0];
+        MAP[d.id] = pick; fresh[pick]++;
+      });
     });
     return MAP;
   };
@@ -61,9 +78,15 @@
   GM.puzzleDue = function (d) {
     var k = GM.puzzleKind(d); if (!k) return null;
     var s = G.Game && G.Game.state;
-    if (k !== 'maze' && s && s.pzDay != null && !GM.PUZZLE_FIX[d.id] && s.day - s.pzDay < GM.PUZZLE_REST) return 'rest';
+    if (GM.MAZE_OFF && GM.mazeDone(d.id)) return null;   // 옛 일지: 미궁을 이미 돌파한 곳은 열려 있다
+    // 미궁 자리(와 그 자리를 이은 새 장치)는 쉬는 날을 따지지 않는다
+    if (k !== 'maze' && GM.PUZZLE_NEW.indexOf(k) < 0 && s && s.pzDay != null && !GM.PUZZLE_FIX[d.id] && s.day - s.pzDay < GM.PUZZLE_REST) return 'rest';
     return k;
   };
+  // 옛 일지에 남은 미궁 기록 (flags.ruinMazes) — 미궁을 쉬는 동안에도 돌파한 곳과 미노타우로스와의 결판은 그대로 인정한다
+  function mazeLog(id) { var s = G.Game && G.Game.state, logs = s && s.flags && s.flags.ruinMazes; return (logs && logs['$' + id]) || null; }
+  GM.mazeDone = function (id) { var run = mazeLog(id); return !!(run && run.complete); };
+  if (!GM.mazeMonsterResult) GM.mazeMonsterResult = function (id) { var run = mazeLog(id); return run && run.monsterResult; };
   GM.puzzleRestLine = function () { return '제독, 안쪽 문에 장치가 있었던 자국이 있지만 세월에 부서져 있습니다. 그대로 들어갈 수 있겠습니다.'; };
   GM.PUZZLE_NONE = { qufu: 1 };   // 장치 없이 들어간다 (「바닷길 노래」의 첫 목표 — QA 2026-12-10)
   GM.puzzleKind = function (d) { return (d && !GM.PUZZLE_NONE[d.id] && GM.puzzleMap()[d.id]) || null; };
@@ -73,6 +96,7 @@
   /** 측량사가 알리는 말 */
   GM.puzzleLine = function (d) {
     var k = GM.puzzleKind(d);
+    if (GM.PUZZLE_NEW.indexOf(k) >= 0 && GM.pz3) return GM.pz3.lead(k, d);   // 새 장치는 유적마다 어울리는 말 (js/games/puzzle3.js)
     var L = {
       hanoi: '제독, 안쪽 문 앞에 돌 원반을 끼운 기둥 셋이 서 있습니다. 원반을 옮겨야 문이 열리는 장치 같군요.',
       balance: '제독, 제단 위에 천칭과 보석들이 놓여 있습니다. 진짜 보석을 가려내야 문이 열리는 모양입니다.',
@@ -90,7 +114,7 @@
     var v = lv || GM.puzzleLevel(d);
     var fn = GM.pz[k] || GM.pz.hanoi;
     if (G.Game && G.Game.state && !lv) G.Game.state.pzDay = G.Game.state.day;   // 쉬는 날(PUZZLE_REST)을 센다
-    if (G.State && G.Game && G.Game.state) G.State.log('「' + d.name + '」의 장치: ' + GM.PUZZLE_NAME[k] + ' (난이도 ' + v + ')');
+    if (G.State && G.Game && G.Game.state) G.State.log('「' + d.name + '」의 장치: ' + (GM.PUZZLE_NEW.indexOf(k) >= 0 && GM.pz3 ? GM.pz3.name(k, d) : GM.PUZZLE_NAME[k]) + ' (난이도 ' + v + ')');
     // 헬: 풀지 못하면 죽는다 — 「포기한다」(GM.pzGaveUp)는 무사 (js/systems/hell.js)
     GM.pzGaveUp = false;
     var hellOn = G.Hell && G.Hell.deadly('puzzle');

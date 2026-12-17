@@ -3,17 +3,21 @@
 (function (G) {
   'use strict';
   var A = G.LandSquad = {}, fx = G.FX.landwar, m = fx.squad;
-  var stores = new WeakMap();
+  var stores = new WeakMap(), shadeCache = new WeakMap();
   A.prepare = function (c, scale) {
     if (G.Img.frameCache) stores.set(c, G.Img.frameCache(scale * fx.render.headroom, fx.render.frameMiB));
   };
-  A.release = function (c) { stores.delete(c); };
+  A.release = function (c) { stores.delete(c);shadeCache.delete(c); };
   A.frameImage = function (c, im, x, y, w, h, dw, dh) {
     var frame = stores.get(c);
     return frame && frame(im, x, y, w, h, dw, dh);
   };
   // 그림 수만 정한다. 실제 인원과 전투력은 부대 정보에 남는다.
   A.size = function (u) { return u.miniatures ? m.miniatures : u.figures === m.small ? m.small : m.size; };
+  // 큰 부대는 전투 중 뒤쪽 줄을 더 펼친다. 편성판은 원래의 한 칸을 유지한다.
+  A.count = function (n) {
+    return n>0 ? 1+Math.min(fx.fieldBattle.front.muster-1,Math.ceil((n-1)/m.represented)) : 0;
+  };
   A.front = function (u) { return u.miniatures ? 2 : Math.ceil(A.size(u)/2); };
   A.leader = function (u) { return u.miniatures ? 0 : u.side === 'en' && u.leader ? 1 : A.front(u)-1; };
   var pages = ['crew', 'ranks', 'east', 'south', 'west', 'action'];
@@ -132,6 +136,11 @@
   A.layout = function (u, x, y, face, count) {
     if (count <= 0) return [];
     var out = [], n = A.cell(u), gap = mounted(n) ? m.rideGap : m.gap;
+    if (u.troop && u.miniatures) {
+      return u.troop.rank.slice(0,A.count(count)).map(function (p) {
+        return [x+(p.ox==null?p.sx-u.x:p.ox),y+(p.oy==null?p.sy-u.y:p.oy)];
+      });
+    }
     if (u.miniatures) {
       var battle = fx.fieldBattle, spread = mounted(n) ? m.rideGap : battle.pairGap;
       var members = Math.min(m.miniatures - 1, Math.ceil((count - 1) / m.represented));
@@ -257,11 +266,12 @@
     if (u && u.region && headAt[s.frame]) { c.scale(z/320,z/320); headwear(c,u.region,s.frame); }
     c.restore();
   }
-  A.paint = function (ctx,u,face,layout,poses,t) {
+  A.paint = function (ctx,u,face,layout,poses,t,queue) {
     var people = layout.map(function (at,i) {
       var n = member(u,i);
       var p = poses[i];
-      return {n:n, frame:frame(n,p), p:p, x:at[0], y:at[1],
+      var agent=u.troop && u.troop.rank[i];
+      return {n:n, frame:frame(n,p), p:p, x:at[0], y:at[1], face:agent&&!u.defeated&&!u.retreat?agent.face:face,
         lead:i===A.leader(u),aide:!u.miniatures&&u.side==='me'&&u.leader&&u.cmdr&&i===1};
     }).sort(function (a,b) { return a.y+a.p.y-b.y-b.p.y; });
     if (people.some(function (s) {
@@ -269,6 +279,14 @@
       if(G.Img.get(key))return false;
       G.Img.want(key);return true;
     })) return false;
+    if (queue) {
+      people.forEach(function (s) {
+        if (s.lead && u.detached) return;
+        s.u=u;
+        queue.push(s);
+      });
+      return true;
+    }
     ctx.save();
     people.forEach(function (s) {
       var wide = mounted(s.n) || gun(s.n);
@@ -277,7 +295,55 @@
       ctx.ellipse(s.x+s.p.x*face-3, s.y, (wide ? 18 : 10)*scale, (wide ? 4 : 3)*scale, -.12, 0, Math.PI*2); ctx.fill();
     });
     if (!u.rush && !u.defeated && !u.part) G.LandWarPose.flag(ctx,u,u.x-face*(A.size(u)===m.size ? m.offset : 0),u.y,face,t,A.size(u)===m.size ? m.depth : 0);
-    people.forEach(function (s) {
+    people.forEach(function (s) { drawMember(ctx,u,s,face,t); });
+    ctx.restore();
+    return true;
+  };
+  // 원화의 투명한 윤곽을 빛이 비치는 반대쪽 땅에 눕힌다. 같은 동작의 병사는 작은 그림을 공유한다.
+  function castShadow(ctx,s) {
+    var cache=shadeCache.get(ctx), sh=fx.motion.shadow;
+    if (!cache) {cache=new Map();shadeCache.set(ctx,cache);}
+    var cell=s.frame, frame=cell.meta?cell.id+'/'+cell.row+'/'+s.p.act+'/'+s.p.frame:cell;
+    var pic=cache.get(frame);
+    if (!pic) {
+      pic=document.createElement('canvas');
+      var span=pic.width=pic.height=sh.size, c=pic.getContext('2d');
+      var pose=Object.assign({},s.p,{x:0,y:0,tilt:0,height:1,time:0,stage:'idle'});
+      paint(c,s.u,{x:span/2,y:span*.8,n:s.n,frame:cell,p:pose},1);
+      c.globalCompositeOperation='source-in';
+      c.fillStyle='#21191c';c.fillRect(0,0,span,span);
+      if (cache.size>=sh.cache) cache.delete(cache.keys().next().value);
+      cache.set(frame,pic);
+    }
+    ctx.save();ctx.globalAlpha*=sh.opacity;
+    ctx.transform(s.face,0,-sh.lean,-sh.rise,0,0);
+    ctx.drawImage(pic,-sh.size/2,-sh.size*.8);
+    ctx.restore();
+  }
+  // 양군의 발을 함께 정렬해 기병 사이로 보병이 지나가도 가까운 쪽이 앞에 그려진다.
+  A.paintField = function (ctx,list,t) {
+    var f=fx.fieldBattle.front;
+    ctx.save();
+    list.sort(function (a,b) { return a.y-b.y; });
+    list.forEach(function (s) {
+      var k=s.p.scale, wide=mounted(s.n)||gun(s.n);
+      ctx.save(); ctx.translate(s.x+s.face*s.p.x*k,s.y); ctx.scale(k,k);
+      castShadow(ctx,s);
+      ctx.fillStyle='rgba(20,16,13,.4)'; ctx.beginPath();
+      ctx.ellipse(0,0,wide?18:10,wide?4:3,0,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    });
+    list.forEach(function (s) {
+      if (s.lead && !s.u.defeated && !s.u.retreat) {
+        ctx.save();ctx.translate(s.x,s.y);ctx.scale(s.p.scale,s.p.scale);
+        G.LandWarPose.flag(ctx,s.u,s.u.troop.sign*(fx.motion.guidon.offset-f.flags),0,s.u.troop.sign,t,f.flags);
+        ctx.restore();
+      }
+      drawMember(ctx,s.u,s,s.face,t);
+    });
+    ctx.restore();
+  };
+  function drawMember(ctx,u,s,face,t) {
       if (s.lead && u.detached) return;
       var scale = s.p.scale || 1;
       ctx.save();
@@ -285,20 +351,18 @@
       var officer=(s.lead||s.aide) && !(u.miniatures && !u.leader && !u.cmdr && u.side==='me') &&
         G.LandOfficers && G.LandOfficers.member(ctx,u,s,face,t,s.aide);
       if (!officer) paint(ctx,u,s,face);
-      if (s.lead && u.miniatures && !officer) G.LandWarPose.flag(ctx,u,s.x,s.y,face,t,0);
+      if (s.lead && u.miniatures && !u.troop && !officer) G.LandWarPose.flag(ctx,u,s.x,s.y,face,t,0);
       if (s.p.exhale && !gun(s.n) && !(officer && u.signalUntil>t)) {
         var z=officer?fx.officer.size:height(s.n);
         G.LandWarFx.breath(ctx,s.x+face*(s.p.x+5),s.y-z*s.p.height*.78,face,s.p.exhale);
       }
       ctx.restore();
-    });
-    ctx.restore();
-    return true;
-  };
+  }
   A.fall = function (ctx, d, p) {
     var n = d.cell;
     if (n == null || !G.Img.get(page(n))) return false;
     ctx.save(); ctx.globalAlpha *= p.alpha;
+    if (d.scale) {ctx.translate(d.x,d.y);ctx.scale(d.scale,d.scale);ctx.translate(-d.x,-d.y);}
     paint(ctx,d,{x:d.x, y:d.y, p:p, n:n, frame:n},d.face);
     ctx.restore(); return true;
   };

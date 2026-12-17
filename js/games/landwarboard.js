@@ -295,8 +295,10 @@
         return troops.filter(function (v) { return v.lane === lane; });
       }
       var selected = u.side === 'me' ? b.focus : all.find(function (x) { return x.taunt; });
-      var t = selected && selected.n > 0 ? selected : nearest(u, line);
-      var behind = lv >= 2 && next.find(function (v) { return v.lane === t.lane && v.line === t.line + 1; });
+      // 한 길의 선봉이 무너지면 그 길로 관통한다. 편성 칸은 보너스와 다음 전투를 위해 보존한다.
+      var ahead = troops.find(function (v) { return v.lane === u.lane; });
+      var t = selected && selected.n > 0 ? selected : ahead || nearest(u, line);
+      var behind = lv >= 2 && troops.find(function (v) { return v.lane === t.lane && v.line === t.line + 1; });
       return behind ? [t, behind] : [t];
     };
 
@@ -449,15 +451,22 @@
       if (event.cancelled && event.cancelled()) return 0;
       if (!mode) factor *= K.normalAttack[u.side];
       var loss = 0, g = group(u), special = ability(u), burn = (g === 'art' && b.level(u) >= 2) || special === 'rocket';
-      targets.forEach(function (d) {
-        if (!d.n) return;
+      for (var i = 0; i < targets.length; i++) {
+        var d = targets[i];
+        if (!d.n) continue;
+        // 기병과 6부대 보병은 다음 열에 실제로 닿은 뒤 그 열의 피해를 계산한다.
+        if (i && !mode && !ranged(u) && event.follow) {
+          if (!u.n || outcome()) break;
+          await event.follow(u, d);
+          if (event.cancelled && event.cancelled()) return loss;
+        }
         var pierce = !mode && (g === 'inf' || g === 'gun') && d.line > targets[0].line;
         var v = mode === 'snipe' ? d.n * factor : damage(u, d, factor * (pierce ? K.pierce : 1));
         loss += b.hit(d, v, event);
         if (burn) d.burn = K.burnTurns;
         if (special === 'poison') d.poison = K.poisonTurns;
         if (d.counter && !ranged(u) && d.n > 0) b.hit(u, damage(d, u, d.counter), event);
-      });
+      }
       if (event.recover) await event.recover(u);
       if (special === 'capture') b.captured += Math.round(loss * K.capture);
       return loss;

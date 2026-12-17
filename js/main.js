@@ -215,7 +215,7 @@
   Game.prepare = async function (s, destination) {
     s = s || Game.state;
     var LD = G.Loader;
-    fit();                                          // 이 저장의 화질(settings.res)로 캔버스 크기를 맞춘 뒤에 그려 둔다
+    fit(); Game.applyFx();                          // 이 저장의 화질(settings.res)과 이 기기에 맞춘 값으로 캔버스 크기·효과를 맞춘 뒤에 그려 둔다
     var ps = [], fl = s && s.fleet;
     if (G.ShipSprite && fl) ps.push(G.ShipSprite.preload(fl.ships.map(function (sh) { return sh.type; }), 4000, true));
     if (destination !== 'sea' && s.loc && s.loc.mode === 'city' && G.Scenes.city && G.Scenes.city.preloadImages && G.CITY_DATA[s.loc.city]) ps.push(G.Scenes.city.preloadImages(G.CITY_DATA[s.loc.city]));
@@ -304,6 +304,8 @@
     if (Game.sceneName === 'city' && destination === 'sea' && G.Img.cancelPrefetch) G.Img.cancelPrefetch();
     if (!G.Loader) { goFn(); return Promise.resolve(); }
     var delay = (G.FX.loader || {}).launchDelayMs;
+    // 항해 중 느려서 미뤄 둔 단계를 여기서 판 크기에 반영한다 (js/core/perf.js). 아래에서 불러오는 그림이 곧바로 뜬다.
+    if (G.Perf && G.Perf.settle()) Game.perfNote = G.Perf.autoRes() && G.Perf.worldScale() < 1;
     // 그리는 판이 새 크기로 바뀌면 준비가 끝날 때까지 기존 장면 대신 불러오는 그림을 보여 준다.
     if (worldCanvas.style.display === 'block' && appliedResolution !== worldResolution()) delay = 0;
     return G.Loader.during(text || '항해를 준비하는 중…', async function () {
@@ -706,12 +708,13 @@
     if (!s || !s.settings || (nm !== 'sea' && nm !== 'battle' && nm !== 'land') || UI.busy() || document.hidden || raw > 0.5) { slowT = 0; return; }
     slowAvg += (raw - slowAvg) * 0.05;
     slowT = slowAvg > (K.slowFrame || 0.045) ? slowT + raw : 0;
-    // 「자동」: 오래 느리면(발열로 느려진 휴대폰 등) 지도 판을 한 단계 더 줄인다. 되올리지 않으므로 판 크기가 오르내리며 끊기지 않는다.
+    // 「자동」: 오래 느리면(발열로 느려진 휴대폰 등) 한 단계를 요청한다. 이 장면에서는 갱신 횟수만 줄이고,
+    // 지도·배 판의 크기는 다음 준비 화면(Game.launch)에서 줄인다. 장면 도중에 그림판을 새로 잡지 않는다.
     if (auto) {
       var pf = G.FX.perf || {};
       if (slowT > (pf.stepAfter || 8) && !stepWait) {
         slowT = 0; stepWait = pf.stepGap || 25;
-        if (P.slower()) { fit(); Game.applyFx(); Game.perfNote = true; perfNotice(); }
+        P.slower();
       }
       return;
     }

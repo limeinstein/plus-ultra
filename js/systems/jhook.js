@@ -158,6 +158,7 @@
     s.jhook = { act: 1, beats: {}, flags: {}, started: U.dateNum(s.date), startDay: U.dayIndex(s.date) };
     G.State.log('1545년 6월, 런던 와핑. 제시카 후크의 이야기가 시작된다.');
     if (G.Frontier && G.Frontier.invalidate) G.Frontier.invalidate();
+    if (G.RegionFolk) G.RegionFolk.fillStart();
     return s;
   };
   /** 프롤로그(1534 · 교수대 · 탈출) — 끝나면 바다로 */

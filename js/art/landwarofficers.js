@@ -177,16 +177,16 @@
     if(call&&!attack&&!u.rush&&stage==='idle')pose=u.signalUntil-t>K.skillLife*.6?2:3;
     var active=!aide&&(call||attack||!!u.rush), named=O.has(u)||u.leader;
     var size=aide?M.aide:named?(active?K.activeSize:K.size):(active?K.size:M.rank);
-    var x=s.x+face*(p.x+(active&&!u.part?K.step:0)),y=s.y;
+    var x=s.x+face*(p.x+(active&&!u.part&&!u.troop?K.step:0)),y=s.y;
     var mount=C.mount(u), ally=u.side==='me', col=named&&ally?role(id)[2]:ally?'#62c5ff':'#ff916b';
     c.save();c.translate(x,y);c.scale(face,1);
     ellipse(c,-2,0,active?19:14,4);
     c.fillStyle='rgba(21,17,11,.55)';c.fill();
-    c.strokeStyle=col;c.lineWidth=active?2:1;c.stroke();
+    if (!u.troop) { c.strokeStyle=col;c.lineWidth=active?2:1;c.stroke(); }
     if(active){
       c.save();c.translate(0,-size*.39);c.globalAlpha*=.46;light(c,size*.65,col);c.restore();
     }
-    if(!aide){
+    if(!aide && !u.troop){
       c.save();c.translate(0,4);
       c.fillStyle=ally?'#164470':'#70261d';ellipse(c,0,0,9,4);c.fill();
       badge(c,u.type||({missile:'gun',horsearcher:'drg'})[u.cls]||u.cls,u.up);

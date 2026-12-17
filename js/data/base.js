@@ -320,6 +320,29 @@
       prizeItem: 'maze_goblin_seal', cacheItems: ['compass', 'regional_medicine_5'], raiders: [14, 20, 28],
       goblin: { str: 65, mar: 62, atk: 12, def: 5, skill: 2, style: 'bash' }
     },
+    // 유적의 장치 3 — 추격 · 줄다리 · 암호 석판 · 세 알 꿰기 (js/games/puzzle3.js, 2026-12-17: 미궁 자리에 들어간다). 줄마다 ★1 · ★2 · ★3
+    ruinPuzzles: {
+      tries: [3, 3, 2],     // 기회: 놓치거나 막히거나 틀리면 하나씩 줄고, 다 쓰면 장치가 닫힌다
+      undos: [3, 2, 1],     // 줄다리 · 세 알 꿰기의 「한 수 무르기」 횟수
+      // 솜씨 보상: 첫 기회에 무르지 않고(추격은 가장 적은 수로 · 암호는 첫 답에) 풀면 chance 확률로 숨은 칸에서 금화 gold[0]~gold[1]닢(step 단위). 한 유적에서 한 번
+      bonus: { chance: [0.3, 0.4, 0.5], gold: [8000, 12000], step: 500 },
+      // 추격: 판 칸수 · 길목 수 · 덧길 · 빗길 · 출구 수 · 가장 적은 수의 범위 · 여유 수 · think: 곧장 쫓기만 해서는 못 잡는 판만
+      chase: [
+        { cols: 4, rows: 3, nodes: [8, 10], extra: 1, diag: 1, exits: 0, best: [3, 5], slack: 4 },
+        { cols: 5, rows: 3, nodes: [11, 13], extra: 2, diag: 2, exits: 1, best: [4, 7], slack: 3, think: true },
+        { cols: 6, rows: 4, nodes: [16, 19], extra: 3, diag: 3, exits: 2, best: [6, 10], slack: 3, think: true }
+      ],
+      // 줄다리: 섬 수 · 다리 수 범위 · 한 쌍에 다리가 0·1·3개일 비율(나머지는 2개) · luck: 아무렇게나 건너도 풀리는 비율의 범위 · loop: 떠난 섬으로 돌아오는 판도 낸다
+      bridge: [
+        { nodes: [3], bridges: [5, 6], none: 0, one: 0.2, three: 0.45, luck: [0.5, 0.9] },
+        { nodes: [5, 6], bridges: [9, 12], none: 0.12, one: 0.32, three: 0.1, luck: [0.3, 0.55] },
+        { nodes: [7, 8], bridges: [13, 17], none: 0.32, one: 0.32, three: 0.05, luck: [0.12, 0.38], loop: true }
+      ],
+      // 암호 석판: 보여 주는 짝 수 · 물음 수 · fixed: 자리마다 뜻이 같다 · reverse: 문양을 보고 수를 고르는 물음 수
+      cipher: [{ examples: 8, asks: 2, fixed: true }, { examples: 8, asks: 2 }, { examples: 7, asks: 3, reverse: 1 }],
+      // 세 알 꿰기: 판 크기 · 세 알 묶음 수 · luck: 아무렇게나 꿰어도 풀리는 비율의 범위
+      beads: [{ w: 6, h: 6, pieces: 5, luck: [0.3, 0.8] }, { w: 7, h: 7, pieces: 8, luck: [0.15, 0.45] }, { w: 8, h: 8, pieces: 10, luck: [0.06, 0.25] }]
+    },
     animalTracking: { landRadius: 0.65, seaRadius: 0.9, // 흔적 끝의 동물에게 다가가야 발견한다.
       // 발자국 따라가기 (js/art/animal_tracking.js A.follow): 앞으로 보이는 자국 수 · 밟았다고 치는 거리(뭍/바다) · 놀라 달아나는 때(진행)·가능성·측량 1당 줄어듦·달아나는 거리 · 끝까지 따라왔을 때 명성 +
       follow: { lookAhead: 5, stepR: 0.32, stepRSea: 0.55, boltAt: 0.8, bolt: 0.35, boltSurvey: 0.09, boltDist: 1.1, fame: 0.4 } },
@@ -1225,13 +1248,15 @@
       stages: { curse: { count: 3, days: 30 }, potion: { count: 5, days: 20 }, new_fashion_party: { count: 7, days: 60 },
         charm: { count: 10, days: 30 }, coven_oath: { count: 13 }, wage_waiver: { count: 16 } } },
     // 고장 사람: 어느 5년 칸에도 고장(G.MATE_ZONES)마다 사람 사는 도시 수 × ratio명쯤의 항해사 후보가 있게, every해마다 세어 모자라면 그 고장 태생으로 채운다. extraLang: 다른 말 하나를 알 확률
-    regionFolk: { ratio: 0.8, every: 1, extraLang: 0.15, maxPerFill: 400 },
+    // 첫 도시에서는 새 항해를 시작할 때 한 번만, 바로 고용할 수 있는 사람이 startMin명에 모자란 만큼 채운다.
+    regionFolk: { ratio: 0.8, every: 1, extraLang: 0.15, maxPerFill: 400, startMin: 5 },
     // 부하와 이야기 (matetalk.js): 하루 한 번 이야기(충성 chatLoyal·호감 chatAff), 한잔(값 drinkCost × 도시 크기, 충성 drinkLoyal·호감 drinkAff).
     // 여성 부하는 호감이 wedAff 이상이고 약속 반지가 있으면 청혼할 수 있다. 마녀의 점괘는 fortuneDays일에 한 번
     //   이성 부하에게 선물: 충성 + max(giftLoyalMin, 선물 값(♥) × giftLoyal) — 여자 제독 → 여자 부하는 +2
     //   남자 선물은 충성만. 무기·방어구는 남녀 모두에게 보관시키고 기존 충성 보너스 유지, 도구·악기 등은 보관만 한다.
     residentCourtshipTalks: 100,   // 같은 사서·수녀에게 직접 말을 건 횟수
     residentFriend: { talks: 30, newsChance: 0.35, healChance: 0.3 },   // 친해진 뒤 인물마다 하루 한 번 소식·무료 치료 여부를 정한다
+    persona: { mateLine: 0.4, sponsorGreet: 0.6, sponsorChat: 0.6 },   // 얼굴 성격형 대사가 나올 확률: 항해사만의 한마디 · 후원자의 맞이 · 후원자의 한담 (js/systems/persona.js)
     mateTalk: { chatLoyal: 1, chatAff: 2, drinkCost: 8, drinkLoyal: 2, drinkAff: 3, wedAff: 90, fortuneDays: 30, giftLoyal: 0.6, giftLoyalMin: 3 }
   };
 

@@ -399,6 +399,7 @@
     s.story = { found: [], end: null, started: U.dateNum(s.date) };
     G.Game.state = s;
     G.State.log('아버지가 남긴 사진 한 장을 들고 ' + D.name + U.jx(D.name, '이/가') + ' 리스본에서 아버지의 자취를 찾아 나섰다.');
+    if (G.RegionFolk) G.RegionFolk.fillStart();
     return s;
   };
 

@@ -8,7 +8,8 @@
   'use strict';
   var P = G.Perf = {};
   var fill = null;        // 이 기기에서 잰 지도 화소 100만 개당 시간(ms). 아직 재지 않았으면 null
-  var steps = 0;          // 항해 중 오래 느려서 한 단계씩 더 낮춘 횟수 (이번 실행에서만)
+  var steps = 0;          // 판 크기에 반영된 단계 (이번 실행에서만)
+  var asked = 0;          // 항해 중 오래 느려서 요청된 단계. 판 크기에는 다음 준비 화면에서 반영한다(P.settle)
   var plan = { scale: 1, fps: 0, lite: false, cost: 0 };
   var shape = { mp: 0, density: 1 };
   function K() { return (G.FX && G.FX.perf) || {}; }
@@ -32,6 +33,7 @@
       out.scale = Math.max(floor, out.scale * Math.pow(k.stepScale || 0.8, steps));
       out.fps = k.slowFps || 30; out.lite = true;
     }
+    if (asked > steps) out.fps = k.slowFps || 30;   // 아직 판 크기에 반영하지 않은 단계: 갱신 횟수만 먼저 줄인다(새로 잡는 그림 메모리가 없다)
     out.scale = Math.max(floor, Math.min(1, Math.round(out.scale * 20) / 20));   // 5% 단위 — 작은 차이로 육지 판을 다시 그리지 않는다
     return out;
   }
@@ -50,7 +52,7 @@
   /** 항해·탐험·해전의 갱신 횟수 상한. 0이면 G.FX.loop.maxFps 그대로 */
   P.fps = function () { return P.autoRes() ? plan.fps : 0; };
   P.measured = function () { return fill != null; };
-  P.stats = function () { return { fill: fill, steps: steps, mp: shape.mp, density: shape.density, scale: plan.scale, fps: plan.fps, lite: plan.lite, cost: plan.cost, worldScale: P.worldScale(), overlayScale: P.overlayScale(), autoRes: P.autoRes(), autoFx: P.autoFx() }; };
+  P.stats = function () { return { fill: fill, steps: steps, asked: asked, mp: shape.mp, density: shape.density, scale: plan.scale, fps: plan.fps, lite: plan.lite, cost: plan.cost, worldScale: P.worldScale(), overlayScale: P.overlayScale(), autoRes: P.autoRes(), autoFx: P.autoFx() }; };
   // 빠르다고 잰 기기는 그 값을 기억해 다음 실행의 준비 시간을 줄인다. 느리다고 잰 값은 기억하지 않고 실행마다 다시 잰다
   // (한 번 잘못 잰 값 때문에 멀쩡한 기기가 계속 흐리게 그리는 일이 없게).
   var KEY = 'pu.perfFill';
@@ -77,15 +79,24 @@
     fill = cost > 0 ? cost : null; plan = compute();
     return before !== plan.scale + '|' + plan.fps + '|' + plan.lite;
   };
-  /** 항해 중 오래 느릴 때 한 단계 낮춘다(되올리지 않는다 — 판 크기가 오르내리며 끊기지 않게). 더 낮출 수 없으면 false */
+  function planKey() { return plan.scale + '|' + plan.fps + '|' + plan.lite; }
+  /** 항해 중 오래 느릴 때 한 단계를 요청한다. 장면 도중에는 갱신 횟수만 줄이고, 지도·배 판의 크기는 바꾸지 않는다:
+      느려진 기기에서 그림판을 새로 잡다가 그래픽 장치를 잃는 일을 피한다. 판 크기는 다음 준비 화면에서 P.settle 이 반영한다.
+      한 장면에서 한 단계까지만 미뤄 둔다. 달라진 것이 없으면 false */
   P.slower = function () {
     var k = K();
-    if (!P.autoRes() || k.enabled === false || steps >= (k.maxSteps == null ? 3 : k.maxSteps)) return false;
+    if (!P.autoRes() || k.enabled === false || asked > steps || asked >= (k.maxSteps == null ? 3 : k.maxSteps)) return false;
     if (fill == null) fill = (k.frame60 || 8) / Math.max(0.05, shape.mp || 1);   // 재지 못한 기기: 지금 크기가 겨우 맞는다고 보고 거기서부터 낮춘다
-    var before = plan.scale + '|' + plan.fps + '|' + plan.lite;
-    steps++; plan = compute();
-    if (before === plan.scale + '|' + plan.fps + '|' + plan.lite) { return false; }
-    return true;
+    var before = planKey();
+    asked++; plan = compute();
+    return before !== planKey();
+  };
+  /** 불러오는 그림 뒤에서 부른다(js/main.js Game.launch): 미뤄 둔 단계를 판 크기에 반영한다. 되올리지 않는다. 달라졌으면 true */
+  P.settle = function () {
+    if (asked <= steps) return false;
+    var before = planKey();
+    steps = asked; plan = compute();
+    return before !== planKey();
   };
   /** 설정 창에 보이는 한 줄 */
   P.describe = function () {

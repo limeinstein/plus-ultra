@@ -95,14 +95,25 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || '../tools/procedural
       out.capped = sail(80, 4, 1000 / 60);
 
       // 6. 오래 느리면 한 단계씩만 낮추고, 되올리지 않는다
-      const slow = sail(80, 0.1, 1000 / 60), widths = [world.width];
-      for (let round = 0; round < 6; round++) {
+      // 60번으로 정해진 기기(배율 0.8)가 항해 중 오래 느려질 때: 그 장면에서는 판 크기를 바꾸지 않고 갱신 횟수만 줄인다
+      const slow = sail(24, 0.1, 1000 / 60), widths = [world.width], sizes0 = [world.width, world.height, overlay.width, overlay.height].join();
+      const fpsBefore = P.fps();
+      for (let round = 0; round < 3; round++) {
+        for (let ms = 0; ms < 40000; ms += 70) { clock += 70; window.gameFrame(clock); }
+        widths.push(world.width);
+      }
+      const during = { same: sizes0 === [world.width, world.height, overlay.width, overlay.height].join(), fps: P.fps(), asked: P.stats().asked, steps: P.stats().steps, fpsBefore };
+      // 다음 준비 화면에서 한 단계만 판 크기에 반영한다
+      const settled = [];
+      for (let round = 0; round < 5; round++) {
+        const changed = P.settle(); g.fit();
+        settled.push([changed, world.width, P.stats().steps]);
         for (let ms = 0; ms < 40000; ms += 70) { clock += 70; window.gameFrame(clock); }
         widths.push(world.width);
       }
       for (let ms = 0; ms < 20000; ms += 1000 / 60) { clock += 1000 / 60; window.gameFrame(clock); }   // 다시 빨라져도 그대로
-      widths.push(world.width);
-      out.steps = { widths, steps: P.stats().steps, max: K.maxSteps, scale: P.worldScale(), start: slow.width };
+      P.settle(); g.fit(); widths.push(world.width);
+      out.steps = { widths, during, settled, steps: P.stats().steps, max: K.maxSteps, scale: P.worldScale(), start: slow.width };
       sea.update = update; sea.noRender = false;
 
       // 7. 설정 창
@@ -147,6 +158,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || '../tools/procedural
     const w = r.steps.widths;
     for (let i = 1; i < w.length; i++) assert(w[i] <= w[i - 1], '판 크기는 내려가기만 한다');
     assert(w[w.length - 1] < w[0] && r.steps.steps >= 1 && r.steps.steps <= r.steps.max);
+    assert(r.steps.during.same && r.steps.during.fpsBefore === 0 && r.steps.during.fps === 30 && r.steps.during.asked === 1 && r.steps.during.steps === 0, '장면 도중에는 판 크기 그대로, 갱신 횟수만 30번');
+    assert(w[1] === w[0] && w[2] === w[0] && w[3] === w[0], '느린 항해가 이어져도 장면 안에서는 그대로');
+    assert(r.steps.settled[0][0] === true && r.steps.settled[0][1] < w[0] && r.steps.settled[0][2] === 1, '준비 화면에서 한 단계 반영');
+    for (let i = 1; i < r.steps.settled.length; i++) assert(r.steps.settled[i][2] <= r.steps.settled[i - 1][2] + 1, '한 번에 한 단계');
     assert.deepEqual(r.menu[0].count, [3, 3]); assert.deepEqual(r.menu[0].res, ['auto']); assert.deepEqual(r.menu[0].fx, ['auto']);
     assert.deepEqual(r.menu[1].res, ['0.7']); assert.equal(r.menu[1].st, 0.7); assert.equal(r.menu[1].auto, false);
     assert.deepEqual(r.menu[2].res, ['1']); assert.equal(r.menu[2].width, r.fullSize[0]);

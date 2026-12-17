@@ -86,11 +86,15 @@ fs.mkdirSync(OUT, { recursive: true });
     await page.waitForFunction(() => document.querySelector('.vessel .amt')?.textContent === '3 / 8되');
     assert.deepStrictEqual(await page.locator('.vessel .amt').allTextContents(), ['3 / 8되', '5 / 5되', '0 / 3되']);
     await shot('grail', '성배의 물'); await quit();
-    await open('maze');
-    const before = await page.locator('.exp-room.current').getAttribute('data-room');
-    await page.locator('.exp-room.near:enabled:not(:has(.trap))').first().click();
-    assert.notStrictEqual(await page.locator('.exp-room.current').getAttribute('data-room'), before);
-    await shot('maze', '다층 미궁'); await quit();
+    // 미궁은 쉬는 중이다 (2026-12-17). maze.js를 다시 실으면 이 시험도 다시 돈다. 새 장치 넷은 tests/pz3_smoke.cjs가 본다.
+    const hasMaze = await page.evaluate(() => !!G.Games.pz.maze);
+    if (hasMaze) {
+      await open('maze');
+      const before = await page.locator('.exp-room.current').getAttribute('data-room');
+      await page.locator('.exp-room.near:enabled:not(:has(.trap))').first().click();
+      assert.notStrictEqual(await page.locator('.exp-room.current').getAttribute('data-room'), before);
+      await shot('maze', '다층 미궁'); await quit();
+    }
     await open('cube');
     const cubeBefore = await page.locator('.cboard .c3, .cboard .cube').evaluate(el => el.parentNode.dataset.k);
     for (const key of ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft']) {
@@ -134,7 +138,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await page.keyboard.up('Space');
     await page.waitForFunction(() => G.Fishing._st.ph === 'aim', null, { timeout: 6000 }); await quit();
     // 가장 많은 보석·원반·입방체가 있는 난이도에서도 화면이 넘치지 않는지 확인한다.
-    for (const kind of ['hanoi', 'balance', 'grail', 'maze', 'cube', 'sphinx']) {
+    for (const kind of ['hanoi', 'balance', 'grail', 'maze', 'cube', 'sphinx'].filter(kind => kind !== 'maze' || hasMaze)) {
       await open(kind, 3);
       if (kind === 'balance') {
         await page.keyboard.press('0');

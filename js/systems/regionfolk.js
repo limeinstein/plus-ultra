@@ -94,6 +94,9 @@
 
   // ---------------------------------------------------------------- 한 사람
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function localWage(stSum, skSum) {
+    return Math.max(20, Math.round((24 + skSum * 11 + (stSum - 200) / 3) / 5) * 5);
+  }
   RF.make = function (z, home, roster) {
     var s = S(), y = s.date.y, c = city(home), d = D(), cf = cfg();
     var pk = (d.byLang[c.lang] || function () { return null; })(z, c);
@@ -111,7 +114,7 @@
     if (ex.length && U.chance(p)) lg[U.pick(ex)] = U.ri(1, 2);
     var stSum = st[0] + st[1] + st[2] + st[3];
     var fame = Math.max(0, Math.round(((stSum - 205) * 9 + skSum * 90 - 250) / 50) * 50);
-    var wage = Math.max(20, Math.round((24 + skSum * 11 + (stSum - 200) / 3) / 5) * 5);
+    var wage = localWage(stSum, skSum);
     var style = c.style || 'ib', nm = nameFrom(pk, g, home, roster);
     var tn = ((d.typeName[tk] || {})[style]) || T.nm;
     var tx = G.WANDER_TEXT, tr = U.pick(tk === 'bard' ? d.text.bard : (tx.trait[tk] || tx.trait.nav));
@@ -126,6 +129,54 @@
     };
     G.Wander.fixPortrait(def, null, null, roster);
     return G.MateSkills ? G.MateSkills.wander(def) : def;   // 특기를 한두 단계 더 (js/data/renown.js)
+  };
+
+  function place(s, d) {
+    s.wander.defs[d.id] = d;
+    if (!G.MATE[d.id]) { G.MATES.push(d); G.MATE[d.id] = d; }
+    G.MATE_RANGE[d.id] = { zones: d.zones, home: d.home };
+    s.mateLoc[d.id] = d.home;
+  }
+
+  /** 새 항해의 첫 도시에서 한 번만 채운다. 이후 이동·고용·세대교체·일지 복원은 고장 사람과 같다. */
+  RF.fillStart = function () {
+    var s = S(), c = city(s.player.home), pool = D().starters[c.id], z = zonesOf(c.id)[0];
+    var tavern = G.Scenes && G.Scenes.city && G.Scenes.city.B.tavern;
+    if (!pool || !z || !s.wander || !tavern || !tavern.hirable) return 0;
+    var here = tavern.hirable(c), need = cfg().startMin - here.length;
+    if (need <= 0) return 0;
+
+    // 이미 만날 수 있는 사람과 주특기가 겹치지 않는 쪽을 먼저 둔다.
+    function covered(p) {
+      var skill = G.WANDER_TYPES[p.type].sk[0][0];
+      return here.some(function (m) { return m.sk[skill] >= p.sk[skill]; });
+    }
+    var picks = pool.slice().sort(function (a, b) { return covered(a) - covered(b); }).slice(0, need);
+    var y = s.date.y, pk = D().byLang[c.lang](z, c), roster = G.Wander.newRoster(), faces = new Set();
+    here.forEach(function (m) {
+      var key = G.Img.pick(G.Art.portraitKeys(G.Art.mateSpec(m.id)));
+      if (key) faces.add(G.Img.file(key));
+    });
+    function sum(a, b) { return a + b; }
+    picks.forEach(function (p) {
+      var t = G.WANDER_TYPES[p.type], lg = {}; lg[c.lang] = 3;
+      var d = {
+        id: 'wd_start_' + c.id + '_' + p.type, name: p.name, g: p.g, wd: true, local: z, nat: pk, natName: natName(pk),
+        type: p.type, typeName: t.nm, st: t.st.slice(), sk: Object.assign({}, p.sk), skBoost: 1, lg: lg, fame: 0,
+        wage: localWage(t.st.reduce(sum, 0), Object.values(p.sk).reduce(sum, 0)),
+        y: [y, 9999], reg: [c.region], desc: p.desc, story: p.story, style: c.style, role: p.g === 'f' ? 'maid' : t.role[0],
+        zones: [z], home: c.id, gen: G.Wander.genOf(y), born: y
+      };
+      if (roster.names[d.name] || d.name === s.player.name) d.name = nameFrom(pk, d.g, c.id, roster);
+      // 공용 초상을 빌릴 때도 첫 명부에서 본 얼굴은 피한다.
+      var pairs = G.Wander.facePool(d.style, d.g, d.type, pk).filter(function (k) { return !faces.has(G.Img.file(k)); });
+      G.Wander.fixPortrait(d, pairs, null, roster);
+      if (!d.face && pairs.length) d.borrowedFace = pairs[0];
+      if (d.face || d.borrowedFace) faces.add(G.Img.file(d.face || d.borrowedFace));
+      place(s, d);
+    });
+    if (G.Bio) G.Bio.reset();
+    return picks.length;
   };
 
   /** 이 규칙이 생기기 전 저장: 지금 나와 있는 실존 고장 인물을 「이미 알린 사람」으로 적어 둔다 (불러오자마자 소문이 쏟아지지 않게) */
@@ -150,10 +201,7 @@
         var home = U.weighted(cs, function (cid) { return 1 + (city(cid).size || 1); });
         if (!roster) roster = G.Wander.newRoster();
         var d = RF.make(z, home, roster); if (!d) break;
-        s.wander.defs[d.id] = d;
-        if (!G.MATE[d.id]) { G.MATES.push(d); G.MATE[d.id] = d; }
-        G.MATE_RANGE[d.id] = { zones: d.zones, home: d.home };
-        s.mateLoc[d.id] = home;
+        place(s, d);
         now[z] = (now[z] || 0) + 1;      // 이 고장 도시만 다니니 이 고장에 한 명 (겹치는 이웃 고장 몫은 다음 셈에서)
         made++;
       }

@@ -17,10 +17,10 @@ const retired = [
   'portraits/fairy-tales/little_mermaid'
 ];
 const keys = new Set();
-for (const nation of Object.values(G.WANDER_NATIONS)) {
+for (const [nat, nation] of Object.entries(G.WANDER_NATIONS)) {
   for (const gender of ['m', 'f']) {
     for (const type of Object.keys(G.WANDER_TYPES)) {
-      for (const key of G.Wander.facePool(nation.style, gender, type)) keys.add(key);
+      for (const key of G.Wander.facePool(nation.style, gender, type, nat)) keys.add(key);
     }
   }
 }
@@ -102,5 +102,46 @@ assert.strictEqual(G.Img.pick(G.Img.chain.mateHalf(exhausted.id)), borrowedFace 
 assert.strictEqual(exhausted.face, null, '예비 원화를 고유 초상으로 일지에 저장하지 않는다');
 G.Wander.apply();
 assert.strictEqual(G.Img.pick(G.Art.portraitKeys(G.Art.mateSpec(exhausted.id))), borrowedFace);
+
+// 이전 일지에서 공용 초상을 빌리던 첫 도시 후보도 자기 초상으로 돌아온다.
+const kit = { ...exhausted, id: 'wd_start_38_nav', name: '킷 펜윅', borrowedFace };
+G.Game.state.wander.defs[kit.id] = kit;
+G.Wander.apply();
+assert.strictEqual(kit.face, 'portraits/mates/' + kit.id);
+assert.strictEqual(kit.halfKey, kit.face + '_half');
+assert(!kit.borrowedFace && !kit.drawPortrait);
+
+// 같은 문화권 양식도 국적·성별·직업을 구분하고 한 원화를 둘에게 주지 않는다.
+const assigned = new Set();
+for (const [nat, group] of Object.entries(G.WANDER_JOB_PORTRAITS)) {
+  for (const [g, jobs] of Object.entries(group)) {
+    for (const [type, person] of Object.entries(jobs)) {
+      const style = G.WANDER_NATIONS[nat].style;
+      const d = { id: 'wd_test_' + person, wd: true, name: person, nat, style, g, type, sk: {}, zones: [] };
+      G.Wander.fixPortrait(d);
+      const key = 'portraits/mates/' + person;
+      assert.strictEqual(d.face, key);
+      assert.strictEqual(d.halfKey, key + '_half');
+      assert(!G.Wander.facePool(style, g === 'f' ? 'm' : 'f', type, nat).includes(key));
+      assert(!G.Wander.facePool(style, g, type, 'TR').includes(key));
+      assert(!G.Wander.facePool(style, g, 'gun', nat).includes(key));
+      const old = { ...d, drawPortrait: true, face: null, halfKey: null };
+      assert.strictEqual(G.Wander.fixPortrait(old).face, key, '공용 얼굴을 쓰던 일지에 새 직업 초상을 배정한다');
+      const saved = G.Wander.facePool(style, g, type, nat).find(k => k !== key);
+      assert(saved && G.Wander.fixPortrait({ ...d, face: saved }).face === saved, '이미 배정된 얼굴은 유지한다');
+      G.Game.state.wander.defs[d.id] = d;
+      const other = G.Wander.fixPortrait({ ...d, id: d.id + '_other' });
+      assert.notStrictEqual(other.face, key);
+      assigned.add(key);
+    }
+  }
+}
+assert.strictEqual(assigned.size, 12);
+G.Wander.apply();
+for (const key of assigned) {
+  const id = 'wd_test_' + key.split('/').pop();
+  assert.strictEqual(G.Img.pick(G.Art.portraitKeys(G.Art.mateSpec(id))), key);
+  assert.strictEqual(G.Img.pick(G.Img.chain.mateHalf(id)), key + '_half');
+}
 
 console.log('통과 — 철새 얼굴 후보 ' + keys.size + '쌍, 누락 0쌍, 옛 합성 묶음·남성 얼굴 교정, 같은 ID 재로딩, 여성 얼굴·무릎상 일치');

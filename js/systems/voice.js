@@ -25,6 +25,8 @@
     var f = d.g === 'f', T = types();
     if (d.minor) return f ? 'child_f' : 'child_m';
     if (d.witch) return 'witch';
+    var ps = G.Persona && G.Persona.mate(d.id);   // 얼굴마다 정한 성격형 (js/systems/persona.js)
+    if (ps && !/^child_/.test(ps.type) && types()[ps.type]) return ps.type;
     var sp = {}; try { sp = (G.Art && G.Art.mateSpec && G.Art.mateSpec(d.id)) || {}; } catch (e) { sp = {}; }
     var t = G.Banter && G.Banter.toneOf ? G.Banter.toneOf(d.id) : null;
     // 나이 든 사람: 학자(천재형)·장사꾼처럼 성격이 뚜렷하면 그대로, 조용한 사람의 절반과 투덜이·평범한 할머니는 노인 말투로
@@ -35,10 +37,16 @@
     if (t && T[t]) return t;
     return f ? 'plain' : 'hidden';
   };
+  var VOICE_FIELDS = ['reg', 'greet', 'chat', 'love', 'again', 'drink', 'drinkDone', 'lifeIntro'];
   /** 그 부하의 말투 (고유 말투가 있으면 그것을 먼저, 빈 칸은 갈래 말투로) */
   V.of = function (d) {
     var base = types()[V.typeOf(d)] || {}, o = own(d && d.id), out = {}, k;
     for (k in base) out[k] = base[k];
+    // 보통 부하는 얼굴의 성격형으로 말한다. 고유 말투가 있는 부하·마녀·아이는 예전 그대로
+    if (d && !o && !d.witch && !d.minor && G.Persona && G.Persona.speaks()) {
+      var ps = G.Persona.mate(d.id);
+      if (ps && ps.greet) VOICE_FIELDS.forEach(function (f) { if (ps[f]) out[f] = ps[f]; });
+    }
     if (o) for (k in o) out[k] = o[k];
     return out;
   };
@@ -61,6 +69,8 @@
     }
     var c = v.chat; if (!c) return null;
     var b = band(m, 80, 50);
+    var mine = b !== 'low' && G.Persona && !own(d.id) && G.Persona.mateLine(d.id);   // 그 사람만의 한마디 (js/data/matelines.js)
+    if (mine && G.Persona.chance('mateLine')) return fill(mine);
     return pick('vo:c:' + d.id + b, c[b] || c.mid);
   };
   V.again = function (d) { var v = V.of(d); return pick('vo:a:' + d.id, v.again); };

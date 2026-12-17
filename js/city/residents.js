@@ -79,7 +79,10 @@
       ['오늘은 바다가 잔잔했나요? 멀리 떠난 분들을 위해 초를 켜 두었어요.', '아침 종을 칠 때마다 항구를 봐요. 돛이 하나둘 돌아오는 게 보이거든요.'] :
       ['어제는 낡은 항해기에서 말린 꽃을 찾았어요. 누가 어느 항구에서 꽂아 두었을까요?', '다음에 오실 때는 바다 이야기를 하나 들려주세요. 책으로만 읽은 곳이 참 많거든요.']) :
       ['먼 길 오셨군요. 무엇을 도와드릴까요?', '어서 오십시오. 오늘은 어떤 일로 들르셨나요?'];
-    return C.say(who, U.pick(lines));
+    // 얼굴의 성격형 한담 — 사서·수녀의 제 이야기는 그대로 두고 섞는다 (js/systems/persona.js)
+    var own = G.Persona && G.Persona.npc(who);
+    if (own) lines = who.courtshipSex ? lines.concat(own) : own;
+    return C.say(who, U.pickFresh('npc:' + who.rigId, lines));
   }
   H.talk = async function (c, who) {
     var courtship = who.courtshipSex && who.courtshipSex !== G.R.heroSex();

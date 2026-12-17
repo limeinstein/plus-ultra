@@ -55,14 +55,17 @@
     var returned = G.MateDismiss && G.MateDismiss.range(id);
     if (returned && returned.length) return returned;
     var m = G.MATE[id], key = m && m.wantedFace ? id + ':' + m.reg[0] : id;
-    if (rangeCache[key]) return rangeCache[key];
-    var r = G.MATE_RANGE && G.MATE_RANGE[id], out = [], seen = {};
-    if (r && r.ports) return (rangeCache[key] = r.ports);
+    // 새 게임이나 다른 일지에서는 같은 철새 번호가 다른 고장 사람에게 붙을 수 있다.
+    var r = G.MATE_RANGE && G.MATE_RANGE[id], cached = rangeCache[key];
+    if (r && r.ports) return r.ports;
+    if (cached && cached.range === r) return cached.ids;
+    var out = [], seen = {};
     if (r) r.zones.forEach(function (z) { ((G.MATE_ZONES[z] || {}).ids || []).forEach(function (cid) { if (!seen[cid]) { seen[cid] = 1; out.push(cid); } }); });
     if (!out.length) {   // 표에 없는 항해사: 예전처럼 고장(region)의 도시
       G.CITY_DATA.forEach(function (c) { if (m && m.reg.indexOf(c.region) >= 0 && (!m.wantedFace || c.port)) out.push(c.id); });
     }
-    return (rangeCache[key] = out);
+    rangeCache[key] = { range: r, ids: out };
+    return out;
   };
   /** 다니는 고장 이름 (「이탈리아」, 「이베리아·마그레브·사헬」…) */
   MM.zoneNames = function (id) {
