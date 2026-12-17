@@ -669,10 +669,14 @@
     var L = G.FX && G.FX.lite; if (!L) return;
     if (!fxFull) { fxFull = {}; Object.keys(L).forEach(function (grp) { fxFull[grp] = {}; Object.keys(L[grp]).forEach(function (k) { fxFull[grp][k] = G.FX[grp] ? G.FX[grp][k] : undefined; }); }); }
     var lite = G.Perf ? G.Perf.lite() : !!(Game.state && Game.state.settings && Game.state.settings.fx === 'lite');   // 직접 고른 값 또는 이 기기에 맞춘 값
-    if (Game.fxLite === lite) return;
-    Game.fxLite = lite;
-    Object.keys(L).forEach(function (grp) { if (!G.FX[grp]) return; Object.keys(L[grp]).forEach(function (k) { G.FX[grp][k] = lite ? L[grp][k] : fxFull[grp][k]; }); });
-    if (G.TerrainArt && G.TerrainArt.invalidate) G.TerrainArt.invalidate();
+    // 「자동」이 느린 기기에 맞춰 가볍게 할 때는 산·숲·바위 미니어처를 그대로 둔다(G.FX.perf.autoKeep). 직접 「가볍게」를 고른 때에만 끈다.
+    var chosen = !!(Game.state && Game.state.settings && Game.state.settings.fx === 'lite');
+    var mode = lite ? (chosen || !G.Perf ? 'lite' : 'auto') : 'full';
+    if (Game.fxMode === mode) return;
+    Game.fxMode = mode; Game.fxLite = lite;
+    var keep = mode === 'auto' ? ((G.FX.perf || {}).autoKeep || []) : [], art = G.FX.terrainWorld && G.FX.terrainWorld.enabled;
+    Object.keys(L).forEach(function (grp) { if (!G.FX[grp]) return; Object.keys(L[grp]).forEach(function (k) { G.FX[grp][k] = lite && keep.indexOf(grp) < 0 ? L[grp][k] : fxFull[grp][k]; }); });
+    if (G.TerrainArt && G.TerrainArt.invalidate && art !== (G.FX.terrainWorld && G.FX.terrainWorld.enabled)) G.TerrainArt.invalidate();
   };
   // 느린 기기: 바다·해전·육지에서 오래 느리면 「가볍게」를 한 번 권한다 (자동으로 바꾸지는 않는다)
   var slowT = 0, slowAvg = 0;

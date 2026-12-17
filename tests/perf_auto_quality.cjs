@@ -3,7 +3,7 @@
    · 잰 그리기 속도 → 지도 판 배율·갱신 횟수·그림 효과 계획, 직접 고른 설정 우선
    · 실제 셰이더로 재는 fillCost가 육지 판과 그리기 상태를 건드리지 않는가
    · 초당 30번으로 그려도 이동 거리와 날짜가 같은가, 오래 느릴 때 한 단계씩만 낮추고 되올리지 않는가
-   · 설정 창의 자동·빠름·보통 / 자동·가득·가볍게
+   · 설정 창의 자동·빠름·보통 / 자동·가득·가볍게, 자동일 때 산·숲 미니어처 유지
    BROWSER_EXE로 브라우저, PLAYWRIGHT_CORE로 모듈 위치, SOFTWARE_GL=1로 그래픽 장치 없는 환경을 지정할 수 있다. */
 'use strict';
 const assert = require('node:assert/strict');
@@ -70,6 +70,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || '../tools/procedural
       P.setFill(80); g.fit(); g.applyFx();
       out.slowPlan = P.stats();
       out.slowSize = [world.width, world.height, overlay.width, overlay.height]; out.slowLite = g.fxLite;
+      // 자동으로 가볍게 할 때는 산·숲 미니어처를 그대로 두고, 직접 「가볍게」를 고르면 끈다
+      out.art = { auto: G.FX.terrainWorld.enabled, autoShadows: G.FX.ship3d.shadows };
+      s.settings.fx = 'lite'; g.applyFx(); out.art.lite = G.FX.terrainWorld.enabled;
+      s.settings.fx = 'full'; g.applyFx(); out.art.full = G.FX.terrainWorld.enabled; out.art.fullShadows = G.FX.ship3d.shadows;
+      delete s.settings.fx; g.applyFx(); out.art.back = G.FX.terrainWorld.enabled; out.art.backLite = g.fxLite;
 
       // 5. 초당 30번과 60번의 이동 거리·날짜
       const sea = G.Scenes.sea;
@@ -135,6 +140,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || '../tools/procedural
     assert.deepEqual(r.manualFast, { scale: 0.7, fps: 0, lite: true });
     assert(r.slowSize[0] < r.fullSize[0] && r.slowSize[2] <= r.fullSize[2] && r.slowSize[0] < r.slowSize[2] && r.slowLite, '지도 판을 더 줄이고 배 판은 덜 줄인다');
     assert(Math.abs(r.slowSize[0] / r.fullSize[0] - r.slowPlan.scale) < 0.01);
+    assert.deepEqual(r.art, { auto: true, autoShadows: false, lite: false, full: true, fullShadows: true, back: true, backLite: true }, '자동은 산·숲을 남기고 배 효과만 줄인다');
     assert.equal(r.fast.fps, 0); assert.equal(r.capped.fps, 30);
     assert(Math.abs(r.fast.updates - 240) <= 2 && Math.abs(r.capped.updates - 120) <= 2, '갱신 횟수 ' + r.fast.updates + ' / ' + r.capped.updates);
     assert(r.fast.distance > 0 && Math.abs(r.capped.distance / r.fast.distance - 1) < 0.01, '이동 거리 ' + r.fast.distance + ' / ' + r.capped.distance);

@@ -94,7 +94,7 @@
     if (fill == null) return '자동: 첫 항해나 탐험을 준비할 때 이 기기의 그리기 속도를 재서 맞춥니다.';
     var parts = [];
     if (a) parts.push(plan.scale >= 1 ? '지도를 원래 크기로' : '지도를 ' + Math.round(plan.scale * 100) + '% 크기로');
-    if (f) parts.push(plan.lite ? '효과는 가볍게' : '효과는 가득');
+    if (f) parts.push(plan.lite ? '배 효과는 가볍게' : '효과는 가득');
     if (a && plan.fps) parts.push('초당 ' + plan.fps + '번');
     return '자동: 이 기기에서는 ' + parts.join(' · ') + ' 그립니다.';
   };

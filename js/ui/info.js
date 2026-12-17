@@ -750,7 +750,7 @@
       '<div>화질</div><div><div class="opt-row"><div class="opt' + (resAuto ? ' on' : '') + '" data-res="auto">자동</div><div class="opt' + (!resAuto && st.res < 1 ? ' on' : '') + '" data-res="0.7">빠름</div><div class="opt' + (!resAuto && st.res >= 1 ? ' on' : '') + '" data-res="1">보통</div></div>' +
         (perfText ? '<small class="muted">' + U.esc(perfText) + '</small>' : '') + '</div>' +
       '<div>그림 효과</div><div><div class="opt-row"><div class="opt' + (fxAuto ? ' on' : '') + '" data-fxq="auto">자동</div><div class="opt' + (st.fx === 'full' ? ' on' : '') + '" data-fxq="full">가득</div><div class="opt' + (st.fx === 'lite' ? ' on' : '') + '" data-fxq="lite">가볍게</div></div>' +
-        '<small class="muted">가볍게: 3D 배의 그림자와 촘촘히 그리기, 바다·육지의 숲·바위 미니어처를 줄입니다. 화면이 끊기거나 기기가 뜨거울 때 고르십시오. 자동은 느린 기기에서만 가볍게 그립니다.</small></div>' +
+        '<small class="muted">가볍게: 3D 배의 그림자와 촘촘히 그리기, 바다·육지의 숲·바위 미니어처를 줄입니다. 화면이 끊기거나 기기가 뜨거울 때 고르십시오. 자동은 느린 기기에서 배의 그림자와 촘촘히 그리기만 줄이고 산과 숲은 그대로 그립니다.</small></div>' +
       (G.Display ? G.Display.panelHtml() : '') +   // 글자 크기(DEFAULT·제안값)·글꼴·렌더링 (js/ui/display.js, 2026-10-18)
       '<div>자동 저장</div><div class="opt-row"><div class="opt' + (st.autosave !== false ? ' on' : '') + '" data-as="1">켬</div><div class="opt' + (st.autosave === false ? ' on' : '') + '" data-as="0">끔</div></div>' +
       '<div>일지를 파일로도</div><div><div class="opt-row"><div class="opt' + (st.saveFile ? ' on' : '') + '" data-sf="1">켬</div><div class="opt' + (!st.saveFile ? ' on' : '') + '" data-sf="0">끔</div></div>' +
