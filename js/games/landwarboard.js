@@ -421,8 +421,9 @@
       });
     };
     function outcome() {
+      if (head(mine).n <= 0) return 'lose';
       if ((!opt.conquest && leader.n <= 0) || !sum(foes)) return 'win';
-      if (head(mine).n <= 0 || sum(mine) < party * K.rout) return 'lose';
+      if (sum(mine) < party * K.rout) return 'lose';
       return null;
     }
     b.outcome = outcome;
@@ -579,6 +580,30 @@
       } else b.rite = skill;
       if (event.refresh) event.refresh();
     }
+    b.openings = function () {
+      var front = alive(mine).filter(function (u) { return !u.leader && !ranged(u); });
+      return {
+        raid: front.length > 0,
+        ambush: front.length > 0 && field.feat.some(function (f) { return f === 'woods' || f === 'hill'; }),
+        duel: !opt.conquest && !opt.halt && !b.hold && !e.giant && leader.look !== 'beast' && front.some(function (u) { return !!u.cmdr; })
+      };
+    };
+    async function opening(event, used) {
+      var kind = event.opening;
+      if (b.turn !== 1 || event.enemyOnly || !kind || !b.openings()[kind]) return;
+      var front = alive(mine).filter(function (u) { return !u.leader && !ranged(u); }).sort(order);
+      var cover = front.filter(function (u) { return field.feat[u.lane] === 'woods' || field.feat[u.lane] === 'hill'; });
+      var u = kind === 'duel' ? front.find(function (v) { return !!v.cmdr; }) :
+        kind === 'ambush' && cover.length ? cover[0] : front[0];
+      var target = kind === 'duel' ? leader : b.targets(u)[0];
+      if (!target || !target.n) return;
+      used.add(u);
+      await attack(u, [target], K.opening[kind], event, kind === 'raid' ? 'surprise' : kind);
+      if (kind !== 'duel') return;
+      used.add(target);
+      if (!outcome() && u.n && target.n && !(event.cancelled && event.cancelled()))
+        await attack(target, [u], K.opening.duel, event, 'duel');
+    }
     // 1차로 지원 특기를 걸고, 양쪽이 전열부터 번갈아 공격한다. 타격마다 생존 부대와 목표를 다시 읽는다.
     b.round = async function (event) {
       event = event || {};
@@ -594,6 +619,8 @@
       });
       if (shaman && leader.n > 0) shaman.g = Math.min(shaman.skill.cost, shaman.g + K.gauge.turn);
       if (event.turn) await event.turn(b.turn);
+      var opened = new Set();
+      if (!outcome() && !cancelled()) await opening(event, opened);
       if (!event.enemyOnly) await commands(event);
       for (var i = 0; i < ours.length && !cancelled(); i++) {
         var a = ours[i];
@@ -607,7 +634,7 @@
         if (!event.enemyOnly) await commands(event);
         if (outcome() || cancelled() || !u.n || u.stun) continue;
         if (canUse(u) && (u.side === 'en' || (b.autoSkills && SK.ATTACK_KINDS.includes(u.skill.kind)))) await cast(u, event);
-        for (var r = 0; r < b.repeat(u) && u.n && !outcome() && !cancelled(); r++) {
+        for (var r = opened.has(u) ? 1 : 0; r < b.repeat(u) && u.n && !outcome() && !cancelled(); r++) {
           var targets = b.targets(u), g = group(u), ab = ability(u);
           if (ab === 'trample') targets = alive(mine).filter(function (v) { return v.line === targets[0].line; });
           var scale = g === 'inf' || g === 'adm' ? 1 : Math.max(K.spread[g], 1 / targets.length);

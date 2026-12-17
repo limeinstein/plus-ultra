@@ -1717,6 +1717,15 @@
   // 육상전 동작·화약 연출. 병력·위력·사거리 판정과는 분리한다. 시간은 초, 거리는 전장 px.
   G.FX.landwar = {
     autoMotionRate: 2.6, autoTurnGapMs: 400,
+    fieldBattle: {
+      formSeconds: 8, settleAt: 31, overviewUnits: 12, overviewZoom: .93,
+      overviewRate: 4, contact: 31, footAdvance: 156, mountedAdvance: 193,
+      gunAdvance: 123, gunReach: 292, rearGap: 82, routeSpread: 25, approachLimit: 62,
+      march: 1.2, ready: .56, pairReach: 88, pairTravel: 18, pairCycle: .76,
+      pairGap: 15, pairRows: [0, -17, 14], ambushDelay: .72, ambushOffset: 46,
+      launchHeight: 21, launchDistance: 46, launchLife: .79,
+      depthScale: [.82, 1.12], duelZoom: 1.19, windWidth: 100, windLift: 35
+    },
     // 숨과 화약 연기는 실제 시간으로 움직인다. 화면을 빨리 돌려도 목소리가 몰리지 않게 한다.
     breath: { rest: 3.1, winded: 1.18, settle: 3.9, lift: .019, lean: .017, strain: .94,
       mist: .41, mistReach: 22, mistRise: 12, voiceGap: .64, distant: .71,
@@ -1754,7 +1763,7 @@
     },
     // 부대 그림은 전장별로 보관한다. 최대 확대와 기울임에 필요한 여유만 남긴다.
     render: { frameMiB: 6, headroom: 1.18, scaleSteps: 2, floorBudgetMs: 5 },
-    squad: { size: 8, small: 5, localScale: .88, foot: 54, ride: 56, gun: 56, gap: 32, rideGap: 33, depth: 20, offset: 15, slope: 3.5,
+    squad: { size: 8, small: 5, miniatures: 4, represented: 3, localScale: .88, foot: 54, ride: 56, gun: 56, gap: 32, rideGap: 33, depth: 20, offset: 15, slope: 3.5,
       gunFront: 10, gunDown: 2, open: 16, stagger: 4, swing: .30, sidestep: .33, salute: 1.2, retreat: 1.7,
       gunPort: [23, 29], shotPort: [19, 32], rise: 9, retreatRange: 158 },
     grid: { worldW: 1392, worldH: 450, x: [593, 426, 259, 92], y: [177, 292, 407], width: 157, height: 111, above: 75,
@@ -1778,7 +1787,7 @@
       load: .084, heavyLoad: .12, contactHold: .24, counterAt: .18, counterLoad: .105,
       idleCycle: 4.03, readyCycle: 1.73, weightShift: 1.35, backRank: 17, stagger: 8,
       ranks: [3,3], strideMax: 4.1, pushBack: 9,
-      fall: { length: .69, mount: .85, scatter: .033, hold: .36, fade: .68, skid: 13, limit: 52, bend: .79, tilt: 1.525, contactShade: .29 },
+      fall: { length: .69, mount: .85, scatter: .033, hold: 2.1, fade: 1.5, skid: 13, limit: 104, bend: .79, tilt: 1.525, contactShade: .29 },
       shadow: { lean: .48, rise: .215, opacity: .34, size: 112, cache: 160 },
       guidon: { offset: 46, height: 57, width: 22, wind: 5.1 },
       colors: { me: '#164a77', ally: '#35613f', en: '#a13727', trim: '#eac985' } },

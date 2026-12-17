@@ -232,7 +232,9 @@
         c.beginPath();c.moveTo(-67,n*12+7);c.lineTo(r,2*n-10);c.stroke();
       }
     }else if(style==='crush'){
-      for(var j=0;j<3;j++){ellipse(c,0,0,r-j*12,r*.55-j*5);c.stroke();}
+      for(var j=0;j<3;j++){
+        c.beginPath();c.moveTo(-r+j*8,-18+j*9);c.quadraticCurveTo(-5,-29+j*10,r-j*7,7+j*7);c.stroke();
+      }
     }else{
       for(var i=0;i<(style==='twin'?2:1);i++){
         c.save();if(i)c.scale(1,-1);
@@ -245,83 +247,22 @@
     }
     light(c,38*(1-p),'#ffe197');c.restore();
   }
-  // 여러 부대에 퍼지는 특기도 시작점을 알 수 있게 장수의 자리만 표시한다.
-  function sigil(c,p,col,id,kind){
-    var r=M.flare,h=M.emblem,i,x,y;
-    c.save();c.translate(0,-r*1.4);c.scale(ease(p*5),ease(p*5));
-    c.globalCompositeOperation='lighter';c.globalAlpha*=Math.sin(Math.PI*Math.sqrt(p))*.85;
-    c.strokeStyle=col;c.fillStyle=col;c.lineWidth=1.5;
-    if(['leonardo','edison','newton','gutenberg','galileo'].includes(id)){
-      c.rotate(-p);
-      for(i=0;i<3;i++){
-        c.rotate(Math.PI/3);ellipse(c,0,0,r*1.55,h);c.stroke();
-        x=Math.cos(p*9+i)*r*1.55;y=Math.sin(p*9+i)*h;
-        ellipse(c,x,y,3,3);c.fill();
-      }
-    }else if(id==='story_soyoung'||id==='rosenthal'){
-      c.strokeStyle=c.fillStyle='#ffce6a';
-      for(i=0;i<5;i++){
-        x=r*(i-2)*.78;y=-r*p+Math.sin(5*p+i*2)*h;
-        ellipse(c,x,y,4.5,3);c.fill();c.beginPath();c.moveTo(x+4,y);
-        c.lineTo(x+4,y-h);c.lineTo(x+10,y-h+3);c.stroke();
-      }
-    }else if(kind==='fort'||kind==='counter'){
-      for(i=0;i<3;i++){
-        x=(i-1)*r;y=-h*Math.sin(i*Math.PI/2);
-        c.beginPath();c.moveTo(x-h,y-h);c.lineTo(x,y-h*1.4);c.lineTo(x+h,y-h);
-        c.quadraticCurveTo(x+h,y+h,x,y+h*1.4);c.quadraticCurveTo(x-h,y+h,x-h,y-h);c.stroke();
-      }
-    }else if(kind==='gauge'||kind==='rally'||kind==='focus'||kind==='volley'){
-      c.rotate(p*Math.PI);ellipse(c,0,0,r,r);c.stroke();
-      for(i=0;i<8;i++){
-        c.rotate(Math.PI/4);c.beginPath();c.moveTo(-5,-r+7);c.lineTo(0,-r-(i%2?4:h));
-        c.lineTo(5,-r+7);c.lineTo(0,-r+2);c.fill();
-      }
+  function wind(c,p,mode,face) {
+    var k=G.FX.landwar.fieldBattle, reach=k.windWidth*(mode==='barrage'?2.5:1);
+    c.translate(0,-k.windLift*.7); c.scale(face||1,1);
+    c.globalCompositeOperation='lighter';
+    c.strokeStyle='#f5e6c7'; c.lineCap='round';
+    for(var i=0;i<5;i++){
+      var t=(p+i*.135)%1, x=reach*t, y=(i-2)*k.windLift/6;
+      c.globalAlpha=.36*Math.sin(Math.PI*t)*(1-p);
+      c.lineWidth=1.6-.18*i;
+      c.beginPath();c.moveTo(x-reach*.33,y+5);
+      c.quadraticCurveTo(x-reach*.13,y-7,x,y-2);c.stroke();
     }
-    c.restore();
-  }
-  function aura(c,p,col,kind){
-    var heal=kind==='heal', roar=kind==='silence', r=roar?140:58;
-    c.globalCompositeOperation='lighter'; c.globalAlpha*=Math.sin(Math.PI*Math.sqrt(p));
-    c.strokeStyle=col;c.lineWidth=2;c.fillStyle=col;
-    // 일사불란의 표적에는 네 방향에서 검광이 모이고 포르토스 앞에는 방패가 솟는다.
-    if(kind==='mark'){
-      c.translate(0,-32);var d=80-57*ease(2*p);
-      for(var j=0;j<4;j++){
-        c.rotate(Math.PI/2);c.beginPath();c.moveTo(d,0);c.lineTo(d+32,4);c.lineTo(d+32,-4);c.fill();
-      }
-      ellipse(c,0,0,d,d);c.stroke();return;
-    }
-    if(kind==='taunt'){
-      c.save();c.translate(r,-K.shieldHeight*.5);c.scale(ease(4*p),ease(4*p));
-      var w=K.shieldWidth,h=K.shieldHeight;
-      c.beginPath();c.moveTo(-w,-h*.43);c.lineTo(0,-h*.65);c.lineTo(w,-h*.43);
-      c.quadraticCurveTo(w,h*.2,0,h*.58);c.quadraticCurveTo(-w,h*.2,-w,-h*.43);
-      c.stroke();c.globalAlpha*=.23;c.fill();c.restore();
-    }
-    // 동남풍은 깃털 부채 쪽에서 시작해 적진으로 흐른다.
-    if(kind==='barrage'){
-      for(var a=0;a<9;a++){
-        c.save();c.translate(59,-33);c.rotate((a-4)*.09-.2);
-        var reach=K.windLength*ease(p),curl=Math.cos(p*7+a)*28;
-        c.globalAlpha*=.55;c.beginPath();c.moveTo(0,0);
-        c.bezierCurveTo(reach*.4,curl,reach*.65,-curl,reach,0);c.stroke();
-        c.translate(reach,0);light(c,8,'#ffce69');c.restore();
-      }
-    }
-    for(var i=0;i<3;i++){
-      var v=(p+i/3)%1;
-      ellipse(c,0,roar?-31:-v*17,r*(.24+v),r*(.24+v)*(roar ? .51 : .24)); c.stroke();
-    }
-    for(i=0;i<14;i++){
-      var t=(i*.618+p)%1, x=Math.sin(i*41+p*3)*48, y=-t*83;
-      c.fillRect(x-1,y-3,2,6);if(heal)c.fillRect(x-3,y-1,6,2);
-    }
-    c.translate(0,-22);c.globalAlpha*=.5;light(c,54,col);
   }
   O.draw = function (c,e) {
     if (!['officerHit','command','relief'].includes(e.kind)) return false;
-    var p=clamp(e.t/e.life), style=role(e.id);
+    var p=clamp(e.t/e.life), style=e.kind==='command'?null:role(e.id);
     c.save();
     if(e.kind==='relief'){
       var run=e.t/K.reliefRun, back=(e.t-K.reliefRun)/K.reliefBack;
@@ -346,8 +287,7 @@
     }else{
       c.translate(e.x,e.y);
       if(e.kind==='command'){
-        if(e.source)sigil(c,p,style[2],e.id,e.mode);
-        aura(c,p,e.color||style[2],e.mode);
+        wind(c,p,e.mode,e.face);
       }
       else sweep(c,p,style[2],style[3]);
     }

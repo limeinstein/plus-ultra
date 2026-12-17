@@ -647,7 +647,8 @@
     pirateLoot: 1400, prizeSale: 0.8,
     // 육상전. 한 칸에는 한 부대를 두며 지휘부는 아홉 칸 바깥에서 싸운다.
     landwar: {
-      units: 9, ranks: 3, minTroops: 8, admShare: .12, admMax: 12, leaderShare: .15, enemyGroup: 10,
+      units: 9, ranks: 3, minTroops: 10, admShare: .12, admMax: 12, leaderShare: .15, enemyGroup: 10,
+      opening: { raid: 1.25, ambush: 1.2, duel: 1.1 },
       eliteSize: 20, artillerySize: 60, elephantSeats: 6, upgrade: 3,
       // 지역 편성. 창병과 궁병을 남기고 세 번째 자리부터 새 총병과 별동대를 더한다.
       localArmy: {

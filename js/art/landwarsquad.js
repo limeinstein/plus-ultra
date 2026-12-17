@@ -13,8 +13,9 @@
     return frame && frame(im, x, y, w, h, dw, dh);
   };
   // 그림 수만 정한다. 실제 인원과 전투력은 부대 정보에 남는다.
-  A.size = function (u) { return u.figures === m.small ? m.small : m.size; };
-  A.front = function (u) { return Math.ceil(A.size(u)/2); };
+  A.size = function (u) { return u.miniatures ? m.miniatures : u.figures === m.small ? m.small : m.size; };
+  A.front = function (u) { return u.miniatures ? 2 : Math.ceil(A.size(u)/2); };
+  A.leader = function (u) { return u.miniatures ? 0 : u.side === 'en' && u.leader ? 1 : A.front(u)-1; };
   var pages = ['crew', 'ranks', 'east', 'south', 'west', 'action'];
   var regions = [
     'iberia','weurope','eeurope','russia','ottoman','persia','afghan','india','thai','vietnam','china','korea',
@@ -88,6 +89,8 @@
   // 중앙의 장교와 포수는 같은 부대의 호위와 함께 선다. 지역별 복식은 소속 부대만 쓴다.
   function member(u, i) {
     var n = A.cell(u);
+    if (u.miniatures && i === A.leader(u) && (gun(n) || n === 35))
+      return u.side === 'me' ? 4 : 22;
     if (i === 1) return n;
     if (u.local && u.leader) {
       if (u.clan && u.deputy && i === 2) return u.region === 'andes' ? localRow(['regional_pacific_c','andes_l']) :
@@ -100,7 +103,7 @@
     if (n === 20) return 18;
     if (n === 4 || n === 14) return i < A.front(u) ? 0 : 8;
     if (n === 22 || n === 23 || n === 59) return i < A.front(u) ? 17 : 19;
-    if (n === 0 && i >= A.front(u)) return 8;
+    if (!u.miniatures && n === 0 && i >= A.front(u)) return 8;
     return n;
   }
   A.preload = function (units) {
@@ -129,6 +132,18 @@
   A.layout = function (u, x, y, face, count) {
     if (count <= 0) return [];
     var out = [], n = A.cell(u), gap = mounted(n) ? m.rideGap : m.gap;
+    if (u.miniatures) {
+      var battle = fx.fieldBattle, spread = mounted(n) ? m.rideGap : battle.pairGap;
+      var members = Math.min(m.miniatures - 1, Math.ceil((count - 1) / m.represented));
+      var points = [[x + spread * face, y]];
+      for (var j = 0; j < members; j++) {
+        var dy = battle.pairRows[j] + (u.part || 0) * Math.sign(battle.pairRows[j] || 1) * m.open;
+        var dx = (j === 0 ? -1 : -.24) * spread;
+        if (j === 0 && gun(n)) dx = -m.gunFront;
+        points.push([x + dx*face, y + dy]);
+      }
+      return points;
+    }
     var split = u.part || 0, size = A.size(u), cols = A.front(u);
     for (var i=0; i<size; i++) {
       var back = i >= cols, across = back ? i - cols - (size-cols-1)/2 : i - (cols-1)/2;
@@ -245,10 +260,10 @@
   A.paint = function (ctx,u,face,layout,poses,t) {
     var people = layout.map(function (at,i) {
       var n = member(u,i);
-      var chief=u.side==='en'&&u.leader;
-      return {n:n, frame:frame(n,poses[i]), p:poses[i], x:at[0], y:at[1],
-        lead:i===(chief?1:A.front(u)-1),aide:u.side==='me'&&u.leader&&u.cmdr&&i===1};
-    }).sort(function (a,b) { return a.y-b.y; });
+      var p = poses[i];
+      return {n:n, frame:frame(n,p), p:p, x:at[0], y:at[1],
+        lead:i===A.leader(u),aide:!u.miniatures&&u.side==='me'&&u.leader&&u.cmdr&&i===1};
+    }).sort(function (a,b) { return a.y+a.p.y-b.y-b.p.y; });
     if (people.some(function (s) {
       var key=page(s.frame);
       if(G.Img.get(key))return false;
@@ -258,16 +273,24 @@
     people.forEach(function (s) {
       var wide = mounted(s.n) || gun(s.n);
       ctx.fillStyle = 'rgba(21,22,19,.32)'; ctx.beginPath();
-      ctx.ellipse(s.x - 3, s.y, wide ? 18 : 10, wide ? 4 : 3, -.12, 0, Math.PI*2); ctx.fill();
+      var scale = s.p.scale || 1;
+      ctx.ellipse(s.x+s.p.x*face-3, s.y, (wide ? 18 : 10)*scale, (wide ? 4 : 3)*scale, -.12, 0, Math.PI*2); ctx.fill();
     });
     if (!u.rush && !u.defeated && !u.part) G.LandWarPose.flag(ctx,u,u.x-face*(A.size(u)===m.size ? m.offset : 0),u.y,face,t,A.size(u)===m.size ? m.depth : 0);
     people.forEach(function (s) {
-      var officer=(s.lead||s.aide) && G.LandOfficers && G.LandOfficers.member(ctx,u,s,face,t,s.aide);
+      if (s.lead && u.detached) return;
+      var scale = s.p.scale || 1;
+      ctx.save();
+      ctx.translate(s.x,s.y); ctx.scale(scale,scale); ctx.translate(-s.x,-s.y);
+      var officer=(s.lead||s.aide) && !(u.miniatures && !u.leader && !u.cmdr && u.side==='me') &&
+        G.LandOfficers && G.LandOfficers.member(ctx,u,s,face,t,s.aide);
       if (!officer) paint(ctx,u,s,face);
-      if (s.p.exhale && !gun(s.n) && !(officer && (u.detached || u.signalUntil>t))) {
+      if (s.lead && u.miniatures && !officer) G.LandWarPose.flag(ctx,u,s.x,s.y,face,t,0);
+      if (s.p.exhale && !gun(s.n) && !(officer && u.signalUntil>t)) {
         var z=officer?fx.officer.size:height(s.n);
         G.LandWarFx.breath(ctx,s.x+face*(s.p.x+5),s.y-z*s.p.height*.78,face,s.p.exhale);
       }
+      ctx.restore();
     });
     ctx.restore();
     return true;

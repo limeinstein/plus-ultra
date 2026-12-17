@@ -151,6 +151,12 @@
     p.fold=gun||large?0:buckle;
     p.tilt+=land*d.side*(gun? .12:large? .42:k.tilt);
     p.height=1-buckle*(gun? .08:large? .52:.1)+.044*Math.sin(Math.PI*settle);
+    if (d.launched) {
+      var b=G.FX.landwar.fieldBattle;
+      p.x-=b.launchDistance*ease(q);
+      p.y-=b.launchHeight*Math.sin(Math.PI*q);
+      p.tilt+=d.side*Math.PI*ease(q);
+    }
     p.land=land;
     p.side=d.side;
     p.alpha=1-ease((d.t-d.duration-k.hold)/k.fade);

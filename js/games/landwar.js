@@ -24,6 +24,7 @@
     var siege = !!(opt.conquest || city || (e.kind === 'garrison' && here.mode === 'city'));
     var landscape = G.LandField.pick(opt.practice ? {} : s, regKey, siege, terr, spot);
     var phase = 'form', over = false, skipping = false, speed = 1, running = false;
+    var battleFX = LFX.fieldBattle, opening = '', settling = false, fightClock = 0, formClock = 0, wide = 1;
     var drag = null, hover = null, current = null, lastCounts = '', parleyTried = false;
     var fx = [], fxS = [], decals = [], fires = [], shakeT = 0, freezeT = 0, cam = null, finalRes = null;
     var enemyTier = U.clamp(Math.floor(Math.max(0, (e.n || 0) - 1) / 25), 0, 3);   // 1~25 · 26~50 · 51~75 · 76명 이상
@@ -38,7 +39,7 @@
     var mine = board.mine, foes = board.foes, sel = mine[0], Fk = B.foes[e.kind] || B.foes.bandit;
     var SPR = G.Sprites, SFX = (G.FX && G.FX.sprites) || {}, WFX = G.LandWarFx, MFX = LFX.motion;
     var Squad=G.LandSquad, Pose=G.LandWarPose, fallen=[], motionClock=0, pending=[];
-    var Officers=G.LandOfficers, officer=LFX.officer, powder=LFX.powder, lastSound={};
+    var Officers=G.LandOfficers, officer=LFX.officer, powder=LFX.powder, lastSound={}, duelActors=null;
     var air=[], realClock=0, lastVoice=-Infinity, lastImpact=-Infinity, impulse=LFX.impact;
     var cold=['snow','tundra','ice'].includes(terr);
     var still=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -66,6 +67,8 @@
       topRank.setAttribute('aria-label','적군 지휘관');
       status.title = e.name + ' · ' + (siege ? '도시 공격' : '탐험') + ' · ' + (TERR_NAME[terr] || '들판');
       title.append(status,topRank);
+      var timeLabel = U.el('span', 'lw-time');
+      var formationButtons = new Map();
       var portraits = new Map(), log = [];
       // 함선처럼 크게 그린 뒤 줄여 보여 준다. 전장과 클릭은 같은 논리 좌표를 쓴다.
       var pixelRatio=0, observer=null, live=true;
@@ -106,6 +109,28 @@
       }
 
       function skipBattle() { finishBattle(board.settle('skip')); }
+      function quietBattle() { return opt.fastEnd || settling || !live || over; }
+      function updateTimer() {
+        var seconds = Math.ceil(phase === 'form' ? battleFX.formSeconds - formClock : battleFX.settleAt - fightClock);
+        var label = '남은 시간 ' + Math.max(0,seconds) + '초';
+        if (timeLabel.textContent !== label) timeLabel.textContent = label;
+        timeLabel.hidden = over || !!opt.fastEnd;
+      }
+      function marchField() {
+        mine.concat(foes).forEach(function (u) {
+          var face = u.side === 'me' ? 1 : -1, group = B.group(u);
+          if (!u.n || u.leader || group === 'art') return;
+          var advance = group === 'gun' ? battleFX.gunAdvance : group === 'cav' ? battleFX.mountedAdvance : battleFX.footAdvance;
+          var front = W/2 - face*(group === 'gun' ? battleFX.rearGap : battleFX.contact+(u.lane-1)*battleFX.routeSpread/2);
+          var goal = Math.min(advance, (front-u.x)*face);
+          u.tx = u.x + face*Math.max(0,goal);
+          u.march = true;
+          if (u.side === 'me' && opening === 'ambush' && (feat[u.lane] === 'woods' || feat[u.lane] === 'hill')) {
+            u.hiddenUntil = motionClock+battleFX.ambushDelay;
+            u.y = u.ty - battleFX.ambushOffset;
+          }
+        });
+      }
       function place() {
         mine.concat(foes).forEach(function (u) {
           u.tx = u.side === 'me' ? LX[u.line] : W - LX[u.line]; u.ty = LY[u.lane];
@@ -231,16 +256,16 @@
       }
       function spriteScale(u, sp) { return Pose.scale(sp); }
       function sprLayout(u, sp, x, y, face, count) {
-        return Pose.layout(u,sp,x,y,face,weaponOf(u)==='cannon',count==null?u.fleeCount||u.n:count);
+        return Pose.layout(u,sp||{},x,y,face,weaponOf(u)==='cannon',count==null?u.fleeCount||u.n:count);
       }
       function shotOrigins(u, art) {
         var face = u.side === 'me' ? 1 : -1, sp = sprOf(u), sm = sp && sp.id && SPR.meta(sp.id);
         if (Squad.cell(u) != null) {
           var pts = sprLayout(u,sp,u.x,u.y,face), end = art ? LFX.squad.gunPort : LFX.squad.shotPort;
-          return (art ? [pts[1]] : pts).map(function (p,i) {
-            if (!art && Officers.identity(u) && i===(u.side==='en'&&u.leader?1:Squad.front(u)-1)) return null;
-            return [p[0] + face*end[0],p[1]-end[1],i];
-          }).filter(Boolean);
+          var rank = pts.map(function (p,i) { return [p[0] + face*end[0],p[1]-end[1],i]; });
+          if (art) return [rank[1] || rank[0]];
+          var shots = Officers.identity(u) ? rank.filter(function (p) { return p[2]!==Squad.leader(u); }) : rank;
+          return shots.length ? shots : rank;
         }
         var port = sm && sm.ports && sm.ports[sp.row], scale = port ? spriteScale(u, sp) : 1;
         var units = sm ? sprLayout(u, sp, u.x, u.y, face) : [[u.x, u.y]];
@@ -261,7 +286,25 @@
         u.attackStart = start || 0; u.actLife = life || LFX.attackLife;
       }
       function soldierPose(u, act, kind, sp, i, t) {
-        return Pose.soldier(u,act,kind,sp||{},i,t);
+        var pair = u.opponent, local = u.miniatures && phase==='fight' && pair && pair.n>0 && !u.stun;
+        var p;
+        if (local && (act==='idle' || act==='walk' && !u.march)) {
+          var elapsed = (t + i*MFX.stepPhase + u.lane*MFX.rowPhase) % battleFX.pairCycle;
+          p = Pose.soldier({ attackKind:'melee',actT:elapsed },'attack',kind,sp||{},i,t);
+          var at=position(u), foe=position(pair), face=u.side==='me'?1:-1;
+          p.x += U.clamp((foe.x-at.x)*face-battleFX.contact,0,battleFX.pairTravel);
+          p.y += U.clamp((foe.y-at.y)*.3+(i-1)*MFX.stagger,-battleFX.pairTravel,battleFX.pairTravel);
+        } else p = Pose.soldier(u,act,kind,sp||{},i,t);
+        if (u.miniatures) {
+          var scale=battleFX.depthScale, depth=U.clamp((u.y-LY[0])/(LY[LY.length-1]-LY[0]),0,1);
+          p.scale=scale[0]+(scale[1]-scale[0])*depth;
+        }
+        if (u.launchT>0 && i>0 && i<=u.launched && !u.rush) {
+          var q=1-u.launchT/battleFX.launchLife, arc=Math.sin(q*Math.PI);
+          p.x-=battleFX.launchDistance*arc; p.y-=battleFX.launchHeight*arc;
+          p.tilt+=(i%2?1:-1)*arc; p.stage='flinch';
+        }
+        return p;
       }
       function drawSprUnit(u, sp, x, y, face, t) {
         var act=actOf(u), kind=weaponMotion(weaponOf(u)), id=sp.id;
@@ -272,7 +315,7 @@
           // 오래 걸리는 원화를 기다리며 같은 부대의 옛 시트까지 다시 읽지 않는다.
           // 유예 시간이 지나면 이미 있는 코드 그림으로 표시하고 원화가 오면 교체한다.
           var loading=Squad.loading(u);
-          if (loading) return loading==='pending';
+          if (loading) return false;
         }
         if (sp.party ? !SPR.partyReady(sp.party) : !SPR.ready(id)) return sp.party?SPR.partyPending(sp.party):SPR.pending(id);
         var scale=sp.party?SFX.unitH/SPR.partyHeight(sp.party):spriteScale(u,sp);
@@ -304,18 +347,19 @@
       }
       function fallenRanks(u, n, hard) {
         var sp=sprOf(u), face=u.side==='me'?1:-1, origin=position(u), k=MFX.fall;
-        var old=sprLayout(u,sp||{},origin.x,origin.y,face,u.n);
+        var old=sprLayout(u,sp||{},origin.x,origin.y,face,u.n).map(function (p,i) { return {p:p,i:i}; });
         var left=sprLayout(u,sp||{},origin.x,origin.y,face,u.n-n);
         // 살아남을 자리에 가장 가까운 병사를 빼고 나머지만 쓰러뜨린다.
         left.forEach(function(q){
           var best=0, near=Infinity;
-          old.forEach(function(p,i){var d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<near){near=d;best=i;}});
+          old.forEach(function(s,i){var d=Math.hypot(q[0]-s.p[0],q[1]-s.p[1]);if(d<near){near=d;best=i;}});
           old.splice(best,1);
         });
-        old.forEach(function(pair,i) {
-          var mount=sp&&(sp.beast||sp.mounted), cannon=weaponOf(u)==='cannon' && (Squad.cell(u)==null || i===1);
-          var d={region:u.region,cell:sp && Squad.cell(u) != null ? Squad.member(u,i) : null,sp:sp||{},x:pair[0],y:pair[1],face:face,hard:hard,cannon:cannon,me:u.side==='me',
-            t:-i*k.scatter,duration:mount?k.mount:k.length,side:i%3===1?1:-1};
+        old.forEach(function(s,i) {
+          var mount=sp&&(sp.beast||sp.mounted), cannon=weaponOf(u)==='cannon' && (Squad.cell(u)==null || s.i===1);
+          var launched=u.launchT>0&&!cannon&&!u.giant;
+          var d={region:u.region,cell:sp && Squad.cell(u) != null ? Squad.member(u,s.i) : null,sp:sp||{},x:s.p[0],y:s.p[1],face:face,hard:hard,cannon:cannon,me:u.side==='me',
+            launched:launched,t:-i*k.scatter,duration:launched?battleFX.launchLife:mount?k.mount:k.length,side:i%3===1?1:-1};
           fallen.push(d); if(fallen.length>k.limit)fallen.shift();
         });
       }
@@ -332,24 +376,27 @@
         Pose.paint(ctx,sp,p,fr,d.x,d.y,k,d.face);
       }
       function drawUnit(u, t) {
-        if (u.n <= 0 && !(u.fade > 0)) return;
+        if (u.n <= 0 && !(u.fade > 0) || u.hiddenUntil > t) return;
         var me = u.side === 'me', face = me ? 1 : -1, at=position(u), x=at.x, y=at.y;
         if (u.defeated || u.retreat) face = -face;
         var look = me ? (u.type === 'inf' ? 'sword' : u.type === 'gun' || u.type === 'drg' ? 'musket' : u.type === 'cav' ? 'cav' : u.type === 'art' ? 'cannon' : 'adm') : u.look;
         var col = me ? (u.type === 'adm' ? ['#1d3f7a', '#e8dcc0'] : u.ally ? ['#4a6a3a', '#d8ccb0'] : ['#2a4a7a', '#d8ccb0']) : Fk.col;
-        var nf = U.clamp(Math.ceil(u.n / 4), 1, look === 'cav' || look === 'cannon' ? 3 : 6), k = SFX.unitH/30;
+        var k = SFX.unitH/30;
         ctx.save(); if (u.n <= 0) ctx.globalAlpha = Math.max(0, u.fade);
         ctx.fillStyle='rgba(15,18,15,.18)';ctx.beginPath();ctx.ellipse(x,y,46,7,0,0,7);ctx.fill();
         if (sel === u) { ctx.strokeStyle = 'rgba(120,220,255,' + (0.7 + 0.3 * Math.sin(t * 6)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y + 4, 60, 16, 0, 0, 7); ctx.stroke(); }
         var sp = sprOf(u);
         if (!(sp && drawSprUnit(u, sp, x, y, face, t))) {
           var act = actOf(u), kind = weaponMotion(weaponOf(u));
-          for (var i = 0; i < nf; i++) {
-            var fx0 = x + ((i % 3) - 1) * (look === 'cav' ? 30 : 17) - (i >= 3 ? 8 : 0), fy0 = y - (i >= 3 ? 14 : 0) + ((i % 3) === 1 ? 5 : 0);
-            var p = soldierPose(u, act, kind, {mounted:look==='cav',beast:look==='beast'}, i, t);
-            ctx.save(); ctx.translate(fx0 + p.x * face, fy0 + p.y); ctx.rotate(p.tilt * face); ctx.scale(1, p.height);
-            fig(0, 0, look, col, k, face, t + i * MFX.stepPhase); ctx.restore();
-          }
+          sprLayout(u,sp||{mounted:look==='cav',beast:look==='beast'},x,y,face).forEach(function (at,i) {
+            var officer=u.miniatures && i===Squad.leader(u);
+            if (officer&&u.detached) return;
+            var p = soldierPose(u,act,kind,{mounted:look==='cav',beast:look==='beast'},i,t);
+            var figure=officer && !['cav','beast'].includes(look) ? 'adm' : look==='cannon' && i!==1 ? 'sword' : look;
+            var scale=p.scale||1;
+            ctx.save(); ctx.translate(at[0] + p.x * face, at[1] + p.y); ctx.rotate(p.tilt * face); ctx.scale(scale,scale*p.height);
+            fig(0,0,figure,col,k,face,t+i*MFX.stepPhase); ctx.restore();
+          });
         }
         if(u.hitT>0){
           var glow=ctx.createRadialGradient(x,y-19,0,x,y-19,42);
@@ -495,6 +542,11 @@
           ctx.translate(W/2,H/2);ctx.scale(1+.021*kick,1+.021*kick);ctx.translate(-W/2,-H/2);
           ctx.translate(impulse.offset[0]*kick*Math.sin(5*angle),impulse.offset[1]*kick*Math.cos(7*angle));
         }
+        if (wide < 1) {
+          if (bgImg) ctx.drawImage(bgImg,0,0,W,H);
+          else { ctx.fillStyle=bg[1]; ctx.fillRect(0,0,W,H); }
+          ctx.translate(W/2,H/2);ctx.scale(wide,wide);ctx.translate(-W/2,-H/2);
+        }
         if (cam && cam.t > 0) { var z = 1 + (cam.z - 1) * Math.min(1, (cam.life - cam.t) / 0.25, cam.t / 0.3); ctx.translate(cam.x, cam.y); ctx.scale(z, z); ctx.translate(-cam.x, -cam.y); }
         if (bgImg) {
           ctx.drawImage(bgImg, -6, -3, W+12, H+6);
@@ -512,6 +564,7 @@
         WFX.drawClouds(ctx,air,false);
         fallen.forEach(drawFallen);
         mine.concat(foes).slice().sort(function (a,b) { return position(a).y-position(b).y; }).forEach(function (u) { drawUnit(u,t); });
+        if (duelActors) drawDuel(t);
         WFX.drawClouds(ctx,air,true);
         mine.concat(foes).forEach(drawName);
         drawWorldFx();
@@ -538,12 +591,28 @@
         var now = performance.now();
         if (skipping || UI.scenePaused(win.back)) { last = now; requestAnimationFrame(loop); return; }
         if (!G.Game.frameDue(drawClock, now)) { requestAnimationFrame(loop); return; }
-        var dt0 = Math.min(0.05, (now - last) / 1000); last = now;
-        advance(dt0);
+        var elapsed = (now-last)/1000; last=now;
+        advance(Math.min(.05,elapsed),elapsed);
         draw();
         requestAnimationFrame(loop);
       }
-      function advance(dt0) {
+      function advance(dt0, elapsed) {
+        elapsed=elapsed==null?dt0:elapsed;
+        if (!opt.fastEnd && phase === 'form') {
+          formClock+=elapsed;
+          if (formClock>=battleFX.formSeconds) {
+            if (drag) { board.move(drag.u,drag.to); drag=null; place(); }
+            start(false);
+          }
+        } else if (phase === 'fight') {
+          fightClock+=elapsed;
+          if (fightClock>=battleFX.settleAt) settling=true;
+        }
+        updateTimer();
+        var units=mine.concat(foes);
+        var crowd=units.filter(function (u) { return u.n>0 && !u.giant; }).length;
+        var wideTarget=phase==='fight' && crowd>=battleFX.overviewUnits && !cam ? battleFX.overviewZoom : 1;
+        wide+=(wideTarget-wide)*Math.min(1,dt0*battleFX.overviewRate);
         realClock+=dt0;
         WFX.stepClouds(air,dt0,weather==='rain');
         shakeT=Math.max(0,shakeT-dt0/impulse.recoil);
@@ -554,9 +623,19 @@
         if (cam) { cam.t -= motionDt; if (cam.t <= 0) cam = null; }
         motionClock+=dt;
         fallen=fallen.filter(function(d){
-          d.t+=dt; return d.t<d.duration+MFX.fall.hold+MFX.fall.fade;
+          d.t+=d.t<d.duration ? dt : dt0; return d.t<d.duration+MFX.fall.hold+MFX.fall.fade;
         });
-        mine.concat(foes).forEach(function (u) {
+        units.forEach(function (u) {
+          if (u.launchT>0) u.launchT=Math.max(0,u.launchT-dt);
+          u.opponent=null;
+          if (phase==='fight' && u.n>0 && !u.leader && ['inf','cav'].includes(B.group(u))) {
+            var near=battleFX.pairReach;
+            units.forEach(function (v) {
+              if (!v.n || v.side===u.side || v.hiddenUntil>motionClock) return;
+              var distance=Math.hypot(v.x-u.x,v.y-u.y);
+              if (distance<near) { near=distance; u.opponent=v; }
+            });
+          }
           var b=LFX.breath;
           u.exertion=Math.max(0,(u.exertion||0)-dt0/b.settle);
           u.lungs=(u.lungs||0)+dt0*((1-u.exertion)/b.rest+u.exertion/b.winded);
@@ -603,13 +682,13 @@
       requestAnimationFrame(loop);
       // 동작과 화면을 함께 멈춘다. 배속·일시 정지·결정타 정지 중에도 명중 시각은 전투 시계를 쓴다.
       function waitBattle(test) {
-        if (opt.fastEnd) return Promise.resolve();
+        if (quietBattle()) return Promise.resolve();
         if(!live||over||test())return Promise.resolve();
         return new Promise(function(done){ pending.push({test:test,done:done}); });
       }
       function wakeBattle() {
         pending=pending.filter(function(w){
-          if(live&&!over&&!w.test())return true;
+          if(!quietBattle()&&!w.test())return true;
           w.done();return false;
         });
       }
@@ -642,7 +721,7 @@
       }
       function front(u) {
         var face=u.side==='me'?1:-1, sp=sprOf(u);
-        return Math.max.apply(null,sprLayout(u,sp||{},0,0,face).map(function(q){return q[0]*face;}));
+        return Math.max.apply(null,[0].concat(sprLayout(u,sp||{},0,0,face).map(function(q){return q[0]*face;})));
       }
       function startRush(u,t,heavy,kind) {
         var face=u.side==='me'?1:-1;
@@ -683,6 +762,10 @@
         WFX.push(fx,{kind:'shards',x:u.x-d*front(u),y:u.y-26,d:d,big:heavy,t:0,life:impulse.burst});
       }
       function landRound(r) {
+        if(r.wind){
+          WFX.push(fx,{kind:'command',x:r.x1,y:r.y1,mode:'barrage',face:Math.sign(r.x1-r.x0),t:0,life:officer.auraLife});
+          return;
+        }
         if(r.kind==='ball'){
           battleBlast(r.x1,r.y1+9,r.target.lane,r.power);
           recoil(r.target,true);
@@ -845,6 +928,7 @@
       }
       function drawName(u) {
         if (!u.n || u.rush || u.defeated || u.retreat || (drag && drag.moved && drag.u === u)) return;
+        if (phase==='fight' && (u.hiddenUntil>motionClock || wide<.98 && !u.leader && u!==current && u!==inspected)) return;
         var at=position(u), me = u.side === 'me', x = at.x, y = at.y + 9;
         var danger = u.burn ? '화상' : u.poison ? '독' : u.stun ? '멈춤' : u.side === 'en' && board.silence ? '봉쇄' : '';
         ctx.save();
@@ -885,7 +969,7 @@
         return waitBattle(function () { return motionClock >= until; });
       }
       function hit(u, n) {
-        if (opt.fastEnd) return;
+        if (quietBattle()) return;
         u.exertion=Math.max(u.exertion||0,.66);
         var at = position(u), big = n >= 3;
         fallenRanks(u, n, big);
@@ -914,7 +998,8 @@
           cam={x:u.x,y:u.y-30,z:officer.zoom,t:time,life:time};
       }
       function commandAura(u,v,mode,delay) {
-        WFX.push(fx,{kind:'command',id:Officers.identity(u),source:u===v,x:v.x,y:v.y,mode:mode,t:-(delay||0),life:officer.auraLife});
+        WFX.push(fx,{kind:'command',id:Officers.identity(u),x:v.x,y:v.y,mode:mode,
+          face:u.side==='me'?1:-1,t:-(delay||0),life:officer.auraLife});
       }
       // 장수 혼자 나서는 특기는 포나 대형을 끌고 가지 않는다. 명중 순간에만 전투판에 제어를 돌려준다.
       async function sortie(u,id,targets) {
@@ -931,27 +1016,69 @@
         sound(guest||id==='don_quixote'?'landCharge':'swingThrust');
         if(!voice(u,'landCry'))voice(u,'landEffort');
         await pause(officer.reliefRun);
-        if(!live||over)return;
-        targets.forEach(function (d) { Officers.strike(fx,id,d.x-front(d),d.y-28); });
+        if(quietBattle())return;
+        targets.forEach(function (d) {
+          Officers.strike(fx,id,d.x-front(d),d.y-28);
+          if (!still && !d.giant) {
+            d.launchT=battleFX.launchLife;
+            d.launched=Math.min(2,Math.ceil((d.n-1)/LFX.squad.represented));
+          }
+        });
         impact();
         sound('landClash');
       }
+      function drawDuel(t) {
+        var duel=duelActors, elapsed=t-duel.start, progress=U.clamp(elapsed/LFX.chargeContact,0,1);
+        duel.units.forEach(function (u,i) {
+          var face=u.side==='me'?1:-1, lead=!i;
+          var p=Pose.soldier({actT:elapsed-LFX.chargeContact,attackKind:'melee'},progress<1?'walk':lead?'attack':'blocked','cut',{},0,t);
+          var span=battleFX.contact*(lead?1.65-progress*.95:.72);
+          var x=duel.x-face*span, y=duel.y+(lead?0:2);
+          var figure=Object.assign({},u,{detached:false,act:lead&&progress>=1?'attack':'idle'});
+          if (!Officers.member(ctx,figure,{x:x,y:y,p:p},face,t,false)) {
+            ctx.save(); ctx.translate(x+face*p.x,y+p.y); ctx.rotate(face*p.tilt);
+            fig(0,0,'adm',u.side==='me'?['#20457b','#cbb88e']:Fk.col,SFX.unitH/30*1.2,face,t);
+            ctx.restore();
+          }
+        });
+      }
+      async function playDuel(u,target) {
+        var center=Math.max(LY[0],Math.min(LY[LY.length-1],(u.y+target.y)/2));
+        duelActors={units:[u,target],x:W/2,y:center,start:motionClock};
+        u.detached=target.detached=true;
+        say('일기토 · '+label(u)+' 대 '+label(target));
+        if (!still && s.settings.shake!==false) cam={x:duelActors.x,y:center-officer.size/2,z:battleFX.duelZoom,t:LFX.attackLife,life:LFX.attackLife};
+        try {
+          await pause(LFX.chargeContact);
+          if (quietBattle()) return;
+          contactFx({x:duelActors.x,y:center},u.side==='me'?1:-1,true,'cut');
+          sound('landClash');
+          await pause(MFX.contactHold);
+        } finally {
+          u.detached=target.detached=false; duelActors=null;
+        }
+      }
       async function strike(u, targets, mode) {
-        if (!live || over || opt.fastEnd) return;
+        if (quietBattle()) return;
         current = u; refreshFaces();
         u.exertion=1;
         var featured=Officers.has(u), special=featured && u.skill && mode===u.skill.kind;
         var wind=special && mode==='barrage';
         var solo=special && ['leader','burst','pierce','raid','cleave'].includes(mode);
+        if (mode==='duel') { await playDuel(u,targets[0]); return; }
+        if (mode==='surprise' || mode==='ambush') {
+          say(mode==='surprise'?'기습 · 선봉 돌격':'매복 · 숨은 부대가 뛰쳐나왔다.');
+          u.hiddenUntil=0;
+        }
         u.openPath = wind||solo ? [] : board.clearPath(u,targets);
         if (u.openPath.length) await partRanks(u.openPath,true);
-        if (!live || over) return;
+        if (quietBattle()) return;
         var face = u.side === 'me' ? 1 : -1, g = B.group(u), weapon = weaponOf(u), art = g === 'art';
         var heavy = g === 'cav' || u.leader || u.cls === 'beast', first = targets[0];
         var action = { inf: '공격', gun: '일제 사격', cav: '돌진', art: '전체 포격', adm: '강타' }[g];
         if (g === 'gun' && u.weapon) action = ({ bow:'화살비', crossbow:'쇠뇌 사격', gun:'일제 사격', sling:'돌팔매', boomerang:'부메랑 투척', javelin:'투창', blowpipe:'독침' })[u.weapon] || action;
         var name = u.leader && u.side === 'me' ? s.player.name : label(u);
-        say(name + ' · ' + (mode && u.skill && mode === u.skill.kind ? u.skill.name : action) + ' → ' +
+        if (mode!=='surprise' && mode!=='ambush') say(name + ' · ' + (mode && u.skill && mode === u.skill.kind ? u.skill.name : action) + ' → ' +
           unitName(first) + (targets.length > 1 ? ' 외 ' + (targets.length - 1) + '부대' : ''));
         if (solo) { await sortie(u,Officers.actor(u),targets);return; }
         if (featured && !special && (u.leader||(u.skill&&u.skill.unique)||board.attackTrait(u))) showOfficer(Officers.actor(u),board.attackTrait(u)||action,false);
@@ -961,7 +1088,7 @@
           if (g === 'cav') sound('landCharge');
           if(!voice(u,'landCry'))voice(u,'landEffort');
           await waitMotion(u, LFX.chargeContact);
-          if (!live || over) return;
+          if (quietBattle()) return;
           targets.forEach(function (d) {
             var x=d.x-face*front(d);
             contactFx({ x:x,y:d.y },face,heavy,kind);
@@ -974,9 +1101,20 @@
           var projectile = art ? 'ball' : !bow ? 'shot' :
             ({ sling: 'stone', javelin: 'javelin', boomerang: 'boomerang', blowpipe: 'dart' }[weapon] || 'arrow');
           var flight = art ? LFX.cannonFlight : bow ? LFX.bowFlight : LFX.gunFlight;
-          beginAttack(u, 'ranged', 0, LFX.release + flight + LFX.recovery);
+          if (!art && !bow && phase==='fight') {
+            var distance=(first.x-u.x)*face;
+            if (distance>battleFX.gunReach) {
+              var room=Math.max(0,(W/2-u.x)*face-battleFX.rearGap);
+              u.tx=u.x+face*Math.min(room,battleFX.approachLimit,distance-battleFX.gunReach);
+              u.march=true;
+              if (u.tx!==u.x) await pause(battleFX.ready);
+              if (quietBattle()) return;
+            }
+          }
+          if (!art && !bow && phase==='fight') { u.tx=u.x; u.march=false; }
+          beginAttack(u, 'ranged', 0, Math.max(LFX.reloadAt,LFX.release + flight) + LFX.recovery);
           await waitMotion(u, LFX.release);
-          if (!live || over) return;
+          if (quietBattle()) return;
           var ports = wind ? [[u.x+front(u),u.y-45]] : shotOrigins(u, art);
           var destinations = targets.slice();
           while (!art && destinations.length < ports.length) destinations.push(targets[destinations.length % targets.length]);
@@ -1006,8 +1144,8 @@
         });
       }
       async function recover(u) {
-        if (opt.fastEnd || !live || over) return;
         if (u.detached) { await pause(officer.reliefBack);u.detached=false; }
+        if (quietBattle()) return;
         await waitBattle(function () { return !u.rush && (u.act !== 'attack' || u.actT >= u.actLife); });
         if (u.openPath && u.openPath.length) await partRanks(u.openPath,false);
         u.openPath = null; current = null; refreshFaces();
@@ -1020,25 +1158,26 @@
       var hooks = {
         // 병력이 줄지 않은 작은 타격은 짧게 받아낸다. 같은 공격에서 이미 입은 큰 피격은 유지한다.
         glance: function (u) {
-          if (opt.fastEnd || u === current || actOf(u) === 'hurt') return;
+          if (quietBattle() || u === current || actOf(u) === 'hurt') return;
           u.act = 'blocked'; u.actT = 0;
         },
-        relief: function (u,target) { if (!opt.fastEnd) return sortie(u,'zhao_yun',[target]); },
+        relief: function (u,target) { if (!quietBattle()) return sortie(u,'zhao_yun',[target]); },
         returnRelief: function () { return pause(officer.reliefBack); },
         attack: strike, recover: recover, refresh: refresh, hit: hit, cancelled: function () { return !live || over; },
-        heal: function (u, n) { fx.push({ kind: 'num', text: '+' + n, col: '130,255,171', x: u.x, y: u.y - 50, t: 0, life: 1.2 }); },
+        heal: function (u, n) { if (!quietBattle()) fx.push({ kind: 'num', text: '+' + n, col: '130,255,171', x: u.x, y: u.y - 50, t: 0, life: 1.2 }); },
         changed: function (u) {
           if (!u.n) say(label(u) + (u.side === 'me' ? ' 부대가 무너졌다.' : ' 격파!'));
           refresh();
         },
         turn: async function () {
+          if (quietBattle()) return;
           current = null; refresh();
-          await pause(grid.opening);
+          await pause(board.turn===1 && opening==='ambush' ? battleFX.ambushDelay + grid.opening : grid.opening);
         },
         skill: async function (u, skill, caster) {
+          if (quietBattle()) return;
           say((caster || (u.captain?s.player.name:label(u))) + ' · ' + skill.name + '  ' + skill.desc);
           current = u; refreshFaces();
-          if (opt.fastEnd) return;
           if (Officers.has(u)) {
             showOfficer(Officers.actor(u),skill.name,true);
             u.signalUntil=motionClock+officer.skillLife;
@@ -1047,17 +1186,14 @@
               if (v.n>0 && v!==u && (mode==='heal' ? v.n-(v.support||0)<v.n0 : mode!=='gauge'||(v.skill && v.g<v.skill.cost)))
                 commandAura(u,v,mode,Math.abs(u.x-v.x)/W);
             });
-            if (mode==='focus' && board.targets(u)[0]) commandAura(u,board.targets(u)[0],'mark');
             commandAura(u,u,mode);
             if (!G.LANDWAR_SK.ATTACK_KINDS.includes(mode)) closeUp(u);
             if (mode==='silence'||mode==='gauge')voice(u,'landCry');
-            sound(mode==='silence'?'landBlast':mode==='heal'?'duelRing':'landCall');
+            sound(mode==='heal'?'duelRing':mode==='barrage'?'sail':'landCall');
             await pause(mode==='barrage'||!G.LANDWAR_SK.ATTACK_KINDS.includes(mode)?officer.skillLife:grid.skill);
           } else {
-            if(u.leader&&!caster&&Officers.identity(u)){
-              u.signalUntil=motionClock+officer.skillLife;
-              commandAura(u,u,skill.kind);
-            }
+            u.signalUntil=motionClock+officer.skillLife;
+            commandAura(u,u,skill.kind);
             bubble(u,skill.name,1.45);sound('landCall');await pause(grid.skill);
           }
         }
@@ -1075,6 +1211,7 @@
         status.innerHTML = '<span class="lw-total">아군 ' + B.sum(mine) + '</span><b>' + stage + '</b>' +
           '<span class="lw-enemy"><span>' + U.esc(e.name) + '</span> ' + B.sum(foes) + '</span><small>' +
           (profile.name || reg.name) + ' ' + landscape.name + ' · ' + ({ rain: '비', clear: '맑음', heat: '더위' }[weather]) + '　' + goal + '</small>';
+        status.appendChild(timeLabel); updateTimer();
         var counts = board.counts(), key = JSON.stringify(counts);
         if (lastCounts === key) return;
         lastCounts = key;
@@ -1111,8 +1248,10 @@
       }
       function form() {
         if (phase !== 'form' || over) return;
-        var figures = s.settings.landFigures === LFX.squad.small ? LFX.squad.small : LFX.squad.size;
-        mine.concat(foes).forEach(function (u) { u.figures=figures; });
+        mine.concat(foes).forEach(function (u) {
+          u.miniatures=!u.giant && u.look!=='beast';
+          u.figures=u.miniatures?LFX.squad.miniatures:LFX.squad.small;
+        });
         var units=mine.concat(foes);
         Squad.preload(units);
         // 지역 그림과 부대 그림이 있으면 옛 시트까지 풀지 않는다. 짐승과 특수 조우는 원래 시트를 쓴다.
@@ -1156,11 +1295,19 @@
         if (board.hasFormation) button(btns, '이전 편성', function () {
           board.restore(); sel = mine[0]; form();
         }, 'lw-restore', '지난 전투의 병종·자리·부대장·부관으로 되돌립니다.');
-        button(btns, '표시 ' + figures + '인', function () {
-          s.settings.landFigures = figures === LFX.squad.size ? LFX.squad.small : LFX.squad.size;
-          form();
-        }, 'lw-size', '한 부대를 그리는 인원만 바꿉니다. 실제 병력과 위력은 같습니다.');
-        btns.appendChild(U.el('span', 'lw-hint', '일반 부대 최소 ' + K.minTroops + '명 · 끌어서 자리 교환'));
+        formationButtons.clear();
+        var available=board.openings();
+        if (opening && !available[opening]) opening='';
+        [['raid','기습','선봉이 먼저 돌격합니다.'],['ambush','매복','숲이나 언덕에서 선봉이 먼저 공격합니다.'],
+          ['duel','일기토','배치한 근접 부대장이 적장과 먼저 맞붙습니다.']].forEach(function (item) {
+          if (!available[item[0]]) return;
+          var btn=button(btns,item[1],function () {
+            opening=opening===item[0]?'':item[0];
+            markOpening();
+          },'lw-opening',item[2]);
+          formationButtons.set(item[0],btn);
+        });
+        markOpening();
         if (opt.flee !== false) {
           if (!parleyTried && e.kind === 'native' && board.pool.some(function (m) { return m.id === 'marina'; })) {
             button(btns, '말로 달랜다', function () {
@@ -1176,6 +1323,12 @@
         }
         skipButton();
         button(btns, '전투 개시', function () { start(false); }, 'red lw-go');
+      }
+      function markOpening() {
+        formationButtons.forEach(function (btn,kind) {
+          btn.classList.toggle('on',opening===kind);
+          btn.setAttribute('aria-pressed',String(opening===kind));
+        });
       }
       function noteMessage(text) { editor.querySelector('.lw-note').textContent = text; }
       function point(ev) {
@@ -1210,6 +1363,9 @@
       async function start(enemyFirst) {
         if (running || skipping || over || drag) return;
         running = true; phase = 'fight'; sel = hover = null;
+        hooks.opening=enemyFirst?'':opening;
+        if (!opt.fastEnd) marchField();
+        refresh();
         if (G.Audio && !opt.fastEnd) { G.Audio.sfx('draw'); G.Audio.sfx('drums'); }
         voice(mine.find(function (u) {return u.n>0;}),'landCry');
         board.save(); editor.hidden = true; logEl.hidden = false;
@@ -1230,18 +1386,19 @@
           }, speed === v ? 'on' : '');
         });
         skipButton();
-        say(enemyFirst ? '피하지 못했다. 적이 먼저 공격한다.' : '전투 개시');
+        say(enemyFirst ? '피하지 못했다. 적의 기습이다.' : '전투 개시');
         while (live && !over) {
           hooks.enemyOnly = !!enemyFirst; enemyFirst = false;
           var result = await board.round(hooks);
           if (!live || over) return;
-          if (result) { await pause(grid.end); if (live && !over) end(result); return; }
+          if (result) { if (result!=='lose' || board.mine[board.mine.length-1].n>0) await pause(grid.end); if (live && !over) end(result); return; }
           await pause(LFX.autoTurnGapMs / 1000);
         }
       }
       function end(res) {
         if (over || !live) return;
         over = true; running = false; sel = current = null; phase = 'end'; finalRes = res;
+        if (settling) wakeBattle();
         fxS=fxS.filter(function (v) {return v.kind!=='officer';});
         var r = board.settle(res), sp = r.spoils;
         var resultName = { win: r.held ? '돌파 성공' : '승리', lose: '패배', flee: '후퇴', truce: '휴전' }[res];
@@ -1300,7 +1457,7 @@
       win.result.then(function () { releaseField(); unkey(); });
       G.Games._landDebug = {
         board: board, landscape: landscape, mine: mine, foes: foes, draw: draw, tier: tierOf, sprite: sprOf,
-        state: function () { return { phase: phase, turn: board.turn, sel: sel, weather: weather, feat: feat }; },
+        state: function () { return { phase: phase, turn: board.turn, sel: sel, weather: weather, feat: feat, fightClock: fightClock, formClock: formClock, zoom: wide }; },
         step: function () { place(); draw(); }, advance: advance, clock: function () { return motionClock; },
         fallen: function () { return fallen; }, position: position, scale: spriteScale, motion: actOf, weapon: weaponOf,
         pose: function (u, i) { return soldierPose(u, actOf(u), weaponMotion(weaponOf(u)), sprOf(u), i || 0, motionClock); },

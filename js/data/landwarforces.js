@@ -119,7 +119,8 @@
     var p = profiles[region], city = e.kind === 'garrison', late = year >= C.firearmsFrom;
     var n = Math.max(1, e.n), lead = Math.max(1, Math.round(n * K.leaderShare));
     if (p.rite && !e.noSpecial && n >= C.commandPair) lead = Math.max(C.chiefShare, lead);
-    var rest = n - lead, count = Math.min(rest, Math.max(2, Math.min(Math.round(rest/K.enemyGroup), K.units)));
+    var rest = n - lead, count = Math.min(Math.floor(rest/K.minTroops), Math.max(2, Math.min(Math.round(rest/K.enemyGroup), K.units)));
+    if (!count) lead = n;
     var pattern = city ? p.city : p.field;
     var units = pattern.slice(0,count).split('').map(function (code) {
       return troop(code === 'c' && n < K.artillerySize ? 'p' : code, p, region);
