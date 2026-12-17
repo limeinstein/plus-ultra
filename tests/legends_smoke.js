@@ -34,7 +34,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const ids = G.LEGENDS, out = { n: ids.length, faces: {}, halves: {} };
       ids.forEach(id => { out.faces[id] = G.Img.pick(G.Art.portraitKeys(G.Art.mateSpec(id)) || []); out.halves[id] = G.Img.pick(G.Img.chain.mateHalf(id)); });
       const locs = G.MateMove.locs(); out.located = ids.filter(id => locs[id] != null);
-      out.cand = G.CITY_DATA.some(c => G.Scenes.city.B.tavern.candidates(c).some(m => m.tale));
+      // 전설 11명만 본다 — 자유 항해에서 이야기 동료(자코모 등, tale)는 일부러 술집에 선다 (2026-12-10 · 12-17 정리)
+      out.cand = G.CITY_DATA.some(c => G.Scenes.city.B.tavern.candidates(c).some(m => ids.includes(m.id)));
       return out;
     });
     ok(base.n === 11, '전설 속 인물 11명이 항해사 명부에 있다');

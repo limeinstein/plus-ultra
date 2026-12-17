@@ -450,6 +450,20 @@
       return path || (yield* search(from[0],from[1],to[0],to[1],maxNodes,false,false,work));
     }finally{spareWork=work;}
   };
+  /* N.seaPath와 같은 길을 조금씩 나눠 찾는다 (뒤에서 미리 재 두는 뱃길 길이 — js/core/rules.js R.routeWarm).
+     강·호수 길(G.Hydro)을 먼저 보고 없으면 바다 격자를 찾는 차례와 식이 아래 N.seaPath와 같아 결과도 같다. */
+  N.seaPathSteps = function* (lon0, lat0, lon1, lat1, maxNodes) {
+    var work = spareWork || {};
+    spareWork = null;
+    function* ocean(a, b, c, d) { return yield* seaSteps(a, b, c, d, null, work); }
+    try {
+      if (G.Hydro && G.Hydro.ready) {
+        var river = yield* G.Hydro.pathSteps([lon0, lat0], [lon1, lat1], ocean, null, {});
+        if (river !== undefined) return river;
+      }
+      return yield* seaSteps(lon0, lat0, lon1, lat1, maxNodes, work);
+    } finally { spareWork = work; }
+  };
   // 화면에서 고른 목적지까지 짧은 길은 그 자리에서 끝낸다.
   N.planSeaRoute = function (from, to, current, apply) {
     var work = spareWork || {}, status = { reason: null };

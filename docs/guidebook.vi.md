@@ -810,6 +810,28 @@ Phần tóm tắt bên dưới giải thích lệnh hạm đội và bản đồ
 | 4 | Bắt đầu trận đánh | Bắt đầu giao chiến |
 | 5 | Tránh | Rút lui (nếu thất bại, địch đánh vào hậu quân) |
 
+### Trận đánh trên bộ — Mưu kế
+
+Trước mỗi lượt tiến quân, bạn có thể chọn một mưu kế. Cũng có thể bấm Space để tiến quân mà không chọn. Mưu kế tốn **quân lệnh**: bắt đầu với 3, cuối mỗi lượt hồi 1, tối đa 5. Nếu Đô đốc hoặc Phó quan có Trí lực từ 80 trở lên thì bắt đầu nhiều hơn 1; Trí lực càng cao, mưu kế càng mạnh.
+
+**Gió** hiện ở góc trên bên phải chiến trường, mỗi hàng có ghi **rừng, suối hoặc đồi**. Hãy đọc ghi chú trên từng thẻ và con số ước tính hiện ra khi chọn hàng. Phím 1–5 chọn thẻ, ↑↓ chọn hàng.
+
+| Mưu kế | Quân lệnh | Dùng ở đâu | Hiệu quả |
+| --- | --- | --- | --- |
+| Hỏa công | 2 | Ô của đơn vị địch ở hàng đầu. Ở hàng có rừng thì mạnh hơn và cháy lâu hơn. | Đơn vị trên ô đang cháy mất quân và bị bỏng. Hết lượt, lửa lan sang ô bên cạnh theo chiều gió. |
+| Thủy công | 2 | Chiến trường có suối | Đánh trúng mọi đơn vị địch trên hàng có suối và khiến chúng không hành động được trong lượt đó. Nước trong đập bắt đầu ở mức 1, mỗi lượt dâng một mức đến mức 3; càng cao càng mạnh. Từ mức 2, đơn vị đứng đầu ở các hàng bên cạnh cũng bị đánh trúng. |
+| Lăn đá | 2 | Hàng có đồi do quân ta chiếm. Mỗi đồi một lần | Đánh mạnh vào đơn vị địch ở hàng đầu và ghìm chân nó. Đơn vị ngay phía sau cũng bị trúng. |
+| Dụ địch | 1 | Đơn vị địch ở hàng đầu | Trong hai lượt, đơn vị đó nhận sát thương ×1,5 và gây sát thương ×0,7. Bộ binh ta nhắm vào nó. |
+| Khích lệ | 1 | Ở đâu cũng được | Sĩ khí của các chỉ huy đơn vị +3, tấn công ×1,15 trong lượt này |
+
+- **Gió**: gió xuôi thì lửa lan sang hàng sau của địch; gió ngang thì lan lên hàng trên hoặc xuống hàng dưới. **Gió ngược thì lửa lan sang hàng đầu của quân ta**, nên tốt nhất đừng dùng. Không có gió thì lửa không lan. «Gió Đông Nam» của Gia Cát Lượng đổi gió thành gió xuôi.
+- **Nơi lửa không bén**: khi trời mưa, trên đất băng, trên hàng có suối và trên hàng đã ngấm nước. Đồng tuyết và sa mạc khó cháy.
+- **Nước và lửa**: hàng đã ngấm nước không bén lửa trong hai lượt, lửa đang cháy ở đó cũng tắt. Súng hỏa mai và pháo binh địch trên hàng ngấm nước yếu đi vì thuốc súng ướt (×0,7). Trời mưa thì Thủy công mạnh hơn. Sau khi xả nước phải chờ nước dâng lại.
+- **Liên hoàn kế**: dùng Hỏa công, Thủy công hoặc Lăn đá lên kẻ địch đã bị dụ hoặc bị kỹ năng ghìm chân thì hiệu quả ×1,4.
+- Thú dữ và voi bị lửa gây hại nặng hơn và hoảng loạn, không hành động được trong lượt đó. Với thú khổng lồ, mưu kế chỉ có một nửa hiệu quả.
+- **Chiến công**: khi thắng, càng ít thủy thủ ngã xuống thì càng nhiều sao — hai sao nếu tổn thất từ 35% trở xuống, ba sao nếu từ 15% trở xuống. Trận thắng có ít nhất một mưu kế trúng đích được thưởng thêm 10% vàng với hai sao và 25% với ba sao.
+- Nút chuyển mưu kế (bên cạnh nút chuyển kỹ năng) đổi giữa thủ công và tự động. Ở chế độ tự động, trận đánh không dừng lại mỗi lượt và chỉ huy tự động sẽ tự chọn mưu kế.
+
 ### Trận đánh trên bộ — Mệnh lệnh
 
 Phần tóm tắt bên dưới cho xem chỉ huy, kỹ năng và các đơn vị địch đã trinh sát. Khi giao chiến còn có hành động kế tiếp đã biết của địch và tương quan với đơn vị quân ta đang chọn.

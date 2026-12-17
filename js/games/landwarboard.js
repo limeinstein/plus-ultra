@@ -380,6 +380,7 @@
       }
       if (d.side === 'en' && b.rite && b.rite.kind === 'guard') k *= b.rite.k;
       if (G.SkillCombos) k *= G.SkillCombos.factor(a.side === 'me' ? 'landPower' : 'landLoss');
+      if (ploys) k *= ploys.factor(a, d);
       var range = a.side === 'me' ? K.damage : K.foeDamage;
       return a.n * power(a) * U.rf(range[0], range[1]) * k * factor;
     }
@@ -494,6 +495,7 @@
       b.used[actor]=(b.used[actor]||0)+1;
       if (event.skill) await event.skill(u, skill);
       if (event.cancelled && event.cancelled()) return;
+      if (ploys) await ploys.skill(u, skill, event);
       switch (kind) {
         case 'gauge':
           alive(mine).forEach(function (v) { if (v.skill && v !== u) v.g = Math.min(v.skill.cost, v.g + k); });
@@ -579,6 +581,9 @@
       } else b.rite = skill;
       if (event.refresh) event.refresh();
     }
+    // 계략(화계·수계·낙석·유인·격려)의 규칙은 landwarploys.js에 둔다. 지원 특기 다음, 부대 공격 앞에 편다.
+    var ploys = G.LandPloys ? G.LandPloys.attach({ b: b, mine: mine, foes: foes, field: field, party: party, staffDmg: staffDmg,
+      alive: alive, order: order, sum: sum, wound: wound, outcome: outcome, name: unitName }) : null;
     // 1차로 지원 특기를 걸고, 양쪽이 전열부터 번갈아 공격한다. 타격마다 생존 부대와 목표를 다시 읽는다.
     b.round = async function (event) {
       event = event || {};
@@ -593,12 +598,14 @@
         if (u.skill) u.g = Math.min(u.skill.cost, (u.g || 0) + K.gauge.turn);
       });
       if (shaman && leader.n > 0) shaman.g = Math.min(shaman.skill.cost, shaman.g + K.gauge.turn);
+      if (ploys) ploys.before();
       if (event.turn) await event.turn(b.turn);
       if (!event.enemyOnly) await commands(event);
       for (var i = 0; i < ours.length && !cancelled(); i++) {
         var a = ours[i];
         if (b.autoSkills && !event.enemyOnly && !outcome() && canUse(a) && !SK.ATTACK_KINDS.includes(a.skill.kind)) await cast(a, event);
       }
+      if (ploys && !event.enemyOnly && !outcome() && !cancelled()) await ploys.run(event);
       if (shaman && !outcome() && !cancelled()) await invoke(event);
       if (!outcome() && canUse(leader) && !leader.stun && leader.skill.kind === 'rally' && !cancelled()) await cast(leader, event);
       for (var n = 0; n < queue.length && !cancelled() && !outcome(); n++) {
@@ -618,12 +625,15 @@
         }
       }
       if (cancelled()) return 'skip';
+      if (ploys && !outcome()) await ploys.after(event);
+      if (cancelled()) return 'skip';
       if (!outcome()) alive(mine.concat(foes)).forEach(function (u) {
         if (u.burn) { u.burn--; wound(u, Math.max(1, u.n0 * K.burn), event); }
         if (u.poison) { u.poison--; wound(u, Math.max(1, u.n * K.poison), event); }
       });
       queue.forEach(function (u) { u.stun = u.counter = u.taunt = 0; if (u.weak) u.weak--; });
       b.rite = b.focus = b.rally = b.enemyRally = null;
+      if (ploys) ploys.endTurn();
       if (b.silence) b.silence--;
       if (b.curseT && !--b.curseT) b.curse = null;
       if (b.shieldT && !--b.shieldT) b.shield = null;
@@ -682,6 +692,7 @@
         if (!opt.noHurt) s.player.hp = Math.max(c.floor, Math.round(s.player.hp - c.hp * (1 - head(mine).n / adm)));
         if (G.LandKit && dead) G.LandKit.lose(dead / party);
         if (win && !e.giant) result.spoils = spoils();
+        if (ploys) ploys.merit(result, win, skip, party);
         if (G.Game.refreshHud) G.Game.refreshHud();
       }
       return result;

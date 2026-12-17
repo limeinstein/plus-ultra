@@ -1051,7 +1051,7 @@
   }
   async function encounter(n, byMe) {
     if (!byMe && G.PirateAct.passesBy(n)) return false;
-    var s = S(), wasSailing = !st.paused || st.wasSailing;
+    var s = S(), wasSailing = !st.paused || st.wasSailing, here = st;
     st.wasSailing = false;
     st.busy++;
     st.paused = true; refreshBar();
@@ -1094,7 +1094,8 @@
     if (!byMe && n.hunt && G.Hostile) opts.push({ label: '배상금을 낸다 (금화 ' + U.num(G.Hostile.fee(n.nation)) + '닢 · 적대 −' + G.BALANCE.hostility.payCut + ')', value: 'repay' });
     if (byMe) opts.push({ label: '교전하지 않고 지나간다', value: null });
     var v = await UI.ask(text, opts, G.Scenes.mateSpeaker('first'));
-    st.busy = Math.max(0, st.busy - 1);
+    here.busy = Math.max(0, here.busy - 1);
+    if (st !== here || !here.alive || G.Game.scene !== SEA || S() !== s) return;   // 묻는 사이 다른 장면으로 넘어갔다 — 해전을 또 열지 않는다
     if (!v) { n.cooldown = 3; goOnAfter(wasSailing); return; }
     if (n.rebellion) G.Lair.engage(n);
     if (v === 'plead') {
@@ -1126,8 +1127,14 @@
     if (!byMe && n.kind !== 'pirate') s.player.notoriety += 0;
     if (byMe && n.kind !== 'pirate' && !(G.Court && G.Court.lawful(n)) && !(G.Company && G.Company.lawful(n))) s.player.notoriety += G.Rel && G.Rel.fightNotoriety ? G.Rel.fightNotoriety(n, 'attack', n.kind === 'navy' ? 12 : 8) : (n.kind === 'navy' ? 12 : 8);   // 왕명으로 치는 적국의 배는 악명이 오르지 않는다 · 이슬람 세력의 배는 적게 (G.BALANCE.faithFoe)
     if (byMe && G.SeaFolk) G.SeaFolk.attacked(n);   // 먼저 공격하면 그 나라의 적대가 오른다
+    if (st !== here || !here.alive || G.Game.scene !== SEA) return;
     st.npcs.splice(st.npcs.indexOf(n), 1);
-    await UI.fade(function () { G.Game.go('battle', { npc: n }); });
+    // 검은 막이 덮는 동안(0.3초)에도 바다는 몇 장면 넘어간다 — 그 사이 하루가 바뀌어 발견·사건이 해전 화면 위에서 시작하거나,
+    // 옆의 다른 해적이 또 덤벼 해전을 두 번 여는 일이 없게 붙잡아 둔다. 해전에서 돌아오면 바다 장면이 바쁨을 털어 낸다 (SEA.enter)
+    // (2026-12-17 플레이어 제보 — 발견 중 해적의 레이아웃 겹침 · 마주침 중 또 마주침으로 해전 스킬이 꼬임)
+    here.busy++;
+    try { await UI.fade(function () { G.Game.go('battle', { npc: n }); }); }
+    finally { here.busy = Math.max(0, here.busy - 1); }
   }
   function approachNpc(n) {
     var s = S();
@@ -1924,7 +1931,9 @@
     return share;
   }
   async function runDay(rationShare) {
-    var s = S(), f = s.fleet, l = s.loc;
+    var s = S(), f = s.fleet, l = s.loc, here = st;
+    // 그날의 사건(이야기 해전 등)으로 바다를 떠났다 — 남은 발견·사건을 해전·도시 화면 위에서 이어 가지 않는다 (2026-12-17 플레이어 제보)
+    function left() { return st !== here || !here.alive || G.Game.scene !== SEA || S() !== s; }
     if (rationShare == null) rationShare = underway(s) ? 1 : 0;
     st.busy++;
     try {
@@ -2117,6 +2126,7 @@
       if (G.PiriMap && G.PiriMap.seaPending()) await G.PiriMap.atSea();   // 피리 레이스의 해도 — 산 브랜던의 섬 · 아브롤류스 암초 (js/systems/pirimap.js)
       if (G.Nights && G.Nights.seaPending()) await G.Nights.atSea();   // 신드바드 — 고래 섬 · 로크의 알 (js/systems/nights.js)
       if (G.XiYou && G.XiYou.seaPending()) await G.XiYou.atSea();   // 서유기 — 화과산 수렴동 · 말라카 해협의 왜구 (js/systems/xiyou.js)
+      if (left()) { here.busy = Math.max(0, here.busy - 1); return; }
       if (G.Disaster) await UI.autoRun(function () { return G.Disaster.sea(); });   // 해일이 함대를 덮쳤다 (js/systems/disaster.js)
       // 망루: 수평선 너머를 살핀다
       var sensed = G.Explore.sense('sea', l.lon, l.lat);
@@ -2129,12 +2139,14 @@
       supplyWarn();
       later(prefetchAhead);
       // discoveries at sea
-      var ds = G.Disc.checkSea(l.lon, l.lat);
-      for (var i = 0; i < ds.length; i++) {
+      var ds = left() ? [] : G.Disc.checkSea(l.lon, l.lat);
+      for (var i = 0; i < ds.length && !left(); i++) {
         if (!ds[i]) continue;
         await UI.say(seaLine(ds[i]), G.Scenes.mateSpeaker(R.skill('survey') ? 'surveyor' : 'first'));
+        if (left()) break;
         await G.Disc.find(ds[i], 'sea');
       }
+      if (left()) { here.busy = Math.max(0, here.busy - 1); return; }
       if (ds.length && G.Pace) G.Pace.mark();   // 발견도 큰 사건 — 뒤의 우연한 사건을 늦춘다
       var lefts = G.Disc.leftHere('sea', l.lon, l.lat);
       for (var li = 0; li < lefts.length; li++) await G.Disc.pickupLeft(lefts[li]);
@@ -2163,14 +2175,20 @@
     var found0 = s.stats.found, marks0 = Object.keys(s.marks || {}).length, days = Math.max(1, K.days || 1);
     for (var d = 0; d < days && st.alive && G.Game.scene === SEA; d++) await runDay();
     if (!st.alive || G.Game.scene !== SEA) return true;
-    G.State.revealChart(l.lon, l.lat, chartR() + (K.chartBonus || 0));
-    var sensed = G.Explore.sense('sea', l.lon, l.lat, K.senseBoost || 1.8);
-    if (sensed.length) await G.Explore.report(sensed, l.lon, l.lat, 'sea');
-    var ds = G.Disc.checkSea(l.lon, l.lat, { search: true });   // 배를 세우고 살피면 단서 없는 것도 더 잘 찾는다
-    for (var i = 0; i < ds.length; i++) {
-      await UI.say(seaLine(ds[i]), G.Scenes.mateSpeaker(R.skill('survey') ? 'surveyor' : 'first'));
-      await G.Disc.find(ds[i], 'sea');
-    }
+    // 하루를 다 보낸 뒤의 망루 보고·발견 연출 동안에도 바다를 붙잡아 둔다 — 발견 그림이 도는 동안(대화창이 뜨기 전)에는 UI.busy()가 거짓이라
+    // 그 틈에 해적이 덮쳐 발견 그림과 대화가 해전 화면 위에 남았다 (2026-12-17 플레이어 제보)
+    var here = st; here.busy++;
+    try {
+      G.State.revealChart(l.lon, l.lat, chartR() + (K.chartBonus || 0));
+      var sensed = G.Explore.sense('sea', l.lon, l.lat, K.senseBoost || 1.8);
+      if (sensed.length) await G.Explore.report(sensed, l.lon, l.lat, 'sea');
+      var ds = G.Disc.checkSea(l.lon, l.lat, { search: true });   // 배를 세우고 살피면 단서 없는 것도 더 잘 찾는다
+      for (var i = 0; i < ds.length && here.alive && G.Game.scene === SEA; i++) {
+        await UI.say(seaLine(ds[i]), G.Scenes.mateSpeaker(R.skill('survey') ? 'surveyor' : 'first'));
+        await G.Disc.find(ds[i], 'sea');
+      }
+    } finally { here.busy = Math.max(0, here.busy - 1); }
+    if (st !== here || !here.alive || G.Game.scene !== SEA) return true;
     if (s.stats.found === found0 && Object.keys(s.marks || {}).length === marks0) UI.toast('하루 동안 바다와 수평선을 살폈지만 새로운 것은 찾지 못했습니다.', 'compass', 4200);
     else UI.toast('배를 세우고 주변 탐색을 마쳤습니다.', 'compass', 3200);
     refreshHud(); refreshButtons();

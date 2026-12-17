@@ -2,6 +2,11 @@
 (function (G) {
   'use strict';
   var A = G.MinigameArt = {}, D = G.MINIGAME_ART;
+  // 장치가 먼저 판정을 끝내고 그림만 뒤따른다. 연출을 꺼도 다음 수나 무르기는 곧바로 받는다.
+  A.animate = function (el, frames, ms, delay) {
+    if (!el || !el.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+    return el.animate(frames, { duration: ms, delay: delay || 0, fill: 'backwards' });
+  };
   function imageKey(name) { return 'minigames/' + name; }
   function escaped(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
   A.style = function (name) {

@@ -184,6 +184,8 @@ const path=require('path'),url=require('url'),fs=require('fs'),assert=require('a
    check(first[0].includes('charge,attack,back,idle'),'보병 동작 '+first);
    check(second[0].includes('attack,idle')&&second[1]===1,'사격·길 비키기 '+second);
    document.querySelector('.lw-go').click();
+   // 진격 전에 계략을 고르는 동안 멈춘다. 이 시험은 고르지 않고 진격한다 (계략은 landwar_ploys_smoke.cjs)
+   check(D.plan()&&B.turn===0,'계략 고르기');D.go();
    D.draw();return {first,second};
   }));
   await shot('fight');
@@ -191,7 +193,7 @@ const path=require('path'),url=require('url'),fs=require('fs'),assert=require('a
    const D=G.Games._landDebug,B=D.board,gun=D.mine[0];
    function check(x,t){if(!x)throw Error(t);}
    check(gun.g===3&&!B.autoSkills,'첫 차례 사기');
-   for(let i=0;i<5000 && B.turn<2;i++){D.advance(1/30);await Promise.resolve();}
+   for(let i=0;i<5000 && B.turn<2;i++){if(D.plan())D.go();D.advance(1/30);await Promise.resolve();}
    check(gun.g===gun.skill.cost&&!B.used.juliet,'두 번째 차례 발동 대기');
    D.draw();return {turn:B.turn};
   }));
@@ -201,11 +203,11 @@ const path=require('path'),url=require('url'),fs=require('fs'),assert=require('a
    const button=document.querySelector('.lw-friendly .is-ready[aria-label*="줄리엣"]');
    if(!button) throw Error('사기 버튼');
    button.click();button.click();
-   for(let i=0;i<800&&!B.used.juliet;i++){D.advance(1/30);await Promise.resolve();}
+   for(let i=0;i<800&&!B.used.juliet;i++){if(D.plan())D.go();D.advance(1/30);await Promise.resolve();}
    if(B.used.juliet!==1||D.mine[0].g!==0)throw Error('수동 발동');
    document.querySelector('.lw-btns [aria-pressed]').click();
    if(!B.autoSkills)throw Error('특기 자동');
-   for(let i=0;i<18000&&!B.result;i++){D.advance(1/30);await Promise.resolve();}
+   for(let i=0;i<18000&&!B.result;i++){if(D.plan())D.go();D.advance(1/30);await Promise.resolve();}
    if(!B.result)throw Error('자동 종료 실패');
    D.draw();window.freezeLand=false;
    return {result:B.result.res,skills:B.used};

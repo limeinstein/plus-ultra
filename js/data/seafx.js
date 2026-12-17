@@ -784,7 +784,8 @@
     },
     // 불러오는 그림 (js/ui/loader.js): 적어도 minShow ms 보여 주고 fadeMs 에 걸쳐 걷는다 · 장면 사이 검은 막이 fadeAfter ms 넘게 걸리면 작게 띄운다 ·
     //   게임을 시작할 때 그림 받기를 기다리는 가장 긴 시간 prepareMs · 도시에 들어서 앞바다를 미리 그리기 시작하는 때 cityWarmMs
-    loader: { minShow: 450, fadeMs: 450, fadeAfter: 350, launchDelayMs: 260, launchFadeMs: 160, prepareMs: 5000, cityWarmMs: 1500 },
+    loader: { minShow: 450, fadeMs: 450, fadeAfter: 350, launchDelayMs: 260, launchFadeMs: 160, prepareMs: 5000, cityWarmMs: 1500,
+      cityWarmQuietMs: 350, cityWarmHoldMs: 5000 },   // 도시에서 앞바다·배 모형을 미리 준비할 때: 마지막 조작 뒤 이만큼 조용해야 한 걸음, 그래도 한 걸음을 이보다 오래 미루지는 않는다
     // 자택 화면에 서 있는 가족 (homelife.js familyPanel): 어른 키 h, 설 자리(왼쪽·아래·너비), 옆 사람과 겹치는 비율
     homeFamily: { h: 610, width: 1150, left: 50, bottom: 0, overlap: 0.3 },
     // 기함 선실 화면 (js/ui/cabinview.js): 무대(배 그림) 크기, 오른쪽 명단 폭, 선체 속 선실 표·갑판 얼굴표 크기, 배 그림을 자르는 여백, 카드 최대 폭, 명단 높이
@@ -825,18 +826,24 @@
       // 원반 한 장의 위아래 반지름 차이는 인접한 크기의 차이와 같다.
       hanoi: { width: 720, height: 252, baseY: 197, tipY: 62, carryY: 49, diskHeight: 24,
         firstRadius: 27, radiusStep: 13, boreRadius: 13, pinRadius: 6, depth: 0.30,
-        liftMs: 280, slideMs: 240, seatMs: 280, seatFlashMs: 230, seatVolume: 0.12 },
-      balance: { moveMs: 300, tiltMs: 360, resultMs: 840, tiltDeg: 7, trayShift: 4.5, lift: 20, dragPx: 5 },
+        liftMs: 280, slideMs: 240, seatMs: 280, seatFlashMs: 230, seatVolume: 0.12, rejectMs: 330 },
+      balance: { moveMs: 340, settleMs: 200, tiltMs: 360, resultMs: 840, tiltDeg: 7, trayShift: 4.5, lift: 20, dragPx: 5,
+        contact: .72, swingMs: 290, swingDeg: 1.35, glintMs: 640,
+        // 접시 너비에 대한 비율. 아래층부터 한 알씩 줄이고, 22알 이상이면 맨 밑을 한 층 더 받친다.
+        baseCols: 3, maxCols: 6, bowlWidth: 0.86, spacing: 0.9, rise: 0.85, bounce: 3 },
       maze: { walkMs: 300, columns: 4, rows: 4 },
-      grail: { liftMs: 300, pourMs: 560, perUnitMs: 45, settleMs: 260, tiltDeg: 55 },
-      cube: { rollMs: 260 },
+      grail: { liftMs: 300, pourMs: 560, perUnitMs: 45, settleMs: 260, tiltDeg: 55, rippleMs: 320, glowMs: 760 },
+      cube: { rollMs: 260, impactMs: 240, sealMs: 540 },
+      sphinx: { verdictMs: 580 },
       // 유적의 장치 3 (js/games/puzzle3.js): 한 칸 움직임 · 도굴꾼이 뜸 들이는 시간 · 기회를 잃고 다시 놓이기까지 · 풀린 뒤 · 닫힌 뒤 · 솜씨 보상을 보여 주는 시간
       pz3: {
         stepMs: 260, thinkMs: 160, resetMs: 1100, winMs: 1100, loseMs: 1600, bonusMs: 2600,
         // 판의 좌표 기준. 널다리 폭과 간격은 한 쌍의 섬 사이에 걸린 다리 수(1~3개) 순서다.
-        chase: { cell: 132, pad: 82, top: 44, plankWidth: 26, inset: 17 },
-        bridge: { islandWidth: 226, roomWidth: 212, width: [44, 35, 30], spacing: [0, 39, 34], inset: 8 },
-        beads: { threadWidth: 0.14, overhang: 0.08 }
+        chase: { cell: 132, pad: 82, top: 44, plankWidth: 26, inset: 17, landingMs: 280, catchMs: 540 },
+        bridge: { islandWidth: 226, roomWidth: 212, width: [44, 35, 30], spacing: [0, 39, 34], inset: 8,
+          crossMs: 460, breakMs: 280, fall: 46 },
+        cipher: { stampMs: 240, gapMs: 55, checkMs: 420 },
+        beads: { threadWidth: 0.14, overhang: 0.08, stringMs: 380, liftMs: 270 }
       },
       // 포카: 덱을 섞고 한 장씩 나누며, 교환 때는 홀드하지 않은 패만 거두어 빈자리에 보충한다.
       poker: { shuffleMs: 720, dealMs: 170, discardMs: 260, actionMs: 480 }
@@ -862,6 +869,10 @@
     loop: {
       restoreWaitMs: 8000, // 지도 그리기 장치가 돌아오지 않으면 같은 해상도의 새 캔버스로 한 번 복구한다
       workBudgetMs: 4,      // 항로 탐색·날짜 정산을 한 번에 처리하는 시간
+      routeWarmMs: 4,       // 도시의 「할 일」·조합 의뢰가 물어볼 뱃길을 뒤에서 미리 잴 때 한 번에 쓰는 시간 (js/core/rules.js R.routeWarm)
+      routeWarmEntryMs: 12, // 입항해 거리 그림을 기다리는 동안에는 이만큼씩 넉넉히
+      routeWarmAheadDays: 3, // 열흘마다 바뀌는 조합 의뢰: 바뀌기 이만큼 전부터 다음 의뢰의 뱃길도 재 둔다
+      routeWarmWaitMs: 350, // 거리 그림이 다 왔는데 뱃길을 아직 재는 중이면 이만큼만 더 기다린다 (남은 것은 거리가 뜬 뒤에 마저)
       landNodeBatch: 8,     // 뭍길은 칸 사이 강과 나루도 살핀다.
       routeNodeBatch: 64,   // 시간 몫을 확인할 때까지 조사할 바다 격자 수
       maxDt: 0.1,         // 한 번의 이동·충돌 계산에 쓰는 가장 긴 시간(초)
@@ -1790,6 +1801,25 @@
       shadow: { lean: .48, rise: .215, opacity: .34, size: 112, cache: 160 },
       guidon: { offset: 46, height: 57, width: 22, wind: 5.1 },
       colors: { me: '#164a77', ally: '#35613f', en: '#a13727', trim: '#eac985' } },
+    // 계략과 타격 연출 (js/art/landwarployfx.js, 2026-12-18). 규칙 수치는 G.BALANCE.landwar.ploy.
+    //   sheets: Blender로 구운 시트의 [가로 칸, 세로 칸] — 불길 12장 · 물머리 8장 · 바위 2종×8장 · 메달 5개
+    //   fire: 한 칸의 불길 수·키(px)·퍼짐, 불화살 수와 나는 시간(초) · flood: 물머리가 달리는 속도(px/초)·줄 폭 대비 크기 · rock: 바위 수·구르는 시간
+    //   cut: 계략 이름판이 떠 있는 시간(초)과 메달 크기 · wind: 바람 티끌 수·빠르기 · planGap: 이름판 뒤 계략이 닿기까지(초)
+    //   hit: 맞은 부대가 잃은 비율(share) 세 단계에 따라 — stop 순간 멈춤(초) · shake 흔들림 · zoom 화면 당김 · num 숫자 크기. fast는 2배속일 때 멈춤 배율(4배속은 멈추지 않는다)
+    //   total: 한 번의 공격이 여러 부대를 쳤을 때 띄우는 합계 숫자 — 맞은 부대 수(units)와 쓰러진 수(min) 이상일 때, 글자 크기는 size[0]에서 per명마다 커져 size[1]까지
+    //   rout: 부대가 무너질 때 화면을 당기는 배율·시간(초)과 「격파!」 도장 시간
+    //   lite: 그림 효과 「가볍게」(느린 기기)일 때 — 한 칸의 불길 수·불티 묶음·바람 티끌 수. 불빛 번짐과 불길 겹쳐 그리기도 끈다
+    ploy: {
+      sheets: { fire: [6, 2], wave: [4, 2], rock: [8, 2], marks: [5, 1] },
+      fire: { fps: 11, flames: 6, height: 96, spread: 52, glow: 104, embers: 4, arrows: 9, arrowGap: .02, arrowFlight: .42, burst: .75 },
+      flood: { fps: 9, speed: 760, band: 128, sweep: .95, land: .55, drops: 22, damPosts: 6, wetAlpha: .8 },
+      rock: { count: 4, flight: .8, size: 50, high: 34, bounces: 3 },
+      cut: { life: 1.1, size: 96, lead: .45, y: 58 }, wind: { motes: 22, speed: 170, length: 24 },
+      lite: { flames: 4, embers: 2, motes: 10 },
+      hit: { share: [.08, .2, .35], stop: [0, .05, .085, .13], shake: [.26, .5, .78, 1], zoom: [0, .012, .022, .036], zoomLife: .2,
+        num: [21, 27, 34, 42], spark: 8, fast: .55, gap: .16, total: { units: 2, min: 3, size: [30, 46], per: 14 },
+        rout: { zoom: 1.15, life: .9, stamp: 1.45, size: 40 } }
+    },
     groundFire: { life: 6.6, radius: 34, limit: 7, overlap: 27, growth: 1.3, fade: 2.4, spread: .24,
       wind: .44, fuel: { grass: .78, steppe: .84, forest: 1.24, jungle: .88, mountain: .63, desert: .34 } },
     terrain: { // 지형 그림 전용. 땅의 시작선·원근·물살·수풀 밀도를 한곳에서 조정한다.

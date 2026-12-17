@@ -20,17 +20,20 @@
   /** 출처 한 줄: 설명·자료·사진이 어디서 왔는지 (재사용 조건 표시) */
   SC.realCredit = function (H) {
     if (!H) return '';
-    var p = [];
+    var p = [], wrote = SC.realText(H);
     if (H.whc) p.push(link(H.whc.url, 'UNESCO 세계유산센터') + ' (CC BY-SA 3.0 IGO)');
-    if (H.wiki) p.push(link(H.wiki.url, '위키백과') + ' (CC BY-SA 4.0)');
+    // 위키백과는 그 글로 다시 쓴 설명·기록이 카드에 있을 때만 단다 — 게임에서 새로 쓴 설명 밑에 위키 출처가 붙어 보이던 것 (2026-12-17 제보 #266, 파르테논 신전)
+    if (H.wiki && wrote) p.push(link(H.wiki.url, '위키백과') + ' (CC BY-SA 4.0)');
     if (H.bio) p.push(link(H.bio.url, 'GBIF.org'));
     if (H.sea) p.push(link(H.sea.url, 'OBIS'));
     if (H.obj) p.push(link(H.obj.url, H.obj.museum) + ' (CC0)');
-    // 발견 그림은 사진이 아니라 이 원본 사진을 참고해 새로 그린 것이다 — 「참고한 원본 사진」으로 밝히고, CC BY-SA 원본을 참고한 그림은 같은 조건으로 공개한다 (2026-11-04 저작권 QA)
-    var ph = H.photo ? '그림이 참고한 원본 사진: ' + link(H.photo.url, [H.photo.by, H.photo.src].filter(Boolean).join(' · ') || '출처') + (H.photo.lic ? ' (' + U.esc(H.photo.lic) + ')' : '') + (/BY-SA/.test(H.photo.lic || '') ? ' — 이 그림도 같은 조건(' + U.esc(H.photo.lic) + ')으로 공개' : '') : '';
-    if (!p.length && !ph) return '';
-    return '<div class="real-credit">' + (p.length ? '자료: ' + p.join(' · ') + (H.desc || H.record ? ' — 한국어 글은 이를 바탕으로 새로 씀' : '') : '') + (p.length && ph ? '<br>' : '') + ph + '</div>';
+    // 「그림이 참고한 원본 사진」(작가·라이선스, 2026-11-04 저작권 QA)은 발견 카드에 적지 않고 도감 「실제 자료」(js/catalog.js realHtml)와
+    // 제작진·출처(js/ui/credits.js)에만 둔다 — 설명 밑의 Wikimedia Commons가 설명의 위키 출처처럼 보이던 것 (2026-12-17 제보 #266, 사용자 결정)
+    if (!p.length) return '';
+    return '<div class="real-credit">자료: ' + p.join(' · ') + (wrote ? ' — 한국어 글은 이를 바탕으로 새로 씀' : '') + '</div>';
   };
+  /** 실제 자료로 다시 쓴 글(설명·세계유산 기록·이야기)이 화면에 나오는가 — 없으면 설명은 게임에서 새로 쓴 글이다 */
+  SC.realText = function (H) { return !!(H && (H.desc || H.record || (H.lore && H.lore.length))); };
   /** 세계유산 등재 기준: 자료의 「c1, c3」 → 「i·iii」 (유네스코 표기 · 설명글의 「기준 i·iv」와 같은 꼴, 2026-12-11 QA) */
   SC.whcCrit = function (c) {
     var R = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];

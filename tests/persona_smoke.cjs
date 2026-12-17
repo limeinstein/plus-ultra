@@ -37,7 +37,7 @@ const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
         const spec = A.mateSpec(d.id), p = PS.mate(d.id); mates++; put(spec, p, d.id); if (!table[PS.faceOf(spec)]) unlisted++;
         if (G.Banter.toneOf(d.id) !== p.tone) bad.push('수다 말투가 다름 ' + d.id);
         if (p.g !== (d.g === 'f' ? 'f' : 'm')) bad.push('성별 ' + d.id);
-        if (!G.VOICES[d.id] && !d.witch && !d.minor) { const v = V.of(d); if (v.greet !== p.greet || v.reg !== p.reg) bad.push('말투가 안 붙음 ' + d.id); if (!d.wd && !PS.mateLine(d.id)) bad.push('한마디 없음 ' + d.id); }
+        if (!G.VOICES[d.id] && !(G.CHAR_VOICES || {})[d.id] && !d.witch && !d.minor) { const v = V.of(d); if (v.greet !== p.greet || v.reg !== p.reg) bad.push('말투가 안 붙음 ' + d.id); if (!d.wd && !PS.mateLine(d.id)) bad.push('한마디 없음 ' + d.id); }
         if (G.VOICES[d.id] && V.of(d).greet !== G.VOICES[d.id].greet) bad.push('고유 말투가 바뀜 ' + d.id); });
       let sponsors = 0;
       G.SPONSORS.forEach(sp => sp.holders.forEach((h, i) => { const spec = A.sponsorSpec(sp, i); sponsors++; put(spec, PS.of(spec), sp.id + i); }));

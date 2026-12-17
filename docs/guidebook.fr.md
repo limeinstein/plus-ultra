@@ -808,6 +808,28 @@ Le résumé du bas explique les ordres et la carte de bataille. Les alliés y fi
 | 4 | Engager le combat | Commencer la bataille |
 | 5 | Éviter | Retraite ; en cas d’échec, l’ennemi frappe l’arrière |
 
+### Combat terrestre — Stratagèmes
+
+Avant chaque avance, vous pouvez choisir un stratagème. Vous pouvez aussi avancer sans en choisir, avec Espace. Les stratagèmes coûtent des **points de commandement** : vous commencez avec 3, en regagnez 1 à la fin de chaque tour, pour un maximum de 5. Si l’amiral ou le second a 80 d’Intelligence ou plus, vous commencez avec 1 de plus ; plus leur Intelligence est élevée, plus les stratagèmes frappent fort.
+
+Le **vent** est indiqué en haut à droite du champ de bataille et chaque ligne est marquée **bois, ruisseau ou colline**. Lisez la note de chaque carte et l’estimation qui s’affiche quand vous choisissez une ligne. Les touches 1–5 choisissent une carte, ↑↓ une ligne.
+
+| Stratagème | Coût | Où | Effet |
+| --- | --- | --- | --- |
+| Attaque par le feu | 2 | La case d’une unité ennemie du premier rang. Plus forte et plus durable sur une ligne boisée. | L’unité de la case en feu subit des pertes et des brûlures. À la fin du tour, le feu gagne la case voisine sous le vent. |
+| Inondation | 2 | Un champ de bataille avec un ruisseau | Frappe tous les ennemis de la ligne du ruisseau et les empêche d’agir ce tour-ci. La digue commence au niveau 1 et monte d’un niveau par tour jusqu’à 3 ; plus elle est haute, plus le coup est fort. À partir du niveau 2, les unités de tête des lignes voisines sont aussi touchées. |
+| Éboulement | 2 | Une ligne de colline tenue par votre camp. Une fois par colline | Frappe durement l’unité ennemie de tête et l’immobilise. L’unité juste derrière est touchée aussi. |
+| Leurre | 1 | Une unité ennemie du premier rang | Pendant deux tours, cette unité subit ×1,5 dégâts et en inflige ×0,7. Votre infanterie la prend pour cible. |
+| Harangue | 1 | Partout | Moral des chefs d’unité +3, attaque ×1,15 ce tour-ci |
+
+- **Vent** : par vent arrière, le feu gagne la ligne arrière ennemie ; par vent de travers, la ligne du dessus ou du dessous. **Par vent contraire, il gagne votre propre première ligne** : mieux vaut s’en abstenir. Sans vent, il ne se propage pas. Le « Vent du sud-est » de Zhuge Liang fait tourner le vent en vent arrière.
+- **Là où le feu ne prend pas** : sous la pluie, sur la glace, sur la ligne du ruisseau et sur une ligne détrempée. La neige et le désert brûlent mal.
+- **Eau et feu** : une ligne détrempée ne peut pas être incendiée pendant deux tours et les feux qui y brûlaient s’éteignent. Les arquebusiers et l’artillerie ennemis d’une ligne détrempée sont affaiblis par leur poudre mouillée (×0,7). La pluie renforce l’Inondation. Après avoir lâché l’eau, il faut attendre qu’elle remonte.
+- **Enchaînement** : l’Attaque par le feu, l’Inondation et l’Éboulement infligent ×1,4 aux ennemis leurrés ou immobilisés par une compétence.
+- Les bêtes et les éléphants souffrent davantage du feu et s’affolent : ils perdent leur action ce tour-ci. Les stratagèmes n’ont que la moitié de leur effet sur les bêtes géantes.
+- **Mérite** : en cas de victoire, moins vous perdez d’hommes, plus vous gagnez d’étoiles — deux étoiles à 35 % de pertes ou moins, trois à 15 % ou moins. Une victoire où au moins un stratagème a porté rapporte 10 % de pièces en plus avec deux étoiles et 25 % avec trois.
+- Le bouton des stratagèmes (à côté de celui des compétences) bascule entre manuel et automatique. En automatique, la bataille ne s’arrête plus à chaque tour et le commandement automatique choisit les stratagèmes.
+
 ### Combat terrestre — Ordres
 
 Le résumé en bas présente les commandants, leurs compétences et les ennemis identifiés par reconnaissance. Au combat, il indique aussi les intentions connues de l’ennemi et son avantage ou désavantage face à l’unité alliée sélectionnée.

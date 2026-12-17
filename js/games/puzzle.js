@@ -166,7 +166,11 @@
         else {
           var a = pegs[sel], b = pegs[i];
           if (!b.length || b[b.length - 1] > a[a.length - 1]) { b.push(a.pop()); placed = i; moves++; }
-          else UI.toast('큰 돌은 작은 돌 위에 놓을 수 없다.', 'info', 1500);
+          else {
+            G.MinigameArt.animate(buttons[i], { boxShadow: ['inset 0 0 0 transparent', 'inset 0 0 22px #ff774f', 'inset 0 0 0 transparent'] },
+              G.FX.minigames.hanoi.rejectMs);
+            UI.toast('큰 돌은 작은 돌 위에 놓을 수 없다.', 'info', 1500);
+          }
           sel = null;
         }
         draw(placed);
@@ -188,7 +192,7 @@
         '<div class="balance-stage balance-loaded"><div class="pans">' + G.MinigameArt.sprite('scales', 'scale-picture scale-stand') +
         G.MinigameArt.sprite('scales', 'scale-picture scale-arm') + ['L', 'R'].map(function (side) {
           return '<div class="balance-suspension ' + side + '">' + G.MinigameArt.sprite('scales', 'scale-picture scale-chain') +
-            '<div class="pan"></div><span class="pan-label"></span></div>';
+            '<div class="pan"></div>' + G.MinigameArt.sprite('scales', 'scale-picture scale-rim') + '<span class="pan-label"></span></div>';
         }).join('') + '</div></div><div class="gems gem-rack' + (NG > 9 ? ' many' : '') + '"></div><div class="bstat center" role="status"></div>',
         buttons: [{ id: 'weighButton', label: '단다', value: 'w', cls: 'navy', onClick: function () { weigh(); return false; } }, { label: '고른다', value: 'p', onClick: function () {
           if (!done && !drag) { phase = 'pick'; if (weighTimer != null) finishWeigh(); else draw(); }
@@ -210,8 +214,8 @@
       var c = win.content, tilt = 0, msg = '천칭을 쓸 수 있는 횟수: ' + tries, warning = '', fx = G.FX.minigames.balance;
       var rack = c.querySelector('.gem-rack'), scale = c.querySelector('.pans'), stat = c.querySelector('.bstat');
       var trays = U.$$('.pan', scale), labels = U.$$('.pan-label', scale), stones = [], slots = [], flights = [];
-      var drag = null, skipClick = null;
-      var motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+      var drag = null, skipClick = null, swing = [], layout = [];
+      var arm = scale.querySelector('.scale-arm'), chains = U.$$('.balance-suspension', scale);
       win.el.classList.add('balance-win');
       scale.style.setProperty('--balance-tilt-ms', fx.tiltMs + 'ms');
       G.MinigameArt.mount(c, 'balance');
@@ -280,55 +284,107 @@
         drag = null;
         if (!old.copy) return;
         skipClick = old.stone; // 브라우저가 놓은 뒤 보내는 클릭으로 한 번 더 옮기지 않는다.
+        var from = old.copy.getBoundingClientRect();
         old.copy.remove();
         old.stone.classList.remove('gem-source');
         if (old.target) old.target.classList.remove('gem-target');
         var target = ev.type === 'pointerup' && dropTarget(ev);
-        if (target) place(old.i, target === rack ? '' : target === trays[0] ? 'L' : 'R', true);
+        var side = !target ? where(old.i) : target === rack ? '' : target === trays[0] ? 'L' : 'R';
+        if (side === where(old.i)) fly(old.i, from, true);
+        else place(old.i, side, from);
       }
-      function fly(i, from) {
+      function fly(i, from, settle) {
         var stone = stones[i], to = stone.getBoundingClientRect();
-        if (!motion.matches || !stone.animate || !from.width || !to.width) return;
+        if (!from.width || !to.width) return;
         // 게임 창을 화면에 맞춰 줄이므로 실제 이동 거리를 보석 자체의 좌표로 돌린다.
         var zoom = to.width / stone.offsetWidth;
         var dx = (from.left + from.width / 2 - to.left - to.width / 2) / zoom;
         var dy = (from.top + from.height / 2 - to.top - to.height / 2) / zoom;
-        var lift = Math.min(dy, 0) - fx.lift;
-        flights[i] = stone.animate([
-          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + from.width / to.width + ')' },
-          { transform: 'translate(' + dx * 0.46 + 'px,' + lift + 'px) scale(1.13)', offset: 0.53 },
-          { transform: 'none' }
-        ], { duration: fx.moveMs, easing: 'cubic-bezier(.24,.55,.35,1)' });
+        var frames = [{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + from.width / to.width + ')',
+          easing: settle ? 'ease-in-out' : 'ease-out' }];
+        if (!settle) frames.push({ transform: 'translate(' + dx * 0.32 + 'px,' + (Math.min(dy, 0) - fx.lift) + 'px) scale(1.1)',
+          offset: 0.43, easing: 'ease-in' });
+        if (where(i)) frames.push({ transform: 'none', offset: fx.contact, easing: 'ease-out' },
+          { transform: 'translateY(-' + fx.bounce + 'px)', offset: 0.85, easing: 'ease-in' });
+        frames.push({ transform: 'none' });
+        flights[i] = G.MinigameArt.animate(stone, frames, settle ? fx.settleMs : fx.moveMs);
+      }
+      // 보석이 닿을 때의 반동만 나타낸다. 실제 무게를 재는 기울기와 별개다.
+      function rock(side, ms) {
+        swing.forEach(function (a) { if (a) a.cancel(); });
+        swing = [];
+        if (!side) return;
+        var angle = (side === 'L' ? -1 : 1) * fx.swingDeg, drop = angle * fx.trayShift / fx.tiltDeg;
+        var beats = [0, 1, -.36, .12, 0];
+        swing.push(G.MinigameArt.animate(arm, { rotate: beats.map(function (v) { return angle * v + 'deg'; }) }, fx.swingMs, ms));
+        chains.forEach(function (chain, j) {
+          swing.push(G.MinigameArt.animate(chain, { translate: beats.map(function (v) {
+            return '0 ' + (j ? drop : -drop) * v + '%';
+          }) }, fx.swingMs, ms));
+        });
+      }
+      // 접시 바닥에서 시작해 아래층의 보석 사이에 다음 층을 얹는다. 두 접시 모두 무게와 무관하게 개수로만 쌓는다.
+      function stack(pile, positions) {
+        var cols = fx.baseCols;
+        while (cols < fx.maxCols && pile.length > cols * (cols + 1) / 2) cols++;
+        var size = fx.bowlWidth / (1 + (cols - 1) * fx.spacing);
+        var width = cols, row = 0, n = 0;
+        while (n < pile.length) {
+          var count = Math.min(width, pile.length - n);
+          for (var j = 0; j < count; j++) {
+            var x = 0.5 + size * ((j - (count - 1) / 2) * fx.spacing - 0.5);
+            positions[pile[n++]] = { x: x, y: row * fx.rise * size, size: size };
+          }
+          if (pile.length - n <= width * (width - 1) / 2) width--;
+          row++;
+        }
       }
       function draw(dropped) {
-        var moved = [], focused = document.activeElement, restoreFocus = false;
+        var moved = [], focused = document.activeElement, restoreFocus = false, positions = [];
+        stack(left, positions);
+        stack(right, positions);
         stones.forEach(function (stone, i) {
           var side = where(i), parent = side === 'L' ? trays[0] : side === 'R' ? trays[1] : slots[i];
+          var pos = positions[i], old = layout[i], same = stone.parentNode === parent;
           stone.setAttribute('aria-label', '보석 ' + (i + 1) + (side === 'L' ? ' · 왼쪽 접시' : side === 'R' ? ' · 오른쪽 접시' : ''));
-          if (stone.parentNode !== parent) moved.push({ i: i, parent: parent, from: stone.getBoundingClientRect() });
+          if (same && (!pos || (old && old.x === pos.x && old.y === pos.y && old.size === pos.size))) return;
+          var released = dropped && i === dropped.i;
+          moved.push({ i: i, parent: parent, same: same, settle: same || released,
+            from: released ? dropped.from : stone.getBoundingClientRect() });
         });
+        layout = positions;
         moved.forEach(function (move) {
-          var stone = stones[move.i];
+          var stone = stones[move.i], pos = positions[move.i];
           if (flights[move.i]) flights[move.i].cancel();
-          restoreFocus = restoreFocus || stone === focused;
-          move.parent.appendChild(stone);
+          if (pos) {
+            stone.style.setProperty('--stone-x', pos.x * 100 + '%');
+            stone.style.setProperty('--stone-y', pos.y * 100 + '%');
+            stone.style.setProperty('--stone-size', pos.size * 100 + '%');
+          }
+          if (!move.same) {
+            restoreFocus = restoreFocus || stone === focused;
+            move.parent.appendChild(stone);
+          }
         });
         [left, right].forEach(function (pile, i) {
-          trays[i].style.setProperty('--pan-cols', pile.length >= 10 ? 6 : Math.min(Math.max(pile.length, 1), 4));
+          trays[i].style.setProperty('--stone-font', pile.length > 15 ? '11px' : pile.length > 6 ? '13px' : '15px');
           labels[i].textContent = (i === 0 ? '왼쪽 ' : '오른쪽 ') + pile.length + '개';
         });
         scale.style.setProperty('--balance-angle', tilt * fx.tiltDeg + 'deg');
         scale.style.setProperty('--balance-drop', tilt * fx.trayShift + '%');
         win.weighButton.disabled = weighTimer != null || phase === 'pick';
         stat.textContent = phase === 'pick' ? '무거운 보석을 고르십시오.' : warning || msg;
-        // 끌어서 놓은 보석은 이미 손끝을 따라왔으므로 출발점에서 다시 날아오지 않는다.
-        if (!dropped) moved.forEach(function (move) { fly(move.i, move.from); });
+        moved.forEach(function (move) { fly(move.i, move.from, move.settle); });
         if (restoreFocus) focused.focus({ preventScroll: true });
       }
       function gem(i) {
         if (drag || done || weighTimer != null) return;
         if (phase === 'pick') {
           done = true;
+          stones[heavy].classList.add('gem-true');
+          if (i !== heavy) stones[i].classList.add('gem-wrong');
+          G.MinigameArt.animate(stones[heavy], { filter: ['brightness(1)', 'brightness(1.9) drop-shadow(0 0 6px #ffdb63)',
+            'brightness(1.15) drop-shadow(0 0 3px #ffdb63)'] }, fx.glintMs);
           if (i === heavy) { stat.innerHTML = '<span class="good-text">문이 열렸다!</span>'; setTimeout(function () { win.close(true); resolve(true); }, 900); }
           else { stat.innerHTML = '<span class="warn-text">바닥이 흔들리며 문이 닫혔다... (' + (heavy + 1) + '번이 진짜였다)</span>'; setTimeout(function () { win.close(false); resolve(false); }, 1500); }
           return;
@@ -336,7 +392,7 @@
         var w = where(i);
         place(i, !w ? 'L' : w === 'L' ? 'R' : '');
       }
-      function place(i, side, dropped) {
+      function place(i, side, from) {
         var w = where(i);
         if (done || phase !== 'weigh' || weighTimer != null || w === side) return;
         if (w === 'L') left.splice(left.indexOf(i), 1);
@@ -344,7 +400,8 @@
         if (side === 'L') left.push(i);
         if (side === 'R') right.push(i);
         warning = '';
-        draw(dropped);
+        draw(from && { i: i, from: from });
+        rock(side, fx.contact * (from ? fx.settleMs : fx.moveMs));
       }
       function finishWeigh() {
         clearTimeout(weighTimer);
@@ -357,6 +414,7 @@
         if (tries <= 0) { warning = '더 이상 천칭을 쓸 수 없다. 「고른다」를 누르십시오.'; draw(); return; }
         if (!left.length || left.length !== right.length) { warning = '양쪽 접시에 같은 개수를 올려야 한다.'; draw(); return; }
         warning = '';
+        rock();
         tries--;
         var l = left.indexOf(heavy) >= 0, r = right.indexOf(heavy) >= 0;
         tilt = l ? -1 : r ? 1 : 0;

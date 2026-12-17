@@ -161,12 +161,19 @@
   };
 
   // ---------------------------------------------------------------- 조합 의뢰에 붙이기 (js/systems/quest.js 감싸기)
-  function make(c, blk) {
+  /** 이 조합의 blk번째 열흘에 보물 지도가 나오면 그 자리와, 이어서 굴릴 주사위 */
+  function spotOf(c, blk) {
     var s = S(), b = B();
     if (s.player.fame < b.minFame) return null;
     var rng = U.makeRng(U.strHash('treasure' + c.id + ':' + blk));
     if (rng() > b.chance) return null;
-    var sp = pickSpot(rng, c); if (!sp) return null;
+    var sp = pickSpot(rng, c);
+    return sp ? { sp: sp, rng: rng } : null;
+  }
+  function make(c, blk) {
+    var s = S(), b = B();
+    var at = spotOf(c, blk); if (!at) return null;
+    var rng = at.rng, sp = at.sp;
     var r = b.reward, k = (sp.d - b.minD) / Math.max(1, b.maxD - b.minD);
     var pay = Math.round((r[0] + (r[1] - r[0]) * (0.6 * k + 0.4 * rng())) / 100) * 100;   // 멀수록 많다 (가까운 섬은 1만 닢 남짓)
     pay = U.clamp(pay, r[0], r[1]);
@@ -191,6 +198,16 @@
       try {
         var s = S(), blk = Math.floor(s.day / 10), q = make(c, blk);
         if (q && TH.list().length < B().maxMaps && !Q.list().some(function (x) { return x.key === q.key; }) && !(s.questDone && s.questDone[q.key])) out.push(q);
+      } catch (e) { console.error(e); }
+      return out;
+    };
+    // 보물 지도의 뱃길도 조합 의뢰와 함께 미리 재 둔다 (Q.routePairs)
+    var routePairs = Q.routePairs;
+    if (routePairs) Q.routePairs = function (c, blk) {
+      var out = routePairs.apply(this, arguments);
+      try {
+        var at = spotOf(c, blk == null ? Math.floor(S().day / 10) : blk);
+        if (at) out.push([c, { lon: at.sp.lon, lat: at.sp.lat }]);
       } catch (e) { console.error(e); }
       return out;
     };

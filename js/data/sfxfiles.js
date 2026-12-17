@@ -55,6 +55,9 @@
       landCharge: { f: land(['hooves']).concat(nat(['horse_snort'])), v: .39, rate: [.88,1.16], mode: 'layer' },
       landClash:  { f: land(['steel','clash']), also: rpg(['knifeSlice','knifeSlice2','chop']), v: .59, rate: [.82,1.06], cycle: true },
       landCall:   { f: nat(['war_drums']).concat(rpg(['drawKnife1','drawKnife2','drawKnife3'])), v: .48, rate: [.81,1.05] },
+      // 계략 (2026-12-18): 합성음 위에 육상전 녹음을 겹친다 — 화계는 불이 터지는 소리, 낙석은 흙더미가 무너지는 소리를 낮게. 같은 녹음이 잇달아 나지 않게 둘씩 둔다.
+      landFire:   { f: land(['fire','earth']), v: .74, rate: [.84,.96], mode: 'layer' },
+      landRock:   { f: land(['earth','thunder']), v: .8, rate: [.72,.84], mode: 'layer' },
       sword:    { f: rpg(['knifeSlice', 'knifeSlice2']), v: 0.5, rate: [0.9, 1.1], mode: 'layer' },   // 칼을 휘두르는 쉭 소리 (+ 합성 쇳소리)
       draw:     { f: rpg(['drawKnife1', 'drawKnife2', 'drawKnife3']), v: 0.75, rate: [0.92, 1.05] },   // 칼을 뽑는다: 일기토·육상전·백병전 시작
       cut:      { f: rpg(['chop', 'knifeSlice2']), v: 0.55, rate: [0.85, 1.05] },        // 일기토에서 칼이 들어갔을 때

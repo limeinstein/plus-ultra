@@ -1530,6 +1530,38 @@ button.pcard { cursor: pointer; }
 .lw-report b { color: var(--brass-hi); }
 .lw-report + .lw-btns { justify-content: center; }
 .lw-report + .lw-btns .btn { min-width: 138px; }
+/* 육상전 계략 패 (2026-12-18): 군령 구슬 · 패 다섯 장 · 진격 단추. 싸우는 동안에는 흐려지고 기록은 한 줄만 보인다 */
+.lw-ploys { display: flex; align-items: stretch; gap: 8px; border: 1px solid #9d774b91; border-radius: 5px; background: #140d08a8; padding: 4px 7px; }
+.lw-ploys[hidden], .lwar .btn[hidden] { display: none; }
+.lw-wit { display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 78px; font-size: 14px; color: #e9d7b0; letter-spacing: 0; }
+.lw-wit b { font-size: 20px; color: #ffe08a; margin-left: 3px; }
+.lw-wit div { display: flex; gap: 3px; }
+.lw-wit i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid #b99455; background: #2a1d12; }
+.lw-wit i.on { background: radial-gradient(#fff3b8,#f0a92a); box-shadow: 0 0 5px #ffb52a; }
+.lw-cards { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.lw-ploy { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 7px; align-items: center; text-align: left; padding: 2px 8px 2px 4px; min-width: 0;
+  border: 1px solid #a98755; border-radius: 6px; background: linear-gradient(#3a2a1a,#231810); color: #f6e7c6; font-family: var(--serif); letter-spacing: 0; cursor: pointer; }
+.lw-ploy-mark { grid-row: 1 / 3; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 25px; font-weight: 900; color: #2a1608; background: radial-gradient(#f1cf86,#b98a3c); border-radius: 50%; }
+.lw-ploy-mark canvas { width: 48px; height: 48px; }
+.lw-ploy b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lw-ploy i { font-style: normal; font-size: 12px; color: #ffd98a; white-space: nowrap; }
+.lw-ploy small { grid-column: 2 / 4; font-size: 12.5px; color: #d9c8a6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lw-ploy:disabled { cursor: default; }
+.lw-ploy.is-off { filter: grayscale(.8); opacity: .55; }
+.lw-ploys:not(.is-planning) .lw-ploy { opacity: .62; }
+.lw-ploys:not(.is-planning) .lw-ploy.is-off { opacity: .36; }
+.lw-ploy.is-best { border-color: #ffd877; box-shadow: 0 0 8px 1px #ffb12766; }
+.lw-ploy.is-risk { border-color: #ff8a70; }
+.lw-ploy.is-risk small { color: #ffb09c; }
+.lw-ploy.is-pick { outline: 2px dashed #bfeaff; outline-offset: 1px; }
+.lw-ploy.is-on { border-color: #fff0b0; background: linear-gradient(#7a531c,#4b300f); box-shadow: 0 0 10px 2px #ffc23d, inset 0 0 10px #ffd96066; }
+.lw-ploy.is-on small { color: #fff3c9; }
+.lw-ploy:enabled:hover, .lw-ploy:focus-visible { outline: 2px solid #ffdc88; }
+.lwar .lw-advance.btn { align-self: center; min-width: 148px; padding: 9px 12px; font-size: 17px; font-weight: 700; }
+.lw-hint.lw-say { text-align: left; padding-left: 8px; font-size: 16px; color: #f3e6c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lw-merit { color: #ffe9b0; }
+.lw-merit span { color: #ffd24a; letter-spacing: 2px; font-size: 18px; }
+.lw-merit span i { font-style: normal; color: #6b5a40; }
 /* 윗줄 상태 표시: 두 줄 칸 (이름 + 값) */
 .hud .cell.two { gap: 7px; padding: 0 12px; height: 42px; }
 .hud .cell.two .tv { display: flex; flex-direction: column; justify-content: center; line-height: 1.12; }

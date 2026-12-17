@@ -1,6 +1,8 @@
 /* 돛 개조의 저장값·비용·범장 선택. 그림은 js/art/saildesign.js에서 만든다. */
 (function(G){'use strict';
   var D=G.SailDesign={};
+  /* 조선소 값 깎기(js/city/shipyard.js Y.hagK)에 성공한 동안에는 돛 개조비도 같은 몫만큼 싸다 */
+  function yk(c){var Y=G.Scenes&&G.Scenes.city&&G.Scenes.city.B&&G.Scenes.city.B.shipyard;return c&&Y&&Y.hagK?Y.hagK(c):1;}
   D.design=function(id){return G.SAIL_DESIGN[id]||G.SAIL_DESIGN.plain;};
   D.shape=function(id){return G.SAIL_SHAPES.filter(function(s){return s.id===id;})[0]||G.SAIL_SHAPES[0];};
   D.clean=function(sh){var design=D.design(sh.sailDesign).id;return {shape:D.shape(sh.sailShape).id,design:design,ink:design!=='plain'&&design!=='nation_dutch'&&/^#[0-9a-f]{6}$/i.test(sh.sailInk||'')?sh.sailInk.toLowerCase():null,color:/^#[0-9a-f]{6}$/i.test(sh.sailColor||'')?sh.sailColor.toLowerCase():null};};
@@ -12,7 +14,7 @@
     return '';
   };
   D.quote=function(c,sh,picked){
-    var cur=D.clean(sh),next=D.clean(picked),b=G.BALANCE.sailRefit,t=G.SHIP[sh.type],n=Math.max(1,sh.sails.length),lines=[],rate=c?G.R.priceLevel(c,'ship'):1;
+    var cur=D.clean(sh),next=D.clean(picked),b=G.BALANCE.sailRefit,t=G.SHIP[sh.type],n=Math.max(1,sh.sails.length),lines=[],rate=c?G.R.priceLevel(c,'ship')*yk(c):1;
     function add(name,cost){lines.push({name:name,cost:Math.ceil(cost*rate/10)*10});}
     if(!D.canShape(sh.type,next.shape))return {blocked:'거북선은 덮개와 돛 접기 구조 때문에 선종 고유 범장을 유지합니다.',lines:[],total:0};
     if(cur.shape!==next.shape||(picked.sailReset&&next.shape==='native'&&D.rigKey(sh.type,sh)!==''))add('돛 모양·삭구 교체',Math.max(b.shapeMin,t.price*b.shapeRate)+n*b.shapeMast);
@@ -33,6 +35,6 @@
     G.State.log(sh.name+'호의 돛을 개조했다. ('+q.lines.map(function(l){return l.name;}).join(' · ')+' · '+G.U.num(q.total)+'닢)');
     return {ok:true,cost:q.total};
   };
-  D.legacyCost=function(c,sh){var b=G.BALANCE.sailRefit;return Math.ceil(Math.max(b.legacyMastMin,G.SHIP[sh.type].price*b.legacyMastRate)*G.R.priceLevel(c,'ship')/10)*10;};
+  D.legacyCost=function(c,sh){var b=G.BALANCE.sailRefit;return Math.ceil(Math.max(b.legacyMastMin,G.SHIP[sh.type].price*b.legacyMastRate)*G.R.priceLevel(c,'ship')*yk(c)/10)*10;};
   D.label=function(sh){var p=D.clean(sh);return D.shape(p.shape).name+' · '+D.design(p.design).name;};
 })(window.G=window.G||{});

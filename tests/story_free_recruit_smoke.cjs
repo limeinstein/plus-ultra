@@ -74,9 +74,12 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
           ok(ready(id) && tavern.candidates(city).includes(m) && news.includes(m.name), id + ' 선행 장면 날짜에 등장·소문');
           ok(await tavern.hireMate(city, m), id + ' 조연 등용');
         }
-        ok(G.Story.isFreeCast(G.MATE.little_prince) && G.Story.isFreeCast(G.MATE.jina), '다른 사건 명부의 이야기 조연 연결');
+        // 이야기 밖에 만나는 사건이 따로 있는 사람은 자유 항해 술집에 서지 않는다 (2026-12-17 사용자 결정 — 셰헤라자드 제보)
+        s.date = { y: 1497, m: 9, d: 4 };
+        ok(['little_prince', 'jina', 'scheherazade'].every(id => !G.Story.isFreeCast(G.MATE[id]) && !G.MateMove.where(id)) &&
+          !G.CITY_DATA.some(c => c && tavern.candidates(c).some(m => ['little_prince', 'jina', 'scheherazade'].includes(m.id))),
+          '별에서 온 소년·지나·셰헤라자드는 자유 항해 술집 명부에 없다 (각자의 사건으로 만난다)');
         s.date = { y: 1480, m: 5, d: 1 };
-        ok(ready('jina') && G.MateMove.where('jina').id === 177, '지나가 바닷길 노래와 같은 시기의 항주에 등장');
         ok(!ready('sy_imcheosa') && !ready('jh_jane'), '권력자 등용 제외');
       } finally {
         closeAchievement.disconnect();

@@ -200,8 +200,10 @@ const KINDS = ['chase', 'bridge', 'cipher', 'beads'];
     const first = await page.evaluate(() => G.Games.pz3.last.answer[0]);
     await click('.pz3-bead[data-k="' + first[0] + '"]'); await click('.pz3-bead[data-k="' + first[2] + '"]');
     assert.equal(await page.locator('.pz3-bead.out').count(), 3);
+    assert.equal(await page.locator('.pz3-tray svg > *').count(), 1);
     await page.keyboard.press('Backspace');
     assert.equal(await page.locator('.pz3-bead.out').count(), 0);
+    assert.equal(await page.locator('.pz3-bead i, .pz3-tray svg > *').count(), 0, '무른 줄과 구슬의 잔상이 남았다');
     assert.equal(await page.locator('.pz3-bonus.lost').count(), 1);
     await solve('beads');
     assert.equal(await result(), true);
@@ -284,6 +286,7 @@ const KINDS = ['chase', 'bridge', 'cipher', 'beads'];
     await shot('bridge-broken');
     await page.keyboard.press('Backspace');
     assert.equal(await page.locator('.deck.used').count(), 0);
+    assert.equal(await page.locator('.pz3-walker').evaluate(el => el.getAnimations().length), 0, '무른 뒤에도 제독이 걷는다');
     await click('.pz3-win .foot .btn:last-child'); await result();
     for (const [kind, id, selector] of [
       ['bridge', 'knossos', '.mark image[href*="pz-thread."]'],

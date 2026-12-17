@@ -810,6 +810,28 @@ The bottom summary explains fleet orders and the battle chart. Blue dots are all
 | 4 | Begin battle | Start the fight |
 | 5 | Avoid | Retreat (if it fails, the enemy strikes your rear) |
 
+### Land Battles — Stratagems
+
+Before each advance you may pick one stratagem. You can also advance without one by pressing Space. Stratagems cost **command points**: you start with 3, regain 1 at the end of every turn, and hold at most 5. If the admiral or the first mate has Intelligence 80 or higher you start with 1 more, and the higher their Intelligence, the harder stratagems hit.
+
+The **wind** is shown at the top right of the field, and each lane is marked **woods, stream or hill**. Read the note on each card and the estimate that appears when you choose a lane. Keys 1–5 pick a card and ↑↓ pick a lane.
+
+| Stratagem | Cost | Where | Effect |
+| --- | --- | --- | --- |
+| Fire Attack | 2 | The tile of an enemy front unit. Stronger and longer-burning in a woods lane. | The unit on the burning tile takes losses and is burned. At the end of the turn the fire spreads to the next tile downwind. |
+| Flood Attack | 2 | A field with a stream | Hits every enemy in the stream lane and keeps them from acting that turn. The dam starts at level 1 and rises one level each turn up to 3; the higher, the stronger. From level 2 the front units of the neighbouring lanes are hit too. |
+| Rockfall | 2 | A hill lane your side holds. Once per hill | Strikes the enemy front unit hard and pins it. The unit right behind is hit as well. |
+| Lure | 1 | An enemy front unit | For two turns that unit takes ×1.5 damage and deals ×0.7. Your infantry go for it. |
+| Rally | 1 | Anywhere | Unit commanders' morale +3, attack ×1.15 this turn |
+
+- **Wind**: with a tailwind, fire spreads to the enemy's rear line; with a crosswind, to the lane above or below. **With a headwind it spreads to your own front line**, so it is better not to use it. With no wind it does not spread. Zhuge Liang's "Southeast Wind" turns the wind into a tailwind.
+- **Where fire will not catch**: in rain, on ice, in the stream lane, and in a lane soaked by water. Snowfields and deserts burn poorly.
+- **Water and fire**: a soaked lane cannot be set alight for two turns, and fires already burning there go out. Enemy musketeers and artillery in a soaked lane are weakened by wet powder (×0.7). Rain makes the Flood Attack stronger. After releasing the water you must wait for it to rise again.
+- **Chain**: Fire Attack, Flood Attack and Rockfall deal ×1.4 to enemies that are lured or pinned by a skill.
+- Beasts and elephants are hurt more by fire and panic, losing their action that turn. Stratagems have only half their effect on giant beasts.
+- **Merit**: when you win, the fewer crew you lost, the more stars you earn — two stars at 35% or less, three at 15% or less. A win in which at least one stratagem landed pays 10% more gold with two stars and 25% more with three.
+- The stratagem toggle (next to the skill toggle) switches between manual and auto. On auto the battle no longer pauses each turn, and the auto-command picks stratagems as it goes.
+
 ### Land Battles — Orders
 
 Use the bottom summary to inspect commanders, skills and scouted enemies. During combat it also shows known enemy intentions and the matchup with the selected friendly unit.

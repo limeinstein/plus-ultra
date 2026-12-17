@@ -325,7 +325,7 @@
     // 입항 직후 성문을 열었다면 뒤늦은 항구 준비가 탐험 지도를 덮어쓰지 않게 한다.
     if (!destination && gateVisit === Game.state.loc) return;
     gateVisit = land ? Game.state.loc : null;
-    var tok = ++pwTok, state = Game.state, v = Game.warmView(state, land ? 'land' : 'sea'), ship = 0;
+    var tok = ++pwTok, state = Game.state, v = Game.warmView(state, land ? 'land' : 'sea'), ship = 0, holdFrom = Date.now();
     if (!v || document.hidden) return;
     function active() { return tok === pwTok && !launchPreparing && Game.sceneName === 'city' && Game.state === state && state.loc.city === c.id; }
     function schedule() {
@@ -336,7 +336,12 @@
     function step(deadline) {
       if (!active() || !Game.renderer) return;
       if (Game.passingDays) { setTimeout(schedule, 60); return; }
+      // 거리를 걷거나 넘기는 중, 방금 누르거나 움직인 직후에는 미룬다 — 배 모형·셰이더 준비 한 걸음(0.1~0.25초)이 걸음과 끌기를 끊지 않게.
+      // 손을 계속 놀리는 사람도 있으니 한 걸음을 cityWarmHoldMs보다 오래 미루지는 않는다.
+      var lf = G.FX.loader || {}, nowMs = Date.now();
+      if (!land && (nowMs - (Game.lastInput || 0) < (lf.cityWarmQuietMs || 0) || (G.Town && G.Town.moving && G.Town.moving())) && nowMs - holdFrom < (lf.cityWarmHoldMs || 0)) { setTimeout(schedule, 120); return; }
       if (deadline && deadline.timeRemaining() < 4) { schedule(); return; }
+      holdFrom = Date.now();
       try {
         if (!Game.renderer.prewarm(v, true)) { Game.renderer.finish().then(schedule); return; }
         if (land) return;

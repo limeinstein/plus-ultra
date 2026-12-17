@@ -57,6 +57,40 @@
       ask = true: 제독이 직접 찾는다(E.seek) — 청하는 상인이 없는 열흘이어도, 호위를 마친 뒤 쉬는 날이어도 찾고, 거절한 상인 대신 다른 상인 */
   /** 이익이 적어도 받는 품삯 (옛 호위는 왕복 날수 × feeDay) */
   E.fee = function (n) { var B = K(); return n && n.fee ? n.fee : Math.round((n ? n.days : 0) * 2 * B.feeDay); };
+  /** 호위를 청할 상인이 다녀올 도시와 물건: 섞어서 앞의 몇 곳만 따져, 그 도시에서 사 와 여기서 팔 때 가장 많이 남는 것 (없으면 null) */
+  function bestTrade(c, s, B, rng) {
+    var known = s.known || [];
+    var all = G.CITY_DATA.filter(function (d) {
+      if (d.id === c.id || !d.port || !R.cityExists(d, s.date) || !goodsOf(d).length) return false;
+      var dist = G.Geo.dist(c.lon, c.lat, d.lon, d.lat);
+      return dist >= B.dist[0] && dist <= B.dist[1];
+    });
+    var cand = all.filter(function (d) { return known.indexOf(d.id) >= 0; });
+    if (!cand.length) cand = all.filter(function (d) { return G.Geo.dist(c.lon, c.lat, d.lon, d.lat) <= (B.dist[0] + B.dist[1]) / 2; });
+    cand = cand.map(function (d) { return [rng(), d]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(0, 6).map(function (x) { return x[1]; });
+    var best = null;
+    cand.forEach(function (d) {
+      goodsOf(d).forEach(function (g) {
+        if ((c.goods || []).indexOf(g) >= 0) return;
+        var buy = R.buyPrice(d, g), gain = R.sellPrice(c, g) - buy;
+        if (gain > buy * 0.12 && (!best || gain > best.gain)) best = { d: d, g: g, gain: gain };
+      });
+    });
+    return best;
+  }
+  /** 지금 E.offer(c)가 물어볼 뱃길 [[이 도시, 다녀올 도시]] — 요청을 만들거나 적어 두지 않는다. 「할 일」이 뜨기 전에 미리 재 둔다 (js/scenes/city.js · R.routeWarm) */
+  E.routePairs = function (c) {
+    var s = S(), e = E.st(), B = K();
+    if (!s || e.now || !c || !c.port || s.day < (e.cool || 0)) return [];
+    if (G.Tutorial && G.Tutorial.active && G.Tutorial.active()) return [];
+    if (!s.fleet.ships.length) return [];
+    var key = c.id + ':' + Math.floor(s.day / 10);
+    if (e.no === key || (e.off && e.off.key === key)) return [];
+    var rng = U.makeRng(U.strHash('escort' + key));
+    if (!(rng() < B.chance)) return [];
+    var best = bestTrade(c, s, B, rng);
+    return best ? [[c, best.d]] : [];
+  };
   E.offer = function (c, ask) {
     var s = S(), e = E.st(), B = K();
     if (!s || e.now || !c || !c.port || (!ask && s.day < (e.cool || 0))) return null;
@@ -68,24 +102,7 @@
     if (e.off && e.off.key === key && (e.off.offer || !ask)) return e.off.offer;
     var rng = U.makeRng(U.strHash('escort' + key)), offer = null;
     if (rng() < B.chance || ask) {
-      var known = s.known || [];
-      var all = G.CITY_DATA.filter(function (d) {
-        if (d.id === c.id || !d.port || !R.cityExists(d, s.date) || !goodsOf(d).length) return false;
-        var dist = G.Geo.dist(c.lon, c.lat, d.lon, d.lat);
-        return dist >= B.dist[0] && dist <= B.dist[1];
-      });
-      var cand = all.filter(function (d) { return known.indexOf(d.id) >= 0; });
-      if (!cand.length) cand = all.filter(function (d) { return G.Geo.dist(c.lon, c.lat, d.lon, d.lat) <= (B.dist[0] + B.dist[1]) / 2; });
-      // 섞어서 앞의 몇 곳만 따져 본다: 그 도시에서 사 와 여기서 팔 때 가장 많이 남는 물건
-      cand = cand.map(function (d) { return [rng(), d]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(0, 6).map(function (x) { return x[1]; });
-      var best = null;
-      cand.forEach(function (d) {
-        goodsOf(d).forEach(function (g) {
-          if ((c.goods || []).indexOf(g) >= 0) return;
-          var buy = R.buyPrice(d, g), gain = R.sellPrice(c, g) - buy;
-          if (gain > buy * 0.12 && (!best || gain > best.gain)) best = { d: d, g: g, gain: gain };
-        });
-      });
+      var best = bestTrade(c, s, B, rng);
       if (best) {
         var zone = G.Ships.zone(c.lon, c.lat), big = Math.min(1, s.player.fame / B.bigFame);
         // 그 바다의 상선 가운데서 고른다: 이름이 덜 났으면 작은 배를 모는 상인, 이름이 나면 큰 배를 모는 상인

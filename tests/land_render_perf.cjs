@@ -85,7 +85,7 @@ const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),asser
     s.landFormation={aide:'macleod',units:ids.map((cmdr,pos)=>({pos,cmdr,type:['art','cav','inf','drg','gun','inf','art','inf','gun'][pos]}))};
     await settle();const keys=()=>I.list('sprites/').filter(k=>!!I.get(k)),before=new Set(keys());
     G.U.rng.setState(768);const start=performance.now();
-    const battle=G.Games.landWar({enemy:{name:'한양 수비대',kind:'garrison',n:365},party:120,terr:'grass',guns:true,cityId:190,conquest:true,practice:true});
+    const battle=G.Games.landWar({ploys:false,enemy:{name:'한양 수비대',kind:'garrison',n:365},party:120,terr:'grass',guns:true,cityId:190,conquest:true,practice:true});
     const D=G.Games._landDebug,cv=document.querySelector('.lw-stage canvas');
     D.draw();await settle();D.draw();read(cv);await settle();
     const loaded=keys().filter(k=>!before.has(k));

@@ -112,6 +112,7 @@
       if (cur == null || !exists(city(cur), y) || MM.range(m.id).indexOf(cur) < 0) {
         var st = pickStart(m.id, y);
         if (st != null) s.mateLoc[m.id] = st;
+        else if (cur != null && (m.tale || m.eventOnly)) delete s.mateLoc[m.id];   // 다닐 곳이 없는 사건 인물의 옛 자리 — 예전 일지의 알렉산드리아 셰헤라자드 (2026-12-17)
       }
     });
     return s.mateLoc;

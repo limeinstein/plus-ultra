@@ -1,10 +1,14 @@
 /* 가로형 육상전 — 좌우 3×3 편성, 자동 전투와 결과판. 규칙은 landwarboard.js에 둔다.
-   landWar({enemy, party, terr, guns, flee, hold, halt, conquest, skip, practice, noHurt, fastEnd})
+   차례마다 진격하기 전에 계략 한 장(화계·수계·낙석·유인·격려)을 고른다. 「계략 자동」이면 멈추지 않는다.
+   landWar({enemy, party, terr, guns, flee, hold, halt, conquest, skip, practice, noHurt, fastEnd, wind, ploys})
+   wind: 바람을 정해 둔다(tail·head·up·down·calm) · ploys: false면 계략 없이 예전처럼 자동으로만 싸운다 · fastEnd일 때 autoPloy로 자동 지휘('smart')를 켠다
    → {res, dead, back, left, leaderDown, held, spoils}. 정산한 금화에는 spoils.paid를 붙인다. */
 (function (G) {
   'use strict';
   var U = G.U, UI = G.UI, I = G.Img, B = G.LandBoard, K = G.BALANCE.landwar;
   var LFX = G.FX.landwar, grid = LFX.grid, W = grid.worldW, H = grid.worldH, LX = grid.x, LY = grid.y;
+  // 계략과 타격 연출 (2026-12-18): 규칙 landwarploys.js · 그림 landwarployfx.js
+  var PF = G.LandPloyFx, PL = G.LANDWAR_PLOYS, PK = K.ploy, PFX = LFX.ploy, HIT = PFX.hit;
   var unitName = B.name, clsOf = B.cls, sk = B.skillLevel, upgraded = B.upgraded;
   var ranks = ['전열', '중열', '후열', '지휘부'];
   G.Games = G.Games || {};
@@ -30,17 +34,23 @@
     var feat = (TERR_FEAT[terr] || [null, null, null]).slice();
     if (siege) feat = feat.map(function (f) { return f === 'stream' ? null : f; });
     feat = U.shuffle ? U.shuffle(feat) : feat;
+    if (!siege) feat = G.LandPloys.addWater(terr, feat);   // 개울이 없는 땅에도 물길이 지날 수 있다 (수계)
+    var wind = opt.wind || G.LandPloys.pickWind();
     var hillSide = feat.map(function () { return U.chance(0.5) ? 'me' : 'en'; });
     var weather = terr === 'desert' ? 'heat' : (G.Rain && G.Rain.raining && G.Rain.raining()) || (terr === 'jungle' && U.chance(K.jungleRain)) ? 'rain' : 'clear';
 
-    var board = B.create(opt, { region: regKey, forceKey: forceKey, terr: terr, feat: feat, hillSide: hillSide, weather: weather });
+    var board = B.create(opt, { region: regKey, forceKey: forceKey, terr: terr, feat: feat, hillSide: hillSide, weather: weather, wind: wind });
     board.autoSkills = opt.autoSkills == null ? !!opt.fastEnd : !!opt.autoSkills;
+    board.autoPloy = opt.fastEnd ? opt.autoPloy || null : null;
     var mine = board.mine, foes = board.foes, sel = mine[0], Fk = B.foes[e.kind] || B.foes.bandit;
     var SPR = G.Sprites, SFX = (G.FX && G.FX.sprites) || {}, WFX = G.LandWarFx, MFX = LFX.motion;
     var Squad=G.LandSquad, Pose=G.LandWarPose, fallen=[], motionClock=0, pending=[];
     var Officers=G.LandOfficers, officer=LFX.officer, powder=LFX.powder, lastSound={};
     var air=[], realClock=0, lastVoice=-Infinity, lastImpact=-Infinity, impulse=LFX.impact;
     var cold=['snow','tundra','ice'].includes(terr);
+    // 계략: 진격 전에 고르는 동안 plan이 있다. autoPlan이면 자동 지휘가 고르고 멈추지 않는다.
+    var usePloys = opt.ploys !== false && !opt.fastEnd;
+    var autoPlan = !!s.settings.landAuto, plan = null, ployUi = null, laneHover = -1, punch = null, lastStop = -9, lastRout = -9, tally = null;
     var still=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var useSpr = !!(SPR && LA && reg) && SFX.battle !== false;
     var regionalHD = (G.LANDWAR_REGIONAL_HD || {})[regKey];
@@ -52,21 +62,25 @@
     return new Promise(function (resolve) {
       var win = UI.window({ title: '육상전', icon: 'sword', width: 1348, closable: false, pauseScene: true, parch: false,
         html: '<div class="lwar"><div class="lw-stage"><canvas aria-label="아군과 적군의 전장"></canvas></div>' +
-          '<div class="lw-bottom"><div class="lw-row lw-friendly" aria-label="아군 지휘관"></div><div class="lw-buffs"></div></div><div class="lw-editor"></div><div class="lw-log" hidden></div><div class="lw-btns"></div></div>',
+          '<div class="lw-bottom"><div class="lw-row lw-friendly" aria-label="아군 지휘관"></div><div class="lw-buffs"></div></div><div class="lw-editor"></div><div class="lw-ploys" hidden></div><div class="lw-log" hidden></div><div class="lw-btns"></div></div>',
         help: ['지난 전투의 편성을 이어 쓴다. 고치다가 「이전 편성」을 누르면 처음 배치로 돌아간다.',
           '일반 부대는 최소 ' + K.minTroops + '명씩 묶는다. 인원이 모자라면 모두 제독대에서 싸운다.',
           '아군을 누르면 병종과 부대장을 바꾼다. 끌어 놓으면 두 부대가 자리를 바꾼다.',
           '같은 계열이 3부대, 6부대일 때 강화된다. 무너진 부대는 세지 않는다.',
-          '사기는 차례마다 3씩 찬다. 금빛으로 빛나는 아래쪽 부대장을 누르면 특기를 쓴다.'] });
+          '사기는 차례마다 3씩 찬다. 금빛으로 빛나는 아래쪽 부대장을 누르면 특기를 쓴다.',
+          '차례마다 진격하기 전에 계략 한 장을 고른다. 군령은 차례가 끝날 때마다 ' + PK.turn + '씩 돌아온다.',
+          '화계는 숲과 순풍에서 세고 역풍이면 우리 쪽으로 번진다. 수계는 개울에 둑을 쌓아 오래 가둘수록 세다. 낙석은 우리가 차지한 언덕에서 쓴다.',
+          '유인한 적이나 묶인 적에게 쓰는 계략은 연환계로 더 세다. 「계략 자동」을 켜면 고르지 않고 싸운다.'] });
       win.el.classList.add('lw-window');
       var el = win.content, cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), btns = el.querySelector('.lw-btns');
       var editor = el.querySelector('.lw-editor'), logEl = el.querySelector('.lw-log'), buffs = el.querySelector('.lw-buffs');
+      var ploysEl = el.querySelector('.lw-ploys');
       var title = win.el.querySelector('.title'), status = U.el('div', 'lw-status');
       var topRank = U.el('div','lw-row lw-hostile'), bottomRank = el.querySelector('.lw-friendly');
       topRank.setAttribute('aria-label','적군 지휘관');
       status.title = e.name + ' · ' + (siege ? '도시 공격' : '탐험') + ' · ' + (TERR_NAME[terr] || '들판');
       title.append(status,topRank);
-      var portraits = new Map(), log = [];
+      var portraits = new Map(), log = [], hintEl = null;
       // 함선처럼 크게 그린 뒤 줄여 보여 준다. 전장과 클릭은 같은 논리 좌표를 쓴다.
       var pixelRatio=0, observer=null, live=true;
       cv.style.aspectRatio = W + ' / ' + H;
@@ -86,6 +100,7 @@
       function say(t) {
         log.push(t); if (log.length > 2) log.shift();
         logEl.innerHTML = log.map(function (x) { return '<div>' + U.esc(x) + '</div>'; }).join('');
+        if (hintEl) hintEl.textContent = t;   // 싸우는 동안에는 계략 패 아래 한 줄로 보인다
       }
       function releaseField() {
         if (!live) return;
@@ -105,7 +120,10 @@
         resolve(result);
       }
 
-      function skipBattle() { finishBattle(board.settle('skip')); }
+      function skipBattle() {
+        if (plan) { var waiting = plan.done; plan = null; over = true; waiting(); }
+        finishBattle(board.settle('skip'));
+      }
       function place() {
         mine.concat(foes).forEach(function (u) {
           u.tx = u.side === 'me' ? LX[u.line] : W - LX[u.line]; u.ty = LY[u.lane];
@@ -415,6 +433,7 @@
       function drawWorldFx() {
         fx.forEach(function (e) {
           var k2 = e.t / e.life; if (e.t < 0) return;
+          if (PF.draw(ctx, e, fontOf)) return;
           if (WFX && WFX.draw(ctx, e)) return;
           if (Officers.draw(ctx,e)) return;
           if (['ball', 'arrow', 'shot', 'stone', 'javelin', 'dart', 'boomerang'].indexOf(e.kind) >= 0) {
@@ -477,6 +496,8 @@
           var k2 = e.t / e.life; if (e.t < 0) return;
           var al = k2 < 0.15 ? k2 / 0.15 : k2 > 0.75 ? (1 - k2) / 0.25 : 1;
           if (e.kind === 'officer') { Officers.sign(ctx,e,fontOf);return; }
+          if (e.kind === 'cut') { PF.cut(ctx, e, W, H, fontOf); return; }
+          if (e.kind === 'rim') { PF.rim(ctx, e, W, H); return; }
           if (e.kind === 'banner') { ctx.font = fontOf(800, 38); ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(20,10,0,' + al + ')'; ctx.strokeText(e.text, W / 2, 70); ctx.fillStyle = 'rgba(255,226,140,' + al + ')'; ctx.fillText(e.text, W / 2, 70); }
           else if (e.kind === 'flashS') { ctx.fillStyle = 'rgba(' + (e.col || '255,255,255') + ',' + (1 - k2) * (e.a || 0.35) + ')'; ctx.fillRect(0, 0, W, H); }
           else if (e.kind === 'turn') {
@@ -496,6 +517,10 @@
           ctx.translate(impulse.offset[0]*kick*Math.sin(5*angle),impulse.offset[1]*kick*Math.cos(7*angle));
         }
         if (cam && cam.t > 0) { var z = 1 + (cam.z - 1) * Math.min(1, (cam.life - cam.t) / 0.25, cam.t / 0.3); ctx.translate(cam.x, cam.y); ctx.scale(z, z); ctx.translate(-cam.x, -cam.y); }
+        if (punch) {   // 묵직한 타격: 맞은 곳으로 화면을 잠깐 당긴다
+          var pk = 1 + punch.k * Math.sin(Math.PI * Math.min(1, punch.t / punch.life));
+          ctx.translate(punch.x, punch.y); ctx.scale(pk, pk); ctx.translate(-punch.x, -punch.y);
+        }
         if (bgImg) {
           ctx.drawImage(bgImg, -6, -3, W+12, H+6);
         } else {
@@ -508,14 +533,19 @@
         }
         drawField(t);
         drawDecals();
+        drawPloyGround();
         WFX.drawFires(ctx, fires);
         WFX.drawClouds(ctx,air,false);
         fallen.forEach(drawFallen);
+        drawFireTiles('back');
         mine.concat(foes).slice().sort(function (a,b) { return position(a).y-position(b).y; }).forEach(function (u) { drawUnit(u,t); });
+        drawFireTiles('front');
         WFX.drawClouds(ctx,air,true);
         mine.concat(foes).forEach(drawName);
         drawWorldFx();
+        if (!still) PF.wind(ctx, board.field.wind, realClock, W, H, LFX.terrain.floor.horizon + 46);
         drawWeather(t);
+        drawPlan();
         ctx.restore();
         // 가장자리를 어둡게 (영화처럼)
         var vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.62);
@@ -528,7 +558,62 @@
           rim.addColorStop(0,'rgba(98,24,4,0)');rim.addColorStop(1,'rgba(185,43,8,'+edge+')');
           ctx.fillStyle=rim;ctx.fillRect(0,0,W,H);
         }
+        if (phase !== 'end') PF.windSign(ctx, board.field.wind, W - 150, 24, realClock, fontOf, !!plan);
         drawScreenFx(); drawDrag();
+      }
+      // ------------------------------------------------ 계략: 전장 위 표시
+      function tileAt(side, line, lane) { return { x: side === 'me' ? LX[line] : W - LX[line], y: LY[lane] }; }
+      var riverSpot = {};
+      /** 개울이 그 줄을 지나는 자리. 배경을 다 그리기 전에는 전장 가운데로 친다. */
+      function riverX(lane) {
+        if (riverSpot[lane] != null) return riverSpot[lane];
+        var y = LY[lane] - 12, a = null, z = null;
+        for (var x = W / 2 - 240; x <= W / 2 + 240; x += 6) if (terrainArt.wetAt(x, y)) { if (a == null) a = x; z = x; }
+        if (a == null) return W / 2;
+        return riverSpot[lane] = (a + z) / 2;
+      }
+      function drawPloyGround() {
+        var st = board.ploy, band = grid.height;
+        [0, 1, 2].forEach(function (ln) {
+          if (st.wet.en[ln]) PF.wet(ctx, W / 2 + 30, W - 30, LY[ln], band, realClock, PFX.flood.wetAlpha * Math.min(1, .4 + st.wet.en[ln] / 2));
+        });
+        st.fire.forEach(function (f) { var p = tileAt(f.side, f.line, f.lane); PF.fireTile(ctx, p.x, p.y, realClock, f, board.field.wind, 'ground'); });
+        if (st.stream >= 0 && phase !== 'end' && opt.ploys !== false) PF.dam(ctx, riverX(st.stream), LY[st.stream], band, Math.max(0, st.water), realClock, fontOf);
+        foes.forEach(function (u) {   // 끌려 나온 적의 발밑
+          if (!u.lured || u.n <= 0) return;
+          var at = position(u);
+          ctx.save(); ctx.strokeStyle = 'rgba(' + PF.tint.lure + ',' + (.6 + .3 * Math.sin(realClock * 6)) + ')'; ctx.lineWidth = 3; ctx.setLineDash([9, 6]); ctx.lineDashOffset = -realClock * 24;
+          ctx.beginPath(); ctx.ellipse(at.x, at.y + 4, 62, 17, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        });
+      }
+      function drawFireTiles(part) {
+        board.ploy.fire.forEach(function (f) { var p = tileAt(f.side, f.line, f.lane); PF.fireTile(ctx, p.x, p.y, realClock, f, board.field.wind, part); });
+      }
+      /** 줄마다의 지형 딱지 — 편성할 때와 계략을 고를 때만 보인다 */
+      function drawLaneTags() {
+        ctx.save(); ctx.font = fontOf(700, 13); ctx.textAlign = 'center';
+        feat.forEach(function (f, ln) {
+          if (!f || (f === 'stream' && opt.ploys !== false)) return;   // 개울은 둑의 물 표시가 대신한다
+          var ours = hillSide[ln] === 'me', text = f === 'woods' ? '숲' : f === 'stream' ? '개울' : ours ? '언덕 · 아군' : '언덕 · 적';
+          var col = f === 'woods' ? '#bfe6a0' : f === 'stream' ? '#a8dcf6' : ours ? '#ffe08a' : '#ffb39c';
+          var x = f === 'stream' ? riverX(ln) : W / 2, y = LY[ln] - grid.above + 13, tw = ctx.measureText(text).width + 14;
+          ctx.fillStyle = 'rgba(14,16,14,.74)'; rrect(x - tw / 2, y - 14, tw, 20, 6); ctx.fill();
+          ctx.fillStyle = col; ctx.fillText(text, x, y);
+        });
+        ctx.restore();
+      }
+      function drawPlan() {
+        if (phase === 'form') { drawLaneTags(); return; }
+        if (!plan) return;
+        drawLaneTags();
+        var o = plan.sel && board.ployOptions().find(function (x) { return x.id === plan.sel; }), order = board.ploy.order;
+        if (o && o.lanes) o.lanes.forEach(function (l) {
+          PF.lane(ctx, W / 2 + 36, W - 18, LY[l.lane], grid.height, l, !!(order && order.id === o.id && order.lane === l.lane), laneHover === l.lane, realClock, fontOf);
+        });
+        else if (order && order.id === 'flood') {
+          var f = board.ployOptions().find(function (x) { return x.id === 'flood'; });
+          PF.lane(ctx, W / 2 + 36, W - 18, LY[f.streamLane], grid.height, { ok: true, grade: 'best', note: f.label, est: f.est || 0 }, true, false, realClock, fontOf);
+        }
       }
       function banner(text, life) { fxS = fxS.filter(function (e) { return e.kind !== 'banner'; }); fxS.push({ kind: 'banner', text: text, t: 0, life: life || 1.3 }); }
       function flashScreen(col, a, life) { fxS.push({ kind: 'flashS', col: col, a: a, t: 0, life: life || 0.3 }); }
@@ -556,6 +641,8 @@
         fallen=fallen.filter(function(d){
           d.t+=dt; return d.t<d.duration+MFX.fall.hold+MFX.fall.fade;
         });
+        if (punch && (punch.t += dt0) >= punch.life) punch = null;
+        board.ploy.fire.forEach(function (f) { f.age = (f.age || 0) + dt0; });
         mine.concat(foes).forEach(function (u) {
           var b=LFX.breath;
           u.exertion=Math.max(0,(u.exertion||0)-dt0/b.settle);
@@ -585,7 +672,8 @@
         var landed=[];
         fx.forEach(function (e) {
           if(e.target)trackRound(e);
-          e.t += dt;
+          // 계략과 타격 연출은 눈으로 읽을 수 있게 실제 시간(× 배속)으로 흐른다. 순간 멈춤 동안에는 함께 멈춘다.
+          e.t += PF.REAL[e.kind] ? (dt0 - held) * speed : dt;
           if(e.kind==='flameJet' && !e.emitted && e.t>=0){
             e.emitted=true;
             WFX.cloud(air,e.cannon?'cannon':'shot',e.x,e.y,e.d,realClock);
@@ -846,7 +934,7 @@
       function drawName(u) {
         if (!u.n || u.rush || u.defeated || u.retreat || (drag && drag.moved && drag.u === u)) return;
         var at=position(u), me = u.side === 'me', x = at.x, y = at.y + 9;
-        var danger = u.burn ? '화상' : u.poison ? '독' : u.stun ? '멈춤' : u.side === 'en' && board.silence ? '봉쇄' : '';
+        var danger = u.stun ? '멈춤' : u.burn ? '화상' : u.poison ? '독' : u.lured ? '유인' : u.side === 'en' && board.silence ? '봉쇄' : '';
         ctx.save();
         ctx.fillStyle = me ? 'rgba(11,37,57,.95)' : 'rgba(68,22,20,.94)';
         if (phase !== 'form' && inspected !== u) {
@@ -884,23 +972,231 @@
         var until = motionClock + seconds;
         return waitBattle(function () { return motionClock >= until; });
       }
+      /** 계략 이름판처럼 읽을 틈은 실제 시간으로 잰다 (배속만큼 줄어든다) */
+      function beat(seconds) {
+        var until = realClock + seconds / speed;
+        return waitBattle(function () { return realClock >= until; });
+      }
+      /** 잃은 비율로 타격의 무게를 정한다: 0 스침 · 1 보통 · 2 묵직 · 3 대파(무너짐 포함) */
+      function blow(u, n) {
+        var share = n / Math.max(1, u.n0);
+        return n >= u.n || share >= HIT.share[2] ? 3 : share >= HIT.share[1] ? 2 : share >= HIT.share[0] || n >= 3 ? 1 : 0;
+      }
+      /** 순간 멈춤·흔들림·화면 당김. 2배속은 짧게 멈추고 4배속은 흔들리기만 한다. */
+      function jolt(tier, x, y) {
+        if (still || s.settings.shake === false || opt.fastEnd) return;
+        shakeT = Math.max(shakeT, HIT.shake[tier]);
+        if (speed > 2 || !tier) return;
+        if (realClock - lastStop >= HIT.gap) {
+          lastStop = lastImpact = realClock;
+          freezeT = Math.max(freezeT, HIT.stop[tier] * (speed > 1 ? HIT.fast : 1));
+        }
+        if (!punch || punch.k <= HIT.zoom[tier]) punch = { x: x, y: y, k: HIT.zoom[tier], t: 0, life: HIT.zoomLife };
+      }
       function hit(u, n) {
         if (opt.fastEnd) return;
         u.exertion=Math.max(u.exertion||0,.66);
-        var at = position(u), big = n >= 3;
+        if (tally && tally.side !== u.side) { tally.n += n; tally.units++; tally.x += u.x; tally.y = Math.min(tally.y, u.y); }
+        var at = position(u), tier = blow(u, n), big = tier >= 2 || n >= 3, me = u.side === 'me', face = me ? 1 : -1;
         fallenRanks(u, n, big);
         recoil(u,big);
-        if(big)impact();
-        u.act = 'hurt'; u.actT = 0; u.hitT = .28; u.hardHit = big;
-        fx.push({ kind: 'num', text: '−' + n, col: u.side === 'me' ? '255,146,114' : '255,238,155',
-          x: at.x, y: at.y - 46, big: big, t: 0, life: 1.1 });
+        jolt(tier, at.x, at.y - 30);
+        u.act = 'hurt'; u.actT = 0; u.hitT = .28 + tier * .08; u.hardHit = big;
+        u.hitN = (u.hitN || 0) + 1;
+        fx.push({ kind: 'numPop', text: '−' + n, col: me ? '255,150,118' : tier >= 2 ? '255,214,96' : '255,240,170', size: HIT.num[tier],
+          tag: tier === 3 && u.n > n ? '대파!' : '', x: at.x + ((u.hitN % 3) - 1) * 24, y: at.y - 46, dx: -face * 10, t: 0, life: 1.05 + tier * .1 });
+        WFX.push(fx, { kind: 'hitSpark', x: at.x + face * 14, y: at.y - 30, d: -face, tier: tier, col: me ? '255,170,140' : '255,220,140', t: 0, life: .3 + tier * .06 });
+        if (tier >= 2) WFX.push(fx, { kind: 'shock', x: at.x, y: at.y, s: tier === 3 ? 1 : .7, t: 0, life: .5 });
         if (u.n === n) {
           u.rush = null;
-          fx.push({ kind: 'flag', x: at.x, y: at.y, me: u.side === 'me', t: 0, life: 2.4 });
-          fx.push({ kind: 'word', text: u.side === 'me' ? '무너짐' : '격파', x: at.x, y: at.y + 22, t: 0, life: 1.4 });
+          fx.push({ kind: 'flag', x: at.x, y: at.y, me: me, t: 0, life: 2.4 });
+          fx.push({ kind: 'stamp', text: me ? '무너짐' : '격파!', me: me, size: HIT.rout.size, x: at.x, y: at.y - 8, t: 0, life: HIT.rout.stamp });
+          sound('landStamp', .9);
+          // 적 부대가 무너지는 순간은 화면을 당겨 느리게 보여 준다 (1배속에서만, 잇따를 때는 한 번)
+          if (!me && speed === 1 && !still && s.settings.shake !== false && realClock - lastRout > 1.6 && !(cam && cam.t > 0)) {
+            lastRout = realClock; cam = { x: at.x, y: at.y - 30, z: HIT.rout.zoom, t: HIT.rout.life, life: HIT.rout.life };
+          }
           if (u.leader) flashScreen('255,240,200', .4, .45);
         }
-        shakeT = Math.max(shakeT,big ? .52 : .24);
+      }
+      // ------------------------------------------------ 계략 연출. 닿는 순간에 돌아가면 전투판이 피해를 준다.
+      function cutIn(id, title, sub) {
+        fxS = fxS.filter(function (e) { return e.kind !== 'cut'; });
+        fxS.push({ kind: 'cut', id: id, title: title, sub: sub || '', t: 0, life: PFX.cut.life });
+        sound('landPloy');
+      }
+      function rim(col, a, life) { fxS.push({ kind: 'rim', col: col, a: a, t: 0, life: life || .7 }); }
+      function ourLead(lane) {
+        var list = mine.filter(function (u) { return u.n > 0; });
+        return list.filter(function (u) { return u.lane === lane && !u.leader; }).sort(function (a, b) { return a.line - b.line; })[0] || list[list.length - 1];
+      }
+      function upwind(p) {
+        var w = board.field.wind, step = LX[0] - LX[1];
+        return { x: p.x + (w === 'tail' ? -step : w === 'head' ? step : 0), y: p.y + (w === 'up' ? LY[1] - LY[0] : w === 'down' ? LY[0] - LY[1] : 0) };
+      }
+      async function ployShow(info) {
+        if (opt.fastEnd || !live || over) return;
+        var id = info.id, windName = PL.WIND[board.field.wind], i;
+        current = null;
+        if (id === 'fire') {
+          var tile = info.tiles[0], to = tileAt(tile.side, tile.line, tile.lane), from = ourLead(info.lane), FR = PFX.fire, shots = [];
+          say('화계 — ' + PL.LANE[info.lane] + '에 불을 놓는다. ' + windName + ' · ' + PL.WIND_NOTE[info.wind]);
+          cutIn('fire', '화계', (info.chain ? '연환계!　' : '') + (info.woods ? '숲이 불탄다' : windName + ' — ' + PL.WIND_NOTE[info.wind]));
+          await beat(PFX.cut.lead);
+          if (!live || over) return;
+          for (i = 0; i < FR.arrows; i++) {
+            var arrow = { kind: 'fireArrow', ploy: 1, x0: from.x + 20, y0: from.y - 40, x1: to.x + (Math.random() - .5) * 90, y1: to.y - 6 + (Math.random() - .5) * 26,
+              arc: 100 + Math.random() * 60, t: -i * FR.arrowGap, life: FR.arrowFlight };
+            fx.push(arrow); shots.push(arrow);
+          }
+          sound('landArrow'); voice(from, 'landCry');
+          await waitProjectiles(shots);
+          if (!live || over) return;
+          fx.push({ kind: 'flameBurst', ploy: 1, x: to.x, y: to.y, s: 1, t: 0, life: FR.burst });
+          sound('landFire'); rim(PF.tint.fire, .42, .8); jolt(2, to.x, to.y - 30);
+        } else if (id === 'spread') {
+          say(info.back ? '역풍! 불이 우리 쪽으로 번진다!' : '불이 ' + windName + '을 타고 번진다.');
+          if (info.back) cutIn('spread', '역풍!', '불이 우리 쪽으로 번진다');
+          info.tiles.forEach(function (f) {
+            var p = tileAt(f.side, f.line, f.lane), q = upwind(p);
+            fx.push({ kind: 'emberGust', ploy: 1, x0: q.x, y0: q.y, x1: p.x, y1: p.y, t: 0, life: .5 });
+            fx.push({ kind: 'flameBurst', ploy: 1, x: p.x, y: p.y, s: .8, t: -.25, life: PFX.fire.burst });
+          });
+          sound('landFire', .8); rim(info.back ? '255,70,50' : PF.tint.fire, info.back ? .5 : .28, .7);
+          await beat(.55);
+        } else if (id === 'flood') {
+          var FL = PFX.flood, x0 = riverX(info.lane), lanes = [{ y: LY[info.lane], k: 1 }];
+          if (info.level >= 2) [info.lane - 1, info.lane + 1].forEach(function (ln) { if (ln >= 0 && ln <= 2) lanes.push({ y: LY[ln], k: info.level >= 3 ? .82 : .58 }); });
+          say('수계 — 둑을 터뜨린다! (' + info.level + '단)' + (info.doused ? ' 불이 꺼진다.' : ''));
+          cutIn('flood', '수계', (info.chain ? '연환계!　' : '') + '둑이 터진다 · ' + info.level + '단');
+          await beat(PFX.cut.lead);
+          if (!live || over) return;
+          sound('landFlood'); rim(PF.tint.flood, .46, 1.1); shakeT = 1;
+          fx.push({ kind: 'floodFront', ploy: 1, x0: x0, x1: W + 280, lanes: lanes, band: FL.band, t: 0, life: (W + 280 - x0) / FL.speed });
+          await beat((W - LX[1] - x0) / FL.speed);
+          if (!live || over) return;
+          info.targets.forEach(function (u) { if (u.n > 0) WFX.push(fx, { kind: 'splash', x: u.x, y: u.y - 10, t: 0, life: .7 }); });
+          sound('splash'); jolt(3, W - LX[1], LY[info.lane] - 30);
+        } else if (id === 'rock') {
+          var R = PFX.rock, t0 = info.target, hx = W / 2 - 70, hy = LY[info.lane] - 96, rocks = [];
+          say('낙석 — 언덕에서 바위를 굴린다!');
+          cutIn('rock', '낙석', (info.chain ? '연환계!　' : '') + '언덕에서 바위를 굴린다');
+          await beat(PFX.cut.lead);
+          if (!live || over) return;
+          for (i = 0; i < R.count; i++) {
+            var boulder = { kind: 'boulder', ploy: 1, x0: hx - i * 26, y0: hy + (i % 2) * 22, x1: t0.x - front(t0) + 8 + (i % 2) * 22, y1: t0.y - 8 + (i - 1.5) * 9,
+              v: i, size: R.size * (.8 + .4 * Math.random()), high: R.high, bounces: R.bounces, t: -i * .09, life: R.flight };
+            fx.push(boulder); rocks.push(boulder);
+          }
+          sound('landRock');
+          await waitProjectiles(rocks);
+          if (!live || over) return;
+          fx.push({ kind: 'shock', x: t0.x, y: t0.y, s: 1.2, col: '236,214,170', t: 0, life: .6 });
+          for (i = 0; i < 12; i++) WFX.push(fx, { kind: 'dust', x: t0.x + (Math.random() - .5) * 90, y: t0.y - Math.random() * 30, vx: (Math.random() - .3) * 90, vy: -20 - Math.random() * 40, r: 9 + Math.random() * 9, t: 0, life: LFX.dustLife });
+          WFX.push(fx, { kind: 'starburst', x: t0.x, y: t0.y, t: 0, life: 1.8 });
+          sound('landBlast', .8); jolt(3, t0.x, t0.y - 30);
+        } else if (id === 'lure') {
+          var bait = ourLead(info.lane), prey = info.target;
+          say('유인 — ' + unitName(prey) + '을(를) 끌어낸다. 두 차례 동안 받는 피해가 커진다.');
+          cutIn('lure', '유인', unitName(prey) + ' — 거짓으로 물러난다');
+          bubble(bait, '쫓아와 봐라!', 1.5);
+          WFX.push(fx, { kind: 'pulse', x: prey.x, y: prey.y, col: PF.tint.lure, t: -.2, life: .9 });
+          fx.push({ kind: 'pop', u: prey, t: -.2, life: 1.2 });
+          sound('landCall'); await beat(PFX.cut.lead + .15);
+        } else if (id === 'cheer') {
+          say('격려 — 북을 울린다. 부대장 사기 +' + PK.cheer.gauge + ', 이번 차례 공격 ×' + PK.cheer.atk);
+          cutIn('cheer', '격려', '북을 울려라!');
+          mine.forEach(function (u, n) { if (u.n > 0) WFX.push(fx, { kind: 'pulse', x: u.x, y: u.y, col: PF.tint.cheer, t: -n * .04, life: .9 }); });
+          if (G.Audio) G.Audio.sfx('drums');
+          voice(mine.find(function (u) { return u.n > 0; }), 'landCry');
+          await beat(PFX.cut.lead + .15);
+        } else if (id === 'wind') {
+          say('바람이 적진 쪽으로 돌았다 — 순풍.');
+          cutIn('wind', '동남풍', '바람이 적진 쪽으로 돈다');
+          fx.push({ kind: 'gust', ploy: 1, w: W, h: H, top: LFX.terrain.floor.horizon, t: 0, life: 1.1 });
+          sound('sail'); await beat(.7);
+        }
+        refreshPloys();
+      }
+      // ------------------------------------------------ 계략 패 (진격 전에 한 장)
+      function ployBar() {
+        ploysEl.hidden = false; ploysEl.replaceChildren();
+        var pips = U.el('div', 'lw-wit'), cards = U.el('div', 'lw-cards'), go = U.el('button', 'btn small red lw-advance'), map = {};
+        pips.title = '군령 — 차례가 끝날 때마다 ' + PK.turn + '씩 돌아온다 (최대 ' + PK.max + '). 한 차례에 계략 하나.';
+        ploysEl.append(pips, cards, go);
+        PL.LIST.forEach(function (p, i) {
+          var b = U.el('button', 'lw-ploy'); b.dataset.ploy = p.id;
+          var icon = U.el('span', 'lw-ploy-mark', p.mark), name = U.el('b'), cost = U.el('i'), note = U.el('small');
+          b.append(icon, name, cost, note);
+          b.onclick = function () { choosePloy(p.id); };
+          cards.appendChild(b); map[p.id] = { b: b, icon: icon, name: name, cost: cost, note: note, key: i + 1 };
+        });
+        go.onclick = advancePlan;
+        ployUi = { pips: pips, map: map, go: go, marks: false };
+        refreshPloys();
+      }
+      function bestNote(o) {
+        var l = o.lanes && o.lanes.filter(function (x) { return x.ok; }).sort(function (a, b) { return (b.est - (b.risk || 0)) - (a.est - (a.risk || 0)); })[0];
+        return l ? l.note : '';
+      }
+      function refreshPloys() {
+        if (!ployUi || !live) return;
+        var st = board.ploy, opts = board.ployOptions(), planning = !!plan, order = st.order;
+        var dots = ''; for (var i = 0; i < st.max; i++) dots += '<i' + (i < st.pts ? ' class="on"' : '') + '></i>';
+        ployUi.pips.innerHTML = '<span>군령 <b>' + st.pts + '</b></span><div>' + dots + '</div>';
+        if (!ployUi.marks && PF.ready() && I.get(PF.keys.marks)) {   // 메달 그림이 오면 글자 대신 붙인다
+          ployUi.marks = true;
+          PL.LIST.forEach(function (p) { var cv = PF.markUrl(p.id); if (cv) ployUi.map[p.id].icon.replaceChildren(cv); });
+        }
+        opts.forEach(function (o) {
+          var ui = ployUi.map[o.id], chosen = !!(planning && order && order.id === o.id), picking = !!(planning && plan.sel === o.id && !chosen);
+          ui.name.textContent = o.label;
+          ui.cost.textContent = '군령 ' + o.cost;
+          ui.note.textContent = chosen ? '✔ ' + (order.lane != null ? PL.LANE[order.lane] + '에 쓴다' : '이번 차례에 쓴다') : picking ? '전장에서 줄을 고르십시오' : o.ok ? (o.lanes ? bestNote(o) : o.note) : o.why;
+          ui.b.disabled = !planning || (!o.ok && !chosen);
+          ui.b.classList.toggle('is-off', !o.ok && !chosen); ui.b.classList.toggle('is-on', chosen); ui.b.classList.toggle('is-pick', picking);
+          var good = o.ok && (o.id === 'flood' ? o.level >= 2 : !!(o.lanes && o.lanes.some(function (l) { return l.ok && l.grade === 'best'; })));
+          var risky = o.ok && !!o.lanes && o.lanes.every(function (l) { return !l.ok || l.grade === 'risk'; });
+          ui.b.classList.toggle('is-best', !!good); ui.b.classList.toggle('is-risk', !!risky);
+          ui.b.title = ui.key + ' · ' + o.tip + (o.ok ? '' : ' — ' + o.why);
+          ui.b.setAttribute('aria-pressed', String(chosen));
+        });
+        ployUi.go.textContent = planning ? (order ? '계략 쓰고 진격 ▶' : '진격 ▶') : '싸우는 중…';
+        ployUi.go.disabled = !planning;
+        ploysEl.classList.toggle('is-planning', planning);
+      }
+      function choosePloy(id) {
+        if (!plan) return;
+        var st = board.ploy, o = board.ployOptions().find(function (x) { return x.id === id; });
+        if ((st.order && st.order.id === id) || (plan.sel === id && !st.order)) { board.orderPloy(null); plan.sel = null; refreshPloys(); return; }   // 다시 누르면 취소
+        if (!o || !o.ok) return;
+        board.orderPloy(null); plan.sel = null;
+        if (o.lanes) {
+          var open = o.lanes.filter(function (l) { return l.ok; });
+          plan.sel = id;
+          if (open.length === 1) board.orderPloy(id, open[0].lane);
+        } else board.orderPloy(id);
+        if (G.Audio) G.Audio.sfx('click');
+        refreshPloys();
+      }
+      function chooseLane(lane) {
+        if (!plan || !plan.sel) return false;
+        if (!board.orderPloy(plan.sel, lane)) return false;
+        if (G.Audio) G.Audio.sfx('click');
+        refreshPloys(); return true;
+      }
+      /** 진격 전: 계략을 고를 때까지 기다린다 */
+      function planPhase() {
+        return new Promise(function (done) {
+          plan = { sel: null, done: done };
+          current = null; refresh(); refreshPloys();
+          say(board.turn ? (board.turn + 1) + '번째 차례 — 계략을 고르고 진격하십시오.' : '첫 차례 — 지형과 바람을 살펴 계략을 고르십시오. 고르지 않고 진격해도 됩니다.');
+        });
+      }
+      function advancePlan() {
+        if (!plan) return;
+        var done = plan.done; plan = null; laneHover = -1; cv.style.cursor = 'default';
+        refreshPloys(); done();
       }
       function showOfficer(id, action, skill) {
         if (!skill && fxS.some(function (v) {return v.kind==='officer' && v.skill && v.t<v.life*.6;})) return;
@@ -938,6 +1234,7 @@
       }
       async function strike(u, targets, mode) {
         if (!live || over || opt.fastEnd) return;
+        tally = { u: u, side: u.side, n: 0, units: 0, x: 0, y: H };
         current = u; refreshFaces();
         u.exertion=1;
         var featured=Officers.has(u), special=featured && u.skill && mode===u.skill.kind;
@@ -1005,7 +1302,17 @@
           return k >= 1;
         });
       }
+      /** 한 번의 공격이 여러 부대를 쳤으면 쓰러뜨린 수를 모아 크게 보여 준다 */
+      function showTally(u) {
+        var T = HIT.total, c = tally;
+        if (!c || c.u !== u) return;
+        tally = null;
+        if (c.units < T.units || c.n < T.min) return;
+        fx.push({ kind: 'numPop', text: '−' + c.n, tag: '합계', col: c.side === 'me' ? '255,206,84' : '255,128,104',
+          size: Math.min(T.size[1], T.size[0] + c.n / T.per * (T.size[1] - T.size[0])), x: c.x / c.units, y: c.y - 84, t: -.12, life: 1.35 });
+      }
       async function recover(u) {
+        showTally(u);
         if (opt.fastEnd || !live || over) return;
         if (u.detached) { await pause(officer.reliefBack);u.detached=false; }
         await waitBattle(function () { return !u.rush && (u.act !== 'attack' || u.actT >= u.actLife); });
@@ -1025,7 +1332,7 @@
         },
         relief: function (u,target) { if (!opt.fastEnd) return sortie(u,'zhao_yun',[target]); },
         returnRelief: function () { return pause(officer.reliefBack); },
-        attack: strike, recover: recover, refresh: refresh, hit: hit, cancelled: function () { return !live || over; },
+        attack: strike, recover: recover, refresh: refresh, hit: hit, ploy: ployShow, cancelled: function () { return !live || over; },
         heal: function (u, n) { fx.push({ kind: 'num', text: '+' + n, col: '130,255,171', x: u.x, y: u.y - 50, t: 0, life: 1.2 }); },
         changed: function (u) {
           if (!u.n) say(label(u) + (u.side === 'me' ? ' 부대가 무너졌다.' : ' 격파!'));
@@ -1074,7 +1381,8 @@
         var goal = opt.halt ? '중재' : board.hold ? board.hold + '차례 버티기' : opt.conquest ? '적 전멸' : '우두머리 격파';
         status.innerHTML = '<span class="lw-total">아군 ' + B.sum(mine) + '</span><b>' + stage + '</b>' +
           '<span class="lw-enemy"><span>' + U.esc(e.name) + '</span> ' + B.sum(foes) + '</span><small>' +
-          (profile.name || reg.name) + ' ' + landscape.name + ' · ' + ({ rain: '비', clear: '맑음', heat: '더위' }[weather]) + '　' + goal + '</small>';
+          (profile.name || reg.name) + ' ' + landscape.name + ' · ' + ({ rain: '비', clear: '맑음', heat: '더위' }[weather]) + ' · ' + PL.WIND[board.field.wind] + '　' + goal + '</small>';
+        refreshPloys();
         var counts = board.counts(), key = JSON.stringify(counts);
         if (lastCounts === key) return;
         lastCounts = key;
@@ -1114,7 +1422,7 @@
         var figures = s.settings.landFigures === LFX.squad.small ? LFX.squad.small : LFX.squad.size;
         mine.concat(foes).forEach(function (u) { u.figures=figures; });
         var units=mine.concat(foes);
-        Squad.preload(units);
+        Squad.preload(units); PF.want();
         // 지역 그림과 부대 그림이 있으면 옛 시트까지 풀지 않는다. 짐승과 특수 조우는 원래 시트를 쓴다.
         if(useSpr)units.forEach(function(u){
           if(Squad.cell(u)!=null)return;
@@ -1184,7 +1492,12 @@
         var lane = LY.findIndex(function (cy) { return y >= cy - grid.above && y <= cy - grid.above + grid.height; });
         return { x: x, y: y, pos: lane < 0 || line < 0 || (line === K.ranks && lane !== 1) ? -1 : line * K.ranks + lane };
       }
+      function laneAt(ev) {
+        var box = cv.getBoundingClientRect(), y = (ev.clientY - box.top) * H / box.height;
+        return LY.findIndex(function (cy) { return y >= cy - grid.above - 2 && y <= cy - grid.above + grid.height + 2; });
+      }
       cv.onpointerdown = function (ev) {
+        if (plan) { if (ev.button === 0 && plan.sel) chooseLane(laneAt(ev)); return; }
         if (phase !== 'form' || ev.button !== 0 || drag || skipping) return;
         var p = point(ev), u = mine.find(function (v) { return B.slot(v) === p.pos; });
         if (!u && p.pos >= 0 && !sel.leader) { board.move(sel, p.pos); form(); return; }
@@ -1193,6 +1506,7 @@
         drag = { id: ev.pointerId, u: u, from: p, to: p.pos }; sel = u;
       };
       cv.onpointermove = function (ev) {
+        if (plan) { laneHover = plan.sel ? laneAt(ev) : -1; cv.style.cursor = laneHover >= 0 ? 'pointer' : 'default'; return; }
         if (phase !== 'form') return;
         var p = point(ev); hover = p.pos;
         if (drag && !drag.u.leader && ev.pointerId === drag.id) {
@@ -1206,15 +1520,17 @@
         board.move(drag.u, point(ev).pos); drag = null; form();
       };
       cv.onlostpointercapture = cv.onpointercancel = function () { if (drag) { drag = null; form(); } };
-      cv.onpointerleave = function () { hover = null; };
+      cv.onpointerleave = function () { hover = null; laneHover = -1; };
       async function start(enemyFirst) {
         if (running || skipping || over || drag) return;
         running = true; phase = 'fight'; sel = hover = null;
         if (G.Audio && !opt.fastEnd) { G.Audio.sfx('draw'); G.Audio.sfx('drums'); }
         voice(mine.find(function (u) {return u.n>0;}),'landCry');
-        board.save(); editor.hidden = true; logEl.hidden = false;
+        board.save(); editor.hidden = true; logEl.hidden = !!opt.fastEnd ? false : true;
         cv.style.cursor = 'default'; btns.replaceChildren();
-        btns.appendChild(U.el('span', 'lw-hint', '차례마다 사기 +3　·　금빛 부대장을 누르면 특기 발동'));
+        hintEl = U.el('span', 'lw-hint lw-say', usePloys ? '계략을 고르고 진격(Space)　·　금빛 부대장을 누르면 특기 발동' : '차례마다 사기 +3　·　금빛 부대장을 누르면 특기 발동');
+        btns.appendChild(hintEl);
+        if (usePloys) ployBar();
         var auto = button(btns, '', function () { board.autoSkills = !board.autoSkills; showAuto(); });
         function showAuto() {
           auto.textContent = board.autoSkills ? '특기 자동' : '특기 직접';
@@ -1223,6 +1539,18 @@
           auto.classList.toggle('navy', board.autoSkills);
         }
         showAuto();
+        var autoP = button(btns, '', function () {
+          autoPlan = !autoPlan; s.settings.landAuto = autoPlan; showAutoPlan();
+          if (autoPlan && plan) { board.orderPloy(null); advancePlan(); }
+        });
+        function showAutoPlan() {
+          autoP.textContent = autoPlan ? '계략 자동' : '계략 직접';
+          autoP.title = autoPlan ? '차례마다 멈춰 직접 고르기로 전환' : '멈추지 않고 자동 지휘에 맡기기로 전환';
+          autoP.setAttribute('aria-pressed', String(autoPlan));
+          autoP.classList.toggle('navy', autoPlan); autoP.classList.add('lw-autoplan');
+          if (usePloys) board.autoPloy = autoPlan ? 'smart' : null;
+        }
+        showAutoPlan(); autoP.hidden = !usePloys;
         grid.speed.forEach(function (v) {
           var btn = button(btns, v + '배', function () {
             speed = v; btns.querySelectorAll('.on').forEach(function (x) { x.classList.remove('on'); });
@@ -1232,7 +1560,10 @@
         skipButton();
         say(enemyFirst ? '피하지 못했다. 적이 먼저 공격한다.' : '전투 개시');
         while (live && !over) {
-          hooks.enemyOnly = !!enemyFirst; enemyFirst = false;
+          hooks.enemyOnly = !!enemyFirst;
+          // 쓸 수 있는 계략이 하나도 없는 차례는 멈추지 않는다
+          if (!enemyFirst && usePloys && !autoPlan && board.ployOptions().some(function (o) { return o.ok; })) { await planPhase(); if (!live || over) return; }
+          enemyFirst = false;
           var result = await board.round(hooks);
           if (!live || over) return;
           if (result) { await pause(grid.end); if (live && !over) end(result); return; }
@@ -1242,7 +1573,9 @@
       function end(res) {
         if (over || !live) return;
         over = true; running = false; sel = current = null; phase = 'end'; finalRes = res;
-        fxS=fxS.filter(function (v) {return v.kind!=='officer';});
+        if (plan) { var waiting = plan.done; plan = null; waiting(); }
+        ploysEl.hidden = true; hintEl = null;
+        fxS=fxS.filter(function (v) {return v.kind!=='officer' && v.kind!=='cut';});
         var r = board.settle(res), sp = r.spoils;
         var resultName = { win: r.held ? '돌파 성공' : '승리', lose: '패배', flee: '후퇴', truce: '휴전' }[res];
         if (res === 'win' || res === 'lose' || res === 'flee') {
@@ -1258,7 +1591,9 @@
         refresh(); banner(resultName, 2);
         editor.hidden = true; logEl.hidden = false; logEl.classList.add('lw-report');
         var loot = [];
-        if (sp.gold) loot.push('금화 ' + U.num(sp.gold) + '닢' + (sp.loot ? ' (약탈 ' + sp.loot + ' 포함)' : ''));
+        if (sp.gold) loot.push('금화 ' + U.num(sp.gold) + '닢' + (sp.loot ? ' (약탈 ' + sp.loot + ' 포함)' : '') + (sp.merit ? ' (전공 포상 ' + U.num(sp.merit) + ' 포함)' : ''));
+        var mr = r.merit, merit = !mr || opt.practice ? '' : '<div class="lw-merit">전공 <span>' + '★★★'.slice(0, mr.stars) + '<i>' + '★★★'.slice(mr.stars) + '</i></span>' +
+          (mr.ploys ? '　계략 적중 ' + mr.ploys + '번' + (mr.kills ? ' · 계략으로 쓰러뜨린 적 ' + mr.kills + '명' : '') : '　계략 없이 이겼다') + '</div>';
         (sp.goods || []).forEach(function (x) {
           loot.push(G.GOOD[x.id].name + ' ' + x.q + '통' + (x.sold ? ' (짐칸 부족으로 ' + x.sold + '통 처분 · ' + sp.sale + '닢 포함)' : ''));
         });
@@ -1268,7 +1603,7 @@
         var after = res === 'truce' && opt.halt ? opt.halt.after || opt.halt.text : '';
         logEl.innerHTML = '<b>' + resultName + '</b>　' + (opt.practice ? '모의전' :
           '쓰러짐 ' + r.fallen + '명　복귀 ' + r.back + '명 (의학 ' + r.med + ')　사망 ' + r.dead + '명　남은 대원 ' + r.left + '명') +
-          (loot.length ? '<div>전리품　' + U.esc(loot.join(' · ')) + '</div>' : '') + (after ? '<div>' + U.esc(after) + '</div>' : '');
+          merit + (loot.length ? '<div>전리품　' + U.esc(loot.join(' · ')) + '</div>' : '') + (after ? '<div>' + U.esc(after) + '</div>' : '');
         btns.replaceChildren();
         function done() { finishBattle(r); }
         function confirm() { btns.replaceChildren(); button(btns, '확인', done, 'navy'); }
@@ -1292,6 +1627,20 @@
           if (ev.target && ev.target.closest && ev.target.closest('button')) return false;
           start(false); return true;
         }
+        if (plan) {   // 계략 고르기: 1~5 패 · ↑↓ 줄 · Space/Enter 진격 · Esc 취소
+          var num = '12345'.indexOf(ev.key);
+          if (num >= 0) { choosePloy(PL.LIST[num].id); return true; }
+          if (plan.sel && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
+            var now = board.ploy.order ? board.ploy.order.lane : ev.key === 'ArrowDown' ? -1 : 3;
+            for (var step = 0; step < 3; step++) { now = (now + (ev.key === 'ArrowDown' ? 1 : 2)) % 3; if (chooseLane(now)) break; }
+            return true;
+          }
+          if (ev.key === 'Escape' && (plan.sel || board.ploy.order)) { board.orderPloy(null); plan.sel = null; refreshPloys(); return true; }
+          if (ev.key === ' ' || G.Keys.is(ev, 'confirm') || G.Keys.is(ev, 'confirmAlt')) {
+            if (ev.target && ev.target.closest && ev.target.closest('button') && ev.key !== ' ') return false;
+            advancePlan(); return true;
+          }
+        }
         if (phase === 'form' && ev.key === 'Tab' && ev.target.tagName !== 'BUTTON') {
           sel = mine[(mine.indexOf(sel) + 1) % mine.length]; form(); return true;
         }
@@ -1306,7 +1655,8 @@
         pose: function (u, i) { return soldierPose(u, actOf(u), weaponMotion(weaponOf(u)), sprOf(u), i || 0, motionClock); },
         effects: function () { return fx; }, fires: function () { return fires; }, clouds: function () { return air; },
         strike: function (u, t) { return board.attack(u, t ? [t] : board.targets(u), 1, hooks); },
-        close: skipBattle, start: function () { return start(false); }
+        close: skipBattle, start: function () { return start(false); },
+        plan: function () { return plan; }, choose: choosePloy, lane: chooseLane, go: advancePlan, show: ployShow, wind: function () { return board.field.wind; }
       };
       form();
       resizeField();

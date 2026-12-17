@@ -126,6 +126,8 @@
     var V = G.Voice, reg = V ? V.reg(md) : (md.g === 'f' ? 'yo' : 'hao'), type = V ? V.typeOf(md) : 'plain';
     if (opt.pitch && reg === 'ban') reg = 'yo';          // 후원자 앞에서는 반말을 삼간다
     var F = FLAVOR[type] || FLAVOR.plain, key = 'dv:' + md.id;
+    var mine = V && V.flavor ? V.flavor(md.id) : null;   // 사건 동료·이야기 인물은 발견 앞에서도 제 버릇대로 (js/data/charvoices_*.js)
+    if (mine) F = { pre: mine.pre && mine.pre.length ? mine.pre : F.pre, post: mine.post && mine.post.length ? mine.post : F.post, pitchPre: mine.pitchPre || F.pitchPre };
     var body = DV.conv(pair, reg), pre = '', post = '';
     if (opt.pitch) pre = F.pitchPre && U.chance(0.6) ? U.pickFresh(key + ':pp', F.pitchPre) : '';
     else if (lv <= 1 && U.chance(0.7)) pre = U.pickFresh(key + ':l1', LV1);

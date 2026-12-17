@@ -385,6 +385,23 @@
       case 'storm': noise(t, 2.5, 0.5, 300, 0.5); break;
       case 'bell': [880, 1320].forEach(function (f, i) { tone(f, t + i * 0.02, 1.6, 'sine', 0.12); }); break;
       case 'fail': tone(330, t, 0.25, 'square', 0.08); tone(247, t + 0.2, 0.4, 'square', 0.08); break;
+      // 육상전 계략 (2026-12-18): 이름판의 징과 북 · 화계의 불길 · 수계의 물살 · 낙석 · 격파 도장
+      case 'landPloy':
+        tone(98, t, 1.3, 'sine', 0.16, null, 0.01); tone(270, t, 0.9, 'sine', 0.045); tone(529, t, 0.5, 'sine', 0.02);
+        knock(t + 0.02, 0.3); knock(t + 0.2, 0.2); break;
+      case 'landFire':
+        noise(t, 1.1, 0.3, 520, 0.6, null, 'bandpass'); noise(t + 0.05, 0.9, 0.2, 1900, 0.8, null, 'bandpass');
+        sweep(150, 60, t, 0.7, 'sawtooth', 0.05, 0.05);
+        [0.18, 0.31, 0.47, 0.62, 0.8].forEach(function (d, i) { noise(t + d, 0.03, 0.12 - i * 0.015, 3400 + i * 300, 2.5, null, 'highpass'); });
+        break;
+      case 'landFlood':
+        knock(t, 0.3); noise(t + 0.03, 1.7, 0.36, 380, 0.5); noise(t + 0.15, 1.4, 0.22, 1500, 0.6, null, 'bandpass');
+        sweep(70, 44, t, 1.4, 'sine', 0.16, 0.1); noise(t + 0.7, 0.7, 0.2, 2400, 0.7, null, 'bandpass'); break;
+      case 'landRock':
+        [0, 0.16, 0.3, 0.42, 0.52].forEach(function (d, i) { knock(t + d, 0.2 + i * 0.03); noise(t + d, 0.12, 0.14, 240, 0.9); });
+        sweep(90, 48, t, 0.7, 'sine', 0.12, 0.05); break;
+      case 'landStamp':
+        sweep(140, 42, t, 0.22, 'sine', 0.3); noise(t, 0.16, 0.22, 420, 0.9); tone(1250, t + 0.01, 0.2, 'triangle', 0.035); break;
       default: sfxTune = oldTune; return false;
     }
     sfxTune = oldTune;

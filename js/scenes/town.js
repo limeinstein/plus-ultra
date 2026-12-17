@@ -1312,7 +1312,13 @@
     st.dirty = false;
     draw();
   };
-  T.redraw = function () { if (st) { st.dirty = true; st.baseKey = null; } };   // 바탕까지 다시
+  T.redraw = function () { if (st) { st.dirty = true; st.baseKey = st.baseSeen = null; } };   // 바탕까지 다시
+  /** 제독이 걷거나 뛰는 중, 또는 거리를 넘기는 중인가 — 그동안에는 뒤에서 하는 무거운 준비를 미룬다 (js/main.js Game.prewarmCity) */
+  T.moving = function () {
+    if (!st || st.hidden) return false;
+    var h = st.hero;
+    return !!(h.walking || h.running || h.entering || h.to != null || st.keys.left || st.keys.right || Math.abs(st.camTo - st.cam) > 0.3);
+  };
 
   /* 거리의 바탕(하늘·길·볼거리·건물)은 카메라·눌린 것·시간대가 그대로면 한 장으로 기억해 두고 그대로 붙인다 —
      거리 사람·제독·이름표·하늘빛만 매번 그린다 (거리 사람이 걸어 다녀도 무겁지 않게) */
@@ -1330,9 +1336,12 @@
     var hv = st.hover && !st.hover.spec ? st.hover : null;     // 거리 사람에 마우스를 올린 것은 바탕을 바꾸지 않는다
     var bkey = Math.round(cam * 4) + '|' + (hv ? st.items.indexOf(hv) + ':' + st.marks.indexOf(hv) : '') + '|' + (st.focus ? st.items.indexOf(st.focus) : '') + '|' + (st.near ? st.items.indexOf(st.near) + ':' + st.marks.indexOf(st.near) : '') + '|' + (st.bgCv ? 1 : 0) + '|' + st.items.length;
     if (!st.base) { st.base = document.createElement('canvas'); st.base.width = W; st.base.height = H; st.baseKey = null; }
-    if (st.baseKey !== bkey) { drawBase(st.base.getContext('2d'), cam, hv); st.baseKey = bkey; }
-    ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(st.base, 0, 0);
+    // 걷거나 거리를 넘기는 동안에는 바탕이 매 틀 달라져 기억해 둘 것이 없다 — 화면에 바로 그려, 한 장을 그렸다가 다시 옮겨 붙이는 일을 던다.
+    // 같은 바탕이 두 틀 이어지면(멈춰 섰다) 그때 한 장으로 기억해 두고 붙인다.
+    if (st.baseKey === bkey) { ctx.clearRect(0, 0, W, H); ctx.drawImage(st.base, 0, 0); }
+    else if (st.baseSeen === bkey) { drawBase(st.base.getContext('2d'), cam, hv); st.baseKey = bkey; ctx.clearRect(0, 0, W, H); ctx.drawImage(st.base, 0, 0); }
+    else drawBase(ctx, cam, hv);
+    st.baseSeen = bkey;
     drawFront(ctx, cam);
   }
   function drawBase(ctx, cam, hover) {

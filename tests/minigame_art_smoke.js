@@ -1,21 +1,28 @@
-/* file://에서 미니게임 8종의 그림과 실제 조작을 확인한다. */
+/* file://에서 미니게임의 그림과 실제 조작을 확인한다. */
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+let chromium;
+try { ({ chromium } = require('playwright')); }
+catch { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
 const ROOT = path.resolve(__dirname, '..');
 const OUT = process.env.OUT || path.join(ROOT, 'tmp/minigame-art');
 fs.mkdirSync(OUT, { recursive: true });
 (async function () {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader'] });
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--disable-gpu'] });
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1080 } });
     const errors = [], shots = [];
     page.on('pageerror', e => { errors.push(e.message); console.error('브라우저 오류:', e.message); });
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    // 창 뒤의 첫 화면만 멈춘다. 원반과 낚시 등 미니게임의 갱신은 그대로 둔다.
+    await page.addInitScript(() => {
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = f => String(f).includes('.frameDue(') ? 0 : raf(f);
+    });
     await page.goto(pathToFileURL(path.join(ROOT, process.env.PAGE || 'index.html')).href, { timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.UI && G.Games.pz.sphinx);
     await page.evaluate(async () => {
@@ -80,7 +87,11 @@ fs.mkdirSync(OUT, { recursive: true });
     assert.match(await page.locator('.bstat').textContent(), /남은 횟수 2/);
     await shot('balance', '천칭');
     await page.waitForFunction(() => document.querySelectorAll('.gem-rack .gem').length === 9);
-    await quit();
+    await page.getByRole('button', { name: '고른다', exact: true }).click();
+    assert.equal(await page.locator('.gem-true').count(), 0, '답을 고르기 전에는 진짜를 표시하지 않는다');
+    await page.keyboard.press('1');
+    assert.equal(await page.locator('.gem-true').count(), 1);
+    await page.waitForFunction(() => !document.querySelector('.modal-back'));
     await open('grail');
     await page.keyboard.press('1'); await page.keyboard.press('2');
     await page.waitForFunction(() => document.querySelector('.vessel .amt')?.textContent === '3 / 8되');
@@ -134,7 +145,7 @@ fs.mkdirSync(OUT, { recursive: true });
     assert.strictEqual(await page.evaluate(() => G.Fishing._st.ph), 'reel');
     await page.waitForTimeout(120);
     await checkPictures();
-      await page.locator('.win').last().screenshot({ path: path.join(OUT, 'fishing-reel.png') });
+    await page.locator('.win').last().screenshot({ path: path.join(OUT, 'fishing-reel.png') });
     await page.keyboard.up('Space');
     await page.waitForFunction(() => G.Fishing._st.ph === 'aim', null, { timeout: 6000 }); await quit();
     // 가장 많은 보석·원반·입방체가 있는 난이도에서도 화면이 넘치지 않는지 확인한다.
@@ -145,6 +156,40 @@ fs.mkdirSync(OUT, { recursive: true });
         await page.keyboard.press('q');
         await page.keyboard.press('Shift+9');
         assert.deepStrictEqual(await page.locator('.balance-suspension.L .gem').allTextContents(), ['10', '11', '27']);
+        // 4~27알 모두 바닥에 밀착하고 아래층보다 윗층이 넓어지지 않아야 한다.
+        const piles = await page.evaluate(() => {
+          const pan = document.querySelector('.L .pan'), rack = document.querySelector('.gem-rack');
+          const rows = [];
+          for (const gem of [...rack.querySelectorAll('.gem')]) {
+            gem.click();
+            const layers = new Map();
+            for (const b of pan.children) {
+              const y = pan.offsetHeight - b.offsetTop - b.offsetHeight;
+              if (!layers.has(y)) layers.set(y, []);
+              layers.get(y).push(b);
+            }
+            const heights = [...layers.keys()].sort((a, b) => a - b);
+            rows.push({ base: heights[0], counts: heights.map(y => layers.get(y).length),
+              touching: heights.every((y, j) => !j || y - heights[j - 1] < pan.firstChild.offsetHeight) });
+          }
+          return rows;
+        });
+        for (const pile of piles) {
+          assert.ok(Math.abs(pile.base) <= 1 && pile.touching, '보석이 접시나 아래층에서 떠 있다');
+          assert.ok(pile.counts.every((n, j) => !j || n <= pile.counts[j - 1]), '위층이 더 넓다');
+        }
+        assert.deepStrictEqual(piles[5].counts, [4, 3, 2]);
+        await page.waitForFunction(() => !document.querySelector('.pans').getAnimations({ subtree: true }).length);
+        await checkPictures();
+        await page.locator('.pans').screenshot({ path: path.join(OUT, 'balance-27.png') });
+        await page.locator('.L .gem[data-i="9"]').click();
+        assert.equal(await page.locator('.R .gem[data-i="9"]').count(), 1);
+        await page.waitForFunction(() => !document.querySelector('.pans').getAnimations({ subtree: true }).length);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.keyboard.press('q');
+        assert.equal(await page.locator('.R .gem').count(), 2);
+        assert.equal(await page.locator('.pans').evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
       }
       assert.strictEqual(await page.locator('.win .content').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, kind + ' 가로 넘침');
       await checkPictures();
@@ -156,6 +201,6 @@ fs.mkdirSync(OUT, { recursive: true });
     await review.setContent('<html lang="ko"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;padding:32px;background:#181d1c;color:#f7e6c2;font:18px Georgia,serif}h1{margin:0 0 8px;font-size:30px}p{color:#bfae8c;margin:0 0 24px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}figure{margin:0;background:#222a27;border:1px solid #68563c;border-radius:6px;overflow:hidden}figcaption{padding:12px 18px;font-size:22px}img{display:block;width:100%;height:500px;object-fit:contain;background:#25231c}</style><h1>미니게임 · 새 그래픽</h1><p>석재 · 금속 · 목재의 질감을 건물 외관과 맞춘 게임 화면</p><div class="grid">' + shots.map(s => '<figure><figcaption>' + s.name + '</figcaption><img src="data:image/png;base64,' + fs.readFileSync(s.file).toString('base64') + '"></figure>').join('') + '</div></html>');
     await review.locator('img').evaluateAll(ims => Promise.all(ims.map(im => im.decode())));
     await review.screenshot({ path: process.env.OUT ? path.join(OUT, 'minigame-preview.png') : path.join(ROOT, 'docs/art/minigame-preview.png'), fullPage: true });
-    console.log('미니게임 8종 · 기본/최고 난이도 · 실제 조작 · file:// 그림 · 콘솔 오류 0 확인');
+    console.log('미니게임 ' + shots.length + '종 · 기본/최고 난이도 · 실제 조작 · file:// 그림 · 콘솔 오류 0 확인');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -73,7 +73,7 @@ TEXT = {
 '거리 — ←→ 걷기 · Shift 뛰기 · ↑ 건물에 들어가기 · 마우스: 가고 싶은 곳이나 건물을 누른다': 'Street — ←→ walk · Shift run · ↑ enter a building · Mouse: click where you want to go or a building',
 '나온다': 'Leave', '물건을 사고팝니다': 'Buy and sell goods', '품목 갈래별 값': 'Prices by category',
 # ---- 교역소
-'구입': 'Buy', '매각': 'Sell', '시세': 'Prices', '값 깎기': 'Haggle', '투자': 'Invest', '일괄 거래': 'Bulk trade',
+'구입': 'Buy', '매각': 'Sell', '시세': 'Prices', '값 깎기': 'Haggle', '같은 배 짓기': 'Build Sister Ship', '투자': 'Invest', '일괄 거래': 'Bulk trade',
 '골라서 한꺼번에 산다': 'Select to buy in bulk', '골라서 한꺼번에 판다': 'Select to sell in bulk',
 '고른 것 한꺼번에 산다': 'Buy selected', '고른 것 한꺼번에 판다': 'Sell selected', '모두 판다': 'Sell all',
 '품목': 'Goods', '분류': 'Type', '재고': 'Stock', '보유': 'Held', '알려진 최고 매각가': 'Best known price', '산 곳': 'Bought at', '수량': 'Qty', '산 값': 'Cost', '여기 시세': 'Price here', '이익': 'Profit', '받아 줄 양': 'Demand', '다른 곳 최고가': 'Best elsewhere',

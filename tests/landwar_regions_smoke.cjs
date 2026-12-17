@@ -94,7 +94,7 @@ const path = require('path'), fs = require('fs'), {pathToFileURL} = require('url
           s.landFields=s.landFields||{};
           s.landFields['mexico/city']={left:[3]};
         }
-        window.roundDone=G.Games.landWar({enemy:{name:siege?town+' 수비대':'탐험 중 조우',n:120,kind},party:90,guns:true,terr:'grass',cityId:siege?city.id:undefined,conquest:siege});
+        window.roundDone=G.Games.landWar({ploys:false,enemy:{name:siege?town+' 수비대':'탐험 중 조우',n:120,kind},party:90,guns:true,terr:'grass',cityId:siege?city.id:undefined,conquest:siege});
         const D=G.Games._landDebug;
         if (key==='mexico') {
           if (D.landscape.index!==3) throw Error('주택가 배경 선택 실패');

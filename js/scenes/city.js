@@ -255,9 +255,15 @@
     busy = true;
     G.Game.setScene(null);   // 거리 그림을 기다리는 동안 이전 장면이 남거나 다시 그려지지 않게 한다.
     G.Game.showLayers(false, false, true);
+    // 「할 일」과 조합 게시판이 물어볼 뱃길을 그림을 기다리는 동안 뒤에서 재 둔다 — 거리가 뜬 뒤 0.3~0.7초 멈추던 것 (R.routeWarm)
+    var loopFx = (G.FX && G.FX.loop) || {}, routes = R.routeWarm ? R.routeWarm(todoRoutes(c), loopFx.routeWarmEntryMs) : null;
     if (G.Img.count()) await C.preloadImages(c);
     if (G.Town.available(c)) { try { await G.Town.open(c, C.buildings(c)); } catch (e) { console.error(e); G.Town.close(); } }
     else G.Town.close();
+    if (routes) {   // 그림보다 늦으면 조금만 더 기다리고, 그래도 남으면 거리를 먼저 보여 준다 (「할 일」 판은 다 잰 뒤에 붙는다 — C.main)
+      await Promise.race([routes, new Promise(function (res) { setTimeout(res, loopFx.routeWarmWaitMs || 0); })]);
+      R.routeWarm([], 0);   // 거리가 보이는 동안에는 다시 조금씩만
+    }
     if (G.Town.active()) G.Town.hidden(false); else G.Game.setScene(C.view(c));
     if (G.Img.prefetchCity) { G.Img.prefetchCrew(); G.Img.prefetchCity(c, 'in'); }
     // 머무는 동안 이 항구 앞바다를 한 줄씩 미리 그려 둔다 — 출항·탐험이 멈칫하지 않게 (main.js Game.prewarmCity)
@@ -508,9 +514,10 @@
     bar.appendChild(G.Info.settingsButton('small ghost', function () { return !busy; }));   // 설정은 수첩 밖으로 — 맨 오른쪽
     UI.add(bar);
     if (G.TownBar) G.TownBar.mount(bar);
-    // 이 도시에서 할 일
-    var todo = C.todo(c);
-    if (todo.length && C.todoClosed !== c.id + ':' + s.day) {
+    // 이 도시에서 할 일 — 새 의뢰의 뱃길을 아직 재는 중이면 다 잰 뒤에 붙인다 (그 자리에서 찾느라 거리가 멈추지 않게)
+    function showTodo() {
+      var todo = C.todo(c);
+      if (!todo.length || C.todoClosed === c.id + ':' + s.day) return;
       var tp = U.el('div', 'todo wood brass-frame', '<div class="th">' + G.icon('check') + '이 도시에서 할 일<span class="x" title="닫기">✕</span></div>');
       tp.querySelector('.x').onclick = function (e) { e.stopPropagation(); C.todoClosed = c.id + ':' + s.day; tp.remove(); };
       tp.style.top = (ban.offsetTop + ban.offsetHeight + 10) + 'px';
@@ -521,7 +528,30 @@
       });
       UI.add(tp);
     }
+    var mine = token, need = R.routeWarm ? todoRoutes(c) : [];
+    if (need.length) R.routeWarm(need).then(function () { if (token === mine && !cur && G.Game.scene === C && S() === s && ban.isConnected) showTodo(); });
+    else showTodo();
+    // 열흘이 곧 넘어가면 다음 열흘의 의뢰도 한가할 때 재 둔다 — 머무는 동안 게시판이 바뀌어도 기다리지 않게
+    if (R.routeWarm && 10 - s.day % 10 <= (((G.FX && G.FX.loop) || {}).routeWarmAheadDays || 0)) R.routeWarm(todoRoutes(c, 1));
   };
+  /* 「할 일」(C.todo)과 조합 게시판이 물어볼 뱃길 가운데 아직 재지 않은 것 [[떠나는 곳, 닿는 곳], …]. ahead = 1이면 다음 열흘의 의뢰.
+     조합 의뢰는 열흘 동안 같으므로 한 번 알아낸 것을 다시 쓴다 */
+  var routeMemos = [null, null];
+  function todoRoutes(c, ahead) {
+    var out = [];
+    try {
+      var s = S(), f = R.facilities(c), blk = Math.floor(s.day / 10) + (ahead || 0);
+      if (G.Quest && G.Quest.routePairs && f.guild) {
+        var key = c.id + ':' + blk + ':' + s.player.fame + ':' + (s.known || []).length + ':' + s.seed;
+        var memo = routeMemos[ahead ? 1 : 0];
+        if (!memo || memo.key !== key || memo.state !== s) memo = routeMemos[ahead ? 1 : 0] = { key: key, state: s, pairs: G.Quest.routePairs(c, blk) };
+        out = out.concat(memo.pairs);
+      }
+      if (!ahead && G.Escort && G.Escort.routePairs && f.trade) out = out.concat(G.Escort.routePairs(c));
+    } catch (e) { console.error(e); }
+    return out.filter(function (p) { return !R.routeKnown(p[0], p[1]); });
+  }
+  C.todoRoutes = todoRoutes;   // 시험용
 
   /** 도착한 도시에서 해 볼 만한 일 (눌러서 바로 그 건물로 간다) */
   C.todo = function (c) {

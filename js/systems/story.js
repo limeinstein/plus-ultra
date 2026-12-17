@@ -165,9 +165,13 @@
       face: face, halfKey: half, desc: mode.synopsis || '아버지가 남긴 사진을 따라 리스본에서 바다로 나선 항해사.' };
     hero.wage = G.taleWage ? G.taleWage(hero) : 90;
     if (!G.MATE[heroId]) { G.MATES.push(hero); G.MATE[heroId] = hero; }
+    var own = {}; (mode.mates || []).forEach(function (m) { own[m.id] = 1; });
     [heroId].concat(Object.keys(joined)).forEach(function (id) {
       var d = G.MATE[id];
       if (!d || d.noWander) return;
+      // 이 이야기 밖에 만나는 사건이 따로 있는 사람(셰헤라자드 — 도서관, 별에서 온 소년 — 사막 야영, 지나 — 금봉호)은
+      // 자유 항해의 술집에 세우지 않는다. 이야기 안에서는 예전처럼 합류한다 (2026-12-17 플레이어 제보 — 알렉산드리아 술집의 셰헤라자드)
+      if (id !== heroId && !own[id] && (d.tale || d.eventOnly)) return;
       var arrival = joined[id] || { date: start, ports: [] };
       freeCast[id] = arrival.date;
       castDays.add(U.dateNum(arrival.date));

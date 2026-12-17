@@ -1369,6 +1369,7 @@
       "매각": "Verkaufen",
       "시세": "Marktpreise",
       "값 깎기": "Feilschen",
+      "같은 배 짓기": "Schwesterschiff bauen",
       "투자": "Investieren",
       "일괄 거래": "Sammelhandel",
       "골라서 한꺼번에 산다": "Mehrere Waren zum Kauf auswählen",

@@ -806,6 +806,28 @@ El resumen inferior explica las órdenes de flota y el mapa de batalla. Los alia
 | 4 | Empezar la batalla | Iniciar combate |
 | 5 | Evitar | Retirada; si falla, ataque enemigo por la espalda |
 
+### Combate terrestre — Estratagemas
+
+Antes de cada avance puedes elegir una estratagema. También puedes avanzar sin ninguna pulsando Espacio. Las estratagemas cuestan **puntos de mando**: empiezas con 3, recuperas 1 al final de cada turno y el máximo es 5. Si el almirante o el segundo tiene Inteligencia 80 o más, empiezas con 1 más; cuanto mayor es su Inteligencia, más fuertes son las estratagemas.
+
+El **viento** se muestra arriba a la derecha del campo y cada fila indica **bosque, arroyo o colina**. Lee la nota de cada carta y la estimación que aparece al elegir fila. Las teclas 1–5 eligen carta y ↑↓ eligen fila.
+
+| Estratagema | Coste | Dónde | Efecto |
+| --- | --- | --- | --- |
+| Ataque con fuego | 2 | La casilla de una unidad enemiga del frente. En una fila de bosque es más fuerte y arde más tiempo. | La unidad de la casilla en llamas sufre bajas y queda quemada. Al final del turno el fuego pasa a la casilla contigua a favor del viento. |
+| Inundación | 2 | Un campo con arroyo | Golpea a todos los enemigos de la fila del arroyo y les impide actuar ese turno. La presa empieza en el nivel 1 y sube un nivel por turno hasta 3; cuanto más alta, más fuerte. Desde el nivel 2 también golpea a las unidades del frente de las filas vecinas. |
+| Alud de rocas | 2 | Una fila de colina que domina tu bando. Una vez por colina | Golpea con fuerza a la unidad enemiga del frente y la inmoviliza. También alcanza a la unidad que está justo detrás. |
+| Señuelo | 1 | Una unidad enemiga del frente | Durante dos turnos esa unidad recibe ×1.5 de daño e inflige ×0.7. Tu infantería va a por ella. |
+| Arenga | 1 | En cualquier parte | Moral de los jefes de unidad +3, ataque ×1.15 este turno |
+
+- **Viento**: con viento a favor el fuego pasa a la línea trasera enemiga; con viento de costado, a la fila de arriba o de abajo. **Con viento en contra pasa a tu propia primera línea**, así que es mejor no usarlo. Sin viento no se propaga. El «Viento del sureste» de Zhuge Liang convierte el viento en viento a favor.
+- **Dónde no prende el fuego**: con lluvia, sobre hielo, en la fila del arroyo y en una fila empapada. La nieve y el desierto arden mal.
+- **Agua y fuego**: una fila empapada no puede incendiarse durante dos turnos y los fuegos que ardían allí se apagan. Los arcabuceros y la artillería enemigos de una fila empapada pierden fuerza por la pólvora mojada (×0.7). La lluvia refuerza la Inundación. Tras soltar el agua hay que esperar a que vuelva a subir.
+- **Encadenamiento**: Ataque con fuego, Inundación y Alud de rocas hacen ×1.4 contra enemigos atraídos con Señuelo o inmovilizados por una habilidad.
+- Las fieras y los elefantes sufren más con el fuego y se desbocan: pierden su acción ese turno. Las estratagemas solo tienen la mitad de efecto contra las fieras gigantes.
+- **Méritos**: al ganar, cuantos menos tripulantes caigan, más estrellas obtienes: dos estrellas con un 35% o menos, tres con un 15% o menos. Una victoria en la que al menos una estratagema surtió efecto da un 10% más de oro con dos estrellas y un 25% más con tres.
+- El botón de estratagemas (junto al de habilidades) cambia entre manual y automático. En automático el combate no se detiene cada turno y el mando automático elige las estratagemas.
+
 ### Combate terrestre — Órdenes
 
 Consulta en el resumen inferior los mandos, sus habilidades y las tropas enemigas identificadas al explorar. En combate también muestra las intenciones conocidas del enemigo y su ventaja o desventaja frente a la unidad aliada seleccionada.

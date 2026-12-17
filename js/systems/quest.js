@@ -24,7 +24,8 @@
      한참 짧게 셌다(리스본→제노바 18일 — 실제 30일). 이제 실제 뱃길 ÷ 초심자 선속 (R.questDays · G.BALANCE.quest).
      기한은 R.questDeadline, 사례금은 적어도 「기한 동안의 식량·물 값 + 사야 할 물건값」 × 3 (R.questFloor) */
   function oldDays(a, b) { return Math.max(6, Math.round(G.Geo.dist(a.lon, a.lat, b.lon, b.lat) / 1.05)); }
-  function days(a, b) { return Math.max(oldDays(a, b), R.questDays(a, b)); }
+  var probe = null;   // 뱃길을 묻지 않고 「어느 도시까지인지」만 적는 중 (Q.routePairs)
+  function days(a, b) { if (probe) { probe.push([a, b]); return oldDays(a, b); } return Math.max(oldDays(a, b), R.questDays(a, b)); }
   /** 조합이 있는 도시라야 의뢰를 주고받을 수 있다 */
   function hasGuild(c) { return c.flags.indexOf('G') >= 0 || c.size >= 3; }
   Q.hasGuild = hasGuild;
@@ -60,6 +61,16 @@
       if (q) out.push(q);
     }
     return out.filter(function (q) { return !taken(q.key) && !done(q.key); });
+  };
+  /** blk번째 열흘(기본 = 지금)에 이 조합의 의뢰가 물어볼 뱃길 [[떠나는 도시, 닿는 도시], …] — 의뢰를 만들거나 뱃길을 찾지는 않는다.
+      같은 주사위를 같은 차례로 굴리므로 Q.offers가 고를 도시와 같다. 그 도시의 시세는 묻지 않는다(시장 기록을 미리 만들지 않게).
+      도시의 「할 일」이 뜨기 전에 R.routeWarm으로 미리 재 둔다 (js/scenes/city.js) */
+  Q.routePairs = function (c, blk) {
+    if (blk == null) blk = Math.floor(S().day / 10);
+    var rng = U.makeRng(U.strHash('quest' + c.id + ':' + blk)), pairs = probe = [];
+    try { for (var i = 0; i < 3; i++) make(c, rng, i, blk); }
+    finally { probe = null; }
+    return pairs;
   };
   function taken(key) { return list().some(function (q) { return q.key === key; }); }
   function done(key) { var s = S(); return !!(s.questDone && s.questDone[key]); }
@@ -103,7 +114,7 @@
       q.good = good2; q.qty = qty2; q.to = c.id;
       q.dayNeed = U.clamp(days(c, src) * 2 + 3, 24, 220);     // 갔다 오는 뱃길 + 사는 날
       q.dayNeed0 = U.clamp(oldDays(c, src) * 2, 24, 150);
-      q.goodsCost = Math.round(R.buyPrice ? R.buyPrice(src, good2) * qty2 : G.GOOD[good2].p * qty2);   // 산지 값으로 사는 물건값 (물자비에 든다)
+      q.goodsCost = probe ? 0 : Math.round(R.buyPrice ? R.buyPrice(src, good2) * qty2 : G.GOOD[good2].p * qty2);   // 산지 값으로 사는 물건값 (물자비에 든다)
       q.pay = Math.round(G.GOOD[good2].p * qty2 * (1.35 + rng() * 0.45) + q.dayNeed * 18);
       q.fame = 3 + Math.round(q.dayNeed / 18);
       q.title = G.GOOD[good2].name + ' ' + qty2 + '통을 구해 온다';

@@ -82,6 +82,9 @@
     // 얼굴의 성격형 한담 — 사서·수녀의 제 이야기는 그대로 두고 섞는다 (js/systems/persona.js)
     var own = G.Persona && G.Persona.npc(who);
     if (own) lines = who.courtshipSex ? lines.concat(own) : own;
+    // 그 고장 이야기 — 성격형의 말씨로 바꿔 섞는다 (js/data/regiontalk.js · js/systems/regiontalk.js)
+    var local = G.RegionTalk && G.RegionTalk.lines(c, who);
+    if (local && local.length) lines = lines.concat(local);
     return C.say(who, U.pickFresh('npc:' + who.rigId, lines));
   }
   H.talk = async function (c, who) {

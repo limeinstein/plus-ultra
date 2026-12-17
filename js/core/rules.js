@@ -1339,6 +1339,54 @@
     }
     return straight;                                                     // 지도를 아직 못 읽었으면 어림 (적어 두지 않는다)
   };
+  /* 뱃길 길이를 뒤에서 미리 재 둔다 — 도시의 「할 일」·조합 게시판이 새 의뢰의 뱃길을 한꺼번에 찾느라 거리가 0.3~0.7초 멈추던 것 (2026-12-17).
+     R.routeLen과 같은 길을 같은 식으로 재되 G.FX.loop.routeWarmMs씩 나눠 찾고, 다 찾으면 같은 표(routeCache)에 적는다.
+     다 되기 전에 R.routeLen이 불리면 예전처럼 그 자리에서 찾는다(값은 같다). */
+  function routeKey(a, b) { return (a.id != null ? a.id : a.lon + ',' + a.lat) + '>' + (b.id != null ? b.id : b.lon + ',' + b.lat); }
+  function* routeLenSteps(a, b) {
+    var key = routeKey(a, b);
+    if (routeCache[key] != null) return;
+    var p0 = seaPt(a), p1 = seaPt(b), p = yield* G.Nav.seaPathSteps(p0[0], p0[1], p1[0], p1[1], 4e6);
+    if (routeCache[key] != null) return;                                 // 그 사이 R.routeLen이 먼저 쟀다
+    var straight = G.Geo.dist(a.lon, a.lat, b.lon, b.lat) * 1.4, L = null;
+    if (p) { L = 0; for (var i = 1; i < p.length; i++) L += Math.hypot(G.Geo.wrapLon(p[i][0] - p[i - 1][0]), p[i][1] - p[i - 1][1]); }
+    routeCache[key] = L != null ? Math.max(L, straight / 1.4) : straight;
+  }
+  var warmJobs = [], warmBy = {}, warmOn = false, warmBudget = 0;
+  function warmReady() { return !!(G.Nav && G.Nav.ready && G.Nav.ready() && G.Nav.seaPathSteps); }
+  function warmPump() {
+    var until = performance.now() + (warmBudget || (G.FX.loop && G.FX.loop.routeWarmMs) || 4), job, part;
+    while ((job = warmJobs[0])) {
+      try {
+        if (!job.steps) job.steps = routeLenSteps(job.a, job.b);
+        do { part = job.steps.next(); } while (!part.done && performance.now() < until);
+      } catch (e) { console.warn('[뱃길 미리 재기]', e); part = { done: true }; }   // 못 재면 R.routeLen이 예전처럼 잰다
+      if (!part.done) break;
+      warmJobs.shift(); delete warmBy[job.key];
+      job.done.forEach(function (f) { f(); });
+      if (performance.now() >= until) break;
+    }
+    // 토막 사이는 타이머로 쉰다 — 곧바로 이으면(MessageChannel) 화면 갱신이 몇 초씩 밀렸다 (2026-12-17 측정)
+    if (warmJobs.length) setTimeout(warmPump, 0); else { warmOn = false; warmBudget = 0; }
+  }
+  /** 이 뱃길 길이를 이미 재 두었나 (지도를 못 읽었으면 잴 것이 없으니 true) */
+  R.routeKnown = function (a, b) { return !warmReady() || routeCache[routeKey(a, b)] != null; };
+  /** pairs = [[a, b], …]의 뱃길 길이를 뒤에서 재 둔다. 다 재면 풀리는 Promise. budgetMs를 주면 한 번에 그만큼씩(준비 화면에서는 넉넉히) */
+  R.routeWarm = function (pairs, budgetMs) {
+    var waits = [];
+    if (warmReady()) (pairs || []).forEach(function (p) {
+      var a = p[0], b = p[1]; if (!a || !b) return;
+      var key = routeKey(a, b); if (routeCache[key] != null) return;
+      var job = warmBy[key];
+      if (!job) { job = warmBy[key] = { key: key, a: a, b: b, steps: null, done: [] }; warmJobs.push(job); }
+      waits.push(new Promise(function (res) { job.done.push(res); }));
+    });
+    if (budgetMs != null) warmBudget = budgetMs;
+    if (warmJobs.length && !warmOn) { warmOn = true; setTimeout(warmPump, 0); }
+    return Promise.all(waits).then(function () {});
+  };
+  /** 아직 재고 있는 뱃길 수 (시험용) */
+  R.routeWarming = function () { return warmJobs.length; };
   /** 초심자 함대가 a에서 b까지 가는 날수 — 지금 함대가 더 느리면(호위하는 상선 등) 그 선속으로. v를 주면 그 선속(°/일)으로 */
   R.questDays = function (a, b, v) {
     var K = R.questK(), sp = v || K.refSpeed;

@@ -16,6 +16,17 @@
   var INF = 1e9;
   function K() { return G.BALANCE.ruinPuzzles; }
   function FX() { return G.FX.minigames.pz3; }
+  function animate(el, frames, ms, delay) { return G.MinigameArt && G.MinigameArt.animate(el, frames, ms, delay); }
+  // 추격과 줄다리에서 같은 네 방향 걸음판을 쓴다.
+  function walk(span, dx, dy, ms) {
+    var sheet = G.FX.minigames.maze, frames = [];
+    var dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+    span.style.backgroundPositionY = (dir / (sheet.rows - 1) * 100) + '%';
+    for (var i = 0; i < sheet.columns; i++) frames.push({ backgroundPositionX: (i / (sheet.columns - 1) * 100) + '%',
+      offset: i / sheet.columns, easing: 'steps(1, end)' });
+    frames.push({ backgroundPositionX: '100%' });
+    animate(span, frames, ms);
+  }
   function T(name, lv) { return GM.pzTitle ? GM.pzTitle(name, lv) : '유적의 장치 — ' + name; }
   function sfx(n) { if (G.Audio) try { G.Audio.sfx(n); } catch (e) { /* 소리 없음 */ } }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
@@ -438,7 +449,7 @@
     '.pz3-board .deck{filter:drop-shadow(0 4px 3px #011a29bb)}.pz3-board .deck.used image{filter:brightness(.7) saturate(.6)}.pz3-board .deck.live{filter:drop-shadow(0 0 3px #ffcf5f)}',
     '.pz3-board .deck.live:hover image{filter:brightness(1.3)}.pz3-board .mark image{filter:drop-shadow(0 3px 3px #3b0808aa)}',
     '.pz3-isle.painted.can::before{inset:4% 0 1%;border-width:2px}.pz3-isle.painted b{top:91%;z-index:1}',
-    '.art-admiral .mark{display:none}.art-admiral .pz3-isle.here::after{content:"";position:absolute;left:50%;top:59%;transform:translate(-50%,-84%);width:53%;aspect-ratio:1;background:var(--pz-admiral) 0 66.66667%/400% 400% no-repeat;filter:drop-shadow(0 3px 2px #311704aa) drop-shadow(0 0 3px #ffefac);pointer-events:none}',
+    '.art-admiral .mark,.pz3-walker{display:none}.art-admiral .pz3-walker{display:block;position:absolute;transform:translate(-50%,-85%);aspect-ratio:1;background:var(--pz-admiral) 0 66.66667%/400% 400% no-repeat;filter:drop-shadow(0 3px 2px #311704aa) drop-shadow(0 0 3px #ffefac);pointer-events:none}',
     /* 암호 석판 */
     '.pz3-tablet{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:8px 18px;padding:14px 18px;border:2px solid #806039;border-radius:6px;background:#57493a;background-image:linear-gradient(180deg,#4e371966,#33231799),var(--pz-scene,var(--mg-scene,none));background-size:cover;box-shadow:inset 0 0 30px #1a120a99}',
     '.pz3-row{display:flex;align-items:center;gap:8px;padding:5px 9px;border-radius:5px;background:linear-gradient(180deg,#eadcb9,#d3c092);box-shadow:inset 0 1px 0 #fff8,0 2px 3px #0006;min-height:46px}',
@@ -468,7 +479,7 @@
     '.pz3-hole{pointer-events:none}',
     '.tone-pearl{--b1:#fdfaf0;--b2:#d9d2c0;--b3:#8f8674}.tone-jade{--b1:#c9f2cf;--b2:#4fae72;--b3:#1c5a39}.tone-amber{--b1:#ffe9a8;--b2:#e0a326;--b3:#7a4f0c}.tone-lapis{--b1:#bcd6ff;--b2:#3c68c4;--b3:#162f6e}',
     '.tone-pearl{--bead:0%}.tone-jade{--bead:33.33333%}.tone-amber{--bead:66.66667%}.tone-lapis{--bead:100%}',
-    '.art-beads-sheet .pz3-bead::before{background:var(--pz-beads-sheet) var(--bead) 0/400% 200% no-repeat;inset:5%;filter:drop-shadow(0 3px 2px #030914aa)}',
+    '.pz3-bead i{position:absolute;inset:5%;pointer-events:none}.art-beads-sheet .pz3-bead::before,.art-beads-sheet .pz3-bead i{background:var(--pz-beads-sheet) var(--bead) 0/400% 200% no-repeat;inset:5%;filter:drop-shadow(0 3px 2px #030914aa)}',
     '.art-beads-sheet .pz3-bead:not(.sel,.next,.kbd-focus)::before{box-shadow:none}.art-beads-sheet .pz3-bead.out::before{background-position-y:100%;opacity:1;transform:none;filter:none}',
     '.art-beads-sheet .pz3-bead.sel::before{filter:brightness(1.2) drop-shadow(0 1px 5px #ffcf53)}',
     '@media (prefers-reduced-motion:reduce){.pz3-node.can,.pz3-isle.can::before,.pz3-prize svg.ic,.art-prize .pz3-treasure,.pz3-prize{animation:none}.pz3-token,.pz3-bead::before{transition:none}}'
@@ -629,7 +640,7 @@
       var board = S.root.querySelector('.pz3-board'), btn = U.$$('.pz3-node', board);
       var me = board.querySelector('.pz3-token.me'), them = board.querySelector('.pz3-token.foe');
       var c, r, moves, busy, timer = null;
-      var walking = G.FX.minigames.maze, canMove = window.matchMedia('(prefers-reduced-motion: no-preference)');
+      var walking = G.FX.minigames.maze;
       prop(S.root, 'crag', 'terrain/devils-tower');
       prop(S.root, 'stone'); prop(S.root, 'stone-lit');
       if (hasExit) prop(S.root, 'stone-exit');
@@ -662,14 +673,11 @@
       });
       function place(el, i) { var p = px(i); el.style.left = (p[0] / W * 100) + '%'; el.style.top = (p[1] / H * 100) + '%'; }
       function face(el, from, to) {
-        if (!el.sheet) return;
-        var a = B.nodes[from], b = B.nodes[to], dx = b[0] - a[0], dy = b[1] - a[1];
-        var dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0), span = el.firstChild;
-        span.style.backgroundPositionY = (dir / (walking.rows - 1) * 100) + '%';
-        if (!canMove.matches || !span.animate) return;
-        var frames = []; for (var i = 0; i < walking.columns; i++) frames.push({ backgroundPositionX: (i / (walking.columns - 1) * 100) + '%', offset: i / walking.columns, easing: 'steps(1, end)' });
-        frames.push({ backgroundPositionX: '100%', offset: 1 });
-        span.animate(frames, { duration: FX().stepMs });
+        var a = B.nodes[from], b = B.nodes[to], color = el === me ? '#ffdc7c' : '#f07a55';
+        if (el.sheet) walk(el.firstChild, b[0] - a[0], b[1] - a[1], FX().stepMs);
+        // 발이 닿는 순간에만 바닥에 발자국처럼 빛이 번진다.
+        animate(btn[to], [{ boxShadow: '0 0 0 0 transparent' }, { boxShadow: '0 0 4px 2px ' + color, offset: .2 },
+          { boxShadow: '0 0 8px 12px transparent' }], style.landingMs, FX().stepMs);
       }
       function draw() {
         btn.forEach(function (b, i) {
@@ -685,6 +693,8 @@
       function caught(line) {
         them.classList.add('caught'); them.classList.toggle('together', c === r);
         them.dataset.label = shadow ? '길목 차단' : '붙잡았다!';
+        animate(them.firstChild, [{ filter: 'none' }, { filter: 'brightness(1.5) drop-shadow(0 0 9px #ffcc59)', offset: .25 },
+          { filter: 'none' }], style.catchMs, c === r ? FX().stepMs : 0);
         if (moves > B.best) S.clean = false;
         S.finish(line + ' 길이 열렸다!');
       }
@@ -750,10 +760,11 @@
       var sand = islands[i] === 'isle-3', w = (thread ? style.roomWidth : style.islandWidth) * small, h = w * (sand ? 1.02 : 400 / 512);
       return '<image href="' + esc(src) + '" x="' + (p[0] - w / 2) + '" y="' + (p[1] - h * (thread ? .5 : sand ? .635 : .6)) + '" width="' + w + '" height="' + h + '" preserveAspectRatio="none"/>';
     }
+    function lane(e) { return (e[3] - (e[4] - 1) / 2) * style.spacing[e[4] - 1] * small; }
     function deck(e, k, crossed, live) {
       var src = pictures[thread ? 'slab-row' : crossed ? 'plank-broken' : 'plank'];
       if (!src) return '';
-      var a = B.pos[e[0]], b = B.pos[e[1]], lanes = e[4], offset = (e[3] - (lanes - 1) / 2) * style.spacing[lanes - 1] * small;
+      var a = B.pos[e[0]], b = B.pos[e[1]], lanes = e[4], offset = lane(e);
       var thick = style.width[lanes - 1] * small;
       // 한 섬에 다리가 여럿 닿아도 각각 그림 한가운데를 누를 수 있다.
       var bridge = strip(a, b, src, thick, style.inset * small, offset, live ? k : null, thread && crossed);
@@ -762,7 +773,7 @@
         var x = (a[0] + b[0]) / 2 - dy / len * offset, y = (a[1] + b[1]) / 2 + dx / len * offset;
         bridge += '<path d="M-7 -7L7 7M-7 7L7 -7" transform="translate(' + x + ' ' + y + ')" fill="none" stroke="#ff9676" stroke-width="4" stroke-linecap="round"/>';
       }
-      return '<g class="deck' + (crossed ? ' used' : live ? ' live' : '') + '">' + bridge + '</g>';
+      return '<g data-edge="' + k + '" class="deck' + (crossed ? ' used' : live ? ' live' : '') + '">' + bridge + '</g>';
     }
     var sea = thread ? '' : '<g stroke="#bfeaf2" stroke-width="2" fill="none" opacity=".16">' + [70, 190, 330, 450, 560].map(function (y, i) {
       return '<path d="M' + (i % 2 ? 40 : 120) + ' ' + y + 'q30 -14 60 0t60 0t60 0M' + (i % 2 ? 620 : 520) + ' ' + (y + 34) + 'q30 -14 60 0t60 0t60 0"/>'; }).join('') + '</g>' +
@@ -784,7 +795,13 @@
       var board = S.root.querySelector('.pz3-board'), brs = board.querySelector('.brs'), mark = board.querySelector('.mark'), isles = U.$$('.pz3-isle', board);
       var used, at, hist, undos = undoMax;
       var land = board.querySelector('.isles');
-      if (!thread) prop(S.root, 'admiral', admiral());
+      var walker = U.el('span', 'pz3-walker');
+      if (!thread) {
+        walker.style.width = (19 * small * .53) + '%';
+        walker.setAttribute('aria-hidden', 'true');
+        board.appendChild(walker);
+        prop(S.root, 'admiral', admiral());
+      }
       land.innerHTML = B.pos.map(island).join('');
       var names = Array.from(new Set(islands.concat(thread ? ['room', 'thread', 'slab-row'] : ['plank', 'plank-broken'])));
       Promise.all(names.map(picture)).then(function (urls) {
@@ -811,8 +828,13 @@
             (live ? '<path d="' + c.d + '" stroke="#ffdf8f" stroke-width="4" fill="none" opacity=".9" stroke-dasharray="2 10" stroke-linecap="round"/><path class="br" data-k="' + k + '" d="' + c.d + '" stroke="#000" stroke-opacity="0" stroke-width="40" fill="none"/>' : '');
         }).join('');
         var p = B.pos[at];
+        walker.style.left = isles[at].style.left;
+        walker.style.top = isles[at].style.top;
+        [walker, mark].forEach(function (el) {
+          if (el.getAnimations) el.getAnimations().forEach(function (a) { a.cancel(); });
+        });
         mark.innerHTML = '<g transform="translate(' + p[0] + ' ' + (p[1] - 4) + ')"><ellipse cy="26" rx="26" ry="8" fill="#000" opacity=".35"/><circle r="23" fill="#1f4f7a" stroke="#fff2c9" stroke-width="4"/><path d="M-9 8V-13M-9 -13q11 -6 20 0v11q-9 -6 -20 0" stroke="#fff2c9" stroke-width="3.4" fill="#d43d2a" stroke-linejoin="round" stroke-linecap="round"/></g>';
-        if (thread && pictures.thread) mark.innerHTML = '<image href="' + esc(pictures.thread) + '" x="' + (p[0] - 42 * small) + '" y="' + (p[1] - 36 * small) + '" width="' + 92 * small + '" height="' + 92 * small + '"/>';
+        if (thread && pictures.thread) mark.innerHTML = '<image href="' + esc(pictures.thread) + '" x="' + (p[0] - 38 * small) + '" y="' + (p[1] - 46 * small) + '" width="' + 92 * small + '" height="' + 92 * small + '"/>';
         isles.forEach(function (b, i) {
           var can = !S.done && reach[i] != null;
           b.classList.toggle('can', can); b.disabled = !can;
@@ -830,17 +852,54 @@
         S.paint();
       }
       function start() { used = B.edges.map(function () { return false; }); at = B.start; hist = []; draw(); }
+      function crossing(k, from, intact) {
+        var e = B.edges[k], a = B.pos[from], b = B.pos[at], dx = b[0] - a[0], dy = b[1] - a[1];
+        var reverse = from === e[1], offset = lane(e) * (reverse ? -1 : 1) / Math.hypot(dx, dy);
+        var deckNow = brs.querySelector('[data-edge="' + k + '"]');
+        // 나란한 다리 중 누른 다리를 따라 걷는다. 실타래는 판의 좌표, 제독은 화면의 좌표를 쓴다.
+        var actor = S.root.classList.contains('art-admiral') ? walker : mark;
+        var scale = actor === walker ? board.clientWidth / W : 1;
+        function point(t, side) {
+          return { translate: ((dx * (t - 1) - dy * offset * side) * scale) + 'px ' +
+            ((dy * (t - 1) + dx * offset * side) * scale) + 'px', offset: t };
+        }
+        if (!animate(actor, [point(0, 0), point(.2, 1), point(.8, 1), point(1, 0)], style.crossMs)) return;
+        if (actor === walker) walk(walker, dx, dy, style.crossMs);
+        if (!deckNow) return;
+        if (thread) {
+          U.$$('path', deckNow).forEach(function (line) {
+            line.setAttribute('pathLength', '1');
+            line.style.strokeDasharray = '1 1';
+            animate(line, [{ strokeDashoffset: reverse ? -1 : 1 }, { strokeDashoffset: 0 }], style.crossMs);
+          });
+        } else if (intact) {
+          // 탐험대가 지나간 뒤에만 원래 널판이 떨어지고 끊어진 그림이 드러난다.
+          intact.querySelector('.br').remove();
+          intact.removeAttribute('class');
+          intact.removeAttribute('data-edge');
+          brs.appendChild(intact);
+          var delay = style.crossMs * .76;
+          animate(deckNow, [{ opacity: 0 }, { opacity: 1 }], style.breakMs, delay);
+          var fall = animate(intact, [{ transform: 'none', opacity: 1, easing: 'ease-in' },
+            { transform: 'translateY(' + style.fall + 'px)', opacity: 0 }], style.breakMs, delay);
+          if (fall) fall.onfinish = function () { intact.remove(); };
+          else intact.remove();
+        }
+      }
       function cross(k) {
         if (S.done || used[k]) return;
         var e = B.edges[k]; if (e[0] !== at && e[1] !== at) return;
+        var from = at, intact = brs.querySelector('.live[data-edge="' + k + '"]');
         hist.push([k, at]); used[k] = true; at = e[0] === at ? e[1] : e[0]; sfx('click');
+        draw();
+        crossing(k, from, intact);
         var left = used.filter(function (v) { return !v; }).length;
-        if (!left && at === B.goal) { draw(); S.finish(edge + U.jx(edge, '을/를') + ' 모두 건넜다. 문이 열렸다!'); return; }
+        if (!left && at === B.goal) { S.finish(edge + U.jx(edge, '을/를') + ' 모두 건넜다. 문이 열렸다!'); return; }
         if (!openAt(at).length) {
-          if (undos > 0) { draw(); S.say('더 건널 ' + edge + U.jx(edge, '이/가') + ' 없는데 ' + left + '개가 남았다. 무르거나 처음부터 다시 하십시오.', 'warn'); return; }
-          draw(); if (!S.lose('더 건널 ' + edge + U.jx(edge, '이/가') + ' 없다.')) start(); return;
+          if (undos > 0) { S.say('더 건널 ' + edge + U.jx(edge, '이/가') + ' 없는데 ' + left + '개가 남았다. 무르거나 처음부터 다시 하십시오.', 'warn'); return; }
+          if (!S.lose('더 건널 ' + edge + U.jx(edge, '이/가') + ' 없다.')) start(); return;
         }
-        S.say(''); draw();
+        S.say('');
       }
       undoFn = function () {
         if (S.done || !hist.length || undos <= 0) return;
@@ -895,18 +954,26 @@
       buttons: [{ label: '맞춰 본다', cls: 'navy', onClick: function () { submit(); return false; } }]
     }, function (S) {
       prop(S.root, 'glyphs'); prop(S.root, 'numstones'); prop(S.root, 'slab-row');
-      var answers = B.asks.map(function () { return {}; }), cards = U.$$('.pz3-ask', S.root);
-      function draw() {
+      var answers = B.asks.map(function () { return {}; }), cards = U.$$('.pz3-ask', S.root), fx = FX().cipher;
+      function draw(changed) {
         cards.forEach(function (card, i) {
+          if (changed != null && changed !== i) return;
           var a = answers[i], q = B.asks[i];
           U.$$('.pz3-pick', card).forEach(function (row) {
             U.$$('button', row).forEach(function (b) { var on = String(a[row.dataset.a]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
           });
-          if (q.reverse) return;
+          if (q.reverse) {
+            animate(card.querySelector('button.on'), [{ transform: 'translateY(-3px)' }, { transform: 'none' }], fx.stampMs);
+            return;
+          }
           var view = card.querySelector('.top .pz3-glyph'), ready = a.shape != null && a.fill != null && a.count != null;
           view.classList.toggle('empty', !ready);
           view.innerHTML = ready ? glyph(+a.shape, a.fill === '1', +a.count) : a.shape != null ? glyph(+a.shape, a.fill === '1', 1) : '';
           if (!ready && a.shape != null) view.classList.remove('empty');
+          U.$$('.pz3-symbol', view).forEach(function (symbol, j) {
+            animate(symbol, [{ transform: 'translateY(-6px) scale(1.3)', opacity: 0 },
+              { transform: 'scale(.92)', opacity: 1, offset: .65 }, { transform: 'none' }], fx.stampMs, fx.gapMs * j);
+          });
         });
         S.lines = []; S.paint();
       }
@@ -918,13 +985,19 @@
       S.root.querySelector('.pz3-asks').onclick = function (e) {
         var b = e.target.closest('.pz3-pick button'); if (!b || S.done) return;
         var card = b.closest('.pz3-ask'), i = +card.dataset.q;
-        answers[i][b.parentNode.dataset.a] = b.dataset.v; card.classList.remove('bad', 'good'); sfx('click'); draw();
+        answers[i][b.parentNode.dataset.a] = b.dataset.v; card.classList.remove('bad', 'good'); sfx('click'); draw(i);
       };
       submit = function () {
         if (S.done) return;
         var blank = answers.some(function (a, i) { return B.asks[i].reverse ? a.num == null : a.shape == null || a.fill == null || a.count == null; });
         if (blank) { S.say('아직 고르지 않은 칸이 있다.', 'warn'); return; }
-        var wrong = 0; cards.forEach(function (card, i) { var ok = right(i); if (!ok) wrong++; card.classList.toggle('bad', !ok); card.classList.toggle('good', ok); });
+        var wrong = 0;
+        cards.forEach(function (card, i) {
+          var ok = right(i); if (!ok) wrong++;
+          card.classList.toggle('bad', !ok); card.classList.toggle('good', ok);
+          animate(card, ok ? { boxShadow: ['inset 0 0 0 transparent', 'inset 0 0 22px #eca828aa', 'inset 0 0 0 transparent'] } :
+            { translate: ['0', '-4px', '4px', '-2px', '2px', '0'] }, fx.checkMs);
+        });
         if (!wrong) { S.finish('문양이 모두 맞았다. 철컥 — 자물쇠가 풀렸다!'); return; }
         S.lose('문양 ' + wrong + '개가 틀렸다.') ; if (!S.done) S.say('문양 ' + wrong + '개가 틀렸다. 붉게 표시된 물음을 다시 살피십시오 — 남은 기회 ' + S.tries + '번.', 'warn');
       };
@@ -952,7 +1025,7 @@
       var tray = S.root.querySelector('.pz3-tray'), lines = tray.querySelector('svg'), el = {}, cells, hist, sel, undos = undoMax, drag = null, thread;
       prop(S.root, 'beads-sheet');
       picture('string').then(function (src) {
-        if (src && tray.isConnected) { thread = src; drawLines(); }
+        if (src && tray.isConnected) { thread = src; lines.replaceChildren(); drawLines(); }
       });
       U.$$('.pz3-bead', tray).forEach(function (b) { el[b.dataset.k] = b; });
       function xy(k) { return [k % B.w, Math.floor(k / B.w)]; }
@@ -971,6 +1044,7 @@
         Object.keys(el).forEach(function (k) {
           var b = el[k], out = !cells[k], on = sel.indexOf(+k) >= 0 || !!(preview && preview.indexOf(+k) >= 0);
           b.classList.toggle('out', out); b.classList.toggle('sel', !out && on); b.classList.toggle('next', !out && !on && !!ends[k]);
+          if (!out && b.firstChild) b.replaceChildren();
           b.disabled = out || S.done;
           b.setAttribute('aria-label', bead + ' ' + (xy(+k)[1] + 1) + '줄 ' + (xy(+k)[0] + 1) + '번째' + (out ? ' · 꿰었다' : on ? ' · 골랐다' : ''));
         });
@@ -981,24 +1055,48 @@
         S.paint();
       }
       function drawLines() {
-        lines.innerHTML = hist.map(function (t) {
+        // 다음 줄을 고르는 동안에도 앞서 꿴 줄의 움직임은 이어진다. 무르면 맨 끝 줄만 걷는다.
+        while (lines.childElementCount > hist.length) lines.lastElementChild.remove();
+        hist.slice(lines.childElementCount).forEach(function (t) {
           var a = xy(t[0]), b = xy(t[2]);
           a[0] += .5; a[1] += .5; b[0] += .5; b[1] += .5;
-          return thread ? strip(a, b, thread, FX().beads.threadWidth, -FX().beads.overhang, 0) :
-            '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="#ffd97a" stroke-width=".09" stroke-linecap="round"/>';
-        }).join('');
+          lines.insertAdjacentHTML('beforeend', thread ? strip(a, b, thread, FX().beads.threadWidth, -FX().beads.overhang, 0) :
+            '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="#ffd97a" stroke-width=".09" stroke-linecap="round"/>');
+        });
+      }
+      function pull(t) {
+        var fx = FX().beads, line = lines.lastElementChild, strand = line.querySelector('image');
+        // 금실 그림은 첫 알에서 마지막 알을 향하도록 이미 회전해 있다.
+        if (strand) {
+          strand.style.transformBox = 'fill-box';
+          animate(strand, [{ clipPath: 'inset(0 100% 0 0) fill-box' }, { clipPath: 'inset(0 0% 0 0) fill-box' }], fx.stringMs);
+        } else {
+          line.setAttribute('pathLength', '1');
+          line.style.strokeDasharray = '1 1';
+          animate(line, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], fx.stringMs);
+        }
+        if (!S.root.classList.contains('art-beads-sheet')) return;
+        t.forEach(function (k, j) {
+          var gem = document.createElement('i');
+          var lift = animate(gem, [{ transform: 'none' },
+            { transform: 'translateY(-13%) scale(1.12)', filter: 'brightness(1.5) drop-shadow(0 0 4px #ffcb52)', opacity: 1, offset: .35 },
+            { transform: 'scale(.25)', opacity: 0 }], fx.liftMs, j * fx.stringMs / (t.length - 1));
+          if (!lift) return;
+          el[k].appendChild(gem);
+          lift.onfinish = function () { gem.remove(); };
+        });
       }
       function start() { cells = B.cells.slice(); hist = []; sel = []; draw(); }
       function string(t) {
         t.forEach(function (k) { cells[k] = 0; }); hist.push(t); sel = []; sfx('click');
+        draw(); pull(t);
         var left = cells.filter(Boolean).length;
-        if (!left) { draw(); S.finish(bead + U.jx(bead, '을/를') + ' 한 알도 남기지 않고 꿰었다. 판이 열렸다!'); return; }
+        if (!left) { S.finish(bead + U.jx(bead, '을/를') + ' 한 알도 남기지 않고 꿰었다. 판이 열렸다!'); return; }
         if (!beadTriples(cells, B.w, B.h).length) {
-          draw();
           if (undos > 0) { S.say('더 꿸 수 있는 줄이 없는데 ' + left + '알이 남았다. 무르거나 처음부터 다시 하십시오.', 'warn'); return; }
           if (!S.lose('더 꿸 수 있는 줄이 없다.')) start(); return;
         }
-        S.say(''); draw();
+        S.say('');
       }
       function tap(k) {
         if (S.done || !cells[k]) return;

@@ -706,7 +706,29 @@
       prisoners: 0.6, ransom: [15, 30],   // 우두머리가 쓰러지면 남은 적의 60%가 항복한다 · 몸값 한 사람에 금화
       friendYears: 20,                    // 포로를 풀어 준 땅의 원주민은 20년 동안 우리를 반긴다
       cmdSt: { main: 0.005, sub: 0.002, def: 0.002, cha: 0.001, atk: [0.85, 1.5], dk: [0.85, 1.1] },   // 부대장 능력치: (능력 − 50) × 값 · 공격 배수 범위 · 받는 피해 배수 범위
-      lootGold: [6, 12]                   // 약탈: 쓰러뜨린 적 1명마다 금화
+      lootGold: [6, 12],                  // 약탈: 쓰러뜨린 적 1명마다 금화
+      // 계략 (js/games/landwarploys.js, 2026-12-18). 군령은 start에서 시작해 차례가 끝날 때마다 turn씩 max까지. 한 차례에 계략 하나.
+      //   제독·부관의 지력(높은 쪽)이 witAt 이상이면 군령 +1로 시작하고, 위력은 1 + (지력 − 50) × wit.per (wit.min~wit.max). 거대한 짐승은 × giant, 유인하거나 묶인 적은 × chain(연환계)
+      //   wind: 전투마다 정해지는 바람의 가중치 — tail 순풍(적진 쪽) · head 역풍(우리 쪽) · up/down 옆바람(윗줄·아랫줄) · calm 잔잔함
+      //   water: 개울이 없는 땅에 물길이 지날 확률 (들판·밀림·툰드라는 원래 개울이 있다)
+      //   fire 화계: 불붙은 칸의 부대는 인원 × hit × fuel(땅) × woods(숲 줄) × heat(더위)만큼 쓰러지고 화상. 불은 life 차례(숲 + woodsLife) 타며 차례 끝에 바람 쪽 칸으로 번진다(번진 칸 × spreadHit).
+      //     역풍에 놓은 불은 × headHit, 짐승·코끼리는 × beast에 그 차례 날뛰어 움직이지 못한다. 화상을 입은 적의 공격 × panic
+      //   flood 수계: 둑의 물은 start단에서 시작해 차례마다 한 단씩 찬다(터뜨리면 0단부터). 개울 줄의 적 인원 × hit[단−1], 비가 오면 × rain. 2단부터 옆줄 앞 부대도 × side. 젖은 줄은 wet 차례 동안 불이 안 붙고 적의 총·포 × wetGun
+      //   rock 낙석: 우리 언덕 줄의 적 앞 부대 인원 × hit, 바로 뒤 부대 × back. 언덕마다 한 번
+      //   lure 유인: turns 차례 동안 받는 피해 × taken, 주는 피해 × dealt · cheer 격려: 부대장 사기 + gauge, 이번 차례 공격 × atk
+      //   merit 전공: 쓰러진 대원 비율이 loss[1] 이하면 별 둘, loss[0] 이하면 별 셋. 계략이 통한 승리는 별에 따라 기본 금화 × gold[별−1]을 더 받는다
+      ploy: {
+        start: 3, turn: 1, max: 5, witAt: 80, wit: { per: 0.006, min: 0.85, max: 1.4 }, giant: 0.5, chain: 1.4,
+        wind: { tail: 0.3, head: 0.2, up: 0.15, down: 0.15, calm: 0.2 },
+        water: { forest: 0.5, mountain: 0.45, steppe: 0.3, desert: 0.12, snow: 0.2 },
+        fire: { cost: 2, hit: 0.26, life: 2, woodsLife: 1, woods: 1.35, spreadHit: 0.8, headHit: 0.6, beast: 1.5, heat: 1.2, panic: 0.85,
+          fuel: { grass: 1, steppe: 1.1, forest: 1.2, jungle: 0.9, mountain: 0.7, desert: 0.4, tundra: 0.5, snow: 0.4, ice: 0 } },
+        flood: { cost: 2, start: 1, hit: [0.2, 0.32, 0.44], rain: 1.4, wet: 2, wetGun: 0.7, side: 0.5 },
+        rock: { cost: 2, hit: 0.45, back: 0.22 },
+        lure: { cost: 1, taken: 1.5, dealt: 0.7, turns: 2 },
+        cheer: { cost: 1, gauge: 3, atk: 1.15 },
+        merit: { loss: [0.15, 0.35], gold: [0, 0.1, 0.25] }
+      }
     },
 
     // 나포한 배의 짐 (battle.js prizeHolds): 배 짐칸(cap) × 비율. 식량·물·자재는 모든 배, 교역품은 상선이 많고 해적은 약탈품, 군함은 자재(matK배)가 많다.
@@ -951,6 +973,9 @@
     //   from을 넘는 1점마다 성공률 +intP·chaP, 깎는 폭 +intD·chaD, 깎는 폭의 상한도 그만큼 올라간다. 경리가 있으면 제독과 경리 가운데 높은 쪽.
     //   일괄 거래 흥정은 한 번에 깎는 몫·상한에 깎는 폭 덤 × batchK, 시장 결제 추가 협상은 성공률 덤 × dealP · 깎는 폭 덤 × dealD
     haggleStat: { from: 50, top: 100, intP: 0.003, chaP: 0.004, intD: 0.0012, chaD: 0.0008, batchK: 0.5, dealP: 0.5, dealD: 0.3 },
+    // 조선소 값 깎기 (js/city/shipyard.js Y.haggle — 2026-12-17 사용자 요청): 성공률·흥정 횟수는 교역소 값 깎기(T.haggleOdds·회계 단계)와 같고,
+    //   깎는 폭은 교역소의 k배, 상한 cap(+귀족의 권한·지력·매력 덤 × k). 이번 입항 동안 배값·같은 배 짓기·개조비·수리비에 적용 — 배를 팔 때 값은 그대로
+    yardHaggle: { k: 0.6, cap: 0.15 },
     acct: { tries: [1, 2, 2, 3], puTry: 1, retryK: 0.7, wt: [0, 0.04, 0.08, 0.12], marketDeals: [0, 1, 2, 3], marketDealChance: [0, 0.55, 0.7, 0.85], marketDealDisc: [0, 0.03, 0.05, 0.07], blackMarket: 3, bmSize: 2, bmItems: 3, bmFlags: 3, bmGoods: 2, bmMarkup: 1.5, bmGoodMarkup: 1.4, bmPeriod: 30, bmNoto: 1 },
     // 제독의 수명·생일 선물 (js/systems/lifespan.js): maxAge세 생일에 세상을 떠난다(아들이 있으면 뒤를 잇는다). warnFrom세부터 생일마다 귀띔.
     //   생일에 충성 giftLoyal 이상인 부하 가운데 가장 충성스러운 한 사람이 특기에 맞는 선물 하나(고맙다는 말에 충성 +giftLoyalUp),
@@ -1255,6 +1280,7 @@
     //   남자 선물은 충성만. 무기·방어구는 남녀 모두에게 보관시키고 기존 충성 보너스 유지, 도구·악기 등은 보관만 한다.
     residentCourtshipTalks: 100,   // 같은 사서·수녀에게 직접 말을 건 횟수
     residentFriend: { talks: 30, newsChance: 0.35, healChance: 0.3 },   // 친해진 뒤 인물마다 하루 한 번 소식·무료 치료 여부를 정한다
+    charVoice: { banter: 0.85, region: 2 },   // 인물 말투 보탬: 생물 발견 수다에서 제 말이 나올 확률 · 마을 사람 한 명이 섞어 쓰는 그 고장 이야기 수 (js/systems/voice.js · regiontalk.js)
     persona: { mateLine: 0.4, sponsorGreet: 0.6, sponsorChat: 0.6 },   // 얼굴 성격형 대사가 나올 확률: 항해사만의 한마디 · 후원자의 맞이 · 후원자의 한담 (js/systems/persona.js)
     mateTalk: { chatLoyal: 1, chatAff: 2, drinkCost: 8, drinkLoyal: 2, drinkAff: 3, wedAff: 90, fortuneDays: 30, giftLoyal: 0.6, giftLoyalMin: 3 }
   };

@@ -13,6 +13,12 @@
   function S() { return G.Game && G.Game.state; }
   function types() { return G.VOICE_TYPES || {}; }
   function own(id) { return (G.VOICES || {})[id] || null; }
+  /* 인물 말투 보탬 (G.CHAR_VOICES — js/data/charvoices_*.js, 2026-12-18): 고유 말투(G.VOICES)가 없는 사건 동료·다섯 이야기의 인물이
+     평소 대화·발견·연인·가족 자리에서도 제 성격으로 말하게 한다. 고유 말투가 있는 사람에게는 빈 칸(love·wife·disc·banter)만 보탠다.
+     다른 언어에서는 그 대사의 번역이 들어온 뒤부터 쓴다 — 그 전에는 예전 말투 그대로 */
+  function extraOk(c) { var I = G.I18N; if (!I || I.isKo()) return true; var t = c && c.greet && c.greet.mid && c.greet.mid[0]; return !!(t && I.tr(t, true) != null); }
+  function extra(id) { var c = (G.CHAR_VOICES || {})[id]; return c && extraOk(c) ? c : null; }
+  V.extra = extra;
   function fill(t) { var s = S(), p = s && s.player; return String(t).replace(/\{p\}/g, p && p.name ? p.name : '제독'); }
   function pick(key, list) { if (!list || !list.length) return null; return fill(U.pickFresh ? U.pickFresh(key, list) : U.pick(list)); }
   V.fill = fill;
@@ -47,10 +53,16 @@
       var ps = G.Persona.mate(d.id);
       if (ps && ps.greet) VOICE_FIELDS.forEach(function (f) { if (ps[f]) out[f] = ps[f]; });
     }
+    var x = d && extra(d.id);   // 인물 말투 보탬: 고유 말투보다 먼저 깔아 두고, 고유 말투가 있으면 그것이 덮는다
+    if (x) VOICE_FIELDS.forEach(function (f) { if (x[f]) out[f] = x[f]; });
     if (o) for (k in o) out[k] = o[k];
     return out;
   };
-  V.unique = function (d) { return !!(d && own(d.id)); };
+  V.unique = function (d) { return !!(d && (own(d.id) || extra(d.id))); };
+  /** 발견물 앞에서의 그 사람다운 첫마디·덧말 { pre: [...], post: [[하십시오체, 해요체], ...] } — 없으면 null (js/systems/discvoice.js) */
+  V.flavor = function (id) { var o = own(id), x = extra(id); return (o && o.disc) || (x && x.disc) || null; };
+  /** 생물 발견 수다에서 그 사람만의 말 { prop, re, back, cheer, go, stop, talk } — 없으면 null (js/systems/banter.js) */
+  V.banter = function (id) { var o = own(id), x = extra(id); return (o && o.banter) || (x && x.banter) || null; };
   function band(m, hi, lo) { var l = m && m.loyal != null ? m.loyal : 70; return l >= hi ? 'hi' : l < lo ? 'low' : 'mid'; }
   function noLove(d) { return !d || d.g !== 'f' || d.minor || d.sib || !!(G.R && G.R.heroFemale && G.R.heroFemale()); }   // 여성 제독과 여성 부하 사이에는 애정선이 없다 (2026-11-23)
   /** 마주 앉았을 때 첫마디 (충성 85↑ / 45↓) */
@@ -92,10 +104,11 @@
   // ---------------------------------------------------------------- 옛이야기 (고유 말투가 있는 부하만)
   var END = { hao: '내 이야기는 여기까지요. 다음엔 처음부터 다시 들려주겠소.', hage: '내 이야기는 이걸로 다 했네. 듣고 싶으면 처음부터 또 해 주지.',
     yo: '제 이야기는 이걸로 다예요. 다음엔 처음부터 다시 들려드릴게요.', sp: '드릴 이야기는 여기까지입니다. 원하시면 처음부터 다시 말씀드리겠습니다.', ban: '내 이야기는 이게 다야. 또 듣고 싶으면 처음부터 해 줄게.' };
-  V.hasStories = function (d) { var o = own(d && d.id); return !!(o && o.stories && o.stories.length); };
+  function tales(id) { var o = own(id), x = extra(id); return (o && o.stories && o.stories.length ? o : x && x.stories && x.stories.length ? x : null); }
+  V.hasStories = function (d) { return !!tales(d && d.id); };
   /** 다음 이야기 하나: { t, l: [...], n: 몇째, of: 모두, last } — 다 들었으면 처음으로 */
   V.nextStory = function (d, m) {
-    var o = own(d.id); if (!o || !o.stories || !o.stories.length) return null;
+    var o = tales(d.id); if (!o) return null;
     var n = (m.vtale || 0) % o.stories.length, st = o.stories[n];
     m.vtale = n + 1;
     return { t: st.t, l: (st.l || []).map(fill), n: n + 1, of: o.stories.length, last: n + 1 >= o.stories.length, end: END[o.reg] || END.yo };
@@ -112,9 +125,13 @@
   V.wife = function (wid) {
     var base = (G.WIFE_VOICES || {})[V.wifeKey(wid)] || {}, o = own(wid), w = o && o.wife, out = {}, k;
     for (k in base) out[k] = base[k];
+    var x = extra(wid), xw = x && x.wife;   // 인물 말투 보탬의 아내 말 (고유 아내 말이 있으면 그것이 덮는다)
+    if (xw) for (k in xw) out[k] = xw[k];
     if (w) for (k in w) out[k] = w[k];
     return out;
   };
+  /** 발견물 앞에서 그 아내만의 덧말 — 없으면 null (js/systems/famvoice.js) */
+  V.wifeDisc = function (wid) { var o = own(wid), x = extra(wid); return (o && o.wife && o.wife.disc) || (x && x.wife && x.wife.disc) || null; };
   /** 아내의 한마디: kind = greet·away·nokids·pregHint·preg·lowKid·baby·home2·kids2, sub = 글자리 {n} {kid} {kids} */
   V.wifeLine = function (wid, kind, sub) {
     var l = V.wife(wid)[kind]; if (!l || !l.length) return null;

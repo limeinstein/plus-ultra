@@ -94,6 +94,14 @@
       ctx.strokeStyle = '#e5ffff';
       ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(x, y - 1); ctx.quadraticCurveTo(edge, bend - 2, to.x, to.y); ctx.stroke();
+      // 물줄기가 닿는 자리에서 잔의 입구를 따라 물결이 퍼진다.
+      for (var ring = 0; ring < 2; ring++) {
+        var wave = (t - fx.liftMs) / fx.rippleMs - ring / 2;
+        if (wave < 0) continue;
+        var radius = (wave % 1) * to.w * .38;
+        ctx.globalAlpha = .85 * (1 - wave % 1);
+        ctx.beginPath(); ctx.ellipse(to.x, to.y, radius, radius * .16, 0, 0, Math.PI * 2); ctx.stroke();
+      }
       for (var j = 0; j < 6; j++) {
         var p = (t / (190 + j * 12) + j / 6) % 1;
         ctx.globalAlpha = (1 - p) * 0.8;
@@ -188,6 +196,10 @@
         win.restart.disabled = win.giveUp.disabled = false;
         draw();
         if (amt[0] === P.goal && amt[1] === P.goal) {
+          if (G.MinigameArt) U.$$('.cup-picture', row).slice(0, 2).forEach(function (cup) {
+            G.MinigameArt.animate(cup, { filter: ['brightness(1)', 'brightness(1.55) drop-shadow(0 0 12px #ffe599)', 'brightness(1)'] },
+              G.FX.minigames.grail.glowMs);
+          });
           done = true; stat.innerHTML = '<span class="good-text">성배가 빛나며 문이 스르르 열렸다!</span>';
           setTimeout(function () { win.close(true); resolve(true); }, 1000);
         } else if (moves >= limit) {
@@ -360,11 +372,19 @@
         x = nx; y = ny; facing = cubeTip(facing, D[3]); moves++; last = D[3]; sfx('click');
         var face = facing[2];
         var si = B.seals.indexOf(y * n + x);
-        if (si >= 0 && face === 'b' && !lit[si]) { lit[si] = true; msg = '<span class="good-text">쿵! 인장이 찍혀 빛나기 시작했다.</span>'; }
+        var stamped = si >= 0 && face === 'b' && !lit[si];
+        if (stamped) { lit[si] = true; msg = '<span class="good-text">쿵! 인장이 찍혀 빛나기 시작했다.</span>'; }
         draw();
         rollUntil = reducedMotion.matches ? 0 : performance.now() + rollMs;
         var all = B.seals.every(function (s, k) { return lit[k]; });
-        if (x === B.gx && y === B.gy && face === 't' && all) {
+        var opened = x === B.gx && y === B.gy && face === 't' && all;
+        if (G.MinigameArt) {
+          var tile = board.children[y * n + x], fx = G.FX.minigames.cube;
+          G.MinigameArt.animate(tile, { translate: ['0 0', '0 2px', '0 0'] }, fx.impactMs, rollMs);
+          if (stamped || opened) G.MinigameArt.animate(tile, { boxShadow: ['inset 0 0 0 #ffdf87',
+            'inset 0 0 14px #ffefbd, 0 0 16px 5px #ffc347', 'inset 0 0 0 #ffdf87'] }, fx.sealMs, rollMs);
+        }
+        if (opened) {
           done = true; stat.innerHTML = '<span class="good-text">금빛 문장이 하늘을 향하자 문이 갈라지며 열렸다!</span>';
           setTimeout(function () { win.close(true); resolve(true); }, 1000);
         } else if (x === B.gx && y === B.gy) {
@@ -474,6 +494,13 @@
         if (right) { ok++; sfx('click'); stat.innerHTML = '<span class="good-text">「옳다.」 석상의 눈빛이 조금 누그러진다.</span>'; }
         else { bad++; stat.innerHTML = '<span class="warn-text">' + (i < 0 ? '「시간이 다 되었다.」' : '「틀렸다.」') + ' 답은 ' + U.esc(q.right) + '</span>'; }
         U.$$('button', chBox).forEach(function (b, k) { b.disabled = true; if (q.ch[k] === q.right) b.classList.add('navy'); });
+        if (G.MinigameArt) {
+          var ms = G.FX.minigames.sphinx.verdictMs;
+          G.MinigameArt.animate(c.querySelector('.mg-sphinx-scene'), {
+            filter: ['none', right ? 'brightness(1.3) saturate(1.2)' : 'brightness(.64) sepia(.55)', 'none']
+          }, ms);
+          if (!right && i >= 0) G.MinigameArt.animate(chBox.children[i], { translate: ['0', '-5px', '4px', '-3px', '0'] }, ms);
+        }
         setTimeout(next, right ? 900 : 1700);
       }
       function next() {

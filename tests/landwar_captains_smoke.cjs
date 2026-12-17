@@ -93,6 +93,8 @@ const out=path.resolve('artifacts/landwar-captains');
    const D=G.Games._landDebug,B=D.board,adm=D.mine[9];
    adm.g=adm.skill.cost;B.autoSkills=false;
    document.querySelector('.lw-go').click();
+   // 진격 전에 계략을 고르는 동안 멈춘다. 이 시험은 고르지 않고 진격한다
+   if(D.plan()){D.go();await new Promise(r=>setTimeout(r,0));}
    const [main,aide]=document.querySelectorAll('button.lw-chief');
    if(main.disabled||!aide.disabled)throw Error('제독과 부관의 특기 구분');
    main.click();
@@ -100,6 +102,7 @@ const out=path.resolve('artifacts/landwar-captains');
    const rider=D.mine[1];rider.g=rider.skill.cost;B.request(rider);
    window.until=async predicate=>{
     for(let j=0;j<5000;j++){
+     if(D.plan()){D.go();await new Promise(r=>setTimeout(r,0));}
      D.advance(1/90);await Promise.resolve();
      if(predicate()){D.draw();return;}
      if(B.result)break;
@@ -128,6 +131,7 @@ const out=path.resolve('artifacts/landwar-captains');
    if(D.position(target).x!==target.x||!B.used.story_soyoung||B.used.macleod)throw Error('제자리 복귀 또는 특기 기록');
    G.Game.state.settings.shake=false;
    for(let j=0;j<25000&&!B.result;j++){
+    if(D.plan())D.go();
     D.advance(1/30);await Promise.resolve();
     if(j>60&&D.mine.concat(D.foes).some(u=>u.shove))throw Error('흔들림 끄기');
    }

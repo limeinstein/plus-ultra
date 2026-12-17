@@ -109,7 +109,7 @@ const teams=[
     s.settings.landFigures=round?5:8;
     s.mates=ids.map(id=>({id,role:'none',loyal:100}));
     s.landFormation={aide:null,units:ids.map((cmdr,pos)=>({pos,cmdr,type:['inf','inf','inf','cav','cav','cav','gun','gun','art'][pos]}))};
-    window.battle=G.Games.landWar({enemy:{name:'한양 수비대',kind:'garrison',n:280},party:120,terr:round?'snow':'grass',guns:true,cityId:round?undefined:190,conquest:!round,practice:true});
+    window.battle=G.Games.landWar({ploys:false,enemy:{name:'한양 수비대',kind:'garrison',n:280},party:120,terr:round?'snow':'grass',guns:true,cityId:round?undefined:190,conquest:!round,practice:true});
     const D=G.Games._landDebug;D.advance(.01);D.draw();
     if(D.mine.some(u=>u.cold!==!!round))throw Error('한랭 전장');
     if(!D.mine.slice(0,9).every((u,i)=>u.cmdr===ids[i]&&G.LandOfficers.has(u)))throw Error('편성 '+D.mine.map(v=>v.cmdr));

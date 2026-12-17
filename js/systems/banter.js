@@ -62,6 +62,8 @@
     var d = G.MATE && G.MATE[id]; if (!d) return 'plain';
     var ps = G.Persona && G.Persona.mate(id);   // 얼굴마다 정한 성격형이 먼저 — 같은 얼굴은 같은 말투 (js/systems/persona.js)
     if (ps) return (toneCache[id] = ps.tone);
+    var xv = G.Voice && G.Voice.extra ? G.Voice.extra(id) : null;   // 성격형이 없는 인물(다섯 이야기)은 인물 말투 보탬에 적은 갈래로 (js/data/charvoices_*.js)
+    if (xv && xv.tone && B().toneName[xv.tone]) return (toneCache[id] = xv.tone);
     if (d.tone && B().toneName[d.tone]) return (toneCache[id] = d.tone);
     var r = rawScores(id), N = getNorms()[r.f ? 'f' : 'm'], best = null, bv = -1e9;
     Object.keys(r.sc).forEach(function (k) {
@@ -143,7 +145,15 @@
     var Bp = pick(rest, rng), rest2 = rest.filter(function (x) { return x !== Bp; }), C = rest2.length ? pick(rest2, rng) : null;
     var nat = (G.R && G.R.nationName) ? G.R.nationName(S().player.nation) : '고향';
     var v = { obj: BT.call(d), pre: idea.pre, nation: nat, a: A.short };
-    var L = function (p, part, sub) { var T = Bd.lines[p.tone] || Bd.lines.plain, arr = sub ? T[part][sub] : T[part]; return { p: p, text: fmt(pick(arr, rng), v) }; };
+    var L = function (p, part, sub) {
+      var T = Bd.lines[p.tone] || Bd.lines.plain, arr = sub ? T[part][sub] : T[part];
+      // 사건 동료·이야기 인물은 제 말이 있으면 열에 일곱은 그것으로 (js/data/charvoices_*.js의 banter — re는 위험도와 상관없는 한 묶음도 된다)
+      var mine = G.Voice && G.Voice.banter ? G.Voice.banter(p.id) : null, own = mine && mine[part];
+      if (own && !Array.isArray(own)) own = sub ? own[sub] : null;
+      if (!own && mine && (part === 'back' || part === 'cheer')) own = mine.end;   // 맞받는 끝말(물러서든 신나든 제 버릇으로)
+      if (own && own.length && rng() < ((G.BALANCE.charVoice || {}).banter == null ? 0.85 : G.BALANCE.charVoice.banter)) arr = own;
+      return { p: p, text: fmt(pick(arr, rng), v) };
+    };
     var out = [L(A, 'prop')];
     var r = rng();
     if (idea.act === 'talk' && r < 0.7) { out.push(L(A, 'talk')); out.push(L(Bp, 'stop')); }
