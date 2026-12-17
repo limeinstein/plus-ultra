@@ -360,7 +360,14 @@
       return mk(['제독의 깃발','rally',4,1.2]);
     }
     var d = G.MATE && G.MATE[id];
-    if (UNIQUE[id]) { var u = mk(UNIQUE[id]); u.unique = true; return u; }
+    if (UNIQUE[id]) {
+      var u = mk(UNIQUE[id]); u.unique = true;
+      if (id === 'zhuge_liang') {
+        u.eastWind = true;
+        u.desc += ' 발동한 차례부터 ' + G.BALANCE.landwar.eastWind.turns + '차례 동안 주변 아군의 공격은 반드시 치명타가 된다.';
+      }
+      return u;
+    }
     if (!d) return mk(GENERAL.charge);
     var g = mk(GENERAL[pickGeneral(d)]);
     // 이야기 속 사람인데 개별 특기를 아직 받지 못했으면 (나중에 들어온 동료) — 일반 특기를 쓰되 이름은 그대로

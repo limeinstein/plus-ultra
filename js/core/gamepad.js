@@ -434,6 +434,17 @@
     stick(list, dt || 0, now, c);
     return true;
   };
+  // 진동이 가능한 패드 한 대에만 짧게 보낸다. 지원하지 않거나 창이 비활성이면 건너뛴다.
+  P.pulse = function (power, ms) {
+    if (document.hidden || !document.hasFocus()) return;
+    try {
+      var pad = pads()[0], motor = pad && pad.vibrationActuator;
+      if (!motor || !motor.playEffect) return;
+      var pending = motor.playEffect('dual-rumble', { duration:ms, startDelay:0,
+        strongMagnitude:power*power, weakMagnitude:power });
+      if (pending && pending.catch) pending.catch(function () {});
+    } catch (_) { /* 진동 권한이 없는 환경에서도 입력은 유지한다. */ }
+  };
   P.releaseAll = releaseAll;
   P.hideCursor = hideCursor;
   P.focus = pick;   // 제목·인물 만들기에서 패드 표시를 이 단추로 옮긴다 (시험용)

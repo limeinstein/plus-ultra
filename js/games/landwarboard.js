@@ -131,7 +131,7 @@
       u.wantedCmdr = id || null;
       u.cmdr = roster.has(id) ? id : null;
       u.skill = u.leader ? (u.captain ? SK.of(u.captain) : null) : u.cmdr ? SK.of(u.cmdr) : null;
-      u.g = 0;
+      u.g = u.skill && u.skill.eastWind ? Math.max(0,u.skill.cost-K.gauge.turn) : 0;
     }
     b.assign = function (u, id) {
       if (b.turn || !mine.includes(u) || (id && !roster.has(id))) return;
@@ -160,6 +160,43 @@
       return ['str', 'int', 'mar', 'cha'].map(function (key, i) {
         return Math.max(R.stat(key) || 0, stats[i] || 0) * K.admDouble;
       });
+    };
+    // 체력은 한 명이 버티는 피해량에, 무력은 공격·속도·체력·방어에 함께 반영한다.
+    var C = K.combat, D = K.command;
+    b.profile = function (u) {
+      var m = roster.get(u.cmdr), st = m && R.mateStats(m).st;
+      if (u.side === 'me' && u.leader) st = b.admiral().map(function (x) { return x / K.admDouble; });
+      var stats = st || [C.base,C.base,C.base,C.base], mar = stats[2]-C.base;
+      var tempo = 1 + (stats[1]-C.base+mar)*C.tempo;
+      var speed = tempo * (group(u)==='cav' ? C.horse : u.type==='drg' || u.cls==='horsearcher' ? C.dragoon : 1);
+      return { tempo:tempo, speed:speed, hit:Math.min(C.maxHit,C.hit+stats[1]*C.intellect),
+        crit:Math.min(C.maxCritical,C.critical+stats[3]*C.charm),
+        attack:(1+mar*C.force)*(1+(speed-1)*C.momentum),
+        hp:1+mar*C.vitality, defense:1+(stats[0]-C.base+mar)*C.defense };
+    };
+    function statsOf(u) { return u.combat || b.profile(u); }
+    function post(u) { return u.side==='me' && u.leader; }
+    b.commanding = function () {
+      var adm = head(mine);
+      return !!(adm.n && !adm.stun && !adm.sortie);
+    };
+    b.inspired = function (u) { return !!u.critUntil && u.critUntil >= b.turn; };
+    function distance(a,d) {
+      if (a.troop && d.troop) return Math.hypot(a.x-d.x,a.y-d.y);
+      var dx=a.side===d.side ? a.line-d.line : a.line+d.line+1;
+      return Math.hypot(dx,a.lane-d.lane)*K.eastWind.slotDistance;
+    }
+    // 가장 가까운 위협 쪽으로 최대 두 부대가 돌아선다. 포병은 후방에서 지원한다.
+    b.watch = function () {
+      var adm=head(mine);
+      function closest(list) {
+        return list.sort(function (a,d) { return distance(a,adm)-distance(d,adm); });
+      }
+      var danger=closest(foes.filter(function (u) { return u.n && !u.stun && distance(u,adm)<D.threat; }))[0];
+      var guards=closest(mine.filter(function (u) {
+        return u.n && !u.leader && !u.stun && !u.hiddenUntil && group(u)!=='art';
+      }));
+      return { target:danger, guards:guards.slice(0,D.guards), near:guards.filter(function (g) { return distance(g,adm)<=D.reach; }) };
     };
     function cmdStat(type, id) {
       var m = roster.get(id);
@@ -286,6 +323,10 @@
       var all = alive(enemies(u)).sort(order), troops = all.filter(function (x) { return !x.leader; });
       var g = group(u), lv = b.level(u);
       if (g === 'art') return all;
+      if (u.side==='me' && !u.leader) {
+        var watch=b.watch();
+        if (watch.target && watch.guards.includes(u)) return [watch.target];
+      }
       if (!troops.length) return all;
       var front = troops[0].line, line = troops.filter(function (v) { return v.line === front; });
       var next = troops.filter(function (v) { return v.line === front + 1; });
@@ -382,29 +423,40 @@
       }
       if (d.side === 'en' && b.rite && b.rite.kind === 'guard') k *= b.rite.k;
       if (G.SkillCombos) k *= G.SkillCombos.factor(a.side === 'me' ? 'landPower' : 'landLoss');
+      var atk=statsOf(a), def=statsOf(d);
+      k *= atk.attack / (def.hp*def.defense);
+      if (b.commanding()) {
+        if (a.side==='me' && !a.leader) k *= D.attack;
+        if (d.side==='me' && !d.leader) k *= D.defense;
+      }
+      if (post(d) && d.cmdr) k *= D.aide;
       var range = a.side === 'me' ? K.damage : K.foeDamage;
       return a.n * power(a) * U.rf(range[0], range[1]) * k * factor;
     }
     // 소수 피해를 모아 작은 부대의 일제 공격도 인원에 비례하게 한다. 원군부터 손실을 입는다.
-    function wound(u, value, event) {
+    function wound(u, value, event, contact) {
       if (u.n <= 0 || value <= 0) return 0;
       var total = (u.wound || 0) + value, n = Math.min(u.n, Math.floor(total + .5));
       u.wound = total - n;
       if (!n) return 0;
       var assist = Math.min(u.support || 0, n);
       u.support = (u.support || 0) - assist;
-      if (event.hit) event.hit(u, n);
+      if (event.hit) event.hit(u, n, contact);
       u.n -= n;
       if (event.changed) event.changed(u);
       return n - assist;
     }
-    b.hit = function (d, value, event) {
+    b.hit = function (d, value, event, contact) {
       var guards = alive(friends(d)).filter(function (x) { return x.line === d.line && x !== d && x.type === 'inf'; });
       function take(u, val) {
         if (u.type === 'inf') val *= K.armor * (b.level(u) ? K.wall : 1);
-        var before = u.n, lost = wound(u, val, event);
-        if (event.glance && u === d && val > 0 && before > 0 && u.n === before) event.glance(u);
+        var before = u.n, lost = wound(u, val, event, contact);
+        if (event.glance && u === d && val > 0 && before > 0 && u.n === before) event.glance(u, contact);
         return lost;
+      }
+      if (post(d) && !(contact && contact.mode==='snipe')) {
+        var near=b.watch().near[0];
+        if (near) return take(d,value*(1-D.share)) + take(near,value*D.share);
       }
       if (!guards.length) return take(d, value);
       var lost = take(d, value * (1 - K.share));
@@ -433,39 +485,64 @@
     b.callsRelief = function (u) {
       return u.side === 'me' && !u.leader && K.relief.callers.includes(u.cmdr);
     };
+    // 명중과 치명타는 표적마다 한 번만 뽑는다. 칼끝이 닿거나 첫 탄이 떨어질 때 적용한다.
+    // 화면을 생략할 때도 같은 판정을 한 번만 소비한다.
+    function contact(u,d,mode,event,apply) {
+      var stats=statsOf(u), wind=b.inspired(u), hit=wind || U.chance(stats.hit);
+      var c={ source:u, target:d, mode:mode, miss:!hit, critical:hit && (wind || U.chance(stats.crit)),
+        speed:stats.speed, done:false, loss:0 };
+      c.land=function () {
+        if (c.done || (event.cancelled && event.cancelled())) return;
+        c.done=true;
+        if (!u.n || !d.n || outcome()) return;
+        if (c.miss) { if (event.miss) event.miss(d,c); return; }
+        c.loss=apply(c,c.critical ? C.multiplier : 1);
+      };
+      return c;
+    }
     async function relief(u, event) {
       if (b.used.zhao_yun || !b.callsRelief(u) || !u.n || u.stun || outcome() || (event.cancelled && event.cancelled())) return;
       var list = alive(foes).sort(order);
       var target = nearest(u, list.filter(function (v) { return v.line === list[0].line; }));
       if (!target) return;
       b.used.zhao_yun = 1;
-      if (event.relief) await event.relief(u, target);
-      if (event.cancelled && event.cancelled()) return;
-      b.hit(target, damage(u, target, K.relief.power), event);
+      var c=contact(u,target,'relief',event,function (info,mult) {
+        return b.hit(target, damage(u,target,K.relief.power)*mult,event,info);
+      });
+      if (event.relief) await event.relief(u, target,c);
+      c.land();
       if (event.returnRelief) await event.returnRelief();
     }
     async function attack(u, targets, factor, event, mode) {
       targets = alive(targets);
       if (u.n <= 0 || !targets.length) return 0;
-      if (event.attack) await event.attack(u, targets, mode);
-      if (event.cancelled && event.cancelled()) return 0;
       if (!mode) factor *= K.normalAttack[u.side];
       var loss = 0, g = group(u), special = ability(u), burn = (g === 'art' && b.level(u) >= 2) || special === 'rocket';
-      for (var i = 0; i < targets.length; i++) {
-        var d = targets[i];
-        if (!d.n) continue;
-        // 기병과 6부대 보병은 다음 열에 실제로 닿은 뒤 그 열의 피해를 계산한다.
-        if (i && !mode && !ranged(u) && event.follow) {
-          if (!u.n || outcome()) break;
-          await event.follow(u, d);
-          if (event.cancelled && event.cancelled()) return loss;
-        }
-        var pierce = !mode && (g === 'inf' || g === 'gun') && d.line > targets[0].line;
-        var v = mode === 'snipe' ? d.n * factor : damage(u, d, factor * (pierce ? K.pierce : 1));
-        loss += b.hit(d, v, event);
-        if (burn) d.burn = K.burnTurns;
-        if (special === 'poison') d.poison = K.poisonTurns;
-        if (d.counter && !ranged(u) && d.n > 0) b.hit(u, damage(d, u, d.counter), event);
+      var hits=targets.map(function (d) {
+        return contact(u,d,mode,event,function (info,mult) {
+          var pierce = !mode && (g === 'inf' || g === 'gun') && d.line > targets[0].line;
+          var v = mode === 'snipe' ? d.n * factor : damage(u, d, factor * (pierce ? K.pierce : 1));
+          var lost=b.hit(d,v*mult,event,info);
+          if (burn) d.burn = K.burnTurns;
+          if (special === 'poison') d.poison = K.poisonTurns;
+          if (mode==='loot') d.weak=2;
+          if (mode==='raid') d.stun=true;
+          if (d.counter && !ranged(u) && d.n > 0 && !post(u)) {
+            contact(d,u,'counter',event,function (ret,k) {
+              return b.hit(u,damage(d,u,d.counter)*k,event,ret);
+            }).land();
+          }
+          return lost;
+        });
+      });
+      if (event.attack) await event.attack(u,targets,mode,hits);
+      for (var i=0;i<hits.length;i++) {
+        var h=hits[i];
+        if (event.cancelled && event.cancelled()) return loss;
+        if (!h.done && i && !mode && !ranged(u) && !post(u) && event.follow && h.target.n && u.n && !outcome())
+          await event.follow(u,h.target,h);
+        h.land();
+        loss+=h.loss;
       }
       if (event.recover) await event.recover(u);
       if (special === 'capture') b.captured += Math.round(loss * K.capture);
@@ -495,7 +572,11 @@
         if (canUse(u) && !u.stun) await cast(u, event);
       }
     }
-    async function cast(u, event) {
+    async function cast(u,event) {
+      u.sortie = post(u) && ['leader','burst','pierce','raid','cleave','loot','backstab','pincer'].includes(u.skill.kind);
+      try { await useSkill(u,event); } finally { u.sortie=false; }
+    }
+    async function useSkill(u, event) {
       var skill = u.skill, k = skill.k, kind = skill.kind, me = u.side === 'me', list = alive(enemies(u)).sort(order);
       var target = b.targets(u)[0], aim = leader.n ? leader : target;
       var force = me ? 1 + staffDmg : 1;
@@ -504,6 +585,11 @@
       b.used[actor]=(b.used[actor]||0)+1;
       if (event.skill) await event.skill(u, skill);
       if (event.cancelled && event.cancelled()) return;
+      if (skill.eastWind) {
+        var inspired=alive(mine).filter(function (v) { return distance(u,v)<=K.eastWind.radius; });
+        inspired.forEach(function (v) { v.critUntil=b.turn+K.eastWind.turns-1; });
+        if (event.wind) event.wind(u,inspired);
+      }
       switch (kind) {
         case 'gauge':
           alive(mine).forEach(function (v) { if (v.skill && v !== u) v.g = Math.min(v.skill.cost, v.g + k); });
@@ -559,10 +645,10 @@
         }
         case 'loot':
           b.loot += (await attack(u, [target], k * force, event, kind)) * U.ri(K.lootGold[0], K.lootGold[1]);
-          target.weak = 2; break;
+          break;
         case 'raid':
           var last = list.filter(function (v) { return !v.leader; }).pop() || target;
-          await attack(u, [last], k * force, event, kind); last.stun = true; break;
+          await attack(u, [last], k * force, event, kind); break;
         case 'backstab': await attack(u, [weakest(list)], k, event, kind); break;
       }
       if (event.refresh) event.refresh();
@@ -617,23 +703,28 @@
     b.round = async function (event) {
       event = event || {};
       var cancelled = event.cancelled || function () { return false; };
+      if (!b.turn) mine.concat(foes).forEach(function (u) { u.combat=b.profile(u); });
       b.turn++; b.enemyOnly = !!event.enemyOnly;
       var ours = alive(mine).sort(order), theirs = alive(foes).sort(order), queue = [];
       for (var j = 0; j < Math.max(ours.length, theirs.length); j++) {
         if (ours[j]) queue.push(ours[j]);
         if (theirs[j]) queue.push(theirs[j]);
       }
+      var raised=[];
       queue.forEach(function (u) {
-        if (u.skill) u.g = Math.min(u.skill.cost, (u.g || 0) + K.gauge.turn);
+        if (u.skill && (u.g||0)<u.skill.cost) {
+          u.g = Math.min(u.skill.cost,(u.g||0)+K.gauge.turn);
+          if (u.side==='me') raised.push(u);
+        }
       });
       if (shaman && leader.n > 0) shaman.g = Math.min(shaman.skill.cost, shaman.g + K.gauge.turn);
-      if (event.turn) await event.turn(b.turn);
+      if (event.turn) await event.turn(b.turn,raised);
       var opened = new Set();
       if (!outcome() && !cancelled()) await opening(event, opened);
       if (!event.enemyOnly) await commands(event);
       for (var i = 0; i < ours.length && !cancelled(); i++) {
         var a = ours[i];
-        if (b.autoSkills && !event.enemyOnly && !outcome() && canUse(a) && !SK.ATTACK_KINDS.includes(a.skill.kind)) await cast(a, event);
+        if (b.autoSkills && !event.enemyOnly && !outcome() && !a.stun && canUse(a) && (a.skill.eastWind || !SK.ATTACK_KINDS.includes(a.skill.kind))) await cast(a, event);
       }
       if (shaman && !outcome() && !cancelled()) await invoke(event);
       if (!outcome() && canUse(leader) && !leader.stun && leader.skill.kind === 'rally' && !cancelled()) await cast(leader, event);
@@ -643,6 +734,8 @@
         if (!event.enemyOnly) await commands(event);
         if (outcome() || cancelled() || !u.n || u.stun) continue;
         if (canUse(u) && (u.side === 'en' || (b.autoSkills && SK.ATTACK_KINDS.includes(u.skill.kind)))) await cast(u, event);
+        // 호위병까지 쓰러진 경우에만 본진에서 엄호 사격한다.
+        if (post(u) && alive(mine).length>1) continue;
         for (var r = opened.has(u) ? 1 : 0; r < b.repeat(u) && u.n && !outcome() && !cancelled(); r++) {
           var targets = b.targets(u), g = group(u), ab = ability(u);
           if (ab === 'trample') targets = alive(mine).filter(function (v) { return v.line === targets[0].line; });

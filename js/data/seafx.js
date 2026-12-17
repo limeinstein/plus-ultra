@@ -1746,13 +1746,19 @@
       depthScale: [.82, 1.12], duelZoom: 1.19, windWidth: 100, windLift: 35
     },
     // 숨과 화약 연기는 실제 시간으로 움직인다. 화면을 빨리 돌려도 목소리가 몰리지 않게 한다.
+    // 아군 9개 편성 칸과 지휘부. 세 음원에 다른 높이를 주고 적 진영은 조금 낮춘다.
+    chorus: { pitch:[.91,1.06,.99,1.08,.94,1.12,.98,1.14,.88,1.02],
+      enemyPitch:.93, jitter:.014, call:[1.23,.83,.69], delay:[0,.095,.22],
+      reply:[1,.56], far:.76, duck:.26, quiet:1.8, fast:.65, effort:.78 },
     breath: { rest: 3.1, winded: 1.18, settle: 3.9, lift: .019, lean: .017, strain: .94,
       mist: .41, mistReach: 22, mistRise: 12, voiceGap: .64, distant: .71,
       gaps: {landCry: 4.55, landBreath: 2.7, landEffort: 1.45} },
     air: { limit: 30, life: {blast: 2.85, cannon: 2.24, shot: 1.58},
       radius: {blast: 55, cannon: 39, shot: 23}, rise: 112, drift: 33, rain: 1.58,
       merge: 38, mergeTime: .17, bloom: .31, wisps: 6 },
-    impact: { hold: .064, gap: .42, recoil: .29, offset: [6, 4], flash: .16,
+    impact: { hold: [.033,.061,.092], gap: .15, recoil: .25, offset: [8, 4], flash: .05,
+      power: [.32,.68,1], heavyLoss: 3, scale: 1.5, trail: .18, windup: .115, missGap: 66,
+      lagDelay: .13, lagTime: .45, pulseMs: [32,54,81], critSize: 34, guardGap: 43,
       shove: [12,28], lift: [2,7], duration: [.25,.36], stop: .24, shards: 13, burst: .44,
       edge: .12, edgeLife: .24, flare: .083, column: 98, streak: 46 },
     captains: { rank: 57, aide: 55, mount: 72, rider: 50, stride: [1,2,3,2],

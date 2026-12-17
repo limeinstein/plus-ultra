@@ -272,6 +272,9 @@
       c.strokeStyle='#c3eeff';c.lineWidth=2; c.stroke();
       c.translate(0,-Math.abs(Math.sin(f*18))*3);
       c.save();c.translate(0,-34);c.globalAlpha*=.54;light(c,55,style[2]);c.restore();
+      if(e.aide && image(e.aide)) {
+        c.save();c.translate(-M.aide*.6,6);figure(c,e.aide,run<1?1:2,M.aide);c.restore();
+      }
       if(image(e.id)){
         var pose=back>.22?1:run>=1?3:run>.82?2:1;
         if(e.mount>=0&&G.Img.get(C.key(72))){

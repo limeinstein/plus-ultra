@@ -272,7 +272,7 @@
       var p = poses[i];
       var agent=u.troop && u.troop.rank[i];
       return {n:n, frame:frame(n,p), p:p, x:at[0], y:at[1], face:agent&&!u.defeated&&!u.retreat?agent.face:face,
-        lead:i===A.leader(u),aide:!u.miniatures&&u.side==='me'&&u.leader&&u.cmdr&&i===1};
+        lead:i===A.leader(u),aide:u.side==='me'&&u.leader&&u.cmdr&&i===1};
     }).sort(function (a,b) { return a.y+a.p.y-b.y-b.p.y; });
     if (people.some(function (s) {
       var key=page(s.frame);
@@ -281,7 +281,7 @@
     })) return false;
     if (queue) {
       people.forEach(function (s) {
-        if (s.lead && u.detached) return;
+        if ((s.lead || s.aide) && u.detached) return;
         s.u=u;
         queue.push(s);
       });
@@ -348,6 +348,7 @@
       var scale = s.p.scale || 1;
       ctx.save();
       ctx.translate(s.x,s.y); ctx.scale(scale,scale); ctx.translate(-s.x,-s.y);
+      if (u.flashT>0) ctx.filter='brightness(2.7) saturate(.35)';
       var officer=(s.lead||s.aide) && !(u.miniatures && !u.leader && !u.cmdr && u.side==='me') &&
         G.LandOfficers && G.LandOfficers.member(ctx,u,s,face,t,s.aide);
       if (!officer) paint(ctx,u,s,face);

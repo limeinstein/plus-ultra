@@ -671,6 +671,12 @@
     // 육상전. 한 칸에는 한 부대를 두며 지휘부는 아홉 칸 바깥에서 싸운다.
     landwar: {
       units: 9, ranks: 3, minTroops: 10, admShare: .12, admMax: 12, leaderShare: .15, enemyGroup: 10,
+      // 전투 속도는 병종과 장수 능력으로 정한다. 화면 배속이나 실제 프레임 수는 공격력에 쓰지 않는다.
+      combat: { base: 50, hit: .79, intellect: .002, maxHit: .99, critical: .02, charm: .002,
+        maxCritical: .32, multiplier: 1.6, tempo: .0016, force: .0017, vitality: .0016,
+        defense: .0014, momentum: .34, horse: 1.45, dragoon: 1.2 },
+      command: { attack: 1.10, defense: .90, aide: .75, threat: 310, reach: 235, share: .3, guards: 2 },
+      eastWind: { radius: 285, turns: 2, slotDistance: 143 },
       opening: { raid: 1.25, ambush: 1.2, duel: 1.1 },
       eliteSize: 20, artillerySize: 60, elephantSeats: 6, upgrade: 3,
       // 지역 편성. 창병과 궁병을 남기고 세 번째 자리부터 새 총병과 별동대를 더한다.

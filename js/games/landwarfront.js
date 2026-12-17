@@ -8,7 +8,7 @@
   function depth(y) { return (y-K.center)/(up+(y-K.center)*deep/K.lens); }
   var far=depth(K.far), near=depth(K.near);
 
-  G.LandFront = function (mine,foes,features) {
+  G.LandFront = function (mine,foes,features,board) {
     var units=mine.concat(foes), people=[], focus=C, zoom=1, edge=C;
     function project(p) {
       var soil=features[p.band], a=p.x/W;
@@ -54,10 +54,13 @@
     }
     // 한 적에게 여러 부대가 붙으면 빈 측면과 뒤쪽 줄부터 채운다. 공격 차례에는 앞으로 나온다.
     function assignments(t) {
+      var watch=board && board.watch();
       units.forEach(function (u) { u.troop.attackers.length=0; });
       units.forEach(function (u) {
         if (!u.n) return;
-        var f=u.troop, v=f.enemy=enemy(u,t);
+        var f=u.troop;
+        f.covering=!!(watch && watch.target && watch.guards.includes(u) && !f.aim);
+        var v=f.enemy=f.covering ? watch.target : enemy(u,t);
         if (v && !f.art && !f.gun && (!u.leader || f.spent)) v.troop.attackers.push(u);
       });
       units.forEach(function (u) {
@@ -79,15 +82,19 @@
       if (v && Math.abs(v.x-u.x)>K.turn) dir=Math.sign(v.x-u.x);
       else if (v) dir=f.face;
       f.face=dir;
-      var guard=u.leader && !f.spent && !forced && !u.giant;
+      var guard=u.leader && (u.side==='me' || !f.spent && !forced && !u.giant);
       var pace=K.pace[f.group];
       if (forced) pace=f.gun?K.gunRun:u.leader?K.dash:f.horse?K.gallop:K.charge;
+      if (u.combat) {
+        if (f.horse) pace=(forced?K.charge:K.pace.inf)*u.combat.speed;
+        else pace*=f.gun ? u.combat.speed : u.combat.tempo;
+      }
       if (f.art || pause) pace=0;
       var targets=v?v.troop.rank:[];
       for (var i=0;i<rank.length;i++) {
         var p=rank[i], mark=null, best=Infinity;
         p.paired=false;p.locked=!pace;
-        if (u.hiddenUntil>t || (u.detached && !i)) continue;
+        if (u.hiddenUntil>t || (u.detached && (!i || i===1 && u.leader && u.cmdr))) continue;
         people.push(p);
         for (var j=0;j<targets.length;j++) {
           var other=targets[j];
@@ -114,7 +121,12 @@
             var base=C-f.sign*(C-K.guard);
             dx=base+f.sign*(.5-row)*K.spacing-p.x;
             dz=depth(K.lane[1])+col*K.row-p.z;
-            p.paired=range<K.reach && !u.stun && !f.wait;
+            if (u.side==='me' && i===1 && u.cmdr) {
+              var adm=rank[0], theta=Math.atan2(mark.z-adm.z,mark.x-adm.x);
+              dx=adm.x+Math.cos(theta)*L.impact.guardGap-p.x;
+              dz=adm.z+Math.sin(theta)*L.impact.guardGap-p.z;
+            }
+            p.paired=i>0 && range<K.reach && !u.stun && !f.wait;
           } else {
             var closing=forced?1:clamp((K.chase*2-range)/K.chase,0,1);
             var wing=forced?0:(f.wing||0), back=forced?0:(f.reserve||0);
@@ -200,12 +212,12 @@
         return v.troop.rank.some(function (q) { return distance(p,q)<limit; });
       });
     }
-    function repel(u,attacker,n,heavy) {
+    function repel(u,attacker,n,heavy,strength) {
       if (!attacker || attacker===u || u.giant || u.troop.art) return;
       var f=u.troop,d=Math.sign(u.x-attacker.x)||-f.sign;
       f.wait=K.pushLife;
       f.rank.forEach(function (p,i) {
-        p.shock=d*(heavy?K.knock:K.push)*(.7+Math.min(1,n/u.n))*(1+p.phase*.3);
+        p.shock=d*(strength||1)*(heavy?K.knock:K.push)*(.7+Math.min(1,n/u.n))*(1+p.phase*.3);
       });
     }
     function follow(dt,wide,still) {
