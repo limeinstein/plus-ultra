@@ -484,9 +484,10 @@
     }
     return U.strHash('pz3:' + kind + ':' + (d ? d.id : '') + ':' + lv + ':' + n + ':' + (s ? s.seed : 0));
   }
-  // 그림 묶음판은 받아 온 뒤에야 주소가 정해진다. 한 장이 늦어도 다른 장치의 입력은 기다리지 않는다.
+  function pictureKey(name) { return name.indexOf('/') < 0 ? 'minigames/pz-' + name : name; }
+  // 그림 묶음판은 받아 온 뒤에야 주소가 정해진다.
   function picture(name) {
-    var key = name.indexOf('/') < 0 ? 'minigames/pz-' + name : name;
+    var key = pictureKey(name);
     if (!G.Img || !G.Img.has(key)) return Promise.resolve(null);
     return G.Img.load(key).then(function (im) { return im && new URL(im.src, document.baseURI).href; });
   }
@@ -501,10 +502,36 @@
     var s = G.Game && G.Game.state;
     return 'minigames/maze-admiral-' + (s && G.R && G.R.heroSex && G.R.heroSex(s.player) === 'f' ? 'f' : 'm');
   }
+  function prizeArt(kind) { return kind === 'chase' || kind === 'bridge' ? 'prize-sack' : 'prize-drawer'; }
+  // 측량사가 설명하는 동안 이번 장치에 쓸 그림만 받는다. 판을 만들거나 도전 횟수를 세지 않는다.
+  function pictureKeys(kind, d, lv, islands) {
+    var sk = skin(kind, d), names = [sk.theme === 'thread' ? 'chase' : kind, prizeArt(kind)];
+    if (kind === 'chase') {
+      names.push(admiral(), 'terrain/devils-tower', 'stone', 'stone-lit', 'plank');
+      if (K().chase[lv - 1].exits) names.push('stone-exit');
+      if (sk.foeArt === 'minotaur') names.push('shadow');
+      else names.push('thief', 'thief-caught');
+    } else if (kind === 'bridge') {
+      if (sk.theme === 'thread') names.push('room', 'room-light', 'thread', 'slab-row');
+      else {
+        names.push(admiral(), 'plank', 'plank-broken');
+        if (islands) names = names.concat(islands);
+        else {
+          names.push('isle-flag');
+          for (var i = 1; i < Math.max.apply(null, K().bridge[lv - 1].nodes); i++) names.push(isleName(i - 1));
+        }
+      }
+    } else if (kind === 'cipher') names.push('glyphs', 'numstones', 'slab-row');
+    else if (kind === 'beads') names.push('beads-sheet', 'string');
+    return Array.from(new Set(names.map(pictureKey)));
+  }
+  P3.warm = function (kind, d) {
+    if (G.Img && GM.PUZZLE_NEW.indexOf(kind) >= 0) pictureKeys(kind, d, GM.puzzleLevel(d)).forEach(G.Img.want);
+  };
   function loadScene(root, kind) {
     if (G.MinigameArt) G.MinigameArt.mount(root.parentNode, kind);
     prop(root, 'scene', root.querySelector('.thread') ? 'chase' : kind);
-    prop(root, 'prize', kind === 'chase' || kind === 'bridge' ? 'prize-sack' : 'prize-drawer');
+    prop(root, 'prize', prizeArt(kind));
   }
   // 널다리와 금실은 판과 같은 좌표로 그려 창 크기가 달라져도 두 끝이 맞는다.
   function strip(a, b, src, thick, inset, offset, hit, redThread) {
@@ -516,7 +543,9 @@
       (hit == null ? '' : '<path class="br" data-k="' + hit + '" d="M0 0H' + len + '" stroke="transparent" stroke-width="' + thick + '" fill="none"/>') + '</g>';
   }
   /** o: { name, icon, width, intro, help, stage(판 HTML), below(판 아래 HTML), bonus(솜씨 보상의 조건 글), prize(보상이 나온 곳), buttons, onKey } → build(S) */
-  function session(kind, d, lv, o, build) {
+  async function session(kind, d, lv, o, build) {
+    // 설명을 바로 넘겨도 첫 수부터 그림을 보인다. 제한 시간을 넘기면 기본 그림으로 시작하고 도착하는 대로 바꾼다.
+    if (G.Img) await G.Img.preload(pictureKeys(kind, d, lv, o.islands));
     css();
     return new Promise(function (resolve) {
       var total = K().tries[lv - 1];
@@ -668,9 +697,11 @@
           if (!S.alive()) return;
           var flee = P3.chaseFlee(B, c, r, rng);
           if (flee < 0) { caught(foe + U.jx(foe, '을/를') + ' 막다른 곳에 몰아넣었다!'); return; }
-          face(them, r, flee); r = flee; busy = false;
-          if (B.exits[r]) { draw(); busy = true; if (!S.lose(foe + U.jx(foe, '이/가') + ' 출구로 빠져나갔다.')) timer = setTimeout(start, FX().resetMs); return; }
-          if (moves >= B.limit) { draw(); busy = true; if (!S.lose('횃불이 다 타 버렸다.')) timer = setTimeout(start, FX().resetMs); return; }
+          face(them, r, flee); r = flee;
+          // 기회를 잃고 판이 다시 놓일 때까지 갈 수 있는 발판을 밝히지 않는다.
+          if (B.exits[r]) { draw(); if (!S.lose(foe + U.jx(foe, '이/가') + ' 출구로 빠져나갔다.')) timer = setTimeout(start, FX().resetMs); return; }
+          if (moves >= B.limit) { draw(); if (!S.lose('횃불이 다 타 버렸다.')) timer = setTimeout(start, FX().resetMs); return; }
+          busy = false;
           if (S.clean && moves + B.sol.W[c][r] > B.best) { S.clean = false; }
           draw();
         }, FX().stepMs + FX().thinkMs);
@@ -697,6 +728,7 @@
       '<path d="M' + (x + 34) + ' ' + (y + 6) + 'q-5 -30 4 -50" stroke="#6b4a24" stroke-width="5" fill="none" stroke-linecap="round"/>' +
       '<path d="M' + (x + 38) + ' ' + (y - 44) + 'q-26 -14 -40 4 M' + (x + 38) + ' ' + (y - 44) + 'q26 -16 42 2 M' + (x + 38) + ' ' + (y - 44) + 'q-10 -26 -30 -22 M' + (x + 38) + ' ' + (y - 44) + 'q14 -24 32 -18" stroke="#2f7a3c" stroke-width="6" fill="none" stroke-linecap="round"/>';
   }
+  function isleName(index) { return 'isle-' + (1 + index % 6); }
   GM.pz.bridge = function (d, lv) {
     var sk = skin('bridge', d), rng = U.makeRng(seedOf('bridge', d, lv)), B = P3.last = P3.bridgeBoard(rng, lv);
     var W = 1000, H = 600, thread = sk.theme === 'thread', node = sk.node, edge = sk.edge, undoMax = K().undos[lv - 1], small = B.n >= 7 ? 0.74 : B.n >= 5 ? 0.9 : 1;
@@ -709,7 +741,7 @@
     var target = thread ? (d.id === 'knossos' ? '빛이 드는 방' : '남쪽 문') : '깃발이 선 섬';
     var pictures = {}, islands = B.pos.map(function (_, i) {
       if (thread) return i === B.goal ? 'room-light' : 'room';
-      return i === B.goal ? 'isle-flag' : 'isle-' + (1 + (i > B.goal ? i - 1 : i) % 6);
+      return i === B.goal ? 'isle-flag' : isleName(i > B.goal ? i - 1 : i);
     });
     function island(p, i) {
       var src = pictures[islands[i]];
@@ -737,6 +769,7 @@
       '<g transform="translate(925 78)" opacity=".5" stroke="#e9d7a2" fill="none" stroke-width="2"><circle r="38"/><circle r="27" stroke-dasharray="2 6"/><path d="M0 -50L9 0L0 50L-9 0Z" fill="#e9d7a2" stroke="none"/><path d="M-50 0L0 -9L50 0L0 9Z" fill="#e9d7a2" opacity=".55" stroke="none"/></g>';
     var flag = function (p) { return '<g transform="translate(' + (p[0] - 46 * small) + ' ' + (p[1] - 8) + ') scale(' + small + ')"><path d="M0 0V-62" stroke="#4a3210" stroke-width="5" stroke-linecap="round"/><path d="M2 -62q20 -10 38 0v24q-18 -10 -38 0z" fill="#d43d2a" stroke="#7a1e12" stroke-width="2"/></g>'; };
     return session('bridge', d, lv, {
+      islands: islands,
       name: sk.name, icon: sk.icon, width: 1000, intro: sk.intro,
       help: '빛나는 ' + node + U.jx(node, '을/를') + ' 누르면 그리로 가는 ' + edge + ' 하나를 건넙니다. 건넌 ' + edge + U.jx(edge, '은/는') + ' 다시 쓸 수 없습니다. ' + edge + ' ' + B.edges.length + '개를 모두 건너 ' +
         (B.start === B.goal ? '<b>떠난 ' + node + '</b>' + U.jx(node, '으로/로') + ' 돌아오십시오.' : '<b>' + target + '</b>에 닿으십시오.') + ' 「한 수 무르기」는 ' + undoMax + '번까지.',

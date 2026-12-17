@@ -695,6 +695,7 @@
         var pzd = G.Games.puzzleDue ? G.Games.puzzleDue(d) : G.Games.puzzleKind ? G.Games.puzzleKind(d) : null;   // 어느 장치로 잠겼는지는 js/games/puzzle.js
         if (pzd === 'rest') await UI.say(G.Games.puzzleRestLine(d), G.Scenes.mateSpeaker('surveyor'));   // 얼마 전에 장치를 풀었다 — 이곳은 부서져 있다
         else if (pzd) {
+          if (G.Games.pz3) G.Games.pz3.warm(pzd, d);
           await UI.say(G.Games.puzzleLine ? G.Games.puzzleLine(d) : '제독, 이 유적 안쪽에 무언가 있습니다. 하지만 장치로 굳게 잠겨 있군요...', G.Scenes.mateSpeaker('surveyor'));
           var ok = await G.Games.puzzle(d);
           if (!ok) { await UI.say('장치를 풀지 못했다. 다음에 다시 와 보자.', {}); continue; }

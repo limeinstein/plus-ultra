@@ -87,6 +87,28 @@ const KINDS = ['chase', 'bridge', 'cipher', 'beads'];
       return page.evaluate(() => window.pzResult);
     }
     const click = sel => page.evaluate(s => document.querySelector(s).click(), sel);
+    // 설명을 읽는 동안 크노소스의 그림을 받아도 도전 횟수와 보상은 그대로다.
+    assert.ok(await page.evaluate(() => {
+      const gm = G.Games, s = G.Game.state, d = G.DISC.knossos;
+      const record = () => JSON.stringify([s.flags.pz3Tries, s.flags.pzBonus, s.pzDay, s.player.gold]);
+      const before = record();
+      gm.pz3.warm(gm.puzzleDue(d), d);
+      return before === record() && !document.querySelector('.pz3-win');
+    }));
+    await page.waitForFunction(() => !!G.Img.get('minigames/pz-thread'));
+    // 처음 보는 판에서 설명을 곧장 넘겼을 때도 그림이 도착하기 전에 조작판부터 뜨지 않는다.
+    assert.ok(await page.evaluate(() => {
+      window.pzResult = undefined;
+      G.Games.puzzle(G.DISC.luxor).then(v => { window.pzResult = v; });
+      return G.Img.busy() && !document.querySelector('.pz3-win');
+    }));
+    await page.waitForSelector('.pz3-win');
+    assert.ok(await page.evaluate(() =>
+      !!document.querySelector('.pz3-cipher.art-scene.art-slab-row.art-glyphs.art-numstones.art-prize') &&
+      G.Game.state.flags.pz3Tries.$luxor === 1 && !G.Img.busy()));
+    await click('.pz3-win .foot .btn:last-child');
+    assert.equal(await result(), false);
+    console.log('크노소스 그림 준비와 룩소르 첫 화면 확인');
     async function solve(kind) {
       if (kind === 'chase') {
         for (let n = 0; n < 40; n++) {
@@ -203,14 +225,16 @@ const KINDS = ['chase', 'bridge', 'cipher', 'beads'];
 
     await open('chase', 2, 'pz3fail_chase');     // 제자리를 맴돌면 달아나거나 횃불이 꺼진다
     for (let n = 0; n < 60; n++) {
-      const state = await page.evaluate(() => window.pzResult !== undefined ? 'done' : document.querySelector('.pz3-node.can') ? 'go' : 'wait');
-      if (state === 'done') break;
-      if (state === 'go') await page.evaluate(() => {
+      const done = await page.evaluate(() => {
+        if (window.pzResult !== undefined) return true;
+        if (!document.querySelector('.pz3-node.can')) return false;
         const B = G.Games.pz3.last, nodes = [...document.querySelectorAll('.pz3-node')], foe = document.querySelector('.pz3-token.foe').style;
         const r = +nodes.find(b => b.style.left === foe.left && b.style.top === foe.top).dataset.i;
         const far = [...document.querySelectorAll('.pz3-node.can')].filter(b => +b.dataset.i !== r && B.adj[+b.dataset.i].indexOf(r) < 0);
         (far[0] || document.querySelector('.pz3-node.can')).click();
+        return false;
       });
+      if (done) break;
       await page.waitForTimeout(60);
     }
     const chaseEnd = await page.evaluate(() => window.pzResult);
