@@ -182,6 +182,19 @@
       return only ? U.jx(val, pair) : val + U.jx(val, pair);
     });
   };
+  /** 다시 만났을 때의 인사·한담: 얼굴의 성격형 말을 섞는다 (js/systems/persona.js). 자리가 비었거나 제 이야기가 따로 있는 지방 군주는 원래 말 */
+  function personaLine(sp, from, to) {
+    if (!G.Persona || sp.regionalRuler || !SP.present(sp)) return '';
+    var L = G.Persona.lord(A.sponsorSpec(sp, SP.holderIndex(sp)), SP.voiceKey(sp));
+    return L ? U.pickFresh('sp:ps:' + sp.id + from, L.slice(from, to)).replace(/\{p\}/g, S().player.name) : '';
+  }
+  var greeted = {};   // 성격형 맞이는 한 사람에 하나라 이어서 두 번 하지 않는다
+  SP.again = function (sp) {
+    var t = !greeted[sp.id] && G.Persona && G.Persona.chance('sponsorGreet') && personaLine(sp, 0, 1);
+    greeted[sp.id] = !!t;
+    return t || SP.line(sp, 'greetAgain');
+  };
+  SP.small = function (sp) { return personaLine(sp, 1, 3); };
   /** 성품 (G.SPONSOR_TEMPERS): 자료에 정했으면 그것, 아니면 자리와 그 대(代) 사람으로 정해진다 */
   SP.temper = function (sp) {
     if (sp.temper) return sp.temper;

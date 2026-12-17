@@ -162,6 +162,7 @@
     s.gold = { act: 1, beats: {}, flags: {}, started: U.dateNum(s.date), startDay: U.dayIndex(s.date) };
     G.State.log('1598년 4월, 암스테르담. 아드리안 판데르펠더의 이야기가 시작된다.');
     if (G.Frontier && G.Frontier.invalidate) G.Frontier.invalidate();
+    if (G.RegionFolk) G.RegionFolk.fillStart();
     return s;
   };
   /** 프롤로그(1534 · 교수대 · 탈출) — 끝나면 바다로 */

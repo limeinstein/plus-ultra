@@ -830,6 +830,14 @@
       maze: { walkMs: 300, columns: 4, rows: 4 },
       grail: { liftMs: 300, pourMs: 560, perUnitMs: 45, settleMs: 260, tiltDeg: 55 },
       cube: { rollMs: 260 },
+      // 유적의 장치 3 (js/games/puzzle3.js): 한 칸 움직임 · 도굴꾼이 뜸 들이는 시간 · 기회를 잃고 다시 놓이기까지 · 풀린 뒤 · 닫힌 뒤 · 솜씨 보상을 보여 주는 시간
+      pz3: {
+        stepMs: 260, thinkMs: 160, resetMs: 1100, winMs: 1100, loseMs: 1600, bonusMs: 2600,
+        // 판의 좌표 기준. 널다리 폭과 간격은 한 쌍의 섬 사이에 걸린 다리 수(1~3개) 순서다.
+        chase: { cell: 132, pad: 82, top: 44, plankWidth: 26, inset: 17 },
+        bridge: { islandWidth: 226, roomWidth: 212, width: [44, 35, 30], spacing: [0, 39, 34], inset: 8 },
+        beads: { threadWidth: 0.14, overhang: 0.08 }
+      },
       // 포카: 덱을 섞고 한 장씩 나누며, 교환 때는 홀드하지 않은 패만 거두어 빈자리에 보충한다.
       poker: { shuffleMs: 720, dealMs: 170, discardMs: 260, actionMs: 480 }
     },
@@ -875,7 +883,7 @@
       minScale: 0.3, minDensity: 0.5, // 지도 판의 하한: 배율, 그리고 CSS 화소당 버퍼 화소 (휴대폰은 배율 하한이, 일반 모니터는 이 값이 먼저 걸린다)
       overlayBase: 0.5, overlayGain: 0.6, overlayMin: 0.7, // 배·항적을 그리는 판은 지도보다 덜 줄인다
       slowFps: 30,       // 느린 기기의 갱신 횟수 (이동·날짜는 실제 지난 시간으로 계산하므로 빠르기는 같다)
-      stepAfter: 8, stepGap: 25, stepScale: 0.8, maxSteps: 3 // 항해 중 평균이 loop.slowFrame보다 느린 채 이 초가 이어지면 한 단계 더 낮춘다(되올리지 않음)
+      stepAfter: 8, stepGap: 25, stepScale: 0.8, maxSteps: 3 // 항해 중 평균이 loop.slowFrame보다 느린 채 이 초가 이어지면 한 단계를 요청한다: 그 장면은 갱신 횟수만 줄이고 판 크기는 다음 준비 화면에서(되올리지 않음)
     },
     // 그림 효과 「가볍게」 (설정 → 그림 효과, settings.fx = 'lite' — 성능 점검 11번): 아래 값을 덮어쓴다. 규칙·저장과 무관 (js/main.js Game.applyFx)
     lite: {

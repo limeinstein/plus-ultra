@@ -601,8 +601,8 @@
         if (ld.length) out.push({ kind: 'tavern', icon: 'scroll', hot: true, text: '술집에서 술을 마시거나 후원자에게서 「' + G.DISC[ld[0].disc].name + '」 이야기를 들을 수 있다' });
       }
       // 새 항해사
-      if (C.B.tavern && C.B.tavern.candidates) {
-        var cand = C.B.tavern.candidates(c).filter(function (m) { return s.player.fame >= m.fame; });
+      if (C.B.tavern && C.B.tavern.hirable) {
+        var cand = C.B.tavern.hirable(c);
         if (cand.length) out.push({ kind: 'tavern', icon: 'people', text: '술집에 함께할 만한 항해사 ' + cand.length + '명' });
       }
       // 조합 게시판

@@ -60,6 +60,8 @@
   BT.toneOf = function (id) {
     if (toneCache[id]) return toneCache[id];
     var d = G.MATE && G.MATE[id]; if (!d) return 'plain';
+    var ps = G.Persona && G.Persona.mate(id);   // 얼굴마다 정한 성격형이 먼저 — 같은 얼굴은 같은 말투 (js/systems/persona.js)
+    if (ps) return (toneCache[id] = ps.tone);
     if (d.tone && B().toneName[d.tone]) return (toneCache[id] = d.tone);
     var r = rawScores(id), N = getNorms()[r.f ? 'f' : 'm'], best = null, bv = -1e9;
     Object.keys(r.sc).forEach(function (k) {

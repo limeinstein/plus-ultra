@@ -433,6 +433,7 @@
     s.song = { act: 1, beats: {}, rep: [], venues: {}, concerts: 0, crowd: 0, marks: {}, flags: {}, started: U.dateNum(s.date), startDay: U.dayIndex(s.date) };
     G.Game.state = s;
     G.State.log('도현 아저씨의 지도 한 장을 들고 ' + D.name + U.jx(D.name, '이/가') + ' 한산도에서 바다에 길을 내러 나섰다.');
+    if (G.RegionFolk) G.RegionFolk.fillStart();
     return s;
   };
 

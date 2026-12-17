@@ -140,6 +140,8 @@
       ST.revealChart(-2, 50, 7);
       ST.revealChart(-16, 30, 7);
     }
+    // 이야기 모드는 시작 연도와 도시, 일행을 모두 정한 뒤에 따로 채운다.
+    if (N && G.RegionFolk) G.RegionFolk.fillStart();
     ST.log('항해자 ' + p.name + U.j(p.name, '이/가').slice(p.name.length) + ' ' + G.CITY_DATA[home].name + '에서 모험의 첫걸음을 내디뎠다.');
     return S;
   };

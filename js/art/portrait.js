@@ -251,6 +251,8 @@
       if (!G.Img || !G.Img.has || (G.Img.has(generic) && G.Img.has(generic + '_half'))) return generic;
       return null;
     }
+    // 첫 도시의 공용 초상도 같은 고장·성별의 온전한 한 쌍일 때만 이어 쓴다.
+    if (d.borrowedFace && out.indexOf(d.borrowedFace) >= 0) return d.borrowedFace;
     return out[Math.abs(U.strHash('paired-mate:' + (d.id || d.name || own))) % out.length];
   };
   A.mateSpec = function (id) {

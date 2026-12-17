@@ -293,4 +293,15 @@
   G.WANDER_PORTRAITS.in.f = ['01', '02', '03', '04', '05', '06', '07', '08'].map(function (id) {
     return 'portraits/folk-indian-women/' + id;
   });
+  // 손에 든 항해 도구와 옷차림에 맞춰 고장과 직업이 맞는 사람에게 먼저 배정한다.
+  G.WANDER_JOB_PORTRAITS = {
+    KR: {
+      m: { survey: 'joseon_survey', trade: 'joseon_cargo', war: 'joseon_guard' },
+      f: { nav: 'joseon_pilot', trade: 'joseon_clerk' }
+    },
+    AR: {
+      f: { nav: 'arab_pilot', tongue: 'arab_tongue', scholar: 'arab_scholar', trade: 'arab_trade',
+           doctor: 'arab_doctor', survey: 'arab_survey', war: 'arab_guard' }
+    }
+  };
 })(window.G = window.G || {});

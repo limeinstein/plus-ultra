@@ -545,6 +545,18 @@ def valid_keys(d):
     for m in d['mates']:
         k['portraits/mates/' + m['id']] = '동료 · ' + m['name']
         k['portraits/mates/' + m['id'] + '_half'] = '동료 무릎상 · ' + m['name']
+    # 시작 도시 후보의 저장 번호는 도시와 직업을 합쳐 만든다.
+    starters = read('js/data/regionfolk.js').partition('RF.starters = {')[2].partition('};')[0]
+    for city, rows in re.findall(r'(\d+):\s*\[(.*?)\]', starters, re.S):
+        for name, job in re.findall(r"starter\('([^']+)', '[fm]', '(\w+)'", rows):
+            key = 'portraits/mates/wd_start_' + city + '_' + job
+            k[key] = '첫 도시 동료 · ' + name
+            k[key + '_half'] = '첫 도시 동료 무릎상 · ' + name
+    jobs = read('js/data/wanderers.js').partition('G.WANDER_JOB_PORTRAITS = {')[2].partition('};')[0]
+    for person in re.findall(r"'(\w+)'", jobs):
+        key = 'portraits/mates/' + person
+        k[key] = '고장별 직업 초상 · ' + person
+        k[key + '_half'] = '고장별 직업 무릎상 · ' + person
     for key, label in [('anselmo', '안셀무 신부'), ('estevao', '에스테방 누네스')]:
         k['portraits/mates/' + key] = '이야기 동료 · ' + label
         k['portraits/mates/' + key + '_half'] = '이야기 동료 무릎상 · ' + label

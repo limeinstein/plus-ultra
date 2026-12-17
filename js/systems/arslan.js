@@ -274,6 +274,7 @@
     });
     G.State.log(D.start.y + '년 ' + D.start.m + '월, 이스탄불. 아르슬란 젬오을루의 이야기가 시작된다.');
     if (G.Frontier && G.Frontier.invalidate) G.Frontier.invalidate();
+    if (G.RegionFolk) G.RegionFolk.fillStart();
     return s;
   };
 
