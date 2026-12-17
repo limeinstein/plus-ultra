@@ -1725,6 +1725,12 @@
   // 육상전 동작·화약 연출. 병력·위력·사거리 판정과는 분리한다. 시간은 초, 거리는 전장 px.
   G.FX.landwar = {
     autoMotionRate: 2.6, autoTurnGapMs: 400,
+    tactics: {
+      prepare:.46, travel:1.06, interval:.16, linger:1.06, life:2.64,
+      arrows:7, arc:118, flames:1.38, stones:6, stoneSize:21, drop:204,
+      wave:192, crest:47, spray:39, falloff:142, slip:1.45,
+      gallop:1.36, wing:98, ambushGap:136, flank:130, plume:17, rushLife:.34
+    },
     fieldBattle: {
       formSeconds: 8, settleAt: 31, overviewUnits: 12, overviewZoom: .93,
       overviewRate: 4, contact: 31, gunReach: 292, pairCycle: .88,

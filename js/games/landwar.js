@@ -65,6 +65,7 @@
           '같은 계열이 3부대, 6부대일 때 강화된다. 무너진 부대는 세지 않는다.',
           orderText+'　'+guardText,
           '매력은 치명타, 지력은 명중과 속도, 무력은 공격과 속도·체력·방어에 영향을 준다. 빠른 부대는 더 세게 친다.',
+          '제독·부관·부대장의 지력으로 전술이 열린다. 편성에서 하나를 고르면 먼저 쓰고, 전투 중에도 남은 전술을 한 번씩 쓸 수 있다.',
           '사기는 차례마다 3씩 찬다. 금빛으로 빛나는 아래쪽 부대장을 누르면 특기를 쓴다.'] });
       win.el.classList.add('lw-window');
       var el = win.content, cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), btns = el.querySelector('.lw-btns');
@@ -75,7 +76,8 @@
       status.title = e.name + ' · ' + (siege ? '도시 공격' : '탐험') + ' · ' + (TERR_NAME[terr] || '들판');
       title.append(status,topRank);
       var timeLabel = U.el('span', 'lw-time');
-      var formationButtons = new Map();
+      var formationButtons = new Map(), orders=new Map(), planNote=null, planBar=null;
+      var measures=LFX.tactics;
       var portraits = new Map(), log = [];
       // 함선처럼 크게 그린 뒤 줄여 보여 준다. 전장과 클릭은 같은 논리 좌표를 쓴다.
       var pixelRatio=0, observer=null, live=true;
@@ -126,13 +128,10 @@
         timeLabel.hidden = over || !!opt.fastEnd;
       }
       function marchField() {
-        mine.concat(foes).forEach(function (u) {
-          if (!u.n || u.leader || B.group(u)==='art') return;
-          if (u.side === 'me' && opening === 'ambush' && (feat[u.lane] === 'woods' || feat[u.lane] === 'hill')) {
-            u.hiddenUntil = motionClock+battleFX.ambushDelay;
-            u.y = u.ty - battleFX.ambushOffset;
-          }
-        });
+        if (hooks.opening==='ambush') {
+          var plan=board.tactics().ambush;
+          if (plan.available) plan.unit.hiddenUntil=Infinity;
+        }
         field=G.LandFront(mine,foes,feat,board);
       }
       function place() {
@@ -589,6 +588,7 @@
         }
         drawField(t);
         drawDecals();
+        fx.forEach(function (e) { WFX.drawWater(ctx,e); });
         WFX.drawFires(ctx, fires);
         WFX.drawClouds(ctx,air,false);
         fallen.forEach(drawFallen);
@@ -670,7 +670,10 @@
             var a=u.troop.rank[0];
             if (a.pace>frontFX.pace.gun && motionClock>=a.dust) {
               a.dust=motionClock+frontFX.dust*(1+a.phase);
-              WFX.push(fx,{ kind:'dust',x:a.sx-a.face*12,y:a.sy,vx:-a.face*13,vy:-6,
+              if (u.manoeuvre) u.troop.rank.slice(0,4).forEach(function (p) {
+              WFX.push(fx,{kind:'rushAir',x:p.sx,y:p.sy,d:p.face,t:0,life:measures.rushLife});
+            });
+            WFX.push(fx,{ kind:'dust',x:a.sx-a.face*12,y:a.sy,vx:-a.face*13,vy:-6,
                 r:u.troop.horse?frontFX.hoofDust:frontFX.footDust,t:0,life:LFX.dustLife });
             }
           }
@@ -1093,7 +1096,7 @@
         var primary=c && c.target===u, a=c && c.source, crit=primary && c.critical;
         var hard=primary && (crit || c.heavy || n>=impulse.heavyLoss);
         var dir=a && Math.sign(u.x-a.x) || (u.side==='me'?-1:1);
-        var at=primary && c.at || position(u), scale=crit?impulse.scale:primary?c.speed:1;
+        var at=primary && c.at || position(u), scale=crit?impulse.scale:primary && c.mode==='flood'?measures.slip:primary?c.speed:1;
         if (primary) {
           if (!still && s.settings.shake!==false) u.flashT=impulse.flash;
           if (!c.volley || !c.volley.shaken || crit && !c.volley.critical) {
@@ -1220,7 +1223,7 @@
         });
         contactFx(dest,face,heavy,kind);
         if (featured) Officers.strike(fx,Officers.actor(u),dest.x,dest.y-28);
-        h.at=dest;h.heavy=heavy;h.launch=field && (u.leader || u.troop.horse);
+        h.at=dest;h.heavy=heavy;h.launch=field && (u.leader || u.troop.horse || u.manoeuvre==='charge');
         h.land();
       }
       async function followAttack(u,d,h) {
@@ -1231,7 +1234,7 @@
         u.rush=null; u.act='idle';
         await approach(u,d);
         if (quietBattle()) return;
-        var kind=weaponMotion(weaponOf(u)), heavy=u.troop.horse;
+        var kind=weaponMotion(weaponOf(u)), heavy=u.troop.horse || u.manoeuvre==='charge';
         beginAttack(u,'melee');startRush(u,d,heavy,kind);
         await meleeFrame(u,function () { contactAt(u,d,u.troop.face,heavy,kind,Officers.has(u),h); });
       }
@@ -1244,23 +1247,20 @@
         var post=u.side==='me' && u.leader;
         var solo=u.sortie || special && ['leader','burst','pierce','raid','cleave'].includes(mode);
         if (mode==='duel') { await playDuel(u,targets[0],hits[0]); return; }
-        if (mode==='surprise' || mode==='ambush') {
-          say(mode==='surprise'?'기습 · 선봉 돌격':'매복 · 숨은 부대가 뛰쳐나왔다.');
-          u.hiddenUntil=0;
-        }
+        if (u.manoeuvre) u.hiddenUntil=0;
         u.openPath = wind||solo ? [] : field ? field.clearPath(u,targets) : board.clearPath(u,targets);
         if (u.openPath.length) await partRanks(u.openPath,true);
         if (quietBattle()) return;
         var face = u.troop ? u.troop.face : u.side === 'me' ? 1 : -1, g = B.group(u), weapon = weaponOf(u), art = g === 'art';
-        var heavy = g === 'cav' || u.leader || u.cls === 'beast', first = targets[0];
+        var heavy = !!u.manoeuvre || g === 'cav' || u.leader || u.cls === 'beast', first = targets[0];
         var action = { inf: '공격', gun: '일제 사격', cav: '돌진', art: '전체 포격', adm: '강타' }[g];
         if (g === 'gun' && u.weapon) action = ({ bow:'화살비', crossbow:'쇠뇌 사격', gun:'일제 사격', sling:'돌팔매', boomerang:'부메랑 투척', javelin:'투창', blowpipe:'독침' })[u.weapon] || action;
         var name = u.leader && u.side === 'me' ? s.player.name : label(u);
         if (post && !solo && !wind) { g='gun';weapon='gun';action='본진 엄호 사격'; }
-        if (mode!=='surprise' && mode!=='ambush') say(name + ' · ' + (mode && u.skill && mode === u.skill.kind ? u.skill.name : action) + ' → ' +
+        if (!u.manoeuvre) say(name + ' · ' + (mode && u.skill && mode === u.skill.kind ? u.skill.name : action) + ' → ' +
           unitName(first) + (targets.length > 1 ? ' 외 ' + (targets.length - 1) + '부대' : ''));
         if (solo) { await sortie(u,Officers.actor(u),targets,hits);return; }
-        if (featured && !special && (u.leader||(u.skill&&u.skill.unique)||board.attackTrait(u))) showOfficer(Officers.actor(u),board.attackTrait(u)||action,false);
+        if (!u.manoeuvre && featured && !special && (u.leader||(u.skill&&u.skill.unique)||board.attackTrait(u))) showOfficer(Officers.actor(u),board.attackTrait(u)||action,false);
         if (g !== 'gun' && !art && !wind) {
           var kind = weaponMotion(weapon);
           if (field) {
@@ -1269,10 +1269,10 @@
             face=u.troop.face;
           }
           beginAttack(u, 'melee'); startRush(u, first, heavy, kind);
-          if (g === 'cav') sound('landCharge');
+          if (g === 'cav' && u.manoeuvre!=='charge') sound('landCharge');
           if(!voice(u,'landCry'))voice(u,'landEffort');
           await meleeFrame(u,function () {
-            var contacts=field && !mode?[first]:targets;
+            var contacts=field && (!mode || mode==='charge')?[first]:targets;
             contacts.forEach(function (d,i) { contactAt(u,d,face,heavy,kind,featured,hits[i]); });
           });
         } else {
@@ -1319,6 +1319,7 @@
         });
       }
       async function recover(u) {
+        u.manoeuvre=null;
         if (u.detached) { await pause(officer.reliefBack);u.detached=false; }
         if (quietBattle()) return;
         await waitBattle(function () { return !u.rush && (u.act !== 'attack' || u.actT >= u.actLife); });
@@ -1331,7 +1332,73 @@
         }
         await pause(grid.impact);
       }
+      async function preparePlan(plan,targets) {
+        if (quietBattle()) return;
+        var a=plan.chief, u=plan.unit, t=plan.rule, key=plan.key, target=targets[0];
+        current=a.unit;refresh();
+        var who=a.name+' · 지력 '+a.int;
+        say(who+'　'+t.name+' → '+unitName(target)+(targets.length>1?' 외 '+(targets.length-1)+'부대':''));
+        if (a.id) {
+          fxS=fxS.filter(function (v) { return v.kind!=='officer'; });
+          fxS.push({kind:'officer',id:a.id,name:who,action:t.name,skill:true,t:0,life:officer.skillSignLife});
+        }
+        a.unit.signalUntil=motionClock+officer.skillLife;
+        if (t.melee) {
+          u.manoeuvre=key;
+          if (key==='ambush') u.hiddenUntil=Infinity;
+          if (realClock-lastCry>=chorus.quiet) rally(u,false);
+        }
+        sound(t.melee?'landCall':'sail',.8);
+        await pause(key==='ambush'?battleFX.ambushDelay:measures.prepare);
+        if (quietBattle()) return;
+        if (key==='ambush' && field) field.spring(u,target);
+        if (t.melee && field && !still) {
+          u.troop.rank.forEach(function (p,i) {
+            WFX.push(fx,{kind:'dust',x:p.sx,y:p.sy,vx:-28*p.face,vy:-10,r:measures.plume,t:-i*.025,life:LFX.dustLife});
+          });
+          sound(key==='charge'?'landCharge':'swingSlash',.8);
+        }
+      }
+      async function hazard(plan,hits) {
+        if (quietBattle()) return;
+        var key=plan.key, source=plan.unit, k=measures, pendingHits=hits.length;
+        sound(key==='fire'?'landArrow':key==='rock'?'thudKo':'splash');
+        var fronts=hits.map(function (h,i) {
+          var d=h.target;
+          var e={kind:'tactic',order:key,seed:i+1,x0:source.x,y0:source.y-38,x:d.x,y:d.y,
+            t:-i*k.interval,life:k.life,contact:h};
+          fx.push(e);return e;
+        });
+        // 표적을 따라가다가 첫 불화살·바위·물마루가 닿을 때 위치와 판정을 고정한다.
+        await waitBattle(function () {
+          fronts.forEach(function (e) {
+            if (e.landed) return;
+            var h=e.contact, d=h.target;
+            e.x=d.x;e.y=d.y;
+            if (e.t<k.travel) return;
+            e.landed=true;pendingHits--;h.at={x:e.x,y:e.y};
+            if (!d.n || board.outcome()) return;
+            h.land();
+            if (key==='fire') {
+              WFX.ignite(fires,e.x,e.y,k.flames,0);
+              WFX.ignite(fires,e.x+42,e.y+12,k.flames*.85,.16);
+              WFX.cloud(air,'blast',e.x,e.y-14,0,realClock);
+              sound('landBlast',.79);
+            } else if (key==='rock') {
+              addDecal('crater',e.x,e.y); sound('thudKo');
+              WFX.cloud(air,'cannon',e.x,e.y,1,realClock);
+            } else {
+              for (var j=fires.length-1;j>=0;j--) if (Math.hypot(fires[j].x-e.x,fires[j].y-e.y)<k.falloff) fires.splice(j,1);
+              sound('splash');
+            }
+          });
+          return !pendingHits;
+        });
+        if (!quietBattle()) await pause(k.linger);
+        current=null;
+      }
       var hooks = {
+        plan:preparePlan,hazard:hazard,
         // 병력이 줄지 않은 작은 타격은 짧게 받아낸다. 같은 공격에서 이미 입은 큰 피격은 유지한다.
         miss: function (u,h) {
           if (quietBattle()) return;
@@ -1361,7 +1428,7 @@
           if (quietBattle()) return;
           if (turn>1 && raised.length) rally(raised[(turn-2)%raised.length],false);
           current = null; refresh();
-          await pause(board.turn===1 && opening==='ambush' ? battleFX.ambushDelay + grid.opening : grid.opening);
+          await pause(grid.opening);
         },
         skill: async function (u, skill, caster) {
           if (quietBattle()) return;
@@ -1396,6 +1463,7 @@
       }
       function refresh() {
         refreshFaces();
+        if (phase!=='form') refreshPlans();
         var stage = phase === 'form' ? '부대 편성' : over ? '전투 종료' : board.turn + '차례';
         var goal = opt.halt ? '중재' : board.hold ? board.hold + '차례 버티기' : opt.conquest ? '적 전멸' : '우두머리 격파';
         status.innerHTML = '<span class="lw-total">아군 ' + B.sum(mine) + '</span><b>' + stage + '</b>' +
@@ -1421,7 +1489,8 @@
           var mate = G.MATE[m.id], other = mine.find(function (v) { return v !== u && v.cmdr === m.id; });
           var skill = G.LANDWAR_SK.of(m.id);
           var note = other ? ' ↔ ' + (other.leader ? '부관' : ranks[other.line] + (other.lane + 1)) : '';
-          var entry = new Option(mate.name + ' · ' + (u.leader ? '무력 ' + G.R.mateStats(m).st[2] : skill.name) + note, m.id);
+          var stats=G.R.mateStats(m).st;
+          var entry = new Option(mate.name + ' · 지력 ' + stats[1] + ' · ' + (u.leader ? '무력 ' + stats[2] : skill.name) + note, m.id);
           entry.title = skill.desc; select.appendChild(entry);
         });
         select.value = u.cmdr || '';
@@ -1488,15 +1557,13 @@
         formationButtons.clear();
         var available=board.openings();
         if (opening && !available[opening]) opening='';
-        [['raid','기습','선봉이 먼저 돌격합니다.'],['ambush','매복','숲이나 언덕에서 선봉이 먼저 공격합니다.'],
-          ['duel','일기토','배치한 근접 부대장이 적장과 먼저 맞붙습니다.']].forEach(function (item) {
-          if (!available[item[0]]) return;
-          var btn=button(btns,item[1],function () {
-            opening=opening===item[0]?'':item[0];
-            markOpening();
-          },'lw-opening',item[2]);
-          formationButtons.set(item[0],btn);
-        });
+        makePlans();
+        if (available.duel) {
+          var duelBtn=button(btns,'일기토',function () {
+            opening=opening==='duel'?'':'duel';markOpening();
+          },'lw-opening','배치한 근접 부대장이 적장과 먼저 맞붙습니다.');
+          formationButtons.set('duel',duelBtn);
+        }
         markOpening();
         if (opt.flee !== false) {
           if (!parleyTried && e.kind === 'native' && board.pool.some(function (m) { return m.id === 'marina'; })) {
@@ -1514,7 +1581,53 @@
         skipButton();
         button(btns, '전투 개시', function () { start(false); }, 'red lw-go');
       }
+      function makePlans() {
+        orders.clear();
+        planBar=U.el('div','lw-plans');
+        btns.prepend(planBar);
+        planBar.appendChild(U.el('strong','',phase==='form'?'선제 전술':'전술 명령'));
+        Object.keys(K.tactics.orders).forEach(function (key) {
+          var rule=K.tactics.orders[key];
+          var btn=button(planBar,rule.name,function () {
+            if (phase==='form') { opening=opening===key?'':key;markOpening(); }
+            else if (board.requestTactic(key)) { say(rule.name+' 발동 예약');refreshPlans(); }
+          },'lw-plan'+(phase==='form'?' lw-opening':''));
+          btn.dataset.order=key;
+          btn.onmouseenter=btn.onfocus=function () { planNote.textContent=btn.dataset.summaryText; };
+          btn.onmouseleave=btn.onblur=function () { planHint(); };
+          orders.set(key,btn);
+          if (phase==='form') formationButtons.set(key,btn);
+        });
+        planNote=U.el('span','lw-plan-note');planBar.appendChild(planNote);
+        refreshPlans();
+      }
+      function planHint() {
+        if (!planNote) return;
+        var selected=orders.get(opening);
+        if (phase==='form' && selected) planNote.textContent=selected.dataset.summaryText;
+        else if (phase==='form') planNote.textContent=opening==='duel'?'일기토 · 아군 부대장이 먼저 적장과 겨룹니다.':'지력이 높을수록 전술이 늘어납니다. 먼저 쓸 전술을 하나 고르세요.';
+        else planNote.textContent='각 전술은 한 전투에서 한 번씩 쓸 수 있습니다.';
+      }
+      function refreshPlans() {
+        if (!planBar) return;
+        if (over) {planBar.hidden=true;return;}
+        var plans=board.tactics();
+        orders.forEach(function (btn,key) {
+          var p=plans[key], a=p.chief, t=p.rule, used=board.tacticsUsed[key], reserved=board.tacticsPending[key];
+          var tag=used?'사용함':reserved?'예약':p.reason || (a.name+' '+a.int);
+          btn.disabled=!p.available || board.enemyOnly;
+          var tip=t.name+' · 지력 '+t.need+' 이상　'+t.desc;
+          if (btn.dataset.owner!==tag) {
+            btn.dataset.owner=tag;
+            btn.setAttribute('aria-label',t.name+' · '+tag);
+          }
+          if (btn.dataset.summaryText!==tip) btn.dataset.summaryText=tip;
+          btn.classList.toggle('is-waiting',!!reserved);
+        });
+        planHint();
+      }
       function markOpening() {
+        planHint();
         formationButtons.forEach(function (btn,kind) {
           btn.classList.toggle('on',opening===kind);
           btn.setAttribute('aria-pressed',String(opening===kind));
@@ -1560,6 +1673,7 @@
         rally(mine.find(human),true);
         board.save(); editor.hidden = true; logEl.hidden = false;
         cv.style.cursor = 'default'; btns.replaceChildren();
+        makePlans();
         btns.appendChild(U.el('span', 'lw-hint', '차례마다 사기 +3　·　금빛 부대장을 누르면 특기 발동'));
         var auto = button(btns, '', function () { board.autoSkills = !board.autoSkills; showAuto(); });
         function showAuto() {

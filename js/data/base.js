@@ -677,7 +677,19 @@
         defense: .0014, momentum: .34, horse: 1.45, dragoon: 1.2 },
       command: { attack: 1.10, defense: .90, aide: .75, threat: 310, reach: 235, share: .3, guards: 2 },
       eastWind: { radius: 285, turns: 2, slotDistance: 143 },
-      opening: { raid: 1.25, ambush: 1.2, duel: 1.1 },
+      opening: { duel: 1.1 },
+      // 지휘부의 두 배 보정 전 지력. 각 전술은 한 전투에 한 번, 자동 지휘는 한 차례에 하나를 고른다.
+      tactics: {
+        insight: .004, terrain: 1.2, rain: .65, weaken: 2, cap: 36,
+        orders: {
+          charge: { name:'돌격', need:40, power:1.42, count:2, melee:true, desc:'기병 우선으로 한 길을 두 부대까지 돌파합니다.' },
+          raid:   { name:'기습', need:50, power:1.35, count:1, melee:true, desc:'옆으로 돌아 후열을 치고 공격력을 낮춥니다.' },
+          ambush: { name:'매복', need:60, power:1.55, count:1, melee:true, desc:'숲이나 언덕에서 뛰쳐나와 적 선봉의 행동을 막습니다.' },
+          fire:   { name:'화계', need:70, power:.17, count:3, desc:'불화살로 세 부대를 불태웁니다. 숲과 더위에 강하고 비에 약합니다.' },
+          rock:   { name:'낙석', need:80, power:.21, count:2, desc:'두 부대에 바위를 굴려 행동을 막습니다. 언덕에서 더 강합니다.' },
+          flood:  { name:'수계', need:90, power:.14, count:4, desc:'급류로 네 부대를 밀어내고 공격력을 낮춥니다. 개울과 비에 강합니다.' }
+        }
+      },
       eliteSize: 20, artillerySize: 60, elephantSeats: 6, upgrade: 3,
       // 지역 편성. 창병과 궁병을 남기고 세 번째 자리부터 새 총병과 별동대를 더한다.
       localArmy: {

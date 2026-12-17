@@ -1519,11 +1519,22 @@ button.pcard { cursor: pointer; }
 .lw-types b, .lw-btns b { padding: 0 6px; font-size: 16px; color: var(--brass-hi); }
 .lw-types .lw-role:first-of-type { margin-left: auto; }
 .lw-role { font-size: 16px; color: #edd5a6; }
-.lw-commander { width: 208px; max-width: 23%; background: #221c16; color: #ffedc7; font: 16px var(--serif); border: 1px solid var(--brass); border-radius: 4px; padding: 5px; }
+.lw-commander { width: 232px; max-width: 23%; background: #221c16; color: #ffedc7; font: 16px var(--serif); border: 1px solid var(--brass); border-radius: 4px; padding: 5px; }
 .lw-note { margin: 1px 6px 0; color: var(--cream); font-size: 16px; line-height: 1.4; }
 .lwar .btn.small { padding: 4px 10px; font-size: 16px; white-space: nowrap; }
 .lwar .btn.on { border-color: #ffd877; box-shadow: inset 0 0 0 1px #ecc45d; background: #174767; color: #fff1cc; }
 .lwar .lw-go.btn { padding: 5px 23px; font-size: 19px; font-weight: 700; }
+.lw-plans { flex: 1 0 100%; display: grid; grid-template-columns: auto repeat(6,minmax(0,1fr)) 2.8fr; align-items: center; gap: 5px; padding: 3px 0; border-bottom: 1px solid #ac895559; }
+.lw-plans[hidden] { display:none; }
+.lw-plans strong { font: 700 16px var(--serif); color: #f8d494; padding: 0 8px; }
+.lw-plans .lw-plan.btn { display: flex; align-items: center; justify-content: center; padding: 4px 6px; gap: 6px; font-weight: 700; color: #fff2cd; background: linear-gradient(#224745,#142c31); border-color: #799a89; }
+.lw-plans .lw-plan.btn::after { content: attr(data-owner); color: #c2e5db; font-weight: 400; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.lw-plans .lw-plan.btn:disabled { opacity: .78; background: #241e1b; border-color: #634e38; color: #b4a486; }
+.lw-plans .lw-plan.btn:disabled::after { color: #bfa78a; }
+.lw-plans .lw-plan.btn.on, .lw-plans .lw-plan.btn.is-waiting { color:#fff6ca; border-color:#fac566; background:linear-gradient(#815225,#4b2d17); }
+.lw-plans .lw-plan.btn.on::after { color:#ffdc99; }
+.lw-plans .lw-plan.btn:enabled:hover { border-color:#ffdf90; filter:brightness(1.18); }
+.lw-plan-note { padding: 0 6px; color:#f3ddba; font: 14px/1.3 var(--serif); min-height: 2.6em; display:flex; align-items:center; }
 .lw-hint { flex: 1; text-align: center; font-size: 15px; color: #e3d3b8; }
 .lw-log { font-size: 16px; line-height: 1.45; min-height: 58px; }
 .lw-log:not(.lw-report) div:first-child:not(:last-child) { color: var(--cream-dim); }

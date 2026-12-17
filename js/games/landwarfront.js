@@ -89,6 +89,7 @@
         if (f.horse) pace=(forced?K.charge:K.pace.inf)*u.combat.speed;
         else pace*=f.gun ? u.combat.speed : u.combat.tempo;
       }
+      if (forced && u.manoeuvre) pace*=L.tactics.gallop;
       if (f.art || pause) pace=0;
       var targets=v?v.troop.rank:[];
       for (var i=0;i<rank.length;i++) {
@@ -139,6 +140,10 @@
               reach*=Math.cos(angle);
             }
             dx=mark.x-side*reach-p.x;
+            if (forced && u.manoeuvre==='raid' && Math.abs(dx)>L.tactics.flank) {
+              // 기습은 적진 바깥 가장자리를 따라 후열부터 노린다.
+              across=(v.lane===0?far:near)+col*K.slip;
+            }
             if (u.lane!==v.lane) lane+=(across-lane)*.63;
             dz=(lane*(1-closing)+clamp(across,far,near)*closing)-p.z;
             p.paired=range<K.reach && !u.stun && !f.wait;
@@ -200,6 +205,16 @@
         units.forEach(update);
       }
     }
+    function spring(u,v) {
+      // 숨었던 병사가 적의 옆에서 나타난다. 편성 칸은 유지한다.
+      var a=L.tactics, side=v.lane===0?1:-1;
+      u.troop.rank.forEach(function (p,i) {
+        p.z=clamp(depth(v.y+side*a.wing)+(i%3-1)*K.row,far,near);
+        p.x=C+(v.x-C-a.ambushGap-Math.floor(i/3)*K.spacing)*(1-p.z*deep/K.lens);
+        p.vx=p.vz=0;project(p);
+      });
+      update(u);u.hiddenUntil=0;
+    }
     function order(u,v) {
       var f=u.troop;
       f.aim=v; f.spent=true; f.wait=0;
@@ -249,7 +264,7 @@
         });
       });
     }
-    return {step:step,order:order,ready:ready,repel:repel,follow:follow,clearPath:clearPath,
+    return {step:step,spring:spring,order:order,ready:ready,repel:repel,follow:follow,clearPath:clearPath,
       camera:function () {return {x:focus,zoom:zoom,line:edge};},
       release:function (u) { u.troop.aim=null; }};
   };

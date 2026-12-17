@@ -526,7 +526,8 @@
           if (burn) d.burn = K.burnTurns;
           if (special === 'poison') d.poison = K.poisonTurns;
           if (mode==='loot') d.weak=2;
-          if (mode==='raid') d.stun=true;
+          if (mode==='surprise') d.weak=T.weaken;
+          if (mode==='raid' || mode==='ambush') d.stun=true;
           if (d.counter && !ranged(u) && d.n > 0 && !post(u)) {
             contact(d,u,'counter',event,function (ret,k) {
               return b.hit(u,damage(d,u,d.counter)*k,event,ret);
@@ -539,7 +540,7 @@
       for (var i=0;i<hits.length;i++) {
         var h=hits[i];
         if (event.cancelled && event.cancelled()) return loss;
-        if (!h.done && i && !mode && !ranged(u) && !post(u) && event.follow && h.target.n && u.n && !outcome())
+        if (!h.done && i && (!mode || mode==='charge') && !ranged(u) && !post(u) && event.follow && h.target.n && u.n && !outcome())
           await event.follow(u,h.target,h);
         h.land();
         loss+=h.loss;
@@ -568,7 +569,13 @@
     };
     async function commands(event) {
       while (requests.length && !outcome() && !(event.cancelled && event.cancelled())) {
-        var u = requests.shift(); u.requested = false;
+        var u = requests.shift();
+        if (u.tacticOrder) {
+          delete pending[u.tacticOrder];await executePlan(u.tacticOrder,event);
+          if (event.refresh) event.refresh();
+          continue;
+        }
+        u.requested = false;
         if (canUse(u) && !u.stun) await cast(u, event);
       }
     }
@@ -675,29 +682,111 @@
       } else b.rite = skill;
       if (event.refresh) event.refresh();
     }
+    // 제독·부관·실제 부대장만 계책을 낸다. 어려운 전술부터 배정하고 여럿이면 역할을 나눈다.
+    var T=K.tactics, spent=b.tacticsUsed={}, pending=b.tacticsPending={};
+    function coverLane(u) { return ['woods','hill'].includes(field.feat[u.lane]); }
+    function runners() { return alive(mine).filter(function (u) { return !u.leader && !ranged(u) && !u.stun; }).sort(order); }
+    function tactics() {
+      var officers=[], front=runners(), used=new Set(), plans={};
+      alive(mine).forEach(function (u) {
+        if (u.stun) return;
+        if (u.leader) officers.push({unit:u,id:u.captain,name:s.player.name,int:R.stat('int')||0});
+        var m=roster.get(u.cmdr);
+        if (m) officers.push({unit:u,id:m.id,name:G.MATE[m.id].name,int:R.mateStats(m).st[1]});
+      });
+      officers.sort(function (a,b) { return b.int-a.int; });
+      Object.keys(T.orders).reverse().forEach(function (key) {
+        var t=T.orders[key], candidates=officers.filter(function (a) { return a.int>=t.need; });
+        var chief=candidates.find(function (a) { return !used.has(a); }) || candidates[0];
+        var reason=!chief?'지력 '+t.need+' 필요':t.melee && !front.length?'근접 부대 필요':
+          key==='ambush' && !field.feat.some(function (v) { return v==='hill'||v==='woods'; })?'숲·언덕 필요':'';
+        if (!reason) used.add(chief);
+        var runner=t.melee && (key==='ambush' ? front.find(coverLane) : front.find(function (v) { return group(v)==='cav'; }));
+        plans[key]={key:key,rule:t,chief:chief,unit:t.melee ? runner||front[0] : chief && chief.unit,
+          reason:reason,available:!reason&&!spent[key]&&!pending[key]};
+      });
+      return plans;
+    }
+    b.tactics=tactics;
     b.openings = function () {
-      var front = alive(mine).filter(function (u) { return !u.leader && !ranged(u); });
-      return {
-        raid: front.length > 0,
-        ambush: front.length > 0 && field.feat.some(function (f) { return f === 'woods' || f === 'hill'; }),
-        duel: !opt.conquest && !opt.halt && !b.hold && !e.giant && leader.look !== 'beast' && front.some(function (u) { return !!u.cmdr; })
-      };
+      var plans=tactics(), out={};
+      Object.keys(plans).forEach(function (k) { out[k]=plans[k].available; });
+      out.duel=!opt.conquest && !opt.halt && !b.hold && !e.giant && leader.look!=='beast' &&
+        runners().some(function (v) { return !!v.cmdr; });
+      return out;
     };
+    b.requestTactic=function (key) {
+      if (!b.turn || b.result || b.enemyOnly || outcome() || !Object.hasOwn(T.orders,key) || !tactics()[key].available) return false;
+      pending[key]=true; requests.push({tacticOrder:key}); return true;
+    };
+    function marks(plan) {
+      var u=plan.unit, key=plan.key, troops=alive(foes).filter(function (d) {return !d.leader;}).sort(order);
+      if (!troops.length) return alive(foes);
+      if (key==='raid') return [troops[troops.length-1]];
+      if (key==='charge') {
+        var lane=nearest(u,troops).lane;
+        return troops.filter(function (d) {return d.lane===lane;}).slice(0,plan.rule.count);
+      }
+      if (key==='ambush') return [nearest(u,troops.filter(function (d) {return d.line===troops[0].line;}))];
+      var terrain={fire:'woods',rock:'hill',flood:'stream'}[key];
+      var first=troops.find(function (d) {return field.feat[d.lane]===terrain;}) || troops[0];
+      // 3차원 화면이 없는 빠른 정산에서도 같은 부대가 대상이 되도록 편성 칸을 쓴다.
+      function gap(d) { return Math.hypot(d.lane-first.lane,d.line-first.line); }
+      return troops.sort(function (a,b) { return gap(a)-gap(b); }).slice(0,plan.rule.count);
+    }
+    function terrainPower(key,d) {
+      var soil=field.feat[d.lane], rain=field.weather==='rain';
+      if (key==='fire' && rain) return T.rain;
+      if (key==='fire' && (soil==='woods'||field.weather==='heat') ||
+          key==='rock' && (soil==='hill'||field.terr==='mountain') ||
+          key==='flood' && (soil==='stream'||rain)) return T.terrain;
+      return 1;
+    }
+    async function executePlan(key,event,opened) {
+      var plan=tactics()[key];
+      if (!plan || !plan.available || outcome() || b.enemyOnly) return;
+      var u=plan.unit, targets=marks(plan), rule=plan.rule, chief=plan.chief;
+      if (!targets.length) return;
+      spent[key]=chief.id||'admiral';
+      var power=rule.power*(1+Math.max(0,chief.int-rule.need)*T.insight);
+      if (event.plan) await event.plan(plan,targets);
+      if (event.cancelled && event.cancelled()) return;
+      if (rule.melee) {
+        if (opened) opened.add(u);
+        await attack(u,targets,power,event,key==='raid'?'surprise':key);
+      } else {
+        // 광역 계책은 지력과 지형으로 위력을 정한다. 연출이 생략돼도 각 표적에 한 번만 적용한다.
+        var volley={}, hits=targets.map(function (d) {
+          var h={source:u,target:d,mode:key,volley:volley,ranged:true,heavy:true,
+            speed:1,launch:key==='rock',done:false};
+          h.land=function () {
+            if (h.done || outcome() || !d.n || (event.cancelled && event.cancelled())) return;
+            h.done=true;
+            var base=Math.min(d.n0,T.cap)*power*terrainPower(key,d);
+            b.hit(d,base*(d.leader?K.commandDef:1),event,h);
+            if (key==='fire') d.burn=K.burnTurns;
+            if (key==='rock') d.stun=true;
+            if (key==='flood') { d.burn=0;d.weak=T.weaken; }
+          };
+          return h;
+        });
+        if (event.hazard) await event.hazard(plan,hits);
+        hits.forEach(function (h) {h.land();});
+      }
+      if (event.refresh) event.refresh();
+    }
     async function opening(event, used) {
-      var kind = event.opening;
-      if (b.turn !== 1 || event.enemyOnly || !kind || !b.openings()[kind]) return;
-      var front = alive(mine).filter(function (u) { return !u.leader && !ranged(u); }).sort(order);
-      var cover = front.filter(function (u) { return field.feat[u.lane] === 'woods' || field.feat[u.lane] === 'hill'; });
-      var u = kind === 'duel' ? front.find(function (v) { return !!v.cmdr; }) :
-        kind === 'ambush' && cover.length ? cover[0] : front[0];
-      var target = kind === 'duel' ? leader : b.targets(u)[0];
-      if (!target || !target.n) return;
-      used.add(u);
-      await attack(u, [target], K.opening[kind], event, kind === 'raid' ? 'surprise' : kind);
-      if (kind !== 'duel') return;
-      used.add(target);
+      if (event.enemyOnly) return;
+      var kind=b.turn===1 && event.opening, available=b.openings();
+      if (!kind && b.autoSkills) kind=Object.keys(T.orders).reverse().find(function (k) {return available[k];});
+      if (!kind || !available[kind]) return;
+      if (kind!=='duel') return executePlan(kind,event,used);
+      var u=runners().find(function (v) {return !!v.cmdr;}), target=leader;
+      if (!target.n) return;
+      used.add(u);used.add(target);
+      await attack(u,[target],K.opening.duel,event,'duel');
       if (!outcome() && u.n && target.n && !(event.cancelled && event.cancelled()))
-        await attack(target, [u], K.opening.duel, event, 'duel');
+        await attack(target,[u],K.opening.duel,event,'duel');
     }
     // 1차로 지원 특기를 걸고, 양쪽이 전열부터 번갈아 공격한다. 타격마다 생존 부대와 목표를 다시 읽는다.
     b.round = async function (event) {

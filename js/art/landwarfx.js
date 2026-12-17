@@ -23,6 +23,11 @@
       var dx = (x - N / 2) / (N / 2), dy = (y - N / 2) / (N / 2), d = Math.sqrt(dx * dx + dy * dy);
       var mask = clamp((.85 - d + (noise - .5) * .75) * 5), heat = clamp(noise * 1.5 + (1 - d) * .3 - .28), off = (y * N + x) * 4;
       if (kind === 'fire') { data.data[off] = 190 + heat * 65; data.data[off + 1] = 34 + Math.pow(heat, 1.3) * 215; data.data[off + 2] = 5 + Math.pow(heat, 3.3) * 170; }
+      else if (kind==='water') {
+        var foam=clamp((noise-.32-dy*.15)*1.8);
+        data.data[off]=15+120*foam*foam;data.data[off+1]=73+146*foam;data.data[off+2]=79+144*foam;
+        mask*=clamp((1-d)*2.8);
+      }
       else if (kind==='steam' || kind==='soot') {
         var value=(kind==='steam'?156:21)+noise*95-dy*24;
         data.data[off]=value+4; data.data[off+1]=value; data.data[off+2]=value-5;
@@ -183,9 +188,140 @@
     }
     c.restore();
   }
+  // 같은 시계로 불화살의 포물선, 무너지는 돌과 물마루를 그린다. 표적은 첫 충돌까지 따라간다.
+  function fireArrows(c,e,k) {
+    for (var i=0;i<k.arrows;i++) {
+      var seed=e.seed*81+i*17, f=e.t/k.travel-i*.056;
+      if (f<0 || f>1.65) continue;
+      var x=e.x+(i?(rnd(seed)-.5)*131:0), y=e.y+(rnd(seed+1)-.5)*51;
+      var dx=x-e.x0, dy=y-e.y0, arc=k.arc*(.53+rnd(seed+3)*.55);
+      if (f>1) {
+        var heat=clamp(1-(f-1)*1.55);
+        puff(c,'fire',x,y-19,22,heat,seed,1.45);
+        for (var j=0;j<7;j++) {
+          var q=f-1;
+          c.fillStyle=j%2?'#fff8a9':'#ff881c';
+          c.fillRect(x+q*(rnd(j+seed)-.5)*124,y-q*(101+rnd(j+37)*148)+q*q*144,2,4);
+        }
+        continue;
+      }
+      // 가까운 불씨일수록 크고 밝다.
+      var px=e.x0+dx*f, py=e.y0+dy*f-4*arc*f*(1-f);
+      c.save();c.translate(px,py);c.rotate(Math.atan2(dy+4*arc*(2*f-1),dx));
+      var trail=c.createLinearGradient(-82,0,8,0);
+      trail.addColorStop(0,'#ff682000');trail.addColorStop(.68,'#ff6917c2');trail.addColorStop(1,'#fff7bc');
+      c.fillStyle=trail;c.beginPath();c.moveTo(-82,0);c.lineTo(2,-3);c.lineTo(5,3);c.fill();
+      c.strokeStyle='#48220c';c.lineWidth=1.5;c.beginPath();c.moveTo(-19,0);c.lineTo(5,0);c.stroke();
+      puff(c,'fire',-4,0,12,.98,0,.6);
+      c.fillStyle='#fffbd5';c.fillRect(-6,-1,12,2);c.restore();
+    }
+  }
+  function boulder(c,x,y,r,seed,spin) {
+    var v=[];
+    c.save();c.translate(x,y);c.rotate(spin);
+    for (var i=0;i<10;i++) {
+      var a=i*TAU/10, len=r*(.72+.33*rnd(seed+i));
+      v.push([Math.cos(a)*len,Math.sin(a)*len]);
+    }
+    c.beginPath();v.forEach(function (p) {c.lineTo(p[0],p[1]);});c.closePath();
+    c.strokeStyle='#32281e';c.lineWidth=1.8;c.stroke();
+    var colors=['#3a322d','#50453b','#67594a','#8c806c','#ae9b7e','#d7c5a4'];
+    v.forEach(function (p,i) {
+      var b=v[(i+1)%v.length], light=Math.cos(i*TAU/v.length+spin+2.5);
+      c.fillStyle=colors[Math.floor(clamp((light+1)*.39+rnd(seed+i)*.2)*colors.length)];
+      c.beginPath();c.moveTo(-r*.22,-r*.17);c.lineTo(p[0],p[1]);c.lineTo(b[0],b[1]);c.fill();
+    });
+    c.fillStyle='#5f564b';c.beginPath();
+    v.forEach(function (p,i) { c.lineTo(p[0]*(i%2?.43:.53),p[1]*.45); });c.closePath();c.fill();
+    c.strokeStyle='#baa88c';c.lineWidth=1.3;
+    c.beginPath();c.moveTo(-r*.48,-r*.05);c.lineTo(-r*.14,-r*.44);c.lineTo(r*.28,-r*.42);c.stroke();
+    c.restore();
+  }
+  function rockfall(c,e,k) {
+    for (var i=0;i<k.stones;i++) {
+      var a=e.seed*31+i*7, t=e.t/k.travel-i*.104;
+      if (t<0) continue;
+      var x=e.x+(i?(rnd(a)-.5)*168:0),y=e.y+27*(rnd(a+3)-.5),r=k.stoneSize*(.67+rnd(a+2)*.63);
+      var fall=clamp(t),slide=Math.max(0,t-1),h=k.drop*(1-fall*fall)+Math.abs(Math.sin(slide*8))*42*Math.exp(-slide*3.6);
+      var bx=x-(1-fall)*141+slide*66,by=y-h-r*.58;
+      c.fillStyle='rgba(34,23,15,'+(.07+.35*fall)+')';c.beginPath();
+      c.ellipse(bx,y,r*1.03,r*.33,0,0,TAU);c.fill();
+      if (t<1) puff(c,'dust',bx-10,by-12,r*1.55,.49,a,1.45);
+      boulder(c,bx,by,r,a,a+t*3.8);
+      if (slide<=0 || slide>1) continue;
+      puff(c,'dust',x+slide*21,y-18*slide,r*(1.2+slide*1.4),1-slide,a,.62);
+      for (var j=0;j<5;j++) {
+        var p=clamp(slide*1.45), q=rnd(j+a*2);
+        boulder(c,x+(q-.42)*155*p,y-(45+rnd(j+a)*43)*4*p*(1-p),r*(.085+.14*q),a+j,7*p);
+      }
+    }
+  }
+  // 물결의 앞뒤 길이와 거품은 화면에 그려진 표적의 발 위치를 기준으로 한다.
+  function torrent(c,e,k,front) {
+    var time=e.t/k.travel, x=e.x+(time-1)*k.wave, y=e.y, seed=e.seed*31;
+    var depth=k.crest, band=depth*(.96+.12*Math.sin(time*3+seed));
+    c.save();c.translate(x,y);c.globalAlpha*=clamp(time*3)*clamp((2.25-time)*1.5);
+    // 큰 물살은 발밑으로 흐르고, 튀는 물보라만 사람 앞으로 넘어온다.
+    for (var j=0;j<6;j++) {
+      var off=(j-2.5)*band*.35, reach=Math.sin(j*1.7+seed+time*3)*21;
+      var rise=depth*(.45+.39*rnd(seed+j)+.2*Math.sin(j+time*4));
+      var a=seed+64*j;
+      if (!front) {
+        for (var i=0;i<7;i++) {
+          var p=(i+1-(time*3)%1)/7, tail=p*k.wave;
+          var h=rise*Math.exp(-tail/56);
+          puff(c,'water',reach-tail,off-h*.58,59,(1-p*p)*.96,-.06-h*.006,.25+h*.006);
+        }
+      }
+      for (var r=0;r<9;r++) {
+        var b=a+r, f=(rnd(b+7)+time*1.27)%1, ahead=reach+f*46-18;
+        var level=off-rise*(1-f*f)+8*(rnd(b)-.4), fade=Math.sin(f*Math.PI);
+        if (!front || j>=3) {
+          puff(c,'water',ahead-6,level+10,21+rnd(b)*12,fade*(front?.37:.89),-.5+f,.62);
+          puff(c,'steam',ahead,level,8+rnd(b+3)*13,fade*(front?.64:.86),b+time*3,.66);
+        }
+        var tx=-((rnd(b+6)-time*.45)%1+1)%1*k.wave+reach;
+        var ty=off+17*rnd(b)-rise*.63*Math.exp((tx-reach)/67);
+        if (front && (j<2 || tx<-115)) continue;
+        c.lineWidth=.7+1.6*rnd(b+9);c.strokeStyle=front?'#cef7ed88':'#b2ebe9b9';
+        c.beginPath();c.moveTo(tx,ty);c.quadraticCurveTo(tx+13,ty-4,tx+17,ty-2);c.stroke();
+      }
+    }
+    if (front) {
+      c.fillStyle='#edfffc';
+      for (var n=seed;n<seed+k.spray;n++) {
+        var q=(rnd(n)+time*1.2)%1;
+        var xx=68*q+rnd(n+4)*101-38, yy=band*(rnd(n+6)*2-1)-4*q*(1-q)*depth*(.6+.92*rnd(n+8));
+        c.beginPath();c.ellipse(xx,yy,1+rnd(n+5),1.7+rnd(n+1)*2.2,.85,0,TAU);c.fill();
+      }
+    }
+    c.restore();
+  }
+  F.drawWater = function (ctx,e) {
+    if (e.kind==='tactic' && e.order==='flood' && e.t>=0) torrent(ctx,e,cfg().tactics,false);
+  };
+  function tactic(c,e) {
+    var k=cfg().tactics;
+    c.save();c.globalAlpha*=clamp((e.life-e.t)/.52);
+    if (e.order==='fire') fireArrows(c,e,k);
+    if (e.order==='rock') rockfall(c,e,k);
+    if (e.order==='flood') torrent(c,e,k,true);
+    c.restore();
+  }
   F.draw = function (ctx, e) {
     if (e.t < 0) return true;
     var p = clamp(e.t / e.life), K = cfg(), seed = e.seed == null ? e.x * .17 + e.y * .21 : e.seed;
+    if(e.kind==='tactic'){tactic(ctx,e);return true;}
+    if(e.kind==='rushAir'){
+      ctx.save();ctx.translate(e.x,e.y);ctx.scale(e.d,1);
+      puff(ctx,'dust',-17-p*43,-5,20+13*p,(1-p)*.65,seed,.38);
+      ctx.strokeStyle='#fff7d6';ctx.lineWidth=1.5;ctx.globalAlpha*=(1-p)*.58;
+      for(var line=0;line<4;line++){
+        var sy=-(6+38*rnd(seed+line));
+        ctx.beginPath();ctx.moveTo(14,sy);ctx.quadraticCurveTo(-14,sy+2,-42-rnd(seed+line*2)*34,sy-3);ctx.stroke();
+      }
+      ctx.restore();return true;
+    }
     if(e.kind==='shards'){splinters(ctx,e,p,seed);return true;}
     if (e.kind === 'flameJet') {
       ctx.save();ctx.translate(e.x,e.y);ctx.scale(e.d,1);
