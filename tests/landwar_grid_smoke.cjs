@@ -70,6 +70,18 @@ const path=require('path'),url=require('url'),fs=require('fs'),assert=require('a
     const t=b.targets(u);
     check(t.length===({inf:2,cav:3,gun:6,art:10})[group],'사거리 '+group);
     if(group==='art'){await b.attack(u,t,1,{});check(t.every(v=>v.burn),'전체 화상');}
+    if(group==='art'){
+     // 포병 한 부대(화상 없음)의 포탄은 겨눈 부대의 절반쯤에만 떨어지고, 떨어진 곳은 그만큼 세게 맞는다
+     const c=make(),one=c.mine[0],KB=G.BALANCE.landwar;check(c.change(one,'art'),'포병 한 부대');
+     const all=c.targets(one);let landed=0;
+     await c.attack(one,all,KB.spread.art,{attack:(a,list)=>{landed=list.length;}});
+     check(c.level(one)<2&&all.length>=KB.artBurst.min&&landed===Math.ceil(all.length*KB.artBurst.share)&&!all.some(v=>v.burn),'포탄은 절반쯤에만 떨어진다 '+landed+'/'+all.length);
+     // 차례마다 양쪽의 포병이 먼저, 총병이 그다음에 쏘고, 그 뒤에 나머지가 맞붙는다 (뒷열에 서 있어도)
+     const d=make(),grp=G.LandBoard.group,seq=[];check(d.change(d.mine[8],'art')&&d.change(d.mine[7],'gun'),'뒷열에 포병·총병');
+     await d.round({attack:(a,list,mode)=>{if(!mode)seq.push(grp(a));}});
+     const shot=x=>x==='art'||x==='gun',firstMelee=seq.findIndex(x=>!shot(x)),lastShot=Math.max(seq.lastIndexOf('art'),seq.lastIndexOf('gun'));
+     check(KB.volleyFirst&&seq.includes('art')&&seq.includes('gun')&&seq.indexOf('gun')>seq.lastIndexOf('art')&&(firstMelee<0||firstMelee>lastShot),'포병 → 총병이 먼저 쏜다 '+seq.join(' '));
+    }
     if(group==='inf'){b.hit(u,8,{});check(b.mine[1].n<b.mine[1].n0,'피해 분배');}
     b.mine[5].n=0;check(b.level(u)===1,'6에서 5');
     b.mine[4].n=b.mine[3].n=0;check(b.level(u)===1,'3부대');
@@ -148,10 +160,12 @@ const path=require('path'),url=require('url'),fs=require('fs'),assert=require('a
    const u=G.Games._landDebug.mine[0];
    return u.type==='inf'&&u.cmdr&&u.cmdr===G.Game.state.landFormation.units[0].cmdr;
   }),'이전 편성 단추');
-  for(const num of [5,8]){
-   await page.locator('.lw-size').click();
-   assert.equal(await page.evaluate(()=>G.Games._landDebug.mine.concat(G.Games._landDebug.foes).reduce((n,u)=>n+G.LandSquad.layout(u,0,0,1,u.n).length,0)),20*num);
-  }
+  // 편성판의 부대는 부대장과 병사 셋까지만 그린다. 병사 하나가 여러 명을 나타내고, 싸움이 시작되면 줄을 더 편다.
+  assert.equal(await page.evaluate(()=>{
+   const m=G.FX.landwar.squad,D=G.Games._landDebug;
+   return D.mine.concat(D.foes).every(u=>G.LandSquad.layout(u,0,0,1,u.n).length===Math.min(m.miniatures,1+Math.ceil((u.n-1)/m.represented)));
+  }),true);
+  assert.equal(await page.locator('.lw-size').count(),0);
   const stage=page.locator('.lw-stage canvas'), r=await stage.boundingBox();
   const grid=await page.evaluate(()=>G.FX.landwar.grid);
   const move=(a,b)=>page.mouse.move(r.x+grid.x[a]/grid.worldW*r.width,r.y+grid.y[b]/grid.worldH*r.height,{steps:4});

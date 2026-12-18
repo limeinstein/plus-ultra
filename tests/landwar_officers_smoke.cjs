@@ -58,6 +58,8 @@ const teams=[
    }finally{HTMLMediaElement.prototype.play=orig;}
    const snd=AU.sfx;window.calls=[];
    AU.sfx=function(k){calls.push(k);return snd.apply(this,arguments);};
+   // 함성·기합·숨소리는 부대별 목소리(AU.unitVoice)로 난다
+   const unitVoice=AU.unitVoice;AU.unitVoice=function(k){calls.push(k);return unitVoice.apply(this,arguments);};
    const F=G.LandWarFx,K=G.FX.landwar,air=[];
    for(let i=0;i<50;i++)F.cloud(air,'shot',i*80,20,1,0);
    if(air.length!==K.air.limit)throw Error('연기 수 제한');
@@ -99,10 +101,11 @@ const teams=[
      s.landFormation={aide:null,units:['inf','gun','cav'].map((type,pos)=>({type,pos,cmdr:null}))};
      const board=make();board.autoCmdr();
      if(board.mine.slice(0,3).map(u=>u.cmdr).join()!=='guan_yu,aramis,don_quixote')throw Error('특성과 병종 자동 배치 '+board.mine.map(u=>u.cmdr));
-     let before=0,after=0;
-     const count=()=>G.LandBoard.sum(board.foes);
-     await board.round({relief(){before=count();},returnRelief(){after=count();}});
-     if(!(before>after))throw Error('조운 피해 누락');
+     // 포와 활을 먼저 맞아 관우의 부대가 작아지면 추격 피해가 한 명에 못 미쳐 상처로 남는다.
+     let target,before,after;
+     const remaining=u=>u.n-(u.wound||0);
+     await board.round({relief(u,t){target=t;before=remaining(t);},returnRelief(){after=remaining(target);}});
+     if(!board.used.zhao_yun||!(before>after))throw Error('조운 피해 누락');
      const none=make();await none.round();
      if(none.used.zhao_yun)throw Error('촉 장수가 없는 원군');
     }

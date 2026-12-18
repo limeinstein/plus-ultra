@@ -66,6 +66,11 @@
       p.act = 'walk'; p.stage = act; p.time = t * m.strideMax + step;
       p.y = -Math.abs(Math.sin(p.time * TAU)) * m.stepLift;
       p.tilt = artillery ? 0 : act === 'defeat' ? m.runTilt : m.stepTilt;
+    } else if (act === 'reload') {
+      // 장전: 총을 세워 꽂을대를 내리친다. 포는 포수들이 번갈아 움직인다. 그림은 사격 동작의 마지막 장(장전)을 쓴다.
+      var ram=((u.reloadT||0)*f.fieldBattle.front.order.reloadBeat+seed)%1, down=Math.sin(ram*Math.PI);
+      p.act='attack'; p.frame=3; p.stage='reload'; p.time=0;
+      p.height=1-(artillery?.02:.05)*down; p.tilt=(artillery?0:-.04)+.05*down*(i%2?1:-1)*(artillery?.3:1); p.y=-1.5*down;
     } else if (act === 'aside') {
       p.act = 'walk'; p.stage = 'aside'; p.time = step + u.part;
       p.tilt = (i < cols ? -1 : 1) * m.stepTilt * u.part;
@@ -151,6 +156,12 @@
     p.fold=gun||large?0:buckle;
     p.tilt+=land*d.side*(gun? .12:large? .42:k.tilt);
     p.height=1-buckle*(gun? .08:large? .52:.1)+.044*Math.sin(Math.PI*settle);
+    if (d.launched) {
+      var b=G.FX.landwar.fieldBattle;
+      p.x-=b.launchDistance*ease(q);
+      p.y-=b.launchHeight*Math.sin(Math.PI*q);
+      p.tilt+=d.side*Math.PI*ease(q);
+    }
     p.land=land;
     p.side=d.side;
     p.alpha=1-ease((d.t-d.duration-k.hold)/k.fade);

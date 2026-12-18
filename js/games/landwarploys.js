@@ -1,4 +1,4 @@
-/* 육상전 계략 — 화계·수계·낙석·유인·격려 (2026-12-18 사용자 요청: 전략이 반영되는 육상전)
+/* 육상전 계략 — 화계·수계·낙석·유인·격려·포위·일점사 (2026-12-18 사용자 요청: 전략이 반영되는 육상전)
    규칙만 다룬다. 전투판(landwarboard.js)이 차례마다 run → after 순서로 부르고, 연출은 landwar.js가 event.ploy로 받는다.
    조정값은 G.BALANCE.landwar.ploy (js/data/base.js).
    ■ 군령: start에서 시작해 차례가 끝날 때마다 turn씩, max까지. 한 차례에 계략 하나.
@@ -10,6 +10,13 @@
      낙석 — 우리가 차지한 언덕 줄에서 한 번. 적 앞 부대를 크게 치고 묶는다.
      유인 — 적 앞 부대를 끌어내 두 차례 동안 받는 피해를 키운다. 유인하거나 묶인 적에게 쓰는 계략은 「연환계」로 더 세다.
      격려 — 부대장 사기를 채우고 그 차례 공격을 올린다.
+   ■ 진형을 읽는다 (같은 날 사용자 요청: 「포위 전술이나 일점사 같은 책략」)
+     포위 — 적 앞 부대를 에워싼다. 에워싸는 면: 적이 남지 않은 옆줄에 선 우리 앞 부대(위·아래), 뒤로 돌아 들어가는 기병. 한 면은 있어야 쓴다.
+            에워싼 부대들이 곧바로 옆과 뒤를 치고(평소 공격 × strike), 두 차례 동안 그 적이 받는 피해가 면마다 늘고 주는 피해가 준다.
+            옆줄의 적을 먼저 무너뜨려야 면이 는다 — 한 줄을 뚫고 나서 옆줄을 조이는 순서가 통한다. 에워싸인 적에게 쓰는 계략도 「연환계」.
+     일점사 — 그 차례에 온 부대가 한 줄의 적 앞 부대를 맨 먼저 겨눈다. 총병·포병·기병이 여럿에게 나눠 치던 화력이 그 부대에는 온전히 들어가고(× hit),
+            보병도 그 부대부터 친다(× melee). 쓰러지면 같은 줄의 다음 부대로 넘어간다 — 한 줄을 뚫는 계략이고, 뚫린 줄은 포위의 한 면이 된다.
+            그 차례 안에 그 줄의 적을 모두 쓰러뜨리면(돌파) 군령을 돌려받는다.
    ■ 제독·부관의 지력(높은 쪽)이 계략의 위력을 정한다. 거대한 짐승은 덜 맞는다. */
 (function (G) {
   'use strict';
@@ -19,7 +26,9 @@
     { id: 'flood', name: '수계', mark: '水', lane: false, tip: '개울을 막은 둑을 터뜨린다. 물은 차례마다 한 단씩 차고, 오래 가둘수록 세다. 맞은 적은 그 차례에 움직이지 못한다.' },
     { id: 'rock',  name: '낙석', mark: '石', lane: true,  tip: '우리가 차지한 언덕에서 돌을 굴린다. 적 앞 부대를 치고 묶는다. 언덕마다 한 번.' },
     { id: 'lure',  name: '유인', mark: '誘', lane: true,  tip: '거짓으로 물러나 적 앞 부대를 끌어낸다. 두 차례 동안 그 부대가 받는 피해가 커진다.' },
-    { id: 'cheer', name: '격려', mark: '鼓', lane: false, tip: '북을 울려 부대장의 사기를 채우고 이번 차례 공격을 올린다.' }
+    { id: 'cheer', name: '격려', mark: '鼓', lane: false, tip: '북을 울려 부대장의 사기를 채우고 이번 차례 공격을 올린다.' },
+    { id: 'ring',  name: '포위', mark: '圍', lane: true,  tip: '적 앞 부대를 에워싸 옆과 뒤를 친다. 적이 남지 않은 옆줄의 우리 부대와 기병이 한 면씩 맡는다. 두 차례 동안 그 적이 받는 피해가 면마다 커진다.' },
+    { id: 'aim',   name: '일점사', mark: '集', lane: true, tip: '이번 차례에 온 부대가 한 줄의 적 앞 부대부터 친다. 총병·포병·기병이 나눠 치던 화력이 그 부대에는 온전히 들어간다. 쓰러지면 같은 줄의 다음 부대로 넘어간다. 그 차례에 그 줄을 다 쓰러뜨리면(돌파) 군령을 돌려받는다.' }
   ];
   var BY = {}; LIST.forEach(function (p) { BY[p.id] = p; });
   var WIND = { tail: '순풍', head: '역풍', up: '옆바람', down: '옆바람', calm: '바람 없음' };
@@ -45,7 +54,7 @@
     var int = b.admiral()[1] / K.admDouble;
     var streamLane = field.feat.indexOf('stream');
     var st = b.ploy = { pts: P.start + (int >= P.witAt ? 1 : 0), max: P.max, fire: [], burnt: {}, stream: streamLane, water: streamLane >= 0 ? P.flood.start : 0,
-      wet: { en: [0, 0, 0], me: [0, 0, 0] }, order: null, rock: {}, used: {}, hits: 0, kills: 0, cast: 0,
+      wet: { en: [0, 0, 0], me: [0, 0, 0] }, order: null, rock: {}, used: {}, hits: 0, kills: 0, cast: 0, aim: null, refunds: 0,
       wit: U.clamp(1 + (int - 50) * P.wit.per, P.wit.min, P.wit.max) * (1 + (c.staffDmg || 0)) };
     b.ployUsed = st.used;
     var fuel = P.fire.fuel[field.terr] == null ? 1 : P.fire.fuel[field.terr];
@@ -61,7 +70,53 @@
     }
     function key(side, line, lane) { return side + line + lane; }
     function beast(u) { return u.cls === 'beast' || u.cls === 'elephant' || u.look === 'beast'; }
-    function chained(u) { return !!(u.lured || u.stun); }
+    function chained(u) { return !!(u.lured || u.stun || u.ringed); }
+    var group = G.LandBoard.group, roll = (K.damage[0] + K.damage[1]) / 2;
+    function shoots(u) { var g = group(u); return g === 'gun' || g === 'art'; }
+    function ours(test) { return alive(mine).filter(function (u) { return !u.leader && !u.stun && test(u); }).sort(c.order); }
+    /** 포위: 그 줄의 적 앞 부대를 에워쌀 수 있는 면. 적이 남지 않은 옆줄의 우리 앞 부대(up·down)와 뒤로 도는 기병(rear). */
+    function ringOf(lane) {
+      var list = [];
+      [[lane - 1, 'up'], [lane + 1, 'down']].forEach(function (s) {
+        if (s[0] < 0 || s[0] > 2 || troops(s[0]).length) return;
+        var u = ours(function (v) { return v.lane === s[0]; })[0];
+        if (u) list.push({ u: u, from: s[1] });
+      });
+      var cav = ours(function (v) { return group(v) === 'cav' && !list.some(function (s) { return s.u === v; }); })
+        .sort(function (a, z) { return z.n - a.n; })[0];
+      if (cav) list.push({ u: cav, from: 'rear' });
+      return list;
+    }
+    function ringTaken(u, level) { return 1 + P.ring.taken * level * tough(u); }
+    function ringLane(lane) {
+      var u = front(lane), out = { lane: lane, ok: false, grade: 'none', note: '', est: 0, level: 0 };
+      if (!u) { out.note = '적이 없다'; return out; }
+      if (u.ringed) { out.note = '이미 에워쌌다'; return out; }
+      var env = ringOf(lane), level = env.length;
+      if (!level) { out.note = '옆줄에 적이 남아 있고 뒤로 돌 기병도 없다'; return out; }
+      out.ok = true; out.level = level; out.grade = level >= 2 ? 'best' : 'good';
+      out.est = U.sum(env, function (s) { return s.u.n * roll * P.ring.strike * ringTaken(u, level); }) + u.n * P.ring.taken * level * tough(u) * .5;
+      var names = env.map(function (s) { return s.from === 'rear' ? '기병이 뒤' : s.from === 'up' ? '윗줄이 옆' : '아랫줄이 옆'; }).join(' · ');
+      out.note = (chained(u) ? '연환계 · ' : '') + level + '면 — ' + names + ' · 받는 피해 ×' + ringTaken(u, level).toFixed(2);
+      return out;
+    }
+    /** 일점사: 그 부대가 평소 받던 포화와 한 곳에 모았을 때의 차이를 예상 전과로 본다. */
+    function aimLane(lane) {
+      var u = front(lane), out = { lane: lane, ok: false, grade: 'none', note: '', est: 0 };
+      if (!u) { out.note = '적이 없다'; return out; }
+      var guns = ours(shoots), cav = ours(function (v) { return group(v) === 'cav'; }), foot = ours(function (v) { return group(v) === 'inf'; });
+      if (!guns.length && !cav.length) { out.note = '겨눌 총병·포병·기병이 없다'; return out; }
+      out.ok = true;
+      var firstLine = troops()[0] ? troops()[0].line : 0, k = tough(u);
+      var gain = U.sum(guns, function (s) { var g = group(s); return s.n * roll * (P.aim.hit - (g === 'art' || u.line === firstLine ? K.spread[g] : 0)); }) +
+        U.sum(cav, function (s) { return s.n * roll * (P.aim.hit - K.spread.cav * .5); });
+      var total = (U.sum(guns.concat(cav), function (s) { return s.n * roll * P.aim.hit; }) + U.sum(foot, function (s) { return s.n * roll; })) * K.normalAttack.me;
+      var file = troops(lane), kill = total >= U.sum(file, function (v) { return v.n; }) * 1.15;
+      out.est = gain * K.normalAttack.me * k + (kill ? P.aim.refund * 2 : 0);
+      out.grade = kill ? 'best' : 'good';
+      out.note = (kill ? '돌파할 만하다 — 군령 +' + P.aim.refund + ' · ' : '') + c.name(u) + (file.length > 1 ? ' 등 ' + file.length + '부대' : ' ' + u.n + '명') + '에게 ' + (guns.length ? '총·포 ' + guns.length + '부대' : '') + (guns.length && cav.length ? ' · ' : '') + (cav.length ? '기병 ' + cav.length + '부대' : '');
+      return out;
+    }
     function tough(u) { return u.giant ? P.giant : 1; }
     function burning(side, line, lane) { return st.fire.some(function (f) { return f.side === side && f.line === line && f.lane === lane; }); }
     function canBurn(side, line, lane) {
@@ -162,7 +217,7 @@
       else { out.est = u.n * .08 * (u.pow || 1); out.note = c.name(u) + ' ' + u.n + '명 — 받는 피해 ×' + P.lure.taken + ' · 공격 ×' + P.lure.dealt; }
       return out;
     }
-    /** 계략 패 다섯 장의 지금 상태. lanes는 줄을 고르는 계략만 채운다. */
+    /** 계략 패 일곱 장의 지금 상태. lanes는 줄을 고르는 계략만 채운다. */
     b.ployOptions = function () {
       var rain = field.weather === 'rain';
       return LIST.map(function (p) {
@@ -188,7 +243,11 @@
         else if (p.id === 'cheer') {
           o.note = '사기 +' + P.cheer.gauge + ' · 공격 ×' + P.cheer.atk;
           if (!alive(mine).some(function (u) { return u.skill; })) { o.ok = false; o.why = '특기를 가진 부대장이 없다'; }
-        }
+        } else if (p.id === 'ring') {
+          o.lanes = [0, 1, 2].map(ringLane);
+          var most = Math.max.apply(null, o.lanes.map(function (l) { return l.level; }));
+          if (most) o.label = '포위 ' + most + '면';
+        } else if (p.id === 'aim') o.lanes = [0, 1, 2].map(aimLane);
         if (o.ok && o.lanes && !o.lanes.some(function (l) { return l.ok; })) { o.ok = false; o.why = o.lanes.map(function (l) { return l.note; }).filter(Boolean)[0] || '쓸 곳이 없다'; }
         if (o.ok && o.cost > st.pts) { o.ok = false; o.short = true; o.why = '군령이 모자라다 (' + st.pts + '/' + o.cost + ')'; }
         return o;
@@ -222,6 +281,8 @@
         else if (x.id === 'rock') x.score = x.est * 1.4 + .6;
         else if (x.id === 'flood') x.score = x.est * (x.level >= 2 || losing ? 1.5 : .7);   // 1단이면 한 차례 더 가두는 쪽을 먼저 본다
         else if (x.id === 'lure') x.score = x.est;
+        else if (x.id === 'ring') x.score = x.est * (x.grade === 'best' ? 1.25 : .8);
+        else if (x.id === 'aim') x.score = x.grade === 'best' ? x.est : x.est * .6 - .5;      // 쓰러뜨릴 만할 때 먼저 쓴다
         else x.score = st.pts >= st.max - 1 ? .4 : -1;
       });
       cand.sort(function (a, z) { return z.score - a.score; });
@@ -279,12 +340,40 @@
         spend('cheer', opt.cost); await show({ id: 'cheer' });
         alive(mine).forEach(function (v) { if (v.skill) v.g = Math.min(v.skill.cost, (v.g || 0) + P.cheer.gauge); });
         b.rally = Math.max(b.rally || 1, P.cheer.atk); st.hits++;
+      } else if (o.id === 'ring') {
+        var t = front(o.lane), env = ringOf(o.lane), tied = chained(t);
+        info = { id: 'ring', lane: o.lane, target: t, level: env.length, chain: tied,
+          strikers: env.map(function (s) { return s.u; }), sides: env.map(function (s) { return s.from; }) };
+        spend('ring', opt.cost); await show(info);
+        if (event.cancelled && event.cancelled()) return;
+        t.ringed = P.ring.turns; t.ringLevel = env.length; b.focus = t; st.hits++;
+        // 에워싼 부대들이 곧바로 옆과 뒤를 친다 (제 차례의 공격은 따로 남는다)
+        for (var e = 0; e < env.length && t.n > 0 && !c.outcome(); e++) {
+          if (env[e].u.n <= 0) continue;
+          var was = t.n;
+          await c.attack(env[e].u, [t], P.ring.strike * K.normalAttack.me, event, 'flank');
+          st.kills += was - t.n;
+          if (event.cancelled && event.cancelled()) return;
+        }
+        before = st.kills;
+      } else if (o.id === 'aim') {
+        var m = front(o.lane);
+        spend('aim', opt.cost);
+        await show({ id: 'aim', lane: o.lane, target: m, shooters: ours(function (v) { return shoots(v) || group(v) === 'cav'; }) });
+        if (event.cancelled && event.cancelled()) return;
+        st.aim = b.aim = m; b.aimLane = o.lane; b.focus = m; st.hits++;
       }
       if (st.kills > before) st.hits++;
       if (event.refresh) event.refresh();
     }
     /** 차례 끝: 불이 번지고, 타는 칸의 부대는 계속 화상을 입는다. 둑에 물이 차고 군령이 돌아온다. */
     async function after(event) {
+      // 일점사로 그 차례 안에 그 줄을 뚫었으면(그 줄에 적 부대가 남지 않았으면) 군령을 돌려받는다
+      if (st.aim && P.aim.refund && !alive(foes).some(function (u) { return !u.leader && u.lane === b.aimLane; }) && st.aim.n <= 0) {
+        st.pts = Math.min(st.max, st.pts + P.aim.refund); st.refunds++;
+        if (event.ploy) await event.ploy({ id: 'aimDone', target: st.aim, lane: b.aimLane, refund: P.aim.refund });
+      }
+      st.aim = b.aim = b.aimLane = null;
       if (st.fire.length) {
         var grown = [];
         st.fire.slice().forEach(function (f) {
@@ -304,13 +393,14 @@
       st.fire.forEach(function (f) { f.t--; });
       st.fire = st.fire.filter(function (f) { return f.t > 0; });
       ['en', 'me'].forEach(function (s) { st.wet[s] = st.wet[s].map(function (v) { return Math.max(0, v - 1); }); });
-      mine.concat(foes).forEach(function (u) { if (u.lured) u.lured--; });
+      mine.concat(foes).forEach(function (u) { if (u.lured) u.lured--; if (u.ringed && !--u.ringed) u.ringLevel = 0; });
+      st.aim = b.aim = b.aimLane = null;
       if (streamLane >= 0) st.water = Math.min(P.flood.hit.length, st.water + 1);
       st.pts = Math.min(st.max, st.pts + P.turn);
     }
     /** 차례 처음: 끌려 나온 적에게 다시 공격을 모은다. */
     function before() {
-      var l = !b.focus && alive(foes).find(function (u) { return u.lured; });
+      var l = !b.focus && alive(foes).find(function (u) { return u.lured || u.ringed; });
       if (l) b.focus = l;
     }
     /** 피해 배수 — 유인된 적, 젖은 줄에서 쏘는 적의 화약 무기 */
@@ -318,6 +408,9 @@
       var k = 1;
       if (d.lured) k *= P.lure.taken;
       if (a.lured) k *= P.lure.dealt;
+      if (d.ringed) k *= ringTaken(d, d.ringLevel || 1);
+      if (a.ringed) k *= P.ring.dealt;
+      if (a.side === 'me' && b.aim === d) k *= 1 + ((shoots(a) || group(a) === 'cav' ? P.aim.hit : P.aim.melee) - 1) * tough(d);
       if (a.side === 'en' && a.burn) k *= P.fire.panic;
       if (a.side === 'en' && st.wet.en[a.lane] && !a.leader && (a.look === 'musket' || a.look === 'cannon' || a.weapon === 'gun' || a.cls === 'art')) k *= P.flood.wetGun;
       return k;
@@ -343,7 +436,7 @@
       }
     }
     return { run: run, after: after, before: before, endTurn: endTurn, factor: factor, skill: skill, merit: merit,
-      front: front, firePath: firePath, floodTargets: floodTargets, streamLane: streamLane };
+      front: front, firePath: firePath, floodTargets: floodTargets, streamLane: streamLane, ringOf: ringOf };
   }
 
   G.LANDWAR_PLOYS = { LIST: LIST, BY: BY, WIND: WIND, WIND_NOTE: WIND_NOTE, LANE: LANE };

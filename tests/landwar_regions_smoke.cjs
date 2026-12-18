@@ -102,9 +102,11 @@ const path = require('path'), fs = require('fs'), {pathToFileURL} = require('url
           for(const army of [D.mine,D.foes]) {
             const upper=army.filter(u=>u.lane===0);
             if(upper.map(u=>G.LandBoard.slot(u)+1).sort().join()!=='1,4,7') throw Error('상단 배치 누락');
-            for(const u of upper) for(const figures of [5,8]) for(const part of [0,1]) {
-              const pts=G.LandSquad.layout({...u,figures,part},u.x,u.y,u.side==='me'?1:-1,u.n);
-              if(pts.length!==figures || pts.some(([,y])=>y<floorY+5)) throw Error('상단 부대 발·그림자 위치');
+            // 편성판의 부대는 부대장과 병사 셋까지 그린다 (병사 하나가 여러 명을 나타낸다)
+            const mini=G.FX.landwar.squad;
+            for(const u of upper) for(const part of [0,1]) {
+              const pts=G.LandSquad.layout({...u,part},u.x,u.y,u.side==='me'?1:-1,u.n);
+              if(pts.length!==Math.min(mini.miniatures,1+Math.ceil((u.n-1)/mini.represented)) || pts.some(([,y])=>y<floorY+5)) throw Error('상단 부대 발·그림자 위치');
             }
           }
         }

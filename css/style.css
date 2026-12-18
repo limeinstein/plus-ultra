@@ -1538,13 +1538,13 @@ button.pcard { cursor: pointer; }
 .lw-wit div { display: flex; gap: 3px; }
 .lw-wit i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid #b99455; background: #2a1d12; }
 .lw-wit i.on { background: radial-gradient(#fff3b8,#f0a92a); box-shadow: 0 0 5px #ffb52a; }
-.lw-cards { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.lw-ploy { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 7px; align-items: center; text-align: left; padding: 2px 8px 2px 4px; min-width: 0;
+.lw-cards { flex: 1; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.lw-ploy { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 5px; align-items: center; text-align: left; padding: 2px 6px 2px 3px; min-width: 0;
   border: 1px solid #a98755; border-radius: 6px; background: linear-gradient(#3a2a1a,#231810); color: #f6e7c6; font-family: var(--serif); letter-spacing: 0; cursor: pointer; }
-.lw-ploy-mark { grid-row: 1 / 3; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 25px; font-weight: 900; color: #2a1608; background: radial-gradient(#f1cf86,#b98a3c); border-radius: 50%; }
-.lw-ploy-mark canvas { width: 48px; height: 48px; }
-.lw-ploy b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lw-ploy i { font-style: normal; font-size: 12px; color: #ffd98a; white-space: nowrap; }
+.lw-ploy-mark { grid-row: 1 / 3; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; color: #2a1608; background: radial-gradient(#f1cf86,#b98a3c); border-radius: 50%; }
+.lw-ploy-mark canvas { width: 42px; height: 42px; }
+.lw-ploy b { font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lw-ploy i { font-style: normal; font-size: 12px; font-weight: 800; color: #3a2206; width: 17px; height: 17px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(#fff3b8,#f0a92a); box-shadow: 0 0 4px #ffb52a99; }   /* 군령 값 — 군령 구슬과 같은 모양 */
 .lw-ploy small { grid-column: 2 / 4; font-size: 12.5px; color: #d9c8a6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lw-ploy:disabled { cursor: default; }
 .lw-ploy.is-off { filter: grayscale(.8); opacity: .55; }

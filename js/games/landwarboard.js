@@ -285,14 +285,24 @@
     b.targets = function (u) {
       var all = alive(enemies(u)).sort(order), troops = all.filter(function (x) { return !x.leader; });
       var g = group(u), lv = b.level(u);
-      if (g === 'art') return all;
+      // 계략 「일점사」: 그 차례에 총병·포병·기병은 겨눈 줄의 앞 부대를 맨 먼저 친다 (보병은 아래의 b.focus를 따른다). 평소 치던 적도 그대로 친다.
+      // 겨눈 부대가 쓰러지면 같은 줄의 다음 부대로 넘어간다
+      var mark = null;
+      if (u.side === 'me' && b.aimLane != null) {
+        // 거대한 짐승처럼 처음부터 지휘부를 겨눴다면 표적을 유지한다. 일반 부대를 돌파한 뒤에는 지휘부로 옮기지 않는다.
+        mark = b.aim && b.aim.leader && b.aim.n > 0 ? b.aim : troops.find(function (v) { return v.lane === b.aimLane; }) || null;
+        b.aim = mark;
+        if (mark) b.focus = mark;
+      }
+      function aimed(list) { return mark ? [mark].concat(list.filter(function (v) { return v !== mark; })) : list; }
+      if (g === 'art') return aimed(all);
       if (!troops.length) return all;
       var front = troops[0].line, line = troops.filter(function (v) { return v.line === front; });
       var next = troops.filter(function (v) { return v.line === front + 1; });
-      if (g === 'gun') return lv >= 2 ? line.concat(next) : line;
+      if (g === 'gun') return aimed(lv >= 2 ? line.concat(next) : line);
       if (g === 'cav') {
         var lane = nearest(u, troops).lane;
-        return troops.filter(function (v) { return v.lane === lane; });
+        return aimed(troops.filter(function (v) { return v.lane === lane; }));
       }
       var selected = u.side === 'me' ? b.focus : all.find(function (x) { return x.taunt; });
       var t = selected && selected.n > 0 ? selected : nearest(u, line);
@@ -445,19 +455,34 @@
     async function attack(u, targets, factor, event, mode) {
       targets = alive(targets);
       if (u.n <= 0 || !targets.length) return 0;
+      // 포병: 여러 부대를 겨눌 때 한 번에 그 절반쯤에만 포탄이 떨어지고, 떨어진 곳은 그만큼 세게 맞는다 (부대마다 기대 피해는 같다).
+      // 화상을 입히는 포격(포병 6부대 이상 · 화전)은 예전처럼 전체에 떨어진다
+      if (!mode && K.artBurst && group(u) === 'art' && targets.length >= K.artBurst.min && b.level(u) < 2 && ability(u) !== 'rocket') {
+        var all = targets.length, land = Math.ceil(all * K.artBurst.share), rest = U.shuffle(targets.filter(function (d) { return d !== b.aim; }));
+        var hitList = targets.filter(function (d) { return d === b.aim || rest.indexOf(d) < land - (targets.indexOf(b.aim) >= 0 && u.side === 'me' ? 1 : 0); });
+        factor = Math.min(1, factor * all / hitList.length); targets = hitList;
+      }
       if (event.attack) await event.attack(u, targets, mode);
       if (event.cancelled && event.cancelled()) return 0;
+      // 일점사로 겨눈 부대에게는 여럿에게 나눠 치는 감쇠(spread)를 받지 않는다
+      var whole = !mode && u.side === 'me' && b.aim && factor < 1 ? K.normalAttack.me : 0;
       if (!mode) factor *= K.normalAttack[u.side];
       var loss = 0, g = group(u), special = ability(u), burn = (g === 'art' && b.level(u) >= 2) || special === 'rocket';
-      targets.forEach(function (d) {
-        if (!d.n) return;
+      for (var i = 0; i < targets.length; i++) {
+        var d = targets[i];
+        if (!d.n) continue;
+        // 기병과 6부대 보병이 다음 열을 칠 때에는 그 열에 실제로 닿을 때까지 화면이 기다린다. 판정 순서와 값은 그대로다.
+        if (i && !mode && !ranged(u) && u.n > 0 && event.follow) {
+          await event.follow(u, d);
+          if (event.cancelled && event.cancelled()) return loss;
+        }
         var pierce = !mode && (g === 'inf' || g === 'gun') && d.line > targets[0].line;
-        var v = mode === 'snipe' ? d.n * factor : damage(u, d, factor * (pierce ? K.pierce : 1));
+        var v = mode === 'snipe' ? d.n * factor : damage(u, d, (whole && d === b.aim ? whole : factor) * (pierce ? K.pierce : 1));
         loss += b.hit(d, v, event);
         if (burn) d.burn = K.burnTurns;
         if (special === 'poison') d.poison = K.poisonTurns;
         if (d.counter && !ranged(u) && d.n > 0) b.hit(u, damage(d, u, d.counter), event);
-      });
+      }
       if (event.recover) await event.recover(u);
       if (special === 'capture') b.captured += Math.round(loss * K.capture);
       return loss;
@@ -583,7 +608,7 @@
     }
     // 계략(화계·수계·낙석·유인·격려)의 규칙은 landwarploys.js에 둔다. 지원 특기 다음, 부대 공격 앞에 편다.
     var ploys = G.LandPloys ? G.LandPloys.attach({ b: b, mine: mine, foes: foes, field: field, party: party, staffDmg: staffDmg,
-      alive: alive, order: order, sum: sum, wound: wound, outcome: outcome, name: unitName }) : null;
+      alive: alive, order: order, sum: sum, wound: wound, outcome: outcome, name: unitName, attack: attack }) : null;
     // 1차로 지원 특기를 걸고, 양쪽이 전열부터 번갈아 공격한다. 타격마다 생존 부대와 목표를 다시 읽는다.
     b.round = async function (event) {
       event = event || {};
@@ -594,12 +619,22 @@
         if (ours[j]) queue.push(ours[j]);
         if (theirs[j]) queue.push(theirs[j]);
       }
+      // 포병과 총병이 먼저 쏘고(포격 → 사격), 그다음에 창병·기병·지휘부가 열 순서로 맞붙는다. 같은 무리 안에서는 예전 순서 그대로
+      if (K.volleyFirst) {
+        var rank = function (u) { var g = group(u); return g === 'art' ? 0 : g === 'gun' ? 1 : 2; };
+        queue = queue.map(function (u, i) { return { u: u, i: i }; })
+          .sort(function (a, z) { return rank(a.u) - rank(z.u) || a.i - z.i; }).map(function (x) { return x.u; });
+      }
+      var raised = [];          // 이번 차례에 사기가 오른 아군 (함성 연출용 — 값은 바꾸지 않는다)
       queue.forEach(function (u) {
-        if (u.skill) u.g = Math.min(u.skill.cost, (u.g || 0) + K.gauge.turn);
+        if (!u.skill) return;
+        var before = u.g || 0;
+        u.g = Math.min(u.skill.cost, before + K.gauge.turn);
+        if (u.side === 'me' && u.g > before) raised.push(u);
       });
       if (shaman && leader.n > 0) shaman.g = Math.min(shaman.skill.cost, shaman.g + K.gauge.turn);
       if (ploys) ploys.before();
-      if (event.turn) await event.turn(b.turn);
+      if (event.turn) await event.turn(b.turn, raised);
       if (!event.enemyOnly) await commands(event);
       for (var i = 0; i < ours.length && !cancelled(); i++) {
         var a = ours[i];

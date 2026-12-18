@@ -1736,6 +1736,49 @@
   // 육상전 동작·화약 연출. 병력·위력·사거리 판정과는 분리한다. 시간은 초, 거리는 전장 px.
   G.FX.landwar = {
     autoMotionRate: 2.6, autoTurnGapMs: 400,
+    // 함성 (코덱스 검토판 56cf766). 아군 9개 편성 칸과 지휘부마다 세 녹음에 다른 높이를 주고 적 진영은 조금 낮춘다.
+    //   call 개전 때 선창과 응답의 크기 · delay 응답이 겹치는 시각(초) · reply 사기가 오를 때 · far 적 진영 크기 · duck 새 함성이 날 때 앞 소리를 줄이는 비율
+    //   quiet 함성 사이 최소 간격(초) · fast 배속일 때 크기 · effort 기합 크기 · answer 개전 때 적이 맞받아 외치기까지(초)
+    chorus: { pitch:[.91,1.06,.99,1.08,.94,1.12,.98,1.14,.88,1.02],
+      enemyPitch:.93, jitter:.014, call:[1.23,.83,.69], delay:[0,.095,.22],
+      reply:[1,.56], far:.76, duck:.26, quiet:1.8, fast:.65, effort:.78, answer:.62 },
+    fieldBattle: {
+      formSeconds: 8, settleAt: 31, overviewUnits: 12, overviewZoom: .93,
+      overviewRate: 4, contact: 31, gunReach: 292, pairCycle: .88,
+      // 가로는 진격 방향, 깊이는 전장 안쪽에서 바깥쪽으로 잰다. 시간은 전투 시계 기준.
+      front: {
+        lens: 780, pitch: .68, center: 264, edge: 78, far: 137, near: 430,   // near: 편성판의 아랫줄(407+)에서 걸어 나올 수 있게 385 → 430
+        lane: [151,258,362], ridge: 8, relief: 4, step: .034,
+        pace: { inf: 85, cav: 127, gun: 66, art: 0, adm: 91 },
+        charge: 290, gallop: 415, dash: 545, gunRun: 143, approach: 1.25,
+        frontage: 41, horseWidth: 49, row: 43, reach: 62, turn: 12,
+        spacing: 41, depth: 37, yield: .43, brake: 9, slip: 28, part: 20,
+        chase: 124, laneWeight: 103, engage: 85, escort: 148, push: 22, knock: 42,
+        pushLife: .46, muster: 18, flags: 12, dust: .37, footDust: 6, hoofDust: 11,
+        guard: 175, wings: 83, file: 58, spread: 144, arch: 1.22,
+        focus: 1.34, pan: 2.3, horizon: 86, parallax: .20, bands: 14,
+        // 차례에 맞춘 대형 이동 (js/games/landwarfront.js). 거리는 전장 px, 빠르기는 전투 시계 1초에 가는 px.
+        //   stride 한 차례에 다가서는 걸음 · contact 맞닿았을 때 두 대형 사이 · fileGap 같은 길 앞 부대와의 간격 · gunStand 총병이 서는 거리(gunStep은 걸음 비율)
+        //   flank 옆에서 붙을 때 비키는 폭 · cavBack 기병이 보병 전선 뒤로 물러나는 거리(보병이 없으면 적과 cavRun만큼) · rear 지휘부 앞에 남기는 거리
+        //   wheelLead·wheelArc 부딪친 뒤 지나쳐 크게 도는 폭 · wheelPace 돌아가는 빠르기 · wheelRoom 이만큼 달리면 추진력이 다 찬다
+        //   backPace 제 줄로 돌아가는 빠르기 · catchUp 병사가 제자리를 따라잡는 여유 · yield·yieldHeavy 맞은 대형이 밀리는 거리
+        //   reload 총병·포병이 다시 재는 시간(실제 초) · reloadBeat 꽂을대를 내리치는 빠르기 · momentum 기병 추진력 표시의 크기·높이
+        //   pursuit 앞이 비었거나 서 있는 적을 쫓을 때 걸음 배율 · watch 공격하는 곳으로 화면을 당기는 배율 [1배속, 2배속] (4배속과 흔들림 끔에서는 당기지 않는다)
+        //   uTurn 기병이 말머리를 돌리는 반원의 반지름(돌아오는 통로는 그 두 배만큼 옆) · uTurnSteps 반원을 나누는 마디 · wheelTurn 말머리가 도는 빠르기 · uTurnFlip 이만큼 옆을 보면 그림 좌우를 바꾼다 · wheelFile 도는 동안 대열 폭(평소의 배수)
+        //   pressReach 맞고 밀려 벌어진 틈이 이 안이면 차례 안에서도 다시 다가붙는다(pressSlack보다 좁으면 그대로) · pressPace 다가붙는 빠르기
+        //   boutReach·boutFile 맞닿은 앞줄끼리 겨룬다고 보는 거리(병사 간격의 배수) · bout 겨루는 모습: cycle 한 번 치고 막는 박자(pairCycle의 배수)
+        //     spark 맞붙은 두 부대마다 1초에 튀는 불꽃 수 · sparkLife 불꽃 길이 · sparkSize 크기(공격 불꽃의 배수) · sound 쇳소리 간격(실제 초)·level 크기 — 계략을 고르는 동안에는 소리를 내지 않는다
+        order: { stride: 92, marchRate: 1.15, contact: 60, fileGap: 34, gunStand: 236, gunStep: .8, flank: 30,
+          cavBack: 188, cavRun: 300, rear: 96, wheelLead: 64, wheelArc: 92, wheelPace: 205, wheelRoom: 430, backPace: 150, catchUp: 1.35,
+          yield: 9, yieldHeavy: 20, reload: 2.6, reloadBeat: 1.5, momentum: { size: 9, lift: 64 }, pursuit: 1.6, watch: [1.2, 1.1],
+          uTurn: 40, uTurnSteps: 7, wheelTurn: 11, uTurnFlip: .34, wheelFile: .6, boutReach: 1.3, boutFile: .85,
+          pressReach: 56, pressSlack: 3, pressPace: 46,
+          bout: { cycle: 2.1, spark: 1.5, sparkLife: .3, sparkSize: .42, sound: .85, level: .3 } }
+      },
+      pairGap: 15, pairRows: [0, -17, 14], ambushDelay: .72, ambushOffset: 46,
+      launchHeight: 21, launchDistance: 46, launchLife: .79,
+      depthScale: [.82, 1.12], duelZoom: 1.19, windWidth: 100, windLift: 35
+    },
     // 숨과 화약 연기는 실제 시간으로 움직인다. 화면을 빨리 돌려도 목소리가 몰리지 않게 한다.
     breath: { rest: 3.1, winded: 1.18, settle: 3.9, lift: .019, lean: .017, strain: .94,
       mist: .41, mistReach: 22, mistRise: 12, voiceGap: .64, distant: .71,
@@ -1773,7 +1816,7 @@
     },
     // 부대 그림은 전장별로 보관한다. 최대 확대와 기울임에 필요한 여유만 남긴다.
     render: { frameMiB: 6, headroom: 1.18, scaleSteps: 2, floorBudgetMs: 5 },
-    squad: { size: 8, small: 5, localScale: .88, foot: 54, ride: 56, gun: 56, gap: 32, rideGap: 33, depth: 20, offset: 15, slope: 3.5,
+    squad: { size: 8, small: 5, miniatures: 4, represented: 3, localScale: .88, foot: 54, ride: 56, gun: 56, gap: 32, rideGap: 33, depth: 20, offset: 15, slope: 3.5,
       gunFront: 10, gunDown: 2, open: 16, stagger: 4, swing: .30, sidestep: .33, salute: 1.2, retreat: 1.7,
       gunPort: [23, 29], shotPort: [19, 32], rise: 9, retreatRange: 158 },
     grid: { worldW: 1392, worldH: 450, x: [593, 426, 259, 92], y: [177, 292, 407], width: 157, height: 111, above: 75,
@@ -1797,7 +1840,7 @@
       load: .084, heavyLoad: .12, contactHold: .24, counterAt: .18, counterLoad: .105,
       idleCycle: 4.03, readyCycle: 1.73, weightShift: 1.35, backRank: 17, stagger: 8,
       ranks: [3,3], strideMax: 4.1, pushBack: 9,
-      fall: { length: .69, mount: .85, scatter: .033, hold: .36, fade: .68, skid: 13, limit: 52, bend: .79, tilt: 1.525, contactShade: .29 },
+      fall: { length: .69, mount: .85, scatter: .033, hold: 2.1, fade: 1.5, skid: 13, limit: 104, bend: .79, tilt: 1.525, contactShade: .29 },
       shadow: { lean: .48, rise: .215, opacity: .34, size: 112, cache: 160 },
       guidon: { offset: 46, height: 57, width: 22, wind: 5.1 },
       colors: { me: '#164a77', ally: '#35613f', en: '#a13727', trim: '#eac985' } },
@@ -1816,6 +1859,7 @@
       rock: { count: 4, flight: .8, size: 50, high: 34, bounces: 3 },
       cut: { life: 1.1, size: 96, lead: .45, y: 58 }, wind: { motes: 22, speed: 170, length: 24 },
       lite: { flames: 4, embers: 2, motes: 10 },
+      drill: { rods: 7, beat: 1.5, ring: 9, lift: 74, chevron: 9 },   // 차례 사이의 표시 — 장전 꽂을대 수·빠르기·고리 크기와 높이, 기병 추진력 갈매기표 크기
       hit: { share: [.08, .2, .35], stop: [0, .05, .085, .13], shake: [.26, .5, .78, 1], zoom: [0, .012, .022, .036], zoomLife: .2,
         num: [21, 27, 34, 42], spark: 8, fast: .55, gap: .16, total: { units: 2, min: 3, size: [30, 46], per: 14 },
         rout: { zoom: 1.15, life: .9, stamp: 1.45, size: 40 } }

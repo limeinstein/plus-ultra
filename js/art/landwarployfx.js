@@ -6,7 +6,8 @@
   var F = G.LandPloyFx = {}, TAU = Math.PI * 2;
   var KEYS = { fire: 'sprites/lw_ploy_fire', wave: 'sprites/lw_ploy_wave', rock: 'sprites/lw_ploy_rock', marks: 'sprites/lw_ploy_marks' };
   var MARKS = ['fire', 'flood', 'rock', 'lure', 'cheer'];
-  var TINT = { fire: '255,128,48', flood: '86,170,255', rock: '214,190,150', lure: '206,130,255', cheer: '255,214,110', dam: '86,170,255', wind: '160,236,255', spread: '255,128,48' };
+  var TINT = { fire: '255,128,48', flood: '86,170,255', rock: '214,190,150', lure: '206,130,255', cheer: '255,214,110', dam: '86,170,255', wind: '160,236,255', spread: '255,128,48',
+    ring: '255,150,96', aim: '132,232,206' };
   function cfg() { return G.FX.landwar.ploy; }
   /** 그림 효과 「가볍게」(설정에서 골랐거나 느린 기기에 맞춘 값 — main.js Game.applyFx) */
   function lite() { return !!(G.Game && G.Game.fxLite); }
@@ -16,7 +17,8 @@
   function sheet(name) { return G.Img.get(KEYS[name]); }
   F.keys = KEYS; F.tint = TINT;
   /** 실제 시간으로 흐르는 연출 (landwar.js advance). 나머지 전장 연출은 전투 시계를 따른다 */
-  F.REAL = { fireArrow: 1, flameBurst: 1, emberGust: 1, boulder: 1, floodFront: 1, splash: 1, hitSpark: 1, shock: 1, stamp: 1, numPop: 1, gust: 1, pulse: 1, starburst: 1 };
+  F.REAL = { fireArrow: 1, flameBurst: 1, emberGust: 1, boulder: 1, floodFront: 1, splash: 1, hitSpark: 1, shock: 1, stamp: 1, numPop: 1, gust: 1, pulse: 1, starburst: 1,
+    ringArrow: 1, ringClose: 1, aimLock: 1 };
   F.want = function () { Object.keys(KEYS).forEach(function (k) { G.Img.want(KEYS[k]); }); };
   F.ready = function () { return Object.keys(KEYS).every(function (k) { return !G.Img.has(KEYS[k]) || G.Img.get(KEYS[k]); }); };
   function cell(name, index) {
@@ -26,21 +28,58 @@
   }
   /** 계략 메달. 시트가 없으면 색 원에 글자를 쓴다. */
   F.mark = function (ctx, id, x, y, size, font) {
-    var c = cell('marks', Math.max(0, MARKS.indexOf(id)));
+    // 메달 그림은 처음 다섯 계략만 있다. 포위·일점사는 같은 금테 메달을 그려서 쓴다
+    var c = MARKS.indexOf(id) >= 0 ? cell('marks', MARKS.indexOf(id)) : null;
     if (c) { ctx.drawImage(c.img, c.x, c.y, c.w, c.h, x - size / 2, y - size / 2, size, size); return; }
-    var p = G.LANDWAR_PLOYS.BY[id] || { mark: '令' };
+    var p = G.LANDWAR_PLOYS.BY[id] || { mark: '令' }, col = TINT[id] || TINT.cheer, r = size * .44;
     ctx.save();
-    ctx.fillStyle = 'rgb(' + (TINT[id] || TINT.cheer) + ')'; ctx.strokeStyle = '#f3cf7a'; ctx.lineWidth = size * .07;
-    ctx.beginPath(); ctx.arc(x, y, size * .44, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#2a1608'; ctx.font = (font || function (w, px) { return w + ' ' + px + 'px serif'; })(900, Math.round(size * .5));
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.mark, x, y + size * .03); ctx.restore();
+    var rim = ctx.createLinearGradient(x, y - r, x, y + r);
+    rim.addColorStop(0, '#fff0b4'); rim.addColorStop(.5, '#d79b32'); rim.addColorStop(1, '#7c4d12');
+    ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    var face = ctx.createRadialGradient(x - r * .3, y - r * .35, r * .1, x, y, r * .86);
+    face.addColorStop(0, 'rgba(255,252,236,.95)'); face.addColorStop(.35, 'rgb(' + col + ')'); face.addColorStop(1, 'rgba(46,24,10,.96)');
+    ctx.fillStyle = face; ctx.beginPath(); ctx.arc(x, y, r * .84, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,20,6,.7)'; ctx.lineWidth = Math.max(1, size * .025); ctx.stroke();
+    ctx.font = (font || function (w, px) { return w + ' ' + px + 'px serif'; })(900, Math.round(size * .46));
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = Math.max(2, size * .07); ctx.strokeStyle = 'rgba(255,246,214,.85)'; ctx.strokeText(p.mark, x, y + size * .03);
+    ctx.fillStyle = '#2a1206'; ctx.fillText(p.mark, x, y + size * .03); ctx.restore();
   };
   /** 메달 한 칸을 단추에 붙일 그림으로 (없으면 null) */
   F.markUrl = function (id) {
-    var c = cell('marks', MARKS.indexOf(id)); if (!c) return null;
     var cv = document.createElement('canvas'); cv.width = cv.height = 96;
+    if (MARKS.indexOf(id) < 0) { F.mark(cv.getContext('2d'), id, 48, 48, 96); return cv; }      // 그림이 없는 계략은 그린 메달
+    var c = cell('marks', MARKS.indexOf(id)); if (!c) return null;
     cv.getContext('2d').drawImage(c.img, c.x, c.y, c.w, c.h, 0, 0, 96, 96);
     return cv;
+  };
+  /** 에워싸인 부대의 발밑: 도는 점선 고리와 에워싼 면 수만큼의 쐐기 */
+  F.ringMark = function (ctx, x, y, level, t, scale) {
+    var rx = 46 * scale, ry = 17 * scale, col = TINT.ring;
+    ctx.save(); ctx.translate(x, y + 4 * scale);
+    ctx.lineWidth = 2.4; ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 22;
+    ctx.strokeStyle = 'rgba(30,12,6,.55)'; ctx.beginPath(); ctx.ellipse(0, 1.5, rx, ry, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(' + col + ',' + (.62 + .2 * Math.sin(t * 5)) + ')'; ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    [[0, -1], [0, 1], [1, 0]].slice(0, level).forEach(function (d) {          // 위·아래 옆줄, 뒤
+      var px = d[0] * (rx + 9), py = d[1] * (ry + 8), a = Math.atan2(-d[1], -d[0]), s = 7 * scale;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+      ctx.fillStyle = 'rgba(' + col + ',.95)'; ctx.strokeStyle = 'rgba(40,14,4,.8)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .6, -s * .7); ctx.lineTo(-s * .6, s * .7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    });
+    ctx.restore();
+  };
+  /** 일점사로 겨눈 부대의 머리 위: 조준 고리 */
+  F.aimMark = function (ctx, x, y, t, scale) {
+    var r = (15 + 2 * Math.sin(t * 7)) * scale, col = TINT.aim;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(t * .9); ctx.lineCap = 'round';
+    for (var pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = pass ? 'rgba(' + col + ',.95)' : 'rgba(8,28,26,.7)'; ctx.lineWidth = pass ? 2.2 : 4.6;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+      for (var i = 0; i < 4; i++) { var a = i * TAU / 4; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * .55, Math.sin(a) * r * .55); ctx.lineTo(Math.cos(a) * r * 1.5, Math.sin(a) * r * 1.5); ctx.stroke(); }
+    }
+    ctx.fillStyle = 'rgba(' + col + ',.95)'; ctx.beginPath(); ctx.arc(0, 0, 2.2 * scale, 0, TAU); ctx.fill();
+    ctx.restore();
   };
 
   // ------------------------------------------------------------ 불
@@ -183,6 +222,40 @@
       y += Math.sin(q * 9 + i) * 5;
       ctx.strokeStyle = 'rgba(244,244,222,' + .34 * Math.sin(q * Math.PI) + ')'; ctx.lineWidth = 1 + rnd(i * 5);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dx * K.length - dy * 3, y - dy * K.length * .5 + dx * 1.5); ctx.stroke();
+    }
+    ctx.restore();
+  };
+  // ------------------------------------------------------------ 차례 사이의 움직임 (landwarfront.js)
+  /** 장전: 병사마다 꽂을대가 오르내리고, 부대 위의 고리가 차오른다. q 0→1 */
+  F.reload = function (ctx, u, q, t) {
+    var K = cfg().drill, rank = u.troop.rank, art = u.troop.art;
+    ctx.save(); ctx.lineCap = 'round';
+    for (var i = art ? 0 : 1; i < rank.length && i < K.rods; i++) {
+      var p = rank[i], k = p.scale, beat = (t * K.beat + p.phase) % 1, down = Math.sin(beat * Math.PI);
+      var x = p.sx + p.face * (art ? 26 : 9) * k, top = p.sy - (art ? 30 : 47) * k, len = (art ? 20 : 17) * k;
+      ctx.strokeStyle = 'rgba(28,22,18,.9)'; ctx.lineWidth = 2.2 * k;
+      ctx.beginPath(); ctx.moveTo(x, top - len * (1 - down)); ctx.lineTo(x + p.face * (art ? 9 : 2) * k, top + len * .5 - len * (1 - down) * .2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(236,226,200,.75)'; ctx.lineWidth = 1 * k;
+      ctx.beginPath(); ctx.moveTo(x, top - len * (1 - down)); ctx.lineTo(x, top - len * (1 - down) + 4 * k); ctx.stroke();
+    }
+    var x0 = u.x, y0 = u.y - K.lift * (rank[0] ? rank[0].scale : 1), r = K.ring;
+    ctx.fillStyle = 'rgba(16,14,12,.66)'; ctx.beginPath(); ctx.arc(x0, y0, r + 3, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x0, y0, r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,214,110,.95)'; ctx.beginPath(); ctx.arc(x0, y0, r, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(q)); ctx.stroke();
+    ctx.fillStyle = '#f4e6c0'; ctx.beginPath(); ctx.arc(x0, y0, 2.6, 0, TAU); ctx.fill();   // 탄환
+    ctx.restore();
+  };
+  /** 기병의 추진력: 갈매기표 셋이 돌아가는 동안 차례로 켜지고, 다 차면 한 번 번쩍인다. k 0→1 */
+  F.momentum = function (ctx, x, y, k, sign, t, since) {
+    var K = cfg().drill, s = K.chevron, full = k >= 1, flash = full ? Math.max(0, 1 - since / .9) : 0;
+    ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (full) ctx.globalAlpha *= Math.min(1, .25 + flash * 1.5);
+    for (var i = 0; i < 3; i++) {
+      var on = clamp(k * 3 - i), cx = sign * (i - 1) * s * 1.25;
+      ctx.strokeStyle = 'rgba(16,14,12,.7)'; ctx.lineWidth = 5.5;
+      ctx.beginPath(); ctx.moveTo(cx - sign * s * .5, -s * .7); ctx.lineTo(cx + sign * s * .5, 0); ctx.lineTo(cx - sign * s * .5, s * .7); ctx.stroke();
+      ctx.strokeStyle = on > 0 ? 'rgba(255,' + Math.round(196 + 40 * flash) + ',' + Math.round(84 + 120 * flash) + ',' + (.35 + .65 * on) + ')' : 'rgba(255,255,255,.22)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx - sign * s * .5, -s * .7); ctx.lineTo(cx + sign * s * .5, 0); ctx.lineTo(cx - sign * s * .5, s * .7); ctx.stroke();
     }
     ctx.restore();
   };
@@ -335,6 +408,45 @@
           var gq = clamp(p * 1.5 - rnd(i) * .5), y2 = e.top + rnd(i * 3) * (e.h - e.top), x2 = -80 + (e.w + 160) * gq;
           ctx.strokeStyle = 'rgba(170,240,255,' + Math.sin(gq * Math.PI) * .7 + ')'; ctx.lineWidth = 1.5 + 2 * rnd(i * 5);
           ctx.beginPath(); ctx.moveTo(x2, y2); ctx.quadraticCurveTo(x2 - 60, y2 + Math.sin(i) * 14, x2 - 130 - 80 * rnd(i), y2); ctx.stroke();
+        }
+        ctx.restore(); return true;
+      }
+      case 'ringArrow': {                          // 포위: 에워싸는 부대에서 적으로 휘어 드는 화살표
+        var ax = e.from.x, ay = e.from.y - 20, bx2 = e.to.x, by2 = e.to.y - 12, grow = ease(p / .55), fade = p > .75 ? (1 - p) / .25 : 1;
+        var mx = (ax + bx2) / 2 + e.bendX, my = (ay + by2) / 2 + e.bendY, n = 18, last = null, prev = null;
+        ctx.save(); ctx.globalAlpha = fade; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (var pass = 0; pass < 2; pass++) {
+          ctx.strokeStyle = pass ? 'rgba(' + TINT.ring + ',.95)' : 'rgba(40,14,4,.75)'; ctx.lineWidth = pass ? 5 : 9;
+          ctx.beginPath();
+          for (i = 0; i <= n * grow; i++) {
+            var q = i / n, qx = (1 - q) * (1 - q) * ax + 2 * q * (1 - q) * mx + q * q * bx2, qy = (1 - q) * (1 - q) * ay + 2 * q * (1 - q) * my + q * q * by2;
+            if (i) ctx.lineTo(qx, qy); else ctx.moveTo(qx, qy);
+            prev = last; last = [qx, qy];
+          }
+          ctx.stroke();
+          if (last && prev) {
+            a = Math.atan2(last[1] - prev[1], last[0] - prev[0]);
+            ctx.fillStyle = ctx.strokeStyle; ctx.save(); ctx.translate(last[0], last[1]); ctx.rotate(a);
+            var hs = pass ? 13 : 16; ctx.beginPath(); ctx.moveTo(hs, 0); ctx.lineTo(-hs * .5, -hs * .7); ctx.lineTo(-hs * .5, hs * .7); ctx.closePath(); ctx.fill(); ctx.restore();
+          }
+        }
+        ctx.restore(); return true;
+      }
+      case 'ringClose': {                          // 포위: 고리가 조여든다
+        var wide = 1 + 1.6 * (1 - ease(p / .6)), sc = e.scale || 1;
+        ctx.save(); ctx.translate(e.u.x, e.u.y + 4); ctx.globalAlpha = p > .8 ? (1 - p) / .2 : 1;
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(' + TINT.ring + ',.9)'; ctx.setLineDash([14, 9]); ctx.lineDashOffset = -e.t * 60;
+        ctx.beginPath(); ctx.ellipse(0, 0, 50 * sc * wide, 19 * sc * wide, 0, 0, TAU); ctx.stroke();
+        ctx.restore(); return true;
+      }
+      case 'aimLock': {                            // 일점사: 네 귀가 모여들어 겨눈다
+        var open = 1 + 2.4 * (1 - ease(p / .5)), half = 30 * (e.scale || 1) * open, len = 12 * (e.scale || 1), cx0 = e.u.x, cy0 = e.u.y - 30 * (e.scale || 1);
+        ctx.save(); ctx.globalAlpha = p > .8 ? (1 - p) / .2 : 1; ctx.lineCap = 'round';
+        for (var pass2 = 0; pass2 < 2; pass2++) {
+          ctx.strokeStyle = pass2 ? 'rgba(' + TINT.aim + ',.98)' : 'rgba(8,28,26,.75)'; ctx.lineWidth = pass2 ? 3 : 6;
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (d) {
+            ctx.beginPath(); ctx.moveTo(cx0 + d[0] * half, cy0 + d[1] * half - d[1] * len); ctx.lineTo(cx0 + d[0] * half, cy0 + d[1] * half); ctx.lineTo(cx0 + d[0] * half - d[0] * len, cy0 + d[1] * half); ctx.stroke();
+          });
         }
         ctx.restore(); return true;
       }

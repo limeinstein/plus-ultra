@@ -151,8 +151,26 @@
     a.playbackRate = r;
     a.volume = Math.max(0, Math.min(1, vol('sound', 0.5) * 0.8 * (level == null ? 1 : level) * (e.v == null ? 1 : e.v) * (G.SFX_FILES.vol == null ? 1 : G.SFX_FILES.vol)));   // 0.8 = 합성음의 master
     var p = a.play(); if (p && p.catch) p.catch(function () { /* 못 읽은 파일 · 자동 재생 막힘 */ });
-    return true;
+    return a;
   }
+  // 편성 화면에서 필요한 짧은 소리를 미리 읽고, 부대별 목소리는 지정한 녹음과 음높이로 낸다.
+  AU.prepareEffects = function (names) {
+    if (!canOgg() || !(vol('sound',.5)>0)) return;
+    names.forEach(function (name) {
+      var set=G.SFX_FILES && G.SFX_FILES.sets[name];
+      if (set) set.f.forEach(function (f) { if (!smpBad[f] && sReady(f)) smpEl(f); });
+    });
+  };
+  AU.unitVoice = function (name,index,rate,level) {
+    if (!ctx || ctx.state!=='running' || !(vol('sound',.5)>0)) return null;
+    if (AU.hasSample(name)) {
+      var set=G.SFX_FILES.sets[name], f=set.f[index%set.f.length];
+      var a=playOne({f:[f],v:set.v,rate:[rate,rate]},name,level);
+      if (a) return a;
+    }
+    AU.sfx(name,index,level);
+    return null;
+  };
   /** 녹음 효과음 하나 (seq가 있으면 그 시각들에 한 번씩). 냈으면 true */
   AU.sample = function (name, level) {
     if (!ctx || ctx.state !== 'running' || !AU.hasSample(name)) return false;

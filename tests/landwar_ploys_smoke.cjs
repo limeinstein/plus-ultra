@@ -1,4 +1,4 @@
-/* 육상전 계략(화계·수계·낙석·유인·격려)과 진격 전 고르기 화면 (2026-12-18).
+/* 육상전 계략(화계·수계·낙석·유인·격려·포위·일점사)과 진격 전 고르기 화면 (2026-12-18).
    저장소 루트에서 node tests/landwar_ploys_smoke.cjs. 그림을 남기려면 LW_CAPTURE=1 (artifacts/landwar-ploys) */
 const {chromium}=require('../tools/procedural_art/node_modules/playwright-core');
 const path=require('path'),url=require('url'),fs=require('fs'),assert=require('assert/strict');
@@ -40,7 +40,7 @@ const path=require('path'),url=require('url'),fs=require('fs'),assert=require('a
    // 군령: 시작·차례마다·상한, 지력
    let b=make();
    check(b.ploy.pts===P.start&&b.ploy.max===P.max,'시작 군령');
-   check(b.ployOptions().length===5&&G.LANDWAR_PLOYS.LIST.length===5,'계략 다섯');
+   check(b.ployOptions().length===7&&G.LANDWAR_PLOYS.LIST.length===7,'계략 일곱');
    const oldStat=G.R.stat;G.R.stat=k=>k==='int'?90:oldStat(k);
    const wise=make();G.R.stat=oldStat;
    check(wise.ploy.pts===P.start+1&&wise.ploy.wit>b.ploy.wit,'지력이 높으면 군령 +1 · 위력');
@@ -117,6 +117,57 @@ const path=require('path'),url=require('url'),fs=require('fs'),assert=require('a
    for(let i=0;i<8&&!b.outcome();i++)await b.round({});
    check(b.ploy.cast>0&&b.ploy.used.fire>0,'자동 지휘는 숲에서 불을 쓴다');
 
+   // 포위: 적이 남지 않은 옆줄의 우리 부대와 기병이 한 면씩. 한 면도 없으면 못 쓴다
+   const grp=G.LandBoard.group,clear=(b,lane)=>b.foes.forEach(u=>{if(!u.leader&&u.lane===lane)u.n=0;});
+   b=make();b.mine.forEach(u=>{if(grp(u)==='cav'&&!u.leader)u.n=0;});
+   check(!opt(b,'ring').ok&&opt(b,'ring').lanes.every(l=>!l.ok),'옆줄에 적이 있고 기병이 없으면 에워쌀 수 없다');
+   clear(b,0);
+   check(opt(b,'ring').lanes[1].ok&&opt(b,'ring').lanes[1].level===1&&!opt(b,'ring').lanes[2].ok,'빈 옆줄의 우리 부대가 한 면');
+   b=make();const allLanes=opt(b,'ring').lanes.filter(l=>l.ok);
+   check(allLanes.length&&allLanes.every(l=>l.level===1),'기병이 있으면 뒤로 돌아 한 면');
+   clear(b,0);clear(b,2);
+   check(opt(b,'ring').lanes[1].level===3&&opt(b,'ring').lanes[1].grade==='best'&&opt(b,'ring').label==='포위 3면','위·아래·뒤 세 면');
+   let caught=front(b,1),flank=0;const cn=caught.n,pts=b.ploy.pts;
+   check(b.orderPloy('ring',1),'명령 ring');seen=[];
+   await b.round({ploy:i=>{seen.push(i.id+(i.level||''));},attack:(u,t,mode)=>{if(mode==='flank'){flank++;check(t.length===1&&t[0]===caught&&u.side==='me','에워싼 부대가 그 적을 친다');}}});
+   check(seen.includes('ring3')&&flank>=1&&flank<=3&&b.ploy.used.ring===1,'에워싼 부대들이 곧바로 친다 '+flank);
+   check(caught.n<cn&&(caught.n===0||(caught.ringed===P.ring.turns-1&&caught.ringLevel===3)),'에워싸인 적은 맞고, 두 차례 동안 에워싸여 있다');
+   check(b.ploy.pts===Math.min(P.max,pts-P.ring.cost+P.turn),'포위의 군령');
+   b=make({wind:'tail'});caught=front(b,1);caught.n=caught.n0=400;await cast(b,'ring',1);
+   if(caught.n>0)check(!opt(b,'ring').lanes[1].ok&&(!opt(b,'fire').lanes[1].ok||opt(b,'fire').lanes[1].note.includes('연환계')),'에워싼 적은 다시 에워싸지 않고, 계략은 연환계');
+
+   // 일점사: 총병·포병·기병이 겨눈 줄의 앞 부대를 맨 먼저 친다. 쓰러지면 같은 줄의 다음 부대로. 그 줄을 뚫으면 군령을 돌려받는다
+   b=make();const file=()=>b.foes.filter(u=>!u.leader&&u.n>0&&u.lane===2).sort((a,c)=>a.line-c.line);
+   let firsts=0,wrong=0;const head=front(b,2);head.n=head.n0=300;
+   check(b.orderPloy('aim',2),'명령 aim');
+   await b.round({attack:(u,t,mode)=>{if(u.side!=='me'||mode)return;const g=grp(u);if(g==='inf'||g==='adm')return;const f=file()[0];if(!f)return;firsts++;if(t[0]!==f)wrong++;}});
+   check(firsts>0&&!wrong,'총병·포병·기병이 겨눈 부대를 맨 먼저 친다 '+firsts);
+   check(b.aim==null&&b.aimLane==null&&b.ploy.used.aim===1&&!b.ploy.refunds,'차례가 끝나면 풀리고, 뚫지 못하면 군령은 그대로');
+   b=make();b.foes.forEach(u=>{if(!u.leader&&u.lane===0)u.n=1;});const ptsWas=b.ploy.pts;seen=await cast(b,"aim",0);
+   check(!b.foes.some(u=>!u.leader&&u.n>0&&u.lane===0)&&b.ploy.refunds===1&&seen.includes('aimDone'),'그 줄을 뚫으면 돌파');
+   check(b.ploy.pts===Math.min(P.max,Math.min(P.max,ptsWas-P.aim.cost+P.aim.refund)+P.turn),'돌파하면 군령을 돌려받는다');
+   check(b.outcome()||!front(b,1)||front(b,1).ringed||!b.mine.some(u=>!u.leader&&!u.stun&&u.n>0&&u.lane===0)||opt(b,'ring').lanes[1].note.includes('윗줄이 옆'),'뚫린 줄은 포위의 한 면이 된다');
+   b=make();b.mine.forEach(u=>{const g=grp(u);if(!u.leader&&g!=='inf')u.n=0;});
+   check(!opt(b,'aim').ok,'총병·포병·기병이 없으면 일점사를 못 쓴다');
+   // 거대한 짐승은 지휘부 한 부대뿐이다. 겨눈 뒤 공격 순서가 와도 표적이 풀리지 않아야 한다.
+   async function firstShot(aim){
+    const board=make({},{enemy:{name:'거대한 짐승',kind:'beast',n:400,giant:{pow:1}},autoSkills:false});
+    const giant=board.foes[0];let loss;
+    if(aim)check(board.orderPloy('aim',giant.lane),'거대한 짐승에게 일점사 명령');
+    await board.round({attack:(u,t,mode)=>{
+     if(loss!=null||mode)return;
+     check(u.side==='me'&&grp(u)==='art'&&t[0]===giant&&(!aim||board.aim===giant),'첫 포격의 표적은 거대한 짐승');
+    },recover:()=>{if(loss==null)loss=giant.n0-giant.n+giant.wound;}});
+    check(!board.aim&&!board.ploy.refunds,'차례가 끝나면 조준이 풀리고 돌파 보상은 없다');
+    return loss;
+   }
+   const rand=G.U.rf;
+   try{
+    G.U.rf=(lo,hi)=>(lo+hi)/2;
+    const normalShot=await firstShot(false),focused=await firstShot(true);
+    check(normalShot>0&&Math.abs(focused/normalShot-(1+(P.aim.hit-1)*P.giant))<1e-8,'거대한 짐승은 일점사 추가 피해만 절반');
+   }finally{G.U.rf=rand;}
+
    // 제갈량의 동남풍은 바람을 돌린다
    b=make({wind:'head'});const zl=b.mine.find(v=>v.cmdr==='zhuge_liang');
    if(zl){zl.g=zl.skill.cost;b.turn=1;b.request(zl);await b.round({});check(b.field.wind==='tail','동남풍');}
@@ -146,7 +197,7 @@ const path=require('path'),url=require('url'),fs=require('fs'),assert=require('a
   await shot('1_form');
   await page.locator('.lw-go').click();
   await page.waitForFunction(()=>!!G.Games._landDebug.plan());
-  assert.equal(await page.locator('.lw-ploy').count(),5);
+  assert.equal(await page.locator('.lw-ploy').count(),7);
   assert.equal(await page.locator('.lw-advance').isEnabled(),true);
   console.log(await page.evaluate(()=>{
    const D=G.Games._landDebug,el=document.querySelector('.lw-window .content');
