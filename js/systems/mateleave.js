@@ -91,6 +91,7 @@
     if (MLV.years(m) < (hell ? (G.BALANCE.hell.leaveYears || k.longYears) : k.longYears)) return 0;   // 40년 넘게 함께한 노장만 (헬은 20년)
     var w = R().age() >= k.oldAge ? k.bothK : 1;
     if (MLV.past(d)) w *= k.pastK;
+    if (G.Retainer) w *= G.Retainer.leaveK(m);   // 가문에 맹세한 가신·원로는 덜 떠난다 (js/systems/retainer.js)
     return w;
   };
   /** 실존 인물이 역사 속 활약을 마친 해를 넘겼나 (철새·마녀·동생은 아니다) */

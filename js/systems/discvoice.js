@@ -151,6 +151,37 @@
     for (i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return i + 1; }
     return w.length;
   };
+  /** 동아시아에서는 기함에 배치된 엘프 한 명이 현장을 본다. 옛 일지의 엘프도 같은 자리다. */
+  DV.eastElf = function (d, crew) {
+    var s = S();
+    if (!s || !d || !G.DiscStories || G.EAST_ASIA.indexOf(d.reg) < 0 ||
+        (s.settings && s.settings.banter === false) || (G.I18N && !G.I18N.isKo())) return null;
+    var elves = (crew || G.DiscStories.crew()).filter(function (m) {
+      var md = G.MATE[m.id]; return md.elfSister || md.elf;
+    });
+    if (!elves.length) return null;
+    var m = elves[(d.idx || 0) % elves.length], md = G.MATE[m.id];
+    var pair = G.ELF_EAST_LINES && G.ELF_EAST_LINES[d.id], fact;
+    if (!pair) {
+      var facts = DV.facts(d) || [];
+      fact = facts.find(function (f) { return R.mateSkill(m, f[0]) > 0; }) || facts[0];
+      if (!fact) return null;
+      pair = [fact[1], fact[2]];
+    }
+    return { m: m, d: md, sk: fact ? fact[0] : 'elf', lv: fact ? R.mateSkill(m, fact[0]) || 0 : 0,
+      text: DV.conv(pair, G.Voice.reg(md)) };
+  };
+  // 특기 점수와 별개로 이 장소에 자기 이야기가 있는 기함 동료 한 명.
+  // 미리보기로 순서가 바뀌지 않게 발견물 번호로 차례를 정한다.
+  DV.companion = function (d, crew, used) {
+    var table = d && G.DISC_COMPANIONS && G.DISC_COMPANIONS[d.id], s = S();
+    if (!table || !s || !G.DiscStories || (s.settings && s.settings.banter === false) ||
+        (G.I18N && !G.I18N.isKo())) return null;
+    var on = (crew || G.DiscStories.crew()).filter(function (m) { return table[m.id] && !(used && used[m.id]); });
+    if (!on.length) return null;
+    var m = on[(d.idx || 0) % on.length];
+    return { m: m, d: G.MATE[m.id], sk: 'companion', lv: 0, text: table[m.id] };
+  };
   /** 발견하는 순간: 특기가 맞는 부하들이 그 발견물의 관찰을 말한다 — [{m, d(부하 자료), sk, lv, text}] (서로 다른 사람, 최대 n · n을 안 주면 DV.count()) */
   DV.reveal = function (d, n) {
     var F = DV.facts(d) || [];
@@ -158,22 +189,29 @@
     var used = {}, out = [], kin = DV.kin(d);
     // 그 발견물과 인연이 있는 사람이 타고 있으면 먼저 한마디 (js/data/disckin.js — 말투 그대로)
     if (kin) { used[kin.m.id] = 1; out.push({ m: kin.m, d: kin.d, sk: 'kin', lv: 3, kin: true, text: kin.text }); }
+    var elf = out.length < n && DV.eastElf(d);
+    if (elf && !used[elf.m.id]) { used[elf.m.id] = 1; out.push(elf); }
+    var companion = out.length < n && DV.companion(d, null, used);
+    if (companion) { used[companion.m.id] = 1; out.push(companion); }
+    var facts = [];
     U.shuffle(F.slice()).forEach(function (f) {
-      if (out.length >= n) return;
+      if (out.length + facts.length >= n || (elf && elf.sk === f[0])) return;
       var b = bestMate(f[0], used); if (!b) return;
       used[b.m.id] = 1;
-      out.push({ m: b.m, d: b.d, sk: f[0], lv: b.lv, text: DV.render(b.d, [f[1], f[2]], b.lv, { d: d.name }) });
+      facts.push({ m: b.m, d: b.d, sk: f[0], lv: b.lv, text: DV.render(b.d, [f[1], f[2]], b.lv, { d: d.name }) });
     });
     // 발견 순서는 관찰 표의 순서대로 (역사 → 측량 … 처럼 이야기가 이어지게)
-    out.sort(function (a, b) { if (a.kin || b.kin) return a.kin ? -1 : 1; return F.map(function (x) { return x[0]; }).indexOf(a.sk) - F.map(function (x) { return x[0]; }).indexOf(b.sk); });
-    return out;
+    var order = F.map(function (x) { return x[0]; });
+    facts.sort(function (a, b) { return order.indexOf(a.sk) - order.indexOf(b.sk); });
+    return out.concat(facts);
   };
   /** 그 발견물과 몸소 얽힌 부하(G.DISC_KIN) 가운데 배에 탄 한 사람의 말 — {m, d, text} 또는 null (숨은 부하 빼고) */
-  DV.kin = function (d) {
+  DV.kin = function (d, crew) {
     var L = d && G.DISC_KIN && G.DISC_KIN[d.id], s = S(); if (!L || !s) return null;
-    var on = L.filter(function (r) { var m = (s.mates || []).find(function (x) { return x.id === r[0]; }); return m && G.MATE[r[0]] && !(R.mateHidden && R.mateHidden(m)); });
+    var mates = crew || s.mates || [];
+    var on = L.filter(function (r) { var m = mates.find(function (x) { return x.id === r[0]; }); return m && G.MATE[r[0]] && !(R.mateHidden && R.mateHidden(m)); });
     if (!on.length) return null;
-    var r = U.pickFresh('dv:kin:' + d.id, on), m = s.mates.find(function (x) { return x.id === r[0]; });
+    var r = crew ? on[(d.idx || 0) % on.length] : U.pickFresh('dv:kin:' + d.id, on), m = mates.find(function (x) { return x.id === r[0]; });
     var ko = !G.I18N || G.I18N.isKo();
     return { m: m, d: G.MATE[r[0]], text: ko ? r[1] : G.I18N.tx(r[1]) };
   };

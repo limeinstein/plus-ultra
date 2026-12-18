@@ -36,7 +36,7 @@ const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
         if (c.tone && !G.BANTER.toneName[c.tone]) bad.push(id + ' tone');
         (c.stories || []).forEach((st, i) => { if (!st.t || !st.l || st.l.length < 3 || st.l.length > 6) bad.push(id + ' 이야기 ' + i); (st.l || []).forEach((t, j) => line(t, id + '.story' + i + '.' + j, 140)); });
         // 2) 실제로 붙는가
-        if (c.greet) { const v = V.of(d); if (!G.VOICES[id] && (v.greet !== c.greet || v.reg !== c.reg)) bad.push('말투가 안 붙음 ' + id); if (G.VOICES[id] && v.greet !== G.VOICES[id].greet) bad.push('고유 말투를 덮음 ' + id);
+        if (c.greet) { const v = V.of(d); const side = (G.R.heroSex() === 'f' ? c.toF : c.toM) || {}; if (!G.VOICES[id] && (v.greet !== (side.greet || c.greet) || v.reg !== (side.reg || c.reg))) bad.push('말투가 안 붙음 ' + id); if (G.VOICES[id] && v.greet !== G.VOICES[id].greet) bad.push('고유 말투를 덮음 ' + id);
           ['hi', 'mid', 'low'].forEach((b, i) => { const m = { loyal: [90, 70, 20][i] }; if (!V.greet(d, m) || !V.chat(d, m)) bad.push('말이 안 나옴 ' + id + ' ' + b); }); if (!V.unique(d)) bad.push('unique ' + id); }
         if (c.love && !Object.keys(c.love).length && adultF) for (let i = 0; i < 20; i++) { const t = V.chat(d, { loyal: 70, aff: 95 }); if (c.chat.mid.concat(c.chat.hi || []).indexOf(t) < 0 && t !== G.MATE_LINES[id]) bad.push('비워 둔 연애 대사가 나옴 ' + id); }
         if (c.stories && (!V.hasStories(d) || !V.nextStory(d, {}))) bad.push('옛이야기 ' + id);
@@ -44,7 +44,23 @@ const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
       const ids = Object.keys(C), pickId = f => ids.find(f);
       // 발견 앞 첫마디·덧말
       const fid = pickId(id => C[id].disc && C[id].disc.pre), fd = G.MATE[fid], got = new Set(); for (let i = 0; i < 80; i++) got.add(DV.render(fd, ['돌을 쌓은 솜씨가 좋습니다.', '돌을 쌓은 솜씨가 좋아요.'], 2, {}));
-      if (![...got].some(t => C[fid].disc.pre.some(p => t.indexOf(p) === 0))) bad.push('발견 첫마디가 안 나옴 ' + fid);
+      if (![...got].some(t => V.flavor(fid).pre.some(p => t.indexOf(p) === 0))) bad.push('발견 첫마디가 안 나옴 ' + fid);
+      // 듣는 제독이 남자냐 여자냐에 따라 갈리는 칸(toM·toF): 같은 규격인지, 실제로 갈리는지
+      let sidedN = 0;
+      ids.forEach(id => ['toM', 'toF'].forEach(k => { const o = C[id][k]; if (!o) return; sidedN++; const d = G.MATE[id], w = id + '.' + k + '.'; if (o.reg && REG.indexOf(o.reg) < 0) bad.push(w + 'reg');
+        ['greet', 'chat'].forEach(f => { if (!o[f]) return; if (!o[f].mid || !o[f].mid.length) bad.push(w + f + '.mid'); ['hi', 'mid', 'low'].forEach(b => (o[f][b] || []).forEach((t, i) => { line(t, w + f + '.' + b + i); plain(t, w + f); })); });
+        ['again', 'drink', 'lifeIntro'].forEach(f => (o[f] || []).forEach((t, i) => { line(t, w + f + i); plain(t, w + f); }));
+        if (o.drinkDone) { line(o.drinkDone, w + 'done'); plain(o.drinkDone, w + 'done'); }
+        if (o.disc) { (o.disc.pre || []).forEach((t, i) => { line(t, w + 'pre' + i, 40); plain(t, w + 'pre'); });
+          (o.disc.post || []).forEach((p, i) => { if (!Array.isArray(p) || p.length !== 2) return bad.push(w + 'post 쌍'); line(p[0], w + 'post.sp' + i, 70); line(p[1], w + 'post.yo' + i, 70);
+            if (/(^|[\s,])(저|제|나|내)(는|가|도|를|의)?[\s,]/.test(' ' + p[1] + ' ')) bad.push(w + 'post에 저·제·나: ' + p[1]);
+            ['hao', 'hage'].forEach(x => { if (/니다|니까/.test(DV.conv(p, x))) bad.push(w + 'post ' + x + ' 안 바뀜'); }); if (/요[.!?]?$|요[.!?] /.test(DV.conv(p, 'ban'))) bad.push(w + 'post 반말 안 바뀜'); }); }
+        const P = G.Game.state.player, g0 = P.g, other = C[id][k === 'toM' ? 'toF' : 'toM'] || {};
+        P.g = k === 'toM' ? 'm' : 'f'; if (o.greet && V.of(d).greet !== o.greet) bad.push(w + '맞이가 안 갈림'); if (V.reg(d) !== (o.reg || C[id].reg)) bad.push(w + '말씨가 안 갈림'); if (o.disc && V.flavor(id) !== o.disc) bad.push(w + '발견 말이 안 갈림');
+        if (o.chat && o.chat.mid.indexOf(V.chat(d, { loyal: 70 })) < 0 && V.chat(d, { loyal: 70 }) !== G.MATE_LINES[id]) bad.push(w + '근황이 안 갈림');
+        P.g = k === 'toM' ? 'f' : 'm'; if (o.greet && V.of(d).greet !== (other.greet || C[id].greet)) bad.push(w + '반대쪽 맞이'); if (o.disc && V.flavor(id) !== (other.disc || C[id].disc)) bad.push(w + '반대쪽 발견 말');
+        P.g = g0; }));
+      if (!sidedN) bad.push('남녀로 갈리는 말투가 하나도 없음');
       // 생물 발견 수다
       const s = G.Game.state; s.mates = s.mates.filter(m => !C[m.id]); const two = ids.filter(id => C[id].banter && C[id].banter.prop).slice(0, 2); two.forEach(id => s.mates.push({ id, loyal: 70, aff: 0, days: 10 }));
       const cr = (G.DISCOVERIES || []).find(x => x.cat === 'creature'); let own = 0, all = 0, hole = 0;

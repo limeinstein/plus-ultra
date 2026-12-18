@@ -68,8 +68,8 @@ const ROOT = path.resolve(__dirname, '..');
 
     // 3) 기술 투자로 5등급 → 모두 풀린다, 캐로네이드 6문
     ok(/캐로네이드포/.test(Y.gearAt(5)) && /대천사 미카엘상/.test(Y.gearAt(5)), '5등급이 되면 새로 다는 것: ' + Y.gearAt(5));
-    SH.techInvest(city, 70000);
-    ok(SH.tech(city) === 5, '기술 투자 7만 닢 → 조선 기술 ' + SH.tech(city) + '등급');
+    SH.techInvest(city, SH.techRemaining(city));
+    ok(SH.tech(city) === 5, '기술 투자 10만 닢 → 조선 기술 ' + SH.tech(city) + '등급');
     m = await gunMenu();
     ok(m.rows.length === 9 && m.rows.filter(r => !r.dis).length === 9, '북유럽 5등급 조선소: 취급 대포 9종 모두 장착 가능');
     await click('캐로네이드포');
@@ -112,13 +112,22 @@ const ROOT = path.resolve(__dirname, '..');
     // 5) 선수상: 1등급 조선소는 기술 선수상이 없고, 5등급 조선소는 여러 철에 걸쳐 2~5등급 선수상이 나온다
     async function figRows(c) {
       const p = Y.refit(c); await click('산 가브리엘'); await click('선수상'); await sleep(120);
-      const rows = choices().map(x => x.textContent.replace(/\s+/g, ' ')), text = ([...document.querySelectorAll('.modal-back')].pop() || {}).textContent || '';
+      const panel = [...document.querySelectorAll('.yard-work')].pop();
+      const rows = [...panel.querySelectorAll('[data-fig]')].map(x => x.textContent.replace(/\s+/g, ' ')), text = panel.textContent;
       await closeAll(); await Promise.race([p.catch(() => {}), sleep(1500)]); await closeAll();
       return { rows, text };
     }
     const lowFig = await figRows(low);
-    const lowEls = await (async () => { const p = Y.refit(low); await click('산 가브리엘'); await click('선수상'); await sleep(120); const e = choices().map(x => ({ t: x.textContent.replace(/\s+/g, ' '), dis: x.classList.contains('dis') })); await closeAll(); await Promise.race([p.catch(() => {}), sleep(1500)]); await closeAll(); return e; })();
-    ok(lowEls.filter(x => /기술 [2-5]/.test(x.t)).length === hi.length && lowEls.filter(x => /기술 [2-5]/.test(x.t)).every(x => x.dis) && /기술 투자/.test(lowFig.text), '1등급 조선소: 2~5등급 선수상은 잠긴 채 보이고(대포처럼) 「기술 투자」로 풀린다고 알려 줌');
+    const lowEls = await (async () => {
+      const p = Y.refit(low); await click('산 가브리엘'); await click('선수상'); await sleep(120);
+      const panel = [...document.querySelectorAll('.yard-work')].pop();
+      const e = [...panel.querySelectorAll('[data-fig]')].filter(x => hi.some(f => f.id === x.dataset.fig)).map(x => {
+        x.click();
+        return { text: x.innerText, locked: x.dataset.kind === 'locked', disabled: panel.querySelector('[data-action="fit"]').disabled };
+      });
+      await closeAll(); await Promise.race([p.catch(() => {}), sleep(1500)]); await closeAll(); return e;
+    })();
+    ok(lowEls.length === hi.length && lowEls.every(x => /기술 [2-5]/.test(x.text) && x.locked && x.disabled) && /기술 투자/.test(lowFig.text), '1등급 조선소에서 2~5등급 선수상 14종을 선택해도 결제는 잠겨 있고 기술 조건이 보인다');
     G.Game.go('city', { cityId: city0.id }); await sleep(300);
     const seen = new Set();
     { const f = await figRows(city0); f.rows.forEach(t => { const h = hi.find(x => t.indexOf(x.name) === 0); if (h) seen.add(h.lv); }); }
@@ -126,7 +135,9 @@ const ROOT = path.resolve(__dirname, '..');
     // 소지품의 발견 선수상을 달 수 있다
     RR.addItem('r_mermaid', { disc: 'mermaid', done: true });
     const pf = Y.refit(city0); await click('산 가브리엘'); await click('선수상'); await sleep(120);
-    ok(await click('인어 선수상'), '소지품의 「인어 선수상」(발견 유물)이 선수상 목록에 나온다'); await advance();
+    ok(await click('인어 선수상'), '소지품의 「인어 선수상」(발견 유물)이 선수상 목록에 나온다');
+    ok(sh.fig !== 'r_mermaid', '선택만 하면 달지 않는다');
+    document.querySelector('[data-action="fit"]').click(); await advance();
     ok(sh.fig === 'r_mermaid' && RR.fleetBonus('luck') >= 0.07, '인어 선수상을 달았다 — 행운 +' + RR.fleetBonus('luck'));
     await closeAll(); await Promise.race([pf.catch(() => {}), sleep(1500)]); await closeAll();
     return R;

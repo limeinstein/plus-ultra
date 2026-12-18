@@ -58,7 +58,7 @@ const result=await p.evaluate(async()=>{
  s=fresh();const sp=G.SPONSOR.jp_shogun;s.date.y=1572;const oldTitle=sp.title;s.date.y=1573;const mid=sp.title;s.date.y=1603;ok(oldTitle==='무로마치 쇼군'&&mid==='천하의 실권자'&&sp.title==='도쿠가와 쇼군','1573·1603 직함 경계');
  s.date.y=3000;const book=G.bookEarlyList().find(b=>/쿡/.test(b.author));ok(!!book,'쿡 필사본');const author=book.author;s.date.y=1580;ok(G.bookAnon(book)&&!/쿡/.test(book.title)&&!/쿡/.test(G.Disc.hintText(G.DISC[book.discs[0]])),'간행 전 제목·단서에서 쿡 이름 가림');s.date.y=book.y;ok(book.author===author&&!G.bookAnon(book),'간행 해에 원저자 복원');
  s=fresh();s.player.gold=0;const inn=G.Scenes.city.B.inn,c=G.CITY_DATA[0];ok(inn.relief(c)&&inn.reliefTarget(c)===3000,'배가 있으면 3000닢까지 여관 구제');s.fleet.ships=[];ok(inn.reliefTarget(c)>3000,'배가 없으면 최저가 배 밑천도 포함');
- s=fresh();s.story={end:'searching'};ok(G.Story.noHeirs()&&G.Life.maxAge()===100,'사진 이야기 미완료는 계승 잠금·100세');s.story.end='done';ok(!G.Story.noHeirs()&&G.Life.maxAge()===80,'이야기 완료 뒤 보통 수명');
+ s=fresh();s.story={end:'searching'};ok(G.Story.noHeirs()&&G.Life.maxAge()===Infinity,'사진 이야기 미완료는 계승 잠금·수명 제한 없음');s.story.end='done';ok(!G.Story.noHeirs()&&G.Life.maxAge()===G.BALANCE.life.maxAge,'이야기 완료 뒤 보통 수명');
  return {checks:checks.length,plans,art,counts};
 });assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({result,errors},null,2));console.log(JSON.stringify({passed:true,...result,errors}));
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

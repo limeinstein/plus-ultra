@@ -608,7 +608,10 @@
   // ---------------------------------------------------------------- ship picture
   A.shipCard = function (typeId, w, h, seed, spec) {
     var chain = G.Img.chain.ship(typeId);
-    if (!(spec && (spec.sailColor || spec.sailDesign || G.SailDesign && G.SailDesign.rigKey(typeId,spec))) && G.Img.pick(chain)) return G.Img.make(chain, w, h, function () { return paintShipCard(typeId, w, h, seed, spec); });
+    // 어느 시대든 기본 배는 선실과 같은 단면도, 돛을 바꾼 배는 현재 모습으로 그린다.
+    var custom = spec && (A.validSailColor(spec.sailColor) || (spec.sailDesign && spec.sailDesign !== 'plain') ||
+      (G.SailDesign && G.SailDesign.rigKey(typeId, spec)));
+    if (!custom && G.Img.pick(chain)) return G.Img.make(chain, w, h, function () { return paintShipCard(typeId, w, h, seed, spec); });
     return paintShipCard(typeId, w, h, seed, spec);
   };
   function paintShipCard(typeId, w, h, seed, spec) {
@@ -622,8 +625,9 @@
     var fit = Math.min(w * 0.94 / span, h * 0.72 / 118);
     var scale = fit * U.clamp(0.66 + t.cap / 1500, 0.7, 1);
     var drawn = false;
-    if (G.Ship3D && (t.from >= 1600 || look.sailColor || look.sailDesign || G.SailDesign && G.SailDesign.rigKey(typeId,look))) {
-      var model = G.FX.shipRig.profiles[typeId], tallest = Math.max.apply(null, model.map(function (m) { return m[1]; }));
+    var model = G.Ship3D && G.FX.shipRig.profiles[typeId];
+    if (model && model.length) {
+      var tallest = Math.max.apply(null, model.map(function (m) { return m[1]; }));
       var len = Math.min(w * .70, h * .76 / (tallest + .22));
       drawn = G.Ship3D.draw(ctx, w * .5, h * .88, .55, len, look, 1.25);
     }

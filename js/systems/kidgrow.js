@@ -54,15 +54,21 @@
   KG.statAdd = function (k, x, n) { if (n > 0) return KG.stat(k, x, n); if (!k.st) return 0; var b = k.st[x] || 50; k.st[x] = Math.max(1, b + n); return k.st[x] - b; };
   /** 특기 id를 배워 본다 (base: 이 배움의 기본 확률 · cap: 이 배움이 올릴 수 있는 끝) — 늘었으면 true */
   KG.skill = function (k, id, base, cap) {
-    var c = K(); k.sk = k.sk || {};
-    var lv = k.sk[id] || 0, lim = Math.min(3, cap == null ? 3 : cap, age(k) < adultAge() ? c.skillMax : 3);
-    if (lv >= lim) return false;
-    var it = (k.st && k.st['int']) || 50, iF = U.clamp(c.intK[0] + (c.intK[1] - c.intK[0]) * (it - 30) / 60, c.intK[0], c.intK[1]);
+    k.sk = k.sk || {};
+    var lv = k.sk[id] || 0;
+    if (lv >= KG.skillCap(k, cap)) return false;
+    var c = K(), it = (k.st && k.st['int']) || 50, iF = U.clamp(c.intK[0] + (c.intK[1] - c.intK[0]) * (it - 30) / 60, c.intK[0], c.intK[1]);
     if (!U.chance(U.clamp((base == null ? 0.6 : base) * (c.lvK[lv] == null ? 0.2 : c.lvK[lv]) * iF, 0, 1))) return false;
     k.sk[id] = lv + 1;
     return true;
   };
-  KG.skillCap = function (k) { return age(k) < adultAge() ? K().skillMax : 3; };
+  KG.skillCap = function (k, cap) { return Math.min(3, cap == null ? 3 : cap, age(k) < adultAge() ? K().skillMax : 3); };
+  // 들은 명언이나 수업 횟수와 관계없이, 지금 이 아이가 이 수업에서 더 배울 수 있는지 본다.
+  KG.skillNote = function (k, id, cap) {
+    var lv = k.sk && k.sk[id];
+    if (!lv) return '';
+    return lv >= KG.skillCap(k, cap) ? ' ✓ 이미 배움' : ' (' + lv + '→' + (lv + 1) + '단계 가능)';
+  };
 
   // ---------------------------------------------------------------- 해마다의 운 (6~15세)
   var GOOD = ['{n}에게는 좋은 해였다 — 무엇이든 쑥쑥 배웠다.', '{n}{이/가} 좋은 스승을 만나 눈이 트였다.', '{n}{이/가} 무언가에 푹 빠져 한 해 만에 부쩍 자랐다.'];
@@ -125,6 +131,8 @@
     var p = S().player;
     if (k.aboard || k.nest || k.away || k.married || k.lost) return null;
     if (k.house != null) return k.house === -1 ? null : k.mother || null;
+    var own = k.mother && k.mother !== p.wife && G.Wives && G.Wives.of ? G.Wives.of(k.mother) : null;
+    if (own && own.dream) return k.mother;   // 본가로 모신 공주의 아이는 본가에서 친어머니와 함께 산다 (js/systems/fairy_home.js)
     if (!p.wife) return null;
     return !k.mother || k.mother === p.wife ? p.wife : null;   // 본국에 데려온 둘째 부인의 아이는 어머니와 떨어져 산다
   };

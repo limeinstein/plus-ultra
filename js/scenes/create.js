@@ -7,8 +7,7 @@
 
   /* 제독이 고를 나라와 표시 순서는 js/data/base.js에 둔다.
      이름(남·여, 성은 같은 나라 집안의 것)·고향·모국어·첫 배가 나라마다 다르다 */
-  function natOf(nat) { return G.NATIONS[nat || p.nation] || G.NATIONS.PT; }
-  function names(nat) { var n = natOf(nat).names; return n[p && p.g === 'f' ? 'f' : 'm'] || n.m; }
+  function natOf() { return G.NATIONS[p.nation] || G.NATIONS.PT; }
   /** 그 나라에 어울리는 생김새가 정해져 있으면(G.NATIONS.look) 그 얼굴부터 보여 준다 — 얼굴을 직접 넘겨 고른 뒤로는 건드리지 않는다 */
   function natLook() {
     var L = natOf().look, id = L && L[p.g === 'f' ? 'f' : 'm']; if (!id || p.facePicked) return;
@@ -31,7 +30,12 @@
     if (G.N && G.I18N && !G.I18N.isKo()) { n.given = G.N(n.given); n.surname = n.surname && G.N(n.surname); }   // 한국어가 아닌 언어: 이름 목록의 이름도 그 언어로 (주앙 → João — 2026-11-12 영어 QA)
     return n;
   }
-  function setName(full) { var n = splitName(full); p.given = n.given; p.surname = n.surname; p.name = fullName(p.given, p.surname); }
+  // 이름이나 성을 직접 고친 뒤에는 주사위를 눌러야 다시 추천 이름을 쓴다.
+  function suggestName() {
+    if (p.customName) return;
+    var names = natOf().names, n = splitName(U.pick(names[p.g] || names.m));
+    p.given = n.given; p.surname = n.surname; p.name = fullName(p.given, p.surname);
+  }
 
   function rollStats() {
     var a = p.age - 18, r = U.rand;
@@ -108,7 +112,7 @@
     G.Game.showLayers(false, false, true);
     p = { name: '', given: '', surname: '', nation: 'PT', job: 'explorer', age: 22, birth: { m: 4, d: 12 }, diff: 'normal', face: 1, g: 'm',
       skipIntro: G.State.introSeen() || !!(G.Game.state && G.Game.state.flags && G.Game.state.flags.prologue) };
-    setName(U.pick(names('PT')));
+    suggestName();
     natLook();
     reset(false);
     render();
@@ -207,16 +211,22 @@
     var growth = box.querySelector('#lookgrowth');
     if (growth) growth.onclick = function () { showGrowth(growth.dataset.look); };
     var fullEl = box.querySelector('#fullnm b');
-    function onName() { p.given = box.querySelector('#nm').value; p.surname = box.querySelector('#sn').value; p.name = fullName(p.given, p.surname); if (fullEl) fullEl.textContent = p.name; }
+    function onName() {
+      var given = box.querySelector('#nm').value, surname = box.querySelector('#sn').value;
+      if (given !== p.given || surname !== p.surname) p.customName = true;
+      p.given = given; p.surname = surname; p.name = fullName(given, surname);
+      if (fullEl) fullEl.textContent = p.name;
+    }
     ['#nm', '#sn'].forEach(function (q) {
-      box.querySelector(q).oninput = onName;
-      box.querySelector(q).onkeydown = function (e) {
+      var field = box.querySelector(q);
+      field.oninput = field.onchange = onName;
+      field.onkeydown = function (e) {
         e.stopPropagation();
         // 테스트용: 이름이나 성 칸에 「이강희」(또는 성 이 + 이름 강희)를 치고 엔터 → 모든 능력 만렙, 소지금 10만, 거북선(기함)·갤리온으로 바로 시작
-        if (e.key === 'Enter') { onName(); if (isTestName()) { e.preventDefault(); startTest(); } }
+        if (e.key === 'Enter' && !e.isComposing) { onName(); if (isTestName()) { e.preventDefault(); startTest(); } }
       };
     });
-    box.querySelector('#rn').onclick = function () { setName(U.pick(names())); render(); };
+    box.querySelector('#rn').onclick = function () { p.customName = false; suggestName(); render(); };
     box.querySelector('#skipintro').onchange = function (e) { p.skipIntro = e.target.checked; };
     var hellRules = box.querySelector('#hellrules');
     if (hellRules) hellRules.onclick = function () {
@@ -234,8 +244,8 @@
     U.$$('[data-g]', box).forEach(function (el) {
       el.onclick = function () {
         var g = el.dataset.g, v = el.dataset.v;
-        if (g === 'nat') { if (p.nation !== v) { p.nation = v; setName(U.pick(names(v))); reset(true); natLook(); } }   // 나라: 이름·모국어를 그 나라 것으로 (능력치는 그대로, 특기·어학 배분은 처음부터)
-        else if (g === 'sex') { if ((p.g === 'f' ? 'f' : 'm') !== v) { p.g = v; p.face = 0; p.facePicked = false; natLook(); setName(U.pick(names())); } }   // 성별: 얼굴 목록과 이름을 그 성별 것으로 (능력·특기는 그대로)
+        if (g === 'nat') { if (p.nation !== v) { p.nation = v; suggestName(); reset(true); natLook(); } }
+        else if (g === 'sex') { if ((p.g === 'f' ? 'f' : 'm') !== v) { p.g = v; p.face = 0; p.facePicked = false; natLook(); suggestName(); } }
         else if (g === 'job') { p.job = v; reset(false); }
         else if (g === 'diff') p.diff = v;
         render();
@@ -285,7 +295,7 @@
       };
     });
     box.querySelector('#back').onclick = function () { G.Game.go('title'); };
-    box.querySelector('#go').onclick = start;
+    box.querySelector('#go').onclick = function () { onName(); return start(); };
     if (restore) box.querySelector(restore).focus({ preventScroll: true });
   }
   function pips(v, base) { var s = ''; for (var i = 1; i <= 3; i++) s += '<i class="' + (i <= base ? 'base' : i <= v ? 'on' : '') + '"></i>'; return s; }
@@ -322,7 +332,7 @@
           var detail = document.createElement('small'); detail.textContent = name; b.appendChild(detail);
         }
         b.onclick = function () {
-          if (p.g !== sex) { p.g = sex; setName(U.pick(names())); }
+          if (p.g !== sex) { p.g = sex; suggestName(); }
           p.face = i; p.facePicked = true; win.close(); render();
         };
         grid.appendChild(b);
@@ -404,7 +414,6 @@
   }
 
   async function start(test) {
-    test = test === true;          // 버튼 클릭이면 이벤트 객체가 들어온다
     if (starting) return;
     p.given = String(p.given || '').trim(); p.surname = String(p.surname || '').trim();
     p.name = fullName(p.given, p.surname);

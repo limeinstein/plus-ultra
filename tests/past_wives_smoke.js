@@ -48,6 +48,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const son = { name: '주앙', sex: 'm', born: { y: 1540, m: 2, d: 2 }, sk: {}, lg: {}, st: { str: 60, int: 60, mar: 60, cha: 60 }, edu: {}, aboard: true, bond: 70 };
       s.player.kids = [son];
       G.Family.pickStorage = async () => [];
+      UI.say = async () => {};   // 승계 결과창에 앞서 나오는 지휘권 인계 대사
       await G.Family.succeed(son);
       s = G.Game.state;
       const nm = T.maidOf(lisbon), newPic = G.Img.pick(G.Img.chain.maid(nm.id, lisbon));
@@ -95,12 +96,18 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(!r.old.morgan && r.old.sevId !== 'm_sev' && r.old.sev !== '카르멘', '옛 저장도 고친다: 모르간은 함대에서 내리고, 세비야 술집에는 카르멘 대신 ' + r.old.sev);
 
     // ---------------- 리스본 술집 화면
-    await page.evaluate(() => { G.Game.state = G.State.deserialize(window.__mainJson); const s = G.Game.state; s.loc = { mode: 'city', city: 0, lon: G.CITY_DATA[0].lon, lat: G.CITY_DATA[0].lat }; G.Disc.checkCity(0).forEach(d => { s.disc[d.id] = { me: true, found: 15600101 }; }); G.DISCOVERIES.filter(d => d.city === 0).forEach(d => { s.disc[d.id] = { me: true, found: 15600101 }; }); G.Game.go('city', { cityId: 0 }); });
+    await page.evaluate(() => { G.Game.state = G.State.deserialize(window.__mainJson); const s = G.Game.state; s.loc = { mode: 'city', city: 0, lon: G.CITY_DATA[0].lon, lat: G.CITY_DATA[0].lat }; G.Disc.checkCity(0).forEach(d => { s.disc[d.id] = { me: true, found: 15600101 }; }); G.DISCOVERIES.filter(d => d.city === 0).forEach(d => { s.disc[d.id] = { me: true, found: 15600101 }; }); G.Game.go('city', { cityId: 0, load: true }); });
     await page.waitForFunction(() => G.Game.sceneName === 'city', null, { timeout: 60000 });
-    await page.waitForTimeout(1500);
+    // 도시 전환과 거리 그림이 준비된 뒤 술집을 연다.
+    await page.waitForFunction(() => G.Town.city()?.id === 0 && !G.Loader.shown() && !!document.querySelector('.city-banner'), null, { timeout: 90000 });
     for (let i = 0; i < 20 && await page.evaluate(() => G.UI.busy()); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(300); }
-    await page.evaluate(() => { const b = Array.from(document.querySelectorAll('button')).filter(x => x.offsetParent && x.textContent.trim() === '술집')[0]; if (b) b.click(); else G.Scenes.city.visit('tavern'); });
-    for (let i = 0; i < 60; i++) { await page.waitForTimeout(500); if (await page.evaluate(() => !!document.querySelector('.tavern-maid'))) break; if (i % 6 === 5) await page.evaluate(() => { const b = Array.from(document.querySelectorAll('button')).filter(x => x.offsetParent && x.textContent.trim() === '술집')[0]; if (b && !G.UI.busy()) b.click(); }); if (await page.evaluate(() => G.UI.busy())) await page.keyboard.press('Enter'); }
+    await page.waitForFunction(() => !G.Scenes.city.isBusy() && !G.UI.busy() && !G.Game.timeStopped());
+    await page.evaluate(() => { G.Scenes.city.visit('tavern'); });
+    for (let i = 0; i < 90; i++) {
+      if (await page.locator('.tavern-maid .tag').isVisible()) break;
+      if (await page.evaluate(() => G.UI.busy())) await page.keyboard.press('Enter');
+      await page.waitForTimeout(400);
+    }
     const tag = await page.evaluate(() => { const t = document.querySelector('.tavern-maid .tag'); return t ? t.textContent : ''; });
     await page.waitForFunction(() => !G.Img.busy());
     const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));

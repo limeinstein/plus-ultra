@@ -469,6 +469,12 @@
     ctx.drawImage(im, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
   };
 
+  // 대화가 그림을 오래 기다린 경우에만 임시 그림을 쓴다. 원본이 오면 같은 판에 다시 그린다.
+  var pendingDraws = new WeakMap();
+  I.showFallback = function (cv) {
+    var draw = pendingDraws.get(cv);
+    if (draw) draw();
+  };
   /** paint the override for chain onto canvas cv — now if loaded, otherwise as soon as the file arrives.
       opts: {fit:'cover'|'contain', fx, fy, bg, post(ctx,w,h,key)} . returns true when an override exists.
       procedural: 그림을 끝내 못 받았을 때 대신 그릴 코드 그림 */
@@ -476,6 +482,7 @@
     opts = opts || {};
     var key = I.pick(chain); if (!key) return false;
     function shown() {
+      pendingDraws.delete(cv);
       if (cv.classList) cv.classList.remove('img-wait');
       if (G.Game && G.Game._sceneSrc === cv && G.Game.setScene) G.Game.setScene(cv);
     }
@@ -498,7 +505,10 @@
     }
     var ready = I.get(key);
     if (ready) paint({ key: key, img: ready });
-    else I.resolve(chain).then(paint);
+    else {
+      if (procedural) pendingDraws.set(cv, function () { paint(null); });
+      I.resolve(chain).then(paint);
+    }
     return true;
   };
   /** canvas w×h showing the override when there is one, otherwise procedural().

@@ -1154,6 +1154,7 @@
       G.Encyc ? G.Encyc.menuItem(c) : null,   // 발견물 백과사전 (js/systems/encyclopedia.js)
       { label: '금고', icon: 'chest', sub: U.num(s.player.bank) + '닢', onClick: function () { return HM.bank(c); } },
       { label: '보관함', icon: 'chest', sub: '맡긴 물건 ' + R.storage().length + '점 · 소지품 ' + R.slotsUsed() + '/' + R.ITEM_MAX, onClick: function () { return HM.storage(c); } },
+      G.Retainer ? G.Retainer.menuItem(c) : null,   // 가문의 가신 — 맹세 · 가신장 · 스승 · 가문의 기록 (js/systems/retainer.js)
       G.HeirPlan && G.HeirPlan.canArrange() ? { label: G.HEIR_PLAN.council.menu, icon: 'people', sub: G.HeirPlan.menuSub(), onClick: function () { return G.HeirPlan.arrange(c); } } : null,   // 옛 부하에게 아들의 앞날을 부탁한다 (js/systems/heirplan.js)
       { label: '은퇴', icon: 'log', onClick: function () { return G.Family.retire(); } }
     ];

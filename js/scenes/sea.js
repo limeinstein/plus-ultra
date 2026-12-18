@@ -200,9 +200,9 @@
     KEY_HINTS.forEach(function (h) { if (hudEl[h[0]]) UI.keyHint(hudEl[h[0]], h[1]); });
     UI.add(bar);
     if (G.SeaBar) G.SeaBar.mount(bar, hudEl);
-    hudEl.bar = bar; st.followArmed = false; refreshFollow();
+    hudEl.bar = bar; st.followArmed = false;
     if (G.HudPin) { G.HudPin.pin(mm, 'minimap', '해도'); G.HudPin.pin(wb, 'windbox', '바람 판'); G.HudPin.pin(hudEl.status, 'seastatus', '항해 상태판'); }   // 상태판도 끌어서 옮긴다 (베타 피드백 2026-11-02)   // 단추줄 위에 · 끌어서 옮기기 (js/ui/hudpin.js — 2026-10-30)
-    refreshBar(); refreshHud();
+    refreshBar(); refreshHud(); refreshButtons();   // 일지를 연 첫 화면부터 입항 가능한 항구만 표시한다.
     if (st.unkey) st.unkey();
     st.unkey = UI.pushKey(onKey);
     document.onkeyup = function (e) { if (st) { ['left', 'right', 'up', 'down'].forEach(function (a) { if (G.Keys.is(e, a)) { st.keys[a] = false; if (st.arrows) st.arrows[a] = false; } }); } };
@@ -675,15 +675,21 @@
     st.npcs.forEach(function (n) { var p = toScreen(n.lon, n.lat); var d = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y); if (d < bd) { bd = d; best = n; } });
     return best;
   }
-  /** nearest enterable port within range */
+  /** 입항할 수 있으면 부두까지의 거리, 범위 밖이거나 지협 건너편이면 null. */
+  function dockInRange(c, range) {
+    var l = S().loc, d = c.dock || [c.lat, c.lon];
+    if (Math.abs(l.lat - d[0]) >= range) return null;
+    var dist = G.Geo.dist(l.lon, l.lat, d[1], d[0]);
+    if (dist >= range) return null;
+    if (G.BALANCE.portEntry.clearApproach[c.id] && !G.Nav.clear([l.lon, l.lat], [d[1], d[0]])) return null;
+    return dist;
+  }
   function portNear() {
-    var s = S(), best = null, bd = 0.55;
+    var best = null, bd = G.BALANCE.portEntry.near;
     knownCities().forEach(function (c) {
       if (!c.port) return;
-      var d = c.dock || [c.lat, c.lon];
-      if (Math.abs(s.loc.lat - d[0]) >= bd) return;
-      var dd = G.Geo.dist(s.loc.lon, s.loc.lat, d[1], d[0]);
-      if (dd < bd) { bd = dd; best = c; }
+      var dd = dockInRange(c, bd);
+      if (dd != null) { bd = dd; best = c; }
     });
     return best;
   }
@@ -750,9 +756,12 @@
 
   // ================================================================ port & landing
   async function tryEnterPort(want) {
-    var c = portNear(), s0 = S();
-    // 자동항해로 닿은 항구가 있으면 그 항구로 (곁에 더 가까운 다른 항구가 있어도)
-    if (want && want.port) { var wd = want.dock || [want.lat, want.lon]; if (G.Geo.dist(s0.loc.lon, s0.loc.lat, wd[1], wd[0]) < 0.8) c = want; }
+    // 지협 건너편 항구를 골랐다면 지금 배가 있는 쪽의 다른 항구로 대신 들어가지 않는다.
+    var c = portNear();
+    if (want && want.port) {
+      if (dockInRange(want, G.BALANCE.portEntry.arrival) != null) c = want;
+      else if (G.BALANCE.portEntry.clearApproach[want.id]) c = null;
+    }
     if (!c) { UI.toast('가까운 곳에 들를 수 있는 항구가 없습니다.', 'anchor'); return false; }
     if (G.Disc.prefetchCity) G.Disc.prefetchCity(c.id);
     if (G.Img.prefetchCity) G.Img.prefetchCity(c, 'near');
@@ -1767,7 +1776,7 @@
       var ice = !ok && (G.Geo.seaIce(nx, ny) || st.manual && G.Geo.seaIce.apply(null, bowPoint(nx, ny, l.heading)));
       if (!ok && (st.manual || st.stopping)) { st.thr = 0; st.cruise = false; st.stopping = false; st.paused = true; refreshBar(); UI.toast(ice?'얼음에 막혀 배를 세웠습니다. 열린 물길로 뱃머리를 돌리십시오.':'뭍에 닿아 배를 세웠습니다. 뱃머리를 돌려 나아가십시오.', 'anchor'); return; }
       // 목적 항구 코앞에서 물가에 닿았으면 다 온 것이다 (부두가 강·만 안쪽 뭍에 붙어 있는 항구)
-      if (!ok && st.target && st.target.city && dockDist(st.target.city) < 0.6) { arrived(); return; }
+      if (!ok && st.target && st.target.city && dockInRange(st.target.city, G.BALANCE.portEntry.stalled) != null) { arrived(); return; }
       if (!ok) {
         // 자동 항해 중이면 지금 자리에서 뱃길을 다시 찾는다
         var tg = st.target;
@@ -1814,7 +1823,6 @@
     var l = S().loc, c = Math.cos(a), sn = Math.sin(a);
     return sailWater(l.lon + c * 0.08, l.lat + sn * 0.08, 0.5) && sailWater(l.lon + c * 0.15, l.lat + sn * 0.15, 0.5);
   }
-  function dockDist(c) { var l = S().loc, d = c.dock || [c.lat, c.lon]; return G.Geo.dist(l.lon, l.lat, d[1], d[0]); }
   /** 남은 뱃길 길이 (°) */
   function pathLeft() {
     if (!st.path) return 0;
@@ -1839,7 +1847,7 @@
       if (!retryRiverPath(l)) stopBlockedCourse('수로에서 배가 나아가지 못해 멈췄습니다.');
       return;
     }
-    if (tg.city && dockDist(tg.city) < 0.6) { arrived(); return; }
+    if (tg.city && dockInRange(tg.city, G.BALANCE.portEntry.stalled) != null) { arrived(); return; }
     if (p.n <= 2) {
       var deep = deepWater(l.lon, l.lat);
       if (deep && sailWater(deep[0], deep[1], 0.2)) { l.lon = G.Geo.wrapLon(deep[0]); l.lat = deep[1]; }

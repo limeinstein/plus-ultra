@@ -441,6 +441,7 @@
     if (G.DiscoveryGuides && Game.state) { try { G.DiscoveryGuides.tick(); } catch (e) { console.error(e); } }
     if (G.Mother && Game.state) { try { G.Mother.tick(); } catch (e) { console.error(e); } }   // 여성 제독: 산실로 옮기기 · 해산 (js/systems/motherhood.js)
     if (G.MateLeave && Game.state) { try { G.MateLeave.tick(); } catch (e) { console.error(e); } }
+    if (G.Retainer && Game.state) { try { G.Retainer.tick(); } catch (e) { console.error(e); } }   // 가문의 가신: 맹세 · 실망 · 바다 위의 스승과 아이 (js/systems/retainer.js)
     if (G.Hell && Game.state) { try { G.Hell.tick(); } catch (e) { console.error(e); } }   // 헬 난이도: 제독·부하의 죽음, 계약을 어긴 옥살이 (js/systems/hell.js)
     if (G.FirstLove && Game.state) { try { G.FirstLove.tick(); } catch (e) { console.error(e); } }   // 소꿉친구는 첫사랑이었다 — 첫 항해·비밀·데이트·청혼 (js/systems/firstlove.js)   // 오래 함께한 부하와의 이별 (js/systems/mateleave.js)   // 생일 선물·수명이 다한 날 (js/systems/lifespan.js)
     if (G.Coven && Game.state) { try { G.Coven.tick(); } catch (e) { console.error(e); } }
@@ -636,6 +637,7 @@
     if (G.Audio && G.Audio.daily) G.Audio.daily();   // 바다·뭍에서 지역이 바뀌면 음악도
     if (G.SongStory && G.SongStory.studyDay) G.SongStory.studyDay();
     if (G.Quest) out = out.concat(G.Quest.daily());
+    if (G.YardResearch) out = out.concat(G.YardResearch.daily());
     // 스트레스는 피로 하나로 합쳤다: 옛 저장에 남은 스트레스는 절반을 피로에 더하고 지운다
     if (S.fleet && S.fleet.stress) { S.fleet.fatigue = U.clamp((S.fleet.fatigue || 0) + S.fleet.stress * 0.5, 0, 100); delete S.fleet.stress; }
     Game.checkTitle();

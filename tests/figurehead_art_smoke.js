@@ -10,6 +10,13 @@ const NEW = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/art/figureheads-pro
     args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
   const timeout = setTimeout(() => browser.close(), 120000);
+  async function capture(page, options) {
+    await page.waitForFunction(() => !G.Img.busy());
+    const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+    assert.equal(missing.length, 0, missing.slice(0,5).join(', '));
+    await page.screenshot(options);
+  }
+  fs.mkdirSync(OUT, {recursive:true});
   const watch = page => {
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -46,7 +53,9 @@ const NEW = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/art/figureheads-pro
       return { rows, fallbacks, relicKey: G.Img.pick(G.Img.chain.figurehead(relic)), relicId: relic.id,
         missing: G.Img.figureheadSrc('missing_figurehead') };
     });
-    assert.equal(report.rows.length, 36 + NEW.length);
+    const wreckCount = await page.evaluate(() => G.FIGUREHEADS.filter(f => f.wreck).length);
+    assert.equal(wreckCount, 26);
+    assert.equal(report.rows.length, 36 + NEW.length + wreckCount);
     for (const row of report.rows) {
       assert.equal(row.key, 'figureheads/' + row.id);
       assert(row.width === 192 && row.height === 192 && row.clear > 5000 && row.solid > 1000, JSON.stringify(row));
@@ -85,12 +94,13 @@ const NEW = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/art/figureheads-pro
     });
     assert(choices.some(r => r.src?.includes('figureheads/r_mermaid.webp') && r.label.includes('달기 150닢')));
     assert(choices.filter(r => r.label.includes('닢')).every(r => r.src));
-    await page.screenshot({ path: path.join(OUT, 'shipyard-runtime.png') });
+    await capture(page, { path: path.join(OUT, 'shipyard-runtime.png') });
     const buyIndex = choices.findIndex(r => r.src?.includes('figureheads/') && /\d[\d,]*닢/.test(r.label) && !r.label.includes('달기 150닢'));
     assert(buyIndex >= 0);
     const id = choices[buyIndex].src.match(/figureheads\/(\w+)\.webp/)[1];
     const before = await page.evaluate(() => G.Game.state.player.gold);
     await page.locator('.choice').nth(buyIndex).click();
+    await page.locator('[data-action="fit"]').click();
     await page.waitForFunction(id => G.Game.state.fleet.ships[0].fig === id, id);
     const after = await page.evaluate(() => G.Game.state.player.gold);
     assert.equal(before - after, await page.evaluate(id => G.FIGUREHEAD[id].price, id));
@@ -102,9 +112,10 @@ const NEW = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/art/figureheads-pro
     await install.locator('img').evaluate(img => img.decode());
     assert((await install.locator('img').getAttribute('src')).includes('figureheads/r_mermaid.webp'));
     await install.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: path.join(OUT, 'shipyard-new-figurehead.png') });
+    await capture(page, { path: path.join(OUT, 'shipyard-new-figurehead.png') });
     const installBefore = await page.evaluate(() => G.Game.state.player.gold);
     await install.click();
+    await page.locator('[data-action="fit"]').click();
     await page.waitForFunction(() => G.Game.state.fleet.ships[0].fig === 'r_mermaid');
     assert.equal(installBefore - await page.evaluate(() => G.Game.state.player.gold), 150);
     const catalog = await browser.newPage({ viewport: { width: 1280, height: 900 } }); watch(catalog);
@@ -114,11 +125,11 @@ const NEW = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/art/figureheads-pro
     const card = catalog.locator('.card').filter({ hasText: '인어 선수상' });
     await card.locator('.thumb canvas').waitFor(); await card.click();
     assert((await catalog.locator('#detail').innerText()).includes('images/figureheads/r_mermaid.webp'));
-    await catalog.screenshot({ path: path.join(OUT, 'catalog-new-figurehead.png') });
+    await capture(catalog, { path: path.join(OUT, 'catalog-new-figurehead.png') });
     await catalog.locator('#detail').evaluate(d => d.close());
     await catalog.locator('#q').fill('');
     await catalog.waitForFunction(() => document.querySelectorAll('.card').length === G.FIGUREHEADS.length);
-    await catalog.screenshot({ path: path.join(OUT, 'catalog-runtime.png') });
+    await capture(catalog, { path: path.join(OUT, 'catalog-runtime.png') });
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(OUT, 'browser-report.json'), JSON.stringify({ ...report, newChains, choices, bought: id, installed: 'r_mermaid', errors }, null, 2));
     console.log('선수상 ' + report.rows.length + '종: 192×192 투명 그림·신규 ' + NEW.length + '종 유물/소지품 연결·조선소 장착·도감·콘솔 오류 0 확인');

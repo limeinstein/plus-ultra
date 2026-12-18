@@ -16,6 +16,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # 정면 그림의 돌계단 위 문턱을 직접 맞춘다.
 DOOR_OVERRIDES = {
+    # 틀링깃 마을 판잣집의 문턱과 성문 통로
+    'exteriors/front/trade@324': [0.509, 0.947],
+    'exteriors/front/market@324': [0.494, 0.944],
+    'exteriors/front/tavern@324': [0.500, 0.950],
+    'exteriors/front/inn@324': [0.569, 0.938],
+    'exteriors/front/guild@324': [0.395, 0.929],
+    'exteriors/front/church@324': [0.500, 0.925],
+    'exteriors/front/gate@324': [0.507, 0.992],
     'exteriors/front/colonies/govhall_EN': [0.500, 0.904],
     'exteriors/front/colonies/govhall_FR': [0.493, 0.934],
     'exteriors/front/colonies/govhall_KR': [0.500, 0.882],

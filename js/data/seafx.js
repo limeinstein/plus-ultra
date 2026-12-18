@@ -495,6 +495,7 @@
     dialogPanel: { height: 224, faceHeight: 164, padX: 168, padRight: 192, padY: 36, facePadY: 18, lineHeight: 1.62, contentGap: 14, paperVeil: 0.72, nameWidth: 300, nameHeight: 46, nameLift: 30, nameInset: 24, bustOverlap: 6,
       choices: { compactAt: 5, padY: 24, maxHeight: 126, fontSize: 17, buttonHeight: 36, padX: 16, gap: 6 }, // 선택지가 많아도 무릎상은 일반 대화와 같은 크기
       choiceMaxHeight: 160, maxLines: 4, advanceMs: 220,
+      portraitWaitMs: 3000, // 시설 대화에서 무릎상이 늦으면 얼굴상으로 전환
       fit: { maxHeight: 470, top: 78, portraitRoom: 180, minFont: 18, minChoiceFont: 15, compactPadX: 68, compactPadY: 40, gap: 10, lineHeight: 1.48, choiceHeight: 34, choicePadX: 14, choiceGap: 6 },
       art: { panel: [2172, 724, 0, 157, 2172, 406], nameplate: [2172, 724, 27, 185, 2120, 334], button: [2172, 724, 118, 182, 1937, 358] } },
     notebook: { width: 1320, height: 840, padLeft: 68, padRight: 36, padTop: 24, padBottom: 30 },
@@ -772,7 +773,7 @@
     // 집 외관 높이: 평민·유력자·남작·백작·공작 (거리의 다른 건물과 견줄 때)
     homeBuilding: { heights: [340, 390, 415, 465, 520] },
     krBeastsShot: { scale: 0.8 },             // 임금의 이름표와 대화창 위에 원화 전체가 들어오는 크기
-    famScene: { w: 1008, top: 74 },            // 가족 사건 그림의 너비(높이는 576:256 비율)·위쪽 자리
+    famScene: { w: 1008, top: 74, dialogGap: 60 },  // 가족 사건 그림의 너비·위쪽 자리·대화창 아래 여백과 액자 테두리 합계
     crewPetFlight: { birds: ['parrot', 'budgie'], seconds: 8, turns: 2, launch: 0.18, land: 0.22,
       radius: 1.8, minRadius: 90, maxRadius: 230, height: 1.5, minHeight: 80, maxHeight: 180,
       ellipse: 0.42, size: 0.72, minSize: 44, maxSize: 100, deck: 0.12, frameMs: 90, fade: 6 }, // 동물 사건 뒤 이륙·두 바퀴·기함 복귀 (실제 초)

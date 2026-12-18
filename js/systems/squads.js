@@ -268,7 +268,10 @@
 
   // ================================================================ 상선대: 사고팔기
   function acctK(q) { return K().acctStep * SQ.best(q, 'acct'); }
-  function sellPrice(c, g) { return R.sellPrice(c, g, { cabinEffects: false }); }   // 상선대는 기함의 선실 효과를 받지 않는다
+  function sellPrice(c, g, direct) {
+    var p = R.sellPrice(c, g, { cabinEffects: false });   // 상선대는 기함의 선실 효과를 받지 않는다
+    return direct ? R.directPrice(p) : p;
+  }
   function restore(e, snap) { Object.keys(e).forEach(function (k) { if (!(k in snap)) delete e[k]; }); Object.assign(e, snap); }
   function entry(c, g) { var m = R.market(c.id); return m.g[g] || (m.g[g] = { sat: 0, dep: 0 }); }
   /** 한 짐을 어림한다: A에서 사서 B에 팔 때, 한 덩이(chunk)씩 사는 값이 B에서 받을 값보다 싸면 더 싣는다.
@@ -277,15 +280,16 @@
     var A = G.CITY_DATA[a], B = G.CITY_DATA[b]; if (!A || !B || !G.GOOD[g] || R.cityGoods(A).indexOf(g) < 0) return null;
     var room = Math.floor(cap(q) * K().load), ch = K().chunk, kb = 1 - acctK(q), ks = 1 + acctK(q);
     var ea = entry(A, g), eb = entry(B, g), sa = Object.assign({}, ea), sb = Object.assign({}, eb), satCap = R.satCap(B, g);
+    var direct = R.directTrade(A, B, g);
     var n = 0, cost = 0, rev = 0;
     try {
       while (n < room) {
         var take = Math.min(ch, room - n, R.supply(A, g)); if (take <= 0) break;
-        var bp = Math.max(1, Math.round(R.buyPrice(A, g) * kb)), sp = Math.max(1, Math.round(sellPrice(B, g) * ks));
+        var bp = Math.max(1, Math.round(R.buyPrice(A, g) * kb)), sp = Math.max(1, Math.round(sellPrice(B, g, direct) * ks));
         if (sp <= bp * 1.03) break;                                   // 더 실으면 남지 않는다
         if (budget != null && budget - cost < bp * take) { take = Math.floor((budget - cost) / bp); if (take <= 0) break; }
         cost += bp * take; rev += sp * take; n += take;
-        R.onBuy(A, g, take); eb.sat += take / satCap;
+        R.onBuy(A, g, take); eb.sat += R.marketLoad(take, direct ? take : 0) / satCap;
       }
     } finally { restore(ea, sa); restore(eb, sb); }
     return n ? { g: g, q: n, cost: cost, revenue: rev, profit: rev - cost } : null;
@@ -297,7 +301,7 @@
     R.cityGoods(A).forEach(function (g) {
       if (!G.GOOD[g] || R.supply(A, g) <= 0) return;
       var p = q ? SQ.plan(q, a, b, g, budget) : null;
-      if (!q) { var m = sellPrice(G.CITY_DATA[b], g) - R.buyPrice(A, g); p = m > 0 ? { g: g, profit: m } : null; }
+      if (!q) { var m = sellPrice(G.CITY_DATA[b], g, R.directTrade(A, G.CITY_DATA[b], g)) - R.buyPrice(A, g); p = m > 0 ? { g: g, profit: m } : null; }
       if (p && p.profit > 0 && (!best || p.profit > best.profit)) best = p;
     });
     return best ? best.g : null;
@@ -325,9 +329,10 @@
   function sell(q, at, cg) {
     var B = G.CITY_DATA[at]; if (!B || !cg || !cg.q) return 0;
     var n = 0, got = 0, ch = K().chunk, k = 1 + acctK(q);
+    var direct = cg.cost > 0 && R.directTrade(G.CITY_DATA[cg.from], B, cg.g);
     while (n < cg.q) {
-      var take = Math.min(ch, cg.q - n), p = Math.max(1, Math.round(sellPrice(B, cg.g) * k));
-      got += p * take; n += take; R.onSell(B, cg.g, take);
+      var take = Math.min(ch, cg.q - n), p = Math.max(1, Math.round(sellPrice(B, cg.g, direct) * k));
+      got += p * take; n += take; R.onSell(B, cg.g, take, direct ? take : 0);
     }
     if (R.spill) R.spill(B, cg.g, n);
     q.purse += got;
@@ -1062,7 +1067,7 @@
   }
   async function pickGood(q, title, a, b, allowNone) {
     var A = G.CITY_DATA[a], Bc = G.CITY_DATA[b], budget = Math.max(0, Math.floor(q.purse - SQ.wage(q) * K().keepMonths));
-    var goods = R.cityGoods(A).filter(function (g) { return G.GOOD[g]; }).map(function (g) { var bp = R.buyPrice(A, g), sp = sellPrice(Bc, g), pl = SQ.plan(q, a, b, g, budget); return { g: g, bp: bp, sp: sp, m: sp - bp, trip: pl ? pl.profit : 0, tq: pl ? pl.q : 0 }; });
+    var goods = R.cityGoods(A).filter(function (g) { return G.GOOD[g]; }).map(function (g) { var bp = R.buyPrice(A, g), sp = sellPrice(Bc, g, R.directTrade(A, Bc, g)), pl = SQ.plan(q, a, b, g, budget); return { g: g, bp: bp, sp: sp, m: sp - bp, trip: pl ? pl.profit : 0, tq: pl ? pl.q : 0 }; });
     goods.sort(function (x, y) { return y.trip - x.trip || y.m - x.m; });
     var opts = [{ label: '알아서 — 그때그때 가장 남는 물건', value: 'auto', icon: 'compass' }];
     if (allowNone) opts.push({ label: '빈 배로 돌아온다', value: '', icon: 'anchor' });

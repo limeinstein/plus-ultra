@@ -322,14 +322,19 @@
     return String(t).replace(/\{name(?::([^}]+))?\}/g, function (_, pair) { return pair ? U.j(nm, pair) : nm; });
   }
   /** 줄 하나를 말한다: 'k:…' 아이 · 'w:…' 아내 · 'n:…' 설명 */
+  function momSpeaker(k) {
+    if (G.Wives && G.Wives.momSpeaker) return G.Wives.momSpeaker(k);
+    return S().player.wife ? F().wifeSpeaker() : null;
+  }
   async function line(l, k) {
     if (Array.isArray(l)) l = U.pick(l);
     var who = l.slice(0, 2), t = fill(l.slice(2), k), UI = G.UI;
     if (who === 'k:') { if (k) await UI.say(t, HL.speaker(k)); }
-    else if (who === 'w:') { if (S().player.wife) await UI.say(t, F().wifeSpeaker()); }
+    else if (who === 'w:') { var ms = momSpeaker(k); if (ms) await UI.say(t, ms); }   // 그 아이와 한집에 사는 어머니 (둘째 이하 부인의 집이면 그 부인 — wives.js W.momSpeaker)
     else await UI.say(t, {});
   }
   async function lines(list, k) { for (var i = 0; i < (list || []).length; i++) await line(list[i], k); }
+  HL.say = lines;   // 시험·다른 장면에서도 같은 규칙으로
 
   // ---------------------------------------------------------------- 아버지와 함께한 횟수
   HL.touch = function (k) {
@@ -368,6 +373,14 @@
     return out;
   }
   HL.adult = adult;
+  function homeCap(id, cap) { return Math.min(cap, Math.max(G.R.skill(id), 1)); }
+  function skillHint(k, fx) {
+    if (!fx || !fx.sk || !G.KidGrow) return '';
+    return Object.keys(fx.sk).map(function (id) {
+      var note = G.KidGrow.skillNote(k, id, homeCap(id, fx.sk[id]));
+      return note ? ' <small>· ' + G.SKILL_BY_ID[id].name + note + '</small>' : '';
+    }).join('');
+  }
   /** fx를 아이에게 적용하고, 바뀐 것을 한 줄로 돌려준다 */
   function apply(fx, k, all) {
     var s = S(), p = s.player, out = [], b = B();
@@ -379,7 +392,7 @@
       Object.keys(STAT).forEach(function (x) { if (fx[x]) { var gx = G.KidGrow ? G.KidGrow.statAdd(k, x, fx[x]) : (function () { var b0 = k.st[x]; k.st[x] = U.clamp(k.st[x] + fx[x], 1, b.statMax || 90); return k.st[x] - b0; })(); if (gx) out.push(STAT[x] + ' ' + (gx > 0 ? '+' : '') + gx); } });   // 타고난 그릇과 운 (js/systems/kidgrow.js)
       // 특기: 첫 단계는 누구나 가르칠 수 있고, 그 위는 제독(함대)이 아는 만큼만 — 할 일마다 상한이 있다
       if (fx.sk) Object.keys(fx.sk).forEach(function (id) {
-        var cap = Math.min(fx.sk[id], Math.max(G.R.skill(id), 1));
+        var cap = homeCap(id, fx.sk[id]);
         k.sk = k.sk || {};
         if (G.KidGrow ? G.KidGrow.skill(k, id, b.skillChance == null ? 0.6 : b.skillChance, cap) : ((k.sk[id] || 0) < cap && U.chance(b.skillChance == null ? 0.6 : b.skillChance) && (k.sk[id] = (k.sk[id] || 0) + 1))) { out.push(G.SKILL_BY_ID[id].name + ' ' + k.sk[id]); }
       });
@@ -467,19 +480,20 @@
   /** 가르침: 무엇을 가르칠지 고르고, 명언 하나를 들려준다 */
   async function lesson(k) {
     var UI = G.UI, sp = HL.speaker(k), L = G.HOME_LESSONS;
-    var v = await UI.ask(fill('{name}에게 무엇을 가르칠까?', k), L.map(function (o, i) { return { label: o.label, value: i }; }), sp);
+    var v = await UI.ask(fill('{name}에게 무엇을 가르칠까?', k), L.map(function (o, i) { return { label: o.label + skillHint(k, o.fx), value: i }; }), sp);
     var o = L[v] || L[0], res = [apply(o.fx, k)].concat(adult(o.pst));
     await line(o.say, k);
-    var qs = HL.quotes();
+    var qs = HL.quotes(), cap = B().quoteSkillMax;
     var qi = await UI.ask('끝으로 어떤 말을 들려줄까?', qs.map(function (x, i) {
-      return { label: x.q.who + (x.sk ? ' <small class="muted">(' + G.SKILL_BY_ID[x.sk].name + ')</small>' : ''), value: i };
+      var note = x.sk && G.KidGrow ? G.KidGrow.skillNote(k, x.sk, homeCap(x.sk, cap)) : '';
+      return { label: x.q.who + (x.sk ? ' <small>(' + G.SKILL_BY_ID[x.sk].name + ')</small>' + note : ''), value: i };
     }), sp);
     var pick = qs[qi] || qs[0], q = pick.q;
     await UI.say('「' + q.ko + '」\n— ' + q.who + ', ' + q.src + '\n' + q.orig, playerSpeaker(k));
     await UI.say(q.why, playerSpeaker(k));
     await line(['k:…' + q.who + '. 그 이름, 잊지 않을게요.', 'k:그 말, 마음에 새겨 둘게요. 아버지 목소리로요.', 'k:어려운데… 조금은 알 것 같아요.'], k);
     k.quotes = k.quotes || []; if (k.quotes.indexOf(q.who + ':' + (pick.sk || 'nil')) < 0) k.quotes.push(q.who + ':' + (pick.sk || 'nil'));   // 들은 명언 (수첩·뒤를 이을 때)
-    var fx = { bond: 2 }; if (pick.sk) { fx.sk = {}; fx.sk[pick.sk] = 1; }
+    var fx = { bond: 2 }; if (pick.sk) { fx.sk = {}; fx.sk[pick.sk] = cap; }
     res.push(apply(fx, k));
     return res.filter(Boolean).join(' · ');
   }
@@ -531,7 +545,7 @@
         else if (a.need === 'lesson') res = await lesson(k);
         else if (a.need === 'sneak') res = await sneak(k);
         else if (a.pick) {
-          var opts = a.pick.opts.map(function (o, i) { return { label: o.label + (o.cost ? ' (금화 ' + U.num(o.cost) + '닢)' : ''), value: i }; });
+          var opts = a.pick.opts.map(function (o, i) { return { label: o.label + (o.cost ? ' (금화 ' + U.num(o.cost) + '닢)' : '') + skillHint(k, o.fx), value: i }; });
           var v = await UI.ask(fill(a.pick.text, k), opts, HL.speaker(k)), o = a.pick.opts[v] || a.pick.opts[0];
           if (o.cost && p.gold < o.cost) { UI.toast('금화가 모자라 구경만 하고 돌아왔다.', 'coin'); o = a.pick.opts[a.pick.opts.length - 1]; }
           if (o.cost) p.gold -= o.cost;
@@ -599,7 +613,7 @@
       var list = G.HOME_ACTS.filter(function (a) { return !a.family && !HL.can(a, k).hide; });
       var opts = list.map(function (a) {
         var c = HL.can(a, k);
-        return { label: a.name, right: c.ok ? costText(a) : c.why, value: a.id, icon: a.icon, disabled: !c.ok };
+        return { label: a.name + skillHint(k, a.fx), right: c.ok ? costText(a) : c.why, value: a.id, icon: a.icon, disabled: !c.ok };
       });
       opts.push({ label: '성장 초상 고르기', value: 'portrait', thumb: kidThumb(k) });
       var st = k.st || {};

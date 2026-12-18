@@ -41,7 +41,7 @@
   function pathOf(key, kind) {
     if (I.bundled(key)) return I.src(key);
     const f = I.path(key);
-    return I.base() + (f || key + (kind === 'png' ? '.png' : '.jpg'));
+    return I.base() + (f || key + (kind === 'webp' ? '.webp' : kind === 'png' ? '.png' : '.jpg'));
   }
   function copyCanvas(src, w, h) {
     const c = document.createElement('canvas');
@@ -576,23 +576,23 @@
   // ------------------------------------------------ ships
   const tShip = tab('ships', '배', {
     chips: [['all', '전체']].concat(Object.keys(G.SHIP_CULT).map(k => [k, G.SHIP_CULT[k]])),
-    note: '파일: <code>images/ships/ID.png</code> · 권장 880×480 · 조선소와 함대 창에 쓰입니다. 그림이 없으면 배 모양(서양 배·갤리·다우·정크·판옥선·거북선·안택선·뗏목 등)에 맞춰 코드로 그립니다.'
+    note: '<code>images/ships/ID.webp</code> · 880×480 · 조선소와 기함 선실에 쓰는 단면도입니다. 그림이 없으면 선종에 맞춰 코드로 그립니다.'
   });
   const TRAIT = k => G.SHIP_TRAITS[k] ? G.SHIP_TRAITS[k].name : k;
   G.SHIP_TYPES.forEach(s => {
     add(tShip, {
       group: s.cult, name: s.name, sub: s.id + ' · ' + G.SHIP_CULT[s.cult] + ' · ' + s.lv + '등급' + (s.from ? ' · ' + s.from + '년부터' : ''), meta: s.feat + ' — ' + s.traits.map(TRAIT).join('·'),
-      key: 'ships/' + s.id, kind: 'png', chain: I.chain.ship(s.id), ar: '11 / 6', extra: s.desc + ' ' + s.where,
-      pic: () => A.shipCard(s.id, 440, 240),
+      key: 'ships/' + s.id, kind: 'webp', chain: I.chain.ship(s.id), ar: '11 / 6', extra: s.desc + ' ' + s.where,
+      pic: () => A.shipCard(s.id, 880, 480),
       detail: () => ({
         text: s.desc,
         facts: [['특징', s.feat], ['특성', s.traits.map(k => TRAIT(k) + ' — ' + G.SHIP_TRAITS[k].desc).join(' / ')],
           ['파는 곳', s.where], ['문화권', G.SHIP_CULT[s.cult] + ' (다른 문화권 조선소에서는 수리비 1.5배)'],
           ['적재량', s.cap], ['내구도', s.hp + ' (목재에 따라 달라짐)'], ['선원', s.crew[0] + '~' + s.crew[1] + '명'], ['포문', s.ports], ['속도', s.spd], s.oar ? ['노 속도', s.oar] : null, ['선회', s.turn],
           s.armor ? ['장갑', '포탄 피해 ' + Math.round(s.armor * 100) + '%'] : null,
-          ['돛', s.sails.map(x => SAIL[x]).join(' + ')], ['값', num(s.price) + '닢'], s.from ? ['등장', s.from + '년'] : null,
+          ['돛', A.shipRigLabel(s.id)], ['돛 성능', s.sails.map(x => SAIL[x]).join(' + ')], ['값', num(s.price) + '닢'], s.from ? ['등장', s.from + '년'] : null,
           ['조선 기술', s.lv + '등급 (' + G.SHIP_LV[s.lv] + ') — 그 도시 조선소의 기술이 이 등급 이상이어야 짓는다. 기본은 도시 크기(+이름난 조선소 1), 조선소 「기술 투자」로 올린다']],
-        files: [{ key: 'ships/' + s.id, kind: 'png', note: '이 배의 그림' }]
+        files: [{ key: 'ships/' + s.id, kind: 'webp', note: '이 배의 그림' }]
       })
     });
   });

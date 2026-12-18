@@ -5,7 +5,7 @@
    - 프롤로그·흔적 일곱·아틀란티스 사건 컷 9장이 연결되어 있다
    - 흔적 일곱을 차례로 찾으면 장면·기억·다음 단서, 한양 편지 → 아틀란티스 사슬 단서·멈춘 시계, 아틀란티스 → 끝
    - 순서: 앞의 흔적을 찾기 전에는 다음 흔적이 도시에서 보이지 않는다
-   - 보통 항해(이야기 아님)에서는 흔적·동료 셋·남작이 나오지 않는다
+   - 자유 항해에서는 흔적과 남작이 나오지 않고 자코모를 등용할 수 있다
    - 수첩 「아버지의 사진」 쪽이 그려진다. 콘솔 오류 0 */
 'use strict';
 const fs=require('fs');
@@ -103,7 +103,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); passed++; console.log('  ✓
         mate: G.Frontier.mateReady(G.MATE.giacomo, 1480), baron: G.Sponsor.present(G.SPONSOR.pt_casanova), rocco: s.mates.some(m => m.id === 'rocco'),
         cap: G.Captains && G.Captains.natOfMate ? true : true };
     });
-    ok(!c.story && !c.avail && !c.hint && !c.hinted && !c.mate && !c.baron && c.rocco, '보통 항해: 흔적·동료 셋·남작이 나오지 않고 루카가 부관');
+    ok(!c.story && !c.avail && !c.hint && !c.hinted && c.mate && !c.baron && c.rocco, '자유 항해: 흔적과 남작은 전용으로 남고, 루카가 승선하며 자코모는 등용 가능');
     ok(errors.length === 0, '콘솔 오류 0' + (errors.length ? ' — ' + errors.join(' | ') : ''));
     console.log('통과 ' + passed);
   } catch (e) { console.log('실패: ' + e.message); if (errors.length) console.log(errors.join('\n')); process.exitCode = 1; }

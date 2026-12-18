@@ -33,13 +33,13 @@
     curse: { name: '저주', text: '폭풍을 30% 더 자주 만나고, 항해 중 규율이 날마다 0.3씩 깎인다 — 천사상·성모상·대천사 미카엘상·성 니콜라스상이 함대에 있으면 막힌다' }
   };
   /** 덕 하나의 실제 효과 글 */
-  FX.keyText = function (k, v) {
+  FX.keyText = function (k, v, stormFloor) {
     var sg = v < 0 ? '−' : '+', p = pct(v);
     var floor = BAL().stormFloor != null ? BAL().stormFloor : 0.35, cut = BAL().stormDmgCut != null ? BAL().stormDmgCut : 1;
     switch (k) {
       case 'spd': return '속력 ' + sg + p + '%';
       case 'hp': return '받는 피해 ' + (v < 0 ? '+' : '−') + p + '% (해전 포격·폭풍)';
-      case 'storm': return '폭풍 만날 확률 −' + pct(Math.min(1 - floor, v * 3)) + '% · 폭풍 피해 −' + pct(Math.min(cut, v * 2)) + '%';
+      case 'storm': return '폭풍 만날 확률 −' + pct(Math.min(1 - (stormFloor == null ? floor : stormFloor), v * 3)) + '% · 폭풍 피해 −' + pct(Math.min(cut, v * 2)) + '%';
       case 'monster': return '바다 괴물이 ' + pct(Math.min(1, v)) + '% 확률로 물러남 · 괴물에게 받는 피해 −' + pct(Math.min(0.5, v)) + '%';
       case 'battle': return '해전 포격 명중 ' + sg + p + '%';
       case 'luck': return '바다 사건을 무사히 넘길 확률 ' + sg + pct(v * 2) + '%p';
@@ -97,31 +97,46 @@
   FX.has = function (sp) { return figs().some(function (f) { return f.sp && f.sp.indexOf(sp) >= 0; }); };
   FX.holy = function () { return figs().some(function (f) { return f.holy; }); };
   FX.cursed = function () { return FX.has('curse') && !FX.holy(); };
-  FX.stormFloor = function () { var b = BAL().stormFloor != null ? BAL().stormFloor : 0.35; return FX.has('calm') ? Math.min(b, 0.12) : b; };
+  FX.stormFloor = function (calm) { var b = BAL().stormFloor != null ? BAL().stormFloor : 0.35; return (calm == null ? FX.has('calm') : calm) ? Math.min(b, 0.12) : b; };
   FX.stormMul = function () { return FX.cursed() ? 1.3 : 1; };
   FX.enemyAccK = function () { return FX.has('terror') ? 0.88 : 1; };
   /** 잃을 선원 수 n → 「어머니의 품」이면 절반 (홀수는 반반) */
   FX.crewLoss = function (n) { if (!n || !FX.has('guard')) return n; var h = n / 2; return Math.floor(h) + (h % 1 && U.chance(0.5) ? 1 : 0); };
   FX.crewLossK = function () { return FX.has('guard') ? 0.5 : 1; };
   /** 「끌어 주는 꼬리」: 함대 모든 배에 미치는 속력 덕 */
-  FX.wakeSpd = function () { var v = 0; figs().forEach(function (f) { if (f.sp && f.sp.indexOf('wake') >= 0) v = Math.max(v, f.spd || 0); }); return v; };
+  FX.wakeSpd = function (list) { var v = 0; (list || figs()).forEach(function (f) { if (f.sp && f.sp.indexOf('wake') >= 0) v = Math.max(v, f.spd || 0); }); return v; };
   /** 함대 전체에 지금 걸린 효과 [{text, sp}] — 함대 정보 창 */
-  FX.fleetLines = function () {
-    var out = [], RR = R();
+  // 후보를 넣은 그림 목록만 따로 만든다. 함대·기함의 실제 참조는 음악실 계산에 그대로 쓴다.
+  FX.fleetLines = function (target, replacement) {
+    var out = [], RR = R(), ships = S().fleet.ships;
+    var byShip = ships.map(function (sh) { return sh === target ? replacement : RR.figure(sh); });
+    var list = byShip.filter(Boolean), wake = FX.wakeSpd(list), seen = {};
+    var holy = list.some(function (f) { return f.holy; });
+    var floor = FX.stormFloor(list.some(function (f) { return f.sp && f.sp.indexOf('calm') >= 0; }));
     FX.ORDER.forEach(function (k) {
       if (k === 'spd') {
-        var s = S(), sp = s.fleet.ships.map(function (sh) { var f = RR.figure(sh); return { n: sh.name, v: Math.max(f && f.spd || 0, FX.wakeSpd()) * (G.Cabins && G.Cabins.figBuff ? G.Cabins.figBuff(sh) : 1) }; });
-        if (sp.some(function (x) { return x.v; })) out.push({ text: '속력 (단 배만) — ' + sp.map(function (x) { return x.n + '호 ' + (x.v ? '+' + pct(x.v) + '%' : '그대로'); }).join(' · ') });
+        ships.forEach(function (sh, i) {
+          var v = Math.max(byShip[i] && byShip[i].spd || 0, wake) * (G.Cabins && G.Cabins.figBuff ? G.Cabins.figBuff(sh) : 1);
+          if (v) out.push({ k: 'spd' + i, text: sh.name + '호 속력 +' + pct(v) + '%' });
+        });
         return;
       }
-      var v = RR.fleetBonus(k); if (v) out.push({ text: FX.keyText(k, v) });
+      var v = RR.fleetBonus(k, null, null, byShip);
+      if (v) out.push({ k: k, text: FX.keyText(k, v, floor) });
     });
-    var fb = G.Cabins && G.Cabins.ensembleBuff ? G.Cabins.ensembleBuff() : null;   // 기함 음악실의 밴드 (js/systems/cabins.js)
-    if (fb && fb.fig > 1 && out.length) out.push({ text: '음악실의 ' + fb.ens.name + '가 연주한다 — 위 선수상의 덕 ×' + fb.fig + ' (반영됨)' });
-    var ship = G.Cabins && G.Cabins.flagship(), head = ship && RR.figure(ship);
-    if (head && head.cabin && G.Cabins.power(head.cabin) > 0) out.push({ text: head.name + ' · ' + G.CABIN[head.cabin].name + '의 힘 +' + pct(BAL().shipwreck.cabinBonus) + '% (선실 상한 적용)' });
-    var seen = {};
-    figs().forEach(function (f) { (f.sp || []).forEach(function (k) { if (seen[k] || !FX.SP[k]) return; seen[k] = 1; out.push({ sp: true, k: k, text: '「' + FX.SP[k].name + '」 ' + (k === 'curse' && FX.holy() ? '— 성스러운 선수상이 막고 있다' : FX.SP[k].text) }); }); });
+    var fb = G.Cabins && G.Cabins.ensembleBuff ? G.Cabins.ensembleBuff() : null;
+    if (fb && fb.fig > 1 && out.length) out.push({ k: 'band', text: '음악실의 ' + fb.ens.name + ' 연주 · 선수상의 덕 ×' + fb.fig + ' (반영됨)' });
+    var ship = G.Cabins && G.Cabins.flagship(), head = ship && byShip[ships.indexOf(ship)];
+    if (head && head.cabin) {
+      var gain = G.Cabins.figureGain(head);
+      if (gain != null) out.push({ k: 'cabin', text: '기함 · ' + G.CABIN[head.cabin].name + '의 힘 +' + pct(gain) + '% (선실 상한 적용)' });
+    }
+    if (holy) out.push({ k: 'holy', sp: true, text: '저주 방지 중' });
+    list.forEach(function (f) { (f.sp || []).forEach(function (k) {
+      if (seen[k] || !FX.SP[k]) return;
+      seen[k] = 1;
+      out.push({ sp: true, k: k, text: '「' + FX.SP[k].name + '」 ' + (k === 'curse' && holy ? '성스러운 선수상이 막고 있다' : FX.SP[k].text) });
+    }); });
     return out;
   };
   FX.fleetHtml = function () {

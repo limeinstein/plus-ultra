@@ -290,6 +290,22 @@
 
   // 밸런스 조정값 (2026-09-27 밸런스 패치) — 쓰는 곳은 괄호 안
   G.BALANCE = {
+    yard: {
+      step: 1000, old: [0, 10000, 30000, 70000], finalCost: 70000, discount: 0.05, famePer: 2000,
+      letterExtra: 0.2, letterDays: 60, goods: ['timber', 'hemp', 'copper'],
+      // 선박의 등급과 통상 연도는 선종표를 따른다. 장인이 따로 없으면 다른 연구항에서 초빙한다.
+      projects: {
+        hcarrack: { ports: [0, 7], start: 1480, cost: 40000, cargo: [30, 10, 5], days: 60 },
+        panokseon: { ports: [190, 226], master: 229, start: 1525, cost: 120000, cargo: [45, 15, 15], days: 90 },
+        lgalleon: { ports: [0, 7], master: 28, start: 1535, cost: 200000, cargo: [60, 20, 20], days: 120 },
+        frigate: { ports: [38, 24], master: 40, start: 1550, cost: 300000, cargo: [45, 35, 15], days: 120 },
+        eastindiaman: { ports: [24, 38], master: 23, start: 1560, cost: 500000, cargo: [80, 30, 20], days: 180 },
+        sloop: { ports: [38, 24], master: 40, start: 1580, cost: 80000, cargo: [20, 20, 5], days: 60 },
+        shipline: { ports: [38, 24], master: 29, start: 1600, cost: 1000000, cargo: [100, 30, 50], days: 240 },
+        carronade: { gear: true, lv: 4, ports: [38, 24], master: 44, cost: 30000, cargo: [5, 0, 25], days: 60 },
+        michael: { gear: true, lv: 4, ports: [0, 7], master: 28, cost: 20000, cargo: [10, 0, 5], days: 45 }
+      }
+    },
     fossilSite: { difficulty: 3, value: 11000, radius: 0.55, specimenValue: 0.2 },
     shipwreck: { hp: 3, fatigue: 15, radius: 1.8, depth: 2, difficulty: 2, rumorMonths: 60, cabinBonus: 0.25 },
     einstein: {
@@ -409,6 +425,8 @@
     pirateSurrender: { base: 0.22, damage: 0.3, crewLoss: 0.18, pressure: 0.12, near: 800, min: 0.12, max: 0.8 },
     // 산지에서 먼 시장의 운송·희소 가치. 가까운 산지가 있으면 그 거리만 쓰므로 우회 항해로 값이 뛰지 않는다.
     oceanTrade: { premium: [1, 1, 1.08, 1.3, 1.85, 2.5], bulkDemand: 0.5 },
+    // 실제 산지에서 사서 먼 소비 시장에 파는 몫만 웃돈과 수요 우대를 받는다. 거리 단위는 REGION_DIST.
+    directTrade: { minDistance: 4, premium: 0.10, demand: 0.30 },
     // 교역 성장·도시 사업·왕실 승급의 조정값.
     // shipPrices: 배 종류별 값 덮어쓰기 {id: 값}. 0.306에서 중대형 배를 2.5~4배로 올렸다가 0.310에서 되돌렸다 —
     //   돈이 곧 발견 경쟁의 시간이라 새로 시작한 제독만 묶였다(베타 피드백 #138·#139). 비워 두면 js/data/ships.js의 값.
@@ -904,6 +922,8 @@
     // 항해·육상 탐험 중 가까운 도시에 들어갈지 물었을 때 거절하면, 같은 도시의 물음을 실제 시간으로 이만큼 쉬었다가 다시 띄운다.
     landStart: { bankInset: .125 },   // 물에 걸친 성문·상륙 지점에서 마른 땅 안쪽으로 더 들어갈 거리(°)
     cityEntryPrompt: { cooldownMs: 30000 },   // 「지나간다」를 고른 뒤 같은 항구·성문을 다시 묻기까지 (실제 시간 ms) — 그 사이에도 도시를 직접 누르면 바로 들어간다
+    // 입항 거리(°). 지협 양쪽의 파나마·포르토벨로는 부두까지 뭍에 막히지 않아야 한다.
+    portEntry: { near: 0.55, arrival: 0.8, stalled: 0.6, clearApproach: { 210: true, 270: true } },
     seaSearch: { days: 1, senseBoost: 1.8, chartBonus: 1.2 },
     // 해상 괴물: 처치한 달·날부터 자료의 years년 뒤 새 해역에 재등장한다.
     dragonFire: { directK: 0.55, duration: 10, tick: 1, dotK: 0.08 }, // 거북선 용머리: 약한 직격 뒤 10초 연소. 중첩 없이 더 강한 불로 갱신한다.
@@ -947,6 +967,8 @@
     //   (2026-11-11 사용자 요청 — 베타 피드백 「알렉산드리아·베니스·이스탄불의 향신료·중국 도자기가 너무 싸고 너무 많다」.
     //    전: 알렉산드리아 후추 60닢 300통 → 리스본 243닢, 베니스 정향 366닢 → 리스본 725닢, 이스탄불 중국 도자기 435닢 → 리스본 893닢)
     relay: { buy: 0.8, sell: 0.6, floor: 1.15, stock: 0.6,
+      // 중계품 매입 뒤 쌓이는 인상률. 보통 품귀와 각각 계산해 큰 쪽만 적용한다. 실제 입하량은 그대로다.
+      pressure: { factor: 2, halfDays: 120, cap: 0.40 },
       nearEU: { 1: 0.8 },                                                     // 거리 1: 베니스·이스탄불·카파(지중해)·앤트워프(북유럽)
       nearCity: { '알렉산드리아': 0.62, '카이로': 0.62, '베이루트': 0.62 },          // 레반트·이집트 — 베네치아 갤리선이 향신료를 실어 가던 곳
       stockNear: { 1: 0.45 },
@@ -1231,7 +1253,7 @@
     // 자택에서 아이와 보내는 시간 (js/systems/homelife.js): 능력 상한 statMax · 특기를 익힐 확률 skillChance · 장부를 맡기면 지력×ledgerGold닢
     // · 가족 저녁의 피로 회복 dinnerRest · 사이가 cold 아래면 서먹한 첫마디(함께하면 +coldBonus) · 집을 longAway일 넘게 비웠다 오면 키 재기
     // · 생일 앞뒤 birthdayDays일 · 집에서 일이 생기는 간격 happenGap일·확률 happenChance · 바다에서 추억의 물건: 피로 keepFatigue부터 하루 keepChance, 피로 −keepRest
-    homelife: { statMax: 90, skillChance: 0.6, ledgerGold: 4, dinnerRest: 10, cold: 30, coldBonus: 2, longAway: 300, birthdayDays: 10,
+    homelife: { statMax: 90, skillChance: 0.6, quoteSkillMax: 1, ledgerGold: 4, dinnerRest: 10, cold: 30, coldBonus: 2, longAway: 300, birthdayDays: 10,
       happenGap: 20, happenChance: 0.55, keepChance: 0.03, keepRest: 4, keepFatigue: 25 },
     // 숨은 거처 (2026-11-05 사용자 요청 — wives.js W.lodgeAsk): 본부인이 자택에 있으면 둘째 부인부터는 총독 관저·빈 고향 자택에서 지내게 할 수 있다.
     // monthHome·monthGov: 달마다 본부인에게 들킬 확률(빈 자택 · 총독 관저) · visitWithWife: 본부인을 태우고 그 항구에 들어설 때
@@ -1245,7 +1267,7 @@
     //   특기: 기본 확률 × lvK[지금 단계] × 지력(intK) · 어른(16) 전에는 skillMax까지 · 가정교사 tutorSkill · 견습 달마다 apprSkill
     //   해마다(6~15세) goodYear 「좋은 해」(능력 +1) · badYear 「힘든 해」(그해 저절로 자라지 않음) · 어머니에게서 말 momLang · 특기 momSkill (해마다 하나씩)
     kidEdu: { potLo: 6, potHi: 26, giftPot: 6, room: 12, minP: 0.25, breakP: 0.05, statMax: 90, skillMax: 2, lvK: [1, 0.55, 0.3], intK: [0.7, 1.3],
-      tutorSkill: 0.7, apprSkill: 0.1, goodYear: 0.12, badYear: 0.1, momLang: 0.35, momSkill: 0.15 },
+      tutorSkill: 0.7, readSkillMax: 2, apprSkill: 0.1, goodYear: 0.12, badYear: 0.1, momLang: 0.35, momSkill: 0.15 },
     // 어른이 된 자식과 함께 항해 · 독립 (js/systems/kidcrew.js): 배에 타지 않은 아들은 leaveAge에 집에 들르면 떠나고, 끝내 안 들르면 letterAge에 편지로 · 노자 purse
     kidCrew: { leaveAge: 31, letterAge: 33, purse: 3000 },
     family: { portraitChoices: 4, conceive: 0.35, gapDays: 300, perMother: 5, sons: 5, daughtersPer: 2, gestation: 266, twins: 0.03, adult: 16, heirYoung: 20, eduCost: 800,

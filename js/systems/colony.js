@@ -6,7 +6,7 @@
      1·2·3 → 개척민이 곡물(밀)이나 목재를 청한다 — 항구 메뉴 「개척 물자를 넘긴다」 → 2 시장·교회 / 3 조합·감찰관 저택 / 4 총독부
      4 → 총독부에서 총독에 오른다(칭호 「○○ 총독」) · 아내와 아이들을 총독 관저로 모실 수 있다(state.player.seat = 그 도시)
    ■ 개척 도시는 자료(G.CITY_DATA)에 없는 도시라, 일지를 열 때·새로 시작할 때 G.Colony.apply()가 1000번부터 끼워 넣는다 (옛 저장·자료와 번호가 겹치지 않게).
-   ■ 저장: state.colony = { list: [{ id, key, generation, nat, owner, name, stage, founded, need: {good, qty}, nextDay, gov, built: [] }], call: { sp, day, heard, n, generation } }
+   ■ 저장: state.colony = { list: [{ id, key, generation, nat, owner, name, stage, founded, need: {good, qty}, nextDay, gov, rewarded, built: [] }], call: { sp, day, heard, n, generation } }
      없으면 아직 일어나지 않은 것 (옛 저장 그대로 열린다). state.player.seat — 가족이 사는 도시 (없으면 고향 player.home). */
 (function (G) {
   'use strict';
@@ -159,18 +159,37 @@
   }
 
   // ================================================================ 왕궁
+  function courtLines(sp) {
+    return sp.id === 'kr_king' ? (SP().voiceKey(sp) === 'eastQueen' ? L.krQueen : L.kr) : L;
+  }
+  // 취임과 별개로 총독부가 선 도시마다 한 번. 옛 일지의 완공 도시도 함께 치하한다.
+  function awaitingReward(e) { return e.stage >= 4 && !e.rewarded; }
+  CO.rewardSponsor = function () { return CO.list().some(awaitingReward) ? commissioner() : null; };
+  async function reward(sp, towns) {
+    var item = G.ITEM[K().rewardItem], names = towns.map(function (e) { return '「' + e.name + '」'; }).join(', ');
+    var kept = R.addItem(item.id, { qty: towns.length });
+    if (!kept) R.storage().push({ id: item.id, qty: towns.length });
+    towns.forEach(function (e) { e.rewarded = U.dateNum(S().date); });
+    var prize = item.name + ' ' + towns.length + '개';
+    G.State.log(names + ' 개척 포상으로 ' + kingName(sp) + '에게서 ' + prize + '를 받았다.' + (kept ? '' : ' 자택 보관함에 맡겼다.'));
+    await say(sp.bld === 'mansion' ? L.councilPraise : courtLines(sp).praise, SP().speaker(sp), { towns: names, item: item.name });
+    UI.toast('개척 포상 · ' + prize + (kept ? '' : ' (자택 보관함)'), { src: G.Img.itemSrc(item), icon: 'crown' }, 5500);
+  }
   CO.palaceItems = function (sp) {
     var cl = CO.st(); if (!cl || !cl.call || !sp || sp.id !== cl.call.sp) return [];
     return [{ label: '새 도시 개척', icon: 'flag', sub: '부르심', onClick: function () { return CO.audience(sp); } }];
   };
   CO.onEnter = async function (sp) {
-    var cl = CO.st(); if (!cl || !cl.call || !sp || sp.id !== cl.call.sp || cl.call.heard) return false;
+    var cl = CO.st(); if (!cl || !sp) return false;
+    var home = CO.rewardSponsor();
+    if (home && sp.id === home.id) await reward(sp, cl.list.filter(awaitingReward));
+    if (!cl.call || sp.id !== cl.call.sp || cl.call.heard) return false;
     await CO.audience(sp); return true;
   };
   CO.audience = async function (sp) {
     var cl = CO.st(), s = S(); if (!cl || !cl.call) return;
     var who = SP().speaker(sp);
-    var lines = sp.id === 'kr_king' ? (SP().voiceKey(sp) === 'eastQueen' ? L.krQueen : L.kr) : L;
+    var lines = courtLines(sp);
     if (!cl.call.heard) { cl.call.heard = 1; await say(sp.bld === 'mansion' ? L.councilPlea : cl.call.n ? lines.again : lines.plea, who); }
     var v = await UI.ask(fill(lines.ask), [{ label: '세울 곳을 고른다', value: 'pick' }, { label: '조금 더 생각해 본다', value: 'later' }], who);
     if (v !== 'pick') { await say(lines.later, who); return; }
@@ -338,6 +357,8 @@
       else if (c.goods && c.goods.indexOf(e.need.good) >= 0 && R.facilities(c).trade) out.push({ kind: 'trade', icon: 'seal', text: e.name + '에 보낼 ' + goodName(e.need.good) + '을 여기 교역소에서 살 수 있다 (' + have + '/' + e.need.qty + '통)' });
     });
     var cl = CO.st();
+    var home = CO.rewardSponsor();
+    if (home && home.city === c.id) out.push({ kind: home.bld, arg: R.bldArg(home), icon: 'crown', hot: true, text: seatName(home) + '에서 개척 포상을 받는다' });
     if (cl && cl.call) { var sp = G.SPONSOR[cl.call.sp]; if (sp && sp.city === c.id) out.push({ kind: sp.bld, arg: R.bldArg(sp), icon: 'flag', hot: true, text: seatName(sp) + '에서 새 도시 일로 부른다' }); }
     return out;
   };
@@ -363,7 +384,11 @@
     // 거리로 나가 새 건물을 보여 준다
     if (C.current()) await C.leave();
     await CO.showStage(c, e, e.stage, { title: e.name + ' — ' + (STAGES[e.stage] || {}).name, sub: buildings + subject + ' 섰다', scene: 'stage' + e.stage });
-    if (e.stage === 4) await say(L.govAsk, who, { colony: e.name });
+    if (e.stage === 4) {
+      await say(L.govAsk, who, { colony: e.name });
+      var home = commissioner();
+      if (home) UI.toast(seatName(home) + '에서 개척 포상을 받을 수 있다.', 'crown', 5500);
+    }
   };
 
   // ================================================================ 그림: 새 건물이 선 거리
@@ -449,10 +474,12 @@
       (!left ? ' · 모든 터를 골랐습니다.' : n >= th.length ? ' · 다음 세대에 더 개척할 수 있습니다.' :
         cl.call ? '' : ' · 다음 부름은 통합 명성 ' + U.num(th[n]) + '부터입니다.') + '</p>';
     if (cl.call) { var sp = G.SPONSOR[cl.call.sp]; if (sp) h += '<div class="hint-item"><div class="tx">' + U.esc(seatName(sp)) + '에서 새 도시를 세울 제독을 부른다.</div></div>'; }
+    var home = CO.rewardSponsor();
     cl.list.forEach(function (e) {
       var site = CO.site(e.key) || {}, st = STAGES[e.stage] || {};
       var next = e.stage === 0 ? '개척지에 육로 또는 해로로 도착하면 도시를 세운다' : e.need ? '개척 물자: ' + goodName(e.need.good) + ' ' + e.need.qty + '통 (가져온 것 ' + haveQty(e.need.good) + '통) — 항구에서 넘긴다'
         : e.stage < 4 ? '개척민이 다음 물자를 헤아리는 중 (약 ' + Math.max(0, (e.nextDay || 0) - S().day) + '일)' : e.gov ? '총독 ' + S().player.name + (S().player.seat === e.id ? ' · 가족이 총독 관저에 산다' : '') : '총독부가 섰다 — 총독에 오를 수 있다';
+      if (home && awaitingReward(e)) next += ' · ' + seatName(home) + '에서 개척 포상';
       h += '<div class="kv colony-kv"><div>' + U.esc(G.CITY_DATA[e.id] ? G.CITY_DATA[e.id].name : e.name) + '</div><div>' + U.esc(site.name || '') + ' · <b>' + U.esc(st.name || '') + '</b> (' + e.stage + '/4)<br><small class="muted">' + U.esc(next) + '</small></div></div>';
     });
     return h;

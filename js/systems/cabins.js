@@ -368,24 +368,29 @@
     return (kind === 'fossil' ? '지력' : '무력') + ' +' + B().decoration.stat + ' · ' +
       CB.decorTraining(type) + ' +' + Math.round(CB.decorRate(type, kind) * 100) + '%';
   };
-  function roomPower(c, m, plain) {
+  function roomPower(c, m, plain, figure) {
     if (!m || !G.MATE[m.id] || c.noStaff || c.id === 'hold') return 0;   // 창고와 거주용 빈 선실은 직무 효과가 없다
-    var ship = CB.flagship(), fig = ship && R().figure(ship);
+    var ship = CB.flagship(), fig = figure === undefined ? ship && R().figure(ship) : figure;
     var mult = fig && fig.cabin === c.id ? 1 + G.BALANCE.shipwreck.cabinBonus : 1;
     return mult * (1 + CB.roomLevel(c, m)) * CB.eff(m) * (!plain && c.id === 'musicroom' ? CB.musicInstrument(m).mult : 1);
   }
   /** 방 하나의 힘: 비었거나 거주용 빈 선실이면 0, 직무 선실에 사람이 있으면 (1 + 특기 단계) × 충성 효율 */
   CB.powerAt = function (i) { var rooms = CB.rooms(), c = G.CABIN[rooms[i]], pw = c ? roomPower(c, CB.occupant(i)) : 0; return pw ? pw * CB.ensembleBuff().mult : 0; };
   /** 이 종류 방의 힘을 모두 더한 값 (상한 G.BALANCE.cabins.cap). 고정 자리는 그 역할을 맡은 사람으로 센다 */
-  function basePower(type) {
+  function basePower(type, figure) {
     var s = S(); if (!s || !s.fleet || !s.fleet.ships.length) return 0;
     var c = G.CABIN[type]; if (!c) return 0;
     var sum = 0, weighted = 0;
-    if (c.fixed && c.role) sum = roomPower(c, CB.roleMate(c.role));
-    else { var rooms = CB.rooms(); for (var i = 0; i < rooms.length; i++) if (rooms[i] === type) { var m = CB.occupant(i); sum += roomPower(c, m, true); if (type === 'musicroom') weighted += roomPower(c, m); } }
+    if (c.fixed && c.role) sum = roomPower(c, CB.roleMate(c.role), false, figure);
+    else { var rooms = CB.rooms(); for (var i = 0; i < rooms.length; i++) if (rooms[i] === type) { var m = CB.occupant(i); sum += roomPower(c, m, true, figure); if (type === 'musicroom') weighted += roomPower(c, m, false, figure); } }
     var caps = B().caps || {};
     return Math.min(caps[type] || B().cap || 8, sum) * (type === 'musicroom' && sum ? weighted / sum : 1);
   }
+  // 기함 후보의 선수상이 선실 상한을 적용한 뒤 실제로 더하는 비율. 공통 연주 배율은 양쪽에서 상쇄된다.
+  CB.figureGain = function (fig) {
+    var plain = basePower(fig.cabin, null);
+    return plain ? Math.max(0, basePower(fig.cabin, fig) / plain - 1) : null;
+  };
   CB.power = function (type) { var pw = basePower(type); return pw ? pw * CB.ensembleBuff().mult : 0; };
   CB.cannonDodge = function () {
     var k = B().cannonDodge;
@@ -730,7 +735,7 @@
     s.mates.forEach(function (m) {
       var d = G.MATE[m.id]; if (!d) return;
       var type = CB.roomOf(m);
-      var mult = amp * (1 + CB.display(m, type).bonus);
+      var mult = amp * (1 + CB.display(m, type).bonus) * (G.Retainer ? G.Retainer.growK(m) : 1);   // 가문의 교육 — 가신은 지력에 따라 더 빨리 익힌다 (js/systems/retainer.js)
       CB.growSkills(type).forEach(function (gs) { growOne(m, d, type, gs.sk, gs.rate, mult, out); });   // 주 특기와 보조 특기 모두
     });
     if (out.length) CB.ensembleBuffClear();

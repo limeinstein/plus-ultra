@@ -58,7 +58,7 @@
     fold.oninput = function () { viewer.fold(Number(fold.value) / 100); };
   }
 
-  G.CabinView.exterior = function () {
+  G.CabinView.exterior = function (typeId) {
     var s = G.Game.state, owned = listShips(s), fleetN = s.fleet.ships.length;
     var viewer, current, catalog = false, index = 0, list = owned;
     var html = '<div class="cx-layout"><div class="cx-left">' +
@@ -77,7 +77,7 @@
       '<div class="cx-feat"></div><div class="cx-item"><canvas class="cx-cloth" width="160" height="160"></canvas>' +
       '<div><b class="cx-shape"></b><div class="cx-design"></div></div></div>' +
       '<div class="cx-item"><span class="cx-figure"></span><div><b>선수상</b><div class="cx-fig-name"></div></div></div></div>' +
-      '<div class="cx-hint"></div><button class="btn navy cx-return">선실로 돌아가기</button></div></div>';
+      '<div class="cx-hint"></div><button class="btn navy cx-return">' + (typeId ? '돌아간다' : '선실로 돌아가기') + '</button></div></div>';
     var win = G.UI.window({ title: '배 외관', icon: 'ship', width: 1260, html: html, parch: false,
       pauseScene: true, onClose: function () { if (viewer) viewer.dispose(); } });
     win.el.classList.add('cx-window');
@@ -115,20 +115,23 @@
       });
     }
     function switchList(all) {
-      var type = current && current.type;
+      var type = current ? current.type : typeId;
       catalog = all; list = all ? G.SHIP_TYPES : owned;
       el('all').setAttribute('aria-pressed', String(all)); el('owned').setAttribute('aria-pressed', String(!all));
       pick.replaceChildren();
       list.forEach(function (v) { pick.add(new Option(all ? v.name : v.name + '호', all ? v.id : v.uid)); });
       show(all ? Math.max(0, list.findIndex(function (v) { return v.id === type; })) : 0);
     }
+    // 배를 잃고 조선소에 왔을 때도 살 배는 둘러볼 수 있다.
+    el('owned').disabled = !owned.length;
     el('owned').onclick = function () { if (catalog) switchList(false); };
     el('all').onclick = function () { if (!catalog) switchList(true); };
     el('prev').onclick = function () { show(index - 1); };
     el('next').onclick = function () { show(index + 1); };
     el('return').onclick = function () { win.close(); };
     pick.onchange = function () { show(pick.selectedIndex); };
-    switchList(false);
+    // 구입 전에는 선택한 선종의 기본 모습, 선실에서는 내 기함을 먼저 연다.
+    switchList(!!typeId || !owned.length);
     return win.result;
   };
 })(window.G = window.G || {});

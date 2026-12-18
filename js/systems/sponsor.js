@@ -224,6 +224,8 @@
     if (task && (task.sp === sp.id || G.Court.missionAt(sp))) return true;
     if (p && !p.end && p.sp === sp.id) return true;
     if (cl && cl.call && cl.call.sp === sp.id) return true;
+    var reward = cl && G.Colony.rewardSponsor();
+    if (reward && reward.id === sp.id) return true;
     if (G.Barb && G.Barb.callDue(sp)) return true;
     if (G.Tudor && (G.Tudor.envoyAudience(sp) || G.Tudor.knightDue(sp) || G.Tudor.calaisDue(sp))) return true;
     return !!(G.Medici && G.Medici.kingAudience(sp));

@@ -1,5 +1,33 @@
 # images — 그림 교체 폴더
 
+### 틀링깃 마을 거리 (2026-12-18)
+
+거리의 일곱 시설은 `exteriors/front/시설@324.webp`를 먼저 씁니다. 마을 배경과 실내는 `plant-native-20261119/`의 기존 그림입니다. `exteriors/시설@324`는 풍경까지 들어간 전경 그림입니다. [원화와 문턱 위치](../art_sources/tlingit-20261218/README.md)
+
+게임 폴더의 [그림 관리.cmd](<../그림 관리.cmd>)에서 코드와 한글 이름으로 검색할 수 있습니다. [사용법](../tools/그림관리.md)을 먼저 보세요. `managed/`는 하나의 코드만 분리한 그림, `_links-off.json`은 사람이 명시적으로 해제한 연결을 보관하는 전용 경로입니다. 처음 해당 작업을 할 때 생깁니다. 둘 다 임의로 지우면 목록을 다시 만들 때 연결이 바뀔 수 있습니다.
+
+### 가문의 맹세와 세대 교체 (2026-12-18)
+
+[사건 그림과 게임 화면 비교](../art_sources/retainer-20261218/index.html) · [한눈에 보기](../art_sources/retainer-20261218/preview.jpg) · [원화와 제작 지시문](../art_sources/retainer-20261218/prompts.json)
+
+`family-events/retainer/`의 그림은 1881×836 WebP입니다. 이름 끝의 두 글자는 왼쪽부터 남성(m)과 여성(f)을 나타냅니다. 예를 들어 `mentor_fm.webp`는 여성 스승과 남자 제자입니다.
+
+| 이름 | 왼쪽 | 오른쪽 | 표시 시점 |
+| --- | --- | --- | --- |
+| `oath_*` | 제독 | 가신 | 맹세를 받거나 가신장을 세울 때 |
+| `mentor_*` | 스승 | 제자 | 스승을 정하거나 바꿀 때 |
+| `aide_*` | 스승 | 새 제독 | 은퇴한 선대와 작별한 뒤 또는 선대의 장례 뒤 |
+
+어머니가 아들에게 나침반을 건네는 그림은 기존 키 `family-events/female/35_adult_son_first_command`에 `managed/family-events/female/35_adult_son_first_command.webp`를 연결했습니다. 기존 파일도 남아 있습니다.
+
+### 현재 인물 초상 규격 (2026-12-16)
+
+[세 쌍 표본](../art_sources/portrait-standard-20261216/standards-contact.jpg) · [얼굴상 전후 대조표](../art_sources/portrait-standard-20261216/index.html) · [제작과 복구](../art_sources/portrait-standard-20261216/README.md)
+
+- `portraits/`와 `maid-styles/`의 모든 얼굴상은 **448×448 투명 WebP**입니다. 이전 작업 기록의 384·512·640·1024·1254px 얼굴상과 PNG 파일명은 당시 규격입니다. 실제 경로는 그림 관리에서 확인하세요.
+- 신데렐라처럼 머리와 어깨, 가슴이 보이도록 확정 무릎상에서 뽑습니다. 그림을 확대한 얼굴만 따로 그리거나 머리 장식·표정·의상을 바꾸지 않습니다. 목록과 도감은 이 파일을 바로 씁니다.
+- 새 무릎상은 1024×1536 투명 WebP로 양 무릎을 온전히 담고 바로 밑에서 끝냅니다. 발·발목·뒤꿈치·발끝·신발이 한쪽이라도 보이면 다시 맞춥니다. 앉거나 다리를 올린 자세도 같습니다. 옛 그림을 만드는 도구를 다시 실행할 때도 이 기준을 우선합니다.
+
 ### 육상전 부대장
 
 - `sprites/lw_cap_00.webp`부터 `lw_cap_27.webp`까지는 768×768 투명 그림입니다. 한 칸은 192×192이며, 오른쪽을 보는 인물의 발을 칸 안의 (96, 183)에 맞춥니다. 가로로 대기, 이동, 공격 준비, 공격 순입니다.
@@ -34,7 +62,9 @@
 
 일반 제독 41종과 이야기 주인공 5명은 거리 동작 그림 40종을 나누어 씁니다. 아드리안은 두 모드에서 모두 검은 코트의 선장(`blackcoat_captain`)과 같은 걸음과 일기토 동작을 씁니다. `characters/<외형>/motion/`에서 `stride_walk`·`stride_run`은 8×1, `walk`·`run`·`back`은 7×7, `idle`은 6×6입니다. 서 있을 때는 `walk` 첫 칸을 씁니다. 걷기·달리기 낱장은 보폭 시트와 같은 순서와 크기로 맞춥니다. 시트를 교체하면 `python -X utf8 tools/hero_motion_alignment.py --write`로 `js/data/heromotion.js`의 칸별 위치를 다시 계산합니다. [동작별 보기](../art_sources/hero-motion-20261214/index.html) · [그림 배치와 검사](../art_sources/hero-motion-20261214/README.md)
 
-이야기 주인공 다섯 명은 일반 항해에서도 같은 나이별 초상을 씁니다. `portraits/story-player/`의 `navigator_white`, `jessica`, `adrian`, `arslan`, `soyoung` 뒤에 `_child`(5세) 또는 `_teen`(15세)을 붙입니다. 새 얼굴상은 512×512 WebP, 같은 이름에 `_half`를 붙인 무릎상은 1024×1536 WebP입니다. 20·40·70세의 경로는 [성장 초상첩](../art_sources/story-heroes-20261215/index.html)에서 그림을 누르면 확인할 수 있습니다. 아르슬란의 70세 이야기 복장은 `arslan_crown_elderly`와 `arslan_cardinal_elderly`입니다. 새 두 제독과 가족의 그림을 함께 쓰는 경로는 `tools/images.py`의 `story_player_files`에서 정합니다. [원화와 제작 기록](../art_sources/story-heroes-20261215/README.md)
+일반 항해에서 이야기 주인공 다섯 명의 어린 시절과 소년·소녀 시절 그림은 `portraits/story-player/`의 `navigator_white`, `jessica`, `adrian`, `arslan`, `soyoung` 뒤에 `_child`(5세) 또는 `_teen`(15세)을 붙입니다. 새 얼굴상은 448×448 투명 WebP, 같은 이름에 `_half`를 붙인 무릎상은 1024×1536 투명 WebP입니다. 20·40·70세의 경로는 [성장 초상첩](../art_sources/story-heroes-20261215/index.html)에서 그림을 누르면 확인할 수 있습니다. 새 두 제독과 가족의 그림을 함께 쓰는 경로는 `tools/images.py`의 `story_player_files`에서 정합니다. [원화와 제작 기록](../art_sources/story-heroes-20261215/README.md)
+
+「돌아오는 배의 값」은 선택 화면과 본편 시작 나이인 18세부터 청년 초상 `arslan`과 `arslan_half`를 씁니다. 시장에서 떠올리는 어린 아르슬란은 `portraits/npc/ar_YA`를 씁니다. 70세 이야기 복장은 `arslan_crown_elderly`와 `arslan_cardinal_elderly`입니다.
 
 난파선 26척의 인양 GIF는 `discoveries/`, 마지막 장면과 게임용 재생 시트는 `discovery-ends/`, `discovery-sheets/`에서 읽습니다. 산타 마리아호·플로르 데 라 마르호·안티키테라 난파선·노아의 방주는 각 폴더의 `shipwrecks/`에 새 인양 장면이 있고, 기존 발견 기록도 열어볼 수 있습니다. 배에서 떼어 낸 선수상은 조선소와 수첩에서 같은 `figureheads/bow_<발견 ID>.webp`를 씁니다. [난파선 26척과 선수상, 추가 발견 그림](../artifacts/shipwreck-art-20261213/index.html)
 
@@ -286,7 +316,7 @@ Claude 작업본에 추가된 함포와 신기전 화차, 사건 물품은 `item
 | 교역품 | `goods/교역품ID.webp` (후추 `pepper`, 비단 `silk`, 대포 `cannon` 등) · 갈래 공통 `good-kinds/갈래.webp` | 투명 배경 정사각형, 권장 192×192 |
 | 지도에 남는 역사·종교 유적 모형 | `map-discoveries/ruins-1.png` … `ruins-10.png`, `new-ruins-1.png` … `new-ruins-4.png` — 도시 밖 유적 200곳을 4×4 셀에 배치. 직접 발견한 뒤 항해·육상·해도에 표시 | 투명 배경 PNG, 4열×4행 |
 | 지도에 남는 자연 경관 모형 | `map-discoveries/nature-1.png` … `nature-7.png`, `new-nature-1.png` … `new-nature-2.png` — 육상·항해 자연 경관 124곳(솔로몬의 광산 포함)을 4×4 셀에 배치. 직접 발견한 뒤 항해·육상·해도에 유적과 같은 크기로 표시 | 투명 배경 PNG, 4열×4행 |
-| 배 | `ships/배ID.webp` — 기함 선실에서 갑판·격벽·선실 칸이 보이는 측면 단면도 36종 (예: caravel·carrack·galleon·galley·dhow·junk·baochuan·panokseon·geobukseon·atakebune …, 전체 목록은 `python tools/images.py --list`, 모음은 `docs/art/flagship-cabin-cutaway-ships-preview.jpg`) | 880×480 |
+| 배 | `ships/배ID.webp` — 조선소·도감·기함 선실 공용 측면 단면도 45종. 그림을 바꿀 때는 `js/ui/cabinview.js`의 선실 자리도 맞춥니다. [단면도와 3D 외관 비교](../artifacts/ship-match-20261218/index.html) | 880×480 |
 | 항해·해전 8방향 동작 배 | `ships-nav/배ID.webp` — `python tools/ship3d/bake.py`가 three.js 3D 모형으로 굽는 정박 3장·표류 5장·질주 8장 시트(치수·돛대 자리는 `tools/render_ship_sprites.py`와 같다) | 자동 생성 1792×3584, 셀 224×224, 수면 피벗 (112,139), 투명 배경 |
 | 기함 선실 | `cabins/선실ID.webp` — 함장실 `captain`, 부관실 `adjutant`, 조타실 `helm`, 파수대 `lookout`, 갑판 `deck`, 빈 선실 `hold`, 지도 제작실 `chart`, 요리실 `galley`, 식당 `mess`, 회계실 `account`, 예배실 `chapel`, 진료실 `sick`, 오락실 `rec`, 조범실 `rig`, 선박 수리실 `repair`, 사육실 `pen`, 포격실 `gun`, 해병 대기실 `marine`, 화실 `studio`, 조각실 `sculpt`, 음악실 `musicroom`, 참모실 `staff`, 창고 `store`, 통역실 `interp` | 정사각형, 권장 320×320 |
 | 항해 효과 스프라이트 시트 | `effects/ship_spray.png`, `effects/departure_gull.png` | 1024×512, 4열×2행, 셀 256×256, 투명 배경 |
@@ -363,6 +393,10 @@ Claude 작업본에 추가된 함포와 신기전 화차, 사건 물품은 `item
 - 해질녘·저녁 전용 그림이 없으면 기본 그림에 옅은 노을빛을 입혀 씁니다.
 - 바다 지도, 육상 탐험 지도, 해전 화면은 실시간으로 그리는 화면이라 파일로 바꾸지 않습니다.
 - claude.ai에 올리는 한 파일짜리 판은 16MB까지입니다. 그림을 많이 넣을 때는 JPG(품질 80 안팎)로 저장하세요.
+
+## 「바닷길 노래」 3막 선창 (2026-12-18)
+
+[밥풀 한 톨](song/cuts/imcheosa_unmask.webp)은 1881×836(9:4) 사건 원화다. 임처사가 탈을 벗는 순간부터 소영이 몰래 탄 이유를 물을 때까지 나오고, 임처사가 밥풀을 떼면 맨얼굴 무릎상으로 돌아간다. 합류 뒤에는 수첩의 「소영의 지도」에서 다시 볼 수 있다.
 
 ## 「바닷길 노래」 인물·사건 원화 (2026-11-20)
 

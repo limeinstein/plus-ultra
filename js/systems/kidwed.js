@@ -37,9 +37,14 @@
     return t === 2 && o === 0 ? '스무' : T[t] + O[o];
   }
   KW.hae = hae;
+  /** 딸과 한집에 사는 어머니 (둘째 이하 부인의 집에 사는 딸이면 그 친어머니 — wives.js W.momSpeaker) */
+  function momSp(k) {
+    if (k && G.Wives && G.Wives.momSpeaker) return G.Wives.momSpeaker(k);
+    return S().player.wife ? F().wifeSpeaker() : null;
+  }
   function fill(t, k, extra) {
     var s = S(), p = s.player, sp = crown(), o = {
-      name: k ? k.name : '', years: k ? hae(F().kidAge(k)) : '열여덟', father: p.name, mother: F().wifeName ? F().wifeName() : '',
+      name: k ? k.name : '', years: k ? hae(F().kidAge(k)) : '열여덟', father: p.name, mother: k && G.Wives && G.Wives.momName ? G.Wives.momName(k) : F().wifeName ? F().wifeName() : '',
       king: sp && G.Sponsor ? G.Sponsor.holderName(sp) : '국왕 전하', court: sp ? G.CITY_DATA[sp.city].name : '',
       nation: G.R.nationName ? G.R.nationName(p.nation) : ''
     };
@@ -57,7 +62,7 @@
     for (var i = 0; i < list.length; i++) {
       var l = list[i], who = l.slice(0, 2), t = fill(l.slice(2), k, extra);
       if (who === 'k:') await G.UI.say(t, HL().speaker(k));
-      else if (who === 'w:') { if (S().player.wife) await G.UI.say(t, F().wifeSpeaker()); }
+      else if (who === 'w:') { var ms = momSp(k); if (ms) await G.UI.say(t, ms); }
       else await G.UI.say(t, {});
     }
   }
@@ -89,7 +94,7 @@
     var herald = G.Scenes.city && G.Scenes.city.npc ? G.Scenes.city.npc('herald', '왕실 전령') : npc('herald', 'official', '왕실 전령');
     herald.lang = 3; herald.li = null;
     await say(d.herald, herald, k);
-    if (p.wife) await say(d.mother, F().wifeSpeaker(), k);
+    var mom = momSp(k); if (mom) await say(d.mother, mom, k);
     await say(d.daughter, HL().speaker(k), k);
     var v = await UI.ask(fill(d.ask, k), [{ label: fill(d.yes, k), value: 'yes' }, { label: fill(d.no, k), value: 'no' }], HL().speaker(k));
     if (v !== 'yes') { await lines(d.noSay, k); k.wedNext = s.day + (b.waitDays || 365); F().addBond(k, 3); G.State.log(k.name + '의 왕실 혼담을 한 해 미루었다.'); return; }

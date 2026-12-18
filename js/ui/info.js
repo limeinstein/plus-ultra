@@ -532,7 +532,7 @@
     return SRC[p[0]] || '';
   }
 
-  PAGES.contract = function (el) {
+  PAGES.contract = function (el, win) {
     var s = S(), k = s.contract;
     var html = '';
     if (k) {
@@ -588,6 +588,8 @@
         met.map(function (id) { var sp = G.SPONSOR[id], r = s.sponsors[id]; return '<tr><td>' + G.Sponsor.holderName(sp) + ' <small class="muted">' + sp.title + '</small></td><td>' + G.CITY_DATA[sp.city].name + '</td><td>' + G.POWER_NAME[sp.pw] + '</td><td class="num">' + Math.round(r.trust || 0) + '</td><td class="num">' + (r.done || 0) + '</td></tr>'; }).join('') + '</table>';
     }
     el.innerHTML = html;
+    var yard = G.Scenes.city.B.shipyard;
+    if (yard && yard.researchNotes) yard.researchNotes(el, win);
   };
 
   /** 수첩 교역: 소비시장의 시대 수요 (js/systems/era.js) — 많이 찾는 것·덜 찾는 것·곧 오를 것 */

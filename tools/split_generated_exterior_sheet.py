@@ -20,9 +20,12 @@ def main() -> None:
     parser.add_argument("targets", nargs="+")
     parser.add_argument("--cols", type=int, required=True)
     parser.add_argument("--rows", type=int, required=True)
+    parser.add_argument("--trim-alpha", type=int, default=0, help="여백을 잴 때만 무시할 알파 최댓값(0~254)")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
 
+    if not 0 <= args.trim_alpha < 255:
+        parser.error("--trim-alpha 값은 0~254 사이여야 합니다.")
     if len(args.targets) > args.cols * args.rows:
         raise SystemExit("대상 수가 시트 칸 수보다 많습니다")
 
@@ -55,7 +58,10 @@ def main() -> None:
                     pixels[labels == component] = 0
             image = Image.fromarray(pixels, "RGBA")
 
-        box = image.getchannel("A").getbbox()
+        alpha = image.getchannel("A")
+        if args.trim_alpha:
+            alpha = alpha.point(lambda a: 255 if a > args.trim_alpha else 0)
+        box = alpha.getbbox()
         if not box:
             raise SystemExit(f"{index + 1}번 칸에 불투명 픽셀이 없습니다")
         image = image.crop(box)

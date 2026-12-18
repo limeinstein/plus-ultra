@@ -23,6 +23,8 @@ catch (_) { playwright = require('../tools/procedural_art/node_modules/playwrigh
     await page.goto(pathToFileURL(path.resolve(__dirname, '..', process.env.PAGE || 'index.html')).href,
       { waitUntil: 'domcontentloaded', timeout: 90000 });
     await page.waitForFunction(() => window.G && G.Ledger && G.Rel && G.Explore && G.Info);
+    // 도시의 할 일을 조회할 때 보물 의뢰가 해안 지도를 읽는다.
+    await page.evaluate(() => G.Game.ensureGeo());
     const passed = await page.evaluate(() => {
       const passed = [];
       function ok(value, message) { if (!value) throw new Error(message); passed.push(message); }
@@ -84,11 +86,13 @@ catch (_) { playwright = require('../tools/procedural_art/node_modules/playwrigh
     const names = await page.evaluate(() => ({ sev: G.CITY_DATA[window.__ledgerEmbargo.sev].name, lon: G.CITY_DATA[window.__ledgerEmbargo.lon].name }));
     assert(!notebook.includes(names.sev) && notebook.includes(names.lon), '수첩 화면에서도 거래 금지 항구 대신 런던을 표시한다');
     await page.keyboard.press('Escape');
+    await page.locator('.modal-back').last().waitFor({ state: 'hidden' });
     await page.evaluate(() => { window.__tradeBuy = G.Scenes.city.B.trade.buy(G.CITY_DATA[window.__ledgerEmbargo.lis]); });
     await page.waitForSelector('input.bpick');
     const buy = await page.locator('tr.click[data-id="' + await page.evaluate(() => window.__ledgerEmbargo.gid) + '"]').innerText();
     assert(!buy.includes(names.sev) && buy.includes(names.lon), '구입 화면의 최고 매각지에서 거래 금지 항구를 제외한다');
-    await page.keyboard.press('Escape');
+    await page.locator('.foot button').filter({ hasText: '돌아간다' }).last().click();
+    await page.waitForSelector('input.bpick', { state: 'hidden' });
     await page.evaluate(() => window.__tradeBuy);
     assert.deepStrictEqual(errors, [], '콘솔 오류 0');
     console.log('  ✓ 교역 수첩·구입 화면 확인, 콘솔 오류 0');

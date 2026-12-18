@@ -162,7 +162,7 @@
       else {
         // unpaid: loyalty drops
         paid = false;
-        s.mates.forEach(function (m) { R.setLoyal(m, (m.loyal == null ? 70 : m.loyal) - 20); });
+        s.mates.forEach(function (m) { R.setLoyal(m, (m.loyal == null ? 70 : m.loyal) - (G.Retainer ? G.Retainer.unpaidDrop(m) : 20)); });   // 가신은 덜 떨어지는 대신 서운함이 쌓인다 (js/systems/retainer.js)
         // 충성이 바닥난 사람은 곧 떠나겠다고 나선다 — 붙잡을 수 있다 (G.Cabins.monthly → farewell)
       }
     }
@@ -182,6 +182,7 @@
     if (!paid || unpaidCrew) {
       if (!s.flags.wageUnpaid) { s.flags.wageUnpaid = 1; out.push({ icon: 'coin', text: '소지금이 바닥나 급료를 치르지 못했다! 급료가 밀리는 동안 동료들의 충성이 달마다 떨어지고, 선원들 사이에 불평이 번진다.' }); }
     } else if (s.flags.wageUnpaid) delete s.flags.wageUnpaid;
+    if (G.Retainer && !laidUp) out = out.concat(G.Retainer.newMonth(paid));   // 가문의 가신: 서운함 · 맹세 · 스승의 가르침 (js/systems/retainer.js)
     if (G.Cabins && !laidUp) out = out.concat(G.Cabins.monthly(paid));
     if (G.Squads) out = out.concat(G.Squads.newMonth());   // 상선대·해적단: 해적단의 한 달 · 임금 · 본부 금고 (js/systems/squads.js)
     // 항해사들이 이웃 도시로 옮기거나 머문다

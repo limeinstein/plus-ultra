@@ -234,27 +234,45 @@
 
   // ---------------------------------------------------------------- 조선 기술 (도시의 공업 수준)
   /* 도시마다 조선 기술 등급(1~5)이 있다. 기본 = 도시 크기(1~3) + 이름난 조선소면 1 (최대 4).
-     조선소에 기술 투자를 하면 1만·3만·7만 닢에서 한 등급씩(최대 +3, 전체 5등급까지) 오른다.
+     조선소에 기술 투자를 하면 4등급까지 종전 문턱을 쓰고 5등급 공사에만 별도 비용을 내어(최대 +3, 전체 5등급까지) 오른다.
      배마다 등급(lv)이 있어 그 도시 기술이 모자라면 짓지 못한다. 어느 배를 짓는지는 여전히 그 고장의 전통(조선소 목록)이 정한다. */
   SH.TECH_CENTERS = [0, 7, 3, 12, 29, 28, 112, 24, 23, 38, 45, 44, 56, 152, 148, 169, 176, 175, 174, 177, 190, 192, 196];
-  SH.TECH_INV = [0, 10000, 30000, 70000];
+  SH.TECH_INV = G.BALANCE.yard.old;
   SH.techBase = function (c) { return Math.min(4, Math.max(1, c.size) + (SH.TECH_CENTERS.indexOf(c.id) >= 0 ? 1 : 0)); };
   SH.techAmt = function (c) { var s = S(); return (s.tech && s.tech[c.id]) || 0; };
-  SH.techBonus = function (c) { var a = SH.techAmt(c), b = 0; for (var i = 1; i < SH.TECH_INV.length; i++) if (a >= SH.TECH_INV[i]) b = i; return b; };
-  SH.tech = function (c) { return Math.min(5, SH.techBase(c) + SH.techBonus(c)); };
-  /** 이 조선소가 오를 수 있는 마지막 등급까지 필요한 나머지 투자액 */
-  SH.techRemaining = function (c) {
-    var bonus = Math.min(5 - SH.techBase(c), SH.TECH_INV.length - 1);
-    return Math.max(0, SH.TECH_INV[bonus] - SH.techAmt(c));
+  SH.migrateTech = function (s) {
+    if (s.yardLegacy) return;
+    s.yardLegacy = {};
+    Object.keys(s.tech || {}).forEach(function (id) {
+      var c = G.CITY_DATA[id], base = c && SH.techBase(c);
+      if (base >= 2 && s.tech[id] > SH.TECH_INV[4 - base]) s.yardLegacy[id] = true;
+    });
   };
-  /** 다음 등급까지 더 넣어야 할 돈 (더 오를 수 없으면 null) */
+  SH.techSteps = function (c) {
+    var base = SH.techBase(c), costs = SH.TECH_INV.slice(0, 6 - base), old = S().yardLegacy;
+    if (base >= 2 && !(old && old[c.id])) costs[5 - base] = costs[4 - base] + G.BALANCE.yard.finalCost;
+    return costs;
+  };
+  SH.techAt = function (c, extra) {
+    var a = SH.techAmt(c) + extra, steps = SH.techSteps(c), i = 0;
+    while (i + 1 < steps.length && a >= steps[i + 1]) i++;
+    return SH.techBase(c) + i;
+  };
+  SH.tech = function (c) { return SH.techAt(c, 0); };
+  SH.techBonus = function (c) { return SH.tech(c) - SH.techBase(c); };
+  SH.techRemaining = function (c) {
+    var a = SH.techSteps(c);
+    return Math.max(0, a[a.length - 1] - SH.techAmt(c));
+  };
   SH.techNext = function (c) {
-    var b = SH.techBonus(c); if (b >= SH.TECH_INV.length - 1 || SH.tech(c) >= 5) return null;
-    return SH.TECH_INV[b + 1] - SH.techAmt(c);
+    var next = SH.techSteps(c)[SH.techBonus(c) + 1];
+    return next == null ? null : next - SH.techAmt(c);
   };
   SH.techInvest = function (c, amt) {
+    if (!Number.isSafeInteger(amt) || amt <= 0) return 0;
     var s = S(), before = SH.tech(c);
-    s.tech = s.tech || {}; s.tech[c.id] = (s.tech[c.id] || 0) + amt;
+    s.tech = s.tech || {}; s.tech[c.id] = SH.techAmt(c) + Math.min(amt, SH.techRemaining(c));
+    if (G.YardResearch) G.YardResearch.finishGear(c);
     return SH.tech(c) - before;
   };
 

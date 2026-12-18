@@ -112,7 +112,9 @@
     var yard = R.facilities(c).shipyard, tech = G.Ships ? G.Ships.tech(c) : null;
     if (!c.port) row('도시 기술력', '<span class="muted">배를 짓지 않는 내륙 도시</span>');
     else if (!yard && (visited || ship >= 1)) row('도시 기술력', '조선소 없음', visited ? '가 봄' : CI.who('ship'));
-    else if (visited || ship >= 2) row('도시 기술력', '조선 기술 <b>' + tech + '등급</b> <small class="muted">(' + G.SHIP_LV[tech] + '까지)</small>' + (G.Ships.techBonus(c) ? ' <small class="muted">· 기술 투자 +' + G.Ships.techBonus(c) + '</small>' : ''), visited ? '가 봄' : CI.who('ship'));
+    else if (visited || ship >= 2) row('도시 기술력', '조선 기술 <b>' + tech + '등급</b> <small class="muted">(' + G.SHIP_LV[tech] + '까지)</small>' + (G.Ships.techBonus(c) ? ' <small class="muted">· 기술 투자 +' + G.Ships.techBonus(c) + '</small>' : '') +
+      (G.Ships.techNext(c) == null ? ' · 최고 등급' : ' · 다음 등급까지 ' + U.num(G.Ships.techNext(c)) + '닢') +
+      (G.YardResearch && G.YardResearch.active(c) ? ' · ' + G.YardResearch.item(G.YardResearch.active(c).id).name + ' 연구 중' : ''), visited ? '가 봄' : CI.who('ship'));
     else if (ship >= 1) row('도시 기술력', '조선 기술 ' + Math.max(1, tech - 1) + '~' + Math.min(5, tech + 1) + '등급쯤', CI.who('ship'), '조선기술 2면 정확히 압니다');
     else row('도시 기술력', '?', '', '가 보거나 조선기술을 아는 사람이 있으면 압니다');
     // 항로

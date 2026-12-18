@@ -217,6 +217,12 @@
     if (!root || (!ev.canvas && (!ev.img || !I || !I.file(ev.img)))) return { stop: function () { return Promise.resolve(); } };   // ev.canvas: 꾸린 장면 (js/art/eventshot.js)
     if (curPic) curPic.stop();
     var fx = (G.FX && G.FX.famScene) || { w: 1008, top: 74 }, w = fx.w || 1008, h = Math.round(w * 256 / 576);
+    // 손이나 해도가 아래쪽에 있는 원화는 대화창 위에 그림 전체를 맞춘다.
+    if (ev.aboveDialog && fx.dialogGap && G.Game.uiH) {
+      var room = G.Game.uiH() - fx.top - G.FX.dialogPanel.height - fx.dialogGap;
+      w = Math.min(w, Math.floor(room * 576 / 256), Math.floor(UIW() - 20));
+      h = Math.round(w * 256 / 576);
+    }
     // 잔치처럼 원화가 더 좁은 장면은 대화창 위 높이를 유지하고 액자의 폭을 맞춘다.
     if (ev.aspectRatio > 0) w = Math.min(w, Math.round(h * ev.aspectRatio));
     var box = document.createElement('div');

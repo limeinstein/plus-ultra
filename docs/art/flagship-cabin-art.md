@@ -2,13 +2,13 @@
 
 ## 결과물
 
-- 선박 36종 측면 단면도: `images/ships/<배 ID>.webp`, 880×480
+- 선박 45종의 측면 단면도는 `images/ships/<배 ID>.webp`에 880×480으로 둔다.
 - 선실 19종 내부: `images/cabins/<선실 ID>.webp`, 320×320
-- 선박 단면 모음: `docs/art/flagship-cabin-cutaway-ships-preview.jpg`
+- [선박 단면과 게임의 3D 외관 비교](../../artifacts/ship-match-20261218/index.html)
 - 선실 모음: `docs/art/cabin-room-assets-preview.jpg`
 - 실제 화면: `docs/art/flagship-cabin-runtime.png`
 
-단면 원본 PNG는 `images/_extra/cabin-screen-src/cutaway/`에 보관한다. 교체 전 외관 WebP는 `images/_extra/cabin-screen-src/exterior-webp/`에 보관한다. `_extra`는 배포 그림 목록에서 건너뛴다.
+2026-12-18에 추가한 9종과 교체한 14종은 [원화와 작업 기록](../../art_sources/ship-cutaways-20261218/README.md)을 참조한다. 초기에 제작한 단면 원본 PNG는 `images/_extra/cabin-screen-src/cutaway/`에, 당시 외관 WebP는 `images/_extra/cabin-screen-src/exterior-webp/`에 보관했다. `_extra`는 배포 그림 목록에서 건너뛴다.
 
 ## 공통 화풍
 

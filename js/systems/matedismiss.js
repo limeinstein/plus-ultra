@@ -87,6 +87,8 @@
     var ML = G.MateLeave, sp = ML && ML.spouseOf(m.id), sr = sp && row(sp), words = sp && ML.spouseWords(sp, m.id);
     var short = MD.days(m) < K().returnMaxDays;
     var note = short ? '짧게 함께한 동료는 다시 항구를 떠돕니다. 재등용할 때는 월급이 오릅니다.' : '오래 함께한 동료와 작별합니다.';
+    var vasNote = G.Retainer ? G.Retainer.fireNote(m) : '', wasVas = !!vasNote;   // 가신을 해고하면 남은 가신들이 실망한다 (js/systems/retainer.js)
+    if (vasNote) note += ' ' + vasNote;
     if (!await UI.confirm(U.esc(U.j(d.name, '을/를')) + ' 해고하겠습니까?<br><small>' + U.esc(note) + (sp ? '<br>' + U.esc(ML.fireWarn(m.id, sp)) : '') + '</small>', '해고한다', '그만둔다')) return false;
     if (!m.devoted && U.chance(K().devotionChance)) {
       var keep = await UI.ask('제독, 저는 계속 따라가고 싶습니다. 월급은 금화 ' + devWage() + '닢이면 됩니다. 어떤 일이 있어도 끝까지 충성을 다하겠습니다.',
@@ -103,6 +105,7 @@
     var wife = G.Wives && G.Wives.of && G.Wives.of(m.id), returns = register(m, c);
     s.mates = s.mates.filter(function (x) { return x.id !== m.id; });
     G.R.tidyCaptains(); if (G.Cabins) G.Cabins.tidy();
+    if (wasVas && G.Retainer) G.Retainer.fired(m.id);
     if (sp && !wife) {
       await ML.follow(m.id, 'fire', { spouse: sp, words: words });
       if (sr) register(sr, c);

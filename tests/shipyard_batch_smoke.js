@@ -61,7 +61,7 @@ const ROOT = path.resolve(__dirname, '..');
     ok(/조선 기술 3등급 필요/.test(lastText()), '조선 기술이 모자란 단은 까닭을 적는다');
     await btn('개조한다'); await advance();
     ok([A, B, D].every(sh => sh.rig === 1) && !Cc.rig && g0 - s.player.gold === rigWant, '삭구 1단(앞삼각돛) — 3척 · 금화 ' + (g0 - s.player.gold));
-    SH.techInvest(city, 70000);
+    SH.techInvest(city, SH.techRemaining(city));
     await sleep(200); await btn('삭구 일괄 개량'); await click('할 수 있는 데까지'); await sleep(150); await btn('개조한다'); await advance();
     ok([A, B, D].every(sh => sh.rig === G.BALANCE.rigging.length), '기술 5등급이 되면 끝 단(' + G.BALANCE.rigging.length + '단)까지 한 번에');
     // 돈이 모자라면

@@ -10,6 +10,20 @@
     var p = G.FX.sailColors.filter(function (x) { return x.color && x.color.toLowerCase() === v.toLowerCase(); })[0];
     return p ? p.name : '직접 고른 색';
   };
+  // 선종 그림에 보이는 돛대 순서. 한 돛대에 겹쳐 건 돛은 한 번만 센다.
+  // 속도 계산과 옛 일지의 돛 개조 칸은 G.SHIP[typeId].sails를 그대로 쓴다.
+  A.shipRigLabel = function (typeId) {
+    var names = { sq: '사각', lat: '삼각', bat: '살돛', kr: '살돛', jp: '사각', tanja: '탄자', gaff: '사다리꼴' };
+    var groups = [];
+    var profile = G.FX.shipRig.profiles[typeId];
+    var kinds = profile ? profile.map(function (mast) { return mast[2]; }) : G.SHIP[typeId].sails;
+    kinds.forEach(function (kind) {
+      var name = names[kind] || kind, last = groups[groups.length - 1];
+      if (last && last.name === name) last.count++;
+      else groups.push({ name: name, count: 1 });
+    });
+    return groups.map(function (g) { return G.T(g.name) + (g.count > 1 ? '×' + g.count : ''); }).join('·');
+  };
   /** 배 종류에 맞는 그림 설정 (over로 덮어쓴다) */
   A.shipLook = function (typeId, over) {
     var t = G.SHIP[typeId] || {}, c = t.cult || 'eu', h = t.hull || 'west';

@@ -17,7 +17,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL|ERR_FILE_NOT_FOUND|ERR_NAME|ERR_INTERNET|ERR_CONNECTION|ERR_PROXY/.test(m.text())) errors.push(m.text()); });
   try {
     await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 90000 });
@@ -69,8 +69,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       // 세대 교체의 글
       s = fresh('f'); const heir = { name: '후계 코스타', given: '후계', surname: '코스타', sex: 'f', born: { y: 1480, m: 1, d: 1 }, sk: {}, lg: [], st: { str: 60, int: 60, mar: 60, cha: 60 }, bond: 70 };
       s.player.kids.push(heir); alerts = [];
+      const narration = [];
+      UI.say = async t => { narration.push(t); };
       await F.succeed(heir, false);
-      out.succ = [alerts.some(t => /어머니와의 사이/.test(t) && /어머니를 따름/.test(t) && /「어머니께 배운/.test(t) && /어머니는 오래 품어 온 해도/.test(t)), alerts.some(t => /아버지/.test(t))].join();
+      out.succ = [narration.some(t => /어머니는 오래 품어 온 해도/.test(t)) &&
+        alerts.some(t => /어머니와의 사이/.test(t) && /어머니를 따름/.test(t) && /「어머니께 배운/.test(t)), narration.concat(alerts).some(t => /아버지/.test(t))].join();
       // 남성 제독은 그대로
       s = fresh('m'); s.player.kids.push(kid);
       rank(1); out.maleAdr = CT.address(lisbon);

@@ -319,8 +319,10 @@
     }
     function draw() {
       var top = box.scrollTop; box.innerHTML = '';
-      var fv = favs(), favRows = dests.filter(function (x) { return fv.indexOf(x.c.id) >= 0; });
-      var rest = dests.filter(function (x) { return fv.indexOf(x.c.id) < 0; });
+      var goal = S().yardDestination, dest = goal != null && dests.find(function (x) { return x.c.id === goal; });
+      if (dest) { box.appendChild(head('조선소 연구 · 수첩에서 고른 항구')); box.appendChild(row(dest)); }
+      var fv = favs(), favRows = dests.filter(function (x) { return x !== dest && fv.indexOf(x.c.id) >= 0; });
+      var rest = dests.filter(function (x) { return x !== dest && fv.indexOf(x.c.id) < 0; });
       if (!grouped) {
         if (favRows.length) { box.appendChild(head('★ 즐겨찾기')); favRows.forEach(function (x) { box.appendChild(row(x)); }); box.appendChild(head('그 밖의 항구')); }
         rest.forEach(function (x) { box.appendChild(row(x)); });

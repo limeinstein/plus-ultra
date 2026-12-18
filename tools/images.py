@@ -391,6 +391,9 @@ def valid_keys(d):
          'outcomes/native_campfire': '육상 탐험 · 주민과 함께하는 캠프파이어'}
     k['exteriors/einstein'] = '아인슈타인의 문'
     k['interiors/einstein'] = '아인슈타인의 서재'
+    for shot, title in (('oath', '충성의 맹세 · 제독과 가신'), ('mentor', '스승과 제자'), ('aide', '스승과 새 제독')):
+        for pair, label in (('mm', '남·남'), ('mf', '남·여'), ('fm', '여·남'), ('ff', '여·여')):
+            k[f'family-events/retainer/{shot}_{pair}'] = f'{title} ({label})'
     for source, aliases in INCA_PORTRAITS.items():
         for person in (source, *aliases):
             k['portraits/' + person] = '태양의 술 장식 · 얼굴상'
@@ -644,7 +647,7 @@ def valid_keys(d):
         for person in people:
             for suffix in ('', '_half'):
                 k['portraits/' + prefix + person + suffix] = '이야기 인물 · 전용 초상'
-    for cut in ('prologue', 'woldam_pier', 'imcheosa_audience', 'qufu', 'longmen', 'todaiji', 'lisbon', 'atlantis', 'malindi', 'hook', 'jina', 'gyeonwoo', 'jiknyeo', 'tarzan', 'rochefort', 'hook_piano'):
+    for cut in ('prologue', 'woldam_pier', 'imcheosa_audience', 'imcheosa_unmask', 'qufu', 'longmen', 'todaiji', 'lisbon', 'atlantis', 'malindi', 'hook', 'jina', 'gyeonwoo', 'jiknyeo', 'tarzan', 'rochefort', 'hook_piano'):
         k['song/cuts/' + cut] = '바닷길 노래 · 사건 원화'
     for region in ('kr', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'):
         k['song/concerts/' + region] = '바닷길 노래 · 네 사람의 지역별 공연'

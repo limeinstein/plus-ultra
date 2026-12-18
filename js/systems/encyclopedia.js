@@ -96,7 +96,8 @@
     var out = [];
     var bd = F.addBond(k, 3); out.push('사이 +3');
     if (U.chance(0.5) && (G.KidGrow ? G.KidGrow.stat(k, 'int', 1) : (k.st.int = Math.min(90, (k.st.int || 55) + 1), 1))) out.push('지력 +1');
-    if (G.KidGrow ? G.KidGrow.skill(k, sk, 0.35, 2) : ((k.sk[sk] || 0) < 2 && U.chance(0.35) && (k.sk[sk] = (k.sk[sk] || 0) + 1))) out.push(skName(sk) + ' ' + k.sk[sk]);
+    var cap = G.BALANCE.kidEdu.readSkillMax;
+    if (G.KidGrow ? G.KidGrow.skill(k, sk, 0.35, cap) : ((k.sk[sk] || 0) < cap && U.chance(0.35) && (k.sk[sk] = (k.sk[sk] || 0) + 1))) out.push(skName(sk) + ' ' + k.sk[sk]);
     if (G.HomeLife.touch) { try { k.touch = (k.touch || 0) + 1; } catch (e) { /* */ } }
     G.State.log(k.name + U.jx(k.name, '과/와') + ' 백과사전의 「' + d.name + '」 항목을 함께 읽었다.');
     var note = k.name + ' — ' + out.join(' · ');
@@ -154,9 +155,11 @@
       if (!d || xs.indexOf(d) < 0) d = xs[0];
       if (!d) { right.innerHTML = ''; return; }
       cur.id = d.id; st().last = d.id;
-      var kids = kidsHere();
+      var kids = kidsHere(), sk = CAT_SK[d.cat] || 'hist';
       right.innerHTML = EN.entryHtml(d) + (kids.length ? '<div class="en-kids">' + kids.map(function (x, i) {
-        return '<button class="en-kid" data-i="' + i + '"' + (x.wait ? ' disabled' : '') + '>' + G.icon('heart') + ' ' + U.esc(x.k.name) + U.jx(x.k.name, '과/와') + ' 함께 읽는다' + (x.wait ? ' <small>(' + x.wait + '일 뒤)</small>' : '') + '</button>';
+        var note = G.KidGrow ? G.KidGrow.skillNote(x.k, sk, G.BALANCE.kidEdu.readSkillMax) : '';
+        return '<button class="en-kid" data-i="' + i + '"' + (x.wait ? ' disabled' : '') + '>' + G.icon('heart') + ' ' + U.esc(x.k.name) + U.jx(x.k.name, '과/와') + ' 함께 읽는다' +
+          (note ? ' <small>· ' + skName(sk) + note + '</small>' : '') + (x.wait ? ' <small>(' + x.wait + '일 뒤)</small>' : '') + '</button>';
       }).join('') + '</div>' : '');
       right.scrollTop = 0;
       Array.prototype.forEach.call(right.querySelectorAll('.en-kid'), function (b) {

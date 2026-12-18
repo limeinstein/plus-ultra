@@ -94,6 +94,12 @@
   }
   /** 살아 있는 경제의 꼬리표 (js/systems/economy.js · js/data/econ.js): 세상의 시장 사건 ▲▼ */
   function evTag(c, id) { return (G.Econ ? G.Econ.tag(c, id) : '') + (G.TradeFleet ? G.TradeFleet.tag(c, id) : ''); }   // + 교역 항로의 상선대 ▼▲ (js/systems/tradefleets.js)
+  function relayTag(c, id) {
+    if (!R.isRelay(c, id)) return '';
+    var rise = Math.round(R.buyRise(c, id) * 100), k = G.BALANCE.relay.pressure;
+    var note = '산지 ' + G.TradeGoods.originRegions(id).join('·') + '에서 들여온 물건입니다. 많이 사면 다음 매입가가 오릅니다. 중계품 인상분은 ' + k.halfDays + '일마다 절반으로 줄어듭니다.';
+    return ' <span class="tag relay" title="' + U.esc(note) + '">중계' + (rise ? ' · 품귀 +' + rise + '%' : '') + '</span>';
+  }
   /** 이 물건이 가장 비싸게 팔리는 지역들 (산지에서 먼 곳): [{r, m}] 큰 순 */
   function farRegions(id, c) {
     var L = G.REGIONS.map(function (n, r) { return { r: r, m: R.regionalMult(id, r) }; });
@@ -116,10 +122,18 @@
     return m >= 1.6 ? ' <span class="tag rare" title="' + U.esc('산지에서 멀리 떨어진 고장이라 이 물건이 귀하다 — 기준 값의 약 ' + m.toFixed(1) + '배') + '">귀함</span>' : '';
   }
   /** 이 시장이 값이 무너지기 전에 더 받아 줄 양 (포화 1까지) — 모자람 사건이 있으면 그 모자란 양도 */
-  function demandCell(c, id) {
-    var mk = R.market(c.id), sat = mk.g[id] ? mk.g[id].sat : 0, cap = R.satCap(c, id), room = Math.max(0, Math.round(cap * (1 - sat) / 10) * 10);
+  function demandCell(c, id, parts) {
+    var mk = R.market(c.id), sat = mk.g[id] ? mk.g[id].sat : 0, cap = R.satCap(c, id);
     var need = G.Econ ? G.Econ.needAt(c, id) : 0;
     if (need >= 10) return '<span class="up" title="세상의 시장 사건으로 이 물건이 모자라다 — 그만큼 채워질 때까지 값이 높다">모자람 ' + U.num(Math.round(need / 10) * 10) + '통</span>';
+    // 여러 산지가 섞이면 실제로 넘기는 순서에 맞춰 직송분만 더 받아 준다.
+    var left = Math.max(0, cap * (1 - sat)), room = 0;
+    parts.forEach(function (part, i) {
+      var load = R.marketLoad(1, part.direct ? 1 : 0);
+      var n = Math.min(i === parts.length - 1 ? Infinity : part.q, left / load);
+      room += n; left = Math.max(0, left - n * load);
+    });
+    room = Math.round(room / 10) * 10;
     var lbl = sat >= 1 ? '<span class="up" title="이미 받아 줄 양을 넘었다 — 팔수록 값이 무너진다">넘침</span>' : sat >= 0.5 ? '<span class="muted" title="최근 이 물건이 많이 들어왔다">많음 · 약 ' + U.num(room) + '통</span>' : '<span title="이만큼까지는 값이 완만하게 떨어지고, 넘기면 폭락한다">약 ' + U.num(room) + '통</span>';
     return lbl;
   }
@@ -138,7 +152,7 @@
   /** 흥정 횟수: 회계 단계에 따라 (G.Acct.tries) · 오늘 남은 횟수 */
   T.hagMax = function () { return G.Acct ? G.Acct.tries() : 1; };
   T.hagLeft = function (c) { var cur = C.current(); return Math.max(0, T.hagMax() - ((cur && cur.hagN) || 0)); };
-  T.buyP = buyP; T.sellP = sellP;
+  T.buyP = buyP; T.sellP = firstPrice;
 
   /** 구입·매각 표: 줄을 누르면 그 품목 하나를 사고팔고, 왼쪽 네모를 누르면 일괄 거래에 고른다 */
   function pickWire(el, w, sel, onPick, unit) {
@@ -170,7 +184,7 @@
       var rows = goods.map(function (id) {
         var g = G.GOOD[id], have = s.fleet.cargo[id] ? s.fleet.cargo[id].q : 0;
         var bs = G.Ledger ? G.Ledger.bestSell(id, c.id) : null, gain = bs ? bs.price - buyP(c, id) : null;
-        var relay = R.isRelay(c, id) ? ' <span class="tag relay" title="이 항구는 산지가 아니라 먼 곳(' + G.TradeGoods.originRegions(id).join('·') + ')에서 들여와 판다 — 산지보다 비싸지만 더 먼 곳에 팔면 남는다">중계</span>' : '';
+        var relay = relayTag(c, id);
         return '<tr class="click" data-id="' + id + '"><td class="pick"><input type="checkbox" class="bpick" data-id="' + id + '"' + (sel[id] ? ' checked' : '') + ' title="골라서 한꺼번에 산다"></td><td>' + G.goodDot(id) + '<b>' + g.name + '</b>' + relay + specTag(c, id) + (G.Fad && G.Fad.at(c, id) ? ' <span class="tag" title="유행하는 물건 — 값이 뛰었다">유행</span>' : '') + eraTag(c, id) + sourceTag(c, id) + evTag(c, id) + '</td><td class="muted">' + G.GOOD_CATS[g.cat] + (G.Cargo ? ' <small title="1통의 무게 — 배가 버티는 무게에 들어간다">· 무게 ' + G.Cargo.wt(id) + '</small>' : '') + '</td><td class="num">' + U.num(buyP(c, id)) + '</td><td class="num">' + supplyCell(c, id) + '</td><td class="num">' + (have || '') + '</td>' +
           '<td class="num wrap">' + where(bs) + '</td><td class="num ' + (gain > 0 ? 'down' : 'up') + '">' + (gain == null ? '' : (gain > 0 ? '+' : '') + U.num(gain)) + '</td></tr>';
       }).join('');
@@ -258,7 +272,29 @@
   }
   T.applyBuy = applyBuy;
 
-  // ---------------------------------------------------------------- sell
+  // ---------------------------------------------------------------- 매각
+  /** 구입처별로 원가를 덜어 내는 순서와 맞춘다. 구입 기록이 없거나 무료로 얻은 짐은 직송에서 뺀다. */
+  function saleParts(c, id, cg) {
+    if (!cg) return [];
+    var lots = R.cargoLots(cg), own = lots[c.id];
+    var parts = R.cargoAwayKeys(lots, c.id).map(function (key) {
+      var lot = lots[key];
+      return { q: lot.q, direct: lot.cost > 0 && R.directTrade(G.CITY_DATA[key], c, id) };
+    });
+    if (own) parts.push({ q: own.q, own: true, cost: own.cost });
+    return parts;
+  }
+  function partPrice(p, part) {
+    if (part && part.own) return Math.min(p, part.cost);
+    return part && part.direct ? R.directPrice(p) : p;
+  }
+  function firstPrice(c, id, parts) {
+    return partPrice(sellP(c, id), (parts || saleParts(c, id, S().fleet.cargo[id]))[0]);
+  }
+  function directNote(q) {
+    var k = G.BALANCE.directTrade;
+    return q ? ' <span class="tag spec" title="산지에서 직접 사 온 몫은 시장이 ' + Math.round(k.demand * 100) + '% 더 받아 줍니다.">산지 직송 ' + U.num(q) + '통 · +' + Math.round(k.premium * 100) + '%</span>' : '';
+  }
   T.sell = async function (c) {
     if (await blocked(c, null, 'sell')) return;
     var s = S(), soldAny = false, sel = {};
@@ -270,18 +306,19 @@
         await C.say(keeper(), '응? 도대체 무엇을 팔겠다는 건가?'); return;
       }
       var rows = ids.map(function (id) {
-        var cg = s.fleet.cargo[id], g = G.GOOD[id], p = sellP(c, id), own = ownLot(c, id);
-        if (own && own.q >= cg.q) p = Math.min(p, own.cost);      // 모두 이 도시에서 산 것: 산 값까지만
+        var cg = s.fleet.cargo[id], g = G.GOOD[id], parts = saleParts(c, id, cg), p = firstPrice(c, id, parts), own = ownLot(c, id);
+        var direct = U.sum(parts, function (part) { return part.direct ? part.q : 0; });
         var pr = cg.cost > 0 ? (p - cg.cost) / cg.cost : null;
         var profitCell = pr === null ? '<td class="num muted" title="구입 비용이 없어 이익률을 셀 수 없습니다.">—</td>' :
           '<td class="num ' + (pr >= 0 ? 'down' : 'up') + '">' + (pr >= 0 ? '+' : '') + Math.round(pr * 100) + '%</td>';
         var ownTag = own ? ' <span class="tag warn-text" title="' + U.esc('이 교역소에서 산 ' + own.q + '통은 산 값(1통 ' + U.num(own.cost) + '닢)보다 비싸게 팔 수 없습니다 — 깎아 사서 그 자리에서 되팔아 남길 수는 없습니다. 다른 곳에서 산 몫부터 팝니다.') + '">여기서 산 ' + own.q + '통 · 산 값까지만</span>' : '';
+        ownTag += directNote(direct);
         var spoil = g.life ? Math.max(0, g.life - (s.day - cg.d)) : null, fs = G.Cargo ? G.Cargo.state(id, cg) : null;
         if (G.Cargo) spoil = null;   // 보관은 G.Cargo.state (값이 떨어지는 날·상함)
         var bs = G.Ledger ? G.Ledger.bestSell(id, c.id) : null;
         var better = bs && bs.price > p * 1.08;
         return '<tr class="click" data-id="' + id + '"><td class="pick"><input type="checkbox" class="bpick" data-id="' + id + '"' + (sel[id] ? ' checked' : '') + ' title="골라서 한꺼번에 판다"></td><td>' + G.goodDot(id) + '<b>' + g.name + '</b>' + (G.Fad && G.Fad.at(c, id) ? ' <span class="tag" title="' + U.esc('이 나라·지역에서 유행하는 물건 — 값이 ' + G.Fad.mult(c, id) + '배' + (G.Fad.at(c, id).why ? ' (' + G.Fad.at(c, id).why + ')' : '')) + '">유행 · ' + (G.Fad.at(c, id).until - s.day) + '일</span>' : '') + rareTag(c, id) + eraTag(c, id) + evTag(c, id) + (spoil != null && spoil < 30 ? ' <span class="warn-text" style="font-size:14px">(' + spoil + '일 후 상함)</span>' : '') + (fs && fs.text ? ' <span class="' + (fs.f < 1 ? 'warn-text' : 'muted') + '" style="font-size:14px" title="산 지 ' + fs.age + '일 · 신선하게 파는 기간 ' + fs.keep + '일">(' + fs.text + ')</span>' : '') + ownTag + '</td><td style="font-size:14px">' + U.esc(R.cargoFromText(cg)) + '</td><td class="num">' + cg.q + '</td><td class="num">' + U.num(cg.cost) + '</td><td class="num"><b>' + U.num(p) + '</b></td>' + profitCell +
-          '<td class="num" style="font-size:14px">' + demandCell(c, id) + '</td><td class="num wrap' + (better ? ' warn-text' : '') + '">' + (bs ? where(bs) : '<span class="muted">—</span>') + '</td></tr>';
+          '<td class="num" style="font-size:14px">' + demandCell(c, id, parts) + '</td><td class="num wrap' + (better ? ' warn-text' : '') + '">' + (bs ? where(bs) : '<span class="muted">—</span>') + '</td></tr>';
       }).join('');
       var html = dealNote(c) + '<div class="ck-bar"></div><div class="ck-scroll"><table class="tbl"><tr><th title="골라서 한꺼번에 판다">✓</th><th>품목</th><th>산 곳</th><th class="num">수량</th><th class="num">산 값</th><th class="num">여기 시세</th><th class="num" title="현재 시세와 평균 매입가를 비교한 값">시세 이익률</th><th class="num" title="값이 무너지기 전에 이 시장이 더 받아 줄 양">받아 줄 양</th><th class="num">다른 곳 최고가</th></tr>' + rows + '</table></div>';
       var picked = null;
@@ -299,9 +336,9 @@
       if (v === 'all') {
         var all = ids.reduce(function (sum, id) {
           var es = estimate(c, id, s.fleet.cargo[id].q);
-          sum.total += es.total; sum.profit += es.profit; return sum;
-        }, { total: 0, profit: 0 });
-        if (!(await UI.confirm('실은 짐을 모두 팔겠습니까?<br>' + saleNote(all.total, all.profit) + dealNote(c, all.profit)))) continue;
+          sum.total += es.total; sum.profit += es.profit; sum.directQty += es.directQty; return sum;
+        }, { total: 0, profit: 0, directQty: 0 });
+        if (!(await UI.confirm('실은 짐을 모두 팔겠습니까?<br>' + saleNote(all.total, all.profit) + directNote(all.directQty) + dealNote(c, all.profit)))) continue;
         var tot = 0, profit = 0; ids.forEach(function (id) { var sold = sellQty(c, id, s.fleet.cargo[id].q); tot += sold.total; profit += sold.profit; });
         UI.toast('짐을 모두 팔아 금화 ' + U.num(tot) + '닢을 받았다.', 'coin');
         tradePaid(profit); soldAny = true;
@@ -310,8 +347,8 @@
       }
       if (v !== 'pick' || !picked) return;
       var cg = s.fleet.cargo[picked], g = G.GOOD[picked];
-      var q = await UI.number({ title: g.name + ' 매각', text: '몇 통 팔겠습니까? (지금 시세 1통 ' + U.num(sellP(c, picked)) + '닢)', min: 1, max: cg.q, value: cg.q, unit: '통',
-        info: function (n) { var es = estimate(c, picked, n); return saleNote(es.total, es.profit) + (n > 1 ? '<br>첫 통 ' + U.num(es.first) + '닢 · 마지막 통 ' + U.num(es.last) + '닢' : '') + dealNote(c, es.profit); } });
+      var q = await UI.number({ title: g.name + ' 매각', text: '몇 통 팔겠습니까? (지금 시세 1통 ' + U.num(firstPrice(c, picked)) + '닢)', min: 1, max: cg.q, value: cg.q, unit: '통',
+        info: function (n) { var es = estimate(c, picked, n); return saleNote(es.total, es.profit) + directNote(es.directQty) + (n > 1 ? '<br>첫 통 ' + U.num(es.first) + '닢 · 마지막 통 ' + U.num(es.last) + '닢' : '') + dealNote(c, es.profit); } });
       if (!q) continue;
       var sold = sellQty(c, picked, q);
       UI.toast(g.name + ' ' + q + '통을 팔아 금화 ' + U.num(sold.total) + '닢을 받았다.', 'coin');
@@ -336,16 +373,22 @@
   }
   /** 물량에 따른 시세 하락과 이곳에서 산 물건의 되팔기 한도를 같은 방식으로 셈한다. */
   function salePrice(c, id, q, cg) {
-    var own = cg ? R.cargoLots(cg)[c.id] : null, other = Math.max(0, (cg ? cg.q : q) - (own ? own.q : 0));
-    function unit(p, o) { return o > 0 || !own ? p : Math.min(p, own.cost); }
-    var total = 0, otherTotal = 0, otherSold = 0, left = q, chunk = Math.max(1, Math.ceil(q / 10)), first = unit(sellP(c, id), other), last = first;
+    var parts = saleParts(c, id, cg), i = 0, directQty = 0;
+    var total = 0, otherTotal = 0, otherSold = 0, left = q, chunk = Math.max(1, Math.ceil(q / 10)), first = firstPrice(c, id, parts), last = first;
     while (left > 0) {
-      var n = Math.min(chunk, left), p = sellP(c, id), o = Math.min(n, other);
-      total += p * o + unit(p, 0) * (n - o);
-      otherTotal += p * o; otherSold += o;
-      last = unit(p, o === n); other -= o; R.onSell(c, id, n); left -= n;
+      var n = Math.min(chunk, left), p = sellP(c, id), rest = n, direct = 0;
+      // 열 번으로 나눠 시세를 갱신하되, 한 덩이에 섞인 구입처별로 웃돈과 포화를 따로 센다.
+      while (rest > 0) {
+        var part = parts[i], take = part ? Math.min(rest, part.q) : rest;
+        last = partPrice(p, part); total += last * take;
+        if (!part || !part.own) { otherTotal += last * take; otherSold += take; }
+        if (part && part.direct) direct += take;
+        if (part) { part.q -= take; if (!part.q) i++; }
+        rest -= take;
+      }
+      R.onSell(c, id, n, direct); directQty += direct; left -= n;
     }
-    return { total: total, first: first, last: last, otherTotal: otherTotal, otherSold: otherSold };
+    return { total: total, first: first, last: last, otherTotal: otherTotal, otherSold: otherSold, directQty: directQty };
   }
   function estimate(c, id, q) {
     var m = R.market(c.id), original = m.g[id];
@@ -389,7 +432,7 @@
     cg.q -= q; if (cg.q <= 0) delete s.fleet.cargo[id];
     if (G.Ledger) G.Ledger.record(c);
     G.Game.refreshHud();
-    return { total: total, profit: profit, otherTotal: priced.otherTotal, careerBonus: careerBonus, relief: relief };
+    return { total: total, profit: profit, otherTotal: priced.otherTotal, directQty: priced.directQty, careerBonus: careerBonus, relief: relief };
   }
   T.sellQty = sellQty;
 
@@ -690,11 +733,11 @@
       if (buy) { var p = buyP(c, id); return { id: id, q: n, p: p, sub: n * Math.max(1, Math.round(p * (1 - disc))), base: n * p }; }
       var es = n ? estimate(c, id, n) : { total: 0, profit: 0, otherTotal: 0 }, cg = s.fleet.cargo[id];
       var bonus = batchBonus(id, es.otherTotal);
-      return { id: id, q: n, p: n ? Math.round(es.total / n) : sellP(c, id), sub: es.total + bonus, base: es.total, profit: es.profit + bonus, bonus: bonus, max: cg.q, noBonus: R.sells(c, id) || !es.otherTotal };
+      return { id: id, q: n, p: n ? Math.round(es.total / n) : firstPrice(c, id), sub: es.total + bonus, base: es.total, profit: es.profit + bonus, directQty: es.directQty || 0, bonus: bonus, max: cg.q, noBonus: R.sells(c, id) || !es.otherTotal };
     }
     function subtotal(r) { return U.num(r.sub) + (r.bonus ? ' <small class="down">(+' + U.num(r.bonus) + ')</small>' : ''); }
     function amount() { return '<b>' + U.num(tot) + '</b>' + (disc && tot !== base ? ' <s class="muted">' + U.num(base) + '</s>' : ''); }
-    function proceeds() { return '<div style="margin-top:8px">이번 매각 이익 <b>' + U.num(estimatedProfit) + '닢</b></div>' + dealNote(c, estimatedProfit); }
+    function proceeds() { return '<div style="margin-top:8px">이번 매각 이익 <b>' + U.num(estimatedProfit) + '닢</b>' + directNote(U.sum(rs, function (r) { return r.directQty; })) + '</div>' + dealNote(c, estimatedProfit); }
     var rs, tot, base, nq, estimatedProfit, why, step;
     function sum() {
       tot = base = nq = estimatedProfit = 0;

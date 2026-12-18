@@ -44,6 +44,17 @@
     var d = G.MATE[w.id];
     return d ? { name: d.name, rigId: 'mate:' + d.id, portrait: G.Scenes.mateSpec(d.id), half: G.Img.chain.mateHalf ? G.Img.chain.mateHalf(d.id) : null, lang: 3 } : { name: '부인' };
   };
+  /** 아이와 한집에 사는 어머니 — 둘째 이하 부인의 집에 사는 아이는 그 친어머니, 본가(자택)에 사는 아이는 본처.
+      아이와의 장면에 끼어드는 「아내」 줄이 늘 본처로 나오던 것을 고친다 (베타 피드백 2026-12-18). 돌려주는 값: 부인 줄(w) | 'main' | null */
+  W.momWith = function (k) {
+    var p = P();
+    var own = k && k.mother && k.mother !== p.wife ? W.of(k.mother) : null;
+    if (k && k.house != null && k.house !== -1) return own || null;
+    if (own && own.dream) return own;   // 본가로 모신 공주의 아이는 본가에서 친어머니와 함께 산다 (js/systems/fairy_home.js)
+    return p.wife ? 'main' : null;
+  };
+  W.momSpeaker = function (k) { var m = W.momWith(k); return m === 'main' ? Fm().wifeSpeaker() : m ? W.speaker(m) : null; };
+  W.momName = function (k) { var m = W.momWith(k); return m === 'main' ? Fm().wifeName() : m ? W.name(m) : ''; };
   function duo(w, emotion) { return T().duo ? T().duo(W.speaker(w), emotion || 'warm') : W.speaker(w); }
   /** 집이 있는 곳 (데려다주는 중이면 갈 곳) */
   W.cityName = function (w) { var c = G.CITY_DATA[w.city]; return c ? c.name : '?'; };

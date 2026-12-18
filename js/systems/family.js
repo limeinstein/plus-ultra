@@ -399,6 +399,9 @@
     }
   };
 
+  function tutorChoice(k, id, label) {
+    return { label: label + (G.KidGrow ? G.KidGrow.skillNote(k, id) : ''), value: id };
+  }
   F.talk = async function () {
     var s = S(), p = s.player, w = F.wifeSpeaker(), c = cfg();
     // 아내의 말은 그 사람의 성품대로 (여급 like · 부하였던 아내는 말투 갈래나 고유 말 — js/systems/voice.js)
@@ -421,7 +424,11 @@
       var sp = G.HomeLife ? G.HomeLife.speaker(k, true) : { name: k.name + ' (' + age + '세 · ' + F.bondWord(k) + ')', portrait: F.kidSpec(k), lang: 3 };
       if (k.aboard) {
         await UI.say((VO && VO.kidAboard(k)) || U.pick(['아버지, 다음 항해는 어디로 가요? 저 밧줄 매는 법 다 익혔어요!', '아버지, 바다는 정말 넓어요. 고래도 봤어요!', '선원 아저씨들이 저더러 제법이래요.']), sp);
-        var ab = await UI.ask(k.name + U.jx(k.name, '은/는') + (k.crew ? ' 항해사로' : ' 견습으로') + ' 함대에 타고 있다 (' + (k.sea || 0) + '달째).', [{ label: '계속 데리고 다닌다', value: 1 }, { label: '집에 남게 한다', value: 0 }], sp);
+        var abOpts = [{ label: '계속 데리고 다닌다', value: 1 }];
+        if (G.Retainer && G.Retainer.kidOk(k) && G.Retainer.mentorCands(k).length) abOpts.push({ label: '스승을 정한다' + (k.mentor && G.MATE[k.mentor.id] ? ' (지금 ' + G.MATE[k.mentor.id].name + ')' : ''), value: 2 });   // js/systems/retainer.js
+        abOpts.push({ label: '집에 남게 한다', value: 0 });
+        var ab = await UI.ask(k.name + U.jx(k.name, '은/는') + (k.crew ? ' 항해사로' : ' 견습으로') + ' 함대에 타고 있다 (' + (k.sea || 0) + '달째' + (k.mentor && G.MATE[k.mentor.id] ? ' · 스승 ' + G.MATE[k.mentor.id].name : '') + ').', abOpts, sp);
+        if (ab === 2) { await G.Retainer.pickMentor(k); continue; }
         if (ab === 0) { if (k.crew && G.KidCrew) G.KidCrew.home(k); k.aboard = false; await UI.say(b >= 60 ? '…알겠어요. 다음에 또 데려가 주세요, 아버지.' : '네.', sp); UI.toast(k.name + U.jx(k.name, '이/가') + ' 집에 남았다.', 'house'); }
         continue;
       }
@@ -452,11 +459,11 @@
         } else if (act === 'aboard') {
           if (b < 30) { await UI.say('…아버지 배에요? 저는… 아직 잘 모르겠어요.', sp); F.addBond(k, 2); continue; }
           var okA = await UI.confirm(k.name + U.jx(k.name, '을/를') + ' 견습 선원으로 함대에 태울까요?<br><small class="muted">함께 바다에 있는 동안 달마다 사이가 가까워지고 항해술·측량·검술 같은 특기를 익힙니다. 자택 「가족」에서 집에 남게 할 수 있습니다.</small>', '태운다', '그만둔다');
-          if (okA) { k.aboard = true; F.addBond(k, 4); G.State.log(k.name + U.jx(k.name, '이/가') + ' 견습 선원이 되어 함대에 올랐다.'); await UI.say('정말요?! 아버지 배에 타는 거예요? 열심히 할게요!', sp); }
+          if (okA) { k.aboard = true; F.addBond(k, 4); G.State.log(k.name + U.jx(k.name, '이/가') + ' 견습 선원이 되어 함대에 올랐다.'); await UI.say('정말요?! 아버지 배에 타는 거예요? 열심히 할게요!', sp); if (G.Retainer) await G.Retainer.offerMentor(k); }   // 신임하는 부하에게 교육을 맡긴다 (js/systems/retainer.js)
         } else if (act === 'edu') {
           var v = await UI.ask(k.name + '의 교육 (올해 한 가지, 금화 ' + U.num(c.eduCost || 800) + '닢)', [
-            { label: '항해술을 가르친다', value: 'nav' }, { label: '검술을 가르친다', value: 'sword' },
-            { label: '글과 말을 가르친다', value: 'lang' }, { label: '예법과 말솜씨를 가르친다', value: 'speech' },
+            tutorChoice(k, 'nav', '항해술을 가르친다'), tutorChoice(k, 'sword', '검술을 가르친다'),
+            { label: '글과 말을 가르친다', value: 'lang' }, tutorChoice(k, 'speech', '예법과 말솜씨를 가르친다'),
             { label: '그만둔다', value: null }], sp);
           if (v) {
             var cost = c.eduCost || 800;
@@ -723,7 +730,7 @@
     return keep.slice();
   };
 
-  /** 세대 교체 장면 — 아들은 첫 지휘, 딸은 아버지에게서 해도를 물려받는다. */
+  /** 세대 교체 장면 — 아들은 첫 지휘, 딸은 선대에게서 해도를 물려받는다. */
   F.successorEvent = function (k, forced) {
     if (forced) return { title: '가문의 항해를 잇다', text: G.R.heroParent() + '가 세상을 떠난 뒤, 남은 해도와 항해 일지를 받아 새 항해를 준비했다.' };
     return k && k.sex === 'f'
@@ -755,11 +762,15 @@
     var PW = G.R.heroParent(p);   // 물러나는 제독이 여성이면 「어머니」
     var said = bd >= 65 ? '「' + PW + '께 배운 모든 것을 바다에서 증명하겠습니다.」' : bd >= 30 ? '「' + PW + '의 이름에 부끄럽지 않게 하겠습니다.」' : '「…이제 제 방식대로 하겠습니다.」';
     var sev = F.successorEvent(k, forced), spic = null;
-    if (sev.img && G.FamEv && G.FamEv.showPic) {
-      try { spic = G.FamEv.showPic({ img: sev.img, title: sev.title, noStand: true }); } catch (e) { spic = null; }
+    if (sev.img && G.FamEv && G.FamEv.showPic && G.Img.has(G.FamEv.imageKey(sev.img))) {
+      spic = G.FamEv.showPic({ img: sev.img, title: sev.title, noStand: true, aboveDialog: true, objectFit: 'contain' });
     }
-    try {
-      await UI.alert(old + '의 모험은 여기서 막을 내린다.<br>' + U.esc(sev.text) + '<br>그리고 그 뜻은 ' + k.name + '에게 이어진다...<br><br>' + k.name + ': ' + said +
+    // 승계 결과창이 원화를 가리지 않게 인계 장면을 먼저 읽는다.
+    if (spic) {
+      try { await UI.say(sev.text, {}); }
+      finally { await spic.stop(); }
+    }
+    await UI.alert(old + '의 모험은 여기서 막을 내린다.<br>' + (spic ? '' : U.esc(sev.text) + '<br>') + '그리고 그 뜻은 ' + k.name + '에게 이어진다...<br><br>' + k.name + ': ' + said +
         '<br><br><span class="muted">' + PW + '와의 사이: ' + F.bondWord(k) + ' (' + bd + ')' + (sea ? ' · 견습 ' + sea + '달' : '') + ' — 특기의 ' + Math.round(skK * 100) + '%를 물려받는다.' +
         '<br>가문 명성 ' + U.num(familyFame) + ' · 본인 명성은 0부터 쌓는다.' +
         (G.Court && G.Court.best() ? '<br>외국의 명예 작위는 선대에게만 남는다. ' +
@@ -767,12 +778,10 @@
         '<br>후원자의 신뢰는 ' + Math.round(sc.heirKeep * 100) + '%가 남는다. ' + PW + '를 ' + sc.parentTrust + ' 이상 신뢰한 후원자는 본인 명성이 기준의 ' + Math.round(sc.heirFameRatio * 100) + '%에 이르면 만나 준다.' + wifeNote +
         (G.Lair && G.Lair.heldCount() ? '<br>' + G.Lair.inheritNote() : '') +
         ((p.storage || []).length ? '<br>자택 보관함은 비워진다 — 물려줄 물건은 다음 창에서 고른다.' : '') + '</span>', sev.title);
-    } finally {
-      if (spic) await spic.stop();
-    }
     var keepSt = await F.pickStorage(k.name);   // 자택 보관함: 고른 것만 새 제독에게 (F.pickStorage)
     var sibs = G.Siblings ? await G.Siblings.fromRetire(p, k) : [];   // 남은 아이들은 새 제독의 집에서 함께 산다 (js/systems/siblings.js)
-    if (G.OldGuard) { try { await G.OldGuard.atSucceed(p, k, forced); } catch (e) { console.error(e); } }   // 노장들은 물러나는 제독과 함께 내리고, 둘까지 새 제독 곁에 남는다 · 친족·소꿉친구 (js/systems/oldguard.js)
+    if (G.OldGuard) { try { await G.OldGuard.atSucceed(p, k, forced); } catch (e) { console.error(e); } }
+    if (G.Retainer) { try { await G.Retainer.atSucceed(p, k, forced); } catch (e) { console.error(e); } }   // 아이의 스승은 새 제독의 부관으로 · 가신장과 오래 섬긴 가신은 원로로 (js/systems/retainer.js)   // 노장들은 물러나는 제독과 함께 내리고, 둘까지 새 제독 곁에 남는다 · 친족·소꿉친구 (js/systems/oldguard.js)
     if (G.FamilyTree) { try { G.FamilyTree.record(p, k, forced ? 'death' : 'retire'); } catch (e) { console.error(e); } }   // 가문의 가계도에 물러나는 제독을 남긴다 (js/systems/familytree.js)
     var sk = {}; G.SKILLS.forEach(function (x) { sk[x.id] = Math.max(k.sk[x.id] || 0, Math.min(3, Math.floor((p.sk[x.id] || 0) * skK + (skK > 0.5 ? 0.5 : 0)))); });
     // 자라며 쌓은 능력 (F.newYear·가정교사). 옛 저장의 아이는 예전처럼 무작위

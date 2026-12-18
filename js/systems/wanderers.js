@@ -48,6 +48,7 @@
       if (G.MateSkills) G.MateSkills.wander(d);
       register(d);
     });   // 옛 저장의 철새도 특기를 한 번 더 받는다
+    try { WD.restoreKin(); } catch (e) { console.error(e); }   // 정의가 지워진 철새 출신 부인을 다시 세운다 (옛 저장)
     if (G.OldGuard) G.OldGuard.apply();   // 세대 교체 때 찾아온 친족·소꿉친구 항해사 (js/systems/oldguard.js)
     if (G.Osa) G.Osa.apply();             // 모항에서 다시 만난 소꿉친구 (아내·함께 오른 동료로 쓰인다 — js/systems/osa.js)
     if (G.RegionFolk) G.RegionFolk.fill();   // 고장마다 도시 수의 80%쯤은 사람이 있게 (5년 칸마다)
@@ -231,10 +232,61 @@
   // ---------------------------------------------------------------- 해마다
   function busy(id) {
     var s = S();
-    return s.mates.some(function (m) { return m.id === id; }) || s.player.wife === id ||
+    return s.mates.some(function (m) { return m.id === id; }) || s.player.wife === id || !!kinIds()[id] ||
       (G.Firm && G.Firm.isBoss(id)) || (G.Squads && G.Squads.has(id)) ||
       (G.MateMove && G.MateMove.rumorStayLeft(id) > 0);
   }
+  /* 집안사람 — 배에서 내려 제 집에 사는 둘째 이하 부인(s.mates에 없다), 선대의 부인, 아이의 어머니, 남편.
+     예전엔 본처만 지켜서, 집에 사는 철새 출신 부인은 세대가 바뀔 때 정의가 지워져 이름 없는 「부인」(얼굴 없음 · 「부인의 집」)이 되었다 (베타 피드백 2026-12-18) */
+  function kinIds() {
+    var s = S(), p = (s && s.player) || {}, out = {};
+    if (p.wife) out[p.wife] = { main: true, city: p.home };
+    (p.wives2 || []).forEach(function (w) { if (w && w.id) out[w.id] = { row: w, city: w.lodge && w.lodge.from != null ? w.lodge.from : w.city }; });
+    (p.elders || []).forEach(function (e) { if (e && e.id && !out[e.id]) out[e.id] = { city: e.city }; });
+    (p.kids || []).forEach(function (k) { if (k && k.mother && !out[k.mother]) out[k.mother] = { city: k.house != null && k.house >= 0 ? k.house : null }; });
+    if (G.Husbands && G.Husbands.list) { try { G.Husbands.list().forEach(function (h) { if (h && h.id && !out[h.id]) out[h.id] = { g: 'm' }; }); } catch (e) { /* 남성 제독 */ } }
+    return out;
+  }
+  WD.kinIds = kinIds;
+  /** 일지에서 그 부인의 이름을 찾는다: 「○○을 셋째 부인으로 맞았다」 */
+  function loggedName(s, row) {
+    if (!row || !G.Wives || !G.Wives.ordinal) return null;
+    var ord = G.Wives.ordinal(row), log = s.log || [];
+    for (var i = log.length - 1; i >= 0; i--) {
+      var m = /^(.+?)(?:을|를) (\S+ 부인)으로 맞았다/.exec((log[i] && log[i].t) || '');
+      if (m && m[2] === ord && m[1] !== '부인') return m[1];
+    }
+    return null;
+  }
+  /** 옛 저장 바로잡기: 정의가 이미 지워진 철새 출신 집안사람을 다시 세운다.
+      이름은 일지에 남은 혼인 줄에서 찾고(없으면 그 고장 이름을 새로 짓는다), 얼굴은 그 고장의 아직 쓰이지 않는 그림에서 고른다. → 다시 세운 정의들 */
+  WD.restoreKin = function () {
+    var s = S(), out = []; if (!s || !s.wander || !s.player) return out;
+    var kin = kinIds();
+    Object.keys(kin).forEach(function (id) {
+      var m = /^wd_(\d+)_/.exec(id); if (!m || s.wander.defs[id] || G.MATE[id]) return;
+      var info = kin[id], g = info.g || 'f', y = parseInt(m[1], 10), c = info.city != null ? city(info.city) : null, d = null;
+      var zone = c ? Object.keys(G.MATE_ZONES || {}).filter(function (z) { return (G.MATE_ZONES[z].ids || []).indexOf(c.id) >= 0; })[0] : null;
+      try { d = zone && G.RegionFolk && G.RegionFolk.make ? G.RegionFolk.make(zone, c.id) : WD.make({ g: g }); } catch (e) { console.error(e); }
+      if (!d) return;
+      var name = loggedName(s, info.row);
+      if (!name && d.g !== g) { try { name = c && G.RegionFolk && G.RegionFolk.residentName ? G.RegionFolk.residentName(c, g) : WD.makeName(d.nat, g).name; } catch (e2) { name = null; } }
+      d.id = id; d.restored = true;
+      if (name) d.name = name;
+      if (d.g !== g) { d.g = g; d.face = null; d.halfKey = null; }
+      d.role = g === 'f' ? 'maid' : d.role;
+      d.desc = (c ? c.name + ' 태생의 ' : '') + (g === 'f' ? '여' : '') + (d.typeName || '항해사') + '.';
+      d.story = (c ? c.name + '에서 태어났다. ' : '') + '제독의 집안사람이 되었다.';
+      d.y = [y, 9999]; d.born = y; d.gen = genOf(y); d.line = id; d.prevName = null;
+      WD.fixPortrait(d);
+      if (G.MateSkills) G.MateSkills.wander(d);
+      s.wander.defs[id] = d; register(d);
+      if (s.mateLoc) delete s.mateLoc[id];
+      s.flags = s.flags || {}; s.flags['gone_' + id] = 1;
+      out.push(d);
+    });
+    return out;
+  };
   WD.newYear = function () {
     var s = S(), c = cfg(), out = [];
     if (!s.wander) { WD.apply(); return out; }

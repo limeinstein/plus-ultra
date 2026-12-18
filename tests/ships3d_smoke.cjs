@@ -1,4 +1,4 @@
-/* 36종 미술·동작·자원·실제 항해를 file://에서 검사하고 전체 검토 그림을 남긴다. */
+/* 전 선종 미술·동작·자원·실제 항해를 file://에서 검사하고 전체 검토 그림을 남긴다. */
 const assert=require('assert'),fs=require('fs'),path=require('path'),{pathToFileURL}=require('url');
 let pw;try{pw=require('playwright');}catch(_){pw=require('../tools/procedural_art/node_modules/playwright-core');}const {chromium}=pw;
 const ROOT=path.resolve(__dirname,'..'),GPU=process.env.SHIP3D_GPU==='1',FAST=process.env.SHIP3D_SKIP_SEA==='1';
@@ -100,6 +100,8 @@ const OUT=process.env.OUT||path.join(ROOT,process.env.SHIP3D_ARTIFACTS||'artifac
     report.recreated=await page.evaluate(()=>{G.Ship3D.dispose();return G.Ship3D.draw(document.getElementById('live').getContext('2d'),300,330,0,66,{type:'panokseon'},0);});assert(report.recreated);
     await page.waitForTimeout(100);assert.strictEqual(await page.evaluate(()=>G.Ship3D.stats().lost),false);
     await page.evaluate(async()=>{document.getElementById('size').value=360;await G.ShipPreview.select('panokseon');G.ShipPreview.render(1.25,1);});await page.waitForTimeout(200);await page.evaluate(()=>G.ShipPreview.render(1.25,1));
+    await page.waitForFunction(()=>!G.Img.busy(),null,{polling:100});
+    assert.deepStrictEqual(await page.evaluate(()=>G.Img.list('').filter(k=>!G.Img.has(k)&&!(G.PORTRAIT_REJECTED_HALVES||{})[k]).map(k=>G.Img.file(k))),[]);
     await page.screenshot({path:path.join(OUT,'preview.png')});
     if(!FAST){
       // 전체 그림의 load 완료 대신 게임 코드 준비 후 아래의 필수 자료를 기다린다.
@@ -107,15 +109,28 @@ const OUT=process.env.OUT||path.join(ROOT,process.env.SHIP3D_ARTIFACTS||'artifac
       await page.waitForFunction(()=>G.Game&&G.State&&G.Img.count()>0,null,{timeout:90000,polling:100});await page.evaluate(()=>G.Game.ensureGeo());
       await page.evaluate(()=>{
         const sk={};G.SKILLS.forEach(x=>sk[x.id]=0);sk.nav=2;const s=G.State.newGame({name:'선박 미술 검사',nation:'PT',job:'explorer',age:22,birth:{m:4,d:12},st:{str:50,int:50,mar:50,cha:50},sk,lg:G.LANGS.map(()=>0),diff:'normal'});
-        s.settings.res=.35;s.fleet.ships[0].type='junk';G.Game.state=s;G.Game.go('sea',{depart:0,fresh:true});const st=G.Scenes.sea.runtime();st.paused=true;st.manual=true;st.npcs=[];st.furl=0;
+        s.settings.res=.35;G.Game.state=s;G.Game.go('sea',{depart:0,fresh:true});const st=G.Scenes.sea.runtime();st.paused=true;st.manual=true;st.npcs=[];st.furl=0;
         s.loc.lon=-13;s.loc.lat=36;s.loc.heading=Math.PI/4;st.cam.lon=-13;st.cam.lat=36;
       });
-      report.integration=await page.evaluate(()=>{const types=['barca','galleon','galleass','dhow','jong','korakora','baochuan','panokseon','geobukseon','atakebune','balsa'],out=[];
-        // 정지/대화 중에는 2~3프레임에 한 번 그리므로 실제 그리기 기회를 준다.
-        for(const id of types){G.Game.state.fleet.ships[0].type=id;for(let i=0;i<6;i++)G.Scenes.sea.update(0);out.push({id,actual:G.Ship3D.stats().type,ready:G.Ship3D.stats().ready,failures:G.Ship3D.stats().failures});}return out;});
-      report.integration.forEach(x=>{assert(x.ready,JSON.stringify(x));assert.strictEqual(x.id,x.actual,JSON.stringify(x));});await page.screenshot({path:path.join(OUT,'sea-balsa.png')});
+      report.integration=[];
+      for(const id of ids){
+        // 이전 배의 돛을 물려받지 않게 한다. 첫 모형은 화면 갱신 사이의 빈 시간에 완성된다.
+        await page.evaluate(id=>{G.Game.state.fleet.ships[0]=G.R.newShip(id,'시험선');},id);
+        await page.waitForFunction(id=>{
+          G.Scenes.sea.update(0);
+          const p=G.Ship3D.stats();
+          return p.ready && p.type===id && p.drawn>0;
+        },id,{polling:50,timeout:30000});
+        const row=await page.evaluate(id=>{const p=G.Ship3D.stats();return{id,actual:p.type,failures:p.failures};},id);
+        assert.strictEqual(row.actual,id);assert.deepStrictEqual(row.failures,{});report.integration.push(row);
+      }
+      await page.waitForFunction(()=>!G.Img.busy(),null,{polling:100});
+      assert.deepStrictEqual(await page.evaluate(()=>G.Img.list('').filter(k=>!G.Img.has(k)&&!(G.PORTRAIT_REJECTED_HALVES||{})[k]).map(k=>G.Img.file(k))),[]);
+      await page.screenshot({path:path.join(OUT,'sea-'+ids.at(-1)+'.png')});
       report.stateUnchanged=await page.evaluate(()=>{const before=JSON.stringify(G.Game.state),cv=document.createElement('canvas');G.Ship3D.draw(cv.getContext('2d'),0,0,0,66,{type:'junk',furl:.5},2);return before===JSON.stringify(G.Game.state);});assert(report.stateUnchanged);
-      assert(await page.evaluate(()=>{G.Scenes.sea.exit('city');return!G.Ship3D.stats().ready;}));
+      // 입항하면 그림판만 줄이고, 첫 화면으로 나가면 모형도 해제한다.
+      assert(await page.evaluate(()=>{G.Game.go('city',{cityId:0});return G.Ship3D.debug().buf.every(n=>n===G.FX.ship3d.minBuffer);}));
+      assert(await page.evaluate(()=>{G.Game.go('title');return !G.Ship3D.stats().ready;}));
     }
     report.errors=errors;assert.deepStrictEqual(errors,[]);fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2));
     console.log(JSON.stringify(report.benchmarks));console.log(`OK · 45종 검사 · 콘솔 오류 0${FAST?' · 항해 검사는 생략':''}`);

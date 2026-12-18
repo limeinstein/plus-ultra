@@ -817,7 +817,10 @@
       // 통역관이 제가 모르는 말을 옮길 때: 누구에게 물어 옮기는지 밝힌다 (「루이스가 알려 주었는데 — …」)
       var via = sit.mate.via ? '<span class="ivia">' + U.esc(G.Cabins.viaPhrase(sit.mate.via, U.strHash ? U.strHash(raw) : raw.length)) + '</span>' : '';
       sub.innerHTML = '<div class="ipf"></div><div class="itext"><div class="iname">' + U.esc(who) + (sit.mate.via ? ' <small>· ' + U.esc(sit.mate.via) + '에게 물어</small>' : '') + how + '</div>' + via + TG.relay(raw, sit.own, sit.team) + '</div>';
-      try { var pc = G.Art.portraitCanvas(G.Scenes.mateSpec(sit.mate.id), 56); sub.querySelector('.ipf').appendChild(pc); } catch (e) { sub.querySelector('.ipf').style.display = 'none'; }
+      // 쪽을 나누거나 글꼴에 맞춰 다시 잴 때 같은 통역의 얼굴을 빈 판으로 바꾸지 않는다.
+      sub.dataset.mate = sit.mate.id;
+      var pc = old && old.dataset.mate === sub.dataset.mate && old.querySelector('.ipf canvas');
+      sub.querySelector('.ipf').appendChild(pc || G.Art.portraitCanvas(G.Scenes.mateSpec(sit.mate.id), 56));
       box.appendChild(sub);
       box.classList.add('withinterp');
       requestAnimationFrame(function () { box.style.bottom = (34 + sub.offsetHeight + 14) + 'px'; });
@@ -1417,7 +1420,7 @@
     requestAnimationFrame(layout);
     function relayout() { layout(); requestAnimationFrame(function () { requestAnimationFrame(layout); }); }   // 통역 창이 붙으면 대화창이 한 틀 뒤에 올라간다
     return {
-      box: box, layout: relayout,
+      box: box, layout: relayout, layer: layer, toFaces: toFaces,
       destroy: function () {
         if (ro) ro.disconnect();
         rigs.forEach(function (r) { if (r) r.destroy(); });
@@ -1426,6 +1429,53 @@
         setTalking(-1);
       }
     };
+  }
+
+  // 시설 대화는 인물과 통역 그림이 그려진 뒤에 연다. 아래 층에 따로 선 사람도 확인한다.
+  function revealDialog(back, shell, ready) {
+    var box = shell.box, layer = shell.layer, city = G.Scenes.city;
+    if (!box.querySelector('.interp') && !(city && city.current && city.current())) return ready();
+    function missingKnee() {
+      return layer && Array.prototype.some.call(layer.querySelectorAll('.tall img.rig-fallback'), function (im) { return !im.naturalWidth; });
+    }
+    function waiting() {
+      return box.querySelector('.ipf canvas.img-wait, .pframe canvas.img-wait') ||
+        (layer && layer.querySelector('canvas.img-wait')) || missingKnee();
+    }
+    if (!waiting()) return ready();
+    // 창은 자리를 잡은 채로 감추고, 뒤의 시설이나 아직 보이지 않는 선택지에 입력이 새지 않게 한다.
+    var panel = back.firstElementChild;
+    panel.style.visibility = 'hidden';
+    if (layer) layer.style.visibility = 'hidden';
+    back.style.pointerEvents = 'auto';
+    var unkey = pushKey(function () { return true; });
+    function block(e) { e.stopImmediatePropagation(); }
+    back.addEventListener('click', block, true);
+    var observer, timer, check;
+    var painted = new Promise(function (resolve) {
+      check = function () { if (!waiting()) resolve(); };
+      observer = new MutationObserver(check);
+      var watch = { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] };
+      observer.observe(box, watch);
+      if (layer) {
+        observer.observe(layer, watch);
+        layer.addEventListener('load', check, true);
+      }
+      timer = setTimeout(function () {
+        if (missingKnee()) shell.toFaces();
+        [box, layer].forEach(function (el) {
+          if (el) el.querySelectorAll('canvas.img-wait').forEach(G.Img.showFallback);
+        });
+        resolve();
+      }, dialogPanelFx().portraitWaitMs);
+    });
+    G.Img.wait(painted).then(function () {
+      clearTimeout(timer); observer.disconnect();
+      if (layer) { layer.removeEventListener('load', check, true); layer.style.visibility = ''; }
+      panel.style.visibility = ''; back.style.pointerEvents = '';
+      back.removeEventListener('click', block, true); unkey();
+      if (box.isConnected) ready();
+    });
   }
 
   /** 화면 위쪽에 붙여 두는 작은 쪽지 (대화가 이어지는 동안 무엇에 관한 이야기인지 보여 준다). 돌려준 함수를 부르면 사라진다 */
@@ -1536,15 +1586,19 @@
         return false;
       });
       back.addEventListener('click', next);       // 대화창이든 바깥이든 누르면 Enter처럼 넘어간다 (대화창 클릭은 여기로 올라온다)
-      show(); unwatch = watchDialog(box, function () { show(true); });
-      // 항해 중 사건: 전에 본 말이면 5초 뒤 저절로 넘어간다 (쪽마다)
-      if (auto && seen) {
-        if (seen[sk]) {
-          arm = function () { if (stopAuto) stopAuto(); stopAuto = autoTimer(box, '저절로 넘어갑니다', function () { stopAuto = null; shownAt = 0; next(); }, '누르면 바로 넘어간다'); };
-          arm();
+      show();
+      revealDialog(back, shell, function () {
+        shownAt = Date.now();
+        unwatch = watchDialog(box, function () { show(true); });
+        // 그림을 기다린 시간은 저절로 넘기기에 넣지 않는다.
+        if (auto && seen) {
+          if (seen[sk]) {
+            arm = function () { if (stopAuto) stopAuto(); stopAuto = autoTimer(box, '저절로 넘어갑니다', function () { stopAuto = null; shownAt = 0; next(); }, '누르면 바로 넘어간다'); };
+            arm();
+          }
+          seen[sk] = 1; var ks = Object.keys(seen); if (ks.length > 400) delete seen[ks[0]];
         }
-        seen[sk] = 1; var ks = Object.keys(seen); if (ks.length > 400) delete seen[ks[0]];
-      }
+      });
     });
   };
 
@@ -1581,7 +1635,7 @@
       function showQuestion(refitting) {
         if (finished) return;
         var y = copy.scrollTop; renderQuestion(question); fitQuestion(box, body, list.length); copy.scrollTop = y;
-        shell.layout(); startChoiceAuto();
+        shell.layout(); if (refitting) startChoiceAuto();
       }
       var selected = null;
       function pick(step) {
@@ -1631,7 +1685,11 @@
         return false;
       });
       box.style.cursor = 'default';
-      showQuestion(); unwatch = watchDialog(box, function () { showQuestion(true); });
+      showQuestion();
+      revealDialog(back, shell, function () {
+        startChoiceAuto();
+        unwatch = watchDialog(box, function () { showQuestion(true); });
+      });
     });
   };
 

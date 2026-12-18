@@ -65,6 +65,7 @@
   DS.role = function (m) {
     var d = G.MATE[m.id] || {}, desc = d.desc || '', v = G.Voice ? G.Voice.typeOf(d) : 'plain', sk = d.sk || {}, f = d.g === 'f';
     if (G.DISC_STORY_ROLES.indexOf(d.discRole) >= 0) return d.discRole;
+    if (G.DISC_CAST_ROLE && G.DISC_CAST_ROLE[m.id]) return G.DISC_CAST_ROLE[m.id];
     if (d.id === 'snow_white') return '백설';
     if (d.id === 'sleeping_beauty') return '잠공';
     if (d.id === 'cinderella') return '신데렐라';
@@ -111,9 +112,8 @@
     return text.replace(re, function (_, j) { return name + (j ? U.jx(name, { 이: '이/가', 가: '이/가', 은: '은/는', 는: '은/는', 을: '을/를', 를: '을/를', 과: '과/와', 와: '과/와' }[j]) : ''); });
   }
   function render(raw, chosen, crew, bindings) {
-    var out = [], bind = bindings || {}, known = {}, localized = !!scriptLanguage();
+    var out = [], bind = bindings || {}, localized = !!scriptLanguage();
     if (chosen) bind[chosen.role] = chosen.m;
-    crew.forEach(function (m) { known[norm(G.MATE[m.id].name)] = m; });
     raw.forEach(function (l) {
       if (l[2] && !DS.actor(l[2], crew)) return;
       var who = l[0], t = l[1], m = bind[who] || (who === '부관' ? deputy(crew) : DS.actor(who, crew));
@@ -135,7 +135,8 @@
     if (lang) return G.T(text, {port: c ? G.cityName(c.id) : lang === 'en' ? 'the last port' : G.I18N.tx(port), days: Math.max(0, Math.floor(days))});
     return String(text).replace(/\{출항지\}(으로|로|을|를|이|가|은|는|과|와)?/g, function (_, j) { return port + (j ? U.jx(port, { 으로: '으로/로', 로: '으로/로', 을: '을/를', 를: '을/를', 이: '이/가', 가: '이/가', 은: '은/는', 는: '은/는', 과: '과/와', 와: '과/와' }[j]) : ''); }).replace(/\{날수\}/g, String(Math.max(0, Math.floor(days))));
   }
-  function chorus(d, rec, crew) {
+  function isElf(m) { var md = m && G.MATE[m.id]; return md && (md.elfSister || md.elf); }
+  function chorus(d, rec, crew, elf, kin, companion) {
     var ch = rec.chorus, adj = deputy(crew), picked = [], used = {}, hard = 0, cap = K().chorusMax, candidates = [];
     function take(c, m, isAdj) {
       var id = m ? m.id : 'boatswain'; if (used[id]) return;
@@ -148,9 +149,20 @@
     var adjId = adj ? adj.id : 'boatswain', reservedHard = adjRow && adjRow.tag.indexOf('고난') >= 0 ? 1 : 0;
     hard = reservedHard;
     ch.cast.filter(function (c) { return c.named; }).forEach(function (c) { var m = DS.actor(c.actor, crew) || (c.local && G.DiscoveryGuides && G.DiscoveryGuides.local(c.actor, d)); if (m) candidates.push({ row: c, m: m }); });
+    if (kin) candidates.push({ m: kin.m, row: { actor: kin.d.name, text: kin.text, tag: '인연', named: true } });
+    if (companion) candidates.push({ m: companion.m, row: { actor: companion.d.name, text: companion.text, tag: '관찰' } });
     ch.cast.filter(function (c) { return !c.named && c.actor !== '부관' && c.actor !== '망대 선원'; }).forEach(function (c) {
       var m = crew.filter(function (x) { return DS.role(x) === c.actor && x !== adj; })[0]; if (m) candidates.push({ row: c, m: m });
     });
+    // 합창은 관계 인물과 부관을 남겨 두고 일반 배역 한 자리에 엘프를 앉힌다.
+    if (elf && !(adjRow && isElf(adj))) {
+      var at = candidates.findIndex(function (x) { return !x.row.named; });
+      var idx = candidates.findIndex(function (x) { return isElf(x.m); });
+      if (idx < 0) candidates.splice(at < 0 ? candidates.length : at, 0, {
+        m: elf.m, row: { actor: elf.d.name, text: elf.text, tag: '' }
+      });
+      else if (idx > at && at >= 0) candidates.splice(at, 0, candidates.splice(idx, 1)[0]);
+    }
     candidates.forEach(function (x) { var reserve = adjRow && !used[adjId] && x.m.id !== adjId ? 1 : 0; if (picked.length < cap - reserve) take(x.row, x.m, false); });
     hard -= reservedHard;
     if (adjRow && !used[adjId]) take(adjRow, adj, true);
@@ -168,11 +180,13 @@
   function stage(t,id,r) { return !r || !r.requiresChorus || !!t.chorus[id]; }
   function firstAdjSeen(t,id,r) { return seen(t,id,r.key+':adjFirst') || seen(t,id,r.key+':부관'); } // 825본에서 이미 들은 긴 부관 갈래도 보존한다.
   /** 화면 없는 고르기. 저장은 commit에서만 바뀌므로 미리보기·검사로 이야기가 소모되지 않는다. */
-  function plan(d) {
-    if (!DS.enabled(d) || !DS.has(d)) return null;
-    var t = store(), e = G.DISC_STORIES[d.id], crew = DS.crew(), adj = deputy(crew), rec = e.scenarios[0], candidates = [];
+  function plan(d, t, crew, kin, first) {
+    var e = G.DISC_STORIES[d.id], adj = deputy(crew), rec = e.scenarios[0], candidates = [];
     var firstChorus = e.scenarios.filter(function (r) { return r.chorus && !t.chorus[d.id]; })[0];
-    if (firstChorus) return chorus(d, firstChorus, crew);
+    if (firstChorus) {
+      var elf = first && G.DiscVoice.eastElf(d, crew);
+      return chorus(d, firstChorus, crew, elf, kin, first && !elf && !kin && G.DiscVoice.companion(d, crew));
+    }
     var available = e.scenarios.filter(function (r) { return stage(t,d.id,r); });
     rec = available.filter(function (r) { return r.revisit; })[0] || rec;
     e.related.forEach(function (a) {
@@ -180,8 +194,9 @@
       var associated = a.rec && e.scenarios.filter(function (r) { return r.key === a.rec; })[0];
       if (!stage(t,d.id,associated)) return;
       if (rec.revisit && !(associated && associated.revisit) && !a.onReturn) return;
-      var ms = a.actors.map(function (n) { return DS.actor(n, crew); }).filter(Boolean); if (!ms.length) return;
-      var bind = {}; a.actors.forEach(function (n) { var m = DS.actor(n, crew); if (m) bind[n] = m; });
+      var bind = {}, ms = [];
+      a.actors.forEach(function (n) { var m = DS.actor(n, crew); if (m) { bind[n] = m; ms.push(m); } });
+      if (!ms.length || (a.together && ms.length !== a.actors.length)) return;
       var rendered = render(a.lines, null, crew, bind); if (!rendered.length) return;
       candidates.push({ key: a.key, m: ms[0], tag: '관계', lines: rendered, priority: a.priority, rec: associated ? associated.key : rec.key });
     });
@@ -189,7 +204,7 @@
       r.arcs.forEach(function (a) {
         if (seen(t, d.id, a.key)) return;
         if (a.afterPrimary && (visits(t,d.id)<1 || r.arcs.some(function (p) { return !p.afterPrimary && !seen(t,d.id,p.key); }))) return;
-        crew.filter(function (m) { return DS.role(m) === a.role; }).forEach(function (m) {
+        crew.filter(function (m) { return a.role === '부관' ? m === adj : DS.role(m) === a.role; }).forEach(function (m) {
           candidates.push({ key: a.key, m: m, role: a.role, tag: a.tag, lines: render(a.lines, { m: m, role: a.role }, crew), priority: 4, rec: r.key, extra: a.extra });
         });
       });
@@ -213,9 +228,31 @@
     return { id: d.id, kind: 'recall', key: null, rec: rec.key, tag: '회상', lines: [line(rec.recall || rec.chorus.recall, '제독')] };
   }
   DS.plan = function (d) {
-    var p = plan(d); if (!p) return p;
-    var s = S(), t = store(), extra = G.DISC_STORY_JINA_MEET, found = s.disc && s.disc[d.id];
-    var j = extra && DS.actor('지나');
+    if (!DS.enabled(d) || !DS.has(d)) return null;
+    var s = S(), t = store(), crew = DS.crew(), extra = G.DISC_STORY_JINA_MEET, found = s.disc && s.disc[d.id];
+    var first = !visits(t, d.id) && G.DiscVoice && (!G.I18N || G.I18N.isKo());
+    var kin = first && G.DiscVoice.kin(d, crew), p = plan(d, t, crew, kin, first);
+    if (first && p.kind !== 'recall' && p.kind !== 'chorus') {
+      var opening = [];
+      if (kin) {
+        // 같은 사람이 다른 문답도 맡았다면 그 문답을 다음 방문에 온전히 남긴다.
+        if (p.lines.some(function (l) { return l.id === kin.m.id; })) {
+          p = { id: d.id, kind: 'arc', key: 'kin:' + kin.m.id, rec: p.rec, actor: kin.m.id, tag: '인연', lines: [p.lines[0]] };
+        }
+        opening.push(line(kin.text, kin.d.name, kin.m));
+      }
+      var elf = !p.lines.some(isElf) && !opening.some(isElf) && G.DiscVoice.eastElf(d, crew);
+      if (elf) opening.push(line(elf.text, elf.d.name, elf.m));
+      if (!opening.length) {
+        var used = {};
+        p.lines.forEach(function (l) { if (l.id) used[l.id] = true; });
+        var companion = G.DiscVoice.companion(d, crew, used);
+        if (companion) opening.push(line(companion.text, companion.d.name, companion.m));
+      }
+      // 장소 소개와 첫 문답 사이에만 넣는다.
+      p.lines = p.lines.slice(0, 1).concat(opening, p.lines.slice(1));
+    }
+    var j = extra && DS.actor('지나', crew);
     if (!j || !s.wangMerch || s.wangMerch.lastMet !== s.day || t.jinaMetDay === s.day || !found || found.found !== U.dateNum(s.date) || extra.except.indexOf(d.id)>=0) return p;
     if (p.kind==='chorus' && p.participants.indexOf(j.id)<0) {
       if (p.participants.length>=K().chorusMax) return p;

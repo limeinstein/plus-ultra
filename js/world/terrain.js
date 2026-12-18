@@ -228,6 +228,8 @@
     var d=date(ctx),k=rules(),m=d.m||1;
     if(lat<0)m=(m+5)%12+1;
     var frozen=Math.abs(lat)>=k.freezeLatitude&&k.winterMonths.indexOf(m)>=0;
+    // 하구를 잇는 물길이 바다까지 뻗어 있다. 본래 배가 다닐 수 있는 바다에는 강 얼음을 씌우지 않는다.
+    if(frozen&&q&&q.route&&H.isWater(q,lon,lat)&&!T.isLake(lon,lat)&&original.isSea(lon,lat,.2))frozen=false;
     var flood=!!(q&&q.route&&q.route.flood.indexOf(d.m)>=0&&(d.d||1)<=k.floodDays&&!frozen);
     return {frozen:frozen,flood:flood};
   };

@@ -571,10 +571,19 @@
     var L = R.cargoLots(cg), o = L[cityId];
     if (o) { o.cost = Math.round((o.cost * o.q + cost * q) / (o.q + q)); o.q += q; } else L[cityId] = { q: q, cost: cost };
   };
+  /** 매각 시세와 원가를 같은 순서로 센다. 다른 곳에서 산 큰 몫부터, 같으면 장부 순서대로. */
+  R.cargoAwayKeys = function (lots, ownKey) {
+    return Object.keys(lots).filter(function (k) { return k !== String(ownKey) && lots[k].q > 0; })
+      .sort(function (a, b) { return lots[b].q - lots[a].q; });
+  };
   /** 판 몫을 덜어 낸다 (cg.q를 줄이기 전에): 다른 곳에서 산 몫 qOther(큰 몫부터) + 이 도시에서 산 몫 qOwn — 덜어 낸 몫의 산 값 합을 돌려준다 */
   R.takeCargoLots = function (cg, ownKey, qOther, qOwn) {
     var L = R.cargoLots(cg), cost = 0, k;
-    while (qOther > 0) { var big = null; for (k in L) if (String(k) !== String(ownKey) && L[k].q > 0 && (!big || L[k].q > L[big].q)) big = k; if (!big) break; var t = Math.min(qOther, L[big].q); L[big].q -= t; qOther -= t; cost += t * L[big].cost; }
+    var away = R.cargoAwayKeys(L, ownKey);
+    for (var i = 0; i < away.length && qOther > 0; i++) {
+      var lot = L[away[i]], t = Math.min(qOther, lot.q);
+      lot.q -= t; qOther -= t; cost += t * lot.cost;
+    }
     var own = L[ownKey]; if (own && qOwn > 0) { var t2 = Math.min(qOwn, own.q); own.q -= t2; cost += t2 * own.cost; qOwn -= t2; }
     if (qOwn > 0 || qOther > 0) cost += (qOwn + qOther) * (cg.cost || 0);
     for (k in L) if (!(L[k].q > 0)) delete L[k];
@@ -670,10 +679,10 @@
   };
   R.figure = function (s) { return s.fig ? G.FIGUREHEAD[s.fig] : null; };
   /** 선수상의 덕: 함대에서 가장 센 것 하나는 그대로, 나머지 배의 것은 G.BALANCE.figRest만큼만 더한다 (여러 척에 같은 상을 달아도 한없이 쌓이지 않게) */
-  R.fleetBonus = function (key, fleet, ship) {
+  R.fleetBonus = function (key, fleet, ship, figures) {
     var s = R.S(), f = fleet || (s && s.fleet), vs = [], k = (G.BALANCE && G.BALANCE.figRest != null) ? G.BALANCE.figRest : 1;
     if (!f || !f.ships) return 0;
-    f.ships.forEach(function (s) { var fig = R.figure(s); if (fig && fig[key]) vs.push(fig[key]); });
+    f.ships.forEach(function (s, i) { var fig = figures ? figures[i] : R.figure(s); if (fig && fig[key]) vs.push(fig[key]); });
     vs.sort(function (a, b) { return b - a; });
     var sum = vs.reduce(function (sum, x, i) { return sum + (i ? x * k : x); }, 0);
     if (sum > 0 && s && f === s.fleet && G.Cabins && G.Cabins.figBuff) sum *= G.Cabins.figBuff(ship);   // 밴드의 선수상 배율은 플레이어 함대에만 적용한다
@@ -1007,10 +1016,15 @@
     var dt = S.day - (m.t == null ? S.day : m.t);   // 첫날(0일)에 만든 시장도 회복된다 — 예전에는 0을 '없음'으로 읽어 모항 시장만 품귀·포화가 영영 풀리지 않았다
     if (dt > 0) {
       var k = Math.pow(0.5, dt / G.BALANCE.commerce.priceHalfDays);
+      var pressure = RELAY().pressure, decay = pressure ? Math.pow(0.5, dt / pressure.halfDays) : 0;
       for (var id in m.g) {
         var entry = m.g[id]; entry.sat *= k; entry.dep *= k;
+        if (entry.relayRise) entry.relayRise *= decay;
         if (entry.stockOut != null && R.stockRate && G.GOOD[id]) entry.stockOut = Math.max(0, entry.stockOut - dt * R.stockRate(G.CITY_DATA[cityId], id));
-        if (entry.sat < 0.01 && entry.dep < 0.01 && !(entry.stockOut > 0)) delete m.g[id];
+        if (entry.sat < 0.01 && entry.dep < 0.01 && !(entry.stockOut > 0)) {
+          if (entry.relayRise >= 0.01 * MK().depPrice) entry.sat = entry.dep = 0;
+          else delete m.g[id];
+        }
       }
       m.t = S.day;
     }
@@ -1104,10 +1118,15 @@
     if (K.stockGood && K.stockGood[goodId] != null) k *= K.stockGood[goodId];
     return k;
   };
-  /** price the city asks when you buy */
+  /** 입하량은 보통 품귀로만 계산한다. 옛 일지에 없는 중계품 인상분은 0이다. */
+  R.buyRise = function (c, goodId) {
+    var st = mg(R.market(c.id), goodId);
+    return Math.max(st.dep * MK().depPrice, st.relayRise && R.isRelay(c, goodId) ? st.relayRise : 0);
+  };
+  /** 교역소가 한 통에 부르는 값 */
   R.buyPrice = function (c, goodId) {
-    var g = G.GOOD[goodId], m = R.market(c.id), st = mg(m, goodId);
-    var p = g.p * (R.isRelay(c, goodId) ? R.relayMult(c, goodId, 'buy') : 0.62) * (1 + st.dep * (G.BALANCE && G.BALANCE.market || { stock: [30, 45], dep: [40, 40], depPrice: 0.9, sat: [60, 50], satPrice: 0.55 }).depPrice) * eventMult(m, g) * R.drift(c.id, g.cat) * R.investBuyMult(c.id);
+    var g = G.GOOD[goodId], m = R.market(c.id);
+    var p = g.p * (R.isRelay(c, goodId) ? R.relayMult(c, goodId, 'buy') : 0.62) * (1 + R.buyRise(c, goodId)) * eventMult(m, g) * R.drift(c.id, g.cat) * R.investBuyMult(c.id);
     if (c.region !== 0 && c.region !== 1 && c.region !== 2 && (goodId === 'guns' || goodId === 'cannon')) p *= 1.2;
     p *= R.priceLevel(c, 'goods');               // 물가: 가격 혁명 (js/data/pricelevel.js)
     if (G.Fad) p *= G.Fad.mult(c, goodId);      // 유행하는 물건은 사는 값도 뛴다 (js/systems/fad.js)
@@ -1253,7 +1272,22 @@
   R.onBuy = function (c, goodId, q) {
     var m = R.market(c.id), st = mg(m, goodId), K = MK();
     if (st.stockOut == null) st.stockOut = R.stockCapacity(c, goodId) * Math.min(0.95, st.dep * 0.9);
-    st.stockOut += Math.max(0, q); st.dep += q / (K.dep[0] + c.size * K.dep[1]);
+    var added = q / (K.dep[0] + c.size * K.dep[1]), pressure = RELAY().pressure;
+    st.stockOut += Math.max(0, q); st.dep += added;
+    if (q > 0 && pressure && R.isRelay(c, goodId)) {
+      st.relayRise = Math.min(pressure.cap, (st.relayRise || 0) + added * K.depPrice * pressure.factor);
+    }
+  };
+  /** 실제 구입 도시와 매각 도시 사이의 지역 거리로 판정한다. 출자로만 늘어난 물건과 중계품은 제외한다. */
+  R.directTrade = function (from, to, id) {
+    var dist = from && G.REGION_DIST[from.region];
+    return !!(dist && to && dist[to.region] >= G.BALANCE.directTrade.minDistance &&
+      from.goods && from.goods.indexOf(id) >= 0 && !R.isRelay(from, id) && !R.sells(to, id));
+  };
+  R.directPrice = function (price) { return Math.round(price * (1 + G.BALANCE.directTrade.premium)); };
+  /** 직송분만 시장 포화를 천천히 높인다. 모자람을 채우는 양은 실물 그대로다. */
+  R.marketLoad = function (q, directQty) {
+    return directQty ? q - directQty + directQty / (1 + G.BALANCE.directTrade.demand) : q;
   };
   /** 이 시장이 이 물건을 받아 줄 양 (포화 1에 해당하는 통 수): 그 고장 산물이면 적게(prodCap), 들여와 파는 물건이면 조금 적게(relayCap) */
   R.satCap = function (c, goodId) {
@@ -1266,9 +1300,9 @@
   };
   /** 포화에 따른 파는 값 배수: 받아 줄 양까지는 완만히, 넘기면 폭락 (G.BALANCE.market.satPrice·crash) */
   R.satFactor = function (sat) { var K = MK(); return Math.exp(-sat * K.satPrice - (K.crash || 0) * Math.max(0, sat - 1)); };
-  R.onSell = function (c, goodId, q) {
+  R.onSell = function (c, goodId, q, directQty) {
     var m = R.market(c.id), st = mg(m, goodId);
-    st.sat += q / R.satCap(c, goodId);
+    st.sat += R.marketLoad(q, directQty) / R.satCap(c, goodId);
     if (G.Econ) G.Econ.onSell(c, goodId, q);   // 모자람 사건: 모자란 양을 채운다 (js/systems/economy.js)
   };
   /** 한꺼번에 많이 판 물건은 상인들이 이웃 항구로 실어 돌린다: 같은 지역 spillDist도 안의 다른 항구에도 포화가 조금 번진다 (매각이 끝난 뒤 한 번) */

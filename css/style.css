@@ -242,6 +242,8 @@ body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: v
 .dlg-actor.bust .actor-art { filter: drop-shadow(0 10px 18px rgba(0,0,0,.5)); }
 .dlg-actor { position: absolute; left: 0; top: 0; width: 260px; height: 260px; filter: brightness(.7) saturate(.8); transform: translateY(8px) scale(.97); transform-origin: 50% 100%; transition: filter .22s, transform .22s; }   /* 듣는 사람은 어둡게만 (반투명하면 뒤 배경이 비쳐 유령처럼 보인다) */
 .talk-hidden { opacity: 0 !important; pointer-events: none !important; transition: opacity .18s !important; }
+/* 시설 메뉴가 사라지는 동안에도 첫 대사의 얼굴을 가리지 않는다. */
+.cmdmenu.talk-hidden { visibility: hidden; }
 .dlg-actor.active { filter: brightness(1.04) saturate(1.03); transform: translateY(0) scale(1); }
 .dlg-actor .portrait-rig { transform-origin: 50% 100%; }
 .dlg-actor .actor-art { position: absolute; inset: 0 0 24px; }
@@ -1448,7 +1450,7 @@ button.pcard { cursor: pointer; }
 .eventfx.bare { padding: 0; background: none; border: none; box-shadow: none; }
 .eventfx.bare canvas { border: none; box-shadow: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
 .eventfx.bare .eventfx-title { top: -6px; background: none; border: none; box-shadow: none; text-shadow: 0 2px 4px #000, 0 0 10px rgba(0,0,0,.8); }
-.eventfx-flash { position: absolute; inset: 0; z-index: 58; pointer-events: none; background: rgba(230,236,255,.32); transition: opacity .32s ease; }
+#ui > .eventfx-flash { position: absolute; inset: 0; z-index: 58; pointer-events: none; background: rgba(230,236,255,.32); transition: opacity .32s ease; }
 .eventfx-flash.off { opacity: 0; }
 .eventfx-title { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); padding: 3px 18px; font-size: 16px; letter-spacing: .08em; color: var(--cream);
   background: linear-gradient(180deg, #3a2a1a, #23180e); border: 1px solid #0c0806; box-shadow: inset 0 0 0 1px rgba(227,198,141,.3); white-space: nowrap; }
@@ -1953,8 +1955,9 @@ canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rg
 /* 가족 사건 그림 (js/systems/familyevent.js) — 대화창 위에 576×256 그림을 크게, 천천히 다가간다 */
 .famscene { position: absolute; z-index: 12; padding: 10px; pointer-events: none !important; opacity: 0; transform: translateY(6px); transition: opacity .3s ease, transform .3s ease; }
 .famscene.on { opacity: 1; transform: none; }
+/* 대화 사이에 나오는 원화와 밤 부두 공연 위에 해도나 항해 단추가 겹치지 않게 한다. */
+#ui:has(> .song-insert, .song-recording-layer) > #screen { visibility: hidden; }
 /* 한산도 밤 부두의 가사는 사건 액자 바로 아래에 놓는다. */
-#ui:has(.song-recording-layer) > #screen { visibility: hidden; }
 .song-recording-layer {
   position: absolute; inset: 0; pointer-events: auto; container-type: size;
   display: flex; flex-direction: column; align-items: center; color: #fff5dc;
@@ -3114,3 +3117,43 @@ html.low-motion *, html.low-motion *::before, html.low-motion *::after { animati
 .create-growth-gallery img:first-of-type{width:65%;aspect-ratio:1}
 .create-growth-gallery img:last-of-type{object-position:center bottom}
 .create-growth-gallery.square-bodies img:last-of-type{aspect-ratio:1}
+
+/* 조선소 · 목록과 비교표는 따로 넘기고 결제 단추는 계속 보인다. */
+.win .content.yard-work { display:flex; flex-direction:column; overflow:hidden; gap:12px; font-size:17px; line-height:1.5; container-type:inline-size; }
+.yard-work h3, .yard-notes h3 { margin:0 0 9px; color:#643711; font-size:21px; }
+.yard-work p, .yard-notes p { margin:10px 0; }
+.yard-bar, .yard-buttons { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.yard-bar { justify-content:space-between; }
+.yard-bar.yard-foot { justify-content:flex-end; border-top:1px solid #94724880; padding-top:10px; }
+.yard-total { margin-right:auto; font-weight:bold; color:#614013; }
+.yard-main, .yard-split { flex:1; min-height:0; display:flex; gap:14px; }
+.yard-list, .yard-detail { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
+.yard-list { flex:1.2; padding:3px 6px 3px 3px; }
+.yard-detail { flex:1; background:#fff9df65; border:1px solid #97734275; border-radius:6px; padding:14px; }
+.yard-funding .yard-detail:first-child, .yard-studies .yard-list { flex:.75; }
+.yard-work .choice.yard-row { display:flex; width:100%; height:auto; color:inherit; text-align:left; font-family:inherit; font-size:17px; white-space:normal; line-height:1.45; gap:10px; align-items:center; padding:10px; margin-bottom:7px; }
+.yard-work .yard-row[aria-pressed=true] { background:#fff0bf; box-shadow:inset 0 0 0 2px #936021; }
+.yard-work .yard-row .choice-thumb { width:64px; height:64px; flex-basis:64px; }
+.yard-label { flex:1; min-width:0; }
+.yard-effects { display:block; margin:4px 0 0; font-size:16px; color:#4a3a24; }
+.yard-label strong, .yard-step strong { color:#81521c; float:right; font-size:16px; }
+.yard-diff { width:100%; border-collapse:collapse; margin:10px 0; font-size:16px; }
+.yard-work .yard-diff { table-layout:fixed; }
+.yard-diff td, .yard-diff th { padding:7px 8px; border-bottom:1px solid #956d3845; vertical-align:top; overflow-wrap:anywhere; }
+.yard-diff th { background:#93602220; text-align:left; }
+.yard-diff td:nth-child(2) { background:#fff3c76b; font-weight:bold; }
+.yard-work summary { cursor:pointer; color:#734215; font-weight:bold; padding:7px 0; }
+.yard-work details, .yard-step { border-top:1px solid #97734265; margin-top:7px; }
+.yard-step { padding:6px 0; }
+.yard-line { display:grid; grid-template-columns:3.1em 1fr; gap:6px; padding:5px 0; }
+.yard-line b { color:#79501b; }
+.yard-work input[type=range] { width:100%; cursor:pointer; accent-color:#28523f; height:32px; }
+.yard-work .yard-amount { margin:16px 0 0; }
+.yard-buttons { margin-bottom:5px; }
+.yard-notes .btn { margin:5px; }
+@container (max-width: 740px) {
+  .yard-split { flex-direction:column; gap:6px; }
+  .yard-detail { padding:8px; }
+  .yard-work .yard-row .choice-thumb { width:44px; height:44px; flex-basis:44px; }
+  .yard-bar { gap:4px; }
+}

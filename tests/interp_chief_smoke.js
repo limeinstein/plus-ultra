@@ -14,12 +14,11 @@ const OUT = process.env.OUT || path.join(ROOT, 'tmp', 'interp_chief');
 fs.mkdirSync(OUT, { recursive: true });
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files'] });
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_TUNNEL|ERR_FILE_NOT_FOUND|ERR_FAILED|_blob/.test(m.text())) errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
     await page.goto(PAGE);
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 180000 });
@@ -62,13 +61,20 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     await page.evaluate(() => { G.Game.go('city', { cityId: 0 }); });
     await page.waitForFunction(() => G.Game.sceneName === 'city' && !G.Scenes.city.isBusy(), null, { timeout: 60000 });
     await page.waitForTimeout(600);
-    const dl = await page.evaluate(async () => {
-      const p = G.UI.say('비단과 차를 실은 배가 다음 달에 광주를 떠난다고 하오. 값이 오르기 전에 사 두시오.', { name: '중국 상인', li: 7, lang: 3 });
-      for (let i = 0; i < 100 && !document.querySelector('.dlg .interp'); i++) await new Promise(r => setTimeout(r, 30));
-      const it = document.querySelector('.dlg .interp');
+    await page.evaluate(() => {
+      G.UI.say('비단과 차를 실은 배가 다음 달에 광주를 떠난다고 하오. 값이 오르기 전에 사 두시오.', { name: '중국 상인', li: 7, lang: 3 });
+    });
+    await page.locator('.dlg .interp .ipf canvas[data-img]').waitFor({ state: 'visible' });
+    const dl = await page.locator('.dlg .interp').evaluate(it => {
       return { name: it && it.querySelector('.iname').innerText, via: it && it.querySelector('.ivia') && it.querySelector('.ivia').innerText, text: it && it.querySelector('.itext').innerText };
     });
-    await page.screenshot({ path: path.join(OUT, '1_relay_via.png') });
+    async function capture(name) {
+      await page.waitForFunction(() => !G.Img.busy());
+      const missing = await page.evaluate(() => G.Img.list('').filter(k => !G.Img.has(k) && !(G.PORTRAIT_REJECTED_HALVES || {})[k]).map(k => G.Img.file(k)));
+      ok(!missing.length, '그림 누락 없음 ' + missing.slice(0, 3).join(', '));
+      await page.screenshot({ path: path.join(OUT, name) });
+    }
+    await capture('1_relay_via.png');
     ok(dl.name && /통역관/.test(dl.name) && /에게 물어/.test(dl.name) && dl.via && /알려 주었는데|물어보니|말로는|귀띔해 주기를/.test(dl.via), '통역 창: 「' + dl.name + '」 ' + (dl.text || '').replace(/\s+/g, ' ').slice(0, 70) + '…');
     await page.keyboard.press('Enter'); await page.waitForTimeout(400);
     // ⑤ 제독 수첩 · 선실 화면
@@ -78,7 +84,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const b = document.querySelector('.ibook'); const t = b ? b.innerText : '';
       return { book: t };
     });
-    await page.screenshot({ path: path.join(OUT, '2_book.png') });
+    await capture('2_book.png');
     ok(/통역 장부/.test(ui.book) && /에게 물어/.test(ui.book) && /직접/.test(ui.book), '제독 수첩의 통역 장부: ' + ui.book.replace(/\s+/g, ' ').slice(0, 120));
     // ③ 배우는 속도: 400일 — 통역관 A와 보통 부하 C를 견준다 (제독의 모국어 포르투갈어)
     const lr = await page.evaluate(() => {
@@ -98,5 +104,5 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(!errors.length, '콘솔 오류 없음 ' + errors.slice(0, 4).join(' | '));
     console.log('    스크린샷: ' + OUT);
   } catch (e) { console.error('✗', e.message); console.error(errors.slice(0, 5).join('\n')); process.exitCode = 1; }
-  await browser.close();
+  finally { await browser.close(); }
 })();

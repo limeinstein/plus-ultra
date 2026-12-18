@@ -13,8 +13,8 @@
   var BARBARY = [81, 82, 83, 85], MED_ISLAM = [78, 118, 121], MED_SPAIN = [9, 11, 12, 13];
   var MALABAR = [151, 152, 154], JAVA = [160, 167, 168, 169], MOLUCCA = [171, 172], NORTH_CN = [177, 189], INCA = [220, 221];
   /** ship types sold in this city (특수선은 조건이 모자라도 목록에 넣고 Y.locked로 막는다) */
-  Y.types = function (c) {
-    var y = S().date.y, own = R.cityOwner(c), iber = R.iberOwner(own);
+  Y.types = function (c, year) {
+    var y = year == null ? S().date.y : year, own = R.cityOwner(c), iber = R.iberOwner(own);
     var r = c.region, id = c.id, out = [];
     function add(k) { var t = G.SHIP[k]; if (t && (!t.from || y >= t.from) && out.indexOf(k) < 0) out.push(k); }
     function iberian() { add('barca'); add('caravel'); add('lcaravel'); add('carrack'); if (y >= 1530) add('galleon'); }   // 1520년 이후의 배는 10년 당김 (예전 1540)
@@ -72,24 +72,36 @@
     if (r === 6 && c.style === 'kr') add('jounseon');
     if (r === 9 && c.port) add('bezaisen');
     if (r === 8 && [169, 171, 172].indexOf(id) >= 0) add('padewakang');
+    // 연도 지정 조회는 통상 건조표다. 완성한 설계는 해당 연구항의 실제 구입에만 더한다.
+    if (year == null && G.YardResearch) G.YardResearch.projects(c).forEach(function (k) {
+      if (G.SHIP[k] && G.YardResearch.done(c, k) && out.indexOf(k) < 0) out.push(k);
+    });
     // 등급 순으로
     return out.sort(function (a2, b2) { return G.SHIP[a2].lv - G.SHIP[b2].lv; });
   };
   /** 지금 지을 수 없으면 까닭을, 지을 수 있으면 null — 조선 기술 등급 */
   Y.locked = function (c, id) {
     var t = G.SHIP[id], tech = SH().tech(c);
-    if (t.lv > tech) return '조선 기술 ' + t.lv + '등급이 되어야 지을 수 있습니다 (지금 ' + tech + '등급 — 「기술 투자」로 올립니다)';
-    return null;
+    var lock = G.YardResearch ? G.YardResearch.lock(c, id) : null;
+    if (t.lv > tech) return '조선 기술 ' + t.lv + '등급 필요 (현재 ' + tech + '등급)' + (lock ? ' · ' + lock : ' · 기술 투자에서 조건을 확인하세요.');
+    return lock;
   };
   /** 배값: 이 고장 배가 아니면 비싸고, 목재값이 붙고, 목재 시장이 있으면 싸다 */
   Y.priceOf = function (c, id, opt) {
     var t = G.SHIP[id], k = SH().cityYards(c).indexOf(t.cult) >= 0 ? 1 : 1.2;
     if (!opt) { var lw = SH().localWood(c); opt = { k: G.TIMBER[lw.id].price * lw.k }; }
-    return Math.round(t.price * k * opt.k * (SH().timberMarket(c) ? 0.92 : 1) * (SH().techBonus(c) ? 0.95 : 1) * R.priceLevel(c, 'ship') * Y.hagK(c) / 10) * 10;   // 물가 (js/data/pricelevel.js) · 값 깎기
+    return Math.round(t.price * k * opt.k * (SH().timberMarket(c) ? 0.92 : 1) * (SH().techBonus(c) ? 1 - G.BALANCE.yard.discount : 1) * R.priceLevel(c, 'ship') * Y.hagK(c) / 10) * 10;   // 물가 (js/data/pricelevel.js) · 값 깎기
   };
   function hpWith(t, wid) { return Math.round(t.hp * (G.TIMBER[wid] ? G.TIMBER[wid].hp : 1)); }
 
-  Y.enter = async function (c) { await C.say(keeper(), c.lair ? '수리할 배를 보여 주십시오. 여기서 고쳐 다시 바다에 띄울 수 있습니다.' : C.hail(c, 'shipyard', ['어서 오게. 배가 필요한가?', '우리 조선소의 배는 튼튼하기로 소문났지.', '수리할 배가 있으면 맡겨 주게.'])); };
+  Y.enter = async function (c) {
+    var Q = G.YardResearch, plan = Q && Q.plan();
+    if (plan && Q.invite(c)) {
+      await C.say(keeper(), G.CITY_DATA[plan.city].name + '에서 ' + Q.item(plan.id).name + ' 설계를 맡길 사람을 찾는다고? 내가 가겠네. 이 초빙장을 그곳 목수에게 건네 주게.');
+      UI.toast('장인을 초빙했습니다. 수첩의 계약·의뢰에서 재료를 확인하세요.', 'hammer');
+      return;
+    }
+    await C.say(keeper(), c.lair ? '수리할 배를 보여 주십시오. 여기서 고쳐 다시 바다에 띄울 수 있습니다.' : C.hail(c, 'shipyard', ['어서 오게. 배가 필요한가?', '우리 조선소의 배는 튼튼하기로 소문났지.', '수리할 배가 있으면 맡겨 주게.'])); };
   Y.help = function (c) { return c && c.lair ? '손상된 배를 고칩니다' : '배를 사고팔고 고칩니다'; };
   Y.menu = function (c) {
     var dmg = S().fleet.ships.some(function (s) { return s.hp < s.maxHp; });
@@ -116,7 +128,7 @@
   function woodNote(c) {
     var lw = SH().localWood(c), w = G.TIMBER[lw.id], mk = SH().timberMarket(c), lv = R.investLv(c.id);
     var tb = SH().techBonus(c);
-    var h = '<div class="woodnote">' + G.icon('gear') + '조선 기술 <b>' + SH().tech(c) + '등급</b> <small>(기본 ' + SH().techBase(c) + (tb ? ' + 투자 ' + tb + ' · 투자자 할인 5%' : '') + ')</small> · ' +
+    var h = '<div class="woodnote">' + G.icon('gear') + '조선 기술 <b>' + SH().tech(c) + '등급</b> <small>(기본 ' + SH().techBase(c) + (tb ? ' + 투자 ' + tb + ' · 투자자 할인 ' + Math.round(G.BALANCE.yard.discount * 100) + '%' : '') + ')</small> · ' +
       G.icon('hammer') + '목재: <b>' + w.name + '</b> <small>(' + SH().woodLine(w) + ')</small>' +
       (mk ? ' · <span class="tag">목재 시장</span> 배값 8% 할인' : '') + ' · 사업 투자 ' + lv + '등급' + hagTag(c);
     var hint = SH().woodHint(c);
@@ -141,7 +153,7 @@
       '<div class="flex"><b style="font-size:22px">' + t.name + '</b><span class="right big-num">' + U.num(Y.priceOf(c, id)) + '<small style="font-size:15px">닢</small></span></div>' +
       '<div class="traits"><span class="trait lvchip">' + t.lv + '등급</span>' + SH().traitChips(t) + '<span class="cult">' + G.SHIP_CULT[t.cult] + '의 배' + (foreign ? ' · 이 고장 배가 아님(값 +20%)' : '') + '</span></div>' +
       '<div class="kv" style="font-size:16px;grid-template-columns:auto 1fr auto 1fr auto 1fr"><div>적재량</div><div>' + t.cap + '통 <small class="muted" title="처음 다는 사커 대포의 무게를 뺀 실제 짐칸">(짐칸 ' + newShipCap(t) + ')</small></div><div>내구력</div><div>' + hpWith(t, lw) + (hpWith(t, lw) !== t.hp ? ' <small class="muted">(기본 ' + t.hp + ')</small>' : '') + '</div><div>선원</div><div>' + t.crew[0] + '~' + t.crew[1] + '명</div>' +
-      '<div>포문</div><div>' + t.ports + '문</div><div>돛</div><div>' + t.sails.map(function (k) { return { sq: '사각', lat: '삼각', bat: '살돛' }[k]; }).join('·') + '</div><div>속도</div><div>' + stars(t.spd) + '</div>' + upwindCell(t) + (t.oar ? '<div>노</div><div>' + stars(t.oar + 0.35) + '</div>' : '') + cabinCell(id) + '</div>' +
+      '<div>포문</div><div>' + t.ports + '문</div><div>돛</div><div>' + A.shipRigLabel(id) + '</div><div>속도</div><div>' + stars(t.spd) + '</div>' + upwindCell(t) + (t.oar ? '<div>노</div><div>' + stars(t.oar + 0.35) + '</div>' : '') + cabinCell(id) + '</div>' +
       (lock ? '<div class="warn-text" style="margin-top:6px">' + G.icon('seal') + lock + '</div>' : '') +
       '</div></div>';
   }
@@ -154,6 +166,9 @@
   }
   Y.buy = async function (c) {
     var s = S(), types = Y.types(c);
+    G.YardResearch.projects(c).forEach(function (id) {
+      if (G.SHIP[id] && types.indexOf(id) < 0) types.push(id);
+    });
     if (!types.length) { await C.say(keeper(), '미안하네, 이 고장에서는 큰 배를 짓지 않네. 수리라면 해 주지.'); return; }
     var picked = null, comparing = false, lw = SH().localWood(c).id;
     var html = woodNote(c) + '<div class="scroll" style="max-height:560px">' + types.map(function (id) { return shipCardHtml(c, id, lw); }).join('') + '</div>';
@@ -174,7 +189,12 @@
           }; });
         } });
       if ((await win.result) !== 'pick') return;
-      if ((await Y.shipHelp(c, picked, { buy: true })) === 'buy') break;
+      var action = await Y.shipHelp(c, picked, { buy: true });
+      if (action === 'buy') break;
+      if (action === 'invest') {
+        await Y.invest(c, picked);
+        return Y.buy(c);
+      }
     }
     var t = G.SHIP[picked];
     // 목재 고르기
@@ -203,6 +223,7 @@
     var suggested = G.ShipNames ? G.ShipNames.suggest(c) : U.pick(G.SHIP_NAMES);
     var name = await UI.prompt('새 배의 이름', suggested, 12);
     if (!name) name = suggested;
+    if (s !== S() || Y.types(c).indexOf(picked) < 0 || Y.locked(c, picked) || s.player.gold < price || Y.priceOf(c, picked, opt) !== price) return;
     s.player.gold -= price;
     if (opt.how === 'cargo') SH().useCargoWood(opt.id, opt.need);
     var sh = R.newShip(picked, name, opt.id); sh.paidPrice = price; sh.built = c.id;   // 지은 곳 — 「같은 배 짓기」는 이 도시 조선소에서만 (2026-12-17)
@@ -268,7 +289,7 @@
       row('적재량', t.cap + '통 <small class="muted">(처음 다는 사커 ' + Math.min(4, t.ports) + '문을 빼면 짐칸 ' + newShipCap(t) + '통)</small>') +
       row('내구력', t.hp + (lw && hpWith(t, lw) !== t.hp ? ' <small class="muted">(이 조선소 목재로는 ' + hpWith(t, lw) + ')</small>' : '') + ' <small class="muted">— 목재에 따라 달라진다</small>') +
       row('선원', t.crew[0] + '~' + t.crew[1] + '명') + row('포문', '최대 ' + t.ports + '문 <small class="muted">(새 배는 ' + startPorts + '문)</small>') +
-      row('돛', t.sails.map(sailNm).join(' · ') + ' <small class="muted">(돛대 최대 ' + t.maxMast + ')</small>') + row('속도', stars(t.spd) + ' <small class="muted">(' + t.spd.toFixed(2) + '°/일)</small>') +
+      row('돛 성능', t.sails.map(sailNm).join(' · ') + ' <small class="muted">(돛대 최대 ' + t.maxMast + ')</small>') + row('속도', stars(t.spd) + ' <small class="muted">(' + t.spd.toFixed(2) + '°/일)</small>') +
       (t.oar ? row('노', stars(t.oar + 0.35) + ' <small class="muted">(' + t.oar.toFixed(2) + '°/일 — 바람이 없어도)</small>') : '') + row('선회', '×' + t.turn) +
       upwindCell(t) + cabinCell(id) +
       (c ? row('값', '금화 ' + U.num(Y.priceOf(c, id)) + '닢 <small class="muted">(이 조선소)</small>') : row('기본 값', '금화 ' + U.num(t.price) + '닢')) +
@@ -277,50 +298,25 @@
     var now = sh ? '<div class="woodnote" style="margin-top:10px">' + G.icon('ship') + ' <b>' + U.esc(sh.name) + '호</b> 지금 — ' + capHp(sh) + ' · ' + ((G.CANNON[sh.guns.type] || {}).name || '대포') + ' ' + sh.guns.n + '/' + sh.ports + '문</div>' : '';
     var html = '<div class="shiphelp" style="display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start">' +
       '<div><div class="pic" data-t="' + id + '"></div><div class="traits" style="margin-top:6px"><span class="trait lvchip">' + t.lv + '등급</span>' + SH().traitChips(t) + '</div>' +
-      '<div class="muted" style="font-size:15px;margin-top:6px">' + U.esc(t.feat || '') + '</div></div>' +
+      '<div class="muted" style="font-size:15px;margin-top:6px">' + U.esc(t.feat || '') + '</div>' +
+      (opt.buy ? '<button class="btn small navy ship-preview" style="margin-top:8px">' + G.icon('ship') + '배 외관</button> ' +
+        '<small class="muted">' + A.shipRigLabel(id) + '</small>' : '') + '</div>' +
       '<div><h3 style="margin:0 0 4px">역사' + (h.era ? ' <small class="muted" style="font-weight:400">' + h.era + '</small>' : '') + '</h3>' +
       '<div style="font-size:17px;line-height:1.65">' + (h.hist || t.desc) + '</div>' +
       (h.known ? '<div style="font-size:16px;line-height:1.6;margin-top:6px">' + G.icon('scroll') + ' ' + h.known + '</div>' : '') + '</div></div>' +
       '<h3 style="margin:14px 0 4px">게임에서</h3><div class="muted" style="font-size:16px;margin-bottom:6px">' + t.desc + '</div>' + kv + traits + now;
     var lock = opt.buy && c ? Y.locked(c, id) : null;
-    var btns = (opt.buy && !lock ? [{ label: '이 배를 산다', value: 'buy', cls: 'primary' }] : []).concat([{ label: opt.buy ? '다른 배를 본다' : '닫기', value: null }]);
+    var btns = (opt.buy ? [lock ? { label: '기술 투자·연구', value: 'invest' } : { label: '이 배를 산다', value: 'buy', cls: 'primary' }] : []).concat([{ label: opt.buy ? '다른 배를 본다' : '닫기', value: null }]);
     var win = UI.window({ title: '배 도움말 — ' + t.name, icon: 'ship', width: 940, html: '<div class="scroll" style="max-height:620px">' + html + (lock ? '<div class="warn-text" style="margin-top:8px">' + G.icon('seal') + lock + '</div>' : '') + '</div>', buttons: btns,
-      onBuild: function (el) { U.$$('.pic', el).forEach(function (pc) { pc.appendChild(A.shipCard(pc.dataset.t, 300, 165, null, sh || null)); }); } });
+      onBuild: function (el) {
+        U.$$('.pic', el).forEach(function (pc) { pc.appendChild(A.shipCard(pc.dataset.t, 300, 165, null, sh || null)); });
+        var preview = el.querySelector('.ship-preview');
+        if (preview) preview.onclick = function () { G.CabinView.exterior(id); };
+      } });
     return win.result;
   };
 
-  // ---------------------------------------------------------------- 기술 투자 (공업 투자)
-  Y.invest = async function (c) {
-    var s = S(), SHp = SH(), tech = SHp.tech(c), next = SHp.techNext(c);
-    var types = Y.types(c), nextShips = types.filter(function (id) { return G.SHIP[id].lv === tech + 1; }).map(function (id) { return G.SHIP[id].name; });
-    var head = '이 조선소의 기술은 ' + tech + '등급일세 (기본 ' + SHp.techBase(c) + '등급, 지금까지 들어온 투자 금화 ' + U.num(SHp.techAmt(c)) + '닢).';
-    if (next == null) { await C.say(keeper(), head + ' ' + (tech >= 5 ? '이 이상은 어느 조선소도 짓지 못하는 배들뿐이지.' : '더 투자해도 이 조선소가 오를 수 있는 끝일세.')); return; }
-    var nextGear = Y.gearAt(tech + 1, c);
-    await C.say(keeper(), head + ' 금화 ' + U.num(next) + '닢을 더 대 주면 도크를 넓히고 장인을 불러 ' + (tech + 1) + '등급 배를 지을 수 있네.' + (nextShips.length ? ' (' + nextShips.join('·') + ')' : ' 다만 이 고장에서 짓는 배 가운데 그 등급 배는 아직 없네.') +
-      (nextGear ? ' 주물장과 목각장도 늘어 ' + nextGear + '도 만들 수 있게 되지.' : ''));
-    if (s.player.gold < 1000) { await C.say(keeper(), '투자는 금화 1,000닢부터 받네.'); return; }
-    var remaining = SHp.techRemaining(c), max = Math.min(Math.floor(s.player.gold / 1000), Math.ceil(remaining / 1000));
-    var n = await UI.number({ title: '조선 기술 투자 (천 닢 단위)', min: 1, max: max, value: Math.min(max, Math.ceil(next / 1000)), unit: '천 닢',
-      text: '한 단위는 금화 1,000닢입니다. 이 조선소의 마지막 등급까지 필요한 금액만 받습니다.',
-      info: function (k) { var amt = Math.min(k * 1000, remaining), a = SHp.techAmt(c) + amt, b = 0; for (var i = 1; i < SHp.TECH_INV.length; i++) if (a >= SHp.TECH_INV[i]) b = i; return '금화 ' + U.num(amt) + '닢 → 조선 기술 ' + Math.min(5, SHp.techBase(c) + b) + '등급 · 남는 돈 ' + U.num(s.player.gold - amt) + '닢'; } });
-    if (typeof n !== 'number' || !isFinite(n) || n !== Math.floor(n) || n < 1 || n > max) return;
-    var amt = Math.min(n * 1000, SHp.techRemaining(c));
-    if (amt <= 0) return;
-    if (!(await UI.confirm(c.name + ' 조선소에 금화 ' + U.num(amt) + '닢을 투자하겠습니까? (투자 후 소지금 ' + U.num(s.player.gold - amt) + '닢)', '투자한다', '그만둔다'))) return;
-    if (s.player.gold < amt) { await C.say(keeper(), '투자할 돈이 모자라는군.'); return; }
-    s.player.gold -= amt;
-    var up = SHp.techInvest(c, amt);
-    G.Fame.add('tr', Math.round(amt / 2000));
-    if (up > 0) {
-      var now = SHp.tech(c), opened = Y.types(c).filter(function (id) { var lv = G.SHIP[id].lv; return lv > tech && lv <= now; }).map(function (id) { return G.SHIP[id].name; });
-      G.State.log(c.name + ' 조선소에 금화 ' + U.num(amt) + '닢을 투자했다. 조선 기술 ' + now + '등급.');
-      var gear = []; for (var lv = tech + 1; lv <= now; lv++) { var gl = Y.gearAt(lv, c); if (gl) gear.push(gl); }
-      await C.say(keeper(), '고맙네! 이제 ' + now + '등급 배까지 지을 수 있네.' + (opened.length ? ' ' + opened.join('·') + U.jx(opened[opened.length - 1], '을/를') + ' 주문해 보게.' : '') +
-        (gear.length ? ' 개조에서 ' + gear.join(', ') + '도 달아 주겠네.' : ''));
-    } else {
-      UI.toast(c.name + ' 조선소에 금화 ' + U.num(amt) + '닢을 투자했다.' + (SHp.techNext(c) != null ? ' (다음 등급까지 ' + U.num(SHp.techNext(c)) + '닢)' : ''), 'coin');
-    }
-  };
+  // 기술 투자와 연구 화면은 yardwork.js에서 연다.
 
   // ---------------------------------------------------------------- sell
   Y.sell = async function (c) {
@@ -553,7 +549,7 @@
   }
   function gunLock(c, g) {
     if (!gunAtYard(c, g)) return (g.nations || g.yards.map(function (key) { return G.NAVAL_YARDS[key]; })).join('·') + ' 조선소에서 장착';
-    return g.lv > SH().tech(c) ? '조선 기술 ' + g.lv + '등급 필요' : '';
+    return g.lv > SH().tech(c) && !G.YardResearch.gear(c, g.id) ? '조선 기술 ' + g.lv + '등급 필요' : '';
   }
   function loadGuns(sh, type, n) {
     var ammo = sh.guns.ammo;
@@ -689,6 +685,8 @@
   Y._gunList = gunList;   // 시험용
 
   /** 이 조선소에서 부어 달 수 있는 대포인가 — 조선 기술 등급(기술 투자로 오른다)이 대포의 lv 이상이어야 한다 */
+  Y.gunAtYard = gunAtYard;
+  Y.figOk = function (c, f) { return (f.lv || 1) <= SH().tech(c) || G.YardResearch.gear(c, f.id); };
   Y.gunOk = function (c, g) { return !gunLock(c, g); };
   /** 조선 기술 lv등급이 되면 새로 달 수 있는 대포·선수상 이름 (투자 안내용) */
   Y.gearAt = function (lv, c) {
@@ -698,7 +696,7 @@
   };
   async function refitGuns(c, sh) {
     var s = S(), tech = SH().tech(c);
-    var more = G.CANNONS.filter(function (g) { return g.lv > tech && gunAtYard(c, g); });
+    var more = G.CANNONS.filter(function (g) { return gunAtYard(c, g) && !Y.gunOk(c, g); });
     var cap0 = R.shipCargoCap(sh), n0 = Math.min(sh.ports, sh.guns.n || 4);
     var ty = await UI.choose('대포 종류', gunList(c, [sh.guns.type]).map(function (g) {
       var lock = gunLock(c, g), ok = !lock, mine = g.id === sh.guns.type;
@@ -860,11 +858,12 @@
     s.player.gold -= n * price; sh.ports += n; UI.toast('포문을 ' + n + '문 늘렸다.', 'plus');
   }
   async function refitFig(c, sh) {
-    var s = S(), tech = SH().tech(c);
+    if (sh.loan) return;
+    var s = S();
     // 조선 기술 등급(기술 투자로 오른다)이 선수상의 lv 이상이면 깎아 준다 — 대포와 같다 (2026-10-29). 그 위 등급은 잠긴 채 보인다
     var shop = G.FIGUREHEADS.filter(function (f) { return !f.rare && !f.relic; });
-    var sold = shop.filter(function (f) { return (f.lv || 1) <= tech; });
-    var later = shop.filter(function (f) { return (f.lv || 1) > tech; });
+    var sold = shop.filter(function (f) { return Y.figOk(c, f); });
+    var later = shop.filter(function (f) { return !Y.figOk(c, f); });
     sold.sort(function (a, b) { return (b.lv || 1) - (a.lv || 1) || a.price - b.price; });   // 기술 투자로 늘어난 선수상을 위에
     later.sort(function (a, b) { return (a.lv || 1) - (b.lv || 1) || a.price - b.price; });
     var FX = G.FigFx, mounted = sh.fig, current = G.FIGUREHEAD[mounted];
@@ -876,23 +875,19 @@
       return { it: it, fig: fig };
     }).filter(function (x) { return x.fig; });
     if (!sold.length && !mine.length && !current) { await C.say(keeper(), '지금은 선수상이 하나도 없네.'); return; }
-    function option(f, value, right) {
-      return { label: f.name + (FX.willBind(sh, f) ? ' · 영구 귀속' : ''), right: right, value: value,
-        desc: f.desc + ' ' + FX.plain(f), icon: 'feather', thumb: G.Img.figureheadSrc(f), disabled: value === '_lock' };
-    }
     var opts = [];
-    if (current) opts.push({ label: '선수상 떼어내기', right: current.name, value: '_off', icon: 'tools', thumb: G.Img.figureheadSrc(current),
-      desc: '떼어낸 선수상은 소지품에, 칸이 가득 차면 자택 보관함에 둡니다. ' + FX.plain(current) });
+    function option(f, value, kind, cost, label) {
+      opts.push({ f: f, value: value, kind: kind, cost: cost, label: label || f.name, bind: FX.willBind(sh, f) });
+    }
+    if (current) option(current, '_off', '장착 중', 0, current.name + ' · 선수상 떼어내기');
     mine.forEach(function (x, k) {
-      var owned = option(x.fig, 'my' + k, '달기 ' + U.num(mountFee(c)) + '닢');
-      if (R.isProof(x.it)) owned.label += ' · 발견 증거';
-      opts.push(owned);
+      option(x.fig, 'my' + k, '보유 ' + R.itemQty(x.it) + '개', mountFee(c), x.fig.name + (R.isProof(x.it) ? ' · 발견 증거' : ''));
     });
-    sold.forEach(function (f) { opts.push(option(f, f.id, U.num(figPrice(c, f)) + '닢')); });
-    later.forEach(function (f) { opts.push(option(f, '_lock', '조선 기술 ' + f.lv + '등급 필요')); });
-    var v = await UI.choose('선수상 · ' + sh.name, opts, { width: 720,
-      text: later.length ? '<br><small class="muted">이 조선소의 조선 기술은 <b>' + tech + '등급</b> — 「기술 투자」로 올리면 ' + later.length + '가지 선수상을 더 깎을 수 있습니다.</small>' : '' });
-    if (!v || v === '_lock' || sh.fig !== mounted) return;
+    sold.forEach(function (f) { option(f, f.id, '새로 제작', figPrice(c, f)); });
+    later.forEach(function (f) { option(f, '_lock', '기술 ' + f.lv + '등급 필요', figPrice(c, f)); });
+    var pick = await Y.figureChoice(c, sh, opts);
+    if (!pick || pick.value === '_lock' || s !== S() || sh.fig !== mounted || sh.loan || FX.bound(sh)) return;
+    var v = pick.value;
     if (v === '_off') { FX.salvage(sh); return; }
     if (String(v).indexOf('my') === 0) {
       var x = mine[+String(v).slice(2)], rf = x.fig;
@@ -900,7 +895,8 @@
       if (s.player.gold < fee) { await C.say(keeper(), '다는 품삯 ' + U.num(fee) + '닢은 받아야겠네.'); return; }
       if (R.isProof(x.it) && !(await UI.confirm(rf.name + U.jx(rf.name, '은/는') + ' 아직 보고·발표하지 않은 「' + G.DISC[x.it.disc].name + '」 발견의 증거입니다. 배에 달면 증거로 내보일 수 없습니다. 그래도 달겠습니까?', '단다', '그만둔다'))) return;
       if (FX.willBind(sh, rf) && !(await UI.confirm(rf.name + U.jx(rf.name, '을/를') + ' 달면 이 배에 영구 귀속됩니다. 떼거나 바꿀 수 없으며, 배를 팔거나 파기하면 함께 사라집니다. 달겠습니까?', '귀속하여 단다', '그만둔다'))) return;
-      if (sh.fig !== mounted || s.player.gold < fee || !R.removeItemObject(x.it)) return;
+      if (s !== S() || sh.fig !== mounted || sh.loan || FX.bound(sh) || fee !== pick.cost || fee !== mountFee(c) ||
+          s.player.gold < fee || !R.removeItemObject(x.it)) return;
       if (sh.fig) FX.salvage(sh);
       s.player.gold -= fee; sh.fig = rf.id;
       if (FX.willBind(sh, rf)) sh.boundFigure = rf.id;
@@ -908,6 +904,7 @@
       return;
     }
     var f = G.FIGUREHEAD[v], fp = figPrice(c, f);
+    if (!Y.figOk(c, f) || fp !== pick.cost) return;
     if (s.player.gold < fp) { await C.say(keeper(), '돈이 모자라는군.'); return; }
     if (sh.fig) FX.salvage(sh);
     s.player.gold -= fp; sh.fig = v; UI.toast(sh.name + '호에 ' + f.name + U.j(f.name, '을/를').slice(f.name.length) + ' 달았다. ' + (FX ? FX.short(f) : f.desc), 'feather');
@@ -1065,7 +1062,7 @@
     var f = sh.fig && G.FIGUREHEAD[sh.fig];
     if (f) {
       var shop = !f.rare && !f.relic && !(G.FigFx && G.FigFx.willBind(ns, f));
-      if (shop && (f.lv || 1) <= tech) { ns.fig = f.id; line('선수상', f.name, figPrice(c, f)); }
+      if (shop && Y.figOk(c, f)) { ns.fig = f.id; line('선수상', f.name, figPrice(c, f)); }
       else P.notes.push('선수상 ' + f.name + U.jx(f.name, '은/는') + (shop ? ' 조선 기술 ' + f.lv + '등급이 되어야 깎을 수 있어' : ' 조선소에서 깎지 않는 것(소지품으로 단 것)이라') + ' 달지 않습니다.');
     }
     return P;

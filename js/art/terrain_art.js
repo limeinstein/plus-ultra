@@ -1137,6 +1137,7 @@
     treeForms.set(key,cv);
     return cv;
   }
+  var canReadTile=true;
   function* paintPlants(ctx,plants,raster){
     ctx.globalAlpha=.17;
     var batch=fx().forestPaintBatch;
@@ -1171,7 +1172,11 @@
     for(var i=0;i<plants.length;i++){
       if(i%batch===0){
         // 캔버스는 그리기를 복사 순간까지 미룬다. 작은 조각마다 실제 픽셀까지 마쳐 첫 합성에 쌓이지 않게 한다.
-        if(raster)ctx.getImageData(0,0,1,1);
+        // 파일판에서 다른 로컬 그림을 얹으면 픽셀 읽기가 막힐 수 있다. 그리기는 계속한다.
+        if(raster&&canReadTile){
+          try{ctx.getImageData(0,0,1,1);}
+          catch(e){if(e.name!=='SecurityError')throw e;canReadTile=false;}
+        }
         yield;
       }
       var p=plants[i];ctx.globalAlpha=p.opacity;A.sprite(ctx,p.id,p.x,p.y,p.w,p.h,p.shape,p.tint,p.group);

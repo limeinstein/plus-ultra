@@ -38,14 +38,14 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       G.UI.confirm = async text => { window.feedback119Confirm = text; return true; };
     });
 
-    // 실제 금액 창의 「최대」를 선택해도 쓸모 있는 기술 투자액까지만 낸다.
+    // 실제 금액 창의 「최고 등급까지」를 선택해도 쓸모 있는 기술 투자액까지만 낸다.
     await page.evaluate(() => {
       const c = G.CITY_DATA.find(c => c && c.name === '아덴');
       G.Game.state.loc.city = c.id;
       window.feedback119Invest = G.Scenes.city.B.shipyard.invest(c);
     });
-    await page.locator('.qk').getByRole('button', { name: '최대', exact: true }).click();
-    await page.locator('.modal-back .foot').getByRole('button', { name: '결정', exact: true }).click();
+    await page.locator('[data-action="max"]').click();
+    await page.locator('[data-action="invest"]').click();
     const investment = await page.evaluate(async () => {
       await feedback119Invest;
       const s = G.Game.state, c = G.CITY_DATA.find(c => c && c.name === '아덴');
@@ -66,45 +66,43 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     });
     console.log('아덴:', JSON.stringify(investment));
     console.log('캘리컷:', JSON.stringify(trade));
-    assert.equal(investment.gold, 1234567 - 70000, '아덴에서 최대를 눌러도 기술 상한까지 7만 닢만 차감');
-    assert.equal(investment.invested, 70000);
+    assert.equal(investment.gold, 1234567 - 100000, '아덴에서 최고 등급까지를 눌러도 기술 상한까지 10만 닢만 차감');
+    assert.equal(investment.invested, 100000);
     assert.equal(investment.tech, 5);
     assert.equal(investment.savedGold, investment.gold);
     assert.equal(investment.savedInvestment, investment.invested);
-    assert.match(investment.confirm, /70,000/);
+    assert.match(investment.confirm, /100,000/);
     assert.equal(trade.after, trade.before, '중국 도자기·기존 유럽 도기의 수량·원가·구매처 기록 유지');
     assert.equal(trade.afterGold, trade.beforeGold);
 
     const cases = await page.evaluate(async () => {
       const c = G.CITY_DATA.find(c => c && c.name === '아덴'), Y = G.Scenes.city.B.shipyard;
-      const number = G.UI.number, confirm = G.UI.confirm;
+      const confirm = G.UI.confirm;
       const out = [];
       try {
         for (const v of [null, NaN, Infinity, -1, 1.5, 999999]) {
           const s = feedback119Fresh();
-          G.UI.number = async () => v;
-          await Y.invest(c);
+          s.loc.city = c.id;
+          await Y.payInvestment(c, v);
           out.push({ v: String(v), gold: s.player.gold, invested: G.Ships.techAmt(c) });
         }
         const s = feedback119Fresh();
-        G.UI.number = async () => 10;
+        s.loc.city = c.id;
         G.UI.confirm = async () => false;
-        await Y.invest(c);
+        await Y.payInvestment(c, 10000);
         out.push({ v: '확인 취소', gold: s.player.gold, invested: G.Ships.techAmt(c) });
         G.UI.confirm = confirm;
-        s.tech = { [c.id]: 69000 };
-        G.UI.number = async o => o.max;
-        await Y.invest(c);
+        s.tech = { [c.id]: 99000 };
+        await Y.payInvestment(c, 1000);
         out.push({ v: '마지막 1천 닢', gold: s.player.gold, invested: G.Ships.techAmt(c) });
-        await Y.invest(c);
+        await Y.payInvestment(c, 1000);
         out.push({ v: '상한 뒤 재투자', gold: s.player.gold, invested: G.Ships.techAmt(c) });
         // 같은 화면에서 확인하는 동안 돈이 줄면 부족한 금액은 결제하지 않는다.
-        feedback119Fresh();
-        G.UI.number = async () => 10;
+        feedback119Fresh().loc.city = c.id;
         G.UI.confirm = async () => { G.Game.state.player.gold = 5000; return true; };
-        await Y.invest(c);
+        await Y.payInvestment(c, 10000);
         out.push({ v: '확인 중 잔액 변경', gold: G.Game.state.player.gold, invested: G.Ships.techAmt(c) });
-      } finally { G.UI.number = number; G.UI.confirm = confirm; }
+      } finally { G.UI.confirm = confirm; }
       return out;
     });
     for (const r of cases.slice(0, 7)) {
@@ -113,7 +111,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     }
     for (const r of cases.slice(7, 9)) {
       assert.equal(r.gold, 1234567 - 1000, r.v);
-      assert.equal(r.invested, 70000, r.v);
+      assert.equal(r.invested, 100000, r.v);
     }
     assert.deepEqual(cases[9], { v: '확인 중 잔액 변경', gold: 5000, invested: 0 });
 

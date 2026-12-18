@@ -37,7 +37,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       UI.confirm = async () => true; UI.choose = async (t, rows) => rows[0].value;
       UI.window = () => ({ result: Promise.resolve('ok'), content: document.createElement('div'), close() {} });
       const keepGo = G.Game.go; G.Game.go = () => {};
-      if (G.FamEv) G.FamEv.showPic = () => ({ stop: async () => {} });
+      if (G.FamEv) G.FamEv.showPic = () => ({ box: document.createElement('div'), ready: Promise.resolve(), stop: async () => {} });
       if (G.Siblings) G.Siblings.fromRetire = async () => [];
       G.Family.pickStorage = async () => [];
       const out = {};
@@ -52,9 +52,13 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         s.player.kids = [{ name: '주앙', sex: 'm', mother: null, born: { y: 1482, m: 3, d: 1 }, sk: {}, lg: [], st: { str: 60, int: 60, mar: 60, cha: 60 }, bond: 70 }];
         s.story.found = ['ft_granada']; s.disc.ft_granada = { me: true, found: 14820101, evidence: true };
         out.gen1Mother = G.Story.motherName();
-        // 대를 잇는다
+        // 현행 규칙은 결말을 본 뒤에만 대를 잇는다.
+        out.blocked = G.Story.noHeirs(s);
+        s.story.end = 'done';
         await G.Family.succeed(s.player.kids[0], false);
         const S2 = G.Game.state, t = S2.story;
+        // 이야기 도중에도 대를 이을 수 있었던 옛 일지의 흔적·가족 장면을 재현한다.
+        t.end = null;
         out.succeedLog = take();
         out.gen = S2.player.generation; out.line = t.line && t.line[0];
         out.photo = (S2.player.items.find(i => i.id === 'photo') || {}).name;
@@ -94,6 +98,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     const short = x => String(x || '').replace(/\n/g, ' / ').slice(0, 300);
     console.log('  대를 이을 때: ' + short(r.succeedLog));
     ok(r.gen1Mother === '레오노르 다 코스타', '첫 대의 어머니는 레오노르');
+    ok(r.blocked, '현행 일지는 결말 전까지 대를 이을 수 없다');
     ok(r.gen === 2 && r.line && r.line.mom && r.line.dadGiven === '마테우스', '대를 이으며 기록: 둘째 대, 아버지 마테우스, 어머니 = 물러난 제독의 본처 (' + (r.line && r.line.mom) + ')');
     ok(/집에 남아 .*어머니로 집을 지킨다/.test(r.succeedLog), '대를 잇는 창: 본처는 「집에 남아 어머니로 집을 지킨다」');
     ok(r.photo === '할아버지의 사진' && r.tab === '할아버지의 사진', '사진·수첩 탭이 「할아버지의 사진」');

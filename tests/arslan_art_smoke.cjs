@@ -36,7 +36,7 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         for (const suffix of ['', '_half']) {
           const key = p.img + suffix;
           const img = new Image(); img.src = G.Img.src(key); await img.decode();
-          if (img.naturalWidth !== (suffix ? 1024 : 512) || img.naturalHeight !== (suffix ? 1536 : 512)) throw Error(key);
+          if (img.naturalWidth !== (suffix ? 1024 : 448) || img.naturalHeight !== (suffix ? 1536 : 448)) throw Error(key);
         }
       }
       for (const shot of art.gallery) {

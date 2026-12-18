@@ -17,7 +17,18 @@
      평소 대화·발견·연인·가족 자리에서도 제 성격으로 말하게 한다. 고유 말투가 있는 사람에게는 빈 칸(love·wife·disc·banter)만 보탠다.
      다른 언어에서는 그 대사의 번역이 들어온 뒤부터 쓴다 — 그 전에는 예전 말투 그대로 */
   function extraOk(c) { var I = G.I18N; if (!I || I.isKo()) return true; var t = c && c.greet && c.greet.mid && c.greet.mid[0]; return !!(t && I.tr(t, true) != null); }
-  function extra(id) { var c = (G.CHAR_VOICES || {})[id]; return c && extraOk(c) ? c : null; }
+  /* 듣는 제독이 남자냐 여자냐에 따라 말이 갈리는 사람 — toM·toF 칸에 적힌 것만 덮어쓴다(아르슬란: 남자에게는 차갑게 · 2026-12-18).
+     같은 사람·같은 쪽이면 늘 같은 묶음을 돌려준다(sided) */
+  var sided = {};
+  function extra(id) {
+    var c = (G.CHAR_VOICES || {})[id];
+    if (!c || !extraOk(c)) return null;
+    if (!c.toM && !c.toF) return c;
+    var side = G.R && G.R.heroSex && G.R.heroSex() === 'f' ? 'toF' : 'toM', o = c[side], k;
+    if (!o) return c;
+    if (!sided[id + side]) { var out = {}; for (k in c) out[k] = c[k]; for (k in o) out[k] = o[k]; sided[id + side] = out; }
+    return sided[id + side];
+  }
   V.extra = extra;
   function fill(t) { var s = S(), p = s && s.player; return String(t).replace(/\{p\}/g, p && p.name ? p.name : '제독'); }
   function pick(key, list) { if (!list || !list.length) return null; return fill(U.pickFresh ? U.pickFresh(key, list) : U.pick(list)); }

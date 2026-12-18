@@ -23,7 +23,8 @@ let browser;const errors=[];
    if(job.type==='plant'&&!relic)throw Error('식물 아이템 자료 없음: '+job.id);
    if(job.city!=null&&!c)throw Error('마을 자료 없음: '+job.city);
    const chain=job.type==='plant'?G.Img.chain.relic(relic):job.type==='village'?G.Img.chain.bg(c):G.Img.chain[job.type](job.kind,c);
-   const resolved=await G.Img.resolve(chain);
+   // 여기서는 마을 전경 원화를 검사한다. 거리용 투명 정면은 tests/panama_tlingit.cjs에서 따로 연다.
+   const resolved=await G.Img.resolve(job.type==='exterior'?chain.filter(key=>!key.startsWith('exteriors/front/')):chain);
    if(!resolved||!job.keys.includes(resolved.key))throw Error('전용 그림 선택 실패: '+job.id+' '+resolved?.key);
    if(G.IMAGE_FILES[resolved.key]!==mapping[resolved.key])throw Error('그림 파일 연결 불일치: '+job.id);
    if(resolved.img.naturalWidth!==job.displaySize[0]||resolved.img.naturalHeight!==job.displaySize[1])throw Error('그림 크기 불일치: '+job.id);

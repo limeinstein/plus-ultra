@@ -65,6 +65,7 @@
       seed: Math.floor(U.rand() * 1e9),
       date: { y: 1480, m: 5, d: 1 },
       day: 0,
+      yardLegacy: {},   // 옛 일지에서 이미 마지막 승급 공사에 돈을 댄 도시
       player: {
         name: p.name,
         // 제독 만들기에서 따로 받은 이름·성을 저장한다. 이 값이 빠지면 한국식 이름은 첫 출산/승계 때 성을 다시 물어보게 된다.
@@ -384,6 +385,7 @@
   };
   ST.deserialize = function (json) {
     var S = ST.migrateAlias(JSON.parse(json));
+    if (G.Ships && G.Ships.migrateTech) G.Ships.migrateTech(S);
     if (G.Tutorial && G.Tutorial.completedSave(S.tut)) delete S.tut;
     if (G.DiscoveryProofs) G.DiscoveryProofs.migrate(S);
     if (S.life && G.Story && G.Story.noHeirs(S)) delete S.life.end;

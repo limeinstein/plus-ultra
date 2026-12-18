@@ -43,7 +43,7 @@
   OG.veterans = function () { return (S().mates || []).filter(OG.isVeteran); };
   /** 수첩 「동료」의 꼬리표 — 친족·소꿉친구 · 후견(세대 교체 때 남은 노장) · 노장(떠날 수 있다) */
   OG.tags = function (m, d) {
-    var s = S(), out = '';
+    var s = S(), out = G.Retainer ? G.Retainer.tag(m) : '';   // 신임·가신·가신장·원로 · 스승 (js/systems/retainer.js)
     if (d && d.kinTag) out += '<span class="tag">' + U.esc(d.kinTag) + '</span>';
     if (G.HeirPlan && G.HeirPlan.pledged(m)) out += '<span class="tag" title="후계를 위한 안배 — 세대 교체 때 새 제독 곁에 남기로 약속했다. 그날까지 배를 떠나지 않는다">안배</span>';
     if (m.aide && s.day < (m.leaveCd || 0)) out += '<span class="tag" title="세대 교체 때 새 제독 곁에 남은 노장 — 한동안 배를 떠나지 않는다">후견</span>';
@@ -281,7 +281,7 @@
   };
   /** 세대 교체 (G.Family.succeed — 새 제독으로 바뀌기 전에): 노장들과의 작별 · 곁에 남을 두 사람 */
   OG.atSucceed = async function (p, k, forced) {
-    var s = S(), UI = G.UI, c0 = K(), vets = OG.veterans(), hc = city(p.home);
+    var s = S(), UI = G.UI, c0 = K(), vets = OG.veterans().filter(function (m) { return !(G.Retainer && G.Retainer.stays(m, k)); }), hc = city(p.home);   // 가신·원로·아이의 스승은 선대와 함께 내리지 않는다 (js/systems/retainer.js)
     var o = { old: p.name, heir: k.name, yrs: c0.years, young: k.sex === 'f' ? '아가씨' : '도련님', home: hc ? hc.name : '' };
     var kin = null, plan = G.HeirPlan ? G.HeirPlan.forSucceed(p, k) : { friend: null, pledged: [] };   // 후계를 위한 안배 — 약속한 부하·소꿉친구 (js/systems/heirplan.js)
     if (plan.friend) kin = plan.friend;

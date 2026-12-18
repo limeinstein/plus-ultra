@@ -51,7 +51,23 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     await page.evaluate(() => {
       const UI = G.UI; window.SAID = []; window.ASKS = []; window.CHOOSE = null;
       window._win = UI.window;
-      UI.say = async (t, who) => { SAID.push((who && who.name || '') + ': ' + String(t).slice(0, 50)); };
+      window.IM_SCENES = [];
+      window.IM_REVEAL = [];
+      window.hasUnmaskArt = () => {
+        const page = document.createElement('div'); G.SongStory.page(page);
+        return !!page.querySelector('[data-song-unmask]');
+      };
+      UI.say = async (t, who) => {
+        SAID.push((who && who.name || '') + ': ' + String(t).slice(0, 50));
+        if (G.SongStory.shotOn() && G.SongStory._lastShot?.key === 'song/cuts/imcheosa_unmask') IM_REVEAL.push(String(t));
+        for (const actor of [who, who && who.partner]) {
+          if (!actor || !/임처사|하회탈의 악사/.test(actor.name)) continue;
+          const half = G.Img.pick(actor.half || []) || '';
+          IM_SCENES.push({ text: String(t), face: G.Img.pick(G.Art.portraitKeys(actor.portrait)), half, name: actor.name, shot: (G.SongStory._lastShot || {}).key || '' });
+        }
+      };
+      window.IM_FACE = (word, mask) => IM_SCENES.some(x => x.text.includes(word) &&
+        x.face && x.face.includes('sy_imcheosa') && x.face.includes('_mask') === mask && x.half === x.face + '_half');
       UI.ask = async (t, opts) => { ASKS.push(t); const o = window.CHOOSE != null ? opts.filter(x => x.value === window.CHOOSE)[0] : null; return (o || opts[0]).value; };
       UI.alert = async () => {}; UI.fade = async (fn) => { fn && fn(); };
       UI.window = (o) => /^바닷길 공연/.test(o.title || '') ? window._win(o) : ({ result: Promise.resolve(o.buttons ? o.buttons[o.buttons.length - 1].value : null), el: document.createElement('div'), content: document.createElement('div') });
@@ -189,10 +205,19 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       ADV(5); await FIND('sy_todaiji'); REP('sy_todaiji'); ADV(20); await AT(229);
       return { ok: DONE('a2_todaiji') && DONE('a2_report') && !G.Sponsor.present(G.SPONSOR.sy_imsato), note: SAID.length + '줄' };
     });
-    await step('3막 사흘 뒤 바다: 하회탈 → 임처사 합류', async () => {
+    ok(!await page.evaluate(() => hasUnmaskArt()), '선창에서 만나기 전에는 수첩에 정체가 드러나지 않는다');
+    await step('3막 출항 3일 뒤 바다: 하회탈 → 임처사 합류', async () => {
       ADV(1); await SEA(128.6, 34.4); const early = DONE('a3_stow'); ADV(3); await SEA(128.6, 34.4);
       return { ok: !early && DONE('a3_stow') && G.Game.state.mates.some(m => m.id === 'sy_imcheosa') && SAID.some(x => /하회탈의 악사/.test(x)), note: SAID.length + '줄' };
     });
+    ok(await page.evaluate(() => IM_FACE('지나가던 악사다', true) && IM_FACE('제가 매 드렸잖아요', true) &&
+      IM_FACE('선장님. 이 배에 아쟁', false) && IM_SCENES.some(x => x.text.includes('선장님. 이 배에 아쟁') &&
+        x.name === '임처사' && x.shot.includes('sy_imcheosa') && !x.shot.includes('_mask'))),
+      '선창의 탈 쓴 악사와 대화 상대 → 탈을 벗은 임처사와 맨얼굴 무릎상');
+    ok(await page.evaluate(() => hasUnmaskArt() && IM_REVEAL.length === 3 &&
+      IM_REVEAL[0].includes('한쪽 볼에 밥풀이') && IM_REVEAL[2].includes('그래서 몰래 타셨어요') &&
+      IM_SCENES.some(x => x.text.includes('밥풀을 뗀다') && x.shot.includes('sy_imcheosa') && !x.shot.includes('_mask'))),
+      '밥풀 한 톨 원화는 정체 공개부터 소영의 질문까지, 합류 뒤 수첩에서 다시 보기');
     const c2 = await concertAt(177, 'learn');
     ok(c2.r && c2.cast === 4 && c2.rep.includes(6), '넷의 첫 공연(항주): 무대에 넷 · 고장 노래를 배움 — 관객 ' + c2.r.crowd);
     await step('4막 왜구 → 해전 → 밧줄', async () => {
@@ -222,6 +247,9 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       ADV(10); await AT(14); const a = SAID.length; ADV(5); await SEA(-5, 46); const s = G.Game.state;
       return { ok: DONE('a8_france') && DONE('a8_malindi') && s.mates.some(m => m.id === 'sy_malindi') && s.song.flags.europeBand != null && SAID.some(x => /^말린디/.test(x)), note: a + '줄 · ' + SAID.length + '줄' };
     });
+    ok(await page.evaluate(() => IM_FACE('갈고리부터 끊겠다', false) && IM_FACE('영수증 두 장', true) &&
+      IM_FACE('그 집사 베개 밑', false) && IM_FACE('하회탈을 쓰며', true) && IM_FACE('세 번째 곡은 어제', false)),
+      '왜구 앞은 맨얼굴 · 잠입과 밀항자 확인 뒤에는 다시 탈을 벗는다');
     await step('9막 다시 만난 마테우스 → 같은 사람 → 합작 사고 → 고백 → 위로', async () => {
       ADV(9); await AT(0); const a = DONE('a9_mateus'); ADV(11); await AT(18); ADV(13); await AT(0); ADV(8); await AT(14); const conf = SAID.slice(); ADV(3); await AT(15);
       return { ok: a && DONE('r4_same') && DONE('r6_mishap') && DONE('r7_confess') && DONE('r8_comfort') && conf.some(x => /좋아해요/.test(x)), note: '고백 ' + conf.length + '줄 · 위로 ' + SAID.length + '줄' };
@@ -285,17 +313,19 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     });
       ok(art.four === 'song/concerts/kr' && art.trio0 === 'song/concerts/kr_trio' && art.trioAbsent === null && art.trio1 === 'song/concerts/kr_trio' && art.duo === null, '공연 원화: 넷 → ' + art.four + ' · 셋(임처사 전) → ' + art.trio0 + ' · 그림이 없는 묶음은 무릎상 무대');
 
+    ok(await page.evaluate(() => IM_FACE('탈이 원래 웃는 얼굴', true) && IM_FACE('네가 웃을 일을 가져왔구나', false)),
+      '고향 무대에서 사또 역을 마치면 맨얼굴로 웃는다');
     // 대사에 이름 없는 사람·자리표가 남지 않았나
     const bad = await page.evaluate(() => {
       const D = G.SONG, out = [];
-      const codes = new Set(['P', 'Y', 'W', 'H', 'I', 'D', 'M', 'J', 'GW', 'JN', 'MA', 'JI', 'HK', 'ML', 'DA', 'AB', 'N'].concat(Object.keys(D.npcs)));
+      const codes = new Set(['P', 'Y', 'W', 'H', 'I', 'IM', 'D', 'M', 'J', 'GW', 'JN', 'MA', 'JI', 'HK', 'ML', 'DA', 'AB', 'N'].concat(Object.keys(D.npcs)));
       function walk(lines) { (lines || []).forEach(l => { if (Array.isArray(l)) { const k = String(l[0]).replace(/^\?/, ''); if (!codes.has(k)) out.push(k); } else if (l && l.opts) l.opts.forEach(o => walk(o[1])); }); }
       D.prologue.stages.forEach(st => walk(st.lines)); Object.values(D.prologue.notYet).forEach(v => (Array.isArray(v) ? [v] : Object.values(v)).forEach(l => walk([l]))); D.beats.forEach(b => walk(b.lines)); Object.values(D.markScenes).forEach(walk); walk(D.ending.meet);
       D.beats.forEach(b => (b.after || []).forEach(x => { if (x !== 'end' && !D.beats.some(y => y.id === x)) out.push('after:' + x); }));
       return out;
     });
     ok(!bad.length, '대사의 말하는 사람·앞 사건 이름이 모두 있다' + (bad.length ? ' — ' + bad.join(',') : ''));
-    const whoNames = await page.evaluate(() => ['P', 'W', 'H', 'I', 'D', 'M', 'J', 'GW', 'JN', 'MA', 'JI', 'HK', 'ML', 'DA', 'AB', 'RO', 'wako', 'keeper_qufu'].map(k => k + '=' + (G.SongStory.who(k).name || '')).join(' '));
+    const whoNames = await page.evaluate(() => ['P', 'W', 'H', 'I', 'IM', 'D', 'M', 'J', 'GW', 'JN', 'MA', 'JI', 'HK', 'ML', 'DA', 'AB', 'RO', 'wako', 'keeper_qufu'].map(k => k + '=' + (G.SongStory.who(k).name || '')).join(' '));
     ok(!/=( |$)|undefined/.test(whoNames), '말하는 사람 이름: ' + whoNames);
 
     // 수첩

@@ -48,7 +48,7 @@
   register();
 
   // ================================================================ 말하는 사람
-  var MATE_OF = { W: 'sy_woldam', H: 'sy_hwanggyu', I: 'sy_imcheosa', HK: 'sy_hook', ML: 'sy_malindi', GW: 'gyeonwoo', JN: 'jiknyeo', JI: 'jina' };
+  var MATE_OF = { W: 'sy_woldam', H: 'sy_hwanggyu', I: 'sy_imcheosa', IM: 'sy_imcheosa', HK: 'sy_hook', ML: 'sy_malindi', GW: 'gyeonwoo', JN: 'jiknyeo', JI: 'jina' };
   function mateWho(id, name) {
     var d = G.MATE[id]; if (!d) return { name: name || id };
     return { name: name || d.name, rigId: 'mate:' + id, portrait: G.Scenes.mateSpec(id), half: G.Img.chain.mateHalf(id), lang: 3, special: true };
@@ -71,10 +71,13 @@
       if (k === 'D') { var f = G.Story && G.Story.father ? G.Story.father() : npcFace('story_father', 'scholar', 'kr', 'm', 'story_father'); f.name = '도현 아저씨'; return f; }
       if (k === 'M') { var m = npcFace('song_mateus', 'captain', 'ib', 'm', 'portraits/player/navigator_white', 'characters/player_half_navigator_white'); m.name = '마테우스'; return m; }
       if (k === 'J') return mateWho('giacomo', '자코모');
-      if (k === 'I') {
-        var o = mateWho('sy_imcheosa'); var t = T();
-        o.name = aboard('sy_imcheosa') ? '임처사' : t && t.beats && t.beats.a2_report ? '하회탈의 악사' : '사또 임처사';
-        if (t && t.beats && t.beats.a2_report && G.Img.has('portraits/mates/sy_imcheosa_mask')) { var mk = npcFace('song_mask', 'soldier', 'kr', 'm', 'portraits/mates/sy_imcheosa_mask'); mk.name = o.name; return mk; }   // 탈 쓴 모습 그림이 생기면
+      // 탈은 해당 대목의 배역으로만 고른다. 같은 인물의 대화 상대와 무릎상에도 적용한다.
+      if (k === 'I' || k === 'IM') {
+        var masked = k === 'IM', joined = aboard('sy_imcheosa'), t = T();
+        var o = masked && G.Img.has('portraits/mates/sy_imcheosa_mask')
+          ? npcFace('song_mask', 'soldier', 'kr', 'm', 'portraits/mates/sy_imcheosa_mask')
+          : mateWho('sy_imcheosa');
+        o.name = masked && !joined ? '하회탈의 악사' : joined || (t && t.beats && t.beats.a2_report != null) ? '임처사' : '사또 임처사';
         return o;
       }
       if (MATE_OF[k]) {
@@ -140,9 +143,11 @@
     if (pt && pt.portrait) { sp.layout = 'duo'; sp.side = 'left'; sp.choiceSide = 'left'; sp.partner = pt; sp.emotion = 'neutral'; }
     return sp;
   }
-  /** '?W' 같은 줄: 그 동료가 배에 없으면 건너뛴다 */
+  /** 고백을 들었는지와 동료가 배에 있는지에 따라 대사를 고른다. */
   function keep(l) {
     if (!Array.isArray(l)) return true;
+    var c = l[2];
+    if (c && ((c.done && !done(c.done)) || (c.not && done(c.not)))) return false;
     var k = String(l[0]); if (k.charAt(0) !== '?') return true;
     var id = MATE_OF[k.slice(1)]; return !id || aboard(id);
   }
@@ -162,7 +167,7 @@
   }
   function isLine(l) { return Array.isArray(l) || !!(l && l.ask); }
   async function play(lines, ctx) {
-    lines = (lines || []).filter(keep).map(function (l) { return Array.isArray(l) ? [String(l[0]).replace(/^\?/, ''), l[1]] : l; });
+    lines = (lines || []).filter(keep).map(function (l) { return Array.isArray(l) ? [String(l[0]).replace(/^\?/, ''), l[1], l[2]] : l; });
     var talk = lines.filter(isLine);     // 마주 선 사람을 찾을 때는 연출 줄을 빼고 본다
     for (var i = 0; i < lines.length; i++) {
       var ln = lines[i], ti = talk.indexOf(ln);
@@ -184,6 +189,7 @@
   //   · 예전에는 원화를 따로 창으로 한 번 보여 주고 닫은 뒤 거리 배경 앞에서 대화했다 — 그림과 대화가 따로 놀았다.
   var CUTS = {
     prologue: ['song/cuts/prologue', '한산도, 1474년', '폭풍이 지나간 아침, 갯바위 아래의 낯선 사내.'],
+    imcheosa_unmask: ['song/cuts/imcheosa_unmask', '선창 — 밥풀 한 톨', '하회탈을 벗은 임처사의 볼에 밥풀 한 톨이 붙어 있었다.'],
     qufu: ['song/cuts/qufu', '곡부 — 공부자의 사당', '이름이 지워지는 것을 두려워하는 사람들.'],
     longmen: ['song/cuts/longmen', '용문 — 십만 부처의 절벽', '노래를 하면 절벽이 한 박자 늦게 따라 부른다.'],
     todaiji: ['song/cuts/todaiji', '나라 — 도다이지', '사람 수로 세는 부처.'],
@@ -224,7 +230,8 @@
     if (!painted && !G.Img.pick(bg) && !cast.length) return false;      // 꾸릴 그림이 하나도 없다 — 대사만
     var hd = null;
     try {
-      if (painted) hd = G.FamEv.showPic({ img: painted, title: spec.title, noStand: true });
+      if (painted) hd = G.FamEv.showPic({ img: painted, title: spec.title, noStand: true,
+        aboveDialog: spec.aboveDialog, objectFit: spec.aboveDialog ? 'contain' : undefined });
       else if (G.EventShot && G.EventShot.compose) {
         // 자리를 정하지 않은 사람은 고르게 벌려 세운다. 주인공이 없으면 가운데 사람
         var free = cast.filter(function (x) { return x.x == null; }), n = cast.length;
@@ -237,6 +244,7 @@
     } catch (e) { console.error(e); }
     if (!hd || !hd.box) return false;
     hd.box.classList.add('song-shot');
+    if (painted && spec.aboveDialog) hd.box.classList.add('song-insert');
     curShot = hd; curShotKey = key; SS._shots = (SS._shots || 0) + 1; SS._lastShot = { key: key, title: spec.title || '', painted: !!painted, cast: cast.length };
     if (hd.ready && !quick()) { try { await hd.ready; } catch (e) { /* */ } }
     return true;
@@ -561,6 +569,8 @@
     var s = S(), t = T(); ctx = ctx || {};
     if (!t || !t.prologue || done(b.id) || b.at !== at) return false;
     if (b.opt && t.end) return false;                                  // 곁이야기는 아틀란티스(끝) 뒤에 새로 열리지 않는다 (QA: 귀향길의 4막 왜구)
+    // 목소리를 잃은 동안에는 합동 공연과 고백을 미룬다. 돌아온 뒤 다시 만날 수 있다.
+    if (b.act === 9 && b.opt && voiceLost()) return false;
     if (b.after && !b.after.every(done)) return false;
     if (b.gap && b.after && b.after.length) { var last = Math.max.apply(null, b.after.map(doneDay)); if (today() - last < b.gap) return false; }
     if (b.then && b.then.battle && G.StoryBattle.cooling && G.StoryBattle.cooling('song', b)) return false;   // 물러난 해전은 한동안 다시 걸리지 않는다
@@ -622,11 +632,13 @@
     if (typeof base === 'string' || base.img) { await SS.shot(base, c2); await play(lines, c2); return; }   // 원화: 장면 내내 그대로
     var lastCast = null;
     c2.onLine = async function (ls, i) {
-      var l = ls[i], isN = Array.isArray(l) && l[0] === 'N';
-      if (i > 0 && !isN) return;
+      // 대사에 지정한 원화는 그 줄부터 표시하고, 다음 해설이나 resumeCast에서 다시 무릎상으로 돌아간다.
+      var l = ls[i], cue = Array.isArray(l) && l[2], cut = cue && CUTS[cue.cut];
+      if (i > 0 && !(Array.isArray(l) && l[0] === 'N') && !cut && !(cue && cue.resumeCast)) return;
       var cast = segCast(ls, i) || lastCast; lastCast = cast;
       if (!cast && !base.bg && !base.place && !ctx.city) return;
       if (i > 0 && SS.shotOn()) await sleep(160);
+      if (cut && G.Img.has(cut[0]) && await SS.shot({ img: cut[0], title: cut[1], aboveDialog: true }, c2)) return;
       await SS.shot({ title: base.title, place: base.place, bg: base.bg, light: base.light, cast: cast || [] }, c2);
     };
     await play(lines, c2);
@@ -670,7 +682,7 @@
     a1_qufu: '곡부 공묘에서 탁본 세 장과 제사 노래를 얻었다.', a1_longmen: '용문의 절벽이 노래를 한 박자 늦게 따라 불렀다.',
     a1_report: '사또 임처사에게 곡부를 보고했다. 다음은 왜국 나라의 큰절.', a2_hangzhou: '항주에서 견우의 오해를 샀다가, 편지의 장단을 찾아냈다.',
     a2_sakai: '사카이에서 견우와 직녀의 노래를 이어 붙였다. 두 사람이 동료가 되었다.', a2_todaiji: '도다이지 기둥 구멍에 끼었다.',
-    a2_report: '사또가 물마루호를 소영에게 넘겨주고 사직했다.', a3_stow: '선창에서 하회탈의 악사가 나왔다. 넷이 처음 함께 연주했다.',
+    a2_report: '사또가 물마루호를 소영에게 넘겨주고 사직했다.', a3_stow: '선창에서 탈을 벗은 임처사가 승선을 청했다. 넷이 처음 함께 연주했다.',
     a4_wako: '왜구가 지도를 노리고 덤벼들었다.', a4_after: '바다에 빠진 왜구에게 밧줄을 던졌다. 노래가 이겼다.',
     a5_contract: '금봉호의 독점 계약을 거절했다.', a5_framed: '금봉호와 함께 누명을 벗었다.', a5_jina: '지나가 장부를 들고 배에 올랐다.',
     a7_lisbon: '리스본 부두에서 소매를 꿰매 준 항해사를 만났다. 이름은 마테우스.', r2_letter: '월담의 연애 강독 — 첫 편지는 찢길 뻔했다.',
@@ -1566,11 +1578,13 @@
         shows: t.concerts || 0, crowd: U.num(t.crowd || 0), cities: Object.keys(t.venues || {}).length
       }) + rep + voice + '</div>' +
       '<div class="sep"></div><h4 style="margin:0 0 6px">함께 가는 사람</h4><div>' + mates + '</div>' +
+      (done('a3_stow') && G.Img && G.Img.has(CUTS.imcheosa_unmask[0]) ? '<button class="btn" data-song-unmask style="margin-top:10px">선창의 임처사 — 특별 원화</button> ' : '') +
       (aboard('sy_hook') && G.Img && G.Img.has('song/cuts/hook_piano') ? '<button class="btn" data-song-piano style="margin-top:10px">후크의 밤 연주 — 특별 원화</button>' : '') +
       '</div><div>' +
       (g ? '<div style="margin-bottom:10px"><b>지금 할 일</b> — ' + g + '</div>' : (t.end ? '<div style="margin-bottom:10px"><b>' + U.esc(D.song.name) + '</b> — 「' + U.esc(D.song.last) + '」</div>' : '')) +
       '<h4 style="margin:0 0 8px">도현 아저씨의 지도 <small class="muted">찾은 곳은 소영의 글씨로 고쳐 쓴다</small></h4>' +
       '<table class="tbl"><tr><th>곳</th><th>아저씨의 메모 · 소영의 글씨</th><th></th></tr>' + rows + '</table></div></div>';
+    var unmask = el.querySelector('[data-song-unmask]'); if (unmask) unmask.onclick = function () { SS.cut('imcheosa_unmask'); };
     var piano = el.querySelector('[data-song-piano]'); if (piano) piano.onclick = function () { SS.cut('hook_piano'); };
     try { SS.mapCanvas(560, 300, el.querySelector('.song-map')); } catch (e) { console.error(e); }
   };
