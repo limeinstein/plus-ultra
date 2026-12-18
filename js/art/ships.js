@@ -116,7 +116,7 @@
     sc = A.hex(sc);
     ctx.fillStyle = grad(ctx, mx - 30, 0, mx + 20, 0, sc, 1.05, 0.7);
     ctx.beginPath(); ctx.moveTo(mx + 6, y0 - mh); ctx.lineTo(mx - 34, y0 - 4); ctx.lineTo(mx + 4, y0 - 4); ctx.quadraticCurveTo(mx + 14, y0 - mh * 0.5, mx + 6, y0 - mh); ctx.fill();
-    if(A.sailDecal)A.sailDecal(ctx,spec,mx-35,y0-mh,48,mh);
+    if(A.sailTriangle)A.sailTriangle(ctx,spec,[mx+6,y0-mh],[mx-34,y0-4],[mx+4,y0-4]);
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(mx + 8, y0 - mh - 4); ctx.lineTo(mx - 36, y0); ctx.stroke();
   }
   /** 사다리꼴 돛과 기울어진 탄자돛의 옆모습. 입체 그림을 쓸 수 없을 때도 구분한다. */
@@ -244,13 +244,13 @@
     for (var i = 0; i < n; i++) mastSide(ctx, sails[i], n === 1 ? 0 : L * 0.3 - i * L * 0.56 / (n - 1), -52, i === 0 ? 62 : 74, spec, 0);
   };
   SIDE.turtle = function (ctx, spec) {
-    var sails = spec.sails, n = sails.length, L = 170, hull = A.hex(spec.hull);
+    var sails = spec.sails, n = sails.length, L = 170, hull = A.hex(spec.hull), f = G.FX.turtle3d.spikes;
     oarsSide(ctx, -L / 2 + 22, L / 2 - 26, -2, 9, 18);
     krHull(ctx, L, hull, -16);
     // 덮개 (거북 등)
     ctx.save();
     ctx.beginPath(); ctx.moveTo(-L / 2 - 2, -18); ctx.quadraticCurveTo(-L / 2 + 20, -60, 0, -60); ctx.quadraticCurveTo(L / 2 - 16, -60, L / 2 - 4, -18); ctx.closePath();
-    ctx.fillStyle = grad(ctx, 0, -62, 0, -18, '#4a4636', 1.25, 0.7); ctx.fill();
+    ctx.fillStyle = grad(ctx, 0, -62, 0, -18, f.cover, 1.25, 0.7); ctx.fill();
     ctx.clip();
     ctx.strokeStyle = 'rgba(210,190,130,.45)'; ctx.lineWidth = 1;
     for (var r = 0; r < 5; r++) for (var c2 = -8; c2 < 9; c2++) {
@@ -258,9 +258,18 @@
       ctx.beginPath(); for (var k = 0; k < 6; k++) { var a = k * Math.PI / 3; ctx[k ? 'lineTo' : 'moveTo'](hx + Math.cos(a) * hr, hy + Math.sin(a) * hr * 0.8); } ctx.closePath(); ctx.stroke();
     }
     ctx.restore();
-    // 쇠못
-    ctx.fillStyle = '#c8c0b0';
-    for (var sI = 0; sI < 22; sI++) { var u = sI / 21, sx = -L / 2 + 8 + u * (L - 22), sy = -18 - Math.sin(u * Math.PI) * 40; ctx.beginPath(); ctx.moveTo(sx - 1.6, sy + 1); ctx.lineTo(sx, sy - 5); ctx.lineTo(sx + 1.6, sy + 1); ctx.fill(); }
+    // 덮개를 그린 두 베지어 곡선 위에서 시작해 처마 쪽으로 줄을 내린다.
+    for (var sI = 0; sI < f.rows; sI++) {
+      var u = (sI + .5) * 2 / f.rows - 1, v = Math.abs(u) * .84;
+      var sx = 2 * v * (1 - v) * (u < 0 ? -65 : 69) + v * v * (u < 0 ? -87 : 81);
+      var ridge = -60 + 42 * v * v;
+      for (var row = 0; row < f.sideRows; row++) {
+        var sy = ridge + (-28 - ridge) * row / f.sideRows, tip = sx + u * 1.2;
+        ctx.fillStyle = f.iron; ctx.fillRect(sx - 1.35, sy, 2.7, .8);
+        ctx.beginPath(); ctx.moveTo(sx - 1.1, sy); ctx.lineTo(tip, sy - f.sideHeight); ctx.lineTo(sx + 1.1, sy); ctx.fill();
+        ctx.fillStyle = f.glint; ctx.beginPath(); ctx.moveTo(sx - 1.1, sy); ctx.lineTo(tip, sy - f.sideHeight); ctx.lineTo(sx - .4, sy); ctx.fill();
+      }
+    }
     // 포구
     ctx.fillStyle = '#140e08'; for (var p = 0; p < 7; p++) ctx.fillRect(-L / 2 + 22 + p * 19, -26, 5, 5);
     // 용머리
@@ -376,7 +385,9 @@
       } else {
         var yl = W * 2.0;
         ctx.fillStyle = A.rgba(A.shade(sc, 0.96));
-        ctx.beginPath(); ctx.moveTo(mx + yl * 0.35, -W * 0.08); ctx.quadraticCurveTo(mx - yl * 0.1, W * 0.55 + bil, mx - yl * 0.55, W * 0.62); ctx.lineTo(mx - yl * 0.45, W * 0.18); ctx.closePath(); ctx.fill(); if(A.sailDecal)A.sailDecal(ctx,spec,mx-W*.2,-span*.5,W*.9,span); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(mx + yl * 0.35, -W * 0.08); ctx.quadraticCurveTo(mx - yl * 0.1, W * 0.55 + bil, mx - yl * 0.55, W * 0.62); ctx.lineTo(mx - yl * 0.45, W * 0.18); ctx.closePath(); ctx.fill();
+        if(A.sailTriangle)A.sailTriangle(ctx,spec,[mx+yl*.35,-W*.08],[mx-yl*.55,W*.62],[mx-yl*.45,W*.18]);
+        ctx.stroke();
         ctx.strokeStyle = '#3a2616'; ctx.lineWidth = Math.max(1, L / 90); ctx.beginPath(); ctx.moveTo(mx + yl * 0.38, -W * 0.12); ctx.lineTo(mx - yl * 0.58, W * 0.66); ctx.stroke();
       }
       ctx.restore();
@@ -452,13 +463,21 @@
     W = L * 0.4; shadow(ctx, L, W);
     oarsTop(ctx, L, W, 8, t, 0.6);
     fillHull(ctx, boxPath(ctx, L, W, L * 0.02), A.hex(spec.hull), W, L, spec);
-    ctx.save(); ctx.beginPath(); ctx.ellipse(-L * 0.02, 0, L * 0.44, W * 0.44, 0, 0, 7); ctx.fillStyle = '#4a4636'; ctx.fill(); ctx.clip();
+    var f = G.FX.turtle3d.spikes;
+    ctx.save(); ctx.beginPath(); ctx.ellipse(-L * 0.02, 0, L * 0.44, W * 0.44, 0, 0, 7); ctx.fillStyle = f.cover; ctx.fill(); ctx.clip();
     ctx.strokeStyle = 'rgba(210,190,130,.5)'; ctx.lineWidth = Math.max(0.6, L / 140);
     var hr = L * 0.06;
     for (var r = -3; r <= 3; r++) for (var c = -6; c <= 6; c++) {
       var hx = c * hr * 1.75 + (r % 2 ? hr * 0.87 : 0), hy = r * hr * 1.5;
       ctx.beginPath(); for (var k = 0; k < 6; k++) { var a = k * Math.PI / 3 + Math.PI / 6; ctx[k ? 'lineTo' : 'moveTo'](hx + Math.cos(a) * hr, hy + Math.sin(a) * hr); } ctx.closePath(); ctx.stroke();
-      ctx.fillStyle = '#c8c0b0'; ctx.fillRect(hx - 0.8, hy - 0.8, 1.6, 1.6);
+    }
+    // 지도에서 배가 작을수록 쇠못 줄을 줄여 검은 띠로 뭉치지 않게 한다.
+    var cols = Math.max(4, Math.min(f.rows, Math.floor(.84 * L / f.mapSpacing)));
+    var rows = Math.max(2, Math.min(f.across, Math.floor(.84 * W / f.mapSpacing)));
+    var size = Math.max(.85, L * .012);
+    ctx.fillStyle = f.iron;
+    for (var i = 0; i < cols; i++) for (var j = 0; j < rows; j++) {
+      ctx.fillRect(L * (-.44 + .84 * (i + .5) / cols) - size / 2, W * (-.42 + .84 * (j + .5) / rows) - size / 2, size, size);
     }
     ctx.restore();
     ctx.fillStyle = '#8a6a2a'; ctx.beginPath(); ctx.moveTo(L * 0.42, -W * 0.12); ctx.lineTo(L * 0.62, 0); ctx.lineTo(L * 0.42, W * 0.12); ctx.fill();   // 용머리

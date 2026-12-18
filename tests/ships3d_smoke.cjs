@@ -15,7 +15,7 @@ const OUT=process.env.OUT||path.join(ROOT,process.env.SHIP3D_ARTIFACTS||'artifac
     await page.goto((process.env.WEB_BASE ? new URL('test_ships_3d.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT,'test_ships_3d.html')).href));assert.deepStrictEqual(errors,[]);
     await page.waitForFunction(()=>G.Ship3D&&(G.Ship3D.stats().ready||G.Ship3D.stats().failure),null,{polling:100,timeout:60000});
     const ids=await page.evaluate(()=>G.SHIP_TYPES.map(s=>s.id));
-    assert.strictEqual(ids.length,45);assert.deepStrictEqual(await page.evaluate(()=>G.ShipModels.ids.slice().sort()),ids.slice().sort());
+    assert.strictEqual(ids.length,48);assert.deepStrictEqual(await page.evaluate(()=>G.ShipModels.ids.slice().sort()),ids.slice().sort());
     assert.deepStrictEqual(await page.evaluate(()=>Object.keys(G.FX.shipArt.profiles).sort()),ids.slice().sort());
     report.renderer=await page.evaluate(()=>{const gl=window.__shipGL,e=gl.getExtension('WEBGL_debug_renderer_info');return gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER);});
     report.sailAttachment=await page.evaluate(()=>{
@@ -66,7 +66,7 @@ const OUT=process.env.OUT||path.join(ROOT,process.env.SHIP3D_ARTIFACTS||'artifac
     // 아홉 척씩 크게 그려 종별 구조와 디테일을 육안으로 확인한다.
     for(let section=0;section<Math.ceil(ids.length/9);section++){
       const data=await page.evaluate(({ids,section})=>{
-        const cv=document.createElement('canvas');cv.width=1800;cv.height=1350;const ctx=cv.getContext('2d');
+        const cv=document.createElement('canvas');cv.width=1800;cv.height=Math.ceil(Math.min(ids.length-section*9,9)/3)*450;const ctx=cv.getContext('2d');
         ids.slice(section*9,section*9+9).forEach((id,i)=>{
           ctx.save();ctx.translate(i%3*600,Math.floor(i/3)*450);const bg=ctx.createLinearGradient(0,0,0,450);bg.addColorStop(0,'#24495b');bg.addColorStop(1,'#0d2735');ctx.fillStyle=bg;ctx.fillRect(0,0,600,450);
           ctx.fillStyle='#e6d8ba';ctx.font='22px sans-serif';ctx.fillText(G.SHIP[id].name,24,35);ctx.fillStyle='#9db8c6';ctx.font='12px monospace';ctx.fillText(id,24,55);
@@ -133,7 +133,7 @@ const OUT=process.env.OUT||path.join(ROOT,process.env.SHIP3D_ARTIFACTS||'artifac
       assert(await page.evaluate(()=>{G.Game.go('title');return !G.Ship3D.stats().ready;}));
     }
     report.errors=errors;assert.deepStrictEqual(errors,[]);fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2));
-    console.log(JSON.stringify(report.benchmarks));console.log(`OK · 45종 검사 · 콘솔 오류 0${FAST?' · 항해 검사는 생략':''}`);
+    console.log(JSON.stringify(report.benchmarks));console.log(`OK · ${ids.length}종 검사 · 콘솔 오류 0${FAST?' · 항해 검사는 생략':''}`);
   }catch(e){fs.writeFileSync(path.join(OUT,'failure.json'),JSON.stringify({...report,errors,error:e.stack||String(e)},null,2));throw e;}
   finally{await browser.close();}
 })().catch(e=>{console.error(e.stack||e);process.exitCode=1;});

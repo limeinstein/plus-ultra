@@ -16,7 +16,7 @@
   function store() { var s = S(); return s.seaMonsters || (s.seaMonsters = { v: 1, entries: {} }); }
   M.is = function (id) { return !!data(id); };
   M.strongest = function (year) {
-    var ships = G.SHIP_TYPES.filter(function (t) { return (!t.from || year >= t.from) && (!t.until || year < t.until); });
+    var ships = G.SHIP_TYPES.filter(function (t) { return !t.special && (!t.from || year >= t.from) && (!t.until || year < t.until); });
     return ships.sort(function (a, b) { return b.hp - a.hp || b.ports - a.ports; })[0];
   };
   function ports() { return G.CITY_DATA.filter(function (c) { return c.port && G.R.cityExists(c); }); }

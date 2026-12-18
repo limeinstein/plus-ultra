@@ -289,7 +289,7 @@
         sg2.addColorStop(0, A.rgba(A.shade(sc, 1.05))); sg2.addColorStop(1, A.rgba(A.shade(sc, 0.7)));
         ctx.fillStyle = sg2;
         ctx.beginPath(); ctx.moveTo(mx + 6, -10 - mh); ctx.lineTo(mx - 34, -14); ctx.lineTo(mx + 4, -14); ctx.quadraticCurveTo(mx + 14, -10 - mh * 0.5, mx + 6, -10 - mh); ctx.fill();
-        if(A.sailDecal)A.sailDecal(ctx,spec,mx-35,-10-mh,48,mh);
+        if(A.sailTriangle)A.sailTriangle(ctx,spec,[mx+6,-10-mh],[mx-34,-14],[mx+4,-14]);
         ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(mx + 8, -10 - mh - 4); ctx.lineTo(mx - 36, -10); ctx.stroke();
       }
       // pennant
@@ -465,7 +465,9 @@
         ctx.moveTo(mx + yl * 0.35, -W * 0.08);
         ctx.quadraticCurveTo(mx - yl * 0.1, W * 0.55 + bil, mx - yl * 0.55, W * 0.62);
         ctx.lineTo(mx - yl * 0.45, W * 0.18);
-        ctx.closePath(); ctx.fill(); if(A.sailDecal)A.sailDecal(ctx,spec,mx-yl*.55,-W*.08,yl*.9,W*.8+bil); ctx.stroke();
+        ctx.closePath(); ctx.fill();
+        if(A.sailTriangle)A.sailTriangle(ctx,spec,[mx+yl*.35,-W*.08],[mx-yl*.55,W*.62],[mx-yl*.45,W*.18]);
+        ctx.stroke();
         ctx.strokeStyle = '#3a2616'; ctx.lineWidth = Math.max(1, L / 90); ctx.beginPath(); ctx.moveTo(mx + yl * 0.38, -W * 0.12); ctx.lineTo(mx - yl * 0.58, W * 0.66); ctx.stroke();
       }
       ctx.restore();

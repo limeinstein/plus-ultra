@@ -1,4 +1,4 @@
-"""36종 실시간 선박 모형과 three r147을 로컬 스크립트로 묶는다.
+"""48종 실시간 선박 모형과 three r147을 로컬 스크립트로 묶는다.
 
 실행: python tools/ship3d/build_runtime.py
 제작 도구만 Python을 쓰며 게임은 file://에서도 서버·npm·fetch 없이 실행된다.
@@ -27,16 +27,18 @@ def main():
     (vendor / 'THREE-LICENSE.txt').write_text((THREE / 'LICENSE').read_text(encoding='utf-8'), encoding='utf-8', newline='\n')
     source = "/* build_runtime.py 생성물. 수정 원본: tools/ship3d/의 모델·재질·미술·모션 파일. */\n"
     source += "(function(G){'use strict';var window={};\n"
-    for name in ['ship3d_tex.js', 'ship3d_models.js', 'ship_detail_materials.js', 'galleon_detail.js', 'fleet_detail.js', 'ship_finish.js', 'turtle_detail.js', 'fleet_craft.js', 'rig_detail.js', 'regional_detail.js', 'runtime_rig.js']:
+    for name in ['ship3d_tex.js', 'ship3d_models.js', 'ship_detail_materials.js', 'galleon_detail.js', 'fleet_detail.js', 'ship_finish.js', 'turtle_detail.js', 'fleet_craft.js', 'rig_detail.js', 'regional_detail.js', 'fittings.js', 'fleet_fittings.js', 'runtime_rig.js']:
         source += (HERE / name).read_text(encoding='utf-8') + '\n'
     items = specs()
     if len(items) != len({s['id'] for s in items}):
         raise ValueError('중복 선종 ID')
     source += 'var specs=' + json.dumps({s['id']: s for s in items}, ensure_ascii=False, separators=(',', ':')) + ';\n'
     source += '''G.ShipModels={ids:Object.keys(specs),has:function(id){return Object.prototype.hasOwnProperty.call(specs,id);},
-      create:function(T,id,options){
+      waterline:function(id){var s=specs[id];return s&&{length:s.L,beam:s.W};},
+      create:function(T,id,options,findSurface){
         if(!this.has(id))throw new Error('지원하지 않는 선종: '+id);
         window.Ship3D.init(T);var ship=new window.Ship3D.Ship(specs[id]);
+        ship.findSurface=findSurface;
         Object.keys(ship.C).forEach(function(k){ship.C[k]=ship.C[k].clone();});
         var data=G.FX.shipArt,p=data.profiles[id];if(!p)throw new Error('미술 프로필 누락: '+id);
         var look=Object.assign({},data.families.west,data.families[p.family],p);
@@ -45,7 +47,8 @@ def main():
         if(id==='galleon'||id==='lgalleon')ship=window.GalleonDetail.enrich(ship,T,Object.assign({},G.FX.ship3d,{art:look}));
         else ship=window.FleetDetail.enrich(ship,T,look,p);
         if(id==='geobukseon')window.TurtleDetail.enrich(ship,T,G.FX.turtle3d);
-        ship=window.ShipFinish.enrich(ship,T,p);window.FleetCraft.enrich(ship,T,p);window.RigDetail.enrich(ship,T);window.RegionalDetail.enrich(ship,T);ship.artProfile=p;return ship;
+        ship=window.ShipFinish.enrich(ship,T,p);window.FleetCraft.enrich(ship,T,p);window.RigDetail.enrich(ship,T);window.RegionalDetail.enrich(ship,T);
+        window.FleetFittings.prepare(ship,T,p,G.FX.shipArt.fittings);ship.artProfile=p;return ship;
       },makeRig:function(ship,T,batch,cfg){return window.RuntimeRig.make(ship,T,batch,cfg);}
     };})(window.G=window.G||{});\n'''
     (ROOT / 'js/art/ship-models.js').write_text(source, encoding='utf-8', newline='\n')

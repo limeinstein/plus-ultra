@@ -4,7 +4,7 @@ const assert=require('assert'),fs=require('fs'),path=require('path'),{pathToFile
 let pw;try{pw=require('playwright');}catch(_){pw=require('../tools/procedural_art/node_modules/playwright-core');}
 const ROOT=path.resolve(__dirname,'..'),OUT=process.env.OUT||path.join(ROOT,'artifacts/sail-workshop-20261123');fs.mkdirSync(OUT,{recursive:true});
 (async()=>{
- const browser=await pw.chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--allow-file-access-from-files','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const browser=await pw.chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:process.env.SHIP3D_GPU==='1'?['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const errors=[],report={};
  try{
   const page=await browser.newPage({viewport:{width:1200,height:860}});await page.addInitScript(()=>{window.requestAnimationFrame=()=>0;});
@@ -30,7 +30,7 @@ const ROOT=path.resolve(__dirname,'..'),OUT=process.env.OUT||path.join(ROOT,'art
          const dist=Math.abs(uv.getX(i)-.5)+Math.abs(uv.getY(i)-v);
          if(dist<best){best=dist;idx=i;}
         }
-        const point=map.transformUv(new G.Three.Vector2().fromBufferAttribute(uv,idx));
+        const point=map.transformUv(new G.Three.Vector2().fromBufferAttribute(mesh.geometry.attributes.sailPrintUV,idx));
         const [r,,b]=canvas.getContext('2d').getImageData(Math.floor(point.x*canvas.width),Math.floor(point.y*canvas.height),1,1).data;
         return {height:position.getY(idx),redMinusBlue:r-b};
        }).sort((a,b)=>b.height-a.height);
@@ -68,17 +68,48 @@ const ROOT=path.resolve(__dirname,'..'),OUT=process.env.OUT||path.join(ROOT,'art
    if(process.argv.includes('--visual-only')){fs.writeFileSync(path.join(OUT,'visual-report.json'),JSON.stringify(report,null,2));return;}
   }
   await page.goto((process.env.WEB_BASE ? new URL('index.html',process.env.WEB_BASE).href : pathToFileURL(path.join(ROOT,'index.html')).href),{waitUntil:'domcontentloaded',timeout:120000});await page.waitForFunction(()=>G.Scenes.city.B.shipyard.sailWorkshop,null,{timeout:90000});await page.evaluate(()=>G.Game.ensureGeo());
-  report.setup=await page.evaluate(()=>{const s=G.State.newGame({name:'돛 작업실 검사',nation:'PT',job:'explorer',age:25,birth:{m:1,d:1},st:{str:60,int:60,mar:60,cha:60},sk:{},lg:[],diff:'normal'});G.Game.state=s;s.settings.res=.35;s.settings.music=0;s.settings.sound=0;s.date.y=1670;s.player.gold=1000000;s.fleet.ships=[G.R.newShip('sloop','작업실'),G.R.newShip('geobukseon','거북선')];s.fleet.crew=80;G.Game.go('city',{cityId:0});return{designs:G.SAIL_DESIGNS.length,groups:Object.fromEntries(Object.keys(G.SAIL_DESIGN_GROUPS).map(k=>[k,G.SAIL_DESIGNS.filter(d=>d.group===k).length])),uncovered:Object.keys(G.NATION_COLORS).filter(n=>!G.SAIL_DESIGNS.some(d=>d.id==='nation:'+n)&&!['포르투갈','에스파냐','카스티야','아라곤','잉글랜드','영국','스코틀랜드','프랑스','네덜란드','덴마크','스웨덴','베네치아','제노바','교황령','러시아','모스크바 대공국','폴란드','조선','명','남명','청','후금','일본','오스만 제국'].includes(n))};});assert.equal(report.setup.uncovered.length,0);
+  report.setup=await page.evaluate(()=>{const s=G.State.newGame({name:'돛 작업실 검사',nation:'PT',job:'explorer',age:25,birth:{m:1,d:1},st:{str:60,int:60,mar:60,cha:60},sk:{},lg:[],diff:'normal'});G.Game.state=s;s.settings.res=.35;s.settings.music=0;s.settings.sound=0;s.date.y=1670;s.player.gold=1000000;s.fleet.ships=[G.R.newShip('sloop','작업실'),G.R.newShip('geobukseon','거북선')];s.fleet.crew=80;G.Game.go('city',{cityId:0});return{designs:G.SAIL_DESIGNS.length,groups:Object.fromEntries(Object.keys(G.SAIL_DESIGN_GROUPS).map(k=>[k,G.SAIL_DESIGNS.filter(d=>d.group===k).length])),uncovered:Object.keys(G.NATION_COLORS).filter(n=>!G.SAIL_DESIGNS.some(d=>d.id==='nation:'+n)&&!['8개국 연합군','포르투갈','에스파냐','카스티야','아라곤','잉글랜드','영국','스코틀랜드','프랑스','네덜란드','덴마크','스웨덴','베네치아','제노바','교황령','러시아','모스크바 대공국','폴란드','조선','명','남명','청','후금','일본','오스만 제국'].includes(n))};});assert.equal(report.setup.uncovered.length,0);
+  async function ready(){
+    await page.waitForFunction(()=>!G.Img.busy(),null,{polling:100});
+    assert.deepStrictEqual(await page.evaluate(()=>G.Img.list('').filter(k=>!G.Img.has(k)&&!(G.PORTRAIT_REJECTED_HALVES||{})[k]).map(k=>G.Img.file(k))),[]);
+  }
   async function open(i=0){await page.evaluate(i=>{window.__work=G.Scenes.city.B.shipyard.sailWorkshop(G.CITY_DATA[0],G.Game.state.fleet.ships[i]);},i);await page.locator('.sail-work-preview').waitFor();}
   async function choose(group,id){await page.locator('[data-sail-group="'+group+'"]').click();await page.locator('.work-list').selectOption(id);}
   async function finish(name){await page.getByRole('button',{name,exact:true}).click();await page.evaluate(()=>window.__work);}
   const initial=await page.evaluate(()=>JSON.stringify(G.Game.state.fleet.ships[0],(k,v)=>k==='_row'?undefined:v));await open();await choose('royal','royal_habsburg');await page.locator('.work-shape').selectOption('sq');await finish('그만둔다');assert.equal(await page.evaluate(()=>JSON.stringify(G.Game.state.fleet.ships[0],(k,v)=>k==='_row'?undefined:v)),initial,'취소는 배 불변');
   await open();await choose('royal','royal_habsburg');await page.locator('.work-shape').selectOption('sq');await page.locator('.work-base').evaluate(el=>{el.value='#435d87';el.dispatchEvent(new Event('input',{bubbles:true}));});
-  report.quote=await page.evaluate(()=>G.SailDesign.quote(G.CITY_DATA[0],G.Game.state.fleet.ships[0],{sailShape:'sq',sailDesign:'royal_habsburg',sailColor:'#435d87'}));assert(report.quote.total>30000);await page.screenshot({path:path.join(OUT,'workshop.png')});
-  await page.setViewportSize({width:640,height:360});const box=await page.getByRole('button',{name:'개조한다',exact:true}).boundingBox();assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=641&&box.y+box.height<=361,'작은 화면 적용 단추');await page.screenshot({path:path.join(OUT,'workshop-small.png')});await page.setViewportSize({width:1200,height:860});await finish('개조한다');
+  report.quote=await page.evaluate(()=>G.SailDesign.quote(G.CITY_DATA[0],G.Game.state.fleet.ships[0],{sailShape:'sq',sailDesign:'royal_habsburg',sailColor:'#435d87'}));assert(report.quote.total>30000);await ready();await page.screenshot({path:path.join(OUT,'workshop.png')});
+  const view=page.locator('.sail-work-preview');
+  await view.evaluate(cv=>{cv.beforeZoom=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;});
+  const compare=()=>view.evaluate(cv=>{
+    const data=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;
+    let diff=0;for(let i=0;i<data.length;i++)diff+=Math.abs(data[i]-cv.beforeZoom[i]);
+    return diff/data.length;
+  });
+  await page.locator('.work-zoom').click();
+  report.zoomDelta=await compare();assert(report.zoomDelta>4,'돛 확대 '+report.zoomDelta);
+  await page.locator('.work-whole').click();
+  report.wholeDelta=await compare();assert(report.wholeDelta<1,'전체 보기 복원 '+report.wholeDelta);
+  await page.setViewportSize({width:640,height:360});const box=await page.getByRole('button',{name:'개조한다',exact:true}).boundingBox();assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=641&&box.y+box.height<=361,'작은 화면 적용 단추');await ready();await page.screenshot({path:path.join(OUT,'workshop-small.png')});await page.setViewportSize({width:1200,height:860});await finish('개조한다');
   const bought=await page.evaluate(()=>({sh:G.Game.state.fleet.ships[0],gold:G.Game.state.player.gold}));assert.equal(bought.sh.sailDesign,'royal_habsburg');assert.equal(bought.sh.sailShape,'sq');assert(bought.sh.sails.every(k=>k==='sq'));assert.equal(bought.gold,1000000-report.quote.total);
   await open();await finish('개조한다');assert.equal(await page.evaluate(()=>G.Game.state.player.gold),bought.gold,'동일 설정은 무료');
   await page.evaluate(()=>{window.__gold=G.Game.state.player.gold;G.Game.state.player.gold=0;});await open();await choose('noble','noble_medici');await page.getByRole('button',{name:'개조한다',exact:true}).click();assert.equal(await page.locator('.sail-work-preview').count(),1);assert.equal(await page.evaluate(()=>G.Game.state.fleet.ships[0].sailDesign),'royal_habsburg');await finish('그만둔다');await page.evaluate(()=>G.Game.state.player.gold=window.__gold);
+  await open(1);assert.equal(await page.locator('.work-shape option:disabled').count(),5);await finish('그만둔다');
+  await open();await choose('nation','nation_allies');
+  await page.locator('.work-shape').selectOption('sq');
+  await page.locator('.work-natural').click();
+  assert.equal(await page.locator('.work-list option[value="nation:원주민"]').count(),0);
+  assert.equal(await page.locator('.work-list option[value="nation:8개국 연합군"]').count(),0);
+  assert.match(await page.locator('.work-note').textContent(),/1943년/);
+  assert.equal(await page.evaluate(()=>G.SailDesign.clean({sailDesign:'nation:8개국 연합군'}).design),'nation_allies');
+  assert.equal(await page.locator('.work-list option[value="nation_un"]').count(),0);
+  await choose('nation','nation_eu');
+  await choose('nation','nation_joseon');
+  await ready();await page.locator('.modal-back .win').last().screenshot({path:path.join(OUT,'joseon.png')});
+  await choose('nation','nation:대한제국');await finish('개조한다');
+  assert.equal(await page.evaluate(()=>G.Game.state.fleet.ships[0].sailDesign),'nation:대한제국');
+  await open();await choose('nation','nation:네덜란드 동인도 회사');
+  await ready();await page.locator('.modal-back .win').last().screenshot({path:path.join(OUT,'voc.png')});await finish('그만둔다');
   report.rules=await page.evaluate(()=>{const s=G.Game.state,D=G.SailDesign,c=G.CITY_DATA[0],sh=s.fleet.ships[0],turtle=s.fleet.ships[1],out={};
    const foreign=G.R.newShip('sloop','남의 배');out.foreign=D.apply(c,foreign,{sailDesign:'pirate_skull'}).ok;sh.loan='test';out.loan=D.apply(c,sh,{sailDesign:'pirate_skull'}).ok;delete sh.loan;
    out.turtleShape=D.apply(c,turtle,{sailShape:'gaff'}).ok;out.turtlePattern=D.apply(c,turtle,{sailDesign:'royal_joseon'}).ok;

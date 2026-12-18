@@ -386,6 +386,7 @@
   ST.deserialize = function (json) {
     var S = ST.migrateAlias(JSON.parse(json));
     if (G.Ships && G.Ships.migrateTech) G.Ships.migrateTech(S);
+    if (G.YardResearch) G.YardResearch.remember(S);   // 옛 일지의 실적이 명성 하락이나 교역 손실로 바뀌기 전에 보존
     if (G.Tutorial && G.Tutorial.completedSave(S.tut)) delete S.tut;
     if (G.DiscoveryProofs) G.DiscoveryProofs.migrate(S);
     if (S.life && G.Story && G.Story.noHeirs(S)) delete S.life.end;

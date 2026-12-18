@@ -98,11 +98,11 @@
     var rng = U.makeRng(Math.floor(time * 120391) + 101), pieces = [];
     for (var i = 0; i < shape.mist + shape.droplets; i++) {
       var mist = i < shape.mist, side = hand ? (rng() < .78 ? hand : -hand) : (i % 2 ? 1 : -1);
-      pieces.push({ side:side, delay:rng() * (mist ? .12 : .18), root:.22 + rng() * .28, lift:.57 + rng() * 1.01,
-        out:.18 + rng() * .77, back:.29 + rng() * .92, width:mist ? .064 + rng() * .14 : .024 + rng() * .048,
+      pieces.push({ side:side, delay:rng() * (mist ? .035 : .055), root:.22 + rng() * .28, lift:.57 + rng() * .88,
+        out:.27 + rng() * .72, back:.14 + rng() * .42, width:mist ? .10 + rng() * .16 : .009 + rng() * .019,
         mist:mist, phase:rng() * Math.PI * 2, lean:(rng() - .5) * .25 });
     }
-    return { age:0, strength:strength, pieces:pieces };
+    return { age:0, strength:strength, pieces:pieces, impact:!hand };
   }
 
   var mistTiles, beadTile;
@@ -124,9 +124,9 @@
         haze(x, y, 8 + rng() * 10, i % 3 ? '178,219,231' : '221,244,248', .17 + rng() * .16);
       }
     } else {
-      haze(32, 32, 30, '130,195,210', .44);
-      haze(29, 29, 18, '205,239,245', .83);
-      haze(22, 22, 8, '248,255,255', .86);
+      haze(32, 32, 30, '130,195,210', .68);
+      haze(29, 29, 23, '205,239,245', .98);
+      haze(24, 24, 17, '248,255,255', 1);
     }
     return canvas;
   }
@@ -140,54 +140,91 @@
     ctx.drawImage(tile,-width * .5,-height * .5,width,height); ctx.restore();
   }
 
-  // 뱃머리에 닿은 물은 선체 가까이에서 짧게 솟고, 떨어져 나온 방울은 아래의 물보라로 이어진다.
-  function drawBowCrest(ctx, x, y, heading, length, flow, time, cut) {
-    var fx = Math.cos(heading), fy = -Math.sin(heading);
+  // 뒤쪽 물보라는 선체에 가리고 앞쪽 물보라는 외판 아래에 겹친다.
+  function drawBowCrest(ctx, x, y, heading, length, tilt, flow, time, cut, rear, fan) {
+    var bow = G.FX.wake.sea.bow, fx = Math.cos(heading), fy = -Math.sin(heading);
     for (var side = -1; side <= 1; side += 2) {
+      if (rear !== undefined && rear !== (fx*side < 0)) continue;
       for (var i = 0; i < 4; i++) {
-        var u = (time * cut.crestRate + i * .29 + (side < 0 ? .41 : 0)) % 1;
-        var curl = Math.sin(Math.PI * u), along = length * (.48 - u * .24);
-        var spread = side * length * (.043 + u * .18), rise = length * cut.crestLift * curl * flow;
-        var w = length * (.066 + u * .104), opacity = cut.crestOpacity * flow * curl;
-        sprayFleck(ctx, x + fx * along - fy * spread, y + fy * along + fx * spread - rise,
-          w, w * .69, -heading - side * (.42 + u * .51), opacity, true, i + side + 1);
+        var u = (time*cut.crestRate+i*.25+(side < 0 ? .41 : 0)) % 1;
+        var curl = Math.sin(Math.PI*u), along = length*(bow - u*.19);
+        var spread = side*length*(.025 + Math.sqrt(u)*(.21+cut.fanSpread*fan));
+        var rise = length*(cut.crestLift*flow + cut.fanLift*fan)*curl;
+        var px = x+fx*along-fy*spread, py = y+(fy*along+fx*spread)*tilt;
+        var a = Math.atan2((fy - side*fx*.69)*tilt, fx + side*fy*.69);
+        var w = length*(.17+u*.18+fan*.08), alpha = cut.crestOpacity*flow*curl;
+        G.SeaFX.foam(ctx,px,py-rise*.40,a,w,side*(w*.62+rise),i*.25,alpha,1);
+        sprayFleck(ctx,px,py-rise,w*.86,w*.55,a,alpha*.83,true,i);
       }
     }
   }
 
-  /** 선수가 물을 밀어 올린 자리는 바다에 남고 물방울은 중력을 받아 다시 떨어진다. */
-  VF.drawSpray = function (st, ctx, x, y, hull, length, course, project, unproject, zoom) {
+  // 물방울은 처음에는 배와 함께 움직이다 공기 저항에 느려진다.
+  // 튀어 오른 순간의 위치·속도·바람을 저장하므로 변침하거나 카메라를 옮겨도 궤적이 꺾이지 않는다.
+  VF.drawSpray = function (st, ctx, x, y, hull, length, course, project, unproject, zoom, water, rear) {
     var v = st.vfx;
     if (!v || (!v.cutFlow && !v.bursts.length)) return;
-    var cf = C(), plume = cf.plume;
-    if (v.cutFlow) drawBowCrest(ctx, x, y, hull, length, v.cutFlow, v.t, cf.cut);
-    v.bursts.forEach(function (b) {
+    var cf = C(), plume = cf.plume, tilt = water && water.tilt || 1;
+    length *= water && water.scale || 1;
+    if (v.cutFlow) {
+      var fan = 0;
+      for (var k = v.bursts.length-1; k >= 0; k--) {
+        var burst = v.bursts[k];
+        if (burst.age >= cf.cut.hitSeconds) break;
+        if (burst.impact)
+          fan = Math.max(fan,burst.strength*Math.sin(Math.PI*burst.age/cf.cut.hitSeconds));
+      }
+      drawBowCrest(ctx,x,y,hull,length,tilt,v.cutFlow,v.t,cf.cut,rear,fan);
+    }
+    for (var i = 0; i < v.bursts.length; i++) {
+      var b = v.bursts[i];
       if (!b.origin) {
-        b.origin = unproject(x + Math.cos(hull) * length * .46, y - Math.sin(hull) * length * .46);
-        b.length = length / zoom;
-        b.course = course;
+        var bow = length*G.FX.wake.sea.bow, wind = st.windVis;
+        b.origin = unproject(x+Math.cos(hull)*bow, y-Math.sin(hull)*bow*tilt);
+        b.length = length/zoom;
+        b.fx = Math.cos(course); b.fy = -Math.sin(course);
+        b.carry = (water && water.rate || 0)*plume.carry;
+        b.wx = wind ? Math.cos(wind.dir)*wind.spd*plume.wind : 0;
+        b.wy = wind ? -Math.sin(wind.dir)*wind.spd*plume.wind : 0;
+        b.tilt = tilt;
       }
-      var origin = project(b.origin[0], b.origin[1]), size = b.length * zoom;
-      var fx = Math.cos(b.course), fy = -Math.sin(b.course), nx = -fy, ny = fx;
-      var fade = plume.opacity * Math.max(0, 1 - Math.pow(b.age / plume.life, 2.3));
-      if (fade > 0) {
-        b.pieces.forEach(function (p) {
-          var t = b.age - p.delay;
-          var lift = plume.height * p.lift * b.strength, rise = (lift - plume.gravity * t * .5) * t;
-          if (t <= 0 || rise <= 0) return;
-          var outwardSpeed = p.side * plume.drift * p.out + p.lean;
-          var curl = Math.sin(p.phase + t * 12) * t * .14;
-          var outward = p.side * p.root * .13 + outwardSpeed * t + curl, back = p.back * t;
-          var px = origin[0] + size * (nx * outward - fx * back);
-          var py = origin[1] + size * (ny * outward - fy * back - rise);
-          var width = size * p.width * (p.mist ? 1 + t * 2.2 : .89 + rise * 1.7);
-          var alpha = fade * Math.min(1, t * 18, rise * 13) * (p.mist ? .63 : .86);
-          var direction = Math.atan2(ny * outwardSpeed - fy * p.back - lift + plume.gravity * t,
-            nx * outwardSpeed - fx * p.back);
-          sprayFleck(ctx, px, py, width, width * (p.mist ? .66 : .77), direction, alpha, p.mist, p.phase);
-        });
+      var origin = project(b.origin[0],b.origin[1]), size = b.length*zoom;
+      var fade = plume.opacity*Math.max(0,1-Math.pow(b.age/plume.life,2.3));
+      if (fade <= 0) continue;
+      for (var j = 0; j < b.pieces.length; j++) {
+        var p = b.pieces[j], t = b.age-p.delay;
+        if (t <= 0) continue;
+        var lift = plume.height*p.lift*b.strength, flight = 2*lift/plume.gravity;
+        var landed = t-flight;
+        if (landed < 0 && rear !== undefined && rear !== (p.side*b.fx < 0)) continue;
+        if (landed >= 0 && (p.mist || p.lift < 1 || landed >= plume.ringLife || rear === false)) continue;
+        var air = Math.min(t,flight), drag = Math.exp(-plume.drag*air);
+        var forward = b.carry*((1-drag)/plume.drag+p.delay) - p.back*air;
+        var velocity = p.side*plume.drift*p.out+p.lean;
+        var outward = p.side*p.root*.16+velocity*air;
+        var drift = air*(1-drag)*(p.mist ? 1 : .42);
+        var px = origin[0]+size*(b.fx*forward-b.fy*outward+b.wx*drift);
+        var py = origin[1]+size*(b.fy*forward+b.fx*outward*b.tilt+b.wy*drift);
+        if (landed >= 0) {
+          // 물에 떨어진 자리에 얇은 고리가 벌어졌다 사라진다.
+          var progress = landed/plume.ringLife;
+          var radius = size*plume.ringSize*(.14+progress)*b.strength;
+          if (radius < 1 || G.Game && G.Game.fxLite) continue;
+          ctx.save(); ctx.globalAlpha *= fade*plume.ringAlpha*(1-progress);
+          ctx.lineWidth = Math.max(.7,size*.004); ctx.strokeStyle = '#bcecef';
+          ctx.beginPath(); ctx.ellipse(px,py,radius,radius*b.tilt,0,p.phase,p.phase+4.6);
+          ctx.stroke(); ctx.restore();
+          continue;
+        }
+        var rise = (lift-plume.gravity*air*.5)*air;
+        var w = size*p.width*(p.mist ? 1+air*2 : .84+rise*.86);
+        // 높이 날린 안개는 넓어지는 만큼 빠르게 옅어진다.
+        var alpha = fade*Math.min(1,air*28,-landed*19)*(p.mist ? .78*drag : 1);
+        var speed = b.carry*drag-p.back;
+        var angle = Math.atan2(b.fy*speed+b.fx*velocity*b.tilt-lift+plume.gravity*air,b.fx*speed-b.fy*velocity);
+        sprayFleck(ctx,px,py-size*rise,w*(p.mist ? 1 : 1.48),w*.73,angle,alpha,p.mist,p.phase);
       }
-    });
+    }
   };
 
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }

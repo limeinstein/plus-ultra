@@ -36,6 +36,9 @@ CONTACT = ROOT / "docs" / "art" / "ships-nav-contact.png"
 # 장식이 아니라 실제 판독성에 영향을 주는 선종별 구조 차이. 값이 없는 항목은
 # 아래 공통 규칙을 따른다. form: 선체 평면형, stern/bow: 상부구조, rig: 범장 세부.
 P = {
+    "schooner": dict(scale=1.02, beam=.76, free=.73, form="fine", stern="quarter", bow="beak", rig="lateen", guns=3),
+    "clipper": dict(scale=1.19, beam=.70, free=.82, form="fine", stern="quarter", bow="beak", rig="frigate", guns=3),
+    "firstrate": dict(scale=1.16, beam=1.08, free=1.58, form="round", stern="gallery", bow="beak", rig="galleon", guns=11, gunTiers=3),
     "shipline": dict(scale=1.10, beam=1.04, free=1.38, form="fine", stern="gallery", bow="beak", rig="galleon", guns=9, gunTiers=2),
     "sloop": dict(scale=.80, beam=.78, free=.65, form="fine", stern="quarter", bow="beak", rig="sloop", guns=2),
     "eastindiaman": dict(scale=1.10, beam=1.14, free=1.20, form="round", stern="gallery", bow="beak", rig="galleon", guns=5),
@@ -145,9 +148,15 @@ BRASS_HI = rgb("#f0c069")
 IVORY = rgb("#f4e7c5")
 
 
+# 긴 뱃머리가 224칸을 벗어나지 않게 그림판 안에서만 줄인다. 표시할 때 같은 비율을 되돌린다.
+def sheet_length(s):
+    return 138 if s["id"] in ("clipper", "firstrate") else BASE_LEN
+
+
 class Painter:
     def __init__(self, ship, ang):
         self.s = ship
+        self.zoom = sheet_length(ship) / BASE_LEN
         self.ang = ang
         self.im = Image.new("RGBA", (CELL * SS, CELL * SS), (0, 0, 0, 0))
         self.d = ImageDraw.Draw(self.im, "RGBA")
@@ -156,7 +165,7 @@ class Painter:
     def p(self, x, y, z=0):
         wx = x * self.ca - y * self.sa
         wy = x * self.sa + y * self.ca
-        return ((ANCHOR[0] + wx) * SS, (ANCHOR[1] - wy * 0.52 - z * 0.92) * SS)
+        return ((ANCHOR[0] + wx * self.zoom) * SS, (ANCHOR[1] - (wy * 0.52 + z * 0.92) * self.zoom) * SS)
 
     def poly(self, pts, fill, outline=None, width=1):
         q = [self.p(*v) for v in pts]
@@ -375,12 +384,13 @@ def draw_hull(s, ang, oar_phase=0.0):
         # 포구·선미 창: 검은 구멍 둘레에 황동 프레임을 둘러 축소해도 사각형으로 읽힌다.
         guns = q.get("guns", 0)
         for side in (-1,1):
-            for k in range(guns):
-                x = -L*.24 + k*(L*.52/max(1,guns-1))
-                gp=[(x-2.8,side*W*.50,H*.46),(x+2.8,side*W*.50,H*.46),
-                    (x+2.8,side*W*.50,H*.64),(x-2.8,side*W*.50,H*.64)]
-                p.poly(gp,shade(BRASS,.76),shade(dark,.34),.7)
-                p.ellipse3(x,side*W*.505,H*.55,1.45,1.05,shade(dark,.22))
+            for z in ([.29, .52, .75] if q.get("gunTiers") == 3 else [.55]):
+                for k in range(guns):
+                    x = -L*.24 + k*(L*.52/max(1,guns-1))
+                    gp=[(x-2.8,side*W*.50,H*(z-.09)),(x+2.8,side*W*.50,H*(z-.09)),
+                        (x+2.8,side*W*.50,H*(z+.09)),(x-2.8,side*W*.50,H*(z+.09))]
+                    p.poly(gp,shade(BRASS,.76),shade(dark,.34),.7)
+                    p.ellipse3(x,side*W*.505,H*z,1.45,1.05,shade(dark,.22))
         if q.get("stern") in ("high","tower","castle","gallery"):
             for k in (-1,0,1):
                 p.ellipse3(-L*.485,k*W*.17,stern_h*.72,2.0,1.6,shade(BRASS,.72),shade(BRASS_HI,.92))
@@ -628,7 +638,7 @@ def write_meta(ss):
     for s in ss:
         rows.append("    %s: %s" % (json.dumps(s["id"]), json.dumps({
             "key":"ships-nav/"+s["id"],"layout":"motion-v2","cell":CELL,"cols":COLS,"dirs":DIRS,
-            "anchor":list(ANCHOR),"baseLen":BASE_LEN,
+            "anchor":list(ANCHOR),"baseLen":sheet_length(s),
             "actions":ACTIONS,
             "sails":s["sails"],"hullType":s["hull"]
         },ensure_ascii=False,separators=(",",":"))))

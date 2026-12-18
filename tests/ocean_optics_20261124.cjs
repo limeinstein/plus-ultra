@@ -3,6 +3,7 @@
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'artifacts/ocean-blender-20261124');
+fs.mkdirSync(OUT,{recursive:true});
 const src=fs.readFileSync(path.join(ROOT,'js/world/renderer.js'),'utf8');
 function part(mark){const i=src.indexOf(mark)+mark.length;return src.slice(i,src.indexOf('`;',i));}
 const shader=part('var HEAD = `')+part('var WATER = `')+`
@@ -34,10 +35,21 @@ outColor=vec4(waterCol(p-vec2(180,90),p,uDepth,vec2(1,0),100.0,vec4(.72,.5,.5,0)
    u('uW0',w.shelf,w.wave,w.whitecap,w.glint);u('uW1',...w.shallow,w.foam);u('uW2',...w.deep,0);u('uW3',...w.lagoon,0);u('uW4',...w.abyss,w.rough);u('uW5',w.flow,w.ripple,w.crest,0);
    u('uOptics',o.ior,o.transmission,o.specular,o.roughness);u('uAbsorption',...o.absorption,o.depth);u('uOceanFlow',o.bump,o.tile,o.drift,o.foam);u('uOceanTime',b.frames,b.seconds);
    u('uSurface',.22,1.5,.3,.3);u('uSheen',.18,.16,0,.3);u('uCoastSurface',.35,.14,.70,24);u('uWaterSun',-.55,.50,.67);
+   const br=w.breakers;
+   u('uBreakers',br.wind,br.cap,br.ripple,br.scatter);
+   u('uWavePaint',w.swellLight,w.crestLace,w.iceFace,0);
    function frame(d,t=1.3){u('uDepth',d);u('uTime',t);gl.drawArrays(gl.TRIANGLES,0,3);const data=new Uint8Array(640*360*4);gl.readPixels(0,0,640,360,gl.RGBA,gl.UNSIGNED_BYTE,data);return data;}
    function mean(a){const m=[0,0,0];for(let i=0;i<a.length;i+=4)for(let c=0;c<3;c++)m[c]+=a[i+c];return m.map(x=>x/(a.length/4));}
    function difference(a,b){let v=0;for(let i=0;i<a.length;i+=4)for(let c=0;c<3;c++)v+=Math.abs(a[i+c]-b[i+c]);return v/(a.length*.75);}
    const palette=[.12,1,5,20,80].map(d=>({depth:d,rgb:mean(frame(d))}));
+   function caps(speed) {
+     u('uWind',speed,0); const on=frame(80);
+     u('uBreakers',br.wind,0,br.ripple,br.scatter);
+     const delta=difference(on,frame(80));
+     u('uBreakers',br.wind,br.cap,br.ripple,br.scatter);
+     return delta;
+   }
+   const calm=caps(.24),gust=caps(.98);u('uWind',.65,.3);
    const base=frame(12),animation=difference(base,frame(12,1.8));
    const seam=difference(frame(12,b.seconds-.001),frame(12,b.seconds+.001));
    u('uOceanFlow',0,o.tile,o.drift,0);const bump=difference(base,frame(12));u('uOceanFlow',o.bump,o.tile,o.drift,o.foam);
@@ -48,7 +60,7 @@ outColor=vec4(waterCol(p-vec2(180,90),p,uDepth,vec2(1,0),100.0,vec4(.72,.5,.5,0)
    u('uOptics',o.ior,o.transmission,o.specular,o.roughness);u('uAbsorption',0,0,0,o.depth);const absorption=difference(base,frame(12));u('uAbsorption',...o.absorption,o.depth);
    const foam=new Set(),normal=new Set();for(let i=0;i<bytes.length;i+=4){normal.add(bytes[i]);foam.add(bytes[i+2]);}
    window.oceanProbe={frame};frame(.7);
-   return {palette,animation,seam,bump,ior,roughness,specular,transmission,absorption,data:{bytes:bytes.length,expected:b.size*b.size*b.frames*4,normalLevels:normal.size,foamLevels:foam.size},glError:gl.getError()};
+   return {palette,calm,gust,animation,seam,bump,ior,roughness,specular,transmission,absorption,data:{bytes:bytes.length,expected:b.size*b.size*b.frames*4,normalLevels:normal.size,foamLevels:foam.size},glError:gl.getError()};
   },shader);
   await page.screenshot({path:path.join(OUT,'optics-shallow.png')});
   // 본편 업로드 경로와 누락 자료의 대체 텍스처를 직접 읽는다. 컨텍스트 복원 때도 다시 올라와야 한다.
@@ -72,6 +84,8 @@ outColor=vec4(waterCol(p-vec2(180,90),p,uDepth,vec2(1,0),100.0,vec4(.72,.5,.5,0)
   assert.equal(report.data.bytes,report.data.expected);assert(report.data.normalLevels>30);assert(report.data.foamLevels>30);
   for(const key of ['animation','bump','ior','roughness','specular','transmission','absorption'])assert(report[key]>.001,key+' 결과가 바뀌지 않음');
   assert(report.seam<report.animation,'시간 반복 경계에서 수면이 튐');
+  assert.equal(report.calm,0,'잔잔할 때 먼바다에 흰 거품이 생김');
+  assert(report.gust>.02,'강풍에도 물마루가 부서지지 않음');
   const first=report.palette[0].rgb,last=report.palette.at(-1).rgb;
   assert(first[1]>first[2]*.85&&first[1]>first[0]*1.3,'연안 에메랄드색');
   assert(last[2]>last[1]&&last[1]>last[0]&&last[1]<first[1]*.65,'짙은 남색 심해');

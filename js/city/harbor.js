@@ -681,10 +681,11 @@
     }
   };
   /** 기함 변경: 함대의 다른 배 하나를 맨 위(기함)로 올린다. 항구 「함대편성」과 조선소 메뉴에서 같이 쓴다 (2026-10-31 사용자 요청) */
-  H.changeFlag = async function () {
+  H.changeFlag = async function (preferred) {
     var s = S();
     if (s.fleet.ships.length < 2) { UI.toast('기함을 바꿀 배가 없습니다.', 'info'); return false; }
-    var i = await pickShip('기함으로 할 배', s.fleet.ships.slice(1)); if (i == null) return false;
+    var i = preferred ? s.fleet.ships.indexOf(preferred) - 1 : await pickShip('기함으로 할 배', s.fleet.ships.slice(1));
+    if (i == null || i < 0) return false;
     var sh = s.fleet.ships[i + 1];
     // 선실 칸 수를 미리 보여 준다 (2026-11-05 피드백: 갤리온으로 바꿨더니 선실이 2칸 모자랐다)
     var oldFlag = s.fleet.ships[0], CBx = G.Cabins, cabTxt = '';
@@ -692,7 +693,7 @@
       var nNew = CBx.slots(sh), nOld = CBx.slots(oldFlag), st = CBx.storeCount ? CBx.storeCount(sh) : 0;
       cabTxt = '<br><small>선실 ' + nOld + '칸 → <b>' + nNew + '칸</b>' + (st ? ' (그 가운데 창고 ' + st + '칸)' : '') + (nNew < nOld ? ' <span class="warn-text">— ' + (nOld - nNew) + '칸 줄어 방이 모자라는 부하는 대기로 갑니다</span>' : '') + '</small>';
     }
-    if (!(await UI.confirm('기함을 ' + sh.name + '호로 변경하겠습니다. 좋습니까?' + cabTxt))) return false;
+    if (!(await UI.confirm('기함을 ' + sh.name + '호로 변경하겠습니다. 좋습니까?' + cabTxt, preferred ? '기함으로 삼는다' : undefined, preferred ? '지금 편성을 유지한다' : undefined))) return false;
     // 기함과 종선의 창고 규칙이 달라진 뒤 짐을 다 실을 수 있는지 확인한다.
     var capBefore = R.fleetCap();
     var capAfter = CBx ? CBx.capacityAfterFlagship(sh) : capBefore;

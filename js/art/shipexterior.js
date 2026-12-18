@@ -110,7 +110,12 @@
       scene.remove(model.root); model.dispose(); model = boxes = null;
       renderer.renderLists.dispose();
     }
-    function select(next) {
+    function select(next, keepView) {
+      // 작업실에서 같은 배의 색과 문양을 고를 때는 보는 각도와 모형을 그대로 둔다.
+      if (keepView && model && !lost && next.type === spec.type &&
+          G.SailDesign.rigKey(next.type, next) === G.SailDesign.rigKey(spec.type, spec)) {
+        spec = next; model.repaint(spec); draw(); return;
+      }
       drop();
       if (next !== spec) carving = null;
       spec = next;

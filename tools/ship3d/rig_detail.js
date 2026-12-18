@@ -56,7 +56,7 @@
       }
       houses.forEach(function(a){if(x+(reach||0)>a.x0&&x-(reach||0)<a.x1)y=Math.max(y,a.top);});return y;
     }
-    ship.rigDeckTop=deck;
+    ship.rigDeckTop=deck;ship.rigObstacles=houses;
     function base(mx,reach){return deck(mx,reach)+c.clearance;}
     function planAt(mx){return plan[s.masts.indexOf(mx)];}
     function reset(g){var mat=g.children.filter(function(o){return o.isMesh&&o.material.map&&o.geometry.attributes.uv;})[0].material;
@@ -86,7 +86,10 @@
     };
     // 종범장: 사다리꼴 천의 위·아래 활대가 함께 움직인다. 성능 자료의 lat와 외형을 구분한다.
     ship.gaff=function(g,mx,mh,H0,st,i){
-      var m=plan[i],w=Math.min(s.W*m[4],s.L*(i?.35:.53)),bottom=base(mx,w*.25),top=H0+mh,dh=top-bottom;
+      var m=plan[i],w=Math.min(s.W*m[4],s.L*(i?.35:.53));
+      // 선미 쪽으로 뻗은 아래 활대가 다음 돛대를 지나지 않게 하고, 끝까지 선루 높이를 잰다.
+      s.masts.forEach(function(other){if(other<mx)w=Math.min(w,mx-other-c.yardGap);});
+      var bottom=base(mx-w*.5,w*.5+c.yardGap),top=H0+mh,dh=top-bottom;
       var a=[0,bottom+dh*.69],b=[-w*.73,bottom+dh*.96],d=[0,bottom],e=[-w,bottom+dh*.06];
       var group=new T.Group();group.position.x=mx;group.userData.rigClearance=bottom;g.add(group);
       grid(group,20,16,function(u,v){return[mix(mix(a[0],b[0],u),mix(d[0],e[0],u),v),mix(mix(a[1],b[1],u),mix(d[1],e[1],u),v),.8];},ship.artCloth('gaff'));
@@ -95,7 +98,7 @@
     };
     var lateen=ship.lateen;
     ship.lateen=function(g,mx,mh,H0,st,i){
-      lateen.apply(this,arguments);var group=g.children[g.children.length-1],material=reset(group),m=plan[i];
+      lateen.apply(this,arguments);var group=g.children[g.children.length-1],m=plan[i];reset(group);var material=ship.artCloth('lat');
       var width=s.W*m[4],top=H0+mh;width=Math.max(width,(top-base(mx,width*.60))*.95);
       var bottom=base(mx,width*.64),dh=Math.max(24,top-bottom);
       // 긴 대각선 활대. 뒷돛은 선미루 높이에 맞춰 짧게, 갤리는 길고 낮게 둔다.
@@ -111,7 +114,7 @@
     };
     var batten=ship.batten;
     ship.batten=function(g,mx,mh,H0,st,style,i){
-      batten.apply(this,arguments);var group=g.children[g.children.length-1],material=reset(group),m=plan[i],kr=m[2]==='kr';
+      batten.apply(this,arguments);var group=g.children[g.children.length-1],m=plan[i],kr=m[2]==='kr';reset(group);var material=ship.artCloth('bat');
       var w=s.W*m[4],bottom=base(mx,kr?w*.38:w*.95),top=H0+mh-3,ht=Math.max(24,top-bottom),n=kr?8:7;
       var f=kr?.48:.22,lx=w*f,ax=-w*(1-f),rise=kr?ht*.025:ht*.22;
       grid(group,16,n*3,function(u,v){return[mix(lx,ax,u),bottom+v*(ht-rise+rise*u),.9];},material);
@@ -121,7 +124,8 @@
     };
     var tanja=ship.tanja;
     ship.tanja=function(g,mx,mh,H0,st){
-      tanja.apply(this,arguments);var group=g.children[g.children.length-1],material=reset(group),m=planAt(mx),w=s.W*m[4],bottom=base(mx,w*.6),ht=H0+mh-bottom;
+      tanja.apply(this,arguments);var group=g.children[g.children.length-1],m=planAt(mx),w=s.W*m[4],bottom=base(mx,w*.6),ht=H0+mh-bottom;
+      reset(group);var material=ship.artCloth('mat');
       // 기울어진 위·아래 활대 사이에 매단 직조 사각돛. 대나무 정크돛과 구분한다.
       var A=[w*.38,bottom],B=[-w*.62,bottom+ht*.18],D=[w*.60,bottom+ht*.78],E=[-w*.40,bottom+ht*.96];
       grid(group,18,16,function(u,v){return[mix(mix(D[0],E[0],u),mix(A[0],B[0],u),v),mix(mix(D[1],E[1],u),mix(A[1],B[1],u),v),.8];},material);

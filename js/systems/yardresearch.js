@@ -2,25 +2,26 @@
 (function (G) {
   'use strict';
   var Q = G.YardResearch = {}, B = G.BALANCE.yard, U = G.U, R = G.R;
+  var projects = Object.assign({}, B.projects, B.special);
   function S() { return G.Game.state; }
   function book() { return S().yardResearch || {}; }
   function write() { return S().yardResearch || (S().yardResearch = {}); }
   function here(c) { return c && !c.lair && R.facilities(c).shipyard && S().loc.city === c.id && S().loc.mode === 'city'; }
   function local(c, id) {
-    var p = B.projects[id];
+    var p = projects[id];
     return p && p.ports.indexOf(c.id) >= 0 && !c.lair && R.facilities(c).shipyard;
   }
-  Q.projects = function (c) { return Object.keys(B.projects).filter(function (id) { return local(c, id); }); };
+  Q.projects = function (c) { return Object.keys(projects).filter(function (id) { return local(c, id); }); };
   Q.item = function (id) { return G.SHIP[id] || G.CANNON[id] || G.FIGUREHEAD[id]; };
   Q.done = function (c, id) { return !!(book().done && book().done[c.id] && book().done[c.id].indexOf(id) >= 0 && local(c, id)); };
   Q.active = function (c) { return (book().jobs || {})[c.id]; };
   Q.gear = function (c, id) {
-    var p = B.projects[id];
+    var p = projects[id];
     return !!(p && p.gear && Q.done(c, id) && G.Ships.tech(c) >= p.lv);
   };
   Q.plan = function () { return book().plan; };
   Q.master = function (c, id) {
-    var p = B.projects[id];
+    var p = projects[id];
     return p.master == null ? p.ports.find(function (x) { return x !== c.id; }) : p.master;
   };
   Q.invited = function (c, id) { return !!(book().letters || {})[c.id + '/' + id]; };
@@ -40,9 +41,40 @@
   };
   Q.normal = function (c, id) {
     var t = Q.item(id);
-    return B.projects[id].gear ? G.Ships.tech(c) >= t.lv : S().date.y >= t.from;
+    if (B.special[id]) return false;
+    return projects[id].gear ? G.Ships.tech(c) >= t.lv : S().date.y >= t.from;
   };
-  // 통상 건조 전에는 부재 중인 배와 계류선도 가문이 보유한 한 척으로 센다.
+  // 명성 업적이 빠진 옛 일지는 현재 갈래 명성으로도 판정한다. 견적은 읽기만 한다.
+  Q.progress = function (id, state) {
+    var s = state || S(), p = B.special[id], saved = ((s.yardResearch || {}).qualified || {})[id];
+    var step = G.BALANCE.fameAchievements.branchSteps[0], key = 'fame_' + p.field + '_' + step;
+    var fame = (s.player.fameBy || {})[p.field] || 0, count = (s.stats || {})[p.stat] || 0;
+    var badge = !!(saved || (s.achv || {})[key] || fame >= step);
+    return { key: key, count: saved ? saved.count : count, badge: badge, step: step, fame: fame,
+      qualified: !!saved || (badge && count >= p.target) };
+  };
+  Q.remember = function (state) {
+    var s = state || S();
+    if (!s || !s.player || !s.stats || !s.date) return;
+    Object.keys(B.special).forEach(function (id) {
+      if (s.yardResearch && s.yardResearch.qualified && s.yardResearch.qualified[id]) return;
+      var a = Q.progress(id, s);
+      if (!a.qualified) return;
+      var b = s.yardResearch || (s.yardResearch = {});
+      (b.qualified || (b.qualified = {}))[id] = { count: a.count, date: Object.assign({}, s.date) };
+    });
+  };
+  Q.first = function (id) { return !!B.special[id] && !(book().launched || {})[id]; };
+  Q.launch = function (c, sh) {
+    var id = sh.type, p = B.special[id];
+    if (!Q.first(id) || !Q.done(c, id)) return false;
+    var b = write(), date = Object.assign({}, S().date), count = Q.progress(id).count;
+    (b.launched || (b.launched = {}))[id] = { name: sh.name, date: date, city: c.id };
+    G.State.log(U.fmtDate(date) + ' ' + c.name + '에서 가문 최초의 ' + Q.item(id).name + ' ' + sh.name +
+      '호를 진수했다. 설계 자격을 얻었을 때 ' + p.label + ' ' + U.num(count) + p.unit + '.');
+    return true;
+  };
+  // 특별선은 영구히, 일반 선행 연구선은 통상 건조 전까지 가문의 모든 함대와 계류선을 합산한다.
   Q.owned = function (id) {
     var s = S();
     function has(ships) { return (ships || []).some(function (sh) { return sh.type === id; }); }
@@ -51,6 +83,13 @@
   };
   Q.lock = function (c, id) {
     var t = G.SHIP[id];
+    if (t.special) {
+      var p = B.special[id];
+      if (!local(c, id)) return G.CITY_DATA[p.ports[0]].name + '에서만 특별 건조 가능';
+      if (S().date.y < p.start) return p.start + '년부터 특별 설계 가능';
+      if (!Q.done(c, id)) return '특별 건조에서 설계 완료 필요';
+      return Q.owned(id) ? '가문에서 이미 보유 중입니다. 이 선종은 한 척만 가질 수 있습니다.' : null;
+    }
     if (!t.from || S().date.y >= t.from) return null;
     if (!Q.done(c, id)) return t.from + '년부터 통상 건조' + (local(c, id) ? ' · 먼저 지으려면 이곳에서 연구하세요.' : '');
     return Q.owned(id) ? '가문에서 이미 보유 중입니다. ' + t.from + '년부터 여러 척을 지을 수 있습니다.' : null;
@@ -58,16 +97,17 @@
 
   Q.quote = function (c, id, letter) {
     if (!local(c, id)) return null;
-    var s = S(), p = B.projects[id], t = Q.item(id), lv = p.lv || t.lv, invited = Q.invited(c, id);
+    var s = S(), p = projects[id], t = Q.item(id), lv = p.lv || t.lv, invited = Q.invited(c, id);
     var fee = Math.round(p.cost * (letter ? 1 + B.letterExtra : 1)), days = p.days + (letter ? B.letterDays : 0);
     var from = s.date.y < p.start ? { y: p.start, m: 1, d: 1 } : s.date, due = U.addDays(from, days);
-    var normal = !p.gear && { y: t.from, m: 1, d: 1 }, why = [];
+    var normal = !p.gear && !t.special && { y: t.from, m: 1, d: 1 }, why = [];
     var mats = B.goods.map(function (key, i) {
       return { key: key, name: G.GOOD[key].name, need: p.cargo[i], have: (s.fleet.cargo[key] || {}).q || 0 };
     }).filter(function (x) { return x.need > 0; });
     if (Q.done(c, id)) why.push('이미 연구 완료');
     else if (Q.normal(c, id)) why.push('지금은 연구 없이 주문 가능');
     else {
+      if (t.special && !Q.progress(id).qualified) why.push('가문 실적과 명성 업적 필요');
       if (Q.active(c)) why.push('이 도시에서 연구 진행 중');
       if (s.date.y < p.start) why.push(p.start + '년부터 착수');
       if (G.Ships.tech(c) < lv) why.push('기술 ' + lv + '등급 필요');
@@ -112,6 +152,7 @@
     if (!here(c)) return false;
     var q = Q.quote(c, offer.id, offer.letter);
     if (!q || q.why.length || JSON.stringify(q) !== JSON.stringify(offer)) return false;
+    if (B.special[q.id]) Q.remember();
     var b = write(), id = q.id;
     q.mats.forEach(function (m) { deliver(c, m); });
     s.player.gold -= q.fee;
@@ -131,9 +172,10 @@
   }
   Q.finishGear = function (c) {
     var job = Q.active(c);
-    if (job && B.projects[job.id].gear && Q.normal(c, job.id)) return complete(c, job);
+    if (job && projects[job.id].gear && Q.normal(c, job.id)) return complete(c, job);
   };
   Q.daily = function () {
+    Q.remember();
     var jobs = book().jobs, out = [];
     Object.keys(jobs || {}).forEach(function (k) {
       if (U.dateNum(S().date) >= U.dateNum(jobs[k].due)) out.push({ icon: 'hammer', text: complete(G.CITY_DATA[k], jobs[k]) });

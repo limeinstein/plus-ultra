@@ -164,6 +164,19 @@
     var cmp = !fl ? '' : d < 0 ? ' <small class="warn-text">(기함 ' + U.esc(fl.name) + '호보다 ' + (-d) + '칸 적음)</small>' : d > 0 ? ' <small class="good-text">(기함보다 ' + d + '칸 많음)</small>' : ' <small class="muted">(기함과 같음)</small>';
     return '<div title="기함으로 쓰면 부하를 배치할 방 수 · 종선이면 창고로 고쳐 짐칸을 늘릴 수 있다">선실</div><div>' + n + '칸' + cmp + '</div>';
   }
+  async function launch(c, sh) {
+    if (!G.YardResearch.launch(c, sh)) return false;
+    var lines = {
+      schooner: '제독이 그려 온 해도에 물이 얕아 끝내 돌아섰다고 적힌 만이 있더군. 이번엔 저 배로 들어가 보게.',
+      clipper: '짐을 삼백 통 덜 싣겠다고 하니 다들 웃더군. 그 배가 두 번째 짐을 싣고 돌아오면 알겠지.',
+      firstrate: '포를 백 문까지 늘릴 수 있게 만들었네. 적을 쫓을 배는 따로 데려가게. 저 녀석은 포격을 견디는 배니까.'
+    };
+    var i = S().fleet.ships.indexOf(sh);
+    await C.say(keeper(), lines[sh.type] + (i < 0 ? ' 함대가 가득 차 도크에 맡겼네. 편입한 뒤 항구에서 기함으로 삼게.' :
+      i === 0 ? ' 새 함대의 기함으로 삼았네.' : ''));
+    if (i > 0) await C.B.harbor.changeFlag(sh);
+    return true;
+  }
   Y.buy = async function (c) {
     var s = S(), types = Y.types(c);
     G.YardResearch.projects(c).forEach(function (id) {
@@ -221,8 +234,9 @@
     if (!far && s.fleet.ships.length >= G.MAX_SHIPS && G.Dock && G.Dock.full(c)) { await C.say(keeper(), '함대도 가득 찼고 이 항구 도크도 ' + G.Dock.note(c) + '로 꽉 찼네. ' + (G.Dock.isHome(c) ? '모항 도크라도 ' + G.Dock.cap(c) + '척까지라네.' : '모항이 아닌 항구의 도크는 ' + G.Dock.cap(c) + '척까지만 맡아 주지 — 모항 도크는 ' + (G.BALANCE.dock && G.BALANCE.dock.home || 10) + '척까지라네.') + ' 배를 하나 팔거나 도크에서 빼고 오게나.'); return; }
     if (!(await UI.confirm(wood.name + U.jx(wood.name, '으로/로') + ' 지은 ' + t.name + U.jx(t.name, '을/를') + ' 금화 ' + U.num(price) + '닢에 사겠습니까? (내구력 ' + hpWith(t, opt.id) + ')', '산다', '그만둔다'))) return;
     var suggested = G.ShipNames ? G.ShipNames.suggest(c) : U.pick(G.SHIP_NAMES);
-    var name = await UI.prompt('새 배의 이름', suggested, 12);
+    var name = await UI.prompt(G.YardResearch.first(picked) ? '가문 최초의 ' + t.name + '에 어떤 이름을 붙이겠나?' : '새 배의 이름', suggested, 12);
     if (!name) name = suggested;
+    if (t.special && (s.loc.mode !== 'city' || s.loc.city !== c.id)) return;
     if (s !== S() || Y.types(c).indexOf(picked) < 0 || Y.locked(c, picked) || s.player.gold < price || Y.priceOf(c, picked, opt) !== price) return;
     s.player.gold -= price;
     if (opt.how === 'cargo') SH().useCargoWood(opt.id, opt.need);
@@ -231,13 +245,14 @@
     if (far) {
       await G.Strand.leaveAndBoard(c, sh, far);
       G.State.log(c.name + '에서 ' + wood.name + U.jx(wood.name, '으로/로') + ' 지은 ' + t.name + ' ' + name + '호를 샀다.');
-      await C.say(keeper(), '먼 길을 걸어온 사람들이군. 이 배라면 집까지 데려다줄 걸세. 행운을 비네!');
+      if (!t.special || !await launch(c, sh)) await C.say(keeper(), '먼 길을 걸어온 사람들이군. 이 배라면 집까지 데려다줄 걸세. 행운을 비네!');
       await C.mate(name + '호로 함대를 새로 꾸렸습니다. 이 항구에서 출항할 수 있습니다 — 보급을 잊지 마십시오. 남겨 둔 배는 ' + Math.round(((G.BALANCE.strand || {}).keepDays || 730) / 365) + '년 안에 찾으러 가면 되찾습니다.');
       return;
     }
     if (s.fleet.ships.length < G.MAX_SHIPS) { s.fleet.ships.push(sh); UI.toast(name + '호가 함대에 편입되었다.', 'ship'); }
     else { G.Dock.put(c, sh); UI.toast(name + '호는 이 항구 도크에 맡겼다. (함대가 가득 참 · ' + G.Dock.note(c) + ')', 'anchor'); }
     G.State.log(c.name + '에서 ' + wood.name + U.jx(wood.name, '으로/로') + ' 지은 ' + t.name + ' ' + name + '호를 샀다.');
+    if (t.special && await launch(c, sh)) return;
     await C.say(keeper(), opt.how === 'local' ? '고맙네! 좋은 배일세. 아껴 주게나.' : '먼 곳의 ' + wood.name + U.jx(wood.name, '으로/로') + ' 지었네. 좋은 나무는 배를 오래 살게 하지.');
   };
   /** 구입 카드의 맞바람 칸: 강함·보통·약함 (사각돛 배는 「개조」로 보강할 수 있다고 알려 준다) */
@@ -281,7 +296,7 @@
     var t = G.SHIP[id], h = (G.SHIP_HIST || {})[id] || {}, lw = c ? SH().localWood(c).id : null, sh = opt.sh;
     var sailNm = function (k) { return { sq: '사각돛', lat: '삼각돛', bat: '대나무 살 돛' }[k] || k; };
     var startPorts = Math.min(t.ports, Math.max(4, Math.round(t.ports * 0.5)));
-    var when = t.from || t.to ? (t.from ? t.from + '년부터' : '') + (t.to ? (t.from ? ' ' : '') + t.to + '년까지' : '') : '처음부터';
+    var when = t.special ? G.BALANCE.yard.special[id].start + '년부터 특별 설계' : t.from || t.to ? (t.from ? t.from + '년부터' : '') + (t.to ? (t.from ? ' ' : '') + t.to + '년까지' : '') : '처음부터';
     var row = function (k, v) { return '<div>' + k + '</div><div>' + v + '</div>'; };
     var kv = '<div class="kv shiphelp-kv" style="font-size:16px;grid-template-columns:auto 1fr auto 1fr">' +
       row('등급', t.lv + '등급 <small class="muted">(조선 기술 ' + t.lv + '등급 이상)</small>') + row('문화권', G.SHIP_CULT[t.cult] + '의 배 <small class="muted">(다른 문화권 조선소는 수리비가 비싸다)</small>') +
@@ -994,6 +1009,7 @@
   function copyPlan(c, sh) {
     var s = S(), t = G.SHIP[sh.type], tech = SH().tech(c), P = { sh: sh, lines: [], notes: [], each: 0, days: 0 };
     function line(name, text, cost) { P.lines.push({ name: name, text: text, cost: cost }); P.each += cost; }
+    if (t.special) { P.lock = '특별 건조선은 가문당 선종별 한 척으로, 같은 배를 더 지을 수 없습니다.'; return P; }
     if (Y.types(c).indexOf(sh.type) < 0) { P.lock = '이 조선소에서는 지금 ' + t.name + U.jx(t.name, '을/를') + ' 짓지 않습니다'; return P; }
     var lk = Y.locked(c, sh.type); if (lk) { P.lock = lk; return P; }
     // 목재 — 같은 목재를 들일 수 있으면 그것으로 (싣고 온 목재보다 사들이는 목재를 먼저)

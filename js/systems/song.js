@@ -189,7 +189,7 @@
   //   · 예전에는 원화를 따로 창으로 한 번 보여 주고 닫은 뒤 거리 배경 앞에서 대화했다 — 그림과 대화가 따로 놀았다.
   var CUTS = {
     prologue: ['song/cuts/prologue', '한산도, 1474년', '폭풍이 지나간 아침, 갯바위 아래의 낯선 사내.'],
-    imcheosa_unmask: ['song/cuts/imcheosa_unmask', '선창 — 밥풀 한 톨', '하회탈을 벗은 임처사의 볼에 밥풀 한 톨이 붙어 있었다.'],
+    imcheosa_unmask: ['song/cuts/imcheosa_unmask', '선창 — 밥풀 두 톨', '하회탈을 벗은 임처사의 볼에 밥풀 두 톨이 붙어 있었다.'],
     qufu: ['song/cuts/qufu', '곡부 — 공부자의 사당', '이름이 지워지는 것을 두려워하는 사람들.'],
     longmen: ['song/cuts/longmen', '용문 — 십만 부처의 절벽', '노래를 하면 절벽이 한 박자 늦게 따라 부른다.'],
     todaiji: ['song/cuts/todaiji', '나라 — 도다이지', '사람 수로 세는 부처.'],

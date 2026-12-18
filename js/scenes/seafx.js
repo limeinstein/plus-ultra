@@ -41,7 +41,8 @@
     if (Math.abs(g.len / prev.len - 1) > 0.08) { F.trail.length = 0; F.parts.length = 0; F.rest = 0; return; }
     // 빠른 배속에서도 오래된 점을 1초 전에 밀어내지 않도록 표본 간격을 조절한다.
     var rate=d/Math.max(.001,o.time-prev.time),w=W();F.cfg=F.cfg||{};
-    F.cfg.spacing=Math.max(w.spacing,rate*w.life/(w.maxPoints*.8));
+    F.cfg.spacing=Math.max(w.spacing,g.len*w.sea.stride,rate*w.life/(w.maxPoints*.8));
+    F.rate=rate/g.len;
     F.emissionScale=Math.min(1,w.shipParticles/(w.life*60*rate/g.len));
     var speed = Math.max(0, o.speed), vx = dx / d * speed, vy = dy / d * speed;
     FXS.step(F, { x0: o.x - dx, y0: o.y - dy, x: o.x, y: o.y, h: o.h, hullH: o.hullH,
@@ -65,14 +66,15 @@
     var hx = Math.cos(o.h), hy = Math.sin(o.h), px = -hy, py = hx;
     var track = o.course == null ? o.h : o.course, cx = Math.cos(track), cy = Math.sin(track);
     var hull = o.hullH == null ? o.h : o.hullH, bxDir = Math.cos(hull), byDir = Math.sin(hull);
-    var L = g.len, Wd = g.wid, hullLength = L * (g.squash == null ? 1 : g.squash);
+    var L = g.len, Wd = g.wid, hullLength = L * (g.squash == null ? 1 : g.squash), tilt = F.tilt || 1;
     var slip = Math.min(1.2, Math.abs(o.lat) / g.ref * 2.2);          // 옆 미끄러짐 세기
     var turnK = Math.min(1.2, Math.abs(o.turn) * sr * 0.35);           // 선회 세기 (선회율 × 속력)
     // ---------- 항적 점: 실제로 지나온 물길을 따라 선박 뒤에 남긴다.
     var aft = L * 0.46;
     if (o.hullH != null) {
       // 진행 방향의 반대편에서 그려진 선체의 타원형 수선과 만나는 점.
-      aft = 0.46 / Math.hypot((cx * bxDir + cy * byDir) / hullLength, (cy * bxDir - cx * byDir) / Wd);
+      var reach = F.tilt ? Wk.sea.stern : .46;
+      aft = reach / Math.hypot((cx * bxDir + cy / tilt * byDir) / hullLength, (cy / tilt * bxDir - cx * byDir) / Wd);
     }
     var sx0 = o.x0 - cx * aft, sy0 = o.y0 - cy * aft;
     F.rest += dist;
@@ -81,7 +83,8 @@
       F.rest -= Wk.spacing; n++;
       var f = 1 - F.rest / dist; if (f < 0) f = 0; if (f > 1) f = 1;
       var tx = sx0 + dx * f, ty = sy0 + dy * f;
-      F.trail.push({ x: tx, y: ty, px: -cy, py: cx, s: sr, lat: o.lat / g.ref, t0: F.et, seed: rnd(), side: o.lat >= 0 ? 1 : -1, slip: slip, turn: turnK });
+      F.trail.push({ x: tx, y: ty, px: -cy, py: cx, s: sr, lat: o.lat / g.ref, t0: F.et, seed: rnd(), side: o.lat >= 0 ? 1 : -1, slip: slip, turn: turnK,
+        rate: F.rate, spacing: Wk.spacing });
       if (F.trail.length > Wk.maxPoints) F.trail.shift();
     }
     // ---------- 입자: 이동 거리(선체 길이 단위)에 비례해 만든다
@@ -90,8 +93,8 @@
     F.acc.bow += dl * 9 * sr * sr * S.bow * profile.bow;
     while (F.acc.bow >= 1) {
       F.acc.bow -= 1;
-      var sd = rnd() < 0.5 ? -1 : 1, bow = hullLength * (0.46 + rnd() * 0.06);
-      var bx = o.x + bxDir * bow - byDir * sd * Wd * 0.18, by = o.y + byDir * bow + bxDir * sd * Wd * 0.18;
+      var sd = rnd() < 0.5 ? -1 : 1, bow = hullLength * ((F.tilt ? Wk.sea.bow : .46) + rnd() * .06);
+      var bx = o.x + bxDir * bow - byDir * sd * Wd * 0.18, by = o.y + (byDir * bow + bxDir * sd * Wd * 0.18) * tilt;
       var out = (0.22 + 0.25 * rnd()) * sp, fw = (0.35 + 0.2 * rnd()) * sp;
       if (o.course != null) fw = -fw;
       spawn(F, bx, by, cx * fw - cy * sd * out, cy * fw + cx * sd * out, 0.12 + 0.12 * rnd(), Wd * 0.12 * S.size, Wd * (0.34 + 0.30 * sr) * S.size, 0.6 + 0.3 * Math.min(1, sr), 0);
@@ -102,7 +105,7 @@
       F.acc.side -= 1;
       var sd2 = rnd() < 0.5 ? -1 : 1, along = -0.30 + rnd() * 0.72;
       var sideOffset = sd2 * Wd * (0.50 + 0.06 * rnd());
-      var ex = o.x + bxDir * hullLength * along - byDir * sideOffset, ey = o.y + byDir * hullLength * along + bxDir * sideOffset;
+      var ex = o.x + bxDir * hullLength * along - byDir * sideOffset, ey = o.y + (byDir * hullLength * along + bxDir * sideOffset) * tilt;
       var ob = 0.05 * sp;
       spawn(F, ex, ey, px * sd2 * ob, py * sd2 * ob, 0.22 + 0.18 * rnd(), Wd * 0.07 * S.size, Wd * 0.16 * S.size, 0.45 + 0.25 * Math.min(1, sr), 1);
     }
@@ -110,7 +113,7 @@
     F.acc.stern += dl * 7 * Math.min(1, sr) * S.stern;
     while (F.acc.stern >= 1) {
       F.acc.stern -= 1;
-      var sx = o.x - hx * L * 0.48 + px * (rnd() - 0.5) * Wd * 0.7, sy = o.y - hy * L * 0.48 + py * (rnd() - 0.5) * Wd * 0.7;
+      var sx = o.x - hx * L * 0.48 + px * (rnd() - 0.5) * Wd * 0.7, sy = o.y + (-hy * L * 0.48 + py * (rnd() - 0.5) * Wd * 0.7) * tilt;
       spawn(F, sx, sy, -hx * 0.06 * sp + px * (rnd() - 0.5) * 0.08 * sp, -hy * 0.06 * sp + py * (rnd() - 0.5) * 0.08 * sp, 0.35 + 0.3 * rnd(), Wd * 0.14 * S.size, Wd * 0.34 * S.size, 0.40 + 0.2 * Math.min(1, sr), 2);
     }
     // 선회 물보라: 선체가 옆으로 밀리는 쪽에서 물을 밀어낸다 (옆 미끄러짐 × 속력, 거의 서 있으면 없다)
@@ -120,7 +123,7 @@
     while (F.acc.turn >= 1) {
       F.acc.turn -= 1;
       var along2 = -0.35 + rnd() * 0.75;
-      var qx = o.x + hx * L * along2 + px * sideT * Wd * 0.55, qy = o.y + hy * L * along2 + py * sideT * Wd * 0.55;
+      var qx = o.x + hx * L * along2 + px * sideT * Wd * 0.55, qy = o.y + (hy * L * along2 + py * sideT * Wd * 0.55) * tilt;
       var push = (0.25 + 0.35 * rnd()) * (Math.abs(o.lat) + 0.15 * sp);
       spawn(F, qx, qy, px * sideT * push + hx * 0.12 * sp, py * sideT * push + hy * 0.12 * sp, 0.14 + 0.12 * rnd(), Wd * 0.14 * S.size, Wd * (0.35 + 0.35 * tk) * S.size, 0.5 + 0.3 * Math.min(1, tk), 3);
     }
@@ -133,7 +136,7 @@
     var S = SP(), L = g.len, Wd = g.wid, hx = Math.cos(h), hy = Math.sin(h), px = -hy, py = hx;
     var n = Math.round(10 * amt * (S.bow == null ? 1 : S.bow)), v = Math.max(sp, g.ref * 0.35);
     for (var i = 0; i < n; i++) {
-      var sd = i % 2 ? 1 : -1, bx = x + hx * L * (0.40 + rnd() * 0.12) + px * sd * Wd * (0.1 + 0.3 * rnd()), by = y + hy * L * (0.40 + rnd() * 0.12) + py * sd * Wd * (0.1 + 0.3 * rnd());
+      var sd = i % 2 ? 1 : -1, bx = x + hx * L * (0.40 + rnd() * 0.12) + px * sd * Wd * (0.1 + 0.3 * rnd()), by = y + (hy * L * (0.40 + rnd() * 0.12) + py * sd * Wd * (0.1 + 0.3 * rnd())) * (F.tilt || 1);
       var out = (0.35 + 0.45 * rnd()) * v, fw = (0.2 + 0.35 * rnd()) * v;
       spawn(F, bx, by, hx * fw + px * sd * out, hy * fw + py * sd * out, 0.18 + 0.18 * rnd(), Wd * 0.16 * S.size, Wd * (0.55 + 0.45 * rnd()) * Math.min(1.6, amt) * S.size, 0.75, 0);
     }
@@ -157,63 +160,88 @@
     F.flow += seconds;
   };
 
-  // 물마루 한 조각. 양 끝이 가라앉고 한쪽만 말리도록 길이 방향으로 비대칭을 준다.
-  function foamPatch(path, x, y, fx, fy, length, width, bend) {
-    var ax = fx * length, ay = fy * length, nx = -fy * width, ny = fx * width;
-    path.moveTo(x + ax * .53, y + ay * .53);
-    path.bezierCurveTo(x + ax * .22 + nx * .62, y + ay * .22 + ny * .62,
-      x - ax * .17 - nx * bend, y - ay * .17 - ny * bend, x - ax * .60 - nx * .28, y - ay * .60 - ny * .28);
-    path.quadraticCurveTo(x - ax * .28 - nx, y - ay * .28 - ny, x - ax * .03 - nx * .33, y - ay * .03 - ny * .33);
-    path.quadraticCurveTo(x + ax * .24 - nx * .57, y + ay * .24 - ny * .57, x + ax * .53, y + ay * .53);
-    path.closePath();
+  // Blender Ocean에서 뽑은 농도 한 벌로 물밑의 푸른 거품과 표면의 흰 거품을 만든다.
+  // 한 번 색을 입힌 판만 재사용한다. 옛 화면 시험처럼 원본이 없을 때도 물살은 보인다.
+  var foams;
+  function foamTiles() {
+    if (foams) return foams;
+    var data = G.VoyageFoam, raw = data && atob(data.data), w = data ? data.width : 96, h = data ? data.height : 48;
+    var tones = W().sea.colors, tiles = [];
+    for (var k = 0; k < (data ? data.count : 1); k++) {
+      var pair = [];
+      for (var bright = 0; bright < 2; bright++) {
+        var tile = document.createElement('canvas');
+        tile.width = w; tile.height = h;
+        var ctx = tile.getContext('2d'), img = ctx.createImageData(w, h);
+        for (var i = 0; i < w*h; i++) {
+          var a = raw ? raw.charCodeAt(k*w*h+i)/255 :
+            Math.max(0, 1 - Math.hypot(i%w/w-.5, (i/w/h-.5)*1.5)*2);
+          var f = Math.min(1, a*1.45);
+          for (var c = 0; c < 3; c++) img.data[4*i+c] = tones[bright][c]*(1-f) + tones[bright+1][c]*f;
+          img.data[4*i+3] = 255 * (bright ? a : Math.sqrt(a));
+        }
+        ctx.putImageData(img, 0, 0);
+        pair.push(tile);
+      }
+      tiles.push(pair);
+    }
+    return foams = tiles;
   }
+  function foam(ctx, x, y, angle, length, width, seed, opacity, bright) {
+    if (opacity < .015 || length < 1) return;
+    var tiles = foamTiles(), tile = tiles[Math.floor(seed * tiles.length) % tiles.length][bright];
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, opacity);
+    ctx.translate(x, y); ctx.rotate(angle);
+    if (width < 0) ctx.scale(1,-1);
+    ctx.drawImage(tile, -length*.5, -Math.abs(width)*.5, length, Math.abs(width));
+    ctx.restore();
+  }
+  FXS.foam = foam;
 
   function drawSeaWake(F, ctx, project, zoom, length, look) {
-    var trail = F.trail, profile = F.profile, now = F.et, beam = length * profile.width, layers = [];
-    if (!trail.length && !F.parts.length) return;
-    // 항적은 지나온 물에 남는다. 짧은 물마루들이 서로 비켜 나며 퍼지고, 사이로 바다색이 비친다.
-    for (var i = 0; i < 16; i++) layers.push(new Path2D());
-    for (var j = 1; j < trail.length; j++) {
-      var q = trail[j], age = now - q.t0, seed = q.seed, strength = Math.min(1, q.s * 1.45);
-      var tier = Math.min(4, Math.round(4 * strength * FXS.fade(age, W())));
-      if (!tier) continue;
+    var trail = F.trail, profile = F.profile, beam = length * (F.beam || profile.width);
+    var lite = length < look.detailPx || G.Game && G.Game.fxLite;
+    // 각 점을 만들 당시의 이동 속도와 방향을 쓴다. 선회하거나 멈춰도 바깥 물결은 계속 퍼진다.
+    for (var j = 0; j < trail.length; j++) {
+      var q = trail[j], age = F.et - q.t0, seed = q.seed, strength = Math.min(1, q.s*1.35);
+      var alpha = strength * FXS.fade(age);
+      if (alpha < .02) continue;
       var p = project(q.x, q.y), x = p[0], y = p[1];
-      if (x < -length || x > G.Viewport.width + length || y < -length || y > G.Viewport.height + length) continue;
-      var nx = q.px, ny = -q.py, fx = q.py, fy = q.px;
-      var width = beam * (look.width + age * look.spread) * (.45 + .55 * strength) * profile.foam;
-      var extent = Math.max(length * look.patchLength, (F.cfg && F.cfg.spacing || W().spacing) * zoom * 1.55);
-      var eddy = (seed * 3.731) % 1;
-      var wave = (eddy - .5) * width * (.57 + age * .38) + q.side * q.slip * width * .27;
-      var fold = Math.sin(q.t0 * 2.7 + seed * 30) * .58, offset = (seed - .5) * extent;
-      if (seed < .54) {
-        foamPatch(layers[tier - 1], x + nx * wave, y + ny * wave, fx, fy, extent * (1.8 + eddy), width * .96, fold);
-        foamPatch(layers[tier + 3], x - nx * wave * .66, y - ny * wave * .66, fx, fy, extent * (1.06 + eddy), width * .57, -fold);
+      var reach = length * (1 + age*look.wingSpeed);
+      if (x < -reach || x > G.Viewport.width+reach || y < -reach || y > G.Viewport.height+reach) continue;
+      var nx = q.px, ny = -q.py, angle = Math.atan2(q.px, q.py);
+      var width = beam * (look.width + age*look.spread) * (.45+.55*strength) * profile.foam;
+      var extent = Math.max(length*look.patchLength, q.spacing*zoom*2.6);
+      var spin = Math.sin(age*2.1+seed*24), eddy = (seed-.5+spin*age*.12 + q.side*q.slip*.23)*width;
+      var wash = alpha / (1 + age*1.58);
+      foam(ctx,x+nx*eddy*.53,y+ny*eddy*.53,angle+spin*.17,extent*1.65,width*1.55,seed,wash*look.washAlpha,0);
+      foam(ctx,x+nx*eddy,y+ny*eddy,angle+spin*.25,extent*(.85+seed*.55),width,seed,wash*look.crestAlpha,1);
+      if (lite && seed < .54) continue;
+      // 가운데 물길과 양쪽 물마루 사이에 짙은 수면이 비치도록 한다.
+      var rate = Math.min(look.wingSpeed, q.rate*look.diverge);
+      var arm = (beam*.74 + length*rate*age)*(.72+.28*profile.spread);
+      for (var side = -1; side <= 1; side += 2) {
+        var wobble = Math.sin(q.t0*8 + side*1.7 + age*2.5);
+        var radius = side*(arm + beam*(wobble*.19 + (seed-.5)*.37));
+        var power = alpha*look.wingAlpha*(.66+.34*wobble + (side === q.side ? q.turn*.25 : 0));
+        var curl = .5+.5*Math.sin(q.t0*18+age*3.2+side*.7);
+        foam(ctx,x+nx*radius,y+ny*radius,angle+side*(look.diverge+spin*.28),
+          extent*(.70+.49*seed),side*length*look.wingWidth*(1+age*.38),seed,power*(.28+curl)/(1+age),1);
+        if (!lite && seed > .56) {
+          var inner = radius*(.72+.13*curl);
+          foam(ctx,x+nx*inner,y+ny*inner,angle+side*.52,extent*1.2,side*length*.21,seed,power*.57,0);
+        }
       }
-      var curl = (.14 + eddy * .83) * width * (seed > .47 ? -1 : 1);
-      var lean = (eddy - .5) * .36 + fold * .19;
-      foamPatch(layers[tier + 7], x + nx * curl + fx * offset, y + ny * curl + fy * offset,
-        fx - nx * lean, fy - ny * lean, extent * (.31 + seed * .83), width * (.08 + .16 * eddy), fold);
-      if (seed > .23) foamPatch(layers[tier + 11], x + nx * wave * 1.08 - fx * offset, y + ny * wave * 1.08 - fy * offset,
-        fx + nx * lean * .5, fy + ny * lean * .5, extent * (.22 + eddy * .85), width * (.09 + seed * .065), -fold);
     }
-
-    // 포말과 선수에서 흩어진 물은 둥근 점 대신 가늘고 끊긴 결로 물길에 섞인다.
-    F.parts.forEach(function (part) {
-      var fade = Math.min(1, (part.life - part.age) / (part.life * .68)) * part.a0 * .66;
-      var tier = Math.min(4, Math.round(fade * 4));
-      if (!tier) return;
-      var p = project(part.x, part.y), size = Math.max(.8, Math.min(length * .065, part.s1 * zoom));
-      var fx = Math.cos(part.angle), fy = Math.sin(part.angle);
-      foamPatch(layers[tier + (part.k === 2 ? 3 : 7)], p[0], p[1], fx, fy, size * (.9 + part.seed * 1.45), size * .48, part.seed);
-    });
-
-    ctx.save();
-    for (var k = 0; k < layers.length; k++) {
-      var color = k >> 2, opacity = (color > 1 ? look.crestAlpha : look.washAlpha) * ((k % 4 + 1) / 4);
-      ctx.fillStyle = 'rgba(' + look.colors[color] + ',' + opacity + ')';
-      ctx.fill(layers[k]);
+    // 선회와 파도 충격으로 떨어진 작은 포말은 물에 남는다.
+    for (var i = 0; i < F.parts.length; i++) {
+      var part = F.parts[i];
+      if (lite && part.k !== 3) continue;
+      var fade = (1-part.age/part.life)*part.a0;
+      var at = project(part.x,part.y), size = Math.min(length*.085,part.s1*zoom);
+      foam(ctx,at[0],at[1],part.angle,size*(1+part.seed),size,part.seed,fade,1);
     }
-    ctx.restore();
   }
 
   /** 그리기: ctx(화면 px, 1600x900 기준), toScreen(lon,lat)->[x,y], zoom(px/세상 단위), shipPx(배 그림 길이 px) */
@@ -381,7 +409,7 @@
     if (sr < 0.04) return;
     var profile = F.profile || FXS.profile(F.type), L = lenPx, Wd = lenPx * profile.width, k = Math.min(1, sr), lk = Math.sqrt(lenPx / 38);
     if (F.voyage && W().sea) {
-      drawSeaHull(ctx, x, y, ang, L, Wd, k, slip, side, t, F.flow, profile);
+      drawSeaHull(ctx, x, y, ang, L, L * (F.beam || profile.width), k, slip, side, t, F.flow, profile, F.tilt || 1);
       return;
     }
     ctx.save(); ctx.translate(x, y); ctx.rotate(-ang);
@@ -420,29 +448,28 @@
     ctx.restore();
   };
 
-  function drawSeaHull(ctx, x, y, heading, length, beam, speed, slip, slippingSide, t, phase, profile) {
-    var look = W().sea, roots = new Path2D(), foam = new Path2D(), crests = new Path2D();
-    ctx.save(); ctx.translate(x, y); ctx.rotate(-heading);
+  function drawSeaHull(ctx, x, y, heading, length, beam, speed, slip, slippingSide, t, phase, profile, tilt) {
+    var look = W().sea, lite = length < look.detailPx || G.Game && G.Game.fxLite;
+    ctx.save(); ctx.translate(x,y); ctx.scale(1,tilt); ctx.rotate(-heading);
     for (var side = -1; side <= 1; side += 2) {
-      var spread = beam * (.58 + speed * .28 + (slippingSide === side ? slip * .24 : 0));
-      // 선수가 밀어낸 물은 양현을 감싸고 선미에서 어긋난 여러 결로 갈라진다.
-      roots.moveTo(length * .49, 0);
-      roots.bezierCurveTo(length * .38, side * spread * .56, -length * .25, side * spread * .62, -length * .65, side * spread * 1.26);
-      roots.quadraticCurveTo(-length * .18, side * spread * .28, length * .49, 0);
-      roots.closePath();
-      for (var i = 0; i < 7 + profile.oars; i++) {
-        var u = (i / (7 + profile.oars) + phase * (.43 + .28 * speed) + (side > 0 ? .27 : 0)) % 1;
-        var ripple = Math.sin(i * 2.13 + t * 5.7) * .12;
-        var atX = length * (.45 - 1.02 * u), atY = side * spread * (.17 + .72 * Math.sqrt(u) + ripple);
-        var len = length * (.10 + .23 * u) * (.77 + .23 * Math.sin(i * 1.6 + phase));
-        foamPatch(foam, atX, atY, 1, -side * (.16 + u * .20), len, beam * (.15 - u * .065), ripple);
-        if (i % 2 === (side > 0 ? 1 : 0)) foamPatch(crests, atX + len * .12, atY + side * beam * .035,
-          1, -side * .26, len * .52, beam * .08, ripple);
+      var push = side === slippingSide ? slip : 0;
+      var spread = beam*(.47 + push*.21);
+      var count = lite ? 5 : 9 + profile.oars;
+      for (var i = 0; i < count; i++) {
+        // 선수 가까이에서 솟은 물이 선측을 타고 흐른 뒤 선미의 파문으로 이어진다.
+        var u = (phase * look.flowRate + i/count + (side > 0 ? .27 : 0)) % 1;
+        var a = length*(look.bow - (look.bow+look.stern+.18)*u);
+        var ripple = Math.sin(i*2.13 + t*5.7);
+        var b = side*(spread*Math.sqrt(Math.min(1,u*4)) + length*u*look.curl*(.55+.28*speed) + beam*ripple*.055);
+        var slope = -side*(.22 + .52*Math.exp(-u*7) + ripple*.07);
+        var len = length*(.29+.29*u), width = beam*(.78+.65*u);
+        var alpha = Math.sin(u*Math.PI)**.48 * speed;
+        if (!lite) foam(ctx,a,b,slope,len*1.2,side*width*1.4,i*.31,look.washAlpha*alpha,0);
+        foam(ctx,a,b,slope,len,side*width,i*.47,look.bowAlpha*alpha*(1-.35*u),1);
       }
+      foam(ctx,-length*look.stern,side*beam*.22,-side*.15,length*.48,side*beam,side > 0 ? .25 : .75,
+        speed*look.crestAlpha,1);
     }
-    ctx.fillStyle = 'rgba(' + look.colors[0] + ',' + look.washAlpha * speed + ')'; ctx.fill(roots);
-    ctx.fillStyle = 'rgba(' + look.colors[2] + ',' + look.crestAlpha * speed * .66 + ')'; ctx.fill(foam);
-    ctx.fillStyle = 'rgba(' + look.colors[3] + ',' + look.crestAlpha * speed + ')'; ctx.fill(crests);
     ctx.restore();
   }
 })(window.G = window.G || {});

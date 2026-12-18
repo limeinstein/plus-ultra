@@ -2,6 +2,14 @@
 (function(root){'use strict';
   root.ShipArtMaterials={make:function(ship,T,look){
     var C=ship.C,TX=root.Ship3DTex;
+    // 같은 널판과 돛천은 이미 보관 중인 배에서 빌린다. 도색·돛 문양을 바꾸는 재질은 배마다 따로 둔다.
+    var maps=ship.artMaps=new Map();
+    function surface(key,paint) {
+      var map=ship.findSurface && ship.findSurface(key);
+      if(!map) map=paint();
+      maps.set(key,map);
+      return map;
+    }
     function color(v) { return new T.Color(v).convertSRGBToLinear(); }
     function material(v, rough) { return new T.MeshStandardMaterial({ color: color(v), roughness: rough || .75, side: T.DoubleSide }); }
     function texture(cv) {
@@ -9,8 +17,13 @@
       t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t;
     }
     function wood(base, rows, seed, seam) {
-      var map = texture(TX.planks({ w: 1024, h: 1024, color: base, seam: seam, rows: rows,
-        seed: seed, minLen: 260, varLen: 340, seamW: 2, seamA: .68, clinker: !!ship.q.clinker && base === look.hull }));
+      var clinker = !!ship.q.clinker && base === look.hull;
+      var map = surface(['wood', base, rows, seed, seam, clinker].join('|'), function () {
+        var cv=TX.planks({ w: 1024, h: 1024, color: base, seam: seam, rows: rows,
+          seed: seed, minLen: 260, varLen: 340, seamW: 2, seamA: .68, clinker: clinker });
+        if(typeof G!=='undefined' && G.SailArt)G.SailArt.texture(cv.getContext('2d'),cv.width,0);
+        return texture(cv);
+      });
       return new T.MeshStandardMaterial({ map: map, bumpMap: map, bumpScale: look.woodRelief,
         roughness: .72, side: T.DoubleSide });
     }
@@ -19,7 +32,7 @@
       inner: wood(look.inner, 20, 18, '#322318'), dark: material(look.wales, .68),
       mid: material(look.hull), deckc: material(look.deck)
     });
-    var paint = material(look.paint, .6), gold = C.brass, rope = C.rope, iron = C.iron;
+    var paint = ship.bandPaint = material(look.paint, .6), gold = C.brass, rope = C.rope, iron = C.iron;
     C.mast.color.copy(color(look.mast)); C.spar.color.copy(color(look.mast));
     C.rope.color.copy(color(look.rope));
     C.boltRope = material(look.boltRope, .94);
@@ -35,6 +48,11 @@
     var clothCache = {};
     function cloth(kind) {
       if (clothCache[kind]) return clothCache[kind];
+      var map = surface(['cloth', look.sail, kind].join('|'), function () { return clothMap(kind); });
+      return (clothCache[kind] = new T.MeshStandardMaterial({ map: map, bumpMap: map, bumpScale: look.clothRelief,
+        roughness: .97, side: T.DoubleSide, emissive: color('#1d170e'), emissiveIntensity: .28 }));
+    }
+    function clothMap(kind) {
       var triangle = kind === 'lat', woven = kind === 'mat', battens = kind === 'bat';
       var cv = document.createElement('canvas'); cv.width = cv.height = 1024;
       var g = cv.getContext('2d'), r = TX.rng(triangle ? 74 : 73), n = triangle ? 11 : 12;
@@ -94,9 +112,21 @@
       }
       g.strokeStyle = 'rgba(102,79,44,.58)'; g.lineWidth = 9; g.strokeRect(4.5, 4.5, 1015, 1015);
       g.strokeStyle = 'rgba(255,240,199,.6)'; g.lineWidth = 2; g.strokeRect(9, 9, 1006, 1006);
+      if(typeof G!=='undefined' && G.SailArt){
+        G.SailArt.texture(g,cv.width,woven?2:1);
+        var depth=G.FX.sailDecor.clothShade, strips=battens?8:woven?5:1;
+        for(var j=0;j<strips;j++){
+          var a=j*cv.height/strips,b=(j+1)*cv.height/strips;
+          var light=g.createLinearGradient(0,a,0,b);
+          light.addColorStop(0,'rgba(62,34,12,'+depth+')');
+          light.addColorStop(.43,'rgba(255,238,195,.12)');
+          light.addColorStop(.84,'rgba(154,96,47,.05)');
+          light.addColorStop(1,'rgba(55,32,13,'+depth+')');
+          g.fillStyle=light;g.fillRect(0,a,cv.width,b-a);
+        }
+      }
       var map = texture(cv); map.wrapS = map.wrapT = T.ClampToEdgeWrapping;
-      return (clothCache[kind] = new T.MeshStandardMaterial({ map: map, bumpMap: map, bumpScale: look.clothRelief,
-        roughness: .97, side: T.DoubleSide, emissive: color('#1d170e'), emissiveIntensity: .28 }));
+      return map;
     }
     ship.artCloth=cloth;
     return {M:M,paint:paint,cloth:cloth,texture:texture,material:material,color:color};

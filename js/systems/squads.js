@@ -583,7 +583,7 @@
     if (G.Firm && !q.company && G.Firm.bookAdd) G.Firm.bookAdd('ships', -cost);
   }
   function buyType(q) {
-    var n = {}; q.ships.forEach(function (sh) { n[sh.type] = (n[sh.type] || 0) + 1; });
+    var n = {}; q.ships.forEach(function (sh) { if (!G.SHIP[sh.type].special) n[sh.type] = (n[sh.type] || 0) + 1; });
     var best = Object.keys(n).sort(function (a, b) { return n[b] - n[a] || G.SHIP[a].price - G.SHIP[b].price; })[0];
     if (best && G.SHIP[best]) return best;
     var c = G.CITY_DATA[q.base], z = q.zone || (c && G.Ships.zone(c.lon, c.lat));

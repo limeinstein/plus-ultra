@@ -415,7 +415,7 @@
     var imported = oSold === q && Object.keys(lots).every(function (k) { return !lots[k].q || (k !== 'x' && +k !== c.id && lots[k].cost > 0); }) && !(G.Slave && G.Slave.is(id));
     var cost0 = cg.cost, paid = R.takeCargoLots(cg, c.id, oSold, q - oSold);
     var profit = total - paid;
-    s.player.gold += total; s.stats.profit += profit; s.stats.trades++;
+    s.player.gold += total; s.stats.profit += profit; s.stats.trades++; if (G.YardResearch) G.YardResearch.remember();
     var careerBonus = G.Career ? G.Career.tradeBonus(profit, imported) : 0;
     if (G.Growth) G.Growth.sell(profit);   // 거래 경험 — 이익이 클수록 (js/systems/growth.js)
     // 유행: 같은 물건을 같은 지역의 여러 도시에서 이익 내고 팔았다 (js/systems/fad.js)
@@ -848,7 +848,7 @@
         if (!r.q || !s.fleet.cargo[r.id]) return;
         var sold = sellQty(c, r.id, Math.min(r.q, s.fleet.cargo[r.id].q));
         var bon = batchBonus(r.id, sold.otherTotal);
-        if (bon) { s.player.gold += bon; s.stats.profit += bon; }
+        if (bon) { s.player.gold += bon; s.stats.profit += bon; if (G.YardResearch) G.YardResearch.remember(); }
         tot2 += sold.total + bon; profit += sold.profit + bon; bonusAll += bon;
       });
       G.Game.refreshHud();

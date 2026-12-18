@@ -3125,6 +3125,7 @@ html.low-motion *, html.low-motion *::before, html.low-motion *::after { animati
 .yard-bar, .yard-buttons { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .yard-bar { justify-content:space-between; }
 .yard-bar.yard-foot { justify-content:flex-end; border-top:1px solid #94724880; padding-top:10px; }
+.yard-drawing canvas { display:block; width:100%; max-width:360px; height:auto; margin:8px auto; border:1px solid #93602255; border-radius:4px; }
 .yard-total { margin-right:auto; font-weight:bold; color:#614013; }
 .yard-main, .yard-split { flex:1; min-height:0; display:flex; gap:14px; }
 .yard-list, .yard-detail { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }

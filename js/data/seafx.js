@@ -945,6 +945,7 @@
       crest: 0.56,                      // 강풍의 파도 꼭대기에서만 부서지는 포말
       swellLight:.76,                   // 바람받이의 청록빛과 너울 뒤편의 그늘
       crestLace:.83,                    // 물마루에 흩어지는 밝은 포말
+      breakers: { wind:.43, cap:.63, ripple:.87, scatter:.82 }, // 쇄파 시작 풍속·포말 상한·잔물결 기울기·물마루 투과광
       iceFace:.84,                      // 빙산의 푸른 단면과 균열
       optics: {                        // Blender 원본과 같은 물 재질. 깊이는 해안 거리에서 추정한 연출용 수심이다
         ior: 1.333, transmission: 0.76, specular: 0.5, roughness: 0.22,
@@ -1019,8 +1020,12 @@
       alpha: 0.72,        // V자 파문과 가운데 포말의 전체 진하기
       bubbles: 0.7,       // 가운데 물길에서 흩어지는 작은 거품 양
       maxPoints: 180, shipParticles: 100, motionSeconds: 0.32,
-      sea:{ width:.78, spread:.45, patchLength:.15, washAlpha:.57, crestAlpha:.58,
-        colors:['23,92,119','85,170,188','204,237,239','246,253,255'] },
+      sea:{ width:.75, spread:.45, patchLength:.35, washAlpha:.46, crestAlpha:.82,
+        // 선미 뒤 포말과 양옆으로 갈라지는 파문. 간격과 퍼짐은 선체 길이 기준이다.
+        detailPx:48, stride:.102, diverge:.25, wingSpeed:.91, wingAlpha:.51, wingWidth:.21,
+        bow:.406, stern:.41, curl:.33, flowRate:1.28, bowAlpha:.88,
+        // 옅은 물빛에서 거품 중심까지. Blender의 농도 자료에 한 번만 입힌다.
+        colors:[[22,97,128],[74,167,185],[244,255,255]] },
       profiles: { // 선체 크기·형태별 물결. 선박 성능에는 영향을 주지 않는다.
         light: { width: 0.27, spread: 0.8, foam: 0.72, bow: 0.8, oars: 0 },
         slender: { width: 0.25, spread: 0.72, foam: 0.8, bow: 1.1, oars: 0 },
@@ -1672,9 +1677,11 @@
     accelFull: 1.8,      // 이 가속에서 가장 세다
     burstFrom: 0.47,
     burstCool: 0.82,
-    plume:{ life:.68, mist:18, droplets:48, gravity:7.4, height:1.70, drift:1.48, opacity:.94 },
-    cut:{ from:.12, gap:[.19,.083], strength:[.32,.68], mist:4, droplets:10,
-      crestRate:4.1, crestLift:.15, crestOpacity:.83 },
+    plume:{ life:.86, mist:15, droplets:50, gravity:8.8, height:1.47, drift:1.46, opacity:.97,
+      carry:.83, drag:4.1, wind:.62, ringLife:.24, ringSize:.054, ringAlpha:.68 },
+    cut:{ from:.12, gap:[.18,.074], strength:[.34,.69], mist:4, droplets:12,
+      crestRate:3.2, crestLift:.078, crestOpacity:.95, hitFrom:.14, hitFull:.36, hitGain:.64,
+      hitSeconds:.24, fanLift:.095, fanSpread:.13 },
     sendoffMonths: 3,    // 모항 출항 배웅: 지난번 모항 출항에서 이만큼(달)이 지나야 (처음 출항 포함)
     gulls: 9,            // 배웅하는 갈매기 수
     gullFrameMs: 95,     // 날갯짓 한 프레임 (그림 설명: 85~110ms)
@@ -2166,6 +2173,14 @@
     mastX: [.20, -.18], sailHeight: [58, 52], sailWidth: [.76, .67],
     sailClearance: 4.5, sailYaw: Math.PI / 2, sailPanels: 8,
     roofStart: .06, roofEnd: .94, wallHeight: .62, roofRise: .46,
+    // 거북선 덮개 쇠못. 돛대 받침과 가로 이음대를 피해 판마다 줄을 맞춘다.
+    spikes: {
+      rows: 32, across: 12, width: .94, mastGap: 3.55,
+      height: 2.36, pointRadius: .60, footRadius: .82, sink: .22,
+      lip: .105, shoulder: .24, taper: .46, iron: '#25262b', glint: '#6d7279',
+      polish: 29, shade: .57, roofTexture: 1024,
+      sideRows: 4, sideHeight: 3.85, mapSpacing: 5, cover: '#93948b'
+    },
     dragonScale: 1.05
   };
   // 선종별 미술용 범장. [길이 방향 위치/L, 돛대 높이/L, 돛 형식, 층수, 폭/W].
@@ -2181,6 +2196,9 @@
       3: [[.51, .03, 1, .94], [.78, .59, .53, .84], [.96, .85, .32, .49]]
     },
     profiles: {
+      schooner: [[.29,.69,'lat',1,1.12],[.005,.74,'lat',1,1.16],[-.29,.68,'lat',1,1.06]],
+      clipper: [[.32,.69,'sq',3,1.44],[.095,.76,'sq',3,1.55],[-.13,.74,'sq',3,1.49],[-.35,.52,'lat',1,.84]],
+      firstrate: [[.28,.76,'sq',3,1.66],[-.04,.86,'sq',3,1.85],[-.34,.58,'lat',1,.88]],
       shipline: [[.28,.76,'sq',3,1.66],[-.04,.86,'sq',3,1.85],[-.34,.56,'lat',1,.85]],
       sloop: [[.13,.80,'gaff',1,1.8]],
       eastindiaman: [[.28,.70,'sq',2,1.48],[-.03,.81,'sq',2,1.65],[-.34,.51,'lat',1,.78]],
@@ -2223,8 +2241,13 @@
       atakebune: [[.10,.77,'jp',1,1.10]], balsa: [[.08,.55,'sq',1,.86]]
     }
   };
+  // 섬유와 나뭇결의 농도 및 돛감 견본의 가장자리.
+  G.FX.sailDecor = {
+    textureSize: 512, linen: .38, grain: .44, woven: .48, border: .018, clothShade: .13,
+    // 삼각돛에서 실제 문양의 바깥선과 솔기 사이에 남길 여백
+    triangleMargin: .09, triangleHem: .012, markSize: .8
+  };
   // 돛 염색 팔레트. null은 선종 고유의 원래 천 색이다.
-  G.FX.sailDecor = { textureSize: 512 };
   G.FX.sailColors = [
     { name: '원래 색', color: null }, { name: '상아색', color: '#f1e6cc' },
     { name: '황토색', color: '#c69b62' }, { name: '벽돌색', color: '#aa4f3b' },
@@ -2233,6 +2256,29 @@
     { name: '먹색', color: '#383c43' }
   ];
   G.FX.shipArt = {
+    fittings: {
+      timber: [.78,.68,.60], floor: [.79,.68,.54], ropeScale: 1.12, battenScale: 1.26,
+      shaftRadius: .42, bladeScale: .76, bladeLift: .26, seamSize: .27, pinSize: .34,
+      // 갑판의 가로 위치는 선미 0, 뱃머리 1 기준이다. 세 번째 값은 중심에서 한쪽 현까지의 비율이다.
+      byType: {
+        barca:['coil',.61,.42], cog:['crate',.59,.39], hulk:['hatch',.49,-.37],
+        caravel:['bitts',.73,-.48], lcaravel:['wind',.59,.35], pinnace:['coil',.58,-.46],
+        carrack:['hatch',.44,.47], lcarrack:['crate',.54,-.5], hcarrack:['wind',.6,.42],
+        galleon:['coil',.59,.47], lgalleon:['bitts',.63,-.46], fluyt:['crate',.59,-.42],
+        frigate:['wind',.59,.41], tartane:['reed',.45,.37], shipline:['bitts',.60,.42],
+        schooner:['coil',.45,.50], clipper:['crate',.52,-.46], firstrate:['bitts',.61,.46],
+        sloop:['coil',.48,-.48], eastindiaman:['crate',.55,.61], ketch:['hatch',.54,-.46],
+        koch:['crate',.47,.42], galley:['coil',.64,.07], greatgalley:['bitts',.64,0],
+        galleass:['bitts',.61,.08], fusta:['coil',.6,.06], xebec:['hatch',.62,.18],
+        parau:['coil',.48,.4], ghurab:['bitts',.54,.42], dhow:['reed',.51,-.38],
+        sambuk:['crate',.46,.46], baghlah:['reed',.55,-.42], jong:['reed',.51,.42],
+        korakora:['bind',.55,0], padewakang:['grain',.58,.37], junk:['hatch',.52,-.35],
+        shachuan:['crate',.6,-.42], ljunk:['crate',.59,.46], baochuan:['wind',.56,-.42],
+        maengseon:['hatch',.53,-.4], panokseon:['coil',.7,-.46], geobukseon:['bind',.5,0],
+        jounseon:['grain',.5,0], kobaya:['coil',.63,0], sekibune:['bitts',.65,.24],
+        atakebune:['coil',.72,-.36], bezaisen:['grain',.58,.2], balsa:['crate',.35,-.4]
+      }
+    },
     families: {
       west: { hull: '#73482e', deck: '#ac8956', inner: '#88613b', wales: '#302319', paint: '#24484c', mast: '#68462d', rope: '#4c3e29', boltRope: '#9b8055', sail: '#e8ddc1', woodRelief: .13, clothRelief: .07 },
       galley: { hull: '#78432a', deck: '#ac8153', inner: '#93663c', paint: '#78322b', sail: '#e8d9b9' },
@@ -2245,6 +2291,9 @@
       raft: { hull: '#997140', deck: '#c09c5e', inner: '#ac8649', paint: '#70502c', sail: '#c6ad7d' }
     },
     profiles: {
+      schooner: { family: 'west', paint: '#1c5b4b', kit: 'open', cargo: 1 },
+      clipper: { family: 'west', paint: '#153738', kit: 'open', cargo: 4 },
+      firstrate: { family: 'west', paint: '#182e54', kit: 'gallery', cargo: 1 },
       shipline: { family: 'west', paint: '#283e54', kit: 'gallery', cargo: 1 },
       sloop: { family: 'west', paint: '#526257', kit: 'open', cargo: 1 },
       eastindiaman: { family: 'west', paint: '#365b4a', kit: 'gallery', cargo: 5 },

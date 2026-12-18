@@ -1525,6 +1525,15 @@
       var tgt = { roll: P.roll * (turnHeel + windHeel + w.roll * stK), pitch: P.pitch * (w.pitch * stK + accPitch), heave: P.heave * w.heave * stK };
       st.ride = st.ride || WV.newRide();
       var R = st.ride, vp0 = R.vp;
+      // 선수와 선체 가운데에서 이미 잰 물 높이로 마루에 부딪히는 순간을 찾는다.
+      // 자세가 뒤늦게 기울어도 물보라는 바로 솟고, 같은 마루에서 거듭 튀지 않는다.
+      var cut = G.FX.voyage.cut;
+      if (G.VoyageFX && !st.paused && w.contact > cut.hitFrom && R.contact <= cut.hitFrom) {
+        var approach = (w.contact - R.contact) / dt;
+        var hit = U.clamp(approach * cut.hitSeconds / (cut.hitFull - cut.hitFrom), 0, 1);
+        G.VoyageFX.slam(st, Math.min(1, sr) * (cut.strength[1] + hit * cut.hitGain));
+      }
+      R.contact = w.contact;
       WV.spring(R, tgt, RD, Math.min(dt, 0.1));
       ps.roll = U.clamp(R.roll, -RD.maxRoll, RD.maxRoll); ps.pitch = U.clamp(R.pitch, -RD.maxPitch, RD.maxPitch); ps.heave = U.clamp(R.heave, -RD.maxHeave, RD.maxHeave);
       // 선수가 파도에 박힌다: 뱃머리가 빠르게 내려가는 순간, 달리고 있으면 선수 물보라가 크게 튄다
@@ -1532,7 +1541,10 @@
       if (R.vp < -RD.slam && vp0 >= -RD.slam && sr > 0.35 && !R.cool && st.fx && G.SeaFX && G.SeaFX.burst && !st.paused) {
         R.cool = RD.slamCool;
         var impact = RD.slamSpray * Math.min(2, (0.6 + sr * 0.7) * (-R.vp / RD.slam) * 0.8);
-        G.SeaFX.burst(st.fx, l.lon, l.lat, l.heading, shipGeom(), shipSpeed(), impact);
+        var splash = shipGeom();
+        splash.len *= st.fx.scale || 1;
+        splash.wid = splash.len * (st.fx.beam || .34);
+        G.SeaFX.burst(st.fx, l.lon, l.lat, l.heading, splash, shipSpeed(), impact);
         if (G.VoyageFX) G.VoyageFX.slam(st, impact);
         st.slams = (st.slams || 0) + 1;
       }
@@ -1582,7 +1594,8 @@
     var h = WV.hull(function (x, y) { return WV.sea(x, y, t, wind, pxD, cst); }, lon, lat, heading, Lb, Lb * 0.5);
     var ch = K.chop || 0;
     var river = G.Hydro && G.Hydro.ready && G.Hydro.at(lon,lat), calm = river && G.Hydro.isWater(river,lon,lat) || G.Terrain&&G.Terrain.inlandWater(lon,lat) ? .10 : 1;
-    return { roll: (h.roll + ch * h.lr) * K.roll * calm, pitch: (h.pitch + ch * h.lp) * K.pitch * calm, heave: h.heave * K.heave * calm };
+    return { roll: (h.roll + ch * h.lr) * K.roll * calm, pitch: (h.pitch + ch * h.lp) * K.pitch * calm, heave: h.heave * K.heave * calm,
+      contact: (h.bowH - h.heave) / Lb * calm };
   }
   function arrived() {
     var tgt = st.target;
@@ -2806,9 +2819,12 @@
       lk.motionSpeed = sr * (si ? 0.92 : 1); lk.motionRate = 0.78 + Math.min(1.4, sr) * 0.28;
       // 동행선·호위 상선도 보강한 모형을 쓴다. 그림 장치를 못 쓰면 기존 시트.
       lk.voyageLight = weather;
+      var course = wash && wash.course != null ? wash.course : l.heading;
+      if (!si && G.VoyageFX) G.VoyageFX.drawSpray(st, ctx, bx, by, ha, lenS * sv.squash,
+        course, toScreen, toWorld, z, st.fx, true);
       if (!(G.Ship3D && G.Ship3D.draw(ctx, bx, by, ha, lenS, lk, st.t + si))) A.shipTop(ctx, bx, by, ha, lenS, lk, st.t + si);
       if (!si && G.VoyageFX) G.VoyageFX.drawSpray(st, ctx, bx, by, ha, lenS * sv.squash,
-        wash && wash.course != null ? wash.course : l.heading, toScreen, toWorld, z);
+        course, toScreen, toWorld, z, st.fx, false);
     }
     if (G.Disaster && G.Disaster.drawSea) G.Disaster.drawSea(ctx, toScreen, st.cam.zoom, st.t, fontFam());   // 알려진 재해의 움직이는 그림 (해일·화산 …)
     if (G.VoyageFX) G.VoyageFX.drawSky(st, ctx, pp, l.heading, SP, toScreen);      // 모항 배웅 갈매기
@@ -2835,12 +2851,19 @@
     if (!G.SeaFX) return;
     var waters=st.shipWater||(st.shipWater={}),water=waters[key],z=st.cam.zoom;
     if(!water||water.type!==type)water=waters[key]={fx:flag?st.fx:G.SeaFX.create(),type:type};
-    water.seen=st.t;water.len=len/z;
-    var at=toWorld(x,y),profile=G.SeaFX.profile(type);
+    water.seen=st.t;
+    var at=toWorld(x,y),profile=G.SeaFX.profile(type),model=G.FX.ship3d;
+    if (water.line === undefined) water.line = G.ShipModels && G.ShipModels.waterline ? G.ShipModels.waterline(type) : null;
+    var line=water.line && G.Ship3D && G.Ship3D.canRender(type) ? water.line : null;
+    var scale=line ? line.length/model.baseLen : 1;
+    water.len=len*scale/z;
+    water.fx.tilt=line ? model.elevation : 1;
+    water.fx.scale=scale;
+    water.fx.beam=line ? line.beam/line.length : profile.width;
     G.SeaFX.follow(water.fx,{x:at[0],y:at[1],baseX:lon,baseY:lat,h:heading,hullH:hullAngle,speed:speed,time:st.t},
-      {len:water.len,wid:water.len*profile.width,ref:FXS().refSpeed,type:type,squash:squash});
+      {len:water.len,wid:water.len*water.fx.beam,ref:FXS().refSpeed,type:type,squash:squash});
     var last=water.fx.last||{};
-    G.SeaFX.drawHull(water.fx,ctx,x,y,hullAngle,len*squash,last.sr||0,last.slip||0,last.side||1,st.t);
+    G.SeaFX.drawHull(water.fx,ctx,x,y,hullAngle,len*scale*squash,last.sr||0,last.slip||0,last.side||1,st.t);
     return water.fx.last;
   }
   function alongCoast(dt) {

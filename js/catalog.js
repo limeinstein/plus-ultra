@@ -580,14 +580,17 @@
   });
   const TRAIT = k => G.SHIP_TRAITS[k] ? G.SHIP_TRAITS[k].name : k;
   G.SHIP_TYPES.forEach(s => {
+    const p = G.BALANCE.yard.special[s.id];
     add(tShip, {
-      group: s.cult, name: s.name, sub: s.id + ' · ' + G.SHIP_CULT[s.cult] + ' · ' + s.lv + '등급' + (s.from ? ' · ' + s.from + '년부터' : ''), meta: s.feat + ' — ' + s.traits.map(TRAIT).join('·'),
+      group: s.cult, name: s.name, sub: s.id + ' · ' + G.SHIP_CULT[s.cult] + ' · ' + s.lv + '등급' + (p ? ' · 특별 건조 ' + p.start + '년부터' : '') + (s.from ? ' · ' + s.from + '년부터' : ''), meta: s.feat + ' — ' + s.traits.map(TRAIT).join('·'),
       key: 'ships/' + s.id, kind: 'webp', chain: I.chain.ship(s.id), ar: '11 / 6', extra: s.desc + ' ' + s.where,
       pic: () => A.shipCard(s.id, 880, 480),
       detail: () => ({
         text: s.desc,
         facts: [['특징', s.feat], ['특성', s.traits.map(k => TRAIT(k) + ' — ' + G.SHIP_TRAITS[k].desc).join(' / ')],
-          ['파는 곳', s.where], ['문화권', G.SHIP_CULT[s.cult] + ' (다른 문화권 조선소에서는 수리비 1.5배)'],
+          [p ? '설계항' : '파는 곳', s.where],
+          p ? ['가문 자격', ({ ex: '탐험', tr: '교역', bt: '전투' })[p.field] + ' 명성 ' + num(G.BALANCE.fameAchievements.branchSteps[0]) + ' 업적 · ' + p.label + ' ' + num(p.target) + p.unit] : null,
+          p ? ['가상 선행 설계', p.start + '년부터 · ' + num(p.cost) + '닢 · ' + p.days + '일 · 선종별 한 척'] : null, ['문화권', G.SHIP_CULT[s.cult] + ' (다른 문화권 조선소에서는 수리비 1.5배)'],
           ['적재량', s.cap], ['내구도', s.hp + ' (목재에 따라 달라짐)'], ['선원', s.crew[0] + '~' + s.crew[1] + '명'], ['포문', s.ports], ['속도', s.spd], s.oar ? ['노 속도', s.oar] : null, ['선회', s.turn],
           s.armor ? ['장갑', '포탄 피해 ' + Math.round(s.armor * 100) + '%'] : null,
           ['돛', A.shipRigLabel(s.id)], ['돛 성능', s.sails.map(x => SAIL[x]).join(' + ')], ['값', num(s.price) + '닢'], s.from ? ['등장', s.from + '년'] : null,

@@ -2553,7 +2553,7 @@
       var monsterReward = G.SeaMonsters.afterBattle(finishing.npc, res, finishing.ships) || {};
       var monsterName = G.SEA_MONSTER_ART[finishing.npc.monster].name;
       if (res === 'win') {
-        s.stats.wins++;
+        s.stats.wins++; if (G.YardResearch) G.YardResearch.remember();
         var legend = G.SEA_MONSTERS[finishing.npc.monster].years > 10;
         var monsterFame = G.Fame.add('bt', legend ? G.BALANCE.seaMonsters.legendFame : G.BALANCE.seaMonsters.commonFame);
         lines.push(monsterName + U.jx(monsterName, '을/를') + ' 무찔렀다! (전투 명성 +' + monsterFame + ')');
@@ -2565,7 +2565,7 @@
         if (!f.ships.length) await ransom(true);
       }
     } else if (res === 'win') {
-      s.stats.wins++;
+      s.stats.wins++; if (G.YardResearch) G.YardResearch.remember();
       if (G.SeaFolk) G.SeaFolk.afterBattle(finishing.npc, res, lines);   // 탐험 함대를 꺾으면 그 항해가 한 해 늦어진다
       if (G.Captains) G.Captains.afterBattle(finishing.npc, res, finishing.ships, lines);   // 이름난 선장·해적의 기함을 나포하면 사로잡는다 (seacaptains.js)
       if (G.Lair) G.Lair.afterBattle(finishing.npc, res, finishing.ships, lines);   // 해적의 소굴: 이름난 해적 셋 → 소굴이 드러난다 · 소굴의 두목 둘 → 섬을 손에 넣는다 (pirate_lair.js)

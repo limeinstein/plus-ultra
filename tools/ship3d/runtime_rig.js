@@ -124,10 +124,10 @@
     }
     // 노받이 위치는 공용 모델의 buildOars와 동일하다.
     var n=s.id==='bezaisen'?0:q.oars||(['galley','kr','panok','turtle','jp','atake','outrigger'].indexOf(s.hull)>=0?7:0), oars=[];
-    var poles,blades;
+    var poles,blades,parts=G.FX.shipArt.fittings,bladeAxis=new T.Vector3(0,0,1);
     if(n){
-      poles=new T.InstancedMesh(new T.CylinderGeometry(.3,.32,1,5),ship.C.oar,n*2);
-      blades=new T.InstancedMesh(new T.BoxGeometry(2.6,.25,1.1),ship.C.oar,n*2);
+      poles=new T.InstancedMesh(new T.CylinderGeometry(parts.shaftRadius*.94,parts.shaftRadius,1,6),ship.C.oar,n*2);
+      blades=new T.InstancedMesh(root.FleetFittings.blade(T),ship.C.oar,n*2);blades.userData.oarBlades=true;
       [poles,blades].forEach(function(m){m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;dynamic.add(m);});
       var reach=['atake','panok','turtle'].indexOf(s.hull)>=0?.62:s.hull==='outrigger'?.95:.9;
       for(var k=0;k<n;k++)[1,-1].forEach(function(side){
@@ -185,7 +185,7 @@
           for(var j=0;j<bin.segments;j++){
             var A=quadPoint(a,j/bin.segments,b.v,furl,fill,pulse),B=quadPoint(a,(j+1)/bin.segments,b.v,furl,fill,pulse);
             if(j===0)A[0]+=.6;if(j===bin.segments-1)B[0]-=.6;A[2]=(A[2]+.16)*lee;B[2]=(B[2]+.16)*lee;
-            bin.mesh.setMatrixAt(k*bin.segments+j,matrixBetween(A,B,b.rad));
+            bin.mesh.setMatrixAt(k*bin.segments+j,matrixBetween(A,B,b.rad*parts.battenScale));
           }
         });bin.mesh.instanceMatrix.needsUpdate=true;});
       });
@@ -202,14 +202,17 @@
         }
         dir.subVectors(tieB,tieA);var len=dir.length();mid.addVectors(tieA,tieB).multiplyScalar(.5);
         if(len>.00001)quat.setFromUnitVectors(axis,dir.divideScalar(len));else quat.identity();
-        var r=tie.sheet?(ship.rigConfig?ship.rigConfig.sheetRadius:.12):c.sailRopeRadius*(tie.reef?.6:1);sc.set(r,Math.max(len,.00001),r);ropeMesh.setMatrixAt(i,mat4.compose(mid,quat,sc));
+        var r=tie.sheet?(ship.rigConfig?ship.rigConfig.sheetRadius:.12):c.sailRopeRadius*(tie.reef?.6:1);sc.set(r*parts.ropeScale,Math.max(len,.00001),r*parts.ropeScale);ropeMesh.setMatrixAt(i,mat4.compose(mid,quat,sc));
       });ropeMesh.instanceMatrix.needsUpdate=true;
       var power=clamp(spec.oarPower==null?(spec.motionSpeed==null?.6:spec.motionSpeed):spec.oarPower,0,1)*(1-furl);
       oars.forEach(function(o,i){
         var ph=t*c.oarRate+o.phase,sweep=Math.sin(ph)*c.oarSweep*power,dx=-Math.sin(sweep)*o.len*.92,dz=Math.cos(sweep)*o.len*.92;
-        var yy=mix(.6+(.5+.5*Math.cos(ph))*power*c.oarLift,o.y*.7+1.2,furl),A=[o.x,o.y,o.z],B=[o.x+dx,yy,o.z+o.side*dz];
+        var yy=mix(parts.bladeLift+(.5+.5*Math.cos(ph))*power*c.oarLift,o.y*.7+1.2,furl),A=[o.x,o.y,o.z],B=[o.x+dx,yy,o.z+o.side*dz];
         poles.setMatrixAt(i,matrixBetween(A,B,1));
-        mid.set(B[0]+dx*.04,B[1],B[2]+o.side*dz*.04);quat.setFromAxisAngle(axis,-sweep*o.side);sc.set(1,1,1);blades.setMatrixAt(i,mat4.compose(mid,quat,sc));
+        // 날 목과 자루를 같은 축에 맞추고, 회복할 때는 물 위로 든다.
+        var scale=parts.bladeScale*clamp(o.len/38,.65,1.36);
+        dir.set(dx,yy-o.y,o.side*dz).normalize();
+        mid.fromArray(B).addScaledVector(dir,3.9*scale);quat.setFromUnitVectors(bladeAxis,dir);sc.setScalar(scale);blades.setMatrixAt(i,mat4.compose(mid,quat,sc));
       });
       if(n){poles.instanceMatrix.needsUpdate=true;blades.instanceMatrix.needsUpdate=true;}
     }

@@ -3,7 +3,11 @@
   var D=G.SailDesign={};
   /* 조선소 값 깎기(js/city/shipyard.js Y.hagK)에 성공한 동안에는 돛 개조비도 같은 몫만큼 싸다 */
   function yk(c){var Y=G.Scenes&&G.Scenes.city&&G.Scenes.city.B&&G.Scenes.city.B.shipyard;return c&&Y&&Y.hagK?Y.hagK(c):1;}
-  D.design=function(id){return G.SAIL_DESIGN[id]||G.SAIL_DESIGN.plain;};
+  D.design=function(id){
+    // 삭제된 옛 도안은 일지를 읽을 때만 현재의 연합국 도안으로 연결한다.
+    if(id==='nation:8개국 연합군'||id==='nation:8개국 연합국')id='nation_allies';
+    return G.SAIL_DESIGN[id]||G.SAIL_DESIGN.plain;
+  };
   D.shape=function(id){return G.SAIL_SHAPES.filter(function(s){return s.id===id;})[0]||G.SAIL_SHAPES[0];};
   D.clean=function(sh){var design=D.design(sh.sailDesign).id;return {shape:D.shape(sh.sailShape).id,design:design,ink:design!=='plain'&&design!=='nation_dutch'&&/^#[0-9a-f]{6}$/i.test(sh.sailInk||'')?sh.sailInk.toLowerCase():null,color:/^#[0-9a-f]{6}$/i.test(sh.sailColor||'')?sh.sailColor.toLowerCase():null};};
   D.canShape=function(type,id){return id==='native'||type!=='geobukseon';};
@@ -17,6 +21,7 @@
     var cur=D.clean(sh),next=D.clean(picked),b=G.BALANCE.sailRefit,t=G.SHIP[sh.type],n=Math.max(1,sh.sails.length),lines=[],rate=c?G.R.priceLevel(c,'ship')*yk(c):1;
     function add(name,cost){lines.push({name:name,cost:Math.ceil(cost*rate/10)*10});}
     if(!D.canShape(sh.type,next.shape))return {blocked:'거북선은 덮개와 돛 접기 구조 때문에 선종 고유 범장을 유지합니다.',lines:[],total:0};
+    if(D.design(next.design).unavailable&&cur.design!==next.design)return {blocked:'여러 공동체에 공통으로 쓰인 표장을 확인할 수 없습니다.',lines:[],total:0};
     if(cur.shape!==next.shape||(picked.sailReset&&next.shape==='native'&&D.rigKey(sh.type,sh)!==''))add('돛 모양·삭구 교체',Math.max(b.shapeMin,t.price*b.shapeRate)+n*b.shapeMast);
     if(cur.design!==next.design||cur.ink!==next.ink){var d=D.design(next.design),k=d.group==='plain'?(d.id==='plain'?'plain':'stripe'):d.group;add('도안 제작·문양 작업',Math.max(b.designMin[k],t.price*b.designRate[k])+n*b.patternMast);}
     if(cur.color!==next.color)add('바탕 천 염색',Math.max(b.clothMin,t.price*b.clothRate)+n*b.clothMast);

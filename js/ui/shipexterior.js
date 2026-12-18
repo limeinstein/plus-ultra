@@ -24,11 +24,8 @@
   }
 
   function cloth(cv, spec) {
-    var p = G.FX.shipArt.profiles[spec.type], d = D.design(spec.sailDesign), g = cv.getContext('2d');
-    var field = d.pattern !== 'shield' && d.pattern !== 'roundel' && d.field;
-    g.fillStyle = spec.sailColor || field || p.sail || G.FX.shipArt.families[p.family].sail;
-    g.fillRect(0, 0, cv.width, cv.height);
-    G.SailArt.paint(g, spec, cv.width);
+    var p = G.FX.shipArt.profiles[spec.type];
+    G.SailArt.sample(cv.getContext('2d'), spec, cv.width, p.sail || G.FX.shipArt.families[p.family].sail);
   }
 
   function controls(root, viewer) {

@@ -131,7 +131,7 @@
         G.Game.go('sea',{resume:true});pauseSea();return true;
       }
       b.won[wave]=U.dateNum(S().date);b.stage=wave+1;delete b.next;
-      S().stats.wins++;
+      S().stats.wins++; if (G.YardResearch) G.YardResearch.remember();
       G.Fame.add('bt',K().fame[wave-1]);reward(wave);
       G.State.log('초대받지 못한 사도의 '+wave+'차 습격에서 해상 괴물 '+K().waves[wave-1].length+'기를 모두 물리쳤다.');
       if(wave===1){

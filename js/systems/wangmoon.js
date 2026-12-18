@@ -69,6 +69,7 @@
     });
     s.player.gold += gold;
     if (s.stats) s.stats.profit = (s.stats.profit || 0) + profit;
+    if (G.YardResearch) G.YardResearch.remember();
     return { gold: gold, profit: profit, text: parts.join(' · ') };
   }
   WM.pending = function () {

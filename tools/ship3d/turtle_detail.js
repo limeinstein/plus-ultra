@@ -5,6 +5,56 @@
     var h=ship.h,u=c.roofStart+(c.roofEnd-c.roofStart)*t,y=h.sheer(u)+h.H*c.wallHeight;
     return [h.X(u,y),y+Math.sin(a)*h.H*c.roofRise*(.82+.18*Math.sin(PI*t)),-Math.cos(a)*h.half(u,y)*1.035];
   }
+  // 넓은 네모 밑동에서 짧은 턱을 거쳐 날이 서는 단조 쇠못. 모든 못이 이 형상 하나를 공유한다.
+  function nailGeometry(T,f){
+    var pos=[],idx=[];
+    function ring(y,r){
+      var h=r/Math.SQRT2;
+      pos.push(-h,y,-h,-h,y,h,h,y,h,h,y,-h);
+    }
+    ring(-f.sink,f.footRadius);ring(f.lip,f.footRadius);
+    ring(f.shoulder,f.pointRadius);ring(f.taper,f.pointRadius);
+    pos.push(0,f.height,0);
+    for(var j=0;j<4;j++){
+      var k=(j+1)%4;
+      for(var l=0;l<12;l+=4)idx.push(l+j,l+k,l+j+4,l+k,l+k+4,l+j+4);
+      idx.push(12+j,12+k,16);
+    }
+    var geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();
+    return geo;
+  }
+  function roofNails(ship,T,c,ctx){
+    var f=c.spikes,iron=ship.C.spike.clone();
+    iron.color.set(f.iron).convertSRGBToLinear();iron.specular.set(f.glint).convertSRGBToLinear();
+    iron.shininess=f.polish;iron.flatShading=true;iron.side=T.FrontSide;
+    var spikes=new T.InstancedMesh(nailGeometry(T,f),iron,f.rows*f.across);
+    var axis=new T.Vector3(0,1,0),unit=new T.Vector3(1,1,1),quat=new T.Quaternion(),matrix=new T.Matrix4();
+    var count=0,eps=.001;
+    function at(t,a){return new T.Vector3().fromArray(roof(ship,c,t,a));}
+    for(var row=0;row<f.rows;row++){
+      var t=(row+.5)/f.rows;
+      for(var col=0;col<f.across;col++){
+        // 실제 폭을 등분한다. 반원 각도를 등분하면 처마 가까이에 쇠못이 몰린다.
+        var a=Math.acos(f.width*(1-2*(col+.5)/f.across)),p=at(t,a);
+        if(Math.abs(p.z)<f.mastGap&&ship.s.masts.some(function(x){return Math.abs(x-p.x)<f.mastGap;}))continue;
+        var along=at(t+eps,a).sub(at(t-eps,a)).multiplyScalar(.5/eps);
+        var across=at(t,a+eps).sub(at(t,a-eps)).multiplyScalar(.5/eps);
+        var normal=new T.Vector3().crossVectors(across,along).normalize();
+        quat.setFromUnitVectors(axis,normal);
+        spikes.setMatrixAt(count++,matrix.compose(p,quat,unit));
+        // 작은 항해 화면에서도 못이 박힌 자리가 남도록 접촉 그늘을 덮개에 한 번만 굽는다.
+        ctx.save();ctx.translate(t*512,(1-a/PI)*512);
+        // 등판 한쪽 끝부터 반대편까지 각도는 π이고, 그림의 세로 좌표는 0~1이다.
+        ctx.scale(512*f.footRadius/along.length(),512*f.footRadius/(PI*across.length()));
+        var shade=ctx.createRadialGradient(0,0,.3,0,0,1.7);
+        shade.addColorStop(0,'rgba(19,16,14,'+f.shade+')');shade.addColorStop(1,'rgba(19,16,14,0)');
+        ctx.fillStyle=shade;ctx.fillRect(-1.7,-1.7,3.4,3.4);ctx.restore();
+      }
+    }
+    spikes.count=count;spikes.castShadow=spikes.receiveShadow=true;
+    spikes.userData.turtleRole='roof-spikes';return spikes;
+  }
   root.TurtleDetail={prepare:function(ship,c){
     ship.turtleDetail=true;
     // 공유 선종 자료는 복사한다. 선체의 길이·폭·건현은 건드리지 않는다.
@@ -45,7 +95,8 @@
       var geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ids);geo.computeVertexNormals();return mesh(g,geo,m,null,role);
     }
     // 길이 방향 덮개 판재와 이음. 이전의 큰 반구보다 낮고 긴 지붕을 만든다.
-    var cv=document.createElement('canvas');cv.width=cv.height=512;var ctx=cv.getContext('2d'),rng=root.Ship3DTex.rng(81);
+    var cv=document.createElement('canvas');cv.width=cv.height=c.spikes.roofTexture;var ctx=cv.getContext('2d'),rng=root.Ship3DTex.rng(81);
+    ctx.scale(cv.width/512,cv.height/512);
     ctx.fillStyle='#737971';ctx.fillRect(0,0,512,512);
     for(var j=0;j<16;j++)for(var i=0;i<8;i++){
       ctx.fillStyle='rgba(23,31,29,'+(.04+rng()*.14)+')';ctx.fillRect(i*64,j*32,64,32);
@@ -53,6 +104,7 @@
       ctx.fillStyle='rgba(222,220,194,.3)';ctx.fillRect(i*64+3,j*32+3,1.3,26);
       ctx.fillStyle='#3c433e';ctx.fillRect(i*64+6,j*32+5,2,2);ctx.fillRect(i*64+56,j*32+26,2,2);
     }
+    var spikes=roofNails(ship,T,c,ctx);
     var tx=new T.CanvasTexture(cv);tx.encoding=T.sRGBEncoding;tx.anisotropy=8;
     roofMat=new T.MeshStandardMaterial({map:tx,bumpMap:tx,bumpScale:.14,roughness:.9,side:T.DoubleSide});
     roofMat.userData.shipArtRole='armor';
@@ -163,9 +215,7 @@
       });
       grid(g,36,16,function(t,v){return roof(ship,c,t,PI*v);},roofMat,'roof');
       [.25,.5,.75].forEach(function(t){var pts=[];for(var j=0;j<=16;j++)pts.push(roof(ship,c,t,PI*j/16));curve(g,pts,.17,frame);});
-      var spikes=new T.InstancedMesh(new T.ConeGeometry(.32,1.65,5),C.spike,88),matrix=new T.Matrix4(),quat=new T.Quaternion(),scale=new T.Vector3(1,1,1),count=0;
-      for(var j=1;j<=11;j++)for(var k=1;k<=8;k++){var t=j/12,a=k*PI/9,p=new T.Vector3().fromArray(roof(ship,c,t,a)),n=new T.Vector3(0,Math.sin(a),-Math.cos(a)).normalize();p.addScaledVector(n,.7);quat.setFromUnitVectors(new T.Vector3(0,1,0),n);spikes.setMatrixAt(count++,matrix.compose(p,quat,scale));}
-      spikes.castShadow=spikes.receiveShadow=true;spikes.userData.turtleRole='roof-spikes';g.add(spikes);
+      g.add(spikes);
       s.masts.forEach(function(mx){var u=h.U(mx,h.H),t=(u-lo)/(hi-lo),p=roof(ship,c,t,PI/2),y=p[1];
         box(g,[mx,y+.25,0],[5,.65,5],frame,'mast-collar');ring(g,[mx,y+.75,0],1.5,C.rope,.18);
       });dragon(g);

@@ -10,6 +10,7 @@
     function loop(g,p,r,axis,role){var o=mesh(g,new T.TorusGeometry(r,.10,4,12),C.rope,p,role);if(axis==='y')o.rotation.x=PI/2;if(axis==='x')o.rotation.y=PI/2;return o;}
     var castle=ship.castle;ship.castle=function(g,a,b,hc,opt){var o=opt||{};levels.push({a:a,b:b,hc:hc,base:o.base||function(u){return h.sheer(u);}});return castle.apply(this,arguments);};
     function deck(u){var y=h.deckY(u);levels.forEach(function(l){if(u>=l.a&&u<=l.b)y=Math.max(y,l.base(u)+l.hc-1.1);});if(s.hull==='panok')y=h.sheer(u)+h.H*.55;if(s.hull==='atake')y=h.sheer(u)+h.H*.85;return y;}
+    ship.fittingDeck=deck;
     function rail(g,a,b,height){var A=new T.Vector3().fromArray(a),B=new T.Vector3().fromArray(b),n=Math.max(3,Math.ceil(A.distanceTo(B)/2.8));
       for(var k=0;k<=n;k++){var p=A.clone().lerp(B,k/n);rod(g,p.toArray(),[p.x,p.y+height,p.z],.15,M.dark,'baluster');}
       [.45,1].forEach(function(v){rod(g,[a[0],a[1]+height*v,a[2]],[b[0],b[1]+height*v,b[2]],.19,M.deckc,'handrail');});

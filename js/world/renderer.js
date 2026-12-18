@@ -107,6 +107,7 @@ uniform vec4 uW3;   // lagoon rgb, berg
 uniform vec4 uW4;   // abyss rgb (가장 깊은 바다 색), rough (먼바다일수록 거칠어지는 정도)
 uniform vec4 uW5;   // 큰 너울 청록 명암, 잔물결, 배경 물마루 선, 여분
 uniform vec4 uWavePaint; // 너울의 빛, 부서지는 거품, 빙산 단면, 원경을 간략히 그릴지
+uniform vec4 uBreakers; // 쇄파 시작 풍속, 포말 상한, 잔결의 기울기, 물마루 투과광
 uniform vec4 uPackIce; // 유빙 간격의 기준 크기, 물길 폭, 피복률, 시작 위도
 uniform vec4 uSurface; // 항해/해전 법선 세기, 파면 반사, 하늘빛
 uniform vec4 uSheen;   // 반짝임 폭, 밝기 상한, 따뜻한 빛, 기본 지도 명암
@@ -1304,6 +1305,19 @@ vec3 waterCol(vec2 ll, vec2 p, float d, vec2 gS, float rivD, vec4 cl, float pxT,
   float offshore = smoothstep(2.0,max(3.0,uCoastSurface.w),d);
   vec3 ocean = oceanDetail(p,wd,pxD,t);
   vec2 slope = (grad*uSurface.x*(1.0 + rough*.18) + waterRipples(p,wd,pxD,t,wstr) + ocean.xy) * mix(uCoastSurface.x,1.0,offshore);
+  // 가까이서는 짧은 교차파가 긴 너울을 비스듬히 지난다. 법선과 포말만 쓰고 선체를 띄우는 높이는 건드리지 않는다.
+  float closeSea=smoothstep(125.,510.,pxD)*offshore;
+  vec3 chop=vec3(0.);
+  float grain=.5;
+  if(closeSea>0. && uWavePaint.w<.5){
+    vec2 crossWind=wd*.8+wp*.6;
+    chop=oceanDetail(p*5.2+ocean.xy*.36,crossWind,pxD,t*1.41);
+    // 물마루를 따라 길게 늘어지는 잔결
+    vec2 streak=vec2(dot(p,wd)-t*.009,dot(p,wp))*vec2(165.,76.);
+    vec3 facets=vnoised(streak+ocean.xy*3.+chop.xy*5.);
+    grain=facets.x;
+    slope+=(chop.xy*1.6+(wd*facets.y+wp*facets.z*.46)*.085)*closeSea*(.45+wstr)*uBreakers.z;
+  }
   if (vis > .02) {
     // 물의 굴절률과 수면 법선으로 해저를 읽는 위치를 휘게 한다.
     vec3 ray = refract(vec3(0.0,0.0,-1.0),normalize(vec3(-slope,1.0)),1.0/uOptics.x);
@@ -1335,21 +1349,28 @@ vec3 waterCol(vec2 ll, vec2 p, float d, vec2 gS, float rivD, vec4 cl, float pxT,
   col*=1.0-.14*waveLight*smoothstep(.0,.09,-hs);
   col+=waveLight*vec3(.046,.173,.164)*shine*(1.0-.42*uStorm);
 
-  // 배경 흰 물마루: 높이 파형의 능선에만 가늘게 붙고, 긴 구간이 드문드문 끊어진다.
-  // 셀마다 생기는 반달·점 입자를 쓰지 않아 비처럼 같은 모양이 흘러내리지 않는다.
-  float wcT = 0.68 - 0.04*rough;
-  if (wstr > wcT && pxD > 48.0 && breaking>.027 && d>.7) {
-    vec2 cq = vec2(dot(p, wp), dot(p, wd));
-    float seg = smoothstep(.37,.77,vnoise(cq*vec2(7.5,3.)-vec2(0.,t*.06)+nW2));
-    float fine = smoothstep(.30,.72,vnoise(cq*vec2(24.,16.)-vec2(0.,t*.22)+nW1*4.));
-    float ridge = smoothstep(.027,.073,breaking)*(.78+.22*crest);
-    float amount = smoothstep(wcT, 0.95, wstr) * uW0.z * uW5.z * (0.38 + 0.34*rough);
-    float caps = ridge * seg * (0.58 + 0.42*fine + ocean.z*uOceanFlow.w) * amount * smoothstep(0.7, 2.2, d) * mix(.25,1.0,offshore);
-    // 파도를 따라 흐르는 거품은 바람을 마주한 높은 쪽에서만 잘게 끊긴다.
-    float lace=smoothstep(.31,.78,fine*.52+ocean.z*.77+nW2*.34);
-    caps+=uWavePaint.y*ridge*lace*(.25+.75*lip)*smoothstep(.7,.98,wstr)*offshore*uW0.z*uW5.z;
-    caps*=smoothstep(.13,.75,fine+.32*ocean.z);
-    col = mix(col, vec3(0.68,0.89,0.89), clamp(caps, 0.0, 0.30));
+  // 물마루의 앞쪽은 얇아 푸른빛을 통과시키고, 뒤쪽은 흰 거품이 잘게 풀린다.
+  // 큰 파도와 작은 파도가 겹치는 곳만 부서진다. 바람이 약해지면 수면에 빛만 남는다.
+  float face = smoothstep(.003,.067,breaking)*smoothstep(-.25,1.9,-back);
+  float glow = uBreakers.w*waveLight*offshore*(.5+.5*wstr);
+  col += vec3(.032,.137,.139)*glow*face*(.55+lip+.46*ocean.z);
+  float flicker=smoothstep(.47,1.,grain*.69+chop.z*.64+ocean.z*.25);
+  col+=vec3(.095,.158,.17)*glow*closeSea*flicker*(.32+face+.4*crest);
+  col *= 1.0-.15*glow*smoothstep(.24,2.,back);
+  float fresh = max(wstr, uStorm);
+  if (fresh>uBreakers.x && pxD>48. && breaking>.012 && offshore>0.) {
+    vec2 cq=vec2(dot(p,wp),dot(p,wd))-vec2(.0015,.013)*t;
+    float seg=vnoise(cq*vec2(12.,6.)+nW2+ocean.xy);
+    float fine=vnoise(cq*vec2(57.,86.)+nW1*4.+ocean.xy*3.);
+    float foam=(ocean.z+chop.z*closeSea)*uOceanFlow.w;
+    float ridge=smoothstep(.012,.063,breaking)*(.45+.55*crest);
+    float gust=smoothstep(uBreakers.x,1.,fresh)*smoothstep(48.,170.,pxD);
+    float edge=1.-smoothstep(.03,1.25,abs(back+fine*.72-.11+chop.x*3.));
+    float lace=smoothstep(.52,1.10,seg*.42+fine*.47+foam*.7+chop.x+grain*.23);
+    float caps=gust*offshore*ridge*uW0.z*uW5.z*(.09+lace*uWavePaint.y*3.35);
+    caps*=.28+edge*1.48+face*.51;
+    caps*=mix(1.,.12+1.55*flicker+.34*grain,closeSea);
+    col=mix(col,mix(vec3(.36,.74,.78),vec3(.92,.99,1.),edge),min(caps,uBreakers.y));
   }
 
   // ---------------- 해안 포말: 밀려와 부서지는 물결 (늘 켜진 외곽선이 아니다)
@@ -1734,7 +1755,7 @@ void main(){
   UNIFORMS = UNIFORMS.concat(['uOcean', 'uOptics', 'uAbsorption', 'uOceanFlow', 'uOceanTime','uTerrainDetail','uDetailSize','uDetailOn','uHydro','uHydroRect','uHydroOn','uCalendar','uTerrainPatches','uPatchRects[0]','uPatchLayers[0]','uTreeLevels','uSnowLevels','uLatitudeBands','uPatchCount','uPatchSide','uInlandRects[0]','uInlandCount','uInlandFeather','uGround','uGroundLook','uPlainLook','uSavannaBounds','uSavannaTint','uSeasonSnow','uSnowFeather']);
 
   UNIFORMS=UNIFORMS.concat(['uAlpineArea','uAlpineElevations','uAlpineShape','uAlpineMeadow','uAlpineRock','uAlpineSnow']);
-  UNIFORMS=UNIFORMS.concat(['uCoastSites[0]','uCoastCount','uCoastLook','uMicroSites[0]','uMicroCount','uOasisGreen','uBiomeRelief','uSandRipple','uDuneTexture','uReliefIterations','uNeighborRadius','uNoiseOctaves','uPackIce','uWavePaint']);
+  UNIFORMS=UNIFORMS.concat(['uCoastSites[0]','uCoastCount','uCoastLook','uMicroSites[0]','uMicroCount','uOasisGreen','uBiomeRelief','uSandRipple','uDuneTexture','uReliefIterations','uNeighborRadius','uNoiseOctaves','uPackIce','uWavePaint','uBreakers']);
   UNIFORMS.push('uBeachSwash','uTideFlat','uMapTone','uMarsh','uPolar','uFloeLook','uGlacier','uHeadland');
   UNIFORMS.push('uShelfTint','uChannelTint','uBasinTint','uFreshRipple','uFreshBed','uGrassTone','uFreshCurrent','uCourse','uBroadRiver',
     'uRiverReach','uRiverMotion','uRiverHigh','uRiverLow');
@@ -2104,6 +2125,8 @@ void main(){
     if (u.uW5) gl.uniform4f(u.uW5, fxv(Wt, 'flow', 0.74), fxv(Wt, 'ripple', 0.52), fxv(Wt, 'crest', 0.56), 0);
     if(u.uWavePaint)gl.uniform4f(u.uWavePaint,Wt.swellLight,Wt.crestLace,Wt.iceFace,
       !view.mode&&G.Game&&(G.Game.sceneryBusy||G.Game.fxLite)?1:0);
+    var br=Wt.breakers;
+    if(u.uBreakers && br)gl.uniform4f(u.uBreakers,br.wind,br.cap,br.ripple,br.scatter);
     var sf = Wt && Wt.surface, light = G.WaterLight(view);
     gl.uniform4f(u.uSurface, fxv(sf,'seaNormal',.22), fxv(sf,'battleNormal',1.5), fxv(sf,'reflection',.30), fxv(sf,'sky',.30));
     gl.uniform4f(u.uCoastSurface, fxv(sf,'coastNormal',.35), fxv(sf,'coastDetail',.14), fxv(sf,'openDetail',.70), fxv(sf,'coastFade',24));

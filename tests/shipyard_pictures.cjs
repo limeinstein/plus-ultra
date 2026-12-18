@@ -45,10 +45,15 @@ if (out) fs.mkdirSync(path.join(out, 'models'), {recursive: true});
         const key = 'ships/' + t.id, sp = G.CabinView.SPOT[t.id];
         if (G.Img.pick(G.Img.chain.ship(t.id)) !== key || G.Img.file(key) !== key + '.webp' ||
             !sp || !G.Ship3D.supports(t.id)) throw Error(t.id + ' 그림·선실·입체 모형 누락');
-        s.date.y = t.from >= 1600 ? t.from : 1599;
+        const project = G.BALANCE.yard.special[t.id];
+        s.date.y = project ? project.start : t.from >= 1600 ? t.from : 1599;
+        if (project) {
+          s.yardResearch ||= { done: {} };
+          s.yardResearch.done[project.ports[0]] = [t.id];
+        }
         const port = G.CITY_DATA.find(c => c && c.port && yard.types(c).includes(t.id));
         if (!port) throw Error(t.id + ' 판매 항구 없음');
-        if (t.from >= 1600) s.tech[port.id] = G.Ships.techSteps(port).at(-1);
+        if (project || t.from >= 1600) s.tech[port.id] = G.Ships.techSteps(port).at(-1);
         return {id:t.id, name:t.name, year:s.date.y, city:port.id, place:port.name,
           rig:G.FX.shipRig.profiles[t.id].map(m => [m[2],m[3]])};
       });
@@ -61,7 +66,7 @@ if (out) fs.mkdirSync(path.join(out, 'models'), {recursive: true});
     async function capture(name) {
       if (!out) return;
       await ready();
-      const panel = name === 'catalog-ketch' ? page.locator('#detail') : page.locator('.modal-back .win').last();
+      const panel = name.startsWith('catalog-') ? page.locator('#detail') : page.locator('.modal-back .win').last();
       await panel.screenshot({path:path.join(out, name + '.png')});
     }
     for (const {id, year, city, name} of ships) {
@@ -87,7 +92,7 @@ if (out) fs.mkdirSync(path.join(out, 'models'), {recursive: true});
       await ready();
       assert.equal(await page.locator('.shiphelp .pic canvas').getAttribute('data-img'), key);
       assert((await page.locator('.shiphelp').textContent()).includes(label),name);
-      if (id === 'shipline') await capture('shipline-detail');
+      if (['shipline','schooner','clipper','firstrate'].includes(id)) await capture(id + '-detail');
       await page.evaluate(() => { window.lookBefore = G.State.serialize(); });
       await page.locator('.ship-preview').click();
       assert.equal(await page.locator('.cx-select').inputValue(), id);
@@ -99,7 +104,7 @@ if (out) fs.mkdirSync(path.join(out, 'models'), {recursive: true});
           return c.toDataURL('image/webp',.92);
         });
         fs.writeFileSync(path.join(out,'models',id+'.webp'),Buffer.from(url.split(',')[1],'base64'));
-        if (id === 'shipline') await capture('shipline-model');
+        if (['shipline','schooner','clipper','firstrate'].includes(id)) await capture(id + '-model');
       }
       await page.locator('.cx-return').click();
       assert.equal(await page.evaluate(() => window.lookBefore === G.State.serialize()),true,id+' 외관 열람 중 일지 변경');
@@ -124,13 +129,13 @@ if (out) fs.mkdirSync(path.join(out, 'models'), {recursive: true});
             return x >= sp[0] && x <= sp[2] && y >= sp[1] && y <= sp[3];
           });
       },id),true,id+' 선실 표시');
-      if (id === 'jounseon' || id === 'korakora' || id === 'shipline') await capture(id + '-cabin');
+      if (['jounseon','korakora','shipline','schooner','clipper','firstrate'].includes(id)) await capture(id + '-cabin');
       await page.locator('.cb-stage').evaluate(el => el.closest('.win').querySelector('.title .x').click());
     }
     await ready();
     // 기본 천으로 돌리면 단면도, 돛을 바꾸면 해당 선종의 실제 모형으로 보인다.
     await page.evaluate(async () => {
-      for (const id of ['galleon','sloop']) {
+      for (const id of ['galleon','sloop','schooner','clipper','firstrate']) {
         const key = 'ships/' + id;
         await G.Img.load(key);
         const card = opt => G.Art.shipCard(id,300,165,null,opt);
@@ -169,7 +174,7 @@ if (out) fs.mkdirSync(path.join(out, 'models'), {recursive: true});
       await link.evaluate(el => el.click());
       await page.waitForSelector('#dHero canvas');
       assert.equal(await page.locator('#dTitle').textContent(),name);
-      if (id === 'ketch') await capture('catalog-ketch');
+      if (['ketch','schooner','clipper','firstrate'].includes(id)) await capture('catalog-' + id);
       await page.locator('#detail').evaluate(d => d.close());
     }
     await ready();

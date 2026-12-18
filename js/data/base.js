@@ -294,6 +294,15 @@
       step: 1000, old: [0, 10000, 30000, 70000], finalCost: 70000, discount: 0.05, famePer: 2000,
       letterExtra: 0.2, letterDays: 60, goods: ['timber', 'hemp', 'copper'],
       // 선박의 등급과 통상 연도는 선종표를 따른다. 장인이 따로 없으면 다른 연구항에서 초빙한다.
+      // 가문별 특별 건조. 일반 연구의 통상 연도 제한과 구별하고 도시의 작업 자리는 함께 쓴다.
+      special: {
+        schooner: { ports: [0], master: 68, start: 1550, cost: 400000, cargo: [60, 50, 10], days: 150,
+          field: 'ex', stat: 'found', target: 120, label: '발견', unit: '건' },
+        clipper: { ports: [24], master: 23, start: 1580, cost: 800000, cargo: [90, 70, 20], days: 210,
+          field: 'tr', stat: 'profit', target: 5000000, label: '누적 교역 이익', unit: '닢' },
+        firstrate: { ports: [38], master: 29, start: 1635, cost: 1500000, cargo: [120, 40, 60], days: 300,
+          field: 'bt', stat: 'wins', target: 40, label: '해전 승리', unit: '회' }
+      },
       projects: {
         hcarrack: { ports: [0, 7], start: 1480, cost: 40000, cargo: [30, 10, 5], days: 60 },
         panokseon: { ports: [190, 226], master: 229, start: 1525, cost: 120000, cargo: [45, 15, 15], days: 90 },
@@ -1449,7 +1458,7 @@
     cargoLoss:0.035, crossingCooldown:1, harborDepth:8, harborTurn:600, harborProgressPad:.04,
     mounts:{walk:[.58,.22,.035],porter:[.66,.30,.02],horse:[.86,.58,.02],elephant:[.94,.74,.012],
       wagon:[.28,.035,.13],donkey:[.58,.30,.05],camel:[.60,.34,.045],llama:[.58,.32,.04],yak:[.68,.43,.025],reindeer:[.48,.18,.05]},
-    shipDraft:{galleon:4.4,lgalleon:5.2,carrack:4.5,lcarrack:5.4,shipline:5.6}, shipWidthSafety:2.2, shipTurnSafety:2.6 };
+    shipDraft:{galleon:4.4,lgalleon:5.2,carrack:4.5,lcarrack:5.4,shipline:5.6,schooner:2.6,clipper:4.2,firstrate:6.2}, shipWidthSafety:2.2, shipTurnSafety:2.6 };
 
   /* 헬 난이도 (2026-12-11 사용자 요청) — 규칙은 js/systems/hell.js (G.Hell). settings.diff === 'hell'일 때만 쓴다 */
   G.BALANCE.hell = {

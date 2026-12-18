@@ -191,7 +191,17 @@
     // ------------------------------------------------ 아메리카
     { id: 'balsa', name: '발사', lv: 1, cult: 'am', cap: 60, hp: 16, crew: [5, 20], ports: 0, spd: 1.05, sails: ['sq'], maxMast: 1, price: 900, turn: 0.9, hull: 'raft',
       traits: ['raft', 'shallow'], feat: '가라앉지 않는 잉카의 뗏목배', where: '잉카 해안',
-      desc: '발사나무 통나무를 엮고 돛을 단 잉카의 뗏목배. 대포는 못 싣지만 결코 가라앉지 않는다.' }
+      desc: '발사나무 통나무를 엮고 돛을 단 잉카의 뗏목배. 대포는 못 싣지만 결코 가라앉지 않는다.' },
+    // 가문별 특별 건조. 설계 착수 시기는 일반 선종의 등장 연도와 독립적이다.
+    { id: 'schooner', name: '대형 스쿠너', lv: 5, cult: 'eu', cap: 360, hp: 78, crew: [16, 95], ports: 16, spd: 1.88, sails: ['lat', 'lat', 'lat'], maxMast: 3, price: 160000, turn: 1.55, special: true, hull: 'west',
+      traits: ['scout', 'shallow'], feat: '얕은 만을 누비는 세 돛대의 탐험선', where: '리스본 조선소 · 탐험 특별 건조',
+      desc: '세 장의 큰 삼각돛으로 맞바람을 거슬러 올라간다. 적은 선원으로 움직이지만 포격에는 약하다. 탐험가의 해도를 토대로 만든 가상의 선행 설계다.' },
+    { id: 'clipper', name: '클리퍼', lv: 5, cult: 'eu', cap: 900, hp: 105, crew: [38, 150], ports: 18, spd: 1.74, sails: ['sq', 'sq', 'sq', 'lat'], maxMast: 4, price: 280000, turn: 0.95, special: true, hull: 'west',
+      traits: ['thrift'], feat: '긴 선체와 네 돛대로 먼 시장에 먼저 닿는 쾌속 상선', where: '암스테르담 조선소 · 교역 특별 건조',
+      desc: '동인도무역선보다 화물을 300통 덜 싣는 대신 순풍을 받으면 빠르다. 값비싼 짐을 자주 나르는 상인을 위한 가상의 선행 설계다.' },
+    { id: 'firstrate', name: '1급 전열함', lv: 5, cult: 'eu', cap: 1080, hp: 245, crew: [165, 480], ports: 100, spd: 1.08, sails: ['sq', 'sq', 'lat'], maxMast: 3, price: 450000, turn: 0.58, special: true, hull: 'west',
+      traits: ['gundeck', 'sturdy', 'awe'], feat: '세 층의 포열에 최대 100문을 싣는 중무장 기함', where: '런던 조선소 · 전투 특별 건조',
+      desc: '두꺼운 선체로 전열을 지키지만 선회가 느리고 많은 선원과 보급이 든다. 가상의 선행 설계로, 1급은 군함의 분류이고 건조에는 조선 기술 5등급이 필요하다.' }
   ];
   G.SHIP = {}; G.SHIP_TYPES.forEach(function (s) { s.basePrice = s.price; if ((G.BALANCE.shipPrices || {})[s.id]) s.price = G.BALANCE.shipPrices[s.id]; s.traits = s.traits || []; s.cult = s.cult || 'eu'; G.SHIP[s.id] = s; });
   G.SHIP_CULT = { eu: '유럽', is: '이슬람·인도양', sa: '동남아시아', ea: '동아시아', am: '아메리카' };

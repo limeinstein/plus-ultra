@@ -4,9 +4,11 @@
 
 [화면 시안과 투자 계산기](shipyard-preview-20261218.html) · [현재 화면 9장](../output/figureheads_0.423_20261218/index.html) · [현재 천사상 비교표](../output/figureheads_0.423_20261218/설명_모음/천사상_비교.png)
 
-**진행 상황**　1~3차를 로컬 게임에 적용했다. [선수상 비교](../output/shipyard_1-3_20261218/01-figure.png) · [조선소 확장](../output/shipyard_1-3_20261218/02-invest.png) · [선박·장비 연구](../output/shipyard_1-3_20261218/03-research.png) · [수첩](../output/shipyard_1-3_20261218/04-notebook.png)
+**진행 상황**　1~4차를 로컬 게임에 적용했다. [선수상 비교](../output/shipyard_1-3_20261218/01-figure.png) · [조선소 확장](../output/shipyard_1-3_20261218/02-invest.png) · [선박·장비 연구](../output/shipyard_1-3_20261218/03-research.png) · [수첩](../output/shipyard_1-3_20261218/04-notebook.png)
 
-아래의 ‘현재’는 개편 전 0.423에서 확인한 값이다. 4차 특별선 3종은 기획 단계다. 시안은 실제 일지에 접근하지 않는다.
+[4차 특별 건조](../artifacts/special-ships-20261218/design.png) · [세 선종 외관](../artifacts/special-ships-20261218/smoke/fleet-6.png) · [첫 진수 기록](../artifacts/special-ships-20261218/built.png) · [해전](../artifacts/special-ships-20261218/battle.png)
+
+아래의 ‘현재’는 개편 전 0.423에서 확인한 값이다. 4차 특별선은 0.424 기준 로컬 작업본에서 확인했다. 시안은 실제 일지에 접근하지 않는다.
 
 ## 1. 한 번의 항해에서 다음 목표까지
 

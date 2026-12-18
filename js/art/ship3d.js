@@ -221,7 +221,7 @@
     }
     r.rig.sails.forEach(function(a){var m=a.mesh.material;if(!m.userData.shipBaseColor)m.userData.shipBaseColor=m.color.clone();
       var active=G.SailDesign&&G.SailDesign.design(spec.sailDesign).id!=='plain',p=r.ship.artProfile,base=p.sail||G.FX.shipArt.families[p.family].sail;
-      if(G.SailArt)G.SailArt.decorate(m,spec,base,G.Three,a.kind);
+      if(G.SailArt)G.SailArt.decorate(m,spec,base,G.Three,a);
       m.color.copy(m.userData.shipBaseColor);if(!active)m.color.multiply(r.tint);
     });
   }
@@ -477,8 +477,10 @@
     });}
     record(hull);var hullBox=new T.Box3().setFromObject(hull),rig=G.ShipModels.makeRig(ship,T,function(o){record(o);return batch(o,T);},cfg()),body=new T.Group();
     body.add(batch(hull,T),rig.root);body.updateMatrixWorld(true);
-    if(spec)dressSails({ship:ship,rig:rig,tint:new T.Color()},spec);
-    return{root:body,ship:ship,rig:rig,hullBox:hullBox,tops:tops,features:features,dispose:function(){release(body);body.clear();}};
+    var preview={ship:ship,rig:rig,tint:new T.Color()};
+    function repaint(next){dressSails(preview,next);}
+    if(spec)repaint(spec);
+    return{root:body,ship:ship,rig:rig,hullBox:hullBox,tops:tops,features:features,repaint:repaint,dispose:function(){release(body);body.clear();}};
   };
   /* 다시 쓰는 그림 (2026-11-01 항해 버벅임): 항해 화면은 배마다(spec.sid) 3D로 그린 그림을 잠깐(reuseMs) 담아 두고 그 사이 프레임에는 자리만 옮겨 다시 쓴다.
      144Hz 화면이면 배 한 척을 1초에 144번 3D로 그리던 것. 한 프레임에 새로 그리는 배는 기함 말고 reuseBudget척까지 — 나머지는 reuseMax ms까지 먼저 그린 그림으로,

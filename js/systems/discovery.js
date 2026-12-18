@@ -487,7 +487,7 @@
     if (G.SteppeCrew) G.SteppeCrew.rememberDiscovery(d.id); // 해당 지역의 첫 직접 발견일을 즉시 보존한다.
     if (d.clue && d.clue !== d.name) setTimeout(function () { UI.toast('단서 「' + d.clue + '」의 정체 — ' + d.name, 'scroll', 5200); }, 400);   // 이제부터는 발견물 이름으로 (js/data/cluenames.js)
     if (mir) st.mirage = 1;
-    s.stats.found++;
+    s.stats.found++; if (G.YardResearch) G.YardResearch.remember();
     D.collectionReward(s.stats.found);
     if (G.Encyc) { try { G.Encyc.onFind(d); } catch (e) { console.error(e); } }   // 발견물 백과사전: 한 갈래를 다 채우면 포상 (js/systems/encyclopedia.js)
     delete s.hints[d.id];

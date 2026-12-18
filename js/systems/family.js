@@ -800,6 +800,7 @@
       heirArt.artFamily = G.HomeLife.portraitFamily(k);
       if (k.portraitChoice || k.birthPortrait) heirArt.portraitId = G.HomeLife.portraitId(k);
     }
+    if (G.YardResearch) G.YardResearch.remember();
     s.player = {
       look: heirLook, heir: heirArt, g: heirArt.sex,   // 성별 — R.heroSex가 본다 (2026-11-23)
       name: F.fullName(F.given(k), k.surname != null ? k.surname : sur), given: F.given(k), surname: k.surname != null ? k.surname : sur,   // 아버지의 성을 이어 간다

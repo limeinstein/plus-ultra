@@ -217,7 +217,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     ok(await page.evaluate(() => hasUnmaskArt() && IM_REVEAL.length === 3 &&
       IM_REVEAL[0].includes('한쪽 볼에 밥풀이') && IM_REVEAL[2].includes('그래서 몰래 타셨어요') &&
       IM_SCENES.some(x => x.text.includes('밥풀을 뗀다') && x.shot.includes('sy_imcheosa') && !x.shot.includes('_mask'))),
-      '밥풀 한 톨 원화는 정체 공개부터 소영의 질문까지, 합류 뒤 수첩에서 다시 보기');
+      '밥풀 두 톨 원화는 정체 공개부터 소영의 질문까지, 합류 뒤 수첩에서 다시 보기');
     const c2 = await concertAt(177, 'learn');
     ok(c2.r && c2.cast === 4 && c2.rep.includes(6), '넷의 첫 공연(항주): 무대에 넷 · 고장 노래를 배움 — 관객 ' + c2.r.crowd);
     await step('4막 왜구 → 해전 → 밧줄', async () => {
