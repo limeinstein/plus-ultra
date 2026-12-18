@@ -164,13 +164,16 @@ function check(links) {
   let roles = 0;
   for (const [actor, role] of Object.entries(G.DISC_CAST_ROLE)) {
     party([actor]);
-    ok(ds.role(s.mates[0]) === role, '배역 '+actor);
     const found = Object.keys(G.DISC_STORIES).some(id => {
       const p = ds.plan(G.DISC[id]);
       return p.kind === 'arc' && p.lines.some(l => l.id === actor && l.who === role);
     });
     ok(found, '대본 배역 '+actor);
     roles++;
+  }
+  for (const [id,actor] of [['ds_759','cncrew_fan_yong'], ['ds_765','xy_yukino']]) {
+    party([actor]);
+    ok(visit(id).lines.some(l => l.id === actor && l.who === ds.role(s.mates[0])), '기존 배역 '+actor);
   }
   let deputies = 0;
   for (const [id, story] of Object.entries(G.DISC_STORIES)) {

@@ -65,7 +65,6 @@
   DS.role = function (m) {
     var d = G.MATE[m.id] || {}, desc = d.desc || '', v = G.Voice ? G.Voice.typeOf(d) : 'plain', sk = d.sk || {}, f = d.g === 'f';
     if (G.DISC_STORY_ROLES.indexOf(d.discRole) >= 0) return d.discRole;
-    if (G.DISC_CAST_ROLE && G.DISC_CAST_ROLE[m.id]) return G.DISC_CAST_ROLE[m.id];
     if (d.id === 'snow_white') return '백설';
     if (d.id === 'sleeping_beauty') return '잠공';
     if (d.id === 'cinderella') return '신데렐라';
@@ -94,6 +93,10 @@
     if (v === 'polite') return '군인';
     return '베테랑';
   };
+  // 추가 배역을 맡아도 원래 배역의 문답과 합창에는 계속 참여한다.
+  function fits(m, role) {
+    return DS.role(m) === role || !!(G.DISC_CAST_ROLE && G.DISC_CAST_ROLE[m.id] === role);
+  }
   /** 원고의 인물 이름은 실제 동료 ID로만 바꾼다. 이름이 없다고 새 사람을 만들어 세우지 않는다. */
   DS.actor = function (label, crew) {
     crew = crew || DS.crew(); var key = norm(String(label).replace(/\([^)]*\)/g, '')), ids = (G.DISC_STORY_ACTORS || {})[key] || [];
@@ -152,7 +155,7 @@
     if (kin) candidates.push({ m: kin.m, row: { actor: kin.d.name, text: kin.text, tag: '인연', named: true } });
     if (companion) candidates.push({ m: companion.m, row: { actor: companion.d.name, text: companion.text, tag: '관찰' } });
     ch.cast.filter(function (c) { return !c.named && c.actor !== '부관' && c.actor !== '망대 선원'; }).forEach(function (c) {
-      var m = crew.filter(function (x) { return DS.role(x) === c.actor && x !== adj; })[0]; if (m) candidates.push({ row: c, m: m });
+      var m = crew.find(function (x) { return x !== adj && fits(x, c.actor); }); if (m) candidates.push({ row: c, m: m });
     });
     // 합창은 관계 인물과 부관을 남겨 두고 일반 배역 한 자리에 엘프를 앉힌다.
     if (elf && !(adjRow && isElf(adj))) {
@@ -204,7 +207,7 @@
       r.arcs.forEach(function (a) {
         if (seen(t, d.id, a.key)) return;
         if (a.afterPrimary && (visits(t,d.id)<1 || r.arcs.some(function (p) { return !p.afterPrimary && !seen(t,d.id,p.key); }))) return;
-        crew.filter(function (m) { return a.role === '부관' ? m === adj : DS.role(m) === a.role; }).forEach(function (m) {
+        crew.filter(function (m) { return a.role === '부관' ? m === adj : fits(m, a.role); }).forEach(function (m) {
           candidates.push({ key: a.key, m: m, role: a.role, tag: a.tag, lines: render(a.lines, { m: m, role: a.role }, crew), priority: 4, rec: r.key, extra: a.extra });
         });
       });
