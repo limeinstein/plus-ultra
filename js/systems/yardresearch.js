@@ -11,22 +11,57 @@
     var p = projects[id];
     return p && p.ports.indexOf(c.id) >= 0 && !c.lair && R.facilities(c).shipyard;
   }
-  Q.projects = function (c) { return Object.keys(projects).filter(function (id) { return local(c, id); }); };
   Q.item = function (id) { return G.SHIP[id] || G.CANNON[id] || G.FIGUREHEAD[id]; };
   Q.done = function (c, id) { return !!(book().done && book().done[c.id] && book().done[c.id].indexOf(id) >= 0 && local(c, id)); };
   Q.active = function (c) { return (book().jobs || {})[c.id]; };
+  // 각 연구항은 착수 시기가 된 선박 중 통상 건조일이 가장 가까운 한 종만 앞당긴다.
+  // 옛 일지에서 이미 비용을 낸 과제는 순서가 달라도 그대로 마친다.
+  Q.nextShip = function (c) {
+    var job = Q.active(c), y = S().date.y, next = null;
+    if (job && G.SHIP[job.id] && !B.special[job.id]) return job.id;
+    Object.keys(B.projects).forEach(function (id) {
+      var p = B.projects[id];
+      if (p.gear || y < p.start || y >= G.SHIP[id].from || !local(c, id) || Q.done(c, id)) return;
+      if (!next || G.SHIP[id].from < G.SHIP[next].from) next = id;
+    });
+    return next;
+  };
+  Q.specials = function () {
+    return Object.keys(B.special).filter(function (id) {
+      var p = B.special[id], c = G.CITY_DATA[p.ports[0]];
+      return S().date.y >= p.start || Q.done(c, id) || (Q.active(c) || {}).id === id;
+    });
+  };
+  Q.projects = function (c) {
+    var next = Q.nextShip(c);
+    return Object.keys(projects).filter(function (id) {
+      if (!local(c, id)) return false;
+      return projects[id].gear || id === next || Q.done(c, id) || (Q.active(c) || {}).id === id ||
+        !!(B.special[id] && S().date.y >= projects[id].start);
+    });
+  };
+  // 선실의 외관 목록에는 공개된 선종과 직접 완성하거나 보유한 선종만 싣는다.
+  Q.knownShip = function (t) {
+    var p = projects[t.id];
+    if (t.special ? S().date.y >= p.start : !t.from || S().date.y >= t.from) return true;
+    return Q.owned(t.id) || !!(p && p.ports.some(function (k) { return Q.done(G.CITY_DATA[k], t.id); }));
+  };
   Q.gear = function (c, id) {
     var p = projects[id];
     return !!(p && p.gear && Q.done(c, id) && G.Ships.tech(c) >= p.lv);
   };
-  Q.plan = function () { return book().plan; };
+  Q.plan = function () {
+    // 예전에 미리 세운 계획과 초빙장은 지우지 않고 해당 차례가 오면 다시 표시한다.
+    var a = book().plan, c = a && G.CITY_DATA[a.city];
+    if (c && local(c, a.id) && (Q.normal(c, a.id) || Q.projects(c).indexOf(a.id) >= 0)) return a;
+  };
   Q.master = function (c, id) {
     var p = projects[id];
     return p.master == null ? p.ports.find(function (x) { return x !== c.id; }) : p.master;
   };
   Q.invited = function (c, id) { return !!(book().letters || {})[c.id + '/' + id]; };
   Q.setPlan = function (c, id) {
-    if (!here(c) || !local(c, id) || Q.done(c, id) || Q.normal(c, id) || (Q.active(c) || {}).id === id) return false;
+    if (!here(c) || Q.projects(c).indexOf(id) < 0 || Q.done(c, id) || Q.normal(c, id) || (Q.active(c) || {}).id === id) return false;
     write().plan = { city: c.id, id: id };
     return true;
   };
@@ -110,6 +145,7 @@
       if (t.special && !Q.progress(id).qualified) why.push('가문 실적과 명성 업적 필요');
       if (Q.active(c)) why.push('이 도시에서 연구 진행 중');
       if (s.date.y < p.start) why.push(p.start + '년부터 착수');
+      else if (!p.gear && !t.special && Q.nextShip(c) !== id) why.push('이 항구에서 앞선 선박부터 연구하세요.');
       if (G.Ships.tech(c) < lv) why.push('기술 ' + lv + '등급 필요');
       if (!invited && !letter) why.push('장인 초빙 필요');
       if (invited && letter) why.push('이미 장인을 초빙했습니다');
@@ -148,6 +184,7 @@
     }
   }
   Q.start = function (offer) {
+    if (!offer) return false;
     var s = S(), c = G.CITY_DATA[offer.city];
     if (!here(c)) return false;
     var q = Q.quote(c, offer.id, offer.letter);

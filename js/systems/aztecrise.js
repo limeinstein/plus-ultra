@@ -354,7 +354,7 @@
     });
     var bt = G.Fame ? G.Fame.add('bt', k.fame) : 0;
     s.player.notoriety = (s.player.notoriety || 0) + k.noto;
-    log('아즈텍 제국이 무너졌다. ' + names.join('·') + U.jx(names.join('·'), '이/가') + ' ' + owner + '의 영토가 되었다. (전투 명성 +' + U.num(bt) + ' · 악명 +' + k.noto + ')');
+    G.State.logHistory('아즈텍 제국이 무너졌다. ' + names.join('·') + U.jx(names.join('·'), '이/가') + ' ' + owner + '의 영토가 되었다. (전투 명성 +' + U.num(bt) + ' · 악명 +' + k.noto + ')', 'changed');
     UI.toast('아즈텍 제국의 멸망 — ' + names.join('·') + U.jx(names.join('·'), '이/가') + ' ' + owner + ' 영토로' + (b.gold ? ' · 금 ' + U.num(b.gold) + '통' : ''), 'crown', 7000);
     refresh();
   }
@@ -385,11 +385,11 @@
   AR.daily = function () {
     var s = S(), b = s && s.aztecRise, out = []; if (!b) return out;
     var t = today(), d = dayNow(), told = b.told || (b.told = {});
-    function news(key, ok, icon, text) { if (!told[key] && ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); } }
+    function news(key, ok, icon, text) { if (!told[key] && ok) { told[key] = 1; out.push({ icon: icon, history: true, historyType: b.won ? 'changed' : 'player', text: text }); } }
     // 기한을 넘겼다 — 익스틀릴소치틀은 다른 하얀 사람과 손잡는다, 코르테스 이야기가 다시 열린다
     if (b.ally && !b.won && !b.lapsed && t > K().allyTo) {
       b.lapsed = 1; releaseAztec(b);
-      out.push({ icon: 'scroll', history: true, text: '【북쪽 둑길의 북】 하나의 갈대의 해가 저물도록 제독은 오지 않았다. 텍스코코의 왕자 익스틀릴소치틀이 동쪽 바다에서 온 다른 하얀 사람 — 코르테스라는 사내와 손을 잡았다는 소문이 돈다.' });
+      out.push({ icon: 'scroll', history: true, historyType: 'player', text: '【북쪽 둑길의 북】 하나의 갈대의 해가 저물도록 제독은 오지 않았다. 텍스코코의 왕자 익스틀릴소치틀이 동쪽 바다에서 온 다른 하얀 사람 — 코르테스라는 사내와 손을 잡았다는 소문이 돈다.' });
     }
     if (b.won) {
       var owner = (s.conquests && s.conquests[TENOCH] && s.conquests[TENOCH].owner) || '제독의 나라';

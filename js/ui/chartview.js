@@ -162,7 +162,11 @@
     var ship = base && base.type === 'ship' && Number.isFinite(base.lon) && Number.isFinite(base.lat) ? base : null;
     var wrap = U.el('div', 'chartview');
     var searchId = 'chart-search-' + (++searchSerial);
-    wrap.innerHTML = '<div class="cv-search"><label for="' + searchId + '">도시 찾기</label><input id="' + searchId + '" type="search" placeholder="알고 있는 도시 이름" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' + searchId + '-list"><div class="cv-results" id="' + searchId + '-list" role="listbox" hidden></div></div>' +
+    wrap.innerHTML = '<div class="cv-search"><label for="' + searchId + '">도시 찾기</label><input id="' + searchId + '" type="search" placeholder="이름·별칭·지역·국가 검색" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' + searchId + '-list">' +
+      '<div class="cv-sort" role="group" aria-label="도시 정렬">정렬 ' +
+      [['name', '이름'], ['region', '지역'], ['owner', '국가'], ['size', '규모']].map(function (o) {
+        return '<button type="button" data-sort="' + o[0] + '" aria-pressed="' + (o[0] === 'name') + '">' + o[1] + '</button>';
+      }).join('') + '</div><div class="cv-results" id="' + searchId + '-list" role="listbox" hidden></div></div>' +
       '<div class="cv-plot"><canvas class="cv-map" width="' + W + '" height="' + H + '"></canvas>' +
       '<div class="cv-zoom"><button class="btn small" data-z="in" title="확대">＋</button><button class="btn small" data-z="out" title="축소">－</button><button class="btn small" data-z="all" title="알려진 해도 전체">전체</button><button class="btn small" data-z="me" title="지금 위치">여기</button>' +
       (ship ? '<button class="btn small" data-z="ship" title="배가 정박한 곳 보기">' + G.icon('ship') + '내 배</button>' : '') + '</div>' +
@@ -438,33 +442,75 @@
 
     // 알고 있는 현존 도시만 찾는다. 선택은 위치·요약만 바꾸고 항해 명령은 기존 단추를 쓴다.
     var search = wrap.querySelector('.cv-search'), field = search.querySelector('input'), hits = search.querySelector('.cv-results');
-    var matches = [], active = 0;
-    function fold(t) { return String(t || '').replace(/\s+/g, '').toLocaleLowerCase(); }
+    var matches = [], active = 0, sort = 'name', desc = false, cityRows, selected;
     function closeSearch() { hits.hidden = true; field.setAttribute('aria-expanded', 'false'); field.removeAttribute('aria-activedescendant'); }
     function chooseCity(c) {
-      closeSearch(); field.value = c.name;
+      closeSearch(); field.value = G.cityName(c);
       view.lon = c.lon; view.lat = c.lat; view.span = Math.min(view.span, 32); clampView(); showCity(c);
     }
     function markSearch() {
-      U.$$('button', hits).forEach(function (b, i) { b.classList.toggle('on', i === active); b.setAttribute('aria-selected', i === active ? 'true' : 'false'); });
-      var b = hits.querySelectorAll('button')[active];
-      if (b) { field.setAttribute('aria-activedescendant', b.id); b.scrollIntoView({ block: 'nearest' }); }
+      var b = matches[active] && matches[active].button;
+      if (selected && selected !== b) {
+        selected.classList.remove('on'); selected.setAttribute('aria-selected', 'false');
+      }
+      if (b) {
+        if (selected !== b) { b.classList.add('on'); b.setAttribute('aria-selected', 'true'); }
+        field.setAttribute('aria-activedescendant', b.id);
+        b.scrollIntoView({ block: 'nearest' });
+      } else field.removeAttribute('aria-activedescendant');
+      selected = b;
     }
-    field.oninput = function () {
-      var q = fold(field.value); active = 0;
-      if (!q) { matches = []; closeSearch(); return; }
-      matches = cities().filter(function (c) { return fold([c.name].concat(c.aliases || []).join(' ')).indexOf(q) >= 0; }).sort(function (a, b) { return (fold(b.name) === q ? 1 : 0) - (fold(a.name) === q ? 1 : 0) || a.name.localeCompare(b.name, 'ko'); });
-      hits.innerHTML = matches.length ? matches.map(function (c, i) { return '<button type="button" role="option" id="' + searchId + '-hit-' + i + '">' + U.esc(c.name) + ' <small>' + U.esc(G.REGIONS[c.region] || '') + '</small></button>'; }).join('') : '<div class="cv-empty" role="status">알고 있는 도시 중에 일치하는 곳이 없습니다.</div>';
-      U.$$('button', hits).forEach(function (b, i) { b.onclick = function () { chooseCity(matches[i]); }; });
+    function showMatches() {
+      if (!cityRows) cityRows = cities().map(function (c, i) {
+        var region = G.REGIONS[c.region] || '', owner = R.cityOwner(c) || '', name = G.cityName(c);
+        var detail = [region, owner, G.CityIcon.label(c)].filter(Boolean).join(' · ');
+        return { city: c, name: name, region: region, owner: owner, size: G.CityIcon.mapSize(c),
+          id: searchId + '-hit-' + i, detail: detail, exact: G.ListSearch.fold(name), original: G.ListSearch.fold(c.name),
+          text: G.ListSearch.fold([c.name, detail, name !== c.name ? name : ''].concat(c.aliases || []).join(' ')) };
+      });
+      var q = G.ListSearch.fold(field.value), match = G.ListSearch.matchFolded(field.value);
+      active = 0;
+      matches = cityRows.filter(function (r) { return match(r.text); }).sort(function (a, b) {
+        var exact = q && sort === 'name' ? Number(b.exact === q || b.original === q) - Number(a.exact === q || a.original === q) : 0;
+        var cmp = sort === 'size' ? a.size - b.size : a[sort].localeCompare(b[sort], 'ko');
+        return exact || (desc ? -cmp : cmp) || a.name.localeCompare(b.name, 'ko');
+      });
+      // 도시마다 단추 하나를 쓰고, 방향키로 옮길 때는 앞뒤 두 곳만 바꾼다.
+      if (matches.length) G.ListSearch.showRows(hits, matches.map(function (r) {
+        if (!r.button) {
+          var b = r.button = U.el('button', '', U.esc(r.name) + ' <small>' + U.esc(r.detail) + '</small>');
+          b.type = 'button'; b.id = r.id; b.tabIndex = -1;
+          b.setAttribute('role', 'option'); b.setAttribute('aria-selected', 'false');
+          b.onclick = function () { chooseCity(r.city); };
+        }
+        return r.button;
+      }));
+      else hits.innerHTML = '<div class="cv-empty" role="status">알고 있는 도시 중에 일치하는 곳이 없습니다.</div>';
       hits.hidden = false; field.setAttribute('aria-expanded', 'true'); markSearch();
-    };
+    }
+    field.oninput = showMatches;
+    field.onclick = function () { if (hits.hidden) showMatches(); };
+    var sortButtons = U.$$('.cv-sort button', search);
+    sortButtons.forEach(function (btn) {
+      btn.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); };
+      btn.onclick = function () {
+        var key = btn.dataset.sort;
+        desc = sort === key && !hits.hidden ? !desc : key === 'size';
+        sort = key;
+        sortButtons.forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+        search.querySelector('.cv-sort').classList.toggle('desc', desc);
+        field.focus({ preventScroll: true });
+        showMatches();
+      };
+    });
     field.onkeydown = function (e) {
       if (e.isComposing) return;
       if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeSearch(); field.blur(); }
-      else if (!hits.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.stopPropagation(); e.preventDefault();
+        if (hits.hidden) { showMatches(); return; }
         if (matches.length) { active = (active + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length; markSearch(); }
-      } else if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); if (!hits.hidden && matches[active]) chooseCity(matches[active]); }
+      } else if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); if (!hits.hidden && matches[active]) chooseCity(matches[active].city); }
     };
     wrap.addEventListener('mousedown', function (e) { if (!search.contains(e.target)) closeSearch(); });
 

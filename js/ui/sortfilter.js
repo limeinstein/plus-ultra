@@ -9,6 +9,56 @@
   var U = G.U;
   function S() { return G.Game && G.Game.state; }
 
+  // 수첩과 해도에서 띄어쓰기와 대소문자를 무시한다. 여러 낱말은 모두 들어 있어야 한다.
+  var LS = G.ListSearch = {};
+  LS.fold = function (text) { return text.toLowerCase().replace(/\s+/g, ''); };
+  // 한 번 다듬어 둔 목록에서 검색어만 바꿔 가며 찾는다.
+  LS.matchFolded = function (query) {
+    if (!query.trim()) return function () { return true; };
+    var words = query.trim().toLowerCase().split(/\s+/);
+    return function (line) {
+      for (var i = 0; i < words.length; i++) if (line.indexOf(words[i]) < 0) return false;
+      return true;
+    };
+  };
+  LS.match = function (query) {
+    if (!query.trim()) return function () { return true; };
+    var test = LS.matchFolded(query);
+    return function (text) { return test(LS.fold(text)); };
+  };
+  // 검색어를 한 글자 더 쳤을 때 남아 있는 줄은 떼었다 붙이지 않는다.
+  // 순서가 바뀌면 이미 있던 줄도 새 위치에 끼워 넣는다.
+  LS.showRows = function (box, rows) {
+    if (!box.firstChild) { box.append(...rows); return; }
+    var keep = new Set(rows), node = box.firstChild;
+    while (node) {
+      var next = node.nextSibling;
+      if (!keep.has(node)) node.remove();
+      node = next;
+    }
+    node = box.firstChild;
+    rows.forEach(function (row) {
+      if (node === row) node = node.nextSibling;
+      else box.insertBefore(row, node);
+    });
+  };
+  LS.input = function (label, hint) {
+    return '<input type="search" class="nb-search" autocomplete="off" aria-label="' + U.esc(label + ' 검색') + '" placeholder="' + U.esc(hint) + '">';
+  };
+  LS.wire = function (bar, onChange) {
+    var q = bar.querySelector('.nb-search');
+    q.oninput = function () { onChange(q.value); };
+    q.onkeydown = function (e) {
+      e.stopPropagation();
+      if (e.isComposing) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (q.value) { q.value = ''; q.oninput(); } else q.blur();
+      } else if (e.key === 'Enter') e.preventDefault();
+    };
+    return q;
+  };
+
   // ---------------------------------------------------------------- 발견물: 갈래·정렬
   var DP = G.DiscPick = {};
   /** 줄에 붙일 data- 속성: 갈래·이름·찾은 날 (+ 덧붙일 값 extra {val}) */
@@ -74,7 +124,10 @@
       var proof = st.sort === 'own' ? Number(G.R.isProof(a.it)) - Number(G.R.isProof(b.it)) : 0;
       return proof || (IC.idx(a.k) - IC.idx(b.k)) || nm(a).localeCompare(nm(b), 'ko');
     });
-    else if (st.sort === 'name') arr.sort(function (a, b) { return nm(a).localeCompare(nm(b), 'ko'); });
+    else if (st.sort === 'name' || st.sort === 'nameDesc') arr.sort(function (a, b) {
+      return (st.sort === 'nameDesc' ? -1 : 1) * nm(a).localeCompare(nm(b), 'ko');
+    });
+    else if (st.sort === 'qty') arr.sort(function (a, b) { return G.R.itemQty(b.it) - G.R.itemQty(a.it) || nm(a).localeCompare(nm(b), 'ko'); });
     else if (st.sort === 'pin') arr.sort(function (a, b) { return (IP.is(b.it) - IP.is(a.it)) || (a.i - b.i); });
     return arr;
   };
@@ -89,7 +142,9 @@
       '<button type="button" class="ck-cat' + (st.cat === 'own' ? ' on' : '') + '" data-icf="own">내 물품 <small>' + own + '</small></button>' +
       keys.map(function (k) { return '<button type="button" class="ck-cat' + (st.cat === k ? ' on' : '') + '" data-icf="' + k + '">' + U.esc(IC.name(k)) + ' <small>' + n[k] + '</small></button>'; }).join('') +
       (pins ? '<button type="button" class="ck-cat pin' + (st.cat === 'pin' ? ' on' : '') + '" data-icf="pin">' + G.icon('pin') + '고정 <small>' + pins + '</small></button>' : '') + '</div>' +
-      '<label class="ck-sortl">정렬 <select class="icf-sort">' + [['own', '내 물품 먼저'], ['base', '가진 차례'], ['kind', '종류'], ['name', '이름'], ['pin', '고정한 것 먼저']].map(function (o) { return '<option value="' + o[0] + '"' + ((st.sort || 'base') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>';
+      LS.input('소지품', '이름·종류·설명 검색') +
+      '<label class="ck-sortl">정렬 <select class="icf-sort">' + [['own', '내 물품 먼저'], ['base', '가진 차례'], ['kind', '종류'], ['name', '이름순'], ['nameDesc', '이름 역순'], ['qty', '수량 많은 순'], ['pin', '고정한 것 먼저']].map(function (o) { return '<option value="' + o[0] + '"' + ((st.sort || 'base') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+      '<small class="icf-count" role="status"></small></div>';
   };
   /** 단추·정렬을 잇는다 — 바뀌면 onChange() (다시 그리기) */
   IC.wireBar = function (box, st, onChange) {

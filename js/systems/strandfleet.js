@@ -216,7 +216,7 @@
       if (left <= 0) {
         s.strands.splice(s.strands.indexOf(rec), 1);
         G.State.log(rec.place + '에 남겨 두었던 ' + nm + U.jx(nm, '이/가') + ' 끝내 찾으러 오지 않아 버려졌다.');
-        out.push({ icon: 'skull', text: rec.place + '에 남겨 두었던 ' + nm + U.jx(nm, '은/는') + ' ' + Math.round(num(B().keepDays, 730) / 365) + '년이 지나도록 찾으러 가지 않아 폐기되었다. 싣고 있던 짐도 모두 잃었다.', history: true });
+        out.push({ icon: 'skull', text: rec.place + '에 남겨 두었던 ' + nm + U.jx(nm, '은/는') + ' ' + Math.round(num(B().keepDays, 730) / 365) + '년이 지나도록 찾으러 가지 않아 폐기되었다. 싣고 있던 짐도 모두 잃었다.', history: true, historyType: 'player' });
         return;
       }
       warn.forEach(function (w) { if (left <= w && !rec.warned[w]) { rec.warned[w] = 1; if (left > 1) out.push({ icon: 'hourglass', text: rec.place + '에 남겨 둔 ' + nm + U.jx(nm, '이/가') + ' ' + left + '일 뒤면 버려집니다. 그 전에 찾으러 가야 합니다.' }); } });

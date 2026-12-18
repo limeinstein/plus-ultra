@@ -149,7 +149,7 @@
     var st = S().disc[d.id], v = V.state();
     if (!st || !st.me || st.rival || st.late || !(st.reported || st.announced) || v.honors[d.id]) return false;
     v.honors[d.id] = { date: today() }; S().player.gold += K().firstGold; G.Fame.add('ex', K().firstFame);
-    G.State.log('최초 발표 「' + d.name + '」 — 칭호 「' + d.name + '의 선구자」 · 금화 ' + K().firstGold + '닢.');
+    G.State.logHistory('최초 발표 「' + d.name + '」 — 칭호 「' + d.name + '의 선구자」 · 금화 ' + K().firstGold + '닢.', 'player');
     UI.toast('최초 발표의 영예 — 「' + d.name + '의 선구자」 · 금화 ' + K().firstGold + '닢 · 탐험 명성 +' + K().firstFame, 'flag', 4800); G.Game.refreshHud(); return true;
   };
   V.titles = function () { return Object.keys(V.state().honors).filter(function (id) { return G.DISC[id] && !G.Disc.isChartSurvey(id); }).map(function (id) { return G.DISC[id].name + '의 선구자'; }); };
@@ -190,7 +190,7 @@
     V.events(true).filter(function (e) { return e.subscription && !e.done && !!v.knowledge[e.id] && V.phase(e) === 'live'; }).forEach(function (e) {
       var phase = V.phase(e), key = e.id + ':' + phase;
       if (v.notices[key]) return; v.notices[key] = today();
-      out.push({ icon: 'scroll', history: true, text: '들은 소식 확인: ' + e.name + ' — ' + e.place + '에서 ' + textDate(e.to) + '까지 참여할 수 있다.' });
+      out.push({ icon: 'scroll', history: true, historyType: 'player', text: '들은 소식 확인: ' + e.name + ' — ' + e.place + '에서 ' + textDate(e.to) + '까지 참여할 수 있다.' });
     });
     Object.keys(s.disc || {}).forEach(function (id) { var d = G.DISC[id]; if (d && d.rival) V.first(d); });   // 기록이 있는 발견만
     Object.keys(v.tasks).forEach(function (id) { var t = v.tasks[id]; if (!t.paid && !t.expired && s.day > t.due) { t.expired = true; out.push({ icon: 'scroll', text: '「' + G.DISC[id].name + '」 재조사 의뢰 기한이 지났다. 발견과 연쇄는 계속할 수 있고, 계획에서 의뢰를 다시 받을 수 있다.' }); } });

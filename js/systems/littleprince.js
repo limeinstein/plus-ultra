@@ -45,6 +45,7 @@
   // ---------------------------------------------------------------- 조건
   LP.ready = function () {
     var s = S(); if (!s || !G.MATE[ID]) return false;
+    if (s.arslan && s.arslan.finale == null) return false;   // 아르슬란은 4막의 사하라에서 만난다.
     var p = st();
     return (!p.phase || p.phase === 'met') && !row() && !s.flags['gone_' + ID];
   };

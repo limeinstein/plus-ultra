@@ -114,14 +114,14 @@
       s.princess = p = { lady: d.id, stage: 0, sp: sp.id, day0: s.day, nextCall: nextCall(s.date) };
       markCity(sp.city);
       var msg = fill(L.news);
-      out.push({ icon: 'crown', text: msg, history: true });
+      out.push({ icon: 'crown', text: msg, history: true, historyType: 'player' });
       G.State.log(msg);
       return out;
     }
     if (p.stage >= 1 && p.due) {
       var left = P.remain();
       if (left === 180 && !p.reminded && p.stage < 3) { p.reminded = 1; out.push({ icon: 'hourglass', text: fill(L.remind) }); }
-      if (left < 0 && p.stage < 3) { out.push({ icon: 'crown', text: fill(lady().clue ? '{realm} 궁정이 {royal}의 수색을 다른 이에게 맡겼다.' : L.late), history: true }); fail('late'); }
+      if (left < 0 && p.stage < 3) { out.push({ icon: 'crown', text: fill(lady().clue ? '{realm} 궁정이 {royal}의 수색을 다른 이에게 맡겼다.' : L.late), history: true, historyType: 'player' }); fail('late'); }
     }
     // 특명을 내린 자리가 비면 같은 나라에서 알현할 수 있는 군주에게로 옮긴다
     if (!SP().present(G.SPONSOR[p.sp])) { var sp2 = crown(); if (sp2) p.sp = sp2.id; }

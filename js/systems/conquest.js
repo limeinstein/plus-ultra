@@ -122,7 +122,7 @@
       if (G.Game.refreshHud) G.Game.refreshHud();
       // 성문 안에서 점령하면 거리에 돌아가기 전에도 상단의 소유국을 바꾼다.
       if (loc.mode === 'city' && loc.city === c.id && G.Game.cityHud) G.Game.cityHud();
-      G.State.log(c.name + '의 수비대와 증원군을 모두 격퇴하여 ' + owner + ' 영토로 점령했다. (전투 명성 +' + U.num(famed) + ' · 악명 +' + gain.notoriety + ')');
+      G.State.logHistory(c.name + '의 수비대와 증원군을 모두 격퇴하여 ' + owner + ' 영토로 점령했다. (전투 명성 +' + U.num(famed) + ' · 악명 +' + gain.notoriety + ')', 'changed');
       await UI.say(c.name + U.jx(c.name, '을/를') + ' 점령했습니다. 이제 ' + owner + '의 영토입니다.\n본국에 소식이 전해져 명성이 높아졌습니다 — 전투 명성 +' + U.num(famed) + '. 이웃 나라들 사이에는 악명이 퍼졌습니다 — 악명 +' + gain.notoriety + '.', G.Scenes.mateSpeaker('first'));
       return true;
     } finally {

@@ -387,7 +387,7 @@
     finish('fall', prince ? 'prince' : 'emperor');
     st().told.fallDay = s.day;
     hint('inca');
-    log('쿠스코 코리칸차에서 잉카의 술 장식을 거두고 근위대를 무너뜨렸다. 잉카 제국이 무너지고 그 땅이 ' + owner + '의 영토가 되었다. (금화 +' + U.num(K.fallGold) + ' · 전투 명성 +' + bt + ')');
+    G.State.logHistory('쿠스코 코리칸차에서 잉카의 술 장식을 거두고 근위대를 무너뜨렸다. 잉카 제국이 무너지고 그 땅이 ' + owner + '의 영토가 되었다. (금화 +' + U.num(K.fallGold) + ' · 전투 명성 +' + bt + ')', 'changed');
     UI.toast('잉카 제국 멸망 — 쿠스코·툼베스·키토 등이 ' + owner + '의 영토로', 'castle', 7000);
     refresh();
   }
@@ -458,7 +458,7 @@
     trust('in_inca', 40); crownTrust(-10);
     finish('saved', emp);
     hint('inca');
-    log('카하마르카에서 사파 잉카와 함께 피사로의 원정대를 물리쳤다. 잉카 제국은 무너지지 않았다. (금화 +' + U.num(K.savedGold) + ' · 사교 명성 +' + so + ' · 전투 명성 +' + bt + ')');
+    G.State.logHistory('카하마르카에서 사파 잉카와 함께 피사로의 원정대를 물리쳤다. 잉카 제국은 무너지지 않았다. (금화 +' + U.num(K.savedGold) + ' · 사교 명성 +' + so + ' · 전투 명성 +' + bt + ')', 'changed');
     UI.toast('잉카 제국 존속 — 예언이 깨졌다', 'sun', 7000);
     await rumiJoin();
     refresh();
@@ -494,14 +494,14 @@
     // 3장을 놓쳤다 — 역사대로
     if (a3Waiting() && t > K.capture) {
       b.a3 = 'miss'; finish('history', 'a3miss');
-      out.push({ icon: 'skull', history: true, text: '【카하마르카】 제독은 카하마르카에 오지 않았다. 경고를 들었던 사파 잉카도 끝내 광장으로 들어섰고, 숨어 있던 피사로의 기병과 대포가 쏟아져 나왔다. 아타우알파가 사로잡혔다 — 예언은 늦게, 그러나 끝내 찾아왔다.' });
+      out.push({ icon: 'skull', history: true, historyType: 'player', text: '【카하마르카】 제독은 카하마르카에 오지 않았다. 경고를 들었던 사파 잉카도 끝내 광장으로 들어섰고, 숨어 있던 피사로의 기병과 대포가 쏟아져 나왔다. 아타우알파가 사로잡혔다 — 예언은 늦게, 그러나 끝내 찾아왔다.' });
     }
   }
   IS.daily = function () {
     var s = S(), out = []; if (!s) return out;
     var b = st(), t = today(), told = b.told;
     lateMiss(b, t, out);
-    function news(key, when, ok, icon, text) { if (!told[key] && t >= when && ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); } }
+    function news(key, when, ok, icon, text) { if (!told[key] && t >= when && ok) { told[key] = 1; out.push({ icon: icon, history: true, historyType: 'changed', text: text }); } }
     if (b.end === 'fall') {
       var own = b.owner || '제독의 나라';
       news('fallPizarro', 15320515, true, 'scroll', b.endDay < 15320515
@@ -513,7 +513,7 @@
           told.gold = 1;
           var home = s.player.nation === 'PT' ? LISBON : SEVILLE;
           if (G.Econ && G.Econ.start && G.Econ.DEF && G.Econ.DEF.incagold) { try { var e = G.Econ.start('incagold', home, { k: 1 }); if (e) e.told = 'on'; } catch (er) { console.error(er); } }
-          out.push({ icon: 'coin', history: true, text: '【잉카의 황금】 쿠스코의 금판과 금 정원을 녹인 금괴가 ' + (home === LISBON ? '리스본' : '세비야') + '에 들어왔다. 금괴가 산처럼 쌓여 둘레 큰 도시들에서 금값이 뚝 떨어진다. 사람들은 처음으로 「금이 흔한 세상」을 본다.' });
+          out.push({ icon: 'coin', history: true, historyType: 'changed', text: '【잉카의 황금】 쿠스코의 금판과 금 정원을 녹인 금괴가 ' + (home === LISBON ? '리스본' : '세비야') + '에 들어왔다. 금괴가 산처럼 쌓여 둘레 큰 도시들에서 금값이 뚝 떨어진다. 사람들은 처음으로 「금이 흔한 세상」을 본다.' });
         }
       }
     }
@@ -626,8 +626,10 @@
   // 1533년 11월 「에스파냐가 쿠스코에 입성했다」 역사 소식 (js/data/people.js HISTORY)
   (G.HISTORY || []).forEach(function (h) {
     if (h.y !== 1533 || !h.city || h.city[0] !== CUSCO || h._incasun) return;
-    var text = h.text, city = h.city, quiet = h.quiet;
+    var text = h.text, city = h.city, quiet = h.quiet, img = h.img;
     h._incasun = true;
+    Object.defineProperty(h, 'img', { configurable: true, enumerable: true, get: function () { return IS.saved() ? 'legend-events/incasun_saved' : img; } });
+    Object.defineProperty(h, 'historyType', { configurable: true, get: function () { return IS.fate() ? 'changed' : 'world'; } });
     Object.defineProperty(h, 'text', { configurable: true, enumerable: true, get: function () {
       if (IS.saved()) return '쿠스코에서는 올해도 사파 잉카가 태양의 축제를 연다. 카하마르카에서 물러난 바다 건너의 정복자는 다시 오지 않았다.';
       if (IS.fallen()) return '쿠스코는 이제 ' + ((peek() || {}).owner || '제독의 나라') + '의 도시다. 잉카의 마지막 술 장식은 바다를 건넜다.';

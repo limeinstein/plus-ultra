@@ -487,7 +487,10 @@
       (cl.alt ? ' · 이 항구는 ' + G.LANGS[c.lang] + ' 대신 포르투갈어가 통한다 (' + G.Treaty.ptLang(c) + ')' : '');
   };
   H.gold = function () { return U.num(Game.state.player.gold) + '<small>닢</small>'; };
-  H.date = function () { return U.fmtDate(Game.state.date); };
+  H.date = function () {
+    var date = U.fmtDate(Game.state.date);
+    return Game.sceneName === 'city' ? date + ' <time>' + G.CityWork.clock() + '</time>' : date;
+  };
   /** 옛 저장에 규율 값이 없으면 새 함대의 기본값으로 표시한다. */
   H.discipline = function () {
     var f = Game.state.fleet || {}, n = Number(f.discipline);
@@ -644,7 +647,8 @@
     // 소식은 보고서처럼 말고 이야기하듯 (【…】 머리표·줄표를 걷어 낸다 — js/ui/ui.js UI.tidyNews)
     if (UI.tidyNews) out.forEach(function (m) { if (m && typeof m.text === 'string') m.text = UI.tidyNews(m.text); });
     // 날짜를 넘기는 쪽이 역사 알림을 쓰지 않아도 실제 플레이 중의 소식은 기록한다.
-    var history = out.filter(function (m) { return m && m.history; });
+    // 경쟁자의 발표는 바로 알리면서 기록함에도 남긴다.
+    var history = out.filter(function (m) { return m && (m.history || m.rivalAnnouncement); });
     history.forEach(function (m) { if (!m.recordDate) m.recordDate = U.dateNum(S.date); });
     if (G.Records && Game.sceneName !== 'title' && Game.sceneName !== 'create') G.Records.addNews(history);
     return out;

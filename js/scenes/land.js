@@ -58,7 +58,7 @@
     if(G.Rain)G.Rain.resume('land');
     buildUI();
     // 스코틀랜드의 작은 섬에 상륙: 견습 아이가 피터를 찾아 사라진다 (js/systems/peterpan.js)
-    if (arg.landing && G.Peter) { var st0 = st; st0.busy++; setTimeout(function () { (st0.alive ? G.Peter.onLanding(S().loc.lon, S().loc.lat) : Promise.resolve()).catch(function (e) { console.error(e); }).then(function () { st0.busy--; if (st0.alive) refreshHud(); }); }, 700); }
+    if (arg.landing && G.Peter && !(G.Arslan && G.Arslan.inChapter())) { var st0 = st; st0.busy++; setTimeout(function () { (st0.alive ? G.Peter.onLanding(S().loc.lon, S().loc.lat) : Promise.resolve()).catch(function (e) { console.error(e); }).then(function () { st0.busy--; if (st0.alive) refreshHud(); }); }, 700); }
     if (G.Audio) G.Audio.music('land');
     if (G.Party.preloadSprites) G.Party.preloadSprites(MT().id);
     if (G.EventFx) G.EventFx.preload('land');
@@ -683,7 +683,7 @@
       // discover inland cities
       var cityRadius = scoutRadius(0.8);
       G.CITY_DATA.forEach(function (c) { if (!R.cityExists(c) || s.known.indexOf(c.id) >= 0) return; if (G.Geo.dist(l.lon, l.lat, c.lon, c.lat) < cityRadius) { s.known.push(c.id); UI.toast('새로운 도시 「' + c.name + '」' + U.jx(c.name, '을/를') + ' 발견했다!', 'castle', 4000); G.Fame.add('ex', 5); } });
-      msgs.forEach(function (m) { UI.toast(m.text, m.icon, null, m.history ? { record: 'history', img: m.img, date: m.recordDate } : null); });
+      msgs.forEach(function (m) { UI.toast(m.text, m.icon, null, m.history ? { record: 'history', historyType: m.historyType, img: m.img, date: m.recordDate } : null); });
       refreshHud();
       if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();   // 기한을 넘긴·거둬들인 조합 의뢰 (js/systems/quest.js)
       // 자연재해: 지진·화산·산사태·쓰나미·홍수가 탐험대를 덮친다 (js/systems/disaster.js)
@@ -708,24 +708,26 @@
       var lefts = G.Disc.leftHere('land', l.lon, l.lat);
       for (var li = 0; li < lefts.length; li++) await G.Disc.pickupLeft(lefts[li]);
       refreshApostleButton();
-      // 사라진 왕녀: 홍해 요새에 다가가면 수비대가 막아선다 (js/systems/princess.js)
-      // 탁군 땅: 도원의 세 형제 (js/systems/legends.js)
-      if (G.Legend) await G.Legend.onLand(l.lon, l.lat);
-      // 세계수의 엘프: 북방의 숲에서 우연히 마주치고, 이긴 엘프는 30일 뒤 따라가겠다며 다시 나타난다 (js/systems/creatures.js G.Elves)
-      if (G.Elves) await G.Elves.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });
-      if (G.Tale) await G.Tale.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 옛이야기의 아가씨들: 프랑스 숲의 신데렐라·백설공주 (js/systems/fairytales.js)
       if (G.TreasureHunt) G.TreasureHunt.onLand(l.lon, l.lat);   // 조합의 보물 지도: 가까운 곳에서 길만 일러 준다
-      if (G.LittlePrince) G.LittlePrince.onLand(l.lon, l.lat);   // 별에서 온 소년의 지도: 사막 속 숨은 우물
-      if (G.Mowgli) await G.Mowgli.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 정글북: 델리 근처 숲의 바나나 도둑과 모글리 (js/systems/junglebook.js)
-      if (G.Newton) await G.Newton.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 뉴턴과 사과: 링컨셔 울즈소프의 과수원 (js/systems/newton.js)
-      if (G.Santa) await G.Santa.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); }, refresh: refreshHud });   // 산타클로스 마을: 성탄 전야의 썰매 여행 (js/systems/santa.js)
-      if (G.Beauty) await G.Beauty.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 미녀와 야수: 장미를 지니고 보르네오 밀림을 걸으면 짐승 가면의 사내 (js/systems/beautybeast.js)
-      if (G.Afr17) await G.Afr17.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 쿠바 왕국: 카사이 너머 샤암 왕의 궁정과 직녀 카샤 (js/systems/africa17.js)
-      if (G.Imjin) await G.Imjin.onLand(l.lon, l.lat, { battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 임진왜란: 동래 성문 밖·탄금대·곽재우·행주산성 (js/systems/imjin.js)
-      if (G.Horan) await G.Horan.onLand(l.lon, l.lat, { battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 정묘·병자호란: 용골산성·남한산성·백마산성 (js/systems/horan.js)
-      if (G.Houjin) await G.Houjin.onLand(l.lon, l.lat, { battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 허투알라의 칸 (js/systems/houjin.js)
-      if (G.Sekigahara) await G.Sekigahara.onLand(l.lon, l.lat, { battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 세키가하라의 들판 (js/systems/sekigahara.js)
-      if (G.Princess) await G.Princess.onLand({ battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });
+      if (!(G.Arslan && G.Arslan.inChapter())) {
+        // 사라진 왕녀: 홍해 요새에 다가가면 수비대가 막아선다 (js/systems/princess.js)
+        // 탁군 땅: 도원의 세 형제 (js/systems/legends.js)
+        if (G.Legend) await G.Legend.onLand(l.lon, l.lat);
+        // 세계수의 엘프: 북방의 숲에서 우연히 마주치고, 이긴 엘프는 30일 뒤 따라가겠다며 다시 나타난다 (js/systems/creatures.js G.Elves)
+        if (G.Elves) await G.Elves.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });
+        if (G.Tale) await G.Tale.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 옛이야기의 아가씨들: 프랑스 숲의 신데렐라·백설공주 (js/systems/fairytales.js)
+        if (G.LittlePrince) G.LittlePrince.onLand(l.lon, l.lat);   // 별에서 온 소년의 지도: 사막 속 숨은 우물
+        if (G.Mowgli) await G.Mowgli.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 정글북: 델리 근처 숲의 바나나 도둑과 모글리 (js/systems/junglebook.js)
+        if (G.Newton) await G.Newton.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 뉴턴과 사과: 링컨셔 울즈소프의 과수원 (js/systems/newton.js)
+        if (G.Santa) await G.Santa.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); }, refresh: refreshHud });   // 산타클로스 마을: 성탄 전야의 썰매 여행 (js/systems/santa.js)
+        if (G.Beauty) await G.Beauty.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 미녀와 야수: 장미를 지니고 보르네오 밀림을 걸으면 짐승 가면의 사내 (js/systems/beautybeast.js)
+        if (G.Afr17) await G.Afr17.onLand(l.lon, l.lat, { stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 쿠바 왕국: 카사이 너머 샤암 왕의 궁정과 직녀 카샤 (js/systems/africa17.js)
+        if (G.Imjin) await G.Imjin.onLand(l.lon, l.lat, { battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 임진왜란: 동래 성문 밖·탄금대·곽재우·행주산성 (js/systems/imjin.js)
+        if (G.Horan) await G.Horan.onLand(l.lon, l.lat, { battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 정묘·병자호란: 용골산성·남한산성·백마산성 (js/systems/horan.js)
+        if (G.Houjin) await G.Houjin.onLand(l.lon, l.lat, { battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 허투알라의 칸 (js/systems/houjin.js)
+        if (G.Sekigahara) await G.Sekigahara.onLand(l.lon, l.lat, { battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });   // 세키가하라의 들판 (js/systems/sekigahara.js)
+        if (G.Princess) await G.Princess.onLand({ battle: function (nm, n, o) { return landBattle(nm, n, false, o); }, stop: function () { st.path = null; st.dir = null; st.paused = true; refreshBar(); } });
+      }
       // 정찰대: 가까운 발견물을 알아채고 지도에 표식을 남긴다
       var sensed = G.Explore.sense('land', l.lon, l.lat, scoutRadius(Math.max(st.scoutBoost || 1, 1 + G.Mounts.scout(MT(), l.party))));
       st.scoutBoost = 0;

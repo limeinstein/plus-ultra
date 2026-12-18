@@ -192,7 +192,7 @@
     var parts = made.slice(0, 4).map(function (x) { return x.c.name + '(' + G.COLONY_NATION[x.code].name + ') ' + x.sps.map(function (o) { return o.title.replace(x.c.name + ' ', ''); }).join('·'); });
     var text = '새 식민지에 본국의 귀족·상인·성직자들이 건너와 저택을 세웠다 — ' + parts.join(' / ') + (made.length > 4 ? ' 그 밖에 ' + (made.length - 4) + '곳' : '') + '.';
     G.State.log(text);
-    return [{ icon: 'mansion', history: true, text: text }];
+    return [{ icon: 'mansion', history: true, historyType: 'changed', text: text }];
   };
   /** 이 도시의 식민지 후원자 (지금 자리에 있는) */
   CS.at = function (cid) { return G.SPONSORS.filter(function (o) { return (o.colonial || o.appointedGovernor) && o.city === cid && G.Sponsor && G.Sponsor.open(o); }); };

@@ -90,6 +90,10 @@
   // 구판에서는 동료 명단이 선원 수를 덮어써 보급량도 저장할 때 null이 될 수 있었다.
   AR.restoreSave = function (s) {
     var t = mend(s.arslan), f = s.fleet;
+    if (t.prologue && t.beats) {
+      if (t.startDay == null) t.startDay = t.beats.start == null ? U.dayIndex(D.start) : t.beats.start;
+      if (t.beats.start == null) t.beats.start = t.startDay;
+    }
     if (!(s.player.generation > 1)) restoreCrew(s);
     if (!Number.isFinite(f.crew)) {
       var crew = D.startingCrew;
@@ -195,7 +199,14 @@
     if (pt && pt.portrait) { sp.layout = 'duo'; sp.side = 'left'; sp.choiceSide = 'left'; sp.partner = pt; sp.emotion = 'neutral'; }
     return sp;
   }
-  function keep(l) { if (!Array.isArray(l)) return true; var k = String(l[0]); if (k.charAt(0) !== '?') return true; var id = MATE_OF[k.slice(1)]; return !id || aboard(id); }
+  function keep(l) {
+    if (!Array.isArray(l)) return true;
+    var k = String(l[0]), when = l[2];
+    if (when && ((when.before && done(when.before)) || (when.after && !done(when.after)))) return false;
+    if (k.charAt(0) !== '?') return true;
+    var id = MATE_OF[k.slice(1)];
+    return !id || aboard(id);
+  }
   /** 대사를 차례로. 고른 대답에 딸린 일(셋째 칸)은 fx 에 모아 돌려준다 */
   async function play(lines, beat, branch, fx) {
     fx = fx || [];
@@ -353,7 +364,7 @@
   function fleetCount(k) { var t = T(); return (t && t.fleet && t.fleet[k]) || 0; }
   function wedCount() { var t = T(); return t && t.wed ? Object.keys(t.wed).length : 0; }
   function daysNeed(b) { return b.days || K().wedDays; }
-  function sailed() { var t = T(); return today() - (t.startDay || today()); }
+  function sailed() { var t = T(); return today() - (t.startDay == null ? today() : t.startDay); }
   function gapLeft(b) {
     return b.gap && b.after && b.after.length ? b.gap + Math.max.apply(null, b.after.map(doneDay)) - today() : 0;
   }
@@ -377,9 +388,38 @@
     if (b.then && b.then.battle && G.StoryBattle.cooling && G.StoryBattle.cooling('arslan', b)) return 'cool';
     return '';
   }
+  // 자료의 순서가 곧 항로다. 예전 일지의 가장 높은 막 번호로 중간의 빈칸을 건너뛰지 않는다.
+  function route() {
+    var t = T();
+    if (!t || !t.prologue) return [];
+    if (t.finale != null) {
+      // 동료 여섯 명이 추가되기 전에 종막까지 본 일지. 새 만남도 해당 지역에서만 열린다.
+      return D.beats.filter(function (b) { return /^j_/.test(b.id) && !done(b.id) && b.after.every(done); });
+    }
+    // 종막 중간에 저장했다면 이미 들어간 장면부터 이어 간다.
+    for (var i = D.beats.length - 1; i >= 0 && D.beats[i].act === 8; i--) {
+      if (done(D.beats[i].id)) return D.beats.slice(i + 1, i + 2);
+    }
+    var next = D.beats.find(function (b) { return b.act < 7 && !done(b.id); });
+    if (next) return [next];
+    if (!(t.flags && t.flags.proposalsClosed)) {
+      var offers = D.beats.filter(function (b) { return b.act === 7 && !done(b.id) && (!b.wedMin || wedCount() >= b.wedMin); });
+      if (offers.length) return offers;
+    }
+    return [beatOf('f_offer')];
+  }
+  // 한 막을 읽는 중에는 입항·항해 때 다른 이야기를 자동으로 시작하지 않는다.
+  // 막 사이에는 다른 이야기를 만날 수 있고, 수첩에서 직접 읽는 외전도 그대로 둔다.
+  AR.inChapter = function () {
+    var t = T();
+    if (!t || t.finale != null) return false;
+    if (!t.prologue || AR._busy || AR.currentBeat) return true;
+    var next = route()[0];
+    return !next || D.beats.some(function (b) { return b.act === next.act && (done(b.id) || (t.cool || {})[b.id] != null); });
+  };
   function ready(b, at, ctx) {
     var t = T(); ctx = ctx || {};
-    if (!t || !t.prologue || t.finale || done(b.id) || b.at !== at) return false;
+    if (!t || !t.prologue || done(b.id) || b.at !== at) return false;
     if (gate(b)) return false;
     if (at === 'city' && !whereOk(b, ctx.city)) return false;
     if (b.box && !boxOk(b.box)) return false;
@@ -394,7 +434,7 @@
     try { fx = await play(b.lines, b.id); }
     finally { AR.currentBeat = null; }
     t.beats[b.id] = today();
-    if (b.act) t.act = Math.max(t.act || 1, b.act);
+    if (b.act && t.finale == null) t.act = b.act;
     ctx.beat = b;
     for (var i = 0; i < fx.length; i++) await AR.apply(fx[i], ctx);     // 고른 대답의 일이 먼저
     G.State.log('「' + D.short + '」 — ' + (b.title || TITLES[b.id] || '이야기가 한 걸음 나아갔다.'));
@@ -433,11 +473,11 @@
     }
     if (th.redo && b) { delete t.beats[b.id]; (t.cool || (t.cool = {}))[b.id] = today() + K().redoDays; }   // 미룬 일은 얼마 뒤 다시 열린다
     if (th.battle) await startBattle(th.battle);
-    if (th.chain) { var nb = beatOf(th.chain); if (nb && !done(nb.id)) await run(nb, { city: c }); }
+    if (th.chain) { var nb = beatOf(th.chain); if (nb && route().indexOf(nb) >= 0 && ready(nb, 'chain')) await run(nb, { city: c }); }
     if (th.finale) await finale();
   };
   function pendingChain(at, c) {
-    return D.beats.find(function (b) {
+    return route().find(function (b) {
       if (!ready(b, 'chain')) return false;
       var first = b;
       while (first && first.at === 'chain') first = beatOf((first.after || [])[0]);
@@ -460,21 +500,14 @@
       return false;
     }
     var b = pendingChain('city', c);
-    if (!b && !arg.load) b = D.beats.find(function (x) { return ready(x, 'city', { city: c }); });
+    if (!b && !arg.load) b = route().find(function (x) { return ready(x, 'city', { city: c }); });
     if (!b) return false;
     await run(b, { city: c });
     if (inCity() && G.Game.cityHud) G.Game.cityHud();
     return true;
   };
-  // 옛 항해에서 이미 지난 모사건에 3판의 합류 장면이 추가됐으면 다음 바닷날에 이어 본다.
   function nextSeaBeat() {
-    var t = T();
-    if (!t || !t.prologue) return null;
-    if (t.finale) {
-      // 종막을 본 구판 일지에도 추가된 합류 장면은 빠져 있을 수 있다.
-      return D.beats.find(function (b) { return b.act === 4 && b.at === 'chain' && b.then.join && !done(b.id) && b.after.every(done); });
-    }
-    return pendingChain('sea') || D.beats.find(function (b) { return ready(b, 'sea'); });
+    return pendingChain('sea') || route().find(function (b) { return ready(b, 'sea'); });
   }
   AR.seaPending = function () {
     if (G.StoryBattle) G.StoryBattle.recover('arslan');
@@ -498,16 +531,19 @@
   }
 
   // ================================================================ 지금 할 일 · 수첩
-  function kindOf(b) { return /^r_/.test(b.id) ? 'crew' : /^w_/.test(b.id) ? 'wed' : /^s_/.test(b.id) ? 'scene' : 'main'; }
-  // 2막 도중에도 동료를 만나면 일지의 가장 높은 막이 6막으로 바뀐다. 본편은 따로 센다.
+  // 해적 활동 보정용. 옛 일지는 초반에 동료만 만나도 6막이나 7막으로 적혀 있다.
   AR.mainAct = function () {
     var t = T(); if (!t) return 0;
-    if (t.act !== 6 && t.act !== 7) return t.act || 1;
+    if (t.act !== 6 && t.act !== 7 || done('a5_after')) return t.act || 1;
     return D.beats.reduce(function (act, b) {
-      return b.act > act && kindOf(b) === 'main' && done(b.id) ? b.act : act;
+      return b.act > act && /^a[2-5]_/.test(b.id) && done(b.id) ? b.act : act;
     }, 0) || t.act;
   };
-  function openBeats() { return (D.beats || []).filter(function (x) { return x.guide && !done(x.id) && (!x.after || x.after.every(done)); }); }
+  function openBeats() {
+    return route().filter(function (b) { return !b.after || b.after.every(done); }).sort(function (a, b) {
+      return Number(!!gate(a)) - Number(!!gate(b));
+    });
+  }
   function cityLead(b, c) {
     var place = '아무 도시';
     if (Array.isArray(b.where)) {
@@ -528,11 +564,11 @@
     }).join(' 또는 ') + ' 범위의 바다에서 항해하며 하루를 넘겨 보게.';
   }
   function leadConditions(b) {
-    var t = T(), lines = [], wait = gapLeft(b), cool = ((t.cool && t.cool[b.id]) || 0) - today();
+    var t = T(), lines = [], wait = gapLeft(b), cool = retryLeft(b);
     if (beforeDate(b.date)) lines.push(b.date[0] + '년 ' + b.date[1] + '월부터 들을 수 있는 소식일세.');
     if (wait > 0) lines.push('앞선 일로부터 ' + b.gap + '일이 지나야 하네. 다음 이야기가 열리기까지 ' + wait + '일 남았어.');
     if (b.days != null && sailed() < daysNeed(b)) lines.push('이스탄불 시장에서 해도를 집어 든 날부터 ' + daysNeed(b) + '일이 차야 하네. 아직 ' + (daysNeed(b) - sailed()) + '일 남았어.');
-    if (cool > 0) lines.push('지난번 대답을 미뤘으니 ' + cool + '일 뒤에 다시 말을 꺼내 보게.');
+    if (cool > 0) lines.push(b.then.battle ? '같은 해역에서 다시 도전하려면 ' + cool + '일 남았네.' : '지난번 대답을 미뤘으니 ' + cool + '일 뒤에 다시 말을 꺼내 보게.');
     if (b.needGold) lines.push('금화 ' + U.num(b.needGold) + '닢을 가져가게.' + (S().player.gold < b.needGold ? ' 지금은 ' + U.num(b.needGold - S().player.gold) + '닢이 모자라네.' : ''));
     if (b.fleet && fleetCount(b.fleet[0]) < fleetNeed(b)) {
       var wins = fleetCount(b.fleet[0]), need = fleetNeed(b);
@@ -547,7 +583,7 @@
   }
   AR.tavernLeads = function (c) {
     var t = T();
-    if (!t || t.finale) return [];
+    if (!t) return [];
     if (!t.prologue) {
       var st = AR.stage(), clue = st && D.tavern['pro_' + st.id], home = G.CITY_DATA[D.home];
       if (!clue) return [];
@@ -556,6 +592,7 @@
     }
     return openBeats().reduce(function (out, b) {
       var why = gate(b), clue = D.tavern[b.id], city = b.at === 'city';
+      if (!clue && b.battles) clue = [TITLES[b.id], '해전에서 이겼다면 바다에서 하루를 더 보내게.'];
       if (!clue || why === 'battle') return out;
       var where = city ? cityLead(b, c) : seaLead(b);
       out.push({ id: b.id, label: clue[0], right: (city ? '도시' : '항해') + (why ? ' · 준비 필요' : ''),
@@ -563,69 +600,65 @@
       return out;
     }, []).sort(function (a, b) { return Number(a.blocked) - Number(b.blocked); });
   };
+  function retryLeft(b) {
+    var t = T();
+    return Math.max((t.cool || {})[b.id] || 0, (t.battleCool || {})[b.id] || 0) - today();
+  }
   function guideText(b) {
-    var g = U.esc(b.guide), s = S(), why = gate(b);
+    var g = U.esc(b.guide || TITLES[b.id]), s = S(), why = gate(b);
+    if (!b.guide && b.at === 'sea') g += ' · 바다에서 하루를 더 보낸다';
     if (b.fleet) g += ' <span class="muted">(' + U.esc(D.fleets[b.fleet[0]].sea) + '에서 선단 ' + Math.min(fleetCount(b.fleet[0]), fleetNeed(b)) + '/' + fleetNeed(b) + ')</span>';
     if (why === 'date') g += ' <span class="muted">(' + b.date[0] + '년 ' + b.date[1] + '월 무렵)</span>';
     if (why === 'gap' || why === 'days') {
       var wait = why === 'gap' ? gapLeft(b) : daysNeed(b) - sailed();
       g += ' <span class="muted">(' + wait + '일 뒤부터 ' + (b.at === 'city' ? '해당 도시에 들어가면' : '바다에서 하루를 마치면') + ' 다음 이야기가 이어집니다)</span>';
     }
-    if (why === 'gold') g += ' <span class="muted">(금화 ' + U.num(b.needGold) + '닢이 있어야 한다 — 지금 ' + U.num(s.player.gold) + '닢)</span>';
+    if (b.needGold && s.player.gold < b.needGold) g += ' <span class="muted">(금화 ' + U.num(b.needGold) + '닢이 있어야 한다 — 지금 ' + U.num(s.player.gold) + '닢)</span>';
     if (why === 'wed') g += ' <span class="muted">(혼약이 아직 없다 — 첫 동료들의 이야기를 먼저)</span>';
-    if (why === 'with') g += ' <span class="muted">(그 동료가 배에 있어야 한다)</span>';
-    if (why === 'cool') g += ' <span class="muted">(조금 더 시간이 지난 뒤)</span>';
+    if (b.with && !b.with.every(aboard)) g += ' <span class="muted">(' + U.esc(b.with.filter(function (id) { return !aboard(id); }).map(function (id) { return G.MATE[id].short || G.MATE[id].name; }).join('·')) + ' 승선 필요)</span>';
+    if (why === 'cool') g += ' <span class="muted">(' + retryLeft(b) + '일 뒤 다시 시도)</span>';
     return g;
   }
-  function firstOpen(kind) { return openBeats().filter(function (x) { return kindOf(x) === kind && gate(x) !== 'cool'; })[0]; }
   AR.guide = function () {
     if (G.StoryBattle) G.StoryBattle.recover('arslan');
-    var t = T(); if (!t || t.finale) return '';
+    var t = T(); if (!t) return '';
     if (!t.prologue) { var st = AR.stage(); return st && st.at !== 'start' ? U.esc({ shipyard: '조선소로 — 마흐 누나네 헐값 배', library: '도서관으로 — 어머니의 편지를 읽어 주던 사서', harbor: '항구로 — 배에 이름을 붙인다' }[st.at] || '') : ''; }
-    var b = firstOpen('main');
+    var b = openBeats()[0];
     return b ? guideText(b) : '';
   };
   AR.todo = function (c) {
     var t = T(); if (!t) return [];
     var out = [], g = AR.guide(), open = function () { G.Info.open('arslan'); };
     if (g) out.push({ icon: 'scroll', text: g + ' <span class="muted">(수첩 「돌아오는 배」)</span>', onClick: open });
-    if (!t.prologue) return out;
-    var cr = firstOpen('crew'); if (cr) out.push({ icon: 'people', text: guideText(cr), onClick: open });
-    var wd = openBeats().filter(function (x) { return kindOf(x) === 'wed' && !gate(x); })[0]; if (wd) out.push({ icon: 'ring', text: guideText(wd), onClick: open });
+    openBeats().slice(1).forEach(function (b) {
+      out.push({ icon: b.act === 7 ? 'ring' : 'people', text: guideText(b), onClick: open });
+    });
     return out;
   };
   function journalHtml() {
-    var j = D.journal, entries = [];
-    if (done('f_roster')) entries.push(j.f_roster);
-    else if (done('f_offer')) entries.push(j.f_offer);
-    else if (done('a4_guild')) {
-      // 배를 찾는 일과 병동에 들어갈 준비가 나란히 진행된다.
-      ['a4_rho_after', 'a4_ott_after', 'a4_pap_after'].forEach(function (id) {
-        if (done(id)) entries.push(j[id]);
-      });
-      if (!entries.length) entries.push(j.a4_guild);
-      if (done('a5_after')) entries.push(j.a5_after);
-      else if (done('a5_cairo')) entries.push(j.a5_cairo);
-    } else {
-      var ids = ['a4_island2', 'a4_free', 'a3_after', 'a3_bond', 'a3_coat', 'a3_news',
-        'a2_rhodes_after', 'a2_convoy_after', 'a2_karaman', 'start'];
-      for (var i = 0; i < ids.length; i++) {
-        if (done(ids[i])) { entries.push(j[ids[i]]); break; }
-      }
-    }
-    if (!entries.length) return U.esc(D.synopsis);
-    return '<b>' + U.esc(j.heading) + '</b>' + entries.map(function (entry) {
-      return '<div style="margin-top:5px">' + U.esc(entry) + '</div>';
-    }).join('');
+    var j = D.journal, next = route()[0], entry = done('start') && j.start;
+    // 예전 병렬 일지에서도 지금 읽는 장면보다 뒤의 단서를 먼저 보여 주지 않는다.
+    D.beats.some(function (b) {
+      if (b === next && T().finale == null) return true;
+      if (done(b.id) && j[b.id]) entry = j[b.id];
+      return false;
+    });
+    if (!entry) return U.esc(D.synopsis);
+    return '<b>' + U.esc(j.heading) + '</b><div style="margin-top:5px">' + U.esc(entry) + '</div>';
   }
   AR.page = function (el) {
     var t = T(); if (!t) { el.innerHTML = '<div class="muted">이야기 모드가 아니다.</div>'; return; }
+    var todo = AR.todo(curCity()), current = openBeats(), next = current[0];
     var acts = {}; (D.beats || []).forEach(function (b) { (acts[b.act] || (acts[b.act] = [])).push(b); });
     var rows = Object.keys(acts).sort(function (a, b) { return a - b; }).map(function (a) {
       var bs = acts[a], n = bs.filter(function (b) { return done(b.id); }).length;
       return '<tr><td style="white-space:nowrap">' + (a === '8' ? '종막' : a + '막') + '<br><span class="muted" style="font-size:12px">' + U.esc((D.acts || {})[a] || '') + '</span></td><td>' +
-        bs.map(function (b) { return (done(b.id) ? '<b>' : '<span class="muted">') + U.esc(TITLES[b.id] || b.id) + (done(b.id) ? '</b>' : '</span>'); }).join(' · ') + '</td><td>' +
-        (n === bs.length ? '<span class="tag good-text">끝</span>' : n ? '<span class="tag warn-text">' + n + '/' + bs.length + '</span>' : '') + '</td></tr>';
+        bs.map(function (b) {
+          var title = U.esc(TITLES[b.id] || b.id);
+          if (current.indexOf(b) >= 0) return '<b class="warn-text"><span>▶ </span>' + title + '</b>';
+          return done(b.id) ? '<b>' + title + '</b>' : '<span class="muted">' + title + '</span>';
+        }).join(' · ') + '</td><td style="white-space:nowrap">' +
+        (n === bs.length || (a === '7' && (done('f_offer') || (t.flags || {}).proposalsClosed)) ? '<span class="tag good-text">끝</span>' : n ? '<span class="tag warn-text">' + n + '/' + bs.length + '</span>' : '') + '</td></tr>';
     }).join('');
     var mates = (D.crew || []).map(function (id) {
       var m = G.MATE[id]; if (!m) return '';
@@ -637,15 +670,36 @@
       return '<div style="margin:3px 0"><b>' + U.esc(f.name) + '</b> ' + (head ? '<span class="tag good-text">우두머리를 꺾었다</span>' : '<span class="tag warn-text">' + n + '/' + K().fleetMax + '</span> <span class="muted">' + Math.min(K().fleetNeed, K().fleetMax - 1) + '척을 꺾으면 우두머리가 나선다</span>') +
         '<div class="muted" style="font-size:13px">' + U.esc(f.sea) + ' — ' + f.list.map(function (nm, i) { return i < n || head ? '<s>' + U.esc(nm) + '</s>' : U.esc(nm); }).join(' · ') + '</div></div>';
     }).join('') : '<span class="muted">선주회의 보증을 얻은 뒤에 열린다.</span>';
-    var todo = AR.todo(curCity()).map(function (x) { return '<div style="margin:2px 0">' + x.text.replace(/ <span class="muted">\(수첩[^<]*<\/span>/, '') + '</div>'; }).join('');
+    var tasks = todo.map(function (x, i) {
+      var b = current[i], hint = '';
+      if (b && b.box) hint = seaLead(b);
+      else if (b && b.at === 'city' && curCity() && whereOk(b, curCity())) hint = '이미 이 도시에 있다면 밖으로 나갔다가 다시 들어오세요.';
+      return '<div style="margin:4px 0">' + x.text.replace(/ <span class="muted">\(수첩[^<]*<\/span>/, '') +
+        (hint ? '<div class="muted" style="font-size:13px">' + U.esc(hint) + '</div>' : '') + '</div>';
+    }).join('');
+    if (next) {
+      tasks = '<span class="tag warn-text"><span>' + (next.act === 8 ? '종막' : next.act + '막') + '</span> · <b>' + U.esc(TITLES[next.id]) + '</b></span>' + tasks;
+      if (next.act === 7 && wedCount() >= 1 && current.some(function (b) { return b.id !== 'w_table'; }))
+        tasks += '<button type="button" class="btn small ar-close-offers">남은 청혼을 건너뛰고 종막으로</button>';
+    }
     el.innerHTML = '<div class="grid2" style="grid-template-columns:300px 1fr;gap:24px"><div><div class="ar-face"></div>' +
       '<h4 style="margin:10px 0 4px">' + U.esc(D.title) + '</h4><div class="muted" style="font-size:14px;line-height:1.6">' + journalHtml() + '</div>' +
       '<div class="sep"></div><b>바다가 부른 이름</b> — ' + (t.titles && t.titles.length ? U.esc(t.titles.join(' · ')) : '<span class="muted">아직 없다</span>') +
       '<div class="sep"></div><b>〈달무리〉의 동료 ' + D.crew.length + '명</b> <span class="muted">(♥ 혼약)</span><div>' + mates + '</div>' +
       '<div class="muted" style="font-size:13px;margin-top:6px">남성은 부하로 들이지 않는다 — 「' + U.esc(D.refuse.line) + '」</div></div><div>' +
-      (todo ? '<div style="margin-bottom:10px"><b>지금 할 일</b>' + todo + '</div>' : '') +
-      '<div style="margin-bottom:10px"><b>세 바다의 10대 함대</b><div>' + seas + '</div></div>' +
+      (tasks ? '<section class="ar-next" style="margin:0 0 12px;padding:10px 16px 7px;border-left:4px solid #8a4820;background:rgba(145,86,30,.09);line-height:1.5"><b>지금 할 일</b> ' + tasks + '</section>' : '') +
+      '<details style="margin-bottom:10px"' + (next && next.act === 4 && t.flags && t.flags.guild ? ' open' : '') +
+      '><summary style="cursor:pointer"><b>세 바다의 10대 함대</b></summary><div>' + seas + '</div></details>' +
       '<table class="tbl"><tr><th></th><th>사건</th><th></th></tr>' + rows + '</table></div></div>';
+    var close = el.querySelector('.ar-close-offers');
+    if (close) close.onclick = async function () {
+      if (!await UI.confirm('남은 청혼은 다시 볼 수 없습니다. 지금 맺은 혼약으로 7막을 마칠까요?', '종막으로', '더 기다린다') || T() !== t) return;
+      (t.flags || (t.flags = {})).proposalsClosed = true;
+      AR.page(el);
+      if (G.StoryArt && G.StoryArt.mateGallery) G.StoryArt.mateGallery('arslan', el);
+      if (G.StoryCrossings) G.StoryCrossings.page(el, 'arslan');
+      if (inCity() && G.Game.cityHud) G.Game.cityHud();
+    };
     try { var box = el.querySelector('.ar-face'), cv = G.Img.make(G.Img.chain.heroHalf(), 300, 380, function () { var x = document.createElement('canvas'); x.width = 300; x.height = 380; return x; }, { fit: 'contain' }); box.appendChild(cv); } catch (e) { console.error(e); }
     if (G.StoryArt && G.StoryArt.gallery) G.StoryArt.gallery('arslan', el);
   };

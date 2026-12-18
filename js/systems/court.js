@@ -1039,7 +1039,7 @@
         c.called[realm.id] = lv;
         var place = G.CITY_DATA[sp.city].name + ' ' + (realm.civic ? sp.place : '왕궁');
         var msg = (realm.civic ? place + '에 찾아오라는 전갈이 왔다.' : SP().holderName(sp) + ' ' + SP().honor(sp) + '께서 제독을 부르신다 — ' + place + '으로 알현하러 오라는 전갈이다.') + ' (통합 명성 ' + U.num(s.player.fame) + ')';
-        out.push({ icon: 'crown', text: msg, history: true });
+        out.push({ icon: 'crown', text: msg, history: true, historyType: 'player' });
         G.State.log(msg);
       }
     }
@@ -1126,7 +1126,7 @@
     var wasPriv = Object.keys(pa.marque).length > 0;   // 오늘 아침까지 지니고 있던 허가장 (기한이 막 지난 것 포함)
     Object.keys(pa.marque).forEach(function (k) { if (pa.marque[k].until < now) { out.push({ icon: 'sword', text: (G.COURT.realms[k] ? G.COURT.realms[k].name : k) + '의 사략허가장(' + pa.marque[k].nation + ') 기한이 끝났다.' }); delete pa.marque[k]; } });
     if (wasPriv && !CT.privateer()) {   // 마지막 허가장이 끝났다 — 다시 여느 배
-      out.push({ icon: 'skull', text: '이제 사략선장이 아니다 — 해적들이 다시 예전처럼 노린다.', history: true });
+      out.push({ icon: 'skull', text: '이제 사략선장이 아니다 — 해적들이 다시 예전처럼 노린다.', history: true, historyType: 'player' });
       if (G.Game.refreshHud) G.Game.refreshHud();
     }
     Object.keys(pa.exempt).forEach(function (k) { if (pa.exempt[k] < now) { out.push({ icon: 'seal', text: (G.COURT.realms[k] ? G.COURT.realms[k].name : k) + '의 면세증 기한이 끝났다.' }); delete pa.exempt[k]; } });

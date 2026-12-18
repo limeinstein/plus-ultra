@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('../tools/procedural_art/node_modules/playwright-core');
-const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'artifacts/top-hud-brown-20261125');
+const ROOT=path.resolve(__dirname,'..'),OUT=process.env.OUT||path.join(ROOT,'artifacts/top-hud-brown-20261125');
 fs.mkdirSync(OUT,{recursive:true});
 const KEYS={
   city:['date','place','lang','lat','lon','fat','discipline','contract','gold','fame','title'],
@@ -41,9 +41,41 @@ const KEYS={
       await page.waitForFunction(scene=>G.Game.sceneName===scene&&!!document.querySelector('.hud.brown-hud [data-k="discipline"]')&&!G.UI.busy()&&(scene!=='city'||!G.Scenes.city.isBusy()),scene,{timeout:60000});
       await page.evaluate(()=>window.__hudTick());await page.waitForTimeout(150);
     }
-    async function keys(scene){assert.deepEqual(await page.locator('.hud .cell').evaluateAll(es=>es.map(e=>e.dataset.k)),KEYS[scene]);}
+    async function shot(opts){
+      await page.waitForFunction(()=>!G.Img.busy(),null,{timeout:120000});
+      assert.deepEqual(await page.evaluate(()=>G.Img.list('').filter(k=>!G.Img.has(k)&&!(G.PORTRAIT_REJECTED_HALVES||{})[k]).map(k=>G.Img.file(k))),[]);
+      return page.screenshot(opts);
+    }
+    async function keys(scene){
+      assert.deepEqual(await page.locator('.hud .cell').evaluateAll(es=>es.map(e=>e.dataset.k)),KEYS[scene]);
+      const date=await page.evaluate(()=>{
+        const el=document.querySelector('.hud [data-k="date"] .tv > span');
+        return {shown:el.textContent,date:G.U.fmtDate(G.Game.state.date),clock:G.CityWork.clock()};
+      });
+      assert.equal(date.shown,date.date+(scene==='city'?' '+date.clock:''),scene+' 날짜와 도시 시각');
+    }
     for(const scene of ['city','sea','land']){
       await enter(scene);await keys(scene);
+      if(scene==='city'){
+        const street=await page.evaluate(()=>{
+          const s=G.Game.state;
+          s.cityHour=23.5;
+          G.Scenes.city.update(.25);
+          return [document.querySelector('.hud [data-k="date"] time')?.textContent,document.querySelector('.town-time')?.textContent,G.CityWork.clock()];
+        });
+        assert.equal(street[0],street[2]);assert.equal(street[1],street[2]);
+        await page.evaluate(()=>G.Scenes.city.visit('inn'));await keys(scene);
+        const midnight=await page.evaluate(async()=>{
+          const s=G.Game.state,day=s.day;
+          await G.Scenes.city.run(()=>G.CityWork.spend('info'),{manual:true});
+          return [G.Scenes.city.current().kind,s.day-day,document.querySelector('.hud [data-k="date"] time')?.textContent];
+        });
+        assert.deepEqual(midnight.slice(0,2),['inn',1]);assert.match(midnight[2],/^00:/);
+        await keys(scene);report.clock={street,midnight};
+        await shot({path:path.join(OUT,'inn-midnight.png')});
+        await page.evaluate(()=>G.Scenes.city.leave());
+        await keys(scene);
+      }
       assert.equal(await page.locator('.hud [data-k="fat"] + [data-k="discipline"]').count(),1,'피로 바로 옆 규율');
       const values=await page.evaluate(()=>{
         const out=[],f=G.Game.state.fleet;
@@ -62,11 +94,12 @@ const KEYS={
             cells:[...h.querySelectorAll('.cell')].map(e=>({key:e.dataset.k,rect:b(e),text:e.textContent,overflow:e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1,background:getComputedStyle(e).backgroundImage,shadow:getComputedStyle(e).boxShadow}))};
         });
         assert.ok(layout.frame.includes('%2321160e'),'선택한 진한 갈색 바탕');assert.ok(layout.hud.x>=-1&&layout.hud.right<=width+1);
+        assert.ok(layout.cells.at(-1).rect.right<=width+1,scene+' '+width+' 마지막 칸 위치 '+layout.cells.at(-1).rect.right+' · 글자 '+layout.font+' · 배율 '+layout.zoom);
         assert.ok(layout.hud.height<height/6,'상단 상태바 높이 유지 — 화면 위아래 여백은 제외');
         for(const c of layout.cells){assert.equal(c.overflow,false,scene+' '+width+' '+size+' '+c.key+' '+c.text);assert.ok(c.rect.x>=-1&&c.rect.right<=width+1,c.key+' 화면 안');}
         for(let i=1;i<layout.cells.length;i++)assert.ok(layout.cells[i-1].rect.right<=layout.cells[i].rect.x+1,'항목 겹침 없음');
         for(const c of layout.cells.filter(c=>c.key==='date'||c.key==='gold')){assert.equal(c.background,'none');assert.equal(c.shadow,'none');}
-        await page.mouse.move(width/2,height/2);await page.screenshot({path:path.join(OUT,scene+'-'+width+'-'+size+'.png')});report.layouts.push({scene,width,height,size,...layout});
+        await page.mouse.move(width/2,height/2);await shot({path:path.join(OUT,scene+'-'+width+'-'+size+'.png')});report.layouts.push({scene,width,height,size,...layout});
         console.log('통과: '+scene+' '+width+'×'+height+' '+size+' — 항목·규율·갈색 프레임·겹침 없음');
       }
       // 큰 소지금·긴 계약 문구·양쪽 자리수 끝값에서도 창 밖으로 나가지 않는다.
@@ -75,7 +108,7 @@ const KEYS={
         G.UI.hud.set('contract','남은 999일');G.UI.fitHud();
       });await page.waitForTimeout(180);
       const last=await page.locator('.hud .cell').last().boundingBox();assert.ok(last.x+last.width<=961,'긴 값도 화면 안');
-      await page.screenshot({path:path.join(OUT,scene+'-long-values.png')});
+      await shot({path:path.join(OUT,scene+'-long-values.png')});
       await page.evaluate(()=>{G.Game.state.player.gold=3000;G.Game.state.fleet.discipline=80;G.Game.state.fleet.fatigue=0;});
     }
     // 옛 저장의 누락/비정상 규율은 표시를 망치지 않고, 실제 값은 변경하지 않는다.
@@ -93,6 +126,6 @@ const KEYS={
     assert.equal(await page.locator('.hud.brown-hud').count(),0);
     assert.deepEqual(errors,[]);report.errors=errors;fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2));
     console.log('통과: 실제 규율 변경·위험 표시·날짜/돈 강조 없음·긴 값·옛 저장·지난 소식·장면 왕복·콘솔 오류 0');
-  }catch(e){if(page){console.error(await page.evaluate(()=>document.querySelector('.hud').innerText).catch(()=>''));await page.screenshot({path:path.join(OUT,'failure.png')}).catch(()=>{});}throw e;}
+  }catch(e){if(page)console.error(await page.evaluate(()=>document.querySelector('.hud').innerText).catch(()=>''));throw e;}
   finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

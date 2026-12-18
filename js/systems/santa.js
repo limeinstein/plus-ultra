@@ -265,7 +265,7 @@
     // 하루가 지난다 — 탐험대는 요정들이 먹이고 재웠다 (식량·물을 쓰지 않는다)
     var msgs = G.Game.newDay ? G.Game.newDay() : [];
     if (l && l.mode === 'land') l.days = (l.days || 0) + 1;
-    (msgs || []).forEach(function (m) { UI.toast(m.text, m.icon, null, m.history ? { record: 'history', img: m.img, date: m.recordDate } : null); });
+    (msgs || []).forEach(function (m) { UI.toast(m.text, m.icon, null, m.history ? { record: 'history', historyType: m.historyType, img: m.img, date: m.recordDate } : null); });
     if (s.fleet) s.fleet.fatigue = 0;
     // 은방울
     var got = R.addItem ? R.addItem(k.item) : false;

@@ -14,6 +14,7 @@
   function rpg(a) { return a.map(function (n) { return 'rpg/' + n; }); }
   function nat(a) { return a.map(function (n) { return 'nature/' + n; }); }
   function land(a) { return a.map(function (n) { return 'landwar/' + n; }); }
+  function duel(a) { return a.map(function (n) { return 'duel/' + n; }); }
   var STEPS = rpg(['footstep00', 'footstep01', 'footstep02', 'footstep03', 'footstep04', 'footstep05', 'footstep06', 'footstep07', 'footstep08', 'footstep09']);
   G.SFX_FILES = {
     dir: 'sounds/',
@@ -21,6 +22,11 @@
     vol: 1,
     ambVol: 1,
     sets: {
+      duelVoiceF: { f:duel(['f0','f1','f2']), v:.91 },
+      duelVoiceM: { f:duel(['m0','m1','m2']), v:.94 },
+      duelSweep:  { f:duel(['sweep0','sweep1','sweep2']), v:.9 },
+      duelSteel:  { f:duel(['strike0','strike1','strike2','strike3','strike4']), v:.98 },
+      duelCrowd:  { f:duel(['rise']), v:.62 },
       // ---- 돈: 교역소에서 사고팔 때 · 식당 · 전리품
       coin:     { f: rpg(['handleCoins', 'handleCoins2']).concat(nat(['coins_clink', 'coins_handle'])), v: 0.7, rate: [0.95, 1.06], mode: 'replace' },
       purse:    { f: rpg(['handleCoins']), v: 0.7, rate: [0.97, 1.03] },                  // 매출: 동전 소나기(coinRain)의 첫머리 — 돈주머니에 쏟는 소리
@@ -102,6 +108,7 @@
     },
     // 배경 소리 (반복): 크기 v는 장면이 알려 주는 0~1에 곱한다
     amb: {
+      duelPeople:  { f:'duel/crowd', v:.59 },
       sea_waves:   { f: 'nature/sea_waves', v: 0.32 },     // 먼바다 물결 (항해)
       sea_birds:   { f: 'nature/sea_birds', v: 0.3 },      // 물결과 바닷새 (멈춰 닻을 내렸을 때)
       sea_wind:    { f: 'nature/sea_wind', v: 0.26 },      // 센 바람

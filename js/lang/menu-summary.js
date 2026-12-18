@@ -49,11 +49,35 @@
     'zh-Hans': ['点酒', '邀请玩扑克', '七张梭哈', '五张换牌扑克', '沉船传闻'],
     'zh-Hant': ['點酒', '邀請玩撲克', '七張梭哈', '五張換牌撲克', '沉船傳聞']
   };
+  // 이야기 수첩에서 직접 만난 사람과 후대에 전해진 기록을 나눠 표시한다.
+  var crossingKeys = ['항해 중의 만남', '후대에 전해진 기록', '안 읽음', '가족을 위한 사본', '몸값을 모은 서른한 집',
+    '항해 일지', '돌섬의 쪽지', '마당섬의 노래', '지도에 적힌 장단', '카디스의 영수증', '리스본 부두', '카이로 나루', '사카이 부두'];
+  var crossings = {
+    en: ['Encounters at sea and ashore', 'Records passed down', 'Unread', 'A Copy for the Families', 'The Thirty-One Households That Raised the Ransom',
+      'Voyage log', 'Note from the rocky isle', 'Madang Island song', 'Rhythm on the map', 'Receipt from Cádiz', 'Lisbon docks', 'Cairo landing', 'Sakai docks'],
+    de: ['Begegnungen auf Reisen', 'Überlieferte Aufzeichnungen', 'Ungelesen', 'Eine Abschrift für die Familien', 'Die 31 Familien, die das Lösegeld aufbrachten',
+      'Logbuch', 'Zettel von der Felseninsel', 'Lied der Insel Madang', 'Rhythmus auf der Karte', 'Quittung aus Cádiz', 'Kai von Lissabon', 'Anleger in Kairo', 'Kai von Sakai'],
+    pt: ['Encontros na viagem', 'Registos passados de geração em geração', 'Por ler', 'Uma cópia para as famílias', 'As 31 famílias que juntaram o resgate',
+      'Diário de bordo', 'Bilhete da ilha rochosa', 'Canção da ilha Madang', 'Ritmo no mapa', 'Recibo de Cádis', 'Cais de Lisboa', 'Cais do Cairo', 'Cais de Sakai'],
+    es: ['Encuentros durante la travesía', 'Relatos y documentos heredados', 'Sin leer', 'Una copia para las familias', 'Las 31 familias que reunieron el rescate',
+      'Diario de viaje', 'Nota del islote rocoso', 'Canción de la isla Madang', 'Ritmo en el mapa', 'Recibo de Cádiz', 'Muelle de Lisboa', 'Embarcadero de El Cairo', 'Muelle de Sakai'],
+    fr: ['Rencontres en voyage', 'Récits et documents transmis', 'Non lu', 'Une copie pour les familles', 'Les 31 familles qui ont réuni la rançon',
+      'Journal de bord', 'Billet de l’îlot rocheux', 'Chant de l’île Madang', 'Rythme noté sur la carte', 'Reçu de Cadix', 'Quai de Lisbonne', 'Embarcadère du Caire', 'Quai de Sakai'],
+    ja: ['航海中の出会い', '後世に伝わった記録', '未読', '家族のための写し', '身代金を集めた三十一軒',
+      '航海日誌', '岩島の書き置き', 'マダン島の歌', '地図に記した拍子', 'カディスの領収書', 'リスボンの埠頭', 'カイロの船着き場', '堺の埠頭'],
+    vi: ['Gặp gỡ trên hành trình', 'Ghi chép truyền lại cho đời sau', 'Chưa đọc', 'Bản sao cho các gia đình', '31 gia đình góp tiền chuộc',
+      'Nhật ký hải trình', 'Mảnh giấy trên đảo đá', 'Bài hát đảo Madang', 'Nhịp điệu trên bản đồ', 'Biên lai từ Cádiz', 'Bến tàu Lisbon', 'Bến đò Cairo', 'Bến tàu Sakai'],
+    'zh-Hans': ['航行中的相遇', '流传后世的记录', '未读', '留给家人的副本', '凑齐赎金的三十一户人家',
+      '航海日志', '岩岛的字条', '庭院岛之歌', '地图上记下的节拍', '加的斯的收据', '里斯本码头', '开罗渡口', '堺港码头'],
+    'zh-Hant': ['航行中的相遇', '流傳後世的記錄', '未讀', '留給家人的副本', '湊齊贖金的三十一戶人家',
+      '航海日誌', '巖島的字條', '庭院島之歌', '地圖上記下的節拍', '加的斯的收據', '里斯本碼頭', '開羅渡口', '堺港碼頭']
+  };
   Object.keys(labels).forEach(function (lang) {
     var text = {};
     keys.forEach(function (key, i) { text[key] = labels[lang][i]; });
     if (extra[lang]) extraKeys.forEach(function (key, i) { text[key] = extra[lang][i]; });
     if (city[lang]) cityKeys.forEach(function (key, i) { text[key] = city[lang][i]; });
+    if (crossings[lang]) crossingKeys.forEach(function (key, i) { text[key] = crossings[lang][i]; });
     G.I18N.add(lang, { text: text });
   });
 })(window.G = window.G || {});

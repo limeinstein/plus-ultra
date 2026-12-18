@@ -236,7 +236,7 @@
       delete pa.exempt.EN; s.player.gold += back;
       out.push({ icon: 'seal', text: fill(D.voided, { gold: U.num(back) }) }); G.State.log(fill(D.voided, { gold: U.num(back) }));
     }
-    if (k.decl === 'seen' && k.oath !== 'no') { k.charter = 1; out.push({ icon: 'seal', text: D.charterGot, history: !!show }); G.State.log(D.charterGot); }
+    if (k.decl === 'seen' && k.oath !== 'no') { k.charter = 1; out.push({ icon: 'seal', text: D.charterGot, history: !!show, historyType: 'player' }); G.State.log(D.charterGot); }
   }
 
   // ================================================================ 수첩

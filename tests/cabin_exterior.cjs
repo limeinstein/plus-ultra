@@ -29,6 +29,7 @@ if (out) fs.mkdirSync(out, { recursive: true });
       const s = G.State.newGame({ name: '바다', nation: 'PT', job: 'explorer', age: 30, birth: { m: 1, d: 1 },
         st: { str: 60, int: 60, mar: 60, cha: 60 }, sk: {}, lg: [], diff: 'normal' });
       s.settings.autosave = false; s.settings.res = .35;
+      s.date.y = 1650;  // 모든 선종이 공개된 뒤 두 가지 그리기 방식으로 한 차례씩 확인한다.
       const ship = (type, name, opt) => Object.assign(G.R.newShip(type, name), opt);
       s.fleet.ships = [
         ship('galleon', '에스페란사', { fig: 'angel', sailDesign: 'nation_portugal', sailColor: '#e2cd9c' }),
@@ -110,7 +111,7 @@ if (out) fs.mkdirSync(out, { recursive: true });
     await capture('custom');
     assert.match(await page.evaluate(() => figure), /relics\/r_stave/);
     assert.equal(await page.evaluate(() => model.ship.s.sails.every(k => k === 'gaff') &&
-      model.rig.sails.every(a => a.mesh.material.userData.sailDecorKey === 'stripes|#ecc46f|#234989')), true);
+      model.rig.sails.every(a => a.mesh.material.userData.sailDecorKey === 'stripes|#ecc46f|#234989|' + a.kind)), true);
     await page.click('.cx-next');
     assert.deepEqual(await page.evaluate(() => model.ship.s.sails), ['lat', 'bat', 'sq']);
     assert.equal(await page.locator('.cx-figure img').count(), 0);

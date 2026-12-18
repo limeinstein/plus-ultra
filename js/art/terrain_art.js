@@ -82,7 +82,8 @@
       leaves.globalAlpha=prop.opacity;A.sprite(leaves,prop.id,prop.x,prop.y,prop.w,prop.h,prop.shape,prop.tint,prop.group);
     });
     if(it.landmark||it.camp||it.onFoot===false){
-      var mask=leaves.createLinearGradient(0,t,0,t+h);
+      // 명소 주변 비탈을 넓혀도 수관의 가림 높이는 원래 정상과 발치에 맞춘다.
+      var zone=it.slope,mask=zone?leaves.createLinearGradient(0,zone[0],0,zone[0]+zone[1]):leaves.createLinearGradient(0,t,0,t+h);
       if(it.landmark){
         var slopes=G.FX.natureLandmark;
         mask.addColorStop(0,'rgba(0,0,0,'+slopes.foliageSummit+')');
@@ -130,10 +131,10 @@
   }
   function isOpenLand(biome){return biome>=7&&biome<=10||biome===12;}
   // 산기슭보다 앞에 뿌리를 내린 나무만 본래 숲 판에서 비쳐 보인다.
-  A.withForeground=function(ctx,rect,foot,draw,groundY,maskKey){
+  A.withForeground=function(ctx,rect,foot,draw,groundY,maskKey,slope){
     if(!depthView){draw(ctx);return;}
     var v=depthView;
-    coverMember(ctx,{landmark:true,maskKey:maskKey,y:foot,groundY:groundY==null?foot:groundY},rect,draw,v.tiles,v.dx,v.dy,v.ratio,v.fade);
+    coverMember(ctx,{landmark:true,maskKey:maskKey,slope:slope,y:foot,groundY:groundY==null?foot:groundY},rect,draw,v.tiles,v.dx,v.dy,v.ratio,v.fade);
   };
   function rockDetail(t,lon,lat,shore,slope,roll,look){
     if(t.biome===13)return null;
@@ -221,8 +222,9 @@
     c.drawImage(im,0,0);c.globalCompositeOperation='destination-in';
     atlas.parts.forEach(function(p){
       var low=/^(kopje|shelf)-/.test(p[0]);
-      if(!low&&p[0].indexOf('ridge-')!==0)return;
-      var fade=low?f.lowFade:f.toeFade;
+      var slope=atlas===G.NATURE_SLOPES;
+      if(!slope&&!low&&p[0].indexOf('ridge-')!==0)return;
+      var fade=slope?G.FX.natureSetting.fade:low?f.lowFade:f.toeFade;
       var x=p[1],y=p[2],w=p[3],h=p[4],a=c.createLinearGradient(0,y+h*fade[0],0,y+h*fade[1]);
       // 밑동을 흐릴 때 다른 칸의 산과 나무까지 지우지 않는다.
       c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
@@ -235,13 +237,13 @@
     });
     return cv;
   }
-  [G.GRASSLAND,G.EXPLORATION_REGIONS,G.AMAZON_FOLIAGE,G.SAVANNA_FOLIAGE,G.LANDSCAPE_FROST,
+  [G.NATURE_SLOPES,G.GRASSLAND,G.EXPLORATION_REGIONS,G.AMAZON_FOLIAGE,G.SAVANNA_FOLIAGE,G.LANDSCAPE_FROST,
     G.EXPLORATION_TREES,G.EXPLORATION_CANOPY,G.EXPLORATION_ALPINE,G.EXPLORATION_RELIEF,G.EXPLORATION_PLANTS,G.EXPLORATION_RIVER].forEach(function(atlas){
     if(!data||!atlas||!G.Img||!G.Img.has(atlas.key))return;
     sheets.push(G.Img.load(atlas.key).then(function(im){
       if(!im||im.naturalWidth!==atlas.width||im.naturalHeight!==atlas.height)return;
       var forest=atlas===G.EXPLORATION_TREES||atlas===G.EXPLORATION_CANOPY||atlas===G.AMAZON_FOLIAGE;
-      var rocks=atlas===G.EXPLORATION_REGIONS||atlas===G.GRASSLAND;
+      var rocks=atlas===G.EXPLORATION_REGIONS||atlas===G.GRASSLAND||atlas===G.NATURE_SLOPES;
       var sheet=images.push(forest?forestLight(im,atlas):rocks?regionalLight(im,atlas):im)-1;
       atlas.parts.forEach(function(part){
         data.sprites[part[0]]={sheet:sheet,x:part[1],y:part[2],w:part[3],h:part[4]};
@@ -250,7 +252,7 @@
     }));
   });
   A.ready=Promise.all(sheets);
-  A.ready.then(function(){treeForms.clear();treeShadows.clear();if(regions)regions.clear();A.invalidate();});
+  A.ready.then(function(){treeForms.clear();treeShadows.clear();if(regions)regions.clear();if(G.NatureSetting)G.NatureSetting.clear();A.invalidate();});
   A.has=function(id){return !!(data&&data.sprites['wonder-'+id]);};
   A.sprite=function(ctx,id,x,y,w,h,shape,tint,group){
     if(nativePart.test(id)){
@@ -714,20 +716,121 @@
     }
     return plant;
   }
-  var namedRidges;
+  var namedRidges,coastalSites=new WeakMap();
+  // 그림의 발치부터 솟은 꼭대기까지 검사한다. 해도에는 높이 투영이 없어 두 범위를 합친다.
+  // 바다의 굴곡을 포함하되 내륙 하천은 산맥의 경계로 쓰지 않는다.
+  function outline(id){
+    var mask=G.NATURE_HIT_SHAPES&&G.NATURE_HIT_SHAPES[id];
+    if(!mask)return null;
+    var w=mask[0],h=mask[1],stride=Math.ceil(w/8),bits=atob(mask[2]),rows=[];
+    for(var j=0;j<h;j++){
+      var lo=w,hi=0;
+      for(var i=0;i<w;i++)if(bits.charCodeAt(j*stride+(i>>3))&(128>>(i&7))){
+        lo=Math.min(lo,i);hi=i+1;
+      }
+      // 선택 윤곽 가장자리의 흐린 한 칸까지 넣는다.
+      if(hi>lo)rows.push([Math.max(0,lo-1)/w-.5,Math.min(w,hi+1)/w-.5,(j+.5)/h]);
+    }
+    return rows.length?rows:null;
+  }
+  function dryRidge(x,y,w,h,foot,look,rows){
+    var g=G.Geo,rise=G.Terrain.lift(x,y),half=w*.5,top=h*foot+rise,bottom=h*(1-foot);
+    var reach=Math.hypot(half,Math.max(top,bottom));
+    if(g.baseSdfRaw(x,y)/g.TEX_PER_DEG>reach+look.rawSlack)return true;
+    var gap=look.gap*g.TEX_PER_DEG;
+    if(g.baseSdf(x,y)<gap)return false;
+    if(rows){
+      // 산꼭대기 옆의 투명한 모서리에는 바다가 보여도 된다. 지면과 높이 투영 사이도 함께 살핀다.
+      var levels=Math.max(1,Math.ceil(rise/look.step));
+      for(var r=0;r<rows.length;r++){
+        var row=rows[r],a=x+w*row[0],span=w*(row[1]-row[0]),count=Math.ceil(span/look.step);
+        var base=y+(foot-row[2])*h;
+        for(var k=0;k<=(rise?levels:0);k++){
+          var line=base+rise*k/levels;
+          if(g.baseSdf(g.wrapLon(a),line)<gap||g.baseSdf(g.wrapLon(a+span),line)<gap)return false;
+          for(var q=1;q<count;q++)if(g.baseSdf(g.wrapLon(a+span*q/count),line)<gap)return false;
+        }
+      }
+      return true;
+    }
+    var left=g.wrapLon(x-half),right=g.wrapLon(x+half),north=y+top,south=y-bottom;
+    if(g.baseSdf(left,north)<gap||g.baseSdf(right,north)<gap||
+       g.baseSdf(left,south)<gap||g.baseSdf(right,south)<gap)return false;
+    var nx=Math.ceil(w/look.step),ny=Math.ceil((top+bottom)/look.step);
+    // 모서리가 모두 뭍이어도 그림 한가운데로 좁은 만이 들어올 수 있다.
+    for(var j=0;j<=ny;j++){
+      var lat=south+(top+bottom)*j/ny;
+      for(var i=0;i<=nx;i++)if(g.baseSdf(g.wrapLon(x-half+w*i/nx),lat)<gap)return false;
+    }
+    return true;
+  }
+  // 발견 좌표는 그대로 둔다. 지정 경관, 발견 후 그림, 해도와 선택 판정에서 같은 표시 위치를 쓴다.
+  A.ridgeSite=function(r,d){
+    var key=r||d,saved=coastalSites.get(key);
+    if(saved)return saved;
+    var src=r||{lon:d.lon,lat:d.lat,width:G.FX.natureLandmark.peakWidth};
+    if(!G.Terrain.ready||!G.Geo.baseSdf)return src;
+    var id=r?A.formationId(r):'wonder-'+d.id,art=A.metrics(id,src.width);
+    if(!art)return src;
+    var f=G.FX.terrainBiomes.coastFit,foot=A.formationFoot(r),fit=src,rows;
+    if(!d&&r.discovery)d=G.DISC[r.discovery];
+    // 물과 맞닿는 것이 경관의 일부인 섬, 호숫가, 파도가 부서지는 절벽은 옮기지 않는다.
+    if(!src.lakeFront&&!src.lakeIslet&&!src.headland&&!src.islandGrove&&
+       !(d&&(d.how==='sea'||d.how==='special'))&&!G.FX.shoreSurf.sites[id]&&
+       !dryRidge(src.lon,src.lat,src.width,art.height,foot,f)){
+      rows=outline(id);
+      var best=Infinity;
+      for(var k=0;k<f.scales.length;k++){
+        var scale=f.scales[k],width=src.width*scale,loss=src.width-width;
+        if(loss>=best)break;
+        for(var j=-1;j<f.move.length;j++){
+          var travel=j<0?0:f.move[j],cost=loss+travel*f.travelCost;
+          if(cost>=best||d&&d.r&&travel>d.r)break;
+          for(var i=0;i<(travel?f.directions:1);i++){
+            var angle=i*2*Math.PI/f.directions;
+            var lon=G.Geo.wrapLon(src.lon+travel*Math.cos(angle)),lat=src.lat+travel*Math.sin(angle);
+            if(!dryRidge(lon,lat,width,art.height*scale,foot,f,rows)||!G.Geo.isLand(lon,lat)||G.Terrain.isLake(lon,lat))continue;
+            if(travel||scale!==1)fit=Object.assign({},src,{lon:lon,lat:lat,width:width});
+            best=cost;break;
+          }
+        }
+      }
+    }
+    coastalSites.set(key,fit);
+    return fit;
+  };
+  // 해안을 피해 옮길 수 있는 거리까지 넉넉히 잡고, 가까운 경관만 실제 윤곽을 대조한다.
+  function outsideRidge(site,x,y,rx,ry){
+    var move=G.FX.terrainBiomes.coastFit.move,pad=move[move.length-1]||0;
+    return Math.abs(site.lat-y)>ry+pad||Math.abs(G.Geo.wrapLon(site.lon-x))>rx+pad;
+  }
   function ridgesNear(cx,cy){
     if(!namedRidges){
-      var sites=(G.LANDSCAPE_FORMATIONS||[]).map(function(f){return [f.lon,f.lat,f.width];});
-      (G.LANDSCAPE_PEAKS||[]).forEach(function(id){
-        var d=G.DISC&&G.DISC[id],w=G.FX.natureLandmark.peakWidth,art=A.metrics('wonder-'+id,w);
-        if(d&&art)sites.push([d.lon,d.lat,w,art.height]);
+      namedRidges=(G.LANDSCAPE_FORMATIONS||[]).map(function(f){
+        return {src:f,formation:f};
       });
-      namedRidges=sites.map(function(s){return {lon:s[0],lat:s[1],north:s[1]+G.Terrain.lift(s[0],s[1]),width:s[2],summit:s[3]};});
+      (G.LANDSCAPE_PEAKS||[]).forEach(function(id){
+        var d=G.DISC&&G.DISC[id];if(d)namedRidges.push({src:d,peak:d});
+      });
     }
-    return namedRidges.filter(function(s){return Math.abs(G.Geo.wrapLon(s.lon-(cx*2+1)))<2&&Math.abs(s.lat-(cy*2+1))<2;});
+    var x=cx*2+1,y=cy*2+1,near=[];
+    for(var i=0;i<namedRidges.length;i++){
+      var item=namedRidges[i];
+      if(outsideRidge(item.src,x,y,2,2))continue;
+      if(!item.site){
+        var r=A.ridgeSite(item.formation,item.peak);
+        var art=item.peak&&A.metrics('wonder-'+item.peak.id,r.width);
+        if(item.peak&&!art)continue;
+        item.site={lon:r.lon,lat:r.lat,north:r.lat+G.Terrain.lift(r.lon,r.lat),width:r.width,summit:art&&art.height};
+      }
+      var s=item.site;
+      if(Math.abs(G.Geo.wrapLon(s.lon-x))<2&&Math.abs(s.lat-y)<2)near.push(s);
+    }
+    return near;
   }
   function coversRidge(sites,lon,lat,size,look,summitOnly){
     // 자갈 무리는 실제로 그릴 정상의 높이에 걸친 것만 비워 산기슭의 작은 돌을 살린다.
+    if(!sites.length)return false;
     var north=lat+G.Terrain.lift(lon,lat);
     return sites.some(function(s){
       var dy=north-s.north;
@@ -1132,6 +1235,19 @@
       if(n&&n%dfx.regions.placeBatch===0)yield;
       var t=out[n],w=z*(t.worldSize||f.treeWorld*t.size),m=A.metrics(t.id,w);if(!m)continue;
       if(t.aspect)m.height=w*t.aspect;
+      // 작은 암봉은 원래 자리에 둔다. 바다 쪽으로 삐져나간 만큼만 줄이고, 작은 섬에는 무리하게 넣지 않는다.
+      if(t.crag||/^detail-(granite|karst|pillar|volcano|wall|sandstone|snowridge)-/.test(t.id)){
+        var shore=dfx.coastFit;
+        if(!dryRidge(t.lon,t.lat,w/z,m.height/z,dfx.formationFoot,shore)){
+          var scale=1;
+          for(var step=1;step<shore.scales.length;step++){
+            scale=shore.scales[step];
+            if(scale<shore.smallest||dryRidge(t.lon,t.lat,w*scale/z,m.height*scale/z,dfx.formationFoot,shore))break;
+          }
+          if(scale<shore.smallest)continue;
+          w*=scale;m.height*=scale;
+        }
+      }
       var x=G.Geo.wrapLon(t.lon-lon)*z,foot=(origin-t.lat-G.Terrain.lift(t.lon,t.lat))*z;
       var p={id:t.id,x:x-w/2,y:foot-m.height*dfx.formationFoot,foot:foot,w:w,h:m.height,
         tree:!t.worldSize,crag:t.crag,tint:t.tint||0,shape:0,opacity:t.opacity==null?1:t.opacity};
@@ -1403,7 +1519,9 @@
       count+=tile.plants.length;
     });
     var formations=[];
-    (G.LANDSCAPE_FORMATIONS||[]).forEach(function(r){
+    (G.LANDSCAPE_FORMATIONS||[]).forEach(function(site){
+      if(outsideRidge(site,cam.lon,cam.lat,sx,sy))return;
+      var r=A.ridgeSite(site);
       if(Math.abs(G.Geo.wrapLon(r.lon-cam.lon))>sx||Math.abs(r.lat-cam.lat)>sy)return;
       var p=toScreen(r.lon,r.lat),w=Math.min(r.width*cam.zoom,G.FX.terrainBiomes.detailMaxPx);
       var id=A.formationId(r),m=A.metrics(id,w);if(!m)return;
@@ -1595,5 +1713,5 @@
     }
   };
   A.stats=function(){return Object.assign({},stats,{chunks:chunks.size});};
-  A.invalidate=function(){if(G.RiverArt)G.RiverArt.clear();cropDate=0;coverMasks.clear();chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;plateJob=null;spareCanvas=null;foliageView=null;wildlifeView=null;depthView=null;};
+  A.invalidate=function(){namedRidges=null;coastalSites=new WeakMap();if(G.RiverArt)G.RiverArt.clear();cropDate=0;coverMasks.clear();chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;plateJob=null;spareCanvas=null;foliageView=null;wildlifeView=null;depthView=null;};
 })(window.G=window.G||{});

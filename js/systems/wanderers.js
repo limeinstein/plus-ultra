@@ -310,7 +310,7 @@
         var d = WD.make({ nat: nat, g: gg, type: p.type, prev: p }, roster); if (!d) return;
         s.wander.defs[d.id] = d; register(d); born.push(d);
       });
-      out.push({ icon: 'people', history: true, text: '한 세대가 흘렀다. 항구를 떠돌던 철새들이 떠나고 ' + born.length + '명의 새 얼굴이 나타났다.' });
+      out.push({ icon: 'people', history: true, historyType: 'changed', text: '한 세대가 흘렀다. 항구를 떠돌던 철새들이 떠나고 ' + born.length + '명의 새 얼굴이 나타났다.' });
     }
     // 새로 나타나는 철새
     var n = c.perYear == null ? 5 : c.perYear, fresh = [];

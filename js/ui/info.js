@@ -312,6 +312,14 @@
       description: U.esc(itemDesc) + val + extra };
   };
 
+  // 긴 목록 중간에서 조건을 바꾸면 첫 결과까지 올린다. 위쪽 설명을 보고 있을 때는 그대로 둔다.
+  function firstResult(el, list, bar) {
+    if (!el.scrollTop) return;
+    var view = el.getBoundingClientRect();
+    var covered = bar.getBoundingClientRect().bottom - list.getBoundingClientRect().top;
+    if (covered > 0 && view.height) el.scrollTop -= Math.ceil(covered * el.offsetHeight / view.height);
+  }
+
   PAGES.items = function (el, win) {
     var s = S(), p = s.player;
     function mountUnit(id) { return id === 'porter' ? '패' : (id === 'wagon' || id === 'reindeer') ? '대' : '필'; }
@@ -332,7 +340,7 @@
       return '<div class="mount-gear"><h4>이동 장비 <small>소지품 칸을 쓰지 않음</small></h4><div class="mount-items">' + cards + '</div><div class="mount-rule">말·당나귀 같은 탈것은 소모품이 아닙니다. 탐험 중 쓰러진 수량만 잃고, 살아 돌아온 탈것은 출발한 도시 마구간에 자동으로 맡겨져 재사용됩니다. 다른 도시에서 쓰려면 그 도시 마구간에서 따로 마련해야 합니다.</div></div>';
     }
     // 종류 단추·정렬·고정(📌) (2026-10-29 피드백) — js/ui/sortfilter.js. 버리거나 장비해 다시 그려도 스크롤 자리는 그대로
-    var ist = I._itemSt || (I._itemSt = { cat: '', sort: 'own' });
+    var ist = I._itemSt || (I._itemSt = { cat: '', sort: 'own' }), query = '';
     function render(top) {
       var scr = G.scrollParent ? G.scrollParent(el) : null, y0 = scr ? scr.scrollTop : 0;
       var nRel = p.items.filter(function (it) { return G.RELIC && G.RELIC[it.id] && R.isProof(it); }).length;
@@ -350,10 +358,8 @@
           var detail = I.itemInfo(it);
           return '<tr><td class="ic" data-ic="' + i + '"></td><td>' + (G.ItemPin ? G.ItemPin.button(it) + ' ' : '') + '<b>' + U.esc(G.I18N.itemLabel(it, R.itemName(it))) + '</b>' + (R.itemQty(it) > 1 ? ' ×' + R.itemQty(it) : '') + detail.remaining + detail.tags + '</td><td>' + detail.kindName + '</td><td style="font-size:16px">' + detail.description + '</td><td style="white-space:nowrap">' + act + (eq ? '' : ' <button class="btn small red" data-del="' + i + '">버림</button>') + '</td></tr>';
         }).join('') + '</table>';
-      if (G.ItemCat && ist.cat && !G.ItemCat.view(p.items, ist).length) el.querySelector('.items-tbl').insertAdjacentHTML('beforeend', '<tr><td colspan="5" class="muted">이 종류의 물건이 없다</td></tr>');
-      if (G.ItemCat) G.ItemCat.wireBar(el, ist, function (t) { render(t); });
+      if (G.ItemCat) G.ItemCat.wireBar(el, ist, render);
       if (G.ItemPin) G.ItemPin.wire(el, function () { render(); });
-      if (scr) scr.scrollTop = top ? Math.min(y0, (el.querySelector('.icf-bar') || el).offsetTop) : y0;
       // 유물은 작은 그림을 곁들인다 (images/relics/ID 가 있으면 그 그림)
       U.$$('[data-ic]', el).forEach(function (td) {
         var it = p.items[+td.dataset.ic], d = G.ITEM[it.id], rl = G.RELIC && G.RELIC[it.id], art = rl || d;
@@ -376,6 +382,32 @@
           : G.RELIC && G.RELIC[it.id] ? '<br><span class="warn-text">다시 구할 수 없는 유물입니다. 시장에 팔면 금화 ' + U.num(G.Disc.relicValue(it)) + '닢을 받을 수 있습니다.</span>' : '';
         if (await UI.confirm(nm + (R.itemQty(it) > 1 ? ' 한 개를' : U.jx(nm, '을/를')) + ' 버리겠습니까?' + warn)) { R.removeItemObject(it); render(); }
       }; });
+      if (G.ItemCat) {
+        var bar = el.querySelector('.icf-bar'), table = el.querySelector('.items-tbl');
+        // 입력하는 동안 그림과 단추를 다시 만들지 않는다. 장비·사용·버림은 원래 번호를 유지한다.
+        var rows = Array.from(table.rows).slice(1), empty = table.insertRow().insertCell(), lines = [];
+        empty.colSpan = 5; empty.className = 'muted';
+        function filterItems(value) {
+          query = value;
+          var matches = G.ListSearch.matchFolded(query), count = 0;
+          rows.forEach(function (row, i) {
+            if (query && !lines[i]) {
+              var c = row.cells;
+              lines[i] = G.ListSearch.fold(c[1].textContent + ' ' + c[2].textContent + ' ' + c[3].textContent);
+            }
+            var hidden = !!query && !matches(lines[i]);
+            if (row.hidden !== hidden) row.hidden = hidden;
+            if (!hidden) count++;
+          });
+          empty.parentNode.hidden = count > 0;
+          empty.textContent = query || ist.cat ? '조건에 맞는 소지품이 없습니다.' : '소지품이 없습니다.';
+          bar.querySelector('.icf-count').textContent = count + '건';
+        }
+        G.ListSearch.wire(bar, function (value) { firstResult(el, table, bar); filterItems(value); }).value = query;
+        filterItems(query);
+      }
+      if (scr) scr.scrollTop = y0;
+      if (top && bar) firstResult(el, table, bar);
     }
     render();
   };
@@ -396,56 +428,90 @@
         return '<option value="' + U.esc(o[0]) + '"' + (filter[key] === o[0] ? ' selected' : '') + '>' + U.esc(o[1]) + '</option>';
       }).join('') + '</select></label>';
     }
-    el.innerHTML = html + frontierBoard() + '<div class="disc-filters">' +
+    el.innerHTML = html + frontierBoard() + '<div class="disc-filters">' + G.ListSearch.input('발견물', '이름·별칭·분야·지역 검색') +
       select('cat', '분야', [['', '전체']].concat(cats.map(function (k) { return [k, G.DISC_CATS[k]]; }))) +
       select('region', '지역', [['', '전체']].concat(regions.map(function (r) { return [r, r]; }))) +
       select('status', '상태', [['mine', '내 발견물'], ['pending', '미보고'], ['done', '보고·발표 완료'], ['all', '전체 (미발견 포함)']]) +
-      select('sort', '정렬', [['cat', '분야별'], ['region', '지역별'], ['recent', '최근 발견순']]) +
+      select('sort', '정렬', [['cat', '분야별'], ['region', '지역별'], ['name', '이름순'], ['nameDesc', '이름 역순'], ['recent', '최근 발견순'], ['oldest', '오래된 발견순']]) +
       '<small class="disc-count" role="status"></small></div><div class="disc-results"></div>';
     var results = el.querySelector('.disc-results'), bar = el.querySelector('.disc-filters');
+    // 검색 중에는 이 탭에서 한 번 만든 카드와 정렬 순서를 쓴다. 탭을 다시 열면 일지를 새로 읽는다.
+    var cards = Object.create(null), lines = Object.create(null), sections = Object.create(null), sorted, order;
     function card(d) {
+      if (cards[d.id]) return cards[d.id];
       var st = s.disc[d.id] || {};
-      if (!st.me && !st.rival) return '<div class="card off"><b>？？？</b></div>';
+      if (!st.me && !st.rival) return cards[d.id] = U.el('div', 'card off', '<b>？？？</b>');
       var name = '<b>' + U.esc(d.name) + '</b>' + (d.aka ? '<div class="muted" style="font-size:13px">' + U.esc(d.aka) + (s.nameBy && s.nameBy[d.id] === 'me' ? ' — 제독이 이름을 붙임' : '') + '</div>' : '');
-      if (!st.me) return '<div class="card off">' + name + '<div class="muted">' + U.esc(st.rival) + ' 발견</div></div>';
+      if (!st.me) return cards[d.id] = U.el('div', 'card off', name + '<div class="muted">' + U.esc(st.rival) + ' 발견</div>');
       var status = st.reported ? '보고 완료' : st.announced ? '발표 완료' : G.Disc.requiresReportContract(d) ? '미보고 · 후원자 계약 전용' : '미보고';
-      return '<div class="card" data-d="' + d.id + '">' + name + '<div class="muted" style="font-size:14px">' +
+      var node = U.el('div', 'card', name + '<div class="muted" style="font-size:14px">' +
         G.DISC_CATS[d.cat] + ' · ' + U.esc(byId[d.id]) + '<br>' + status +
-        (G.RELICS && G.RELICS[d.id] ? ' · 유물 ' + G.RELICS[d.id].length : '') + (st.left && st.left.length ? ' · 두고 온 것 있음' : '') + '</div></div>';
+        (G.RELICS && G.RELICS[d.id] ? ' · 유물 ' + G.RELICS[d.id].length : '') + (st.left && st.left.length ? ' · 두고 온 것 있음' : '') + '</div>');
+      node.dataset.d = d.id;
+      return cards[d.id] = node;
     }
+    function ordered(sort) {
+      // 분야·지역은 묶음만 다르고 그 안의 순서는 같다.
+      var key = sort === 'region' ? 'cat' : sort;
+      if (key === order) return sorted;
+      order = key;
+      var empty = {};
+      sorted = list.slice().sort(function (a, b) {
+        var x = s.disc[a.id] || empty, y = s.disc[b.id] || empty;
+        var known = Number(!!(y.me || y.rival)) - Number(!!(x.me || x.rival));
+        if (known || !(x.me || x.rival)) return known;
+        if (sort === 'nameDesc') return b.name.localeCompare(a.name, 'ko');
+        if (sort !== 'name') {
+          var diff = Number(!!y.me) - Number(!!x.me) || Number(!!y.rival) - Number(!!x.rival) ||
+            (sort === 'recent' || sort === 'oldest' ? ((y.found || 0) - (x.found || 0)) * (sort === 'recent' ? 1 : -1) : 0);
+          if (diff) return diff;
+        }
+        return a.name.localeCompare(b.name, 'ko');
+      });
+      return sorted;
+    }
+    var search = G.ListSearch.wire(bar, refresh);
     function render() {
-      var groups = {}, count = 0, sort = filter.sort;
-      list.forEach(function (d) {
+      var groups = {}, count = 0, sort = filter.sort, query = search.value.trim();
+      var matches = G.ListSearch.matchFolded(query);
+      ordered(sort).forEach(function (d) {
         if (filter.cat && filter.cat !== d.cat || filter.region && filter.region !== byId[d.id]) return;
-        var k = sort === 'region' ? byId[d.id] : sort === 'cat' ? d.cat : 'recent';
-        var group = groups[k] || (groups[k] = { total: 0, found: 0, rows: [] });
         var found = G.Disc.foundByMe(d.id), st = s.disc[d.id] || {}, done = st.reported || st.announced;
+        // 이름이 물음표인 발견물은 검색으로도 알아낼 수 없다.
+        if (query) {
+          if (!st.me && !st.rival) return;
+          if (!lines[d.id]) lines[d.id] = G.ListSearch.fold([d.name, d.aka, G.DISC_CATS[d.cat], byId[d.id]].join(' '));
+          if (!matches(lines[d.id])) return;
+        }
+        var k = sort === 'region' ? byId[d.id] : sort === 'cat' ? d.cat : sort;
+        var group = groups[k] || (groups[k] = { total: 0, found: 0, rows: [] });
         group.total++;
         if (found) group.found++;
         if (filter.status !== 'all' && (!found || filter.status === 'pending' && done || filter.status === 'done' && !done)) return;
-        group.rows.push(d);
+        group.rows.push(card(d));
         count++;
       });
       bar.querySelector('.disc-count').textContent = count + '건';
-      results.innerHTML = (sort === 'cat' ? cats : sort === 'region' ? regions : ['recent']).map(function (k) {
+      var next = [];
+      (sort === 'cat' ? cats : sort === 'region' ? regions : [sort]).forEach(function (k) {
         var g = groups[k];
-        if (!g || !g.rows.length) return '';
-        g.rows.sort(function (a, b) {
-          var x = s.disc[a.id] || {}, y = s.disc[b.id] || {};
-          return Number(!!y.me) - Number(!!x.me) || Number(!!y.rival) - Number(!!x.rival) ||
-            (sort === 'recent' ? (y.found || 0) - (x.found || 0) : 0) || (x.me || x.rival ? a.name.localeCompare(b.name, 'ko') : 0);
-        });
-        var title = sort === 'cat' ? G.DISC_CATS[k] : sort === 'region' ? k : '최근 발견순';
-        return '<h4>' + U.esc(title) + ' <small class="muted">발견 ' + g.found + '/' + g.total + '</small></h4><div class="cardgrid">' + g.rows.map(card).join('') + '</div>';
-      }).join('') || '<p class="muted">조건에 맞는 발견물이 없습니다. 미발견 항목은 상태에서 「전체」를 고르면 볼 수 있습니다.</p>';
+        if (!g || !g.rows.length) return;
+        var title = sort === 'cat' ? G.DISC_CATS[k] : sort === 'region' ? k : bar.querySelector('[data-disc-filter="sort"]').selectedOptions[0].textContent;
+        var section = sections[k] || (sections[k] = { heading: U.el('h4'), grid: U.el('div', 'cardgrid') });
+        section.heading.innerHTML = U.esc(title) + ' <small class="muted">발견 ' + g.found + '/' + g.total + '</small>';
+        G.ListSearch.showRows(section.grid, g.rows);
+        next.push(section.heading, section.grid);
+      });
+      if (!next.length) next.push(U.el('p', 'muted', '조건에 맞는 발견물이 없습니다. ' +
+        (query ? '이름이 공개된 발견물만 검색할 수 있습니다.' : '미발견 항목은 상태에서 「전체」를 고르면 볼 수 있습니다.')));
+      G.ListSearch.showRows(results, next);
     }
+    function refresh() { firstResult(el, results, bar); render(); }
     U.$$('select', bar).forEach(function (sel) {
       sel.onkeydown = function (ev) { ev.stopPropagation(); };
       sel.onchange = function () {
-        var scroller = G.scrollParent(el), top = results.offsetTop - bar.offsetHeight;
         filter[sel.dataset.discFilter] = sel.value;
-        render();
-        if (scroller && scroller.scrollTop > top) scroller.scrollTop = top;
+        refresh();
       };
     });
     results.onclick = function (ev) {
@@ -532,6 +598,71 @@
     return SRC[p[0]] || '';
   }
 
+  /** 계약·의뢰의 후원자 표. 원래 차례와 신뢰·성공 기록은 건드리지 않는다. */
+  function sponsorList(el, ids) {
+    var records = S().sponsors, key = '', desc = false;
+    var rows = ids.filter(function (id) { return G.SPONSOR[id]; }).map(function (id) {
+      var sp = G.SPONSOR[id], rel = records[id], city = G.CITY_DATA[sp.city];
+      var name = G.Sponsor.holderName(sp), grade = G.POWER_NAME[sp.pw], label = G.cityName(city);
+      // 도시 이름은 화면에 보이는 이름으로 정렬하되 원래 이름도 찾을 수 있게 한다.
+      return { name: name, title: sp.title, city: label, power: sp.pw, grade: grade,
+        text: G.ListSearch.fold([name, sp.title, city.name, grade, label !== city.name ? label : ''].join(' ')),
+        trust: Math.round(rel.trust || 0), done: rel.done || 0 };
+    });
+    var columns = [['name', '후원자'], ['city', '도시'], ['power', '세력'], ['trust', '신뢰'], ['done', '성공']];
+    var table = U.el('table', 'tbl sponsor-list');
+    table.innerHTML = '<colgroup><col><col class="sponsor-city"><col span="3" class="sponsor-stat"></colgroup>' +
+      '<thead><tr><td colspan="5"><div class="sponsor-tools">' +
+      G.ListSearch.input('후원자', '이름·직함·도시·세력 검색') +
+      '<label class="ck-sortl">세력 <select><option value="">전체</option>' +
+      G.POWER_NAME.slice(1).reverse().map(function (grade) { return '<option>' + grade + '</option>'; }).join('') +
+      '</select></label><button type="button" class="btn small">초기화</button><small role="status"></small></div></td></tr><tr>' +
+      columns.map(function (col) {
+        return '<th scope="col"' + (col[0] === 'trust' || col[0] === 'done' ? ' class="num"' : '') +
+          '><button type="button" data-sort="' + col[0] + '" title="' + col[1] + ' 정렬">' + col[1] + '</button></th>';
+      }).join('') + '</tr></thead><tbody></tbody>';
+    el.appendChild(table);
+    var bar = table.querySelector('.sponsor-tools'), power = bar.querySelector('select');
+    var search = G.ListSearch.wire(bar, refresh), headers = U.$$('th button', table);
+    function render() {
+      var matches = G.ListSearch.matchFolded(search.value), grade = power.value;
+      var shown = rows.filter(function (r) {
+        return (!grade || r.grade === grade) && matches(r.text);
+      });
+      if (key) shown.sort(function (a, b) {
+        var cmp = key === 'name' || key === 'city' ? a[key].localeCompare(b[key], 'ko') : a[key] - b[key];
+        return (desc ? -cmp : cmp) || a.city.localeCompare(b.city, 'ko') || a.name.localeCompare(b.name, 'ko');
+      });
+      headers.forEach(function (b) {
+        if (b.dataset.sort === key) b.parentNode.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
+        else b.parentNode.removeAttribute('aria-sort');
+      });
+      bar.querySelector('small').textContent = shown.length + ' / ' + rows.length + '명';
+      if (shown.length) G.ListSearch.showRows(table.tBodies[0], shown.map(function (r) {
+        if (!r.row) r.row = U.el('tr', '', '<td>' + U.esc(r.name) + ' <small class="muted">' + U.esc(r.title) + '</small></td><td>' +
+          U.esc(r.city) + '</td><td>' + r.grade + '</td><td class="num">' + r.trust + '</td><td class="num">' + r.done + '</td>');
+        return r.row;
+      }));
+      else table.tBodies[0].innerHTML = '<tr><td colspan="5" class="muted">조건에 맞는 후원자가 없습니다.</td></tr>';
+    }
+    function refresh() { firstResult(el, table.tBodies[0], table.tHead); render(); }
+    table.tHead.onkeydown = function (e) {
+      if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) e.stopPropagation();
+    };
+    headers.forEach(function (b) {
+      b.onclick = function () {
+        var next = b.dataset.sort;
+        desc = next === key ? !desc : next !== 'name' && next !== 'city';
+        key = next;
+        refresh();
+      };
+    });
+    power.onchange = refresh;
+    power.onkeydown = function (e) { e.stopPropagation(); };
+    bar.querySelector('button').onclick = function () { key = power.value = search.value = ''; refresh(); };
+    render();
+  }
+
   PAGES.contract = function (el, win) {
     var s = S(), k = s.contract;
     var html = '';
@@ -583,11 +714,9 @@
         }).join('') + '</table>';
     }
     var met = Object.keys(s.sponsors || {});
-    if (met.length) {
-      html += '<div class="sep"></div><h4 style="margin:0 0 8px">알고 지내는 후원자</h4><table class="tbl"><tr><th>후원자</th><th>도시</th><th>세력</th><th class="num">신뢰</th><th class="num">성공</th></tr>' +
-        met.map(function (id) { var sp = G.SPONSOR[id], r = s.sponsors[id]; return '<tr><td>' + G.Sponsor.holderName(sp) + ' <small class="muted">' + sp.title + '</small></td><td>' + G.CITY_DATA[sp.city].name + '</td><td>' + G.POWER_NAME[sp.pw] + '</td><td class="num">' + Math.round(r.trust || 0) + '</td><td class="num">' + (r.done || 0) + '</td></tr>'; }).join('') + '</table>';
-    }
+    if (met.length) html += '<div class="sep"></div><h4 style="margin:0 0 8px">알고 지내는 후원자</h4>';
     el.innerHTML = html;
+    if (met.length) sponsorList(el, met);
     var yard = G.Scenes.city.B.shipyard;
     if (yard && yard.researchNotes) yard.researchNotes(el, win);
   };

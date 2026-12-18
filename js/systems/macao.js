@@ -63,7 +63,13 @@
     var s = S(), b = st(), out = []; if (!b) return out;
     renewPass();
     var t = today(), told = b.told, east = !!b.met || !!(s.loc && s.loc.lon != null && s.loc.lon > 95);
-    function news(key, ok, icon, text) { if (!told[key] && t >= NEWS_AT[key] && ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); } }
+    function news(key, ok, icon, text) {
+      if (!told[key] && t >= NEWS_AT[key] && ok) {
+        told[key] = 1;
+        var changed = key === 'xavier' && row('xavier');
+        out.push({ icon: icon, history: true, historyType: changed ? 'changed' : null, text: text });
+      }
+    }
     news('xavier', east || !!row('xavier'), 'book', row('xavier')
       ? '【상천도】 광동 앞바다의 상천도에 중국 땅을 바라보며 기다리던 예수회 신부가 있었다는 소문은 거짓이었다. 프란시스코 사비에르는 여전히 제독의 배에서 기도하고 있다.'
       : '【상천도】 예수회 신부 프란시스코 사비에르가 광동 앞바다의 작은 섬 상천도에서 숨을 거두었다. 바다 건너 중국 땅을 날마다 바라보며, 들어갈 배를 기다리다 열병에 쓰러졌다.');

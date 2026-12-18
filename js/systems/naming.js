@@ -111,7 +111,7 @@
     names()[d.id] = v; (s.nameBy || (s.nameBy = {}))[d.id] = 'me';
     var fame = N.fameFor(d); G.Fame.add('ex', fame);
     var old = d.name; N.apply();
-    G.State.log('「' + old + '」에 「' + v + '」' + U.jx(v, '이라는/라는') + ' 이름을 붙였다. (명성 +' + fame + ')');
+    G.State.logHistory('「' + old + '」에 「' + v + '」' + U.jx(v, '이라는/라는') + ' 이름을 붙였다. (명성 +' + fame + ')', v === nm.hist ? 'player' : 'changed');
     await UI.say('이제부터 이곳은 「' + v + '」' + U.jx(v, '이다/다') + '! 해도에 이 이름을 적어 넣어라!', G.Scenes.mateSpeaker('first'));
     UI.toast('「' + v + '」 이름을 붙였다 · 명성 +' + fame + '. 후원자에게 보고하면 왕실이 이 이름을 공인하고 하사금을 내린다.', 'map', 6000);
     G.Game.refreshHud && G.Game.refreshHud();
@@ -157,7 +157,7 @@
     var gold = 30000, fame = 800;
     s.player.gold += gold; G.Fame.add('ex', fame);
     N.apply();
-    G.State.log('새 대륙에 「' + v + '」' + U.jx(v, '이라는/라는') + ' 이름을 붙였다. (하사금 ' + gold + '닢, 명성 +' + fame + ')');
+    G.State.logHistory('새 대륙에 「' + v + '」' + U.jx(v, '이라는/라는') + ' 이름을 붙였다. (하사금 ' + gold + '닢, 명성 +' + fame + ')', v === '아메리카' ? 'player' : 'changed');
     await UI.alert('세상 사람들이 새 대륙을 「<b>' + U.esc(v) + '</b>」' + U.jx(v, '이라고/라고') + ' 부르기 시작했습니다.<br>지도 제작자들이 앞다투어 이 이름을 새겨 넣습니다.<br><br>하사금 금화 <b>' + U.num(gold) + '</b>닢 · 명성 +' + fame, '대륙의 이름');
     G.Game.refreshHud && G.Game.refreshHud();
   };
@@ -174,7 +174,7 @@
         if (due0 && hired) v.held = true;                          // 제독의 부하로 있는 동안은 보고하지 못한다
         if (due0 && !hired) {
           v.n++; v.last = v.held ? U.dateNum(s.date) : e[0] * 10000 + e[1] * 100 + 1;   // 한번 미뤄지면 뒤의 보고도 미뤄진 날로 센다
-          out.push({ icon: 'scroll', history: true, text: '소식: 아메리고 베스푸치가 ' + e[2] + '. (' + v.n + '/3)' + (v.n < 3 && !N.continent() ? ' 제독이 서회항로와 인도항로를 먼저 보고하면 새 대륙의 이름은 제독이 정하게 된다.' : '') });
+          out.push({ icon: 'scroll', history: true, historyType: 'rival', text: '소식: 아메리고 베스푸치가 ' + e[2] + '. (' + v.n + '/3)' + (v.n < 3 && !N.continent() ? ' 제독이 서회항로와 인도항로를 먼저 보고하면 새 대륙의 이름은 제독이 정하게 된다.' : '') });
         }
       } else {
         // 세 번째 보고 뒤 — 1507년(또는 그 보고가 늦었으면 그만큼 뒤) 지도 제작자가 「아메리카」를 적는다

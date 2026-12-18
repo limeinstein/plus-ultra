@@ -402,11 +402,11 @@
     var CO = G.Company, ce = G.COMPANY && G.COMPANY.eic, cv = G.COMPANY && G.COMPANY.voc;
     if (CO && ce && !b.eicPaid && t >= K().eic.payAt) {
       var r1 = CO.special(ce, ce.face * (K().eic.ret - 1)); b.eicPaid = r1.gold || -1;
-      if (r1.gold) out.push({ icon: 'coin', history: true, text: '【동인도 회사의 정산】 랭커스터의 첫 함대가 후추를 가득 싣고 돌아왔다. 주주들에게 이익을 나눈다 — 1주에 금화 ' + num(ce.face * (K().eic.ret - 1)) + '닢, 그대의 ' + r1.n + '주에 금화 ' + num(r1.gold) + '닢. 주식은 그대로 쥐고 있다.' });
+      if (r1.gold) out.push({ icon: 'coin', history: true, historyType: 'player', text: '【동인도 회사의 정산】 랭커스터의 첫 함대가 후추를 가득 싣고 돌아왔다. 주주들에게 이익을 나눈다 — 1주에 금화 ' + num(ce.face * (K().eic.ret - 1)) + '닢, 그대의 ' + r1.n + '주에 금화 ' + num(r1.gold) + '닢. 주식은 그대로 쥐고 있다.' });
     }
     if (CO && cv && !b.vocDiv && t >= K().voc.divAt) {
       var r2 = CO.special(cv, cv.face * K().voc.div); b.vocDiv = r2.gold || -1;
-      if (r2.gold) out.push({ icon: 'coin', history: true, text: '【네덜란드 동인도 회사의 첫 배당】 연합 동인도 회사가 처음으로 배당을 냈다 — 액면의 75%를 돈이 아니라 메이스(육두구 껍질)로! 그대의 ' + r2.n + '주 몫을 상인에게 넘겨 금화 ' + num(r2.gold) + '닢을 받았다.' });
+      if (r2.gold) out.push({ icon: 'coin', history: true, historyType: 'player', text: '【네덜란드 동인도 회사의 첫 배당】 연합 동인도 회사가 처음으로 배당을 냈다 — 액면의 75%를 돈이 아니라 메이스(육두구 껍질)로! 그대의 ' + r2.n + '주 몫을 상인에게 넘겨 금화 ' + num(r2.gold) + '닢을 받았다.' });
     }
     return out;
   };

@@ -20,7 +20,19 @@
     AU.setVolume();
     return true;
   }
-  AU.setVolume = function () { setFileVolume(); if (!ctx) return; musicGain.gain.value = vol('music', 0.35) * 0.5 * duckK; sfxGain.gain.value = vol('sound', 0.5); };
+  AU.setVolume = function () {
+    setFileVolume();
+    if (!ctx) return;
+    musicGain.gain.value = vol('music', 0.35) * 0.5 * duckK;
+    sfxGain.gain.value = vol('sound', 0.5);
+    // 녹음은 합성음의 음량 조절을 거치지 않는다. 음소거 때 아직 불러오는 소리도 함께 멈춘다.
+    if (sfxGain.gain.value === 0) {
+      Object.keys(smpPool).forEach(function (key) {
+        smpPool[key].forEach(function (a) { if (!a.paused) { a.volume = 0; a.pause(); } });
+      });
+      Object.keys(ambEl).forEach(function (key) { ambEl[key].volume = 0; ambEl[key].pause(); });
+    }
+  };
   AU.unlock = function () {
     if (!init()) return;
     if (ctx.state === 'suspended') ctx.resume();

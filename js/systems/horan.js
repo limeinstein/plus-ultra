@@ -100,7 +100,13 @@
     var s = S(), b = st(), out = []; if (!b) return out;
     var t = today(), told = b.told, met = !!(b.c1 || b.warn || b.food || b.ganghwa || b.baekma), east = met || !!(s.loc && s.loc.lon != null && s.loc.lon > 95);
     var won = b.end === 'avoided';
-    function news(key, ok, icon, text) { if (!told[key] && t >= NEWS_AT[key] && ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); } }
+    function news(key, ok, icon, text) {
+      if (!told[key] && t >= NEWS_AT[key] && ok) {
+        told[key] = 1;
+        var changed = (key === 'ganghwaNews' && b.ganghwa === 'held') || (key === 'samjeonNews' && won);
+        out.push({ icon: icon, history: true, historyType: changed ? 'changed' : null, text: text });
+      }
+    }
     news('jinCross', east, 'skull', '【정묘년】 후금의 패륵 아민이 군사 삼만을 이끌고 언 압록강을 건넜다. 의주가 무너지고 안주가 떨어졌다. 임금은 강화도로 옮겨 간다고 한다.');
     news('brother', east, 'scroll', '【형제의 맹약】 조선과 후금이 강화도에서 맹약을 맺었다. 후금을 형으로, 조선을 아우로 삼는다. 후금 군사가 물러간다.' +
       (b.yonggol === 'win' ? ' 용골산성의 정봉수가 끝까지 버틴 덕에 후금군의 뒤가 불안했다는 말이 돈다 — 그 곁에 바다의 이방인이 있었다고.' : b.ferry ? ' 강화도로 건너간 피란민 가운데에는 이방인 선장의 배를 탄 사람이 많았다.' : ''));

@@ -21,7 +21,7 @@
         s.history++;
         if (h.city) s.owners[h.city[0]] = h.city[1];
         if (h.superseded) continue;
-        if (!h.quiet) out.push({ icon: h.img && G.Img && G.Img.has(h.img) ? { src: G.Img.src(h.img), icon: 'scroll' } : 'scroll', img: h.img, text: h.text, history: true });   // quiet: 따로 창을 띄우는 사건(토르데시야스 조약 — js/systems/treaty.js)
+        if (!h.quiet) out.push({ icon: h.img && G.Img && G.Img.has(h.img) ? { src: G.Img.src(h.img), icon: 'scroll' } : 'scroll', img: h.img, text: h.text, history: true, historyType: h.historyType || 'world' });   // quiet: 따로 창을 띄우는 사건(토르데시야스 조약 — js/systems/treaty.js)
         G.State.log(h.text, G.Journal ? G.Journal.historyGrade(h) : null);   // 일지 중요도 (js/systems/journal.js)
       } else break;
     }
@@ -217,7 +217,7 @@
     });
     // 늦게 나온 책의 필사본이 한꺼번에 돌기 시작하는 해 — 책마다 알리면 너무 많아 한 줄로 (js/data/clues.js G.bookEarlyList)
     var eb = G.bookEarlyList ? G.bookEarlyList() : [], ek = (G.BALANCE && G.BALANCE.bookEarly) || {};
-    if (eb.length && s.date.y === ek.from) out.push({ icon: 'book', history: true, text: '먼 땅의 옛 유적과 짐승을 적은 지은이 모를 초고 필사본 ' + eb.length + '권이 학자들 사이에 돌기 시작했다. 여러 도서관에 들어왔다고 한다.' });
+    if (eb.length && s.date.y === ek.from) out.push({ icon: 'book', history: true, historyType: 'changed', text: '먼 땅의 옛 유적과 짐승을 적은 지은이 모를 초고 필사본 ' + eb.length + '권이 학자들 사이에 돌기 시작했다. 여러 도서관에 들어왔다고 한다.' });
     // 새로 세워진 도시·사라진 마을 (cities.js 의 founded / until): 개척 도시가 역사 연도에 맞춰 열린다
     var born = [], gone = [];
     G.CITY_DATA.forEach(function (c) {

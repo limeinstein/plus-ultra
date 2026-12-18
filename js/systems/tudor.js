@@ -299,16 +299,16 @@
         rd = raidOf(d);
         if (rd) { d.res[d.call - 1] = d.res[d.call - 1] || 'missed'; raidDone(); }   // 남은 습격은 무적함대에 밀려 지나간다
         t.armada = 'call'; t.armadaUntil = s.day + K.armadaWindow;
-        out.push({ icon: 'cannon', history: true, text: '【무적함대】 마침내 에스파냐의 무적함대가 잉글랜드로 떠났다! 드레이크가 편지를 보냈다 — 「' + (d.done >= RAIDS.length ? '세 번의 습격은 이날을 위한 것이었소. ' : '') + '우리 배 넷으로 저들의 앞줄 열두 척을 맡읍시다. 도버 해협·영국 해협으로 오시오.」' });
+        out.push({ icon: 'cannon', history: true, historyType: 'player', text: '【무적함대】 마침내 에스파냐의 무적함대가 잉글랜드로 떠났다! 드레이크가 편지를 보냈다 — 「' + (d.done >= RAIDS.length ? '세 번의 습격은 이날을 위한 것이었소. ' : '') + '우리 배 넷으로 저들의 앞줄 열두 척을 맡읍시다. 도버 해협·영국 해협으로 오시오.」' });
       } else if (!d.call && d.done < RAIDS.length && s.day >= raidDay(d) && elizQueen() && today < ARM.from) {
         d.call = d.done + 1; d.until = s.day + K.raidWindow; rd = RAIDS[d.call - 1];
         d.next = s.day + K.raidGap;
-        out.push({ icon: 'cannon', history: true, text: rd.news });
+        out.push({ icon: 'cannon', history: true, historyType: 'player', text: rd.news });
       }
     }
     // 칼레 해전: 무적함대가 칼레 앞바다에 닿았다 · 놓쳤다
     var ca = t.calais;
-    if (ca && ca.stage === 'call' && today >= CAL.from && !ca.told) { ca.told = 1; out.push({ icon: 'cannon', history: true, text: '【무적함대】 에스파냐의 무적함대가 영국 해협을 거슬러 올라 칼레 앞바다에 닻을 내렸다! 하워드 경이 화선을 준비하고 있다' + (story() ? ' — 칼레 앞바다에서 합류한다.' : ' — 8월 15일까지 칼레 앞바다로.') }); }
+    if (ca && ca.stage === 'call' && today >= CAL.from && !ca.told) { ca.told = 1; out.push({ icon: 'cannon', history: true, historyType: 'player', text: '【무적함대】 에스파냐의 무적함대가 영국 해협을 거슬러 올라 칼레 앞바다에 닻을 내렸다! 하워드 경이 화선을 준비하고 있다' + (story() ? ' — 칼레 앞바다에서 합류한다.' : ' — 8월 15일까지 칼레 앞바다로.') }); }
     if (ca && ca.stage === 'call' && today > CAL.until && !story()) { ca.stage = 'missed'; t.armada = t.armada || 'calais'; out.push({ icon: 'cannon', text: '칼레 해전은 제독 없이 벌어졌다. 하워드 경의 화선에 흩어진 무적함대가 그라블린 앞바다에서 무너졌다고 한다.' }); }
     if (t.armada === 'call' && s.day > t.armadaUntil) { t.armada = 'missed'; out.push({ icon: 'cannon', text: '무적함대와의 싸움은 제독 없이 끝났다. 드레이크와 하워드 경의 함대가 해협을 지켜 냈다고 한다.' }); }
     return out;

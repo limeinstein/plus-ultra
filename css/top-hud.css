@@ -1,4 +1,10 @@
 /* 선택한 2안: 진한 갈색 일체형 황동 프레임. 날짜·소지금도 같은 바탕 위의 일반 칸이다. */
+/* 화면 배율과 글씨를 바꾸자마자 너비를 잰다. 저사양 모드의 짧은 전환도 이전 폭을 남길 수 있다. */
+html.low-motion #stage,
+html.low-motion #ui,
+html.low-motion .hud.brown-hud,
+html.low-motion .hud.brown-hud .cell,
+html.low-motion .hud.brown-hud .cell * { transition-property:none; }
 .hud.brown-hud {
   left:var(--hud-inset); right:var(--hud-inset); top:var(--hud-top); height:var(--hud-height);
   padding:0 16px 0 9px; gap:0; isolation:isolate; overflow:visible; border:0; background:none; box-shadow:none;
@@ -32,6 +38,13 @@
 .hud.brown-hud .cell.two em { font-size:var(--hud-label); letter-spacing:.02em; color:#d7ba87; }
 .hud.brown-hud .cell span,
 .hud.brown-hud .cell.two span { font-size:var(--hud-font); font-weight:700; }
+.hud.brown-hud [data-k="date"] time { margin-inline-start:.25em; color:#ffda91; font-variant-numeric:tabular-nums; }
+/* 좁은 화면에서는 도시의 날짜와 시각을 한 줄씩 보여 준다. */
+@media (max-width: 1440px) {
+  .hud.brown-hud [data-k="date"]:has(time) em { display:none; }
+  .hud.brown-hud .cell.two[data-k="date"] span:has(time) { font-size:var(--hud-label); color:#d7ba87; }
+  .hud.brown-hud [data-k="date"] time { display:block; margin:1px 0 0; font-size:var(--hud-font); }
+}
 .hud.brown-hud .cell small { font-size:.75em; color:#d7c39e; }
 .hud.brown-hud .cell .dots { font-size:.8em; letter-spacing:-1px; }
 .hud.brown-hud .tv.val-warn > span { color:#ffb293; }

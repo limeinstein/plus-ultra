@@ -661,6 +661,7 @@ def valid_keys(d):
     for person in ('sy_hook', 'sy_malindi', 'sy_imcheosa_mask'):
         for suffix in ('', '_half'):
             k['portraits/mates/' + person + suffix] = '바닷길 노래 · 동료 초상'
+    k['terrain/nature-slopes'] = '탐험 지도 · 자연 발견물의 골짜기·기슭·사구 56종'
     k['terrain/grassland'] = '탐험 지도 · 초원과 사막, 아카시아와 소나무 40종'
     k['terrain/exploration-regions'] = '탐험 지도 · 지역별 산과 나무 각 40종'
     k['terrain/exploration-alpine'] = '탐험 지도 · 고산의 지맥과 만년설 25종'

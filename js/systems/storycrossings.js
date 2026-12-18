@@ -17,6 +17,7 @@
   var reading = false;
   function modeOf(s) { return s && Object.keys(D).find(function (mode) { return !!s[mode]; }); }
   function seen(t, scene) { return !!(t.crossings && t.crossings[scene.id]); }
+  function heading(scene) { return scene.record ? '후대에 전해진 기록' : '항해 중의 만남'; }
   function available(t, scene) {
     return (!scene.after || t.crossings && t.crossings[scene.after]) &&
       (!scene.trace || (t.found || []).indexOf(scene.trace) >= 0) &&
@@ -62,7 +63,7 @@
       if (G.Game.state === s && !seen(s[mode], scene)) {
         var t = s[mode]; if (!t.crossings) t.crossings = {};
         t.crossings[scene.id] = true;
-        G.State.log('다른 항해와 만난 날 — 「' + scene.title + '」', 'D');
+        G.State.log(heading(scene) + ' · ' + scene.title, 'D');
       }
     } finally {
       try { if (shown) await G.StoryArt.end(); }
@@ -71,14 +72,14 @@
   }
   X.page = function (el, mode) {
     var s = G.Game.state, host = U.el('section', 'story-crossings');
-    function show() {
-      var open = chapters(s, mode);
-      if (!open.length) return;
-      host.innerHTML = '<h4>다른 항해와 만난 날</h4><table class="tbl"><tbody></tbody></table><div class="sep"></div>';
-      var table = host.querySelector('tbody');
-      open.forEach(function (scene) {
-        var row = table.insertRow(), hero = heroes[scene.with], done = seen(s[mode], scene);
-        row.insertCell().textContent = hero.name;
+    function group(scenes) {
+      if (!scenes.length) return;
+      var title = U.el('h4'), table = U.el('table', 'tbl');
+      title.textContent = heading(scenes[0]);
+      host.append(title, table);
+      scenes.forEach(function (scene) {
+        var row = table.insertRow(), done = seen(s[mode], scene);
+        row.insertCell().textContent = scene.record || (!done && scene.place) || heroes[scene.with].name;
         var button = U.el('button', 'btn small');
         button.type = 'button';
         button.textContent = scene.title;
@@ -90,9 +91,20 @@
           finally { if (host.isConnected) show(); }
         };
         row.insertCell().appendChild(button);
-        row.insertCell().textContent = done ? '읽음' : '새 장면';
+        row.insertCell().textContent = done ? '읽음' : '안 읽음';
       });
-      if (!host.parentNode) el.prepend(host);
+    }
+    function show() {
+      var open = chapters(s, mode);
+      if (!open.length) return;
+      host.replaceChildren();
+      group(open.filter(function (scene) { return !scene.record; }));
+      group(open.filter(function (scene) { return scene.record; }));
+      host.appendChild(U.el('div', 'sep'));
+      if (!host.parentNode) {
+        if (mode === 'arslan') el.appendChild(host);
+        else el.prepend(host);
+      }
     }
     show();
   };

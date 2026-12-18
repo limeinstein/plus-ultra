@@ -18,6 +18,9 @@
   var U = G.U, UI = G.UI, R = G.R, LG = {};
   G.Legend = LG;
   function S() { return G.Game.state; }
+  function holdStories() { return G.Arslan && G.Arslan.inChapter(); }
+  // 아르슬란은 2막의 찻집에서 셰헤라자드를 만난다. 막 사이에도 서가에서 먼저 영입하지 않는다.
+  function storySche() { var s = S(); return s.arslan && s.arslan.finale == null; }
   function C() { return G.Scenes.city; }
   function K() { return (G.BALANCE && G.BALANCE.legends) || {}; }
   function st() { var s = S(); var L = s.legend || (s.legend = {}); L.tao = L.tao || { met: [] }; L.zhuge = L.zhuge || { inn: 0 }; L.dart = L.dart || {}; L.musk = L.musk || { seen: [], lost: {} }; L.sche = L.sche || {}; L.ott = L.ott || { cities: [] }; return L; }
@@ -246,6 +249,7 @@
   function scheBook() { return K().scheBook || 'b_nights'; }
   LG.scheNeed = scheNeed;
   async function bookRead(c, b) {
+    if (storySche()) return;
     var cu = cur(), H = st().sche; if (!cu || !b) return;
     cu.lgBooks = (cu.lgBooks || 0) + 1;
     if (b.id === scheBook()) cu.lgNights = 1;
@@ -332,6 +336,7 @@
     var g = async function () {
       var ctx = { gold: S().player.gold, items: S().player.items.length, marketBought: obj && obj.boughtTotal ? obj.boughtTotal : 0, args: arguments };
       var r = await f.apply(this, arguments);
+      if (holdStories()) return r;
       ctx.r = r;                          // 원래 함수가 돌려준 값 (술집 enter가 false = 들어가지 못했다)
       try { await after.apply(this, [ctx].concat([].slice.call(arguments))); } catch (e) { console.error(e); }
       return r;
@@ -349,7 +354,7 @@
       B.tavern[key] = async function (c) {
         var cu = cur(), n0 = cu ? (cu[f] || 0) : 0;
         var r = await g0.apply(this, arguments);
-        try { if (cu && (cu[f] || 0) > n0 && cur() === cu) await tavernBuy(c); } catch (e) { console.error(e); }
+        try { if (cu && (cu[f] || 0) > n0 && cur() === cu && !holdStories()) await tavernBuy(c); } catch (e) { console.error(e); }
         return r;
       };
       B.tavern[key]._lg = true;
@@ -380,6 +385,7 @@
         B.library.pick._lg = true;
       }
       wrapAfter(B.library, 'enter', function (x, c) {
+        if (storySche()) return;
         if (LG.isIslam(c) && !row('scheherazade') && !st().sche.done) return hint('sche', CC.npc('librarian', '사서'), '요즘 밤마다 이야기를 들려주는 여인이 서가에 들르지요. 한자리에서 책을 ' + scheNeed() + '권이나 쉬지 않고 읽고 『천일야화』까지 펼친 손님에게 슬그머니 다가온다더군요.');
       });
     }

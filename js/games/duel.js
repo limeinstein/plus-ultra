@@ -1,12 +1,12 @@
 /* 일기토 (duel) — 규칙·글·그림은 이 게임에서 새로 만들었다.
    · 무력과 검술로 저절로 겨루고, 처음에 「방침」을 고르며, 기세가 차면 「기술」을 쓴다
      방침: 결사돌진 · 강력공격 · 절대생포 · 호신중시
-     기술: 일격필살 · 선제공격 · 측면공격 · 생포 · 거짓퇴각 · 비밀무기 · 유인 · 교체 · 설득 · 허보 · 호통 · 필살기
+     기술: 일격필살 · 선제공격 · 패링 · 생포 · 거짓퇴각 · 비밀무기 · 유인 · 교체 · 설득 · 허보 · 호통 · 필살기
    · 갑판 위에서 두 사람이 칼을 겨루는 모습. 한 합마다 베기·찌르기·치기를 내고 상성이 있다
      찌르기 → 베기 → 치기 → 찌르기 (화살표 쪽을 이긴다). 상대가 노리는 수는 검술이 높을수록 잘 읽힌다
    G.Games.duel(enemy, opt) → 'win' | 'lose' | 'flee'  (자세한 결과는 G.Games.lastDuel)
      enemy: {name, portrait, str, atk, def, skill, mar, int, cha, style, look, sprite}
-     opt: {mate: 대신 싸울 동료, place: 'deck'|'land'|'explore'|'city'|'tavern', sprite, noSwap} */
+     opt: {mate: 대신 싸울 동료, place: 'deck'|'bridge'|'land'|'explore'|'city'|'tavern', sprite, noSwap} */
 (function (G) {
   'use strict';
   var U = G.U, UI = G.UI, R = G.R, A = G.Art, I = G.Img;
@@ -53,7 +53,7 @@
 
   // ---------------------------------------------------------------- 이름표
   var MOVE = { slash: '베기', thrust: '찌르기', bash: '치기' };
-  var MOVE_EN = { slash: 'Cut', thrust: 'Thrust', bash: 'Bash' };
+  var counter = G.BALANCE.duelCounter;
   var BEATS = { thrust: 'slash', slash: 'bash', bash: 'thrust' };      // 찌르기는 베기를, 베기는 치기를, 치기는 찌르기를 이긴다
   var COUNTER = { slash: 'thrust', bash: 'slash', thrust: 'bash' };    // 그 수를 이기는 수
   G.DUEL_MOVE = MOVE;
@@ -77,7 +77,7 @@
   var TECH = [
     { id: 'deathblow', name: '일격필살', en: 'Coup de grâce', cost: 50, tip: '한칼에 끝낸다. 상대가 많이 다쳤을수록(체력 45% 이하), 무력·검술이 높을수록 잘 된다. 빗나가면 크게 받아친다.' },
     { id: 'first', name: '선제공격', en: 'Stop-hit', cost: 15, tip: '다음 합에서 먼저 친다. 맞히면 상대의 반격이 절반.' },
-    { id: 'flank', name: '측면공격', en: 'Volte', cost: 25, tip: '옆으로 돌아 친다. 상성과 갑옷을 무시하고 30% 세게.' },
+    { id: 'flank', name: '패링', en: 'Parry & riposte', cost: counter.cost, tip: '상대의 칼을 받아넘기고 반격한다. 상성과 갑옷을 무시하고 피해 +' + Math.round((counter.damage-1)*100) + '%.' },
     { id: 'capture', name: '생포', en: 'Seize', cost: 20, tip: '칼을 쳐 떨어뜨리고 사로잡는다. 상대 체력 35% 이하(절대생포는 40%)에서.' },
     { id: 'feint', name: '거짓퇴각', en: 'Retreat feint', cost: 15, tip: '물러서는 척 끌어들여 되받아친다. 지력 대결.' },
     { id: 'secret', name: '비밀무기', en: 'Hidden steel', cost: 0, once: true, tip: '품에 숨긴 권총(사격술 1 이상)이나 단검. 한 번만. 떳떳하지 못해 구경꾼이 야유한다.' },
@@ -89,6 +89,19 @@
     { id: 'special', name: '필살기', en: 'Signature', cost: 100, tip: '기세를 모두 써서 장기에 맞는 필살기를 쓴다.' }
   ];
   G.DUEL_TECH = TECH;
+  function technique(f, tc) {
+    return f.school.tech[tc.id] || tc.name;
+  }
+  function techDetail(f, tc) {
+    if (f.school.id === 'eu') return tc.en;
+    if (tc.id === 'flank') return f.school.name + ' · ' + f.school.guard;
+    return f.school.name + (technique(f, tc) !== tc.name ? ' · ' + tc.name : '');
+  }
+  function specialOf(f, legend) {
+    if (legend) return LEGEND_SPECIAL[legend];
+    var sp = SPECIAL[f.style];
+    return [f.school.special[f.style], f.school.id === 'eu' ? sp[1] : f.school.name, sp[2]];
+  }
 
   /** 무기에 맞는 공격: 찌르는 검은 찌르기, 휜 칼은 베기, 무거운 날·곤봉·도끼는 치기 */
   var STYLE = { rapier: 'thrust', estoc: 'thrust', katar: 'thrust', kris: 'thrust', longinus: 'thrust',
@@ -111,7 +124,7 @@
   G.Games.mateFighter = function (m) {
     var d = G.MATE[m.id], ms = R.mateStats ? R.mateStats(m) : null, gear = R.mateGear ? R.mateGear(m) : { atk: 0, def: 0 };
     var st = (ms && ms.st.length === 4 && ms.st[0] != null && ms.st) || (d && d.st) || [55, 50, 55, 50];
-    return { name: d ? d.name : '부관', portrait: G.Scenes.mateSpec(m.id), maxHp: Math.round(60 + st[0] * 0.6), atk: 3 + Math.round(st[2] / 10) + gear.atk, def: 1 + Math.floor(st[0] / 30) + gear.def,
+    return { name: d ? d.name : '부관', portrait: G.Scenes.mateSpec(m.id), weaponId:gear.weapon && gear.weapon.id, maxHp: Math.round(60 + st[0] * 0.6), atk: 3 + Math.round(st[2] / 10) + gear.atk, def: 1 + Math.floor(st[0] / 30) + gear.def,
       armorId: gear.armor && gear.armor.id, atkB: gear.atk, defB: gear.def, weapon: gear.weapon ? gear.weapon.name : null,
       skill: R.mateSkill(m, 'sword'), sword: R.mateSkill(m, 'sword'), might: st[2], int: st[1], cha: st[3], speech: R.mateSkill(m, 'speech') || 0, shoot: R.mateSkill(m, 'shoot') || 0,
       mar: st[2], style: 'slash', m: m, look: 'mate', sprite: (d && d.duelSprite) || null };   // duelSprite: 엘프 동료 (js/data/creaturelines.js)
@@ -156,14 +169,20 @@
     var look = enemy.look || (/해적|두목/.test(enemy.name) ? 'pirate' : /함장|수비|장교/.test(enemy.name) ? 'captain' : /사내|주정/.test(enemy.name) ? 'brawler' : 'rival');
     var style = enemy.style;
     if (!Object.prototype.hasOwnProperty.call(MOVE, style)) style = look === 'pirate' ? 'slash' : look === 'captain' ? 'thrust' : U.pick(Object.keys(MOVE));
-    var en = { id: enemy.id, hist: enemy.hist, name: enemy.name, portrait: enemy.portrait, maxHp: Math.round(60 + (enemy.str || 60) * 0.6), atk: enemy.atk || 8, def: enemy.def || 2, sword: enemy.skill || 0, might: enemy.mar || 55 + (enemy.skill || 0) * 5,
+    var en = { origin: enemy.region || enemy.nation, id: enemy.id, hist: enemy.hist, name: enemy.name, portrait: enemy.portrait, maxHp: Math.round(60 + (enemy.str || 60) * 0.6), atk: enemy.atk || 8, def: enemy.def || 2, sword: enemy.skill || 0, might: enemy.mar || 55 + (enemy.skill || 0) * 5,
       int: enemy.int || 45, cha: enemy.cha || 40, speech: 0, shoot: 0, style: style, look: look, sprite: enemy.sprite || null };
+    en.g = enemy.g || enemy.sex;
+    en.weaponId = enemy.weaponId;
     en.hp = en.maxHp;
     [me, en].forEach(function (f) { f.spirit = 20; f.x = 0; f.pose = 'idle'; f.pt = 0; f.stun = 0; f.dizzy = 0; f.flash = 0; f.used = {}; });
     me.side = 'me'; en.side = 'en';
     var place = opt.place || (G.Game.sceneName === 'battle' || G.Game.sceneName === 'sea' ? 'deck' : 'tavern');
     var art = G.DUEL_ART || {}, D = duelFx(), bgImg = null;
+    var bridge = place === 'bridge', aboard = bridge || place === 'deck';
+    var groundY = H*(bridge ? D.arena.bridge : D.arena.ground);
     var impact = D.impact || defaultImpact(), M = D.motion, motion = G.DuelMotion;
+    var mix = M.sound, lastCheer = -Infinity;
+    if (G.Audio && G.Audio.prepareEffects) G.Audio.prepareEffects(['duelVoiceM','duelVoiceF','duelSteel','duelSweep','duelCrowd','duelParry']);
     var result = G.Games.lastDuel = { how: null, stance: null, mate: opt.mate || null, swapped: null, secret: false };
     var stance = null, myNext = 'auto', enIntent = null, intentSeen = false, round = 0, over = false, busy = false, paused = false, fast = false;
     var flags = { first: false, feintMe: false, bluffEn: 0 };
@@ -187,10 +206,15 @@
       var el = win.content, cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), motionEl = el.querySelector('.rd-motion'), cutTitleEl = el.querySelector('.rd-cut-title'), cutFlashEl = el.querySelector('.rd-cut-flash');
       // 초상에 양식이 없으면 지금 있는 도시(바다면 가까운 도시)의 양식으로 전투원 그림을 고른다
       var hereStyle = (function () { var s0 = G.Game.state, c0 = s0 && s0.loc && G.CITY_DATA && G.CITY_DATA[s0.loc.city]; return c0 && c0.style; })();
+      if (bridge) el.querySelector('.rduel').classList.add('on-bridge');
+      var arena = G.DuelStage.create(ctx, place, W, H);
       function fighterSprite(f) {
         var id = art.pick ? art.pick(f, { style: hereStyle }) : (f.sprite || (art.byName && art.byName[f.name]) || (f.admiral ? 'main_admiral' : f.m ? 'first_mate' : art.byLook && art.byLook[f.look]));
-        if (!id || !I) return;
         f.spriteId = id;
+        f.school = G.DuelSchools.pick(f, hereStyle, p);
+        f.method = G.DuelSchools.method(f,p);
+        f.female = G.DuelSchools.female(f, p);
+        if (!id || !I) return;
         var key = (art.fighterFiles && art.fighterFiles[id]) || ('duel/fighters/' + id);
         f.spriteKey = key;
         f.spriteImg = I.get(key);
@@ -270,7 +294,7 @@
       function gauges() {
         [[me, '.rd-side.me'], [en, '.rd-side.en']].forEach(function (x) {
           var f = x[0], b = el.querySelector(x[1]);
-          b.querySelector('.bar.hp i').style.width = Math.max(0, f.hp / f.maxHp * 100) + '%'; b.querySelector('.bar.hp b').textContent = '체력 ' + Math.max(0, Math.round(f.hp)) + ' / ' + f.maxHp;
+          b.querySelector('.bar.hp i').style.width = Math.max(0, f.hp / f.maxHp * 100) + '%'; b.querySelector('.bar.hp b').textContent = '체력 ' + Math.max(0, Math.round(f.hp)) + ' / ' + f.maxHp + (f.hp > 0 && motion.injury(f) ? ' · ' + G.DuelStage.marks[motion.injury(f)] : '');
           b.querySelector('.bar.sp i').style.width = f.spirit + '%'; b.querySelector('.bar.sp b').textContent = '기세 ' + Math.round(f.spirit);
         });
       }
@@ -278,8 +302,9 @@
         gauges();
         [[me, '.rd-side.me'], [en, '.rd-side.en']].forEach(function (x) {
           var f = x[0], b = el.querySelector(x[1]);
-          b.querySelector('.nm').innerHTML = U.esc(f.name) + (f.m ? ' <small>(동료)</small>' : '');
-          b.querySelector('.sub').innerHTML = '무력 ' + f.might + ' · 검술 ' + f.sword + ' · 공격 ' + bt(f.atk, f.atkB) + ' · 방어 ' + bt(f.def, f.defB) + ' · 장기 ' + MOVE[f.style] + (f === me && stance ? ' · <b>' + STANCE[stance].name + '</b>' : '');
+          b.querySelector('.nm').innerHTML = U.esc(f.name) + (f.m ? ' <small>(동료)</small>' : '') + ' <small>· ' + G.DuelSchools.description(f) + '</small>';
+          b.querySelector('.nm').title = G.DuelSchools.description(f)+' — '+({even:'거리를 지키며 막고 곧게 반격합니다.',quick:'잔걸음으로 파고들고 반걸음 비켜 흘립니다.',heavy:'뒷발에 힘을 모아 크게 휘두르고 정면에서 받습니다.'})[f.method];
+          b.querySelector('.sub').innerHTML = '무력 ' + f.might + ' · 검술 ' + f.sword + ' · 공격 ' + bt(f.atk, f.atkB) + ' · 방어 ' + bt(f.def, f.defB) + ' · 장기 ' + f.school.moves[f.style] + (f === me && stance ? ' · <b>' + STANCE[stance].name + '</b>' : '');
         });
         el.querySelector('.rd-round').innerHTML = stance ? '제 ' + (round + 1) + ' 합' : '방침을 고르십시오';
       }
@@ -290,10 +315,7 @@
       var ROPE = U.makeRng(5);
       function drawScene(t) {
         if (bgImg && I) {
-          I.drawCover(ctx, bgImg, 0, 0, W, H, 0.5, 0.5);
-          var shade = ctx.createLinearGradient(0, 0, 0, H);
-          shade.addColorStop(0, 'rgba(20,14,8,.04)'); shade.addColorStop(0.58, 'rgba(20,14,8,.02)'); shade.addColorStop(1, 'rgba(20,12,6,.16)');
-          ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
+          arena.backdrop(bgImg,t);
           return;
         }
         if (place === 'tavern') {
@@ -424,58 +446,25 @@
           ctx.restore();
         }
       }
-      // 팔을 뻗는 쪽만 접점 높이로 맞춘다. 밑창 아래의 픽셀은 옮기지 않는다.
-      var armCell = document.createElement('canvas'), armCtx = armCell.getContext('2d'), armCache = {};
-      var armSource = document.createElement('canvas'), sourceCtx = armSource.getContext('2d');
-      function aimedCell(img, sx, sy, L, k, lift, reach) {
-        var dy = Math.round(lift / k), width = Math.round(L.cw), height = Math.round(L.ch);
-        if (armCache.img === img && armCache.sx === sx && armCache.sy === sy && armCache.dy === dy && armCache.reach === reach) return armCell;
-        if (armCache.img !== img || armCache.sx !== sx || armCache.sy !== sy) {
-          if (armSource.width !== width || armSource.height !== height) { armSource.width = width; armSource.height = height; }
-          sourceCtx.clearRect(0, 0, width, height);
-          sourceCtx.drawImage(img, sx, sy, L.cw, L.ch, 0, 0, width, height);
-        }
-        armCache = { img: img, sx: sx, sy: sy, dy: dy, reach: reach };
-        // 칼을 올리고 내릴 때 옮겨 간 픽셀도 담는다. 원래 칸 높이로 자르면 칼끝·팔이 잘린다.
-        var pad = Math.ceil(Math.abs(dy) + 2 * L.f);
-        if (armCell.width !== width || armCell.height !== height + pad * 2) { armCell.width = width; armCell.height = height + pad * 2; }
-        armCell.duelPad = pad;
-        armCtx.resetTransform(); armCtx.clearRect(0, 0, width, armCell.height);
-        armCtx.translate(0, pad);
-        var foot = Math.round(L.py), hip = Math.round(foot - 68 * L.f), start = L.px + 12 * L.f;
-        var span = Math.max(32 * L.f, reach / k * 0.58);
-        var left = Math.max(0, Math.floor(start)), right = Math.min(width, Math.ceil(start + span));
-        armCtx.drawImage(armSource, 0, 0, left, height, 0, 0, left, height);
-        // 어깨~손목 사이만 휘고, 손목을 지난 칼날 전체는 같은 높이로 옮긴다.
-        for (var x = left; x < width;) {
-          var w = x >= right ? width - x : Math.min(4, right - x);
-          var shift = dy * smooth((x - start) / span), endShift = dy * smooth((x + w - start) / span);
-          var slope = (endShift - shift) / w, mid = (shift + endShift) * 0.5;
-          armCtx.drawImage(armSource, x, hip-2, w, foot-hip+2, x, hip+mid-2, w, Math.max(1, foot-hip-mid+2));
-          armCtx.setTransform(1, slope, 0, 1, x, pad + shift);
-          armCtx.drawImage(armSource, x, 0, w, hip, 0, 0, w, hip);
-          armCtx.setTransform(1, 0, 0, 1, 0, pad);
-          x += w;
-        }
-        armCtx.drawImage(armSource, left, foot, width-left, height-foot, left, foot, width-left, height-foot);
-        armCtx.resetTransform();
-        return armCell;
-      }
       function drawSpriteFighter(f, bx, by, face, t) {
         var fr = motion.sample(f), img = fr[2] || f.spriteImg, L = art.layout(img);
         var geo = art.fallGeometry[f.spriteId], step = motion.stepFrame(f);
         // spriteSize = 원본 256px이 화면에서 차지하는 크기 (줄인 사본이면 그만큼 키운다)
-        var k = (D.spriteSize || 230) / 256 / (L.f || 1), w = L.cw * k, h = L.ch * k, sx = fr[1] * L.cw, sy = fr[0] * L.ch;
-        // 발밑은 고정하고 몸만 천천히 0.2% 안팎 늘여, 고개 흔들림 대신 거의 정적인 호흡만 보인다.
-        var breathing = f.pose === 'idle' ? (Math.sin(t * (D.breathRate || 1.35) + (face > 0 ? 0 : 1.5)) + 1) * 0.5 : 0;
-        var breathScale = 1 + breathing * (D.breathScale == null ? 0.0018 : D.breathScale);
-        ctx.save(); ctx.translate(bx + f.x * face, by); ctx.scale(face * (step && step.flip ? -1 : 1), breathScale);
+        var k = motion.scale(f) / (L.f || 1), w = L.cw * k, h = L.ch * k, sx = fr[1] * L.cw, sy = fr[0] * L.ch;
+        ctx.save(); ctx.translate(bx + f.x * face, by); ctx.scale(face * (step && step.flip ? -1 : 1), 1);
+        if (bridge) {
+          var slope = arena.slope(fighterX(f));
+          ctx.translate(0,arena.board(fighterX(f)));
+          ctx.transform(1,face*slope,0,1,0,0);
+          if (geo && (step && step.source || f.pose === 'down' && (!f.preFall || f.fly)))
+            ctx.translate(0,(art.sheet.pivot[1]-geo.ground)*L.f*k);
+        }
+        G.DuelStage.posture(ctx,f,t);
         if (step && step.source) {
           if (geo) ctx.translate(0, (geo.ground - art.sheet.pivot[1]) * L.f * k);
           motion.drawStep(ctx, f, step); ctx.restore(); return;
         }
         if (step) ctx.translate(0, -step.lift);
-        if (f.pose === 'idle' && !f.stun) ctx.transform(1, 0, breathing * M.idleShift / motion.height(f), 1, 0, 0);
         if (f.pose === 'down' && (!f.preFall || f.fly)) {
           var airborne = f.preFall > 0 && f.fly;
           drawDown(f, L, k, airborne ? (1 - f.preFall / f.preTotal) * f.landingPt : null);
@@ -489,13 +478,15 @@
           var recoil = Math.sin(Math.PI * Math.pow(Math.min(1, f.pt || 0), 0.55));
           ctx.transform(1, 0, D.hitLean * recoil, 1, 0, 0);
         }
-        if (geo && !fr[2] && fr[0] === 2) {
-          ctx.translate(0, (geo.ground - (fr[1] === 1 ? geo.knee : geo.hit)) * L.f * k);
+        var measurements = G.DUEL_CHEST[f.spriteId];
+        var offset = 3*((img === f.atkSheet ? 24 : img === f.reactSheet ? 48 : 0) + fr[0]*6 + fr[1]);
+        if (geo && measurements && L.cw/L.f === art.sheet.cell[0]) {
+          L.py = (measurements[offset+2] || geo.ground)*L.f;
+          if (!bridge) ctx.translate(0, floorOffset(f));
         }
-        if (attackColumns[f.pose] != null && Math.abs(f.armLift || 0) > 1) {
-          var aimed = aimedCell(img, sx, sy, L, k, f.armLift, weaponTip(f,3).x);
-          ctx.drawImage(aimed, -L.px*k, (-L.py-aimed.duelPad)*k, w, aimed.height*k);
-        } else ctx.drawImage(img, sx, sy, L.cw, L.ch, -L.px*k, -L.py*k, w, h);
+        var coat = G.DuelStage.surface(ctx,f,img,sx,sy,L,k,arena.wet,!s.settings || s.settings.duelInk !== false,material(f));
+        ctx.drawImage(img, sx, sy, L.cw, L.ch, -L.px*k, -L.py*k, w, h);
+        if (coat) coat();
         if (f.flash > 0) {
           resetMask(L.cw, L.ch);
           maskCtx.drawImage(img, -sx, -sy);
@@ -513,14 +504,14 @@
         var F = impact.flash, alpha = Math.min(1, f.flash / F.fadeMs);
         maskCtx.globalCompositeOperation = 'source-atop';
         maskCtx.fillStyle = 'rgb(' + (f === me ? F.me : F.foe) + ')'; maskCtx.fillRect(0, 0, mask.width, mask.height);
-        ctx.save(); ctx.globalAlpha = alpha * 0.68;
+        ctx.save(); ctx.globalAlpha = alpha * M.rig.rim;
         for (var i = 0; i < 8; i++) {
           var angle = i * Math.PI / 4;
           ctx.drawImage(mask, x + Math.cos(angle) * F.outline, y + Math.sin(angle) * F.outline, w, h);
         }
         ctx.globalAlpha = 1;
         if (repaint) repaint();
-        ctx.globalAlpha = alpha;
+        ctx.globalAlpha = alpha * M.rig.flash;
         if (f.flash < F.fadeMs) ctx.globalCompositeOperation = 'lighter';
         ctx.drawImage(mask, x, y, w, h); ctx.restore();
       }
@@ -704,7 +695,7 @@
           f.poseT = Math.max(0, f.poseT - dt);
           f.pt = 1 - f.poseT / f.poseDur;
           if (f.pose === 'approach') {
-            f.x = f.stepStart * (1 - f.pt);
+            f.x = f.stepStart * (1 - motion.gait(f,f.pt,f.stepStart));
             if (!f.poseT) cue(f, 'ready', M.ready);
           }
           if (!f.poseT && f.pose === 'down' && f.hp <= 0 && !f.dropPlayed) {
@@ -717,11 +708,35 @@
         if (f.travel) {
           var ease = f.pose === 'swing' ? Math.pow(f.pt, M.swingEase[f.variant]) :
             motion.moving[f.pose] ? f.pt : smooth(f.pt);
+          ease = motion.travel(f,ease);
           f.x = f.travel.from + (f.travel.to - f.travel.from) * ease;
+          // 몸을 압축했다가 앞발을 내딛는다. 휘두르기 시작할 때 이미 사정거리 일부를 좁혀 둔다.
+          if (f.travel.coil) {
+            var turn = motion.method(f).coil, low = f.travel.from-f.travel.coil, windPt = motion.phaseTime(f);
+            if (f.female) {
+              // ①  앞발을 심고 ② 뒷발을 끌어모아 짧게 멈춘 뒤 ③ 앞무릎을 펴며 파고든다.
+              var g = M.gather, r = windPt, span = f.travel.to-f.travel.from;
+              var plant = r<g.pivot ? g.plant*smooth(r/g.pivot) :
+                g.plant+(1-g.plant)*smooth((r-g.pivot)/(1-g.pivot));
+              f.x = f.travel.from + span*plant - f.travel.coil*g.arc*Math.sin(r*Math.PI*2);
+            } else f.x = windPt<turn ? f.travel.from-f.travel.coil*smooth(windPt/turn) :
+              low+(f.travel.to-low)*smooth((windPt-turn)/(1-turn));
+          }
           f.armLift = f.travel.liftFrom + (f.travel.liftTo - f.travel.liftFrom) * ease;
-          if (f.pose === 'flank') f.depth = -M.flankDepth * Math.sin(f.pt * Math.PI);
-          if (f.pose === 'swing') f.depth = -M.swingLift[f.variant] * Math.sin(f.pt * Math.PI);
+          if (f.pose === 'swing') f.depth = -motion.track(f,simTime)[2]*M.rig.lift;
         } else if (f.tx != null) f.x += (f.tx - f.x) * Math.min(1, dt * 10);
+        // 좁은 외나무다리에서는 발을 옆으로 빼지 않고 디딘 발을 축으로 돈다.
+        f.lane = 0; f.pivot = 0;
+        if (f.female && !bridge && f.pose !== 'contact') {
+          var track = motion.track(f,simTime);
+          if (track && track[6]) f.lane = track[6]*M.gather.depth*Math.sin(Math.PI*motion.phaseTime(f));
+        }
+        if (f.pose==='guard' || f.pose==='parry' || f.pose==='guardHit') {
+          var slip = f.incoming==='bash' || f.incoming==='thrust';
+          var angle = Math.sin(Math.PI*f.pt)*motion.method(f).brace;
+          f.pivot = (slip ? 1 : -1)*angle*M.cut.pivot;
+          if (!bridge && slip) f.lane -= angle*M.cut.sidestep;
+        }
       }
       var simTime = 0, sleepers = [];
       function sceneWait(ms) { return new Promise(function (resolve) { sleepers.push({ end: simTime + ms, resolve: resolve }); }); }
@@ -736,6 +751,12 @@
           f.flash = Math.max(0, (f.flash || 0) - dt * 1000);
         });
         cheer = cheer.map(function (c) { return Math.max(0, c - sdt); });
+        if (G.Audio && G.Audio.amb) {
+          var base = place==='tavern' || place==='city' ? mix.indoor : aboard ? mix.murmur : mix.field;
+          var air = base+Math.min(1,Math.max(cheer[0],cheer[1]))*mix.rise;
+          if (me.pose==='swing' || en.pose==='swing' || now<freezeUntil) air *= mix.duck;
+          G.Audio.amb({duelPeople:!live || (paused && !busy) ? 0 : air});
+        }
         updateShake(now);
         var t = simTime / 1000, slow = now >= slowStart && now < slowEnd;
         ctx.save();
@@ -747,20 +768,23 @@
             ctx.translate(W/2, H/2); ctx.scale(zoom, zoom); ctx.translate(-W/2, -H/2);
           }
         }
+        arena.camera(me,en,sdt,motionOn(),t);
         ctx.save();
         if (slow || now < tintUntil) ctx.filter = 'saturate(' + (slow ? 0.7 : saturation) + ')';
         drawScene(t); ctx.restore();
-        var gy = H * 0.86;
+        arena.air(t,false);
+        var gy = groundY;
         [me, en].forEach(function (f) {
           if (motionFighter === f || (f.spriteKey && !f.spriteImg && I && I.pending(f.spriteKey))) return;
-          var radius = f.spriteImg ? D.shadow.spriteRadius : D.shadow.fallbackRadius;
+          var radius = f.spriteImg ? D.shadow.spriteRadius * motion.scale(f)*256/D.spriteSize : D.shadow.fallbackRadius;
           if (f.pose === 'down') radius *= D.shadow.downSpread;
-          var step = motion.stepFrame(f), side = f.pose === 'flank' ? f.depth || 0 : 0;
-          A.drawGroundShadow(ctx, fighterX(f), gy + D.shadow.y + side, radius, D.shadow.depth, D.shadow.opacity,
-            (step ? step.lift : 0) - (f.ky || 0) - (f.depth || 0) + side);
+          var step = motion.stepFrame(f);
+          A.drawGroundShadow(ctx, fighterX(f), gy + (f.lane || 0) + D.shadow.y + floorOffset(f), radius, bridge ? D.arena.plankShadow : D.shadow.depth, D.shadow.opacity,
+            (step ? step.lift : 0) - (f.ky || 0) - (f.depth || 0));
         });
-        if (motionFighter !== me) drawFighter(me, posX(me), gy + (me.depth || 0), 1, t);
-        if (motionFighter !== en) drawFighter(en, posX(en), gy + (en.depth || 0), -1, t);
+        if (motionFighter !== me) drawFighter(me, posX(me), gy + (me.depth || 0) + (me.lane || 0), 1, t);
+        if (motionFighter !== en) drawFighter(en, posX(en), gy + (en.depth || 0) + (en.lane || 0), -1, t);
+        arena.air(t,true);
         var signal = M.wind[en.variant || en.move];
         if (en.pose === 'wind' && en.pt >= signal && motionFighter !== en) {
           var tip = weaponTip(en, 1), glow = (en.pt - signal) / (1 - signal);
@@ -776,7 +800,16 @@
         fx.forEach(function (e) {
           if (now < freezeUntil && (e.kind === 'hitParticle' || e.contactNumber)) return;
           e.t += sdt; var q = e.t / e.life; if (q < 0 || q >= 1) return;
-          if (e.kind === 'strip') drawEffect(e, q);
+          if (e.kind === 'blade') {
+            var user = e.fighter, tip = null;
+            if (user.pose === 'swing' && user.pt < 1) {
+              tip = weaponTip(user, user.pt >= M.extend[e.move] ? 3 : 2);
+              tip.x = fighterX(user)+e.dir*tip.x;
+              tip.y += groundY+(user.armLift || 0)+(user.depth || 0)+(user.lane || 0);
+            }
+            arena.trail(e,tip);
+          }
+          else if (e.kind === 'strip') drawEffect(e, q);
           else if (e.kind === 'hitParticle' && e.tile >= 0 && strips.debris_atlas) {
             var chips = strips.debris_atlas, width = chips.width / 12, size = e.r * 3;
             ctx.save(); ctx.translate(e.x + e.vx*e.t, e.y + e.vy*e.t + 90*e.t*e.t);
@@ -819,22 +852,35 @@
       }
       function faceOf(f) { return f === me ? 1 : -1; }
       function fighterX(f) { return posX(f) + f.x * faceOf(f) + (f.kx || 0); }
+      function floorOffset(f) {
+        var geo = f.spriteImg && art.fallGeometry[f.spriteId];
+        if (bridge) return arena.board(fighterX(f));
+        return geo ? (geo.ground-art.sheet.pivot[1])*motion.scale(f) : 0;
+      }
       function weaponTip(a, col) {
         var data = art.contact && art.contact[a.spriteId];
         var row = data && (a.atkSheet && data[attackRows[a.variant === 'rise' ? 'rise' : a.move]] || data.base);
-        if (!a.atkSheet && col === 3 && a.variant === 'bash' && row && row[4]) col = 4;
-        var tip = row && row[col], k = D.spriteSize / 256;
+        var ix = !a.atkSheet && col === 3 && a.variant === 'bash' && row && row[4] ? 4 : col;
+        var tip = col===2 && G.DUEL_SWING[a.spriteId] ? G.DUEL_SWING[a.spriteId][attackRows[a.variant]] : row && row[ix];
+        if (col === 3 && G.DUEL_EDGE[a.spriteId]) tip = G.DUEL_EDGE[a.spriteId][attackRows[a.variant]] || tip;
+        var k = motion.scale(a);
         if (!tip || !a.spriteImg) return col === 1 ? { x: 35, y: -158 } : { x: 130, y: -120 };
-        return { x: (tip[0] - art.sheet.pivot[0]) * k, y: (tip[1] - art.sheet.pivot[1]) * k };
+        var fr = motion.sample({pose:col===3?'contact':col===2?'swing':'wind',pt:col===2?0:1,
+          variant:a.variant, move:a.move, atkSheet:a.atkSheet, school:a.school, spriteId:a.spriteId, female:a.female});
+        var body = G.DUEL_CHEST[a.spriteId], i = 3*((fr[2] ? 24 : 0)+fr[0]*6+fr[1]);
+        var floor = body && body[i+2] || art.sheet.pivot[1];
+        return { x: (tip[0] - art.sheet.pivot[0]) * k, y: (tip[1] - floor) * k + floorOffset(a) };
       }
       function contactPoint(a, b, mv, kind) {
         var dir = faceOf(a), data = art.contact && art.contact[b.spriteId];
-        var height = b.spriteImg && data ? data.height * D.spriteSize / 256 : D.spriteSize * 0.9;
+        var height = b.spriteImg && data ? motion.height(b) : D.spriteSize * 0.9;
         var front = fighterX(b) - dir * height * 0.18, clash = kind !== 'hit';
+        var guard = clash && b.spriteImg && (b.guardPoint || G.DUEL_GUARD[b.spriteId]), scale = motion.scale(b);
+        if (guard) return { x:fighterX(b)-dir*guard[1]*scale, y:groundY+floorOffset(b)+(b.ky||0)+guard[2]*scale*(1-(b.guardSink||0)), front:front };
         var tip = weaponTip(a, 3), x = fighterX(a) + dir * tip.x;
         var offset = clash ? -12 : U.clamp((x - front) * dir, -10, 30);
         var jitter = clash ? 0 : (Math.random() * 2 - 1) * impact.contact.jitter;
-        return { x: front + dir * offset, y: H * 0.86 + (b.ky || 0) - height * (clash ? 0.65 : impact.contact[mv]) + jitter, front: front };
+        return { x: front + dir * offset, y: groundY + floorOffset(b) + (b.ky || 0) - height * (clash ? 0.65 : impact.contact[mv]) + jitter, front: front };
       }
       function material(f) {
         if (f.armorId) return f.armorId === 'leather' ? 'leather' : 'armor';
@@ -848,8 +894,15 @@
         fx.push({ kind: 'strip', id: id, x: point.x, y: point.y, dir: dir, scale: scale, tint: tint,
           t: 0, life: duration * speed / 1000, speed: speed });
       }
+      function blade(f, point, ms) {
+        var speed = fast ? impact.fastMotion : 1;
+        var from = weaponTip(f,1);
+        fx.push({ fighter:f, startX:fighterX(f)+faceOf(f)*from.x, startY:groundY+from.y, kind:'blade', move:f.variant, region:motion.pathKey(f,f.variant), dir:faceOf(f), t:0,
+          unit:motion.height(f)/175*M.rig.trail, turn:motion.method(f).turn, x:point.x, y:point.y, swing:ms*speed/1000,
+          life:(ms+M.rig.afterglow)*speed/1000 });
+      }
       function footDust(f) {
-        effect(place === 'deck' ? 'dust_deck' : 'dust_feet', { x: fighterX(f), y: H * 0.86 }, -faceOf(f), 0.34);
+        effect(aboard ? 'dust_deck' : 'dust_feet', { x: fighterX(f), y: groundY }, -faceOf(f), 0.34);
       }
       function drawEffect(e, q) {
         var spec = art.fx && art.fx[e.id], img = strips[e.id];
@@ -887,6 +940,28 @@
         ctx.restore();
       }
       var lastSound = {};
+      function sampleSound(key,index,rate,gain) {
+        trace('audio',{key:key,index:index,rate:rate,gain:gain});
+        if (G.Audio && G.Audio.unitVoice) G.Audio.unitVoice(key,index,rate,gain);
+      }
+      function swingSound(f,mv) {
+        var n = f.cries || 0, heavy = motion.strongCut(f), tired = motion.injury(f)>=2;
+        var rate = mix.variation[(n+(f===me ? 0 : 1))%3]*(tired ? mix.tired : 1);
+        f.cries = n+1;
+        sampleSound(f.female?'duelVoiceF':'duelVoiceM',heavy && !f.twice ? 2 : n%2,rate,heavy ? mix.effort : mix.voice);
+        sampleSound('duelSweep',mv==='thrust'?1:heavy?2:0,rate,mix.air);
+        sound('swing','swing'+mv[0].toUpperCase()+mv.slice(1),mix.floor);
+      }
+      function crowdSound(force) {
+        if (!force && simTime-lastCheer<mix.cheerGap) return;
+        lastCheer=simTime;
+        sampleSound('duelCrowd',0,force ? 1.02 : .92,force ? mix.effort : mix.floor);
+      }
+      function steelSound(parry,mv) {
+        sampleSound('duelSteel',parry ? 3 : 4,mv==='bash' ? .88 : 1.05,mix.steel);
+        sound('contact',parry?'duelParry':'block',mix.metal);
+        if (parry) crowdSound(false);
+      }
       function sound(layer, name, gain) {
         var now = performance.now();
         if (!G.Audio || now - (lastSound[layer] == null ? -Infinity : lastSound[layer]) < impact.soundGap) return;
@@ -894,10 +969,10 @@
       }
       function downDuration() { return D.downMs.reduce(function (sum, ms) { return sum + ms; }, 0) / 1000; }
       function landingRemaining(f) { return (Math.max(0, f.poseT) + (f.preFall || 0)) * 1000 + Math.max(0, slowEnd - performance.now()); }
-      function posX(f) { return f === me ? W / 2 - 160 : W / 2 + 160; }
+      function posX(f) { return W/2-faceOf(f)*M.exchange.halfGap; }
       function banner(text, sub) { fx = fx.filter(function (e) { return e.kind !== 'banner'; }); fx.push({ kind: 'banner', text: text, sub: sub, t: 0, life: 1.5 }); }
-      function bubble(f, text) { fx.push({ kind: 'bubble', text: text, x: posX(f) + f.x * (f === me ? 1 : -1), y: H * 0.86 - 190, t: 0, life: 1.6 }); }
-      function num(f, text, col, big, point, small) { var drift = U.rf(-12, 12); fx.push({ kind: 'num', text: text, col: col || '255,236,160', big: big, small: small, contactNumber: !!point, x: point ? point.x : posX(f) + drift, y: point ? point.y - 10 : H * 0.86 - 170, t: 0, life: 1.1 }); }
+      function bubble(f, text) { fx.push({ kind: 'bubble', text: text, x: posX(f) + f.x * (f === me ? 1 : -1), y: groundY - 190, t: 0, life: 1.6 }); }
+      function num(f, text, col, big, point, small) { var drift = U.rf(-12, 12); fx.push({ kind: 'num', text: text, col: col || '255,236,160', big: big, small: small, contactNumber: !!point, x: point ? point.x : posX(f) + drift, y: point ? point.y - 10 : groundY - 170, t: 0, life: 1.1 }); }
       function hitstop(level) {
         var now = performance.now(), ms = impact.hitstop[level] * (fast ? impact.fastHitstop : 1);
         if (now - lastStop < impact.minStopGap) return Promise.resolve();
@@ -922,7 +997,12 @@
         draw();
         b.dropPlayed = false;
         var mv = opts.mv, point = opts.point, dir = faceOf(a), mat = material(b);
+        var previous = motion.injury(b);
         d = Math.max(1, Math.round(d)); b.hp = Math.max(0, b.hp - d);
+        if (previous < motion.injury(b)) {
+          b.scars = b.scars || [];
+          b.scars[previous] = { move: mv, y: (point.y - groundY - floorOffset(b))/motion.height(b) };
+        }
         var dead = b.hp === 0, captured = dead && b === en && stance === 'capture';
         var ko = dead && !captured, F = impact.flash, K = impact.knock[mv];
         var level = ko ? (b === me ? 'koMe' : 'ko') : opts.combo ? (opts.last ? 'comboEnd' : 'comboHit')
@@ -955,7 +1035,7 @@
         cheer[b === me ? 1 : 0] = 1.2;
         trace('contact', { kind: 'hit', move: mv, level: level, adv: b.matchup, outcome: captured ? 'capture' : ko ? 'down' : 'hit',
           x: point.x, y: point.y, front: point.front, dir: dir, material: mat });
-        var amplitude = level === 'comboEnd' ? impact.shake.heavy : impact.shake[level];
+        var amplitude = (level === 'comboEnd' ? impact.shake.heavy : impact.shake[level])*mix.recoil;
         if (b === me && !ko && level !== 'comboHit') amplitude = Math.max(amplitude, impact.shake.taken);
         shake(amplitude, dir, mv === 'bash' ? 0.5 : b === me ? 0.4 : 0);
         if (b === me) {
@@ -963,8 +1043,11 @@
           if (strong || ko) { saturation = ko ? 0.5 : 0.8; tintUntil = performance.now() + (ko ? 600 : 150); }
         } else if (ko) { effect('ko_burst', point, dir, 0.5); trace('koBurst'); flashScreen(F.screenKo, level); }
         else if (level === 'comboEnd' || (opts.crit && !opts.combo)) flashScreen(opts.combo ? F.screenComboEnd : F.screenCrit, level);
-        sound('contact', 'hit' + mat[0].toUpperCase() + mat.slice(1), (b === en ? 1.26 : 1) * (level === 'comboHit' ? 0.65 : 1));
-        sound('bass', ko ? 'thudKo' : 'thud', (ko ? 0.6 : strong ? 0.45 : level === 'comboHit' ? 0.14 : 0.25) * (b === me ? 1.26 : 1));
+        var gain = level==='comboHit' ? mix.combo : strong || ko ? mix.steel : 1;
+        sampleSound('duelSteel',mat==='armor'?2:mat==='leather'?1:0,mv==='bash' ? .85 : 1,gain);
+        sound('contact', 'hit' + mat[0].toUpperCase() + mat.slice(1), mix.metal*gain);
+        sound('bass', ko ? 'thudKo' : 'thud', mix.slam*gain*(strong || ko?1:mix.floor));
+        if (strong || ko || motion.strongCut(a)) crowdSound(ko);
         if (level === 'comboEnd') sound('ring', 'duelRing');
         if (ko && b === me) sound('drop', 'duelDrop');
         await hitstop(level);
@@ -992,11 +1075,11 @@
         return Math.max(1, d);
       }
       function advOf(m1, m2) { return BEATS[m1] === m2 ? 1 : BEATS[m2] === m1 ? -1 : 0; }
-      async function stage(a, name, ms, x, lift) {
+      async function stage(a, name, ms, x, lift, coil) {
         var duration = ms * (fast ? impact.fastMotion : 1);
         if (x == null) x = a.x;
         pose(a, name, duration / 1000);
-        a.travel = { from: a.x, to: x, liftFrom: a.armLift || 0, liftTo: lift || 0 }; a.tx = null;
+        a.travel = { from: a.x, to: x, coil:coil, liftFrom: a.armLift || 0, liftTo: lift || 0 }; a.tx = null;
         await sceneWait(duration);
         a.x = x; a.armLift = lift || 0; a.travel = null; a.depth = 0;
         if (attackColumns[name] == null && name !== 'leave') a.pose = 'idle';
@@ -1006,7 +1089,7 @@
       }
       function gust(f) {
         var dir = faceOf(f);
-        effect('sidestep', { x: fighterX(f) - dir * M.fx.windX, y: H * 0.86 - motion.height(f) * M.fx.windY }, dir, M.fx.slipScale);
+        effect('sidestep', { x: fighterX(f) - dir * M.fx.windX, y: groundY - motion.height(f) * M.fx.windY }, dir, M.fx.slipScale);
         footDust(f);
       }
       async function miss(a, b, mv) {
@@ -1017,9 +1100,25 @@
         await Promise.all([stage(a, 'exposed', M.turn, 0), stage(b, 'return', M.turn, 0)]);
       }
       function target(a, b, kind) {
-        var point = contactPoint(a, b, a.variant, kind), tip = weaponTip(a, 3);
-        return { point: point, lift: U.clamp(point.y - H * 0.86 - tip.y, -68, 58),
-          x: U.clamp((point.x - posX(a) - (a.kx || 0)) * faceOf(a) - tip.x, 40, 255) };
+        var tip = weaponTip(a,3), dir = faceOf(a), scale = motion.scale(b);
+        // 원화의 칼날을 따라 높이를 정한다. 막을 때는 그 높이와 가장 가까운 방어 자세를 고른다.
+        var levels = b.spriteImg && G.DUEL_LEVELS[b.spriteId];
+        b.guardPoint = null; b.guardSink = 0; b.incoming = a.variant;
+        if (kind !== 'hit' && levels && a.spriteImg) {
+          var desired = (tip.y-floorOffset(b)-(b.ky||0))/scale;
+          b.guardPoint = levels.reduce(function (u,v) { return Math.abs(v[2]-desired)<Math.abs(u[2]-desired) ? v : u; });
+          b.guardSink = U.clamp(1-desired/b.guardPoint[2],0,M.lowGuard);
+        }
+        var point = contactPoint(a, b, a.variant, kind), origin = posX(a)+(a.kx || 0);
+        var x = U.clamp((point.x-origin)*dir-tip.x,0,M.reachLimit);
+        var lift = U.clamp(point.y-groundY-tip.y,-68,58);
+        if (a.spriteImg) {
+          var foot = origin+dir*x, bladeY = groundY+tip.y;
+          if (bridge) bladeY += arena.board(foot)-floorOffset(a)+arena.slope(foot)*dir*tip.x;
+          point.y = kind === 'hit' ? bladeY : (point.y+bladeY)/2;
+          lift = 0;
+        }
+        return { point:point, lift:lift, x:x };
       }
       /** 판정은 한 번만 뽑고, 그 결과를 다섯 구간에 걸쳐 보여 준다. */
       async function strike(a, mv, opts) {
@@ -1041,16 +1140,22 @@
         var kind = ok ? 'hit' : adv < 0 || b.sword - a.sword >= 2 ? 'parry' : 'block';
         var combo = opts.combo, lastHit = combo && combo.i === combo.n - 1;
         a.move = mv; a.variant = lastHit ? 'rise' : mv;
-        var dir = faceOf(a), timing = impact.timing[mv], pull = a.x - impact.timing.windPull;
-        var wind = timing.wind + (timing.peakHold || 0);
-        if (!ok) cue(b, 'guard', Math.min(wind, M.guardMs));
-        await stage(a, 'wind', wind, pull, 0);
+        var dir = faceOf(a), timing = impact.timing[mv];
+        var gapX = (fighterX(b)-fighterX(a))*dir - weaponTip(a,3).x - motion.height(b)*.18;
+        a.twice = !combo && a.previous===mv && !a.twice; a.previous = mv;
+        var method = motion.method(a), E = M.exchange;
+        var stepX = a.x + Math.max(0,gapX)*(M.stepIn[a.variant]+method.advance+(a.twice?M.repeat.step:0)+(a.female ? M.gather.reach : 0));
+        var beat = motion.rhythm(a,timing,kind,opts), wind = beat.wind, swing = beat.swing;
+        b.guardPoint = null; b.guardSink = 0; b.incoming = a.variant;
+        if (!ok) cue(b,'guard',wind+swing);
+        else if (!b.stun && !combo && b.pose==='idle') cue(b,'read',wind+swing);
+        trace('beat',{side:a.side,method:a.method,move:a.variant,wind:wind,swing:swing,gap:beat.gap,rest:beat.rest,total:beat.total,reply:!!opts.reply});
+        await stage(a,'wind',wind,stepX,0,impact.timing.windPull*method.pull*(a.twice?M.repeat.pull:1));
+        if (gapX > M.walk.stride*.5) footDust(a);
         var aim = target(a, b, kind), point = aim.point, lift = aim.lift, lunge = aim.x;
-        var trail = mv === 'thrust' ? 'trail_thrust' : (art.material && art.material.longWeapon.indexOf(a.spriteId) >= 0 && !combo) ? 'trail_heavy'
-          : mv === 'bash' ? 'trail_bash' : 'trail_slash_' + (lastHit ? 'up' : combo && combo.i === 1 ? 'flat' : 'down');
-        sound('swing', 'swing' + mv[0].toUpperCase() + mv.slice(1));
-        effect(trail, point, dir, 0.43);
-        await stage(a, 'swing', timing.swing, lunge, lift);
+        swingSound(a,mv);
+        blade(a,point,swing);
+        await stage(a, 'swing', swing, lunge, lift);
         pose(a, 'contact', 1);
         var seed = U.rand(), recoil = 0, speed = fast ? impact.fastMotion : 1;
         if (ok) {
@@ -1061,33 +1166,42 @@
         } else {
           var parry = kind === 'parry', shield = art.material && art.material.shield.indexOf(b.spriteId) >= 0;
           pose(b, parry ? 'parry' : 'guardHit', impact.gapAfter[kind] * speed / 1000);
-          pushBody(b, dir * (parry ? -10 : impact.recoil.defBlock), 0, 0, 0, false);
+          pushBody(b, dir * (parry ? -10 : impact.recoil.defBlock)*motion.method(b).brace, 0, 0, 0, false);
           b.spirit = Math.min(100, b.spirit + 6);
-          num(b, parry ? '받아넘김!' : '막음', parry && b === me ? '255,226,144' : '200,220,255', parry, point);
+          num(b, parry ? b.school.tech.flank+'!' : b.school.guard, parry && b === me ? '255,226,144' : '200,220,255', parry, point);
           effect(parry ? 'clash_parry' : 'clash_block', point, dir, parry ? 0.55 : 0.42);
           if (shield) {
             for (var chip = 0; chip < 3; chip++) fx.push({ kind: 'hitParticle', x: point.x, y: point.y, vx: dir*(35+chip*16),
               vy: -35-chip*18, r: 3, col: '168,113,67', tile: 4+(chip+Math.floor(seed*4))%4, t: 0, life: D.particleLife });
           }
-          sound('contact', parry ? 'duelParry' : 'block'); if (shield) sound('shield','hitShield');
+          steelSound(parry,mv); if (shield) sound('shield','hitShield');
           if (parry) flashScreen(impact.flash.screenParry * (b === me ? 1 : 2/3), kind);
           shake(impact.shake[kind], dir, 0);
           trace('contact', { kind: kind, move: mv, adv: adv, x: point.x, y: point.y, dir: dir, front: point.front });
           await hitstop(kind); recoil = parry ? impact.recoil.parried : impact.recoil.block;
         }
-        if (recoil) pushBody(a, -dir * recoil, 0, -dir * 0.03, 0, false);
-        var gap = ok ? timing.follow + timing.recover : impact.gapAfter[kind];
-        var follow = Math.min(timing.follow, gap * 0.5);
+        if (recoil) pushBody(a,-dir*recoil*mix.recoil,0,-dir*0.03,0,false);
+        var gap = beat.gap, follow = beat.follow;
+        var close = opts.opening && b.hp>0 ? Math.min(E.close,lunge*E.stay) : 0;
         if (kind === 'parry') {
-          pose(a, 'rebound', impact.recoil.parriedMs * speed / 1000); a.tx = 0;
-          await sceneWait(gap * speed);
+          await stage(a,'rebound',gap,close);
         } else {
-          await stage(a, 'follow', follow, lunge + (ok ? M.followX[a.variant] : 0), lift * 0.5);
-          await stage(a, 'recover', gap - follow, 0, 0);
+          await stage(a, 'follow', follow, lunge + (ok ? M.followX[a.variant]*method.reach : 0), lift * 0.5);
+          var link = combo && !lastHit && ok && b.hp>0;
+          await stage(a, 'recover', gap - follow, link ? lunge*M.link : close, 0);
         }
-        if (kind !== 'parry') pose(a, 'idle', 0.01);
-        a.armLift = 0; a.tx = 0;
-        return { ok: ok, adv: adv, kind: kind };
+        pose(a,'idle',0.01);
+        a.armLift = 0; a.tx = link || close ? null : 0;
+        return { ok:ok, adv:adv, kind:kind, rest:beat.rest };
+      }
+      // 첫 칼을 다 거두기 전에 되받는다. 아낀 시간은 공방 뒤 서로 한 발씩 거리를 재는 데 쓴다.
+      async function measure(ms) {
+        if (ms<=0 || !me.hp || !en.hp) return;
+        var E = M.exchange, back = ms*E.release;
+        await Promise.all([me,en].map(async function (f) {
+          await stage(f,'measure',back,-E.stepBack*motion.method(f).stride);
+          await stage(f,'ready',ms-back,0);
+        }));
       }
       function pickEnemyMove() {
         var rec = myHist.slice(-3), cnt = {}; rec.forEach(function (m) { cnt[m] = (cnt[m] || 0) + 1; });
@@ -1100,7 +1214,7 @@
         enIntent = pickEnemyMove();
         intentSeen = U.chance(0.4 + me.sword * 0.14);
         var iEl = el.querySelector('.intent');
-        iEl.innerHTML = intentSeen ? '— 상대가 <b>' + MOVE[enIntent] + '</b>' + U.jx(MOVE[enIntent], '을/를') + ' 노리는 듯하다 → <b>' + MOVE[COUNTER[enIntent]] + '</b>' + U.jx(MOVE[COUNTER[enIntent]], '이/가') + ' 유리' : '— 상대의 수가 읽히지 않는다';
+        iEl.innerHTML = intentSeen ? '— 상대가 <b>' + en.school.moves[enIntent] + '</b>' + U.jx(en.school.moves[enIntent], '을/를') + ' 노리는 듯하다 → <b>' + me.school.moves[COUNTER[enIntent]] + '</b>' + U.jx(me.school.moves[COUNTER[enIntent]], '이/가') + ' 유리' : '— 상대의 수가 읽히지 않는다';
         moveBtns();
       }
       function myMove() {
@@ -1113,8 +1227,8 @@
         myHist.push(mv); me.move = mv; en.move = emv;
         var ini = me.might * 0.5 + me.sword * 10 + U.rf(0, 25) + (flags.first ? 60 : 0), eni = en.might * 0.5 + en.sword * 10 + U.rf(0, 25);
         var order = ini >= eni ? [me, en] : [en, me];
-        var firstHit = false;
-        say('제 ' + (round + 1) + ' 합 — ' + (me.m ? U.esc(me.name) : '나') + ': <b>' + MOVE[mv] + '</b> · ' + U.esc(en.name) + ': <b>' + MOVE[emv] + '</b>' + (advOf(mv, emv) > 0 ? ' <span class="good-text">상성 유리!</span>' : advOf(mv, emv) < 0 ? ' <span class="warn-text">상성 불리</span>' : ''));
+        var firstHit = false, spare = 0;
+        say('제 ' + (round + 1) + ' 합 — ' + (me.m ? U.esc(me.name) : '나') + ': <b>' + me.school.moves[mv] + '</b> · ' + U.esc(en.name) + ': <b>' + en.school.moves[emv] + '</b>' + (advOf(mv, emv) > 0 ? ' <span class="good-text">상성 유리!</span>' : advOf(mv, emv) < 0 ? ' <span class="warn-text">상성 불리</span>' : ''));
         for (var i = 0; i < 2; i++) {
           var a = order[i], b = other(a);
           if (a.hp <= 0 || b.hp <= 0) break;
@@ -1125,9 +1239,12 @@
           }
           var k = 1;
           if (i === 1 && firstHit && flags.first && a === en) k = 0.5;
-          var r = await strike(a, a === me ? mv : emv, { k: k, exchange: true, hitK: a === me && flags.first ? 0.25 : 0 });
+          var r = await strike(a, a === me ? mv : emv, { k:k,exchange:true,opening:i===0 && !b.stun && !flags.feintMe,
+            reply:i===1 && spare>0,hitK:a===me && flags.first ? 0.25 : 0 });
+          spare += r.rest;
           if (i === 0 && r.ok) firstHit = true;
         }
+        await measure(spare);
         flags.first = false;
         if (flags.bluffEn > 0) flags.bluffEn--;
         me.spirit = Math.min(100, me.spirit + 3); en.spirit = Math.min(100, en.spirit + 3);
@@ -1148,19 +1265,21 @@
         f = f || me; var o = other(f), tc = TECH.filter(function (x) { return x.id === id; })[0];
         f.spirit -= tc.cost; f.used[id] = (f.used[id] || 0) + 1;
         var who = f === me ? (me.m ? U.esc(me.name) : '제독') : U.esc(en.name);
-        banner(tc.name, (f === me ? '' : U.esc(en.name) + ' — ') + tc.en);
+        var title = technique(f,tc);
+        var subtitle = techDetail(f, tc);
+        banner(title, (f === me ? '' : U.esc(en.name) + ' — ') + subtitle);
         await sleep(M.announce);
         var pr = function (base) { return U.clamp(base, 0.05, 0.95); };
         var dir = faceOf(f);
         if (id === 'deathblow') {
           var p1 = pr(0.3 + (power(f) - power(o)) / 150 + (1 - o.hp / o.maxHp) * 0.35 + (f === me && stance === 'allout' ? 0.1 : 0));
-          var deathMotion = await startMotion(finisherKey(f, 'deathblow'), f, true, true, '일격필살', (f === me ? (me.m ? me.name : '제독') : en.name) + ' — ' + MOVE[f.style]);
+          var deathMotion = await startMotion(finisherKey(f, 'deathblow'), f, true, true, '일격필살', (f === me ? (me.m ? me.name : '제독') : en.name) + ' — ' + f.school.moves[f.style]);
           if (deathMotion) { await sleep(M.cutin); stopMotion(); }
           f.move = f.variant = f.style;
           await stage(f, 'wind', M.flourish, -impact.timing.windPull);
           var aim = target(f, o, 'hit'), deathPoint = aim.point;
-          sound('swing', 'swing' + f.style[0].toUpperCase() + f.style.slice(1));
-          effect(f.style === 'slash' ? 'trail_slash_down' : 'trail_' + f.style, deathPoint, dir, 0.5);
+          swingSound(f,f.style);
+          blade(f,deathPoint,impact.timing[f.style].swing);
           await stage(f, 'swing', impact.timing[f.style].swing, aim.x, aim.lift);
           pose(f, 'contact', 1);
           var deathHit = U.chance(p1);
@@ -1185,9 +1304,25 @@
           if (f === en) await strike(en, en.style, { hitK: 0.25 });
           else await stage(f, 'release', M.turn, 0);
         } else if (id === 'flank') {
-          gust(f); await stage(f, 'flank', M.flank, M.flankX);
-          await strike(f, f.style, { noAdv: true, k: 1.3, hitK: 0.2, ignoreArmor: true });
-          say(who + U.jx(f === me && !me.m ? '제독' : f.name, '이/가') + ' 옆으로 돌아 파고들었다!');
+          // 예전 기술 ID를 유지한다. 도발에 응한 상대의 칼을 받아낸 뒤 반격만 한 번 판정한다.
+          if (!o.stun) {
+            o.move = o.variant = f === me ? enIntent || o.style : myMove();
+            f.incoming = o.variant; o.twice = false;
+            await Promise.all([stage(f,'flank',M.bind,M.bindX*motion.method(f).bind),stage(o,'wind',M.bind,-impact.timing.windPull)]);
+            var bind = target(o,f,'parry'), approach = impact.timing[o.move].swing;
+            swingSound(o,o.move);
+            blade(o,bind.point,approach);
+            await Promise.all([stage(o,'swing',approach,bind.x,bind.lift),stage(f,'guard',approach)]);
+            pose(o,'contact',1); cue(f,'parry',M.releaseBlade);
+            effect('clash_parry',bind.point,dir,.55);
+            steelSound(true,o.move); shake(impact.shake.parry*mix.recoil,dir,0);
+            trace('bind',{ side:f.side, region:f.school.id, x:bind.point.x, y:bind.point.y });
+            await hitstop('parry');
+            await stage(o,'rebound',M.releaseBlade*M.exchange.deflect,0);
+          }
+          var reply = await strike(f,f.school.reply,{ noAdv:true,k:counter.damage,hitK:counter.accuracy,ignoreArmor:true,reply:!o.stun });
+          await measure(reply.rest+(o.stun?0:M.releaseBlade*(1-M.exchange.deflect)));
+          say(who + '의 ' + title + ' — ' + f.school.moves[f.school.reply] + (reply.ok ? ' 적중!' : ' 방어에 막혔다.'));
         } else if (id === 'capture') {
           var p2 = pr(0.35 + (f.might - o.might) / 120 + (f === me && stance === 'capture' ? 0.2 : 0) + (1 - o.hp / o.maxHp) * 0.3);
           f.move = f.variant = 'bash';
@@ -1230,7 +1365,7 @@
           var secretMotion = await startMotion(finisherKey(f, 'secret', gun), f, false);
           if (!gun && G.Audio) G.Audio.sfx('draw');
           await stage(f, 'draw', M.secretDraw);
-          if (gun) { fx.push({ kind: 'flashS', x: posX(f) + (f === me ? 60 : -60), y: H * 0.86 - 56, t: 0, life: 0.2 }); for (var sm = 0; sm < 3; sm++) fx.push({ kind: 'smoke', x: posX(f) + (f === me ? 66 : -66), y: H * 0.86 - 56, d: f === me ? 1 : -1, t: -sm * 0.05, life: 1.4 }); if (G.Audio) G.Audio.sfx('gun'); }
+          if (gun) { fx.push({ kind: 'flashS', x: posX(f) + (f === me ? 60 : -60), y: groundY - 56, t: 0, life: 0.2 }); for (var sm = 0; sm < 3; sm++) fx.push({ kind: 'smoke', x: posX(f) + (f === me ? 66 : -66), y: groundY - 56, d: f === me ? 1 : -1, t: -sm * 0.05, life: 1.4 }); if (G.Audio) G.Audio.sfx('gun'); }
           await stage(f, gun ? 'shoot' : 'toss', M.secretThrow, M.offerX);
           var dd = o.maxHp * U.rf(gun ? 0.22 : 0.16, gun ? 0.3 : 0.22);
           var wardG = o === me && !me.m && G.Ward ? G.Ward.item('gun') : null;   // 수호 유물(아이기스): 탄환·던진 단검이 튕겨 나간다
@@ -1243,13 +1378,13 @@
           if (secretMotion) stopMotion();
           if (o.preFall > 0) await sceneWait((o.preFall + 0.02) * 1000);
         } else if (id === 'lure') {
-          var p4 = pr(0.45 + (f.int - o.int) / 150 + (place === 'deck' ? 0.08 : 0));
+          var p4 = pr(0.45 + (f.int - o.int) / 150 + (aboard ? 0.08 : 0));
           await stage(f, 'lure', M.lure, M.lureX);
           if (U.chance(p4)) {
             o.stun = 1; o.spirit = Math.max(0, o.spirit - 10);
             await stage(o, 'pursue', M.pursuit, M.pursuitX);
-            footDust(o); bubble(o, place === 'deck' ? '으악, 밧줄이!' : '어이쿠!');
-            say(U.esc(o.name) + U.jx(o.name, '이/가') + (place === 'deck' ? ' 젖은 갑판에 미끄러져 밧줄에 걸려 넘어졌다!' : ' 의자에 걸려 넘어졌다!') + ' (한 합 쉰다)');
+            footDust(o); bubble(o, bridge ? '발이 미끄러진다!' : aboard ? '으악, 밧줄이!' : '어이쿠!');
+            say(U.esc(o.name) + U.jx(o.name, '이/가') + (bridge ? ' 젖은 널빤지에서 발을 헛디뎠다!' : aboard ? ' 젖은 갑판에 미끄러져 밧줄에 걸려 넘어졌다!' : place === 'tavern' ? ' 의자에 걸려 넘어졌다!' : ' 발을 헛디뎌 넘어졌다!') + ' (한 합 쉰다)');
             await stage(o, 'trip', M.trip, M.staggerX);
             await Promise.all([stage(f, 'return', M.recover, 0), stage(o, 'dazed', M.recover, 0)]);
           } else {
@@ -1269,7 +1404,7 @@
           fighterSprite(me);
           if (me.hp == null) me.hp = me.maxHp;
           result.mate = nf.m || null;
-          setPortrait(me, '.rd-side.me'); bars();
+          setPortrait(me, '.rd-side.me'); bars(); moveBtns(); techBtns();
           if (me.spriteKey) await I.load(me.spriteKey);
           await stage(me, 'enter', M.entry, 0); footDust(me); bubble(me, '제가 상대하겠습니다!');
           say('<b>' + U.esc(nf.name) + '</b>' + U.jx(nf.name, '이/가') + ' 대신 나섰다! (무력 ' + nf.might + ' · 검술 ' + nf.sword + ')');
@@ -1278,7 +1413,7 @@
           var p5 = pr(0.2 + (f.cha - 50) / 150 + (f.speech || 0) * 0.1 + (1 - o.hp / o.maxHp) * 0.3 - (o.look === 'rival' ? 0.15 : 0));
           bubble(f, U.pick(['칼을 거두시오! 더 피를 볼 것 없소.', '이만하면 됐소. 항복하시오.', '당신 같은 사람을 잃기는 아깝소.']));
           cue(o, 'listen', M.listen);
-          effect('parley', { x: fighterX(f) + dir*M.fx.voiceX, y: H*0.86 - motion.height(f)*M.fx.voiceY }, dir, M.fx.voiceScale);
+          effect('parley', { x: fighterX(f) + dir*M.fx.voiceX, y: groundY - motion.height(f)*M.fx.voiceY }, dir, M.fx.voiceScale);
           await stage(f, 'parley', M.parley, M.offerX);
           var p5ok = U.chance(p5); if (f === me && !me.m && G.Growth) G.Growth.persuade(p5ok, p5ok ? '설득 경험 — 칼을 거두게 했다' : null);
           if (p5ok) { cue(o, 'yield', M.yield); bubble(o, '...알았다. 내가 졌소.'); say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 칼을 내려놓았다!'); end(f === me ? 'persuade' : 'persuaded'); return 'end'; }
@@ -1286,7 +1421,7 @@
           await Promise.all([stage(o, 'roar', M.roar), stage(f, 'release', M.release, 0)]);
         } else if (id === 'bluff') {
           var p6 = pr(0.45 + (f.int - o.int) / 120);
-          bubble(f, place === 'deck' ? U.pick(['네 배에 불이 붙었다!', '저기 해군이 온다!', '네 부하들이 달아난다!']) : U.pick(['경비대가 온다!', '네 지갑이 없어졌다!']));
+          bubble(f, aboard ? U.pick(['네 배에 불이 붙었다!', '저기 해군이 온다!', '네 부하들이 달아난다!']) : U.pick(['경비대가 온다!', '네 지갑이 없어졌다!']));
           await stage(f, 'bluff', M.bluff);
           if (U.chance(p6)) { o.spirit = Math.max(0, o.spirit - 30); if (f === me) flags.bluffEn = 2; bubble(o, '뭐, 뭐라고?!'); say(U.esc(o.name) + U.jx(o.name, '이/가') + ' 허보에 흔들렸다! (기세 −30, 두 합 동안 덜 맞힌다)'); await stage(o, 'startled', M.dazed); }
           else { bubble(o, '어림없다!'); say(U.esc(o.name) + U.jx(o.name, '은/는') + ' 흔들리지 않았다.'); await stage(o, 'check', M.resist); }
@@ -1308,7 +1443,7 @@
           } else { f.spirit = Math.max(0, f.spirit - 5); say(U.esc(o.name) + U.jx(o.name, '은/는') + ' 코웃음을 쳤다.'); }
           if (!o.stun) await stage(o, 'resist', M.resist);
         } else if (id === 'special') {
-          var lid = legendId(f), sp = lid ? LEGEND_SPECIAL[lid] : SPECIAL[f.style]; banner(sp[0] + '!', sp[1] + ' — ' + sp[2]);
+          var sp = specialOf(f,legendId(f)); banner(sp[0] + '!', sp[1] + ' — ' + sp[2]);
           var specialMotion = await startMotion(finisherKey(f, 'special'), f, true, true, sp[0], sp[1]);
           if (specialMotion) { await sleep(M.cutin); stopMotion(); }
           else await stage(f, 'flourish', M.flourish);
@@ -1403,8 +1538,8 @@
         var row = el.querySelector('.rd-moves .row'); row.innerHTML = '';
         [['auto', '자동'], ['slash', '베기'], ['thrust', '찌르기'], ['bash', '치기']].forEach(function (m, i) {
           var good = m[0] !== 'auto' && intentSeen && COUNTER[enIntent] === m[0];
-          var b = U.el('button', 'btn small' + (myNext === m[0] ? ' on' : '') + (good ? ' good' : ''), '<span class="shortcut-label">' + i + ' </span>' + m[1] + (m[0] === me.style ? ' <small>장기</small>' : '') + (m[0] !== 'auto' ? ' <small class="en">' + MOVE_EN[m[0]] + '</small>' : ''));
-          b.title = m[0] === 'auto' ? '읽히면 상성으로, 아니면 장기로 친다' : MOVE[m[0]] + ' — ' + MOVE[BEATS[m[0]]] + U.jx(MOVE[BEATS[m[0]]], '을/를') + ' 이기고 ' + MOVE[COUNTER[m[0]]] + '에 진다';
+          var b = U.el('button', 'btn small' + (myNext === m[0] ? ' on' : '') + (good ? ' good' : ''), '<span class="shortcut-label">' + i + ' </span>' + (me.school.moves[m[0]] || m[1]) + (m[0] === me.style ? ' <small>장기</small>' : '') + (m[0] !== 'auto' ? ' <small class="en">' + MOVE[m[0]] + '</small>' : ''));
+          b.title = m[0] === 'auto' ? '읽히면 상성으로, 아니면 장기로 친다' : me.school.moves[m[0]] + ' — ' + en.school.moves[BEATS[m[0]]] + U.jx(en.school.moves[BEATS[m[0]]], '을/를') + ' 이기고 ' + en.school.moves[COUNTER[m[0]]] + '에 진다';
           b.onclick = function () { myNext = m[0]; moveBtns(); };
           row.appendChild(b);
         });
@@ -1412,10 +1547,12 @@
       function techBtns() {
         var grid = el.querySelector('.rd-techs .grid'); grid.innerHTML = '';
         TECH.forEach(function (tc) {
-          var ok = techOk(tc) && !over, lbl = tc.name;
+          var ok = techOk(tc) && !over, lbl = technique(me,tc);
           var b = U.el('button', 'btn small tech' + (queued === tc.id ? ' on' : '') + (ok ? '' : ' disabled'), lbl + (tc.cost ? '<i>' + tc.cost + '</i>' : '<i>1회</i>'));
-          var nowSpecial = LEGEND_SPECIAL[legendId(me)] || SPECIAL[me.style];
-          b.title = tc.name + ' (' + tc.en + ') — ' + tc.tip + (tc.id === 'special' ? ' 지금: 「' + nowSpecial[0] + '」 — ' + nowSpecial[2] : '') + (tc.id === 'swap' && swapCandidate(me) ? ' 나설 사람: ' + swapCandidate(me).name : '');
+          var nowSpecial = specialOf(me,legendId(me));
+          b.dataset.tech = tc.id;
+          b.title = lbl + ' (' + techDetail(me, tc) + ') — ' + tc.tip +
+            (tc.id === 'flank' ? ' 반격은 ' + me.school.moves[me.school.reply] + '.' : '') + (tc.id === 'special' ? ' 지금: 「' + nowSpecial[0] + '」 — ' + nowSpecial[2] : '') + (tc.id === 'swap' && swapCandidate(me) ? ' 나설 사람: ' + swapCandidate(me).name : '');
           if (!ok) b.disabled = true;
           b.onclick = function () { if (!techOk(tc)) return; queued = queued === tc.id ? null : tc.id; techBtns(); if (!busy) { clearTimeout(timer); step(); } };
           grid.appendChild(b);
@@ -1443,8 +1580,8 @@
       function stancePanel() {
         var box = el.querySelector('.rd-stance');
         box.innerHTML = '<div class="st-h">방침을 고르십시오</div><div class="st-cmp">' +
-          '<div><b>' + U.esc(me.name) + '</b> 무력 ' + me.might + ' · 검술 ' + me.sword + ' · 공격 ' + bt(me.atk, me.atkB) + ' · 방어 ' + bt(me.def, me.defB) + ' · 장기 ' + MOVE[me.style] + '</div>' +
-          '<div><b>' + U.esc(en.name) + '</b> 무력 ' + en.might + ' · 검술 ' + en.sword + ' · 공격 ' + bt(en.atk, en.atkB) + ' · 방어 ' + bt(en.def, en.defB) + ' · 장기 ' + MOVE[en.style] + '</div></div><div class="st-row"></div>';
+          '<div><b>' + U.esc(me.name) + '</b> 무력 ' + me.might + ' · 검술 ' + me.sword + ' · 공격 ' + bt(me.atk, me.atkB) + ' · 방어 ' + bt(me.def, me.defB) + ' · ' + me.school.name + ' · 장기 ' + me.school.moves[me.style] + '</div>' +
+          '<div><b>' + U.esc(en.name) + '</b> 무력 ' + en.might + ' · 검술 ' + en.sword + ' · 공격 ' + bt(en.atk, en.atkB) + ' · 방어 ' + bt(en.def, en.defB) + ' · ' + en.school.name + ' · 장기 ' + en.school.moves[en.style] + '</div></div><div class="st-row"></div>';
         var row = box.querySelector('.st-row');
         Object.keys(STANCE).forEach(function (k, i) {
           var S2 = STANCE[k], cell = U.el('div', 'st-option');
@@ -1476,7 +1613,10 @@
         if (G.Keys.is(e, 'cancel')) { el.querySelectorAll('.rd-sys .btn')[2].click(); return true; }
         return false;
       });
-      win.result.then(function () { live = false; unkey(); clearTimeout(timer); });
+      win.result.then(function () {
+        live = false; unkey(); clearTimeout(timer);
+        if (G.Audio && G.Audio.amb) G.Audio.amb({duelPeople:0});
+      });
       G.Games._duelDebug = { me: me, en: en, flags: flags, strike: strike, get shake() { return shakeOffset; }, get freeze() { return Math.max(0, freezeUntil - performance.now()); }, choose: chooseStance, use: async function (id) { for (var i = 0; i < 200 && busy && !over; i++) await new Promise(function (r) { setTimeout(r, 30); }); if (over) return; queued = id; clearTimeout(timer); await step(); for (var j = 0; j < 200 && busy && !over; j++) await new Promise(function (r) { setTimeout(r, 30); }); }, step: step, useTech: useTech, techOk: function (id) { return techOk(TECH.filter(function (x) { return x.id === id; })[0]); }, get over() { return over; }, set fast(v) { fast = v; } };
       bars(); stancePanel(); moveBtns(); techBtns(); sysBtns();
       if (opt.stance) chooseStance(opt.stance);

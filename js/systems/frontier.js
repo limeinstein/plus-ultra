@@ -280,7 +280,11 @@
     G.FRONTIERS.forEach(function (f) {
       var o = all[f.id], p = prev[f.id] || { lv: 0, t2: false, t3: false };
       var m = msgFor(o.f, o, p);
-      if (m) { m.history = true; m.frontier = f.id; out.push(m); }
+      if (m) {
+        m.history = true; m.frontier = f.id;
+        m.historyType = f.gate && s.disc[f.gate] && s.disc[f.gate].rival && !G.Disc.foundByMe(f.gate) ? 'rival' : 'player';
+        out.push(m);
+      }
     });
     s.front.fr = snapshot(all);
     var now = matesNow(), was = s.front.mates || {};
@@ -293,7 +297,7 @@
       var where = at ? at.name : (m.reg || []).map(function (r) { return G.REGIONS[r].name || G.REGIONS[r]; }).join('·');
       if (!where) return;                 // 머무는 곳이 없는 사람(전설 동료 등 — 자기 사연으로만 나타난다): 장소 빈 소문을 내지 않는다 (QA 2026-10-10)
       var zones = at && G.MateMove.zoneNames(m.id);
-      out.push({ icon: 'people', history: true, text: '소문: 「' + m.name + '」' + jx(m.name, '이/가') + ' ' + where + '의 술집에 나타났다고 한다.' + (zones ? ' ' + zones + ' 안을 오가는 사람이라고 한다.' : '') + ' ' + m.desc });
+      out.push({ icon: 'people', history: true, historyType: 'changed', text: '소문: 「' + m.name + '」' + jx(m.name, '이/가') + ' ' + where + '의 술집에 나타났다고 한다.' + (zones ? ' ' + zones + ' 안을 오가는 사람이라고 한다.' : '') + ' ' + m.desc });
     });
     s.front.mates = now;
     return out;

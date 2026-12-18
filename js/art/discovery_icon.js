@@ -226,9 +226,11 @@
     return Promise.all(jobs);
   };
 
-  function modelWidth(r, scale, zoom, fx) {
+  function modelWidth(r, scale, zoom, fx, d) {
     var tier = r[7], width = fx.chart[tier];
     if (zoom) {
+      if(d&&fx===G.FX.natureLandmark&&G.NatureSetting&&G.NatureSetting.group(d))
+        return G.FX.natureSetting.width[tier]*zoom;
       if(fx.worldWidth)return fx.worldWidth[tier]*zoom;
       var t = Math.max(0, Math.min(1, (zoom-fx.zoomStart)/(fx.zoomEnd-fx.zoomStart)));
       width = fx.width[tier] + t*(fx.close[tier]-fx.width[tier]);
@@ -244,7 +246,7 @@
   DI.metrics = function (d, scale, zoom) {
     scale = scale || 1;
     var r = model(d);
-    if (r) return modelMetrics(r,modelWidth(r,scale,zoom,nature(d)?G.FX.natureLandmark:G.FX.mapRuins));
+    if (r) return modelMetrics(r,modelWidth(r,scale,zoom,nature(d)?G.FX.natureLandmark:G.FX.mapRuins,d));
     if(zoom&&G.Terrain){
       if(d.id==='siwa'&&G.Terrain.microSites().length)return{width:24,height:24,radius:14,top:-12,base:12};
       var formation=G.Terrain.formationFor(d.id);
@@ -302,9 +304,10 @@
     if(!nature(d))return null;
     var volcano=G.VolcanoArt&&G.VolcanoArt.landmark(d.id,zoom||chartZoom);
     var formation=G.Terrain&&G.Terrain.formationFor(d.id),peak=peaks.has(d.id),chartWidth;
+    var site=!volcano&&G.TerrainArt&&(formation||peak)?G.TerrainArt.ridgeSite(formation,d):null;
     if(chartZoom&&(volcano||formation||peak)){
       var symbol=modelLayout(d,scale,0,chartZoom);
-      symbol.point=volcano?[volcano.lon,volcano.lat]:formation?[formation.lon,formation.lat]:symbol.point;
+      symbol.point=volcano?[volcano.lon,volcano.lat]:site?[site.lon,site.lat]:symbol.point;
       if(symbol.marker||symbol.hidden)return symbol;
       chartWidth=symbol.metrics.width;
     }
@@ -315,11 +318,11 @@
     }
     if(G.TerrainArt&&(zoom||chartZoom)&&(peak||formation)){
       var id=formation?G.TerrainArt.formationId(formation):'wonder-'+d.id;
-      var width=zoom?Math.min(zoom*(formation?formation.width:G.FX.natureLandmark.peakWidth),G.FX.terrainBiomes.detailMaxPx):
-        chartWidth;
+      var width=zoom?Math.min(zoom*site.width,G.FX.terrainBiomes.detailMaxPx):
+        (site!==formation?Math.min(chartWidth,chartZoom*site.width):chartWidth);
       var art=G.TerrainArt.metrics(id,width);
       var foot=G.TerrainArt.formationFoot(formation);
-      if(art)return {point:formation?[formation.lon,formation.lat]:[d.lon,d.lat],formationSprite:id,islandGrove:!!(formation&&formation.islandGrove),
+      if(art)return {point:[site.lon,site.lat],formationSprite:id,islandGrove:!!(formation&&formation.islandGrove),
         metrics:{width:width,height:art.height,left:-width/2,right:width/2,
           top:-art.height*foot,base:art.height*(1-foot),radius:Math.max(width,art.height)*.46}};
     }
@@ -342,7 +345,7 @@
   function modelLayout(d,scale,zoom,chartZoom){
     var r=nature(d);
     if(!r)return {point:DI.position(d),metrics:DI.metrics(d,scale,zoom)};
-    var visual=G.NatureLandmark.place(d,r,modelWidth(r,scale||1,zoom,G.FX.natureLandmark),zoom,chartZoom);
+    var visual=G.NatureLandmark.place(d,r,modelWidth(r,scale||1,zoom,G.FX.natureLandmark,d),zoom,chartZoom);
     var m=visual.marker?{width:5,height:5,left:-2.5,right:2.5,top:-2.5,base:2.5,radius:3}:modelMetrics(r,visual.width);
     return {point:visual.point,metrics:m,marker:visual.marker,hidden:visual.hidden};
   }
@@ -357,7 +360,7 @@
     var point=view?view.point:fixed||[d.lon,d.lat],p=toScreen(point[0],point[1]);
     var pad=120;
     if(r&&zoom){
-      var extent=modelMetrics(r,modelWidth(r,scale||1,zoom,G.FX.natureLandmark));
+      var extent=modelMetrics(r,modelWidth(r,scale||1,zoom,G.FX.natureLandmark,d));
       pad=Math.max(pad,-extent.left,extent.right,-extent.top,extent.base);
     }
     if(view)pad=Math.max(pad,view.metrics.width,view.metrics.height);
@@ -366,12 +369,15 @@
       var needsBank=G.Geo&&G.Geo.ready&&(G.Geo.sdf(d.lon,d.lat)<f.bankMargin||G.Terrain.isLake(d.lon,d.lat));
       pad+=z*(local+(needsBank?f.search[f.search.length-1]:0));
     }
+    var surrounding=r&&zoom&&G.NatureSetting&&G.NatureSetting.group(d);
+    if(surrounding)pad+=G.FX.natureSetting.margin*(view?view.metrics:extent).width;
     if(p[0]<box[0]-pad||p[0]>box[2]+pad||p[1]<box[1]-pad||p[1]>box[3]+pad)return null;
     view=view||modelLayout(d,scale,zoom,chartZoom);
     if(view.hidden)return null;
     if(!fixed&&!view.ground&&!view.volcano&&!view.formationSprite)p=toScreen(view.point[0],view.point[1]);
     var size=view.metrics, left=size.left==null?-size.width/2:size.left, right=size.right==null?size.width/2:size.right;
-    if(p[0]+right<box[0]-12||p[0]+left>box[2]+12||p[1]+size.base<box[1]-12||p[1]+size.top>box[3]+12)return null;
+    var gap=12+(surrounding?size.width*G.FX.natureSetting.margin:0);
+    if(p[0]+right<box[0]-gap||p[0]+left>box[2]+gap||p[1]+size.base<box[1]-gap||p[1]+size.top>box[3]+gap)return null;
     view.x=p[0];view.y=p[1];return view;
   };
 
@@ -398,6 +404,10 @@
     blendedModels.set(d.id,{image:im,canvas:canvas});return canvas;
   }
 
+  function selection(ctx,cx,y,m,scale){
+    ctx.save();ctx.strokeStyle='rgba(242,215,145,.9)';ctx.lineWidth=Math.max(1.2,1.7*scale);ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.ellipse(cx,y+Math.max(0,m.base)*.4,m.width*.48,Math.max(4,m.width*.12),0,0,Math.PI*2);ctx.stroke();ctx.restore();
+  }
   function drawModel(ctx, d, r, im, m, x, y, opts, scale) {
     var px = x + m.left, py = y + m.top, cx = px + m.width*.5;
     ctx.save();
@@ -423,10 +433,7 @@
       if(G.BiomeArt)G.BiomeArt.site(ctx,d,opts.layout,x,y,opts.zoom,true);
     }
     else ctx.drawImage(im,r[1],r[2],r[3],r[4],px,py,m.width,m.height);
-    if (opts.selected) {
-      ctx.strokeStyle='rgba(242,215,145,.9)'; ctx.lineWidth=Math.max(1.2,1.7*scale); ctx.setLineDash([3,3]);
-      ctx.beginPath();ctx.ellipse(cx,y+Math.max(0,m.base)*.4,m.width*.48,Math.max(4,m.width*.12),0,0,Math.PI*2);ctx.stroke();
-    }
+    if(opts.selected)selection(ctx,cx,y,m,scale);
     ctx.restore();
     return m;
   }
@@ -455,9 +462,18 @@
     opts = opts || {};
     var p = d && POS[d.id], scale = opts.scale || 1, view=opts.layout;
     var met = view?view.metrics:DI.metrics(d, scale, opts.zoom);
-    if(view&&view.seaSurface){G.NatureWater.draw(ctx,d,x,y,view,opts.zoom,opts.time||0);return met;}
+    var scenery=view&&opts.zoom&&G.NatureSetting&&G.NatureSetting.group(d);
+    if(view&&view.seaSurface){
+      G.NatureWater.draw(ctx,d,x,y,view,opts.zoom,opts.time||0);
+      if(scenery)G.NatureSetting.draw(ctx,d,x,y,opts);
+      return met;
+    }
     if(view&&view.chartVolcano){G.VolcanoArt.drawChart(ctx,view.chartVolcano,x,y,met.radius);return met;}
     if(view&&(view.volcano||view.ground))return met;
+    if(scenery&&G.NatureSetting.draw(ctx,d,x,y,opts)){
+      if(opts.selected&&!view.formationSprite)selection(ctx,x+met.left+met.width*.5,y,met,scale);
+      return met;
+    }
     if(view&&view.formationSprite){
       var rect=[x+met.left,y+met.top,met.width,met.height];
       var drawTerrain=function(target){

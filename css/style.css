@@ -1051,9 +1051,15 @@ button.pcard { cursor: pointer; }
 @keyframes discovery-mist-blink { 0%,100% { opacity:1; } 50% { opacity:var(--mist-low); } }
 @media (prefers-reduced-motion:reduce) { .discovery-map-mist { animation:none; } }
 .cv-map { touch-action: none; }
-.cv-search { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #f2e7cc; border-bottom: 1px solid #7a5c33; color: #3a2410; font-size: 16px; }
+.cv-search { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 6px 10px; background: #f2e7cc; border-bottom: 1px solid #7a5c33; color: #3a2410; font-size: 16px; }
 .cv-search label { margin: 0; white-space: nowrap; }
-.cv-search input { flex: 1; min-width: 0; max-width: 400px; padding: 4px 8px; font-size: 16px; }
+.cv-search input { flex: 1 1 195px; min-width: 0; max-width: 400px; padding: 5px 9px; font: 15px var(--serif); color: var(--ink); background: #fffbf0; border: 1px solid #ac9266; border-radius: 3px; }
+.cv-sort { display: flex; align-items: center; gap: 4px; font-size: 15px; }
+.cv-sort button { font: inherit; color: var(--ink); background: #fff8e6; border: 1px solid #b69b68; padding: 4px 10px; border-radius: 3px; cursor: pointer; }
+.cv-sort button:hover { border-color: #6a4926; }
+.cv-sort button[aria-pressed="true"] { background: #213850; color: #ffedc2; }
+.cv-sort button[aria-pressed="true"]::after { content: ' ↑'; }
+.cv-sort.desc button[aria-pressed="true"]::after { content: ' ↓'; }
 .cv-results { position: absolute; z-index: 5; top: 100%; left: 10px; width: min(440px, calc(100% - 20px)); max-height: 220px; overflow-y: auto; background: #faf4e4; border: 1px solid #7a5c33; box-shadow: 0 4px 12px #0004; }
 .cv-results button { display: block; width: 100%; padding: 8px 12px; border: 0; background: transparent; color: #3a2410; text-align: left; font-size: 17px; cursor: pointer; }
 .cv-results button.on, .cv-results button:hover { background: #dcc99b; }
@@ -1616,7 +1622,8 @@ button.pcard { cursor: pointer; }
 .rduel .rd-side.en { justify-content: flex-end; text-align: right; }
 .rduel .rd-side .pp canvas { width: 72px; height: 72px; border: 2px solid #7a5c33; display: block; }
 .rduel .rd-side .info { flex: 1; max-width: 360px; }
-.rduel .rd-side .nm { font-weight: 800; font-size: 19px; }
+.rduel .rd-side .nm { font-weight: 800; font-size: 19px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.rduel .rd-side, .rduel .rd-side .info { min-width:0; }
 .rduel .rd-side .nm small { font-weight: 400; color: var(--ink-soft); }
 .rduel .bar { position: relative; height: 18px; line-height: 18px; font-size: 12px; background: rgba(40,24,10,.25); border: 1px solid rgba(90,65,35,.5); margin-top: 3px; }
 .rduel .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(180deg, #c0503a, #7a2a1e); transition: width .25s; }
@@ -1636,6 +1643,7 @@ button.pcard { cursor: pointer; }
 .rduel .rd-motion.me { left: 19.3%; }
 .rduel .rd-motion.en { right: 19.3%; transform: scaleX(-1); }
 .rduel .rd-motion.show { opacity: 1; }
+.rduel.on-bridge .rd-motion:not(.cutin) { bottom: 23.5%; }
 .rduel .rd-stage { overflow: hidden; }
 /* 전면 필살기 컷인: GIF 안에서 준비 → 당기기 → 돌진 → 타격 → 회수의 다섯 동작을 재생한다.
    CSS는 첫 장면을 화면 방향에 맞춰 짧게 열어 주고, 별도 섬광 띠만 더한다.
@@ -1684,6 +1692,7 @@ button.pcard { cursor: pointer; }
 .rduel .rd-ctrl .lbl { font-size: 13px; color: var(--ink-soft); margin-bottom: 4px; }
 .rduel .rd-ctrl .lbl .intent { color: var(--ink); }
 .rduel .rd-moves .row { display: grid; grid-template-columns: repeat(2, auto); gap: 6px; }
+.rduel .rd-moves .btn { white-space: nowrap; font-size: 15px; gap: 3px; padding-inline: 6px; }
 .rduel .rd-moves .btn small { opacity: .75; margin-left: 2px; font-size: 11px; }
 .rduel .rd-moves .btn small.en { font-style: italic; }
 .rduel .rd-moves .btn.on, .rduel .rd-techs .btn.on, .rduel .rd-sys .btn.on { box-shadow: 0 0 0 3px var(--gold); }
@@ -1693,6 +1702,7 @@ button.pcard { cursor: pointer; }
 .rduel .rd-techs .btn.tech small { font-size: 11px; opacity: .8; margin-left: 3px; }
 .rduel .rd-techs .btn.tech i { font-style: normal; font-size: 11px; margin-left: 4px; color: #e8c060; }
 .rduel .rd-sys { display: flex; flex-direction: column; gap: 5px; }
+.rduel .rd-sys .btn { white-space: nowrap; gap: 4px; padding-inline: 8px; font-size: 15px; }
 
 /* 시세 창 */
 .qbar { display: inline-block; width: 150px; height: 10px; background: rgba(90,60,30,.15); border-radius: 5px; overflow: hidden; vertical-align: middle; }
@@ -3076,6 +3086,8 @@ body.osa-sepia #scene, body.osa-sepia #world, body.osa-sepia #overlay, body.osa-
 .dlg .name.chart-name.has-bio::after, .dlg-stage .actor-name.chart-name.has-bio::after { content:none; }
 
 /* 이야기 원화와 제독 얼굴 고르기 */
+.story-crossings .tbl td:first-child { width: 38%; }
+.story-crossings .tbl td:last-child { width: 15%; white-space: nowrap; }
 .story-art-gallery,.create-face-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;max-height:640px;overflow:auto;padding:6px}
 .story-art-gallery.story-mate-growth{grid-template-columns:repeat(5,minmax(0,1fr));max-height:min(640px,70vh)}
 .story-mate-growth .story-art-card{min-width:0;overflow-wrap:anywhere}
@@ -3126,6 +3138,9 @@ html.low-motion *, html.low-motion *::before, html.low-motion *::after { animati
 .yard-bar, .yard-buttons { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .yard-bar { justify-content:space-between; }
 .yard-bar.yard-foot { justify-content:flex-end; border-top:1px solid #94724880; padding-top:10px; }
+.yard-next { margin:10px 0; padding:10px 12px; background:#fff3c780; border:1px solid #956d3866; border-radius:5px; }
+.yard-next b { color:#643711; font-size:19px; }
+.yard-next .yard-buttons { justify-content:space-between; margin-top:5px; }
 .yard-drawing canvas { display:block; width:100%; max-width:360px; height:auto; margin:8px auto; border:1px solid #93602255; border-radius:4px; }
 .yard-total { margin-right:auto; font-weight:bold; color:#614013; }
 .yard-main, .yard-split { flex:1; min-height:0; display:flex; gap:14px; }

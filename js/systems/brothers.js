@@ -113,7 +113,14 @@
   BR.daily = function () {
     var s = S(), b = st(), out = []; if (!b) return out;
     var t = today(), told = b.told, met = b.swap === 'help', east = met || !!(s.loc && s.loc.lon != null && s.loc.lon > 95);
-    function news(key, ok, icon, text) { if (!told[key] && t >= NEWS_AT[key] && ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); } }
+    function news(key, ok, icon, text) {
+      if (!told[key] && t >= NEWS_AT[key] && ok) {
+        told[key] = 1;
+        var changed = (gone && (key === 'crown' || key === 'hoeryeong' || key === 'accession')) ||
+          (key === 'kyodongNews' && (b.imhae === 'sea' || b.imhae === 'fled')) || (b.last === 'swap' && (key === 'coup' || key === 'jeju'));
+        out.push({ icon: icon, history: true, historyType: changed ? 'changed' : null, text: text });
+      }
+    }
     var gone = b.leave === 'yes';
     news('crown', met, 'crown', gone
       ? '【세자 책봉】 피란길의 임금이 둘째 왕자 광해군을 세자로 세웠다. 맏이 임해군은 그해 봄 궁에서 모습을 감추었다. 「스스로 물러났다」는 말과 「쫓겨났다」는 말이 함께 돈다. 혜민서의 의녀 하나도 같은 날 사라졌다고 한다.'

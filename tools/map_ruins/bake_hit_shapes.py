@@ -18,7 +18,7 @@ const sand=new Set(['sand','salt','duneLagoon'].flatMap(k=>G.LANDSCAPE_AIR[k].sp
 for(const [id,r] of Object.entries(G.NATURE_LANDMARKS))
   sources[id]=['images/'+G.IMAGE_FILES[r[0]],r.slice(1,5),sand.has(id)?'sand':G.NATURE_FOOTINGS[id]?'land':'sea'];
 const custom=new Map(G.LANDSCAPE_SPRITES.map(r=>[r.id,r]));
-const ids=new Set(G.LANDSCAPE_FORMATIONS.filter(f=>f.discovery).map(f=>'detail-'+f.kind+'-'+(f.variant||0)));
+const ids=new Set(G.LANDSCAPE_FORMATIONS.map(f=>'detail-'+f.kind+'-'+(f.variant||0)));
 for(const id of G.LANDSCAPE_PEAKS)ids.add('wonder-'+id);
 for(const id of ['detail-baekdu-0','detail-hallasan-0'])ids.add(id);
 for(const look of Object.values(G.FX.groundDisaster.volcano.summitArt))ids.add(look.sprite);

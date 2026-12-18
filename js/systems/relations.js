@@ -215,7 +215,7 @@
       if (!fresh) { r.told = r.told || {}; r.told[e.id] = 1; }   // 지난 일은 사절이 찾아오지 않는다
       if (!fresh || e.silent || (e.superseded && s.reform && s.reform.met && s.reform.solved)) return;
       var direct = (e.who || e.ask) && metNeed(e);
-      if (!direct) out.push({ icon: e.img && G.Img && G.Img.has(e.img) ? { src: G.Img.src(e.img), icon: e.icon || 'scroll' } : e.icon || 'scroll', img: e.img, text: '【' + e.title + '】 ' + e.text, history: true });   // 직접 전하러 오는 사건은 그때 들려준다
+      if (!direct) out.push({ icon: e.img && G.Img && G.Img.has(e.img) ? { src: G.Img.src(e.img), icon: e.icon || 'scroll' } : e.icon || 'scroll', img: e.img, text: '【' + e.title + '】 ' + e.text, history: true, historyType: 'world' });   // 직접 전하러 오는 사건은 그때 들려준다
       else if (r.pend.indexOf(e.id) < 0) r.pend.push(e.id);
     });
     // 갈래가 바뀌면 알린다 (처음 볼 때는 적어만 둔다)
@@ -225,9 +225,15 @@
       if (old === x.tier) continue;
       r.tier[k] = x.tier;
       if (first || !old) continue;
-      if (x.tier === 'war') out.push({ icon: 'cannon', history: true, text: RL.name(a) + U.jx(RL.name(a), '과/와') + ' ' + RL.name(b) + (x.event ? '의 관계가 파국을 맞았다.' : ' 사이에 전쟁이 벌어졌다.') + (x.why ? ' — ' + x.why : '') + mineNote(a, b, 'war') });
-      else if (old === 'war') out.push({ icon: 'handshake', history: true, text: RL.name(a) + U.jx(RL.name(a), '과/와') + ' ' + RL.name(b) + U.jx(RL.name(b), '이/가') + ' 싸움을 멈췄다.' + (x.why ? ' — ' + x.why : '') + mineNote(a, b, 'peace') });
-      else if (x.tier === 'ally' && old !== 'ally') out.push({ icon: 'handshake', history: true, text: RL.name(a) + U.jx(RL.name(a), '과/와') + ' ' + RL.name(b) + U.jx(RL.name(b), '이/가') + ' 손을 잡았다.' + (x.why ? ' — ' + x.why : '') });
+      // 연표에 따른 관계와 선택으로 달라진 관계를 구별한다.
+      var historical = !x.event || (G.REL_EVENTS || []).some(function (ev) {
+        return (ev.mods || []).some(function (mod) {
+          return key(mod[0], mod[1]) === k && mod[2] === x.v && (mod[4] || ev.title) === x.why;
+        });
+      });
+      if (x.tier === 'war') out.push({ icon: 'cannon', history: true, historyType: historical ? 'world' : 'changed', text: RL.name(a) + U.jx(RL.name(a), '과/와') + ' ' + RL.name(b) + (x.event ? '의 관계가 파국을 맞았다.' : ' 사이에 전쟁이 벌어졌다.') + (x.why ? ' — ' + x.why : '') + mineNote(a, b, 'war') });
+      else if (old === 'war') out.push({ icon: 'handshake', history: true, historyType: historical ? 'world' : 'changed', text: RL.name(a) + U.jx(RL.name(a), '과/와') + ' ' + RL.name(b) + U.jx(RL.name(b), '이/가') + ' 싸움을 멈췄다.' + (x.why ? ' — ' + x.why : '') + mineNote(a, b, 'peace') });
+      else if (x.tier === 'ally' && old !== 'ally') out.push({ icon: 'handshake', history: true, historyType: historical ? 'world' : 'changed', text: RL.name(a) + U.jx(RL.name(a), '과/와') + ' ' + RL.name(b) + U.jx(RL.name(b), '이/가') + ' 손을 잡았다.' + (x.why ? ' — ' + x.why : '') });
     }
     r.tierInit = 1;
     // 달마다: 전쟁 중인 나라들의 해전 소식 — 알림은 그대로, 항해 일지에는 나라 쌍마다 해마다 한 줄만 (r.seaLog = {'키|키': 적은 해}, 2026-10-23 QA 1:

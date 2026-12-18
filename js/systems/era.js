@@ -131,7 +131,7 @@
       var r = discRegion(s, d), place = U.pick(G.FAD_PLACES[r] || ['유럽에서']);
       U.shuffle(goods).slice(0, cf.discGoods || 2).forEach(function (g) {
         var f = start(g, r, 'disc', '「' + d.name + '」 발견 소식', cf.discMult || 2, U.ri.apply(null, cf.discDays || [90, 150]));
-        if (f) { out.push({ icon: 'star', history: true, text: '【세상의 유행】 「' + d.name + '」의 소식이 퍼지자 ' + fadText(f, place) }); G.State.log('세상의 유행: ' + regName(r) + '의 ' + G.GOOD[g].name + ' (「' + d.name + '」 발견 소식)'); }
+        if (f) { out.push({ icon: 'star', history: true, historyType: 'changed', text: '【세상의 유행】 「' + d.name + '」의 소식이 퍼지자 ' + fadText(f, place) }); G.State.log('세상의 유행: ' + regName(r) + '의 ' + G.GOOD[g].name + ' (「' + d.name + '」 발견 소식)'); }
       });
     });
     // ③ 저절로 이는 유행 — 그 시대에 수요가 큰 물건일수록 잘 뽑힌다

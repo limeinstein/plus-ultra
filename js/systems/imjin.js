@@ -219,7 +219,13 @@
     }
     var s = S(), b = st(), out = []; if (!b) return out;
     var t = today(), told = b.told, met = !!(b.call || b.sea), east = met || !!(s.loc && s.loc.lon != null && s.loc.lon > 95);
-    function news(key, ok, icon, text) { if (!told[key] && t >= NEWS_AT[key] && ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); } }
+    function news(key, ok, icon, text) {
+      if (!told[key] && t >= NEWS_AT[key] && ok) {
+        told[key] = 1;
+        var changed = (key === 'jinju' && nonOn) || (key === 'deokryeong' && (row('h_kimdeokryeong') || b.gwakJoin === 'yes'));
+        out.push({ icon: icon, history: true, historyType: changed ? 'changed' : null, text: text });
+      }
+    }
     news('busanjin', east, 'skull', '【부산진 함락】 대마도를 떠난 왜선 칠백여 척이 부산 앞바다를 메웠다. 부산진 첨사 정발이 검은 갑옷을 입고 싸우다 성과 함께 쓰러졌다. 임진년의 전쟁이 시작되었다.');
     news('dongnaeFall', east, 'castle', '【동래성 함락】 왜장 고니시가 「싸우고 싶으면 싸우고, 아니면 길을 빌려 달라」고 써 보냈다. 동래 부사 송상현은 「싸워 죽기는 쉬우나 길을 빌려주기는 어렵다」고 답하고 조복을 입은 채 성과 함께 죽었다.' + (b.north ? ' 성이 무너지기 전 성문을 빠져나간 이방인 선장 하나가 북쪽으로 소식을 들고 갔다고 한다.' : ''));
     news('gwakRise', east && !b.gwak, 'flag', '【홍의장군】 경상도 의령의 선비 곽재우가 집안의 재산을 털어 의병을 일으켰다. 붉은 옷을 입고 말을 달리며 낙동강의 왜군 배를 친다고 한다.');

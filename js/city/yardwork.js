@@ -90,21 +90,16 @@
 
   // 같은 지역의 건조표를 연도만 바꿔 조회한다. 지역마다 다른 도입 시기도 포함한다.
   function catalog(c) {
-    var s = S(), now = s.date.y, last = G.BALANCE.eraEnd.y - 1, dates = {}, items = [], local = Y.types(c, last);
-    function at(y) { return dates[y] || (dates[y] = Y.types(c, y)); }
+    var items = [], local = Y.types(c), later = Y.types(c, G.BALANCE.eraEnd.y - 1), projects = Q.projects(c);
     G.SHIP_TYPES.forEach(function (t) {
       if (t.special) {
-        if (B.special[t.id].ports.indexOf(c.id) >= 0) items.push({ group: '특별 건조', t: t, local: true });
+        if (projects.indexOf(t.id) >= 0) items.push({ group: '특별 건조', t: t, local: true });
         return;
       }
-      var lo = now, hi = last, ok = local.indexOf(t.id) >= 0;
-      if (ok && at(now).indexOf(t.id) < 0) {
-        while (lo < hi) {
-          var mid = Math.floor((lo + hi) / 2);
-          if (at(mid).indexOf(t.id) >= 0) hi = mid; else lo = mid + 1;
-        }
-      }
-      items.push({ group: '선박', t: t, local: ok, year: lo });
+      var here = local.indexOf(t.id) >= 0;
+      // 도입 시기가 다른 지역과 ‘이 항구에서 불가’에도 미래 선종을 노출하지 않는다.
+      if (!here && (later.indexOf(t.id) >= 0 || t.from > S().date.y)) return;
+      items.push({ group: '선박', t: t, local: here });
     });
     G.CANNONS.forEach(function (g) { items.push({ group: '대포', t: g, local: Y.gunAtYard(c, g) }); });
     G.FIGUREHEADS.forEach(function (f) { if (!f.rare && !f.relic) items.push({ group: '선수상', t: f, local: true }); });
@@ -124,19 +119,28 @@
         return;
       }
       if (!x.local || need > max) { put('이 항구에서 불가', x.group, name); return; }
-      if (p && p.ports.indexOf(c.id) >= 0 && !Q.normal(c, t.id) && !Q.done(c, t.id)) {
-        put('별도 연구', x.group, name + ' (' + (p.lv || t.lv) + '등급' + (p.start ? ' · ' + p.start + '년부터' : ' 선행 제작') + ')');
+      if (p && p.gear && p.ports.indexOf(c.id) >= 0 && !Q.normal(c, t.id) && !Q.done(c, t.id)) {
+        put('별도 연구', x.group, name + ' (' + p.lv + '등급 선행 제작)');
       }
-      if (x.year > S().date.y) {
-        if (!Q.done(c, t.id)) { put('연도 도달', x.group, name + ' (' + x.year + '년 · ' + need + '등급)'); return; }
-        if (Q.owned(t.id)) { put('연도 도달', x.group, name + ' (보유 중 · ' + x.year + '년부터 추가 건조)'); return; }
+      if (t.from > S().date.y && Q.owned(t.id)) {
+        put('보유 중', x.group, name + ' (' + t.from + '년부터 추가 건조)');
+        return;
       }
       if (need <= before || Q.gear(c, t.id)) put('지금 가능', x.group, name);
       else if (need <= level) { put('투자 즉시', x.group, name); if (x.group === '선박') n++; else gear++; }
       else put('추가 투자 필요', x.group, name + ' (' + need + '등급)');
     });
-    var html = '<h3>투자 즉시　선박 ' + n + '종 · 장비 ' + gear + '종</h3>';
-    ['투자 즉시', '연도 도달', '별도 연구', '추가 투자 필요', '지금 가능', '이 항구에서 불가'].forEach(function (title, i) {
+    var html = '', next = Q.nextShip(c);
+    if (next) {
+      var t = Q.item(next), job = Q.active(c);
+      var status = job && job.id === next ? '연구 중 · ' + U.fmtDate(job.due) + ' 완료 예정' :
+        '기술 ' + t.lv + '등급 · ' + (level < t.lv ? '추가 투자 필요' : before < t.lv ? '투자 후 연구 가능' : '기술 조건 충족');
+      html += '<div class="yard-next"><b>다음 선박　' + t.name + '</b><br>' + status +
+        '<div class="yard-buttons"><span>통상 건조 ' + t.from + '년</span>' +
+        button('next-ship', job && job.id === next ? '진행 상황' : '연구 조건 보기', 'navy') + '</div></div>';
+    }
+    html += '<h3>투자 즉시　선박 ' + n + '종 · 장비 ' + gear + '종</h3>';
+    ['투자 즉시', '별도 연구', '보유 중', '추가 투자 필요', '지금 가능', '이 항구에서 불가'].forEach(function (title, i) {
       var g = groups[title];
       if (!g) return;
       if (i) html += '<details' + (i < 3 ? ' open' : '') + '><summary>' + title + '</summary>';
@@ -166,14 +170,14 @@
     UI.toast(msg + (job && !Q.active(c) ? ' ' + Q.item(job.id).name + ' 연구 완료.' : ''), 'coin');
     return true;
   };
-  function expand(w, c, target) {
+  function expand(w, c, target, openStudy) {
     var cap = SH.techRemaining(c), next = SH.techNext(c), base = SH.techBase(c), paid = SH.techAmt(c);
     var steps = SH.techSteps(c), items = catalog(c), amt = next || 0;
     w.find('.yard-main').innerHTML = '<div class="yard-split yard-funding"><section class="yard-detail">' +
       '<h3>' + c.name + ' 조선소 · ' + SH.tech(c) + '등급</h3>누적 투자 ' + money(paid) +
       ((S().yardLegacy || {})[c.id] ? ' · 종전 공사비 유지' : '') +
       steps.slice(1).map(function (n, i) { return '<div class="yard-step"><b>' + (base + i + 1) + '등급</b> 누적 ' + money(n) + '<strong>' + (n <= paid ? '달성' : money(n - paid) + ' 남음') + '</strong></div>'; }).join('') +
-      (target ? '<p>목표　' + G.SHIP[target].name + ' · ' + G.SHIP[target].lv + '등급</p>' : '') +
+      (target && Y.types(c).indexOf(target) >= 0 ? '<p>목표　' + G.SHIP[target].name + ' · ' + G.SHIP[target].lv + '등급</p>' : '') +
       (cap ? '<h3 class="yard-amount"></h3><input type="range" min="1" max="' + Math.ceil(cap / B.step) + '" aria-label="투자 금액 단위">' +
         '<div class="yard-buttons">' + button('next', '다음 등급까지') + button('max', '최고 등급까지') + '</div><small>' + money(B.step) + ' 단위 · 마지막 잔액까지만 받습니다.</small>' :
         '<p>이 도시의 최고 등급입니다. 선박·장비 연구는 계속 이용할 수 있습니다.</p>') +
@@ -201,6 +205,7 @@
       var list = w.find('.yard-forecast');
       if (list.dataset.level !== String(level)) {
         list.innerHTML = forecast(c, items, level);
+        w.act('next-ship', openStudy);
         list.dataset.level = level;
       }
     }
@@ -249,15 +254,13 @@
       (a.qualified ? ' · 가문 자격 획득' : '');
   }
   function research(w, c, target, special) {
-    var ids = special ? Object.keys(B.special) : Q.projects(c).filter(function (id) { return !B.special[id]; });
+    var next = Q.nextShip(c);
+    var ids = special ? Q.specials() : Q.projects(c).filter(function (id) { return id === next || (B.projects[id] && B.projects[id].gear); });
     var home = c, active = Q.active(c), plan = Q.plan(), main = w.find('.yard-main'), foot = w.find('.yard-actions');
     var localPlan = plan && plan.city === c.id && plan.id;
     if (!ids.length) {
-      main.innerHTML = '<section class="yard-detail"><h3>이 항구에서는 선행 연구를 맡지 않습니다.</h3>' +
-        Object.keys(B.projects).map(function (id) {
-          var p = B.projects[id];
-          return '<div class="yard-step"><b>' + Q.item(id).name + '</b>　' + p.ports.map(function (k) { return city(k).name; }).join(' · ') + '　' + timing(Q.quote(city(p.ports[0]), id, false)) + '</div>';
-        }).join('') + '</section>';
+      main.innerHTML = '<section class="yard-detail"><h3>지금 이 항구에서 맡길 수 있는 연구가 없습니다.</h3>' +
+        '<p>새 선박을 연구할 시기가 되면 조선소 확장에 다음 선박이 표시됩니다.</p></section>';
       foot.innerHTML = button('back', '돌아간다'); w.act('back', function () { w.close(); });
       return;
     }
@@ -272,11 +275,12 @@
         }
         var status = Q.done(c, id) ? '연구 완료' : Q.normal(c, id) ? '통상 주문 가능' : active && active.id === id ? '진행 중' : localPlan === id ? '계획 등록' : q.invited ? '초빙장 보유' : money(q.fee);
         return '<button class="choice yard-row" data-project="' + id + '"><span class="yard-label"><b>' + Q.item(id).name + '</b><strong>' + status + '</strong><span class="yard-effects">' + timing(q) + '</span></span></button>';
-      }).join('') + (special ? '<div class="yard-drawing"></div>' : '<p>도시마다 한 과제씩 진행합니다. 다른 항구에서도 동시에 연구할 수 있습니다.</p>') +
+      }).join('') + (special || next ? '<div class="yard-drawing"></div>' : '') +
+      (special ? '' : '<p>이 항구에서 연구를 시작할 수 있는 선박은 한 번에 한 종류입니다. 연구를 마치거나 통상 건조 시기가 되면 다음 후보가 열립니다.</p>') +
       (active ? '<p><b>진행 중　' + Q.item(active.id).name + '</b><br>' + U.fmtDate(active.due) + ' 완료 예정</p>' : '') +
       (plan ? '<p>수첩 계획　' + city(plan.city).name + ' · ' + Q.item(plan.id).name + '</p>' : '') +
       (special ? '<p>도시마다 한 과제씩 맡습니다. 세 분야의 자격과 설계를 모두 물려줄 수 있습니다.</p>' :
-      '<details><summary>다른 항구의 연구 과제</summary>' + Object.keys(B.projects).filter(function (id) { return ids.indexOf(id) < 0; }).map(function (id) {
+      '<details><summary>다른 항구의 장비 연구</summary>' + Object.keys(B.projects).filter(function (id) { return B.projects[id].gear && ids.indexOf(id) < 0; }).map(function (id) {
         return '<p><b>' + Q.item(id).name + '</b><br>' + B.projects[id].ports.map(function (k) { return city(k).name; }).join(' · ') + '</p>';
       }).join('') + '</details>') +
       '</div><section class="yard-detail" aria-live="polite"></section></div>';
@@ -288,9 +292,10 @@
       var c = special ? designPort(id) : home, remote = c.id !== home.id, job = Q.active(c);
       var q = Q.quote(c, id, letter), name = Q.item(id).name, current = job && job.id === id;
       var side = w.find('.yard-detail'), closed = current || Q.done(c, id) || Q.normal(c, id);
-      if (special) {
-        var drawing = w.find('.yard-drawing');
-        drawing.replaceChildren(G.Art.shipCard(id, 440, 240));
+      var drawing = w.find('.yard-drawing');
+      if (drawing) {
+        drawing.replaceChildren();
+        if (G.SHIP[id]) drawing.appendChild(G.Art.shipCard(id, 440, 240));
       }
       side.innerHTML = '<h3>' + name + ' · ' + c.name + ' 조선소</h3>' +
         (special ? '<div class="yard-step"><b>' + credentials(id) + '</b><br>' + Q.item(id).feat + ' · 기본 배값 ' + money(Q.item(id).price) + '</div>' : '') +
@@ -335,17 +340,22 @@
   }
   Y.invest = function (c, target) {
     if (c.lair || !R.facilities(c).shipyard) return;
+    var specials = Q.specials(), tabs = ['fund', 'study'];
+    if (specials.length) tabs.push('special');
     var w = panel('기술 투자 · ' + c.name, 'hammer',
-      '<div class="yard-bar"><div class="yard-buttons">' + button('fund', '조선소 확장') + button('study', '선박·장비 연구') + button('special', '특별 건조') +
+      '<div class="yard-bar"><div class="yard-buttons">' + button('fund', '조선소 확장') + button('study', '선박·장비 연구') + (specials.length ? button('special', '특별 건조') : '') +
       '</div><b>기술 ' + SH.tech(c) + '등급　소지금 ' + money(S().player.gold) + '</b></div><div class="yard-main"></div><div class="yard-bar yard-foot yard-actions"></div>');
-    var tabs = ['fund', 'study', 'special'];
     function tab(key) {
       tabs.forEach(function (k) { w.find('[data-action="' + k + '"]').classList.toggle('navy', key === k); });
-      if (key === 'fund') expand(w, c, target);
+      if (key === 'fund') expand(w, c, target, function () {
+        target = Q.nextShip(c);
+        tab('study');
+      });
       else research(w, c, target, key === 'special');
     }
     tabs.forEach(function (k) { w.act(k, function () { tab(k); }); });
-    tab(B.special[target] ? 'special' : target && Q.projects(c).indexOf(target) >= 0 && !Q.normal(c, target) ? 'study' : 'fund');
+    tab(specials.indexOf(target) >= 0 ? 'special' : B.projects[target] && Q.projects(c).indexOf(target) >= 0 &&
+      !Q.done(c, target) && !Q.normal(c, target) ? 'study' : 'fund');
     return w.result;
   };
 
@@ -360,8 +370,9 @@
       if (!G.Routes || G.Routes.reachable(s.loc.city).indexOf(id) < 0) return '<small> · ' + c.name + '까지 아직 익히지 않은 항로</small>';
       return button('route-' + id, s.yardDestination === id ? c.name + ' 목적지 표시 해제' : label);
     }
-    if (b.plan) {
-      var p = b.plan, c = city(p.city), q = Q.quote(c, p.id, false);
+    var p = Q.plan();
+    if (p) {
+      var c = city(p.city), q = Q.quote(c, p.id, false);
       html += '<h4>계획 · ' + c.name + '의 ' + Q.item(p.id).name + ' 연구</h4>현재 기술 ' + SH.tech(c) + '등급 · 소지금 ' + money(s.player.gold) +
         (Q.normal(c, p.id) ? '<p>이제 연구 없이 주문할 수 있습니다.</p>' : projectInfo(c, q) + '<br>' +
           (q.invited ? '' : route(q.master, city(q.master).name + ' 장인에게 항로 설정'))) +
@@ -376,7 +387,8 @@
       html += '<p><b>완료 · ' + city(k).name + '</b>　' + b.done[k].map(function (id) { return Q.item(id).name; }).join(' · ') +
         '　' + route(+k, '건조항으로 항로 설정') + '</p>';
     });
-    html += '<h4>특별 건조 · 가문 실적</h4>' + Object.keys(B.special).map(function (id) {
+    var specials = Q.specials();
+    if (specials.length) html += '<h4>특별 건조 · 가문 실적</h4>' + specials.map(function (id) {
       var p = B.special[id], port = designPort(id), stage = Q.done(port, id) ? (Q.owned(id) ? '보유 중' : '주문 가능') :
         (Q.active(port) || {}).id === id ? '설계 중' : p.start + '년부터';
       return '<div><b>' + Q.item(id).name + '</b>　' + credentials(id) + ' · ' + port.name + ' ' + stage + '</div>';
@@ -384,13 +396,16 @@
     var available = [];
     Object.keys(B.projects).forEach(function (id) {
       var ports = B.projects[id].ports.filter(function (k) {
-        var port = city(k), q = Q.quote(port, id, false);
+        var port = city(k);
+        if (!B.projects[id].gear && (s.loc.mode !== 'city' || s.loc.city !== k || Q.nextShip(port) !== id)) return false;
+        var q = Q.quote(port, id, false);
         return q && !Q.normal(port, id) && !Q.done(port, id) && !Q.active(port) && s.date.y >= (B.projects[id].start || 0) &&
           SH.tech(port) >= q.lv && (!q.normal || U.dateNum(q.due) < U.dateNum(q.normal)) && U.dateNum(q.due) < U.dateNum(G.BALANCE.eraEnd);
       });
       if (ports.length) available.push(Q.item(id).name + ' (' + ports.map(function (k) { return city(k).name; }).join('·') + ')');
     });
     if (available.length) html += '<small>지금 연도와 기술에 맞는 일반 연구　' + available.join(' · ') + '</small>';
+    if (!html) return;
     var section = U.el('section', 'yard-notes', '<h3>조선소 연구</h3>' + html + '<div class="sep"></div>');
     el.prepend(section);
     section.onclick = function (e) {

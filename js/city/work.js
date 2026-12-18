@@ -6,8 +6,9 @@
   function city() { return G.Scenes.city; }
   function active(s) { return s && s === S() && G.Game.scene === city() && !G.Game.timeStopped(); }
   var command = null;
+  W.minute = function () { return Math.floor(G.TownLight.hour(S()) * 60 + 1e-7) % 1440; };
   W.clock = function () {
-    var m = Math.floor(G.TownLight.hour(S()) * 60 + 1e-7) % 1440;
+    var m = W.minute();
     return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2);
   };
   W.tired = function () { return active(S()) && S().fleet.fatigue >= B.escort; };
@@ -122,7 +123,7 @@
       if (command) command.midnight = true;
       G.Game.passDays(Math.floor(raw / 24)).forEach(function (m) {
         if (m && m.text) G.UI.toast(m.text, m.icon || 'calendar', m.history ? 5200 : 3400,
-          m.history ? { record: 'history', img: m.img, date: m.recordDate } : null);
+          m.history ? { record: 'history', historyType: m.historyType, img: m.img, date: m.recordDate } : null);
       });
     }
     if (S() !== s) return h;

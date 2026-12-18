@@ -13,6 +13,8 @@
       ['그림', '이미지 생성 도구(OpenAI ImageGen)와 three.js 절차적 3D로 제작한 원화 및 아래에 출처를 표시한 고전 작품 사진', '', ''],
       ['배경 음악', '제작자가 Suno로 만든 기악곡 44곡 (곡마다 출처는 music/CREDITS.md)', '', 'https://suno.com'] ] },
     { h: '효과음', rows: [
+      ['AmeAngelofSin', 'Female battle cries/grunts · 여성 검객의 기합을 발췌하고 높이와 크기를 조정', 'CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/', 'https://freesound.org/people/AmeAngelofSin/sounds/264982/'],
+      ['ZyryTSounds', 'People (talking).wav · 일기토 군중의 웅성거림을 편집', 'CC0 1.0', 'https://freesound.org/people/ZyryTSounds/sounds/222993/'],
       ['Kenney 「RPG Audio」', '발걸음·동전·칼·책·문·천', 'CC0 1.0 (공개 저작물)', 'https://kenney.nl'],
       ['Mixkit', '파도·항구·비·폭풍·새·짐승·북·폭발', 'Mixkit Sound Effects Free License — 게임 안 묶음(sounds/nature.pack.js)으로만 싣는다', 'https://mixkit.co/license/#sfxFree'],
       ['Pixabay (universfield · freesound_community)', '탁자 위에 도는 동전 · 동전 떨어지는 소리', 'Pixabay Content License — 게임 안 묶음으로만 싣는다', 'https://pixabay.com/service/license-summary/'] ] },

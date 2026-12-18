@@ -180,6 +180,13 @@ const ROOT = path.resolve(__dirname, '..');
           if(proj.gear) s.tech[k]=SH.techSteps(port)[4-SH.techBase(port)];
           check(G.R.facilities(ports[Q.master(port,id)]).shipyard,'장인 항구 '+id);
           check(proj.gear || Y.types(port,G.SHIP[id].from).includes(id),'통상 건조 '+k+id);
+          // 시작 연도가 겹치는 항구에서는 앞선 선종을 먼저 끝내야 한다.
+          if(!proj.gear && Q.nextShip(port)!==id){
+            const first=Q.nextShip(port);
+            check(!!first && !Q.setPlan(port,id) && !Q.start(Q.quote(port,id,true)),'건너뛰기 차단 '+id);
+            check(Q.start(Q.quote(port,first,true)),'앞선 과제 착수 '+first);
+            s.date=Q.active(port).due; Q.daily(); cargo();
+          }
           const q=Q.quote(port,id,true);
           check(q && !q.why.length && q.fee===Math.round(proj.cost*1.2) && q.days===proj.days+60,'연구 가능 '+id+' '+k+' '+q?.why);
           check(Q.start(q) && !Q.start(q) && s.player.gold===3000000-q.fee,'서신 중복 차단 '+id);
@@ -218,8 +225,8 @@ const ROOT = path.resolve(__dirname, '..');
     await close();
     await p.setViewportSize({width:768,height:432});
     await p.evaluate(() => { s.date={y:1480,m:5,d:1}; s.loc.city=0; Y.buy(c); });
-    await $('.shipcard[data-id="hcarrack"]').tap();
-    await p.getByRole('button',{name:'기술 투자·연구'}).tap();
+    assert.equal(await $('.shipcard[data-id="hcarrack"]').count(),0);
+    await p.getByRole('button',{name:'다음 선박 연구'}).tap();
     assert.equal(await $('[data-project="hcarrack"]').getAttribute('aria-pressed'),'true');
     assert.ok(await act('plan').isVisible());
     const box=await act('plan').boundingBox();

@@ -69,7 +69,13 @@
     var s = S(), b = st(), out = []; if (!b) return out;
     keepYears();
     var t = today(), told = b.told, met = !!b.met, gone = b.joined === 'yes';
-    function news(key, ok, icon, text) { if (!told[key] && t >= NEWS_AT[key] && ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); } }
+    function news(key, ok, icon, text) {
+      if (!told[key] && t >= NEWS_AT[key] && ok) {
+        told[key] = 1;
+        var changed = gone && key !== 'tempest';
+        out.push({ icon: icon, history: true, historyType: changed ? 'changed' : null, text: text });
+      }
+    }
     news('tempest', met && b.tale && b.tale !== 'no', 'book', '【템페스트】 화이트홀 궁전에서 셰익스피어의 새 연극 『템페스트』가 국왕 앞에 올랐다. 폭풍에 난파한 배, 마법사가 다스리는 섬' + (b.tale === 'monster' ? ', 그리고 섬에 사는 괴물 캘리번' : ', 그리고 무인도에서 살아남은 사람들') + ' — 제독이 술잔을 사이에 두고 들려준 이야기가 거기 있었다.');
     var pending = G.Story && G.Story.isCampaign(s) && awaitAnne(b);
     news('fireNews', met && !pending, 'skull', gone

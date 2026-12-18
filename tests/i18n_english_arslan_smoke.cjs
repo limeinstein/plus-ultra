@@ -124,7 +124,9 @@ async function run() {
       t.prologue = 1;
       const guideBeats = d.beats.filter(beat => beat.guide);
       for (const beat of guideBeats) {
-        t.beats = Object.fromEntries(beat.after.map(id => [id, now]));
+        const prior = d.beats.slice(0, d.beats.indexOf(beat));
+        t.beats = Object.fromEntries(['start', ...prior.map(x => x.id)].map(id => [id, now]));
+        t.wed = beat.id === 'w_table' ? { ar_firuze: now, ar_gulizar: now } : {};
         t.battleWins = { [beat.after[0]]: now };
         checkLead(arslan.tavernLeads(home).find(lead => lead.id === beat.id));
       }

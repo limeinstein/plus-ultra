@@ -97,7 +97,13 @@
   MF.daily = function () {
     var b = st(), out = []; if (!b) return out;
     var t = today(), told = b.told, joined = !!b.joined || aboard();
-    function news(key, ok, icon, text) { if (!told[key] && t >= NEWS_AT[key] && ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); } }
+    function news(key, ok, icon, text) {
+      if (!told[key] && t >= NEWS_AT[key] && ok) {
+        told[key] = 1;
+        var type = key === 'pass' && joined ? 'changed' : key === 'fall' && b.night === 'take' ? 'player' : 'world';
+        out.push({ icon: icon, history: true, historyType: type, text: text });
+      }
+    }
     news('shun', true, 'scroll', '【대순】 섬서의 반란군 우두머리 이자성이 서안에서 스스로 왕이 되어 나라 이름을 「대순」이라 했다. 굶주린 농민들이 「세금을 걷지 않는 틈왕」을 따라 동쪽으로 몰려간다. 그 길 끝에는 북경이 있다.');
     news('fall', true, 'skull', b.night === 'take'
       ? '【북경 함락】 4월 25일 새벽, 창의문이 안에서 열리고 이자성의 군대가 북경에 들었다. 숭정제는 매산의 홰나무에 목을 맸다. 환관 왕승은이 그 곁에서 함께 죽었다. …지난밤 그 나무 아래에서 받은 노란 비단 꾸러미가 아직 제독의 품에 있다.'

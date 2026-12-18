@@ -12,7 +12,7 @@
   var HANSA = [44, 45, 46, 56, 57, 58, 65], DUTCH = [22, 23, 24], ENGLAND = [38, 39, 40];
   var BARBARY = [81, 82, 83, 85], MED_ISLAM = [78, 118, 121], MED_SPAIN = [9, 11, 12, 13];
   var MALABAR = [151, 152, 154], JAVA = [160, 167, 168, 169], MOLUCCA = [171, 172], NORTH_CN = [177, 189], INCA = [220, 221];
-  /** ship types sold in this city (특수선은 조건이 모자라도 목록에 넣고 Y.locked로 막는다) */
+  /** 이 항구의 통상 선박과 연구를 마친 선박. 기술 등급과 보유 제한은 Y.locked로 확인한다. */
   Y.types = function (c, year) {
     var y = year == null ? S().date.y : year, own = R.cityOwner(c), iber = R.iberOwner(own);
     var r = c.region, id = c.id, out = [];
@@ -42,7 +42,8 @@
     } else if (r === 3) {
       if (c.style === 'sw') { add('dhow'); add('sambuk'); }
       else if (BARBARY.indexOf(id) >= 0) { add('fusta'); add('tartane'); }
-      if (iber) { add('barca'); add('caravel'); add('carrack'); }
+      if (iber || R.AFRICA_ATLANTIC_YARDS.indexOf(id) >= 0) { add('barca'); add('caravel'); }
+      if (iber) add('carrack');
     } else if (r === 4) {
       if (MED_ISLAM.indexOf(id) >= 0) { add('fusta'); add('tartane'); add('galley'); }
       else { add('sambuk'); add('dhow'); add('baghlah'); }
@@ -179,9 +180,7 @@
   }
   Y.buy = async function (c) {
     var s = S(), types = Y.types(c);
-    G.YardResearch.projects(c).forEach(function (id) {
-      if (G.SHIP[id] && types.indexOf(id) < 0) types.push(id);
-    });
+    var nextShip = G.YardResearch.nextShip(c);
     if (!types.length) { await C.say(keeper(), '미안하네, 이 고장에서는 큰 배를 짓지 않네. 수리라면 해 주지.'); return; }
     var picked = null, comparing = false, lw = SH().localWood(c).id;
     var html = woodNote(c) + '<div class="scroll" style="max-height:560px">' + types.map(function (id) { return shipCardHtml(c, id, lw); }).join('') + '</div>';
@@ -190,7 +189,8 @@
       var win = UI.window({ clickAny: false, summary: { label: '선박 비교', open: comparing,
         initial: picked ? '.shipcard[data-id="' + picked + '"]' : '.shipcard',
         action: { label: '선박 상세', match: '.shipcard', run: function (card) { comparing = true; picked = card.dataset.id; win.close('pick'); } } },
-        title: '배 구입 — 소지금 ' + U.num(s.player.gold) + '닢', icon: 'ship', width: 900, html: html, buttons: [{ label: '돌아간다', value: null }],
+        title: '배 구입 — 소지금 ' + U.num(s.player.gold) + '닢', icon: 'ship', width: 900, html: html,
+        buttons: (nextShip ? [{ label: '다음 선박 연구', value: 'study' }] : []).concat([{ label: '돌아간다', value: null }]),
         onBuild: function (el, w) {
           U.$$('.pic', el).forEach(function (p) { p.appendChild(A.shipCard(p.dataset.t, 220, 120)); });
           U.$$('.shipcard', el).forEach(function (d) { d.style.cursor = 'pointer'; d.onclick = function () {
@@ -201,7 +201,12 @@
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); d.click(); }
           }; });
         } });
-      if ((await win.result) !== 'pick') return;
+      var choice = await win.result;
+      if (choice === 'study') {
+        await Y.invest(c, nextShip);
+        return Y.buy(c);
+      }
+      if (choice !== 'pick') return;
       var action = await Y.shipHelp(c, picked, { buy: true });
       if (action === 'buy') break;
       if (action === 'invest') {

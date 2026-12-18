@@ -9,6 +9,10 @@
 - **배경 음악**: 제작자가 Suno(https://suno.com)로 만든 기악곡 44곡. 곡마다 Suno 주소·만든 날은 `music/CREDITS.md`.
 
 ## 효과음
+
+- [Female battle cries/grunts — AmeAngelofSin](https://freesound.org/people/AmeAngelofSin/sounds/264982/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 일기토 여성 검객의 기합 세 부분을 발췌하고 길이·음높이·크기를 조정해 Ogg로 변환했다. 게임과 검토 영상에 사용한다.
+- [People (talking).wav — ZyryTSounds](https://freesound.org/people/ZyryTSounds/sounds/222993/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). 일기토 배경의 군중 소리로 여러 구간을 섞고 고음을 줄인 뒤 반복되도록 편집했다.
+
 | 자료 | 쓴 곳 | 조건 |
 |---|---|---|
 | Kenney 「RPG Audio」 (https://kenney.nl) | `sounds/rpg/` 발걸음·동전·칼·책·문·천 | CC0 1.0 — `sounds/rpg/License.txt` |

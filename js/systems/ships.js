@@ -104,7 +104,10 @@
     var own = R.cityOwner(c), iber = R.iberOwner(own);
     var r = c.region, out = [];
     if (r <= 2) out.push('eu');
-    else if (r === 3) { if (c.style === 'sw' || c.rel === 'I') out.push('is'); }
+    else if (r === 3) {
+      if (c.style === 'sw' || c.rel === 'I') out.push('is');
+      if (R.AFRICA_ATLANTIC_YARDS.indexOf(c.id) >= 0) out.push('eu');
+    }
     else if (r === 4 || r === 5 || r === 7) out.push('is');
     else if (r === 6 || r === 9) out.push('ea');
     else if (r === 8) out.push('sa', 'ea', 'is');

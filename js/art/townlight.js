@@ -26,12 +26,19 @@
     var g = p.createLinearGradient(0, 0, 0, p.canvas.height);
     stops.forEach(function (s) { g.addColorStop(s[0], s[1]); }); return g;
   }
+  // 빛 번짐은 단위 원으로 만들고 그릴 때만 위치와 크기를 바꾼다. 화면이 닫히면 함께 비운다.
+  var lights = new WeakMap();
   function glow(p, x, y, w, h, color, alpha, blend) {
     if (alpha <= 0) return;
+    var palette = lights.get(p);
+    if (!palette) lights.set(p, palette = Object.create(null));
+    var g = palette[color];
+    if (!g) {
+      g = palette[color] = p.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, color); g.addColorStop(.42, color + '72'); g.addColorStop(1, color + '00');
+    }
     p.save(); p.translate(x, y); p.scale(w, h); p.globalAlpha *= alpha;
     p.globalCompositeOperation = blend || 'screen';
-    var g = p.createRadialGradient(0, 0, 0, 0, 0, 1);
-    g.addColorStop(0, color); g.addColorStop(.42, color + '72'); g.addColorStop(1, color + '00');
     p.fillStyle = g; p.fillRect(-1, -1, 2, 2); p.restore();
   }
   function disk(p, x, y, radius, color) {
@@ -134,8 +141,10 @@
     p.drawImage(st.bgDay, 0, 0);
     wash(p, gradient(p, [[0,'#122449'],[.21,'#395d92'],[.36,'#253b66'],[1,'#132e55']]), sun.dark, 'multiply');
     var colors = sun.colors;
-    wash(p, gradient(p, [[0,colors.top],[.26,colors.horizon],[1,colors.base]]), sun.warm * .62, 'multiply');
-    wash(p, gradient(p, [[0,colors.glow + '00'],[.2,colors.glow],[.45,colors.glow + '00']]), sun.warm * .56, 'screen');
+    if (sun.warm) {
+      wash(p, gradient(p, [[0,colors.top],[.26,colors.horizon],[1,colors.base]]), sun.warm * .62, 'multiply');
+      wash(p, gradient(p, [[0,colors.glow + '00'],[.2,colors.glow],[.45,colors.glow + '00']]), sun.warm * .56, 'screen');
+    }
     wash(p, '#092048', .23 * sun.dark, 'screen');
     skyline(p, st, sun);
   };

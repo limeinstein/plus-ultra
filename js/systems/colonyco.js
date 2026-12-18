@@ -278,8 +278,8 @@
     // 정산
     // 정산 — 그날 회사 주식을 쥔 만큼 (G.Company.special)
     var CO = G.Company, cw = G.COMPANY && G.COMPANY.wic, cf = G.COMPANY && G.COMPANY.fr;
-    if (CO && cw && !b.wicDiv && t >= K().wic.divAt) { var r1 = CO.special(cw, cw.face * K().wic.div); b.wicDiv = r1.gold || -1; if (r1.gold) out.push({ icon: 'coin', history: true, text: '【서인도 회사의 배당】 피트 헤인이 빼앗은 은 선단 덕에 서인도 회사가 1주에 액면의 50%를 배당했다 — 그대의 ' + r1.n + '주에 금화 ' + num(r1.gold) + '닢.' }); }
-    if (CO && cf && !b.frPaid && t >= K().fr.payAt) { var n2 = shares('fr'); b.frPaid = n2 ? 1 : -1; if (n2) out.push({ icon: 'chart', history: true, text: '【프랑스 동인도 회사의 장사】 회사의 장사는 시원치 않다. 첫 출자자들의 몫은 액면에 한참 못 미친다 — 그대의 ' + n2 + '주는 오늘 1주에 금화 ' + num(CO.px(cf)) + '닢 (액면 ' + num(cf.face) + '닢).' }); }
+    if (CO && cw && !b.wicDiv && t >= K().wic.divAt) { var r1 = CO.special(cw, cw.face * K().wic.div); b.wicDiv = r1.gold || -1; if (r1.gold) out.push({ icon: 'coin', history: true, historyType: 'player', text: '【서인도 회사의 배당】 피트 헤인이 빼앗은 은 선단 덕에 서인도 회사가 1주에 액면의 50%를 배당했다 — 그대의 ' + r1.n + '주에 금화 ' + num(r1.gold) + '닢.' }); }
+    if (CO && cf && !b.frPaid && t >= K().fr.payAt) { var n2 = shares('fr'); b.frPaid = n2 ? 1 : -1; if (n2) out.push({ icon: 'chart', history: true, historyType: 'player', text: '【프랑스 동인도 회사의 장사】 회사의 장사는 시원치 않다. 첫 출자자들의 몫은 액면에 한참 못 미친다 — 그대의 ' + n2 + '주는 오늘 1주에 금화 ' + num(CO.px(cf)) + '닢 (액면 ' + num(cf.face) + '닢).' }); }
     return out;
   };
 

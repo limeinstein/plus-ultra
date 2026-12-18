@@ -31,7 +31,7 @@ async function main() {
     await page.addInitScript(() => {
       localStorage.setItem('pu.lang', 'ja');
       const frame = requestAnimationFrame.bind(window);
-      window.requestAnimationFrame = callback => callback.name === 'loop' ? 0 : frame(callback);
+      window.requestAnimationFrame = callback => (callback.name === 'loop' || String(callback).includes('.frameDue(') && String(callback).includes('.scene.update(')) ? 0 : frame(callback);
     });
     const entry = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
     await page.goto(entry, { waitUntil: 'domcontentloaded', timeout: 120000 });
@@ -39,6 +39,7 @@ async function main() {
     assert.equal(await page.evaluate(() => G.I18N.lang), 'ja');
     const version = await page.evaluate(() => G.Scenes.title.version);
     await page.evaluate(() => { G.Scenes.title.exit(); G.StorySelect.open(); });
+    await page.waitForSelector('.ss-stage', { timeout: 120000 });
     await page.locator('.ss-card[data-story="arslan"]').dispatchEvent('click');
     const intro = await page.locator('.ss-info').innerText();
     assert.match(intro, /帰る船の代価/);
@@ -143,7 +144,9 @@ async function main() {
       const now = G.U.dayIndex(state.date);
       story.prologue = 1;
       for (const beat of data.beats.filter(beat => beat.guide)) {
-        story.beats = Object.fromEntries(beat.after.map(id => [id, now]));
+        const prior = data.beats.slice(0, data.beats.indexOf(beat));
+        story.beats = Object.fromEntries(['start', ...prior.map(x => x.id)].map(id => [id, now]));
+        story.wed = beat.id === 'w_table' ? { ar_firuze: now, ar_gulizar: now } : {};
         story.battleWins = { ...story.beats };
         checkClue(Arslan.tavernLeads(home).find(lead => lead.id === beat.id), beat.id);
       }

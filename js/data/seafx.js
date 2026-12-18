@@ -220,6 +220,18 @@
         submerged:['#7eaaa4','#577d7d','#345f65','#294c52','#70928a']
       }
     },
+    // 발견 지형 주변의 바위와 수풀. 그림 폭을 한 단위로 두고 발치 양쪽에 여백을 둔다.
+    natureSetting: {fade:[.41,.78],pixels:240,core:420,limit:14,margin:.74,above:.29,below:.53,
+      start:18,full:58,terrainGrid:42,bank:.010,feather:.016,shade:.36,edge:.156,foot:.71,
+      // 비탈에 모이는 나무와 풀의 크기, 바위 아래 그늘 깊이와 한 무리가 차지하는 폭
+      cover:{tree:.079,low:.036,spread:.19,treeGap:.39,edgeFade:.17,light:.19,shadow:.43,
+        density:[8,6,5],grove:[4,8],crest:[[.08,.31],[.27,.15],[.51,.22],[.78,.18],[.91,.42]]},
+      width:[.16,.236,.279],water:{width:.091,foam:24,period:2.37,depth:.48,samples:56,
+        // 깊은 물, 얕은 턱, 젖은 바위와 거품. 황허는 탁한 물빛을 쓴다.
+        blue:[[22,76,84],[64,145,140],[88,85,57],[224,249,243]],
+        ochre:[[111,66,37],[194,141,76],[108,78,47],[255,238,198]],
+        bankSpread:1.71,shallows:.32,tail:.07,rockChance:.29,rockGap:.053,pebbles:15,
+        widthScale:{ds_388:1.10,hukou:1.21,iguazu:1.07,niagara:1.29,canyon:1.01,yarlung:.88}}},
     natureLandmark: { worldWidth:[.12,.165,.215], chart:[24,30,35],
       frost:{opacity:.90,snowfall:.51,winterShore:.29},
       blend:{cacheSize:40, land:{inset:.076,base:.13,blur:.024,top:.27,knee:.67},
@@ -321,6 +333,9 @@
       } },
     tongaBlowhole:{vent:[.584,.443],height:.23,width:.09,drops:24,opacity:.84},
     terrainBiomes:{tileDegrees:.72,materialBlend:.42,decorCell:.16,detailMaxPx:260,formationFoot:.93,
+      // 산 그림의 해안 여백·검사 간격(도), 이름 있는 산의 최대 이동과 축소 순서, 작은 곁봉의 최소 배율
+      coastFit:{gap:.016,step:.011,rawSlack:.12,move:[.036,.072,.12,.17,.22],directions:12,
+        scales:[1,.9,.8,.7,.6,.5,.4,.3,.2,.1],travelCost:.72,smallest:.46},
       // 온대 숲과 초지. 지면과 나무가 같은 숲 가장자리와 맨바위를 따른다.
       foothills:{
         // 큰 나무 주변의 빈터, 풀빛과 사면에 드리운 구름 그늘
@@ -1643,7 +1658,38 @@
           storyHeight: 408, storyFloor: 436, mateCellHeight: 444, cycle: 8, stepLift: 4 },
         approach: 300, ready: 500, readyX: -74, settle: 320, idleShift: 2.6,
         leave: 640, exitX: -570, entry: 640, fleeFail: 270, recoilX: -48,
-        first: 330, flank: 340, flankX: 58, flankDepth: 22,
+        first: 330, bind: 210, bindX: 38, releaseBlade: 185,
+        // 준비·칼을 뻗는 시간·끝 자세·회수 시간의 지역별 배율
+        tempo: {
+          eu:[1,.95,1,1], kr:[1.09,1.1,1.32,.91], jp:[1.24,.88,1.75,1.13],
+          cn:[.91,1.15,1.22,1], is:[1.03,1.25,1.14,.93], in:[1.18,1.2,1.35,1],
+          se:[.86,1.1,1,1.14], af:[1.12,1.18,1.4,1.08], am:[1.16,1.35,1.36,1.18]
+        },
+        rig: { step: .31, dip: .0038, lean: .003, lift: .52, trail: .78, afterglow: 145,
+          reach: .29, retreat: .74, edge: 2, flash: .36, rim: .18 },
+        // 여성 검객의 모아딛기. 앞발로 거리를 재고 몸을 틀었다가 뒷발로 밀어 낸다.
+        gather: { stride: .76, run: .9, cadence: .32, reach: .14, pivot: .47, plant: .68,
+          draw: .24, return: .72, tempo: [1.19,.89,.9,1.22], lean: .0018, slip: .43, depth: .36,
+          sidestep: .86, arc: .15, strideLift: .32 },
+        // 같은 검법을 쓰더라도 앞발을 놓는 거리·뒷발을 빼는 폭·칼을 거두는 박자가 다르다.
+        methods: {
+          even:  { tempo:[1,1,1,1], stride:1, gather:0, pull:1, coil:.42, advance:0, reach:1, bind:1, brace:1, turn:1 },
+          quick: { tempo:[.78,.88,.84,1.03], stride:.84, gather:.22, pull:.54, coil:.23, advance:.12, reach:.65, bind:.55, brace:1.24, turn:.77 },
+          heavy: { tempo:[1.18,1.04,1.21,1.1], stride:1.1, gather:.37, pull:1.65, coil:.58, advance:-.09, reach:1.55, bind:1.26, brace:.72, turn:1.22 }
+        },
+        repeat: { wind:.83, follow:.81, step:.075, pull:.58 },
+        // 큰 칼은 정점에서 한 박자 멈춘다. 맞받아친 날은 부딪힌 각도에 따라 다른 쪽으로 튄다.
+        cut: { hold:.19, pivot:.053, sidestep:14, weight:.068,
+          low:.58, contact:.36, release:.28, slide:.32, rebound:.16, arc:.64, drop:.2 },
+        // 두 칼 사이의 시간을 줄인 만큼 두 번째 칼 뒤에 함께 거리를 다시 잰다. 합 전체 시간은 보존한다.
+        exchange: { halfGap:130, first:.89, answer:.48, swing:.85, openingEnd:.54,
+          replyEnd:.87, stay:.32, close:34, deflect:.55, stepBack:12, release:.6 },
+        sound: { murmur:.63, indoor:.84, field:.35, rise:.32, duck:.47, cheerGap:930,
+          voice:.88, effort:1.07, tired:.92, variation:[.93,1.03,.99], metal:1.16,
+          steel:1.13, air:.96, floor:.64, slam:.61, combo:.67, ring:.48, recoil:1.16 },
+        injury: { hp: [.75,.5,.25], breath: [1.35,2.2,3.5,5.1], heave: [.002,.008,.016,.029],
+          stoop: [0,.018,.04,.074], sink: [0,.012,.035,.054], wound: [0,.63,.8,.92], size: .125,
+          marks: [[.25,.12,-.47],[-.43,-.31,.61],[.04,.87,.18]] },
         feint: 390, feintX: -86, pursuit: 245, pursuitX: 58, turn: 180,
         whiff: 260, whiffX: 106, recover: 280, resist: 360, dazed: 510,
         lure: 440, lureX: -45, trip: 730, staggerX: 32,
@@ -1655,23 +1701,29 @@
         hitEase: [0.66, 1, 1.55],
         recoilScale: [0.64, 1, 1],         // 밀리는 거리. 유리한 수는 강한 반동 표를 쓴다
         wind: { slash: 0.44, thrust: 0.63, bash: 0.34, rise: 0.52 },
-        swingEase: { slash: 1.55, thrust: 2.25, bash: 1.85, rise: 1.4 },
+        swingEase: { slash: 1.2, thrust: 1.45, bash: 1.52, rise: 1.18 },
+        stepIn: { slash:.29, thrust:.18, bash:.37, rise:.21 },
+        extend: { slash:.73, thrust:.56, bash:.77, rise:.64 },
+        comboTempo: .76, link: .6, followHold: .24, reachLimit: 272,
         followX: { slash: 9, thrust: 4, bash: 6, rise: 11 },
         swingLift: { slash: 3, thrust: 0, bash: 6, rise: 8 },
-        guardMs: 145, pullBack: 0.38,
+        guardMs: 145, pullBack: 0.38, lowGuard: .09,
         fx: { seize: [60,60,75,80,85,90,100,110], parley: [65,75,80,85,90,95,100,110],
           sidestep: [28,32,34,38,40,44,50,55], voiceScale: 0.63, slipScale: 0.73,
           voiceX: 103, voiceY: 0.76, windX: 32, windY: 0.46, knotY: 0.44, knotScale: 0.96 }
       },
+      arena: { overscan: 1.035, push: .142, drift: .135, ease: 6, depth: .5, sway: .007,
+        ground:.86, bridge:.772, sag:.045, span:.336, plankShadow: 3,
+        dust: 36, leaves: 15, sun: .27, shadow: .24, cast: .32, reflection: .14, lamp: .24 },
       shadow: { spriteRadius: 74, fallbackRadius: 53, depth: 13, opacity: 0.9, y: 3, downSpread: 1.45 }, // 발의 지면 접촉 그림자
       impact: {
         hitstop:  { light: 45, adv: 60, heavy: 90, comboHit: 35, comboEnd: 110, ko: 140, koMe: 100, block: 30, parry: 70 }, // ms
         fastHitstop: 0.6,                       // 빠르게 모드에서 히트스톱 배율 (다른 시간은 기존처럼 0.5)
         slowmo:   { scale: 0.35, ms: 280, zoom: 0.02 },   // 강적 처치 때만
         timing: {                               // ms — 준비(읽히게) · 휘두름(빠르게) · 이어짐 · 회수
-          slash:  { wind: 200, swing: 70, follow: 90,  recover: 140 },
-          thrust: { wind: 260, swing: 45, follow: 80,  recover: 160 },
-          bash:   { wind: 300, swing: 80, follow: 110, recover: 180, peakHold: 60 },
+          slash:  { wind: 235, swing: 146, follow: 125, recover: 193 },
+          thrust: { wind: 218, swing: 119, follow: 112, recover: 195 },
+          bash:   { wind: 275, swing: 166, follow: 139, recover: 210, peakHold: 56 },
           windPull: 12                          // 준비 때 뒤로 당기는 거리(px)
         },
         shake:    { light: 3, adv: 4, heavy: 7, ko: 11, koMe: 4, block: 1.5, parry: 5, taken: 4, comboHit: 2, max: 12, freq: 28, damp: 18 }, // px · Hz · 1/초
@@ -1693,6 +1745,7 @@
         soundGap: 80, fxCap: 300
       },
       spriteSize: 230,    // 256px 셀을 화면에 그리는 크기
+      stature: { standard:225, retain:.18, giants:{ minotaur:265, troll:260, yeti:258, werewolf:244 } },
       idleFrame: 0,       // 대기할 때 행동 줄의 안정된 전투 자세 한 장을 쓴다(프레임 순환은 고개가 까닥여 보임)
       breathRate: 1.35,   // 대기 호흡 속도(rad/초, 한 번 약 4.7초)
       breathScale: 0.0018,// 발을 고정한 채 몸이 숨에 따라 아주 조금 늘어나는 정도

@@ -78,7 +78,7 @@
           arr.splice(arr.indexOf(sh), 1);
           if (G.FigFx) G.FigFx.salvage(sh);   // 유물·전설 선수상은 떼어 돌려받는다 (조선소 파기와 같게)
           G.State.log(place + ' 도크에 맡겨 둔 ' + sh.name + '호가 ' + yrs + '년이 지나 폐기되었다.');
-          out.push({ icon: 'skull', text: place + ' 도크에 맡겨 둔 ' + sh.name + '호는 ' + yrs + '년이 지나도록 찾으러 가지 않아 폐기되었다.', history: true });
+          out.push({ icon: 'skull', text: place + ' 도크에 맡겨 둔 ' + sh.name + '호는 ' + yrs + '년이 지나도록 찾으러 가지 않아 폐기되었다.', history: true, historyType: 'player' });
           return;
         }
         sh.dockWarn = sh.dockWarn || {};

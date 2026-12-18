@@ -138,7 +138,7 @@
     }
     if (!told.noshow && t >= K.noshow && b.side === 'pt' && !b.walls && !b.meet && !b.rock) {
       told.noshow = 1; crownTrust(-3);
-      out.push({ icon: 'scroll', history: true, text: '【기다린 배】 황금 해안에서 돌아온 배들의 말로는, 아잠부자 원정대장이 제독의 배를 한참 기다렸다고 한다. 약속한 배가 끝내 오지 않았다는 말이 리스본 궁정에 퍼졌다. (포르투갈 왕실의 신뢰 −3)' });
+      out.push({ icon: 'scroll', history: true, historyType: 'player', text: '【기다린 배】 황금 해안에서 돌아온 배들의 말로는, 아잠부자 원정대장이 제독의 배를 한참 기다렸다고 한다. 약속한 배가 끝내 오지 않았다는 말이 리스본 궁정에 퍼졌다. (포르투갈 왕실의 신뢰 −3)' });
     }
     if (!told.lisbon && t >= K.goldLisbon) {
       told.lisbon = 1;

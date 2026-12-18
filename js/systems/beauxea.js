@@ -75,17 +75,17 @@
     var t = today(), told = b.told;
     if (!told.honnoji && t >= NEWS_AT.honnoji && b.ranMet) {
       told.honnoji = 1;
-      out.push({ icon: 'skull', history: true, text: b.ran === 'saved'
+      out.push({ icon: 'skull', history: true, historyType: b.ran === 'saved' ? 'changed' : 'world', text: b.ran === 'saved'
         ? '【혼노지】 불탄 혼노지의 잿더미에서 노부나가의 주검은 끝내 나오지 않았다. 곁을 지키던 시동 모리 란마루의 주검도 찾지 못했다 — 아케치의 군사들은 「불길 속으로 뛰어든 남만 배의 선장이 무언가를 업고 나갔다」고 수군거렸다.'
         : '【혼노지】 불탄 혼노지의 잿더미에서 노부나가의 주검은 끝내 나오지 않았다. 곁을 지키던 열일곱 살의 시동 모리 란마루도 함께 쓰러졌다고 한다.' });
     }
     if (b.ok === 'joined' && !told.okNews) {
       told.okNews = 1;
-      out.push({ icon: 'note', history: true, text: '【소주의 무대】 소주 곤곡 무대에서 『모란정』의 류몽매를 부르던 배우 옥랑이 사라졌다. 양주의 소금 상인이 사람을 풀어 찾는다지만, 객석의 아가씨들은 「꿈속의 서생은 꿈으로 돌아간 것」이라며 울었다고 한다.' });
+      out.push({ icon: 'note', history: true, historyType: 'player', text: '【소주의 무대】 소주 곤곡 무대에서 『모란정』의 류몽매를 부르던 배우 옥랑이 사라졌다. 양주의 소금 상인이 사람을 풀어 찾는다지만, 객석의 아가씨들은 「꿈속의 서생은 꿈으로 돌아간 것」이라며 울었다고 한다.' });
     }
     if (b.mu === 'joined' && !told.muNews) {
       told.muNews = 1;
-      out.push({ icon: 'horse', history: true, text: '【에도의 마상재】 조선 통신사가 에도를 떠났다. 쇼군 앞에서 말 위에 거꾸로 섰던 재인 하나가 돌아가는 행렬에 없었다고 한다. 「조선의 하늘 사람은 바다로 갔다」는 말이 에도의 찻집에 돈다.' });
+      out.push({ icon: 'horse', history: true, historyType: 'player', text: '【에도의 마상재】 조선 통신사가 에도를 떠났다. 쇼군 앞에서 말 위에 거꾸로 섰던 재인 하나가 돌아가는 행렬에 없었다고 한다. 「조선의 하늘 사람은 바다로 갔다」는 말이 에도의 찻집에 돈다.' });
     }
     return out;
   };

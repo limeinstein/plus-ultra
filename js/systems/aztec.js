@@ -157,7 +157,7 @@
     // 깃털관: 정복자의 편이면 코르테스가 발표하며 제독에게 몫을 나눈다 (발견물은 코르테스의 것)
     if (!told.crown && t >= 15200801 && b.side === 'cortes' && G.DISC && G.DISC.moctezuma && !(G.Disc && G.Disc.foundByMe('moctezuma'))) {
       told.crown = 1; var half = Math.round((G.DISC.moctezuma.val || 12000) / 2); s.player.gold += half;
-      out.push({ icon: 'coin', history: true, text: '【목테수마의 깃털관】 코르테스가 황제의 깃털관과 황금 원반을 카를로스 1세께 올려 보냈다. 동업자의 몫이라며 금화 ' + U.num(half) + '닢을 보내왔다.' });
+      out.push({ icon: 'coin', history: true, historyType: 'player', text: '【목테수마의 깃털관】 코르테스가 황제의 깃털관과 황금 원반을 카를로스 1세께 올려 보냈다. 동업자의 몫이라며 금화 ' + U.num(half) + '닢을 보내왔다.' });
     }
     news('mexico', 15220301, met, 'scroll', '【멕시코】 무너진 테노치티틀란의 돌로 에스파냐 사람들의 새 도시 멕시코를 짓는다. 대신전 자리에 성당이 선다.');
     return out;

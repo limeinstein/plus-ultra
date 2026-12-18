@@ -931,12 +931,12 @@
           s.flags['rn_' + d.id] = stage;
           // 큰 발견(세력 4 이상)은 누구나 듣고, 그 밖은 단서·계약을 가진 제독만 귀를 기울인다
           if (!(d.pw >= 4 || watching) && G.Journal) G.Journal.add(news[stage][1], 'A');   // 알림은 띄우지 않아도 일지에는 남긴다 (2026-10-23)
-          if (d.pw >= 4 || watching) out.push({ icon: 'ship', history: true, text: news[stage][1] + (watching && !mine ? ' — 「' + d.name + '」' + U.jx(d.name, '을/를') + ' 쫓는 제독에게는 반갑지 않은 소식이다.' : mine ? ' — 「' + d.name + '」' + U.jx(d.name, '은/는') + ' 이미 제독이 찾아 두었다. 서둘러 알려야 한다!' : '') });
+          if (d.pw >= 4 || watching) out.push({ icon: 'ship', history: true, historyType: 'rival', text: news[stage][1] + (watching && !mine ? ' — 「' + d.name + '」' + U.jx(d.name, '을/를') + ' 쫓는 제독에게는 반갑지 않은 소식이다.' : mine ? ' — 「' + d.name + '」' + U.jx(d.name, '은/는') + ' 이미 제독이 찾아 두었다. 서둘러 알려야 한다!' : '') });
         }
       } else if (!news && watching && !mine && left > 0 && left <= 4 && d.pw >= 2 && (d.how === 'sea' || d.how === 'land') && !s.flags['rn_' + d.id]) {
         // 따로 적은 소식이 없는 발견: 단서를 쥔 제독에게만 한 번, 경쟁자의 배가 그 바다에서 보였다는 소문
         s.flags['rn_' + d.id] = 1;
-        out.push({ icon: 'ship', history: true, text: '소문: ' + d.rival[2] + (d.how === 'land' ? ' 일행이 ' + D.regName(d, true) + ' 땅 깊숙이 들어가는 것을 보았다는 사람이 있다. ' : '의 배가 ' + D.regName(d, true) + ' 쪽 바다에서 보였다고 한다. ') + '「' + d.name + '」' + U.jx(d.name, '을/를') + ' 쫓는 것이 틀림없다.' });
+        out.push({ icon: 'ship', history: true, historyType: 'rival', text: '소문: ' + d.rival[2] + (d.how === 'land' ? ' 일행이 ' + D.regName(d, true) + ' 땅 깊숙이 들어가는 것을 보았다는 사람이 있다. ' : '의 배가 ' + D.regName(d, true) + ' 쪽 바다에서 보였다고 한다. ') + '「' + d.name + '」' + U.jx(d.name, '을/를') + ' 쫓는 것이 틀림없다.' });
       }
       // 발표 lead달 전: 그 경쟁자가 떠날 채비를 한다는 소문과 함께 단서가 돈다 (제독이 먼저 찾을 수 있게)
       var lead = (G.BALANCE.rivals && G.BALANCE.rivals.lead) || 12;
@@ -944,17 +944,17 @@
         s.flags['prep_' + d.id] = 1;
         var pc = G.SeaFolk && G.SeaFolk.rivalCity ? G.SeaFolk.rivalCity(d.rival[2]) : null;
         var gotH = D.addHint(d.id, 'rival');
-        out.push({ icon: 'hourglass', history: true, text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」' + U.jx(d.name, '을/를') + ' 찾아 떠날 채비를 한다고 한다.' + (pc ? ' 지금은 ' + pc.name + '에 머물고 있다.' : '') + ' ' + G.Disc.hintText(d) + (gotH ? ' 이 이야기는 단서로 적어 두었다.' : '') + ' ' + U.howLong(left * 30) + ' 뒤면 그의 발표가 나올 거라는 말이 돈다.' });
+        out.push({ icon: 'hourglass', history: true, historyType: 'rival', text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」' + U.jx(d.name, '을/를') + ' 찾아 떠날 채비를 한다고 한다.' + (pc ? ' 지금은 ' + pc.name + '에 머물고 있다.' : '') + ' ' + G.Disc.hintText(d) + (gotH ? ' 이 이야기는 단서로 적어 두었다.' : '') + ' ' + U.howLong(left * 30) + ' 뒤면 그의 발표가 나올 거라는 말이 돈다.' });
       }
       if (left > 0 && left <= 8 && D.hasHint(d.id) && !mine && !s.flags['warn_' + d.id]) {
         s.flags['warn_' + d.id] = 1;
-        out.push({ icon: 'hourglass', history: true, text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」' + U.jx(d.name, '을/를') + ' 찾아 곧 떠난다고 한다. 그가 먼저 발표하면 첫 발표의 공은 그에게 돌아간다. 제독도 뒤에 다시 조사해 발견을 보고할 수 있다. 남은 때는 ' + U.howLong(left * 30) + '이다.' });
+        out.push({ icon: 'hourglass', history: true, historyType: 'rival', text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」' + U.jx(d.name, '을/를') + ' 찾아 곧 떠난다고 한다. 그가 먼저 발표하면 첫 발표의 공은 그에게 돌아간다. 제독도 뒤에 다시 조사해 발견을 보고할 수 있다. 남은 때는 ' + U.howLong(left * 30) + '이다.' });
       }
       // 찾아 두고 아직 알리지 않았다: 경쟁자가 발표하기 전에 알리라고 일러 준다
       if (left > 0 && left <= 8 && mine && !s.flags['warnf_' + d.id]) {
         s.flags['warnf_' + d.id] = 1;
         var reportTo = D.requiresReportContract(d) ? '계약한 후원자에게 보고' : '후원자에게 알리거나 항구에서 발표';
-        out.push({ icon: 'hourglass', history: true, text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」의 발견을 곧 발표한다고 한다. 제독이 먼저 찾아 두었지만, 그보다 먼저 ' + reportTo + '하지 않으면 공도 사례도 반쪽이 된다. 남은 때는 ' + U.howLong(left * 30) + '이다.' });
+        out.push({ icon: 'hourglass', history: true, historyType: 'rival', text: U.j(d.rival[2], '이/가') + ' 「' + d.name + '」의 발견을 곧 발표한다고 한다. 제독이 먼저 찾아 두었지만, 그보다 먼저 ' + reportTo + '하지 않으면 공도 사례도 반쪽이 된다. 남은 때는 ' + U.howLong(left * 30) + '이다.' });
       }
       if (U.dateNum(s.date) >= rivalDate) {
         st = s.disc[d.id] || (s.disc[d.id] = {});
@@ -973,7 +973,7 @@
         var followUp = st.me ? '제독이 먼저 찾아 두고도 알리지 않았다. 이제 보고하면 명성과 사례금을 절반만 받는다.' :
           d.chainStudy && !D.available(d) ? '제독은 앞선 발견에서 실마리를 얻고 현장 단서를 확인해야 재조사할 수 있다.' :
           '발표 기록을 따라 직접 탐험하고 보고할 수 있다. 단서를 수첩에 남겼다.';
-        out.push({ icon: 'laurel', rivalAnnouncement: true, text: announcement + followUp + (nn ? ' ' + nn : '') });
+        out.push({ icon: 'laurel', rivalAnnouncement: true, historyType: 'rival', text: announcement + followUp + (nn ? ' ' + nn : '') });
         G.State.log(announcement + followUp);
       }
     });

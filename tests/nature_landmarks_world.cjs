@@ -375,7 +375,12 @@ fs.mkdirSync(out,{recursive:true});
           return result;
         };
         function frame(){st.rframe=5;G.Game.scene.update(0);}
-        try{for(let i=0;i<13;i++)frame();}finally{icon.draw=draw;}
+        try{
+          // 지형 조각을 나눠 그리므로 마지막 선인장이 준비된 뒤 가림 판정을 잰다.
+          for(let i=0;i<13;i++)frame();
+          for(let i=0;i<600&&G.TerrainArt.stats().pendingChunks;i++)frame();
+          if(G.TerrainArt.stats().pendingChunks)throw Error('지형 합성 대기 초과 '+id);
+        }finally{icon.draw=draw;}
         const labels=[];
         if(id==='halong'&&center){
           const proto=CanvasRenderingContext2D.prototype,text=proto.fillText,catcher=document.querySelector('.mapcatch');

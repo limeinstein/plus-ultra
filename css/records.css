@@ -25,13 +25,29 @@
 .hud .record-badge:hover,
 .hud .record-badge:focus-visible { outline:2px solid #f2d398; outline-offset:2px; color:#fff0c8; }
 .record-browser { display:flex; flex-direction:column; height:100%; min-height:0; gap:12px; color:#3a2819; }
-.record-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.record-filters button {
+.record-filters, .record-history { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.record-filters button, .record-history button {
   padding:7px 18px; border:1px solid #ab854e; border-radius:4px; background:#f4e5c5; color:#3a2819;
   font:700 16px/1.2 var(--serif); cursor:pointer;
 }
-.record-filters button.on { background:#392719; color:#ffe2a0; box-shadow:inset 0 0 0 1px #c09653; }
-.record-count { margin-left:auto; font-size:14px; color:#765b38; }
+.record-filters button.on, .record-history button.on { background:#392719; color:#ffe2a0; box-shadow:inset 0 0 0 1px #c09653; }
+.record-count, .record-help { margin-left:auto; font-size:14px; color:#694c2b; }
+.record-filters .record-order { font-size:14px; padding:7px 12px; margin-left:6px; }
+.record-history[hidden] { display:none; }
+.record-history { border-top:1px solid #b7956099; padding-top:10px; }
+.record-history button { display:inline-flex; align-items:center; gap:7px; font-size:15px; padding:8px 12px; }
+.record-browser [data-history="world"]   { --ink:#214f76; --paper:#e1ebf1; }
+.record-browser [data-history="rival"]   { --ink:#644073; --paper:#efe3f0; }
+.record-browser [data-history="player"]  { --ink:#225a44; --paper:#deebda; }
+.record-browser [data-history="changed"] { --ink:#8a3524; --paper:#f8e0cf; }
+.record-history button[data-history] { color:var(--ink); border-color:var(--ink); background:var(--paper); }
+.record-history button[data-history].on, .record-tag { color:#fff9e9; background:var(--ink); box-shadow:none; }
+.record-check { width:13px; height:13px; border:1px solid currentColor; border-radius:2px; display:grid; place-items:center; }
+.on .record-check::before { content:""; width:4px; height:8px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-1px) rotate(45deg); }
+.record-total { font-variant-numeric:tabular-nums; font-size:14px; }
+.record-tag { display:inline-block; border-radius:3px; font-weight:700; line-height:1.45; padding:2px 7px; }
+.selected .record-tag { color:var(--ink); background:var(--paper); }
+.record-history button:hover, .record-filters button:hover, .record-row:hover { outline:1px solid #9a6726; outline-offset:1px; }
 .record-columns { display:grid; grid-template-columns:minmax(200px,34%) minmax(0,1fr); flex:1; min-height:0; gap:16px; }
 .record-list { overflow:auto; min-height:0; padding:2px 9px 2px 2px; border-right:1px solid #bc9b66; }
 .record-row {
@@ -41,13 +57,16 @@
 }
 .record-row.unread { background:#fff1d0; border-left:4px solid #bd8840; }
 .record-row.selected { background:#3c2a1b; color:#f7e7c4; border-color:#bd914d; }
-.record-row-meta { font-size:12px; opacity:.85; }
+.record-row-meta { font-size:13px; line-height:1.6; }
 .record-row-title { font-size:16px; font-weight:700; line-height:1.45; }
 .record-detail { min-width:0; min-height:0; overflow:auto; padding:7px 12px 18px 2px; }
-.record-meta { font-size:13px; line-height:1.6; color:#7d5c32; }
-.record-detail h3 { font-size:23px; line-height:1.5; margin:12px 0 16px; overflow-wrap:anywhere; }
+.record-meta { font-size:15px; line-height:1.6; color:#674822; }
+.record-detail h3, .record-lead { display:block; font-size:23px; line-height:1.5; margin:12px 0 16px; overflow-wrap:anywhere; }
+.record-text + .record-picture { margin-top:16px; }
 .record-picture { display:block; max-width:100%; max-height:260px; object-fit:contain; margin:0 auto 18px; border:1px solid #bc9a64; background:#e3d2ad; }
 .record-text { white-space:pre-wrap; line-height:1.85; font-size:18px; overflow-wrap:anywhere; }
+.record-story { white-space:pre-line; margin-top:12px; }
 .record-empty { padding:24px 10px; font-size:16px; line-height:1.8; color:#876b45; }
 .record-row:focus-visible,
+.record-history button:focus-visible,
 .record-filters button:focus-visible { outline:2px solid #9a6726; outline-offset:2px; }

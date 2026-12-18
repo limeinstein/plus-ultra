@@ -216,7 +216,7 @@
     if (pr.length) out.push({ icon: 'people', text: '고용되지 못한 뱃사람들이 바다로 나갔다 — ' + pr.join(', ') + '. 그 함대를 나포하면 사로잡아 다시 고용할 수 있다.' });
     // 새로 바다에 이름을 올린 실존 인물 (큰 나라만, 소식 한 줄)
     var fresh = CP.list().filter(function (c) { return c.y[0] === y && ['ES', 'PT', 'EN', 'NL', 'IT', 'OT'].indexOf(c.nat) >= 0 && active(c, y); });
-    if (fresh.length) out.push({ icon: 'ship', history: true, text: '바다의 새 얼굴: ' + fresh.slice(0, 4).map(function (c) { return c.name + '(' + G.SEA_GROUPS[c.nat].name + ' ' + (c.k === 'm' ? '선장' : '제독') + ')'; }).join(', ') + (fresh.length > 4 ? ' 외 ' + (fresh.length - 4) + '명' : '') + '.' });
+    if (fresh.length) out.push({ icon: 'ship', history: true, historyType: 'changed', text: '바다의 새 얼굴: ' + fresh.slice(0, 4).map(function (c) { return c.name + '(' + G.SEA_GROUPS[c.nat].name + ' ' + (c.k === 'm' ? '선장' : '제독') + ')'; }).join(', ') + (fresh.length > 4 ? ' 외 ' + (fresh.length - 4) + '명' : '') + '.' });
     var fp = CP.pirates().filter(function (c) { return c.y[0] === y && active(c, y); });
     if (fp.length) out.push({ icon: 'skull', text: '해적 소문: ' + fp.map(function (c) { return c.name + '(' + c.zones.map(pirateZoneName).join('·') + ')'; }).join(', ') + U.jx(fp[fp.length - 1].name, '이/가') + ' 바다에 나타났다고 한다.' });
     fill(y);

@@ -52,7 +52,8 @@
     var S = R.S(); return (S && S.owners && S.owners[c.id]) || c.nation;
   };
   // 작은 항구지만 그 고장 배를 짓는 조선소가 있는 곳 (나가사키·향료 제도·잉카 해안·말라바르·요동 등)
-  R.SMALL_YARDS = [191, 171, 172, 220, 221, 151, 125, 106, 166, 167, 189, 205, 229];
+  R.AFRICA_ATLANTIC_YARDS = [91, 97, 100, 101];   // 시에라리온·산호르헤·루안다·케이프
+  R.SMALL_YARDS = [191, 171, 172, 220, 221, 151, 125, 106, 166, 167, 189, 205, 229].concat(R.AFRICA_ATLANTIC_YARDS);
   R.facilities = function (c) {
     if (c.colony != null && G.Colony) return G.Colony.facilities(c);   // 제독이 세운 개척 도시 (js/systems/colony.js)
     if (c.outpost) return { harbor: true, trade: false, tavern: false, inn: false, gate: true, church: false, market: false, shipyard: false, palace: false, library: false, guild: false, mansion: [] };   // 무인도(독도) — 성문(바윗길로 섬에 오르는 탐험 출입구)은 연다 (2026-10-31 사용자 요청)

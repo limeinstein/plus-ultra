@@ -221,6 +221,12 @@
     while (S.log.length > cap) S.log.shift();
   };
 
+  // 날짜를 넘길 때 나오는 소식과 달리, 바로 결정된 일은 일지와 기록함에 함께 남긴다.
+  ST.logHistory = function (text, historyType) {
+    ST.log(text);
+    if (G.Records) G.Records.add('history', { text: text, historyType: historyType, source: '항해 일지' });
+  };
+
   // ---------------------------------------------------------------- persistence
   /* 저장 (항해 일지)
      · 브라우저 저장소(localStorage)에 압축해서 넣는다 — 15비트 LZ 압축(lz-string의 UTF-16 방식)으로 약 1/6 크기.

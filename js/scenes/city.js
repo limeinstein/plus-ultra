@@ -22,10 +22,11 @@
   C.timeOfDay = function () { return light ? light.sample(S()).phase : 'day'; };
   function showHour() {
     if (!clock) return;
-    var m = Math.floor(light.hour(S()) * 60);
+    var m = G.CityWork.minute();
     if (clock.minute === m) return;
     clock.minute = m;
-    clock.textContent = ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2);
+    clock.textContent = G.CityWork.clock();
+    UI.hud.set('date', G.Game.hud.date());
   }
   C.viewKeys = function (c, time) { return G.Img.chain.city(c, time || C.timeOfDay()); };
   C.view = function (c, street) {
@@ -303,94 +304,97 @@
       if (arg.story && G.Story) { try { await G.Story.prologue(c); } catch (e) { console.error(e); } }   // 이야기 모드의 프롤로그 (js/systems/story.js)
       if (G.SongStory && G.SongStory.active()) { try { await G.SongStory.arrive(c, arg); } catch (e) { console.error(e); } }
       if (G.JHook && G.JHook.active()) { try { await G.JHook.arrive(c, arg); } catch (e) { console.error(e); } }
-      if (G.Arslan && G.Arslan.active()) { try { await G.Arslan.arrive(c, arg); } catch (e) { console.error(e); } }   // 이야기 모드 「돌아오는 배의 값」 (js/systems/arslan.js)
+      var holdStories = G.Arslan && G.Arslan.inChapter();
+      if (G.Arslan && G.Arslan.active()) { try { holdStories = await G.Arslan.arrive(c, arg) || holdStories; } catch (e) { console.error(e); } }   // 이야기 모드 「돌아오는 배의 값」 (js/systems/arslan.js)
       if (G.GoldSea && G.GoldSea.active()) { try { await G.GoldSea.arrive(c, arg); } catch (e) { console.error(e); } }   // 이야기 모드 「황금의 바다」 (js/systems/gold.js)   // 이야기 모드 「해적여제」 (js/systems/jhook.js)   // 이야기 모드 「바닷길 노래」: 프롤로그·도시에서 일어나는 사건 (js/systems/song.js)
-      if (arg.arrive) await C.arrival(c, arg);
-      if (!arg.load && G.DiscStories) await G.DiscStories.arrive(c);
-      if (!arg.load && G.DiscoveryGuides) await G.DiscoveryGuides.arrive(c);
+      if (arg.arrive) await C.arrival(c, arg, holdStories);
+      if (!holdStories && !arg.load && G.DiscStories) await G.DiscStories.arrive(c);
+      if (!holdStories && !arg.load && G.DiscoveryGuides) await G.DiscoveryGuides.arrive(c);
       if (G.Strand && s.loc.via === 'sea' && !arg.load) { var sfBack = await G.Strand.atCity(c); if (sfBack) { await C.mate(sfBack); G.Game.refreshHud(); } }   // 이 항구에 남겨 둔 배를 되찾는다
       else if (G.Strand && s.loc.via === 'land' && !arg.load && G.Strand.offerByLand) { if (await G.Strand.offerByLand(c)) G.Game.cityHud(); }   // 뭍길로 왔어도 이 항구에 남겨 둔 배에 오를 수 있다 (제보 2026-11-06)
       if (G.Cabins && s.leaving && s.leaving.length) await G.Cabins.farewell();   // 충성이 바닥난 부하가 내리겠다고 나선다
       if (G.Studio && G.Studio.pending()) await G.Studio.present();   // 화실·조각실에서 완성한 명작을 바친다
-      if (G.Rel && G.Rel.pending()) await G.Rel.present();       // 궁정의 소식·교황의 사절·큰 해전 (js/systems/relations.js)
-      if (G.Leo && G.Leo.pending()) await G.Leo.present();       // 레오나르도의 발명품
-      if (G.Tudor && G.Tudor.pending()) await G.Tudor.check();   // 엘리자베스의 피신·무적함대
-      if (G.Barb && G.Barb.pending()) await G.Barb.check();      // 제노바의 협상 · 바르바로사의 무덤
-      if (G.Quix && G.Quix.pending()) await G.Quix.check();      // 돈키호테와 산초의 산티아고 순례 (js/systems/quixote.js)
-      if (G.Sim && G.Sim.pending()) await G.Sim.check();         // 공양미 삼백 석 — 심청 (js/systems/simcheong.js)
-      if (G.IncaFall && G.IncaFall.pending()) await G.IncaFall.check();   // 잉카 제국의 멸망 — 파나마·카하마르카·쿠스코 (js/systems/incafall.js)
-      if (G.AztecRise && G.AztecRise.pending()) await G.AztecRise.check();   // 하나의 갈대의 해 — 제독이 이끄는 아즈텍의 멸망: 트라파·테노치티틀란 (js/systems/aztecrise.js)
-      if (G.Aztec && G.Aztec.pending()) await G.Aztec.check();
-      if (G.Macao && G.Macao.pending()) await G.Macao.check();   // 포르투갈의 마카오 거점 — 광주·오문 (js/systems/macao.js)
-      if (G.Odawara && G.Odawara.pending()) await G.Odawara.check();   // 히데요시의 일본 통일 — 사카이·에도 (js/systems/odawara.js)
-      if (G.Sekigahara && G.Sekigahara.pending()) await G.Sekigahara.check();   // 세키가하라 전투·에도 막부 — 사카이·쿄토·에도 (js/systems/sekigahara.js)
-      if (G.Houjin && G.Houjin.pending()) await G.Houjin.check();   // 후금 건국·청 국호 — 국내성·길림·요동·북경·오문·심양 (js/systems/houjin.js)
-      if (G.Horan && G.Horan.pending()) await G.Horan.check();   // 정묘·병자호란 — 조선 도시·한양(강화도 바다) (js/systems/horan.js)
-      if (G.Taiwan && G.Taiwan.pending()) await G.Taiwan.check();   // 타이완 — 녹이문·질란디아·팽호 (하문·천주·나가사키·반탐) (js/systems/taiwan.js)
-      if (G.Nerchinsk && G.Nerchinsk.pending()) await G.Nerchinsk.check();   // 네르친스크 조약 — 북경·이르쿠츠크 (js/systems/nerchinsk.js)
-      if (G.Safavid && G.Safavid.pending()) await G.Safavid.check();   // 사파비 왕조·찰디란 (js/systems/safavid.js)
-      if (G.Mohacs && G.Mohacs.pending()) await G.Mohacs.check();   // 모하치 전투 (js/systems/mohacs.js)
-      if (G.WangMoon && G.WangMoon.pending()) await G.WangMoon.check();   // 한양·동래의 왕서방·명월 — 금봉호와 별개의 거래
-      if (G.Brothers && G.Brothers.pending()) await G.Brothers.check();   // 두 왕자 — 왕자와 거지·지킬과 하이드 (js/systems/brothers.js)
-      if (G.Yeonsan && G.Yeonsan.pending()) await G.Yeonsan.check();   // 연산군과 장녹수 — 흥청망청 (js/systems/yeonsan.js)
-      if (G.Ricci && G.Ricci.pending()) await G.Ricci.check();   // 마테오 리치의 중국 내륙 선교 (1583) (js/systems/ricci.js)
-      if (G.Yuegang && G.Yuegang.pending()) await G.Yuegang.check();   // 융경개관 — 월항 (1567) (js/systems/yuegang.js)
-      if (G.Jiajing && G.Jiajing.pending()) await G.Jiajing.check();   // 가정제의 궁궐 — 임인궁변·경술의 변 (js/systems/jiajing.js)
-      if (G.Wokou && G.Wokou.pending()) await G.Wokou.check();   // 왜구와 척계광 — 항주·상해·나가사키·복주·천주·하문 (js/systems/wokou.js)
-      if (G.BeauxEA && G.BeauxEA.pending()) await G.BeauxEA.check();   // 미남 항해사 — 란마루·옥랑·무진 (js/systems/beauxea.js)
-      if (G.BeauxEU && G.BeauxEU.pending()) await G.BeauxEU.check();   // 미남 항해사 — 유럽 (js/systems/beauxeu.js)
-      if (G.BeauxIS && G.BeauxIS.pending()) await G.BeauxIS.check();   // 미남 항해사 — 사이드(말린디)·와이나(툼베스) (js/systems/beauxis.js)
-      if (G.Donglin && G.Donglin.pending()) await G.Donglin.check();   // 천계제의 궁궐과 동림당 — 북경·항주·소주 (js/systems/donglin.js)
-      if (G.NingChong && G.NingChong.pending()) await G.NingChong.check();   // 영원성의 여포수 · 수방의 장부 — 요동·북경·오문 (js/systems/ningchong.js)
-      if (G.SpiceMactan && G.SpiceMactan.pending()) await G.SpiceMactan.check();   // 향료제도와 막탄 — 말라카·암보이나·테르나테·브루나이 (js/systems/spicemactan.js)
-      if (G.MacDang && G.MacDang.pending()) await G.MacDang.check();   // 막 왕조의 성립 — 교도(탕롱)·유에 (js/systems/macdang.js)
-      if (G.SundaJohor && G.SundaJohor.pending()) await G.SundaJohor.check();   // 순다클라파와 자야카르타 · 조호르 — 반탐·말라카 (js/systems/sundajohor.js)
-      if (G.Magellan && G.Magellan.pending()) await G.Magellan.check();   // 마가야네스의 세계 일주 — 세빌리아의 다섯 척 (js/systems/magellan.js)
-      if (G.DrakeCirc && G.DrakeCirc.pending()) await G.DrakeCirc.check();   // 드레이크의 세계 일주 — 런던·리마·파나마·뎃퍼드 (js/systems/drakecirc.js)
-      if (G.ColonVoy && G.ColonVoy.pending()) await G.ColonVoy.check();   // 콜론의 탐사 — 카디스·산토도밍고·그라나다·세비야 (js/systems/colonvoy.js)
-      if (G.Imjin && G.Imjin.pending()) await G.Imjin.check();   // 임진왜란 — 동래·한양·한산도 (js/systems/imjin.js)
-      if (G.Globe && G.Globe.pending()) await G.Globe.check();   // 셰익스피어와 글로브의 불 — 앤 해서웨이 (js/systems/globe.js)
-      if (G.GalPisa && G.GalPisa.pending()) await G.GalPisa.check();   // 갈릴레오와 피사의 사탑 (js/systems/galpisa.js)
-      if (G.RomeSack && G.RomeSack.pending()) await G.RomeSack.check();   // 1527년 로마 약탈 — 피렌체·로마 (js/systems/romesack.js)
-      if (G.Potosi && G.Potosi.pending()) await G.Potosi.check();   // 포토시 은광 — 바람의 불 · 차스카 구출 (js/systems/potosi.js)
-      if (G.Nzinga && G.Nzinga.pending()) await G.Nzinga.check();   // 은징가 여왕의 저항 — 루안다 (js/systems/nzinga.js)
-      if (G.GoaMal && G.GoaMal.pending()) await G.GoaMal.check();   // 포르투갈의 고아·말라카 점령 — 코친·고아·말라카 (js/systems/goamalacca.js)
-      if (G.Mina && G.Mina.pending()) await G.Mina.check();   // 엘미나 요새 건설 — 리스본·산호르헤 (js/systems/elmina.js)
-      if (G.MingFall && G.MingFall.pending()) await G.MingFall.check();   // 명의 북경 붕괴·청의 입관 — 숭정제의 마지막 편지 (js/systems/mingfall.js)
-      if (G.Westphalia && G.Westphalia.pending()) await G.Westphalia.check();   // 베스트팔렌 조약 — 암스테르담·브레멘 (js/systems/westphalia.js)
-      if (G.Mughal && G.Mughal.pending()) await G.Mughal.check();   // 무굴 제국의 성립 — 디우·카불·델리 (js/systems/mughal.js)
-      if (G.Ulama && G.Ulama.pending()) await G.Ulama.check();   // 황제와 울라마 — 파테푸르 시크리·고아·디우·메카·이스탄불·라호르 (js/systems/ulama.js)
-      if (G.Sirhindi && G.Sirhindi.pending()) await G.Sirhindi.check();   // 신비주의의 두 길 — 이븐 아라비의 무덤(다마스쿠스) · 시르힌디(델리·라호르) (js/systems/sirhindi.js)
-      if (G.Huguenot && G.Huguenot.pending()) await G.Huguenot.check();   // 위그노 내전 — 국왕의 전령이 총사 넷을 라로셸로 부른다 (js/systems/huguenot.js)
-      if (G.Napoleon && G.Napoleon.pending()) await G.Napoleon.check();   // 오스트리아의 살롱 — 조제핀과 나폴레옹의 일기토 (js/systems/napoleon.js)   // 아즈텍 제국의 멸망 — 쿠바·베라크루스·투라스칼라·테노치티틀란 (js/systems/aztec.js)
-      if (G.Pocahontas && G.Pocahontas.pending()) await G.Pocahontas.check();   // 포카혼타스의 중재 — 북·중앙아메리카 항구 (js/systems/pocahontas.js)
-      if (G.DutchWar && G.DutchWar.pending()) await G.DutchWar.check();   // 네덜란드 독립 전쟁 — 개미와 베짱이, 암스테르담 (js/systems/dutchwar.js)
-      if (G.NewWorld && G.NewWorld.pending()) await G.NewWorld.check();   // 콜럼버스의 신대륙 발견과 그 뒤 — 세비야·그라나다·바르셀로나·산토도밍고·산티아고·자메이카 (js/systems/newworld.js)
-      if (G.Reform && G.Reform.pending()) await G.Reform.check();   // 루터의 종교 개혁 — 면죄받은 자들 (추리 수사극), 마그데부르크 (js/systems/reformation.js)
-      if (G.Reform2 && G.Reform2.pending()) await G.Reform2.check();   // 루터의 종교 개혁 후편 — 여기 내가 서 있소: 95개조·아우크스부르크·칙서·보름스·숲 속의 납치·9월 성서·농민 전쟁 (js/systems/reformation2.js)
-      if (G.Zwingli && G.Zwingli.pending()) await G.Zwingli.check();   // 츠빙글리의 종교 개혁 — 소시지와 우유 수프, 베른 (js/systems/zwingli.js)
-      if (G.Runaway && G.Runaway.pending()) await G.Runaway.check();   // 자유의 바닷길 — 마이클 데니스 스카티의 탈출, 제임스타운 → 세인트오거스틴·아바나 (js/systems/runaway.js)
-      if (G.Calvin && G.Calvin.pending()) await G.Calvin.check();   // 칼뱅의 종교 개혁 — 파리의 탈출·금서 꾸러미·샹펠의 불·제네바 사람들, 파리·스트라스부르크·프랑스 도시·루앙 (js/systems/calvin.js)
-      if (G.Newton && G.Newton.pending()) await G.Newton.check();   // 아이작 뉴턴 — 『프린키피아』(1686~87) · 남해 회사 주식(1690), 런던 (js/systems/newton.js)
-      if (G.Romeo && G.Romeo.pending()) await G.Romeo.check();   // 로미오와 줄리엣 — 베니스·밀라노에서 하루 거리의 베로나 (js/systems/romeojuliet.js)
-      if (G.OttoEu && G.OttoEu.pending()) await G.OttoEu.check();   // 오스만과 유럽의 다툼 — 빈 포위·호르무즈·무스카트·칼렌베르크·카를로비츠 (js/systems/ottomaneurope.js)
-      if (G.Afr17 && G.Afr17.pending()) await G.Afr17.check();   // 17세기 아프리카 — 곤다르(악숨)·케이프·음빌라 뒤 루안다·몸바사 포위 (js/systems/africa17.js)
-      if (G.EIndia && G.EIndia.pending()) await G.EIndia.check();   // 동인도 회사 — 런던·암스테르담의 설립과 수왈리·자야카르타·반다·암보이나의 위기 (js/systems/eastindia.js)
-      if (G.ColonyCo && G.ColonyCo.pending()) await G.ColonyCo.check();   // 식민지 경쟁의 회사들 — 서인도 회사·프랑스 동인도 회사·신스웨덴·다리엔 청약 (js/systems/colonyco.js)
-      if (G.Mayflower && G.Mayflower.pending()) await G.Mayflower.check();   // 메이플라워호의 항해 — 암스테르담(레이던)·사우샘프턴·뉴잉글랜드 플리머스 (js/systems/mayflower.js) — 「첫 겨울」(rovers.js)보다 먼저
-      if (G.Penn && G.Penn.pending()) await G.Penn.check();   // 펜실베이니아 — 퀘이커의 「신성한 실험」, 런던·암스테르담·필라델피아 (js/systems/penn.js)
-      if (G.Rovers && G.Rovers.pending()) await G.Rovers.check();   // 메이플라워(물자·첫 겨울·왐파노아그·추수 잔치) · 한양의 박연 (js/systems/rovers.js)
-      if (G.Jamestown && G.Jamestown.pending()) await G.Jamestown.check();   // 제임스타운 이주 — 세 척의 짐·첫 여름·워로워코모코·굶주림의 시간·롤프의 담배, 런던·제임스타운·워로워코모코·에스파냐 카리브 (js/systems/jamestown.js)
-      if (G.Maryland && G.Maryland.pending()) await G.Maryland.check();   // 메릴랜드 이주 — 런던의 특허장·카우스·포인트 컴포트(제임스타운)·세인트메리스(성 클레멘트 섬·포코모크·종교 관용법) (js/systems/maryland.js)
-      if (G.Husbands && G.Husbands.pending()) await G.Husbands.check();   // 여성 제독의 남편들 — 가끔 서로 싸워 다친다 (js/systems/husbands.js)
-      if (G.WifeFeud && G.WifeFeud.pending()) await G.WifeFeud.check();   // 두 부인이 한 도시에 — 질투와 부부싸움 (js/systems/wifefeud.js)
-      if (G.SEAsia && G.SEAsia.pending()) await G.SEAsia.check();   // 16세기 동남아 — 바인나웅 · 란쌍 · 우르다네타 · 아유타야 함락 (js/systems/seasia16.js)
-      if (G.ZhengHe && G.ZhengHe.pending()) await G.ZhengHe.check();   // 정화의 보선 — 아프리카 항구의 소문 · 이긴 뒤의 행선 패 (js/systems/zhenghe.js)
-      if (G.PiriMap && G.PiriMap.pending()) await G.PiriMap.check();   // 피리 레이스의 해도 — 이스탄불 · 산토도밍고 · 바이아 (js/systems/pirimap.js)
-      if (G.Nights && G.Nights.pending()) await G.Nights.check();   // 천일야화 — 신드바드(바스라·콜롬보) · 하룬 알 라시드(바그다드) · 흑단 말(시라즈·이스파한) (js/systems/nights.js)
-      if (G.Folktales && G.Folktales.pending()) await G.Folktales.check();   // 유럽 옛이야기 — 로빈 후드(요크) · 라푼젤(프라하·바르샤바·부다페스트) · 빌헬름 텔(베른) (js/systems/folktales.js)
-      if (G.XiYou && G.XiYou.pending()) await G.XiYou.check();
-      if (G.Elves && G.Elves.pending()) await G.Elves.check();   // 이긴 엘프가 30일 뒤 「따라가고 싶다」며 다시 나타난다 (js/systems/creatures.js)   // 서유기 — 사카이 · 항주 · 아유타야 · 말라카 · 인도 (js/systems/xiyou.js)
+      if (!holdStories) {
+        if (G.Rel && G.Rel.pending()) await G.Rel.present();       // 궁정의 소식·교황의 사절·큰 해전 (js/systems/relations.js)
+        if (G.Leo && G.Leo.pending()) await G.Leo.present();       // 레오나르도의 발명품
+        if (G.Tudor && G.Tudor.pending()) await G.Tudor.check();   // 엘리자베스의 피신·무적함대
+        if (G.Barb && G.Barb.pending()) await G.Barb.check();      // 제노바의 협상 · 바르바로사의 무덤
+        if (G.Quix && G.Quix.pending()) await G.Quix.check();      // 돈키호테와 산초의 산티아고 순례 (js/systems/quixote.js)
+        if (G.Sim && G.Sim.pending()) await G.Sim.check();         // 공양미 삼백 석 — 심청 (js/systems/simcheong.js)
+        if (G.IncaFall && G.IncaFall.pending()) await G.IncaFall.check();   // 잉카 제국의 멸망 — 파나마·카하마르카·쿠스코 (js/systems/incafall.js)
+        if (G.AztecRise && G.AztecRise.pending()) await G.AztecRise.check();   // 하나의 갈대의 해 — 제독이 이끄는 아즈텍의 멸망: 트라파·테노치티틀란 (js/systems/aztecrise.js)
+        if (G.Aztec && G.Aztec.pending()) await G.Aztec.check();
+        if (G.Macao && G.Macao.pending()) await G.Macao.check();   // 포르투갈의 마카오 거점 — 광주·오문 (js/systems/macao.js)
+        if (G.Odawara && G.Odawara.pending()) await G.Odawara.check();   // 히데요시의 일본 통일 — 사카이·에도 (js/systems/odawara.js)
+        if (G.Sekigahara && G.Sekigahara.pending()) await G.Sekigahara.check();   // 세키가하라 전투·에도 막부 — 사카이·쿄토·에도 (js/systems/sekigahara.js)
+        if (G.Houjin && G.Houjin.pending()) await G.Houjin.check();   // 후금 건국·청 국호 — 국내성·길림·요동·북경·오문·심양 (js/systems/houjin.js)
+        if (G.Horan && G.Horan.pending()) await G.Horan.check();   // 정묘·병자호란 — 조선 도시·한양(강화도 바다) (js/systems/horan.js)
+        if (G.Taiwan && G.Taiwan.pending()) await G.Taiwan.check();   // 타이완 — 녹이문·질란디아·팽호 (하문·천주·나가사키·반탐) (js/systems/taiwan.js)
+        if (G.Nerchinsk && G.Nerchinsk.pending()) await G.Nerchinsk.check();   // 네르친스크 조약 — 북경·이르쿠츠크 (js/systems/nerchinsk.js)
+        if (G.Safavid && G.Safavid.pending()) await G.Safavid.check();   // 사파비 왕조·찰디란 (js/systems/safavid.js)
+        if (G.Mohacs && G.Mohacs.pending()) await G.Mohacs.check();   // 모하치 전투 (js/systems/mohacs.js)
+        if (G.WangMoon && G.WangMoon.pending()) await G.WangMoon.check();   // 한양·동래의 왕서방·명월 — 금봉호와 별개의 거래
+        if (G.Brothers && G.Brothers.pending()) await G.Brothers.check();   // 두 왕자 — 왕자와 거지·지킬과 하이드 (js/systems/brothers.js)
+        if (G.Yeonsan && G.Yeonsan.pending()) await G.Yeonsan.check();   // 연산군과 장녹수 — 흥청망청 (js/systems/yeonsan.js)
+        if (G.Ricci && G.Ricci.pending()) await G.Ricci.check();   // 마테오 리치의 중국 내륙 선교 (1583) (js/systems/ricci.js)
+        if (G.Yuegang && G.Yuegang.pending()) await G.Yuegang.check();   // 융경개관 — 월항 (1567) (js/systems/yuegang.js)
+        if (G.Jiajing && G.Jiajing.pending()) await G.Jiajing.check();   // 가정제의 궁궐 — 임인궁변·경술의 변 (js/systems/jiajing.js)
+        if (G.Wokou && G.Wokou.pending()) await G.Wokou.check();   // 왜구와 척계광 — 항주·상해·나가사키·복주·천주·하문 (js/systems/wokou.js)
+        if (G.BeauxEA && G.BeauxEA.pending()) await G.BeauxEA.check();   // 미남 항해사 — 란마루·옥랑·무진 (js/systems/beauxea.js)
+        if (G.BeauxEU && G.BeauxEU.pending()) await G.BeauxEU.check();   // 미남 항해사 — 유럽 (js/systems/beauxeu.js)
+        if (G.BeauxIS && G.BeauxIS.pending()) await G.BeauxIS.check();   // 미남 항해사 — 사이드(말린디)·와이나(툼베스) (js/systems/beauxis.js)
+        if (G.Donglin && G.Donglin.pending()) await G.Donglin.check();   // 천계제의 궁궐과 동림당 — 북경·항주·소주 (js/systems/donglin.js)
+        if (G.NingChong && G.NingChong.pending()) await G.NingChong.check();   // 영원성의 여포수 · 수방의 장부 — 요동·북경·오문 (js/systems/ningchong.js)
+        if (G.SpiceMactan && G.SpiceMactan.pending()) await G.SpiceMactan.check();   // 향료제도와 막탄 — 말라카·암보이나·테르나테·브루나이 (js/systems/spicemactan.js)
+        if (G.MacDang && G.MacDang.pending()) await G.MacDang.check();   // 막 왕조의 성립 — 교도(탕롱)·유에 (js/systems/macdang.js)
+        if (G.SundaJohor && G.SundaJohor.pending()) await G.SundaJohor.check();   // 순다클라파와 자야카르타 · 조호르 — 반탐·말라카 (js/systems/sundajohor.js)
+        if (G.Magellan && G.Magellan.pending()) await G.Magellan.check();   // 마가야네스의 세계 일주 — 세빌리아의 다섯 척 (js/systems/magellan.js)
+        if (G.DrakeCirc && G.DrakeCirc.pending()) await G.DrakeCirc.check();   // 드레이크의 세계 일주 — 런던·리마·파나마·뎃퍼드 (js/systems/drakecirc.js)
+        if (G.ColonVoy && G.ColonVoy.pending()) await G.ColonVoy.check();   // 콜론의 탐사 — 카디스·산토도밍고·그라나다·세비야 (js/systems/colonvoy.js)
+        if (G.Imjin && G.Imjin.pending()) await G.Imjin.check();   // 임진왜란 — 동래·한양·한산도 (js/systems/imjin.js)
+        if (G.Globe && G.Globe.pending()) await G.Globe.check();   // 셰익스피어와 글로브의 불 — 앤 해서웨이 (js/systems/globe.js)
+        if (G.GalPisa && G.GalPisa.pending()) await G.GalPisa.check();   // 갈릴레오와 피사의 사탑 (js/systems/galpisa.js)
+        if (G.RomeSack && G.RomeSack.pending()) await G.RomeSack.check();   // 1527년 로마 약탈 — 피렌체·로마 (js/systems/romesack.js)
+        if (G.Potosi && G.Potosi.pending()) await G.Potosi.check();   // 포토시 은광 — 바람의 불 · 차스카 구출 (js/systems/potosi.js)
+        if (G.Nzinga && G.Nzinga.pending()) await G.Nzinga.check();   // 은징가 여왕의 저항 — 루안다 (js/systems/nzinga.js)
+        if (G.GoaMal && G.GoaMal.pending()) await G.GoaMal.check();   // 포르투갈의 고아·말라카 점령 — 코친·고아·말라카 (js/systems/goamalacca.js)
+        if (G.Mina && G.Mina.pending()) await G.Mina.check();   // 엘미나 요새 건설 — 리스본·산호르헤 (js/systems/elmina.js)
+        if (G.MingFall && G.MingFall.pending()) await G.MingFall.check();   // 명의 북경 붕괴·청의 입관 — 숭정제의 마지막 편지 (js/systems/mingfall.js)
+        if (G.Westphalia && G.Westphalia.pending()) await G.Westphalia.check();   // 베스트팔렌 조약 — 암스테르담·브레멘 (js/systems/westphalia.js)
+        if (G.Mughal && G.Mughal.pending()) await G.Mughal.check();   // 무굴 제국의 성립 — 디우·카불·델리 (js/systems/mughal.js)
+        if (G.Ulama && G.Ulama.pending()) await G.Ulama.check();   // 황제와 울라마 — 파테푸르 시크리·고아·디우·메카·이스탄불·라호르 (js/systems/ulama.js)
+        if (G.Sirhindi && G.Sirhindi.pending()) await G.Sirhindi.check();   // 신비주의의 두 길 — 이븐 아라비의 무덤(다마스쿠스) · 시르힌디(델리·라호르) (js/systems/sirhindi.js)
+        if (G.Huguenot && G.Huguenot.pending()) await G.Huguenot.check();   // 위그노 내전 — 국왕의 전령이 총사 넷을 라로셸로 부른다 (js/systems/huguenot.js)
+        if (G.Napoleon && G.Napoleon.pending()) await G.Napoleon.check();   // 오스트리아의 살롱 — 조제핀과 나폴레옹의 일기토 (js/systems/napoleon.js)   // 아즈텍 제국의 멸망 — 쿠바·베라크루스·투라스칼라·테노치티틀란 (js/systems/aztec.js)
+        if (G.Pocahontas && G.Pocahontas.pending()) await G.Pocahontas.check();   // 포카혼타스의 중재 — 북·중앙아메리카 항구 (js/systems/pocahontas.js)
+        if (G.DutchWar && G.DutchWar.pending()) await G.DutchWar.check();   // 네덜란드 독립 전쟁 — 개미와 베짱이, 암스테르담 (js/systems/dutchwar.js)
+        if (G.NewWorld && G.NewWorld.pending()) await G.NewWorld.check();   // 콜럼버스의 신대륙 발견과 그 뒤 — 세비야·그라나다·바르셀로나·산토도밍고·산티아고·자메이카 (js/systems/newworld.js)
+        if (G.Reform && G.Reform.pending()) await G.Reform.check();   // 루터의 종교 개혁 — 면죄받은 자들 (추리 수사극), 마그데부르크 (js/systems/reformation.js)
+        if (G.Reform2 && G.Reform2.pending()) await G.Reform2.check();   // 루터의 종교 개혁 후편 — 여기 내가 서 있소: 95개조·아우크스부르크·칙서·보름스·숲 속의 납치·9월 성서·농민 전쟁 (js/systems/reformation2.js)
+        if (G.Zwingli && G.Zwingli.pending()) await G.Zwingli.check();   // 츠빙글리의 종교 개혁 — 소시지와 우유 수프, 베른 (js/systems/zwingli.js)
+        if (G.Runaway && G.Runaway.pending()) await G.Runaway.check();   // 자유의 바닷길 — 마이클 데니스 스카티의 탈출, 제임스타운 → 세인트오거스틴·아바나 (js/systems/runaway.js)
+        if (G.Calvin && G.Calvin.pending()) await G.Calvin.check();   // 칼뱅의 종교 개혁 — 파리의 탈출·금서 꾸러미·샹펠의 불·제네바 사람들, 파리·스트라스부르크·프랑스 도시·루앙 (js/systems/calvin.js)
+        if (G.Newton && G.Newton.pending()) await G.Newton.check();   // 아이작 뉴턴 — 『프린키피아』(1686~87) · 남해 회사 주식(1690), 런던 (js/systems/newton.js)
+        if (G.Romeo && G.Romeo.pending()) await G.Romeo.check();   // 로미오와 줄리엣 — 베니스·밀라노에서 하루 거리의 베로나 (js/systems/romeojuliet.js)
+        if (G.OttoEu && G.OttoEu.pending()) await G.OttoEu.check();   // 오스만과 유럽의 다툼 — 빈 포위·호르무즈·무스카트·칼렌베르크·카를로비츠 (js/systems/ottomaneurope.js)
+        if (G.Afr17 && G.Afr17.pending()) await G.Afr17.check();   // 17세기 아프리카 — 곤다르(악숨)·케이프·음빌라 뒤 루안다·몸바사 포위 (js/systems/africa17.js)
+        if (G.EIndia && G.EIndia.pending()) await G.EIndia.check();   // 동인도 회사 — 런던·암스테르담의 설립과 수왈리·자야카르타·반다·암보이나의 위기 (js/systems/eastindia.js)
+        if (G.ColonyCo && G.ColonyCo.pending()) await G.ColonyCo.check();   // 식민지 경쟁의 회사들 — 서인도 회사·프랑스 동인도 회사·신스웨덴·다리엔 청약 (js/systems/colonyco.js)
+        if (G.Mayflower && G.Mayflower.pending()) await G.Mayflower.check();   // 메이플라워호의 항해 — 암스테르담(레이던)·사우샘프턴·뉴잉글랜드 플리머스 (js/systems/mayflower.js) — 「첫 겨울」(rovers.js)보다 먼저
+        if (G.Penn && G.Penn.pending()) await G.Penn.check();   // 펜실베이니아 — 퀘이커의 「신성한 실험」, 런던·암스테르담·필라델피아 (js/systems/penn.js)
+        if (G.Rovers && G.Rovers.pending()) await G.Rovers.check();   // 메이플라워(물자·첫 겨울·왐파노아그·추수 잔치) · 한양의 박연 (js/systems/rovers.js)
+        if (G.Jamestown && G.Jamestown.pending()) await G.Jamestown.check();   // 제임스타운 이주 — 세 척의 짐·첫 여름·워로워코모코·굶주림의 시간·롤프의 담배, 런던·제임스타운·워로워코모코·에스파냐 카리브 (js/systems/jamestown.js)
+        if (G.Maryland && G.Maryland.pending()) await G.Maryland.check();   // 메릴랜드 이주 — 런던의 특허장·카우스·포인트 컴포트(제임스타운)·세인트메리스(성 클레멘트 섬·포코모크·종교 관용법) (js/systems/maryland.js)
+        if (G.Husbands && G.Husbands.pending()) await G.Husbands.check();   // 여성 제독의 남편들 — 가끔 서로 싸워 다친다 (js/systems/husbands.js)
+        if (G.WifeFeud && G.WifeFeud.pending()) await G.WifeFeud.check();   // 두 부인이 한 도시에 — 질투와 부부싸움 (js/systems/wifefeud.js)
+        if (G.SEAsia && G.SEAsia.pending()) await G.SEAsia.check();   // 16세기 동남아 — 바인나웅 · 란쌍 · 우르다네타 · 아유타야 함락 (js/systems/seasia16.js)
+        if (G.ZhengHe && G.ZhengHe.pending()) await G.ZhengHe.check();   // 정화의 보선 — 아프리카 항구의 소문 · 이긴 뒤의 행선 패 (js/systems/zhenghe.js)
+        if (G.PiriMap && G.PiriMap.pending()) await G.PiriMap.check();   // 피리 레이스의 해도 — 이스탄불 · 산토도밍고 · 바이아 (js/systems/pirimap.js)
+        if (G.Nights && G.Nights.pending()) await G.Nights.check();   // 천일야화 — 신드바드(바스라·콜롬보) · 하룬 알 라시드(바그다드) · 흑단 말(시라즈·이스파한) (js/systems/nights.js)
+        if (G.Folktales && G.Folktales.pending()) await G.Folktales.check();   // 유럽 옛이야기 — 로빈 후드(요크) · 라푼젤(프라하·바르샤바·부다페스트) · 빌헬름 텔(베른) (js/systems/folktales.js)
+        if (G.XiYou && G.XiYou.pending()) await G.XiYou.check();
+        if (G.Elves && G.Elves.pending()) await G.Elves.check();   // 이긴 엘프가 30일 뒤 「따라가고 싶다」며 다시 나타난다 (js/systems/creatures.js)   // 서유기 — 사카이 · 항주 · 아유타야 · 말라카 · 인도 (js/systems/xiyou.js)
+      }
     } catch (e) { console.error(e); }
     busy = false;
     if (G.Game.scene !== C) return;
@@ -417,7 +421,7 @@
   };
 
   /** processing when the fleet arrives in port */
-  C.arrival = async function (c, arg) {
+  C.arrival = async function (c, arg, holdStories) {
     var s = S();
     var byLand = s.loc.via === 'land';   // 육상 탐험대가 성문으로 걸어 들어왔다 — 「입항」이 아니다
     if (arg.arrive && G.Audio && !byLand) G.Audio.sfx('dock');
@@ -453,26 +457,30 @@
       var rt = v.from !== c.id ? G.Routes.record(v.from, c.id, days) : null;
       if (rt) parts.push(rt.open ? '자동항해 가능' : '항로 경험 ' + rt.n + '/' + rt.need + (rt.long ? ' (장거리)' : ''));
       if (days > 0 && v.from !== c.id) UI.toast(G.CITY_DATA[v.from].name + ' → ' + c.name + ' · ' + parts.join(' · '), 'log', 5500);
-      if (rt && rt.opened) news.push({ icon: 'map', text: G.CITY_DATA[v.from].name + '–' + c.name + ' 항로를 익혔다' + (rt.long ? ' (장거리)' : '') + '. 이제 두 항구 사이는 목적지만 고르면 자동항해로 갈 수 있다 (오는 길도).' });
-      if (rt && rt.linked && rt.linked.length) news.push({ icon: 'map', text: '이어진 항로망을 따라 ' + c.name + '에서 ' + rt.linked.slice(0, 6).map(function (x) { return G.CITY_DATA[x].name; }).join('·') + (rt.linked.length > 6 ? ' 외 ' + (rt.linked.length - 6) + '곳' : '') + '까지도 자동항해로 갈 수 있게 되었다.' });   // js/systems/routes.js
+      if (rt && rt.opened) news.push({ icon: 'map', historyType: 'player', text: G.CITY_DATA[v.from].name + '–' + c.name + ' 항로를 익혔다' + (rt.long ? ' (장거리)' : '') + '. 이제 두 항구 사이는 목적지만 고르면 자동항해로 갈 수 있다 (오는 길도).' });
+      if (rt && rt.linked && rt.linked.length) news.push({ icon: 'map', historyType: 'player', text: '이어진 항로망을 따라 ' + c.name + '에서 ' + rt.linked.slice(0, 6).map(function (x) { return G.CITY_DATA[x].name; }).join('·') + (rt.linked.length > 6 ? ' 외 ' + (rt.linked.length - 6) + '곳' : '') + '까지도 자동항해로 갈 수 있게 되었다.' });   // js/systems/routes.js
       delete s.voyage;
     }
     if (news.length) await C.news(news);
     if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();   // 기한을 넘긴·거둬들인 조합 의뢰 (js/systems/quest.js)
     // 도시 발견물은 입항만으로는 찾지 못한다 — 건물(교역소·시장·교회·왕궁…)에 들어가 둘러봐야 눈에 띈다 (C.findInside)
-    if (G.Folk) { try { await G.Folk.town(c, first && arg.arrive); } catch (e) { console.error(e); } }   // 부족 마을: 마을 사람이 그 부족의 노래·춤 이야기를 꺼낸다
-    if (G.Animals) await G.Animals.town(c);             // 마을 사람이 이 고장에 사는 동물 이야기를 꺼낸다
-    if (G.Court) { try { await G.Court.arrival(c); } catch (e) { console.error(e); } }
+    if (!holdStories) {
+      if (G.Folk) { try { await G.Folk.town(c, first && arg.arrive); } catch (e) { console.error(e); } }   // 부족 마을의 노래와 춤
+      if (G.Animals) await G.Animals.town(c);
+      if (G.Court) { try { await G.Court.arrival(c); } catch (e) { console.error(e); } }
+    }
     if (G.Ball && arg.arrive && !byLand) { try { await G.Ball.princePort(c); } catch (e) { console.error(e); } }
     if (G.Romance) { try { await G.Romance.arrival(c); } catch (e) { console.error(e); } }   // 부하들 사이의 썸 — 혼례는 항구에서
     if (G.Escort) { try { await G.Escort.arrival(c); } catch (e) { console.error(e); } }   // 호위하는 상인이 물건을 싣거나, 팔고 몫을 준다
     if (G.Company) { try { await G.Company.arrival(c, arg); } catch (e) { console.error(e); } }   // 특허 회사: 세관 · 귀환 대선단 · 상관 건설 (js/systems/company.js)
-    if (G.Princess) { try { await G.Princess.arrival(c); } catch (e) { console.error(e); } }
-    if (G.Glory) { try { await G.Glory.arrival(c); } catch (e) { console.error(e); } }   // 명예혁명: 암스테르담(오라녜 공) · 런던(제임스 2세·권리 선언) · 프랑스 항구(망명)
-    if (G.Sky) { try { await G.Sky.arrival(c); } catch (e) { console.error(e); } }   // 하늘을 재는 사람들: 단치히·뉘른베르크(코페르니쿠스) · 프라하(케플러) · 베니스·피렌체·로마·암스테르담(갈릴레이)
-    if (G.Kongo) { try { await G.Kongo.arrival(c); } catch (e) { console.error(e); } }   // 포르투갈과 콩고: 리스본(국왕의 명·보고) · 루안다(돌려보내기·세례)
-    if (G.Teppo) { try { await G.Teppo.arrival(c); } catch (e) { console.error(e); } }   // 철포 삼백 자루: 일본 항구에서 도키치로의 부탁 → 사카이에서 노부나가에게 전한다
-    if (G.Gyeonwoo) { try { await G.Gyeonwoo.arrival(c); } catch (e) { console.error(e); } }   // 견우와 직녀: 거북선으로 조선 도시 → 항주 → 사카이 → 한산도
+    if (!holdStories) {
+      if (G.Princess) { try { await G.Princess.arrival(c); } catch (e) { console.error(e); } }
+      if (G.Glory) { try { await G.Glory.arrival(c); } catch (e) { console.error(e); } }   // 명예혁명: 암스테르담(오라녜 공) · 런던(제임스 2세·권리 선언) · 프랑스 항구(망명)
+      if (G.Sky) { try { await G.Sky.arrival(c); } catch (e) { console.error(e); } }   // 하늘을 재는 사람들: 단치히·뉘른베르크(코페르니쿠스) · 프라하(케플러) · 베니스·피렌체·로마·암스테르담(갈릴레이)
+      if (G.Kongo) { try { await G.Kongo.arrival(c); } catch (e) { console.error(e); } }   // 포르투갈과 콩고: 리스본(국왕의 명·보고) · 루안다(돌려보내기·세례)
+      if (G.Teppo) { try { await G.Teppo.arrival(c); } catch (e) { console.error(e); } }   // 철포 삼백 자루: 일본 항구에서 도키치로의 부탁 → 사카이에서 노부나가에게 전한다
+      if (G.Gyeonwoo) { try { await G.Gyeonwoo.arrival(c); } catch (e) { console.error(e); } }   // 견우와 직녀: 거북선으로 조선 도시 → 항주 → 사카이 → 한산도
+    }
     if (G.Colony && c.colony != null) { try { await G.Colony.arrival(c); } catch (e) { console.error(e); } }   // 육로·해로로 개척지에 도착하면 도시를 세운다 · 개척 물자
     if (G.Disaster) { try { await G.Disaster.arrival(c); } catch (e) { console.error(e); } }   // 재해가 덮친 도시의 모습 · 구호금   // 수도에 들어서면 왕실 전령이 국왕의 부름을 전한다
     var lefts = G.Disc.leftHere('city', 0, 0, c.id);
@@ -618,7 +626,7 @@
       if (G.WangMoon && G.WangMoon.todo) out = out.concat(G.WangMoon.todo(c));
       if (G.Princess) out = out.concat(G.Princess.todo(c));
       if (G.Medici) out = out.concat(G.Medici.todo(c));   // 메디치 은행의 위기: 빚쟁이 · 잉글랜드 국왕 · 로렌초에게 전한다
-      if (G.StoryCrossings) out = G.StoryCrossings.todo(c).concat(out);
+      if (G.StoryCrossings && !(G.Arslan && G.Arslan.inChapter())) out = G.StoryCrossings.todo(c).concat(out);
       if (G.Story && G.Story.todo) out = G.Story.todo(c).concat(out);   // 이야기 모드: 아버지의 흔적 — 다음 갈 곳 (맨 위에)
       if (G.SongStory && G.SongStory.active()) out = G.SongStory.todo(c).concat(out);
       if (G.JHook && G.JHook.active()) out = G.JHook.todo(c).concat(out);

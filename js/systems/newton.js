@@ -239,13 +239,13 @@
     if (b.fund && !b.got && t >= NEWS_AT.principia) {
       b.got = 1;
       var ok = R.addItem ? R.addItem('principia') : false;
-      out.push({ icon: 'book', history: true, text: '【『프린키피아』 초판】 런던에서 상자 하나가 왔다. 핼리의 편지와 함께 『자연철학의 수학적 원리』 초판 한 질. 속표지에 「인쇄를 도운 바다의 벗에게 — I. N.」' + (ok === false ? ' (소지품이 가득 차 책은 런던 학회에 맡겨 두었다)' : '') });
+      out.push({ icon: 'book', history: true, historyType: 'player', text: '【『프린키피아』 초판】 런던에서 상자 하나가 왔다. 핼리의 편지와 함께 『자연철학의 수학적 원리』 초판 한 질. 속표지에 「인쇄를 도운 바다의 벗에게 — I. N.」' + (ok === false ? ' (소지품이 가득 차 책은 런던 학회에 맡겨 두었다)' : '') });
     }
     if (row() && t >= K().death) {
       var i = -1; s.mates.forEach(function (x, k) { if (x.id === ID) i = k; });
       if (i >= 0) { s.mates.splice(i, 1); s.flags['gone_' + ID] = 1; if (R.tidyCaptains) R.tidyCaptains(); }
       b.told.death = 1;
-      out.push({ icon: 'skull', history: true, text: '【뉴턴의 죽음】 아이작 뉴턴이 여든넷의 나이로 세상을 떠났다. 마지막 항해를 마치고 런던에 내린 지 며칠 만이었다. 그는 웨스트민스터 사원에 묻힌다. 배에 남은 그의 공책에는 달의 표와 조수 시각이 빼곡하다 — 「나는 바닷가에서 노는 아이였을 뿐, 진리의 큰 바다는 내 앞에 고스란히 놓여 있었다.」' });
+      out.push({ icon: 'skull', history: true, historyType: 'changed', text: '【뉴턴의 죽음】 아이작 뉴턴이 여든넷의 나이로 세상을 떠났다. 마지막 항해를 마치고 런던에 내린 지 며칠 만이었다. 그는 웨스트민스터 사원에 묻힌다. 배에 남은 그의 공책에는 달의 표와 조수 시각이 빼곡하다 — 「나는 바닷가에서 노는 아이였을 뿐, 진리의 큰 바다는 내 앞에 고스란히 놓여 있었다.」' });
       log('아이작 뉴턴이 세상을 떠나 배를 떠났다.');
     }
     if (!b.met) return out;

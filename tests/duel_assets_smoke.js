@@ -70,7 +70,14 @@ const sandbox = { window: { G: {} } };
 sandbox.G = sandbox.window.G;
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/data/seafx.js'), 'utf8'), sandbox);
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/data/duelart.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/data/duelchest.js'), 'utf8'), sandbox);
 const art = sandbox.G.DUEL_ART;
+for (const id of Object.keys(art.contact)) {
+  ok(sandbox.G.DUEL_GUARD[id]?.length===3 && sandbox.G.DUEL_SWING[id]?.length===4 &&
+    sandbox.G.DUEL_LEVELS[id]?.length===6 && sandbox.G.DUEL_LEVELS[id].every(v=>['joseon_courier','castilla_f'].includes(id)?v[0]===0:v[0]>=2&&v[0]<=3) &&
+    sandbox.G.DUEL_EDGE[id]?.length===4 && sandbox.G.DUEL_EDGE[id].every(v=>v&&v.length===2&&v.every(Number.isFinite)) &&
+    sandbox.G.DUEL_CHEST[id]?.length===(art.contact[id][0]?216:72), id+' 발밑과 칼끝 좌표');
+}
 ok(art && art.fighters.length === new Set(art.fighters.map(f => f.id)).size && ['main_admiral', 'arslan', 'ar_firuze', 'ar_gulizar', 'ar_aylin', 'd_artagnan', 'athos', 'aramis'].every(id => art.fighters.some(f => f.id === id)), '기본·아르슬란·전설 전투원 등록과 중복 검사');
 const S = art.sheet, CW = S.cell[0], CH = S.cell[1], DUST = 4;
 ok(S.columns === 6 && S.rows === 4 && S.width === CW * 6 && S.height === CH * 4, '시트 크기 = 칸 × 6열·4행');
@@ -145,7 +152,7 @@ for (const f of allFighters) {
 }
 ok(/class="rd-motion"/.test(duelCode) && /cutins \+ f\.spriteId/.test(duelCode) && /startMotion\(finisherKey\(f, 'deathblow'\)/.test(duelCode), '일격필살을 인물별 전면 컷인으로 재생');
 ok(/zhang_fei\/roar/.test(duelCode) && /secret_/.test(duelCode), '장비 호통·공통 비밀무기 연결');
-for (const id of ['deck', 'land_battle', 'exploration', 'city', 'tavern']) ok(manifest.includes('"duel/backgrounds/' + id + '"'), id + ': 배경 매니페스트 등록');
+for (const id of ['deck', 'bridge', 'land_battle', 'exploration', 'city', 'tavern']) ok(manifest.includes('"duel/backgrounds/' + id + '"'), id + ': 배경 매니페스트 등록');
 
 // 전면 필살기 컷인: 전투원마다 준비·당기기·돌진·타격·회수의 1060×380 GIF 다섯 장면
 for (const f of allFighters) {
@@ -187,4 +194,4 @@ ok(!unused.length, '쓰이지 않는 전투원: ' + unused.join(', '));
 const L1 = art.layout({ naturalWidth: 1536, naturalHeight: 1024 }), L2 = art.layout({ naturalWidth: S.width, naturalHeight: S.height }), L3 = art.layout({ naturalWidth: S.width / 2, naturalHeight: S.height / 2 });
 ok(L1.cw === 256 && L1.py === 246 && L2.cw === CW && L2.py === S.pivot[1] && L3.cw === CW / 2 && L3.f === 0.5, '그림 크기로 칸·배율 고르기');
 
-console.log('일기토 전투원 ' + allFighters.length + '종(' + S.width + '×' + S.height + ', 칸 ' + CW + '×' + CH + ')·인물별 전면 필살기 컷인 ' + allFighters.length + '종·비밀무기·장비 호통·배경 5종·메타데이터·투명 셀·칸 넘침·그림 고르기 검사 통과');
+console.log('일기토 전투원 ' + allFighters.length + '종(' + S.width + '×' + S.height + ', 칸 ' + CW + '×' + CH + ')·인물별 전면 필살기 컷인 ' + allFighters.length + '종·비밀무기·장비 호통·배경 6종·메타데이터·투명 셀·칸 넘침·그림 고르기 검사 통과');

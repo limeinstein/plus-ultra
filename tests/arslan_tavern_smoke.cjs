@@ -37,7 +37,9 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
       function check(ok, message) { if (!ok) throw new Error(message); }
       function setRoute(id, age = 0) {
         const b = D.beats.find(b => b.id === id);
-        t.beats = Object.fromEntries(b.after.map(id => [id, now - age]));
+        const prior = D.beats.slice(0, D.beats.indexOf(b));
+        t.beats = Object.fromEntries(['start', ...prior.map(x => x.id)].map(id => [id, now - age]));
+        t.wed = b.id === 'w_table' ? { ar_firuze: now, ar_gulizar: now } : {};
         t.cool = {};
         t.battleWins = {};
         return b;

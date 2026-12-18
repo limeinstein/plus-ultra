@@ -13,7 +13,7 @@ let passed = 0;
 function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.log('  ✓ ' + msg); }
 
 (async function () {
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--no-sandbox', '--allow-file-access-from-files'] });
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--allow-file-access-from-files'] });
   const errors = [];
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
@@ -105,8 +105,11 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       const intro = G.StorySelect.list().find(m => m.id === 'arslan').synopsis;
       const profile = d.mates.find(m => m.id === 'ar_aylin').desc;
       const parallel = ['a4_rho_after', 'a4_ott_after', 'a4_pap_after', 'a5_after'];
-      function read(ids) {
+      function read(ids, through) {
         const beats = { ...original.beats };
+        const limit = through ? d.beats.findIndex(b => b.id === through) :
+          Math.max(-1, ...ids.map(id => d.beats.findIndex(b => b.id === id)));
+        d.beats.slice(0, limit + 1).forEach(b => { beats[b.id] = G.U.dayIndex(s.date); });
         ids.forEach(id => { beats[id] = G.U.dayIndex(s.date); });
         s.arslan = { ...original, beats };
         const el = document.createElement('div');
@@ -118,13 +121,14 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
         let routes = 0;
         for (let mask = 0; mask < 16; mask++) {
           const seen = parallel.filter((id, n) => mask & (1 << n));
-          const page = read(['a4_guild', ...seen]);
-          if (parallel.every(id => page.includes(j[id]) === seen.includes(id))) routes++;
+          const page = read(seen, 'a4_guild');
+          if (page.includes(j.a4_guild) && parallel.every(id => !page.includes(j[id]))) routes++;
         }
         const end = read(['a4_guild', ...parallel, 'f_offer', 'f_roster']);
         return {
           intro: [intro, d.synopsis, profile].every(t => t.includes('조선소 누님')) && intro.includes('아버지 젬'),
-          early: start.includes(j.start) && !start.includes('왕자') && news.includes(j.a3_news) && !news.includes('겨울옷') && coat.includes(j.a3_coat),
+          early: start.includes(j.start) && !start.includes('왕자') && news.includes(j.a3_news) && !news.includes('겨울옷') &&
+            coat.includes(j.a3_coat) && !G.LittlePrince.ready(),
           routes, end: end.includes(j.f_roster) && !end.includes(j.f_offer)
         };
       } finally { s.arslan = original; }
@@ -146,6 +150,12 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
 
     await step('2막 카라만의 동전', async () => { ADV(4); await SEA(33, 36.2); return { ok: DONE('a2_karaman') && ITEM('ar_seal'), note: SAID.length + '줄' }; });
     await step('2막 알렉산드리아 → 수송선 호위(해전) → 선언문 거절 · 제빵사', async () => { ADV(5); await AT(78); const a = DONE('a2_alex'); await SEA(30, 32); const b = BATTLES.length; await AT(78); return { ok: a && b === 1 && BATTLES[0].kind === 'navy' && DONE('a2_convoy_after') && SAID.some(x => /^제빵사/.test(x)), note: SAID.length + '줄' }; });
+    await step('2막 찻집에서 이름을 듣기 전에는 다른 막이 열리지 않는다', async () => {
+      ADV(5); await AT(152); await SEA(28, 36); await AT(89);
+      const only = G.Arslan.tavernLeads().map(x => x.id).join() === 'r_sche';
+      await AT(78);
+      return {ok:only && HAS('scheherazade') && !HAS('ar_devi') && !HAS('little_prince') && !DONE('a2_rhodes')};
+    });
     await step('2막 로도스의 안전통행증·빈방(릴아담 · 해전) → 장화 끈 · 「마흐에게 지휘를」', async () => { ADV(4); await SEA(28, 36.2); const b = BATTLES.length; await SEA(28, 36.2); return { ok: b === 2 && DONE('a2_rhodes_after') && G.Game.state.arslan.flags.helm != null && SAID.some(x => /장화 끈/.test(x)), note: SAID.length + '줄' }; });
     await step('3막 1495년 봄 소식 → 「욕해도 되는 사람이랑 저녁 먹자」', async () => { await AT(34); const early = DONE('a3_news'); SETD(1495, 3); await AT(34); return { ok: !early && DONE('a3_news') && DONE('a3_dinner') && SAID.some(x => /저녁 먹자/.test(x)), note: SAID.length + '줄' }; });
     await step('3막 겨울옷 값 → 닻터(탐험) → 어음(교역 · 금화 2,500) → 나포(해적) → 마흔 명', async () => {
@@ -157,30 +167,57 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       await SEA(12, 39); const b = BATTLES.length; await SEA(12, 39); const s = G.Game.state;
       return { ok: coat && anc && !poor && /2,500닢이 있어야/.test(g1) && bond && receipts && uncertain && b === 3 && DONE('a3_after') && s.player.gold < 3500, note: '금화가 모자라면 열리지 않음 · 남은 금화 ' + s.player.gold };
     });
-    await step('4막 케말 레이스의 부두 → 포로선(해전) → 아무도 환호하지 않았다 → 머릿수(에모탄 합류) → 펜다의 세 마을', async () => { ADV(3); await AT(82); await SEA(-17.5, 13.5); const b = BATTLES.length; await SEA(-17.5, 13.5); const f = DONE('a4_free') && DONE('j_emotan') && HAS('ar_emotan') && SAID.some(x => /^에모탄 아베나: 아이가 열하나/.test(x)); await SEA(-16.8, 16); return { ok: DONE('a4_kemal') && b === 4 && f && DONE('a4_yasin') && HAS('ar_yasin'), note: SAID.length + '줄' }; });
-    await step('4막 해적섬: 마흐의 첫 배(해전) → 안에서 열린 창고(물밑의 빗장) → 종이 왕관 → 왕좌 대신 그물 침대', async () => { await SEA(-16.2, 11.3); const b = BATTLES.length; await SEA(-16.2, 11.3); const base = G.Game.state.arslan.base != null && DONE('j_diouma') && HAS('ar_diouma') && !HAS('ar_ceiba'); ADV(2); await SEA(-16.2, 11.3); const t = G.Game.state.arslan; return { ok: b === 5 && base && DONE('a4_crown') && t.titles.includes('노예들의 왕') && ITEM('ar_crown') && DONE('j_ceiba') && HAS('ar_ceiba') && SAID.some(x => /^세이바 카오나: 왕 거 아니야/.test(x)), note: t.titles.join(' · ') + ' · 시가 · 세이바 합류' }; });
+    await step('3막 마흔 명의 이름과 이탈리아의 증인', async () => {
+      ADV(6); await SEA(12,39); await AT(28); ADV(20); await AT(82);
+      const away = !HAS('ar_viola') && !DONE('a4_kemal'); await AT(34);
+      return {ok: away && DONE('s_sche') && HAS('ar_viola')};
+    });
+    await step('4막 케말 레이스의 부두 → 포로선(해전) → 아무도 환호하지 않았다 → 머릿수(에모탄 합류) → 펜다의 세 마을', async () => { ADV(3); await AT(82); await SEA(-8.7, 36.8); await AT(89); ADV(12); await SEA(-17, 19); await SEA(-17.5, 13.5); const b = BATTLES.length; await SEA(-17.5, 13.5); const f = DONE('a4_free') && DONE('j_emotan') && HAS('ar_emotan') && SAID.some(x => /^에모탄 아베나: 아이가 열하나/.test(x)); await SEA(-16.8, 16); return { ok: DONE('a4_kemal') && b === 4 && f && DONE('a4_yasin') && HAS('ar_yasin'), note: SAID.length + '줄' }; });
+    await step('4막 해적섬: 마흐의 첫 배(해전) → 안에서 열린 창고(물밑의 빗장) → 종이 왕관', async () => { await SEA(-16.2, 11.3); const b = BATTLES.length; await SEA(-16.2, 11.3); const base = G.Game.state.arslan.base != null && DONE('j_diouma') && HAS('ar_diouma') && !HAS('ar_ceiba'); ADV(2); await SEA(-16.2, 11.3); const t = G.Game.state.arslan; return { ok: b === 5 && base && DONE('a4_crown') && t.titles.includes('노예들의 왕') && ITEM('ar_crown') && !DONE('j_ceiba') && !HAS('ar_ceiba') && SAID.some(x => /800닢/.test(x)), note: t.titles.join(' · ') + ' · 시가 합류' }; });
     await step('4막 세 번의 항차(각 금화 800 · 열흘 간격) → 선주회의 보증', async () => {
       GOLD(5000); await SEA(-16.2, 11.3); const tooSoon = DONE('a4_grain1');
       const got = []; for (let i = 0; i < 3; i++) { ADV(10); await SEA(-16.2, 11.3); got.push(['ar_yunxian', 'ar_wulan', 'ar_soyara'].filter(HAS).length); }
-      const t = G.Game.state.arslan; return { ok: !tooSoon && got.join() === '1,2,3' && SAID.some(x => /^아르슬란 젬오을루: 우리 배엔 문턱이 없어/.test(x)) && DONE('a4_grain3') && DONE('a4_guild') && t.flags.guild != null && G.Game.state.player.gold === 2600 && t.titles.includes('선주회가 보증하는 선장'), note: '금화 ' + G.Game.state.player.gold + ' · 항차마다 한 사람(윤현 · 울란 · 소야라)' };
+      const t = G.Game.state.arslan; return { ok: !tooSoon && got.join() === '0,0,0' && !HAS('ar_ceiba') && DONE('a4_grain3') && DONE('a4_guild') && t.flags.guild != null && G.Game.state.player.gold === 2600 && t.titles.includes('선주회가 보증하는 선장'), note: '금화 ' + G.Game.state.player.gold + ' · 다른 지역 동료 합류 없음' };
     });
-    await step('세 바다 ① 로도스 구호기사단: 그 바다의 해전 3승 → 노에 묶인 사람들(당부아즈 · 해전) → 오루츠 · 딜샤드의 원장', async () => {
+    await step('4막 중에는 마테우스·동료·청혼이 끼어들지 않는다', async () => {
+      G.BALANCE.arslan.wedDays = WED_DAYS; ADV(400);
+      await AT(112); await AT(34); await AT(154); await SEA(-70,18); await SEA(10,42);
+      G.BALANCE.arslan.wedDays = 100000;
+      return {ok:G.Arslan.tavernLeads().map(x => x.id).join() === 'a4_seville' && !G.ARSLAN.beats.some(b=>b.act>4 && DONE(b.id))};
+    });
+    await step('미켈레 다 쿠네오: 두 번 받은 몸값 → 「선장, 되삼.」', async () => { await AT(7); const sv = DONE('a4_seville') && SAID.some(x => /^미켈레 다 쿠네오/.test(x)); ADV(5); await SEA(-6, 36); return { ok: sv && DONE('a4_ransom') && SAID.some(x => /^카탈리나/.test(x)), note: SAID.length + '줄' }; });
+    await step('세 바다 ① 교황청·프랑스: 그라빌 제독의 호송선(해전) → 빈 관 · 로마의 주소 · 후안의 쪽지', async () => { WIN(9, 42, 3); await SEA(9, 42); const b = BATTLES.length; await SEA(9, 42); return { ok: G.Game.state.arslan.fleet.pap === 10 && b === 6 && DONE('a4_pap_after') && ITEM('ar_address') && SAID.some(x => /후안 보르자/.test(x)), note: SAID.length + '줄' }; });
+    await step('세 바다 ② 로도스 구호기사단: 그 바다의 해전 3승 → 노에 묶인 사람들(당부아즈 · 해전) → 오루츠 · 딜샤드의 원장', async () => {
       await SEA(28, 36.2); const early = DONE('a4_rho_head'); WIN(28, 36, 2); const two = G.Game.state.arslan.fleet.rho; WIN(-40, 40, 3); const stray = G.Game.state.arslan.fleet.rho; WIN(28, 36, 1);
       await SEA(28, 36.2); const b = BATTLES.length; await SEA(28, 36.2); const t = G.Game.state.arslan;
-      return { ok: !early && two === 2 && stray === 2 && b === 6 && DONE('a4_rho_after') && ITEM('ar_ledger') && t.fleet.rho === 10 && t.flags.sea_rho != null && SAID.some(x => /^오루츠 레이스/.test(x)) && SAID.some(x => /카슴 베이/.test(x)) && !HAS('oruc'), note: '선단 ' + t.fleet.rho + '/10 · ' + SAID.length + '줄' };
+      return { ok: !early && two === 2 && stray === 2 && b === 7 && DONE('a4_rho_after') && ITEM('ar_ledger') && t.fleet.rho === 10 && t.flags.sea_rho != null && SAID.some(x => /^오루츠 레이스/.test(x)) && SAID.some(x => /카슴 베이/.test(x)) && !HAS('oruc'), note: '선단 ' + t.fleet.rho + '/10 · ' + SAID.length + '줄' };
     });
-    await step('세 바다 ② 오스만 함대: 해도에 없는 정박지(탐험) → 케말 레이스의 괴케(해전) → 한 번은 놓아준다', async () => { WIN(25, 39, 3); const n = G.Game.state.arslan.fleet.ott; await SEA(25, 39.5); const anc = DONE('a4_ott_anchor'); ADV(2); await SEA(26.2, 40); const b = BATTLES.length; await SEA(26.2, 40); return { ok: n === 3 && anc && b === 7 && BATTLES[6].n === 3 && DONE('a4_ott_after') && SAID.some(x => /^케말 레이스/.test(x)), note: SAID.length + '줄' }; });
-    await step('세 바다 ③ 교황청·프랑스: 그라빌 제독의 호송선(해전) → 빈 관 · 로마의 주소 · 후안의 쪽지', async () => { WIN(9, 42, 3); await SEA(9, 42); const b = BATTLES.length; await SEA(9, 42); return { ok: G.Game.state.arslan.fleet.pap === 10 && b === 8 && DONE('a4_pap_after') && ITEM('ar_address') && SAID.some(x => /후안 보르자/.test(x)), note: SAID.length + '줄' }; });
-    await step('미켈레 다 쿠네오: 두 번 받은 몸값 → 「선장, 되삼.」', async () => { await AT(7); const sv = DONE('a4_seville') && SAID.some(x => /^미켈레 다 쿠네오/.test(x)); ADV(5); await SEA(-6, 36); return { ok: sv && DONE('a4_ransom') && SAID.some(x => /^카탈리나/.test(x)), note: SAID.length + '줄' }; });
+    await step('세 바다 ③ 오스만 함대: 해도에 없는 정박지(탐험) → 케말 레이스의 괴케(해전) → 한 번은 놓아준다', async () => { WIN(25, 39, 3); const n = G.Game.state.arslan.fleet.ott; await SEA(25, 39.5); const anc = DONE('a4_ott_anchor'); ADV(2); await SEA(26.2, 40); const b = BATTLES.length; await SEA(26.2, 40); return { ok: n === 3 && anc && b === 8 && BATTLES[7].n === 3 && DONE('a4_ott_after') && SAID.some(x => /^케말 레이스/.test(x)), note: SAID.length + '줄' }; });
     await step('5막 마테우스의 경고 → 폭풍(마흐에게 지휘를) → 얼음 장수의 골목', async () => { ADV(8); await AT(34); const w = DONE('a5_warn'); ADV(3); await SEA(-40, 40); const st = DONE('a5_storm') && G.Game.state.arslan.picks.includes('마흐에게 지휘를 맡긴다'); await AT(78); return { ok: w && st && DONE('a5_cairo') && SAID.some(x => /^마테우스/.test(x)) && !HAS('mateus'), note: SAID.length + '줄' }; });
-    await step('5막 사카이: 최악의 첫 만남 → 솔기 그림 → 도주선(해전) → 붉은 옷·소개 편지 · 오토즈루', async () => { await AT(192); const sk = DONE('a5_sakai') && DONE('r_sayo') && SAID.some(x => /^황규/.test(x)) && SAID.some(x => /^박월담/.test(x)); await SEA(135, 34); const b = BATTLES.length; await SEA(135, 34); return { ok: sk && b === 9 && DONE('a5_after') && HAS('ar_sayo') && ITEM('ar_robe') && ITEM('ar_intro'), note: SAID.length + '줄' }; });
-    await step('6막 동료들: 별에서 온 소년 · 셰헤라자드 · 카라야 · 마히나 · 브리트스 · 바사비', async () => {
-      await AT(89); const lp = HAS('little_prince') && G.Game.state.lprince.revealed === true;
-      ADV(6); await AT(78); await SEA(-70, 19); await SEA(-150, -17); await SEA(-8.7, 36.8); await AT(152); const s = G.Game.state;
-      return { ok: lp && ['scheherazade', 'ar_inaya', 'ar_mahina', 'ar_leonor', 'ar_devi'].every(HAS) && s.legend.sche.done === 1, note: s.mates.length + '명' };
+    await step('5막 캘리컷과 코친 · 처방 대기와 마흐의 버클', async () => {
+      await AT(192); await AT(154); const held = !DONE('a5_sakai') && !HAS('ar_soyara');
+      await AT(152); await AT(154); const met = SAID.some(x=>x.includes('문턱이 없어'));
+      ADV(14); await AT(169); const early = !DONE('s_devi') && !HAS('ar_wulan');
+      const lead = G.Arslan.tavernLeads()[0];
+      ADV(1); await AT(160);
+      return {ok:held && early && met && HAS('ar_devi') && HAS('ar_soyara') && lead.id==='s_devi' && /버클/.test(lead.text) && /1일 남았/.test(lead.text) && ITEM('ar_buckle')};
     });
-    await step('6막 에스텔리나(감춘 편지 → 스무 날 뒤 고백) · 촉토(한 달 뒤 씨감자)', async () => { await AT(28); const v1 = DONE('r_viola') && !HAS('ar_viola'); ADV(20); await AT(34); await AT(34); const v2 = HAS('ar_viola'); await AT(220); const k1 = DONE('r_kya') && !HAS('ar_kya'); ADV(30); GOLD(3000); await AT(220); return { ok: v1 && v2 && k1 && HAS('ar_kya') && G.Game.state.mates.length === 19, note: '열아홉 동료' }; });
-    await step('6막 배 위의 장면들: 물맛 지도 · 한 그릇 더 · 웃음 · 귀환로 · 처방 · 다섯 번만', async () => { for (let i = 0; i < 6; i++) { ADV(15); await SEA(-40, 40); } ADV(15); await AT(0); return { ok: ['s_prince', 's_sche', 's_inaya', 's_mahina', 's_kya', 's_devi'].every(DONE) && ITEM('ar_buckle'), note: '' }; });
+    await step('5막 자바에서 천주까지 · 다른 항구와 재입항', async () => {
+      await AT(175); await AT(168); const held = !HAS('ar_yunxian') && !HAS('ar_wulan');
+      await AT(169); await AT(169); await AT(177); const local = HAS('ar_wulan') && !HAS('ar_yunxian');
+      await AT(175); return {ok:held && local && HAS('ar_yunxian') && !DONE('a5_sakai')};
+    });
+    await step('5막 사카이: 최악의 첫 만남 → 솔기 그림 → 도주선(해전) → 붉은 옷·소개 편지 · 오토즈루', async () => { await AT(192); const sk = DONE('a5_sakai') && DONE('r_sayo') && SAID.some(x => /^황규/.test(x)) && SAID.some(x => /^박월담/.test(x)); await SEA(135, 34); const b = BATTLES.length; await SEA(135, 34); return { ok: sk && b === 9 && DONE('a5_after') && HAS('ar_sayo') && ITEM('ar_robe') && ITEM('ar_intro'), note: SAID.length + '줄' }; });
+    await step('6막 귀항길 · 남태평양과 안데스', async () => {
+      await SEA(-150,-17); ADV(10); await SEA(-140,-15); await AT(220); ADV(30); GOLD(3000); await AT(220);
+      ADV(3); await SEA(-85,-5);
+      return {ok: HAS('ar_mahina') && HAS('ar_kya') && DONE('s_kya') && !HAS('ar_ceiba')};
+    });
+    await step('6막 카라야 → 아이티 앞바다의 세이바 → 카디스에서 재회', async () => {
+      await SEA(-77,18); await SEA(-16.2,11.3); const held = HAS('ar_inaya') && !HAS('ar_ceiba');
+      await SEA(-70,17.5); const shown = SAID.some(x=>x.includes('왕 거 아니야'));
+      ADV(10); await AT(8); return {ok:held && shown && HAS('ar_ceiba') && DONE('s_inaya') && G.Game.state.mates.length===19};
+    });
     await step('7막 출항 1년 뒤: 청혼 — 미루면 다시 열린다 · 세 사람이 스스로 승낙한다', async () => {
       const t = G.Game.state.arslan; await AT(112); const early = DONE('w_firuze'); G.BALANCE.arslan.wedDays = WED_DAYS; ADV(400);
       PICK = 1; await SEA(-40, 40); const waited = !DONE('w_gulizar') && t.cool.w_gulizar > 0 && !t.wed.ar_gulizar && ITEM('ar_letter');
@@ -228,7 +265,7 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
     const restored = await page.evaluate(async () => {
       const current = G.Game.state;
       const raw = JSON.parse(G.State.serialize());
-      const joins = G.ARSLAN.beats.filter(b => b.act === 4 && b.at === 'chain' && b.then.join);
+      const joins = G.ARSLAN.beats.filter(b => /^j_/.test(b.id));
       for (const b of joins) {
         delete raw.arslan.beats[b.id];
         raw.mates = raw.mates.filter(m => !b.then.join.includes(m.id));
@@ -240,7 +277,9 @@ function ok(v, msg) { if (!v) throw new Error('✗ ' + msg); passed++; console.l
       G.Game.state = saved;
       try {
         const guild = saved.arslan.beats.a4_guild, gold = saved.player.gold;
-        for (const b of joins) await SEA(-40, 40);
+        await SEA(-40,40); await SEA(-40,40);
+        if (HAS('ar_ceiba') || HAS('ar_soyara') || HAS('ar_yunxian') || HAS('ar_wulan')) return false;
+        await AT(154); await AT(169); await AT(175); await SEA(-70,17.5);
         return Number.isFinite(saved.fleet.crew) && saved.fleet.crew > 0 && saved.fleet.food > 0 && saved.fleet.water === 0 &&
           joins.every(b => DONE(b.id) && HAS(b.then.join[0])) && saved.mates.length === 19 &&
           !G.Arslan.seaPending() && saved.arslan.beats.a4_guild === guild && saved.player.gold === gold;

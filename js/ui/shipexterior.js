@@ -67,7 +67,7 @@
       '<label>돛 접기 <input class="cx-fold" type="range" min="0" max="100" value="0"></label>' +
       '<button class="btn small cx-out" aria-label="축소">−</button><button class="btn small cx-in" aria-label="확대">＋</button></div></div>' +
       '<div class="cx-side parch"><div class="cx-tabs"><button class="btn small cx-owned">내 배</button>' +
-      '<button class="btn small cx-all">모든 선종</button></div>' +
+      '<button class="btn small cx-all">공개된 선종</button></div>' +
       '<div class="cx-pick"><button class="btn small cx-prev" aria-label="이전 배">‹</button>' +
       '<select class="cx-select" aria-label="살펴볼 배"></select><button class="btn small cx-next" aria-label="다음 배">›</button></div>' +
       '<div class="cx-detail" aria-live="polite"><div class="cx-count"></div><b class="cx-name"></b>' +
@@ -113,7 +113,7 @@
     }
     function switchList(all) {
       var type = current ? current.type : typeId;
-      catalog = all; list = all ? G.SHIP_TYPES : owned;
+      catalog = all; list = all ? G.SHIP_TYPES.filter(G.YardResearch.knownShip) : owned;
       el('all').setAttribute('aria-pressed', String(all)); el('owned').setAttribute('aria-pressed', String(!all));
       pick.replaceChildren();
       list.forEach(function (v) { pick.add(new Option(all ? v.name : v.name + '호', all ? v.id : v.uid)); });

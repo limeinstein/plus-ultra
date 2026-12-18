@@ -135,14 +135,14 @@
       if (sp) {
         cl = ensure(); cl.call = { sp: sp.id, day: s.day, n: n, generation: generation() };
         var msg = sp.bld === 'mansion' ? fill(L.councilNews, { seat: seatName(sp) }) : fill(n ? L.newsAgain : L.news);
-        out.push({ icon: 'crown', text: msg, history: true });
+        out.push({ icon: 'crown', text: msg, history: true, historyType: 'player' });
         G.State.log(msg);
       }
     }
     CO.list().forEach(function (e) {
       if (e.stage >= 1 && e.stage <= 3 && !e.need && e.nextDay != null && s.day >= e.nextDay) {
         e.need = newNeed(e); e.nextDay = null;
-        out.push({ icon: 'seal', text: fill(L.askNews, { colony: e.name, good: goodName(e.need.good), qty: e.need.qty }), history: true });
+        out.push({ icon: 'seal', text: fill(L.askNews, { colony: e.name, good: goodName(e.need.good), qty: e.need.qty }), history: true, historyType: 'player' });
       }
     });
     // 부름을 내린 군주가 바뀌면 지금 계신 분이 이어 받는다
@@ -320,7 +320,7 @@
     e.name = name; e.stage = 1; e.founded = U.dateNum(s.date); e.built = kindsOf(0).concat(kindsOf(1));
     e.need = newNeed(e);
     CO.sync(e);
-    G.State.log(fill(L.founded, { place: site.name, colony: name }));
+    G.State.logHistory(fill(L.founded, { place: site.name, colony: name }), 'player');
     if (G.Fame) G.Fame.add('ex', K().foundFame || 0);
     if (G.Game.refreshHud) G.Game.refreshHud();
     await say(L.named, who, { colony: name });

@@ -40,6 +40,9 @@
  for(var j=0;j<10;j++)for(var k=0;k<8;k++)
    G.EXPLORATION_REGIONS.parts.push([(k<4?'ridge-':'tree-reg-')+j+'-'+k%4,k*224,j*192,224,192]);
  // 바닥마다 다른 윤곽을 섞되 줄기와 바위 밑동을 같은 높이에 맞춘다.
+ G.NATURE_SLOPES={key:'terrain/nature-slopes',width:1792,height:1344,parts:[]};
+ for(var s=0;s<7;s++)for(var v=0;v<8;v++)
+   G.NATURE_SLOPES.parts.push(['slope-'+s+'-'+v,v*224,s*192,224,192]);
  G.GRASSLAND={key:'terrain/grassland',width:1792,height:960,parts:[]};
  ['tree-flat','detail-grass-plume','kopje','shelf','tree-cliff'].forEach(function(type,row){
    for(var col=0;col<8;col++)G.GRASSLAND.parts.push([type+'-'+col,col*224,row*192,224,192]);
@@ -185,7 +188,7 @@
   {id:'gangotri-gaumukh',discovery:'gangotri',lon:79.08,lat:30.93,kind:'gangotri',width:.37,afterDiscovery:true},
   {id:'perito-icefront',discovery:'peritomoreno',lon:-73.025,lat:-50.332,kind:'perito',width:.32,afterDiscovery:true,lakeFront:true},
   {id:'caspian-shore',discovery:'ds_632',lon:49.876,lat:40.212,kind:'caspian',width:.31,afterDiscovery:true,lakeFront:true},
-  {id:'aztlan-islet',discovery:'aztlan',lon:-112.52988,lat:41.0033,kind:'aztlan',width:.24,foot:.79,afterDiscovery:true},
+  {id:'aztlan-islet',discovery:'aztlan',lon:-112.52988,lat:41.0033,kind:'aztlan',width:.24,foot:.79,afterDiscovery:true,lakeIslet:true},
   {id:'kuangsi-terraces',discovery:'kuangsi',lon:101.85644,lat:19.70622,kind:'kuangsi',width:.25,afterDiscovery:true},
   {id:'lushan-falls',discovery:'lushan',lon:115.94283,lat:29.77761,kind:'lushan',width:.28,afterDiscovery:true},
   {id:'prismatic-spring',discovery:'prismatic',lon:-110.9309,lat:44.70427,kind:'prismatic',width:.24,afterDiscovery:true},
@@ -338,6 +341,52 @@
   ds_388:[[.28,.58,.44,.37],[.52,.62,.45,.47],[.70,.66,.36,.32]]
  };
  // 원화에서 실제로 물이 보이는 곳의 중심과 가로·세로 반지름. 얼음과 돌에 반사광이 걸리지 않는다.
+ // 자연 발견물 주변의 주된 사면, 바닥색, 나무와 작은 식생. 같은 기후권에서도 명소별로 구분한다.
+ G.LANDSCAPE_HABITATS={
+   granite:{sites:'huangshan taishan huashan emeishan yandang ds_379 lushan nachi',slope:0,soil:'#52593b',trees:'cliff pine cliff reg-0',low:'bank-granite plant-lichen plant-fern'},
+   karst:{sites:'trangan zhangjiajie guilin wuyishan shilin phongnha huangguoshu ds_645',slope:1,soil:'#415234',trees:'bamboo reg-4 cliff',low:'bank-moss plant-fern bank-fern'},
+   snow:{sites:'everest kailash machapuchare gangotri yulong belukha torrespaine otgontenger aconcagua ds_631 ds_643 ds_647 ds_649 ds_400 matterhorn',slope:2,soil:'#69707b',trees:'',low:'bank-slate bank-snow bank-granite'},
+   alpine:{sites:'vihren yosemite yarlung ds_648 moraine ds_377 tianchi craterlake',slope:0,soil:'#4d5347',trees:'fir reg-6 pine',low:'plant-lichen bank-granite bank-moss'},
+   conifer:{sites:'cedars redwood devilstower kamgeysers prismatic oldfaithful lenapillars oymyakon asbyrgi',slope:1,soil:'#464830',trees:'cedar fir reg-6',low:'plant-fern bank-gravel plant-juniper'},
+   temperate:{sites:'niagara ds_650 mammothcave dallake tor',slope:1,soil:'#536033',trees:'reg-4 beech birch oak',low:'bank-moss plant-berry bank-fern'},
+   rainforest:{sites:'adamspeak angelfalls iguazu youth guatavita roraima jogfalls kinabalu kuangsi chocolatehills',slope:1,soil:'#314724',trees:'reg-3 tropical kapok',low:'detail-broadleaf-amazon plant-fern plant-heliconia detail-fern-amazon'},
+   lakeside:{sites:'baikal khovsgol',slope:0,soil:'#525946',trees:'fir reg-6',low:'bank-shingle bank-sedge plant-lichen'},
+   highlake:{sites:'manasarovar qinghaihu namtso titicaca',slope:2,soil:'#89724d',trees:'',low:'bank-granite plant-lichen plant-steppe'},
+   drylake:{sites:'ds_633 ds_636 ds_641 deadsea lakevan',slope:5,soil:'#aba46b',trees:'',low:'bank-shingle bank-gravel plant-straw'},
+   sound:{sites:'dongting sanxia',slope:1,soil:'#486639',trees:'willow bamboo reg-4',low:'bank-reeds bank-marsh bank-sedge'},
+   wetland:{sites:'everglades pantanal amazon ds_640 ds_386 toba',slope:1,soil:'#3e5633',trees:'reg-3 tropical palm',low:'bank-reeds bank-marsh bank-sedge plant-cattail'},
+   savanna:{sites:'serengeti ds_387 ds_388 kilimanjaro solomon ds_646',slope:5,soil:'#a58337',trees:'flat',low:'detail-grass-plume plant-savanna detail-grass-savanna'},
+   heath:{sites:'flowers ds_389 pergusa hermescave orkhonfalls',slope:0,soil:'#817343',trees:'reg-7',low:'plant-sage plant-berry plant-meadow'},
+   basalt:{sites:'bromo gullfoss vinicunca cerrorico gobi',slope:0,soil:'#715942',trees:'',low:'bank-slate plant-lichen bank-gravel'},
+   redrock:{sites:'uluru canyon monument wadirum bayanzag huoyan delicatearch bryce jebelshams sinai',slope:3,soil:'#ae6237',trees:'',low:'shelf plant-sage plant-straw'},
+   dune:{sites:'sahara ds_385 ds_629 mingsha elsentasarkhai khongoryn rubalkhali',slope:4,soil:'#c78a49',trees:'',low:'shelf'},
+   steppe:{sites:'mojave barringer deathvalley atacama hukou monumentrocks',slope:5,soil:'#a78157',trees:'',low:'shelf plant-dwarf plant-straw'},
+   mineral:{sites:'uyuni pamukkale whitedesert lencois ds_644 pinklake',slope:6,soil:'#cdc2a8',trees:'',low:'bank-shingle bank-gravel'}
+ };
+ // 양쪽 경사가 크게 다른 곳은 사면의 끝과 주향을 직접 정한다.
+ // [발치의 가로 위치, 기준선에서 아래로 내려간 거리, 너비, 높이, 사면 종류]는 명소 그림 폭을 기준으로 한다.
+ G.LANDSCAPE_SPURS={
+   niagara:[[-.13,-.30,1.02,.46,1],[.09,-.07,.59,.37,1],[.95,-.20,.75,.62,1],[1.19,-.04,.67,.29,1]],
+   iguazu:[[-.14,-.28,.77,.58,1],[.13,-.11,.53,.68,1],[1.06,-.02,.86,.66,1]],
+   lushan:[[-.16,-.31,.95,.82,1],[.14,-.27,.61,.83,0],[.91,-.11,.72,.58,1]],
+   ds_388:[[-.16,-.06,.94,.39,5],[.09,.02,.59,.37,1],[.95,-.01,.72,.38,1]],
+   ds_379:[[-.20,-.1,.97,.64,0],[.11,.035,.62,.56,0],[.86,-.04,.59,.36,0]],
+   canyon:[[-.01,-.13,.97,.52,3],[.13,.12,.62,.45,3],[.84,.085,.60,.55,3]],
+   monument:[[-.22,-.09,.94,.32,3],[.99,-.12,.72,.43,3],[1.15,.02,.74,.27,3]],
+   uluru:[[-.19,.01,.98,.23,3],[.96,-.04,.64,.22,3],[1.19,-.04,.67,.17,5]],
+   kilimanjaro:[[-.04,-.01,.87,.51,1],[.87,-.02,.73,.47,1],[1.13,.04,.92,.32,5]],
+   roraima:[[-.13,-.17,.95,.82,1],[.20,-.09,.65,.59,1],[.99,.02,1.08,.60,1]],
+   moraine:[[.01,-.26,.87,.90,2],[-.08,-.01,.63,.52,1],[.96,-.15,.84,.69,0]],
+   ds_377:[[-.07,-.10,.74,.51,1],[1.02,-.19,1.03,.65,1],[.95,.04,.89,.44,0]]
+ };
+ // 물이 빠져나가는 홈의 가로·세로 위치, 소의 너비, 지도에서 확인한 하류 방향. 방향이 없으면 소에서 끝난다.
+ G.LANDSCAPE_OUTLETS={
+   niagara:[.46,.82,.43,-.27,-.07], iguazu:[.61,.86,.29,-.25,.16], ds_388:[.54,.69,.23,.04,.23],
+   lushan:[.59,.90,.32,.02,.06], kuangsi:[.55,.87,.29,-.04,.1], hukou:[.51,.83,.36,-.23,.30],
+   angelfalls:[.53,.84,.19], gullfoss:[.65,.88,.24], ds_650:[.55,.87,.35], huangguoshu:[.49,.83,.39],
+   nachi:[.50,.84,.24], jogfalls:[.66,.87,.19], orkhonfalls:[.59,.72,.26],
+   canyon:[.55,.88,.10,0,.14],yarlung:[.15,.92,.11,-.03,.06]
+ };
  G.LANDSCAPE_POOL_LIGHTS={
   chilika:[[.46,.37,.105,.021],[.68,.46,.068,.018],[.32,.10,.052,.012]],
   pergusa:[[.42,.47,.14,.051],[.61,.44,.102,.040],[.49,.59,.113,.027]],

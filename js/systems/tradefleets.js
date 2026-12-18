@@ -145,7 +145,7 @@
       if (T.open[r.id] == null) {
         if (!isPublic(s, r.disc)) return;
         T.open[r.id] = s.day; T.told[r.id] = TF.fleets(r.id);
-        out.push({ icon: 'ship', history: true, text: '【교역 항로】 ' + r.name + U.jx(r.name, '이/가') + ' 열렸다. ' + r.nat + '의 상선대 ' + T.told[r.id] + '함대가 ' + r.from + U.jx(r.from, '과/와') + ' ' + farPorts(r) + ' 사이를 오가기 시작했다. ' + homeName(r) + '에서는 ' + goodsText(r.goods) + ' 값이 차츰 내리고, ' + farPorts(r) + '에서는 ' + goodsText(r.back) + U.jx(goodsText(r.back).split('·').pop(), '이/가') + ' 흔해질 것이다. 상선대는 ' + k.stepYears + '년마다 한 함대씩 늘어난다.' });
+        out.push({ icon: 'ship', history: true, historyType: 'changed', text: '【교역 항로】 ' + r.name + U.jx(r.name, '이/가') + ' 열렸다. ' + r.nat + '의 상선대 ' + T.told[r.id] + '함대가 ' + r.from + U.jx(r.from, '과/와') + ' ' + farPorts(r) + ' 사이를 오가기 시작했다. ' + homeName(r) + '에서는 ' + goodsText(r.goods) + ' 값이 차츰 내리고, ' + farPorts(r) + '에서는 ' + goodsText(r.back) + U.jx(goodsText(r.back).split('·').pop(), '이/가') + ' 흔해질 것이다. 상선대는 ' + k.stepYears + '년마다 한 함대씩 늘어난다.' });
         G.State.log('교역 항로: ' + r.name + ' 개통 — 상선대 ' + T.told[r.id] + '함대');
         return;
       }
@@ -154,7 +154,7 @@
       if (n > (T.told[r.id] || 0)) {
         T.told[r.id] = n;
         var full = n >= k.max;
-        out.push({ icon: 'ship', history: true, text: '【교역 항로】 ' + r.name + '의 상선대가 ' + n + '함대로 늘었다' + (full ? ' — 이제 더는 늘지 않는다' : '') + '. ' + homeName(r) + '의 ' + goodsText(r.goods) + ' 값이 더 내리고, ' + farPorts(r) + ' 쪽에서는 사 가려는 배가 몰려 값이 오른다.' });
+        out.push({ icon: 'ship', history: true, historyType: 'changed', text: '【교역 항로】 ' + r.name + '의 상선대가 ' + n + '함대로 늘었다' + (full ? ' — 이제 더는 늘지 않는다' : '') + '. ' + homeName(r) + '의 ' + goodsText(r.goods) + ' 값이 더 내리고, ' + farPorts(r) + ' 쪽에서는 사 가려는 배가 몰려 값이 오른다.' });
         G.State.log('교역 항로: ' + r.name + ' 상선대 ' + n + '함대' + (full ? ' (최대)' : ''));
       }
     });

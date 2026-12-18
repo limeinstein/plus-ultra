@@ -99,7 +99,13 @@
   YS.daily = function () {
     var s = S(), b = st(), out = []; if (!b) return out;
     var t = today(), told = b.told, met = !!(b.song || b.feast || b.bride), east = met || !!(s.loc && s.loc.lon != null && s.loc.lon > 95);
-    function news(key, ok, icon, text) { if (!told[key] && t >= NEWS_AT[key] && ok) { told[key] = 1; out.push({ icon: icon, history: true, text: text }); } }
+    function news(key, ok, icon, text) {
+      if (!told[key] && t >= NEWS_AT[key] && ok) {
+        told[key] = 1;
+        var changed = key === 'coupNews' && saved;
+        out.push({ icon: icon, history: true, historyType: changed ? 'changed' : null, text: text });
+      }
+    }
     news('palace', b.song === 'kind' || b.song === 'gift' || b.song === 'pass', 'crown', '【대궐에 든 노비】 제안대군 집의 노비 장녹수가 임금의 눈에 들어 대궐에 들어갔다고 한다. 남편과 아들이 있는 몸이었다. 임금은 그녀를 「숙원」으로 삼았다.' + (b.song === 'kind' ? ' 대궐에서 들리는 노래 가운데, 바다 건너의 뱃노래 가락이 섞여 있다는 말이 돈다.' : ''));
     news('gapja', east, 'skull', '【갑자사화】 임금이 어머니 폐비 윤씨가 사약을 받던 날의 피 묻은 적삼을 보았다고 한다. 그날의 일에 얽힌 대신들이 줄줄이 죽고, 무덤 속의 사람까지 꺼내어 벌했다.');
     news('hangul', met, 'scroll', '【언문 금지】 임금의 잘못을 언문(한글)으로 적은 투서가 거리에 나붙었다. 임금은 범인을 찾지 못하자 언문을 가르치지도 배우지도 말라 명하고, 언문 책을 불태우게 했다.');
