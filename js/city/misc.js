@@ -21,25 +21,29 @@
   INN.sub = function (c) { return '하룻밤 금화 ' + R.innCost(c) + '닢'; };
   INN.menu = function (c) {
     return [
-      { label: '숙박', icon: 'bed', onClick: function () { return INN.stay(c); } },
-      { label: '항해사를 찾는다', icon: 'people', sub: (function () { var n = C.B.tavern.candidates(c).length; return n ? n + '명' : '없다'; })(), onClick: function () { return C.B.tavern.hire(c, innWife()); } },
-      { label: '부하편성', icon: 'people', sub: S().mates.length + '명', onClick: function () { return C.B.tavern.organize(); } },
+      { label: '숙박', work: 'free', stay: true, icon: 'bed', onClick: function () { return INN.stay(c); } },
+      { label: '항해사를 찾는다', work: 'recruit', icon: 'people', sub: (function () { var n = C.B.tavern.candidates(c).length; return n ? n + '명' : '없다'; })(), onClick: function () { return C.B.tavern.hire(c, innWife()); } },
+      { label: '부하편성', work: 'organize', icon: 'people', sub: S().mates.length + '명', onClick: function () { return C.B.tavern.organize(); } },
       G.MateTalk ? G.MateTalk.menuItem(c) : null,
-      { label: '허드렛일', icon: 'tools', sub: (function () { var L = INN.workLeft(), j = S().player.innJob; if (INN.relief(c)) return '궁핍 — 날수 제한 없음'; return L <= 0 ? '쉬어야 함 (숙박 ' + Math.max(1, innCfg().restNights - ((j && j.rest) || 0)) + '밤)' : j && j.used ? '남은 ' + L + '일' : ''; })(), onClick: function () { return INN.work(c); } },
-      { label: '기능', icon: 'gear', sub: INN.canSave(c) ? '저장 가능' : '', onClick: function () { return INN.func(c); } }
+      { label: '허드렛일', work: 'chores', transaction: true, icon: 'tools', sub: (function () { var L = INN.workLeft(), j = S().player.innJob; if (INN.relief(c)) return '궁핍 — 날수 제한 없음'; return L <= 0 ? '쉬어야 함 (숙박 ' + Math.max(1, innCfg().restNights - ((j && j.rest) || 0)) + '밤)' : j && j.used ? '남은 ' + L + '일' : ''; })(), onClick: function () { return INN.work(c); } },
+      { label: '기능', work: 'free', icon: 'gear', sub: INN.canSave(c) ? '저장 가능' : '', onClick: function () { return INN.func(c); } }
     ];
   };
   INN.canSave = function (c) { var d = S().settings.diff; if (d === 'hell' && G.Hell) return G.Hell.canSave(c); return d !== 'original' || R.isHomeNation(c); };   // 헬: 모국·작위를 받은 나라의 여관에서만
-  INN.stay = async function (c) {
-    var s = S(), cost = R.innCost(c), limit = Math.min(60, G.Game.daysUntilStop());
+  INN.stay = async function (c, opts) {
+    var s = S(), B = G.BALANCE.cityWork, cost = opts && opts.free ? 0 : R.innCost(c);
+    var limit = Math.min(60, G.Game.daysUntilStop());
     if (!limit) return;
-    var n = await UI.number({ title: '숙박', text: innLine('선불이에요. 하룻밤에 금화 ' + cost + '닢인데, 며칠 묵으시겠어요?', '방값은 미리 받습니다. 하룻밤에 금화 ' + cost + '닢인데, 며칠 묵으시겠습니까?') + (limit < 60 ? '\n현재는 최대 ' + limit + '박까지 묵을 수 있습니다.' : ''), min: 1, max: limit, value: 1, unit: '박',
-      quick: [1, 7, 30].filter(function (d) { return d <= limit; }).map(function (d) { return { label: d + '박', value: d }; }), info: function (d) { return '비용 금화 ' + U.num(d * cost) + '닢'; } });
+    var n = opts && opts.escorted ? 1 : await UI.number({ title: '숙박',
+      text: '하룻밤에 금화 ' + cost + '닢입니다. 며칠 묵으시겠습니까?\n1박에 피로 ' + B.restPerNight + '% 감소 · 연속 ' + B.fullNights + '박이면 완전 회복' +
+        (limit < 60 ? '\n현재는 최대 ' + limit + '박까지 묵을 수 있습니다.' : ''), min: 1, max: limit, value: 1, unit: '박',
+      quick: [1, B.fullNights, 7, 30].filter(function (d) { return d <= limit; }).map(function (d) { return { label: d + '박', value: d }; }),
+      info: function (d) { return '비용 금화 ' + U.num(d * cost) + '닢 · 피로 ' + Math.round(s.fleet.fatigue || 0) + '% → ' + G.CityWork.afterRest(s, d, s.day) + '%'; } });
     if (!n || S() !== s) return;
     n = Math.min(n, limit, G.Game.daysUntilStop());
     if (!n) return;
     if (s.player.gold < n * cost) { await C.say(innWife(), innLine('소지금이 모자라시네요.', '손님, 가진 돈이 모자라시는군요.')); return; }
-    var msgs = [];
+    var msgs = [], oldFatigue = Math.round(s.fleet.fatigue || 0);
     await UI.fade(async function () {
       if (S() !== s) return;
       var before = s.day;
@@ -47,17 +51,22 @@
       msgs = await G.Game.passDays(n, true);
       s.player.gold += (n - (s.day - before)) * cost;
       n = s.day - before;
+      if (n > 0 && S() === s) {
+        G.CityWork.afterRest(s, n, before, true);
+        C.morning();
+        G.Game.refreshHud();
+      }
     });
     if (S() !== s || !n) return;
     // 묵는 동안 수명이 다했다: 그 이야기(js/systems/lifespan.js)가 이어지니 「피로가 풀렸다」는 하지 않는다 (QA 2026-10-10)
     if (G.Game.timeStopped()) { var nw = msgs.filter(function (m) { return m.history; }); if (nw.length) await C.news(nw); return; }
-    s.fleet.fatigue = 0; s.player.hp = Math.min(100, s.player.hp + 30 * n);
+    s.player.hp = Math.min(100, s.player.hp + 30 * n);
     var rested = innRest(n);   // 허드렛일로 지친 몸: 열흘 넘게 묵으면 다시 석 달 일할 수 있다
     msgs.filter(function (m) { return !m.history && !m.rivalAnnouncement; }).forEach(function (m) { UI.toast(m.text, m.icon); });
     var news = msgs.filter(function (m) { return m.history; }); if (news.length) await C.news(news);
     if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();   // 기한을 넘긴·거둬들인 조합 의뢰 (js/systems/quest.js)
     G.Game.refreshHud();
-    await UI.say('피로가 풀렸다! 체력이 회복됐다!' + (rested === 'fresh' ? '\n허드렛일로 지친 몸도 다 나았다 — 다시 석 달까지 일할 수 있다.' : rested ? '\n(허드렛일로 지친 몸은 아직이다 — 여관에서 ' + rested + '밤 더 묵어야 다시 일할 수 있다)' : '') + '\n(' + U.fmtDate(s.date) + ')', {});
+    await UI.say(n + '박 숙박 · 피로 ' + oldFatigue + '% → ' + Math.round(s.fleet.fatigue) + '% · 체력 회복' + (rested === 'fresh' ? '\n허드렛일로 지친 몸도 다 나았다 — 다시 석 달까지 일할 수 있다.' : rested ? '\n(허드렛일로 지친 몸은 아직이다 — 여관에서 ' + rested + '밤 더 묵어야 다시 일할 수 있다)' : '') + '\n(' + U.fmtDate(s.date) + ')', {});
     if (G.Family && G.Family.innEvent) await G.Family.innEvent(c);
     // 숙박 대사와 다른 소식이 끝난 뒤에도 첫 발표 기록을 읽을 시간을 준다.
     if (S() === s) msgs.filter(function (m) { return m.rivalAnnouncement; }).forEach(function (m) { UI.toast(m.text, m.icon); });
@@ -121,7 +130,7 @@
     if (!v) return;
     j.used = (j.used || 0) + v; j.rest = 0;
     var pay = Math.round(v * dailyPay);
-    s.player.gold += pay; s.fleet.fatigue = Math.max(0, s.fleet.fatigue - 20);
+    s.player.gold += pay;
     var lost = -G.Fame.add('so', -v * K.famePerDay);
     // 말 익히기 — 지력 50이면 하루가 하루, 지력이 높을수록 빨리
     var learned = '';
@@ -159,7 +168,7 @@
     v = Math.max(0, Math.min(v, s.day - day0));
     if (!v) return;
     var pay = Math.round(v * dailyPay);
-    s.player.gold += pay; s.fleet.fatigue = Math.max(0, s.fleet.fatigue - 20);
+    s.player.gold += pay;
     if (!(s.life && s.life.end) && li != null && lv0 < 3) {   // 말 익히기 (보통 허드렛일과 같다)
       var lw = s.player.lgWork || (s.player.lgWork = {}), lv = lv0; lw[li] = (lw[li] || 0) + v * (0.6 + (R.stat('int') || 50) / 125);
       while (lv < 3 && lw[li] >= K.langDays[lv]) { lw[li] -= K.langDays[lv]; lv++; }
@@ -300,11 +309,11 @@
   MK.help = function () { return '무기·도구·장신구 · 약 0~1개(' + G.BALANCE.marketMedicineDays + '일마다 입고) · 악기 최대 ' + G.BALANCE.marketInstrumentMax + '종(' + G.BALANCE.marketInstrumentDays + '일마다 교체)'; };
   MK.menu = function (c) {
     return [
-      { label: '구입', icon: 'coin', onClick: function () { return MK.buy(c); } },
-      { label: '매각', icon: 'sack', onClick: function () { return MK.sell(c); } },
+      { label: '구입', transaction: true, icon: 'coin', onClick: function () { return MK.buy(c); } },
+      { label: '매각', transaction: true, icon: 'sack', onClick: function () { return MK.sell(c); } },
       { label: '시세', icon: 'chart', sub: '물건 값 ' + Math.round(U.sum(Object.keys(R.ITEM_CATS), function (k) { return R.itemMult(c, { id: '_', kind: k }); }) / Object.keys(R.ITEM_CATS).length * 100) + '%', onClick: function () { return C.B.trade.quotes(c); } },
       acctLv() ? { label: R.purser() ? '값 후려치기' : '값 깎기', icon: 'scales', sub: mkDeal() ? (mkDeal().ok ? '성공 · 결제 협상 ' + Math.max(0, (G.Acct ? G.Acct.marketDeals() : acctLv()) - ((C.current() && C.current().mkBuyDeals) || 0)) + '번' : '실패') : R.purser() ? '경리 ' + R.purser().name : '회계 ' + acctLv(), dim: !!(C.current() && C.current().mk), onClick: function () { return MK.haggle(c); } } : null,
-      { label: '소지품', icon: 'chest', sub: R.slotsUsed() + '/' + R.ITEM_MAX, onClick: function () { return G.Info.open('items'); } },
+      { label: '소지품', work: 'free', icon: 'chest', sub: R.slotsUsed() + '/' + R.ITEM_MAX, onClick: function () { return G.Info.open('items'); } },
       // 발견물이 있을 것으로 짐작되는 고장의 시장: 그 발견물의 모조품 (js/systems/fakes.js) — 달마다 7일, 중도시 이상, 한 번에 2개
       G.Fakes && G.Fakes.shown(c) ? { label: '모조품 상인', icon: 'seal', sub: G.Fakes.left(c) ? G.Fakes.stock(c).length + '가지 · 오늘 ' + G.Fakes.left(c) + '개 남음' : '오늘 몫은 다 팔림', dim: !G.Fakes.left(c), onClick: function () { return G.Fakes.buy(c); } } : null
     ].filter(Boolean);
@@ -539,9 +548,9 @@
   CH.sub = function (c,arg) { var p=G.FaithVenues.place('church',c,arg);return p?G.FaithVenues.religion(p):C.relName(c); };
   CH.menu = function (c) {
     return [
-      { label: '기부', icon: 'coin', onClick: function () { return CH.donate(c); } },
-      { label: '기도', icon: 'pray', dim: C.current() && C.current().prayed, onClick: function () { return CH.pray(c); } },
-      { label: '치료를 부탁한다', icon: 'heart', sub: S().player.hp < 100 ? '건강 ' + Math.round(S().player.hp) : '', onClick: function () { return CH.heal(c); } }
+      { label: '기부', transaction: true, icon: 'coin', onClick: function () { return CH.donate(c); } },
+      { label: '기도', manual: true, work: 'pray', icon: 'pray', dim: C.current() && C.current().prayed, onClick: function () { return CH.pray(c); } },
+      { label: '치료를 부탁한다', manual: true, work: 'heal', icon: 'heart', sub: S().player.hp < 100 ? '건강 ' + Math.round(S().player.hp) : '', onClick: function () { return CH.heal(c); } }
     ];
   };
   CH.donate = async function (c) {
@@ -560,6 +569,7 @@
     s.flags.blessed = s.day + 120;      // 넉 달 동안 폭풍을 덜 만난다 (sea.js blessed)
     await UI.say('항해의 무사를 빌었다. 마음이 편안해진다. (넉 달 동안 폭풍을 조금 덜 만난다)', {});
     if (R.skill('theo') >= 1) { s.fleet.discipline = Math.min(100, s.fleet.discipline + 5); UI.toast('함께 기도한 선원들의 마음이 하나가 되었다. (규율 +5)', 'pray'); }
+    G.CityWork.spend('pray');
     if (G.Career) G.Career.pray();
   };
   CH.heal = async function (c) {
@@ -575,6 +585,7 @@
     } else if (!(await UI.confirm('치료비로 금화 ' + U.num(cost) + '닢을 헌금하겠습니까?', '헌금한다', '그만둔다'))) return;
     if (p.gold < cost) { UI.toast('소지금이 모자랍니다.', 'coin'); return; }
     p.gold -= cost; p.hp = 100; s.fleet.sick = 0;
+    G.CityWork.spend('heal');
     await C.say(who, offer ? '이제 안심하셔도 돼요. 다음 항해에서도 몸조심하세요.' : '이제 한결 나아졌소. 여행 중에도 몸조심하시오.');
   };
 
@@ -601,8 +612,8 @@
   LB.sub = function (c) { return '장서 ' + LB.books(c).length + '권'; };
   LB.menu = function (c) {
     return [
-      { label: '열람', icon: 'book', sub: '서가에서 책을 고른다', onClick: function () { return LB.shelf ? LB.shelf(c) : LB.read(c); } },
-      { label: '검색', icon: 'eye', onClick: function () { return LB.search(c); } },
+      { label: '열람', manual: true, range: ['skim', 'study'], icon: 'book', sub: '서가에서 책을 고른다', onClick: function () { return LB.shelf ? LB.shelf(c) : LB.read(c); } },
+      { label: '검색', manual: true, icon: 'eye', onClick: function () { return LB.search(c); } },
       G.Disc.studyMenu('library', function (trail) { return C.say(librarian(c), trail); })
     ].filter(Boolean);
   };
@@ -616,19 +627,20 @@
         !st.skOK ? skName + U.jx(skName, '을/를') + ' 아는 사람(제독 또는 부하 누구든)이 있어야 뜻을 풀 수 있다' :
         st.fresh ? '새 단서가 있을지도 모른다' : st.later ? '아직은 알아듣기 어려운 이야기가 남아 있다 — 세상을 더 알게 되면 다시 읽어 보자' : st.known ? '이미 아는 이야기뿐이다' : '';
       return { label: b.title, right: G.LANGS[b.lang] + ' ' + C.langPips(st.lang) + need + (s.flags['read_' + b.id] ? ' · 읽음' : ''), value: b.id, icon: 'book', disabled: false, desc: desc };
-    }), { width: 860, text: '책을 읽는 데 하루가 걸립니다. 도서관에서는 데리고 있는 부하 모두가 함께 읽습니다 — 그 책의 말을 읽을 사람과, 학문서는 그 학문을 아는 사람이 일행 가운데 있으면 됩니다.' });
+    }), { width: 860, text: '책 한 권에 1∼3시간이 걸립니다. 도서관에서는 데리고 있는 부하 모두가 함께 읽습니다 — 그 책의 말을 읽을 사람과, 학문서는 그 학문을 아는 사람이 일행 가운데 있으면 됩니다.' });
     if (!v) return;
     var b = G.BOOKS.filter(function (x) { return x.id === v; })[0], lv = R.langRead(b.lang);
     await C.say(librarian(c), '오래 기다리셨습니다. 이 책입니다.');
     if (lv === 0) { await UI.say('「' + b.title + '」\n…전혀 읽을 수 없는 글자다. ' + G.LANGS[b.lang] + '를 아는 사람이 있으면 좋을 텐데.', {}); return; }
-    G.Game.passDays(1); G.Game.refreshHud();
-    s.flags['read_' + b.id] = 1;
+
     // 학문: 글자는 읽어도 뜻을 풀 사람이 없으면 단서가 되지 않는다
     if (b.sk && R.skillRead(b.sk) < (b.lv || 1)) {
       var skn = G.SKILL_BY_ID[b.sk].name;
       await UI.say('「' + b.title + '」' + U.jx(b.title, '을/를') + ' 펼쳤다.\n글자는 읽을 수 있지만, ' + skn + U.jx(skn, '을/를') + ' 아는 사람이 없어 무슨 뜻인지 풀지 못했다.\n(' + skn + ' ' + (b.lv || 1) + '단계 필요 — 제독이 배우거나, 그 학문을 아는 부하를 데려오면 된다)', {});
       return;
     }
+    G.CityWork.spend(G.CityWork.book(b, s.flags['read_' + b.id]));
+    s.flags['read_' + b.id] = 1;
     var got = [];
     var vis = G.BookSeq ? (G.BookSeq.open(b) ? G.BookSeq.visible(b) : []) : b.discs;   // 차례 책: 연작의 앞 책·앞 대목부터 (js/data/cluebooks.js)
     var discs = vis.filter(function (id) { return G.DISC[id] && G.Disc.clueOk(G.DISC[id], 'book'); });   // 사료 갈래만 (js/data/clues.js)
@@ -657,6 +669,7 @@
     var v = await UI.choose('검색 — 어떤 책을 찾으십니까?', others.map(function (b) { return { label: b.title, right: G.LANGS[b.lang], value: b.id, icon: 'eye' }; }), { width: 720 });
     if (!v) return;
     var b = G.BOOKS.filter(function (x) { return x.id === v; })[0];
+    G.CityWork.spend('info');
     var where = b.libs.map(function (id) { return G.CITY_DATA[id].name; });
     await C.say(librarian(c), '안됐습니다만, 그 책은 여기에는 없습니다. ' + (where.length ? where.join(', ') + '의 도서관에 있다고 들었습니다.' : ''));
   };
@@ -677,10 +690,10 @@
       { label: '의뢰를 살펴본다', icon: 'scroll', sub: off.length ? off.length + '건' : '없다', dim: !off.length, onClick: function () { return GU.board(c); } },
       { label: '의뢰를 보고한다', icon: 'seal', sub: ready.length ? ready.length + '건' : '', dim: !ready.length, onClick: function () { return GU.report(c); } },
       { label: '맡은 의뢰', icon: 'book', sub: mine.length ? mine.length + '/' + G.Quest.MAX : '없다', dim: !mine.length, onClick: function () { return GU.mine(c); } },
-      { label: '특기 수행', icon: 'sword', onClick: function () { return GU.train(c); } },
-      { label: '어학 공부', icon: 'book', onClick: function () { return GU.lang(c); } }
+      { label: '특기 수행', manual: true, skillCourse: true, icon: 'sword', onClick: function () { return GU.train(c); } },
+      { label: '어학 공부', work: 'training', transaction: true, icon: 'book', onClick: function () { return GU.lang(c); } }
     ];
-    if(G.FaithVenues.place('guild',c))items.unshift({label:'훈장과 서책 열람',icon:'book',onClick:function(){return LB.shelf(c,'서당');}});
+    if(G.FaithVenues.place('guild',c))items.unshift({label:'훈장과 서책 열람',manual:true,range:['skim','study'],icon:'book',onClick:function(){return LB.shelf(c,'서당');}});
     return items;
   };
 
@@ -783,19 +796,26 @@
   GU.train = async function (c) {
     var s = S(), p = s.player, cap = R.skillCap(R.stat('int'));
     var v = await UI.choose('수행할 특기 (지력에 따라 최대 ' + Math.min(3, cap) + '단계)', G.SKILLS.map(function (sk) {
-      var lv = p.sk[sk.id] || 0, cost = (lv + 1) * 1500, days = (lv + 1) * 10;
+      var lv = p.sk[sk.id] || 0, cost = (lv + 1) * 1500, days = (lv + 1) * G.BALANCE.cityWork.skillDays;
       return { label: sk.name + ' ' + G.Info.pips(lv), right: lv >= Math.min(3, cap) ? '한계' : U.num(cost) + '닢 · ' + days + '일', value: sk.id, disabled: lv >= Math.min(3, cap), desc: sk.desc };
     }), { width: 620 });
     if (!v) return;
-    var lv = p.sk[v] || 0, cost = (lv + 1) * 1500, days = (lv + 1) * 10;
+    var lv = p.sk[v] || 0, cost = (lv + 1) * 1500, days = (lv + 1) * G.BALANCE.cityWork.skillDays;
     if (p.gold < cost) { UI.toast('소지금이 모자랍니다.', 'coin'); return; }
-    if (!(await UI.confirm(G.SKILL_BY_ID[v].name + ' 수행에 ' + days + '일, 금화 ' + U.num(cost) + '닢이 듭니다. 수행하겠습니까?', '수행한다', '그만둔다'))) return;
+    if (!(await UI.confirm(G.SKILL_BY_ID[v].name + ' 수행에 ' + days + '일, 금화 ' + U.num(cost) + '닢이 듭니다. 특기를 익히면 피로가 0%가 됩니다. 수행하겠습니까?', '수행한다', '그만둔다'))) return;
     p.gold -= cost;
     await UI.fade(function () { return G.Game.passDays(days, true); });
     if (S() !== s || (s.life && s.life.end)) return;
     if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();   // 기한을 넘긴·거둬들인 조합 의뢰 (js/systems/quest.js)
     var ch = 0.45 + R.stat('int') / 200 - lv * 0.08;
-    if (U.chance(ch)) { p.sk[v] = lv + 1; await C.say(master(c), '훌륭하네! ' + U.j(G.SKILL_BY_ID[v].name, '이/가') + ' 한 단계 올랐네.'); G.State.log(G.SKILL_BY_ID[v].name + ' 수행을 마쳤다. (' + (lv + 1) + '단계)'); }
+    if (U.chance(ch)) {
+      p.sk[v] = lv + 1;
+      s.fleet.fatigue = 0;
+      delete s.innRun;
+      G.Game.refreshHud();
+      await C.say(master(c), '훌륭하네! ' + U.j(G.SKILL_BY_ID[v].name, '이/가') + ' 한 단계 올랐네. (피로 0%)');
+      G.State.log(G.SKILL_BY_ID[v].name + ' 수행을 마쳤다. (' + (lv + 1) + '단계 · 피로 0%)');
+    }
     else await C.say(master(c), '아직 멀었군. 다음에 다시 도전하게.');
   };
   GU.lang = async function (c) {
@@ -843,9 +863,10 @@
     var s = S(), sb = s.stable && s.stable[c.id];
     return [
       s.loc.via === 'land' && s.landReturn ? { label: '탐험대로 돌아간다', icon: 'tent', sub: '탈것을 바꿀 수 있다', tipOnly: true, onClick: function () { return GT.backToParty(c); } }
-        : { label: '탐험을 떠난다', icon: 'boot', sub: '탈것을 고른다', tipOnly: true, onClick: function () { return GT.explore(c); } },
+        : { label: '탐험을 떠난다', depart: true, icon: 'boot', sub: '탈것을 고른다', tipOnly: true, onClick: function () { return GT.explore(c); } },
       c.outpost ? null : { label: '마구간', icon: 'horse', sub: sb ? G.Mounts.get(sb.id).name + ' ' + sb.n + unitOf(sb.id) : '둘러본다', tipOnly: !sb, onClick: function () { return GT.stableMenu(c); } },
-      G.Conquest ? G.Conquest.menuItem(c) : null
+      G.Conquest ? G.Conquest.menuItem(c) : null,
+      { label: '마을정보', manual: true, icon: 'map', work: 'info', onClick: function () { return C.B.harbor.townInfo(c); } }
     ].filter(Boolean);   // 독도(outpost)에는 마구간이 없다
   };
   function unitOf(id) { return id === 'porter' ? '패' : id === 'wagon' ? '대' : id === 'reindeer' ? '대' : '필'; }
@@ -1139,24 +1160,24 @@
   HM.menu = function (c) {
     var s = S();
     return [
-      { label: '쉰다', icon: 'bed', onClick: function () { return HM.rest(c); } },
+      { label: '쉰다', work: 'free', icon: 'bed', onClick: function () { return HM.rest(c); } },
       G.Story && G.Story.atHome && G.Story.atHome(c) ? { label: '어머니와 이야기', icon: 'heart', sub: G.Story.motherName ? G.Story.motherName() : G.STORY.mother.name, onClick: function () { return G.Story.motherTalk(); } } : null,
       s.player.wife ? { label: '가족', icon: 'heart', sub: (s.player.kids.length ? '자녀 ' + s.player.kids.length + (G.Family.aboard().length ? ' (견습 ' + G.Family.aboard().length + ')' : '') : '') + (s.player.preg && s.player.preg.told ? (s.player.kids.length ? ' · ' : '') + '아기를 기다리는 중' : ''), onClick: function () { return G.Family.talk(); } } : null,
       G.Siblings && G.Siblings.home().length ? { label: G.Siblings.menuLabel ? G.Siblings.menuLabel() : '동생들', icon: 'people', sub: G.Siblings.home().length + '명 · 함께 항해 ' + G.Siblings.aboard().length + '/' + G.Siblings.K().maxHire, onClick: function () { return G.Siblings.menu(c); } } : null,
       G.HomeLife && G.HomeLife.kidsHome().length ? { label: '아이와 함께', icon: 'star', sub: '놀이·배움·가족의 시간', onClick: function () { return G.HomeLife.menu(); } } : null,
       G.SeaNest ? G.SeaNest.homeItem(c) : null,   // 여성 제독: 배에서 키울 아이 (js/systems/seanest.js)
       G.Family.canAwait && G.Family.canAwait() ? { label: '해산을 기다린다', icon: 'heart', sub: '약 ' + Math.max(1, s.player.preg.due - s.day) + '일', onClick: function () { return G.Family.awaitBirth(); } } : null,
-      G.FamilyTree && G.FamilyTree.has() ? { label: '가계도', icon: 'people', sub: (s.player.generation || 1) + '대째 가문', onClick: function () { return G.FamilyTree.open(); } } : null,
+      G.FamilyTree && G.FamilyTree.has() ? { label: '가계도', work: 'free', icon: 'people', sub: (s.player.generation || 1) + '대째 가문', onClick: function () { return G.FamilyTree.open(); } } : null,
       G.Ball ? G.Ball.menuItem(c) : null,    // 귀족의 무도회 (js/systems/ball.js — 2026-11-03)
       G.Ball ? G.Ball.debutItem(c) : null,   // 딸의 데뷔탕트
-      { label: '항해 일지 기록 (저장)', icon: 'save', onClick: function () { return G.Info.saveMenu(); } },
-      G.LogBooks ? { label: '서고', icon: 'book', sub: '항해일지 ' + G.LogBooks.volumes().length + '권' + (G.LogBooks.study().length + G.LogBooks.copies().length ? ' · 책 ' + (G.LogBooks.study().length + G.LogBooks.copies().length) + '권' : '') + (G.LogBooks.copyCandidates().length ? ' · 꽂을 책 ' + G.LogBooks.copyCandidates().length + '권' : ''), onClick: function () { return G.LogBooks.open(c, HM.title(c)); } } : null,   // 항해일지(40년마다 한 권)와 발견물의 책 (js/systems/logbooks.js — 2026-10-24)
+      { label: '항해 일지 기록 (저장)', work: 'free', icon: 'save', onClick: function () { return G.Info.saveMenu(); } },
+      G.LogBooks ? { label: '서고', manual: true, work: 'skim', icon: 'book', sub: '항해일지 ' + G.LogBooks.volumes().length + '권' + (G.LogBooks.study().length + G.LogBooks.copies().length ? ' · 책 ' + (G.LogBooks.study().length + G.LogBooks.copies().length) + '권' : '') + (G.LogBooks.copyCandidates().length ? ' · 꽂을 책 ' + G.LogBooks.copyCandidates().length + '권' : ''), onClick: function () { return G.LogBooks.open(c, HM.title(c)); } } : null,   // 항해일지(40년마다 한 권)와 발견물의 책 (js/systems/logbooks.js — 2026-10-24)
       G.Encyc ? G.Encyc.menuItem(c) : null,   // 발견물 백과사전 (js/systems/encyclopedia.js)
       { label: '금고', icon: 'chest', sub: U.num(s.player.bank) + '닢', onClick: function () { return HM.bank(c); } },
       { label: '보관함', icon: 'chest', sub: '맡긴 물건 ' + R.storage().length + '점 · 소지품 ' + R.slotsUsed() + '/' + R.ITEM_MAX, onClick: function () { return HM.storage(c); } },
       G.Retainer ? G.Retainer.menuItem(c) : null,   // 가문의 가신 — 맹세 · 가신장 · 스승 · 가문의 기록 (js/systems/retainer.js)
       G.HeirPlan && G.HeirPlan.canArrange() ? { label: G.HEIR_PLAN.council.menu, icon: 'people', sub: G.HeirPlan.menuSub(), onClick: function () { return G.HeirPlan.arrange(c); } } : null,   // 옛 부하에게 아들의 앞날을 부탁한다 (js/systems/heirplan.js)
-      { label: '은퇴', icon: 'log', onClick: function () { return G.Family.retire(); } }
+      { label: '은퇴', work: 'free', icon: 'log', onClick: function () { return G.Family.retire(); } }
     ];
   };
   /** 집 안에 서 있는 아내와 아이들 (누르면 이야기한다 — js/systems/homelife.js) */
@@ -1166,7 +1187,7 @@
     var s = S();
     await UI.fade(function () { G.Game.passDays(3); });
     if (S() !== s || (s.life && s.life.end)) return;
-    s.player.hp = 100; s.fleet.fatigue = 0;
+    s.player.hp = 100;
     await UI.say(s.player.wife ? '가족과 함께 집에서 푹 쉬었다. 몸도 마음도 가벼워졌다.' : '집에서 푹 쉬었다. 몸도 마음도 가벼워졌다.', {});
     if (s.player.wife && G.Family.homeVisit) await G.Family.homeVisit(true);
   };

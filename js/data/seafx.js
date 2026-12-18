@@ -240,16 +240,26 @@
       // 담수의 얕은 턱·강심·호심 색. 네 번째 값은 각각 호수·강의 얕은 폭 배율과 흙탕물 농도다.
       fresh:{shelf:[.30,.661,.572,1.93],channel:[.057,.373,.363,.64],basin:[.047,.248,.345,.39],
         // 초당 흐르는 거리, 잔잔한 물의 속도, 반짝임, 여울의 흰 물거품
-        ripple:[.053,.009,.067,.14],bed:[.38,.32,.61,.41],
+        ripple:[.053,.009,.103,.23],bed:[.38,.32,.61,.41],
         // 한 바퀴의 물길 거리, 물가 그늘의 진하기와 폭, 얕은 물빛의 비율
-        current:[.48,.29,.53,.53],
+        current:[.48,.23,.53,.77],
         // 상류와 하류를 구분할 반쪽 강폭과 해발고도, 물빛과 얕은 가장자리의 너비
-        reach:[.021,.085,85,580],high:[.075,.443,.477,.014],low:[.063,.355,.401,.025],
-        motion:[1.24,.79,.064,89], // 상류·하류의 속도 배율, 하류의 반짝임, 물살의 가로 밀도
-        broad:[.035,.084,.096,2.23], // 본류의 중심부 시작과 끝, 잔결 밝기와 휘어짐
+        reach:[.021,.085,85,580],high:[.053,.371,.431,.019],low:[.044,.286,.355,.037],
+        motion:[1.24,.79,.108,89], // 상류·하류의 속도 배율, 하류의 반짝임, 물살의 가로 밀도
+        broad:[.035,.084,.157,2.23], // 본류의 중심부 시작과 끝, 잔결 밝기와 휘어짐
+        // 젖은 자갈, 강둑 반사, 하얀 여울, 얕은 모래톱의 밝기
+        surface:[.69,.42,.31,.56],
+        // 강심의 비늘 같은 잔결, 얇은 파봉, 하얀 물거품, 잔결을 보일 배율
+        riffles:[.093,.178,.36,160],
+        // 지면과 같은 좌표에 놓는 여울. 돌에 맞은 물은 하류로 튀고 얕은 둑 앞에서 사라진다.
+        rapids:{enabled:true,zoom:[158,367],margin:.55,spacing:.101,scatter:.88,density:.9,jitter:.76,rockChance:.54,
+          gap:.007,slopeReach:.072,slope:156,elevation:1430,width:[.022,.066],base:.23,
+          maxRadius:21,radius:.048,frequency:1.49,line:.0022,stroke:.25,foam:9,drops:14,
+          rise:.87,dropMax:1.13,white:'#edffff',stone:'#253e42',wet:'#b8b694'},
+        silt:[.275,.39,.305,.53], // 습한 저위도의 넓은 강에 실린 흙빛과 농도
         // 물가 작은 돌과 풀의 최소·최대 거리, 무리의 밀도와 너비
-        verge:{gap:.024,reach:.096,chance:.19,width:[.045,.081],opacity:.78,
-          artShare:.74,bankScale:1.32,stoneHeight:.54,tropicalLat:25}},
+        verge:{gap:.018,reach:.104,chance:.36,width:[.048,.102],opacity:.94,
+          artShare:.84,bankScale:1.43,stoneHeight:.54,tropicalLat:25}},
       estuaryMix:[.14,.075,.47], // 해안에서 담수색이 사라지는 거리·수로 밖 혼합 폭·바다 쪽 담수색 상한
       reliefLift:.000025, reliefBase:250, reliefCell:.35, reliefMax:.075, reliefShoreStart:.06, reliefShoreSlope:.60,
       bridgeMaxSpan:.16, ferryPierLength:.028, ferrySearch:1.2, ferryStep:.012, bridgeWidth:.024,
@@ -313,6 +323,9 @@
     terrainBiomes:{tileDegrees:.72,materialBlend:.42,decorCell:.16,detailMaxPx:260,formationFoot:.93,
       // 온대 숲과 초지. 지면과 나무가 같은 숲 가장자리와 맨바위를 따른다.
       foothills:{
+        // 큰 나무 주변의 빈터, 풀빛과 사면에 드리운 구름 그늘
+        daylight:[.31,.20,.19,.13],
+        undergrowth:[150,380,.27,.125], // 잔풀을 드러낼 배율 범위와 잎맥·이삭의 밝기
         grove:[.36,.71], // 숲이 시작되고 짙어지는 지점
         shoulder:[.06,.27,.29,.67], // 산기슭 경사의 시작·끝, 암벽 경사의 시작·끝
         steepHeight:600, steepSlope:.58, // 기존에 나무를 비워 둔 급경사
@@ -338,14 +351,16 @@
         // 우산소나무와 잎 원형을 공유하는 기본 아카시아의 높은 줄기와 납작한 가지
         acacia:{crownHeight:.54, fork:.66, spread:.30, trunk:.040, bark:'#493a27',cuts:[.69,.52]},
         // 양지의 노란 잎을 주변 풀빛에 맞추고 그늘진 산비탈에서는 조금 더 푸르게 보인다.
-        treeLight:{broad:'saturate(68%) hue-rotate(9deg) brightness(79%)',
-          green:'saturate(78%) hue-rotate(5deg) brightness(91%)',neutral:'saturate(85%) brightness(94%)'},
+        treeLight:{broad:'saturate(87%) hue-rotate(13deg) brightness(88%)',
+          green:'saturate(89%) hue-rotate(9deg) brightness(97%)',neutral:'saturate(93%) contrast(108%) brightness(101%)'},
         leafFilters:[
           'saturate(92%) contrast(103%) brightness(98%)',
           'saturate(88%) contrast(104%) hue-rotate(7deg) brightness(91%)',
           'saturate(90%) contrast(103%) hue-rotate(-5deg) brightness(103%)'
         ],
-        shadow:.32,rootShade:.46, tufts:.44, tuftWidth:.068,
+        // 군락 그늘의 폭·높이·농도, 가지 끝의 노란 빛과 밑동의 찬 그늘
+        shadePixels:72,shadeColor:'#0b1c22',canopyShade:[1.05,.47,.47], crownSun:'rgba(255,224,119,.21)',crownShade:'rgba(7,34,51,.51)',
+        shadow:.38,rootShade:.55, tufts:.44, tuftWidth:.068,
         crag:{
           side:128, rows:8, seeds:12, start:420, full:870, slope:.19, chance:.39, width:[.25,.54],
           opacity:.93, baseShade:.42, footGap:.54, crownGap:.65, crownRise:.42,
@@ -360,17 +375,18 @@
         color:[.91,.947,.49,.17], // 채도, 대비, 중간 밝기, 설면 하이라이트 완화
         frost:[59,.62,510,.22], // 극지 최소 위도, 얼음 비율, 해안 고도와 폭
         marsh:[50,210,.30,.71], // 우림 습지의 저지대·상한, 강둑 폭과 물빛
-        relief:[.155,.54,.33,.59], // 설릉 최소 경사, 알프스 배치 확률, 다른 산지 확률, 바위 최대 폭
+        relief:[.155,.43,.31,.72], // 설릉 최소 경사, 알프스 배치 확률, 다른 산지 확률, 바위 최대 폭
         alps:[5.25,15.85,44.15,48.08], highStart:1370, iceStart:.91,
         rockPixels:124, rockRows:4, placeBatch:64, leafPixels:88, gap:.017, cacheLimit:584,
         // 원화의 왼쪽·너비·높이. 같은 땅은 확대해도 같은 곁봉과 수풀을 쓴다.
         scenery:[[[0,1,1]],[[.43,.57,.56],[0,.79,.92]],[[0,.54,.62],[.18,.82,.82]]],
         plantHeight:[.74,.87,.64,1,.94],plantShadow:.4,
-        profileHeight:{alpine:[1,.87,.81,.76,.88],sand:[.86,.84,.79,.74,.94],
+        profileHeight:{alpine:[1,.96,.93,.86,.96],sand:[.86,.84,.79,.74,.94],
           temperate:[1,.97,.96,.84,.95],tropic:[1,.98,.97,.86,.94]},
         // 산기슭과 모래등에서 바탕이 비치기 시작하는 위치와 아래쪽 투명도
         footFade:{stone:[.48,.09],sand:[.31,.12],ice:[.46,.20]},
-        stonePixels:200,
+        summitFade:[.39,.88,.19], // 산기슭을 흐릴 시작·끝 높이와 능선 양옆의 폭
+        stonePixels:200,summitPixels:256,
         // 산림 아래 돌산, 바위 기둥, 숲 능선, 층진 절벽, 현무암 벼랑
         cliffs:{pixels:168,base:360,tropicBase:230,coastBase:68,slope:.103,coast:.285,
           chance:.175,spacing:2,width:[.22,.55],opacity:.95,
@@ -393,13 +409,15 @@
         // 지면의 다섯 모습, 식물의 다섯 모습은 지역마다 다시 다섯 갈래로 자란다.
         // [지면 빈도, 최소 폭, 최대 폭, 식생 빈도, 최소 폭, 최대 폭]
         zones:{
-          rain:[.28,.11,.23,.72,.063,.134], alpine:[.28,.235,.49,.32,.064,.115],
+          rain:[.28,.11,.23,.72,.063,.134], alpine:[.28,.20,.62,.32,.064,.115],
           north:[.034,.60,1.24,.18,.06,.103], south:[.029,.66,1.42,.08,.05,.087],
-          tundra:[.31,.105,.202,.70,.076,.148], sand:[.030,.37,.86,.35,.074,.148],
+          tundra:[.31,.105,.202,.70,.076,.148], sand:[.047,.31,.79,.35,.074,.148],
           field:[.16,.09,.23,.91,.067,.153]
         },
         // 모래와 만년설의 바람받이, 풍하측 길이. 눈은 얇고 넓게, 바르한은 양 끝이 앞서도록 그린다.
-        dunes:{pixels:216,wind:.37,windward:.61,lee:.26,opacity:.57,spacing:3},
+        dunes:{pixels:216,wind:.37,windward:.61,lee:.26,opacity:.63,spacing:2,
+          // 모래등이 드러나는 바람 세기, 마루 간격의 역수, 밑빛과 햇빛
+          drift:[.32,.71,3.31,.054],sun:[.99,.78,.505,.64]},
         drifts:{pixels:192,opacity:.47,spacing:2,peakSlope:.144,peakChance:.047,peakWidth:.90,peakSpacing:4,
           summer:.62,veil:1.32,wind:.42},
         // 빙붕 폭, 안쪽 균열 강도, 해안 얼음 단면의 폭, 여름 해빙의 옅어지는 정도
@@ -428,13 +446,72 @@
       rocks:{layoutScale:[1,1,.65,.72,.81,.85,.94,.91,1.04,1.04,1.14,1.10,1.09,1.04],
         width:{slab:.105,talus:.103,erratic:.095,cobbles:.065},banks:[.033,.080],
         bankChance:.10, tundraChance:.05, looseChance:.075, outcropChance:.050, plainChance:.013, outcropSlope:.090},
+      // 지형 자료를 그대로 두고 산과 나무 그림만 고른다. 좁은 지역부터 살펴본다.
+      localArt:{
+        // 서·동·남·북, 산세, 나무 군락. 경계 안쪽에서 기존 숲과 섞는다.
+        belts:[
+          [-114.5,-107,35.2,40.6,'mesa','juniper'],[-126,-117,35,43,'western','fir'],
+          [-129,-103,43,61,'western','fir'],[-106.9,-104.7,38.7,41.5,'western','fir'],
+          [-118,-102,31.5,43,'dryWest','juniper'],
+          [-80.4,-65,-30,7,'andes','andes'],[-76.5,-68,-55.9,-30,'austral','beech'],
+          [109,111.8,23,26.8,'karst','bamboo'],[103,109,20.1,26.6,'karst','bamboo'],
+          [117.1,119.3,29.2,31.2,'granite','pine'],[126.5,129.7,35,39.5,'granite','pine'],
+          [130,145,30,44.6,'islands','cedar'],[73,98,26,36.6,'himalaya','fir'],
+          [95,106.3,-6,6.4,'volcano','monsoon'],[105.5,124,-9.8,-5.8,'volcano','monsoon'],
+          [99,135,-11,19,'rain','monsoon'],[97,124,18,34,'green','bamboo'],
+          [35.5,38.6,-4.1,-2.1,'rift','acacia'],[29,41,-17,7,'upland','acacia'],
+          [-18,54,17,33.5,'atlas','date'],[10.2,30,-7.8,5.8,'rain','basin'],
+          [149,151.6,-34.9,-32.6,'sandstone','gum'],[112,154,-44,-10,'bush','gum'],
+          [165.5,174,-47.8,-41.1,'austral','beech'],[4.9,16,44,48.6,'alps','fir'],
+          [8.9,13.3,41.9,44.8,'green','tuscany'],[-10.5,35.9,34,45.4,'med','holm']
+        ],
+        feather:.32, mixNoise:.28, groveFrequency:3.8,
+        // 각 산세의 최소 높이·경사, 출현율, 간격, 폭 범위, 설봉 시작 높이와 그 아래 암석 계열
+        relief:{
+          granite:[340,.095,.087,2,.16,.295,2100,[0,0,8]], karst:[125,.023,.17,1,.17,.38,3100,[1,1,1,2]],
+          islands:[445,.10,.19,1,.22,.48,2450,[2,2,0]], green:[243,.069,.15,1,.26,.5,2650,[2,2,8]],
+          mesa:[760,.038,.23,2,.29,.67,3450,[3,3,5]],dryWest:[980,.12,.14,2,.26,.49,3050,[5,8,8]],
+          sandstone:[240,.023,.26,1,.23,.54,2400,[4,4,2]],bush:[470,.126,.11,2,.23,.5,2100,[5,4]],
+          andes:[1600,.14,.22,1,.24,.59,4230,[5,5,8]],austral:[550,.16,.19,1,.25,.56,1570,[8,8,2]],
+          volcano:[570,.098,.18,2,.33,.66,4450,[7,7,2]],rift:[1400,.16,.18,2,.35,.64,3820,[7,8]],
+          upland:[1300,.21,.098,2,.23,.47,4000,[8,5]],rain:[490,.11,.15,1,.19,.41,3800,[2]],
+          western:[1100,.15,.16,1,.21,.54,2990,[8,8,8,2]],alps:[1460,.23,.08,2,.24,.52,2430,[8]],
+          himalaya:[2160,.2,.13,1,.23,.57,3850,[8,8,5]],med:[530,.13,.11,2,.2,.44,2460,[8,2]],
+          atlas:[840,.14,.12,2,.23,.53,3080,[5,8]]
+        },
+        // 새 그림판의 행과 대응하는 잎 단서, 수관 너비 배율
+        foliage:['pine','broadleaf','acacia','emergent','oak','cedar','fir','shrub','palm','umbrella'],
+        width:[1.21,1.27,1.20,1.14,1.02,1.16,1.04,.97,1.18,1.24],
+        // 군락 안에서 계열별 누적 비율. 남는 자리에는 기존 수종을 둔다.
+        forest:{juniper:[[.73,7],[1,'pine']],gum:[[.78,1],[.96,4]],pine:[[.26,0],[.47,'pine']],
+          fir:[[.38,6],[.64,'pine']],cedar:[[.33,6],[.71,'cedar'],[.86,0]],tuscany:[[.26,5],[.54,9],[.86,4]],
+          holm:[[.45,4],[.65,9]],bamboo:[[.28,'bamboo'],[.59,4],[.73,0]],
+          monsoon:[[.52,3],[.74,'tropical']],basin:[[.38,3],[.65,'kapok'],[.83,'tropical']],
+          beech:[[.48,4],[.93,'beech']],andes:[[.43,4],[.63,7]],boreal:[[.54,6],[.74,'fir']]},
+        // 기존 능선을 남기는 비율. 낮은 암반은 사막과 초원의 지면에 맞는 전용 모양을 쓴다.
+        keep:{granite:1,karst:.55,green:.62,western:.54,andes:.51,austral:.49,alps:.73,
+          islands:.68,himalaya:.69,bush:.42,med:.66,volcano:.34,sandstone:.17,rain:.62},
+        companions:{granite:1,karst:.48,green:.62,western:.51,andes:.51,austral:.52,islands:.74,himalaya:.64,med:.60},
+        flankScale:.81,pineSpread:.86,pineHeight:1.13,
+        // 비탈에 자란 성목 옆에서 그보다 낮은 어린 나무가 자란다. 확률, 간격, 크기의 하한·상한
+        saplings:[.39,.58,.48,.76],
+        kopje:{base:640,limit:2470,slope:.038,chance:.073,spacing:2,width:[.12,.275],aspect:.84},
+        shelf:{base:103,limit:1180,slope:.009,chance:.048,spacing:3,width:[.12,.31],aspect:.70},
+        rockFade:.84,lowFade:[.73,.975],lowShade:.32,desertGap:.17,youngPalm:[.52,.74,.61,.82],
+        baobab:.055, dryDensity:.085, forestLimit:2850, bareLine:.79,
+        sideFade:.21, toeFade:[.46,.89], summitWidth:.61, mixedSnow:.49, gumDensity:.81, bankDensity:.58
+      },
       vegetation:{
         // 아프리카 열대 초원. 같은 풀밭 안에서도 덤불 밭과 풀이 낮은 빈터가 이어진다.
         savanna:{bounds:[-17.8,-35,42.8,17], patchEdge:[.32,.72], grassFrequency:2.6,
-          treeChance:[.007,.047],shrubChance:[.010,.074],grassChance:[.035,.143],
+          treeChance:[.007,.047],shrubChance:[.010,.074],grassChance:[.068,.248],
           treeWidth:[.150,.130,.088],treeRootX:[.50,.30,.43],shadowSize:[.68,.15],shrubWidth:[.076,.088,.066],
           dryWidth:[.076,.063,.083,.069],wetWidth:[.083,.108],floorOpacity:[.70,.94],strawOpacity:[.34,.57],
-          bank:.16,bankGap:.012,bankReach:.28,groundTint:[1.15,1.06,.83,.68]},
+          bank:.16,bankGap:.012,bankReach:.28,groundTint:[1.15,1.06,.83,.68],
+          // 저지대와 물가에 녹색을 남기고, 볕이 닿는 들판에 짚빛 이삭을 모은다.
+          dryGrass:[.765,.637,.335,.91],swath:[.415,.851,.58,.245],
+          umbrellaShare:.75,umbrellaWidth:[.122,.191],stalkShare:.70,stalkWidth:[.085,.187],stalkAlpha:[.39,.80],
+          grassPatches:[.30,.67],dryTrees:[35.65,-17,40,-3.34]},
         // 열대 저지대의 습윤 활엽수림. 아마존은 기존 분포와 수종을 이어 쓴다.
         rainforest:{latitude:23.5,highland:1200,canopyDensity:.66,
           bank:.14,bankGap:.012,bankReach:.19,minTreeWidth:.050,palmShare:.28,bankPalmShare:.46,
@@ -876,6 +953,7 @@
       routeWarmWaitMs: 350, // 거리 그림이 다 왔는데 뱃길을 아직 재는 중이면 이만큼만 더 기다린다 (남은 것은 거리가 뜬 뒤에 마저)
       landNodeBatch: 8,     // 뭍길은 칸 사이 강과 나루도 살핀다.
       routeNodeBatch: 64,   // 시간 몫을 확인할 때까지 조사할 바다 격자 수
+      nearRouteSteps: 128,  // 출항 목록에서 가까운 뱃길을 확인할 때 한 곳당 진행할 최대 토막 수
       maxDt: 0.1,         // 한 번의 이동·충돌 계산에 쓰는 가장 긴 시간(초)
       travelFrameLimit: 0.5, // 이 안에서 늦어진 항해·해전·탐험 프레임은 작은 걸음으로 나누고 한 번 그린다
       maxFps: 60,         // 고주사율 화면에서도 초당 최대 60번 갱신. 해상도·날짜·음악의 빠르기는 그대로
@@ -1167,7 +1245,7 @@
         restArt:{horse:{key:'goods/horses',cell:[10,16,172,160],height:58},
           elephant:{key:'creature-combat-extra24-20261117/elephant',cell:[23,85,217,153],height:88}} },
       wading: { kneeDepth:1.6, creekDepth:.45, footSink:18, mountSink:13, wheelSink:6,
-        stepLift:.17, brace:.17, currentLean:.075, ripple:12, splash:7 },
+        stepLift:.17, brace:.17, currentLean:.075, ripple:14, splash:11, drops:8 },
       effort: { probe:.026, sampleEvery:.09, ease:6, grade:[.12,.92], strideShorten:.23, cadenceDrop:.28,
         walkOnly:.40, fileNarrow:.78, climbLean:.24, descentLean:.16, roughLean:.075, crouch:.10, plantStep:.045,
         riderLoad:.55, elephantLoad:.33, wagonPitch:.053, sledPitch:.036, slopePitch:.065,
@@ -2079,6 +2157,23 @@
     // 지나가며 들리는 말풍선 (js/systems/streetfolk.js SF.murmurs — 제독이 실어다 풀어 준 모자람 이야기): 그 도시면 local명, 이웃 도시면 hearChance로 한 명 · first초 뒤 처음, every초마다 show초씩 times번
     murmur: { local: 2, hearChance: 0.5, first: 1.2, gap: 3.4, every: 9, show: 3.4, times: 3 } };
   G.FX.streetShadow = { hero: 0.95, folk: 0.82, heroDepth: 13 }; // 거리 인물의 바닥 그림자 농도·세로 폭
+  // 거리 조명 시계. 게임 날짜·배급·운항 시간에는 쓰지 않는다.
+  G.FX.townLight = {
+    start: 12, wake: 8, cycleSeconds: 180, steps: 40,
+    dawn: 5, morning: 8, golden: 16, sunset: 18, night: 20,
+    shore: { 'backgrounds/0': 338, 'backgrounds/190': 420 }, // 물가 높이(900 기준). 확인한 곳에만 빛을 비춘다.
+    firstLight: { 'backgrounds/190': 303 }, // 산마루 아래 시가지부터 불을 밝힌다.
+    farSpeed: .12, farExtra: .24, farBlur: 1.1, haze: .13,
+    sky: { moon: 22, stars: 145, low: 73, high: 106, glow: 142, sun: 28, clearance: 35 },
+    sunrise: { top: '#785e9a', horizon: '#ffc6a8', base: '#8d7999', glow: '#ffb2a4', walls: '#aa6572' },
+    sundown: { top: '#863e6d', horizon: '#ffb969', base: '#852b39', glow: '#ff883c', walls: '#9a401b' },
+    street: { shade: .66, warm: .24, vignette: .40, door: .4, window: .82, lamp: .88, reflection: .57 },
+    near: { speed: 1.26, gap: 920, first: 104, base: 875,
+      height: { lamp: 388, cargo: 138, paper: 327, fire: 162 },
+      bulb: { lamp: .78, paper: .735, fire: .8 },
+      fadeAt: 174, hideAt: 92, hideAtDoor: 90, opacity: 1 },
+    inside: { cool: .85, warmth: .32, candle: .70, glow: 94, edge: .35 }
+  };
   // 주민에게 직접 들을 소식의 거리·기간. 실제 정세·값은 바꾸지 않는다.
   G.FX.streetFolk.culture = { historyDays: 1095, historyCount: 2, neighborRange: 16, neighborCount: 2 };
   // 제독이 거리의 건물 문으로 들어가는 연출 (js/scenes/town.js): sec 전체 시간,

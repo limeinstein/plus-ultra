@@ -9,6 +9,8 @@ function ok(v,msg){ if(!v) throw new Error(msg); console.log('  ✓ '+msg); }
 try{const p=await b.newPage({viewport:{width:960,height:540}});
 await p.addInitScript(()=>{window.requestAnimationFrame=cb=>0;});
 const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
+await p.route(/fonts\.(googleapis|gstatic)\.com/, r=>r.fulfill({contentType:'text/css',body:''}));
 await p.goto(pathToFileURL(path.join(ROOT,'index.html')).href);
 await p.waitForFunction(()=>window.G&&G.Game&&G.Scenes&&G.Scenes.sea,null,{timeout:180000});
 const r=await p.evaluate(async([DEST,FOOD,DAYS,FLIP,CLICK])=>{await G.Game.ensureGeo();
@@ -19,6 +21,8 @@ const r=await p.evaluate(async([DEST,FOOD,DAYS,FLIP,CLICK])=>{await G.Game.ensur
  const t0=UI.toast; UI.toast=(t,i,ms)=>{ if(/보급/.test(t)) toasts.push({day:s.day,t:String(t).slice(0,60)}); };
  UI.alert=async()=>{}; UI.ask=async(t,ch)=>{const l=ch.map(o=>typeof o==='string'?o:o.value);return l[l.length-1];}; UI.confirm=async()=>false; UI.choose=async()=>null;
  G.U.chance=()=>false;
+ // 화면 갱신을 멈춘 일일 배급 시험에서 카나리아 제도의 발견 연출이 입력을 기다리지 않게 한다.
+ G.Disc.checkSea=()=>[];
  G.Game.go('sea',{depart:0}); await new Promise(r=>setTimeout(r,1500));
  const SEA=G.Scenes.sea, st=SEA.runtime(), R=G.R;
  s.fleet.food=FOOD*R.dailyUse(); s.fleet.water=FOOD*R.dailyUse();

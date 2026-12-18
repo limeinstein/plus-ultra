@@ -283,7 +283,10 @@
     var skyCol = time === 'dusk' ? '#e8a070' : time === 'night' ? '#20284a' : '#e9dcc0';
     A.sky(ctx, W, H, horizon + 60, time, rng);
     // sun
-    if (time !== 'night') A.sun(ctx, 260 + rng() * 300, 110 + rng() * 60, 26, time === 'dusk' ? '#ffb070' : '#ffe2a0');
+    if (time !== 'night') {
+      var sunX = 260 + rng() * 300, sunY = 110 + rng() * 60;
+      if (!opts.street) A.sun(ctx, sunX, sunY, 26, time === 'dusk' ? '#ffb070' : '#ffe2a0');
+    }
     else { ctx.fillStyle = '#f2ecd8'; ctx.beginPath(); ctx.arc(1180, 120, 22, 0, Math.PI * 2); ctx.fill(); A.glow(ctx, 1180, 120, 120, '#c8d4ff', 0.3); }
     A.clouds(ctx, W, H, 60, horizon - 80, 5 + Math.floor(rng() * 4), rng, time === 'dusk' ? '#ffd2b0' : '#fffaf0', time === 'night' ? 0.15 : 0.7);
     if (time !== 'night') A.birds(ctx, 500, 60, 700, 160, 6 + Math.floor(rng() * 6), rng);
@@ -450,7 +453,7 @@
     // right foreground plant
     vegetation(ctx, st, W - 60, H + 10, 2.2, rng);
     // light & grade
-    if (time !== 'night') A.lightRays(ctx, 330, 80, 1.05, 0.6, 900, '#ffe0a0', 0.05, 7, rng);
+    if (time !== 'night' && !opts.street) A.lightRays(ctx, 330, 80, 1.05, 0.6, 900, '#ffe0a0', 0.05, 7, rng);
     A.grade(ctx, W, H, time === 'dusk' ? '#ff9a50' : '#ffb865', time === 'night' ? 0.15 : 0.3);
     if (time === 'night') { ctx.fillStyle = 'rgba(10,14,40,.45)'; ctx.fillRect(0, 0, W, H); }
     A.vignette(ctx, W, H, 0.55);

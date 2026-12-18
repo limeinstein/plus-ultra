@@ -17,6 +17,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' }));
     await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
     await page.waitForFunction(() => window.G && G.Game && G.Game.sceneName === 'title', null, { timeout: 120000 });
     const r = await page.evaluate(async () => {
@@ -62,6 +63,21 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.titanLines = [];
       try {
         G.U.chance = () => true;
+        // 무작위 보충 대사를 항상 뽑아도 동물 이외의 발견에 섞이지 않아야 한다.
+        G.U.pickFresh = (key, list) => list[0];
+        out.checked = 0;
+        for (const d of all) {
+          if (d.cat === 'creature' && !G.Disc.isPlant(d) && !d.insect && !d.natural && !d.fossil &&
+              !d.wreck && !d.real?.legend && !G.INTERESTS.myth.has(d) &&
+              G.BANTER.kindOf[d.id] !== 'fossil' && d.id !== 'kraken') continue;
+          out.checked++;
+          if (RT.animal(d) !== null) out.bad.push(d.id + ' 동물 보충 대사');
+          for (const lv of [1, 2, 3]) for (const kind of ['art', 'sci']) {
+            const text = SC._lineFor(kind, lv, d).split('\f')[0];
+            if (/성체|새끼 뒤|새끼를 지키/.test(text)) out.bad.push(d.id + ' ' + kind + lv + ' ' + text);
+          }
+        }
+        if (!RT.animal(D.tiger) || !RT.animal(D.lion)) out.bad.push('호랑이·사자에게 보충 대사 누락');
         for (let i = 0; i < 3; i++) {
           G.U.pickFresh = (key, list) => list[i % list.length];
           const ctx = { d: titan.name, legend: true, tired: true, close: true, rival: '경쟁자', contract: true, sponsor: '후원자' };
@@ -85,10 +101,21 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
         replace(G.DiscVoice, 'count', () => 3);
         replace(G.DiscVoice, 'wish', () => null);
         replace(G.FamVoice, 'reveal', () => []);
+        replace(s.settings, 'banter', false);
         out.titanReveal = await SC.discoveryReveal(titan, 100);
         if (!shown.some(t => /산줄기/.test(t)) || !shown.some(t => /화폭/.test(t))) out.bad.push('아틀라스 실제 발견에서 학문·그림 대사 누락');
         shown.forEach(t => { if (wrongTitan.test(t)) out.bad.push('아틀라스 실제 발견 대사: ' + t); });
         if (document.querySelector('.reveal') || document.querySelector('#ui.scenepic-on')) out.bad.push('아틀라스 발견 연출 정리 누락');
+        replace(G.U, 'pickFresh', (key, list) => list[0]);
+        for (const d of [D.notredame, all.find(x => x.cat === 'nature' && SC.hasReveal(x)),
+                         D.worldtree, D['ghost-ship'], D.bullocho, D.lion]) {
+          const start = shown.length;
+          if (!await SC.discoveryReveal(d, 100)) out.bad.push(d.id + ' 발견 연출 누락');
+          const lines = shown.slice(start);
+          if (lines.length < 2 || lines.some(t => /성체/.test(t)) !== (d.id === 'lion')) {
+            out.bad.push(d.id + ' 발견 대사 ' + lines.join(' / '));
+          }
+        }
       } finally { clearInterval(skip); restore.reverse().forEach(fn => fn()); }
       out.titanRevealLines = shown;
       return out;
@@ -101,6 +128,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.bad.length === 0, '교역품·보물·민족·지리의 말이 갈래에 맞다 (' + r.bad.length + '건 어긋남)');
     ok(r.ivoryCare !== 'cook' && r.pepperCare === 'cook', '요리의 값어치 보탬은 맛을 볼 수 있는 교역품에만');
     ok(r.titanReveal && r.titanLines.length === 15, '아틀라스 전용 반응·특기 1~3단계·실제 발견 연출에서 동물 대사 없음');
+    ok(r.checked > 1000, '발견물 ' + r.checked + '건의 동물 대사 제외 및 유적·풍경·세계수·유령선·영지버섯·사자 발견 연출');
     ok(errors.length === 0, '콘솔 오류 0' + (errors.length ? ': ' + errors.join(' | ') : ''));
     console.log('통과');
   } catch (e) { console.error('실패:', e.message, errors); process.exitCode = 1; } finally { await browser.close(); }

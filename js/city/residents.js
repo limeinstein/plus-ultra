@@ -29,11 +29,11 @@
     var fig = U.el('span', 'fig' + (tall ? '' : ' bust')); button.appendChild(fig);
     G.PortraitRig.mount(fig, { chain: tall ? half : face, portrait: who.portrait, profile: tall ? 'half' : 'bust', side: 'right', state: 'idle', alt: who.name });
     var tag = U.el('span', 'tag'); tag.textContent = label; button.appendChild(tag);
-    button.onclick = function () { return C.run(talk); };
+    button.onclick = function () { return C.run(talk, { work: 'chat' }); };
     return button;
   };
   H.talkCommand = function (c, who) {
-    return { label: who.name + '에게 말을 건다', icon: 'people', onClick: function () { C.run(function () { return H.talk(c, who); }); } };
+    return { label: who.name + '에게 말을 건다', icon: 'people', onClick: function () { return C.run(function () { return H.talk(c, who); }, { work: 'chat' }); } };
   };
   function sharesNews(who) {
     if (who.courtshipSex) return who.courtshipSex === 'f';
@@ -99,7 +99,7 @@
       var v = await C.ask(who, '오늘은 조금 더 머물다 가실래요?', [
         { label: '이야기를 나눈다', value: 'chat' }, { label: '데이트를 청한다', value: 'date' }, { label: '다음에 만난다', value: null }]);
       if (v === 'chat') return smallTalk(c, who, st);
-      if (v !== 'date') return;
+      if (v !== 'date') return false;
       var s = G.Game.state, gap = G.BALANCE.famEv.dateGap;
       if (st.lastDate != null && s.day - st.lastDate < gap) return C.say(who, '지난번 참 즐거웠어요. ' + (gap - (s.day - st.lastDate)) + '일 뒤에 다시 만나요.');
       var love = { kind: 'lover', id: who.rigId, name: st.name, speaker: who, male: who.courtshipSex === 'm', resident: st };

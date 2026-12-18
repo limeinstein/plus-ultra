@@ -3,7 +3,7 @@
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
 const ROOT = path.resolve(__dirname, '..');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 
@@ -28,12 +28,13 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       G.Scenes.city.mate = async () => {};
       G.U.chance = () => false;
       const gold0 = s.player.gold;
-      await T.treat(c);
+      const scene = G.Game.scene; G.Game.scene = G.Scenes.city;
+      try { await T.treat(c); } finally { G.Game.scene = scene; }
       return { loyal: s.mates.map(m => m.loyal), gold: gold0 - s.player.gold, discipline: s.fleet.discipline, fatigue: s.fleet.fatigue, treats: cur.treats, configured: G.BALANCE.mates.treatLoyal };
     });
     ok(r.configured === 3, '한턱 충성 상승량은 밸런스 값 +3');
     ok(r.loyal.join() === '3,100,100', '모든 부하 충성 상승 및 100 상한: ' + r.loyal.join(' → '));
-    ok(r.gold > 0 && r.discipline === 62 && r.fatigue === 35 && r.treats === 1, '기존 비용·규율·피로·한턱 횟수 효과 유지');
+    ok(r.gold > 0 && r.discipline === 62 && r.fatigue === 45 && r.treats === 1, '비용·규율·한턱 횟수 유지, 2시간 기본 피로 +10, 회복 15');
     ok(!errors.length, '콘솔 오류 0 ' + errors.join(' | '));
   } catch (e) { console.error('✗', e.message); console.error(errors.join('\n')); process.exitCode = 1; } finally { await browser.close(); }
 })();

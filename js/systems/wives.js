@@ -389,7 +389,7 @@
   H2.rest = async function (c, w) {
     var s = S();
     await UI.fade(function () { G.Game.passDays(3); });
-    s.player.hp = 100; s.fleet.fatigue = 0;
+    s.player.hp = 100;
     await UI.say(W.name(w) + '의 집에서 푹 쉬었다. 몸도 마음도 가벼워졌다.', {});
     await W.visit(w, true);
   };

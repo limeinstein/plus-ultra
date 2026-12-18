@@ -2,7 +2,7 @@
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { chromium } = require('../tools/procedural_art/node_modules/playwright-core');
 const ROOT = path.resolve(__dirname, '..');
 function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg); }
 (async function () {
@@ -28,9 +28,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const foodIcons = Object.keys(G.IMAGE_FILES || {}).filter(k => /^foods\//.test(k)).length;
       const restaurant = G.Scenes.city.buildings(G.CITY_DATA[38]).some(b => b.kind === 'restaurant');
       G.UI.say = async () => {}; G.Game.refreshHud = () => {}; G.State.log = () => {};
+      const scene = G.Game.scene; G.Game.scene = G.Scenes.city;
       await G.Scenes.city.B.restaurant.eat(G.CITY_DATA[38], G.CUISINE.byId.fish_chips);
       const once = { fatigue: s.fleet.fatigue, gold: s.player.gold };
       await G.Scenes.city.B.restaurant.eat(G.CITY_DATA[38], G.CUISINE.byId.pie_mash);
+      G.Game.scene = scene;
       const twice = { fatigue: s.fleet.fatigue, gold: s.player.gold };
       const asian = G.SPONSORS.filter(x => G.COURT.bySponsor[x.id] && G.COURT.realms[G.COURT.bySponsor[x.id]].kind !== 'eu')[0];
       G.Fame.add('so', 50000); const forbidden = {};
@@ -44,7 +46,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.restaurant, '런던 거리에 식당이 선다');
     ok(r.specials.london[0] === 'fish_chips' && r.specials.hamburg[0] === 'hamburg_steak' && r.specials.beijing[0] === 'peking_duck' && r.specials.dongnae[0] === 'dwaeji_gukbap', '런던·함부르크·북경·동래 대표 음식 우선 배정');
     ok(r.specials.seoul[0] === 'galbi' && r.specials.seoul[1] === 'samgyeopsal' && r.specials.delhi[0] === 'delhi_curry' && r.specials.chengdu[0] === 'jiaozi' && r.specials.osaka[0] === 'sushi', '한양·델리·성도·사카이(오사카 권역) 대표 음식 우선 배정');
-    ok(r.once.fatigue < 50 && r.once.gold < 99999 && r.once.fatigue === r.twice.fatigue && r.once.gold === r.twice.gold, '식사는 값을 내고 피로를 회복하며 도시마다 하루 한 번');
+    ok(r.once.fatigue < 50 && r.once.gold < 99999 && r.once.fatigue === r.twice.fatigue && r.once.gold === r.twice.gold, '식사는 값을 내고 피로를 덜며 입항당 한 번');
     ok(!r.forbidden.length, '박물관·미술관·동물원 건립 왕명은 비유럽 궁정에 나오지 않음');
     ok(r.gallery && r.gallery.name === '왕립 미술관', '명작을 바친 유럽 수도에 왕립 미술관이 선다');
     ok(r.foodIcons === 120, '전용 음식 그림 120개가 매니페스트에 등록됨');

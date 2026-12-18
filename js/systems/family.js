@@ -532,7 +532,7 @@
     var ok = await UI.confirm('아내의 해산까지 약 ' + n + '일 남았습니다. 집에서 곁을 지키며 기다릴까요?', '기다린다', '그만둔다');
     if (!ok) return;
     await UI.fade(function () { return G.Game.passDays(n, true); });
-    s.player.hp = 100; s.fleet.fatigue = 0;
+    s.player.hp = 100;
     await F.homeVisit(true);
   };
 

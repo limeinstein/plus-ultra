@@ -21,6 +21,79 @@
       ctx.drawImage(im,r.x,r.y,r.w,r.h,x+w*a[0],y+h*((1-a[2])*foot-a[3]),w*a[1],h*a[2]);
     }
   };
+  // 2도 구역에 닿는 띠만 살핀다. 경계는 지면에 고정한 잡음으로 풀어 이웃 군락이 섞인다.
+  B.belts=function(cx,cy){
+    return G.FX.terrainBiomes.localArt.belts.filter(function(b){
+      return cx*2<b[1]&&cx*2+2>b[0]&&cy*2<b[3]&&cy*2+2>b[2];
+    });
+  };
+  B.province=function(x,y,belts){
+    var f=G.FX.terrainBiomes.localArt;
+    for(var i=0;i<belts.length;i++){
+      var b=belts[i],margin=Math.min(x-b[0],b[1]-x,y-b[2],b[3]-y);
+      if(margin>0&&(margin>=f.feather||margin>G.Geo.vnoise(x*3,y*3)*f.feather))return b;
+    }
+    return null;
+  };
+  B.localTree=function(area,form,roll,biome,height){
+    var f=G.FX.terrainBiomes.localArt,zone=area&&area[5];
+    if(form==='snowpine'||form==='willow'||form==='mangrove'||biome===14)return;
+    if(zone==='date')return form==='palm'||form==='fanpalm'?8:undefined;
+    if(zone==='gum'&&(form==='palm'||form==='fanpalm'))return;
+    if(zone==='juniper'&&height>f.forestLimit)return 'fir';
+    if(biome===6)zone='boreal';
+    if(zone==='fir'&&biome===4&&height<G.FX.terrainBiomes.foothills.elevation[1])return;
+    if(zone==='andes'&&height<G.FX.terrainBiomes.vegetation.rainforest.highland)return;
+    if(zone==='monsoon'||zone==='basin'){
+      if(form==='palm'||form==='fanpalm')return;
+    }
+    var choices=f.forest[zone];
+    if(choices)for(var i=0;i<choices.length;i++)if(roll<=choices[i][0])return choices[i][1];
+  };
+  // 초원에는 멀리 솟은 봉우리 사이에 낮고 둥근 바위 언덕을 둔다. 강과 오아시스 둘레는 비운다.
+  function outcrop(id,x,y,s,slope,ix,iy,height,look,force){
+    var f=G.FX.terrainBiomes.localArt;
+    if(height<look.base||height>=look.limit||slope<look.slope||s<fx().gap)return;
+    if(!force&&(!isolated(ix-816,iy+11,look.spacing)||hash(ix-816,iy+11)>look.chance))return;
+    var form=id+'-'+Math.floor(hash(ix+731,iy-819)*8);
+    if(!G.TerrainArt.metrics(form,1))return;
+    var w=Math.min(mix(look.width[0],look.width[1],hash(ix-652,iy+252)),(s-fx().gap)/Math.hypot(.52,look.aspect));
+    if(w<look.width[0]*.71)return;
+    return {id:form,zone:'local',lon:x,lat:y,worldSize:w,aspect:look.aspect,crag:true,
+      form:'granite',size:1,priority:.03,opacity:f.rockFade};
+  }
+  // 일반 암봉을 지역 능선으로 바꾸거나, 경사와 높이가 맞는 빈 지면에 성긴 곁봉을 보탠다.
+  B.localRidge=function(area,x,y,t,s,slope,ix,iy,extra){
+    if(!area||!G.EXPLORATION_REGIONS||!G.TerrainArt.metrics('ridge-0-0',1))return extra;
+    var f=G.FX.terrainBiomes.localArt,zone=area[4],r=f.relief[zone],h=t.elevation;
+    if(!r||t.biome===14||s<fx().gap)return extra;
+    if(zone==='atlas'&&t.biome===13&&s>f.desertGap&&G.Terrain.oasisDistance(x,y)>f.desertGap){
+      var shelf=outcrop('shelf',x,y,s,slope,ix,iy,h,f.shelf,false);
+      if(shelf)return shelf;
+    }
+    if(zone==='upland'&&h<f.kopje.limit){
+      var knoll=outcrop('kopje',x,y,s,slope,ix,iy,h,f.kopje,extra&&extra.crag);
+      return knoll||(extra&&extra.crag?null:extra);
+    }
+    if(h<r[0]||slope<r[1])return extra;
+    var high=h>=r[6],old=extra&&extra.crag;
+    // 오래된 암벽·겹산의 결을 남기고 주변에만 작은 가지 능선을 덧붙인다.
+    if(old&&hash(ix-83,iy+119)<f.keep[zone])return extra;
+    if(!old&&(!isolated(ix+707,iy-343,r[3])||hash(ix+707,iy-343)>r[2]*smooth(r[1]*.6,r[1]*2,slope)))return extra;
+    // 빙하가 깎은 능선 사이에 기존 설봉을 섞고, 고도가 낮은 안부에는 눈을 남기지 않는다.
+    if(high&&old&&extra.zone==='alpine'&&zone!=='rift'&&zone!=='volcano'&&hash(ix,iy+243)<f.mixedSnow)return extra;
+    if(zone==='mesa'&&!isolated(ix+707,iy-343,1))return null;
+    var pick=hash(ix-27,iy+522),family=r[7][Math.floor(pick*r[7].length)];
+    if(high)family=(zone==='rift'||zone==='volcano'||zone==='andes'&&y<-14)?9:6;
+    else if(h>r[6]*f.bareLine&&family===2)family=8;
+    var width=mix(r[4],high?f.summitWidth:r[5],hash(ix+933,iy-859));
+    if(!old&&!high&&f.companions[zone])width*=f.flankScale;
+    var variant=(Math.floor(hash(ix+14,iy-237)*4)+ix+iy)&3;
+    var id='ridge-'+family+'-'+variant,ratio=G.TerrainArt.metrics(id,1).height;
+    width=Math.min(width,(s-fx().gap)/Math.hypot(.52,ratio*.93));
+    if(width<r[4]*.61)return old?null:extra;
+    return {id:id,lon:x,lat:y,worldSize:width,zone:'local',crag:true,form:'granite',size:1,priority:.032,opacity:fx().cliffs.opacity};
+  };
   B.inAlps=function(x,y){
     var a=fx().alps;return x>a[0]&&x<a[1]&&y>a[2]&&y<a[3];
   };
@@ -614,9 +687,24 @@
     // 겹겹이 누운 판암은 같은 기울기가 잇따르지 않도록 나머지 네 모양을 지형별로 깎아 그린다.
     var illustrated=!small&&row&&row[j]&&v<area.scenery.length&&(row[j]!=='slate'||v===0)&&G.TerrainArt&&
       G.TerrainArt.metrics((plant?'plant-':'landform-')+row[j],w);
-    if(illustrated&&!plant)w=Math.max(w,area.stonePixels);
+    // 새 판을 읽기 전에는 기존 돌산을 그린다. 판이 도착하면 지형 캐시와 함께 다시 만든다.
+    var summit=!small&&!plant&&z==='alpine'&&G.TerrainArt&&G.TerrainArt.metrics('massif-'+j+'-'+v,w);
+    if(summit)w=area.summitPixels;
+    else if(illustrated&&!plant)w=Math.max(w,area.stonePixels);
     var c=canvas(w,Math.round(B.metrics(id,w).height));
     if(small)smallPatch(c,z,j,p[1]==='tuft');
+    else if(summit){
+      var h=c.canvas.height,rise=area.profileHeight.alpine[j];
+      G.TerrainArt.sprite(c,'massif-'+j+'-'+v,0,h*(1-rise),w,h*rise);
+      // 골에서는 바탕 암반과 이어지되 봉우리의 들쭉날쭉한 윤곽을 남긴다.
+      var fade=area.summitFade,foot=c.createLinearGradient(0,h*fade[0],0,h*fade[1]);
+      foot.addColorStop(0,'#000');foot.addColorStop(1,'transparent');
+      c.globalCompositeOperation='destination-in';c.fillStyle=foot;c.fillRect(0,0,w,h);
+      var flank=c.createLinearGradient(0,0,w,0);
+      flank.addColorStop(0,'transparent');flank.addColorStop(fade[2],'#000');
+      flank.addColorStop(1-fade[2],'#000');flank.addColorStop(1,'transparent');
+      c.fillStyle=flank;c.fillRect(0,0,w,h);
+    }
     else if(illustrated)paintScenery(c,z,j,v,plant);
     else if(drift)windBed(c,z,j,v);
     else if(!plant&&z==='tundra'&&j===3)pingo(c,v);

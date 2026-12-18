@@ -24,6 +24,8 @@
     if (G.SeaNews) G.SeaNews.on(true);   // 항해 중에는 소식·알림을 작게 (js/ui/seanews.js)
     if (!G.Game.ensureRenderer()) UI.toast('WebGL에 연결하지 못해 간이 해도로 항해합니다. 다음 출항 때 다시 연결합니다.', 'gear');
     if (!st || arg.depart != null || arg.fresh) st = newRuntime();
+    // 출항·이어하기의 빛을 이어 간다. 날짜와 첫날 배급을 재는 dayAcc 자체는 건드리지 않는다.
+    if (G.TownLight) st.lightStart = G.TownLight.hour(s) - st.dayAcc * 24;
     st.alive = true; st.busy = 0; st.keys = {};   // 앞 장면에서 끝나지 않은 일의 「바쁨」은 털어 낸다 (끝날 때 0 아래로 내려가지 않는다 — Math.max)
     if (G.EventFx) G.EventFx.preload('sea');
     if (!st.vel) st.vel = [0, 0];
@@ -775,7 +777,8 @@
       if (c.region === 10) s_flags().fromEurope = false;
       st.paused = true; st.path = null; st.target = null; st.pendingPort = null;
       // 도시로 넘어가는 동안(화면이 어두워지는 사이)에도 바다는 바쁜 채로 둔다 — 예전에는 그 틈에 「입항하시겠습니까?」가 떠서 도시 안까지 따라왔다 (QA 2026-10-16)
-      try { await UI.fade(function () { G.Game.go('city', { cityId: c.id, arrive: true }); }); } finally { st.busy = Math.max(0, st.busy - 1); }
+      var arrivalHour = G.TownLight && G.TownLight.wrap(st.lightStart + st.dayAcc * 24);
+      try { await UI.fade(function () { G.Game.go('city', { cityId: c.id, arrive: true, arrivalHour: arrivalHour }); }); } finally { st.busy = Math.max(0, st.busy - 1); }
       return true;
     } catch (e) { console.error(e); st.busy = 0; return false; }
   }
@@ -1944,6 +1947,7 @@
   function underway(s) { return !s.voyage || s.voyage.underway !== false; }   // 옛 일지는 항해 중으로 이어 간다.
   function advanceSeaClock(days, rations) {
     st.dayAcc += days;
+    if (G.TownLight) S().cityHour = G.TownLight.wrap(st.lightStart + st.dayAcc * 24);
     if (st.dayAcc < 1 || rations != null) return rations;
     st.dayAcc -= 1;   // 이 장면의 남은 걸음을 마저 간 뒤 하루를 처리한다.
     if (!underway(S())) return 0;
@@ -2583,11 +2587,11 @@
     var eta = routeEta(false); if (eta == null) return;
     var s = S(), K = (G.BALANCE && G.BALANCE.supplyWarn) || {}, crit = K.critical == null ? 7 : K.critical;
     var food = R.daysOfFood(), water = R.daysOfWater(), have = Math.min(food, water);
-    var gap = Math.ceil(eta * 1.1) + 2 - have;                         // 가는 동안 지쳐 느려질 것까지 넉넉히 본다
+    var gap = eta - have;   // 출항 때처럼 예상 날수보다 식량이나 물이 적을 때만 알린다.
     if (gap <= 0) return;
     var voy = s.sailNo || 0, w = st.warned, day = s.day;
     if (!w || w.voy !== voy) w = st.warned = { voy: voy, gap: 0, day: -999, told: false, crit: false };
-    var what = food < water - 2 ? '식량이' : water < food - 2 ? '물이' : '식량과 물이';
+    var what = food >= eta ? '물이' : water >= eta ? '식량이' : '식량과 물이';
     var nums = '(식량 ' + food + '일분 · 물 ' + water + '일분 · 가는 데 약 ' + eta + '일)';
     if (!w.told) {                                                     // 이 항해의 첫 경고 — 부관이 말로
       w.told = true; w.gap = gap; w.day = day;
@@ -2649,7 +2653,7 @@
     if (st.manual) { var mm = R.fleetMotion(l.heading, curWind()); v = now; vTxt = v.toFixed(2) + '°/일 (이 방향 최고 ' + mm.straight.toFixed(2) + ')'; }
     else { var vt = R.fleetSpeed(st.crs != null ? st.crs : l.heading, curWind()); v = now; vTxt = now.toFixed(2) + '°/일' + (st.path || st.dirCrs != null ? (Math.abs(now - vt) > 0.08 ? ' → ' + vt.toFixed(2) : '') : ''); }
     var eta = pendingRoute ? null : etaDays(), have = Math.min(R.daysOfFood(), R.daysOfWater());
-    var etaTxt = eta != null ? ' · <span style="color:' + (have < eta + 2 ? '#ff9f7a' : '#cfe8b0') + '">도착까지 약 ' + eta + '일 / 보급 ' + have + '일분</span>' : '';
+    var etaTxt = eta != null ? ' · <span style="color:' + (have < eta ? '#ff9f7a' : '#cfe8b0') + '">도착까지 약 ' + eta + '일 / 보급 ' + have + '일분</span>' : '';
     var oc = G.Explore.oceanOf(l.lon, l.lat);
     var weatherTag=G.Rain?G.Rain.tag():'';
     var windTag = G.Disaster ? G.Disaster.travelTag(l) : '';

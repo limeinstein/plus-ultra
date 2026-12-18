@@ -40,16 +40,16 @@
   H.menu = function (c) {
     var s = S(), unrep = G.Disc.freeReports().length;
     var colonyItems = G.Colony ? G.Colony.harborItems(c) : [];
-    var monsoon = G.Monsoon && G.Monsoon.rim(c) ? { label: '계절풍 형편', icon: 'wind', sub: G.Monsoon.NAME[G.Monsoon.portNote(c).phase], onClick: function () { return H.monsoon(c); } } : null;
-    var town = { label: '마을정보', icon: 'map', onClick: function () { return H.townInfo(c); } };
+    var monsoon = G.Monsoon && G.Monsoon.rim(c) ? { label: '계절풍 형편', work: 'info', icon: 'wind', sub: G.Monsoon.NAME[G.Monsoon.portNote(c).phase], onClick: function () { return H.monsoon(c); } } : null;
+    var town = { label: '마을정보', work: 'info', manual: true, icon: 'map', onClick: function () { return H.townInfo(c); } };
     var announce = { label: '발표', icon: 'flag', sub: unrep ? unrep + '건' : '', dim: !unrep, onClick: function () { return H.announce(c); } };
-    var wrecks = G.Shipwrecks && G.Shipwrecks.hasNews(c) ? { label: '난파선 소문', icon: 'ship', sub: G.Shipwrecks.count(),
+    var wrecks = G.Shipwrecks && G.Shipwrecks.hasNews(c) ? { label: '난파선 소문', work: 'info', icon: 'ship', sub: G.Shipwrecks.count(),
       onClick: function () { return G.Shipwrecks.harbor(c, H.resident(c) || G.Scenes.mateSpeaker('first')); } } : null;
     if (s.loc.via === 'land') return colonyItems.concat([town, monsoon, wrecks, announce]);
     var monsterNews = G.SeaMonsters && G.SeaMonsters.news(c).length;
     return [
       { label: '출항 준비', icon: 'check', sub: H.prepNote(c), onClick: function () { return H.prep(c); } },
-      { label: '출항', icon: 'sail', onClick: function () { return H.depart(c); } },
+      { label: '출항', depart: true, icon: 'sail', onClick: function () { return H.depart(c); } },
       { label: '선원을 모은다', icon: 'people', sub: C.B.tavern.crewSub(), onClick: function () { return H.crew(c); } },
       monsoon,
       { label: '보급', icon: 'bread', sub: R.daysOfFood() >= 999 ? '' : R.daysOfFood() + '·' + R.daysOfWater() + '일 · 자재 ' + Math.floor(S().fleet.mat || 0), onClick: function () { return H.supply(c); } },
@@ -59,7 +59,7 @@
       G.VoyagePlans ? { label: '탐험·교역 계획', icon: 'map', sub: '사건 예고·기한·재조사', onClick: function () { return G.VoyagePlans.open(); } } : null,
       town,
       wrecks,
-      monsterNews ? { label: '해상 괴물 소식', icon: 'skull', sub: monsterNews + '건', onClick: function () { return G.SeaMonsters.tell(c, G.Scenes.mateSpeaker('first'), true); } } : null,
+      monsterNews ? { label: '해상 괴물 소식', work: 'info', icon: 'skull', sub: monsterNews + '건', onClick: function () { return G.SeaMonsters.tell(c, G.Scenes.mateSpeaker('first'), true); } } : null,
       announce
     ].concat(colonyItems);
   };
@@ -170,6 +170,7 @@
     if (R.skill('nav') === 0) await C.mate('제독, 우리 함대에는 항해술을 아는 사람이 없습니다. 항해가 더뎌질 테니 좋은 항해사를 구하십시오.');
     var txt = days >= 40 ? '준비 만반입니다. 언제라도 출항할 수 있습니다! 출항하겠습니까?' : days + '일 정도 항해할 수 있다고 생각합니다. 출항하겠습니까?';
     if (s.player.gold < monthlyWages()) txt += '\n소지금이 다음 급료 ' + U.num(monthlyWages()) + '닢보다 적습니다.';
+    txt += '\n출항하면 ' + R.portDays() + '일이 지납니다. 준비에는 시간과 피로가 들지 않습니다.';
     var nAuto = autoCount(c), autoTo = null;   // 묻기 전에는 갈 수 있는 곳이 있는지만 센다 (날수는 자동항해를 고른 뒤에)
     var go = await C.mateAsk(txt, [{ label: '출항한다', value: true },
       { label: nAuto ? '자동항해로 출항한다 (목적지를 고른다)' : '자동항해로 출항한다 — 이 항구에서 익힌 항로가 없다', value: 'auto', icon: 'anchor', dis: !nAuto },
@@ -189,7 +190,7 @@
     if (pdays > 0) {
       // 아직 항구에 머무는 준비 기간: 날짜만 넘긴다. 바다의 runDay(식량·물 소비)는 호출하지 않는다.
       var before = s.day, dmsg = await G.Game.passDays(pdays, true); G.Game.refreshHud();
-      if (s.day > before) UI.toast('출항 준비로 ' + (s.day - before) + '일이 지났다.', 'calendar', 2600);
+      if (s.day > before) UI.toast('출항으로 ' + (s.day - before) + '일이 지났다.', 'calendar', 2600);
       dmsg.forEach(function (m) { if (m && m.text) UI.toast(m.text, m.icon || 'calendar', m.history ? 5200 : 3400); });
     }
     if (G.Game.timeStopped()) return;
@@ -210,8 +211,8 @@
   function autoCount(c) { return autoIds(c).length; }
   H.autoCount = autoCount;
   /** 이 항구에서 자동항해로 갈 수 있는 항구 (익힌 항로 — G.Routes), 항해 날수 순.
-      날수는 뱃길 찾기 없이 매긴다 (G.Routes.roughDays — 재 둔 뱃길·다녀온 날수·경유 항로의 합). rough=true면 어림.
-      항구가 180곳·항로가 1500개여도 목록이 곧 열리게 — 정확한 날수(뱃길 찾기)는 목적지를 고른 뒤 한 곳만 */
+      재 둔 뱃길·다녀온 날수·경유 항로의 합을 쓰고, 지나치게 긴 근거리 기록만 짧게 확인한다. rough=true면 어림.
+      목적지를 고른 뒤에는 그 한 곳까지의 뱃길과 지금 실은 보급을 다시 확인한다. */
   function autoDests(c) {
     return autoIds(c)
       .map(function (id) { var e = G.Routes.roughDays(c.id, id); return { c: G.CITY_DATA[id], days: e.days, rough: e.rough }; })
@@ -831,6 +832,7 @@
     s.player.gold -= fee;
     var t = G.CITY_DATA[pick];
     s.known.push(t.id);
+    G.CityWork.spend('info');
     var lat = t.lat, lon = t.lon;
     await C.say(keeper, t.name + U.j(t.name, '은/는').slice(t.name.length) + ' ' + (lat >= 0 ? '북' : '남') + '위 ' + Math.round(Math.abs(lat)) + '도, ' + (lon >= 0 ? '동' : '서') + '경 ' + Math.round(Math.abs(lon)) + '도네.' + (t.port ? '' : ' 바다에서 떨어진 내륙에 있지.'));
     UI.toast(t.name + '의 위치가 해도에 기록되었다.', 'map');

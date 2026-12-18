@@ -373,7 +373,7 @@
     var s = S();
     await UI.fade(function () { G.Game.passDays(3); });
     if (S() !== s || (s.life && s.life.end)) return;
-    s.player.hp = 100; s.fleet.fatigue = 0;
+    s.player.hp = 100;
     var ws = wivesHere(c);
     await UI.say(ws.length ? '해적 본부에서 ' + ws.map(function (w) { return G.Wives.name(w); }).join('·') + U.jx(G.Wives.name(ws[ws.length - 1]), '과/와') + ' 함께 푹 쉬었다. 몸도 마음도 가벼워졌다.' : '해적 본부의 해먹에서 푹 쉬었다. 파도 소리에 몸도 마음도 가벼워졌다.', {});
     for (var i = 0; i < ws.length; i++) if (!G.Wives.isCold(ws[i])) { try { await G.Wives.visit(ws[i], true); } catch (e) { console.error(e); } }   // 함께 쉬면 아이가 생기기도 한다

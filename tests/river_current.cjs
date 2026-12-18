@@ -70,12 +70,40 @@ const {chromium}=require('../tools/procedural_art/node_modules/playwright-core')
       const rows={nile:sample(32.61,25.7,5,'Nile'),rhine:sample(7.69,50.12,5,'Rhine'),
         delta:sample(...main[Math.floor(main.length/2)],5),
         fraser:sample(-121.67,50.09,5,'Fraser'),summer:sample(...north,7),winter:sample(...north,1)};
-      return {rows,banks,error:gl.getError()};
+      // 강바닥은 지면에 고정되며 거품·물방울은 시간에 따라 바뀐다. 얼음에는 어느 쪽도 남지 않는다.
+      const ra=G.RiverArt,v=G.Viewport,layer=document.createElement('canvas');
+      layer.width=v.width;layer.height=v.height;
+      const ink=layer.getContext('2d',{willReadFrequently:true});
+      function rapids(lon,lat,m,time,z=470){
+        s.date.m=m;ink.clearRect(0,0,v.width,v.height);
+        const project=(x,y)=>[v.cx+G.Geo.wrapLon(x-lon)*z,v.cy-(y-lat)*z];
+        ra.draw(ink,{lon,lat,zoom:z},project,time);
+        const img=ink.getImageData(0,0,v.width,v.height).data;
+        let pixels=0,hash=0,land=0;
+        for(let i=3;i<img.length;i+=4)if(img[i]>18){
+          pixels++;hash=(Math.imul(hash,31)+i+img[i])|0;
+          const k=i>>2,x=lon+(k%v.width-v.cx+.5)/z,y=lat+(v.cy-Math.floor(k/v.width)-.5)/z;
+          if(G.Hydro.signed(x,y)>.002||G.Terrain.isLake(x,y)||G.Geo.baseSdf(x,y)<0)land++;
+        }
+        return {...ra.stats(),hash,pixels,land};
+      }
+      const falls=rapids(-121.67,50.09,7,4),moved=rapids(-121.67,50.09,7,4.19);
+      const ice=rapids(north[0],north[1],1,4),thaw=rapids(north[0],north[1],7,4);
+      const far=rapids(-121.67,50.09,7,4,120);
+      ra.clear();
+      const again=rapids(-121.67,50.09,7,4);
+      return {rows,banks,error:gl.getError(),falls,moved,ice,thaw,far,again};
     });
     console.log(JSON.stringify(report));
     assert.deepEqual(errors,[]);assert.equal(report.error,0);
     assert.ok(report.banks.points>1000&&report.banks.maxError<.001);
     assert.equal(report.banks.wrongSide,0);
+    assert.ok(report.falls.rocks>0&&report.falls.drops>0&&report.falls.pixels>0);
+    assert.notEqual(report.falls.hash,report.moved.hash);
+    assert.deepEqual(report.falls,report.again);
+    assert.equal(report.far.pixels,0);assert.equal(report.ice.pixels,0);
+    assert.ok(report.thaw.pixels>0);
+    for(const row of [report.falls,report.moved,report.thaw])assert.equal(row.land,0);
     for(const [name,q] of Object.entries(report.rows)){
       assert.ok(q.count>300,name+' 물길 표본 부족');
       if(name==='winter')assert.ok(q.rms<.1,'결빙한 수로에 물살이 보임');

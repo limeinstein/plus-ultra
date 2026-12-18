@@ -180,6 +180,10 @@
       if (delta < 0 && G.Hell && G.Hell.lost('poker')) { await UI.say('…돈이 없으면 목숨으로 갚아야지. 밤길 조심하게.', opp); return; }
       var message = delta > 0 ? '이겼다! 금화 ' + U.num(delta) + '닢을 땄다.' :
         delta < 0 ? '이번 판에 금화 ' + U.num(-delta) + '닢을 잃었다.' : '무승부.';
+      if (G.CityWork && G.Game.sceneName === 'city') {
+        G.CityWork.spend('poker');
+        if (G.CityWork.tired() || G.Game.timeStopped()) { await UI.say(message, opp); return; }
+      }
       if (!(await UI.confirm(message + ' 한 판 더 하겠습니까?', '한 판 더', '그만둔다'))) return;
     }
   };

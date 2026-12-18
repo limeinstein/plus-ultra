@@ -23,7 +23,7 @@
   /** 술집·여관 메뉴 한 줄 */
   MT.menuItem = function (c) {
     var n = S().mates.length;
-    return { label: '부하와 이야기', icon: 'people', sub: n ? n + '명' : '없다', dim: !n, onClick: function () { return MT.open(c); } };
+    return { label: '부하와 이야기', manual: true, work: 'chat', icon: 'people', sub: n ? n + '명' : '없다', dim: !n, onClick: function () { return MT.open(c); } };
   };
 
   MT.open = function (c) {
@@ -136,6 +136,7 @@
     var love = MT.loveable(d), wedH = !!(G.Husbands && G.Husbands.is(d.id));   // 애정선이 있는 부하 · 이미 남편인 부하
     function gainAff(n) { if (love) m.aff = Math.min(100, (m.aff || 0) + (G.Hell ? G.Hell.aff(n) : n)); }
     for (;;) {
+      if (turn && G.CityWork.tired()) return;
       var bio = G.Bio && G.Bio.find(d.name);
       var opts = [{ label: '요즘 어떤가', value: 'chat' }, { label: '살아온 이야기', value: 'life' }];
       // 이벤트로 얻은 부하는 저만의 옛이야기를 하나씩 들려준다 (js/systems/voice.js · js/data/voices_a·b·c.js)
@@ -153,6 +154,7 @@
       if (!v) return;
       if (v === 'familyDate') { await G.FamEv.mateDate(c, d); continue; }
       if (v === 'chat') {
+        G.CityWork.spend('chat');
         var hl = !f && love && G.Husbands && G.R.heroFemale() ? G.Husbands.chatLine(d, m) : null;   // 여성 제독에게 마음이 있는 남성 부하·남편의 말
         await say(hl || (VO() && VO().chat(d, m)) || U.pick(lines(d, m)), love && (m.aff || 0) >= 50 ? 'happy' : 'warm');
         if (m.chat !== today) {
@@ -164,12 +166,14 @@
           } else await say(tipOf(d), 'warm');
         }
       } else if (v === 'life') {
+        G.CityWork.spend('visitFriend');
         if (bio) { await say((VO() && VO().lifeIntro(d)) || (f ? U.pick(['제 이야기요? 길어질 텐데 괜찮겠어요?', '그 이야기를 하려면 한 잔 더 있어야겠네요.']) : d.wd ? '내 이야기? 별로 대단할 건 없소만…' : U.pick(['내 지난 이야기라… 길어질 텐데 괜찮겠소?', '그 이야기를 하려면 술이 한 잔 더 필요하겠군.'])), 'warm'); await G.Bio.show(d.name, { portrait: G.Scenes.mateSpec(d.id) }); }
         else { var li = VO() && VO().unique(d) && VO().lifeIntro(d); if (li) await say(li, 'warm'); await say(d.story || d.desc, 'warm'); }
       } else if (v === 'tale') {
         // 옛이야기: 차례대로 한 편씩. 처음 듣는 이야기면 충성 +1 (한 편에 한 번)
         var tl = VO().nextStory(d, m);
         if (tl) {
+          G.CityWork.spend('visitFriend');
           await say(['<b>「' + tl.t + '」</b> <small>' + tl.n + '/' + tl.of + '</small>\n' + tl.l[0]].concat(tl.l.slice(1)).join('\f'), 'warm');
           m.taleHeard = m.taleHeard || {};
           if (!m.taleHeard[tl.n]) { m.taleHeard[tl.n] = 1; m.loyal = Math.min(100, (m.loyal || 70) + 1); gainAff(1); }
@@ -181,12 +185,14 @@
         if (m.drink === today || (m.drinkPv && G.R.stayNo && m.drinkPv === G.R.stayNo() && s.loc && s.loc.mode === 'city')) { await say((VO() && VO().drinkDone(d)) || (f ? '오늘은 이미 충분히 마셨어요. 내일 또 한잔해요.' : '오늘은 이미 충분히 마셨소. 내일 또 한잔합시다.'), 'warm'); continue; }
         if (s.player.gold < pr) { UI.toast('소지금이 모자랍니다. (금화 ' + pr + '닢)', 'coin'); continue; }
         s.player.gold -= pr; m.drink = today; if (G.R.stayNo) m.drinkPv = G.R.stayNo();
+        G.CityWork.spend('drink');
         m.loyal = Math.min(100, (m.loyal || 70) + (cf.drinkLoyal || 2)); gainAff(cf.drinkAff || 3);
         await say((VO() && VO().drink(d)) || U.pick(f ? ['고마워요, 제독. 건배!', '당신이랑 마시니까 더 맛있네요.', '오늘은 제가 노래 한 곡 불러 드릴게요.'] : ['제독이 사는 술이라면 사양 않겠소!', '바다와 제독을 위하여!', '크으, 이 맛에 뱃일을 하지.']), 'happy');
       } else if (v === 'fortune') {
         var fd = cf.fortuneDays || 30;
         if (m.fortune != null && s.day - m.fortune < fd) { await say('수정 구슬도 쉬어야 해요. ' + (fd - (s.day - m.fortune)) + '일쯤 뒤에 다시 물어보세요.', 'warm'); continue; }
         m.fortune = s.day;
+        G.CityWork.spend('info');
         var d2 = U.chance(0.65) ? T().rumour(c) : null;
         if (d2 && G.Disc.addHint(d2.id, 'witch:' + d.id)) { await say('…연기 속에 보이네요. ' + d2.hint, 'warm'); UI.toast('단서를 얻었다: 「' + d2.name + '」', 'scroll'); }
         else {
@@ -197,6 +203,7 @@
       } else if (v === 'gift') {
         var result = await MT.give(m);
         if (result) {
+          G.CityWork.spend('business');
           var gd = G.ITEM[result.item.id];
           await say(U.pick(f ? ['고마워요. 잘 받을게요.', '저에게 주시는 거예요? 고마워요, 제독.'] : MEN_THANKS[gd.kind === 'weapon' || gd.kind === 'armor' ? gd.kind : gd.mg] || ['고맙소, 제독. 잘 간직하겠소.']), 'happy');
         }

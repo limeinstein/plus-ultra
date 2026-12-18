@@ -860,7 +860,10 @@
       only: { zhuge_liang: { all: 3, except: ['cook', 'art', 'music', 'sword'] },
         liu_bei: { all: 3, role: 'first', plus: ['nav', 'ops'] } },   // 유비: 부관 자리에서 발휘되는 특기(G.ROLE_SKILLS.first) 모두 + 항해술·운용술 3 (2026-12-15 사용자 요청)
       kinds: { h_yisunsin: ['genius'] }, set: { h_jeongyagyong: { int: 91 }, galileo: { int: 91 } } },
-    sailingEstimate: { sampleDegrees: 3, minSpeed: 0.15, routeFactor: 1.15, approachDays: 0.6, observedWeight: 0.35 }, // 도착 예상: 구간별 바람 · 선회와 항구 접근 · 최근 실제 속력
+    sailingEstimate: {
+      sampleDegrees: 3, minSpeed: 0.15, routeFactor: 1.15, approachDays: 0.6, observedWeight: 0.35,
+      nearDegrees: 10, historyFactor: 3   // 가까운 항구인데 옛 기록이 거리 어림의 몇 배나 길면 짧은 뱃길이 있는지 확인
+    },
     // 명성 칭호: 첫 이름은 0부터, 나머지는 같은 순서의 문턱 이상부터. 규칙·승급 알림·가이드북이 함께 쓴다.
     fameTitles: [5000, 20000, 60000, 150000, 400000, 650000, 1000000, 1500000, 2000000],
     fameTitleNames: ['무명의 항해자', '신참 모험가', '이름난 모험가', '저명한 항해가', '위대한 탐험가', '대항해자', '세계적인 대항해자', '전설의 대항해자', '바다의 영웅', '불멸의 항해자'],
@@ -875,6 +878,7 @@
     // 모든 것을 잃고 고향에서 다시 시작할 때 받는 배 (잃은 기함이 더 싼 배였으면 그 배)
     restartShip: 'caravel',
     sponsorAudienceFame: [0, 0, 500, 1800, 8600, 30000],  // 세력 E~A 후원자 접견과 왕궁 알현
+    palaceChamberlainFame: 20000,  // 알현을 거절할 때 이 명성부터 위병 대신 시종장이 응대한다
     // 후원자 신뢰의 상한 (sponsor.js, errand.js)
     trustMax: 100,
     // 후원자의 관심사 (sponsor.js): 관심사에 맞는 이야기는 선금 ×advance, 성공 보수·보고 사례 ×reward 로 후하게 쳐 준다.
@@ -1116,6 +1120,28 @@
     // 난이도별로 흐르는 날 (2026-11-11 피드백 — 대항해시대 3의 「입항 10일」이 가혹했다): 배로 입항할 때는 흐르지 않고,
     // 성문으로 걸어 들어올 때와 출항할 때(출항 준비) 흐른다. js/scenes/city.js C.arrival · js/city/harbor.js H.depart (R.portDays)
     portDays: { easy: 1, normal: 3, original: 10, hell: 10 },
+    // 도시 업무에 드는 시간. 게임 날짜로 계산하는 숙박·출항·훈련 등의 일수는 별도다.
+    cityWork: {
+      perHour: 5, escort: 90, restPerNight: 15, fullNights: 5,
+      // 기본 피로를 더하고 회복량을 뺀 뒤에만 0~100으로 제한한다.
+      relief: { drink: 8, treat: 15, chat: 8, visitFriend: 14, saleGrowth: 10, pray: 10, heal: 15, street: 2 },
+      persuasion: { easy: .65, hard: .35, success: 50 }, skillDays: 10,
+      report: { contract: 50, existing: 5 },  // 시간을 포함한 최종 회복량. 기존 발견은 접수 건당 계산한다.
+      hours: {
+        free: 0, info: 1, talk: 1, recruit: 2, organize: 1, chores: 2,
+        drink: 1, treat: 2, rumor: 1, poker: 3, company: 2,
+        meal: 1, feast: 2, coffee: 1, bounty: 1,
+        skim: 1, read: 2, study: 3, win: 2, lose: 6, flee: 1,
+        chat: 1, visitFriend: 2, saleGrowth: 1, pray: 1, heal: 1,
+        shortPitch: 1, pitch: 2, longPitch: 3,
+        deal: 1, repair: 2, audience: 2, report: 2, training: 3, business: 1
+      },
+      // 별도 지정이 없는 업무. 항구와 성문에서는 정보 명령만 따로 시간을 매긴다.
+      buildings: { harbor: 'free', gate: 'free', tavern: 'talk', restaurant: 'bounty',
+        inn: 'talk', library: 'info', trade: 'deal', shipyard: 'repair', market: 'deal',
+        palace: 'audience', mansion: 'audience', factory: 'company', company: 'company',
+        guild: 'business', church: 'talk', exchange: 'deal', museum: 'info', gallery: 'info', zoo: 'info' }
+    },
     songStudy: { visits: 3, days: 90, seaRange: 12, landRange: 20 },   // 바닷길 노래: 입항 횟수와 항해·육상 탐험 일수, 가장 가까운 고장까지의 각거리
     concertDice: {
       drops: [{ fame: 2500, count: 8, batch: 5 }, { fame: 1000, count: 7, batch: 4 },
@@ -1202,10 +1228,10 @@
     innWork: { maxDays: 90, restNights: 10, famePerDay: 1, langDays: [40, 80, 120], reliefGold: 3000 },   // reliefGold: 돈이 0이 되면 (최저가 배 1척 +) 이만큼 모일 때까지 날수 제한 없이 일한다 (2026-11-23)   // 석 달을 넘겨 일할 수 없다 — 여관에서 열흘 넘게 묵으면 다시 석 달 (2026-10-20)
     // 식당 한 끼: 값 = base + 도시 등급×size + 음식 등급×tier, 하루 한 번 피로·체력을 회복 (js/city/restaurant.js)
     //   minSize = 식당이 서는 가장 작은 도시 등급 (그보다 작아도 이름난 음식이 있으면 선다 — js/data/cuisine_place.js)
-    restaurant: { base: 5, size: 3, tier: 4, rest: [0, 6, 8, 10], hp: [0, 1, 2, 3], minSize: 2, disc: [0, 2, 3, 4], so: [0, 1, 1, 2], first: { so: 4, rest: 4, disc: 2 } },   // disc: 규율이 오르는 만큼 · so: 사교 명성이 살짝(사교 배수 ×3 전) (음식 등급별, 2026-10-17)
+    restaurant: { base: 5, size: 3, tier: 4, rest: [0, 8, 13, 15], hp: [0, 1, 2, 3], minSize: 2, disc: [0, 2, 3, 4], so: [0, 1, 1, 2], first: { so: 4, rest: 4, disc: 2 } },   // disc: 규율이 오르는 만큼 · so: 사교 명성이 살짝(사교 배수 ×3 전) (음식 등급별, 2026-10-17)
     // 커피 메뉴 (js/systems/coffee.js · 2026-10-30): 커피를 한 번에 minQty통 넘게 팔면 그 문화권 식당에 메뉴 하나 · 한 잔 값 = base + 도시 크기×size + 등급×tier
     //   so: 등급별 사교 명성(화면에는 3배) · first: 처음 맛보는 메뉴에 더 얹는 명성 · rest: 풀리는 피로
-    coffee: { minQty: 10, base: 4, size: 2, tier: 3, so: [0, 2, 3, 4], first: 8, rest: 2 },
+    coffee: { minQty: 10, base: 4, size: 2, tier: 3, so: [0, 2, 3, 4], first: 8, rest: 7 },
     // 시세의 출렁임: 도시·품목 갈래마다 천천히 오르내린다 (최대 ± driftAmp, 주기 driftPeriod[0]~[1]일)
     driftAmp: [0.08, 0.15], driftPeriod: [70, 200],
     // 후원자의 대가 바뀔 때 (succession.js): 그 자리의 신뢰는 sponsorKeep만 남고, 제독의 자녀가 뒤를 이으면 모든 신뢰가 heirKeep만 남는다.

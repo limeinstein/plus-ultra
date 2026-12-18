@@ -178,7 +178,7 @@
   /* 「자택에 읽은 발견물 책 꽂는 기능이 없어」 — 도서관 서가의 책(발견물의 단서가 실린 사료, G.BOOKS)은 그 자리에서 읽고 두고 오는 책이라
      서고에 꽂을 길이 없었다. 한 번이라도 읽은 책(s.flags['read_<책>'])은 필사본으로 서고에 꽂는다.
      · 소지품·보관함을 거치지 않는다 (책 id만 s.studyCopies에 남긴다) · 빼면 다시 「꽂을 책」으로 돌아간다 · 서고는 집에 있으니 대를 이어도 그대로
-     · 집에서 펼치면 그 책에서 얻은 단서와, 그 책에 적힌 곳 가운데 이미 찾은 곳을 본다 — 날은 지나지 않고 새 단서는 얻지 않는다
+     · 집에서 펼치면 그 책에서 얻은 단서와, 그 책에 적힌 곳 가운데 이미 찾은 곳을 본다 — 다시 읽는 시간이 들고 새 단서는 얻지 않는다
        (말 실력이 늘어 새로 읽히는 대목은 도서관 서가에서 다시 읽어야 한다 — G.Scenes.city.B.library.homeRead) */
   LBK.copies = function () { var s = S(); return s.studyCopies || (s.studyCopies = []); };
   /** 한 번이라도 읽은 도서관 책 */
@@ -208,9 +208,10 @@
   LBK.open = async function (c, place) {
     var UI = G.UI;
     for (;;) {
+      if (G.CityWork.tired() || G.Game.timeStopped()) return;
       var act = await studyWin(c, place);
       if (!act) return;
-      if (act.kind === 'jv') { await LBK.read(act.v); continue; }
+      if (act.kind === 'jv') { G.CityWork.spend('skim'); await LBK.read(act.v); continue; }
       if (act.kind === 'add') { await addBooks(); continue; }
       if (act.kind === 'bk') {
         var it = act.it, nm = bookName(it), full = R().slotsUsed() >= R().ITEM_MAX;
@@ -219,13 +220,13 @@
           { label: '꺼내 들고 간다', value: 'take', icon: 'chest', disabled: full, right: full ? '소지품 칸이 모자란다' : '소지품 ' + R().slotsUsed() + '/' + R().ITEM_MAX },
           { label: '그대로 둔다', value: null }
         ], { width: 480 });
-        if (v === 'read') await readBook(it);
+        if (v === 'read') { G.CityWork.spend('skim'); await readBook(it); }
         else if (v === 'take') { if (LBK.unshelve(it)) UI.toast('「' + nm + '」' + U.jx(nm, '을/를') + ' 꺼냈다.', 'book'); }
       }
       if (act.kind === 'cp') {   // 도서관에서 읽은 책의 필사본
         var b = act.b, bt = b.title || b.name;
         var cv = await UI.choose(bt, [
-          { label: '펼쳐 본다', value: 'read', icon: 'book', right: '날은 지나지 않는다' },
+          { label: '펼쳐 본다', value: 'read', icon: 'book', right: G.CityWork.cost('skim') },
           { label: '서고에서 뺀다', value: 'out', icon: 'boot', right: '다시 꽂을 수 있다' },
           { label: '그대로 둔다', value: null }
         ], { width: 480 });

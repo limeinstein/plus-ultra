@@ -15,7 +15,7 @@
       var sp = B.sp(c, arg);
       if (kind === 'mansion' && !sp && C.current() && C.current().site) return true;
       if (!sp) {
-        var guard = { name: '위병', portrait: G.Art.withImg(G.Art.npcSpec('pg' + c.id, 'soldier', G.Img.folkStyle(c)), G.Img.chain.npc('guard', c)), lang: C.langLv(c), li: c.lang };
+        var guard = SP.palaceGuard(c);
         await C.say(guard, G.Court ? G.Court.hail(c, 'guard', ['이곳의 주인께서는 지금 계시지 않다. 돌아가라.', '너 같은 녀석이 들어올 장소가 아니다! 꺼지지 못할까!']) : U.pick(['이곳의 주인께서는 지금 계시지 않다. 돌아가라.', '너 같은 녀석이 들어올 장소가 아니다! 꺼지지 못할까!']));
         return false;
       }
@@ -51,12 +51,12 @@
       if (d) return [{ label: '저택과 정원을 둘러본다', icon: 'rose', onClick: function () { return C.mate(d.desc); } }];
       if (!sp) return [];
       var mine = k && k.sponsor === sp.id;
-      if (SP.caretaker(sp)) return [{ label: '보고', icon: 'seal', sub: G.Errand.done(k) ? (k.task ? '완료' : '발견 완료') + ' · 집사가 대신 받는다' : '계약 중 · 집사가 대신 받는다', onClick: function () { return SP.report(sp); } }];
+      if (SP.caretaker(sp)) return [{ label: '보고', report: k, manual: true, icon: 'seal', sub: G.Errand.done(k) ? (k.task ? '완료' : '발견 완료') + ' · 집사가 대신 받는다' : '계약 중 · 집사가 대신 받는다', onClick: function () { return SP.report(sp); } }];
       var canPropose = SP.canProposeDiscovery(sp), items = [];
       // 노여움이 남아 있어도 제안하러 가면 사죄할 수 있다.
-      if (canPropose) items.push({ label: '모험 제안', icon: 'scroll', sub: !k && SP.angerLeft(sp) ? '노여움 ' + SP.angerLeft(sp) + '일' : '', dim: !!k, onClick: function () { return SP.propose(sp); } });
-      if (canPropose || mine) items.push({ label: '보고', icon: 'seal', sub: mine ? (G.Errand.done(k) ? (k.task ? '완료' : '발견 완료') : '계약 중') : '', dim: !mine, onClick: function () { return SP.report(sp); } });
-      items.push({ label: '이야기', icon:'people', onClick:function () { return chat(sp); } });
+      if (canPropose) items.push({ label: '모험 제안', proposal: true, icon: 'scroll', sub: !k && SP.angerLeft(sp) ? '노여움 ' + SP.angerLeft(sp) + '일' : '', dim: !!k, onClick: function () { return SP.propose(sp); } });
+      if (canPropose || mine) items.push({ label: '보고', report: k, manual: true, icon: 'seal', sub: mine ? (G.Errand.done(k) ? (k.task ? '완료' : '발견 완료') : '계약 중') : '', dim: !mine, onClick: function () { return SP.report(sp); } });
+      items.push({ label: '이야기', work: 'chat', icon:'people', onClick:function () { return chat(sp); } });
       return items.concat(G.Carto && G.Carto.canHear(sp) ? [G.Carto.menuItem(sp)] : []).concat(G.Princess ? G.Princess.palaceItems(sp) : []).concat(G.Colony ? G.Colony.palaceItems(sp) : []).concat(G.Court ? G.Court.palaceItems(sp) : []);
     };
     return B;
@@ -106,5 +106,15 @@
     await C.say(who, lines.join('\f'));
   }
   C.B.palace = make('palace');
+  C.B.palace.paint = function (c, arg) {
+    // 거리에서 그림만 미리 받을 때는 왕명이나 계약을 조회하지 않는다.
+    if (!C.current() || C.current().kind !== 'palace') return 'palace';
+    var sp = C.B.palace.sp(c, arg);
+    if (!sp || !SP.present(sp)) return 'palace';
+    var rel = S().sponsors[sp.id];
+    if (rel && rel.banned && U.dateNum(S().date) < rel.banned) return 'palace';
+    var refusal = SP.fameRefusal(sp);
+    return refusal && refusal.role === 'guard' ? 'gate' : 'palace';
+  };
   C.B.mansion = make('mansion');
 })(window.G = window.G || {});

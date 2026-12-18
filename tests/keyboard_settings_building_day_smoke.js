@@ -1,4 +1,4 @@
-/* 공통 키보드 메뉴·키 변경·건물 입장 하루 경과 — node tests/keyboard_settings_building_day_smoke.js */
+/* 공통 키보드 메뉴·키 변경·건물 입장 시간 유지 — node tests/keyboard_settings_building_day_smoke.js */
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -70,8 +70,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       G.Img.count = () => 0;
       G.Scenes.city.visit('trade');
     });
-    await page.waitForFunction(b => G.Game.state.day === b + 1, before, { timeout: 10000 });
-    ok(await page.evaluate(b => G.Game.state.day === b + 1, before), '건물 문을 열 때 게임 날짜가 정확히 1일 경과');
+    await page.waitForFunction(b => G.Game.state.day === b, before, { timeout: 10000 });
+    ok(await page.evaluate(b => G.Game.state.day === b, before), '건물 문을 열어도 게임 날짜 유지');
     await page.waitForFunction(() => !G.UI.busy() && G.Scenes.city.current() && document.querySelector('#ui .cmdmenu'), null, { timeout: 15000 });
     {
       const a = await page.evaluate(() => (document.querySelector('#ui .cmdmenu .cmd.kbd-focus') || {}).innerText || '');
@@ -83,7 +83,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
 
     await page.evaluate(() => { G.Info.open('menu'); });
     await page.waitForSelector('[data-keyact="confirm"]');
-    ok(await page.locator('[data-keyact]:not([data-keyact="notebook"]):not([data-keyact^="nb_"])').count() === 12, '설정에 방향·확정·취소·해상 배속(×0.5·×1·×2·×4)·마우스 따라가기 키 12개 표시');
+    const actions = await page.locator('[data-keyact]:not([data-keyact="notebook"]):not([data-keyact^="nb_"])').evaluateAll(els => els.map(el => el.dataset.keyact));
+    const expected = ['up','down','left','right','confirm','confirmAlt','cancel','speedHalf','speed1','speed2','speed3','mouseFollow','chart','seaLand','seaFish','seaSearch','seaRain'];
+    ok(actions.length === expected.length && expected.every(k => actions.includes(k)), '기본 키 12개와 해도·상륙·낚시·탐색·강수 대책 키 5개 표시');
     ok(await page.locator('[data-keyact="notebook"]').count() === 1 && await page.locator('[data-keyact^="nb_"]').count() === 13, '수첩 단축키 1개 + 수첩 탭 바로가기 13개 (2026-10-30)');
     await page.locator('[data-keyact="confirm"]').click();
     await page.keyboard.press('k');

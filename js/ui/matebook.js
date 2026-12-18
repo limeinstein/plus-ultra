@@ -134,7 +134,11 @@
     async function action(fn) {
       if (working) return; working = true;
       root.querySelectorAll('.mb-actions button').forEach(function (b) { b.disabled = true; });
-      try { await fn(); } finally { working = false; if (root.isConnected) render(); }
+      try { await fn(); } finally {
+        working = false;
+        if (opts.onTired && G.CityWork.tired()) opts.onTired();
+        else if (root.isConnected) render();
+      }
     }
     function render(resetList) {
       var oldNav = body.querySelector('.mb-nav-list'), oldStory = body.querySelector('.mb-story');
@@ -240,6 +244,6 @@
     R.tidyCaptains(); if (G.CrewAuto) G.CrewAuto.refresh();
     var win = G.UI.window({ title: '부하와 이야기', icon: 'people', width: 1280, height: 790, html: '' });
     win.el.classList.add('matebook-win');
-    MB.mount(win.content, { city: city }); return win.result;
+    MB.mount(win.content, { city: city, onTired: function () { win.close(); } }); return win.result;
   };
 })(window.G = window.G || {});

@@ -18,19 +18,29 @@
   }
   var NATION_COLOR = { '포르투갈': '#1d3f7a', '카스티야': '#8a1e1e', '아라곤': '#c9a030', '잉글랜드': '#b01e28', '프랑스': '#1e3a8a', '베네치아': '#8a1e2a', '제노바': '#c8c8c8', '오스만 제국': '#a01818', '맘루크 왕조': '#c9a030', '명': '#b8281e', '한자 동맹': '#8a1e1e', '신성로마제국': '#d4a82a' };
   C.nationColor = function (n) { return NATION_COLOR[n] || (G.Dominion && G.Dominion.color(n)) || A.rgba(A.jitter('#6a4a2a', U.makeRng(U.strHash(n || 'x')), 90)); };
-  C.timeOfDay = function () { var d = S().day % 7; return d === 5 ? 'golden' : d === 6 ? 'dusk' : 'day'; };
-  C.viewKeys = function (c) { return G.Img.chain.city(c, C.timeOfDay()); };
-  C.view = function (c) {
-    var t = C.timeOfDay(), owner = R.cityOwner(c), k = c.id + ':' + t + ':' + owner + ':' + (c.bgKey || '');
+  var light = G.TownLight, clock;
+  C.timeOfDay = function () { return light ? light.sample(S()).phase : 'day'; };
+  function showHour() {
+    if (!clock) return;
+    var m = Math.floor(light.hour(S()) * 60);
+    if (clock.minute === m) return;
+    clock.minute = m;
+    clock.textContent = ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2);
+  }
+  C.viewKeys = function (c, time) { return G.Img.chain.city(c, time || C.timeOfDay()); };
+  C.view = function (c, street) {
+    // 거리의 해·달은 원경과 따로 그린다. 그림판에는 같은 지형만 한 번 그려 둔다.
+    var t = street ? 'day' : C.timeOfDay(), owner = R.cityOwner(c), k = c.id + ':' + (street ? 'street' : t) + ':' + owner + ':' + (c.bgKey || '');
     if (viewCache[k]) return viewCache[k];
     var winter = (c.lat > 45 && (S().date.m >= 12 || S().date.m <= 2));
-    var cv = G.Img.make(C.viewKeys(c), 1600, 900, function () { return A.cityScene(c, { time: t, flag: C.nationColor(owner), snow: winter && c.lat > 55 }); }, { post: timeTint(t) });
+    var cv = G.Img.make(C.viewKeys(c, t), 1600, 900, function () { return A.cityScene(c, { time: t, street: street, flag: C.nationColor(owner), snow: winter && c.lat > 55 }); }, { post: timeTint(t) });
     return cachePut(viewCache, viewKeys, k, cv, 4);
   };
   /** a generic picture used at golden hour / dusk gets a light warm tint (time-specific files are left as they are) */
   function timeTint(t) {
     return function (ctx, w, h, key) {
-      if (t === 'day' || /_(golden|dusk)$/.test(key)) return;
+      if (t === 'day' || /_(golden|dusk|night)$/.test(key)) return;
+      if (t === 'night') { light.tintView(ctx); return; }
       ctx.globalCompositeOperation = 'soft-light';
       ctx.fillStyle = t === 'dusk' ? 'rgba(255,110,60,.45)' : 'rgba(255,170,80,.35)';
       ctx.fillRect(0, 0, w, h);
@@ -39,6 +49,8 @@
   }
   C.interiorKeys = function (kind, c, variant, site) {
     var keys = G.Img.chain.interior(kind, c, variant);
+    // 위병이 막아선 성문 뒤에 발견물로 등록된 궁전의 실내가 나오지 않게 한다.
+    if (kind === 'gate' && landmarks[site] && landmarks[site].kind === 'palace') return keys;
     return site ? ['interiors/landmarks/' + site].concat(keys) : keys;
   };
   /** 건물 안 그림과 그 건물에 나오는 사람의 그림 (C.visit 가 들어가기 전에 기다리는 목록과 같다) */
@@ -67,11 +79,24 @@
     var drawingKind = kind === 'home' && G.HomeBuilding ? G.HomeBuilding.roomKind(homeTier) : kind;
     var drawingVariant = drawingKind === kind ? variant : '';
     var keys = C.interiorKeys(drawingKind, c, drawingVariant, site);
-    var k = kind + ':' + c.id + ':' + (variant || '') + ':' + homeTier + ':' + (G.Img.pick(keys) || '');
+    var sun = light && light.sample(S());
+    var k = kind + ':' + c.id + ':' + (variant || '') + ':' + homeTier + ':' + (G.Img.pick(keys) || '') + ':' + (sun ? sun.key : '');
     if (intCache[k]) return intCache[k];
-    var cv = G.Img.make(keys, 1600, 900, function () { return A.interior(drawingKind, c, drawingVariant); });
+    var cv = G.Img.make(keys, 1600, 900, function () {
+      var room = A.interior(drawingKind, c, drawingVariant);
+      if (sun) light.room(room.getContext('2d'), sun);
+      return room;
+    }, { post: function (ctx, w, h, key) { if (sun) light.room(ctx, sun, key); } });
     if (kind === 'home' && G.HomeBuilding) cv = G.HomeBuilding.interior(cv, c, homeTier);
     return cachePut(intCache, intKeys, k, cv, 6);
+  };
+  C.refreshLight = function () {
+    if (cur && cur.room && G.Game.scene === C) G.Game.setScene(C.interior.apply(null, cur.room));
+    showHour();
+  };
+  C.morning = function () {
+    S().cityHour = G.FX.townLight.wake;
+    C.refreshLight();
   };
   /** preload the town's override pictures (view waits briefly, portraits load in the background) */
   C.preloadImages = function (c) {
@@ -247,6 +272,8 @@
   C.enter = async function (arg) {
     arg = arg || {};
     var s = S(), c = G.CITY_DATA[arg.cityId != null ? arg.cityId : s.loc.city];
+    if (light) s.cityHour = Number.isFinite(arg.arrivalHour) ? light.wrap(arg.arrivalHour) : light.hour(s);
+    if (!arg.load) delete s.innRun;
     if (s.yardDestination === c.id) delete s.yardDestination;
     s.loc = { mode: 'city', city: c.id, lon: c.lon, lat: c.lat, heading: s.loc.heading || 0, via: arg.via || (arg.load && s.loc.mode === 'city' && s.loc.city === c.id && s.loc.via) || (c.port ? 'sea' : 'land') };   // 이어하기: 뭍길로 들어와 있던 도시는 그대로 뭍길(탐험대가 성문 밖에서 기다린다)
     cur = null; token++;
@@ -367,11 +394,20 @@
     } catch (e) { console.error(e); }
     busy = false;
     if (G.Game.scene !== C) return;
-    C.main();
+    if (!await guideToInn()) C.main();
   };
-  C.exit = function () { cur = null; token++; G.Town.close(); if (G.Audio && G.Audio.setPlace) G.Audio.setPlace(null, true); };
+  C.exit = function () { cur = null; clock = null; token++; G.Town.close(); if (G.Audio && G.Audio.setPlace) G.Audio.setPlace(null, true); };
   /** the street redraws itself every frame; the painted town view is a still picture */
-  C.update = function (dt) { if (G.Town.active() && !G.Town.hidden()) G.Town.update(dt); };
+  C.update = function (dt) {
+    if (G.Town.hidden()) return;
+    if (light && !busy && !cur && !UI.busy() && !document.hidden && dt > 0) {
+      var s = S(), still = !G.Town.active() && C.timeOfDay();
+      s.cityHour = light.wrap(light.hour(s) + dt * 24 / G.FX.townLight.cycleSeconds);
+      showHour();
+      if (still && still !== C.timeOfDay()) G.Game.setScene(C.view(C.city()));
+    }
+    if (G.Town.active()) G.Town.update(dt);
+  };
   C.onKey = function (e) {
     if (UI.busy() || busy) return false;
     // 건물의 기본 메뉴에서는 Esc(그리고 UI가 Esc로 바꿔 보내는 우클릭)가 「나온다」와 같다.
@@ -480,6 +516,12 @@
       '<div class="meta">' + (G.regionLabel ? G.regionLabel(c) : G.REGIONS[c.region]) + ' · ' + C.relName(c) + '</div>' +
       '<div class="meta">' + G.LANGS[c.lang] + ' ' + langPips(C.langLv(c)) + (m.ev ? ' · <span style="color:#f0c080">시세: ' + m.ev + '</span>' : '') + (G.Econ && G.Econ.cityNote(c) ? ' · <span style="color:#f0c080" title="세상의 시장 사건 — 교역소 「시세」에서 자세히">' + U.esc(G.Econ.cityNote(c)) + '</span>' : '') + '</div>' +
       (G.Fest && G.Fest.active(c) ? '<div class="meta" style="color:#ffd27a">' + G.icon('star') + ' ' + U.esc(G.Fest.banner(c)) + '</div>' : '');
+    if (light) {
+      clock = U.el('span', 'town-time');
+      clock.title = '도시 시각 · 거리의 빛만 바뀌고 날짜는 그대로입니다.';
+      ban.prepend(clock);
+      showHour();
+    }
     UI.add(ban);
     var items = buildings.map(function (b) {
       var role = landmarkRoles[b.kind];
@@ -646,19 +688,6 @@
   C.langPips = langPips;
 
   // ---------------------------------------------------------------- building framework
-  function deadlineEntry(c, kind, arg, B) {
-    var s = S(), date = U.dateNum(s.date), sp = B.sp && (kind === 'palace' || kind === 'mansion') ? B.sp(c, arg) : null;
-    var order = G.Court && G.Court.task(), contract = s.contract, orders = [];
-    if (order && order.due === date) orders.push({ title: order.title, here: !!(sp && (sp.id === order.sp || (sp.id === order.to && !order.stage))) });
-    if (contract && contract.due === date) orders.push({ title: '후원자 계약', here: !!(sp && sp.id === contract.sponsor) });
-    if (G.Quest) {
-      var ready = kind === 'guild' ? G.Quest.readyAt(c) : [];
-      G.Quest.list().filter(function (q) { return q.due === date || q.lateUntil === date; }).forEach(function (q) {
-        orders.push({ title: q.title, here: ready.indexOf(q) >= 0 });
-      });
-    }
-    return { here: orders.some(function (q) { return q.here; }), names: orders.map(function (q) { return q.title; }) };
-  }
   function entryDoor(c, kind, arg) {
     if (kind === 'church' && arg == null) {
       var worship = G.FaithVenues.place(kind, c);
@@ -675,20 +704,13 @@
     if (!door && (kind === 'skydoor' || (kind === 'mansion' && arg == null))) return;
     var site = door && door.site, discovery = door && door.discovery;
     busy = true;
-    var due = deadlineEntry(c, kind, arg, B);
-    if (!due.here && due.names.length && !(await UI.confirm('오늘이 마지막 날인 일이 있습니다.<br>' + due.names.map(U.esc).join('<br>') + '<br>이 건물에 들어가면 하루가 지납니다.', '들어간다', '돌아간다'))) { busy = false; return; }
     cur = { kind: kind, arg: arg, site: site, name: site && door.name, B: B, t: ++token };
     C.warm(kind, arg, site, true);      // 문까지 걸어가는 동안 건물 안 그림을 받는다 (아래 preload 는 그대로 — 이미 받는 중이면 짧게 끝난다)
     UI.clearScreen();
     if (G.Town.active() && !G.Town.hidden()) { await G.Town.focusOn(kind, arg, site); G.Town.hidden(true); }
     if (G.Audio) G.Audio.sfx('door');
-    // 거리에서 실제 건물 문을 열 때마다 하루가 흐른다. 입장 연출 뒤, 그 건물의 사건/메뉴보다 먼저 날짜를 갱신한다.
-    // 마감일에 접수처 문을 열면 당일 보고할 수 있다.
-    var dayMsgs = due.here ? [] : G.Game.passDays(1);
+    // 입장과 퇴장에는 시간이 들지 않는다. 마감일의 보고도 같은 날에 처리한다.
     G.Game.refreshHud();
-    dayMsgs.forEach(function (m) { if (m && m.text) UI.toast(m.text, m.icon || 'calendar', m.history ? 5200 : 3400, m.history ? { record: 'history', img: m.img, date: m.recordDate } : null); });
-    if (G.Game.timeStopped()) { busy = false; C.main(); return; }
-    if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();   // 기한을 넘긴·거둬들인 조합 의뢰 (js/systems/quest.js)
     var ikind = (typeof B.paint === 'function' ? B.paint(c, arg) : B.paint) || kind, ivar = B.variant ? B.variant(c, arg) : '';
     if (G.Img.count()) {
       var homeTier = ikind === 'home' && G.HomeBuilding ? G.HomeBuilding.tier() : 0;
@@ -697,9 +719,10 @@
       if (B.preload) { var ex = B.preload(c, arg); if (ex) pre = pre.concat(ex); }
       await G.Img.preload(pre, 1500);
     }
+    if (cur) cur.room = [ikind, c, ivar, site];
     G.Game.setScene(C.interior(ikind, c, ivar, site));
     if (G.Audio && G.Audio.setPlace) G.Audio.setPlace(kind);     // 건물의 곡: 주점·왕궁 — 겹쳐 쌓이지 않는다
-    // 입장으로 하루가 지난 뒤에도 이 문이 같은 발견물로 이어지는지 확인한다.
+    // 입장 연출 뒤에도 이 문이 같은 발견물로 이어지는지 확인한다.
     if (discovery && !G.Disc.foundByMe(discovery)) {
       var openDoor = entryDoor(c, kind, arg);
       if (openDoor && openDoor.discovery === discovery) {
@@ -714,6 +737,7 @@
     if (ok && G.Arslan && G.Arslan.active() && G.Arslan.enter) { try { ok = (await G.Arslan.enter(c, kind)) !== false; } catch (e) { console.error(e); } }   // 「돌아오는 배의 값」의 도입부: 조선소·도서관·항구의 장면 (js/systems/arslan.js AR.enter)
     try { if (ok && B.enter) ok = (await B.enter(c, arg)) !== false; } catch (e) { console.error(e); }
     busy = false;
+    if (await guideToInn()) return;
     if (!ok) { if (cur && G.Game.scene === C) C.main(); return; }
     if (cur && G.Game.scene === C) C.menu();
   };
@@ -764,6 +788,7 @@
       f.state = 'talk';
       if (G.Town.active() && !G.Town.hidden() && G.Town.approach) await G.Town.approach(f);
       await G.StreetFolk.talk(f, c);
+      if (!f.animal) G.CityWork.streetTalk();
     } catch (e) { console.error(e); }
     f.state = 'idle'; f.timer = U.rf(1, 2.5);
     busy = false;
@@ -778,13 +803,17 @@
     var c = C.city(), B = cur.B, arg = cur.arg;
     UI.clearScreen();
     var items = B.menu(c, arg).filter(Boolean).map(function (it) {
-      return { label: it.label, icon: it.icon, sub: it.sub, tipOnly: it.tipOnly, dim: it.dim, onClick: function () { C.run(it.onClick); } };
+      return { label: it.label, icon: it.icon, sub: it.sub, tipOnly: it.tipOnly, dim: it.dim, cost: G.CityWork.note(cur.kind, it), onClick: function () { return C.run(it.onClick, it); } };
     });
     var title = buildingTitle(B, c, arg);
     var host = B.resident && B.resident(c, arg);
-    if (host && host.courtshipSex) items.push(G.Residents.talkCommand(c, host));
-    items.push({ label: B.exitLabel || U.j(title, '을/를') + ' 나온다', icon: 'boot', exit: true, onClick: function () { C.run(function () { return C.leave(); }); } });
-    UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true, building: true, home: B === C.B.home, cityName: c.name, help: B.help && B.help(c, arg) });
+    if (host && host.courtshipSex) {
+      var talk = G.Residents.talkCommand(c, host);
+      talk.cost = G.CityWork.cost('chat');
+      items.push(talk);
+    }
+    items.push({ label: B.exitLabel || U.j(title, '을/를') + ' 나온다', icon: 'boot', exit: true, onClick: function () { return C.run(function () { return C.leave(); }); } });
+    UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true, building: true, home: B === C.B.home, cityName: c.name + ' · ' + G.CityWork.clock(), help: B.help && B.help(c, arg) });
     if (B.panel) { var pn = B.panel(c, arg); if (pn) UI.add(pn); }
     if (host) UI.add(G.Residents.panel(host, host.name, function () { return G.Residents.talk(c, host); }));
     // 어느 건물에서든 구석의 책 아이콘으로 수첩을 열고, 닫으면 이 메뉴로 돌아온다.
@@ -799,18 +828,48 @@
     UI.add(notebook);
     UI.keyHint(notebook, 'notebook');
   };
-  /** run a building command; re-render the menu afterwards if still inside */
-  C.run = async function (fn) {
+  // 창과 대화를 모두 닫은 뒤 부관이 숙소로 데려간다. 여관이 없는 작은 항구에서는 임시 숙소만 쓴다.
+  async function guideToInn() {
+    if (busy || !G.CityWork.tired() || !G.Game.daysUntilStop()) return false;
+    var s = S(), c = C.city(), hasInn = C.buildings(c).some(function (b) { return b.kind === 'inn'; });
+    var free = !hasInn || s.player.gold < R.innCost(c);
+    busy = true;
+    try {
+      await C.mate('제독, 피로가 ' + Math.round(s.fleet.fatigue) + '%입니다. ' +
+        (hasInn ? '여관으로 모시겠습니다.' : '이곳엔 여관이 없어 임시 숙소를 마련했습니다.') +
+        (free ? ' 오늘은 방값 걱정 없이 하룻밤 쉬십시오.' : ' 하룻밤 쉬십시오. 방값은 금화 ' + R.innCost(c) + '닢입니다.'));
+      if (S() !== s || G.Game.scene !== C || G.Game.timeStopped()) return true;
+      if (cur && cur.kind !== 'inn' && cur.B.leave) await cur.B.leave(c, cur.arg);
+      if (S() !== s || G.Game.scene !== C) return true;
+      UI.clearScreen();
+      if (G.Town.active()) G.Town.hidden(true);
+      cur = { kind: 'inn', B: C.B.inn, t: ++token, room: ['inn', c, ''] };
+      await G.Img.preload([C.interiorKeys('inn', c, '')], 1500);
+      if (S() !== s || G.Game.scene !== C) return true;
+      G.Game.setScene(C.interior('inn', c, ''));
+      if (G.Audio && G.Audio.setPlace) G.Audio.setPlace('inn');
+      await C.B.inn.stay(c, { escorted: true, free: free });
+    } catch (e) { console.error(e); }
+    finally { busy = false; }
+    if (G.Game.scene === C && S() === s) {
+      if (hasInn && cur && cur.kind === 'inn' && !G.Game.timeStopped()) C.menu();
+      else C.main();
+    }
+    return true;
+  }
+
+  // 문을 나가거나 수첩을 여는 동작에는 업무가 없다.
+  C.run = async function (fn, item) {
     if (busy || UI.busy()) return;
     busy = true;
-    var t = cur ? cur.t : -1;
-    try { await fn(); }
-    catch (e) { console.error(e); UI.toast('뜻밖의 문제로 하던 일을 마치지 못했습니다', 'info'); }   // 오류 원문(영어)은 콘솔에만 (2026-12-11 QA)
+    var t = cur ? cur.t : -1, s = S();
+    try { await G.CityWork.run(cur && cur.kind, item, fn); }
+    catch (e) { console.error(e); UI.toast('뜻밖의 문제로 하던 일을 마치지 못했습니다', 'info'); }
     finally {
       busy = false;
-      if (G.Game.scene === C) {
+      if (G.Game.scene === C && s === S()) {
         G.Game.refreshHud();
-        if (cur && cur.t === t) C.menu();
+        if (!await guideToInn() && cur && cur.t === t) C.menu();
       }
     }
   };

@@ -105,18 +105,18 @@
   Y.help = function (c) { return c && c.lair ? '손상된 배를 고칩니다' : '배를 사고팔고 고칩니다'; };
   Y.menu = function (c) {
     var dmg = S().fleet.ships.some(function (s) { return s.hp < s.maxHp; });
-    var repair = { label: '수리', icon: 'tools', sub: dmg ? '손상 있음' : '', onClick: function () { return Y.repair(c); } };
+    var repair = { label: '수리', transaction: true, icon: 'tools', sub: dmg ? '손상 있음' : '', onClick: function () { return Y.repair(c); } };
     if (c.lair) return [repair];
     var twins = copySources(c), hr = hagRec(c);
     return [
-      { label: '구입', icon: 'ship', onClick: function () { return Y.buy(c); } },
-      { label: '매각', icon: 'coin', onClick: function () { return Y.sell(c); } },
+      { label: '구입', transaction: true, icon: 'ship', onClick: function () { return Y.buy(c); } },
+      { label: '매각', transaction: true, icon: 'coin', onClick: function () { return Y.sell(c); } },
       repair,
-      { label: '개조', icon: 'gear', onClick: function () { return Y.refit(c); } },
-      { label: '기함 변경', icon: 'flag', sub: '기함 ' + U.esc(S().fleet.ships[0] ? S().fleet.ships[0].name : '') + '호', dim: S().fleet.ships.length < 2, onClick: function () { return C.B.harbor.changeFlag(); } },   // 항구 「함대편성」의 기함 변경과 같다 (2026-10-31)
-      { label: '기술 투자', icon: 'coin', sub: '조선 기술 ' + SH().tech(c) + '등급', onClick: function () { return Y.invest(c); } },
+      { label: '개조', transaction: true, icon: 'gear', onClick: function () { return Y.refit(c); } },
+      { label: '기함 변경', work: 'free', icon: 'flag', sub: '기함 ' + U.esc(S().fleet.ships[0] ? S().fleet.ships[0].name : '') + '호', dim: S().fleet.ships.length < 2, onClick: function () { return C.B.harbor.changeFlag(); } },   // 항구 「함대편성」의 기함 변경과 같다 (2026-10-31)
+      { label: '기술 투자', transaction: true, icon: 'coin', sub: '조선 기술 ' + SH().tech(c) + '등급', onClick: function () { return Y.invest(c); } },
       // 새 명령은 끝에 붙인다 — 예전 명령의 바로가기 번호(1~6)가 바뀌지 않게 (2026-12-17)
-      { label: '같은 배 짓기', icon: 'ship', sub: twins.length ? '여기서 지은 배 ' + twins.length + '척' : '', onClick: function () { return Y.copy(c); } },
+      { label: '같은 배 짓기', transaction: true, icon: 'ship', sub: twins.length ? '여기서 지은 배 ' + twins.length + '척' : '', onClick: function () { return Y.copy(c); } },
       // 값 깎기: 성공하면 깎은 몫을 보이고, 끝내 거절당하면 교역소처럼 감춘다
       { label: R.purser() ? '값 후려치기' : '값 깎기', icon: 'scales', dim: !!(hr && hr.done && !hr.ok), onClick: function () { return Y.haggle(c); },
         sub: hr && hr.ok ? '성공 −' + Math.round(hr.disc * 100) + '%' : hr && hr.n && !hr.done ? '남은 흥정 ' + Math.max(0, hagMax() - hr.n) + '번' : '' }

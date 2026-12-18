@@ -1392,6 +1392,7 @@
             setTimeout(closeAfterLanding, Math.max(50, D.downHoldMs)); return;
           }
           live = false; win.close(res);
+          if (G.CityWork && G.Game.sceneName === 'city') G.CityWork.spend(res);
           if (G.Audio) G.Audio.music(musicBack && musicBack !== 'duel' ? musicBack : G.Game.sceneName === 'sea' || G.Game.sceneName === 'battle' ? 'sea' : 'town');
           resolve(res);
         }, closeDelay);

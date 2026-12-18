@@ -1004,7 +1004,7 @@
     return m;
   };
   // ---------------------------------------------------------------- 이번 입항 (도시에 들어온 한 번 — js/scenes/city.js C.enter에서 하나씩 늘린다)
-  // 건물에 들어갈 때마다 하루가 흘러 「같은 날 한 번」 막기가 나갔다 들어오면 풀리던 것 — 이번 입항 번호로도 막는다 (QA 2026-10-23)
+  // 숙박이나 업무로 날짜가 바뀌어도 같은 입항에서 한 번만 가능한 일은 입항 번호로 막는다.
   R.stayNo = function () { var S = R.S(); return (S && S.portVisit) || 0; };
   /** 그 기록(날 day · 입항 번호 pv)이 오늘 것이거나 이번 입항 것인가 — 둘 중 하나라도 같으면 true */
   R.sameStay = function (day, pv) { var S = R.S(); return (day != null && day === S.day) || (pv != null && pv === R.stayNo()); };

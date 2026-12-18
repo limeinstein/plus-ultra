@@ -84,7 +84,12 @@ uniform highp sampler2DArray uGround;
 uniform vec3 uGroundLook; // 사용, 반복 거리, 재질 비중
 uniform vec4 uPlainLook; // 풀결 크기, 평지 재질 비중, 강변 초지 폭, 강변 풀의 영향
 uniform vec4 uGrassTone;
+uniform vec4 uRiverEdge; // 둑에서 물속까지 이어지는 돌·반사·여울·모래톱
+uniform vec4 uRiverSilt,uRiffles;
+uniform vec4 uFieldLight; // 숲 바닥, 햇빛, 음지와 멀리 보이는 능선
+uniform vec4 uUndergrowth;
 uniform vec4 uSavannaBounds, uSavannaTint; // 아프리카 초원의 범위와 마른 풀빛
+uniform vec4 uDryGrass, uGrassSwath, uSandDrift, uSandColor; // 초원과 사구의 빛, 풀 무리와 모래 능선
 uniform vec4 uSeasonSnow; // 위도, 북반구 피복, 남반구 피복, 잡음 배율
 uniform float uSnowFeather;
 uniform vec4 uSnowDrift;
@@ -268,7 +273,10 @@ vec3 riverSurface(vec2 ll,vec2 p,float d,float flag,float height,float moisture,
   // 강의 경계는 그대로 두고 두 둑이 빛을 받는 방향만 다르게 정한다.
   vec2 sun=SUNXY*uRiverBank*.45;
   float light=smoothstep(-.015,.015,hydroAt(ll-sun).x-hydroAt(ll+sun).x);
-  float shelfWidth=mix(uRiverHigh.a,uRiverLow.a,wide)*(.26+.74*light+.74*bend);
+  // 둑을 따라 번갈아 나타나는 자갈 여울과 깊게 팬 웅덩이. 수로 좌표는 옮기지 않는다.
+  float bars=gnoise(ROT*p*18.+pool*2.4);
+  float shoal=smoothstep(.27,.79,bars+.4*(bend-.5));
+  float shelfWidth=mix(uRiverHigh.a,uRiverLow.a,wide)*(.22+.58*light+.34*bend+shoal*1.12);
   float shelf=1.-smoothstep(0.,shelfWidth,d);
   float lip=1.-smoothstep(0.,shelfWidth*uFreshCurrent.z,d);
   vec3 deep=mix(uRiverLow.rgb,uRiverHigh.rgb,upper);
@@ -276,9 +284,14 @@ vec3 riverSurface(vec2 ll,vec2 p,float d,float flag,float height,float moisture,
   float flood=smoothstep(.51,.56,flag)*(1.-upper);
   vec3 sediment=vec3(.30,.43,.37);
   deep=mix(deep,sediment,max(dry,flood)*uBasinTint.w);
+  // 지류와 본류가 만날 때 강폭 자료의 이음매에서 갑자기 맑은 물로 바뀌지 않도록 한다.
+  float load=mix(.81,1.,wide)*(1.-upper)*smoothstep(.47,.76,moisture)*(1.-smoothstep(14.,28.,abs(ll.y)));
+  deep=mix(deep,uRiverSilt.rgb,load*uRiverSilt.w);
   vec3 edge=mix(uShelfTint.rgb,vec3(.54,.70,.55),max(dry,wide*(1.-upper))*smoothstep(.26,.78,pool));
   vec3 col=mix(deep,edge,shelf*uFreshCurrent.w*mix(.23,1.,light));
   col*=1.+.22*(pool-.5)+.085*(bend-.5)-lip*uFreshCurrent.y*(1.2-.54*light);
+  float strand=smoothstep(.0,.004,d)*(1.-smoothstep(.18,1.,d/shelfWidth));
+  col=mix(col,vec3(.46,.695,.604),strand*shoal*uRiverEdge.w);
   if(nearView<=.001)return col;
   // 세로는 굽이를 따라 잰 거리, 가로는 실제 둑까지 거리다. 두 속도를 섞어 경계에서 결이 늘어나지 않는다.
   float along=atan(arc.y,arc.x+1.e-7)/6.2831853+.024*(pool-.5);
@@ -298,14 +311,46 @@ vec3 riverSurface(vec2 ll,vec2 p,float d,float flag,float height,float moisture,
     float glint=currentNoise(along-clock,lane*2.28+.74*motion+9.,18);
     thread=smoothstep(.59,.94,glint)*smoothstep(.39,.77,motion)*smoothstep(190.,460.,uZoom);
   }
+  // 돌의 윤곽과 물에 비친 어두운 수풀은 강바닥에 고정하고, 그 위로 휘는 빛만 흘린다.
   float ripple=(motion-.5)*uFreshRipple.z;
+  if(d<shelfWidth*1.5){
+    float flecks=gnoise(p*109.);
+    vec3 pebble=gravel(p,flecks);
+    vec3 rock=mix(vec3(.092,.179,.178),vec3(.79,.747,.546),pebble.y);
+    float sand=shoal*strand*nearView;
+    col=mix(col,rock,pebble.x*sand*uRiverEdge.x);
+    float skirt=(1.-smoothstep(0.,1.5*shelfWidth,d))*(1.-shoal);
+    float leaves=gnoise(ROT*p*37.+.51*flecks);
+    col=mix(col,vec3(.029,.126,.127),skirt*uRiverEdge.y*nearView*(.63+leaves));
+    col+=sand*.076*(flecks-.5);
+  }
   float glow=(shine*mix(uRiverMotion.z,uFreshRipple.w,upper)+thread*mix(uBroadRiver.z,uFreshRipple.w,upper))*(.46+.83*bend);
   float visible=nearView*middle*smoothstep(.14,.48,length(arc));
   col+=vec3(.54,.93,1.)*ripple*visible;
   // 긴 반사광 사이에는 가늘게 휘는 하늘빛을 남긴다. 강 전체를 가로지르는 물마루는 그리지 않는다.
   float silk=1.-smoothstep(.01,.17,abs(fract(lane*.51+curl+.4*motion)-.5));
   glow+=silk*shine*mix(uBroadRiver.z,uFreshRipple.w,upper);
-  return mix(col,vec3(.82,.963,.955),glow*visible);
+  // 짧고 끊어진 물마루가 자갈턱과 상류에만 나타난다. 큰 강 한가운데는 잔잔한 반사광만 보인다.
+  float tongue=currentNoise(along-clock,lane*1.73+motion+curl,31);
+  float lace=smoothstep(.42,.76,tongue)*smoothstep(.47,.73,motion);
+  float riffle=(.18+.82*shoal)*(.29+.71*upper)*(.26+.74*strand);
+  float crest=lace*riffle*uRiverEdge.z;
+  // 물길 거리에 맞춰 휘는 짧은 파봉과 뒤따르는 어두운 골. 지류는 여울지고 큰 강은 길게 빛난다.
+  if(uZoom>uRiffles.w){
+    float drift=along-clock;
+    float swirl=currentNoise(drift,lane*.36+.63*curl,9);
+    float bow=fract(17.*drift+.35*curl+.44*motion+.79*swirl+.046*lane);
+    float rib=1.-smoothstep(.008,.098,abs(bow-.51));
+    float trough=1.-smoothstep(.012,.162,abs(bow-.34));
+    float filaments=currentNoise(drift,lane*2.42+.74*curl+1.12*swirl,25);
+    float runs=smoothstep(.37,.89,filaments+.38*(motion-.5));
+    float foam=smoothstep(.57,.86,filaments)*smoothstep(.49,.81,tongue);
+    float cut=smoothstep(uRiffles.w,410.,uZoom);
+    glow+=cut*(uRiffles.x*runs*runs+uRiffles.y*rib*runs*(1.-.69*wide)+uRiffles.z*foam*riffle);
+    col*=1.-uRiffles.x*trough*runs*cut*visible*(1.-.67*wide);
+  }
+  float highlight=smoothstep(.64,.9,tongue)*thread*uBroadRiver.z;
+  return mix(col,vec3(.86,.973,.965),clamp((glow+crest+highlight)*visible*(1.-.3*load),0.,1.));
 }
 vec3 freshWater(vec2 ll,vec4 hyd,float shore,float coast,bool lake,float moisture){
   vec2 p=ll+vec2(180.0,90.0);
@@ -830,8 +875,12 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
       float reeds=smoothstep(.31,.65,gnoise(p*19.+gnoise(ROT*p*6.3)*1.8));
       bankColor=mix(bankColor,vec3(.19,.31,.128)+.18*grain,(1.-reeds)*uFreshBed.z);
       if(sharedRiver.y>.15&&sharedRiver.y<.69){
-        // 강둑은 수면과 겹치는 돌무늬를 빼고 젖은 흙색만 남긴다.
-        col=mix(col,bankColor,wetSoil*.53);
+        // 물속과 같은 좌표의 자갈을 드러내고, 조약돌 사이에만 짙은 젖은 흙을 남긴다.
+        float bars=gnoise(ROT*p*18.+gnoise(ROT*p*4.6)*2.4);
+        vec3 pebble=gravel(p,gnoise(p*109.));
+        vec3 dry=mix(vec3(.23,.22,.185),vec3(.89,.81,.626),pebble.y);
+        bankColor=mix(bankColor,dry,pebble.x*lod*uRiverEdge.x);
+        col=mix(col,bankColor,wetSoil*(.44+.51*bars));
       }else{
         vec3 pebble=gravel(p,vnoise(p*156.));
         bankColor=mix(bankColor,vec3(.79,.74,.60)*pebble.y,reeds*pebble.x*uFreshBed.w*lod);
@@ -976,7 +1025,27 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
       grassBed=mix(grassBed,vec3(.61,.47,.32),trail);
       float straw=gnoise(ROT*p*vec2(83,224)+hC.x*3.0);
       grassBed*=.84+.23*dif+.30*uGrassTone.x*(bed-.5)+uGrassTone.y*(.44*fleck+.32*(straw-.5)*detail);
-      col=mix(col,grassBed,wetPlain.y*dryLand*uGrassTone.w);
+      // 동아프리카의 초지에는 낮게 뜯긴 자리, 짙은 풀 무리, 볕에 익은 긴 이삭이 번갈아 이어진다.
+      vec2 limitDist=min(ll-uSavannaBounds.xy,uSavannaBounds.zw-ll);
+      float prairie=savannaBiome*smoothstep(.0,1.,min(limitDist.x,limitDist.y));
+      if(prairie>.001){
+        vec2 blades=vec2(ll.x-.31*ll.y,ll.y+.17*ll.x);
+        blades.y+=.12*(hA.x-.5)+.034*(hB.x-.5);
+        float tuft=gnoise(blades*vec2(12.,42.)+hC.x*.94);
+        float ribbon=gfbm(blades*vec2(2.1,6.6),2);
+        float tuftLight=gnoise((blades+tuft*.004)*vec2(64.,228.));
+        float lush=smoothstep(uGrassSwath.x,uGrassSwath.y,bed*.43+field*.35+ribbon*.22+
+                  .18*(tuft-.50)+waterline*uGrassSwath.z);
+        float tall=smoothstep(.27,.81,ribbon*.56+tuft*.44+.27*(bed-.5));
+        vec3 dry=mix(uDryGrass.rgb*vec3(.85,.75,.76),uDryGrass.rgb*(1.13+.08*tuft),tall);
+        vec3 meadow=mix(dry,grassBed*vec3(1.08,1.01,.86),lush);
+        float seed=smoothstep(.60,.82,tuftLight+.14*tuft)*tall;
+        meadow*=.842+.21*dif+.22*(hB.x-.5)+.13*(ribbon-.5)+uGrassSwath.w*detail*(seed*.78+fleck+.44*(tuftLight-.5));
+        grassBed=mix(grassBed,meadow,prairie*uDryGrass.w);
+      }
+      // 바위 사이로 마른 풀이 이어져 초지의 낮은 구릉이 잿빛 띠로 끊기지 않게 한다.
+      float flank=prairie*wRock*(1.-smoothstep(1650.,2790.,measured))*.69;
+      col=mix(col,grassBed,wetPlain.y*(dryLand+shores*(1.-sn)*flank)*uGrassTone.w);
     }
     if(bio.x>.001){
       // 바람결에 쌓인 모래와 낮은 곳의 갈라진 소금 땅.
@@ -987,9 +1056,28 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
       float crack=(1.0-smoothstep(.0,.076,fault.y-fault.x))*pan*detail;
       vec3 rock=mix(vec3(.80,.662,.445),vec3(.661,.49,.32),pan);
       rock*=.94+fleck*.15+ripples+.12*(ridge-.50)+.19*(dif-.55)-crack*.19;
-      float edge=smoothstep(.08,.35,bankD)*smoothstep(.04,.25,oasis);
+      // 수로의 거리 그림이 끝나기 전에 둑의 영향을 지우고 넓은 전이는 초지와 사막의 경계를 따른다.
+      float edge=smoothstep(.027,.122,bankD)*smoothstep(.04,.25,oasis)*smoothstep(.18,.94,bio.x);
       col=mix(col,rock,bio.x*edge*shores*(.14+.40*pan)*(1.0-sn));
       col+=bio.x*edge*(.65*ripples+.047*fleck);
+      // 사막의 모래등. 길고 완만한 바람받이에 밝은 선이 생기고 바람이 넘어가는 짧은 비탈은 그늘진다.
+      float wind=bio.x*edge*dryLand*smoothstep(49.,180.,pxD)*(1.-smoothstep(1050.,2070.,measured));
+      if(wind>.001){
+        vec2 sand=vec2(ll.x+.36*ll.y,ll.y-.36*ll.x);
+        float flow=gnoise(sand*vec2(1.33,2.1));
+        float belt=vnoise(ll*1.92+4.2);
+        float shelf=smoothstep(uSandDrift.x,uSandDrift.y,.59*flow+.41*belt+.28*(field-.5));
+        float bend=gnoise(sand*vec2(3.1,4.5));
+        float phase=sand.y*uSandDrift.z+flow*1.68+bend*.54+.073*sin(sand.x*18.+field*6.);
+        float face=fract(phase);
+        float hill=smoothstep(.02,.66,face)*(1.-smoothstep(.66,.98,face));
+        float lee=smoothstep(.64,.683,face)*(1.-smoothstep(.70,.97,face));
+        float rim=smoothstep(.48,.633,face)*(1.-smoothstep(.635,.67,face));
+        float grooves=sin(phase*52.+bend*17.+hC.x*2.7)*.026*smoothstep(174.,456.,pxD)*(1.-lee);
+        vec3 drift=uSandColor.rgb*(.83+.17*hill+.16*rim+.17*(dif-.6)+.13*(flow-.5)+.085*fleck+grooves);
+        drift=mix(drift,drift*vec3(.77,.59,.49),lee);
+        col=mix(col,drift,wind*(uSandDrift.w+shelf*uSandColor.w)*(1.-.46*pan));
+      }
     }
     float polar=smoothstep(uPolar.x,uPolar.x+2.0,abs(lat))*(lat<0.0?1.0:smoothstep(uPolar.y-.14,uPolar.y+.14,I));
     if(bio.w>.001&&polar<.99){
@@ -1068,8 +1156,29 @@ vec3 landCol(vec2 ll, vec2 p, float s, float rivD, float rivC, vec2 gS, vec2 gR,
       float rim=vnoise(ROT*p*23.+hC.x);
       float rimCover=1.-smoothstep(.0,uRiverBank*(.61+rim),bankD);
       vec3 edgeColor=mix(vec3(.35,.33,.24),vec3(.17,.246,.111),smoothstep(.16,.74,rim));
-      col=mix(col,edgeColor*(.83+.35*hC.x+.34*fleck),rimCover*bankFade*.60);
+      col=mix(col,edgeColor*(.83+.35*hC.x+.34*fleck),rimCover*bankFade*.32);
     }
+    // 큰 군락 안의 찬 그늘과 햇볕을 받은 빈터. 위도·경도에 묶어 카메라를 따라가지 않는다.
+    float canopyNoise=gnoise(ROT*p*5.3+field*1.9);
+    float hollow=smoothstep(.36,.79,canopyNoise+.33*(hB.x-.5));
+    float glade=(1.-hollow)*smoothstep(.28,.72,field+.28*(canopyNoise-.5));
+    float grove=clamp(dens*1.5,0.,1.);
+    float dry=shores*(1.-sn)*(1.-polar)*(1.-smoothstep(.02,.4,driftDepth));
+    float landLight=dry*(1.-wRock)*(1.-bio.x);
+    float moss=landLight*grove*uFieldLight.x;
+    col=mix(col,vec3(.083,.195,.128),moss*(.64+.36*hollow));
+    col*=1.+landLight*(uFieldLight.y*glade*vec3(1.,.93,.61)-uFieldLight.z*hollow*vec3(1.,.76,.31));
+    // 바람을 따라 누운 풀과 사이사이 볕이 닿는 이삭. 흙과 같은 판에 한 번만 그린다.
+    float bladeCover=landLight*(1.-beach)*(1.-rockyShore)*smoothstep(uUndergrowth.x,uUndergrowth.y,uLandZoom);
+    if(bladeCover>.01){
+      vec2 stems=vec2(p.x+.36*p.y,p.y)*vec2(178.,53.)+vec2(3.7*hC.x,canopyNoise);
+      float blade=gnoise(stems),patches=smoothstep(.21,.71,hC.x+.38*(hollow-.5));
+      float tips=smoothstep(.69,.92,blade)*patches*(1.-.74*grove);
+      col*=1.+(blade-.5)*uUndergrowth.z*bladeCover*(.42+.79*patches);
+      col+=vec3(1.,.89,.54)*tips*uUndergrowth.w*bladeCover;
+    }
+    float rockShade=shores*max(wRock,high)*(1.-polar)*uFieldLight.w;
+    col=mix(col,vec3(.25,.337,.46),rockShade*(1.-dif));
     vec3 grey=vec3(dot(col,vec3(.25,.64,.11)));
     col=mix(grey,col,uMapTone.x);
     col=(col-uMapTone.z)*uMapTone.y+uMapTone.z;
@@ -1752,13 +1861,13 @@ void main(){
   var UNIFORMS = ['uGeo', 'uClim', 'uRes', 'uCenter', 'uZoom', 'uTime', 'uWind', 'uCloud', 'uEdge', 'uMode', 'uDusk', 'uStorm', 'uQuality', 'uBattleOrigin', 'uBattleZoom', 'uSurface', 'uSheen', 'uCoastSurface', 'uWaterSun',
     'uT0', 'uT1', 'uLandZoom', 'uForestZoom', 'uGrove', 'uShoulder', 'uHillHeight', 'uSunGrass', 'uSoftGrass', 'uHillMoss', 'uHillLight', 'uHillShade', 'uLandLook', 'uRiverBank', 'uEstuaryMix', 'uLandProjection', 'uReliefCell', 'uReliefMax', 'uW0', 'uW1', 'uW2', 'uW3', 'uW4', 'uW5', 'uCache', 'uCacheC', 'uCacheZ', 'uCacheSize', 'uCloudK', 'uCloudDir', 'uCloudForm'];
 
-  UNIFORMS = UNIFORMS.concat(['uOcean', 'uOptics', 'uAbsorption', 'uOceanFlow', 'uOceanTime','uTerrainDetail','uDetailSize','uDetailOn','uHydro','uHydroRect','uHydroOn','uCalendar','uTerrainPatches','uPatchRects[0]','uPatchLayers[0]','uTreeLevels','uSnowLevels','uLatitudeBands','uPatchCount','uPatchSide','uInlandRects[0]','uInlandCount','uInlandFeather','uGround','uGroundLook','uPlainLook','uSavannaBounds','uSavannaTint','uSeasonSnow','uSnowFeather']);
+  UNIFORMS = UNIFORMS.concat(['uOcean', 'uOptics', 'uAbsorption', 'uOceanFlow', 'uOceanTime','uTerrainDetail','uDetailSize','uDetailOn','uHydro','uHydroRect','uHydroOn','uCalendar','uTerrainPatches','uPatchRects[0]','uPatchLayers[0]','uTreeLevels','uSnowLevels','uLatitudeBands','uPatchCount','uPatchSide','uInlandRects[0]','uInlandCount','uInlandFeather','uGround','uGroundLook','uPlainLook','uSavannaBounds','uSavannaTint','uDryGrass','uGrassSwath','uSandDrift','uSandColor','uSeasonSnow','uSnowFeather']);
 
   UNIFORMS=UNIFORMS.concat(['uAlpineArea','uAlpineElevations','uAlpineShape','uAlpineMeadow','uAlpineRock','uAlpineSnow']);
   UNIFORMS=UNIFORMS.concat(['uCoastSites[0]','uCoastCount','uCoastLook','uMicroSites[0]','uMicroCount','uOasisGreen','uBiomeRelief','uSandRipple','uDuneTexture','uReliefIterations','uNeighborRadius','uNoiseOctaves','uPackIce','uWavePaint','uBreakers']);
   UNIFORMS.push('uBeachSwash','uTideFlat','uMapTone','uMarsh','uPolar','uFloeLook','uGlacier','uHeadland');
   UNIFORMS.push('uShelfTint','uChannelTint','uBasinTint','uFreshRipple','uFreshBed','uGrassTone','uFreshCurrent','uCourse','uBroadRiver',
-    'uRiverReach','uRiverMotion','uRiverHigh','uRiverLow');
+    'uRiverReach','uRiverMotion','uRiverHigh','uRiverLow','uRiverEdge','uRiverSilt','uRiffles','uFieldLight','uUndergrowth');
   UNIFORMS.push('uShadowSteps','uTreeLayers','uSnowDrift','uSnowPile','uSnowGrain','uSnowDust');
 
   /* 두 패스:
@@ -2052,6 +2161,8 @@ void main(){
     var savanna=bg.vegetation&&bg.vegetation.savanna;
     if(savanna){
       gl.uniform4fv(u.uSavannaBounds,savanna.bounds);gl.uniform4fv(u.uSavannaTint,savanna.groundTint);
+      gl.uniform4fv(u.uDryGrass,savanna.dryGrass);gl.uniform4fv(u.uGrassSwath,savanna.swath);
+      gl.uniform4fv(u.uSandDrift,bg.regions.dunes.drift);gl.uniform4fv(u.uSandColor,bg.regions.dunes.sun);
     }
     var snowRock=bg.snowRockSlope||[.65,1.55];gl.uniform3f(u.uBiomeRelief,bg.duneRelief||3.4,snowRock[0],snowRock[1]);
     gl.uniform1f(u.uSandRipple,bg.sandRipple||.035);
@@ -2107,6 +2218,11 @@ void main(){
     gl.uniform4fv(u.uRiverHigh,fresh.high);
     gl.uniform4fv(u.uRiverLow,fresh.low);
     gl.uniform4fv(u.uFreshBed,fresh.bed);
+    gl.uniform4fv(u.uRiverEdge,fresh.surface);
+    gl.uniform4fv(u.uRiverSilt,fresh.silt);
+    gl.uniform4fv(u.uRiffles,fresh.riffles);
+    gl.uniform4fv(u.uFieldLight,FX.terrainBiomes.foothills.daylight);
+    gl.uniform4fv(u.uUndergrowth,FX.terrainBiomes.foothills.undergrowth);
     gl.uniform4f(u.uLandProjection,fxv(landLook,'reliefLift',.000025),fxv(landLook,'reliefBase',250),fxv(landLook,'reliefShoreStart',.06),fxv(landLook,'reliefShoreSlope',.60));gl.uniform1f(u.uReliefCell,fxv(landLook,'reliefCell',.35));gl.uniform1f(u.uReliefMax,fxv(landLook,'reliefMax',.075));
     var inland = landLook.inlandWaterRegions || [];
     count = Math.min(areas.inland.length / 4, inland.length);

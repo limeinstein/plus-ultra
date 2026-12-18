@@ -60,7 +60,15 @@ const root=path.resolve(__dirname,'..'),out=process.env.OUT||path.join(root,'tmp
       }
       run(9.42,46.65,210);
       const first=run(-60.25,-3.77,465,true);
-      run(-60.25,-3.77,700,true);art.invalidate();
+      run(-60.25,-3.77,700,true);
+      // 확대했던 숲이 새 화면보다 작은 네모로 남지 않아야 한다.
+      const oldBuilds=art.stats().plateBuilds;
+      const far={lon:-60.25,lat:-3.77,zoom:180};
+      stage.clearRect(0,0,view.width,view.height);
+      art.draw(stage,far,(x,y)=>[view.cx+G.Geo.wrapLon(x-far.lon)*far.zoom,
+        view.cy-(y+G.Terrain.lift(x,y)-far.lat)*far.zoom],null);
+      if(art.stats().plateBuilds===oldBuilds&&art.stats().trees)throw Error('이전 확대 그림이 남음');
+      art.invalidate();
       const next=run(-60.25,-3.77,465,false);
       let changed=0;
       for(let i=3;i<next.length;i+=4)if(next[i]!==first[i])changed++;
@@ -98,6 +106,60 @@ const root=path.resolve(__dirname,'..'),out=process.env.OUT||path.join(root,'tmp
           result[z][plant?'plants':'land']=masks.size;
         }
       });
+      // 예전 원화로 대체돼도 지형은 보인다. 새 산 그림판이 실제로 연결됐는지 따로 확인한다.
+      const alpine=G.EXPLORATION_ALPINE,summits=new Set();
+      if(!G.Img.has(alpine.key))throw Error('고산 그림판 누락');
+      for(let j=0;j<5;j++)for(let k=0;k<5;k++){
+        const id='massif-'+j+'-'+k,m=art.metrics(id,256);
+        if(!m||m.height!==208)throw Error('고산 그림 칸 오류 '+id);
+        summits.add(tile(id,0));
+      }
+      // 그림판에 산기슭 투명도를 입힐 때 옆 칸의 나무가 지워지지 않았는지도 본다.
+      const world=G.EXPLORATION_REGIONS,regional=new Set();
+      if(!G.Img.has(world.key))throw Error('지역 그림판 누락');
+      for(const [id] of world.parts){
+        const m=art.metrics(id,224);
+        if(!m||m.height!==192)throw Error('지역 그림 칸 오류 '+id);
+        regional.add(tile(id,0));
+      }
+      const plain=G.GRASSLAND,steppe=new Set();
+      if(!G.Img.has(plain.key))throw Error('풀밭 그림판 누락');
+      for(const [id] of plain.parts){
+        const m=art.metrics(id,224);
+        if(!m||m.height!==192)throw Error('풀밭 그림 칸 오류 '+id);
+        steppe.add(tile(id,0));
+      }
+      // 좌표와 원래 지형을 고정해 구형 능선 보존, 사막 물가, 초원의 바위 언덕을 점검한다.
+      const old={id:'detail-relief-temperate-1-0',crag:true};
+      const at=(x,y)=>b.province(x,y,b.belts(Math.floor(x/2),Math.floor(y/2)));
+      const kr=at(128.25,38.09),tz=at(34.87,-2.54),eg=at(32.61,25.7);
+      let east=0,kopje=0,shelf=0;
+      for(let i=0;i<400;i++){
+        const r=b.localRidge(kr,128.25,38.09,{biome:4,elevation:950},.5,.22,i,3,old);
+        if(r!==old)throw Error('설악산의 기존 능선이 사라짐');
+        const branch=b.localRidge(kr,128.25,38.09,{biome:4,elevation:950},.5,.22,i,3,null);
+        if(branch&&branch.id.startsWith('ridge-'))east++;
+        const p=b.localRidge(tz,34.87,-2.54,{biome:7,elevation:1500},.49,.21,i,5,old);
+        if(p&&p.id.startsWith('kopje-'))kopje++;
+        const q=b.localRidge(eg,32,25.7,{biome:13,elevation:290},.58,.12,i,8,null);
+        if(q&&q.id.startsWith('shelf-'))shelf++;
+        if(b.localRidge(eg,32,25.7,{biome:13,elevation:290},.065,.12,i,8,null))throw Error('나일강 물가의 절벽');
+      }
+      if(east<1||kopje!==400||shelf<1)throw Error('지역별 바위 판정 '+[east,kopje,shelf]);
+      const checks=[
+        [118.17,30.14,'granite','pine'],[110.34,25.15,'karst','bamboo'],
+        [-109.88,38.28,'mesa','juniper'],[150.31,-33.73,'sandstone','gum'],
+        [21.5,-2.12,'rain','basin'],[86.79,27.83,'himalaya','fir'],[-77.6,-9.16,'andes','andes']
+      ];
+      for(const [x,y,rock,tree] of checks){
+        const zone=b.province(x,y,b.belts(Math.floor(x/2),Math.floor(y/2)));
+        if(!zone||zone[4]!==rock||zone[5]!==tree)throw Error('지역 경관 오류 '+rock);
+      }
+      for(let i=0;i<=100;i++){
+        const z=b.province(-109.88,38.28,b.belts(-55,19));
+        const tree=b.localTree(z,'palm',i/100,13,1350);
+        if(tree!==7&&tree!=='pine')throw Error('콜로라도 고원에 야자나무가 남음');
+      }
       const families={temperate:'온대',tropic:'열대 산지'};
       const mountains=panel(1180,626,'숲과 암벽    ·    온대와 열대의 산 다섯 계열, 지역마다 25가지');
       const scatter=panel(1600,70+9*111,'작은 돌과 풀    ·    지역마다 일곱 모습씩');
@@ -134,7 +196,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.OUT||path.join(root,'tmp
         }
       });
       const save=c=>c.canvas.toDataURL('image/png').split(',')[1];
-      return {samples,changed,groups:[...seen].sort(),result,dupes,relief,local,amazonForms:atlas.size,
+      return {samples,changed,groups:[...seen].sort(),result,dupes,relief,local,amazonForms:atlas.size,summits:summits.size,regional:regional.size,grassland:steppe.size,landforms:{east,kopje,shelf},
         images:{zones:save(zones),amazon:save(amazon),mountains:save(mountains),scatter:save(scatter)}};
     });
     for (const [name,bytes] of Object.entries(report.images))fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(bytes,'base64'));
@@ -143,6 +205,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.OUT||path.join(root,'tmp
     console.log(JSON.stringify({...report,errors}));
     assert.deepEqual(errors,[]);assert.deepEqual(report.groups,[0,1,2,3,4]);assert.equal(report.changed,0);
     assert.deepEqual(report.dupes,[]);assert.equal(report.amazonForms,60);
+    assert.equal(report.grassland,40);assert.equal(report.regional,80);assert.equal(report.summits,25);assert.equal(report.result.alpine.land,25);
     for(const n of Object.values(report.relief))assert.equal(n,25);
     for(const area of Object.values(report.local))assert.deepEqual(area,{stonelet:7,tuft:7});
     for(const row of report.samples.filter(r=>r.wet))assert.equal(row.covered,0);

@@ -474,10 +474,15 @@
     if (kick > 0) {
       ctx.strokeStyle = 'rgba(182,224,212,' + (.42 * kick).toFixed(3) + ')';
       ctx.beginPath(); ctx.ellipse(x, y + reach * .22, reach, reach * .37, 0, .2, Math.PI - .2); ctx.stroke();
-      var rise = size * look.splash * Math.sin(step * Math.PI) * water.immersion;
-      ctx.fillStyle = 'rgba(227,244,228,' + (.8 * kick).toFixed(3) + ')';
-      for (var i = -1; i <= 1; i++) {
-        ctx.beginPath(); ctx.ellipse(x + i * reach * .62, y - rise * (1 - .27 * Math.abs(i)), size, size * .65, 0, 0, TAU); ctx.fill();
+      // 발이 닿은 쪽에서 높이와 속력이 다른 물방울이 부채꼴로 퍼진다.
+      var rise = size * look.splash * (.42 + .58 * water.immersion);
+      ctx.fillStyle = 'rgba(229,250,244,' + (.89 * kick).toFixed(3) + ')';
+      for (var i = 0; i < look.drops; i++) {
+        var t = Math.min(1, step * (1.03 + .46 * Math.sin(i * 7.2) ** 2));
+        if (t >= 1) continue;
+        var spread = Math.cos(i * 2.4), lift = rise * (1 - .55 * Math.abs(spread)) * 4 * t * (1 - t);
+        var r = size * (.42 + .62 * kick) * (.78 + .22 * spread);
+        ctx.beginPath(); ctx.ellipse(x + spread * reach * t, y - lift + reach * .18 * Math.sin(i) * t, r, r * (1.4 - t), spread, 0, TAU); ctx.fill();
       }
     }
     ctx.restore();

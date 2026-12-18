@@ -3,7 +3,7 @@
   'use strict';
   var O = G.OSA = G.OSA || {}; O.skill = O.skill || {};
 
-  /* 요리 — 항구 · 선원 피로 −15 */
+  /* 요리 — 항구에서 함께 먹는 식사 */
   O.skill.cook = {
     name: '요리', at: 'harbor', title: '출항 전 도시락',
     scene: [
@@ -100,7 +100,7 @@
     market: ['f', '{keeper}, 다음 주에 남서풍 불면 배들 다 묶여요. 지금 못 팔면 창고에서 썩어요. 깎아 주세요.', 'neutral']
   };
 
-  /* 의학 — 여관 · 체력 회복, 피로 0 */
+  /* 의학 — 여관 · 체력 회복 */
   O.skill.med = {
     name: '의학', at: 'inn', title: '약초 차와 붕대',
     scene: [
@@ -149,7 +149,7 @@
     market: ['f', '{keeper}, 요즘 무릎 쑤신다면서요. 고약 하나 갖다드릴게요. 대신 이건 좀 빼 주셔야죠.', 'happy']
   };
 
-  /* 음악 — 술집 · 선원 피로 −20, 부하 충성 +2 */
+  /* 음악 — 술집 · 부하 충성 +2 */
   O.skill.music = {
     name: '음악', at: 'tavern', title: '그 뱃노래',
     scene: [

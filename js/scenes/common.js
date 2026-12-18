@@ -81,7 +81,7 @@
       art.className = 'disc-build-gif'; art.src = G.Img.src(picked);
       art.alt = d.fossil ? d.name + ' 표본의 세부를 확대경으로 살펴보는 장면' : d.cat === 'geo' ? d.name + ' 항해 장면과 고지도 위의 발견 항로' :
         d.cat === 'ruin' ? d.name + ' 7단계 복원과 360도 상공 회전' :
-        d.cat === 'creature' ? (d.plant ? d.name + ' 유화가 실사 풍경으로 살아나는 장면' : d.name + ' 새끼 등장과 성체 보호 장면') :
+        d.cat === 'creature' ? (d.plant ? d.name + ' 유화가 실사 풍경으로 살아나는 장면' : G.RevealTalk.kind(d) === 'creature' ? d.name + ' 새끼 등장과 성체 보호 장면' : d.name) :
           d.cat === 'treasure' && !d.natural ? d.name + ' 암흑 속 박물관 조명과 360도 2회전' : d.cat === 'trade' ? d.name + ' — 등불 켜진 시장 좌판으로 다가가는 장면' : d.name + ' 일출부터 밤까지 이어지는 파노라마';
       return art;
     }
@@ -239,10 +239,10 @@
     return first ? parts[0] + '\f「' + first[0] + '」' : text;
   }
   function lineFor0(kind, lv, d) {
-    var sent = periodSentences(d);
+    var sent = periodSentences(d), subject = G.RevealTalk.kind(d);
     // 화석과 난파선은 보물(세공·금빛)이나 유적(기둥·지붕선)의 말 대신 그에 맞는 말을 한다 (2026-12-13)
     var f1 = sent.length ? '\f「' + sent[0] + '」' : '', f2 = sent.length ? '\f「' + sent.slice(0, 2).join(' ') + '」' : '';
-    if (d.fossil) {
+    if (subject === 'fossil') {
       if (kind === 'sci') {
         if (lv >= 3) return '생김새와 마디, 무늬를 하나하나 세어 적겠습니다. 오늘 사는 어느 생물과 닮았고 어디가 다른지 견주어 보면, 이것이 어떻게 살았는지 짐작이 갑니다.' + f2;
         if (lv >= 2) return '크기를 재고, 오늘 사는 어느 생물과 닮았는지 견주어 적어 두겠습니다.' + f1;
@@ -340,8 +340,12 @@
       if (lv >= 2) return '해안선과 눈에 띄는 산봉우리를 그려 두겠습니다. 뱃길을 찾는 표지가 될 겁니다.' + q1;
       return '해안의 윤곽만이라도 화첩에 옮겨 두겠습니다.';
     }
-    if (d.cat === 'creature') {
-      if (d.plant) {
+    if (d.cat === 'creature' && subject !== 'nature') {
+      if (subject === 'legend') {
+        if (kind === 'sci') return '이 고장에서 들은 이야기와 직접 본 모습을 나란히 적어 두겠습니다.' + q1;
+        return '이야기로만 듣던 모습을 주위 풍경과 함께 화첩에 담겠습니다.' + q1;
+      }
+      if (subject === 'plant' && G.Disc.plantKind(d) !== 'fungus') {
         if (kind === 'sci') {
           if (lv >= 3) return '줄기와 잎맥, 꽃과 열매, 뿌리가 땅과 물을 붙드는 모습까지 차례로 적겠습니다. 사는 땅의 빛과 습기도 함께 살피면 이 식물이 어떻게 살아가는지 밝힐 수 있습니다.\f' + (sent.length ? '「' + sent.join(' ') + '」' : '');
           if (lv >= 2) return '잎과 줄기의 생김새, 뿌리 내린 땅, 빛을 받는 방향을 함께 기록하겠습니다.' + (sent.length ? '\f「' + sent.slice(0, 2).join(' ') + '」' : '');
@@ -350,6 +354,10 @@
         if (lv >= 3) return '빈 화폭에 먼 풍경부터 깔고, 줄기와 잎을 한 획씩 세운 뒤 마지막 빛까지 얹겠습니다. 살아 숨 쉬는 이 모습을 그대로 전할 수 있을 겁니다.';
         if (lv >= 2) return '잎과 꽃의 빛깔, 줄기의 결, 주위 풍경이 함께 드러나도록 그려 두겠습니다.';
         return '시들기 전에 윤곽과 빛깔부터 화첩에 옮겨 두겠습니다.';
+      }
+      if (subject !== 'creature') {
+        if (kind === 'sci') return '어디서 보았는지, 생김새는 어떤지 적어 두겠습니다.' + q1;
+        return '가까이서 살펴보고 빛깔과 무늬를 그려 두겠습니다.' + q1;
       }
       if (kind === 'sci') {
         if (lv >= 3) return '새끼의 생김새와 움직임, 성체가 뒤를 지키는 습성까지 차례로 적겠습니다. 털과 비늘, 발자국도 견주어 보면 이 동물이 어떻게 살아가는지 밝혀낼 수 있습니다.\f' + (sent.length ? '「' + sent.join(' ') + '」' : '');
@@ -425,7 +433,6 @@
     // ---- 대화
     var s = S(), p = s.player, me = { name: p.name, portrait: p.portrait };
     var lead = SC.mateSpeaker('first');
-    var legend = d.real && d.real.legend, animal = d.cat === 'creature' && !(G.Disc.isPlant && G.Disc.isPlant(d));   // 식물에는 「새끼 뒤에 성체가…」를 덧붙이지 않는다
     // 세계일주: 모항으로 돌아온 순간 — 발견물 앞에서 외치는 말이 아니라 귀향의 말
     if (d.id === 'circum') {
       var homeC = G.CITY_DATA[p.home] || {}, crew = s.fleet && s.fleet.ships ? s.fleet.ships.reduce(function (a, sh) { return a + (sh.crew || 0); }, 0) : 0;
@@ -441,10 +448,11 @@
     var RT = G.RevealTalk, rctx = RT ? RT.context(d) : null;
     await UI.say(RT ? RT.shout(d, rctx) : '제독, 보십시오! 저것이 바로 소문으로만 듣던 ' + d.name + '입니다!', lead);
     await UI.say(RT ? RT.reply(d, rctx) : '마침내 찾았구나. 먼 길을 함께 와 준 덕분이다.', me);
-    var aLine = animal && RT ? RT.animal(d) : null;
+    var aLine = RT && RT.animal(d);
     if (aLine) await UI.say(aLine, lead);
-    var natural = d.cat === 'nature' || d.natural;
-    var art = bestHand('art'), science = animal || d.fossil ? bestHand('sci') : { lv: 0 }, craft = (natural || animal || d.cat === 'geo') ? { lv: 0 } : bestHand('craft'), rec = G.Disc.recordParts ? G.Disc.recordParts(d) : { k: 1 };
+    // 학문으로 기록할 수 있는 전설·화석도 있다. 새끼를 관찰하는 대사와는 따로 가린다.
+    var natural = d.cat === 'nature' || d.natural, creature = d.cat === 'creature' && !G.Disc.isPlant(d);
+    var art = bestHand('art'), science = creature || d.fossil ? bestHand('sci') : { lv: 0 }, craft = (natural || creature || d.cat === 'geo') ? { lv: 0 } : bestHand('craft'), rec = G.Disc.recordParts ? G.Disc.recordParts(d) : { k: 1 };
     var cook = d.cat === 'trade' && (!RT || !RT.edible || RT.edible(d)) ? bestHand('cook') : { lv: 0 }, music = d.cat === 'people' ? bestHand('music') : { lv: 0 };
     // 그 발견물만의 관찰을 특기가 맞는 부하들이 저마다의 말투로 (js/systems/discvoice.js · js/data/discfacts_1~8.js) — 관찰이 나온 특기는 예전 갈래 말을 건너뛴다
     // 입을 여는 부하는 이번에 1~3명 (DV.count) — 관찰 말이 모자라면 남은 자리만큼 예전 갈래 말(그림·과학·세공·요리·음악)이 채운다

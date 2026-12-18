@@ -77,32 +77,32 @@
     var tutorial = G.Tutorial && G.Tutorial.active();
     return [
       // 첫 항해에서 루카가 짚어 주는 단추는 그대로 둔다.
-      tutorial ? { label: '술을 마신다', icon: 'mug', onClick: function () { return T.drink(c); } }
-        : { label: '술을 주문한다', icon: 'mug', onClick: function () { return orderDrink(c); } },
-      tutorial ? { label: '한턱 낸다', icon: 'coin', onClick: function () { return T.treat(c); } } : null,
-      { label: '보너스를 지급한다', icon: 'coin', sub: T.bonusSub(), dim: !T.bonusOk(), onClick: function () { return T.bonus(c); } },   // 부하 충성 보너스 (금화 100만 닢부터 — 2026-10-28)
-      G.Econ ? { label: '장사 소문을 듣는다', icon: 'scales', sub: T.rumorSub(c), dim: T.rumorLeft(c) <= 0, onClick: function () { return T.rumor(c); } } : null,
+      tutorial ? { label: '술을 마신다', manual: true, work: 'drink', icon: 'mug', onClick: function () { return T.drink(c); } }
+        : { label: '술을 주문한다', manual: true, range: ['drink', 'treat'], icon: 'mug', onClick: function () { return orderDrink(c); } },
+      tutorial ? { label: '한턱 낸다', manual: true, work: 'treat', icon: 'coin', onClick: function () { return T.treat(c); } } : null,
+      { label: '보너스를 지급한다', transaction: true, icon: 'coin', sub: T.bonusSub(), dim: !T.bonusOk(), onClick: function () { return T.bonus(c); } },   // 부하 충성 보너스 (금화 100만 닢부터 — 2026-10-28)
+      G.Econ ? { label: '장사 소문을 듣는다', manual: true, icon: 'scales', sub: T.rumorSub(c), dim: T.rumorLeft(c) <= 0, onClick: function () { return T.rumor(c); } } : null,
       G.Disc.studyMenu('tavern', function (trail) { return C.say(master(), trail); }),
       G.Arslan && G.Arslan.tavernLeads(c).length ? { label: '〈달무리〉의 단서를 묻는다', icon: 'scroll', onClick: function () { return T.askStoryLead(c); } } : null,
       (function () {
         var k = T.infoContract(), tm = G.TreasureHunt && G.TreasureHunt.list().length;
         if ((!k && !tm) || (cur && cur.asked >= G.BALANCE.tavernInfoLimit)) return null;
-        return { label: '정보를 듣는다', icon: 'scroll', sub: k ? '계약: ' + G.Errand.name(k) + (tm ? ' · 보물 지도' : '') : '보물 지도 이야기', onClick: function () { return T.info(c); } };
+        return { label: '정보를 듣는다', transaction: true, icon: 'scroll', sub: k ? '계약: ' + G.Errand.name(k) + (tm ? ' · 보물 지도' : '') : '보물 지도 이야기', onClick: function () { return T.info(c); } };
       })(),
-      (function () { var tg = T.targets(c); return tg.length ? { label: '목표를 수소문한다', icon: 'map', sub: tg.length + '곳', onClick: function () { return T.askTarget(c); } } : null; })(),
-      { label: '선원을 모은다', icon: 'people', sub: T.crewSub(), onClick: function () { return T.crew(c); } },
-      { label: '항해사를 찾는다', icon: 'people', sub: cand.length + '명', onClick: function () { return T.hire(c); } },
+      (function () { var tg = T.targets(c); return tg.length ? { label: '목표를 수소문한다', transaction: true, icon: 'map', sub: tg.length + '곳', onClick: function () { return T.askTarget(c); } } : null; })(),
+      { label: '선원을 모은다', work: 'recruit', transaction: true, icon: 'people', sub: T.crewSub(), onClick: function () { return T.crew(c); } },
+      { label: '항해사를 찾는다', work: 'recruit', icon: 'people', sub: cand.length + '명', onClick: function () { return T.hire(c); } },
       !cand.length && cur && !cur.looked ? { label: '손님을 둘러본다', icon: 'eye', onClick: function () { return T.look(c); } } : null,
-      m ? { label: '여급과 이야기', icon: 'heart', sub: m.name, onClick: function () { return T.maid(c, m); } }
-        : (G.Img && G.Img.pick(G.Img.chain.maidCity(c)) ? { label: '여급과 이야기', icon: 'heart', onClick: function () { return T.servant(c); } } : null),
-      { label: '포커를 권한다', icon: 'dice', onClick: async function () {
+      m ? { label: '여급과 이야기', work: 'visitFriend', icon: 'heart', sub: m.name, onClick: function () { return T.maid(c, m); } }
+        : (G.Img && G.Img.pick(G.Img.chain.maidCity(c)) ? { label: '여급과 이야기', work: 'visitFriend', icon: 'heart', onClick: function () { return T.servant(c); } } : null),
+      { label: '포커를 권한다', manual: true, work: 'poker', icon: 'dice', onClick: async function () {
         var mode = await UI.choose('포커를 권한다', [
           { label: '7포커를 권한다', icon: 'dice', value: 'stud' },
           { label: '5포커를 권한다', icon: 'dice', value: 'draw' }
         ]);
         if (mode) return G.Games.poker(c, mode);
       } },
-      S().mates.length ? { label: '부하편성', icon: 'people', sub: S().mates.length + '명', onClick: function () { return T.organize(); } } : null,
+      S().mates.length ? { label: '부하편성', work: 'organize', icon: 'people', sub: S().mates.length + '명', onClick: function () { return T.organize(); } } : null,
       G.MateTalk ? G.MateTalk.menuItem(c) : null
     ];
   };
@@ -134,6 +134,7 @@
     if (T.rumorLeft(c) <= 0) { await C.say(m, '오늘 들은 이야기는 그게 다일세. 며칠 지나면 새 배들이 새 소식을 싣고 오겠지.'); return; }
     if (s.player.gold < price) { await C.say(m, '술 한 잔도 못 시키는 손님한테 해 줄 이야기는 없네.'); return; }
     s.player.gold -= price;
+    G.CityWork.spend('rumor');
     var mk = R.market(c.id); mk.rum = { day: s.day, pv: R.stayNo(), n: rumorUsed(c) + 1 };
     var list = G.Econ.rumors(c, K.rumorN || 2);
     if (!list.length) {
@@ -153,8 +154,8 @@
   function treatCost(c) { return Math.max(20, Math.round(S().fleet.crew * (1.5 + c.size * 0.5))); }
   async function orderDrink(c) {
     var order = await UI.choose('술을 주문한다', [
-      { label: '술을 마신다', icon: 'mug', right: '피로 회복·소문 · 금화 ' + U.num(drinkCost(c)) + '닢', value: 'drink' },
-      { label: '한턱 낸다', icon: 'coin', right: '피로 회복·규율·충성 · 금화 ' + U.num(treatCost(c)) + '닢', value: 'treat' }
+      { label: '술을 마신다', icon: 'mug', right: G.CityWork.cost('drink') + ' · 소문 · 금화 ' + U.num(drinkCost(c)) + '닢', value: 'drink' },
+      { label: '한턱 낸다', icon: 'coin', right: G.CityWork.cost('treat') + ' · 규율·충성 · 금화 ' + U.num(treatCost(c)) + '닢', value: 'treat' }
     ], { width: 620 });
     if (order === 'drink') return T.drink(c);
     if (order === 'treat') return T.treat(c);
@@ -164,15 +165,14 @@
     if (s.player.gold < price) { await C.say(master(), '공짜로 마시게 할 술은 없다!'); return; }
     s.player.gold -= price; cur.drinks++;
     if (G.Audio) G.Audio.sfx('glasses');
-    s.fleet.fatigue = Math.max(0, s.fleet.fatigue - 4);
+    G.CityWork.spend('drink');
     if (cur.drinks >= 4 && U.chance(0.25 * (cur.drinks - 3) * (1 - R.stat('str') / 200))) {
       await UI.say('기분이 나쁘다......눈이 도는군~ ~우웩~', {});
       await C.say(master(), '손님, 괜찮습니까! 얼굴이 새파랍니다, 손님, 손님!');
-      await UI.fade(function () { G.Game.passDays(1); });
       // 취해 쓰러진 사이 털린 돈: 지닌 돈의 10~30%이되 주머니에 넣고 다닐 만큼까지만 (큰 재산이 한 번에 수십만 닢씩 사라지던 것 — 베타 피드백 #87)
       if (U.chance(0.35)) { var lost = Math.min(Math.floor(s.player.gold * U.rf(0.1, 0.3)), 500 + c.size * 250); s.player.gold -= lost; await UI.say('정신을 잃었었군... 아무래도 여관 같군.\n돈을 도둑맞았다!! (금화 ' + U.num(lost) + '닢)', {}); }
       else if (U.chance(0.2)) { var got = U.ri(50, 400); s.player.gold += got; await UI.say('정신이 드는군..... 기억에 없는 돈을 쥐고 있었군! (금화 ' + got + '닢)', {}); }
-      else await C.mate('제독! 이봐요, 제독! 괜찮습니까? ...어젯밤엔 좀 과하셨습니다.');
+      else await C.mate('제독! 이봐요, 제독! 괜찮습니까? ...오늘은 좀 과하셨습니다.');
       return C.leave();
     }
     await UI.say(U.pick(['꽤 맛있는 술이다!', '기분 좋군!', '맛있다! 살 것 같다.', '몸이 따뜻해졌다!']) + (cur.drinks === 3 ? '\n(술을 마시되, 너무 마시지는 말게.)' : ''), {});
@@ -205,7 +205,7 @@
     await UI.say('여~어, 주인! 여기에 있는 자들에게 한잔씩 돌리게.', { name: s.player.name, portrait: s.player.portrait });
     await C.mate(U.pick(['역시 제독! 그럼 사양하지 않겠습니다.', '제독 만세! 모두 잔을 들어라!']));
     s.fleet.discipline = Math.min(100, s.fleet.discipline + 12);
-    s.fleet.fatigue = Math.max(0, s.fleet.fatigue - 15);
+    G.CityWork.spend('treat');
     var loyal = T.treatLoyalty();
     G.Fame.add('so', 1);
     UI.toast('선원들의 사기가 올랐다. (규율 +12' + (loyal.raised ? ' · 부하 충성 +' + loyal.gain : '') + ')', 'mug');
@@ -414,7 +414,7 @@
       }), { width: 700 });
     }
     var lead = G.Arslan.tavernLeads(c).find(function (x) { return x.id === picked; });
-    if (!lead) return;
+    if (!lead) return false;
     var speaker = master();
     if (!C.langLv(c)) {
       var translator = S().mates.some(function (m) { return m.id === 'ar_gulizar'; });
@@ -665,7 +665,7 @@
   T.hire = async function (c, keeper) {
     var s = S();
     var list = function () { return keeper ? T.candidates(c) : T.hireList(c); };   // 술집 명부에는 머무는 경쟁 탐험가도 (여관 안주인은 모른다)
-    var cands = list();
+    var cands = list(), met = false;
     if (G.MateKnow) cands.forEach(function (x) { if (!x.rival && G.MATE[x.id]) G.MateKnow.know(x.id, c.id, 'met'); });   // 명부에서 본 항해사 (수첩 「철새」 · js/systems/mateknow.js)
     if (!cands.length) {
       var away = keeper ? null : T.rivalsStaying(c).filter(function (r) { return r.atSea; })[0];
@@ -676,11 +676,12 @@
       var cur = C.current(), canLook = !keeper && cur && cur.kind === 'tavern' && !cur.looked;
       var m = await pickMate(c, cands, canLook);
       if (m === 'look') return T.look(c);
-      if (!m) return;
+      if (!m) return met;
+      met = true;
       if (m.rival) await T.rivalTalk(c, m.rival);   // 이야기는 하지만 고용은 안 된다
       else await T.talkMate(c, m);
       cands = list();
-      if (!cands.length) return;
+      if (!cands.length || G.CityWork.tired()) return true;
     }
   };
   /** 「항해사를 찾는다」 명부: 고용할 수 있는 항해사 + 이 도시에 머무는 경쟁 탐험가(바다에 나가 있지 않을 때 — 고용할 수 없다) */
@@ -1075,10 +1076,10 @@
 
   // ---------------------------------------------------------------- companion roles
   T.organize = async function () {
-    var s = S();
+    var s = S(), picked = false;
     for (;;) {
       R.tidyCaptains();
-      if (!s.mates.length) { UI.toast('동료가 없습니다.', 'people'); return; }
+      if (!s.mates.length) { UI.toast('동료가 없습니다.', 'people'); return false; }
       if (G.CrewAuto) G.CrewAuto.refresh();   // 자리 없는 부하를 빈 자리에, 다른 배는 능력에 맞게 (js/systems/crewauto.js)
       var others = s.fleet.ships.length - 1, idleN = G.CrewAuto ? G.CrewAuto.idleCount() : 0;
       var head = [{ label: '기함 선실 — 방마다 부하를 배치한다', right: '선실 ' + (G.Cabins.rooms().length - 1) + '칸', value: 'cabin', icon: 'bed' },
@@ -1086,7 +1087,8 @@
       if (others > 0) head.push({ label: '다른 배의 사람들 — 선장·조타수·갑판·파수꾼·선실', right: others + '척 · 자동', value: 'others', icon: 'ship' });
       // 대기(자리 없음 — 달마다 충성이 떨어진다)는 붉은 바탕, 다른 배 사람은 푸른 바탕 (G.CabinView.rowClass) — 2026-10-28
       var i = await UI.choose('부하편성', head.concat(s.mates.map(function (m, k) { var d = G.MATE[m.id], rc = G.CabinView && G.CabinView.rowClass ? G.CabinView.rowClass(m) : ''; return { label: d.name + (rc === 'idle' ? ' <span class="cb-idle-tag">대기</span>' : ''), right: (rc === 'idle' ? '자리 없음 — 충성이 떨어진다' : G.Cabins.placeName(m)) + (G.Cabins.eff(m) < 1 ? ' · 충성 ' + Math.round(m.loyal) : ''), value: k, icon: 'people', cls: rc ? 'mate-' + rc : '', desc: (G.Cabins.skillText ? G.Cabins.skillText(m) : skillLine(d)) + ' — ' + d.desc }; })), { width: 640, text: '역할을 바꿀 동료를 고르십시오. 여기서 정하는 것은 <b>기함</b>의 부관·항해사·측량사·통역·경리 (한 명씩 — 경리는 회계로 교역소·시장·후원자 앞에서 값을 후려친다)입니다. 기함의 선장은 제독입니다.<br><small class="muted">기함 말고 다른 배의 선장·조타수·갑판·파수꾼·선실은 능력에 맞게 저절로 정해집니다 — 선장의 항해술·포술·검술·조선기술은 그 배에만 쓰이고, 나머지 자리는 충성이 떨어지지 않게 할 뿐입니다.</small>' });   // 특기는 선실에서 는 것(★)·충성이 낮아 덜 쓰는 것((본디 n))까지 — G.Cabins.skillText (2026-10-23 QA 26)
-      if (i == null) return;
+      if (i == null) return picked;
+      picked = true;
       if (i === 'cabin') { await G.CabinView.open(); continue; }
       if (i === 'auto') { await G.CabinView.autoAll(); continue; }
       if (i === 'others') { await G.CabinView.showOthers(); continue; }

@@ -31,6 +31,19 @@
  G.EXPLORATION_CANOPY=scenery('canopy',192,192,G.EXPLORATION_TREES.parts.map(function(p){
    return p[0].slice(0,-1)+'1';
  }));
+ // 블렌더의 다섯 지형과 갈래마다 다른 다섯 침식면. 행은 고도대에 따라 고른다.
+ G.EXPLORATION_ALPINE={key:'terrain/exploration-alpine',width:1280,height:1040,parts:[]};
+ for(var row=0;row<5;row++)for(var col=0;col<5;col++)
+   G.EXPLORATION_ALPINE.parts.push(['massif-'+row+'-'+col,col*256,row*208,256,208]);
+ // 왼쪽 네 칸은 산, 오른쪽 네 칸은 나무다. 수종별로 같은 발치 높이를 쓴다.
+ G.EXPLORATION_REGIONS={key:'terrain/exploration-regions',width:1792,height:1920,parts:[]};
+ for(var j=0;j<10;j++)for(var k=0;k<8;k++)
+   G.EXPLORATION_REGIONS.parts.push([(k<4?'ridge-':'tree-reg-')+j+'-'+k%4,k*224,j*192,224,192]);
+ // 바닥마다 다른 윤곽을 섞되 줄기와 바위 밑동을 같은 높이에 맞춘다.
+ G.GRASSLAND={key:'terrain/grassland',width:1792,height:960,parts:[]};
+ ['tree-flat','detail-grass-plume','kopje','shelf','tree-cliff'].forEach(function(type,row){
+   for(var col=0;col<8;col++)G.GRASSLAND.parts.push([type+'-'+col,col*224,row*192,224,192]);
+ });
  G.EXPLORATION_RELIEF=scenery('relief',256,208,[
    'spire','twin','serac','slate','granite','karst','fold','basalt',
    'crescent','erg','nunatak','glacier','cone','shield','icecone','greencone'

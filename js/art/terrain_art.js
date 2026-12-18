@@ -213,13 +213,36 @@
     });
     return cv;
   }
-  [G.AMAZON_FOLIAGE,G.SAVANNA_FOLIAGE,G.LANDSCAPE_FROST,
-    G.EXPLORATION_TREES,G.EXPLORATION_CANOPY,G.EXPLORATION_RELIEF,G.EXPLORATION_PLANTS,G.EXPLORATION_RIVER].forEach(function(atlas){
+  // 골 아래는 실제 지면에 스며들도록 한 번만 흐린다. 나무 쪽의 투명도는 그대로 둔다.
+  function regionalLight(im,atlas){
+    var f=G.FX.terrainBiomes.localArt,cv=document.createElement('canvas');
+    cv.width=atlas.width;cv.height=atlas.height;
+    var c=cv.getContext('2d',{willReadFrequently:true});
+    c.drawImage(im,0,0);c.globalCompositeOperation='destination-in';
+    atlas.parts.forEach(function(p){
+      var low=/^(kopje|shelf)-/.test(p[0]);
+      if(!low&&p[0].indexOf('ridge-')!==0)return;
+      var fade=low?f.lowFade:f.toeFade;
+      var x=p[1],y=p[2],w=p[3],h=p[4],a=c.createLinearGradient(0,y+h*fade[0],0,y+h*fade[1]);
+      // 밑동을 흐릴 때 다른 칸의 산과 나무까지 지우지 않는다.
+      c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+      a.addColorStop(0,'#000');a.addColorStop(1,'transparent');
+      c.fillStyle=a;c.fillRect(x,y,w,h);
+      var b=c.createLinearGradient(x,0,x+w,0);
+      b.addColorStop(0,'transparent');b.addColorStop(f.sideFade,'#000');
+      b.addColorStop(1-f.sideFade,'#000');b.addColorStop(1,'transparent');
+      c.fillStyle=b;c.fillRect(x,y,w,h);c.restore();
+    });
+    return cv;
+  }
+  [G.GRASSLAND,G.EXPLORATION_REGIONS,G.AMAZON_FOLIAGE,G.SAVANNA_FOLIAGE,G.LANDSCAPE_FROST,
+    G.EXPLORATION_TREES,G.EXPLORATION_CANOPY,G.EXPLORATION_ALPINE,G.EXPLORATION_RELIEF,G.EXPLORATION_PLANTS,G.EXPLORATION_RIVER].forEach(function(atlas){
     if(!data||!atlas||!G.Img||!G.Img.has(atlas.key))return;
     sheets.push(G.Img.load(atlas.key).then(function(im){
       if(!im||im.naturalWidth!==atlas.width||im.naturalHeight!==atlas.height)return;
       var forest=atlas===G.EXPLORATION_TREES||atlas===G.EXPLORATION_CANOPY||atlas===G.AMAZON_FOLIAGE;
-      var sheet=images.push(forest?forestLight(im,atlas):im)-1;
+      var rocks=atlas===G.EXPLORATION_REGIONS||atlas===G.GRASSLAND;
+      var sheet=images.push(forest?forestLight(im,atlas):rocks?regionalLight(im,atlas):im)-1;
       atlas.parts.forEach(function(part){
         data.sprites[part[0]]={sheet:sheet,x:part[1],y:part[2],w:part[3],h:part[4]};
       });
@@ -227,7 +250,7 @@
     }));
   });
   A.ready=Promise.all(sheets);
-  A.ready.then(function(){treeForms.clear();if(regions)regions.clear();A.invalidate();});
+  A.ready.then(function(){treeForms.clear();treeShadows.clear();if(regions)regions.clear();A.invalidate();});
   A.has=function(id){return !!(data&&data.sprites['wonder-'+id]);};
   A.sprite=function(ctx,id,x,y,w,h,shape,tint,group){
     if(nativePart.test(id)){
@@ -597,6 +620,8 @@
       if(oldWorldDry&&oasis<G.BALANCE.terrainLevels.oasisGreen+style.oasisFringe){
         return oasis>G.BALANCE.terrainLevels.oasisGreen?'tamarisk':'palm';
       }
+      // 사막 강변이라도 서늘한 대륙 내부와 고지의 물가에는 야자가 자라지 않는다.
+      if(!oldWorldDry&&(Math.abs(lat)>style.rainforest.latitude||t.elevation>style.rainforest.highland))return 'poplar';
       return oldWorldDry&&roll<style.desertShrubTree?'tamarisk':'palm';
     }
     if(biome===1||biome===2){
@@ -781,6 +806,9 @@
     var dfx=G.FX.terrainBiomes,style=dfx.vegetation,plains=dfx.plains,rocks=dfx.rocks,ridges=ridgesNear(cx,cy);
     var hillside=dfx.foothills,rockLook=hillside.crag,belt=hillside.shoulder,height=hillside.elevation;
     var tall=plains.tall,rainforest=style.rainforest;
+    var local=dfx.localArt,regional=regionalSheets.has(G.EXPLORATION_REGIONS);
+    var belts=regional?regions.belts(cx,cy):[];
+    var grassArt=regionalSheets.has(G.GRASSLAND);
     var forestArt=regionalSheets.has(G.AMAZON_FOLIAGE),savannaArt=regionalSheets.has(G.SAVANNA_FOLIAGE),savanna=style.savanna;
     var stonehenge=G.DISC&&G.DISC.stonehenge, clearing=G.FX.mapRuins.stonehengeClearing;
     if(stonehenge&&(Math.abs(stonehenge.lon-(cx*2+1))>1+clearing[0]||Math.abs(stonehenge.lat-(cy*2+1))>1+clearing[1]))stonehenge=null;
@@ -800,6 +828,7 @@
           nearSpring=oasis<G.BALANCE.terrainLevels.oasisGreen+style.oasisFringe;
           bank=nearSpring||q&&q.signed<.12;
         }
+        var area=belts.length?regions.province(lon,lat,belts):null;
         var forest=b>=1&&b<=6||b===14,grove=G.Geo.vnoise(lon*2+11,lat*2+4);
         var density=forest?clamp((grove-.30)*3,0,.92):nearSpring?style.oasisTreeDensity:b===13&&bank?.48:0;
         if(isOpenLand(b)&&plains.treeChance[b]){
@@ -821,6 +850,8 @@
           density*=clamp((distance-.78)/.22,0,1);
         }
         if(b===1)density*=f.tropicalDensity;
+        if(area&&area[5]==='juniper'&&b===13)density=bank?density*local.bankDensity:local.dryDensity*grove;
+        if(area&&area[5]==='gum')density*=local.gumDensity;
         var coast=G.Terrain.coastAt(lon,lat),coastPalm=coast.strength>.12&&Math.abs(lat)<30&&shore>coastFx.palmBand[0]&&shore<coastFx.palmBand[1];
         var island=dfx.regions.cliffs.basalt.island;
         if(coast.type===4||Math.abs(lon-island[0])<island[2]&&Math.abs(lat-island[1])<island[3]){
@@ -849,6 +880,8 @@
         }
         if(!savannaKind&&!treeCandidate&&!floorPlant)continue;
         var t=G.Terrain.sample(lon,lat),lim=G.Terrain.heightLimits(lat).tree;
+        // 고산 침엽수림은 지형 자료상 숲인 곳에서만 한계 높이까지 이어 간다.
+        if(area&&area[4]==='western'&&b===5)lim=Math.max(lim,local.forestLimit);
         var mangrove=b===14&&t.elevation<30,nav=mangrove&&G.Hydro.at(lon,lat);
         if(t.elevation>lim||t.lake||shore<(coast.strength>.1?coastFx.coastTreeMargin:.035)&&!mangrove||nav&&nav.route&&nav.signed<.025||regions.ice(lon,lat))continue;
         var hillTree=temperate&&!coastPalm;
@@ -863,8 +896,30 @@
         if(grainPlaces.length&&shore>.075&&t.elevation<tall.cropHighest&&(isOpenLand(b)||b===4||b===5)&&cropAt(lon,lat,grainPlaces,tall)&&G.Terrain.slope(lon,lat,t.elevation)<tall.cropSlope)continue;
         var age=hash(ix+29,iy),range=age<style.youngShare?style.young:age>style.oldStart?style.old:style.mature;
         var growth=range[0]+hash(ix+121,iy)*(range[1]-range[0]);
+        var treeRoll=hash(ix+334,iy+100);
+        if(area)treeRoll=G.U.lerp(treeRoll,G.Geo.vnoise(lon*local.groveFrequency,lat*local.groveFrequency),local.mixNoise);
+        var seed=Math.floor(hash(ix+618,iy-97)*4);
         if(savannaKind){
           var savannaProp=savannaPlant(lon,lat,ix,iy,shore,growth,savannaKind,savanna);
+          if(savannaProp&&savannaKind==='acacia'&&savannaProp.rootX!=null){
+            // 바오바브 무리는 남쪽의 건조 수림에만 드문드문 두고, 열린 풀밭에는 우산 모양 수관을 세운다.
+            var dry=savanna.dryTrees,baobab=area&&area[5]==='acacia'&&shore>savanna.bank&&
+              lon>dry[0]&&lon<dry[2]&&lat>dry[1]&&lat<dry[3]&&treeRoll<local.baobab;
+            if(baobab||grassArt&&treeRoll<savanna.umbrellaShare){
+              savannaProp.id=baobab?'tree-reg-2-'+seed:'tree-flat-'+Math.floor(hash(ix-77,iy+643)*8);
+              savannaProp.rootX=null;savannaProp.form='acacia';savannaProp.zone='local';
+              var spread=baobab?savannaProp.size*f.treeWorld*local.width[2]:
+                growth*G.U.lerp(savanna.umbrellaWidth[0],savanna.umbrellaWidth[1],hash(ix-193,iy));
+              savannaProp.size=dryPlantWidth(savannaProp.id,spread,shore,rainforest)/f.treeWorld;
+            }
+          }else if(grassArt&&savannaProp&&savannaKind==='grass'&&shore>savanna.bank&&treeRoll<savanna.stalkShare){
+            var standGrass=G.U.smooth(savanna.grassPatches[0],savanna.grassPatches[1],meadow);
+            var plume='detail-grass-plume-'+Math.floor(hash(ix-15,iy+106)*(standGrass>.5?6:8));
+            savannaProp.id=plume;savannaProp.zone='local';
+            savannaProp.worldSize=dryPlantWidth(plume,G.U.lerp(savanna.stalkWidth[0],savanna.stalkWidth[1],
+              .44*standGrass+.56*hash(ix-460,iy)),shore,savanna);
+            savannaProp.opacity=G.U.lerp(savanna.stalkAlpha[0],savanna.stalkAlpha[1],standGrass);
+          }
           if(savannaProp)out.push(savannaProp);
           continue;
         }
@@ -888,7 +943,12 @@
             var nativeTree=G.Terrain.species(lon,lat,t);
             spriteId='tree-'+nativeTree.form+'-'+spriteId.slice(-1);leafForm=nativeTree.id;
           }
-          var width=dryPlantWidth(spriteId,plant[2]*growth,shore,rainforest);
+          var choice=region!==rainforest.amazon&&area?regions.localTree(area,leafForm,treeRoll,b,t.elevation):null;
+          if(choice!=null){
+            spriteId=typeof choice==='number'?'tree-reg-'+choice+'-'+seed:'tree-'+choice+'-'+seed%2;
+            leafForm=typeof choice==='number'?local.foliage[choice]:choice;
+          }
+          var width=dryPlantWidth(spriteId,plant[2]*growth*(typeof choice==='number'?local.width[choice]:1),shore,rainforest);
           if(width<rainforest.minTreeWidth)continue;
           out.push({lon:lon,lat:lat,id:spriteId,form:leafForm,size:width/f.treeWorld,priority:priority});
           if(forms!==rainforest.crowns&&hash(ix+101,iy)<rainforest.rootCoverShare){
@@ -905,18 +965,49 @@
           roll=clamp(.5+(patch-.5)*1.7,0,1);
         }
         var form=mixedForm(species.form,t,lon,lat,shore,coastPalm,bank,oasis,roll,style);
-        var size=growth*(style.treeScale[form]||1)*(b===1?f.tropicalScale:1);
-        var treeId='tree-'+form+'-'+(hash(ix+77,iy)>0.5?1:0);
+        var native=regional&&!coastPalm?regions.localTree(area,form,treeRoll,b,t.elevation):null;
+        var special=typeof native==='number';
+        if(native!=null)form=special?local.foliage[native]:native;
+        var size=growth*(special?local.width[native]:style.treeScale[form]||1)*(b===1?f.tropicalScale:1);
+        var treeId=special?'tree-reg-'+native+'-'+seed:'tree-'+form+'-'+(hash(ix+77,iy)>0.5?1:0);
+        if(grassArt&&native===0&&hash(ix+803,iy-219)<local.pineSpread){
+          treeId='tree-cliff-'+Math.floor(hash(ix-481,iy)*8);
+          size*=local.pineHeight;
+        }
         if(hillTree)size*=G.U.lerp(hillside.size[0],hillside.size[1],Math.sqrt(stand));
+        if(special){
+          size=dryPlantWidth(treeId,size*f.treeWorld,shore,rainforest)/f.treeWorld;
+          if(size<rainforest.minTreeWidth/f.treeWorld)continue;
+        }
         if(forestArt&&(b===14||b===0)){
           size=estuaryPlantWidth(treeId,size*f.treeWorld,lon,lat,b,rainforest,nav)/f.treeWorld;
           if(size<=0)continue;
         }
         // 잎의 농담은 수종 추첨과 분리해 같은 비탈에서 자란 나무끼리 빛이 이어지게 한다.
         var light=hillTree?stand*(.5+.5*patches):0;
+        if(hillTree&&area&&local.companions[area[4]]&&treeSlope>rockLook.slope&&
+           hash(ix-274,iy+28)<local.saplings[0]){
+          var sap=local.saplings,angle=hash(ix+154,iy+372)*Math.PI*2;
+          var spacing=size*f.treeWorld*sap[1],sx=G.Geo.wrapLon(lon+spacing*Math.cos(angle)),sy=lat+spacing*Math.sin(angle);
+          var shoot=(area[5]==='fir'||area[5]==='andes'?'fir':'pine');
+          var sid='tree-'+shoot+'-'+(seed%2),safe=G.Geo.sdf(sx,sy)/G.Geo.TEX_PER_DEG;
+          var young=dryPlantWidth(sid,size*f.treeWorld*G.U.lerp(sap[2],sap[3],hash(ix,iy-16)),safe,rainforest);
+          if(young>rainforest.minTreeWidth&&G.Terrain.coarseHeight(sx,sy)<lim&&!G.Terrain.isLake(sx,sy)){
+            out.push({lon:sx,lat:sy,id:sid,form:shoot,size:young/f.treeWorld,priority:hash(ix-19,iy+61),tint:1});
+          }
+        }
+        if(native===8&&hash(ix-871,iy+81)<local.youngPalm[0]){
+          // 대추야자의 곁순은 바로 옆 마른 땅에만 놓는다.
+          var lean=hash(ix-187,iy)>.5?1:-1;
+          var offset=size*f.treeWorld*local.youngPalm[1],px=G.Geo.wrapLon(lon+lean*offset),py=lat+offset*.24;
+          var sibling='tree-reg-8-'+(seed+1)%4,margin=G.Geo.sdf(px,py)/G.Geo.TEX_PER_DEG;
+          var dw=dryPlantWidth(sibling,size*f.treeWorld*G.U.lerp(local.youngPalm[2],local.youngPalm[3],hash(ix-281,iy)),margin,rainforest);
+          if(dw>rainforest.minTreeWidth&&!G.Terrain.isLake(px,py))out.push({lon:px,lat:py,id:sibling,
+            form:'palm',size:dw/f.treeWorld,priority:hash(ix,iy+31)});
+        }
         out.push({lon:lon,lat:lat,id:treeId,
           form:species.form===form?species.id:form,size:size,priority:hash(ix,iy+19),
-          tint:hillTree?(light<hillside.leafBreaks[0]?3:light>hillside.leafBreaks[1]?2:1):0});
+          tint:hillTree&&!special?(light<hillside.leafBreaks[0]?3:light>hillside.leafBreaks[1]?2:1):0});
       }
     }
     var DN=Math.ceil(2/dfx.decorCell),dc=2/DN;
@@ -931,6 +1022,8 @@
         var grain=grainPlaces.length&&s>.075&&slope<tall.cropSlope&&t.elevation<tall.cropHighest&&
           (isOpenLand(t.biome)||t.biome===4||t.biome===5)&&cropAt(lon,lat,grainPlaces,tall);
         var extra=regions.select(lon,lat,t,s,slope,ix,iy,grain,ice);
+        var area=belts.length?regions.province(lon,lat,belts):null;
+        if(area&&!ice&&!grain)extra=regions.localRidge(area,lon,lat,t,s,slope,ix,iy,extra);
         if(!extra&&!grain)extra=regions.scatter(lon,lat,t,s,slope,ix,iy,ice);
         if(extra&&(!extra.crag||!coversRidge(ridges,lon,lat,extra.worldSize,dfx.ridgeClearance,true))){
           out.push(extra);
@@ -944,7 +1037,9 @@
         var wetBank=s>plains.reedBand[0]&&s<plains.reedBand[1]&&
           (river&&river.signed>plains.reedBand[0]&&river.signed<plains.reedBand[1]||G.Terrain.nearLake(lon,lat));
         var plantCover=clamp((grove-.25)/.42,0,1),plantOpacity=tall.opacity[0]+plantCover*(tall.opacity[1]-tall.opacity[0]);
-        var mountain=temperateLand(t.biome)&&t.elevation>rockLook.start&&
+        var localRange=area&&local.relief[area[4]]&&area[4]!=='alps'&&
+          !(hash(ix+333,iy-307)<local.companions[area[4]]);
+        var mountain=!localRange&&temperateLand(t.biome)&&t.elevation>rockLook.start&&
           t.elevation<G.Terrain.heightLimits(lat).snow&&slope>rockLook.slope;
         // 강가와 해안, 이름 있는 봉우리 주위에는 암봉을 추가하지 않는다.
         if(mountain&&k<rockLook.chance*G.U.smooth(rockLook.start,rockLook.full,t.elevation)&&
@@ -973,7 +1068,7 @@
           }
         }
         // 사막의 암반은 실제 경사 음영과 지정 경관에서만 드러낸다.
-        if(t.biome!==13&&t.elevation>800&&slope>.30&&s>dfx.ridgeWorld*.55&&k<dfx.ridgeChance){
+        if(!localRange&&t.biome!==13&&t.elevation>800&&slope>.30&&s>dfx.ridgeWorld*.55&&k<dfx.ridgeChance){
           var rock=G.Terrain.rockForm(lon,lat,t.elevation);
           if(rock!=='snowridge'){
             kind=rock;size=dfx.ridgeWorld*(.8+hash(ix,iy+43)*.4);
@@ -1046,7 +1141,7 @@
         p.shape=Math.floor(variation*hillside.crowns.length);
       }
       // 구역을 넘거나 되돌아와도 같은 군락. 원화 발치 기준과 그림자도 함께 옮긴다.
-      if(!t.zone){
+      if(!t.zone&&!/^tree-(reg|cliff)-/.test(t.id)){
         var kind=G.Terrain.biome(t.lon,t.lat);
         if(kind!==4&&kind!==5&&kind!==6||t.crag||G.Terrain.coarseHeight(t.lon,t.lat)>dfx.regions.highStart){
           p.group=Math.floor(hash(Math.floor((t.lon+180)*731),Math.floor((t.lat+90)*613))*dfx.regions.groups.length);
@@ -1134,7 +1229,27 @@
     var fade=c.createLinearGradient(0,root-cv.height*look.footBlend,0,root);
     fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent');
     c.globalCompositeOperation='destination-in';c.fillStyle=fade;c.fillRect(0,0,cv.width,cv.height);
+    // 가지 끝은 빛을 받고, 겹친 아랫잎에는 하늘빛이 남는다. 가림 판과 같은 수관을 쓴다.
+    var sun=c.createLinearGradient(cv.width*.28,0,cv.width*.62,root);
+    sun.addColorStop(0,look.crownSun);sun.addColorStop(.39,'transparent');sun.addColorStop(1,look.crownShade);
+    c.globalCompositeOperation='source-atop';c.fillStyle=sun;c.fillRect(0,0,cv.width,cv.height);
     treeForms.set(key,cv);
+    return cv;
+  }
+  // 수종마다 실제 잎 실루엣을 한 번만 눕혀 그늘을 만든다. 숲 판을 다시 쓸 때는 계산하지 않는다.
+  var treeShadows=new Map();
+  function crownShadow(id){
+    if(treeShadows.has(id))return treeShadows.get(id);
+    var look=G.FX.terrainBiomes.foothills;
+    var cv=document.createElement('canvas');
+    cv.width=look.shadePixels;cv.height=cv.width/2;
+    // 숲 조각과 같은 메모리에서 읽어 나무마다 그래픽 카드와 그림을 주고받지 않는다.
+    var c=cv.getContext('2d',{willReadFrequently:true}),w=cv.width,h=cv.height;
+    c.setTransform(.61,0,-.37,-.58,.37*w,.77*h);
+    if(!A.sprite(c,id,0,0,w,h))return null;
+    c.resetTransform();c.globalCompositeOperation='source-in';c.fillStyle=look.shadeColor;
+    c.fillRect(0,0,w,h);
+    treeShadows.set(id,cv);
     return cv;
   }
   var canReadTile=true;
@@ -1145,7 +1260,8 @@
       if(i%batch===0)yield;
       var p=plants[i];
       if(p.crag){
-        ctx.globalAlpha=G.FX.terrainBiomes.foothills.crag.baseShade*(nativePart.test(p.id)?.41:1);
+        var low=/^(kopje|shelf)-/.test(p.id);
+        ctx.globalAlpha=G.FX.terrainBiomes.foothills.crag.baseShade*(low?G.FX.terrainBiomes.localArt.lowShade:nativePart.test(p.id)?.41:1);
         ctx.drawImage(acaciaShadow(),p.x+p.w*.10,p.foot-p.h*.39,p.w*.98,p.h*.43);
         ctx.globalAlpha=.17;
       }
@@ -1159,6 +1275,11 @@
       var look=G.FX.terrainBiomes.foothills;
       ctx.globalAlpha=p.tint?look.shadow:.22;
       ctx.drawImage(acaciaShadow(),p.x+p.w*.12,p.foot-p.w*.23,p.w*1.08,p.w*.47);
+      var silhouette=crownShadow(p.id),cast=look.canopyShade;
+      if(silhouette){
+        ctx.globalAlpha=cast[2];
+        ctx.drawImage(silhouette,p.x+p.w*.03,p.foot-p.w*.14,p.w*cast[0],p.w*cast[1]);
+      }
       ctx.globalAlpha=look.rootShade;
       var feet=p.group?G.FX.terrainBiomes.regions.groups[p.group]:null;
       // 군락 안의 작은 나무도 각자의 줄기가 끝나는 지점에 그림자가 닿는다.
@@ -1314,6 +1435,8 @@
     foliageView=null;wildlifeView=null;depthView=null;
     var f=fx();if(!data||!G.Terrain.ready||!f.enabled||cam.zoom<=f.farZoom){stats.trees=0;stats.candidates=0;stats.visibleChunks=0;stats.drawMs=0;stats.pendingChunks=0;return;}
     var width=G.Viewport.width,height=G.Viewport.height;
+    // 수면은 숲과 다리 아래에 놓고 숲 판이 준비되는 중에도 물결은 계속 흐르게 한다.
+    if(ctx&&actor&&time!=null&&G.RiverArt)G.RiverArt.draw(ctx,cam,toScreen,time);
     var now=performance.now(),margin=f.forestCacheMargin,fade=clamp((cam.zoom-f.farZoom)/(f.nearZoom-f.farZoom),0,1),sx=(width+200+margin*2)/cam.zoom,sy=(height+200+margin*2)/cam.zoom;
     fade=fade*fade*(3-2*fade);
     var left=Math.floor((cam.lon-sx/2)/2),right=Math.floor((cam.lon+sx/2)/2);
@@ -1322,7 +1445,7 @@
     if(now-styleAt>1000){
       styleAt=now;
       var styleKey=[JSON.stringify(f),JSON.stringify(G.FX.terrainBiomes),JSON.stringify(G.FX.terrainCoast)].join(':');
-      if(styleKey!==styleJson){treeForms.clear();regions.clear();}
+      if(styleKey!==styleJson){treeForms.clear();treeShadows.clear();regions.clear();}
       styleJson=styleKey;
     }
     if(styleJson!==chunkStyle){A.invalidate();chunkStyle=styleJson;}
@@ -1403,6 +1526,10 @@
     }
     if(plateJob||!plate||(!reuse&&plate.key!==cacheKey))stats.pendingChunks++;
     if(!plate){stats.trees=0;stats.drawMs=performance.now()-now;return;}
+    // 크게 축소하면 이전 숲 판의 네 변이 지도 한복판에 드러난다. 새 판을 그리는 동안은 지면을 보여 준다.
+    if((width+2*margin)*ratio<width||(height+2*margin)*ratio<height){
+      stats.trees=0;stats.drawMs=performance.now()-now;return;
+    }
     if(plate.key===cacheKey&&!last.pending.length)plate.complete=true;
     if(!ctx)return;   // 출항 준비는 판까지만 만든다. 움직이는 배와 동물은 실제 장면에서 그린다.
     depthView={tiles:plate.tiles,dx:dx,dy:dy,ratio:ratio,fade:fade};
@@ -1468,5 +1595,5 @@
     }
   };
   A.stats=function(){return Object.assign({},stats,{chunks:chunks.size});};
-  A.invalidate=function(){cropDate=0;coverMasks.clear();chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;plateJob=null;spareCanvas=null;foliageView=null;wildlifeView=null;depthView=null;};
+  A.invalidate=function(){if(G.RiverArt)G.RiverArt.clear();cropDate=0;coverMasks.clear();chunks.clear();detailTiles.clear();crossingArt.clear();last=null;plate=null;plateJob=null;spareCanvas=null;foliageView=null;wildlifeView=null;depthView=null;};
 })(window.G=window.G||{});

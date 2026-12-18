@@ -460,6 +460,8 @@ def valid_keys(d):
             k['exteriors/%s_%s' % (kind, cu)] = '건물 겉모습 · %s (%s)' % (label, cl)
         for c in d['cities']:
             k['exteriors/%s@%d' % (kind, c['id'])] = '건물 겉모습 · %s (%s)' % (label, c['name'])
+            if 316 <= c['id'] <= 326 and kind in ('trade', 'market', 'tavern', 'inn', 'guild', 'church', 'gate'):
+                k['exteriors/front/%s@%d' % (kind, c['id'])] = '마을 거리 정면 · %s (%s)' % (label, c['name'])
     for sp in d['sponsors']:
         for kind in ('palace', 'mansion'):
             k['exteriors/%s@%s' % (kind, sp['id'])] = '건물 겉모습 · %s' % sp['title']
@@ -659,6 +661,9 @@ def valid_keys(d):
     for person in ('sy_hook', 'sy_malindi', 'sy_imcheosa_mask'):
         for suffix in ('', '_half'):
             k['portraits/mates/' + person + suffix] = '바닷길 노래 · 동료 초상'
+    k['terrain/grassland'] = '탐험 지도 · 초원과 사막, 아카시아와 소나무 40종'
+    k['terrain/exploration-regions'] = '탐험 지도 · 지역별 산과 나무 각 40종'
+    k['terrain/exploration-alpine'] = '탐험 지도 · 고산의 지맥과 만년설 25종'
     k['terrain/amazon-foliage'] = '탐험 지도 · 아마존 수목과 숲 바닥 식생'
     k['terrain/savanna-foliage'] = '탐험 지도 · 아프리카 사바나의 아카시아·관목·풀'
     for terrain, label in (('grass', '초원'), ('steppe', '스텝'), ('desert', '사막'), ('forest', '숲'), ('jungle', '밀림'),
@@ -672,6 +677,9 @@ def valid_keys(d):
                        ('africa', '아프리카 내륙'), ('india', '인도'), ('seasia', '동남아시아'), ('eastasia', '동아시아'), ('japan', '일본'),
                        ('steppe', '초원'), ('volcanic', '메소아메리카'), ('andes', '안데스'), ('native', '북미 마을'), ('pueblo', '푸에블로')):
         k['street-ground/' + gid] = '거리 길바닥 · ' + label
+    for prop, label in (('lamp', '등불'), ('cargo', '화물'), ('fire', '화로'), ('paper', '종이등')):
+        for phase, time in (('day', '낮'), ('dusk', '노을'), ('night', '밤')):
+            k['street-light/' + prop + '-' + phase] = '거리 앞 소품 · ' + label + ' · ' + time
     # 육상전·육상 탐험·항해 사건 스프라이트 — tools/sprite_repack.py 가 images/sprites/ 에 만든 시트를 모두 받는다 (칸·피벗은 js/data/sprites.js)
     names = {'officers': '육상전 · 제독대 0~3단계', 'musketeers': '육상전 · 총병 0~3단계', 'cannons': '육상전 · 포병 0~3단계',
              'swordsmen': '육상전 · 보병 0~3단계', 'east_fighters': '육상전 적 · 동아시아', 'ottoman': '육상전 적 · 오스만·서아시아',

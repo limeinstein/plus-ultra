@@ -546,6 +546,7 @@
         if (st.trail.length > 400) st.trail.shift();
       }
       st.dayAcc += days;
+      if (G.TownLight) s.cityHour = G.TownLight.wrap(G.TownLight.hour(s) + days * 24);
       if (st.dayAcc >= 1) { st.dayAcc -= 1; day = runDay(); }
     }
     if (G.Disaster && s.loc === l && weatherDays && G.Disaster.travelStep(weatherDays, px0, py0, daysMoved > 0 && (l.lon !== px0 || l.lat !== py0))) refreshHud();

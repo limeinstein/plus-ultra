@@ -3,7 +3,7 @@
      그 도시의 식당 문화권(G.CUISINE.zone)에 딸린 커피 메뉴 가운데 아직 열리지 않은 것 하나가 열린다 — 자료에 적은 차례대로.
      예) 조선의 항구에 커피를 팔면 조선 식당에 「아이스 아메리카노」, 이탈리아에 팔 때마다 에스프레소 → 카푸치노 → 마키아토 → 콘파냐.
    ■ 마시기: 열린 메뉴는 그 문화권 모든 식당의 「커피를 마신다」에 나온다(js/city/restaurant.js). 한 도시에 들른 동안 한 잔(식사와는 따로).
-     마시면 사교 명성 so[tier] — 처음 맛보는 메뉴는 first를 더 얹는다. 피로도 조금(rest) 풀린다.
+     마시면 사교 명성 so[tier] — 처음 맛보는 메뉴는 first를 더 얹는다.
    ■ 저장: s.coffee = { open: {메뉴: {c: 연 도시, d: 날}}, tasted: {메뉴: 잔 수}, last: {도시: 날}, lastPv: {도시: 입항 번호} } — 없으면 만든다(옛 저장 그대로). */
 (function (G) {
   'use strict';
@@ -51,9 +51,8 @@
     s.player.gold -= p;
     o.last[c.id] = s.day; o.lastPv[c.id] = G.R.stayNo();
     o.tasted[d.id] = (o.tasted[d.id] || 0) + 1;
-    var before = s.fleet.fatigue || 0; s.fleet.fatigue = Math.max(0, before - (k.rest || 0));
     var so = want > 0 && G.Fame ? G.Fame.add('so', want) : 0;
-    return { price: p, so: so, rest: before - s.fleet.fatigue, first: first };
+    return { price: p, so: so, rest: 0, first: first };
   };
   /** 맛본 메뉴 수 / 전체 */
   CF.count = function () { var s = S(), t = (s && s.coffee && s.coffee.tasted) || {}; return { tasted: Object.keys(t).length, open: Object.keys((s && s.coffee && s.coffee.open) || {}).length, all: (G.COFFEE || []).length }; };

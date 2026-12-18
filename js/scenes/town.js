@@ -9,7 +9,7 @@
   var W = 1600, H = 900;
   var GROUND = 768;          // 건물이 서 있는 바닥선
   var WALK_TOP = 742;        // 앞쪽 길이 시작하는 높이
-  var PARALLAX = 0.12;       // 배경이 따라 움직이는 정도
+  var Light = G.TownLight, lightFx = G.FX.townLight;
   var MARGIN = 230;          // 거리 양 끝 여백
   var GAP = 12;              // 건물 사이 최소 간격 (닿지 않을 만큼만)
   var GAP_VAR = 16;          // 간격에 주는 들쭉날쭉함
@@ -180,16 +180,23 @@
       pending: function () { return Object.keys(jobs).some(function (id) { return !(id in ready); }); } };
   }
 
+  // 마을 전경에는 하늘과 땅도 들어 있다. 정면을 못 읽어도 이 그림을 거리에 세우지 않는다.
+  function streetFacades(kind, c, arg) {
+    return I.chain.exterior(kind, c, arg).filter(function (key) {
+      return !/^plant-native-20261119\/exterior_/.test(I.path(key));
+    });
+  }
+
   // 거리 준비와 그리기에서 같은 후보를 쓴다. 빌려 쓰는 그림도 첫 방문에 읽혀야 한다.
   function streetExterior(kind, c, arg, site) {
-    var direct = I.chain.exterior(kind, c, arg);
+    var direct = streetFacades(kind, c, arg);
     if (site) direct = streetLandmark(site).concat(direct);
     if (kind !== 'einstein' && I.extStyle(c) && A.cultureOf && A.cultureOf(c) !== 'europe') {
       // 고장 양식이 있는 도시에서는 유럽 공통 외관을 건너뛴다.
       direct = direct.filter(function (key) { return key !== 'exteriors/' + kind && key !== 'exteriors/front/' + kind; });
     }
     var substitute = SUBSTITUTE[kind];
-    return { direct: direct, chain: substitute ? direct.concat(I.chain.exterior(substitute, c, '')) : direct };
+    return { direct: direct, chain: substitute ? direct.concat(streetFacades(substitute, c, '')) : direct };
   }
 
   function patronBuilding(b) { return b.site || b.kind === 'palace' || b.kind === 'mansion' || b.kind === 'church'; }
@@ -217,7 +224,7 @@
     });
     landmarks.forEach(function (l) { chains.push(streetLandmark(l[0])); });
     chains.push([groundKey(groundStyle(c).id)]);             // 지역 길바닥 그림
-    return chains;
+    return chains.concat(Light.chains(c));
   }
   /* 거리를 열 때 기다리지 않는 제독 동작 — 뛰기·뒷모습(문으로 들어가기)·뛰는 보폭. 첫 화면에서는 서 있거나 걷는 모습만 보이므로
      거리를 먼저 띄우고 뒤에서 받아, 다 받으면 그 자리에서 바꿔 끼운다(거리를 다시 짓지 않는다). 받기 전에는 예전처럼 걷는 그림으로 대신한다.
@@ -306,7 +313,7 @@
 
   /** 거리 배경 그림이 없는 도시는 도시 풍경을 흐릿한 뒤 배경으로 쓴다 */
   function cityBackdrop(c) {
-    try { return G.Scenes.city.view(c); } catch (e) { return null; }
+    try { return G.Scenes.city.view(c, true); } catch (e) { return null; }
   }
   function prescale(img, h, flip) {
     var w = Math.max(1, Math.round((img.naturalWidth || img.width) * h / (img.naturalHeight || img.height)));
@@ -483,7 +490,8 @@
             cv = built.cv; door = built.door;
           }
         }
-        items.push({ kind: b.kind, arg: b.arg, site: b.site, name: b.name, icon: b.icon, artKey: key || null, cv: cv, w: cv.width, h: cv.height, x: 0, door: door });
+        items.push({ kind: b.kind, arg: b.arg, site: b.site, name: b.name, icon: b.icon, artKey: key || null,
+          lights: !landmark && !homeTier, flip: flip, artH: h, cv: cv, w: cv.width, h: cv.height, x: 0, door: door });
       });
     // 볼거리(도시 건축 발견물): 건물 줄 사이 제자리(l[1] = 거리의 몇 할쯤)에 광장 한 칸을 비우고 선다 — 앞 건물에 가리거나 하늘에 뜨지 않게
     var gs = groundStyle(c).p;
@@ -534,6 +542,7 @@
       layout: streetLayout(c, buildings, landmarks),
       bgKey: c.bgKey, buildingCount: buildings.length,
       city: c, items: items, marks: marks,
+      scenery: backdrop && backdrop.key, props: Light.props(c, ready),
       streetW: streetW, homeTier: G.HomeBuilding ? G.HomeBuilding.tier() : 0,
       bg: backdrop ? backdrop.img : cityBackdrop(c), ground: ground, groundStyle: ground._style, hidden: false,
       cam: 0, camTo: 0, hover: null, focus: null, t: 0,
@@ -561,36 +570,34 @@
   /** 매 프레임 다시 계산하지 않도록 배경·덧칠·이름표를 미리 그려 둔다 */
   function prepare() {
     // 배경을 화면 크기에 맞춰 한 번만 확대해 둔다
-    st.bgW = Math.max(W, Math.round(W + PARALLAX * (st.streetW - W)));
+    // 긴 거리에서도 하늘이 화면 위로 사라지지 않도록 원경 이동 폭에 상한을 둔다.
+    var travel = Math.max(0, st.streetW - W);
+    st.bgW = W + Math.round(Math.min(lightFx.farExtra * W, lightFx.farSpeed * travel));
+    st.bgSpeed = travel ? (st.bgW - W) / travel : 0;
+    st.bgCv = st.bgDay = st.light = null;
     if (st.bg) {
       var iw = st.bg.naturalWidth || st.bg.width, ih = st.bg.naturalHeight || st.bg.height;
       var scale = Math.max(st.bgW / iw, H / ih), dw = Math.round(iw * scale), dh = Math.round(ih * scale);
-      var cy = Math.round((dh - H) * 0.45);
       var cv = A.canvas(st.bgW, H), cx = cv.getContext('2d');
-      try { cx.filter = 'blur(2.5px)'; } catch (e) { /* 지원 안 하면 그냥 또렷하게 */ }
-      cx.drawImage(st.bg, (st.bgW - dw) / 2 - 4, -cy - 4, dw + 8, dh + 8);
+      st.bgFrame = { x: (st.bgW - dw) / 2, w: dw, h: dh };
+      try { cx.filter = 'blur(' + lightFx.farBlur + 'px)'; } catch (e) { /* 지원 안 하면 그냥 또렷하게 */ }
+      cx.drawImage(st.bg, st.bgFrame.x - 4, -4, dw + 8, dh + 8);
       cx.filter = 'none';
-      var hz = cx.createLinearGradient(0, -cy, 0, dh - cy);
-      hz.addColorStop(0, 'rgba(255,250,238,.10)'); hz.addColorStop(0.62, 'rgba(255,246,228,.30)'); hz.addColorStop(1, 'rgba(252,238,214,.42)');
+      var hz = cx.createLinearGradient(0, 0, 0, dh);
+      hz.addColorStop(0, 'rgba(255,250,238,0)'); hz.addColorStop(1, 'rgba(252,238,214,' + lightFx.haze + ')');
       cx.fillStyle = hz; cx.fillRect(0, 0, cv.width, cv.height);
-      st.bgCv = cv;
+      st.bgDay = st.bgCv = cv;
     }
-    st.items.forEach(function (it) {
-    });
+    st.baseKey = st.baseSeen = null;
     st.tod = null;
   }
-  /** 하늘빛·시간대·가장자리 어둠을 한 장에 담아 둔다 */
-  function overlayFor(tod) {
-    var cv = A.canvas(W, H), ctx = cv.getContext('2d');
-    var haze = ctx.createLinearGradient(0, H * 0.22, 0, H * 0.72);
-    haze.addColorStop(0, 'rgba(255,248,232,.26)'); haze.addColorStop(1, 'rgba(255,248,232,0)');
-    ctx.fillStyle = haze; ctx.fillRect(0, 0, W, H * 0.72);
-    if (tod !== 'day') {
-      ctx.fillStyle = tod === 'dusk' ? 'rgba(255,120,60,.20)' : 'rgba(255,175,90,.13)';
-      ctx.fillRect(0, 0, W, H);
-      if (tod === 'dusk') { ctx.fillStyle = 'rgba(30,18,40,.16)'; ctx.fillRect(0, 0, W, H); }
-    }
-    A.vignette(ctx, W, H, 0.45);
+  /** 사람에게는 배경보다 약한 빛을 입힌다. 글자와 입장 안내보다 먼저 그린다. */
+  function overlayFor(sun) {
+    var cv = st.overlay && st.overlay.width === W ? st.overlay : A.canvas(W, H), ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,138,68,' + sun.warm * .08 + ')'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(12,28,65,' + sun.dark * .12 + ')'; ctx.fillRect(0, 0, W, H);
+    A.vignette(ctx, W, H, lightFx.street.vignette);
     return cv;
   }
   function heroFrames() {
@@ -1283,7 +1290,7 @@
       G.Audio.travel(footKind, heroMoving ? (hero.running ? 1 : 0.55) : 0);   // 마을 돌길의 발걸음·달리기
     }
     if (st.hover !== st.drawnHover || st.focus !== st.drawnFocus) moved = true;
-    if (G.Scenes.city.timeOfDay() !== st.tod) moved = true;
+    if (!st.light || Light.sample(S()).key !== st.light.key) moved = true;
     var busyNow = !!(G.UI.busy && G.UI.busy()); if (busyNow !== st.drawnBusy) { st.drawnBusy = busyNow; moved = true; }   // 대화가 뜨고 닫힐 때 「↑ 들어가기」를 감추고 되살린다
     // 아무 입력이 없을 때에는 걷기 칸을 넘기지 않고, 발밑을 고정한 호흡만 낮은 빈도로 다시 그린다.
     var idleFx = townHeroIdleFx(), idle = !hero.walking && !hero.running && !hero.entering && hero.to == null;
@@ -1331,6 +1338,14 @@
       st.base = null; prepare();
     }
     if (ctx.canvas.width !== W) ctx.canvas.width = W;
+    var sun = Light.sample(S());
+    st.tod = sun.phase;
+    if (!st.light || sun.key !== st.light.key) {
+      st.light = sun;
+      Light.background(st, sun);
+      st.overlay = overlayFor(sun);
+      st.baseKey = st.baseSeen = null;
+    }
     var cam = st.cam;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     var hv = st.hover && !st.hover.spec ? st.hover : null;     // 거리 사람에 마우스를 올린 것은 바탕을 바꾸지 않는다
@@ -1347,11 +1362,6 @@
   function drawBase(ctx, cam, hover) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    // 배경 (미리 확대해 둔 그림에서 필요한 부분만 잘라 붙인다)
-    if (st.bgCv) {
-      var sx = Math.round(cam * PARALLAX);
-      ctx.drawImage(st.bgCv, sx, 0, W, H, 0, 0, W, H);
-    } else { ctx.fillStyle = '#c8d4dc'; ctx.fillRect(0, 0, W, H); }
     // 앞쪽 길 (건물이 이 위에 선다)
     var gy = WALK_TOP, tw = st.ground.width;
     var start = -(((cam * 0.98) % tw) + tw) % tw;
@@ -1404,6 +1414,13 @@
         ctx.restore();
       }
     });
+    Light.street(ctx, st, cam, W);
+    ctx.save(); ctx.globalCompositeOperation = 'destination-over';
+    if (st.bgCv) {
+      var sx = Math.round(cam * st.bgSpeed);
+      ctx.drawImage(st.bgCv, sx, 0, W, H, 0, 0, W, H);
+    } else { ctx.fillStyle = st.light.dark > .5 ? '#16264a' : '#c8d4dc'; ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
   }
   function drawFront(ctx, cam) {
     // 거리를 걷는 사람들 — 제독보다 뒤(위)에 선 사람, 제독, 앞에 선 사람 차례로
@@ -1412,6 +1429,8 @@
     // 주인공 (그림이 있을 때만)
     drawHero(ctx, cam);
     folks.forEach(function (f) { if (f.y > heroY) G.StreetFolk.draw(ctx, f, cam, st.hover === f); });
+    Light.front(ctx, st, cam, W);
+    ctx.drawImage(st.overlay, 0, 0);
     // 건물 위의 상시 이름표는 그리지 않는다. 오른쪽 건물 메뉴와 문 앞의 입장 안내를 쓴다.
     // 이야기나 개척에서 짚어 준 건물과 튜토리얼의 다음 건물에 같은 금빛을 쓴다.
     var now = performance.now(), fresh = st.fresh && now < st.fresh.until ? st.fresh : null;
@@ -1455,10 +1474,6 @@
     // 문 앞에 서 있으면: ↑ 들어가기
     // 대화·창이 떠 있는 동안에는 감춘다 (이야기 프롤로그에서 「↑ 항구 들어가기」가 선 사람 발치에 걸려 있었다)
     if (st.near && !st.hero.entering && st.hero.to == null && !st.hidden && !(G.UI.busy && G.UI.busy())) enterPrompt(ctx, st.hero.x - cam, GROUND + 34 - HERO_H - 18, st.near);
-    // 하늘빛·시간대·가장자리 어둠
-    var tod = G.Scenes.city.timeOfDay();
-    if (tod !== st.tod) { st.tod = tod; st.overlay = overlayFor(tod); }
-    ctx.drawImage(st.overlay, 0, 0);
     // 좌우로 더 갈 수 있다는 표시
     edge(ctx, cam > 6, true);
     edge(ctx, cam < st.streetW - W - 6, false);

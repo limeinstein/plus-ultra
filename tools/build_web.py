@@ -42,7 +42,7 @@ TELEMETRY_ENDPOINT = 'https://plus-ultra-telemetry.luminary121284.chatgpt.site/a
 def bundle_scene_image(key):
     """외부 그림 주소를 쓰는 웹판에도 거리 기본 그림과 코드가 직접 읽는 지형 그림을 싣는다."""
     return key == 'backgrounds/190' or key.startswith((
-        'exteriors/', 'exterior-styles/', 'bg-styles/', 'street-ground/', 'terrain/',
+        'exteriors/', 'exterior-styles/', 'bg-styles/', 'street-ground/', 'street-light/', 'terrain/',
     ))
 
 

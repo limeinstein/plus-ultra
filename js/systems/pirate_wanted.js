@@ -346,6 +346,7 @@
     board.style.setProperty('--wp-cols', cols);
   }
   W.board = async function (c) {
+    G.CityWork.spend('bounty');
     var zone = zoneOf(c), list = W.posters(zone);
     if (!list.length) { await G.Scenes.city.say(owner(), '요즘 ' + zoneName(zone) + '에는 이름난 해적 소식이 없습니다. 벽보 자리가 비었지요.'); return; }
     var due = W.due();
@@ -454,6 +455,7 @@
     var sum = 0, names = [];
     ids.forEach(function (id) { sum += w.due[id] || 0; w.paid[id] = s.day; var p = W.pirate(id); names.push(p ? p.name : id); delete w.due[id]; });
     s.player.gold += sum;
+    G.CityWork.spend('bounty');
     if (G.Fame) G.Fame.add('so', Math.min(60, 10 * ids.length));
     if (G.Audio) G.Audio.sfx('coin');
     if (G.Game.refreshHud) G.Game.refreshHud();
@@ -464,6 +466,7 @@
     var w = st(), s = S(), C = G.Scenes.city, k = K(), last = w.rest[c.id];
     if (last && R.sameStay(last[0], last[1])) { await C.say(owner(), '오늘 손님들이 한 이야기는 다 들으셨습니다. 다음에 들르시면 또 새 이야기가 있겠지요.'); return; }
     w.rest[c.id] = [s.day, R.stayNo()];
+    G.CityWork.spend('bounty');
     var tip = null;
     if (G.MaidTip && U.chance(k.chance)) tip = G.MaidTip.make('named', c, { id: 'restaurant' }, { aff: 40 }, { days: k.days, who: '식당 손님' });
     if (!tip) {
@@ -626,9 +629,9 @@
     var om = T.menu;
     T.menu = function (c) {
       var rows = om.apply(this, arguments) || [], zone = zoneOf(c), n = W.posters(zone).length, due = W.due(), w = st(), last = w && w.rest[c.id];
-      rows.push({ label: '현상수배 벽보를 본다', icon: 'skull', sub: n ? zoneName(zone) + '의 이름난 해적 ' + n + '명' : '붙은 벽보가 없다', onClick: function () { return W.board(c); } });
-      if (due) rows.push({ label: '현상금을 받는다', icon: 'coin', sub: '금화 ' + U.num(due) + '닢', onClick: function () { return W.claim(c); } });
-      rows.push({ label: '손님들의 해적 이야기를 듣는다', icon: 'people', sub: last && R.sameStay(last[0], last[1]) ? '이번에는 이미 들었다' : '이름난 해적의 행방을 들을지도', onClick: function () { return W.gossip(c); } });
+      rows.push({ label: '현상수배 벽보를 본다', work: 'bounty', manual: true, icon: 'skull', sub: n ? zoneName(zone) + '의 이름난 해적 ' + n + '명' : '붙은 벽보가 없다', onClick: function () { return W.board(c); } });
+      if (due) rows.push({ label: '현상금을 받는다', work: 'bounty', manual: true, icon: 'coin', sub: '금화 ' + U.num(due) + '닢', onClick: function () { return W.claim(c); } });
+      rows.push({ label: '손님들의 해적 이야기를 듣는다', work: 'bounty', manual: true, icon: 'people', sub: last && R.sameStay(last[0], last[1]) ? '이번에는 이미 들었다' : '이름난 해적의 행방을 들을지도', onClick: function () { return W.gossip(c); } });
       return rows;
     };
     var SF = G.SeaFolk, osd = SF && SF.decorate;

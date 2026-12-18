@@ -104,7 +104,7 @@
     if (G.Monsoon) out = out.concat(G.Monsoon.daily());
     // in port: slow recovery
     if (s.loc.mode === 'city') {
-      s.fleet.fatigue = Math.max(0, s.fleet.fatigue - 0.6);
+      // 날짜만 흘러서는 피로가 줄지 않는다. 도시 업무와 숙박에서 회복량을 정한다.
       s.fleet.discipline = Math.min(100, s.fleet.discipline + 0.5);
       s.fleet.daysOut = 0; s.fleet.scurvy = Math.max(0, (s.fleet.scurvy || 0) * 0.75 - 2);   // 뭍의 신선한 먹을거리로 빨리 낫는다
     }

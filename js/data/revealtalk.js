@@ -98,6 +98,21 @@
   };
   /** 화석 발굴터(fossil) · 낚싯줄로 건진 난파선(wreck) — 보물·유적과 다른 말을 쓴다 (없으면 null) */
   T.findKind = function (d) { return d && d.fossil ? 'fossil' : d && d.wreck ? 'wreck' : null; };
+  // 발견 갈래 '생물'에는 전설 속 존재·세계수·옛 동물의 뼈도 있다. 외침과 특기 대사가 같은 기준을 쓴다.
+  T.kind = function (d) {
+    if (!d) return 'any';
+    var find = T.findKind(d);
+    if (find) return find;
+    if (d.natural) return 'nature';
+    if (d.cat !== 'creature') return d.cat || 'any';
+    if (d.plant || G.Disc && G.Disc.isPlant && G.Disc.isPlant(d)) return 'plant';
+    // 얼어붙은 매머드와 큰 뼈는 돌을 쪼개는 화석 발굴터와도 구분한다.
+    if (d.fossilExhibit || G.BANTER && G.BANTER.kindOf[d.id] === 'fossil') return 'remains';
+    if (d.legendBeast || d.legend || (d.real && d.real.legend) || d.id === 'kraken' ||
+        (G.INTERESTS && G.INTERESTS.myth.has(d))) return 'legend';
+    if (d.insect) return 'insect';
+    return 'creature';
+  };
   /** 맛을 볼 수 있는 교역품인가 (요리에 밝은 사람이 맛을 보고 값어치를 알아본다) */
   T.edible = function (d) { return !!(d && d.cat === 'trade') && /^(spice|taste)$/.test(T.tradeKind(d)); };
 
@@ -128,14 +143,14 @@
     if (d.id === 'titan' || d.id === 'kielcanal') return pick(d.id, T.SHOUT[d.id], ctx);
     if (ctx.close && G.U.chance(0.7)) return pick('rival', T.SHOUT.rival, ctx);
     if (ctx.contract && G.U.chance(0.6)) return pick('contract', T.SHOUT.contract, ctx);
-    if (ctx.legend && G.U.chance(0.6)) return pick('legend', T.SHOUT.legend, ctx);
+    var kind = T.kind(d);
+    if (kind === 'legend' || ctx.legend && G.U.chance(0.6)) return pick('legend', T.SHOUT.legend, ctx);
     if (d.cat === 'trade' && T.tradeKind(d) === 'grave') return pick('trade_grave', T.SHOUT.trade_grave, ctx);
-    var fk = T.findKind(d);
-    if (fk) return pick(fk, T.SHOUT[fk].concat(G.U.chance(0.25) ? T.SHOUT.any : []), ctx);
+    if (kind === 'fossil' || kind === 'wreck') return pick(kind, T.SHOUT[kind].concat(G.U.chance(0.25) ? T.SHOUT.any : []), ctx);
     var pk = G.Disc && G.Disc.plantKind ? G.Disc.plantKind(d) : null;   // 식물: 짐승의 말 대신 (2026-10-29)
     if (pk) { var PL = (T.SHOUT['plant_' + pk] || []).concat(T.SHOUT.plant).concat(G.U.chance(0.25) ? T.SHOUT.any : []); return pick('plant_' + pk, PL, ctx); }
-    var L = (T.SHOUT[d.cat] || []).concat(d.cat === 'trade' ? T.SHOUT['trade_' + T.tradeKind(d)] || [] : []).concat(G.U.chance(0.25) ? T.SHOUT.any : []);
-    return pick(d.cat === 'trade' ? 'trade_' + T.tradeKind(d) : d.cat || 'any', L.length ? L : T.SHOUT.any, ctx);
+    var L = (T.SHOUT[kind] || []).concat(d.cat === 'trade' ? T.SHOUT['trade_' + T.tradeKind(d)] || [] : []).concat(G.U.chance(0.25) ? T.SHOUT.any : []);
+    return pick(d.cat === 'trade' ? 'trade_' + T.tradeKind(d) : kind, L.length ? L : T.SHOUT.any, ctx);
   };
   /** 제독의 대답 */
   T.reply = function (d, ctx) {
@@ -145,20 +160,20 @@
     if (ctx.tired && G.U.chance(0.6)) return pick('r-tired', T.REPLY.tired, ctx);
     if (ctx.close && G.U.chance(0.6)) return pick('r-rival', T.REPLY.rival, ctx);
     if (ctx.contract && G.U.chance(0.5)) return pick('r-contract', T.REPLY.contract, ctx);
-    if (ctx.legend) return pick('r-legend', T.REPLY.legend, ctx);
-    var ck = G.Disc && G.Disc.isPlant && G.Disc.isPlant(d) ? 'plant' : T.findKind(d) || d.cat;   // 식물에 「겁주지 마라」가 나오지 않게
+    var ck = T.kind(d);
+    if (ctx.legend || ck === 'legend') return pick('r-legend', T.REPLY.legend, ctx);
     var L = T.REPLY.any.concat(T.REPLY[ck] || []);
     return pick('r-' + (ck || 'any'), L, ctx);
   };
   /** 기록할 사람이 없을 때의 아쉬움 — 셋 중 하나꼴로만 (증거 등급 알림이 따로 있다) */
   T.noSkill = function (d) {
     if (!G.U.chance(0.35)) return null;
-    var key = d.id === 'titan' ? 'titan' : G.Disc && G.Disc.isPlant && G.Disc.isPlant(d) ? 'plant' : T.findKind(d) || (d.cat === 'creature' ? 'creature' : (d.cat === 'nature' || d.natural) ? 'nature' : 'any');
+    var key = d.id === 'titan' ? 'titan' : T.kind(d);
+    if (!T.NOSKILL[key]) key = 'any';
     return pick('n-' + key, T.NOSKILL[key], { d: d.name });
   };
   T.animal = function (d) {
-    // 아틀라스는 하늘을 짊어진 거인과 산맥의 전승이므로 새끼·성체를 관찰하는 말을 붙이지 않는다.
-    if (d && d.id === 'titan') return null;
+    if (T.kind(d) !== 'creature') return null;
     return G.U.chance(0.5) ? pick('animal', T.ANIMAL, {}) : null;
   };
 })(window.G = window.G || {});

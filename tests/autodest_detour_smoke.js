@@ -11,11 +11,14 @@ G.Game = { state: { date: { y: 1500, m: 1, d: 1 }, routes: {} } };
 G.Geo = { wrapLon: lon => ((lon + 180) % 360 + 360) % 360 - 180 };
 let speed = 1;
 G.Plan = { avgSpeed: () => speed };
-G.R = { cityExists: () => true };
+// 이 시험에서는 구간마다 같은 속력으로 항해하며 입항 대기는 없다.
+G.BALANCE = { fleetSize: 5, sailingEstimate: { approachDays: 0 } };
+G.R = { cityExists: () => true, portDays: () => 0, sailingDays: p => G.Nav.length(p) / speed };
 G.UI = {};
 G.Scenes = { city: { B: {} } };
 let pathCalls = 0;
-G.Nav = { ready: () => true, seaPath: (lo, la, toLo, toLa) => {
+G.Nav = { ready: () => true, length: p => p.slice(1).reduce((sum, q, i) =>
+  sum + Math.hypot(G.Geo.wrapLon(q[0] - p[i][0]), q[1] - p[i][1]), 0), seaPath: (lo, la, toLo, toLa) => {
   pathCalls++;
   return [[lo, la], [20, -36], [toLo, toLa]];
 } };
@@ -47,5 +50,20 @@ require(path.join(ROOT, 'js/city/harbor.js'));
   speed = 0.5;
   await Promise.resolve();
   assert.strictEqual(RT.roughDays(asia, africa).days, RT.estDays(asia, africa), '함대 속력이 바뀌면 이미 잰 길의 날수도 바뀐다');
-  console.log('통과 — 아시아→유럽→이집트 경유 날수·정렬·보급, 목록 길찾기 0회, 측정·선속 변경 반영');
+  // 두 부두가 가까워도 물길을 확인하지 못하면 직선으로 바꾸지 않는다.
+  G.BALANCE.sailingEstimate.nearDegrees = 10;
+  G.BALANCE.sailingEstimate.historyFactor = 3;
+  G.FX = { loop: { nearRouteSteps: 2 } };
+  let closed = 0;
+  G.Nav.seaPathSteps = function* () {
+    try { yield; yield; throw Error('목록에서 탐색 한도 초과'); } finally { closed++; }
+  };
+  RT.record(58, 57, 120);
+  assert.equal(RT.roughDays(58, 57).days, 120);
+  assert.equal(closed, 1);
+  assert.equal(RT.measured(58, 57), false);
+  G.Nav.seaPathSteps = function* () { return null; };
+  assert.equal(RT.roughDays(58, 57).days, 120);
+  assert.equal(RT.measured(58, 57), false);
+  console.log('통과 — 아시아→유럽→이집트 경유 날수·정렬·보급, 선속 변경, 근거리 탐색 중단·길 없음');
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -241,10 +241,9 @@
   };
 
   // ---------------------------------------------------------------- 읽기
-  /** 한 번 읽는다: 하루가 지나고 읽어 낸 대목에서 단서를 얻는다 */
+  /** 읽어 낸 대목에서 단서를 얻는다 */
   function readOnce(b) {
     var s = S();
-    G.Game.passDays(1); G.Game.refreshHud();
     var r = LB.readable(b), got = [];
     var more = [];
     r.part.forEach(function (id) { if (G.Disc.addHint(id, 'book:' + b.id)) got.push(G.DISC[id]); else if (G.Disc.lastMore === id) more.push(G.DISC[id]); });
@@ -295,18 +294,19 @@
   }
   /** 서가에서 책 한 권을 골랐을 때 */
   LB.pick = async function (c, b) {
-    if (b.jv) { await G.LogBooks.read(b.vol); return; }   // 모항 도서관의 항해일지
+    if (b.jv) { G.CityWork.spend(G.CityWork.book(b)); await G.LogBooks.read(b.vol); return; }   // 모항 도서관의 항해일지
     var s = S(), st = LB.shelfState(b);
     if (G.Audio) G.Audio.sfx('page');
     if (st.kind === 'lock') { await lockedBook(b, st); return; }
+    var hours = G.CityWork.spend(G.CityWork.book(b, st.kind === 'read'));
     if (st.kind === 'read') {
-      await openBook(b, null, '다시 훑어보았다. (날은 지나지 않는다)');
+      await openBook(b, null, '다시 읽는 데 ' + hours + '시간이 걸렸다.');
       await UI.say(LB.recall(b), meSpk());
       return;
     }
     var first = !st.read;
     var res = readOnce(b);
-    await openBook(b, res, '읽는 데 하루가 걸렸다.');
+    await openBook(b, res, '읽는 데 ' + hours + '시간이 걸렸다.');
     // 이야기하는 동안 무슨 책에서 무엇을 읽었는지 위에 붙여 둔다
     var unpin = UI.pin('<div class="pn-t">' + G.icon('book') + ' 읽은 책 — <b>' + U.esc(b.title) + '</b> <span class="muted">(' + U.esc(b.author || '') + ')</span></div>' +
       (res.got.length ? '<div class="pn-g">얻은 단서: ' + res.got.map(function (d) { return '<b>' + U.esc(d.name) + '</b>'; }).join(' · ') + '</div>' : res.more.length ? '' : '<div class="pn-g muted">새로 알게 된 단서는 없었다' + (res.known ? ' (이미 아는 이야기 ' + res.known + '곳)' : '') + '</div>') +
@@ -336,15 +336,16 @@
     });
     return { hints: hints, found: found };
   };
-  /** 집에서 필사본을 펼친다: 날은 지나지 않고 새 단서는 얻지 않는다 — 이 책에서 얻은 단서와 찾은 곳을 다시 본다 */
+  /** 집에서 필사본을 펼친다. 새 단서는 얻지 않는다 — 이 책에서 얻은 단서와 찾은 곳을 다시 본다 */
   LB.homeRead = async function (b) {
     if (!b) return;
+    G.CityWork.spend('skim');
     var fb = LB.fromBook(b), st = LB.shelfState(b);
     if (G.Audio) G.Audio.sfx('page');
     var fresh = st && (st.kind === 'again' || st.kind === 'open') && st.t && st.t.fresh > 0;
     await openBook(b, { got: fb.hints, found: fb.found, more: [], head: '이 책에서 얻은 단서 — 아직 찾지 못한 곳',
       empty: fb.found.length ? '이 책에서 얻은 단서는 모두 풀었다.' : '이 책에서 얻은 단서는 없었다.' },
-      '자택 서고에서 필사본을 다시 펼쳤다. (날은 지나지 않는다)' + (fresh ? '<br>이제는 새로 알아들을 대목이 있을 것 같다 — 도서관에서 다시 읽어 보자.' : ''));
+      '자택 서고에서 필사본을 다시 펼쳤다.' + (fresh ? '<br>이제는 새로 알아들을 대목이 있을 것 같다 — 도서관에서 다시 읽어 보자.' : ''));
     await UI.say(LB.recall(b), meSpk());
   };
 
@@ -413,7 +414,7 @@
         e.className = 'bk real ' + (st.kind === 'again' ? 'open again' : st.kind) + (i === focus ? ' focus' : '');
         if (st.kind === 'open' || st.kind === 'again') nOpen++;
       });
-      api.content.querySelector('.cnt').textContent = '서가의 책 ' + reals.length + '권 · 지금 읽을 수 있는 책 ' + nOpen + '권 · 읽는 데 하루';
+      api.content.querySelector('.cnt').textContent = '서가의 책 ' + reals.length + '권 · 지금 읽을 수 있는 책 ' + nOpen + '권 · 권당 1∼3시간';
       plate(hover >= 0 ? hover : focus);
     }
     function plate(i) {
@@ -426,13 +427,14 @@
       tag.style.left = '0px'; tag.style.top = y + 'px';
       var tw = tag.offsetWidth, cw = cs.offsetWidth;
       tag.style.left = U.clamp(x - tw / 2, 6, cw - tw - 6) + 'px';
-      p.innerHTML = '<span class="pk ' + (st.kind === 'again' ? 'open' : st.kind) + '"></span><b>' + U.esc(b.title) + '</b><span class="muted"> · ' + (b.jv ? '제독의 기록' : langNm(b)) + '</span><br><span class="st">' + U.esc(st.text) + '</span>';
+      p.innerHTML = '<span class="pk ' + (st.kind === 'again' ? 'open' : st.kind) + '"></span><b>' + U.esc(b.title) + '</b><span class="muted"> · ' + (b.jv ? '제독의 기록' : langNm(b)) + '</span><br><span class="st">' + U.esc(st.text) + (st.kind === 'lock' ? '' : ' · ' + G.CityWork.cost(G.CityWork.book(b, st.kind === 'read'))) + '</span>';
     }
     async function choose(i) {
       if (busy || !reals[i]) return;
       busy = true; focus = i;
       try { await LB.pick(c, reals[i].b); } catch (e) { console.error(e); }
       busy = false; hover = -1;
+      if (G.CityWork.tired() || G.Game.timeStopped()) { api.close(); return; }
       if (api.content.isConnected) refresh();
     }
     function move(dx, dy) {

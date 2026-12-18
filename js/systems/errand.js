@@ -168,6 +168,7 @@
     G.Sponsor.addTrust(rel, 8); rel.done = (rel.done || 0) + 1;
     G.State.log(G.Sponsor.holderName(sp) + '에게 「' + E.name(k) + '」' + U.jx(E.name(k), '을/를') + ' 보고했다. (보수 ' + reward + '닢, 명성 +' + fame + ')');
     s.contract = null;
+    G.CityWork.report(false, 1);
     await UI.alert('보수 금화 ' + U.num(reward) + '닢과 명성 ' + fame + U.jx(String(fame), '을/를') + ' 얻었다! (후원자의 신뢰 +8)', '보고 완료');
     if (t.kind === 'confirm' && G.Names) await G.Names.onReport(G.DISC[k.disc]);
     G.Game.refreshHud();

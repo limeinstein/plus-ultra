@@ -1,5 +1,5 @@
 /* 귀환 잔치 (G.Fest) — 큰 발견(세력 3 이상·세계일주·전설)을 후원자에게 보고하거나 항구에서 발표하면 그 도시가 며칠 동안 잔치를 벌인다.
-   - 시작할 때: 종·축포 소리와 함께 잔치가 열리는 장면, 부관의 한마디, 선원들 피로가 풀리고 부하들 충성이 조금 오른다
+   - 시작할 때: 종·축포 소리와 함께 잔치가 열리는 장면, 부관의 한마디, 부하들 충성이 조금 오른다
    - 잔치 동안: 그 도시의 거리 사람들이 잔치 이야기를 하고(js/systems/streetfolk.js), 거리 음악이 잔치 가락으로 바뀐다(js/systems/audio.js)
    - 도시 이름판에 「○○ 귀환 잔치가 한창이다」
    상태: state.fest = { city, disc, name, since, until }  · 대사는 js/data/festival.js */
@@ -55,12 +55,11 @@
     if (done[d.id] != null) return false;
     done[d.id] = s.day;
     s.fest = { city: c.id, disc: d.id, name: d.name, since: s.day, until: s.day + days };
-    var fl = s.fleet; if (fl) fl.fatigue = U.clamp((fl.fatigue || 0) - (D().fatigue || 15), 0, 100);
     (s.mates || []).forEach(function (m) { m.loyal = Math.min(100, (m.loyal || 70) + (D().loyal || 3)); });
     if (G.Audio) { G.Audio.sfx('bell'); setTimeout(function () { G.Audio.sfx('cheer'); }, 500); }
     await UI.say(fill(U.pickFresh('fest:open' + (c.port ? '' : ':in'), fits(F.grand(d) ? D().openBig : D().open, c)), c, s.fest), {});
     if (s.mates && s.mates.length && G.Scenes.mateSpeaker) await UI.say(U.pickFresh('fest:mate', D().mate), G.Scenes.mateSpeaker('first'));
-    UI.toast('「' + d.name + '」 귀환 잔치 · 선원들 피로가 풀리고 부하들 사기가 올랐다', 'star', 5000);
+    UI.toast('「' + d.name + '」 귀환 잔치 · 부하들 사기가 올랐다', 'star', 5000);
     G.State.log(c.name + '에서 「' + d.name + '」 귀환 잔치가 열렸다.');
     // 거리에 나서면 잔치 가락이 들린다 (건물 안이면 나올 때 바뀐다)
     if (G.Audio && G.Audio.want === 'town' && !G.Audio.place) G.Audio.music('town', true);

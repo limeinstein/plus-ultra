@@ -1,5 +1,29 @@
 # images — 그림 교체 폴더
 
+### 초원과 사막, 소나무 (2026-12-18)
+
+[그림판](terrain/grassland.webp)은 1,792×960 투명 WebP입니다. 가로 8칸씩 5줄로 우산 모양 아카시아, 풀과 이삭, 초원의 둥근 바위, 사막의 층진 바위, 소나무 순서입니다. 한 칸은 224×192 화소이며 칸 안에 투명 여백을 두고 밑동을 칸 높이의 93%에 맞춥니다. 바위의 발치는 게임에서 투명하게 흐립니다. [제작 코드와 그림 이름](../art_sources/land-balance-20261218/README.md) · [지도 비교](../artifacts/land-balance-20261218/index.html)
+
+### 에오라부터 타파조까지 마을 거리 (2026-12-18)
+
+316~326번 마을에서 교역소·시장·술집·여관·조합·사당·성문은 투명한 `exteriors/front/시설@번호.webp`를 씁니다. `plant-native-20261119/exterior_시설_번호.webp`는 풍경이 든 전경입니다. 거리용 파일을 바꿀 때는 실제 문턱과 술집 화덕 위치도 맞춰 주세요. [열 마을의 원화·파일과 문 위치](../art_sources/village-fronts-20261218/README.md) · [틀링깃](../art_sources/tlingit-20261218/README.md)
+
+### 지역별 산과 나무 (2026-12-18)
+
+[지역별 그림판](terrain/exploration-regions.webp)은 1,792×1,920 투명 WebP입니다. 가로 8칸, 세로 10줄이며 한 칸은 224×192입니다. 한 줄의 왼쪽 네 칸은 산, 오른쪽 네 칸은 나무입니다. 각 칸 가장자리에 투명한 여백을 두고 나무 밑동의 높이를 맞춥니다. `js/data/landscapes.js`에서 산은 `ridge-행-번호`, 나무는 `tree-reg-행-번호`로 읽습니다. 행은 0~9, 번호는 0~3입니다.
+
+[Blender 원본과 지역별 참고 자료](../art_sources/land-regions-20261218/README.md) · [실제 지도에서 비교](../artifacts/land-regions-20261218/index.html)
+
+### 도시의 낮과 밤 (2026-12-18)
+
+거리 앞에 보이는 가로등은 `street-light/lamp-day.webp`, 종이등은 `paper-day.webp`, 화로는 `fire-day.webp`, 항구의 짐은 `cargo-day.webp`입니다. 각 소품에 낮(`day`), 노을(`dusk`), 밤(`night`) 세 벌을 둡니다. 투명 WebP의 크기와 윤곽, 여백을 세 벌 모두 똑같이 맞춰야 빛이 바뀔 때 흔들리지 않습니다.
+
+배경·외관·실내 그림의 구도나 등불 위치를 바꾸면 `python -B -X utf8 tools/images.py` 다음에 `python -B -X utf8 tools/town_lights.py`를 실행해 `js/data/townlights.js`를 갱신하세요. 손으로 지정한 창과 문, 물가 위치도 함께 확인하세요. [원본과 조정 방법](../art_sources/town-light-20261218/README.md)
+
+### 육상 탐험의 산줄기 (2026-12-18)
+
+고산 그림판은 `terrain/exploration-alpine.webp`입니다. 1,280×1,040 투명 WebP에 256×208 크기의 그림을 5행 5열로 넣습니다. 위에서부터 외봉, 쌍봉, 빙설 능선, 톱날 능선, 판암입니다. 산기슭은 화면에서 바탕과 섞이므로 밑에 불투명한 땅이나 그림자를 붙이지 마세요. [블렌더 원본과 제작 방법](../art_sources/land-nature-20261218/README.md)
+
 ### 틀링깃 마을 거리 (2026-12-18)
 
 거리의 일곱 시설은 `exteriors/front/시설@324.webp`를 먼저 씁니다. 마을 배경과 실내는 `plant-native-20261119/`의 기존 그림입니다. `exteriors/시설@324`는 풍경까지 들어간 전경 그림입니다. [원화와 문턱 위치](../art_sources/tlingit-20261218/README.md)

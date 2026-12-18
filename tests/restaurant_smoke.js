@@ -1,7 +1,7 @@
 /* 도시 식당 점검 — node tests/restaurant_smoke.js (BROWSER_EXE=크롬 경로)
    · 중도시 이상이거나 이름난 음식이 있는 도시에 식당이 있고 지역 음식 여섯 가지를 낸다
    · 무인 전초지에는 식당을 억지로 만들지 않는다
-   · 한 끼 값을 내면 피로·체력이 회복되며 같은 도시에서는 하루 한 번만 먹는다
+   · 한 끼 값을 내면 피로가 줄고 체력이 회복되며 같은 도시에서는 하루 한 번만 먹는다
    · 옛 저장처럼 restaurant 필드가 없어도 즉석에서 만든다. 콘솔 오류 0 */
 'use strict';
 const path = require('path');
@@ -32,16 +32,17 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       const C = G.Scenes.city, T = C.B.restaurant, lisboa = G.CITY_DATA[0], busan = G.CITY_DATA[226];
       const oldSay = C.say; C.say = async function () {};
       const before = { gold: s.player.gold, hp: s.player.hp, fatigue: s.fleet.fatigue };
-      const dish = G.CUISINE.dishes(lisboa)[0];
+      const dish = G.CUISINE.dishes(lisboa)[0], scene = G.Game.scene;
+      G.Game.scene = C; s.cityHour = 12;
       await T.eat(lisboa, dish);
       const first = { gold: s.player.gold, hp: s.player.hp, fatigue: s.fleet.fatigue, saved: s.restaurant.last[lisboa.id] };
       await T.eat(lisboa, dish);
       const twice = { gold: s.player.gold, hp: s.player.hp, fatigue: s.fleet.fatigue };
-      s.day++; await T.eat(lisboa, dish);   // 건물에 드나들며 하루가 흘러도 같은 입항이면 막힌다 (QA 2026-10-23)
+      s.day++; await T.eat(lisboa, dish);   // 하루가 흘러도 같은 입항이면 막힌다 (QA 2026-10-23)
       const stay = { gold: s.player.gold, hp: s.player.hp, fatigue: s.fleet.fatigue };
       s.day++; s.portVisit = (s.portVisit || 0) + 1; await T.eat(lisboa, dish);
       const next = { gold: s.player.gold, hp: s.player.hp, fatigue: s.fleet.fatigue };
-      C.say = oldSay;
+      G.Game.scene = scene; C.say = oldSay;
       const ordinaryCities = G.CITY_DATA.filter(c => c && !c.outpost && c.colony == null);
       const restaurantCities = ordinaryCities.filter(c => G.CUISINE.hasRestaurant(c));
       const outposts = G.CITY_DATA.filter(c => c && c.outpost);
@@ -60,7 +61,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.first.gold < r.before.gold && r.first.fatigue < r.before.fatigue && r.first.hp > r.before.hp && r.first.saved === 20, '옛 저장에도 식사 기록을 만들고 ' + r.dish + ' 한 끼가 값·피로·체력을 바꾼다');
     ok(JSON.stringify(r.twice) === JSON.stringify({ gold: r.first.gold, hp: r.first.hp, fatigue: r.first.fatigue }), '같은 도시에서는 하루 한 끼만 먹는다');
     ok(JSON.stringify(r.stay) === JSON.stringify(r.twice), '다음 날이라도 같은 입항(건물만 드나듦)이면 다시 먹지 못한다');
-    ok(r.next.gold < r.twice.gold && r.next.fatigue < r.twice.fatigue, '다음에 입항하면 다시 먹을 수 있다');
+    ok(r.next.gold < r.twice.gold && r.next.fatigue < r.twice.fatigue && r.next.fatigue - r.twice.fatigue === r.first.fatigue - r.before.fatigue + 4, '다음에 입항하면 다시 먹을 수 있다');
     if (language !== 'ko') {
       const missing = await page.evaluate(() => [...G.CUISINES, ...G.COFFEE]
         .flatMap(item => [item.name, item.desc]).filter(text => /[가-힣⟦⟧]/.test(G.I18N.tx(text))));

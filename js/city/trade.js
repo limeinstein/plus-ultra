@@ -50,15 +50,15 @@
     var iv = R.investTick(c), lv = R.investLv(c.id), div = Math.floor(iv.div);
     var debts = G.Quest ? G.Quest.debtAt(c) : [];
     return [
-      { label: '구입', icon: 'coin', onClick: function () { return T.buy(c); } },
-      { label: '매각', icon: 'sack', sub: R.cargoQty() ? R.cargoQty() + '통' : '', onClick: function () { return T.sell(c); } },
-      c.port ? { label: '보급', icon: 'bread', sub: '식량·물을 먼저 싣는다', onClick: function () { return C.B.harbor.supply(c); } } : null,
-      { label: '투자', icon: 'seal', sub: lv ? '출자 ' + lv + '등급' + (div >= 1 ? ' · 배당 ' + U.num(div) + '닢' : '') : '', onClick: function () { return T.invest(c); } },
-      G.VoyagePlans ? { label: '탐험·교역 계획', icon: 'map', sub: '거래처 정보·역사적 교역 기회', onClick: function () { return G.VoyagePlans.open(); } } : null,
-      { label: '회화', icon: 'people', onClick: function () { return T.talk(c); } },
+      { label: '구입', transaction: true, icon: 'coin', onClick: function () { return T.buy(c); } },
+      { label: '매각', sales: true, manual: true, icon: 'sack', sub: R.cargoQty() ? R.cargoQty() + '통' : '', onClick: function () { return T.sell(c); } },
+      c.port ? { label: '보급', work: 'free', icon: 'bread', sub: '식량·물을 먼저 싣는다', onClick: function () { return C.B.harbor.supply(c); } } : null,
+      { label: '투자', transaction: true, icon: 'seal', sub: lv ? '출자 ' + lv + '등급' + (div >= 1 ? ' · 배당 ' + U.num(div) + '닢' : '') : '', onClick: function () { return T.invest(c); } },
+      G.VoyagePlans ? { label: '탐험·교역 계획', work: 'free', icon: 'map', sub: '거래처 정보·역사적 교역 기회', onClick: function () { return G.VoyagePlans.open(); } } : null,
+      { label: '회화', work: 'chat', icon: 'people', onClick: function () { return T.talk(c); } },
       { label: '시세', icon: 'chart', sub: R.market(c.id).ev ? R.market(c.id).ev : '품목 갈래별 값', onClick: function () { return T.quotes(c); } },
       { label: R.purser() ? '값 후려치기' : '값 깎기', icon: 'scales', sub: h ? (h.ok ? '성공' : '실패') : (T.hagLeft(c) < T.hagMax() ? '남은 흥정 ' + T.hagLeft(c) + '번' : R.purser() ? '경리 ' + R.purser().name : G.Court && G.Court.haggle(c) ? '귀족의 권한' : G.Acct && T.hagMax() > 1 ? '흥정 ' + T.hagMax() + '번' : ''), dim: !!h, onClick: function () { return T.haggle(c); } },
-      G.BlackMarket && G.BlackMarket.open(c) ? { label: '뒷골목 암시장', icon: 'seal', sub: '회계 ' + G.Acct.lv() + ' · 비밀 거래', onClick: function () { return G.BlackMarket.visit(c); } } : null,
+      G.BlackMarket && G.BlackMarket.open(c) ? { label: '뒷골목 암시장', transaction: true, icon: 'seal', sub: '회계 ' + G.Acct.lv() + ' · 비밀 거래', onClick: function () { return G.BlackMarket.visit(c); } } : null,
       debts.length ? { label: '빚을 받으러 간다', icon: 'scroll', sub: debts[0].who, onClick: function () { return T.debt(c, debts[0]); } } : null,
       G.Escort ? G.Escort.menuItem(c) : null     // 호위를 청하는 상인 · 호위 중인 상인 (js/systems/escort.js)
     ];
@@ -299,6 +299,7 @@
     if (await blocked(c, null, 'sell')) return;
     var s = S(), soldAny = false, sel = {};
     for (;;) {
+      if (soldAny && (G.CityWork.tired() || G.Game.timeStopped())) return;
       var ids = Object.keys(s.fleet.cargo);
       if (!ids.length) {
         // 방금 짐을 다 판 뒤라면 「무엇을 팔겠다는 건가?」가 아니라 거래를 마무리하는 말 (처음부터 빈 짐칸일 때만 그 말)
@@ -341,7 +342,7 @@
         if (!(await UI.confirm('실은 짐을 모두 팔겠습니까?<br>' + saleNote(all.total, all.profit) + directNote(all.directQty) + dealNote(c, all.profit)))) continue;
         var tot = 0, profit = 0; ids.forEach(function (id) { var sold = sellQty(c, id, s.fleet.cargo[id].q); tot += sold.total; profit += sold.profit; });
         UI.toast('짐을 모두 팔아 금화 ' + U.num(tot) + '닢을 받았다.', 'coin');
-        tradePaid(profit); soldAny = true;
+        tradePaid(profit, tot); soldAny = true;
         await bigDeal(c, profit);
         continue;
       }
@@ -352,13 +353,14 @@
       if (!q) continue;
       var sold = sellQty(c, picked, q);
       UI.toast(g.name + ' ' + q + '통을 팔아 금화 ' + U.num(sold.total) + '닢을 받았다.', 'coin');
-      tradePaid(sold.profit); soldAny = true;
+      tradePaid(sold.profit, sold.total); soldAny = true;
       await bigDeal(c, sold.profit);
     }
   };
   /** 한 번의 매각 이익 → 대륙의 「대단한 거래」·「교역왕」 (js/systems/tradeking.js) */
   async function bigDeal(c, profit) { if (G.TradeKing) { try { await G.TradeKing.sold(c, profit); } catch (e) { console.error(e); } } }
-  function tradePaid(profit) {
+  function tradePaid(profit, total) {
+    G.CityWork.sale(total, profit);
     if (G.Audio) G.Audio.sfx('unload');
     if (profit > 0 && G.TradeFX) setTimeout(function () { if (G.TradeFX) G.TradeFX.profit(profit); }, 260);
     else setTimeout(function () { if (G.Audio) G.Audio.sfx('coin'); }, 620);
@@ -853,7 +855,7 @@
       });
       G.Game.refreshHud();
       UI.toast('짐 ' + rs.filter(function (r) { return r.q; }).length + '가지를 한꺼번에 팔아 금화 ' + U.num(tot2) + '닢을 받았다.' + (bonusAll ? ' (일괄 웃돈 +' + U.num(bonusAll) + ')' : ''), 'coin', 5200);
-      tradePaid(profit);
+      tradePaid(profit, tot2);
       await bigDeal(c, profit);
       return true;
     }

@@ -313,10 +313,10 @@
   /** 특기 장면의 효과 */
   O.effect = function (k) {
     var s = S(), p = P(), f = s.fleet, msg = '';
-    if (k === 'cook') { f.fatigue = Math.max(0, (f.fatigue || 0) - 15); msg = '선원들의 피로가 풀렸다 (피로 −15)'; }
+    if (k === 'cook') { msg = '선원들이 따뜻한 요리를 함께 먹었다'; }
     else if (k === 'nav') { s.flags.blessed = Math.max(s.flags.blessed || 0, s.day + 90); msg = '하늘을 읽는 귀띔 — 석 달 동안 폭풍을 덜 만난다'; }
-    else if (k === 'med') { p.hp = 100; f.fatigue = 0; msg = '몸이 가뿐하다 (체력 회복 · 피로 0)'; }
-    else if (k === 'music') { f.fatigue = Math.max(0, (f.fatigue || 0) - 20); s.mates.forEach(function (m) { m.loyal = Math.min(100, (m.loyal || 70) + 2); }); msg = '그 노래에 선원들의 마음이 풀렸다 (피로 −20 · 부하 충성 +2)'; }
+    else if (k === 'med') { p.hp = 100; msg = '몸이 가뿐하다 (체력 회복)'; }
+    else if (k === 'music') { s.mates.forEach(function (m) { m.loyal = Math.min(100, (m.loyal || 70) + 2); }); msg = '그 노래에 선원들의 마음이 풀렸다 (부하 충성 +2)'; }
     else if (k === 'art') { if (G.Fame) G.Fame.add('so', 20); msg = '그림이 사람들 입에 오르내린다 (사교 명성 +20)'; }
     else if (k === 'acct') { var g = U.clamp(Math.round((p.gold || 0) * 0.01 / 10) * 10, 150, 1500); p.gold += g; msg = '장부의 셈 실수를 바로잡았다 (금화 +' + U.num(g) + ')'; }
     else if (k === 'craft') { p.luck = Math.min(100, (p.luck || 50) + 4); msg = '손수 깎은 부적 — 운이 조금 트인다 (운 +4)'; }

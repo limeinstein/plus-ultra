@@ -2057,7 +2057,14 @@
           d.appendChild(U.el('kbd', 'cmd-key', shortcut === 'Escape' ? 'Esc' : shortcut.toUpperCase())).setAttribute('aria-hidden', 'true');
         }
       }
-      if (subTxt && !inline) setCommandSummary(d, parts.join('\n'), it.label);
+      var tip = subTxt && !inline ? parts.join('\n') : '';
+      if (it.cost) {
+        tip = (tip ? tip + '\n' : '') + it.cost;
+        d.setAttribute('aria-description', it.cost);
+        var duration = it.cost.match(/^(?:출발 시 )?(\d+(?:∼\d+)?(?:시간|일|박))/);
+        if (!inline && duration) d.appendChild(U.el('span', 'sub', duration[1]));
+      }
+      if (tip) setCommandSummary(d, tip, it.label);
       d.onclick = function () { if (!UI.busy() && it.onClick) it.onClick(); };
       d.addEventListener('mouseenter', function () { if (!m._fitted) fitCmdMenu(m); });
       box.appendChild(d);
@@ -2108,7 +2115,9 @@
       d.classList.remove('tight', 'sub2');
       if (!sub) { d.classList.add('tight'); return; }
       var lab = d.querySelector(':scope > span:not(.sub)');
-      var txt = sub.innerText.trim(); sub.remove(); setCommandSummary(d, txt, lab ? lab.textContent : '');
+      var txt = sub.innerText.trim(), note = d.dataset.summaryText;
+      if (note) txt = note.indexOf(txt) >= 0 ? note : txt + '\n' + note;
+      sub.remove(); setCommandSummary(d, txt, lab ? lab.textContent : '');
       if (cmdOver(d)) d.classList.add('tight');
     });
   }
