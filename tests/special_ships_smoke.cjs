@@ -136,47 +136,107 @@ const ROOT = path.resolve(__dirname, '..');
       window.historyAnswers=[];
       G.Scenes.city.say=async()=>{};
       G.UI.choose=async()=>0;
-      G.UI.prompt=async(title)=>{historyAnswers.push(title);return '여명';};
+      G.UI.prompt=async(title)=>{historyAnswers.push(title);return '여명'+G.U.dateNum(s.date);};
       G.UI.confirm=async(text,yes)=>{historyAnswers.push(yes);return true;};
+      window.startDay={...s.date};
+      window.reloadSave=()=>{window.s=G.Game.state=G.State.deserialize(G.State.serialize());};
     });
-    for(const id of result.ids){
-      for (let n=0;n<2;n++){
-        await p.evaluate(id=>{
+    for(let n=0;n<2;n++){
+      for (const id of result.ids){
+        await p.evaluate(({id,n})=>{
           const c=G.CITY_DATA[G.BALANCE.yard.special[id].ports[0]];
           s.loc.city=c.id;
+          const Q=G.YardResearch;
+          if (Y.locked(c,id) || Q.specialOrder(id).count!==n) throw Error(id+' 같은 날 다른 선종 주문');
           window.original=s.player.gold;
-          window.fee=Y.priceOf(c,id,G.Ships.woodOptions(c,id)[0]);
+          const wood=G.Ships.woodOptions(c,id)[0];
+          window.fee=Y.priceOf(c,id,wood);
+          const base=G.SHIP[id].price*wood.k*(G.Ships.timberMarket(c) ? 0.92 : 1)*(1-G.BALANCE.yard.discount)*G.R.priceLevel(c,'ship')*Y.hagK(c);
+          if (fee!==Math.round(base*(1+n*.2)/10)*10) throw Error(id+' 선체값 '+fee+' / '+base);
           window.historyAnswers=[];
           window.order=Y.buy(c);
-        },id);
-        await $('.shipcard[data-id="'+id+'"]').click();
+        },{id,n});
+        const card=$('.shipcard[data-id="'+id+'"]');
+        assert.match(await card.innerText(),n ? /가문 보유 1척 · 선체값 \+20%/ : /추가 비용 없음/);
+        await card.click();
         assert.doesNotMatch(await $('.shiphelp').innerText(), /나오는 때\s*처음부터/);
         await p.getByRole('button',{name:'이 배를 산다',exact:true}).click();
         await p.evaluate(async({id,n})=>{
           await window.order;
-          const Q=G.YardResearch,c=G.CITY_DATA[s.loc.city],sh=s.fleet.ships.find(x=>x.type===id);
+          const Q=G.YardResearch,c=G.CITY_DATA[s.loc.city],sh=Y.copySources(c).find(x=>x.type===id && x.name==='여명'+G.U.dateNum(s.date));
           if (!sh || s.player.gold!==original-fee || sh.paidPrice!==fee) throw Error(id+' 구입비');
           const first=historyAnswers.includes('기함으로 삼는다');
           if ((n===0)!==first || (first && s.fleet.ships[0]!==sh) || Q.first(id)) throw Error(id+' 첫 진수 '+historyAnswers);
-          if (!Y._copyPlan(c,sh).lock || !Y.locked(c,id) || !Q.owned(id)) throw Error(id+' 복제·중복');
-          if(n) return;
+          const launch=s.yardResearch.launched[id];
+          if (launch.name!=='여명'+G.U.dateNum(startDay) || G.U.dateNum(launch.date)!==G.U.dateNum(startDay)) throw Error(id+' 첫 진수 기록');
+          if (!Y._copyPlan(c,sh).lock || !Y.locked(c,id).includes('300일 남음') || Q.specialOrder(id).count!==n+1) throw Error(id+' 건조 직후');
+          if(n) { reloadSave(); return; }
           s.fleet.ships.splice(s.fleet.ships.indexOf(sh),1);
-          if (Y.locked(c,id)) throw Error(id+' 상실 후 잠김');
+          if (!Y.locked(c,id) || Q.specialOrder(id).extra!==0) throw Error(id+' 상실 후 대기·추가 비용');
           for (const [k,v] of Object.entries({moored:{7:[sh]},strands:[{ships:[sh]}],squads:{list:[{ships:[sh]}]}})){
             const old=s[k]; s[k]=v;
-            if(!Y.locked(c,id)) throw Error(id+' 중복 가능 '+k);
+            if(Q.specialOrder(id).extra!==.2) throw Error(id+' 보유 척수 '+k);
             s[k]=old;
           }
-          window.s=G.Game.state=G.State.deserialize(G.State.serialize());
+          s.fleet.ships.unshift(sh);
+          reloadSave();
         },{id,n});
       }
-      console.log(id,'첫 진수 · 기함 · 중복 제한 · 재건조');
+      await p.evaluate(n=>{
+        s.date=G.U.addDays(startDay,n*300+299);
+        for (const id of Object.keys(G.BALANCE.yard.special)){
+          const c=G.CITY_DATA[G.BALANCE.yard.special[id].ports[0]];
+          if (!Y.locked(c,id)?.includes('1일 남음') || !Y._copyPlan(c,Y.copySources(c).find(sh=>sh.type===id)).lock) throw Error(id+' 299일 차');
+        }
+        G.Info.open('contract');
+      },n);
+      const notes=await $('.yard-notes').innerText();
+      assert.equal((notes.match(/1일 남음/g)||[]).length,3);
+      assert(notes.includes(await p.evaluate(()=>G.U.fmtDate(G.U.addDays(s.date,1)))));
+      await close();
+      await p.evaluate(()=>{s.date=G.U.addDays(s.date,1);});
+      console.log(n+1,'차 건조 · 선종별 가격과 대기 · 299일 차 주문 차단');
     }
+    await p.evaluate(()=>{
+      s.loc.city=0;
+      const Q=G.YardResearch, sh=s.fleet.ships.find(x=>x.type==='schooner');
+      sh.ports+=2;
+      window.plan=Y._copyPlan(c,sh);
+      if (plan.lock || Q.specialOrder(sh.type).extra!==.4 || plan.each<=plan.base) throw Error('300일 차 개조 포함 견적');
+      window.original=s.player.gold;
+      G.UI.number=async()=>{throw Error('특별선 일괄 주문 허용');};
+      window.order=Y.copy(c);
+    });
+    assert.match(await $('.win .tbl').innerText(),/선체값 \+40%/);
+    await p.getByRole('button',{name:'주문한다',exact:true}).click();
+    await p.evaluate(async()=>{
+      await order;
+      const Q=G.YardResearch, id='schooner', ships=Y.copySources(c).filter(x=>x.type===id);
+      if (ships.length!==3 || s.player.gold!==original-plan.each || ships.at(-1).paidPrice!==plan.base ||
+          ships.at(-1).ports!==plan.proto.ports) throw Error('같은 배 짓기 비용 또는 도크 인도');
+      reloadSave();
+      if (Q.specialOrder(id).wait!==300 || Q.specialOrder(id).count!==3 || !Y.locked(c,id) || Y.locked(G.CITY_DATA[24],'clipper')) throw Error('복제 후 재주문·저장 복원');
+      window.order=Y.buy(c);
+    });
+    assert.match(await $('.shipcard[data-id="schooner"].locked').innerText(),/선체값 \+60%[\s\S]+300일 남음/);
+    await close();
+    await p.evaluate(async()=>{
+      await order;
+      const choose=G.UI.choose, gold=s.player.gold;
+      G.UI.choose=async(title,rows)=>rows.find(row=>row.label.includes('대형 스쿠너')).value;
+      try { await Y.sell(c); } finally { G.UI.choose=choose; }
+      const next=G.YardResearch.specialOrder('schooner');
+      if (s.player.gold<=gold || next.count!==2 || next.extra!==.4 || next.wait!==300) throw Error('매각 뒤 보유 척수와 다음 주문일');
+    });
+    console.log('300일 차 같은 배 짓기 · 개조비 · 도크 · 저장 복원 · 매각 · 선종별 대기 확인');
     await p.evaluate(()=>{s.loc.city=38;Y.invest(G.CITY_DATA[38],'firstrate');});
+    assert.match(await $('.yard-detail').innerText(),/선체값 \+40%/);
     await shot('built');
     await act('back').click();
     await p.evaluate(()=>{
       delete s.yardResearch.done[0];
+      delete s.yardResearch.launched.schooner;
+      delete s.moored[0];
       s.loc.city=0; s.fleet.cargo=Object.fromEntries(G.BALANCE.yard.goods.map(k=>[k,{q:100,cost:10,from:56}]));
       s.fleet.ships=s.fleet.ships.filter(x=>x.type!=='schooner');
       Y.invest(c,'schooner');

@@ -164,6 +164,26 @@
     return hk && hk.sex === 'f' ? 'f' : 'm';
   };
   R.heroFemale = function (p) { return R.heroSex(p) === 'f'; };
+  /** 동성·가족·아이·이미 짝이 정해진 동료의 친분은 애정과 별개다. 세대가 바뀌어도 친분을 청혼에 쓰지 않는다. */
+  R.canLoveMate = function (d) {
+    return !!(d && !d.sib && !d.kid && !d.minor && !d.wed && (d.g === 'f') !== R.heroFemale());
+  };
+  R.mateAffinity = function (m) {
+    return (R.canLoveMate(G.MATE[m.id]) ? m.aff : m.friendAff) || 0;
+  };
+  R.addMateAffinity = function (m, amount) {
+    var key = R.canLoveMate(G.MATE[m.id]) ? 'aff' : 'friendAff', before = m[key] || 0;
+    var gain = G.Hell ? G.Hell.aff(amount) : amount;
+    m[key] = Math.min(100, Math.round((before + gain) * 100) / 100);
+    return Math.round((m[key] - before) * 100) / 100;
+  };
+  /** 지금 함대에서 실제로 말한 동료만 센다. 같은 이름이나 그림을 쓰는 손님은 제외한다. */
+  R.mateSpoke = function (id) {
+    var s = R.S();
+    if (!id || !s || !s.mates || !G.MATE[id]) return;
+    var m = s.mates.find(function (x) { return x.id === id; });
+    if (m) R.addMateAffinity(m, G.BALANCE.mateTalk.speechAff);
+  };
   R.isClergy = function (d) {
     return !!(d && (d.clergy || d.type === 'priest' || G.CLERGY_IDS.has(d.id)));
   };
@@ -351,6 +371,28 @@
     return kind === 'fossil' || kind === 'mount' ? kind : null;
   };
   R.affinityGift = function (it) { var d = it && G.ITEM[it.id]; return !!(d && (d.kind === 'gift' || d.kind === 'mgift') && d.gv > 0); };
+  R.mateGiftValue = function (d) {
+    var k = G.BALANCE.mateTalk, kind = d.kind;
+    if (R.decorKind(d)) return k.decorAff;
+    if (kind === 'gift' || kind === 'mgift') return d.gv || 0;
+    var scale = kind === 'weapon' || kind === 'armor' ? k.gear : kind === 'tool' || kind === 'instrument' ? k.tool : null;
+    if (!scale) return 0;
+    return d.rare && !d.price ? scale.max : U.clamp(Math.round((d.price || 0) / scale.per), scale.min, scale.max);
+  };
+  // 수첩·대화·선실에서 공통으로 한 개를 넘긴 뒤에만 적용한다. 회수 후 다시 맡겨도 중복되지 않는다.
+  function rewardMateGift(m, result) {
+    var it = result.item, k = G.BALANCE.mateTalk, value = R.mateGiftValue(G.ITEM[it.id]);
+    if (!value) return;
+    if (R.decorKind(it)) {
+      var seen = m.decorGifts || (m.decorGifts = {});
+      if (seen[it.id]) return;
+      seen[it.id] = true;
+    }
+    var before = m.loyal == null ? 70 : m.loyal;
+    var gain = G.MATE[m.id].g === 'f' && R.heroFemale() ? k.femaleFriendLoyal : Math.max(k.giftLoyalMin, Math.round(value * k.giftLoyal));
+    result.loyalGain = R.setLoyal(m, before + gain) - before;
+    result.affGain = R.addMateAffinity(m, value + (result.consumed ? R.skill('craft') : 0));
+  }
   /** 전시할 수 없는 증거품·청혼 반지·가족 사진과 제독이 착용한 마지막 한 벌은 남긴다. */
   R.canGiveMateItem = function (m, it) {
     var s = R.S(), d = it && G.ITEM[it.id], md = m && G.MATE[m.id], eq = s && s.player.equip || {};
@@ -369,7 +411,9 @@
       R.mergeItemList(m.items);
       if (R.decorKind(it)) R.decorLedgerSync(m);
     }
-    return { item: one, consumed: consumed };
+    var result = { item: one, consumed: consumed, loyalGain: 0, affGain: 0 };
+    rewardMateGift(m, result);
+    return result;
   };
   R.reclaimDecor = function (m, it) {
     var held = R.mateItems(m), i = held.indexOf(it);

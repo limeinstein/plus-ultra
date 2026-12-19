@@ -258,7 +258,7 @@
   A.mateSpec = function (id) {
     var d = G.MATE[id]; if (!d) return null;
     // 불러온 게임에서는 같은 철새·친족 ID라도 정의와 얼굴이 달라질 수 있다.
-    var faceKeys = G.Img.chain.mate(id), cacheKey = d.witch ? id : faceKeys[0];   // 같은 원화를 쓰는 마녀도 인물 자료는 따로 보관한다
+    var faceKeys = G.Img.chain.mate(id), cacheKey = id + '|' + faceKeys[0];   // 같은 원화를 쓰는 동료도 화자 정보는 따로 보관한다
     if (mateSpecCache[cacheKey] && !d.wd && !d.kin && !d.youngFace && !d.wantedFace) return mateSpecCache[cacheKey];
     var sk = d.sk || {}, role = 'sailor';
     if (d.role) role = d.role;
@@ -269,6 +269,7 @@
     var style = d.style || REGION_STYLE[(d.reg || [])[0]] || 'ib';
     if (id === 'rocco') style = 'it';
     var sp = A.npcSpec('mate_' + id, role, style, d.g);
+    sp.mateId = id;
     if (d.native) sp.facePool = d.facePool;
     if (id === 'rocco') { sp.beard = 2; sp.hat = 'cap'; sp.age = 'mid'; }
     if (d.wd && !d.ret && d.face) {

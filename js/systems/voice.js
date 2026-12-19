@@ -75,7 +75,7 @@
   /** 생물 발견 수다에서 그 사람만의 말 { prop, re, back, cheer, go, stop, talk } — 없으면 null (js/systems/banter.js) */
   V.banter = function (id) { var o = own(id), x = extra(id); return (o && o.banter) || (x && x.banter) || null; };
   function band(m, hi, lo) { var l = m && m.loyal != null ? m.loyal : 70; return l >= hi ? 'hi' : l < lo ? 'low' : 'mid'; }
-  function noLove(d) { return !d || d.g !== 'f' || d.minor || d.sib || !!(G.R && G.R.heroFemale && G.R.heroFemale()); }   // 여성 제독과 여성 부하 사이에는 애정선이 없다 (2026-11-23)
+  function noLove(d) { return !d || d.g !== 'f' || !G.R.canLoveMate(d); }
   /** 마주 앉았을 때 첫마디 (충성 85↑ / 45↓) */
   V.greet = function (d, m) {
     var v = V.of(d), g = v.greet; if (!g) return null;

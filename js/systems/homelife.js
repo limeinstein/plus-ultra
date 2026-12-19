@@ -319,6 +319,9 @@
   // ---------------------------------------------------------------- 글
   function fill(t, k) {
     var nm = k ? (G.Family && G.Family.given ? G.Family.given(k) : k.name) : '아이';   // 집 안의 장면은 성 없이 이름으로 (성은 아버지를 따라 붙는다 — family.js 2026-10-26)
+    return fillName(t, nm);
+  }
+  function fillName(t, nm) {
     return String(t).replace(/\{name(?::([^}]+))?\}/g, function (_, pair) { return pair ? U.j(nm, pair) : nm; });
   }
   /** 줄 하나를 말한다: 'k:…' 아이 · 'w:…' 아내 · 'n:…' 설명 */
@@ -631,7 +634,7 @@
   HL.keeps = async function () {
     var p = S().player, UI = G.UI;
     var html = (p.keeps || []).map(function (x) {
-      var d = G.HOME_KEEPS[x.id] || { name: x.id, icon: 'heart' }, nm = String(d.name).replace('{name}', x.kid || '아이');
+      var d = G.HOME_KEEPS[x.id] || { name: x.id, icon: 'heart' }, nm = fillName(d.name, x.kid || '아이');
       return '<div class="choice" style="cursor:default">' + G.icon(d.icon) + '<span>' + U.esc(nm) + '</span><span class="r">' + (x.kid ? U.esc(x.kid) + ' · ' : '') + x.y + '년</span></div>';
     }).join('');
     await UI.window({ title: '추억 상자', icon: 'chest', width: 520, html: '<div class="choices">' + html + '</div><div class="muted" style="margin-top:10px;font-size:15px">먼 바다에서 가끔 꺼내 보면 피로가 조금 풀린다.</div>', buttons: [{ label: '닫는다', value: 1 }] }).result;
@@ -698,7 +701,7 @@
     if (!U.chance(b.keepChance == null ? 0.03 : b.keepChance)) return out;
     var x = U.pick(keeps);
     s.fleet.fatigue = Math.max(0, s.fleet.fatigue - (b.keepRest || 4));
-    out.push({ icon: 'heart', text: String(G.HOME_KEEPS[x.id].sea).replace('{name}', x.kid || '아이') });
+    out.push({ icon: 'heart', text: fillName(G.HOME_KEEPS[x.id].sea, x.kid || '아이') });
     return out;
   };
   /** 해마다 (W.newYear): 꿈을 정한 아이는 그 능력이 하나 더 자란다 */

@@ -64,8 +64,8 @@ fs.mkdirSync(out, {recursive:true});
     assert.equal(await tick(2),'09:31');
     const report=await p.evaluate(()=>{
       const {Game,Scenes:{city:C},CityWork:W}=G,s=Game.state;
-      const list=C.buildings(C.city()),permanent=['home','inn','church'];
-      const ordinary=list.filter(b=>!permanent.includes(b.kind)&&b.kind!=='tavern');
+      const list=C.buildings(C.city()),permanent=['home','inn','church','harbor','gate'],late=['tavern','guild','library'];
+      const ordinary=list.filter(b=>!permanent.includes(b.kind)&&!late.includes(b.kind));
       let checks=0;
       function test(kind,expected){
         if(W.business(kind).open!==expected)throw Error(kind+' '+W.clock());
@@ -74,14 +74,14 @@ fs.mkdirSync(out, {recursive:true});
       for(const m of [0,179,180,239,240,479,480,1199,1200,1439]){
         s.cityHour=m/60;
         permanent.forEach(k=>test(k,true));
-        test('tavern',m<240||m>=480);
+        late.forEach(k=>test(k,m<240||m>=480));
         ordinary.forEach(b=>test(b.kind,m>=480&&m<1200));
       }
       s.cityHour=20;C.update(0);
       return {checks,ordinary:ordinary.map(b=>b.name),sponsors:list.filter(b=>['mansion','palace'].includes(b.kind)).map(b=>b.name)};
     });
     assert.ok(report.sponsors.length>=2);
-    for(const kind of ['home','inn','church','tavern']){
+    for(const kind of ['home','inn','church','harbor','gate','tavern','guild','library']){
       assert.equal(await door(kind).evaluate(e=>e.classList.contains('closed')),false,kind+' 밤 8시');
     }
     await wait(()=>[...document.querySelectorAll('.todo .tr')].some(e=>e.innerText.includes('알리지 않은 발견')));
@@ -100,8 +100,8 @@ fs.mkdirSync(out, {recursive:true});
     await attempt(()=>door('mansion').click(),'저택 단추');
     await attempt(()=>door('palace').click(),'왕궁 단추');
     await attempt(()=>p.locator('.todo .tr').filter({hasText:'알리지 않은 발견'}).click(),'보고 바로가기');
-    const key=await door('guild').getAttribute('data-shortcut');
-    await attempt(()=>p.keyboard.press(key),'조합 단축키');
+    const key=await door('shipyard').getAttribute('data-shortcut');
+    await attempt(()=>p.keyboard.press(key),'조선소 단축키');
     assert.deepEqual(await p.evaluate(()=>[G.Game.state.day,G.Game.state.fleet.fatigue,G.CityWork.clock()]),[0,0,'20:00']);
     await at(7,59);await button.click();assert.equal(await tick(.125),'08:00');
     assert.equal(await p.locator('.town-menu .closed').count(),0);

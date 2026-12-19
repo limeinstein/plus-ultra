@@ -625,10 +625,10 @@
     S().player.items.forEach(function (it) { choice(it, false); });
     if (!choices.length) { UI.toast('전달하거나 회수할 화석·박제가 없습니다.', 'chest'); return; }
     var pick = await UI.choose(G.MATE[m.id].name + '의 선실 장식', choices, { width: 640,
-      text: '화석과 박제를 한 점씩 함께 전시합니다. 같은 종류를 더 주면 새로 준 장식을 전시합니다.' });
+      text: '화석과 박제를 한 점씩 전시합니다. 같은 종류는 새로 준 것으로 바뀝니다. 같은 장식으로 호감과 충성이 오르는 건 동료마다 처음 한 번입니다.' });
     if (!pick) return;
     var ok = pick.take ? r.reclaimDecor(m, pick.item) : r.giveMateItem(m, pick.item);
-    UI.toast(ok ? r.itemName(pick.item) + (pick.take ? ' 회수' : ' 전달') : '소지품과 남은 칸을 확인하십시오.', 'chest');
+    UI.toast(ok ? r.itemName(pick.item) + (pick.take ? ' 회수' : ' 전달' + G.MateTalk.giftNote(m, ok)) : '소지품과 남은 칸을 확인하십시오.', 'chest');
   };
   /** 방을 눌렀을 때: 이 방에 둘 사람. type = 방 종류, i = 선실 번호(고정 자리는 null), o.yard = 조선소에서 */
   function popRoom(win, anchor, type, i, o) {

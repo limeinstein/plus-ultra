@@ -574,7 +574,9 @@
         if (!nd || G.DISC_CHAIN[nid].indexOf(d.id) < 0 || D.foundByMe(nid)) continue;
         if (!frontierAvailable(nd)) continue;
         if (D.addHint(nid, 'chain:' + d.id)) {
-          await UI.say(nd.chainStudy ? D.hintText(nd) : G.chainLine(nid), G.Scenes.mateSpeaker(R.skill('hist') ? 'surveyor' : 'first'));
+          // 중국에서 열리는 민족 단서처럼 연쇄 전용 문장이 없으면 수첩의 단서를 읽는다.
+          var tip = (nd.chainStudy ? D.hintText(nd) : G.chainLine(nid) || D.hintText(nd)) || '';
+          if (tip.trim()) await UI.say(tip, G.Scenes.mateSpeaker(R.skill('hist') ? 'surveyor' : 'first'));
           UI.toast('단서를 얻었다: 「' + nd.name + '」', 'scroll', 4200);
         }
       }
@@ -766,6 +768,8 @@
     var s = S(), r = G.RELIC[it.id]; if (!r) return;
     var who = G.Scenes.mateSpeaker(R.skill('hist') ? 'surveyor' : 'first');
     if (it.read) { await UI.say('이미 읽은 것입니다. 적힌 이야기는 수첩에 옮겨 두었습니다.', who); return; }
+    var work = G.WORK_KIN && G.WORK_KIN[r.relic] && G.DiscVoice && G.DiscVoice.kin(G.DISC[r.relic]);
+    if (work) await UI.say(work.text, { name: work.d.name, portrait: G.Scenes.mateSpec(work.m.id), lang: 3 });
     it.read = true;
     var ids = (r.lead || []).filter(function (id) { return G.DISC[id] && !D.foundByMe(id) && !s.hints[id]; });
     if (!ids.length) {

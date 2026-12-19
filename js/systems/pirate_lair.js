@@ -351,7 +351,7 @@
     HQ.menu = function (c) {
       var s = S(), here = wivesHere(c), can = bringable(c);
       return [
-        { label: '쉰다', icon: 'bed', sub: '사흘', onClick: function () { return rest(c); } },
+        G.Scenes.city.restItem(function () { return rest(c); }),
         { label: '부인을 데려온다', icon: 'heart', sub: can.length ? can.length + '명' : '모실 부인이 없다', dim: !can.length, onClick: function () { return bring(c); } },
         { label: '금고', icon: 'chest', sub: U.num(s.player.bank) + '닢', onClick: function () { return G.Scenes.city.B.home.bank(c); } },
         { label: '보관함', icon: 'chest', sub: '맡긴 물건 ' + R.storage().length + '점', onClick: function () { return G.Scenes.city.B.home.storage(c); } },
@@ -370,12 +370,11 @@
     return G.Wives.list().filter(function (w) { return w.city !== c.id && !w.deliver && !w.dream && (w.house || w.aboard); });
   }
   async function rest(c) {
-    var s = S();
-    await UI.fade(function () { G.Game.passDays(3); });
-    if (S() !== s || (s.life && s.life.end)) return;
-    s.player.hp = 100;
-    var ws = wivesHere(c);
-    await UI.say(ws.length ? '해적 본부에서 ' + ws.map(function (w) { return G.Wives.name(w); }).join('·') + U.jx(G.Wives.name(ws[ws.length - 1]), '과/와') + ' 함께 푹 쉬었다. 몸도 마음도 가벼워졌다.' : '해적 본부의 해먹에서 푹 쉬었다. 파도 소리에 몸도 마음도 가벼워졌다.', {});
+    var ws;
+    if (!await G.Scenes.city.restAt(function () {
+      ws = wivesHere(c);
+      return ws.length ? '해적 본부에서 ' + ws.map(function (w) { return G.Wives.name(w); }).join('·') + U.jx(G.Wives.name(ws[ws.length - 1]), '과/와') + ' 함께 푹 쉬었다.' : '해적 본부의 해먹에서 푹 쉬었다.';
+    })) return;
     for (var i = 0; i < ws.length; i++) if (!G.Wives.isCold(ws[i])) { try { await G.Wives.visit(ws[i], true); } catch (e) { console.error(e); } }   // 함께 쉬면 아이가 생기기도 한다
   }
   /** 부인과 그 아이들을 해적 본부로 옮긴다 (숨은 거처 w.lodge — kind 'lair', from: 본래 집) */

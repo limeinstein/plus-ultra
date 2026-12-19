@@ -148,7 +148,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.adult = { str: s.player.st.str, day: (GR.state().d || {}).str || 0 };
 
       // ---- [11] 사건 한가운데서는 자동 저장을 건너뛴다
-      let saved = 0; const sv = G.State.save; G.State.save = () => { saved++; };
+      let saved = 0; const sv = G.State.autoSaveNow; G.State.autoSaveNow = async () => { saved++; };
       G.Game.sceneName = 'sea';
       const busy0 = UI.busy; UI.busy = () => true;
       G.State.autoTick();
@@ -156,7 +156,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       UI.busy = busy0;
       G.State.autoTick();
       out.autosave = [skipped, saved];
-      G.State.save = sv;
+      G.State.autoSaveNow = sv;
 
       // ---- [15] 명작은 자택 보관함으로 · 옛 studio.home 도 옮긴다
       const ST = G.Studio;

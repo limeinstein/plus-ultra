@@ -1,8 +1,7 @@
 /* 부하와 이야기 — 술집·여관의 「부하와 이야기」 (G.MateTalk)
    · 데리고 다니는 부하 한 사람과 마주 앉는다: 요즘 이야기(하루 한 번 충성↑), 살아온 이야기(실존 인물은 인물 이야기, 철새는 제 이야기),
-     한잔 사기(하루 한 번), 물건 전달(호감용 선물은 소비·그 밖의 물건은 동료가 보관), 여성 부하에게는 청혼, 마녀에게는 점괘.
-   · 여성 부하의 호감: s.mates[i].aff (0~100). 호감이 BALANCE.mateTalk.wedAff 이상이고 약속 반지가 있으면 청혼할 수 있다.
-     결혼하면 부하에서 물러나 고향 자택에서 기다린다 (s.player.wife = 그 항해사 ID — family.js가 여급과 똑같이 다룬다). */
+     한잔 사기(하루 한 번), 물건 전달(호감용 선물은 소비·그 밖의 물건은 동료가 보관), 마녀의 점괘.
+   · 연애할 수 있는 이성 동료의 애정만 청혼에 쓴다. 나머지는 친분으로 따로 저장한다. */
 (function (G) {
   'use strict';
   var U = G.U, UI = G.UI, R = G.R, C = G.Scenes.city;
@@ -13,12 +12,7 @@
   function T() { return C.B.tavern; }
   function heart(a) { var n = Math.round((a || 0) / 20); return '♥♥♥♥♥'.slice(0, n) + '♡♡♡♡♡'.slice(0, 5 - n); }
   MT.heart = heart;
-  /** 이 부하와 애정선(호감·청혼)이 있나 — 남성 제독은 여성 부하, 여성 제독은 남성 부하 (js/systems/husbands.js).
-      아이·동생·이미 짝이 있는 부하(d.minor · d.sib · d.wed)는 누구에게도 없다. 여성 제독과 여성 부하 사이에도 없다 (2026-11-23) */
-  MT.loveable = function (d) {
-    if (!d) return false;
-    return G.R.heroFemale() ? !!(G.Husbands && G.Husbands.loveable(d)) : d.g === 'f' && !d.sib && !d.minor && !d.wed;
-  };
+  MT.loveable = R.canLoveMate;
 
   /** 술집·여관 메뉴 한 줄 */
   MT.menuItem = function (c) {
@@ -75,10 +69,11 @@
     return o;
   }
 
-  /* 호감용 선물은 기존 남녀 분류대로 소비한다. 무기·도구·악기 등은 남녀 모두 소지품으로 받는다. */
-  MT.giftValue = function (d) {
-    if (d.kind === 'weapon' || d.kind === 'armor') return d.rare && !d.price ? 30 : Math.min(30, Math.max(4, Math.round((d.price || 0) / 250)));   // 검·방어구: 값 250닢마다 1 (4~30)
-    return d.gv || 0;
+  MT.giftValue = R.mateGiftValue;
+  MT.giftNote = function (m, result) {
+    var note = result.loyalGain > 0 ? ' · 충성 +' + result.loyalGain : '';
+    if (result.affGain > 0) note += (MT.loveable(G.MATE[m.id]) ? ' · 호감 +' : ' · 친분 +') + result.affGain;
+    return note;
   };
   MT.giftsFor = function (md) {
     var s = S(), eq = s.player.equip || {}, keep = {}, m = s.mates.filter(function (x) { return x.id === md.id; })[0];
@@ -91,7 +86,7 @@
   /** 수첩과 술집이 함께 쓰는 물건 전달 창. 제독 소지품의 한 개만 넘긴다. */
   MT.give = async function (m) {
     var d = m && G.MATE[m.id]; if (!d || S().mates.indexOf(m) < 0) return null;
-    var gifts = MT.giftsFor(d), cf = cfg(), room = G.Cabins.roomOf(m);
+    var gifts = MT.giftsFor(d), room = G.Cabins.roomOf(m);
     if (!gifts.length) { UI.toast('줄 수 있는 물건이 없습니다. 착용 중인 마지막 장비와 장식으로 쓸 수 없는 증거품, 청혼 반지는 제독이 보관합니다.', 'info', 4200); return null; }
     var gi = await UI.choose(d.name + '에게 물건을 준다', gifts.map(function (it, i) {
       var gd = G.ITEM[it.id], qty = R.itemQty(it), kind = R.decorKind(it);
@@ -100,16 +95,9 @@
     }), { width: 620 });
     if (gi == null) return null;
     var it = gifts[gi], result = R.giveMateItem(m, it); if (!result) return null;
-    var gd = G.ITEM[it.id], gv = MT.giftValue(gd), f = d.g === 'f', opp = f !== G.R.heroFemale(), lo0 = m.loyal == null ? 70 : m.loyal, af0 = m.aff || 0;
-    // 무기·갑옷은 예전처럼 충성만, 호감은 소모한 호감용 선물에서만 오른다.
-    if (gv > 0 && (result.consumed || gd.kind === 'weapon' || gd.kind === 'armor')) {
-      R.setLoyal(m, lo0 + (opp || !f ? Math.max(cf.giftLoyalMin || 3, Math.round(gv * (cf.giftLoyal == null ? 0.6 : cf.giftLoyal))) : 2));
-      if (result.consumed && MT.loveable(d)) m.aff = Math.min(100, af0 + (G.Hell ? G.Hell.aff(gv + R.skill('craft')) : gv + R.skill('craft')));   // 호감은 애정선이 있는 부하에게만 (여성 제독은 남성 부하의 남자 선물로)
-    }
     var note = result.consumed ? '선물로 사용했다' : '소지품으로 보관한다';
     if (room && R.decorKind(result.item)) note = G.CABIN[room].name + '에 전시한다';
-    if (m.loyal > lo0) note += ' · 충성 +' + (m.loyal - lo0);
-    if ((m.aff || 0) > af0) note += ' · 호감 +' + (m.aff - af0);
+    note += MT.giftNote(m, result);
     UI.toast(d.name + ' — ' + R.itemName(result.item) + ' 1개 · ' + note, result.consumed ? 'heart' : 'chest', 4200);
     G.State.log(d.name + '에게 ' + R.itemName(result.item) + ' 1개를 주었다 — ' + note + '.');
     if (G.Game.refreshHud) G.Game.refreshHud();
@@ -127,14 +115,14 @@
   MT.talk = async function (c, m) {
     var s = S(), d = G.MATE[m.id], cf = cfg(); if (!d) return;
     var f = d.g === 'f', today = U.dateNum(s.date);
-    // 아이(d.minor: 게르다·심청)는 동생처럼 호감·청혼이 없다 — 옛 저장에 쌓인 호감은 조용히 비운다 (QA 2026-10-23)
-    var noLove = !!(d.sib || d.minor || d.wed);   // d.wed: 이미 짝이 있는 부하 (셰익스피어와 앤 — js/data/globe.js)
+    // 아이의 옛 일지에 남은 애정만 비우고 친분은 유지한다.
     if (d.minor && m.aff) m.aff = 0;
-    function say(t, e) { return UI.say(t, speaker(d, e, false)); }
-    function ask(t, ch) { return UI.ask(t, ch, speaker(d, 'warm', true)); }
+    // 반복 메뉴·대기 안내와 이미 행동 보상을 받는 대사는 일반 대사 보상에서 뺀다.
+    function say(t, e, skipGain) { var sp = speaker(d, e, false); sp.noMateAffinity = !!skipGain; return UI.say(t, sp); }
+    function ask(t, ch) { var sp = speaker(d, 'warm', true); sp.noMateAffinity = true; return UI.ask(t, ch, sp); }
     var turn = 0;
     var love = MT.loveable(d), wedH = !!(G.Husbands && G.Husbands.is(d.id));   // 애정선이 있는 부하 · 이미 남편인 부하
-    function gainAff(n) { if (love) m.aff = Math.min(100, (m.aff || 0) + (G.Hell ? G.Hell.aff(n) : n)); }
+    function gainAff(n) { R.addMateAffinity(m, n); }
     for (;;) {
       if (turn && G.CityWork.tired()) return;
       var bio = G.Bio && G.Bio.find(d.name);
@@ -146,9 +134,9 @@
       if (d.witch) opts.push({ label: '점괘를 본다', value: 'fortune' });
       var w2 = G.Wives && G.Wives.of(d.id);     // 둘째 부인으로 함께 다니는 사람 (js/systems/wives.js)
       opts.push({ label: '선물한다', value: 'gift' });   // 수첩의 물건 전달과 같은 창
-      // 여성 제독은 여성 부하에게 청혼하지 않는다 (2026-11-23). 옛 저장에서 이미 둘째 부인인 사람의 「집으로 보낸다」는 남긴다
-      if (!f && love && !wedH && G.R.heroFemale() && !R.isClergy(d)) opts.push({ label: '청혼한다', value: 'wed', dis: !((m.aff || 0) >= (cf.wedAff || 90)) });
-      if (f && !noLove && (w2 || (!G.R.heroFemale() && !R.isClergy(d)))) opts.push(w2 ? { label: '집으로 보낸다', value: 'w2home' } : { label: '청혼한다', value: 'wed', dis: !((m.aff || 0) >= (cf.wedAff || 90)) });
+      // 옛 일지에서 이미 둘째 부인인 사람의 「집으로 보낸다」는 남긴다.
+      if (w2) opts.push({ label: '집으로 보낸다', value: 'w2home' });
+      else if (love && !wedH && !R.isClergy(d)) opts.push({ label: '청혼한다', value: 'wed', dis: (m.aff || 0) < cf.wedAff });
       opts.push({ label: '그만둔다', value: null });
       var v = await ask(turn++ ? ((VO() && VO().again(d)) || U.pick(f ? ['또 무슨 이야기를 할까요?', '더 하실 말씀 있으세요?', '다른 건요, 제독?'] : ['또 무슨 이야기를 할까?', '더 할 말이 있소?', '다른 용건은 없소, 제독?'])) : ((VO() && VO().greet(d, m)) || greet(d, m, f)), opts);
       if (!v) return;
@@ -156,7 +144,7 @@
       if (v === 'chat') {
         G.CityWork.spend('chat');
         var hl = !f && love && G.Husbands && G.R.heroFemale() ? G.Husbands.chatLine(d, m) : null;   // 여성 제독에게 마음이 있는 남성 부하·남편의 말
-        await say(hl || (VO() && VO().chat(d, m)) || U.pick(lines(d, m)), love && (m.aff || 0) >= 50 ? 'happy' : 'warm');
+        await say(hl || (VO() && VO().chat(d, m)) || U.pick(lines(d, m)), love && (m.aff || 0) >= 50 ? 'happy' : 'warm', m.chat !== today);
         if (m.chat !== today) {
           m.chat = today; m.loyal = Math.min(100, (m.loyal || 70) + (cf.chatLoyal || 1)); gainAff(cf.chatAff || 2);
           if (U.chance(0.35)) {
@@ -174,23 +162,23 @@
         var tl = VO().nextStory(d, m);
         if (tl) {
           G.CityWork.spend('visitFriend');
-          await say(['<b>「' + tl.t + '」</b> <small>' + tl.n + '/' + tl.of + '</small>\n' + tl.l[0]].concat(tl.l.slice(1)).join('\f'), 'warm');
           m.taleHeard = m.taleHeard || {};
+          await say(['<b>「' + tl.t + '」</b> <small>' + tl.n + '/' + tl.of + '</small>\n' + tl.l[0]].concat(tl.l.slice(1)).join('\f'), 'warm', !m.taleHeard[tl.n]);
           if (!m.taleHeard[tl.n]) { m.taleHeard[tl.n] = 1; m.loyal = Math.min(100, (m.loyal || 70) + 1); gainAff(1); }
           if (tl.last) await say(tl.end, 'happy');
         }
       } else if (v === 'drink') {
         var pr = (cf.drinkCost || 8) * (2 + (c.size || 1));
         // 같은 날·같은 입항이면 한 번 — 건물을 드나들면 하루가 흘러 다시 마실 수 있던 것 (QA 2026-10-23). 바다·뭍에서는 날짜만
-        if (m.drink === today || (m.drinkPv && G.R.stayNo && m.drinkPv === G.R.stayNo() && s.loc && s.loc.mode === 'city')) { await say((VO() && VO().drinkDone(d)) || (f ? '오늘은 이미 충분히 마셨어요. 내일 또 한잔해요.' : '오늘은 이미 충분히 마셨소. 내일 또 한잔합시다.'), 'warm'); continue; }
+        if (m.drink === today || (m.drinkPv && G.R.stayNo && m.drinkPv === G.R.stayNo() && s.loc && s.loc.mode === 'city')) { await say((VO() && VO().drinkDone(d)) || (f ? '오늘은 이미 충분히 마셨어요. 내일 또 한잔해요.' : '오늘은 이미 충분히 마셨소. 내일 또 한잔합시다.'), 'warm', true); continue; }
         if (s.player.gold < pr) { UI.toast('소지금이 모자랍니다. (금화 ' + pr + '닢)', 'coin'); continue; }
         s.player.gold -= pr; m.drink = today; if (G.R.stayNo) m.drinkPv = G.R.stayNo();
         G.CityWork.spend('drink');
         m.loyal = Math.min(100, (m.loyal || 70) + (cf.drinkLoyal || 2)); gainAff(cf.drinkAff || 3);
-        await say((VO() && VO().drink(d)) || U.pick(f ? ['고마워요, 제독. 건배!', '당신이랑 마시니까 더 맛있네요.', '오늘은 제가 노래 한 곡 불러 드릴게요.'] : ['제독이 사는 술이라면 사양 않겠소!', '바다와 제독을 위하여!', '크으, 이 맛에 뱃일을 하지.']), 'happy');
+        await say((VO() && VO().drink(d)) || U.pick(f ? ['고마워요, 제독. 건배!', '당신이랑 마시니까 더 맛있네요.', '오늘은 제가 노래 한 곡 불러 드릴게요.'] : ['제독이 사는 술이라면 사양 않겠소!', '바다와 제독을 위하여!', '크으, 이 맛에 뱃일을 하지.']), 'happy', true);
       } else if (v === 'fortune') {
         var fd = cf.fortuneDays || 30;
-        if (m.fortune != null && s.day - m.fortune < fd) { await say('수정 구슬도 쉬어야 해요. ' + (fd - (s.day - m.fortune)) + '일쯤 뒤에 다시 물어보세요.', 'warm'); continue; }
+        if (m.fortune != null && s.day - m.fortune < fd) { await say('수정 구슬도 쉬어야 해요. ' + (fd - (s.day - m.fortune)) + '일쯤 뒤에 다시 물어보세요.', 'warm', true); continue; }
         m.fortune = s.day;
         G.CityWork.spend('info');
         var d2 = U.chance(0.65) ? T().rumour(c) : null;
@@ -205,7 +193,7 @@
         if (result) {
           G.CityWork.spend('business');
           var gd = G.ITEM[result.item.id];
-          await say(U.pick(f ? ['고마워요. 잘 받을게요.', '저에게 주시는 거예요? 고마워요, 제독.'] : MEN_THANKS[gd.kind === 'weapon' || gd.kind === 'armor' ? gd.kind : gd.mg] || ['고맙소, 제독. 잘 간직하겠소.']), 'happy');
+          await say(U.pick(f ? ['고마워요. 잘 받을게요.', '저에게 주시는 거예요? 고마워요, 제독.'] : MEN_THANKS[gd.kind === 'weapon' || gd.kind === 'armor' ? gd.kind : gd.mg] || ['고맙소, 제독. 잘 간직하겠소.']), 'happy', true);
         }
       } else if (v === 'w2home') {
         var wv = G.Wives.of(d.id), here = s.loc.mode === 'city' && s.loc.city === wv.city;
@@ -215,7 +203,7 @@
         G.Wives.settle(wv, !here);
         return;
       } else if (v === 'wed') {
-        if (R.isClergy(d)) continue;
+        if (!love || R.isClergy(d) || (m.aff || 0) < cf.wedAff) continue;
         if (G.R.heroFemale()) { if (!f && love && G.Husbands && await G.Husbands.propose(d, m, say)) return; continue; }   // 여성 제독: 남성 부하를 남편으로 (부하로 남는다)
         var taken = G.Romance ? G.Romance.blocksWed(d.id) : '';   // 다른 부하와 연인·부부인 사람 (js/systems/romance.js)
         if (taken) { await say(taken, 'shy'); continue; }

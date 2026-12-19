@@ -191,7 +191,7 @@
     var A = G.R.heroFemale() && Ln.fAsk ? Ln.fAsk : null, asker = A ? p.f : p.m, other = A ? p.m : p.f, fr = mateRow(other);
     if (A) { await narr(p, A.n); await sayF(p, A.f); } else { await narr(p, Ln.n); await sayM(p, Ln.m); }
     // 제독이 호감을 쌓던 이성 부하라면 먼저 묻는다
-    if (fr && (fr.aff || 0) >= 40) {
+    if (fr && G.R.canLoveMate(G.MATE[other]) && (fr.aff || 0) >= 40) {
       await UI.say(fill(A ? A.jealous.f : Ln.jealous.m, p), speaker(asker, null));
       var j = await choose(p, (A || Ln).jealous.ch);
       if (j === 'mine') {

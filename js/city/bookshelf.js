@@ -87,7 +87,7 @@
   /** 부하 한 사람이 이 책에 할 말이 있는 까닭들 (점수 순) */
   function reasons(m, b, tp) {
     var out = [], rel = G.BOOK_REL[b.id] && G.BOOK_REL[b.id][m.id];
-    if (rel) out.push({ k: 'rel', sc: 100, rel: rel });
+    if (rel) out.push({ k: 'rel', sc: 100 - Object.keys(G.BOOK_REL[b.id]).indexOf(m.id), rel: rel });
     for (var k in tp) { var lv = R.mateSkill(m, k); if (lv > 0 && POOL[k]) out.push({ k: k, sc: tp[k] * 2 + lv * 3 + (k === b.sk ? 6 : 0) }); }
     var d = G.MATE[m.id], lg = d ? R.mateLang(m, b.lang) : 0;
     if (lg >= 3) out.push({ k: 'lang', sc: 8 });
@@ -96,7 +96,7 @@
   /** 이야기에 낄 부하 (1~3명, 되도록 서로 다른 까닭으로) */
   LB.speakers = function (b) {
     var tp = topics(b), cand = [];
-    S().mates.forEach(function (m) { if (!G.MATE[m.id]) return; var rs = reasons(m, b, tp); if (rs.length) cand.push({ m: m, rs: rs }); });
+    S().mates.forEach(function (m) { if (!G.MATE[m.id] || (R.mateHidden && R.mateHidden(m))) return; var rs = reasons(m, b, tp); if (rs.length) cand.push({ m: m, rs: rs }); });
     cand.sort(function (a, c) { return c.rs[0].sc - a.rs[0].sc; });
     // 이번에 입을 여는 사람은 1~3명 무작위 (G.DiscVoice.count) — 책과 인연이 있는 부하(BOOK_REL)는 빠지지 않는다 (2026-11-16)
     var nRel = cand.filter(function (x) { return x.rs[0].k === 'rel'; }).length;
@@ -241,6 +241,20 @@
   };
 
   // ---------------------------------------------------------------- 읽기
+  // 초독 뒤에 합류한 당사자도 한 번은 자기 이야기를 한다. 첫 독서의 날짜와 동행 기록은 보존한다.
+  async function reread(b, extra) {
+    var s = S(), related = G.BOOK_REL[b.id], log = s.bookLog && s.bookLog[b.id];
+    await UI.say(LB.recall(b) + (extra || ''), meSpk());
+    if (!related || S() !== s) return;
+    var id = Object.keys(related).find(function (who) {
+      return s.mates.some(function (m) { return m.id === who && G.MATE[who] && !(R.mateHidden && R.mateHidden(m)); });
+    });
+    if (!id || (log && log.w.indexOf(id) >= 0)) return;
+    var flag = 'reread_' + b.id + '_' + id;
+    if (s.flags[flag]) return;
+    s.flags[flag] = 1;
+    await UI.say(related[id][0], mateSpk(id));
+  }
   /** 읽어 낸 대목에서 단서를 얻는다 */
   function readOnce(b) {
     var s = S();
@@ -301,7 +315,7 @@
     var hours = G.CityWork.spend(G.CityWork.book(b, st.kind === 'read'));
     if (st.kind === 'read') {
       await openBook(b, null, '다시 읽는 데 ' + hours + '시간이 걸렸다.');
-      await UI.say(LB.recall(b), meSpk());
+      await reread(b);
       return;
     }
     var first = !st.read;
@@ -318,7 +332,7 @@
         s.bookLog[b.id] = { y: s.date.y, m: s.date.m, w: t.log.w, g: t.log.g };
         await UI.talk(t.lines);
       } else {
-        await UI.say(LB.recall(b) + (res.got.length ? ' 그때는 몰랐던 대목이 이제는 눈에 들어온다.' : ''), meSpk());
+        await reread(b, res.got.length ? ' 그때는 몰랐던 대목이 이제는 눈에 들어온다.' : '');
       }
     } finally { unpin(); }
   };
@@ -346,7 +360,7 @@
     await openBook(b, { got: fb.hints, found: fb.found, more: [], head: '이 책에서 얻은 단서 — 아직 찾지 못한 곳',
       empty: fb.found.length ? '이 책에서 얻은 단서는 모두 풀었다.' : '이 책에서 얻은 단서는 없었다.' },
       '자택 서고에서 필사본을 다시 펼쳤다.' + (fresh ? '<br>이제는 새로 알아들을 대목이 있을 것 같다 — 도서관에서 다시 읽어 보자.' : ''));
-    await UI.say(LB.recall(b), meSpk());
+    await reread(b);
   };
 
   // ---------------------------------------------------------------- 서가 화면

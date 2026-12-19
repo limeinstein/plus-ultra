@@ -47,9 +47,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       let s = fresh('f'), a = add(s, men[0], 0), w = add(s, woman, 60);
       out.loveF = [MT.loveable(men[0]), MT.loveable(woman)].join();
       out.menuLow = await menu(a);
-      // 한잔 → 호감이 오른다 (남성 부하) / 여성 부하는 그대로
+      // 한잔 → 남성 부하는 애정, 여성 부하는 친분만 오른다.
       s.player.gold = 9999; pick = o => 'drink'; await MT.talk(city, a); out.affAfterDrink = a.aff;
-      pick = o => 'drink'; await MT.talk(city, w); out.affWoman = w.aff;
+      pick = o => 'drink'; await MT.talk(city, w); out.affWoman = w.aff; out.friendWoman = R.mateAffinity(w);
       out.menuWoman = await menu(w);
       s = fresh('m'); a = add(s, men[0], 95); w = add(s, woman, 95);
       out.loveM = [MT.loveable(men[0]), MT.loveable(woman)].join();
@@ -138,7 +138,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.loveF === 'true,false', '여성 제독: 남성 부하와 애정선, 여성 부하와는 없음');
     ok(r.loveM === 'false,true', '남성 제독: 예전 그대로 (여성 부하와만)');
     ok(/청혼한다/.test(r.menuLow) && r.affAfterDrink > 0, '남성 부하에게 「청혼한다」가 보이고 한잔에 호감이 오른다 (+' + r.affAfterDrink + ')');
-    ok(r.affWoman === 60 && !/청혼한다/.test(r.menuWoman), '여성 부하는 호감이 오르지 않고 청혼도 없다');
+    ok(r.affWoman === 60 && r.friendWoman === 3 && !/청혼한다/.test(r.menuWoman), '여성 부하는 한잔에 친분만 오르고 청혼은 없다');
     ok(/^[^/]*\/[^/]*청혼한다/.test(r.menuM) && !/청혼한다.*\//.test(r.menuM), '남성 제독의 메뉴: 남성 부하에는 없고 여성 부하에만 — ' + r.menuM);
     console.log('② 청혼');
     ok(r.noRing === false, '반지가 없으면 청혼하지 못한다');

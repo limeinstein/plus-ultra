@@ -136,7 +136,13 @@
   F.bond = function (k) { return k.bond == null ? 50 : k.bond; };
   F.addBond = function (k, n) { k.bond = Math.max(0, Math.min(100, F.bond(k) + n)); return k.bond; };
   F.bondWord = function (k) { var b = F.bond(k); var pw = G.R.heroParent(); return b >= 85 ? pw + '를 존경함' : b >= 65 ? pw + '를 따름' : b >= 40 ? '보통' : b >= 20 ? '서먹함' : '마음을 닫음'; };
-  F.bondHearts = function (k) { var b = F.bond(k), n = Math.round(b / 20); return '<span class="kid-bond" title="' + F.bondWord(k) + ' (' + b + ')">' + '♥'.repeat(n) + '<span class="muted">' + '♡'.repeat(5 - n) + '</span></span>'; };
+  F.loveHearts = function (value, label) {
+    var b = U.clamp(Math.round(value == null ? 70 : value), 0, 100), n = Math.round(b / 20);
+    var text = U.esc((label || '호감도') + ' (' + b + ')');
+    return '<span class="kid-bond" role="img" aria-label="' + text + '" title="' + text + '">' +
+      '♥'.repeat(n) + '<span class="muted">' + '♡'.repeat(5 - n) + '</span></span>';
+  };
+  F.bondHearts = function (k) { return F.loveHearts(F.bond(k), F.bondWord(k)); };
   function atHome() { var s = S(); return s.loc && s.loc.mode === 'city' && s.loc.city === (G.R.seat ? G.R.seat() : s.player.home); }   // 가족이 사는 도시 (총독 관저로 옮겼으면 그 개척 도시 — js/systems/colony.js)
   F.atHome = atHome;
   /** 지금 견습으로 배에 타고 있는 아이들 */

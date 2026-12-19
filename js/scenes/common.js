@@ -446,8 +446,13 @@
     } else {
     // 외침과 대답: 발견 갈래와 그때의 사정에 따라, 바로 앞에 나온 말은 피해서 (js/data/revealtalk.js)
     var RT = G.RevealTalk, rctx = RT ? RT.context(d) : null;
-    await UI.say(RT ? RT.shout(d, rctx) : '제독, 보십시오! 저것이 바로 소문으로만 듣던 ' + d.name + '입니다!', lead);
-    await UI.say(RT ? RT.reply(d, rctx) : '마침내 찾았구나. 먼 길을 함께 와 준 덕분이다.', me);
+    var personal = G.WORK_KIN && G.WORK_KIN[d.id] && G.DiscVoice && G.DiscVoice.kin(d);
+    if (personal) {
+      await UI.say(personal.text, { name: personal.d.name, portrait: SC.mateSpec(personal.m.id), lang: 3 });
+    } else {
+      await UI.say(RT ? RT.shout(d, rctx) : '제독, 보십시오! 저것이 바로 소문으로만 듣던 ' + d.name + '입니다!', lead);
+      await UI.say(RT ? RT.reply(d, rctx) : '마침내 찾았구나. 먼 길을 함께 와 준 덕분이다.', me);
+    }
     var aLine = RT && RT.animal(d);
     if (aLine) await UI.say(aLine, lead);
     // 학문으로 기록할 수 있는 전설·화석도 있다. 새끼를 관찰하는 대사와는 따로 가린다.
@@ -459,7 +464,12 @@
     var talkN = G.DiscVoice && G.DiscVoice.count ? G.DiscVoice.count() : 2;
     var said = {}, dvl = G.DiscVoice ? G.DiscVoice.reveal(d, talkN) : [], room = Math.max(0, talkN - dvl.length);
     function take() { if (room <= 0) return false; room--; return true; }
-    for (var dvi = 0; dvi < dvl.length; dvi++) { var dv = dvl[dvi]; said[dv.sk] = 1; await UI.say(dv.text, { name: dv.d.name, portrait: SC.mateSpec(dv.m.id), lang: 3 }); }
+    for (var dvi = 0; dvi < dvl.length; dvi++) {
+      var dv = dvl[dvi];
+      if (personal && dv.kin) continue;
+      said[dv.sk] = 1;
+      await UI.say(dv.text, { name: dv.d.name, portrait: SC.mateSpec(dv.m.id), lang: 3 });
+    }
     // 그 발견물을 본 부하의 바람 (아메리카 대학의 신기루 — 「나 같은 사람들도 배울 수 있는 학교라니…」 js/data/amer1630.js)
     var wsh = G.DiscVoice && G.DiscVoice.wish ? G.DiscVoice.wish(d) : null;
     if (wsh) await UI.say(wsh.text, { name: wsh.d.name, portrait: SC.mateSpec(wsh.m.id), lang: 3 });

@@ -290,11 +290,14 @@
 
   // 밸런스 조정값 (2026-09-27 밸런스 패치) — 쓰는 곳은 괄호 안
   G.BALANCE = {
+    // 생년 기록이 없는 동료의 입단 당시 추정 나이. 수첩에만 쓴다.
+    mateAgeEstimate: { child: 12, young: 23, adult: 30, mid: 44, old: 65 },
     yard: {
       step: 1000, old: [0, 10000, 30000, 70000], finalCost: 70000, discount: 0.05, famePer: 2000,
       letterExtra: 0.2, letterDays: 60, goods: ['timber', 'hemp', 'copper'],
       // 선박의 등급과 통상 연도는 선종표를 따른다. 장인이 따로 없으면 다른 연구항에서 초빙한다.
       // 가문별 특별 건조. 일반 연구의 통상 연도 제한과 구별하고 도시의 작업 자리는 함께 쓴다.
+      specialIntervalDays: 300, specialExtraPerShip: 0.20,   // 같은 선종의 건조 간격과 현재 보유 한 척당 선체값 할증
       special: {
         schooner: { ports: [0], master: 68, start: 1550, cost: 400000, cargo: [60, 50, 10], days: 150,
           field: 'ex', stat: 'found', target: 120, label: '발견', unit: '건' },
@@ -1125,9 +1128,10 @@
     // 도시 업무에 드는 시간. 게임 날짜로 계산하는 숙박·출항·훈련 등의 일수는 별도다.
     cityWork: {
       perHour: 5, escort: 90, restPerNight: 15, fullNights: 5,
+      homeRest: { perDay: 50, maxDays: 30, quick: [1, 2, 3, 7, 30] },
       // 문을 여는 시각은 포함하고 닫는 시각부터는 입장을 막는다. 야시장은 도시마다 장날이 다르다.
       opening: { start: 8, end: 20, tavernEnd: 4, nightEnd: 3, marketPeriod: 3,
-        always: ['home', 'inn', 'church'] },
+        always: ['home', 'inn', 'church', 'harbor', 'gate'], late: ['tavern', 'guild', 'library'] },
       // 기본 피로를 더하고 회복량을 뺀 뒤에만 0~100으로 제한한다.
       relief: { drink: 8, treat: 15, chat: 8, visitFriend: 14, saleGrowth: 10, pray: 10, heal: 15, street: 2 },
       persuasion: { easy: .65, hard: .35, success: 50 }, skillDays: 10,
@@ -1350,15 +1354,15 @@
     // 고장 사람: 어느 5년 칸에도 고장(G.MATE_ZONES)마다 사람 사는 도시 수 × ratio명쯤의 항해사 후보가 있게, every해마다 세어 모자라면 그 고장 태생으로 채운다. extraLang: 다른 말 하나를 알 확률
     // 첫 도시에서는 새 항해를 시작할 때 한 번만, 바로 고용할 수 있는 사람이 startMin명에 모자란 만큼 채운다.
     regionFolk: { ratio: 0.8, every: 1, extraLang: 0.15, maxPerFill: 400, startMin: 5 },
-    // 부하와 이야기 (matetalk.js): 하루 한 번 이야기(충성 chatLoyal·호감 chatAff), 한잔(값 drinkCost × 도시 크기, 충성 drinkLoyal·호감 drinkAff).
-    // 여성 부하는 호감이 wedAff 이상이고 약속 반지가 있으면 청혼할 수 있다. 마녀의 점괘는 fortuneDays일에 한 번
-    //   이성 부하에게 선물: 충성 + max(giftLoyalMin, 선물 값(♥) × giftLoyal) — 여자 제독 → 여자 부하는 +2
-    //   남자 선물은 충성만. 무기·방어구는 남녀 모두에게 보관시키고 기존 충성 보너스 유지, 도구·악기 등은 보관만 한다.
     residentCourtshipTalks: 100,   // 같은 사서·수녀에게 직접 말을 건 횟수
     residentFriend: { talks: 30, newsChance: 0.35, healChance: 0.3 },   // 친해진 뒤 인물마다 하루 한 번 소식·무료 치료 여부를 정한다
     charVoice: { banter: 0.85, region: 2 },   // 인물 말투 보탬: 생물 발견 수다에서 제 말이 나올 확률 · 마을 사람 한 명이 섞어 쓰는 그 고장 이야기 수 (js/systems/voice.js · regiontalk.js)
     persona: { mateLine: 0.4, sponsorGreet: 0.6, sponsorChat: 0.6 },   // 얼굴 성격형 대사가 나올 확률: 항해사만의 한마디 · 후원자의 맞이 · 후원자의 한담 (js/systems/persona.js)
-    mateTalk: { chatLoyal: 1, chatAff: 2, drinkCost: 8, drinkLoyal: 2, drinkAff: 3, wedAff: 90, fortuneDays: 30, giftLoyal: 0.6, giftLoyalMin: 3 }
+    // 동료가 말하면 호감이 오른다. 연애할 수 없는 사이의 친분은 애정과 따로 쌓는다.
+    mateTalk: { chatLoyal: 1, chatAff: 2, drinkCost: 8, drinkLoyal: 2, drinkAff: 3, wedAff: 90, fortuneDays: 30,
+      speechAff: 1, giftLoyal: 0.6, giftLoyalMin: 3, femaleFriendLoyal: 2,
+      // 장비는 기존 평가액을 따른다. 도구·악기는 가격에 따라, 회수할 수 있는 장식은 동료별로 각 물품을 처음 맡길 때만.
+      gear: { per: 250, min: 4, max: 30 }, tool: { per: 500, min: 2, max: 10 }, decorAff: 5 }
   };
 
   // 계절풍 바다 (바람 모델 R.wind와 안내 G.Monsoon이 함께 쓴다)

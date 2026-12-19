@@ -114,7 +114,11 @@ const ROOT = path.resolve(__dirname, '..'), OUT = process.env.OUT || path.join(R
         await C.B.guild.train(hometown);
         ok(s.player.sk.survey === 1, '4: 정상적으로 끝난 수행의 보상은 유지');
         s = fresh(true); s.player.hp = 10;
-        await C.B.home.rest(hometown);
+        const number = UI.number;
+        try {
+          UI.number = async o => o.max;
+          await C.B.home.rest(hometown);
+        } finally { UI.number = number; }
         ok(s.life.end && s.player.hp === 10, '4: 자택 휴식 중 사망한 경우도 완료 회복 없음');
       } finally { UI.fade = fade; UI.choose = choose; UI.confirm = confirm; C.ask = cask; C.say = csay; G.Game.refreshHud = hud; G.U.chance = chance; }
       s = fresh(); s.seaMonsters = saved;

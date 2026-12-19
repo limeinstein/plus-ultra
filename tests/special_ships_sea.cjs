@@ -49,7 +49,7 @@ const ROOT = path.resolve(__dirname, '..');
       const results=[];
       for(const [regular,special] of [['sloop','schooner'],['eastindiaman','clipper'],['shipline','firstrate']]){
         for(const type of [regular,special]){
-          // 동형 세 척은 속력 비교를 위한 시험 편성이다. 게임에서는 특별선을 한 척만 둘 수 있다.
+          // 한 척, 같은 선종 세 척, 다른 배를 섞은 세 척의 속력을 비교한다.
           for(const types of [[type],[type,type,type],[type,regular,'caravel']]){
             const f=s.fleet;f.ships=types.map(newShip);f.crew=R.crewMin();
             f.cargo={};f.food=0;f.water=0;f.mat=0;
@@ -78,6 +78,7 @@ const ROOT = path.resolve(__dirname, '..');
         }
       }
       s.fleet.ships=ids.map(newShip);
+      for (const sh of s.fleet.ships) G.YardResearch.launch(G.CITY_DATA[G.BALANCE.yard.special[sh.type].ports[0]],sh);
       s.fleet.crew=365; s.fleet.cargo={}; s.fleet.water=100; s.fleet.food=100;
       for (const sh of s.fleet.ships) {
         sh.sailDesign='stripes'; sh.sailColor='#993322'; sh.fig='angel'; sh.sailShape='gaff';
@@ -115,10 +116,13 @@ const ROOT = path.resolve(__dirname, '..');
     });
     await p.waitForFunction(()=>G.Game.state.fleet.ships.length===1,null,{timeout:10000});
     assert.deepEqual(await p.evaluate(()=>{
-      const Y=G.Scenes.city.B.shipyard;
-      return [G.YardResearch.owned('schooner'),Y.locked(G.CITY_DATA[24],'clipper'),Y.locked(G.CITY_DATA[38],'firstrate')];
-    }),[true,null,null]);
+      const Y=G.Scenes.city.B.shipyard, Q=G.YardResearch, s=G.Game.state;
+      const lost=['clipper','firstrate'], locked=id=>!!Y.locked(G.CITY_DATA[G.BALANCE.yard.special[id].ports[0]],id);
+      const result=[Q.owned('schooner'),lost.every(id=>!Q.owned(id) && !Q.specialOrder(id).extra && locked(id))];
+      s.date=Q.specialOrder('clipper').due;
+      return result.concat(lost.map(locked));
+    }),[true,true,false,false]);
     assert.deepEqual(errors,[]);
-    console.log('8방향 대체 그림 · 해전 진행 · 종선 두 척 침몰 후 재건조 허용 · 오류 0');
+    console.log('8방향 대체 그림 · 해전 진행 · 종선 두 척 침몰 후 추가 비용 해제와 건조 간격 유지 · 오류 0');
   } finally { await b.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

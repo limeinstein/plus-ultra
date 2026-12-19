@@ -572,7 +572,9 @@
       if (r.stage !== 'letter' && !s.mates.some(function (m) { return m.id === id; })) return '';
       if (r.stage === 'letter' && p.ballPrincePassage !== id) return '';
       var status = r.stage === 'aboard' && r.visit != null ? '답을 미룸 · 다음 입항' : labels[r.stage];
-      return U.esc(l.short + ' · ' + (husbands.indexOf(id) >= 0 ? labels.spouse : status));
+      var mate = s.mates.find(function (m) { return m.id === id; });
+      return U.esc(l.short + ' · ' + (husbands.indexOf(id) >= 0 ? labels.spouse : status)) +
+        (r.stage === 'lover' && mate && husbands.indexOf(id) < 0 ? ' ' + G.Family.loveHearts(mate.aff || 0) : '');
     }).filter(Boolean);
     return rows.length ? '<div>왕자와의 인연</div><div style="grid-column:span 3">' + rows.join('<br>') + '</div>' : '';
   };

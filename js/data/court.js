@@ -185,7 +185,7 @@
     PL: 'ru', RU: 'ru', HU: 'ru', OT: 'is', EG: 'is', PE: 'pe', HR: 'pe',
     DL: 'in', GJ: 'in', MY: 'se', VJ: 'in', TH: 'se', KR: 'kr'
   };
-  G.BALANCE.royalCourtship = { ballChance: 0.45, visitDays: 7 };
+  G.BALANCE.royalCourtship = { ballChance: 0.45, visitDays: 7, loverAff: 70, visitAff: 5 };
   // 구출 왕명과 무도회에서 같은 왕녀를 만난다. 재회의 대사는 처음 건넨 약속을 잇는다.
   var COURTSHIP = {
     court_princess_pt_1: {

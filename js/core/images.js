@@ -980,7 +980,11 @@
     var pair = siblingPair(d);
     if (pair) return [pair.img, own];
     if (d && d.witch && d.face) return [d.face];
-    if (d && d.wantedFace && I.has(d.wantedFace)) return [d.wantedFace, own];
+    if (d && d.wantedFace) {
+      var p = G.Wanted && G.Wanted.pirate(d.pirateRecruit);
+      var portrait = K.pirate(p);
+      if (portrait) return [portrait, own];
+    }
     return story && I.has(story) ? [story, own] : [own];
   };
   /** 동료의 전용 보행 시트: 동료 ID로 같은 인물의 4열×2줄 그림을 찾는다. */
@@ -1146,7 +1150,7 @@
     if (d && d.wd && !d.ret && d.face) return [d.face + '_half'];
     if (d && d.witch && d.face) return [d.face + '_half'];
     var out = K.halfOf(K.mate(id));
-    if (d && d.wantedFace && I.has(d.wantedFace)) return K.matchedHalf([d.wantedFace]);
+    if (d && d.wantedFace && I.has(out[0])) return [out[0]];
     // 얼굴을 먼저 교정해야 옛 저장의 잘못된 무릎상이 앞에서 선택되지 않는다.
     var spec = G.Art && G.Art.mateSpec ? G.Art.mateSpec(id) : null;
     if (d && d.drawPortrait && spec && G.Art.portraitKeys) return K.matchedHalf(G.Art.portraitKeys(spec));
@@ -1215,6 +1219,18 @@
     if (typeof holder === 'string' && holder) out.push(holder.indexOf('portraits/') === 0 ? holder : 'portraits/sponsors/' + holder);   // 다른 초상 한 쌍을 빌림
     else if (holder) out.push('portraits/sponsors/' + sp.id + '_' + holder);
     out.push('portraits/sponsors/' + sp.id); return out;
+  };
+  // 수배서의 먹빛 그림은 벽보에만 쓴다. 별명을 물려받은 간부도 원래 별명의 그림을 찾는다.
+  K.pirate = function (p) {
+    if (p && p.aliasOf && G.Wanted) p = G.Wanted.pirate(p.aliasOf);
+    if (!p) return null;
+    var key = p.portrait || 'portraits/rivals/' + p.name;
+    if (I.has(key) && I.has(key + '_half')) return key;
+    var mate = p.mate && G.MATE[p.mate];
+    if (!mate) return null;
+    return ['portraits/mates/' + p.mate, mate.face].find(function (k) {
+      return k && I.has(k) && I.has(k + '_half');
+    }) || null;
   };
   K.rival = function (name) {
     var out = ['portraits/rivals/' + name];

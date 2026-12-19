@@ -298,6 +298,9 @@
   /** 신호에 답하는 사람 */
   CP.speaker = function (n) {
     var c = n.cap, A = G.Art; if (!c) return null;
+    var pirate = n.kind === 'pirate' && G.Wanted && G.Wanted.pirate(c.id);
+    var key = pirate && G.Img.chain.pirate(pirate);
+    if (key) return { name: c.name, portrait: A.withImg(A.rivalSpec(pirate.name), [key]), half: [key + '_half'], lang: 3 };
     if (c.mate && G.MATE[c.mate]) return { name: c.name, portrait: G.Scenes.mateSpec ? G.Scenes.mateSpec(c.mate) : null, half: G.Img.chain.mateHalf ? G.Img.chain.mateHalf(c.mate) : null, lang: 3 };
     var grp = G.SEA_GROUPS[CP.groupOf(n.nation)] || {}, style = grp.st || (n.zone === 'east' ? 'cn' : n.zone === 'med' ? 'is' : 'ib');
     var role = n.kind === 'pirate' ? 'sailor' : n.kind === 'merchant' ? 'merchant' : 'captain';

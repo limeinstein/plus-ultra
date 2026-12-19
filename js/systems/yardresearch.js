@@ -100,21 +100,34 @@
     });
   };
   Q.first = function (id) { return !!B.special[id] && !(book().launched || {})[id]; };
+  // 배를 인도할 때마다 날짜를 남긴다. 첫 진수일과 선명은 보존하고 첫 진수 때만 true를 돌려준다.
   Q.launch = function (c, sh) {
     var id = sh.type, p = B.special[id];
-    if (!Q.first(id) || !Q.done(c, id)) return false;
-    var b = write(), date = Object.assign({}, S().date), count = Q.progress(id).count;
+    if (!p || !Q.done(c, id)) return false;
+    var b = write(), date = Object.assign({}, S().date), first = (b.launched || {})[id];
+    if (first) { first.lastDate = date; return false; }
+    var count = Q.progress(id).count;
     (b.launched || (b.launched = {}))[id] = { name: sh.name, date: date, city: c.id };
     G.State.log(U.fmtDate(date) + ' ' + c.name + '에서 가문 최초의 ' + Q.item(id).name + ' ' + sh.name +
       '호를 진수했다. 설계 자격을 얻었을 때 ' + p.label + ' ' + U.num(count) + p.unit + '.');
     return true;
   };
-  // 특별선은 영구히, 일반 선행 연구선은 통상 건조 전까지 가문의 모든 함대와 계류선을 합산한다.
-  Q.owned = function (id) {
-    var s = S();
-    function has(ships) { return (ships || []).some(function (sh) { return sh.type === id; }); }
-    return has(s.fleet.ships) || Object.keys(s.moored || {}).some(function (k) { return has(s.moored[k]); }) ||
-      (s.strands || []).concat((s.squads || {}).list || []).some(function (x) { return has(x.ships); });
+  // 일반 선행 연구의 보유 한도와 특별선의 추가 비용은 가문의 모든 함대와 계류선을 합산한다.
+  function ownedCount(id) {
+    var s = S(), count = 0;
+    function add(ships) { (ships || []).forEach(function (sh) { if (sh.type === id) count++; }); }
+    add(s.fleet.ships);
+    Object.keys(s.moored || {}).forEach(function (k) { add(s.moored[k]); });
+    (s.strands || []).concat((s.squads || {}).list || []).forEach(function (x) { add(x.ships); });
+    return count;
+  }
+  Q.owned = function (id) { return ownedCount(id) > 0; };
+  Q.specialOrder = function (id) {
+    var first = (book().launched || {})[id], count = ownedCount(id);
+    // 옛 일지에는 첫 진수일만 있다. 매각·침몰은 보유 척수만 바꾸며 건조 간격은 그대로다.
+    var last = first && (first.lastDate || first.date), due = last && U.addDays(last, B.specialIntervalDays);
+    return { count: count, extra: count * B.specialExtraPerShip, due: due,
+      wait: due ? Math.max(0, U.dayIndex(due) - U.dayIndex(S().date)) : 0 };
   };
   Q.lock = function (c, id) {
     var t = G.SHIP[id];
@@ -123,7 +136,8 @@
       if (!local(c, id)) return G.CITY_DATA[p.ports[0]].name + '에서만 특별 건조 가능';
       if (S().date.y < p.start) return p.start + '년부터 특별 설계 가능';
       if (!Q.done(c, id)) return '특별 건조에서 설계 완료 필요';
-      return Q.owned(id) ? '가문에서 이미 보유 중입니다. 이 선종은 한 척만 가질 수 있습니다.' : null;
+      var order = Q.specialOrder(id);
+      return order.wait ? U.fmtDate(order.due) + '부터 주문 가능 (' + order.wait + '일 남음)' : null;
     }
     if (!t.from || S().date.y >= t.from) return null;
     if (!Q.done(c, id)) return t.from + '년부터 통상 건조' + (local(c, id) ? ' · 먼저 지으려면 이곳에서 연구하세요.' : '');

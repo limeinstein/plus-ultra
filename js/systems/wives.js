@@ -150,7 +150,7 @@
   };
   /** 부하에게 청혼 (본처가 있을 때): 고향으로 데려다주거나 함께 항해한다. true = 결혼함 */
   W.proposeMate = async function (d, m, say) {
-    if (R.isClergy(d) || R.heroFemale()) return false;
+    if (!R.canLoveMate(d) || R.isClergy(d) || R.heroFemale()) return false;
     var p = P(), home = metCity(m), hc = G.CITY_DATA[home];
     if (W.of(d.id)) { UI.toast('이미 부인입니다.', 'ring'); return false; }
     if (!W.canMarry()) { full(); return false; }
@@ -374,7 +374,7 @@
     var home = C().B.home;
     var kids = W.kidsOf(w).filter(function (k) { return !k.unnamed; }), play = kids.filter(function (k) { return Fm().kidAge(k) >= 3; });
     return [
-      { label: '쉰다', icon: 'bed', onClick: function () { return H2.rest(c, w); } },
+      C().restItem(function () { return H2.rest(c, w); }),
       { label: '이야기한다', icon: 'heart', onClick: function () { return W.talk(w); } },
       { label: '금고', icon: 'chest', sub: U.num(P().bank) + '닢', onClick: function () { return home.bank(c); } },
       { label: '소지품', icon: 'chest', sub: R.slotsUsed() + '/' + R.ITEM_MAX, onClick: function () { return G.Info.open('items'); } },
@@ -387,11 +387,8 @@
     ];
   };
   H2.rest = async function (c, w) {
-    var s = S();
-    await UI.fade(function () { G.Game.passDays(3); });
-    s.player.hp = 100;
-    await UI.say(W.name(w) + '의 집에서 푹 쉬었다. 몸도 마음도 가벼워졌다.', {});
-    await W.visit(w, true);
+    if (!await C().restAt(W.name(w) + '의 집에서 푹 쉬었다.')) return;
+    if (W.of(w.id) === w && w.house && w.city === c.id && !W.isCold(w)) await W.visit(w, true);
   };
   H2.kids = async function (w) {
     var kids = W.kidsOf(w).filter(function (k) { return !k.unnamed && Fm().kidAge(k) >= 3; });
@@ -535,7 +532,7 @@
   W.elders = function () { return P().elders || []; };
   W.infoElders = function () {
     var list = W.elders(); if (!list.length) return '';
-    return '<div>선대의 부인</div><div>' + list.map(function (e) {
+    return '<div>선대의 부인</div><div class="family-members">' + list.map(function (e) {
       var nm = W.name(e.id);
       var c = G.CITY_DATA[e.city];
       return U.esc(e.gen > 1 ? (e.title === '어머니' ? '할머니' : '선선대의 부인') : e.title) + ' ' + U.esc(nm) + (c ? ' <small class="muted">(' + c.name + (e.kind === 'main' ? ' 본가' : '의 집') + ')</small>' : '');
@@ -718,7 +715,7 @@
     W.sync();
     var p = P(), list = W.list();
     var h = p.wifeAboard ? ' <small class="muted">(배에 함께)</small>' : '';
-    if (list.length) h += '<br><small>' + list.slice().sort(function (a, b) { return W.no(a) - W.no(b); }).map(function (w) { return W.ordinal(w) + ' ' + U.esc(W.name(w)) + ' <span class="muted">(' + (w.aboard ? '배에 함께' + (w.deliver ? ' · ' + W.cityName(w) + '로 가는 중' : '') : w.lodge ? (w.lodge.kind === 'home' ? '고향 자택' : W.cityName(w) + ' 총독 관저') + '에서 본부인 몰래' : W.cityName(w) + '의 집') + (w.preg && w.preg.told ? ' · 아기를 가짐' : '') + (W.isCold(w) ? ' · 마음이 상해 있음' : '') + ')</span>'; }).join(', ') + '</small>';
+    if (list.length) h += '<br><small>' + list.slice().sort(function (a, b) { return W.no(a) - W.no(b); }).map(function (w) { return W.ordinal(w) + ' ' + U.esc(W.name(w)) + ' ' + G.Family.loveHearts(w.love) + ' <span class="muted">(' + (w.aboard ? '배에 함께' + (w.deliver ? ' · ' + W.cityName(w) + '로 가는 중' : '') : w.lodge ? (w.lodge.kind === 'home' ? '고향 자택' : W.cityName(w) + ' 총독 관저') + '에서 본부인 몰래' : W.cityName(w) + '의 집') + (w.preg && w.preg.told ? ' · 아기를 가짐' : '') + (W.isCold(w) ? ' · 마음이 상해 있음' : '') + ')</span>'; }).join('<br>') + '</small>';
     return h;
   };
   W.kidTag = function (k) {

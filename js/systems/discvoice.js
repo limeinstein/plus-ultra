@@ -208,10 +208,12 @@
   /** 그 발견물과 몸소 얽힌 부하(G.DISC_KIN) 가운데 배에 탄 한 사람의 말 — {m, d, text} 또는 null (숨은 부하 빼고) */
   DV.kin = function (d, crew) {
     var L = d && G.DISC_KIN && G.DISC_KIN[d.id], s = S(); if (!L || !s) return null;
-    var mates = crew || s.mates || [];
+    // 작품 당사자는 기함 보직과 관계없이 동행 중이면 발언한다. 숨은 동료는 제외한다.
+    var work = G.WORK_KIN && G.WORK_KIN[d.id];
+    var mates = (work ? s.mates : crew) || s.mates || [];
     var on = L.filter(function (r) { var m = mates.find(function (x) { return x.id === r[0]; }); return m && G.MATE[r[0]] && !(R.mateHidden && R.mateHidden(m)); });
     if (!on.length) return null;
-    var r = crew ? on[(d.idx || 0) % on.length] : U.pickFresh('dv:kin:' + d.id, on), m = mates.find(function (x) { return x.id === r[0]; });
+    var r = work ? on[0] : crew ? on[(d.idx || 0) % on.length] : U.pickFresh('dv:kin:' + d.id, on), m = mates.find(function (x) { return x.id === r[0]; });
     var ko = !G.I18N || G.I18N.isKo();
     return { m: m, d: G.MATE[r[0]], text: ko ? r[1] : G.I18N.tx(r[1]) };
   };

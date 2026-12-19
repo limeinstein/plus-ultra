@@ -71,7 +71,7 @@
   H.ordinal = function (h) { return typeof h !== 'number' && H.count() <= 1 ? '남편' : ordWord(typeof h === 'number' ? h : h.no || 1) + ' 남편'; };
   function nextNo() { var mx = 0; (P().husbands || []).forEach(function (h) { mx = Math.max(mx, h.no || 0); }); return mx + 1; }
   /** 이 부하에게 여성 제독이 마음을 줄 수 있나 (호감·선물·청혼) — 남성이고, 아이·동생·이미 짝이 있는 사람이 아니다 */
-  H.loveable = function (d) { return !!(d && d.g !== 'f' && !d.sib && !d.minor && !d.wed); };
+  H.loveable = function (d) { return R.canLoveMate(d) && d.g !== 'f'; };
 
   // ---------------------------------------------------------------- 청혼
   /** 남성 부하에게 청혼한다 (js/city/matetalk.js). true = 혼인함 */
@@ -106,7 +106,7 @@
   /** 무도회에서 청혼을 받아들인 귀공자를 남편으로 맞는다 (js/systems/ball.js · js/data/ballgents.js) — 반지 없이, 부하로 배에 오른다.
       몇째 남편인지 돌려준다 (0 = 맞지 못했다) */
   H.wedGuest = function (id) {
-    var s = S(), p = P(), d = G.MATE[id]; if (!d || R.isClergy(d) || !R.heroFemale(p) || H.is(id) || !H.canMarry()) return 0;
+    var s = S(), p = P(), d = G.MATE[id]; if (!H.loveable(d) || R.isClergy(d) || !R.heroFemale(p) || H.is(id) || !H.canMarry()) return 0;
     var m = row(id);
     if (!m) { m = { id: id, role: 'none', joined: U.dateNum(s.date), loyal: K().wedLoyal || 95, from: s.loc ? s.loc.city : null }; G.State.recruitMate(s, m, 'event'); }
     var no = nextNo();
@@ -122,6 +122,7 @@
   // ---------------------------------------------------------------- 이야기할 때의 말 (js/city/matetalk.js)
   /** 호감이 높은 남성 부하·남편이 건네는 말 — 없으면 null (보통 말을 쓴다) */
   H.chatLine = function (d, m) {
+    if (!H.loveable(d)) return null;
     var L = D(), a = m.aff || 0;
     if (H.is(d.id)) return U.chance(0.6) ? U.pick(L.chatWed) : U.pick(L.chatHigh);
     if (a >= 80) return U.pick(L.chatHigh);
@@ -183,7 +184,7 @@
   /** 「배우자」 칸 — 남편이 없으면 null (예전 글을 쓴다) */
   H.info = function () {
     var l = H.list(), s = S(); if (!l.length) return null;
-    return l.map(function (h) { var m = row(h.id); return U.esc(H.name(h)) + (l.length > 1 ? ' <small class="muted">(' + H.ordinal(h) + ')</small>' : '') + (m && m.hurt > s.day ? ' <small class="muted">· 다침</small>' : ''); }).join(' · ') +
+    return l.map(function (h) { var m = row(h.id); return U.esc(H.name(h)) + ' ' + G.Family.loveHearts(m && m.aff != null ? m.aff : 100) + (l.length > 1 ? ' <small class="muted">(' + H.ordinal(h) + ')</small>' : '') + (m && m.hurt > s.day ? ' <small class="muted">· 다침</small>' : ''); }).join('<br>') +
       ' <small class="muted">— 배에 함께</small>';
   };
 })(window.G = window.G || {});

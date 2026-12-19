@@ -43,7 +43,7 @@ const { chromium } = require('playwright');
         selected = p.id;
         const who = G.EventShot.princessSpeaker(p.realm, p.name);
         check(G.Img.pick(G.Art.portraitKeys(who.portrait)) === p.face && G.Img.pick(who.half) === p.half, p.name + ' 초상');
-        for (const [key, w, h] of [[p.face,512,512],[p.half,1024,1536]]) {
+        for (const [key, w, h] of [[p.face,448,448],[p.half,1024,1536]]) {
           const img = await G.Img.load(key);
           check(img && img.naturalWidth === w && img.naturalHeight === h, key + ' 해독');
         }
@@ -56,6 +56,8 @@ const { chromium } = require('playwright');
       state.day += cfg.visitDays;
       answer = 'lover'; await visit(pt).onClick();
       check(visit(pt).sub.includes('일') && !state.player.wife && rc.info().includes(pt.name + ' · 연인'), '연인으로 저장');
+      check(state.player.royalTies[pt.id].aff === cfg.loverAff && rc.info().includes('kid-bond'), '왕녀 연인 호감도');
+      delete state.player.royalTies[pt.id].aff;
       answer = 'friend'; await visit(es).onClick();
       check(state.player.royalTies[es.id].stage === 'friend', '친구 선택');
       answer = 'later'; await visit(fr).onClick();
@@ -67,6 +69,7 @@ const { chromium } = require('playwright');
       check(state.player.royalTies[es.id].stage === 'friend', '친구에게 고백 강요 없음');
       await visit(pt).onClick();
       check(messages.some(([t]) => t === pt.courtship.date), '연인 재회');
+      check(state.player.royalTies[pt.id].aff === cfg.loverAff + cfg.visitAff, '옛 일지의 왕녀 재회 호감도');
       state = G.Game.state = G.State.deserialize(G.State.serialize());
       check(state.player.royalTies[pt.id].stage === 'lover' && state.player.royalTies[es.id].stage === 'friend', '관계 불러오기');
       state = G.Game.state = G.State.deserialize(start);

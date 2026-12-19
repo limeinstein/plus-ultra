@@ -147,6 +147,55 @@
   function pipsOwn(own, eff, mx) { var h = '<span class="pips">'; for (var i = 1; i <= (mx || 3); i++) h += '<i class="' + (i <= own ? 'on own' : i <= eff ? 'on' : '') + '"></i>'; return h + '</span>'; }
   I.pipsOwn = pipsOwn;
 
+  // 데이트한 상대와 서로 마음을 확인한 주민을 싣는다. 배우자와 왕자 항목의 중복은 피한다.
+  function loverRows(s) {
+    var p = s.player, dates = (p.famEv && p.famEv.dates) || {};
+    function entry(name, aff) { return '<div>' + U.esc(name) + ' ' + G.Family.loveHearts(aff || 0) + '</div>'; }
+    var list = Object.keys(dates).map(function (key) {
+      var mate = key.indexOf('mate:') === 0, id = mate ? key.slice(5) : key;
+      if (key === '_wife' || p.wife === id || (G.Wives && G.Wives.of(id)) || (p.ballPrinceTies && p.ballPrinceTies[id])) return '';
+      if (mate && G.Husbands && G.Husbands.is(id)) return '';
+      var who = mate ? G.MATE[id] : G.MAID[id];
+      var row = mate ? s.mates.find(function (m) { return m.id === id; }) : s.maids && s.maids[id];
+      if (!who || !row || (mate && R.mateHidden && R.mateHidden(row))) return '';
+      var pair = mate && G.Romance && G.Romance.pairOf(id);
+      if (pair && (pair.stage === 'wed' || pair.stage === 'lover')) return '';
+      return entry(who.name, row.aff);
+    });
+    Object.keys(p.residentTalks || {}).forEach(function (key) {
+      var resident = p.residentTalks[key];
+      if (resident.name) list.push(entry(resident.name, resident.aff));
+    });
+    return list.join('');
+  }
+  function familyRows(s) {
+    var p = s.player, lovers = loverRows(s);
+    var spouse;
+    if (p.wife) {
+      spouse = U.esc(G.Family.wifeName()) + ' ' + G.Family.loveHearts(p.wifeLove);
+      if (p.preg && p.preg.told) {
+        var months = Math.max(1, Math.round((p.preg.due - s.day) / 30));
+        spouse += ' <small class="muted">(아기를 가짐 · ' + months + '달 뒤)</small>';
+      }
+      if (G.Wives) spouse += G.Wives.infoWife();
+    } else {
+      spouse = ((G.Husbands && G.Husbands.info()) || '없음') + (G.Mother ? G.Mother.info() : '');
+    }
+    var children = (p.kids || []).map(function (k) {
+      var title = k.st && G.Family.kidStatLine ? ' title="' + U.esc(G.Family.kidStatLine(k)) + '"' : '';
+      var detail = G.Family.kidAge(k) + '세' + (k.sex === 'f' ? ' 딸' : ' 아들') + (k.aboard ? ' · 견습' : '');
+      if (G.SeaNest) detail += G.SeaNest.tag(k);
+      if (G.Peter) detail += G.Peter.tag(k);
+      if (G.KidVoy) detail += G.KidVoy.tag(k);
+      if (k.married) detail += k.married.kind === 'away' ? ' · 집을 떠남' : ' · 출가 — ' + U.esc(k.married.title);
+      if (G.Wives) detail += G.Wives.kidTag(k);
+      return '<div><span' + title + '>' + U.esc(G.Family.kidName(k)) + '</span> <small class="muted">' +
+        detail + '</small>' + (k.unnamed ? '' : ' ' + G.Family.bondHearts(k)) + '</div>';
+    }).join('');
+    function row(label, html) { return '<div>' + label + '</div><div class="family-members">' + (html || '없음') + '</div>'; }
+    return row('배우자', spouse) + (lovers ? row('연인', lovers) : '') +
+      (G.Wives && G.Wives.infoElders ? G.Wives.infoElders() : '') + row('자녀', children);
+  }
   PAGES.admiral = function (el) {
     var s = S(), p = s.player, job = G.JOBS.filter(function (j) { return j.id === p.job; })[0];
     var z = G.zodiacOf(p.born.m, p.born.d), marriageTitles = G.Husbands ? G.Husbands.marriageTitles() : [];
@@ -167,7 +216,7 @@
       (G.RoyalCourtship ? G.RoyalCourtship.info() : '') +
       (G.Ball ? G.Ball.princeInfo() : '') +
       '<div>무기</div><div>' + (p.equip.weapon ? G.ITEM[p.equip.weapon].name + ' (공격 ' + G.ITEM[p.equip.weapon].atk + ')' : '없음') + '</div><div>방어구</div><div>' + (p.equip.armor ? G.ITEM[p.equip.armor].name + ' (방어 ' + G.ITEM[p.equip.armor].def + ')' : '없음') + '</div>' +
-      '<div>배우자</div><div>' + (p.wife ? U.esc(G.Family.wifeName()) + (p.preg && p.preg.told ? ' <small class="muted">(아기를 가짐 · ' + Math.max(1, Math.round((p.preg.due - s.day) / 30)) + '달 뒤)</small>' : '') + (G.Wives ? G.Wives.infoWife() : '') : ((G.Husbands && G.Husbands.info()) || '없음') + (G.Mother ? G.Mother.info() : '')) + '</div>' + (G.Wives && G.Wives.infoElders ? G.Wives.infoElders() : '') + '<div>자녀</div><div>' + (p.kids.length ? p.kids.map(function (k) { return '<span' + (k.st && G.Family.kidStatLine ? ' title="' + U.esc(G.Family.kidStatLine(k)) + '"' : '') + '>' + G.Family.kidName(k) + '</span> <small class="muted">' + G.Family.kidAge(k) + '세' + (k.sex === 'f' ? ' 딸' : ' 아들') + (k.aboard ? ' · 견습' : '') + (G.SeaNest ? G.SeaNest.tag(k) : '') + (G.Peter ? G.Peter.tag(k) : '') + (G.KidVoy ? G.KidVoy.tag(k) : '') + (k.married ? ' · ' + (k.married.kind === 'away' ? '집을 떠남' : '출가 — ' + U.esc(k.married.title)) : '') + (G.Wives ? G.Wives.kidTag(k) : '') + '</small>' + (k.unnamed ? '' : ' ' + G.Family.bondHearts(k)); }).join(', ') : '없음') + '</div></div>' +
+      familyRows(s) + '</div>' +
       (G.Career ? G.Career.html() : '') + '<div class="sep"></div><div class="grid2">' +
       '<div><h4 style="margin:0 0 8px">능력치</h4>' + G.STATS.map(function (st) { var bo = R.statBonus ? R.statBonus(st.id) : 0, src = bo ? R.statSource(st.id) : '';   // 지닌 물건이 올린 만큼은 「67(+7)」, 마우스를 올리면 그 물건
         return '<div class="statrow"' + (src ? ' title="' + U.esc(src + ' — ' + st.name + ' +' + bo + ' (같은 능력치는 가장 높은 물건 하나만)') + '"' : '') + '><span>' + st.name + '</span>' + UI.bar(p.st[st.id] + bo, 100, 'gold') + '<b>' + (R.statText ? R.statText(p.st[st.id], bo) : p.st[st.id]) + '</b></div>'; }).join('') + '</div>' +

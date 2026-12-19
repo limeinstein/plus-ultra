@@ -15,12 +15,12 @@
   W.business = function (kind) {
     var rule = B.opening, s = S(), hour = Math.floor(W.minute() / 60);
     if (rule.always.indexOf(kind) >= 0) return { open: true, hours: '항상 열림' };
-    var tavern = kind === 'tavern', end = tavern ? rule.tavernEnd : rule.end;
-    var open = tavern ? hour >= rule.start || hour < end : hour >= rule.start && hour < end;
+    var late = rule.late.indexOf(kind) >= 0, end = late ? rule.tavernEnd : rule.end;
+    var open = late ? hour >= rule.start || hour < end : hour >= rule.start && hour < end;
     var market = (kind === 'trade' || kind === 'market') && (s.day + s.loc.city) % rule.marketPeriod === 0;
     var night = market && hour < rule.nightEnd;
     function at(h) { return ('0' + h).slice(-2) + ':00'; }
-    var hours = at(rule.start) + '∼' + (tavern ? '다음 날 ' : '') + at(end);
+    var hours = at(rule.start) + '∼' + (late ? '다음 날 ' : '') + at(end);
     if (market) hours += ' · 야시장 00:00∼' + at(rule.nightEnd);
     return { open: open || night, night: night, hours: hours };
   };
@@ -91,6 +91,7 @@
   W.note = function (kind, it) {
     if (it.report) return W.reportNote(W.alreadyFound(it.report), 1);
     if (it.stay) return '1박마다 피로 ' + B.restPerNight + '% 감소 · ' + B.fullNights + '박이면 완전 회복';
+    if (it.homeRest) return '1∼' + B.homeRest.maxDays + '일 · 하루에 피로 −' + B.homeRest.perDay;
     if (it.proposal) return H.shortPitch + '∼' + H.longPitch + '시간 · 설득 성공 시 피로 −' + B.persuasion.success;
     if (it.skillCourse) return B.skillDays + '∼' + B.skillDays * 3 + '일 · 특기 습득 시 피로 0%';
     if (it.sales) return H.deal + '시간 · 흑자이고 직전보다 매출이 늘면 피로 ' + change(H.saleGrowth * B.perHour - B.relief.saleGrowth);
@@ -145,6 +146,10 @@
     var title = reason ? reason + ' · ' : key === 'saleGrowth' ? '매출 성장 · ' : '';
     G.UI.toast(title + W.clock() + ' · ' + h + '시간 경과 · 피로 ' + change(gain), 'hourglass');
     return h;
+  };
+
+  W.homeFatigue = function (s, days) {
+    return Math.max(0, (s.fleet.fatigue || 0) - days * B.homeRest.perDay);
   };
 
   // 같은 도시에서 다른 업무 없이 나누어 묵어도 연박으로 센다.

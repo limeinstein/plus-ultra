@@ -362,7 +362,7 @@
     C.lon = G.Geo.wrapLon(C.lon + dx / dist * stp); C.lat += dy / dist * stp;
     if (!C.near && dist < k.nearR) {
       C.near = true; var g = GD.spec(C.disc);
-      UI.toast(fill((G.GUARDIAN_LINES || {}).near || '{g}다!', { g: g.name }), 'paw', 4800);
+      UI.toast(fill((G.GUARDIAN_LINES || {}).near || '{g}{이다/다}!', { g: g.name }), 'paw', 4800);
     }
     return false;
   };

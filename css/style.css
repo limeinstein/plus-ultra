@@ -1845,7 +1845,9 @@ canvas.img-wait { background: linear-gradient(100deg, rgba(60,44,28,.35) 30%, rg
 .img-loading i { width: 16px; height: 16px; border: 2px solid rgba(217,180,95,.35); border-top-color: #d9b45f; border-radius: 50%; animation: imgspin .8s linear infinite; }
 @keyframes imgspin { to { transform: rotate(360deg); } }
 /* 수첩: 아이와 제독의 사이 (family.js F.bondHearts) */
-.kid-bond { color: #c0392b; font-size: 13px; letter-spacing: 1px; }
+.kid-bond { color: #c0392b; font-size: 13px; letter-spacing: 1px; white-space: nowrap; }
+.family-members { grid-column: span 3; min-width: 0; overflow-wrap: anywhere; }
+.family-members > div + div { margin-top: 4px; }
 
 /* 기함 선실 화면 (js/ui/cabinview.js) */
 .cb-top { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; font-size: 17px; margin-bottom: 10px; }

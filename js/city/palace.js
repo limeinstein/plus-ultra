@@ -57,6 +57,7 @@
       if (canPropose) items.push({ label: '모험 제안', proposal: true, icon: 'scroll', sub: !k && SP.angerLeft(sp) ? '노여움 ' + SP.angerLeft(sp) + '일' : '', dim: !!k, onClick: function () { return SP.propose(sp); } });
       if (canPropose || mine) items.push({ label: '보고', report: k, manual: true, icon: 'seal', sub: mine ? (G.Errand.done(k) ? (k.task ? '완료' : '발견 완료') : '계약 중') : '', dim: !mine, onClick: function () { return SP.report(sp); } });
       items.push({ label: '이야기', work: 'chat', icon:'people', onClick:function () { return chat(sp); } });
+      if (sp.governorOffice) items.push(C.restItem(function () { return C.restAt('총독부에서 푹 쉬었다.'); }));
       return items.concat(G.Carto && G.Carto.canHear(sp) ? [G.Carto.menuItem(sp)] : []).concat(G.Princess ? G.Princess.palaceItems(sp) : []).concat(G.Colony ? G.Colony.palaceItems(sp) : []).concat(G.Court ? G.Court.palaceItems(sp) : []);
     };
     return B;

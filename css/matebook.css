@@ -46,6 +46,7 @@
 .mb-number small { display: block; font-size: 10px; font-weight: normal; color: #947e61; }
 .mb-loyal.low { color: #a33a3d; font-weight: bold; }
 .mb-aff-cell { text-align: center; }
+.mb-friend { color: #336965; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mb-hearts { display: inline-flex; gap: 1px; vertical-align: middle; }
 .mb-heart { position: relative; width: 14px; height: 17px; font: 16px/17px Arial, sans-serif; text-align: left; color: #bd9d9b; }
 .mb-heart i { position: absolute; left: 0; top: 0; height: 100%; overflow: hidden; font: inherit; color: #a25a6d; }

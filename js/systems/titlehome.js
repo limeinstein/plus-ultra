@@ -88,20 +88,14 @@
   ES.menu = function (c) {
     var BL = G.Ball, HM = G.Scenes.city.B.home;
     return [
-      { label: '쉰다', icon: 'bed', onClick: function () { return ES.rest(c); } },
+      G.Scenes.city.restItem(function () { return ES.rest(c); }),
       BL ? BL.menuItem(c) : null,
       BL ? BL.debutItem(c) : null,
       { label: '항해 일지 기록 (저장)', icon: 'save', onClick: function () { return G.Info.saveMenu(); } },
       HM && HM.bank ? { label: '금고', icon: 'chest', sub: U.num(S().player.bank) + '닢', onClick: function () { return HM.bank(c); } } : null
     ];
   };
-  ES.rest = async function (c) {
-    var s = S();
-    await UI.fade(function () { G.Game.passDays(3); });
-    if (S() !== s || (s.life && s.life.end)) return;
-    s.player.hp = 100; s.fleet.fatigue = 0;
-    await UI.say('저택에서 푹 쉬었다. 몸도 마음도 가벼워졌다.', {});
-  };
+  ES.rest = function () { return G.Scenes.city.restAt('저택에서 푹 쉬었다.'); };
   TH.B = ES;
 
   function hook() {

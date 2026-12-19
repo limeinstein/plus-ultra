@@ -1124,6 +1124,12 @@
     return !!who.portrait || (who.name === p.name && Object.prototype.hasOwnProperty.call(who, 'portrait'));
   }
   UI.isPlayerSpeaker = isPlayer;
+  // 화자의 말이 처음 보일 때 딱 한 번. 대화 상대, 미리보기용 초상, 쪽 넘김과 창 크기 변경은 세지 않는다.
+  function noteMateSpeech(who, text) {
+    if (who.noMateAffinity || isPlayer(who) || !G.R || !G.R.mateSpoke) return;
+    var id = who.mateId || (who.portrait && who.portrait.mateId);
+    if (id && text && bareText(text).trim()) G.R.mateSpoke(id);
+  }
   function halfKeyOf(who) {
     if (!who || who.noHalf || !G.Img || !G.Img.pick) return null;
     // 검수에서 제외된 몸통을 다른 사람의 무릎상으로 우회하지 않는다.
@@ -1592,6 +1598,7 @@
       back.addEventListener('click', next);       // 대화창이든 바깥이든 누르면 Enter처럼 넘어간다 (대화창 클릭은 여기로 올라온다)
       show();
       revealDialog(back, shell, function () {
+        noteMateSpeech(opts, pages[0]);
         shownAt = Date.now();
         unwatch = watchDialog(box, function () { show(true); });
         // 그림을 기다린 시간은 저절로 넘기기에 넣지 않는다.
@@ -1691,6 +1698,7 @@
       box.style.cursor = 'default';
       showQuestion();
       revealDialog(back, shell, function () {
+        noteMateSpeech(opts, question);
         startChoiceAuto();
         unwatch = watchDialog(box, function () { showQuestion(true); });
       });

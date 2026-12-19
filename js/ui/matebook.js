@@ -4,13 +4,43 @@
   var MB = G.MateBook = {}, U = G.U, R = G.R;
   function S() { return G.Game.state; }
   function data(m) { return G.MATE[m.id]; }
+  function recordedBirth(d) {
+    if (d.bornY) return d.bornY;
+    if (d.wd) return null;
+    if (typeof d.born === 'number') return d.born;
+    var figures = G.HIST_FIG || {};
+    for (var id in figures) {
+      var f = figures[id];
+      if (f.born && (f.mate === d.id || (f.name === d.name && f.face && f.face === d.face))) return f.born;
+    }
+    return null;
+  }
+  MB.ageText = function (m) {
+    var d = data(m), s = S(), year = s.date.y;
+    if (d.born && d.born.y) return G.Family.kidAge(d) + '세';
+    var age = G.StoryArt && G.StoryArt.mateAge(m.id);
+    if (age != null && age >= 0) return age + '세';
+    var birth = recordedBirth(d);
+    if (birth && birth <= year) return (year - birth) + '세';
+    var mom = s.momAge && s.momAge[d.id];
+    if (mom && mom.a != null) return '약 ' + (mom.a + year - mom.y) + '세';
+    // 철새의 born과 해적의 활동 시작 연도는 출생 연도가 아니다.
+    var pirate = d.pirateRecruit && G.Wanted.pirate(d.pirateRecruit);
+    var decade = pirate && /(\d+)대/.exec(pirate.look || '');
+    var base = G.BALANCE.mateAgeEstimate;
+    var years = G.MateLeave ? G.MateLeave.years(m) : 0;
+    if (decade) return Math.floor((+decade[1] + years) / 10) * 10 + '대';
+    var start = d.portraitAge || base[d.minor ? 'child' : d.old ? 'old' : d.age] || base.adult;
+    return '약 ' + (start + years) + '세';
+  };
   function loyal(m) { return m.devoted ? 100 : Math.round(m.loyal == null ? 70 : m.loyal); }
   function skill(m, k) { return R.mateSkill(m, k); }
   function lang(m, k) { return R.mateLang(m, +k); }
   function raw(m, k) { return G.Cabins ? G.Cabins.rawSkill(m, k) : ((m.sk || {})[k] == null ? (data(m).sk || {})[k] || 0 : m.sk[k]); }
-  function affection(m, d) {
-    if (d.sib || d.minor || d.wed || (d.g === 'f' && G.R.heroFemale())) return '<span class="mb-empty">—</span>';   // 여성 제독과 여성 부하 사이에는 애정선이 없다
-    var n = U.clamp(Math.round(m.aff || 0), 0, 100), hearts = '';
+  function affection(m, d, detail) {
+    var n = U.clamp(Math.round(R.mateAffinity(m) * 100) / 100, 0, 100), hearts = '';
+    if (!R.canLoveMate(d)) return '<span class="mb-friend" title="친분은 연애나 혼인으로 이어지지 않습니다.">' +
+      (detail ? n + ' / 100' : '친분 ' + n) + '</span>';
     for (var i = 0; i < 5; i++) hearts += '<span class="mb-heart" aria-hidden="true">♡<i style="width:' + U.clamp(n * 5 - i * 100, 0, 100) + '%">♥</i></span>';
     return '<span class="mb-hearts" role="img" aria-label="애정 ' + n + ' / 100" title="애정 ' + n + ' / 100">' + hearts + '</span>';
   }
@@ -32,7 +62,10 @@
     if (!out.length) out.push('항해사');
     return out;
   };
-  function tags(m) { return MB.traits(m).map(function (t) { return '<span class="mb-trait">' + U.esc(t) + '</span>'; }).join(''); }
+  function tags(m) {
+    return '<span class="mb-trait mb-age" title="나이">' + MB.ageText(m) + '</span>' +
+      MB.traits(m).map(function (t) { return '<span class="mb-trait">' + U.esc(t) + '</span>'; }).join('');
+  }
   function tile(name, lv, type, title, grown, id) {
     lv = Math.max(0, Math.min(3, lv || 0));
     var label = U.esc(name);
@@ -90,7 +123,7 @@
     if (key.indexOf('sk:') === 0) return skill(m, key.slice(3));
     if (key.indexOf('lg:') === 0) return lang(m, key.slice(3));
     if (key === 'loyal') return loyal(m);
-    if (key === 'aff') return m.aff || 0;
+    if (key === 'aff') return R.mateAffinity(m);
     if (key === 'wage') return R.mateWage(m.id);
     if (key === 'languages') return G.LANGS.reduce(function (n, x, i) { return n + lang(m, i); }, 0);
     return G.SKILLS.reduce(function (n, x) { return n + skill(m, x.id); }, 0);
@@ -108,7 +141,7 @@
     var listScroll = 0, navScroll = 0, storyPositions = {};
     el.innerHTML = '<div class="matebook"><div class="mb-toolbar"><div class="mb-heading"><b>전체 동료</b><small></small></div><input class="mb-search" aria-label="동료 이름 검색" placeholder="이름 찾기"><label>정렬 <select class="mb-sort" aria-label="동료 정렬 기준"></select></label><button class="mb-order" type="button" aria-label="정렬 방향">오름차순 ↑</button><div class="mb-view-switch" role="group" aria-label="동료 보기 전환"><button class="mb-list-button" type="button">전체 동료</button><button class="mb-detail-button" type="button">동료 상세</button></div></div><div class="mb-body" tabindex="0" aria-label="전체 동료 목록"></div><div class="mb-legend"><span>특기</span>' + [0, 1, 2, 3].map(function (n) { return tile(n === 0 ? '미숙' : n === 1 ? '기초' : n === 2 ? '숙련' : '달인', n, 'skill'); }).join('') + '<span>언어</span>' + [0, 1, 2, 3].map(function (n) { return tile(G.LANG_LV[n], n, 'language'); }).join('') + '<small>★ 배에서 익힘 · 숫자는 현재 단계</small></div></div>';
     var root = el.querySelector('.matebook'), body = root.querySelector('.mb-body'), sort = root.querySelector('select'), order = root.querySelector('.mb-order');
-    var basic = [['name', '이름'], ['role', '직위'], ['st:0', '체력'], ['st:1', '지력'], ['st:2', '무력'], ['st:3', '매력'], ['loyal', '충성'], ['aff', '애정'], ['total', '특기 단계 합계'], ['languages', '언어 단계 합계'], ['wage', '월급']];
+    var basic = [['name', '이름'], ['role', '직위'], ['st:0', '체력'], ['st:1', '지력'], ['st:2', '무력'], ['st:3', '매력'], ['loyal', '충성'], ['aff', '호감'], ['total', '특기 단계 합계'], ['languages', '언어 단계 합계'], ['wage', '월급']];
     sort.innerHTML = '<optgroup label="기본">' + basic.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</optgroup><optgroup label="특기 단계">' + G.SKILLS.map(function (x) { return '<option value="sk:' + x.id + '">' + x.name + ' 단계</option>'; }).join('') + '</optgroup><optgroup label="언어 단계">' + G.LANGS.map(function (x, i) { return '<option value="lg:' + i + '">' + x + ' 단계</option>'; }).join('') + '</optgroup>';
     function list() { return MB.sorted(S().mates.filter(function (m) { return data(m) && (!search || data(m).name.indexOf(search) >= 0); }), key, desc); }
     function setSort(k) { if (key === k) desc = !desc; else { key = k; desc = k !== 'name'; } sort.value = key; render(true); }
@@ -160,7 +193,7 @@
       body.innerHTML = '';
       if (!L.length) { body.innerHTML = '<div class="mb-no-results">' + (search ? '이름이 일치하는 동료가 없습니다.' : '함께 항해하는 동료가 없습니다. 술집에서 항해사를 찾아보십시오.') + '</div>'; return; }
       if (mode === 'list') {
-        var table = U.el('table', 'mb-table', '<colgroup><col class="mb-col-name"><col class="mb-col-role"><col span="4" class="mb-col-number"><col class="mb-col-loyal"><col class="mb-col-aff"><col class="mb-col-skill"><col class="mb-col-language"></colgroup><thead><tr>' + [['name', '동료'], ['role', '직위'], ['st:0', '체력'], ['st:1', '지력'], ['st:2', '무력'], ['st:3', '매력'], ['loyal', '충성'], ['aff', '애정'], ['total', '특기'], ['languages', '언어']].map(function (x) { return '<th scope="col"' + (key === x[0] ? ' aria-sort="' + (desc ? 'descending' : 'ascending') + '"' : '') + '><button type="button" data-sort="' + x[0] + '">' + x[1] + (key === x[0] ? (desc ? ' ↓' : ' ↑') : '') + '</button></th>'; }).join('') + '</tr></thead><tbody></tbody>');
+        var table = U.el('table', 'mb-table', '<colgroup><col class="mb-col-name"><col class="mb-col-role"><col span="4" class="mb-col-number"><col class="mb-col-loyal"><col class="mb-col-aff"><col class="mb-col-skill"><col class="mb-col-language"></colgroup><thead><tr>' + [['name', '동료'], ['role', '직위'], ['st:0', '체력'], ['st:1', '지력'], ['st:2', '무력'], ['st:3', '매력'], ['loyal', '충성'], ['aff', '호감'], ['total', '특기'], ['languages', '언어']].map(function (x) { return '<th scope="col"' + (key === x[0] ? ' aria-sort="' + (desc ? 'descending' : 'ascending') + '"' : '') + '><button type="button" data-sort="' + x[0] + '">' + x[1] + (key === x[0] ? (desc ? ' ↓' : ' ↑') : '') + '</button></th>'; }).join('') + '</tr></thead><tbody></tbody>');
         table.querySelectorAll('[data-sort]').forEach(function (b) { b.onclick = function () { setSort(b.dataset.sort); }; });
         L.forEach(function (m) {
           var d = data(m), rc = G.CabinView && G.CabinView.rowClass(m);
@@ -174,7 +207,7 @@
       }
       var m = L.filter(function (x) { return x.id === selected; })[0] || L[0], d = data(m); selected = m.id;
       root.dataset.selected = m.id;
-      var detail = U.el('div', 'mb-detail', '<nav class="mb-nav" aria-label="다른 동료 선택"><div class="mb-section-title">함께 항해하는 사람들</div><div class="mb-nav-list" tabindex="0" aria-label="동료 선택 목록"></div></nav><section class="mb-profile"><div class="mb-portrait"></div><div class="mb-name">' + U.esc(d.name) + '</div><div class="mb-traits">' + tags(m) + '</div><dl class="mb-facts"><dt>직위</dt><dd>' + U.esc(R.roleName(m)) + '</dd><dt>선실</dt><dd>' + U.esc(G.Cabins ? G.Cabins.placeName(m) : '—') + '</dd><dt>말투</dt><dd>' + U.esc(G.Banter ? G.Banter.toneName(m.id) : '—') + '</dd><dt>충성</dt><dd class="mb-loyal-value">' + loyalty(m) + (m.devoted ? ' · 계속 유지' : '') + '</dd><dt>애정</dt><dd>' + affection(m, d) + '</dd><dt>월급</dt><dd>금화 ' + U.num(R.mateWage(m.id)) + '닢</dd></dl>' + square(d, m) + '</section><section class="mb-record"><div class="mb-section-title">특기 <small>0 미숙 · 1 기초 · 2 숙련 · 3 달인</small></div><div class="mb-tiles mb-all-skills">' + skills(m, true) + '</div><div class="mb-section-title mb-language-title">언어 <small>0 모름 · 1 기초 · 2 보통 · 3 능숙</small></div><div class="mb-tiles mb-all-languages">' + languages(m, true) + '</div><div class="mb-section-title">살아온 이야기</div><div class="mb-story" tabindex="0" aria-label="살아온 이야기"></div><div class="mb-actions"></div></section>');
+      var detail = U.el('div', 'mb-detail', '<nav class="mb-nav" aria-label="다른 동료 선택"><div class="mb-section-title">함께 항해하는 사람들</div><div class="mb-nav-list" tabindex="0" aria-label="동료 선택 목록"></div></nav><section class="mb-profile"><div class="mb-portrait"></div><div class="mb-name">' + U.esc(d.name) + '</div><div class="mb-traits">' + tags(m) + '</div><dl class="mb-facts"><dt>직위</dt><dd>' + U.esc(R.roleName(m)) + '</dd><dt>선실</dt><dd>' + U.esc(G.Cabins ? G.Cabins.placeName(m) : '—') + '</dd><dt>말투</dt><dd>' + U.esc(G.Banter ? G.Banter.toneName(m.id) : '—') + '</dd><dt>충성</dt><dd class="mb-loyal-value">' + loyalty(m) + (m.devoted ? ' · 계속 유지' : '') + '</dd><dt>' + (R.canLoveMate(d) ? '애정' : '친분') + '</dt><dd>' + affection(m, d, true) + '</dd><dt>월급</dt><dd>금화 ' + U.num(R.mateWage(m.id)) + '닢</dd></dl>' + square(d, m) + '</section><section class="mb-record"><div class="mb-section-title">특기 <small>0 미숙 · 1 기초 · 2 숙련 · 3 달인</small></div><div class="mb-tiles mb-all-skills">' + skills(m, true) + '</div><div class="mb-section-title mb-language-title">언어 <small>0 모름 · 1 기초 · 2 보통 · 3 능숙</small></div><div class="mb-tiles mb-all-languages">' + languages(m, true) + '</div><div class="mb-section-title">살아온 이야기</div><div class="mb-story" tabindex="0" aria-label="살아온 이야기"></div><div class="mb-actions"></div></section>');
       L.forEach(function (x) {
         var btn = U.el('button', 'mb-nav-person' + (x.id === m.id ? ' on' : ''), '<span class="mb-face"></span><span>' + U.esc(data(x).name) + '</span>');
         btn.type = 'button'; btn.dataset.mate = x.id; btn.setAttribute('aria-pressed', x.id === m.id ? 'true' : 'false');

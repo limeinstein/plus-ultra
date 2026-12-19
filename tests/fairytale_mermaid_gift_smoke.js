@@ -1,11 +1,14 @@
 /* 인어공주의 몸짓 말 · 처음 말을 익힌 날 · 옛이야기 아가씨들 능력 · 이성 부하 선물 = 충성 — node tests/fairytale_mermaid_gift_smoke.js */
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+let chromium;
+try { ({ chromium } = require('playwright')); }
+catch (_) { ({ chromium } = require('../tools/procedural_art/node_modules/playwright-core')); }
 const ROOT = path.resolve(__dirname, '..');
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined, args: ['--use-gl=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
+  try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', e => errors.push('PAGEERR ' + e.message));
@@ -62,7 +65,7 @@ const ROOT = path.resolve(__dirname, '..');
     ok(g2a.d === 0 && s.player.items.length === 1, '남자 제독 → 남자 부하: 장신구(여자 선물)는 줄 수 없다');
     s.player.items = []; const aff0 = mm.aff;
     const g2 = await gift(mm, 'brandy');
-    ok(g2.d === 5 && g2.shown.indexOf('선물한다') >= 0 && mm.aff === aff0, '남자 제독 → 남자 부하에게 브랜디: 애정은 그대로, 충성 +' + g2.d + ' (2026-10-20)');
+    ok(g2.d === 5 && g2.shown.indexOf('선물한다') >= 0 && mm.aff === aff0 && mm.friendAff > 0, '남자 제독 → 남자 부하에게 브랜디를 주면 친분과 충성만 오른다');
     s.player.g = 'f';
     // 남자 선물과 여자 선물을 가른다
     s.player.items = [{ id: 'pearlnk' }, { id: 'brandy' }, { id: 'cards' }, { id: 'rapier' }, { id: 'rapier' }, { id: 'plate' }, { id: 'ring' }].filter(x => G.ITEM[x.id]);
@@ -83,6 +86,6 @@ const ROOT = path.resolve(__dirname, '..');
   });
   console.log(out.join('\n'));
   console.log(errors.slice(0, 8).join('\n') || '✓ 콘솔 오류 없음');
-  await browser.close();
   process.exitCode = out.some(x => x[0] === '✗') || errors.length ? 1 : 0;
+  } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

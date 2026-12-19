@@ -66,14 +66,17 @@
     Object.keys(mateYears[mode].ages).forEach(function (id) { mateMode[id] = mode; });
   });
   var original = { little_prince: 'portraits/npc/ar_LP', scheherazade: 'portraits/npc/ar_SH', jina: 'portraits/history/wm_jina' };
+  SA.mateAge = function (id) {
+    var mode = mateMode[id], first = mateYears[mode], s = G.Game && G.Game.state;
+    if (!first || !s || !s[mode]) return null;
+    return first.ages[id] + ((s.date && s.date.y || first.year) - first.year);
+  };
   // 수첩에서는 나이를 직접 지정한다. 실제 항해에서는 해당 이야기의 연도만 읽는다.
   SA.matePair = function (id, age) {
-    var mode = mateMode[id], first = mateYears[mode], s = G.Game && G.Game.state, I = G.Img;
+    var mode = mateMode[id], first = mateYears[mode], I = G.Img;
     if (!first) return null;
-    if (age == null) {
-      if (!s || !s[mode]) return null;
-      age = first.ages[id] + ((s.date && s.date.y || first.year) - first.year);
-    }
+    if (age == null) age = SA.mateAge(id);
+    if (age == null) return null;
     if (id === 'giacomo') {
       var hero = { look: 'casanova' };
       return { img: I.pick(I.chain.heroPortrait(hero, age)), half: I.pick(I.chain.heroHalf(hero, age)) };

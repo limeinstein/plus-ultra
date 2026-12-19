@@ -268,7 +268,8 @@
       ids.map(function (id) {
         var port = special ? designPort(id) : c, q = Q.quote(port, id, false);
         if (special) {
-          var stage = Q.done(port, id) ? (Q.owned(id) ? '보유 중' : '설계 완료') :
+          var wait = Q.specialOrder(id).wait;
+          var stage = Q.done(port, id) ? (wait ? wait + '일 남음' : Y.locked(port, id) ? '설계 완료' : '주문 가능') :
             (Q.active(port) || {}).id === id ? '설계 중' : Q.progress(id).qualified ? '자격 획득' : '도전 중';
           return '<button class="choice yard-row" data-project="' + id + '"><span class="yard-label"><b>' +
             Q.item(id).name + '</b><strong>' + stage + '</strong><span class="yard-effects">' + timing(q) + '</span></span></button>';
@@ -292,6 +293,7 @@
       var c = special ? designPort(id) : home, remote = c.id !== home.id, job = Q.active(c);
       var q = Q.quote(c, id, letter), name = Q.item(id).name, current = job && job.id === id;
       var side = w.find('.yard-detail'), closed = current || Q.done(c, id) || Q.normal(c, id);
+      var lock = special && closed && Y.locked(c, id);
       var drawing = w.find('.yard-drawing');
       if (drawing) {
         drawing.replaceChildren();
@@ -300,15 +302,17 @@
       side.innerHTML = '<h3>' + name + ' · ' + c.name + ' 조선소</h3>' +
         (special ? '<div class="yard-step"><b>' + credentials(id) + '</b><br>' + Q.item(id).feat + ' · 기본 배값 ' + money(Q.item(id).price) + '</div>' : '') +
         (closed ? '<p>' + timing(q) + '</p><b>' + (current ? U.fmtDate(job.due) + ' 완료 예정 · 착수 후에는 취소할 수 없습니다.' :
-          Q.normal(c, id) ? '통상 주문이 가능합니다. 추가 연구비가 들지 않습니다.' : special && Q.lock(c, id) ? Q.lock(c, id) : '설계 완료 · ' + c.name + ' 조선소의 구입 메뉴에서 주문하세요.') + '</b>' :
+          Q.normal(c, id) ? '통상 주문이 가능합니다. 추가 연구비가 들지 않습니다.' : lock || '설계 완료 · ' + c.name + ' 조선소의 구입 메뉴에서 주문하세요.') + '</b>' :
           (!q.invited ? '<div class="yard-buttons">' + button('visit', '직접 초빙', letter ? '' : 'navy') +
             button('letter', '서신 초빙 (+' + Math.round(B.letterExtra * 100) + '% · +' + B.letterDays + '일)', letter ? 'navy' : '') + '</div>' : '') +
           (q.why.length ? '<div class="warn-text">' + q.why.join(' · ') + '</div>' : '') + projectInfo(c, q)) +
-        (special ? '<p>가상 선행 설계 · 가문당 선종별 한 척입니다. 매각하거나 잃은 배는 설계비 없이 배값만 내고 다시 짓습니다.</p>' :
+        (special ? '<p>같은 선종은 마지막 건조일부터 ' + B.specialIntervalDays + '일 뒤에 다시 주문할 수 있습니다. 가문이 보유한 같은 선종 한 척마다 선체값이 ' +
+          Math.round(B.specialExtraPerShip * 100) + '%씩 오릅니다. 설계비와 재료는 처음에만 듭니다.</p>' :
         '<p>연구로 얻는 설계는 이곳에서만 씁니다. 배값과 장비값은 별도입니다.' +
         (q.normal && q.wait > 0 ? ' 통상 건조 전에는 가문 전체에서 한 척만 보유할 수 있습니다.' : '') + '</p>');
       if (special && closed) {
         var launch = (S().yardResearch.launched || {})[id];
+        if (!current) side.innerHTML += '<p><b>' + Y.specialPriceNote(id) + '</b></p>';
         if (launch) side.innerHTML += '<div class="yard-step"><b>첫 진수 · ' + U.esc(launch.name) + '호</b>　' +
           city(launch.city).name + ' · ' + U.fmtDate(launch.date) + '</div>';
         side.innerHTML += '<p>' + Q.item(id).desc + '</p>';
@@ -389,7 +393,7 @@
     });
     var specials = Q.specials();
     if (specials.length) html += '<h4>특별 건조 · 가문 실적</h4>' + specials.map(function (id) {
-      var p = B.special[id], port = designPort(id), stage = Q.done(port, id) ? (Q.owned(id) ? '보유 중' : '주문 가능') :
+      var p = B.special[id], port = designPort(id), stage = Q.done(port, id) ? (Y.locked(port, id) || '주문 가능') + ' · ' + Y.specialPriceNote(id) :
         (Q.active(port) || {}).id === id ? '설계 중' : p.start + '년부터';
       return '<div><b>' + Q.item(id).name + '</b>　' + credentials(id) + ' · ' + port.name + ' ' + stage + '</div>';
     }).join('');

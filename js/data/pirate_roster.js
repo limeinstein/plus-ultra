@@ -367,6 +367,9 @@
     var p = { id: a[0], name: a[1], zones: a[2], y: [a[3], a[4]], desc: a[5], mate: null, k: 'p', g: a[6], band: a[7], look: a[8], hist: a[9] ? 1 : 0 };
     P.push(p); byId[p.id] = p;
   });
+  // 이미 사건·동료 자료에 본인 초상이 있는 해적.
+  byId.pr_xuhai.portrait = 'portraits/history/wk_xuhai';
+  byId.pr_angre.portrait = 'portraits/mates/h_angre';
   // 소굴의 두목에도 해적단·생김새
   (G.PIRATE_LAIRS || []).forEach(function (d) {
     d.band = LAIR_BAND[d.zone];

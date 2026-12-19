@@ -90,8 +90,13 @@
   /** 배값: 이 고장 배가 아니면 비싸고, 목재값이 붙고, 목재 시장이 있으면 싸다 */
   Y.priceOf = function (c, id, opt) {
     var t = G.SHIP[id], k = SH().cityYards(c).indexOf(t.cult) >= 0 ? 1 : 1.2;
+    if (t.special) k *= 1 + G.YardResearch.specialOrder(id).extra;
     if (!opt) { var lw = SH().localWood(c); opt = { k: G.TIMBER[lw.id].price * lw.k }; }
     return Math.round(t.price * k * opt.k * (SH().timberMarket(c) ? 0.92 : 1) * (SH().techBonus(c) ? 1 - G.BALANCE.yard.discount : 1) * R.priceLevel(c, 'ship') * Y.hagK(c) / 10) * 10;   // 물가 (js/data/pricelevel.js) · 값 깎기
+  };
+  Y.specialPriceNote = function (id) {
+    var order = G.YardResearch.specialOrder(id);
+    return '가문 보유 ' + order.count + '척 · ' + (order.extra ? '선체값 +' + Math.round(order.extra * 100) + '%' : '추가 비용 없음');
   };
   function hpWith(t, wid) { return Math.round(t.hp * (G.TIMBER[wid] ? G.TIMBER[wid].hp : 1)); }
 
@@ -155,6 +160,7 @@
       '<div class="traits"><span class="trait lvchip">' + t.lv + '등급</span>' + SH().traitChips(t) + '<span class="cult">' + G.SHIP_CULT[t.cult] + '의 배' + (foreign ? ' · 이 고장 배가 아님(값 +20%)' : '') + '</span></div>' +
       '<div class="kv" style="font-size:16px;grid-template-columns:auto 1fr auto 1fr auto 1fr"><div>적재량</div><div>' + t.cap + '통 <small class="muted" title="처음 다는 사커 대포의 무게를 뺀 실제 짐칸">(짐칸 ' + newShipCap(t) + ')</small></div><div>내구력</div><div>' + hpWith(t, lw) + (hpWith(t, lw) !== t.hp ? ' <small class="muted">(기본 ' + t.hp + ')</small>' : '') + '</div><div>선원</div><div>' + t.crew[0] + '~' + t.crew[1] + '명</div>' +
       '<div>포문</div><div>' + t.ports + '문</div><div>돛</div><div>' + A.shipRigLabel(id) + '</div><div>속도</div><div>' + stars(t.spd) + '</div>' + upwindCell(t) + (t.oar ? '<div>노</div><div>' + stars(t.oar + 0.35) + '</div>' : '') + cabinCell(id) + '</div>' +
+      (t.special ? '<div class="muted">' + Y.specialPriceNote(id) + '</div>' : '') +
       (lock ? '<div class="warn-text" style="margin-top:6px">' + G.icon('seal') + lock + '</div>' : '') +
       '</div></div>';
   }
@@ -301,7 +307,7 @@
     var t = G.SHIP[id], h = (G.SHIP_HIST || {})[id] || {}, lw = c ? SH().localWood(c).id : null, sh = opt.sh;
     var sailNm = function (k) { return { sq: '사각돛', lat: '삼각돛', bat: '대나무 살 돛' }[k] || k; };
     var startPorts = Math.min(t.ports, Math.max(4, Math.round(t.ports * 0.5)));
-    var when = t.special ? G.BALANCE.yard.special[id].start + '년부터 특별 설계' : t.from || t.to ? (t.from ? t.from + '년부터' : '') + (t.to ? (t.from ? ' ' : '') + t.to + '년까지' : '') : '처음부터';
+    var when = t.special ? G.BALANCE.yard.special[id].start + '년부터 특별 설계 · ' + G.BALANCE.yard.specialIntervalDays + '일 간격' : t.from || t.to ? (t.from ? t.from + '년부터' : '') + (t.to ? (t.from ? ' ' : '') + t.to + '년까지' : '') : '처음부터';
     var row = function (k, v) { return '<div>' + k + '</div><div>' + v + '</div>'; };
     var kv = '<div class="kv shiphelp-kv" style="font-size:16px;grid-template-columns:auto 1fr auto 1fr">' +
       row('등급', t.lv + '등급 <small class="muted">(조선 기술 ' + t.lv + '등급 이상)</small>') + row('문화권', G.SHIP_CULT[t.cult] + '의 배 <small class="muted">(다른 문화권 조선소는 수리비가 비싸다)</small>') +
@@ -312,7 +318,7 @@
       row('돛 성능', t.sails.map(sailNm).join(' · ') + ' <small class="muted">(돛대 최대 ' + t.maxMast + ')</small>') + row('속도', stars(t.spd) + ' <small class="muted">(' + t.spd.toFixed(2) + '°/일)</small>') +
       (t.oar ? row('노', stars(t.oar + 0.35) + ' <small class="muted">(' + t.oar.toFixed(2) + '°/일 — 바람이 없어도)</small>') : '') + row('선회', '×' + t.turn) +
       upwindCell(t) + cabinCell(id) +
-      (c ? row('값', '금화 ' + U.num(Y.priceOf(c, id)) + '닢 <small class="muted">(이 조선소)</small>') : row('기본 값', '금화 ' + U.num(t.price) + '닢')) +
+      (c ? row('값', '금화 ' + U.num(Y.priceOf(c, id)) + '닢 <small class="muted">(' + (t.special ? Y.specialPriceNote(id) : '이 조선소') + ')</small>') : row('기본 값', '금화 ' + U.num(t.price) + '닢')) +
       '</div>';
     var traits = t.traits.length ? '<div class="shiphelp-traits" style="font-size:15px;line-height:1.6;margin-top:8px">' + t.traits.map(function (k) { var d = G.SHIP_TRAITS[k]; return d ? '<div><span class="trait">' + d.name + '</span> ' + d.desc + '</div>' : ''; }).join('') + '</div>' : '';
     var now = sh ? '<div class="woodnote" style="margin-top:10px">' + G.icon('ship') + ' <b>' + U.esc(sh.name) + '호</b> 지금 — ' + capHp(sh) + ' · ' + ((G.CANNON[sh.guns.type] || {}).name || '대포') + ' ' + sh.guns.n + '/' + sh.ports + '문</div>' : '';
@@ -1014,7 +1020,6 @@
   function copyPlan(c, sh) {
     var s = S(), t = G.SHIP[sh.type], tech = SH().tech(c), P = { sh: sh, lines: [], notes: [], each: 0, days: 0 };
     function line(name, text, cost) { P.lines.push({ name: name, text: text, cost: cost }); P.each += cost; }
-    if (t.special) { P.lock = '특별 건조선은 가문당 선종별 한 척으로, 같은 배를 더 지을 수 없습니다.'; return P; }
     if (Y.types(c).indexOf(sh.type) < 0) { P.lock = '이 조선소에서는 지금 ' + t.name + U.jx(t.name, '을/를') + ' 짓지 않습니다'; return P; }
     var lk = Y.locked(c, sh.type); if (lk) { P.lock = lk; return P; }
     // 목재 — 같은 목재를 들일 수 있으면 그것으로 (싣고 온 목재보다 사들이는 목재를 먼저)
@@ -1027,7 +1032,8 @@
     }
     var w = G.TIMBER[o.id], ns = R.newShip(sh.type, sh.name, o.id);
     P.wood = o; P.base = Y.priceOf(c, sh.type, o); P.proto = ns;
-    line('선체', t.name + ' · ' + w.name + (o.how === 'cargo' ? ' (싣고 온 목재 ' + o.need + '통)' : '') + ' · 내구력 ' + ns.maxHp, P.base);
+    line('선체', t.name + ' · ' + w.name + (o.how === 'cargo' ? ' (싣고 온 목재 ' + o.need + '통)' : '') + ' · 내구력 ' + ns.maxHp +
+      (t.special ? ' · ' + Y.specialPriceNote(t.id) : ''), P.base);
     // 포문
     var ports = Math.min(t.ports, sh.ports);
     if (ports > ns.ports) line('포문 증설', '포문 ' + ns.ports + ' → ' + ports + '문', (ports - ns.ports) * portPrice(c));
@@ -1094,7 +1100,8 @@
   function copyMax(c, P) {
     var cash = P.each > 0 ? Math.floor(S().player.gold / P.each) : 99;
     var wood = P.wood.how === 'cargo' ? Math.floor((SH().cargoWoods()[P.wood.id] || 0) / P.wood.need) : 99;
-    return Math.max(0, Math.min(copyRoom(c), cash, wood));
+    var max = Math.max(0, Math.min(copyRoom(c), cash, wood));
+    return G.SHIP[P.sh.type].special ? Math.min(1, max) : max;
   }
   function copySheet(P) {
     return '<table class="tbl" style="width:100%;font-size:16px">' + P.lines.map(function (l) {
@@ -1114,7 +1121,7 @@
       return { label: U.esc(P.sh.name) + '호', right: P.lock ? U.esc(P.lock) : '1척 금화 ' + U.num(P.each) + '닢' + (P.days ? ' · 공사 ' + P.days + '일' : ''), value: n, icon: 'ship', disabled: !!P.lock,
         desc: G.SHIP[P.sh.type].name + (P.lock ? '' : ' — ' + (what || '개조 없음')) + (P.notes.length ? ' · 빼는 것 ' + P.notes.length + '가지' : '') };
     }), { width: 760, text: '이 조선소에서 지은 배와 똑같은 배를 개조까지 한 번에 짓습니다. 값은 배값에 개조를 하나씩 할 때의 값을 더한 것입니다' + (hr && hr.ok ? ' (값 깎기 −' + Math.round(hr.disc * 100) + '% 적용)' : '') + '.<br><small class="muted">선수상은 이 조선소에서 깎는 것만 새로 깎아 답니다. 소지품으로 단 선수상은 달지 않습니다. 배 이름은 새로 정합니다.</small>' });
-    if (i == null) return;
+    if (i == null || !plans[i] || plans[i].lock) return;
     var P = plans[i], t = G.SHIP[P.sh.type], max = copyMax(c, P);
     if (max < 1) {
       if (copyRoom(c) < 1) await C.say(k, '함대도 가득 찼고 이 항구 도크도 ' + G.Dock.note(c) + '로 꽉 찼네. 배를 하나 팔거나 도크에서 빼고 오게나.');
@@ -1139,6 +1146,8 @@
     var name = await UI.prompt(n > 1 ? '새 배들의 이름 (뒤에 번호를 붙입니다)' : '새 배의 이름', suggested, 12);
     if (!name) name = suggested;
     // 이름을 묻는 동안 바뀐 것이 없는지 다시 본다
+    if (t.special && (s !== S() || s.loc.mode !== 'city' || s.loc.city !== c.id || Y.locked(c, t.id) ||
+      copySources(c).indexOf(P.sh) < 0 || Y.priceOf(c, t.id, P.wood) !== P.base)) return;
     if (s.player.gold < tot || copyRoom(c) < n || copyMax(c, P) < n) { await C.say(k, '셈이 맞지 않는군. 다시 주문하게.'); return; }
     var made = [], docked = 0;
     for (var m = 0; m < n; m++) {
@@ -1150,6 +1159,7 @@
     }
     s.player.gold -= tot;
     if (P.wood.how === 'cargo') SH().useCargoWood(P.wood.id, P.wood.need * n);
+    if (t.special) G.YardResearch.launch(c, made[0]);
     if (G.ShipSprite) G.ShipSprite.want([P.sh.type]);
     var names = made.map(function (x) { return x.name + '호'; }).join('·');
     G.State.log(c.name + '에서 ' + P.sh.name + '호와 같은 ' + t.name + ' ' + names + U.jx(names, '을/를') + ' 지었다. (금화 ' + U.num(tot) + '닢' + (P.days ? ' · 공사 ' + P.days + '일' : '') + ')');

@@ -55,10 +55,12 @@
         r.day = s.day;
         if (reply === 'later') { await ui.say('기다릴게요. 다음에 만나면 들려주세요.', who); return; }
         r.stage = reply;
+        if (reply === 'lover') r.aff = config().loverAff;
         G.State.log(p.name + U.jx(p.name, '과/와') + (reply === 'lover' ? ' 서로 마음을 고백하고 연인이 되었다.' : ' 친구로 지내기로 했다.'));
         await ui.say(reply === 'lover' ? l.date : '솔직히 말해 줘서 고마워요. 다음에도 편히 찾아와 주세요.', who);
       } else {
         r.day = s.day;
+        if (r.stage === 'lover') r.aff = Math.min(100, (r.aff == null ? config().loverAff : r.aff) + config().visitAff);
         await ui.say(r.stage === 'lover' ? l.date : '반가워요, 제독. 지난번에 다녀온 항구 이야기를 들려주세요.', who);
       }
     } finally { if (talkingToPlayer === player) talkingToPlayer = null; }
@@ -83,7 +85,9 @@
   };
   RC.info = function () {
     var rows = ladies.filter(function (p) { return record(p); }).map(function (p) {
-      return U.esc(p.name + ' · ' + status(record(p)) + ' (' + place(p) + ')');
+      var r = record(p);
+      return U.esc(p.name + ' · ' + status(r) + ' (' + place(p) + ')') +
+        (r.stage === 'lover' ? ' ' + G.Family.loveHearts(r.aff == null ? config().loverAff : r.aff) : '');
     });
     return rows.length ? '<div>왕녀와의 인연</div><div style="grid-column:span 3">' + rows.join('<br>') + '</div>' : '';
   };

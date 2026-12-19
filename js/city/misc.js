@@ -62,15 +62,18 @@
     if (G.Game.timeStopped()) { var nw = msgs.filter(function (m) { return m.history; }); if (nw.length) await C.news(nw); return; }
     s.player.hp = Math.min(100, s.player.hp + 30 * n);
     var rested = innRest(n);   // 허드렛일로 지친 몸: 열흘 넘게 묵으면 다시 석 달 일할 수 있다
-    msgs.filter(function (m) { return !m.history && !m.rivalAnnouncement; }).forEach(function (m) { UI.toast(m.text, m.icon); });
-    var news = msgs.filter(function (m) { return m.history; }); if (news.length) await C.news(news);
-    if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();   // 기한을 넘긴·거둬들인 조합 의뢰 (js/systems/quest.js)
+    await restNews(msgs);
     G.Game.refreshHud();
     await UI.say(n + '박 숙박 · 피로 ' + oldFatigue + '% → ' + Math.round(s.fleet.fatigue) + '% · 체력 회복' + (rested === 'fresh' ? '\n허드렛일로 지친 몸도 다 나았다 — 다시 석 달까지 일할 수 있다.' : rested ? '\n(허드렛일로 지친 몸은 아직이다 — 여관에서 ' + rested + '밤 더 묵어야 다시 일할 수 있다)' : '') + '\n(' + U.fmtDate(s.date) + ')', {});
     if (G.Family && G.Family.innEvent) await G.Family.innEvent(c);
     // 숙박 대사와 다른 소식이 끝난 뒤에도 첫 발표 기록을 읽을 시간을 준다.
     if (S() === s) msgs.filter(function (m) { return m.rivalAnnouncement; }).forEach(function (m) { UI.toast(m.text, m.icon); });
   };
+  async function restNews(msgs) {
+    msgs.filter(function (m) { return !m.history && !m.rivalAnnouncement; }).forEach(function (m) { UI.toast(m.text, m.icon); });
+    var news = msgs.filter(function (m) { return m.history; }); if (news.length) await C.news(news);
+    if (G.Quest && G.Quest.showNotes) await G.Quest.showNotes();
+  }
   /* 허드렛일: 모두 합쳐 석 달(G.BALANCE.innWork.maxDays 90일)을 넘겨 일할 수 없다. 여관에서 열흘(restNights) 넘게 묵으면 다시 석 달.
      (어느 도시의 여관이든 합친다 · 묵은 밤도 여러 번에 걸쳐 합친다 · s.player.innJob = {used: 일한 날, rest: 그 뒤 묵은 밤})
      일한 날만큼 명성이 내려가고(하루 1), 부엌·장터에서 그 고장 사람들과 지내며 그 고장 말을 익힌다 (s.player.lgWork[말] = 쌓인 날) */
@@ -1167,7 +1170,7 @@
   HM.menu = function (c) {
     var s = S();
     return [
-      { label: '쉰다', work: 'free', icon: 'bed', onClick: function () { return HM.rest(c); } },
+      C.restItem(function () { return HM.rest(c); }),
       G.Story && G.Story.atHome && G.Story.atHome(c) ? { label: '어머니와 이야기', icon: 'heart', sub: G.Story.motherName ? G.Story.motherName() : G.STORY.mother.name, onClick: function () { return G.Story.motherTalk(); } } : null,
       s.player.wife ? { label: '가족', icon: 'heart', sub: (s.player.kids.length ? '자녀 ' + s.player.kids.length + (G.Family.aboard().length ? ' (견습 ' + G.Family.aboard().length + ')' : '') : '') + (s.player.preg && s.player.preg.told ? (s.player.kids.length ? ' · ' : '') + '아기를 기다리는 중' : ''), onClick: function () { return G.Family.talk(); } } : null,
       G.Siblings && G.Siblings.home().length ? { label: G.Siblings.menuLabel ? G.Siblings.menuLabel() : '동생들', icon: 'people', sub: G.Siblings.home().length + '명 · 함께 항해 ' + G.Siblings.aboard().length + '/' + G.Siblings.K().maxHire, onClick: function () { return G.Siblings.menu(c); } } : null,
@@ -1190,12 +1193,49 @@
   /** 집 안에 서 있는 아내와 아이들 (누르면 이야기한다 — js/systems/homelife.js) */
   HM.panel = function (c) { return G.HomeLife && G.HomeLife.familyPanel ? G.HomeLife.familyPanel() : null; };
   HM.preload = function (c) { return G.HomeLife && G.HomeLife.family ? G.HomeLife.family().map(function (f) { return f.chain; }).filter(function (ch) { return ch && ch.length; }) : null; };
+  // 집과 관저에서 쉰 날은 여관 연박이나 허드렛일의 휴업 일수에 넣지 않는다.
+  C.restItem = function (action) {
+    return { label: '쉰다', icon: 'bed', work: 'free', homeRest: true, onClick: action };
+  };
+  C.restAt = async function (message) {
+    var s = S(), rule = G.BALANCE.cityWork.homeRest, limit = Math.min(rule.maxDays, G.Game.daysUntilStop());
+    if (!limit) return false;
+    var start = Math.round(s.fleet.fatigue || 0);
+    var n = await UI.number({
+      title: '쉰다', text: '며칠 쉬시겠습니까?<br>하루에 피로 ' + rule.perDay + '포인트 감소 · 체력 완전 회복' +
+        '<br><small>숙박비는 없습니다. 월급과 의뢰 기한은 평소대로 계산합니다.</small>',
+      min: 1, max: limit, value: 1, unit: '일',
+      quick: rule.quick.filter(function (d) { return d <= limit; }).map(function (d) { return { label: d + '일', value: d }; }),
+      info: function (d) {
+        return U.fmtDate(U.addDays(s.date, d)) + ' 아침 · 피로 ' + start + '% → ' + Math.round(G.CityWork.homeFatigue(s, d)) + '%';
+      }
+    });
+    if (!n || S() !== s) return false;
+    var days = 0, msgs = [];
+    await UI.fade(async function () {
+      if (S() !== s || G.Game.timeStopped()) return;
+      var before = s.day;
+      msgs = await G.Game.passDays(Math.min(n, limit, G.Game.daysUntilStop()), true);
+      days = s.day - before;
+      if (!days || S() !== s || G.Game.timeStopped()) return;
+      delete s.innRun;
+      s.fleet.fatigue = G.CityWork.homeFatigue(s, days);
+      s.player.hp = 100;
+      C.morning();
+      G.Game.refreshHud();
+    });
+    if (!days || S() !== s || G.Game.timeStopped()) return false;
+    await restNews(msgs);
+    if (S() !== s || G.Game.timeStopped()) return false;
+    await UI.say((typeof message === 'function' ? message() : message) + '\n' + days + '일 휴식 · 피로 ' + start + '% → ' +
+      Math.round(s.fleet.fatigue) + '% · 체력 회복\n(' + U.fmtDate(s.date) + ')', {});
+    if (S() !== s || G.Game.timeStopped()) return false;
+    msgs.filter(function (m) { return m.rivalAnnouncement; }).forEach(function (m) { UI.toast(m.text, m.icon); });
+    return true;
+  };
   HM.rest = async function (c) {
     var s = S();
-    await UI.fade(function () { G.Game.passDays(3); });
-    if (S() !== s || (s.life && s.life.end)) return;
-    s.player.hp = 100;
-    await UI.say(s.player.wife ? '가족과 함께 집에서 푹 쉬었다. 몸도 마음도 가벼워졌다.' : '집에서 푹 쉬었다. 몸도 마음도 가벼워졌다.', {});
+    if (!await C.restAt(s.player.wife ? '가족과 함께 집에서 푹 쉬었다.' : '집에서 푹 쉬었다.')) return;
     if (s.player.wife && G.Family.homeVisit) await G.Family.homeVisit(true);
   };
   /* 자택 보관함 (2026-10-19): 물건을 몇 개든 맡겨 둔다 (s.player.storage). 맡긴 물건은 소지품 칸을 차지하지 않고, 쓰지도(장비·선물·증거) 못한다.

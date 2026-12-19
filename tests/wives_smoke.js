@@ -4,7 +4,7 @@
    · 본처를 배에 태우면 배의 둘째 부인은 제 집으로, 본처가 있는 동안 다시 태울 수 없음
    · 둘째 부인의 집에서 임신·출산·이름 짓기, 아이는 부인 한 사람에게 5명까지, 아이를 본국 자택으로
    · 배우자는 본처 포함 12명까지, 12명인 상태에서는 여급·부하 청혼 모두 막힘
-   · 뒤를 잇는 것은 아들뿐
+   · 성인 아들과 혼인하지 않은 성인 딸이 뒤를 이을 수 있음
    대화창은 시험용으로 저절로 넘긴다(UI.say·ask·confirm·choose를 바꿔 끼움). 마지막에 둘째 부인의 집 화면을 찍는다.
    node tests/wives_smoke.js  (playwright, 스크린샷은 OUT 폴더) */
 'use strict';
@@ -29,7 +29,8 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   try {
     await page.goto(GAME);
     await page.waitForFunction(() => window.G && G.Game && G.Wives && G.Wives.hooked, null, { timeout: 90000 });
-    const r = await page.evaluate(async () => {
+    const twins = process.argv.includes('--twins');
+    const r = await page.evaluate(async twins => {
       await G.Game.ensureGeo();
       G.State.newGame({ name: '주앙', nation: 'PT', job: 'explorer', age: 30, birth: { m: 1, d: 1 }, st: { str: 60, int: 62, mar: 58, cha: 64 }, sk: {}, lg: [], diff: 'normal' });
       // 대화창 저절로 넘기기
@@ -81,15 +82,17 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       out.reboard = !!row() && W.of(md.id).aboard;
       // 4) 둘째 부인(여급)의 집에서 아이
       const w = W.of(maid.id);
-      w.preg = { since: s.day - 266, due: s.day, told: true };
+      G.BALANCE.family.twins = twins ? 1 : 0;
+      w.preg = { since: s.day - 266, due: s.day, told: true, sex: 'm' };
       out.birth = W.daily().map(x => x.text);
+      out.newborns = p.kids.filter(k => k.mother === maid.id).length;
       const kid = p.kids.find(k => k.mother === maid.id);
       out.kidHouse = kid && kid.house; out.kidCity = maid.city;
       s.loc = { mode: 'city', city: maid.city, lon: 0, lat: 0, heading: 0 };
       await W.visit(w, false);
       out.kidName = kid.name;
-      // 아이 수: 부인 한 사람에게 5명까지 (이 부인의 아이 1 + 4)
-      for (let i = 0; i < 4; i++) p.kids.push({ name: 'K' + i, sex: i % 2 ? 'm' : 'f', mother: maid.id, house: maid.city + 1000, born: { y: s.date.y - 20, m: 1, d: 1 }, sk: {}, lg: {}, st: { str: 50, int: 50, mar: 50, cha: 50 }, edu: {} });
+      // 한 명 또는 쌍둥이가 태어난 뒤, 이 부인의 아이가 다섯 명이 되도록 성인 자녀를 더한다.
+      for (let i = 0; i < 5 - out.newborns; i++) p.kids.push({ name: 'K' + i, sex: i % 2 ? 'm' : 'f', mother: maid.id, house: maid.city + 1000, born: { y: s.date.y - 20, m: 1, d: 1 }, sk: {}, lg: {}, st: { str: 50, int: 50, mar: 50, cha: 50 }, edu: {} });
       out.total = W.momCount(maid.id).all;
       w.tryDay = null; w.lastBirth = null; G.BALANCE.wives.conceive = 1;
       await W.visit(w, true);
@@ -101,7 +104,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       s.loc = { mode: 'city', city: lis.id, lon: lis.lon, lat: lis.lat, heading: 0 };
       out.homeNews = W.onArrive(lis).map(x => x.text);
       out.atHome = kid.house == null;
-      // 5) 후계자: 아들만
+      // 5) 후계자: 성인 아들과 혼인하지 않은 성인 딸
       out.heirs = G.Family.heirs().map(k => k.sex);
       out.info = G.Wives.infoWife();
       // 6) 배우자 수 제한: 본처 1 + 둘째 부인 11 = 12명
@@ -120,7 +123,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       window.RESTORE();
       out.maidId = maid.id;
       return out;
-    });
+    }, twins);
     ok(r.maidOK && r.maidW && r.maidW.house && !r.maidW.aboard, '여급 둘째 부인: ' + r.maidCity + '에 집');
     ok(r.bld.length === 1 && !r.bldHome, '그 도시에만 「…의 집」 건물 ' + JSON.stringify(r.bld));
     ok(r.mateOK && r.mateW.aboard && !r.mateW.house, '부하 둘째 부인: 함께 항해');
@@ -129,7 +132,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.wifeAboard && !r.mateAfterWife && r.mateHouse.house && !r.mateHouse.aboard, '본처를 태우면 둘째 부인은 제 집으로');
     ok(r.reboardBlocked, '본처가 배에 있는 동안 둘째 부인은 탈 수 없음');
     ok(r.reboard, '본처를 집에 남기면 다시 함께 항해');
-    ok(r.kidHouse === r.kidCity && r.birth.length, '둘째 부인의 집에서 출산 — ' + r.birth[0]);
+    ok(r.newborns === (twins ? 2 : 1) && r.kidHouse === r.kidCity && r.birth.length, '둘째 부인의 집에서 출산 — ' + r.birth[0]);
     ok(r.kidName && r.kidName.length, '그 집에서 이름 짓기: ' + r.kidName);
     ok(r.total === 5 && r.noMore, '부인 한 사람의 아이는 5명까지 (더 생기지 않음)');
     ok(r.sentHouse === -1 && r.atHome && r.homeNews.length, '아이를 본국 자택으로 — ' + r.homeNews[0]);

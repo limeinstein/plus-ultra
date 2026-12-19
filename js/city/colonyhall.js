@@ -64,6 +64,7 @@
     return [
       x && !x.gov ? { label: '총독에 오른다', icon: 'crown', onClick: function () { return CO.becomeGov(c); } } : null,
       { label: '개척 현황', icon: 'scroll', onClick: function () { return status(c); } },
+      C.restItem(function () { return C.restAt('총독부에서 푹 쉬었다.'); }),
       x && x.gov ? { label: '금고', icon: 'chest', sub: '예금 ' + U.num(p.bank) + '닢', onClick: function () { return C.B.home.bank(c); } } : null,
       x && x.gov && G.Squads ? G.Squads.vaultItem(c) : null,
       x && x.gov && G.Squads ? G.Squads.menuItem(c) : null,   // 상선대 (js/systems/squads.js)
