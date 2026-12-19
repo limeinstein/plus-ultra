@@ -1055,7 +1055,10 @@
       //   예전의 base·hist·multi는 이 값이 없을 때(옛 조정값)만 쓴다. 이미 무찔러 장부에 적힌 현상금은 그대로 받는다.
       reward: { min: 50000, max: 100000, hist: 1.5, zone: 0.1, abs: 0.25 },
       // 나포한 해적의 체력·지력·무력·매력 범위와 항해·전투 특기. 기존 동료의 능력은 더 높은 쪽을 쓴다.
-      recruit: { stats: [[72, 85], [62, 76], [80, 92], [56, 72]], skills: { nav: 2, ops: 3, gun: 2, sword: 2, shoot: 2, ship: 1 },
+      recruit: {
+        // 모국어와 원래 알던 항구 말은 능숙, 활동 해역의 토착어는 적어도 보통.
+        nativeLevel: 3, localLevel: 2, localLang: { amer: 11, sea: 12 },
+        stats: [[72, 85], [62, 76], [80, 92], [56, 72]], skills: { nav: 2, ops: 3, gun: 2, sword: 2, shoot: 2, ship: 1 },
         specialties: [{ gun: 3, ship: 2 }, { sword: 3, shoot: 3 }, { nav: 3, gun: 3 }], wage: 240, loyalty: 60 },
       // 보물: 무찌르면 chance(역사 인물 +hist, 흡수 한 명마다 +abs, 많아야 max)로 그 해적의 궤짝에서 보물 하나 — 강한 해적이면 two 확률로 하나 더. 한 해적에 한 번 (js/data/pirate_loot.js)
       treasure: { chance: 0.35, hist: 0.25, abs: 0.15, max: 0.9, two: 0.3 },

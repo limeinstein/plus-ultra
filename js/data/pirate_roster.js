@@ -367,6 +367,56 @@
     var p = { id: a[0], name: a[1], zones: a[2], y: [a[3], a[4]], desc: a[5], mate: null, k: 'p', g: a[6], band: a[7], look: a[8], hist: a[9] ? 1 : 0 };
     P.push(p); byId[p.id] = p;
   });
+  // 출신과 성장지에 따른 모국어(G.LANGS). 번역된 이름이나 나포한 항구로 추측하지 않는다.
+  // 소굴의 후임도 원래 간부의 명부 자료를 물려받는다.
+  function native(li, ids) {
+    ids.forEach(function (id) { if (byId[id]) byId[id].nativeLang = li; });
+  }
+  native(0, [ // 스페인어
+    'pr_contreras', 'pr_beatriz', 'pr_grillo', 'pr_catalina', 'pr_pedro', 'pr_marisol'
+  ]);
+  native(1, ['pr_rodrigo', 'pr_ines', 'pr_bartolomeu', 'pr_tibau']); // 포르투갈어
+  native(2, [ // 로망스어
+    'pr_coullon', 'pr_fleury', 'pr_leclerc', 'pr_sores', 'pr_olonnais', 'pr_romegas',
+    'pr_uluch', 'pr_hasanven', 'pr_bitchin', 'pr_lucia', 'pr_calabrese', 'pr_corallo',
+    'pr_caterina', 'pr_niccolo', 'pr_paola', 'pr_letestu', 'pr_bastien', 'pr_grammont',
+    'pr_labuse', 'lair_amer_1', 'lair_amer_2', 'lair_amer_3'
+  ]);
+  native(3, [ // 게르만어
+    'pr_omalley', 'pr_danser', 'pr_ward', 'pr_jansz', 'pr_morgan', 'pr_every', 'pr_kidd',
+    'pr_teach', 'pr_roberts', 'pr_veenboer', 'pr_easton', 'pr_mainwaring', 'pr_callis',
+    'pr_atkinson', 'pr_compaen', 'pr_nutt', 'pr_conor', 'pr_moira', 'pr_blackwood',
+    'pr_henszlein', 'pr_janjacobsen', 'pr_harald', 'pr_ingeborg', 'pr_eilidh',
+    'pr_roche', 'pr_mansvelt', 'pr_degraaf', 'pr_yankey', 'pr_hornigold', 'pr_jennings',
+    'pr_vane', 'pr_bellamy', 'pr_bonnet', 'pr_rackham', 'pr_bonny', 'pr_read',
+    'pr_tew', 'pr_culliford', 'pr_chivers', 'pr_bowen', 'pr_condent', 'pr_england', 'pr_taylor',
+    'lair_atl_1', 'lair_atl_2', 'lair_atl_3', 'lair_north_1', 'lair_north_2', 'lair_ind_2'
+  ]);
+  native(4, [ // 슬라브·그리스어
+    'pr_bissipat', 'pr_arnautmami', 'pr_dalimami', 'pr_eleni', 'pr_ivo', 'pr_juraj', 'pr_genci', 'lair_north_3'
+  ]);
+  native(5, [ // 아랍어
+    'pr_kemal', 'pr_kurtoglu', 'pr_salih', 'pr_muratreis', 'pr_oruc', 'pr_ishak', 'pr_hayreddin',
+    'pr_turgut', 'pr_sinan', 'pr_burak', 'pr_aydin', 'pr_hurra', 'pr_karahoca', 'pr_demir',
+    'pr_yakub', 'pr_selim', 'pr_fatima', 'pr_mirali', 'pr_said', 'pr_ibrahim',
+    'lair_med_1', 'lair_med_2', 'lair_med_3', 'lair_ind_1', 'lair_ind_3'
+  ]);
+  native(7, [ // 중국어
+    'pr_wangzhi', 'pr_xuhai', 'pr_lindaoqian', 'pr_limahong', 'pr_chingshih', 'pr_zhangbao',
+    'pr_yangyandi', 'pr_chenshang', 'pr_maohaifeng', 'pr_chendong', 'pr_yema', 'pr_hongdizhen',
+    'pr_wuping', 'pr_zengyiben', 'pr_lidan', 'pr_yansiqi', 'pr_likuiqi', 'pr_liuxiang',
+    'pr_tangqing', 'pr_xiaojiao', 'lair_east_1', 'lair_east_2', 'lair_east_3'
+  ]);
+  native(8, ['pr_angre', 'pr_rahima']); // 힌두어
+  native(10, ['pr_tunga', 'pr_amina']); // 아프리카토착어
+  native(11, ['pr_ocelotl']); // 중남미토착어
+  native(12, [ // 동남아시아토착어
+    'pr_galesong', 'pr_wayang', 'pr_dewi', 'pr_son', 'pr_praphai', 'pr_bagus', 'pr_agung',
+    'lair_sea_1', 'lair_sea_2', 'lair_sea_3'
+  ]);
+  native(13, ['pr_murakami', 'pr_kurushima', 'pr_takeru']); // 동아시아토착어
+  native(14, ['pr_hongryeon']); // 조선어
+
   // 소굴의 두목에도 해적단·생김새
   (G.PIRATE_LAIRS || []).forEach(function (d) {
     d.band = LAIR_BAND[d.zone];

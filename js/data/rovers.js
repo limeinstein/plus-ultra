@@ -61,16 +61,16 @@
       st: [62, 84, 45, 72], sk: { acct: 3, hist: 2, survey: 1 }, skBoost: 1, lg: { 3: 3, 14: 3, 13: 1, 1: 1 },
       desc: '네덜란드 동인도 회사 상선 스페르베르호의 서기. 1653년 제주 앞바다에서 배가 부서져 살아남은 서른여섯 사람과 함께 열세 해를 조선에서 보냈다. 한양의 훈련도감, 강진의 병영, 여수의 좌수영 — 조선 말을 모국어처럼 한다. 밀린 품삯과 그 열세 해를 하루도 빠짐없이 일지에 적어 두었다.' },
     { id: 'omalley', name: '그레이스 오말리', short: '그라누알', g: 'f', style: 'ne', role: 'captain', tone: 'rush', pic: 'omalley', age: 'mid',
-      st: [82, 76, 86, 88], sk: { nav: 3, sword: 3, ops: 2 }, skBoost: 1, lg: { 3: 2, 0: 1, 2: 1 },
+      st: [82, 76, 86, 88], sk: { nav: 3, sword: 3, ops: 2 }, skBoost: 1, lg: { 3: 3, 0: 1, 2: 1 },
       desc: '아일랜드 서쪽 클루 만을 다스린 오말리 가문의 딸, 「그라누알」. 소녀 시절 아버지의 배에 타려고 머리를 짧게 잘랐다는 이야기가 있다. 갤리선을 몰고 클루 만을 지나는 배마다 통행세를 받았고, 잉글랜드 총독과도 맞섰다. 바다에서는 누구에게도 고개를 숙이지 않는다 — 여왕에게도.' },
     { id: 'bonny', name: '앤 보니', short: '앤', g: 'f', style: 'ne', role: 'captain', tone: 'rush', pic: 'bonny', age: 'young',
-      st: [74, 66, 84, 92], sk: { shoot: 3, sword: 2, ops: 1 }, skBoost: 1, lg: { 3: 3 },
+      st: [74, 66, 84, 92], sk: { shoot: 3, sword: 2, ops: 1 }, skBoost: 1, lg: { 3: 3, 11: 2 },
       desc: '아일랜드에서 태어나 캐롤라이나에서 자란 붉은 머리의 여해적. 남자 옷을 입고 권총 두 자루를 차고 다닌다. 「캘리코」 잭 래컴의 배에서 누구보다 먼저 적의 갑판에 뛰어들었다. 웃음소리가 크고, 겁쟁이를 가장 싫어한다.' },
     { id: 'mread', name: '메리 리드', short: '메리', g: 'f', style: 'ne', role: 'soldier', tone: 'plain', pic: 'mread', age: 'young',
-      st: [80, 70, 88, 84], sk: { sword: 3, shoot: 2, gun: 1 }, skBoost: 1, lg: { 3: 3, 2: 1 },
+      st: [80, 70, 88, 84], sk: { sword: 3, shoot: 2, gun: 1 }, skBoost: 1, lg: { 3: 3, 2: 1, 11: 2 },
       desc: '런던에서 태어나 어려서부터 남자 행세를 하며 살았고, 플랑드르에서 병사로 싸웠다. 서인도로 가는 배가 해적에게 잡히자 그대로 해적이 되었다. 말수가 적고 칼솜씨는 배에서 가장 매섭다. 앤 보니가 유일하게 비밀을 털어놓은 사람.' },
     { id: 'blackbeard', name: '에드워드 티치', short: '검은 수염', g: 'm', style: 'ne', role: 'captain', tone: 'rush', pic: 'blackbeard', age: 'mid',
-      st: [92, 72, 94, 70], sk: { gun: 3, ops: 3, sword: 2, nav: 1 }, skBoost: 1, lg: { 3: 3 },
+      st: [92, 72, 94, 70], sk: { gun: 3, ops: 3, sword: 2, nav: 1 }, skBoost: 1, lg: { 3: 3, 11: 2 },
       desc: '「검은 수염」. 가슴까지 내려오는 수염을 땋아 리본으로 묶고, 싸울 때면 모자 밑에 도화선을 꽂아 연기를 피운다 — 사람들은 지옥에서 온 악마라 했다. 그러나 그 무서운 겉모습은 싸우지 않고 항복을 받아 내려는 꾀였다. 포를 다루는 솜씨는 바다 위 누구보다 낫다.' }
   ];
   G.ROVERS_MATES = M.map(function (m) { return m.id; });

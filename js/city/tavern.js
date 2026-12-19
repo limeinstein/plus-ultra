@@ -549,7 +549,10 @@
   /** 서로 아는 말 가운데 가장 잘 통하는 것 — {lv:0~3, li:언어번호} */
   function comm(m) {
     var best = { lv: 0, li: -1 };
-    for (var k in m.lg) { var lv = Math.min(m.lg[k], R.lang(+k)); if (lv > best.lv) best = { lv: lv, li: +k }; }
+    for (var k in m.lg) {
+      var lv = Math.min(m.lg[k], R.lang(+k));
+      if (lv > best.lv || (lv > 0 && lv === best.lv && +k === m.nativeLang)) best = { lv: lv, li: +k };
+    }
     return best;
   }
   T.comm = comm;
@@ -562,7 +565,12 @@
     });
   };
   T._mateCard = function (m, c) { return mateCard(m, c, function () {}); };   // 시험용
-  T.mateSpeaker = function (m) { var cm = comm(m), li = cm.li; if (li < 0) for (var k in m.lg) { if (li < 0 || m.lg[k] > m.lg[li]) li = +k; } return { name: m.name, portrait: G.Scenes.mateSpec(m.id), half: G.Img.chain.mateHalf(m.id), lang: cm.lv, li: li >= 0 ? li : null }; };
+  T.mateSpeaker = function (m) {
+    var cm = comm(m), li = cm.li;
+    if (li < 0 && m.nativeLang != null) li = m.nativeLang;
+    if (li < 0) for (var k in m.lg) { if (li < 0 || m.lg[k] > m.lg[li]) li = +k; }
+    return { name: m.name, portrait: G.Scenes.mateSpec(m.id), half: G.Img.chain.mateHalf(m.id), lang: cm.lv, li: li >= 0 ? li : null };
+  };
   function skillLine(m) {
     var out = [];
     for (var k in m.sk) { var d = G.SKILL_BY_ID[k]; if (d) out.push(d.name + ' ' + m.sk[k]); }
@@ -771,7 +779,9 @@
     cols.appendChild(sk);
     // 말
     var lg = U.el('div', 'mc-col wide');
-    var keys = Object.keys(m.lg || {}).sort(function (a, b) { return m.lg[b] - m.lg[a]; });
+    var keys = Object.keys(m.lg || {}).sort(function (a, b) {
+      return m.lg[b] - m.lg[a] || Number(+b === m.nativeLang) - Number(+a === m.nativeLang);
+    });
     lg.innerHTML = '<h5>말</h5>' + (keys.length ? keys.map(function (k) {
       var mine = R.lang(+k), lv = Math.min(m.lg[k], mine);
       return '<div class="pipline' + (lv ? ' ok' : '') + '"><span>' + G.LANGS[k] + '</span><i>' + pips(m.lg[k]) + '</i>' +

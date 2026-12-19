@@ -85,7 +85,17 @@
     var skills = Object.assign({}, cfg.skills, cfg.specialties[Math.floor(roll(p.id, 'specialty') * cfg.specialties.length)]);
     var d = Object.assign({}, base || {
       id: id, name: p.name, g: p.g || 'm', desc: p.desc, y: p.y.slice(), reg: [port.region],
-      style: G.Img.folkStyle(port), lg: { [port.lang]: 3 }, wantedFace: 'wanted/' + (p.aliasOf || p.id)
+      style: G.Img.folkStyle(port), wantedFace: 'wanted/' + (p.aliasOf || p.id)
+    });
+    // 동료 원본과 옛 일지의 항구 말은 그대로 두고 출신지와 활동 해역의 말을 보탠다.
+    d.lg = base ? Object.assign({}, base.lg) : { [port.lang]: cfg.nativeLevel };
+    if (p.nativeLang != null) {
+      d.nativeLang = p.nativeLang;
+      d.lg[p.nativeLang] = cfg.nativeLevel;
+    }
+    p.zones.forEach(function (zone) {
+      var li = cfg.localLang[zone];
+      if (li != null) d.lg[li] = Math.max(d.lg[li] || 0, cfg.localLevel);
     });
     d.st = cfg.stats.map(function (range, i) {
       var stat = range[0] + Math.floor(roll(p.id, 'stat' + i) * (range[1] - range[0] + 1));

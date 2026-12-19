@@ -627,9 +627,10 @@
   };
 
   // ---------------------------------------------------------------- 말 배우기
-  /** 부하의 모국어 (가장 잘하는 말) */
+  /** 명부에 모국어가 없을 때만 가장 잘하는 말로 정한다. */
   CB.nativeLang = function (m) {
     var d = G.MATE[m.id]; if (!d || !d.lg) return null;
+    if (d.nativeLang != null) return d.nativeLang;
     var best = null, lv = 0;
     Object.keys(d.lg).forEach(function (k) { if (d.lg[k] > lv) { lv = d.lg[k]; best = +k; } });
     return best;
