@@ -2,7 +2,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),{pathToFileURL}=require('url');
 const {chromium}=require('../tools/procedural_art/node_modules/playwright-core');
-const root=path.resolve(__dirname,'..'),out=path.join(root,'artifacts/town-daynight-20261218');
+const root=path.resolve(__dirname,'..'),out=process.env.OUT||path.join(root,'artifacts/town-daynight-20261218');
 fs.mkdirSync(out,{recursive:true});
 const full=process.argv.includes('--all');
 (async()=>{
@@ -93,12 +93,14 @@ const full=process.argv.includes('--all');
        if(!await Scenes.sea.enterPort(G.CITY_DATA[0]))throw Error('입항 실패');
        return {time,d,saved,before,waiting,moved};
     });
-    await wait(()=>G.Game.sceneName==='city'&&G.Town.active()&&!G.Scenes.city.isBusy()&&document.querySelector('.town-time'));
+    await wait(()=>G.Game.sceneName==='city'&&G.Town.active()&&!G.Scenes.city.isBusy()&&document.querySelector('.city-clock time'));
     await shot('arrival','ui');
     report.arrival=await p.evaluate(()=>{
       const s=G.Game.state, st=G.Town.runtime(),C=G.Scenes.city;
-      const arrived={hour:s.cityHour,day:s.day,phase:st.tod,clock:document.querySelector('.town-time').textContent};
+      const arrived={hour:s.cityHour,day:s.day,phase:st.tod,clock:document.querySelector('.city-clock time').textContent};
       if(G.State.deserialize(G.State.serialize()).cityHour!==s.cityHour)throw Error('도시 시각 저장');
+      C.update(1);if(s.cityHour!==arrived.hour)throw Error('입항 직후 자동 진행');
+      document.querySelector('.clock-toggle').click();
       const busy=G.UI.busy;G.UI.busy=()=>true;C.update(.25);G.UI.busy=busy;
       if(s.cityHour!==arrived.hour)throw Error('대화 중 시각 진행');
       C.update(.25);if(!(s.cityHour>arrived.hour))throw Error('거리 시간 정지');
@@ -135,14 +137,15 @@ const full=process.argv.includes('--all');
         Game.state=save;
         await Game.go('city',{cityId:0,load:true});
       },old);
-      await wait(()=>G.Town.active()&&!G.Scenes.city.isBusy()&&document.querySelector('.town-time'));
-      const info=await p.evaluate(()=>[G.Game.state.cityHour,G.Town.runtime().tod,document.querySelector('.town-time').textContent]);
+      await wait(()=>G.Town.active()&&!G.Scenes.city.isBusy()&&document.querySelector('.city-clock time'));
+      const info=await p.evaluate(()=>[G.Game.state.cityHour,G.Town.runtime().tod,document.querySelector('.city-clock time').textContent]);
       assert.deepEqual(info,old?[12,'day','12:00']:[22.5,'night','22:30']);
       report.reload.push(info);
     }
     report.cycle=await p.evaluate(()=>{
       const {Game,Scenes:{city:C},Town}=G, s=Game.state, date=s.day;
       const cycle=[];
+      document.querySelector('.clock-toggle').click();
       for(let i=0;i<360;i++){
         C.update(G.FX.townLight.cycleSeconds/360);
         const phase=Town.runtime().tod;

@@ -98,6 +98,7 @@ const { chromium } = playwright;
       const i18n = G.I18N, language = i18n.lang;
       try {
         for (const id of ['en', 'es', 'de', 'vi', 'zh-Hans', 'zh-Hant']) {
+          await i18n.load(id);   // 파일판은 언어를 고를 때 번역표를 읽는다.
           i18n.lang = id;
           const tip = i18n.tr(window.__qaFadTip, true);
           ok(tip && tip.includes('90') && tip.includes('3') && (tip.match(/30\s*%/g) || []).length === 2,

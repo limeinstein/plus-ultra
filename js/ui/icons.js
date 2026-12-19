@@ -49,6 +49,8 @@
     skull: '<path d="M5 11a7 7 0 1114 0c0 2.5-1.3 3.8-2.5 4.6V19h-9v-3.4C6.3 14.8 5 13.5 5 11z"/><circle cx="9.3" cy="11" r="1.6"/><circle cx="14.7" cy="11" r="1.6"/><path d="M10 19v-2M14 19v-2"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     moon: '<path d="M19 15.5A8 8 0 118.5 5a6.5 6.5 0 0010.5 10.5z"/>',
+    clock: '<circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/>',
+    lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3M12 14v3"/>',
     hourglass: '<path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>',
     horse: '<path d="M7 21v-5.5L4.5 13l1.8-4.2L10 6.5l.8-3.3 2.2 2.3 4 1.2 3.4 4.3-1.4 2-3.2-1.2-2 2.6V21"/><path d="M9.5 21v-4"/><circle cx="15.2" cy="8.6" r=".6" fill="currentColor"/>',
     tent: '<path d="M2 20l10-15 10 15z"/><path d="M12 5v15M9 20l3-5 3 5"/>',

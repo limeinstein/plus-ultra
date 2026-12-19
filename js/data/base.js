@@ -661,6 +661,7 @@
     crewPetAntics: { chance: 0.02 },   // 두 동물의 장난: 해당 조합을 데리고 있으면 하루 한 번 2%
     petTowns: { parrot: [215, 214, 216], budgie: [317], lemur: [103], gibbon: [162], tarsier: [171], snowmonkey: [297, 193] },
     bankMonthlyRate: 0.003,   // 예금 원금에만 붙는 월 이자
+    donation: { goldPerFame: 1000, goldPerNotoriety: 200 },   // 기부로 기본 사교 명성 1을 얻거나 악명 1을 낮추는 금액
     crewPetRecovery: { fatigue: 65, chance: 0.04, fatigueDrop: 10, disciplineGain: 5, cooldown: 14,
       pets: [
         { id: 'shiba', item: 'r_shiba_baby', name: '시바견', group: 'dog' },
@@ -1124,6 +1125,9 @@
     // 도시 업무에 드는 시간. 게임 날짜로 계산하는 숙박·출항·훈련 등의 일수는 별도다.
     cityWork: {
       perHour: 5, escort: 90, restPerNight: 15, fullNights: 5,
+      // 문을 여는 시각은 포함하고 닫는 시각부터는 입장을 막는다. 야시장은 도시마다 장날이 다르다.
+      opening: { start: 8, end: 20, tavernEnd: 4, nightEnd: 3, marketPeriod: 3,
+        always: ['home', 'inn', 'church'] },
       // 기본 피로를 더하고 회복량을 뺀 뒤에만 0~100으로 제한한다.
       relief: { drink: 8, treat: 15, chat: 8, visitFriend: 14, saleGrowth: 10, pray: 10, heal: 15, street: 2 },
       persuasion: { easy: .65, hard: .35, success: 50 }, skillDays: 10,

@@ -33,11 +33,19 @@
   };
   MP.ALLOW = ALLOW;
   var AUTO = null;
-  function esc(t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
   function build() {
-    // 자리 이름이 붙은 사람(「통제사 이순신」「4개 영주국 공동 통치(시코텐카틀 1세·…)」)도 찾도록 낱말 경계로 본다
-    var seats = [];
-    function put(n, why) { n = String(n || '').trim(); if (n) seats.push([n, why]); }
+    // 「통제사 이순신」「공동 통치(시코텐카틀 1세·…)」도 찾도록 낱말 시작마다 앞 세 글자로 묶는다.
+    // 항해사마다 군주 표 전체를 다시 훑지 않고, 겹치면 먼저 나온 자리의 까닭을 쓴다.
+    var seats = new Map();
+    function put(n, why) {
+      n = String(n || '').trim();
+      for (var i = 0; i <= n.length - 3; i++) {
+        if (i && !/[\s(·,/]/.test(n[i - 1])) continue;
+        var key = n.slice(i, i + 3);
+        if (!seats.has(key)) seats.set(key, []);
+        seats.get(key).push([n.slice(i), why]);
+      }
+    }
     (G.SPONSORS || []).forEach(function (sp) { (sp.holders || []).forEach(function (h) { put(h[2], '후원자 (' + (sp.title || sp.id) + ')'); }); });
     Object.keys(G.RULERS || {}).forEach(function (k) { (G.RULERS[k] || []).forEach(function (h) { put(h[2], '후원자의 대 (' + k + ')'); }); });
     Object.keys(G.NATION_LEADERS || {}).forEach(function (k) { (G.NATION_LEADERS[k] || []).forEach(function (h) { if (h) put(h[2], '나라의 군주 (' + k + ')'); }); });
@@ -50,8 +58,11 @@
       if ((m.tale || m.eventOnly) && !(G.Story && G.Story.isFreeCast && G.Story.isFreeCast(m))) return;   // 사건으로만 만나는 사람은 술집에 나오지 않는다
       var n = m.name, why = rivals[n] ? '경쟁 탐험가(라이벌)' : '';
       if (!why && n.length >= 3) {
-        var re = new RegExp('(^|[\\s(·,/])' + esc(n) + '($|[\\s)·,/(])');
-        for (var i = 0; i < seats.length; i++) if (seats[i][0] === n || (seats[i][0].indexOf(n) >= 0 && re.test(seats[i][0]))) { why = seats[i][1]; break; }   // indexOf로 먼저 걸러 정규식은 이름이 들어 있는 자리에만 (QA 2026-12-05)
+        var matches = seats.get(n.slice(0, 3)) || [];
+        for (var i = 0; i < matches.length; i++) {
+          var text = matches[i][0];
+          if (text.startsWith(n) && (text.length === n.length || /[\s)·,/(]/.test(text[n.length]))) { why = matches[i][1]; break; }
+        }
       }
       if (why) AUTO[m.id] = why;
     });

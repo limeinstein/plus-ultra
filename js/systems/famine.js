@@ -169,13 +169,6 @@
   function thumbOf(id) { var g = G.GOOD[id], k = g && G.Img && G.Img.chain && G.Img.chain.good ? G.Img.pick(G.Img.chain.good(g)) : null; return k ? G.Img.src(k) : null; }
 
   // ---------------------------------------------------------------- 구호 (장부에 쌓고 명성을 준다)
-  /** 명성 n(오른 뒤의 값)을 사교 갈래에 꼭 그만큼 더한다 */
-  function addFame(n) {
-    if (!(n > 0) || !G.Fame) return 0;
-    var mul = (G.Fame.MUL && G.Fame.MUL.so) || 1, got = G.Fame.add('so', Math.floor(n / mul)), rest = n - got;
-    if (rest > 0) { var p = S().player, b = G.Fame.sync(); b.so = (b.so || 0) + rest; p.fame = (p.fame || 0) + rest; }
-    return n;
-  }
   /** 구호: kind 'food'|'seed', 물건 id, 통 q, 도시 c — {q, pts, fame, reached: 'min'|'full'|null} */
   FM.give = function (F, kind, id, q, c) {
     var T = st(); if (!T || !F || FM.done(F)) return null;
@@ -187,7 +180,7 @@
     var bag = kind === 'seed' ? T.seed : T.food; bag[F.id] = (bag[F.id] || 0) + q;
     if (kind === 'food' && G.Econ && G.Econ.onSell && c) G.Econ.onSell(c, id, q);   // 나눠 준 먹을거리도 모자람을 채운다 — 값이 내려온다
     var want = FM.fameFor(F, p1), had = FM.given(F), fm = Math.max(0, want - had);
-    if (fm) { addFame(fm); T.fame[F.id] = had + fm; }
+    if (fm) { G.Fame.addExact('so', fm); T.fame[F.id] = had + fm; }
     var mn = FM.minPts(F), reached = p1 >= need ? 'full' : p0 < mn && p1 >= mn ? 'min' : null;
     var gn = kind === 'seed' ? seedName(id) : G.GOOD[id].name;
     G.State.log(title(F) + ' — ' + (c ? c.name + ' 교역소에 ' : '') + gn + ' ' + U.num(q) + '통을 ' + (kind === 'seed' ? '모종으로 전했다' : '나눠 주었다') + '. 구호 장부 ' + U.num(p1) + '/' + U.num(need) + '점' + (fm ? ' · 사교 명성 +' + U.num(fm) : ''));

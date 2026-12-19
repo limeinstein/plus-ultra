@@ -234,8 +234,17 @@
   function stagePos(e) { return viewport.point(e, G.Game.canvases().overlay); }
   // st.qo: 이번 장면을 그릴 때 쓴 해일 흔들림(화면 px, js/art/quakefx.js) — 카메라(st.cam)에는 더하지 않고 그리기·클릭 변환에만
   function toWorld(x, y) { var o = st.qo, lon = st.cam.lon + (x - (o ? o[0] : 0) - viewport.cx) / st.cam.zoom, lat = st.cam.lat - (y - (o ? o[1] : 0) - viewport.cy) / st.cam.zoom; return G.Terrain ? G.Terrain.unproject(lon, lat) : [lon, lat]; }
-  function project(cam, lon, lat, o) { var rise = G.Terrain ? G.Terrain.lift(lon, lat) : 0; return [viewport.cx + G.Geo.wrapLon(lon - cam.lon) * cam.zoom + (o ? o[0] : 0), viewport.cy - (lat + rise - cam.lat) * cam.zoom + (o ? o[1] : 0)]; }
+  function project(cam, lon, lat, o, out) {
+    var rise = G.Terrain ? G.Terrain.lift(lon, lat) : 0;
+    var x = viewport.cx + G.Geo.wrapLon(lon - cam.lon) * cam.zoom + (o ? o[0] : 0);
+    var y = viewport.cy - (lat + rise - cam.lat) * cam.zoom + (o ? o[1] : 0);
+    if (!out) return [x, y];
+    out[0] = x; out[1] = y; return out;
+  }
   function toScreen(lon, lat) { return project(st.cam, lon, lat, st.qo); }
+  // 항적은 점 하나를 그린 뒤 다음 점을 읽는다. 다른 표식에는 각자 보관할 좌표를 돌려준다.
+  var wakePoint = [0, 0];
+  function wakeScreen(lon, lat) { return project(st.cam, lon, lat, st.qo, wakePoint); }
   // 아직 출항하지 않아도 항구 앞의 숲과 바위를 실제 항해와 같은 자리에 한 조각씩 준비한다.
   SEA.prepareShore = function (cam) {
     if (!G.TerrainArt) return true;
@@ -2745,7 +2754,7 @@
     });
     // 항적과 물보라는 수면 아래의 물고기 떼 위에 얹는다.
     if (st.shipWater && G.SeaFX) Object.keys(st.shipWater).forEach(function(key) {
-      var water=st.shipWater[key];G.SeaFX.draw(water.fx,ctx,toScreen,z,water.len*z);
+      var water=st.shipWater[key];G.SeaFX.draw(water.fx,ctx,wakeScreen,z,water.len*z);
     });
     if (G.SeaMonsters) G.SeaMonsters.drawSea(ctx, toScreen, z, st.t);
     // npcs

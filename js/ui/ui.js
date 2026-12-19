@@ -520,6 +520,10 @@
         else h += '<div class="cell' + (c.cls ? ' ' + c.cls : '') + '" data-k="' + (c.k || '') + '">' + (c.icon ? G.icon(c.icon) : '') + '<span>' + c.text + '</span></div>';
       });
       hudEl.innerHTML = h;
+      // 날짜 값만 갱신할 때도 옆의 시계와 단추는 같은 자리에 둔다.
+      cells.forEach(function (c) {
+        if (c.extra) hudEl.querySelector('[data-k="' + c.k + '"] .tv').appendChild(c.extra);
+      });
       if (G.Records && framed) G.Records.mount(hudEl);
       var nb = hudEl.querySelector('.notice-btn'); if (nb) { nb.addEventListener('click', function (e) { e.stopPropagation(); if (!UI.busy()) UI.openNotices(); }); badge(); }
       if (UI.noticeSettings) UI.noticeSettings();
@@ -2049,6 +2053,7 @@
         parts.every(function (p) { return subInline(p, opts); });
       var detail = parts.length > 1 ? parts.map(U.esc).join('<br>') : it.sub;
       var d = U.el('div', 'cmd' + (it.dim ? ' dim' : '') + (it.exit ? ' exit' : ''), G.icon(it.icon || 'chev') + '<span>' + it.label + '</span>' + (inline ? '<span class="sub">' + detail + '</span>' : ''));
+      if (town && it.kind) d.dataset.building = it.kind;
       if (shortcuts) {
         var shortcut = it.exit ? 'Escape' : shortcuts.charAt(shortcutIndex++);
         if (shortcut) {

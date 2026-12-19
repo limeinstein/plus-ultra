@@ -2063,7 +2063,7 @@ void main(){
     gl.deleteTexture(h.tex);gl.deleteTexture(h.course);gl.deleteFramebuffer(h.fbo);gl.deleteRenderbuffer(h.depth);
   }
   Renderer.prototype._renderHydro=function(c){
-    var gl=this.gl,f=G.FX.terrainWorld,side=f.atlasSide||768,pad=(f.reliefMax||0)*2,batch=G.Hydro.rasterSegments(c.lon,c.lat,c.w/c.zoom+pad,c.h/c.zoom+pad,true),h=c.hydro;
+    var gl=this.gl,f=G.FX.terrainWorld,side=f.atlasSide||768,pad=(f.reliefMax||0)*2,batch=G.Hydro.rasterSegments(c.lon,c.lat,c.w/c.zoom+pad,c.h/c.zoom+pad,true);
     if(!this.hydroVAO){
       var prog=this.hydroProgram;this.hydroUniform={rect:gl.getUniformLocation(prog,'uRect'),side:gl.getUniformLocation(prog,'uSide')};this.hydroVAO=gl.createVertexArray();gl.bindVertexArray(this.hydroVAO);
       var corners=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,0,1,1,0,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
@@ -2072,6 +2072,15 @@ void main(){
       this.hydroUniform.widths=gl.getUniformLocation(prog,'uWidths');
       for(var i=1;i<=3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?2:4,gl.FLOAT,false,40,(i-1)*16);gl.vertexAttribDivisor(i,1);}
     }
+    var h=hydroTarget(gl,c,side);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,h.fbo);gl.viewport(0,0,side,side);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);gl.clearDepth(1);gl.clearColor(1,1,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(this.hydroProgram);gl.uniform1f(this.hydroUniform.repeat,f.fresh.current[0]);
+    gl.uniform2f(this.hydroUniform.widths,f.fresh.reach[0],f.fresh.reach[1]);
+    gl.bindVertexArray(this.hydroVAO);gl.bindBuffer(gl.ARRAY_BUFFER,this.hydroBuffer);gl.bufferData(gl.ARRAY_BUFFER,batch.data,gl.DYNAMIC_DRAW);gl.uniform4fv(this.hydroUniform.rect,batch.rect);gl.uniform1f(this.hydroUniform.side,side);gl.drawArraysInstanced(gl.TRIANGLES,0,6,batch.count);gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    h.rect=batch.rect;c.hydroReady=true;this.stats.hydroSegments=batch.count;this.stats.hydroBackend='GPU';
+  };
+  function hydroTarget(gl,c,side){
+    var h=c.hydro;
     if(!h||h.side!==side){
       freeHydro(gl,h);
       h=c.hydro={tex:gl.createTexture(),fbo:gl.createFramebuffer(),depth:gl.createRenderbuffer(),side:side};gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,h.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,side,side,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
@@ -2084,13 +2093,21 @@ void main(){
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,h.course,0);
       gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
-      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('수로 거리장 프레임버퍼를 만들 수 없습니다.');
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+        freeHydro(gl,h);c.hydro=null;
+        throw new Error('수로 거리장 프레임버퍼를 만들 수 없습니다.');
+      }
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER,h.fbo);gl.viewport(0,0,side,side);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);gl.clearDepth(1);gl.clearColor(1,1,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(this.hydroProgram);gl.uniform1f(this.hydroUniform.repeat,f.fresh.current[0]);
-    gl.uniform2f(this.hydroUniform.widths,f.fresh.reach[0],f.fresh.reach[1]);
-    gl.bindVertexArray(this.hydroVAO);gl.bindBuffer(gl.ARRAY_BUFFER,this.hydroBuffer);gl.bufferData(gl.ARRAY_BUFFER,batch.data,gl.DYNAMIC_DRAW);gl.uniform4fv(this.hydroUniform.rect,batch.rect);gl.uniform1f(this.hydroUniform.side,side);gl.drawArraysInstanced(gl.TRIANGLES,0,6,batch.count);gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    h.rect=batch.rect;c.hydroReady=true;this.stats.hydroSegments=batch.count;this.stats.hydroBackend='GPU';
+    return h;
+  }
+  // 첫 항해 중에 뒤쪽 지도의 수로 판을 검사하면 앞서 맡긴 그림까지 기다린다.
+  // 출항 준비가 끝날 때 같은 크기의 빈 판만 마련한다. 수로 자체는 실제 이동 위치에서 그린다.
+  Renderer.prototype.prepareSeaSpare=function(){
+    var front=this.caches[0],gl=this.gl;
+    if(this.lost||gl.isContextLost()||this.job||!front||!front.ready||!front.hydro)return;
+    var back=this._backCache(front.w,front.h);
+    try { hydroTarget(gl,back,front.hydro.side); }
+    finally { gl.bindFramebuffer(gl.FRAMEBUFFER,null); }
   };
   Renderer.prototype._common = function (u, view, W, H, zoom) {
     var gl = this.gl,ds=G.Terrain&&G.Terrain.size(),hyd=this._activeHydro;

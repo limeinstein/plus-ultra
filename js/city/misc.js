@@ -311,6 +311,7 @@
     return [
       { label: '구입', transaction: true, icon: 'coin', onClick: function () { return MK.buy(c); } },
       { label: '매각', transaction: true, icon: 'sack', onClick: function () { return MK.sell(c); } },
+      G.BlackMarket && G.CityWork.business('market').night && G.BlackMarket.menuItem(c),
       { label: '시세', icon: 'chart', sub: '물건 값 ' + Math.round(U.sum(Object.keys(R.ITEM_CATS), function (k) { return R.itemMult(c, { id: '_', kind: k }); }) / Object.keys(R.ITEM_CATS).length * 100) + '%', onClick: function () { return C.B.trade.quotes(c); } },
       acctLv() ? { label: R.purser() ? '값 후려치기' : '값 깎기', icon: 'scales', sub: mkDeal() ? (mkDeal().ok ? '성공 · 결제 협상 ' + Math.max(0, (G.Acct ? G.Acct.marketDeals() : acctLv()) - ((C.current() && C.current().mkBuyDeals) || 0)) + '번' : '실패') : R.purser() ? '경리 ' + R.purser().name : '회계 ' + acctLv(), dim: !!(C.current() && C.current().mk), onClick: function () { return MK.haggle(c); } } : null,
       { label: '소지품', work: 'free', icon: 'chest', sub: R.slotsUsed() + '/' + R.ITEM_MAX, onClick: function () { return G.Info.open('items'); } },
@@ -554,14 +555,20 @@
     ];
   };
   CH.donate = async function (c) {
-    var s = S();
-    var n = await UI.number({ title: '기부', text: '얼마를 기부하시겠습니까? 악명이 줄고 세상의 평판이 오릅니다.', min: 0, max: s.player.gold, value: Math.min(s.player.gold, 500), unit: '닢', quick: [100, 1000, 10000].filter(function (amount) { return amount <= s.player.gold; }).map(function (amount) { return { label: U.num(amount) + '닢', value: amount }; }) });
+    var s = S(), k = G.BALANCE.donation, faith = R.skill('theo') + 1;
+    function base(amount) { return Math.floor(amount / k.goldPerFame) * faith; }
+    function reduction(amount) { return Math.min(s.player.notoriety || 0, Math.floor(amount / k.goldPerNotoriety)); }
+    function result(fame, dn) { return '사교 명성 +' + U.num(fame) + (dn ? ' · 악명 -' + U.num(dn) : ''); }
+    var n = await UI.number({ title: '기부', text: '얼마를 기부하시겠습니까? 악명이 줄고 세상의 평판이 오릅니다.',
+      min: 0, max: s.player.gold, value: Math.min(s.player.gold, 500), unit: '닢',
+      quick: [100, 1000, 10000].filter(function (amount) { return amount <= s.player.gold; }).map(function (amount) { return { label: U.num(amount) + '닢', value: amount }; }),
+      info: function (amount) { return result(G.Fame.mul('so', base(amount)), reduction(amount)); }
+    });
     if (!n || n > s.player.gold) return;
     s.player.gold -= n;
-    var dn = Math.floor(n / 200); s.player.notoriety = Math.max(0, s.player.notoriety - dn);
-    var fame = Math.floor(n / 1000) * (R.skill('theo') + 1);
-    fame = G.Fame.add('so', fame);
-    await C.say(priest(c), '당신의 선행은 반드시 보답받을 것이오.' + (fame ? '\n(명성 +' + fame + ')' : '') + (dn ? ' (악명 -' + dn + ')' : ''));
+    var dn = reduction(n); s.player.notoriety = (s.player.notoriety || 0) - dn;
+    var fame = G.Fame.add('so', base(n));
+    await C.say(priest(c), '당신의 선행은 반드시 보답받을 것이오.\n(' + result(fame, dn) + ')');
   };
   CH.pray = async function (c) {
     var s = S(), cur = C.current();

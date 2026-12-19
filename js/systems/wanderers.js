@@ -43,8 +43,9 @@
     }
     // 옛 일지에서 얼굴이 겹치면 이미 태운 사람의 초상부터 지킨다.
     var hired = new Set((s.mates || []).map(function (m) { return m.id; }));
+    var saved = portraitRoster(null, true);
     WD.list().sort(function (a, b) { return Number(hired.has(a.id)) - Number(hired.has(b.id)); }).forEach(function (d) {
-      WD.fixPortrait(d);   // 옛 저장의 합성 묶음·잘못된 무릎상도 완성된 한 쌍으로 바꾼다
+      WD.fixPortrait(d, null, null, saved);   // 옛 저장의 합성 묶음·잘못된 무릎상도 완성된 한 쌍으로 바꾼다
       if (G.MateSkills) G.MateSkills.wander(d);
       register(d);
     });   // 옛 저장의 철새도 특기를 한 번 더 받는다
@@ -124,24 +125,30 @@
     return out;
   };
   function portraitFile(key) { return key && ((G.Img && G.Img.file && G.Img.file(key)) || key); }
-  // 새로 여럿을 뽑을 때만 명부를 한 번 읽는다. 일지 복원은 본인만 빼고 매번 다시 확인한다.
-  function portraitRoster(except) {
-    var s = S(), used = new Set(), bodies = new Set();
-    function reservePair(key, half) {
+  // 복원할 때는 같은 그림을 쓴 인원수를 세어 두고, 차례가 온 본인 몫만 잠시 뺀다.
+  function portraitRoster(except, restoring) {
+    var s = S(), used = new Map(), bodies = new Map();
+    function change(counts, file, delta) {
+      var n = (counts.get(file) || 0) + delta;
+      if (n > 0) counts.set(file, n);
+      else counts.delete(file);
+    }
+    function reservePair(key, half, delta) {
       if (!key) return;
-      used.add(portraitFile(key));
-      bodies.add(portraitFile(half || key + '_half'));
+      change(used, portraitFile(key), delta);
+      change(bodies, portraitFile(half || key + '_half'), delta);
     }
-    function reserve(m) {
+    function adjust(m, delta) {
       if (m.id === except) return;
-      reservePair(m.face, m.halfKey);
-      reservePair(m.youngFace);
-      if (!m.wd) reservePair('portraits/mates/' + m.id);
+      reservePair(m.face, m.halfKey, delta);
+      reservePair(m.youngFace, null, delta);
+      if (!m.wd) reservePair('portraits/mates/' + m.id, null, delta);
     }
-    ((s && s.wander && s.wander.retiredFaces) || []).forEach(function (key) { reservePair(key); });
+    function reserve(m) { adjust(m, 1); }
+    ((s && s.wander && s.wander.retiredFaces) || []).forEach(function (key) { reservePair(key, null, 1); });
     G.MATES.forEach(reserve);
     if (s && s.wander) WD.list().forEach(reserve);
-    return { faces: used, bodies: bodies, reserve: reserve };
+    return { faces: used, bodies: bodies, reserve: reserve, release: restoring ? function (m) { adjust(m, -1); } : null };
   }
   WD.newRoster = function () {
     var roster = portraitRoster();
@@ -164,6 +171,7 @@
     if (!pool && d.folk && G.FolkJoin && G.FolkJoin.portraitPool) pool = G.FolkJoin.portraitPool(d);
     if (!pool) pool = WD.facePool(d.style || 'ib', d.g, d.type, d.nat || (d.local === 'china' ? 'CN' : d.local));
     var s = S(), list = roster || portraitRoster(d.id);
+    if (list.release) list.release(d);
     // 윗대의 초상은 이 사람에게만 제외한다.
     var skipFace = avoid && portraitFile(avoid), skipBody = avoid && portraitFile(avoid + '_half');
     // 전용 명단이 생기기 전에 이미 고용한 중국 철새는 저장된 얼굴을 계속 쓴다.
@@ -181,7 +189,7 @@
     if (d.face && d.borrowedFace) delete d.borrowedFace;
     d.halfKey = d.face ? d.face + '_half' : null;
     d.drawPortrait = !d.face;
-    if (roster) { roster.names[d.name] = 1; roster.reserve(d); }
+    if (roster) { if (roster.names) roster.names[d.name] = 1; roster.reserve(d); }
     return d;
   };
 

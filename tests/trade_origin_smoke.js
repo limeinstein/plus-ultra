@@ -47,6 +47,9 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       s.fleet.cargo[gid].q = 5; const nl = R.cargoLots(s.fleet.cargo[gid]); out.norm = Object.keys(nl).reduce((a, k) => a + nl[k].q, 0);
       const old = { q: 4, cost: 100, from: other.id, d: s.day }; out.oldSave = JSON.stringify(R.cargoLots(old));
       const prize = { q: 3, cost: 0, from: null, prize: true }; out.prize = R.cargoFromText(prize);
+      s.fleet.cargo[gid] = { ...prize, d: s.day };
+      pick = gid; qty = 3; await T.sell(c);
+      out.prizeRow = sellRow;
       // ⑤ 시장 물건: 산 도시가 달라도 한 칸으로 묶고(산 곳마다 치른 값은 it.buys — rules.js R.addMarketItems), 산 도시 시장에서는 치른 값까지만
       s.player.items = [];
       R.addMarketItems('rapier', 1, c.id, 1); R.addMarketItems('rapier', 1, other.id, 1); R.addMarketItems('rapier', 1, c.id, 3);
@@ -65,6 +68,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(r.mixed.got > 25 && r.mixed.left[0] && r.mixed.left[0].q === 5 && !Object.keys(r.mixed.left).some(k => k !== '0'), '섞인 짐 5통을 팔면 다른 곳(' + r.other + ')에서 산 몫부터 시세로 (' + r.mixed.got + '닢) — 남은 짐: ' + r.mixed.text);
     ok(r.norm === 5, '짐이 줄면 산 곳 몫도 맞춘다 (10 → 5)');
     ok(r.oldSave.indexOf('"q":4') > 0 && r.prize === '나포·노획', '옛 저장은 처음 산 곳으로, 나포한 짐은 「나포·노획」');
+    ok(/나포·노획/.test(r.prizeRow) && !/\+0%/.test(r.prizeRow), '구입 비용 없는 노획 화물은 매각 목록에 +0%를 표시하지 않는다');
     ok(r.items.stacks === 1 && r.items.qty === 3 && r.items.herePaid === 2 && r.items.therePaid === 1 && r.items.hereVal === 2, '시장 물건: 산 도시가 달라도 한 칸(' + r.items.stacks + '칸 ' + r.items.qty + '개) · 산 곳마다 치른 값(평균 ' + r.items.herePaid + '·' + r.items.therePaid + '닢) · 산 도시 시장에서는 치른 값(' + r.items.hereVal + '닢)까지만');
     ok(r.items.thereVal <= 1, '다른 도시에서도 거기서 산 적이 있으면 그곳에서 치른 값까지만 (' + r.items.thereVal + '닢)');
     ok(!errors.length, '콘솔 오류 0 ' + errors.join(' | '));

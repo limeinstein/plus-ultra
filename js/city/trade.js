@@ -27,6 +27,7 @@
   };
   async function blocked(c, id, side) {
     var why = G.Sakoku && G.Sakoku.tradeBlock(c, id, side);
+    if (!why && id && side === 'buy' && G.Prohibition) why = G.Prohibition.buyBlock(c, id);   // 금주령: 술은 들이지 않는다 (js/systems/prohibition.js)
     if (!why) return false;
     await C.say(keeper(), why); return true;
   }
@@ -58,7 +59,7 @@
       { label: '회화', work: 'chat', icon: 'people', onClick: function () { return T.talk(c); } },
       { label: '시세', icon: 'chart', sub: R.market(c.id).ev ? R.market(c.id).ev : '품목 갈래별 값', onClick: function () { return T.quotes(c); } },
       { label: R.purser() ? '값 후려치기' : '값 깎기', icon: 'scales', sub: h ? (h.ok ? '성공' : '실패') : (T.hagLeft(c) < T.hagMax() ? '남은 흥정 ' + T.hagLeft(c) + '번' : R.purser() ? '경리 ' + R.purser().name : G.Court && G.Court.haggle(c) ? '귀족의 권한' : G.Acct && T.hagMax() > 1 ? '흥정 ' + T.hagMax() + '번' : ''), dim: !!h, onClick: function () { return T.haggle(c); } },
-      G.BlackMarket && G.BlackMarket.open(c) ? { label: '뒷골목 암시장', transaction: true, icon: 'seal', sub: '회계 ' + G.Acct.lv() + ' · 비밀 거래', onClick: function () { return G.BlackMarket.visit(c); } } : null,
+      G.BlackMarket && G.BlackMarket.menuItem(c),
       debts.length ? { label: '빚을 받으러 간다', icon: 'scroll', sub: debts[0].who, onClick: function () { return T.debt(c, debts[0]); } } : null,
       G.Escort ? G.Escort.menuItem(c) : null     // 호위를 청하는 상인 · 호위 중인 상인 (js/systems/escort.js)
     ];
@@ -140,7 +141,8 @@
   function relK(c, k) { return G.Rel ? G.Rel.priceK(c, k) : 1; }   // 나라 사이의 관계: 동맹·우호면 이득, 냉랭하면 손해 (js/systems/relations.js)
   function buyP(c, id) { var p = R.buyPrice(c, id); var h = hag(), d = duty(c); if (d) p = Math.max(1, Math.round(p * (1 - d))); var rk = relK(c, 'buy'); if (rk !== 1) p = Math.max(1, Math.round(p * rk)); return h ? Math.max(1, Math.round(p * Math.min(1, h.buy))) : p; }
   // 파는 값 웃돈은 이 도시가 팔지 않는 물건(들여온 물건)에만 — 깎아서 산 그 자리 물건을 웃돈 받고 되팔아 남기던 것을 막는다
-  function sellP(c, id) { var p = R.sellPrice(c, id); var h = hag(), d = duty(c); p = h && !R.sells(c, id) ? Math.round(p * Math.max(1, h.sell)) : p;
+  function sellP(c, id) { if (G.Prohibition && G.Prohibition.zero(c, id)) return 0;   // 금주령: 술은 0닢
+    var p = R.sellPrice(c, id); var h = hag(), d = duty(c); p = h && !R.sells(c, id) ? Math.round(p * Math.max(1, h.sell)) : p;
     if (d && !R.sells(c, id)) p = Math.round(p * (1 + d));
     var rk = relK(c, 'sell'); if (rk !== 1) p = Math.max(1, Math.round(p * rk));
     var cg = S().fleet.cargo[id]; if (G.Cargo && cg) p = Math.max(1, Math.round(p * G.Cargo.fresh(id, cg)));   // 오래 묵은 먹을거리·향신료는 값이 떨어진다
@@ -184,8 +186,8 @@
       var rows = goods.map(function (id) {
         var g = G.GOOD[id], have = s.fleet.cargo[id] ? s.fleet.cargo[id].q : 0;
         var bs = G.Ledger ? G.Ledger.bestSell(id, c.id) : null, gain = bs ? bs.price - buyP(c, id) : null;
-        var relay = relayTag(c, id);
-        return '<tr class="click" data-id="' + id + '"><td class="pick"><input type="checkbox" class="bpick" data-id="' + id + '"' + (sel[id] ? ' checked' : '') + ' title="골라서 한꺼번에 산다"></td><td>' + G.goodDot(id) + '<b>' + g.name + '</b>' + relay + specTag(c, id) + (G.Fad && G.Fad.at(c, id) ? ' <span class="tag" title="유행하는 물건 — 값이 뛰었다">유행</span>' : '') + eraTag(c, id) + sourceTag(c, id) + evTag(c, id) + '</td><td class="muted">' + G.GOOD_CATS[g.cat] + (G.Cargo ? ' <small title="1통의 무게 — 배가 버티는 무게에 들어간다">· 무게 ' + G.Cargo.wt(id) + '</small>' : '') + '</td><td class="num">' + U.num(buyP(c, id)) + '</td><td class="num">' + supplyCell(c, id) + '</td><td class="num">' + (have || '') + '</td>' +
+        var relay = relayTag(c, id), ban = G.Prohibition && G.Prohibition.banned(c, id);   // 금주령에 걸린 술은 비활성 (누를 수 없다)
+        return (ban ? '<tr class="muted" style="opacity:.55" data-id="' + id + '"><td></td>' : '<tr class="click" data-id="' + id + '"><td class="pick"><input type="checkbox" class="bpick" data-id="' + id + '"' + (sel[id] ? ' checked' : '') + ' title="골라서 한꺼번에 산다"></td>') + '<td>' + G.goodDot(id) + '<b>' + g.name + '</b>' + (ban ? G.Prohibition.buyTag(c, id) : '') + relay + specTag(c, id) + (G.Fad && G.Fad.at(c, id) ? ' <span class="tag" title="유행하는 물건 — 값이 뛰었다">유행</span>' : '') + eraTag(c, id) + sourceTag(c, id) + evTag(c, id) + '</td><td class="muted">' + G.GOOD_CATS[g.cat] + (G.Cargo ? ' <small title="1통의 무게 — 배가 버티는 무게에 들어간다">· 무게 ' + G.Cargo.wt(id) + '</small>' : '') + '</td><td class="num">' + U.num(buyP(c, id)) + '</td><td class="num">' + supplyCell(c, id) + '</td><td class="num">' + (have || '') + '</td>' +
           '<td class="num wrap">' + where(bs) + '</td><td class="num ' + (gain > 0 ? 'down' : 'up') + '">' + (gain == null ? '' : (gain > 0 ? '+' : '') + U.num(gain)) + '</td></tr>';
       }).join('');
       var html = '<div class="flex" style="margin-bottom:10px;font-size:17px"><span>소지금 <b>' + U.num(s.player.gold) + '</b>닢</span><span class="right">적재 여유 <b>' + Math.max(0, Math.floor(R.freeVol())) + '</b>통' + (G.Cargo ? ' · 무게 여유 <b>' + Math.max(0, Math.floor(G.Cargo.wfree())) + '</b>' : '') + ' · 품목 ' + Object.keys(s.fleet.cargo).length + '/' + R.maxKinds() + '</span></div>' +
@@ -314,6 +316,7 @@
           '<td class="num ' + (pr >= 0 ? 'down' : 'up') + '">' + (pr >= 0 ? '+' : '') + Math.round(pr * 100) + '%</td>';
         var ownTag = own ? ' <span class="tag warn-text" title="' + U.esc('이 교역소에서 산 ' + own.q + '통은 산 값(1통 ' + U.num(own.cost) + '닢)보다 비싸게 팔 수 없습니다 — 깎아 사서 그 자리에서 되팔아 남길 수는 없습니다. 다른 곳에서 산 몫부터 팝니다.') + '">여기서 산 ' + own.q + '통 · 산 값까지만</span>' : '';
         ownTag += directNote(direct);
+        if (G.Prohibition) ownTag += G.Prohibition.sellTag(c, id);   // 금주령: 0닢
         var spoil = g.life ? Math.max(0, g.life - (s.day - cg.d)) : null, fs = G.Cargo ? G.Cargo.state(id, cg) : null;
         if (G.Cargo) spoil = null;   // 보관은 G.Cargo.state (값이 떨어지는 날·상함)
         var bs = G.Ledger ? G.Ledger.bestSell(id, c.id) : null;
@@ -339,7 +342,7 @@
           var es = estimate(c, id, s.fleet.cargo[id].q);
           sum.total += es.total; sum.profit += es.profit; sum.directQty += es.directQty; return sum;
         }, { total: 0, profit: 0, directQty: 0 });
-        if (!(await UI.confirm('실은 짐을 모두 팔겠습니까?<br>' + saleNote(all.total, all.profit) + directNote(all.directQty) + dealNote(c, all.profit)))) continue;
+        if (!(await UI.confirm('실은 짐을 모두 팔겠습니까?<br>' + (G.Prohibition ? G.Prohibition.allNote(c, ids) : '') + saleNote(all.total, all.profit) + directNote(all.directQty) + dealNote(c, all.profit)))) continue;
         var tot = 0, profit = 0; ids.forEach(function (id) { var sold = sellQty(c, id, s.fleet.cargo[id].q); tot += sold.total; profit += sold.profit; });
         UI.toast('짐을 모두 팔아 금화 ' + U.num(tot) + '닢을 받았다.', 'coin');
         tradePaid(profit, tot); soldAny = true;
@@ -348,6 +351,7 @@
       }
       if (v !== 'pick' || !picked) return;
       var cg = s.fleet.cargo[picked], g = G.GOOD[picked];
+      if (G.Prohibition && !(await G.Prohibition.confirmDump(c, picked))) continue;   // 금주령: 0닢에 넘길지 되묻는다
       var q = await UI.number({ title: g.name + ' 매각', text: '몇 통 팔겠습니까? (지금 시세 1통 ' + U.num(firstPrice(c, picked)) + '닢)', min: 1, max: cg.q, value: cg.q, unit: '통',
         info: function (n) { var es = estimate(c, picked, n); return saleNote(es.total, es.profit) + directNote(es.directQty) + (n > 1 ? '<br>첫 통 ' + U.num(es.first) + '닢 · 마지막 통 ' + U.num(es.last) + '닢' : '') + dealNote(c, es.profit); } });
       if (!q) continue;
@@ -426,11 +430,15 @@
     if (G.Hostile) G.Hostile.trade(c, total);
     if (G.VoyagePlans) G.VoyagePlans.trade(c, q, total);
     if (G.Firm) G.Firm.onSale(c, id, q);
+    if (G.Prohibition) G.Prohibition.onSell(c, id, q);   // 금주령 중 0닢에 넘긴 술 — 뒤에 몰래 사려는 상인이 찾아온다
     if (G.Slave && G.Slave.is(id)) G.Slave.onSell(c, q);   // 노예 무역: 악명·「노예 상인」
     // 커피를 팔면 그 문화권 식당에 커피 메뉴가 하나씩 생긴다 (js/systems/coffee.js)
     var cafe = G.Coffee ? G.Coffee.sold(c, id, q) : null;
     if (cafe) UI.toast(G.Coffee.soldText(c, cafe), 'mug', 7000);
-    if (profit > 0) { var tfame = profit / 2500; G.Fame.add('tr', Math.floor(tfame) + (U.chance(tfame % 1) ? 1 : 0)); }   // 2,500닢에 못 미치는 몫도 그만큼의 확률로 (첫 장사 이익 2천 닢이 교역 명성 0이 되지 않게)
+    if (profit > 0) {
+      var tfame = profit / G.BALANCE.tradeFameDiv;
+      G.Fame.add('tr', Math.floor(tfame) + (U.chance(tfame % 1) ? 1 : 0));   // 남은 몫도 그만큼의 확률로 지급한다.
+    }
     cg.q -= q; if (cg.q <= 0) delete s.fleet.cargo[id];
     if (G.Ledger) G.Ledger.record(c);
     G.Game.refreshHud();
@@ -716,7 +724,7 @@
   T.batch = async function (c, mode, ids) {
     if (await blocked(c, null, mode)) return false;
     var s = S(), buy = mode === 'buy', k = keeper();
-    ids = ids.filter(function (id) { return G.GOOD[id] && (buy || s.fleet.cargo[id]) && !(G.Sakoku && G.Sakoku.tradeBlock(c, id, mode)); });
+    ids = ids.filter(function (id) { return G.GOOD[id] && (buy || s.fleet.cargo[id]) && !(G.Sakoku && G.Sakoku.tradeBlock(c, id, mode)) && !(buy && G.Prohibition && G.Prohibition.banned(c, id)); });
     if (!ids.length) return false;
     if (buy && G.Slave && ids.some(function (id) { return G.Slave.is(id); }) && !(await G.Slave.confirm(c))) ids = ids.filter(function (id) { return !G.Slave.is(id); });
     if (!ids.length) return false;
@@ -757,7 +765,7 @@
         '<table class="tbl batch"><tr><th>품목</th><th class="num">' + (buy ? '1통 값' : '1통 평균') + '</th><th class="num">수량</th><th class="num">' + (buy ? '치를 돈' : '받을 돈') + '</th></tr>' +
         rs.map(function (r) {
           var g = G.GOOD[r.id], mx = buy ? R.supply(c, r.id) : r.max;
-          return '<tr><td>' + G.goodDot(r.id) + '<b>' + g.name + '</b>' + (!buy && disc ? ' <small class="muted bq-no-bonus"' + (r.noBonus ? '' : ' hidden') + ' title="이 도시에서 나는 물건이거나 이 교역소에서 산 몫 — 웃돈 없이 시세대로">웃돈 없음</small>' : '') + '</td>' +
+          return '<tr><td>' + G.goodDot(r.id) + '<b>' + g.name + '</b>' + (!buy && G.Prohibition ? G.Prohibition.sellTag(c, r.id) : '') + (!buy && disc ? ' <small class="muted bq-no-bonus"' + (r.noBonus ? '' : ' hidden') + ' title="이 도시에서 나는 물건이거나 이 교역소에서 산 몫 — 웃돈 없이 시세대로">웃돈 없음</small>' : '') + '</td>' +
             '<td class="num">' + U.num(buy ? Math.max(1, Math.round(r.p * (1 - disc))) : r.p) + (buy && disc ? ' <s class="muted">' + U.num(r.p) + '</s>' : '') + '</td>' +
             // 수량을 바꿀 때 막대와 숫자 칸은 그대로 두고 금액만 고친다.
             '<td class="num"><div class="bqwrap"><input type="range" class="bqr" data-id="' + r.id + '" min="0" max="' + mx + '" value="' + Math.min(r.q, mx) + '" title="끌어서 수량을 정한다">' +

@@ -53,10 +53,22 @@
   };
   /** 명성을 더한다(빼려면 음수). 오를 때는 갈래의 배수(F.MUL)를 곱한다. cat이 없으면 오르는 몫은 탐험, 깎이는 몫은 네 갈래에서 고르게. 실제로 바뀐 값을 돌려준다 */
   F.add = function (cat, n) {
+    return F.addExact(cat, F.mul(cat, n));
+  };
+  /** 배수까지 반영된 최종값을 한 번에 적용한다. 구호 장부의 끝자리도 성장과 업적 판정에 포함한다. */
+  F.addExact = function (cat, n) {
     var p = P(); if (!p) return 0;
     n = Math.round(n || 0);
     var b = F.sync(); if (!n) return 0;
-    if (n > 0) { cat = F.NAME[cat] ? cat : 'ex'; n = F.mul(cat, n); b[cat] = (b[cat] || 0) + n; p.fame += n; if (cat === 'so' && G.Growth) G.Growth.social(n); if (G.Achieve) G.Achieve.onFame(); if (G.YardResearch) G.YardResearch.remember(); return n; }   // 사교 명성 → 사교 경험 (js/systems/growth.js)
+    if (n > 0) {
+      cat = F.NAME[cat] ? cat : 'ex';
+      b[cat] = (b[cat] || 0) + n;
+      p.fame += n;
+      if (cat === 'so' && G.Growth) G.Growth.social(n);
+      if (G.Achieve) G.Achieve.onFame(b);
+      if (G.YardResearch) G.YardResearch.remember();
+      return n;
+    }
     if (G.YardResearch) G.YardResearch.remember();
     var lose = Math.min(p.fame, -n);
     if (F.NAME[cat]) {

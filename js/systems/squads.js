@@ -17,7 +17,7 @@
      그 바다에서 제독 함대가 해적을 만날 확률 × protect, 그 바다를 지나는 우리 상선대의 습격 확률 × guard.
    ■ 돈: 임금은 달마다 적립금(purse)에서 저절로 치른다(모자라면 본부 금고 → 그래도 모자라면 밀려 충성 −20, 0이면 떠난다).
      번 돈은 적립금으로 들어오고, 적립금이 「임금 10년치 + 한 번 실을 밑천」을 넘는 몫은 본부 금고(s.squads.vault[본부])로 옮긴다 → 본부에서 꺼낸다.
-   ■ 명성: 교역 이익(이익 ÷ 2,500 — 교역소와 같은 셈)·해적질(이긴 습격마다 raidFame)의 fameShare(10%)가 제독에게 쌓인다 (갈래: 교역·전투).
+   ■ 명성: 교역 이익(교역소와 같은 기준)·해적질(이긴 습격마다 raidFame)의 fameShare(10%)가 제독에게 쌓인다 (갈래: 교역·전투).
    ■ 바다: 제독이 seaNear° 안에 오면 우리 상선대·해적단이 바다에 보인다(초록 이름표) — 신호를 보내면 선장이 형편을 알린다. 공격할 수 없다.
    ■ 해산: 모든 배를 함대나 본부 도크에 둘 수 있어야 한다. 선원은 함대와 본부 대기로, 부하는 제독에게, 적립금·실은 짐 값은 본부 금고로.
    저장: s.squads = { seq, list: [함대…], vault: {본부: 금화}, crewWaiting: {본부: 대기 선원 수} }.
@@ -50,7 +50,6 @@
     guard: 0.45,               // 우리 해적단이 도는 바다를 지나는 상선대의 습격 확률 ×
     protect: 0.5,              // 우리 해적단이 도는 바다에서 제독 함대가 해적을 만날 확률 ×
     fameShare: 0.1,            // 벌어 온 명성 가운데 제독에게 쌓이는 몫
-    tradeFameDiv: 2500,        // 교역 이익 → 교역 명성 (js/city/trade.js와 같은 셈)
     pirate: {
       raids: [0.4, 0.9],       // 한 달에 배 한 척이 나서는 습격
       loot: [600, 2200],       // 이긴 습격 한 번의 노획 (1480년 값 — 해마다 eraK만큼 오른다)
@@ -485,7 +484,7 @@
     q.trips = (q.trips || 0) + 1;
     q.profit = (q.profit || 0) + profit - rep - hire;
     q.monthProfit = (q.monthProfit || 0) + profit - rep - hire;
-    if (profit > 0) fame(q, 'tr', profit / K().tradeFameDiv);
+    if (profit > 0) fame(q, 'tr', profit / G.BALANCE.tradeFameDiv);
     if (cg && cg.q) log(q, cityName(to) + '에 닿아 ' + goodName(cg.g) + ' ' + U.num(cg.q) + '통을 금화 ' + U.num(got) + '닢에 팔았다 (' + (profit >= 0 ? '이익 ' : '손해 ') + U.num(Math.abs(profit)) + '닢' + (firmExtra > 0 ? ' · 단골 덤 ' + U.num(firmExtra) + '닢 포함' : '') + ').');
     else log(q, cityName(to) + '에 닿았다.');
     // 항로를 바꾼 뒤 예전 목적지에 도착한 경우는 제외한다. 출자 배당은 교역 이익이나 밑천에 섞지 않는다.

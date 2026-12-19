@@ -477,6 +477,7 @@
         // 그림 아래의 빈칸을 잘라 바닥선에 붙인다 (js/data/exteriorfoot.js — tools/exterior_foot.py): 아가데스 천막처럼 아래가 비면 떠 보였다
         var cut = img ? trimFoot(cv, key, landmark && key.indexOf('landmarks/') === 0 && b.site) : 1;
         if (cut !== 1) cv = cut.cv;
+        var paper = Light.paper(key, img, cv, h, flip);
         // 문 자리 (js/data/exteriordoors.js — tools/exterior_doors.py): 제독은 문 앞에 서서 문턱까지만 걸어 들어간다
         var dr = key && G.EXT_DOORS && G.EXT_DOORS[key], door = dr ? { cx: flip ? 1 - dr[0] : dr[0], foot: dr[1] } : { cx: 0.5, foot: 0.97 };
         if (cut !== 1) door.foot = Math.min(0.995, door.foot * cut.k);
@@ -484,14 +485,16 @@
           var annexArt = loadedArt(I.chain.exterior('home', c, ''), ready);
           if (annexArt) {
             var annex = prescale(annexArt.img, Math.round(h * (homeTier === 1 ? 0.66 : homeTier === 2 ? 0.60 : homeTier === 3 ? 0.73 : 0.58)), false);
-            var annexCut = trimFoot(annex, annexArt.key);
+            var annexH = annex.height, annexCut = trimFoot(annex, annexArt.key);
             if (annexCut !== 1) annex = annexCut.cv;
+            var side = Light.paper(annexArt.key, annexArt.img, annex, annexH, false);
+            paper = Light.paperHome(cv, paper, annex, side, homeTier, door);
             var built = G.HomeBuilding.exterior(cv, annex, homeTier, door);
             cv = built.cv; door = built.door;
           }
         }
         items.push({ kind: b.kind, arg: b.arg, site: b.site, name: b.name, icon: b.icon, artKey: key || null,
-          lights: !landmark && !homeTier, flip: flip, artH: h, cv: cv, w: cv.width, h: cv.height, x: 0, door: door });
+          lights: !landmark && !homeTier, paper: paper, flip: flip, artH: h, cv: cv, w: cv.width, h: cv.height, x: 0, door: door });
       });
     // 볼거리(도시 건축 발견물): 건물 줄 사이 제자리(l[1] = 거리의 몇 할쯤)에 광장 한 칸을 비우고 선다 — 앞 건물에 가리거나 하늘에 뜨지 않게
     var gs = groundStyle(c).p;
@@ -1483,10 +1486,15 @@
   var promptFont = null;
   function enterPrompt(ctx, x, y, it) {
     var txt = '↑ ' + (it.label || it.name || '') + (it.kind ? ' 들어가기' : ' 살펴보기');
+    if (it.kind) {
+      var status = G.CityWork.business(it.kind);
+      if (!status.open) txt = (it.label || it.name) + ' · 문 닫음 · ' + status.hours;
+      else if (status.night) txt = '↑ ' + (it.label || it.name) + ' 야시장 들어가기';
+    }
     ctx.save();
     ctx.font = promptFont || (promptFont = '700 20px ' + getComputedStyle(document.body).fontFamily);
     var w = ctx.measureText(txt).width + 26, h = 34;
-    ctx.translate(Math.round(x - w / 2), Math.round(y - h));
+    ctx.translate(Math.round(U.clamp(x - w / 2, 4, W - w - 4)), Math.round(y - h));
     ctx.fillStyle = 'rgba(28,18,8,.78)'; roundRect(ctx, 0, 0, w, h, 8); ctx.fill();
     ctx.strokeStyle = 'rgba(227,198,141,.85)'; ctx.lineWidth = 1.5; roundRect(ctx, 0, 0, w, h, 8); ctx.stroke();
     ctx.fillStyle = '#f2e7cc'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 13, h / 2 + 1);

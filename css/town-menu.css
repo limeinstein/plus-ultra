@@ -35,13 +35,22 @@
 }
 .cmdmenu.town-menu .cmd:hover,
 .cmdmenu.town-menu .cmd.kbd-focus,
-.cmdmenu.town-menu:not(:has(.cmd:hover)):not(:has(.kbd-focus)) .cmd:first-child {
+.cmdmenu.town-menu:not(:has(.cmd:hover)):not(:has(.kbd-focus)) .cmd:first-child:not(.closed) {
   color: #ffe1a0; background-image: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%2248%22%20viewBox%3D%220%200%20320%2048%22%20preserveAspectRatio%3D%22none%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22gold%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23fff0b9%22%2F%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%23bc8731%22%2F%3E%3Cstop%20offset%3D%22.7%22%20stop-color%3D%22%23ffe3a2%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23946020%22%2F%3E%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22navy%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2330445f%22%2F%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%231b304d%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23102039%22%2F%3E%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%20%20%3Cpath%20d%3D%22M24%202H296L304%2011L309%2012L312%2019L318%2024L312%2029L309%2036L304%2037L296%2046H24L16%2037L11%2036L8%2029L2%2024L8%2019L11%2012L16%2011Z%22%20fill%3D%22url%28%23gold%29%22%20stroke%3D%22%23593913%22%20stroke-width%3D%221.5%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M25%205H295L302%2014L307%2015L309%2021L313%2024L309%2027L307%2033L302%2034L295%2043H25L18%2034L13%2033L11%2027L7%2024L11%2021L13%2015L18%2014Z%22%20fill%3D%22url%28%23navy%29%22%20stroke%3D%22%23ffe2a0%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M26%208H294L301%2017L305%2018L308%2024L305%2030L301%2031L294%2040H26L19%2031L15%2030L12%2024L15%2018L19%2017Z%22%20fill%3D%22none%22%20stroke%3D%22%23b98b43%22%20stroke-width%3D%22.7%22%2F%3E%0A%3C%2Fsvg%3E%0A');
   box-shadow: none; filter: drop-shadow(0 2px 3px #0008);
 }
 .cmdmenu.town-menu .cmd:hover > .cmd-key,
 .cmdmenu.town-menu .cmd.kbd-focus > .cmd-key,
-.cmdmenu.town-menu:not(:has(.cmd:hover)):not(:has(.kbd-focus)) .cmd:first-child > .cmd-key {
+.cmdmenu.town-menu:not(:has(.cmd:hover)):not(:has(.kbd-focus)) .cmd:first-child:not(.closed) > .cmd-key {
   color: #ffe1a0; background: #10243e; border-color: #d5ac60;
 }
 .cmdmenu.town-menu .cmd:active { transform: translateY(1px); }
+/* 닫힌 문도 눌러서 영업시간을 확인할 수 있다. 번호와 자리는 그대로 둔다. */
+.cmdmenu.town-menu .cmd:not(.closed) > .door-lock,
+.cmdmenu.town-menu .cmd.closed > svg:not(.door-lock) { display:none; }
+.cmdmenu.town-menu .cmd.closed { filter:saturate(.36) brightness(.8) drop-shadow(0 2px 2px #0006); }
+.cmdmenu.town-menu .cmd.closed:hover { filter:saturate(.65) drop-shadow(0 2px 2px #0006); }
+.cmdmenu.town-menu .cmd .market-sign {
+  font-style:normal; display:inline-block; vertical-align:middle; margin-left:.55em;
+  padding:.1em .45em; border-radius:.35em; font-size:.72em; color:#ffe1a0; background:#263854;
+}

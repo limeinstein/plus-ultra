@@ -270,6 +270,7 @@
             Game.perfNote = G.Perf.autoRes() && G.Perf.worldScale() < 1;
             await warmMap();
           }
+          if (destination === 'sea' && Game.state === s && renderer.prepareSeaSpare) renderer.prepareSeaSpare();
         } catch (e) { console.warn('[준비] 바다 그림:', e); }
       }
       await art;
@@ -487,10 +488,7 @@
       (cl.alt ? ' · 이 항구는 ' + G.LANGS[c.lang] + ' 대신 포르투갈어가 통한다 (' + G.Treaty.ptLang(c) + ')' : '');
   };
   H.gold = function () { return U.num(Game.state.player.gold) + '<small>닢</small>'; };
-  H.date = function () {
-    var date = U.fmtDate(Game.state.date);
-    return Game.sceneName === 'city' ? date + ' <time>' + G.CityWork.clock() + '</time>' : date;
-  };
+  H.date = function () { return U.fmtDate(Game.state.date); };
   /** 옛 저장에 규율 값이 없으면 새 함대의 기본값으로 표시한다. */
   H.discipline = function () {
     var f = Game.state.fleet || {}, n = Number(f.discipline);
@@ -515,7 +513,7 @@
     var S = Game.state, c = G.CITY_DATA[S.loc.city], f = S.fleet, k = H.contract(), discipline = H.discipline();
     var own = c && R.cityOwner ? R.cityOwner(c) : '';
     UI.hud.show([
-      { k: 'date', icon: 'calendar', label: '날짜', text: H.date() },
+      { k: 'date', icon: 'calendar', label: '날짜', text: H.date(), extra: Game.sceneName === 'city' && G.Scenes.city.clockControl() },
       { k: 'place', icon: 'castle', label: own ? '도시 · ' + own : '도시', text: c ? c.name : '' },
       { k: 'lang', icon: 'scroll', label: '언어', text: H.lang(c), tip: H.langTip(c) },
       { k: 'lat', icon: 'compass', label: '위도', text: c ? U.fmtLat(c.lat) : H.lat() },

@@ -187,8 +187,9 @@
     }
     return foams = tiles;
   }
+  function visibleFoam(opacity, length) { return opacity >= .015 && length >= 1; }
   function foam(ctx, x, y, angle, length, width, seed, opacity, bright) {
-    if (opacity < .015 || length < 1) return;
+    if (!visibleFoam(opacity, length)) return;
     var tiles = foamTiles(), tile = tiles[Math.floor(seed * tiles.length) % tiles.length][bright];
     ctx.save();
     ctx.globalAlpha *= Math.min(1, opacity);
@@ -239,8 +240,10 @@
       var part = F.parts[i];
       if (lite && part.k !== 3) continue;
       var fade = (1-part.age/part.life)*part.a0;
-      var at = project(part.x,part.y), size = Math.min(length*.085,part.s1*zoom);
-      foam(ctx,at[0],at[1],part.angle,size*(1+part.seed),size,part.seed,fade,1);
+      var size = Math.min(length*.085,part.s1*zoom), span = size*(1+part.seed);
+      if (!visibleFoam(fade, span)) continue;   // 보이지 않는 포말에는 해안 지형을 조회하지 않는다.
+      var at = project(part.x,part.y);
+      foam(ctx,at[0],at[1],part.angle,span,size,part.seed,fade,1);
     }
   }
 

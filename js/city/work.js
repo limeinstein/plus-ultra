@@ -11,6 +11,19 @@
     var m = W.minute();
     return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2);
   };
+  // 표시 시각과 같은 분을 기준으로 한다. 저장을 다시 열거나 문을 다시 눌러도 장날은 같다.
+  W.business = function (kind) {
+    var rule = B.opening, s = S(), hour = Math.floor(W.minute() / 60);
+    if (rule.always.indexOf(kind) >= 0) return { open: true, hours: '항상 열림' };
+    var tavern = kind === 'tavern', end = tavern ? rule.tavernEnd : rule.end;
+    var open = tavern ? hour >= rule.start || hour < end : hour >= rule.start && hour < end;
+    var market = (kind === 'trade' || kind === 'market') && (s.day + s.loc.city) % rule.marketPeriod === 0;
+    var night = market && hour < rule.nightEnd;
+    function at(h) { return ('0' + h).slice(-2) + ':00'; }
+    var hours = at(rule.start) + '∼' + (tavern ? '다음 날 ' : '') + at(end);
+    if (market) hours += ' · 야시장 00:00∼' + at(rule.nightEnd);
+    return { open: open || night, night: night, hours: hours };
+  };
   W.tired = function () { return active(S()) && S().fleet.fatigue >= B.escort; };
   W.book = function (b, again) { return again || b.jv || !b.sk ? 'skim' : (b.lv || 1) >= 3 ? 'study' : 'read'; };
   W.dish = function (d) { return d.tier >= 2 ? 'feast' : 'meal'; };

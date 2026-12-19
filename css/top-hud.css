@@ -38,12 +38,36 @@ html.low-motion .hud.brown-hud .cell * { transition-property:none; }
 .hud.brown-hud .cell.two em { font-size:var(--hud-label); letter-spacing:.02em; color:#d7ba87; }
 .hud.brown-hud .cell span,
 .hud.brown-hud .cell.two span { font-size:var(--hud-font); font-weight:700; }
-.hud.brown-hud [data-k="date"] time { margin-inline-start:.25em; color:#ffda91; font-variant-numeric:tabular-nums; }
+/* 분이 바뀌어도 시계·단추·옆 칸의 폭은 같다. */
+.hud.brown-hud .cell.two .tv:has(.city-clock) {
+  display:grid; grid-template-columns:auto auto; column-gap:6px; align-items:center;
+}
+.hud.brown-hud .tv:has(.city-clock) em { grid-column:1 / -1; }
+.hud.brown-hud .city-clock { display:flex; align-items:center; gap:3px; }
+.hud.brown-hud .city-clock time {
+  width:3.1em; text-align:center; color:#ffda91; font:700 var(--hud-font)/1.1 Consolas, monospace;
+  font-variant-numeric:tabular-nums; letter-spacing:0;
+}
+.hud.brown-hud .clock-toggle {
+  position:relative; display:grid; place-items:center; width:21px; height:21px;
+  padding:0; margin:0; border:0; border-radius:50%; background:transparent; cursor:pointer;
+}
+.hud.brown-hud .cell.two .clock-toggle svg { width:20px; height:20px; color:#ffdb97; }
+.hud.brown-hud .clock-toggle:is(:hover,:focus-visible):enabled { outline:1px solid #ffdb97; background:#684620; }
+.hud.brown-hud .clock-toggle:disabled { opacity:.55; cursor:default; }
+.hud.brown-hud .clock-toggle:enabled::after {
+  content:""; position:absolute; right:-1px; bottom:0; width:7px; height:8px;
+  background:#ffe0a2; clip-path:polygon(0 0,100% 50%,0 100%); box-shadow:0 0 0 1px #311d0e;
+}
+.hud.brown-hud .clock-toggle[aria-pressed="true"] { background:#276254; }
+.hud.brown-hud .clock-toggle[aria-pressed="true"]::after {
+  clip-path:none; background:linear-gradient(to right,#fff4c5 40%,#276254 40% 60%,#fff4c5 60%);
+}
 /* 좁은 화면에서는 도시의 날짜와 시각을 한 줄씩 보여 준다. */
 @media (max-width: 1440px) {
-  .hud.brown-hud [data-k="date"]:has(time) em { display:none; }
-  .hud.brown-hud .cell.two[data-k="date"] span:has(time) { font-size:var(--hud-label); color:#d7ba87; }
-  .hud.brown-hud [data-k="date"] time { display:block; margin:1px 0 0; font-size:var(--hud-font); }
+  .hud.brown-hud .cell.two .tv:has(.city-clock) { grid-template-columns:auto; }
+  .hud.brown-hud .tv:has(.city-clock) em { display:none; }
+  .hud.brown-hud .cell.two .tv:has(.city-clock) > span { font-size:var(--hud-label); color:#d7ba87; }
 }
 .hud.brown-hud .cell small { font-size:.75em; color:#d7c39e; }
 .hud.brown-hud .cell .dots { font-size:.8em; letter-spacing:-1px; }

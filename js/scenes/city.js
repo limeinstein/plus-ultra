@@ -18,15 +18,55 @@
   }
   var NATION_COLOR = { '포르투갈': '#1d3f7a', '카스티야': '#8a1e1e', '아라곤': '#c9a030', '잉글랜드': '#b01e28', '프랑스': '#1e3a8a', '베네치아': '#8a1e2a', '제노바': '#c8c8c8', '오스만 제국': '#a01818', '맘루크 왕조': '#c9a030', '명': '#b8281e', '한자 동맹': '#8a1e1e', '신성로마제국': '#d4a82a' };
   C.nationColor = function (n) { return NATION_COLOR[n] || (G.Dominion && G.Dominion.color(n)) || A.rgba(A.jitter('#6a4a2a', U.makeRng(U.strHash(n || 'x')), 90)); };
-  var light = G.TownLight, clock;
+  var light = G.TownLight, clock, streetRunning = false, doors = null, lastHour;
   C.timeOfDay = function () { return light ? light.sample(S()).phase : 'day'; };
+  // 거리에서만 켜는 시계. 건물 안에서는 마친 업무가 시간을 보낸다.
+  C.clockControl = function () {
+    var box = U.el('div', 'city-clock'), time = U.el('time'), button = U.el('button', 'clock-toggle', G.icon('clock'));
+    button.type = 'button';
+    button.setAttribute('aria-label', '거리 시간 자동 진행');
+    button.onclick = function (e) {
+      e.stopPropagation();
+      if (cur || busy || UI.busy() || G.Game.timeStopped()) return;
+      streetRunning = !streetRunning;
+      showClockState();
+    };
+    box.appendChild(time);
+    box.appendChild(button);
+    clock = { time: time, button: button };
+    showClockState();
+    showHour();
+    return box;
+  };
+  function showClockState() {
+    if (!clock) return;
+    var button = clock.button;
+    button.disabled = !!cur;
+    button.setAttribute('aria-pressed', String(streetRunning));
+    button.title = cur ? '건물 안에서는 일을 마치면 시간이 흐릅니다.' :
+      streetRunning ? '거리 시간 멈추기' : '거리 시간 흐르게 하기 · 날짜와 피로는 그대로입니다.';
+  }
   function showHour() {
     if (!clock) return;
     var m = G.CityWork.minute();
-    if (clock.minute === m) return;
+    if (clock.minute === m && clock.day === S().day) return;
+    var newDay = clock.day !== S().day;
+    clock.day = S().day;
     clock.minute = m;
-    clock.textContent = G.CityWork.clock();
-    UI.hud.set('date', G.Game.hud.date());
+    clock.time.textContent = G.CityWork.clock();
+    if (doors && (newDay || lastHour !== Math.floor(m / 60))) showDoors();
+  }
+  function showDoors() {
+    lastHour = Math.floor(G.CityWork.minute() / 60);
+    doors.forEach(function (d) {
+      var status = G.CityWork.business(d.dataset.building);
+      d.classList.toggle('closed', !status.open);
+      var sign = d.querySelector('.market-sign');
+      if (status.night && !sign) d.querySelector('span').appendChild(U.el('i', 'market-sign', '야시장'));
+      if (!status.night && sign) sign.remove();
+      d.setAttribute('aria-description', (status.open ? '' : '문 닫음 · ') + status.hours);
+    });
+    if (G.Town.active()) G.Town.redraw();
   }
   C.viewKeys = function (c, time) { return G.Img.chain.city(c, time || C.timeOfDay()); };
   C.view = function (c, street) {
@@ -277,7 +317,7 @@
     if (!arg.load) delete s.innRun;
     if (s.yardDestination === c.id) delete s.yardDestination;
     s.loc = { mode: 'city', city: c.id, lon: c.lon, lat: c.lat, heading: s.loc.heading || 0, via: arg.via || (arg.load && s.loc.mode === 'city' && s.loc.city === c.id && s.loc.via) || (c.port ? 'sea' : 'land') };   // 이어하기: 뭍길로 들어와 있던 도시는 그대로 뭍길(탐험대가 성문 밖에서 기다린다)
-    cur = null; token++;
+    cur = null; streetRunning = false; token++;
     if (G.CrewAuto) G.CrewAuto.refresh();   // 자리 없는 부하를 빈 자리에, 다른 배는 능력에 맞게 (js/systems/crewauto.js)
     // 이번 입항 번호: 도시에 들어올 때마다 하나씩 (이어하기는 같은 입항) — 교역소 흥정·식당 한 끼 같은 「한 번만」을 이 번호로도 막는다 (R.sameStay · QA 2026-10-23)
     if (!arg.load) s.portVisit = (s.portVisit || 0) + 1;
@@ -334,6 +374,7 @@
         if (G.Safavid && G.Safavid.pending()) await G.Safavid.check();   // 사파비 왕조·찰디란 (js/systems/safavid.js)
         if (G.Mohacs && G.Mohacs.pending()) await G.Mohacs.check();   // 모하치 전투 (js/systems/mohacs.js)
         if (G.WangMoon && G.WangMoon.pending()) await G.WangMoon.check();   // 한양·동래의 왕서방·명월 — 금봉호와 별개의 거래
+        if (G.Prohibition && G.Prohibition.pending()) await G.Prohibition.check();   // 금주령 — 그 고장 상인이 실은 술을 몰래 비싸게 산다 (js/systems/prohibition.js)
         if (G.Brothers && G.Brothers.pending()) await G.Brothers.check();   // 두 왕자 — 왕자와 거지·지킬과 하이드 (js/systems/brothers.js)
         if (G.Yeonsan && G.Yeonsan.pending()) await G.Yeonsan.check();   // 연산군과 장녹수 — 흥청망청 (js/systems/yeonsan.js)
         if (G.Ricci && G.Ricci.pending()) await G.Ricci.check();   // 마테오 리치의 중국 내륙 선교 (1583) (js/systems/ricci.js)
@@ -400,16 +441,16 @@
     if (G.Game.scene !== C) return;
     if (!await guideToInn()) C.main();
   };
-  C.exit = function () { cur = null; clock = null; token++; G.Town.close(); if (G.Audio && G.Audio.setPlace) G.Audio.setPlace(null, true); };
+  C.exit = function () { cur = null; clock = doors = null; streetRunning = false; token++; G.Town.close(); if (G.Audio && G.Audio.setPlace) G.Audio.setPlace(null, true); };
   /** the street redraws itself every frame; the painted town view is a still picture */
   C.update = function (dt) {
     if (G.Town.hidden()) return;
-    if (light && !busy && !cur && !UI.busy() && !document.hidden && dt > 0) {
+    if (streetRunning && light && !busy && !cur && !UI.busy() && !document.hidden && dt > 0) {
       var s = S(), still = !G.Town.active() && C.timeOfDay();
       s.cityHour = light.wrap(light.hour(s) + dt * 24 / G.FX.townLight.cycleSeconds);
-      showHour();
       if (still && still !== C.timeOfDay()) G.Game.setScene(C.view(C.city()));
     }
+    showHour();
     if (G.Town.active()) G.Town.update(dt);
   };
   C.onKey = function (e) {
@@ -524,16 +565,10 @@
       '<div class="meta">' + (G.regionLabel ? G.regionLabel(c) : G.REGIONS[c.region]) + ' · ' + C.relName(c) + '</div>' +
       '<div class="meta">' + G.LANGS[c.lang] + ' ' + langPips(C.langLv(c)) + (m.ev ? ' · <span style="color:#f0c080">시세: ' + m.ev + '</span>' : '') + (G.Econ && G.Econ.cityNote(c) ? ' · <span style="color:#f0c080" title="세상의 시장 사건 — 교역소 「시세」에서 자세히">' + U.esc(G.Econ.cityNote(c)) + '</span>' : '') + '</div>' +
       (G.Fest && G.Fest.active(c) ? '<div class="meta" style="color:#ffd27a">' + G.icon('star') + ' ' + U.esc(G.Fest.banner(c)) + '</div>' : '');
-    if (light) {
-      clock = U.el('span', 'town-time');
-      clock.title = '도시 시각 · 거리의 빛만 바뀌고 날짜는 그대로입니다.';
-      ban.prepend(clock);
-      showHour();
-    }
     UI.add(ban);
     var items = buildings.map(function (b) {
       var role = landmarkRoles[b.kind];
-      return { label: b.name, icon: b.icon, sub: b.site && !b.name.includes(role) ? role : '', onClick: function () { C.visit(b.kind, b.arg); } };
+      return { kind: b.kind, label: b.name, icon: b.icon, sub: b.site && !b.name.includes(role) ? role : '', onClick: function () { C.visit(b.kind, b.arg); } };
     });
     // 성문이 없는 해적섬에 걸어서 들렀으면 입장 전 탐험대로 바로 돌아간다.
     if (c.lair && s.loc.via === 'land' && s.landReturn) items.push({
@@ -554,7 +589,10 @@
       if(G.FaithVenues.list(c).some(function(p){return (p.discovery || p.monument)===d.id;}))return;
       items.push({ label: d.name, icon: 'star', onClick: function () { C.lookAt(d.id); } });
     });
-    UI.cmdMenu(c.name, '', items, { town: true, shortcuts: true });
+    var menu = UI.cmdMenu(c.name, '', items, { town: true, shortcuts: true });
+    doors = menu.querySelectorAll('[data-building]');
+    doors.forEach(function (d) { d.insertAdjacentHTML('afterbegin', G.icon('lock', 'door-lock')); });
+    showDoors();
     // bottom info row
     var bar = U.el('div', 'infobar wood');
     [['admiral', '제독', 'crown'], ['fleet', '함대', 'ship'], ['items', '소지품', 'chest'], ['disc', '발견물', 'rose'], ['contract', '계약·의뢰', 'scroll'], ['map', '해도', 'map'], ['log', '일지', 'log'], [null, '수첩', 'book']].forEach(function (b) {   // 수첩 = 단서·업적·교역 수첩 등 모든 탭 (바다·뭍의 「수첩」과 같다)
@@ -624,6 +662,7 @@
       if (G.Escort && f.trade) out = out.concat(G.Escort.todo(c));   // 교역소에서 호위를 청하는 상인
       if (G.Company) out = out.concat(G.Company.todo(c));   // 특허 회사: 주문서 납품 · 임무 보고 · 승진 심사
       if (G.WangMoon && G.WangMoon.todo) out = out.concat(G.WangMoon.todo(c));
+      if (G.Prohibition && G.Prohibition.todo) out = out.concat(G.Prohibition.todo(c));   // 금주령 밀매
       if (G.Princess) out = out.concat(G.Princess.todo(c));
       if (G.Medici) out = out.concat(G.Medici.todo(c));   // 메디치 은행의 위기: 빚쟁이 · 잉글랜드 국왕 · 로렌초에게 전한다
       if (G.StoryCrossings && !(G.Arslan && G.Arslan.inChapter())) out = G.StoryCrossings.todo(c).concat(out);
@@ -710,9 +749,18 @@
     var c = C.city();
     var door = entryDoor(c, kind, arg);
     if (!door && (kind === 'skydoor' || (kind === 'mansion' && arg == null))) return;
+    // 거리의 문·단축키·할 일·후견인 접견처 모두 걷기와 입장 연출 전에 같은 기준을 쓴다.
+    var status = G.CityWork.business(kind);
+    if (!status.open) {
+      UI.toast((door && door.name || (typeof B.title === 'string' && B.title) || '이곳') + ' · 문이 닫혀 있습니다. 영업시간 ' + status.hours, 'lock');
+      return;
+    }
     var site = door && door.site, discovery = door && door.discovery;
     busy = true;
+    streetRunning = false;
+    doors = null;
     cur = { kind: kind, arg: arg, site: site, name: site && door.name, B: B, t: ++token };
+    showClockState();
     C.warm(kind, arg, site, true);      // 문까지 걸어가는 동안 건물 안 그림을 받는다 (아래 preload 는 그대로 — 이미 받는 중이면 짧게 끝난다)
     UI.clearScreen();
     if (G.Town.active() && !G.Town.hidden()) { await G.Town.focusOn(kind, arg, site); G.Town.hidden(true); }
@@ -814,6 +862,7 @@
       return { label: it.label, icon: it.icon, sub: it.sub, tipOnly: it.tipOnly, dim: it.dim, cost: G.CityWork.note(cur.kind, it), onClick: function () { return C.run(it.onClick, it); } };
     });
     var title = buildingTitle(B, c, arg);
+    if (G.CityWork.business(cur.kind).night) title += ' · 야시장';
     var host = B.resident && B.resident(c, arg);
     if (host && host.courtshipSex) {
       var talk = G.Residents.talkCommand(c, host);
@@ -821,7 +870,7 @@
       items.push(talk);
     }
     items.push({ label: B.exitLabel || U.j(title, '을/를') + ' 나온다', icon: 'boot', exit: true, onClick: function () { return C.run(function () { return C.leave(); }); } });
-    UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true, building: true, home: B === C.B.home, cityName: c.name + ' · ' + G.CityWork.clock(), help: B.help && B.help(c, arg) });
+    UI.cmdMenu(title, B.sub ? B.sub(c, arg) : '', items, { top: 72, shortcuts: true, building: true, home: B === C.B.home, cityName: c.name, help: B.help && B.help(c, arg) });
     if (B.panel) { var pn = B.panel(c, arg); if (pn) UI.add(pn); }
     if (host) UI.add(G.Residents.panel(host, host.name, function () { return G.Residents.talk(c, host); }));
     // 어느 건물에서든 구석의 책 아이콘으로 수첩을 열고, 닫으면 이 메뉴로 돌아온다.
@@ -852,6 +901,9 @@
       UI.clearScreen();
       if (G.Town.active()) G.Town.hidden(true);
       cur = { kind: 'inn', B: C.B.inn, t: ++token, room: ['inn', c, ''] };
+      streetRunning = false;
+      doors = null;
+      showClockState();
       await G.Img.preload([C.interiorKeys('inn', c, '')], 1500);
       if (S() !== s || G.Game.scene !== C) return true;
       G.Game.setScene(C.interior('inn', c, ''));

@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path'), {pathToFileURL} = require('node:url');
 const {chromium} = require('../tools/procedural_art/node_modules/playwright-core');
 const root = path.resolve(__dirname, '..');
-const out = path.join(root, 'artifacts/city-work-20261218');
+const out = process.env.OUT || path.join(root, 'artifacts/city-work-20261218');
 fs.mkdirSync(out,{recursive:true});
 (async function () {
   const browser = await chromium.launch({executablePath:process.env.BROWSER_EXE||'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -98,10 +98,11 @@ fs.mkdirSync(out,{recursive:true});
       await exit();
       let guides=0;const mate=C.mate;
       C.mate=async msg=>{if(msg.includes('피로가'))guides++;};
-      await C.visit('tavern');UI.choose=async()=>'treat';
+      await C.visit('tavern');check(!C.current(),'새벽 5시 술집 입장 거절');
+      s.cityHour=8;await C.visit('tavern');UI.choose=async()=>'treat';
       f.fatigue=85;
       await use('술을 주문한다');
-      state(1,7,80,'한턱 회복을 합산해 자동 숙박을 잘못 실행하지 않음');
+      state(1,10,80,'한턱 회복을 합산해 자동 숙박을 잘못 실행하지 않음');
       check(!guides,'회복 후 피로 기준');
       f.fatigue=85;
       const cash=s.player.gold,fee=G.R.innCost(c);

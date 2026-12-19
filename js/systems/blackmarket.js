@@ -53,6 +53,10 @@
   BM.here = function (c) { return !!(c && ((c.port && (c.size || 1) >= (K().bmSize || 2)) || BM.SWORDS[c.id])); };
   /** 지금 들어갈 수 있는가 */
   BM.open = function (c) { return BM.here(c) && AC.lv() >= AC.bmLv(); };
+  // 야시장에서도 같은 재고와 회계 조건을 쓴다.
+  BM.menuItem = function (c) {
+    return BM.open(c) ? { label: '뒷골목 암시장', transaction: true, icon: 'seal', sub: '회계 ' + AC.lv() + ' · 비밀 거래', onClick: function () { return BM.visit(c); } } : null;
+  };
   function per() { return Math.floor(S().day / (K().bmPeriod || 30)); }
   function book(c) {
     var s = S(), b = s.bm || (s.bm = {}), x = b[c.id];

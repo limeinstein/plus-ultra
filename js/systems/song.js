@@ -814,8 +814,9 @@
     try { await SS.shotEnd(); } catch (e) { console.error(e); }
     var w = s.player.items.filter(function (it) { return it.id === 'sy_map'; })[0];
     if (w) w.desc = '도현 아저씨가 그려 준 세상 — 이제는 소영의 글씨가 훨씬 많다. 아직 비어 있는 한쪽이 남아 있다.';
-    if (G.Fame) { G.Fame.add('ex', 900); G.Fame.add('so', 300); }
-    G.State.log(D.ending.done + ' (탐험 명성 +900 · 사교 명성 +300)');
+    var endingEx = G.Fame ? G.Fame.add('ex', 900) : 0;
+    var endingSo = G.Fame ? G.Fame.add('so', 300) : 0;
+    G.State.log(D.ending.done + ' (탐험 명성 +' + endingEx + ' · 사교 명성 +' + endingSo + ')');
     var html = '<div style="font-size:19px;line-height:1.7">' + U.esc(D.ending.done) + '<br><span class="muted">걸린 날: ' + U.num(today() - (t.startDay || today())) + '일 · 공연 ' + (t.concerts || 0) + '번 · 배운 노래 ' + (t.rep || []).length + '곡</span>' +
       '<div class="sep"></div>「' + U.esc(D.song.last) + '」<div class="sep"></div>이제 공연에서 「' + U.esc(D.song.name) + '」를 끝까지 부를 수 있습니다. 고향 한산도가 기다립니다.</div>';
     await UI.window({ title: D.title + ' — 마지막 소절', icon: 'laurel', width: 700, html: html, buttons: [{ label: '항해를 이어 간다', value: 'ok', cls: 'navy' }] }).result;
@@ -1466,7 +1467,7 @@
       var res = document.createElement('div'); res.className = 'result';
       // 숫자와 단위를 함께 옮긴다. 따로 옮기면 인원 단위 「명」을 왕조 이름으로 읽을 수 있다.
       res.innerHTML = G.T('<h4>{city|이/가} 공연장이 되었다</h4>관객 <b>{crowd}</b>명 · 사례 금화 <b>{gold}</b>닢 · 사교 명성 <b>+{fame}</b><br>선원 피로 −{fatigue} · 규율 +{discipline}', {
-        city: U.esc(c.name), crowd: U.num(crowd), gold: U.num(gold), fame: so, fatigue: K.fatigue, discipline: K.discipline
+        city: U.esc(c.name), crowd: U.num(crowd), gold: U.num(gold), fame: G.Fame ? G.Fame.mul('so', so) : 0, fatigue: K.fatigue, discipline: K.discipline
       }) +
         (learn ? '<br><b>새 노래를 배웠다 — 「' + U.esc(rinfo.song) + '」</b>' : '') +
         '<br><strong>' + G.T('최종 공연 점수 {score}점 · 환호 관객 {n}명', { score: U.num(dice.score), n: dice.fans }) + '</strong>';
@@ -1488,7 +1489,7 @@
     try { if (AU && prev && AU.music) AU.music(prev, true); } catch (e) { /* */ }
     // 결과를 치른다
     s.player.gold += gold;
-    if (G.Fame) G.Fame.add('so', so);
+    var gainedSo = G.Fame ? G.Fame.add('so', so) : 0;
     s.fleet.fatigue = Math.max(0, (s.fleet.fatigue || 0) - K.fatigue);
     s.fleet.discipline = Math.min(100, (s.fleet.discipline || 0) + K.discipline);
     var now = today(); t.venues[c.id] = now; t.lastConcert = now; t.concerts = (t.concerts || 0) + 1; t.crowd = (t.crowd || 0) + crowd;
@@ -1510,7 +1511,7 @@
       var cand = D.concert.after.filter(function (x) { return aboard(x[0]); });
       if (cand.length) { var pickL = cand[Math.floor(Math.random() * cand.length)]; await UI.say(pickL[1], mateWho(pickL[0])); }
     } else await run(bt, { city: c, concertArt: artKey });
-    return { crowd: crowd, gold: gold, so: so, learn: learn, score: dice.score, cheering: dice.fans };
+    return { crowd: crowd, gold: gold, so: gainedSo, learn: learn, score: dice.score, cheering: dice.fans };
   };
 
   // ================================================================ 수첩 「소영의 지도」

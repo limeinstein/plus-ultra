@@ -50,9 +50,11 @@ const KEYS={
       assert.deepEqual(await page.locator('.hud .cell').evaluateAll(es=>es.map(e=>e.dataset.k)),KEYS[scene]);
       const date=await page.evaluate(()=>{
         const el=document.querySelector('.hud [data-k="date"] .tv > span');
-        return {shown:el.textContent,date:G.U.fmtDate(G.Game.state.date),clock:G.CityWork.clock()};
+        return {shown:el.textContent,date:G.U.fmtDate(G.Game.state.date),clock:G.CityWork.clock(),
+          time:document.querySelector('.hud [data-k="date"] time')?.textContent};
       });
-      assert.equal(date.shown,date.date+(scene==='city'?' '+date.clock:''),scene+' 날짜와 도시 시각');
+      assert.equal(date.shown,date.date,scene+' 날짜');
+      assert.equal(date.time,scene==='city'?date.clock:undefined,scene+' 시각');
     }
     for(const scene of ['city','sea','land']){
       await enter(scene);await keys(scene);
@@ -63,8 +65,10 @@ const KEYS={
           G.Scenes.city.update(.25);
           return [document.querySelector('.hud [data-k="date"] time')?.textContent,document.querySelector('.town-time')?.textContent,G.CityWork.clock()];
         });
-        assert.equal(street[0],street[2]);assert.equal(street[1],street[2]);
+        assert.equal(street[0],street[2]);assert.equal(street[1],undefined);
         await page.evaluate(()=>G.Scenes.city.visit('inn'));await keys(scene);
+        assert.doesNotMatch(await page.locator('.cmd-city').innerText(),/\d\d:\d\d/);
+        assert.equal(await page.locator('.clock-toggle').isDisabled(),true);
         const midnight=await page.evaluate(async()=>{
           const s=G.Game.state,day=s.day;
           await G.Scenes.city.run(()=>G.CityWork.spend('info'),{manual:true});
@@ -87,6 +91,19 @@ const KEYS={
       await keys(scene); // 공통 갱신과 장면 갱신 뒤에도 삭제한 칸이 다시 생기지 않는다.
       for(const [width,height,size]of[[1600,900,'normal'],[1280,720,'auto'],[960,540,'max'],[800,600,'normal']]){
         await page.setViewportSize({width,height});await page.evaluate(size=>{G.Game.setUiSize(size);window.__hudTick();},size);await page.waitForTimeout(180);
+        if(scene==='city')await page.evaluate(()=>{
+          const s=G.Game.state,original=s.cityHour,ctrl=document.querySelector('.clock-toggle');
+          const bounds=()=>JSON.stringify([...document.querySelectorAll('.hud,.hud .cell,.hud time,.clock-toggle')].map(e=>{
+            const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];
+          }));
+          const before=bounds();
+          for(const minute of [0,1,11,19,28,33,45,58,59]){
+            s.cityHour=11+minute/60;G.Scenes.city.update(0);G.Game.refreshHud();
+            if(document.querySelector('.hud time').textContent!==G.CityWork.clock())throw Error('표시 시각 불일치');
+            if(bounds()!==before||!ctrl.isConnected)throw Error('시각 변경으로 상단 메뉴 이동 '+minute+'분');
+          }
+          s.cityHour=original;G.Scenes.city.update(0);
+        });
         const layout=await page.evaluate(()=>{
           const b=e=>{const r=e.getBoundingClientRect();return{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
           const h=document.querySelector('.hud'),cs=getComputedStyle(h);

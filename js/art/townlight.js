@@ -148,6 +148,52 @@
     wash(p, '#092048', .23 * sun.dark, 'screen');
     skyline(p, st, sun);
   };
+  // 창살을 새로 그리지 않고 원화의 밝기 차이로 창살 사이만 밝힌다.
+  // 파일판에서도 화소를 읽어 올 필요가 없다. 처음 밤에 보일 때 한 번만 합성한다.
+  L.paper = function (key, img, cv, fullHeight, flip) {
+    var panes = G.TOWN_PAPER && G.TOWN_PAPER[key];
+    if (!img || !panes) return null;
+    var w = cv.width, h = cv.height, iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    return function () {
+      var f = F.paper, layer = G.Art.canvas(w, h), p = layer.getContext('2d');
+      if (flip) { p.translate(w, 0); p.scale(-1, 1); }
+      panes.forEach(function (box) {
+        var x = box[0] * w / 1000, y = box[1] * fullHeight / 1000;
+        var a = box[2] * w / 1000, b = box[3] * fullHeight / 1000;
+        var sw = Math.max(1, Math.round(iw * box[2] / 1000));
+        var sh = Math.max(1, Math.round(ih * box[3] / 1000));
+        var tile = G.Art.canvas(sw, sh), t = tile.getContext('2d');
+        // 창살·종이의 중간 밝기를 회색에 맞춘 뒤 두 값의 차이를 흑백으로 벌린다.
+        var sum = box[4] + box[5], inverted = box[4] > box[5];
+        t.filter = 'grayscale(1) brightness(' + (255 / sum) + ') contrast(' +
+          (sum / Math.abs(box[4] - box[5])) + ')' + (inverted ? ' invert(1)' : '');
+        t.drawImage(img, iw * box[0] / 1000, ih * box[1] / 1000, sw, sh, 0, 0, sw, sh);
+        t.filter = 'none';
+        t.scale(sw, sh);
+        var light = t.createRadialGradient(.5, f.center, 0, .5, f.center, f.radius);
+        light.addColorStop(0, f.core); light.addColorStop(f.falloff, f.middle); light.addColorStop(1, f.edge);
+        t.globalCompositeOperation = 'multiply'; t.fillStyle = light; t.fillRect(0, 0, 1, 1);
+        p.drawImage(tile, x, y, a, b);
+        glow(p, x + a * .5, y + b * f.center, a * f.spread, b * f.spread, f.halo, f.spill);
+      });
+      return layer;
+    };
+  };
+  // 별채는 본채 뒤에 선다. 그림과 같은 순서로 포개서 뒤쪽 불빛이 담장에 비치지 않게 한다.
+  L.paperHome = function (base, mainLight, annex, sideLight, tier, door) {
+    if (!mainLight && !sideLight) return null;
+    function face(cv, light) {
+      var layer = G.Art.canvas(cv.width, cv.height), p = layer.getContext('2d');
+      p.drawImage(cv, 0, 0); p.globalCompositeOperation = 'source-in';
+      p.fillStyle = '#000'; p.fillRect(0, 0, cv.width, cv.height);
+      if (light) { p.globalCompositeOperation = 'screen'; p.drawImage(light(), 0, 0); }
+      return layer;
+    }
+    return function () {
+      return G.HomeBuilding.exterior(face(base, mainLight), face(annex, sideLight), tier, door).cv;
+    };
+  };
+
   // 길과 건물의 투명한 가장자리를 남겨 둔다. 원경은 맨 뒤에 붙인다.
   L.street = function (p, st, cam, w) {
     var sun = st.light, f = F.street;
@@ -163,18 +209,25 @@
       var spots = it.lights && points[it.artKey];
       var radius = Math.min(it.w * .46, 156);
       glow(p, dx, base + 14, radius, 40, '#ff9c32', k * f.door);
-      glow(p, dx, base - 36, radius * .69, 102, '#ff982d', k * (spots ? .2 : .36));
-      if (!spots) return;
+      glow(p, dx, base - 36, radius * .69, 102, '#ff982d', k * (spots || it.paper ? .2 : .36));
+      if (it.paper) {
+        if (typeof it.paper === 'function') it.paper = it.paper();
+        p.save(); p.globalCompositeOperation = 'screen'; p.globalAlpha = k * F.paper.strength;
+        p.drawImage(it.paper, x, base - it.h);
+        p.restore();
+      }
+      var lamps = it.lights && it.paper && G.TOWN_PAPER_LAMPS[it.artKey] || (spots && spots[0]);
+      if (!lamps) return;
       p.save(); p.translate(x + (it.flip ? it.w : 0), base - it.h);
       if (it.flip) p.scale(-1, 1);
-      spots[0].forEach(function (pt) {
+      lamps.forEach(function (pt) {
         var a = it.w * pt[0] / 1000, b = it.artH * pt[1] / 1000;
-        var strength = k * f.lamp * (spots[0].length > 5 ? .68 : 1);
+        var strength = k * f.lamp * (lamps.length > 5 ? .68 : 1);
         glow(p, a, b, 53, 62, '#ff8614', strength * .74);
         glow(p, a, b, 14, 18, '#ffc749', strength);
         glow(p, a, b, 4, 6, '#fff7bd', strength);
       });
-      spots[1].forEach(function (pt) {
+      if (!it.paper) spots[1].forEach(function (pt) {
         var a = it.w * pt[0] / 1000, b = it.artH * pt[1] / 1000;
         var width = it.w * pt[2] / 1000, height = it.artH * pt[3] / 1000;
         glow(p, a + width / 2, b + height / 2, width * 1.5, height * 1.4, '#ff8324', k * .46);

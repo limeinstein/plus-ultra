@@ -186,7 +186,8 @@
     var pick = {}, used = 0, spent = 0, prof = 0, kinds = ctx.kinds, maxK = R.maxKinds();
     opts.forEach(function (op) {
       if (kinds >= maxK && !ctx.cargo[op.id]) return;
-      var q = Math.min(op.q, ctx.room - used, Math.floor((ctx.budget - spent) / op.bp)); if (q < 3) return;
+      // 식량과 물은 일부만 남을 수 있지만 교역소에서는 온전한 통만 산다.
+      var q = Math.min(op.q, Math.floor(ctx.room - used), Math.floor((ctx.budget - spent) / op.bp)); if (q < 3) return;
       var pr = q === op.q ? op.pr : op.per * q;
       pick[op.id] = q; used += q; spent += q * op.bp; prof += pr; if (!ctx.cargo[op.id]) kinds++;
     });

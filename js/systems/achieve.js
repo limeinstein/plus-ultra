@@ -204,7 +204,7 @@
   AC.done = function (id) { return !!store()[id]; };
   /** 현재 자료에서 종류별 목록을 만든다. 경쟁자의 발견·시대·단서 유무로 분모를 줄이지 않는다. */
   var discPools = {}, discIndex, discCount, discKinds;
-  AC.collectionPool = function (type) {
+  function collectionIds(type) {
     var kind = (G.DISC_COLLECTIONS || []).filter(function (x) { return x.id === type; })[0];
     if (!kind) return [];
     var s = S(), story = !!(s && s.story), count = (G.DISCOVERIES || []).length, key = type + ':' + story;
@@ -212,8 +212,18 @@
       discIndex = G.DISC; discCount = count; discKinds = G.DISC_COLLECTIONS; discPools = Object.create(null);
     }
     if (!discPools[key]) discPools[key] = Object.keys(G.DISC || {}).filter(function (id) { var d = G.DISC[id]; return d && d.id === id && (!d.tale || story) && kind.has(d); });
-    return discPools[key].slice();
-  };
+    return discPools[key];
+  }
+  AC.collectionPool = function (type) { return collectionIds(type).slice(); };
+  // 발견 직후에는 완성 여부와 한 가지 남았는지만 필요하다. 전체 진행 목록은 수첩에서 만든다.
+  function missingMoreThan(type, count, limit) {
+    var ids = collectionIds(type);
+    if (ids.length > count + limit) return true;
+    for (var i = 0; i < ids.length; i++) {
+      if (!found(ids[i]) && --limit < 0) return true;
+    }
+    return false;
+  }
   AC.chainDone = function (ch) { return ch.ids.every(found); };
   AC.chainsDone = function () { return (G.CHAINS || []).filter(AC.chainDone); };
 
@@ -293,8 +303,8 @@
     store()[a.id] = { d: U.dateNum(s.date) };
     if (a.gold) s.player.gold += a.gold;
     if (a.notoriety) s.player.notoriety = Math.max(0, (s.player.notoriety || 0) + a.notoriety);
-    if (a.fame && G.Fame) G.Fame.add(a.fameCat || 'ex', a.fame);   // 재산 업적은 교역 명성
-    G.State.log('업적 「' + a.name + '」' + U.jx(a.name, '을/를') + ' 이루었다' + (a.title ? ' — 칭호 「' + a.title + '」' : '') + ' (금화 ' + U.num(a.gold || 0) + ', 명성 +' + (a.fame || 0) + (a.notoriety ? ', 악명 ' + (a.notoriety > 0 ? '+' : '') + a.notoriety : '') + ')');
+    var fame = a.fame && G.Fame ? G.Fame.add(a.fameCat || 'ex', a.fame) : 0;
+    G.State.log('업적 「' + a.name + '」' + U.jx(a.name, '을/를') + ' 이루었다' + (a.title ? ' — 칭호 「' + a.title + '」' : '') + ' (금화 ' + U.num(a.gold || 0) + ', 명성 +' + U.num(fame) + (a.notoriety ? ', 악명 ' + (a.notoriety > 0 ? '+' : '') + a.notoriety : '') + ')');
   }
   // 발견 기록만 따지는 업적은 직전 검사와 본인이 찾은 목록이 같으면 결과도 같다.
   // 혼인·재산·항해일처럼 날마다 달라지는 업적은 계속 그날 지급한다.
@@ -310,6 +320,7 @@
       if (same && (a.ids || a.cats || a.everyReg || a.oneReg || a.chains || a.collectionRule) &&
           !(a.custom || a.crew || a.wed || a.crewComposition || a.marriageRule || a.voyageRule ||
             a.goldRule || a.fameRule || a.itemCollectionRule)) return;
+      if (a.collectionRule && missingMoreThan(a.collectionRule, my.length, 0)) return;
       if (!AC.progress(a, my).done) return;
       grant(a);
       got.push(a);
@@ -317,10 +328,16 @@
     return got;
   };
   /** 명성 획득 직후 보상은 즉시 지급하고, 장면은 기존 다음 항구/발견 뒤 대기열로 보낸다. */
-  AC.onFame = function () {
-    var s = S(), st = store();
-    AC.list().forEach(function (a) {
-      if (!a.fameRule || st[a.id] || !AC.progress(a, []).done) return;
+  AC.onFame = function (by) {
+    var s = S(), st = store(), sex = G.R && G.R.heroSex ? G.R.heroSex(s.player) : null;
+    // 명성이 바뀔 때마다 수첩의 진행 표시를 만들거나 갈래별 합을 거듭 맞추지 않는다.
+    by = by || G.Fame.sync();
+    (G.ACHIEVEMENTS || []).forEach(function (a) {
+      var rule = a.fameRule;
+      if (!rule || st[a.id] || (a.sex && sex && a.sex !== sex)) return;
+      if (rule.all) {
+        if (!G.Fame.CATS.every(function (c) { return (by[c.id] || 0) >= rule.min; })) return;
+      } else if ((rule.cat ? by[rule.cat] || 0 : s.player.fame) < rule.min) return;
       grant(a);
       var pend = s.achvPend || (s.achvPend = []); if (pend.indexOf(a.id) < 0) pend.push(a.id);
       UI.toast('명성 업적 달성 · ' + a.name + ' (금화 ' + U.num(a.gold) + '닢)', 'crown', 4800);
@@ -331,7 +348,7 @@
     if (!a.gold && !a.fame && !a.notoriety) return a.title ? '칭호 「' + a.title + '」' : '업적 기록';
     var parts = [];
     if (a.gold) parts.push('금화 ' + U.num(a.gold) + '닢');
-    if (a.fame) parts.push((a.fameCat && G.Fame && G.Fame.NAME && G.Fame.NAME[a.fameCat] ? G.Fame.NAME[a.fameCat] + ' ' : '') + '명성 +' + U.num(a.fame));
+    if (a.fame) parts.push((a.fameCat && G.Fame && G.Fame.NAME && G.Fame.NAME[a.fameCat] ? G.Fame.NAME[a.fameCat] + ' ' : '') + '명성 +' + U.num(G.Fame ? G.Fame.mul(a.fameCat, a.fame) : a.fame));
     if (a.notoriety) parts.push('악명 ' + (a.notoriety > 0 ? '+' : '') + U.num(a.notoriety));
     if (a.title) parts.push('칭호 「' + a.title + '」');
     return parts.join(' · ');
@@ -472,7 +489,8 @@
     var my = mine();
     AC.list().forEach(function (a) {
       if (AC.done(a.id)) return;
-      var inIt = (a.collectionRule && AC.collectionPool(a.collectionRule).indexOf(d.id) >= 0) || (a.ids && a.ids.indexOf(d.id) >= 0) || (a.cats && a.cats.some(function (r) { return r.ids ? r.ids.indexOf(d.id) >= 0 : [].concat(r.cat).indexOf(d.cat) >= 0; }));
+      if (a.collectionRule && missingMoreThan(a.collectionRule, my.length, 1)) return;
+      var inIt = (a.collectionRule && collectionIds(a.collectionRule).indexOf(d.id) >= 0) || (a.ids && a.ids.indexOf(d.id) >= 0) || (a.cats && a.cats.some(function (r) { return r.ids ? r.ids.indexOf(d.id) >= 0 : [].concat(r.cat).indexOf(d.cat) >= 0; }));
       if (!inIt) return;
       var p = AC.progress(a, my);
       if (p.need - p.have === 1) UI.toast('업적 「' + a.name + '」까지 한 가지 남았다', 'crown', 5200);
@@ -587,7 +605,8 @@
       var p = AC.progress(a, my), row = p.rows[0], done = st[a.id], all = a.collectionRule === 'all';
       var kind = (G.DISC_COLLECTIONS || []).filter(function (x) { return x.id === a.collectionRule; })[0];
       var pct = p.need ? Math.floor(100 * p.have / p.need) : 0, key = 'achievement-events/' + a.id;
-      var remaining = row.ids.filter(function (id) { return row.got.indexOf(id) < 0; });
+      var collected = new Set(row.got);
+      var remaining = row.ids.filter(function (id) { return !collected.has(id); });
       var known = remaining.filter(function (id) { var d = G.DISC[id], s = S(); return (s.hints && s.hints[id]) || (s.disc[id] && s.disc[id].found) || (d.need && G.Disc.needMet(d)); });
       h += '<details id="collection-' + a.collectionRule + '" class="ac-card' + (all ? ' ac-grand' : '') + (done ? ' ac-earned' : '') + '"><summary>' +
         '<div class="ac-art">' + (G.Img && G.Img.file(key) ? '<img src="' + U.esc(G.Img.src(key)) + '" alt="" loading="lazy">' : '') +
@@ -692,6 +711,10 @@
       '.ac-body{padding:11px 13px 13px}.ac-kind{font-size:12px;color:#856b44;letter-spacing:.1em}.ac-name{font-size:20px;line-height:1.45;font-weight:800;margin:3px 0 9px;color:#3f2f19}.ac-count{display:flex;align-items:baseline;gap:4px;font-size:14px;color:#786b55}.ac-count b{font-size:24px;color:#644615;font-variant-numeric:tabular-nums}.ac-open{margin-left:auto;font-size:12px}.ac-close,.ac-card[open] .ac-open>span:first-child{display:none}.ac-card[open] .ac-close{display:inline}' +
       '.ac-prize{font-size:12px;color:#7b633d;line-height:1.6}.ac-detail{padding:0 13px 13px;font-size:14px;border-top:1px solid rgba(100,70,25,.18)}.ac-detail p{margin:9px 0}.ac-missing{max-height:220px;overflow:auto;margin-top:8px;line-height:1.8}.ac-complete{color:#785314;font-weight:700}.ac-earned{border-color:#a17327;box-shadow:inset 0 0 0 1px rgba(190,145,60,.3)}.ac-earned .ac-stamp{background:#765014;color:#fff0b8}' +
       '.ac-grand{grid-column:1/-1;background:linear-gradient(120deg,#252d2c,#3d3020);border-color:#b9934e;color:#f5e7ce}.ac-grand summary{display:grid;grid-template-columns:1.3fr 1fr;align-items:center}.ac-grand .ac-art{height:100%;min-height:210px}.ac-grand .ac-body{padding:20px}.ac-grand .ac-name{font-size:30px;color:#f7e4b2}.ac-grand .ac-kind,.ac-grand .ac-count,.ac-grand .ac-prize,.ac-grand .muted{color:#d3c3a6}.ac-grand .ac-count b{color:#f1cb78;font-size:32px}.ac-grand .achv-bar{background:#191f1d;height:8px}.ac-grand .ac-detail{border-color:#826b45}.ac-grand .ac-complete{color:#efd092}.ac-grand .ach-i{color:#dccbaa;background:#51482f}.ac-footnote{font-size:12px;line-height:1.7;color:#827052;margin:12px 0 20px}@media(max-width:700px){.ac-grand summary{grid-template-columns:1fr}.ac-grand .ac-art{min-height:0}.ac-grand .ac-name{font-size:25px}}';
+    // 긴 업적·사슬 목록은 화면 근처만 배치한다. 한 번 본 줄은 실제 높이를 기억한다.
+    css.textContent += '.achv-page .ac-card:not([open]){content-visibility:auto;contain-intrinsic-height:auto 290px}' +
+      '.achv-page .achv-row{content-visibility:auto;contain-intrinsic-height:auto 108px}' +
+      '.achv-page .ch-row{content-visibility:auto;contain-intrinsic-height:auto 64px}';
     document.head.appendChild(css);
   }
 })(window.G = window.G || {});

@@ -162,7 +162,7 @@
     return '<div class="mw-card"><div class="mw-frame' + (p.kind === 'sculpt' ? ' sculpt' : '') + '">' + (src ? '<img class="mw-img" alt="" src="' + src + '">' : '') + '</div>' +
       '<div class="mw-name">' + U.esc(p.name) + '</div><div class="mw-by">' + U.esc(d ? d.name : '') + ' · ' + (p.kind === 'sculpt' ? '조각' : '그림') + ' · ' + p.date.y + '년</div>' +
       '<div class="mw-desc">' + U.esc(p.desc) + '</div>' +
-      '<div class="mw-gain">값 금화 <b>' + U.num(p.value) + '</b>닢 · 사교 명성 <b>+' + p.so + '</b></div></div>';
+      '<div class="mw-gain">값 금화 <b>' + U.num(p.value) + '</b>닢 · 사교 명성 <b>+' + (G.Fame ? G.Fame.mul('so', p.so) : p.so) + '</b></div></div>';
   }
   /** 바칠 명작이 있으면 화가가 들고 와 바친다 (바다의 하루 끝 · 도시에 들어설 때). 바쳤으면 true */
   ST.present = async function () {
@@ -179,9 +179,10 @@
         var kept = G.R.addItem('masterwork', item);
         if (!kept) G.R.storage().push(item);   // 자택 보관함에 맡긴다 (QA 2026-10-23)
         s.studio.works.push({ by: p.by, kind: p.kind, name: p.name, value: p.value, so: p.so, date: p.date, home: !kept });
-        if (G.Fame) G.Fame.add('so', p.so); else s.player.fame += p.so;
-        G.State.log(d.name + U.jx(d.name, '이/가') + ' 명작 ' + p.name + U.jx(p.name, '을/를') + ' 완성해 제독에게 바쳤다. (사교 명성 +' + p.so + ')');
-        UI.toast(p.name + ' — 사교 명성 +' + p.so + (kept ? ' · 소지품에 넣었다 (값 ' + U.num(p.value) + '닢)' : ' · 소지품이 가득해 자택 보관함에 맡겼다'), p.kind === 'sculpt' ? 'bust' : 'palette', 6000);
+        var so = G.Fame ? G.Fame.add('so', p.so) : p.so;
+        if (!G.Fame) s.player.fame += so;
+        G.State.log(d.name + U.jx(d.name, '이/가') + ' 명작 ' + p.name + U.jx(p.name, '을/를') + ' 완성해 제독에게 바쳤다. (사교 명성 +' + so + ')');
+        UI.toast(p.name + ' — 사교 명성 +' + so + (kept ? ' · 소지품에 넣었다 (값 ' + U.num(p.value) + '닢)' : ' · 소지품이 가득해 자택 보관함에 맡겼다'), p.kind === 'sculpt' ? 'bust' : 'palette', 6000);
       }
     } catch (e) { console.error(e); }
     ST._busy = false;

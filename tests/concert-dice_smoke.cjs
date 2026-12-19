@@ -236,8 +236,12 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
     const savedScore = Number(await concert.getAttribute('data-score'));
     assert.ok(savedScore >= 100 && savedScore < 1500);
     assert.equal(await page.evaluate(() => diceQA.audio.paused && !diceQA.audio.getAttribute('src')), true);
+    const socialBefore = await page.evaluate(() => G.Fame.get('so'));
+    const shown = Number((await result.innerText()).match(/사교 명성\s*\+(\d+)/)[1]);
     await finish.click();
     const saved = await page.evaluate(() => concertResult);
+    assert.equal(saved.so, shown, '공연 결과창의 사교 명성과 결산 일치');
+    assert.equal(await page.evaluate(() => G.Fame.get('so')), socialBefore + shown, '공연에서 안내한 만큼 사교 명성 지급');
     assert.ok(await page.evaluate(() => diceQA.lights.stopped && !diceQA.lights.audio && !diceQA.lights.canvas.isConnected));
     assert.equal(saved.score, savedScore);
     assert.equal(saved.cheering, Math.floor(savedScore / 100));

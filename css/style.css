@@ -244,6 +244,8 @@ body { font-family: var(--serif); font-weight: var(--body-weight, 400); color: v
 .talk-hidden { opacity: 0 !important; pointer-events: none !important; transition: opacity .18s !important; }
 /* 시설 메뉴가 사라지는 동안에도 첫 대사의 얼굴을 가리지 않는다. */
 .cmdmenu.talk-hidden { visibility: hidden; }
+/* 저사양 모드에서 대화가 끝난 직후에도 건물 메뉴와 단축키가 함께 돌아오게 한다. */
+html.low-motion .cmdmenu { transition-property: opacity; }
 .dlg-actor.active { filter: brightness(1.04) saturate(1.03); transform: translateY(0) scale(1); }
 .dlg-actor .portrait-rig { transform-origin: 50% 100%; }
 .dlg-actor .actor-art { position: absolute; inset: 0 0 24px; }
@@ -700,7 +702,6 @@ html:not([data-lang="ko"]) #ui { word-break: normal; overflow-wrap: break-word; 
 /* ---------------------------------------------------------------- city screen */
 .city-banner { position: absolute; left: 22px; top: 72px; padding: 12px 22px; z-index: 14; min-width: 330px; }
 .city-banner .nm { font-size: 30px; font-weight: 800; color: var(--cream); letter-spacing: .08em; }
-.city-banner .town-time { float: right; margin: 8px 0 0 16px; font-size: 17px; font-variant-numeric: tabular-nums; color: var(--cream-dim); letter-spacing: .02em; }
 .city-banner .own-flag { display: inline-block; width: 14px; height: 10px; margin-right: 6px; border: 1px solid rgba(0,0,0,.55); vertical-align: 1px; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
 .city-banner .meta { font-size: 15px; color: var(--cream-dim); margin-top: 4px; letter-spacing: .03em; }
 .caption { position: absolute; right: 26px; bottom: 16px; font-size: 16px; color: rgba(242,231,204,.72); letter-spacing: .06em; z-index: 13; text-shadow: 0 1px 4px #000; }

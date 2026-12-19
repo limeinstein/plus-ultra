@@ -2221,6 +2221,9 @@
     sunrise: { top: '#785e9a', horizon: '#ffc6a8', base: '#8d7999', glow: '#ffb2a4', walls: '#aa6572' },
     sundown: { top: '#863e6d', horizon: '#ffb969', base: '#852b39', glow: '#ff883c', walls: '#9a401b' },
     street: { shade: .66, warm: .24, vignette: .40, door: .4, window: .82, lamp: .88, reflection: .57 },
+    // 창호지 안쪽 등불에서 나무틀까지 번지는 빛. 창의 위치와 명암은 js/data/paperwindows.js.
+    paper: { core: '#ffda86', middle: '#ffac46', edge: '#ca5b16', halo: '#ff8128',
+      strength: .99, spread: 1.18, spill: .32, center: .61, radius: .81, falloff: .47 },
     near: { speed: 1.26, gap: 920, first: 104, base: 875,
       height: { lamp: 388, cargo: 138, paper: 327, fire: 162 },
       bulb: { lamp: .78, paper: .735, fire: .8 },
