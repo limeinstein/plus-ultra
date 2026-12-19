@@ -162,7 +162,10 @@
   function guns(q) { return U.sum(q.ships, function (sh) { return sh.guns ? sh.guns.n : 0; }); }
   /** 하루에 가는 뱃길 (°): 가장 느린 배 × 항해술 */
   SQ.speed = function (q) {
-    var v = Math.min.apply(null, q.ships.map(function (sh) { var t = G.SHIP[sh.type] || {}; return (t.spd || 1) * (1 + (sh.spdMod || 0)) * (0.6 + 0.4 * sh.hp / Math.max(1, sh.maxHp)); }).concat([9]));
+    var v = Math.min.apply(null, q.ships.map(function (sh) {
+      var t = G.SHIP[sh.type] || {};
+      return (t.spd || 1) * (1 + (sh.spdMod || 0)) * (0.6 + 0.4 * sh.hp / Math.max(1, sh.maxHp)) * R.flagSpeedK(sh);
+    }).concat([9]));
     return K().dayDeg * v * (1 + K().navStep * SQ.best(q, 'nav'));
   };
   function dockOf(c) { return c.dock || [c.lat, c.lon]; }

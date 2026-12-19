@@ -105,9 +105,12 @@ const ROOT=path.resolve(__dirname,'..'),OUT=process.env.OUT||path.join(ROOT,'art
   assert.equal(await page.locator('.work-list option[value="nation_un"]').count(),0);
   await choose('nation','nation_eu');
   await choose('nation','nation_joseon');
+  assert.match(await page.locator('.work-grade').innerText(),/현재 5등급 · 속력 \+5% → 3등급 · 속력 \+3%/);
+  assert.equal(await page.evaluate(()=>G.R.flagSpeedK(G.Game.state.fleet.ships[0])),1.05,'미리보기 중 기존 속력 유지');
   await ready();await page.locator('.modal-back .win').last().screenshot({path:path.join(OUT,'joseon.png')});
   await choose('nation','nation:대한제국');await finish('개조한다');
   assert.equal(await page.evaluate(()=>G.Game.state.fleet.ships[0].sailDesign),'nation:대한제국');
+  assert.equal(await page.evaluate(()=>G.R.flagSpeedK(G.Game.state.fleet.ships[0])),1.03,'문양 교체 뒤 속력');
   await open();await choose('nation','nation:네덜란드 동인도 회사');
   await ready();await page.locator('.modal-back .win').last().screenshot({path:path.join(OUT,'voc.png')});await finish('그만둔다');
   report.rules=await page.evaluate(()=>{const s=G.Game.state,D=G.SailDesign,c=G.CITY_DATA[0],sh=s.fleet.ships[0],turtle=s.fleet.ships[1],out={};
@@ -120,6 +123,7 @@ const ROOT=path.resolve(__dirname,'..'),OUT=process.env.OUT||path.join(ROOT,'art
    out.final=D.apply(c,sh,{sailShape:'gaff',sailDesign:'pirate_red',sailColor:'#eee3c8',sailInk:'#b12b32'});return out;});
   assert.equal(report.rules.foreign,false);assert.equal(report.rules.loan,false);assert.equal(report.rules.turtleShape,false);for(const k of ['turtlePattern','moored','legacyPattern','legacyRestore','shapeRestore'])assert(report.rules[k],k);assert(report.rules.final.ok);
   report.save=await page.evaluate(async()=>{await G.State.saveAsync(98);const saved=G.State.load(98);G.Game.state=saved;return G.SailDesign.clean(saved.fleet.ships[0]);});assert.deepStrictEqual(report.save,{shape:'gaff',design:'pirate_red',ink:'#b12b32',color:'#eee3c8'});
+  assert.equal(await page.evaluate(()=>G.R.flagSpeedK(G.Game.state.fleet.ships[0])),1.02,'일지 복원 뒤 해적기 속력');
   report.scenes=await page.evaluate(()=>{const s=G.Game.state,old=G.Ship3D.draw,out=[];let phase='sea';G.Ship3D.draw=function(ctx,x,y,a,len,spec,t){out.push({phase,type:spec.type,...G.SailDesign.clean(spec)});return old.apply(this,arguments);};try{G.Game.go('sea',{depart:0,fresh:true});const st=G.Scenes.sea.runtime();st.paused=true;st.manual=true;st.npcs=[];s.loc.lon=-13;s.loc.lat=36;st.cam.lon=-13;st.cam.lat=36;for(let i=0;i<6;i++)G.Scenes.sea.update(0);phase='battle';G.Game.go('battle',{npc:{kind:'pirate',zone:'atl',n:1,ships:['sloop']}});G.Scenes.battle.runtime().paused=true;G.Scenes.battle.runtime().cameraMode='overview';G.Scenes.battle.update(0);const snap=G.Scenes.battle.snapshot();phase='restored';G.Game.go('battle',{battle:JSON.parse(JSON.stringify(snap))});G.Scenes.battle.runtime().cameraMode='overview';G.Scenes.battle.update(0);}finally{G.Ship3D.draw=old;G.Game.go('title');}return out;});
   for(const phase of ['sea','battle','restored'])assert(report.scenes.some(r=>r.phase===phase&&r.type==='sloop'&&r.shape==='gaff'&&r.design==='pirate_red'&&r.ink==='#b12b32'&&r.color==='#eee3c8'),phase+' 연결');
   assert.deepStrictEqual(errors,[]);report.errors=errors;if(fs.existsSync(path.join(OUT,'failure.json')))fs.unlinkSync(path.join(OUT,'failure.json'));fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2));console.log('작업실 UI/미리보기/취소/고가 결제/동일 설정/잔액/소유권/계류/원래 범장 · 저장 · 항해/해전/복원 통과 · 콘솔 오류 0');

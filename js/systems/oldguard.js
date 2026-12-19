@@ -47,7 +47,11 @@
     if (d && d.kinTag) out += '<span class="tag">' + U.esc(d.kinTag) + '</span>';
     if (G.HeirPlan && G.HeirPlan.pledged(m)) out += '<span class="tag" title="후계를 위한 안배 — 세대 교체 때 새 제독 곁에 남기로 약속했다. 그날까지 배를 떠나지 않는다">안배</span>';
     if (m.aide && s.day < (m.leaveCd || 0)) out += '<span class="tag" title="세대 교체 때 새 제독 곁에 남은 노장 — 한동안 배를 떠나지 않는다">후견</span>';
-    else if (OG.isVeteran(m)) out += '<span class="tag" title="40년 넘게 함께했지만 기함의 선실·다른 배의 선장 자리에 없다 — 언젠가 배를 떠날 수 있고, 세대 교체 때는 선대와 함께 내린다">노장 · ' + years(m) + '년</span>';
+    else if (OG.isVeteran(m)) {
+      var tip = MLV().canRetire(m) ? '40년 넘게 함께했지만 기함의 선실·다른 배의 선장 자리에 없다 — 언젠가 배를 떠날 수 있고, 세대 교체 때는 선대와 함께 내린다' :
+        '가신과 그 배우자는 나이가 들어도 귀향하지 않고 세대가 바뀌어도 함대에 남는다.';
+      out += '<span class="tag" title="' + tip + '">노장 · ' + years(m) + '년</span>';
+    }
     return out;
   };
   OG.isEvent = function (m) { return !!(MLV() && MLV().eventMate && MLV().eventMate(m)); };
@@ -281,7 +285,8 @@
   };
   /** 세대 교체 (G.Family.succeed — 새 제독으로 바뀌기 전에): 노장들과의 작별 · 곁에 남을 두 사람 */
   OG.atSucceed = async function (p, k, forced) {
-    var s = S(), UI = G.UI, c0 = K(), vets = OG.veterans().filter(function (m) { return !(G.Retainer && G.Retainer.stays(m, k)); }), hc = city(p.home);   // 가신·원로·아이의 스승은 선대와 함께 내리지 않는다 (js/systems/retainer.js)
+    var s = S(), UI = G.UI, c0 = K(), hc = city(p.home);
+    var vets = OG.veterans().filter(function (m) { return MLV().canRetire(m) && !(G.Retainer && G.Retainer.stays(m, k)); });
     var o = { old: p.name, heir: k.name, yrs: c0.years, young: k.sex === 'f' ? '아가씨' : '도련님', home: hc ? hc.name : '' };
     var kin = null, plan = G.HeirPlan ? G.HeirPlan.forSucceed(p, k) : { friend: null, pledged: [] };   // 후계를 위한 안배 — 약속한 부하·소꿉친구 (js/systems/heirplan.js)
     if (plan.friend) kin = plan.friend;

@@ -28,7 +28,7 @@
       delete loading[id]; if (im) sheets[id] = translucent(im); return sheets[id] || null;
     }, function () { delete loading[id]; return null; });
   }
-  W.preload = function () { return Promise.all(Object.keys(cfg().types).map(load)); };
+  W.preload = function (ids) { return Promise.all((ids || Object.keys(cfg().types)).map(load)); };
   W.status = function (id) { return sheets[id] ? 'ok' : loading[id] ? 'loading' : 'none'; };
   /** 닫힌 흰 원 대신 끊어진 가는 잔물결. 로딩 중에도 같은 옅은 표현을 쓴다. */
   W.ripple = function (ctx, x, y, radius, q, seed) {

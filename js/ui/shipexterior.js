@@ -100,7 +100,7 @@
       el('name').textContent = t.name; el('feat').textContent = t.feat;
       el('ship').setAttribute('aria-label', (catalog ? '' : sh.name + '호 ') + t.name + ' 외관');
       el('shape').textContent = sailNames(spec);
-      el('design').textContent = D.design(clean.design).name;
+      el('design').textContent = D.design(clean.design).name + (D.grade(clean.design) ? ' · ' + D.gradeLabel(clean.design) : '');
       cloth(el('cloth'), spec);
       el('fig-name').textContent = fig ? fig.name : '없음';
       el('figure').innerHTML = G.icon('ship');

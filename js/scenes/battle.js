@@ -1656,7 +1656,7 @@
     sail *= 1 - Math.min(K.rigCap, drag);
     if (t.oar) sail = Math.max(sail, 34 * t.oar * 1.5 * hpF * crF);     // 노는 돛이 상해도 쓸 수 있다
     if (musicActive(b, 'speed')) sail *= G.BALANCE.navalMusic.speed;
-    return sail * (b.loadSlow || 1) * battleSpeedK();
+    return sail * (b.loadSlow || 1) * battleSpeedK() * R.flagSpeedK(b.src);
   }
   /** 해전의 배 속력 배수 (G.BALANCE.navalControl.speed — 2026-11-02 「해전의 배의 속도감을 높여줘」, 양쪽 모두) */
   function battleSpeedK() { return (G.BALANCE.navalControl && G.BALANCE.navalControl.speed) || 1; }

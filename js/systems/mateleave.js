@@ -9,6 +9,7 @@
      같으면 선실에서 지낸 날 모두(m.skd 합)가 적은 쪽, 그다음 오래 함께한 쪽.
      사건은 도시·바다·뭍에서 다른 창이 없을 때 띄운다 (main.js 의 loop → MLV.tick).
    ■ 무엇: 사망(병·늙음) · 건강(무릎·눈·손 — 배에서 내려 고향으로) · 다른 일(손주·제 배·수도원·항해기·술집).
+     가신·가신장·원로와 함께 탄 짝은 늙어서 귀향하지 않는다. 병이나 노환으로 인한 사망은 그대로 겪는다.
      사망·건강은 위기를 넘길 수 있다 — 짐칸의 약재(교역품 herbs 1통) · 배의 의원(의학 특기, 진료실이 있으면 더) · 제독의 의학 · 항구의 의원(도시에서만, 금화).
      넘기면 그 부하는 calm일 동안 다시 겪지 않고, 한 해 셈에도 들지 않는다. 다른 일로 떠나는 부하는 충성이 holdLoyal 이상이면 붙잡아 볼 수 있다.
    ■ 떠난 부하: 함대에서 빠지고 술집에 다시 나타나지 않는다(gone_). 남은 이야기는 s.mateFate[id] = {kind, why, y, home, at} — 여급에게 행방을 물으면 이것을 알려 준다.
@@ -69,7 +70,7 @@
   function tut() { return !!(G.Tutorial && G.Tutorial.active && G.Tutorial.active()); }
   function isWife(id) { var p = S().player; return p.wife === id || !!(G.Wives && G.Wives.of && G.Wives.of(id)) || !!(G.Husbands && G.Husbands.is(id)); }   // 여성 제독의 남편도
   function storyMate(id) { return !!(G.Story && G.Story.keepsPerson(G.MATE[id])); }
-  /** 사건으로 얻은 부하인가 — 이별을 겪지 않는다 */
+  /** 사건으로 얻은 부하인가 — 사망을 겪지 않는다 */
   MLV.eventMate = function (m) {
     var d = G.MATE[m.id], s = S(); if (!d) return false;
     if (m.ev || d.tale || d.eventOnly) return true;
@@ -91,11 +92,18 @@
     if (MLV.years(m) < (hell ? (G.BALANCE.hell.leaveYears || k.longYears) : k.longYears)) return 0;   // 40년 넘게 함께한 노장만 (헬은 20년)
     var w = R().age() >= k.oldAge ? k.bothK : 1;
     if (MLV.past(d)) w *= k.pastK;
-    if (G.Retainer) w *= G.Retainer.leaveK(m);   // 가문에 맹세한 가신·원로는 덜 떠난다 (js/systems/retainer.js)
+    if (MLV.eventMate(m) && !MLV.canRetire(m)) return 0;   // 사망도 귀향도 없는 부하
+    if (G.Retainer) w *= G.Retainer.leaveK(m);   // 가신에게는 사망 위기에만 적용한다
     return w;
   };
   /** 실존 인물이 역사 속 활약을 마친 해를 넘겼나 (철새·마녀·동생은 아니다) */
   MLV.past = function (d) { return !!(d && !d.wd && !d.witch && !d.sib && d.y && d.y[1] && d.y[1] < 9000 && S().date.y > d.y[1]); };
+
+  function monthChance(cand) {
+    var none = 1, monthly = K().monthly;
+    cand.forEach(function (x) { none *= 1 - Math.min(1, monthly * x.w); });
+    return 1 - none;
+  }
 
   /** 달마다 (world.js W.newMonth): 일어날 일을 정해 둔다 — 알림은 없다 (사건이 직접 보여 준다) */
   MLV.newMonth = function () {
@@ -108,16 +116,21 @@
     if (R().age && R().age() > (k.maxAge || 80)) return [];
     MLV.track();
     var cand = MLV.order(); if (!cand.length) return [];
-    var none = 1; cand.forEach(function (x) { none *= 1 - Math.min(1, k.monthly * x.w); });
-    if (!U.chance(1 - none)) return [];
-    [cand[0].m].forEach(function (m) {                                              // 최근 선실에 가장 덜 머문 부하
-      var d = G.MATE[m.id], kw = { death: MLV.eventMate(m) ? 0 : k.kinds.death * (MLV.past(d) ? 2 : 1), health: k.kinds.health, other: k.kinds.other };   // 사건 동료는 죽지 않고 고향으로
-      var kind = U.weighted(Object.keys(kw), function (x) { return kw[x]; });
-      var e = { id: m.id, kind: kind };
-      if (kind === 'other') { var wed = !!MLV.spouseOf(m.id); e.why = U.pick(D().other.reasons.filter(function (r) { return r.pick !== false && !(wed && r.couple === false); })).id; }   // 짝이 있는 부하는 수도원으로 가지 않는다
-      if (kind === 'health') e.line = U.ri(0, D().health.lines.length - 1);
-      o.pend.push(e); o.n++; L.n++; o.last = s.day;
-    });
+    var roll = U.rng();
+    if (roll >= monthChance(cand)) return [];
+    var m = cand[0].m, d = G.MATE[m.id];   // 최근 선실에 가장 덜 머문 부하
+    var kw = { death: MLV.eventMate(m) ? 0 : k.kinds.death * (MLV.past(d) ? 2 : 1), health: k.kinds.health, other: k.kinds.other };
+    var kind = U.weighted(Object.keys(kw), function (x) { return kw[x]; });
+    if (kind !== 'death') {
+      // 귀향을 사망으로 바꾸거나 가신 수만큼 다른 부하의 귀향을 늘리지 않도록 같은 추첨값을 쓴다.
+      var retiring = cand.filter(function (x) { return MLV.canRetire(x.m); });
+      if (roll >= monthChance(retiring)) return [];
+      m = retiring[0].m;
+    }
+    var e = { id: m.id, kind: kind };
+    if (kind === 'other') { var wed = !!MLV.spouseOf(m.id); e.why = U.pick(D().other.reasons.filter(function (r) { return r.pick !== false && !(wed && r.couple === false); })).id; }   // 짝이 있는 부하는 수도원으로 가지 않는다
+    if (kind === 'health') e.line = U.ri(0, D().health.lines.length - 1);
+    o.pend.push(e); o.n++; L.n++; o.last = s.day;
     return [];
   };
 
@@ -130,6 +143,7 @@
       if (!U.chance(Math.min(1, k.monthly * x.w))) return;
       var m = x.m, kw = { death: MLV.eventMate(m) ? 0 : k.kinds.death * (MLV.past(G.MATE[m.id]) ? 2 : 1), health: k.kinds.health };
       var kind = U.weighted(Object.keys(kw), function (z) { return kw[z]; });
+      if (kind !== 'death' && !MLV.canRetire(m)) return;
       var e = { id: m.id, kind: kind };
       if (kind === 'health') e.line = U.ri(0, D().health.lines.length - 1);
       o.pend.push(e); o.n++; o.last = s.day;
@@ -179,6 +193,13 @@
     if (p && p.stage === 'wed' && (p.m === id || p.f === id)) o = p.m === id ? p.f : p.m;
     var d = G.MATE[id]; if (!o && d && d.wed && G.MATE[d.wed]) o = d.wed;
     return o && o !== id && row(o) ? o : null;
+  };
+  /** 노후 귀향과 세대 교체 때는 부부 중 한 명이라도 가신이면 둘 다 남는다. */
+  MLV.canRetire = function (m) {
+    if (!G.Retainer) return true;
+    if (G.Retainer.house(m)) return false;
+    var sp = MLV.spouseOf(m.id);
+    return !sp || !G.Retainer.house(row(sp));
   };
   function callOf(id) { var d = G.MATE[id]; return d && d.g === 'f' ? '아내' : d && d.g === 'm' ? '남편' : '짝'; }
   /** 짝 대사의 낱말 — {name} 따라 내리는 사람 · {mate} 먼저 떠나는 사람 · {who} 그를 부르는 말 · {self} 떠나는 사람이 따라 내리는 사람을 부르는 말 · {home} 두 사람이 가는 곳 */
@@ -297,7 +318,17 @@
   // ---------------------------------------------------------------- 사건
   MLV.play = async function (e) {
     var UI = G.UI, s = S(), d = G.MATE[e.id], m = row(e.id), k = K();
-    if (!d || !m) return;
+    // 옛 일지나 사건을 기다리던 중 맹세한 경우에도 지금의 가신 신분을 따른다.
+    var cancelHome = m && e.kind !== 'death' && !MLV.canRetire(m);
+    if (!d || !m || storyMate(e.id) || cancelHome) {
+      var o = st();
+      o.n = Math.max(0, o.n - 1);
+      if (!(G.Hell && G.Hell.on())) {
+        life().n = Math.max(0, life().n - 1);
+        if (cancelHome && !o.pend.length) delete o.last;
+      }
+      return;
+    }
     var yrs = MLV.years(m);
     if (e.kind === 'death') {
       var L = D().death, c = here();
@@ -365,7 +396,7 @@
     MLV.running = s;
     var e = s.mateLeave.pend.shift();
     (async function () {
-      try { if (row(e.id) && !storyMate(e.id)) await MLV.play(e); else { st().n = Math.max(0, st().n - 1); life().n = Math.max(0, life().n - 1); } } catch (err) { console.error(err); }
+      try { await MLV.play(e); } catch (err) { console.error(err); }
       if (MLV.running === s) MLV.running = null;
     })();
   };

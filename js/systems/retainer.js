@@ -4,7 +4,7 @@
      아내·남편·동생·배에 탄 자식은 가신이 되지 않는다.
    ■ 충성의 맹세: 신임하는 부하가 oathYears 함께하고 충성 oathLoyal↑이면 달마다 oathChance로 스스로 맹세를 청한다(도시·바다·뭍에서 다른 창이 없을 때).
      자택 「가문의 가신」에서 먼저 물을 수도 있다. 가신은 max명까지(원로 빼고).
-   ■ 가신이 되면: 이별(js/systems/mateleave.js) 가능성 ×leaveK · 세대 교체 때 노장이어도 선대와 함께 내리지 않는다(js/systems/oldguard.js)
+   ■ 가신이 되면: 노후 귀향 없음 · 병·노환의 사망 위기 가능성 ×leaveK · 세대 교체 때 노장이어도 선대와 함께 내리지 않는다(js/systems/oldguard.js)
      · 가문의 교육 — 선실에서 특기를 익히는 속도 +eduK(지력 30→90) (js/systems/cabins.js CB.grow)
      · 급료가 밀린 달 충성은 unpaidDrop만 떨어지는 대신 서운함(sour)이 쌓인다(js/systems/world.js). 할 일 없이 idleMonths달, 다른 가신을 해고하면(js/systems/matedismiss.js)도 쌓인다.
        서운함이 sourEvent에 닿으면 「가신의 실망」 — 밀린 녹봉을 치르거나 · 기다려 달라 하거나(매력) · 일을 주겠다 하거나 · 맹세를 거둔다.
@@ -92,7 +92,7 @@
     var k = K(), it = stat(m, 1);
     return 1 + lerp(k.eduK[0], k.eduK[1], (it - k.eduInt[0]) / (k.eduInt[1] - k.eduInt[0]));
   };
-  /** 오래 함께한 부하와의 이별 배수 (js/systems/mateleave.js) */
+  /** 병·노환에 따른 사망 위기 배수 (js/systems/mateleave.js) */
   RT.leaveK = function (m) { var r = m && m.vas && m.vas.r; return r ? (K().leaveK[r] == null ? 1 : K().leaveK[r]) : 1; };
   /** 급료를 못 치른 달 떨어지는 충성 (js/systems/world.js) — 가신은 덜 떨어지는 대신 서운함이 쌓인다(RT.newMonth) */
   RT.unpaidDrop = function (m) { return RT.house(m) ? K().unpaidDrop : 20; };
@@ -426,7 +426,7 @@
       return '<tr><td style="width:64px"><span class="tag" title="' + U.esc(D().rankDesc[r]) + '">' + D().rank[r] + '</span></td><td><b>' + U.esc(nm(m.id)) + '</b> <span class="muted">함께한 ' + years(m) + '년 · 충성 ' + loyal(m) + edu + '</span>' + warn +
         '<div class="muted" style="font-size:13px">' + U.esc(RT.teachList(m) || '특기 없음') + (kid ? ' · 스승 — ' + U.esc(F().given(kid) || kid.name) : '') + (note ? ' · ' + note : '') + '</div></td></tr>';
     }).join('');
-    return '<div class="muted" style="margin-bottom:8px">오래 함께하고 믿을 만한 부하는 「신임」이 되고, 가문에 맹세하면 「가신」이 됩니다. 가신은 세대가 바뀌어도 가문 곁에 남습니다. ' +
+    return '<div class="muted" style="margin-bottom:8px">오래 함께하고 믿을 만한 부하는 「신임」이 되고, 가문에 맹세하면 「가신」이 됩니다. 가신·가신장·원로는 나이가 들어도 귀향하지 않고 세대가 바뀌어도 함대에 남습니다. ' +
       '급료가 밀리거나 일을 받지 못하면 실망합니다.</div><div style="max-height:46vh;overflow:auto"><table class="tbl">' + (rows || '<tr><td class="muted">아직 신임하는 부하가 없다.</td></tr>') + '</table></div>';
   }
   RT.menu = async function (c) {

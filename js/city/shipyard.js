@@ -403,7 +403,7 @@
         { label: '대포', right: (G.CANNON[sh.guns.type] || {}).name + ' ' + sh.guns.n + '/' + sh.ports + '문', value: 'gun', icon: 'cannon', thumb: navalArt('gun', sh.guns.type) },
         { label: '주력 포탄', right: (G.NAVAL_AMMO[sh.guns.ammo] || G.NAVAL_AMMO.round).name, value: 'ammo', icon: 'cannon', thumb: navalArt('ammo', G.NAVAL_AMMO[sh.guns.ammo] ? sh.guns.ammo : 'round'), disabled: sh.guns.n <= 0 },
         { label: '돛', right: sh.sails.map(function (k) { return { sq: '사각', lat: '삼각', bat: '살돛' }[k] || k; }).join('·'), value: 'sail', icon: 'sail' },
-        { label: '돛 모양·문양', right: G.SailDesign.label(sh), value: 'design', icon: 'sail', desc: '단색·줄무늬·국가·왕실·귀족·해적 도안 · 고급 개조' },
+        { label: '돛 모양·문양', right: G.SailDesign.label(sh), value: 'design', icon: 'sail', desc: '돛 모양과 문양을 바꿉니다. 깃발 등급이 높을수록 이 배의 속력이 오릅니다.' },
         { label: '돛 색깔', right: A.sailColorName(sh.sailColor), value: 'dye', icon: 'sail', desc: '미리 보고 고릅니다 · 배마다 저장됩니다' },
         { label: '삭구 개량 (맞바람)', right: rigLabel(sh), value: 'rig', icon: 'gear' },
         { label: '포문 증설', right: sh.ports + '/' + t.ports + '문', value: 'port', icon: 'plus', disabled: sh.ports >= t.ports },
@@ -771,7 +771,7 @@
   function upTxt(sh, lvl) {
     var t = G.SHIP[sh.type], sails = sh.sails, tk = R.tackK ? R.tackK() : 0.92, up = 0;
     for (var th = 25; th <= 75; th += 10) { var rad = th * Math.PI / 180, rel = Math.PI - rad; up = Math.max(up, t.spd * (1 + (sh.spdMod || 0)) * R.sailThrust(sails, rel) * R.rigK(sails, lvl, rel) * Math.cos(rad) * tk); }
-    return (up * 0.846).toFixed(2);
+    return (up * 0.846 * R.flagSpeedK(sh)).toFixed(2);
   }
   /** 삭구 개량 (G.BALANCE.rigging): 한 단씩 차례로 — 앞삼각돛 → 돛 재단·밧줄 → 용골 */
   async function refitRig(c, sh) {

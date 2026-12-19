@@ -6,7 +6,8 @@
    ④ 스승: 견습 아이에게 맡기면 달마다 스승의 특기·짝 특기를 배운다 · 바다 사건 「처음 키를 잡던 날」
    ⑤ 가신장 세우기 · 가신 해고 → 남은 가신의 서운함
    ⑥ 세대 교체: 노장 가신은 내리지 않는다 · 스승은 새 제독의 부관(대사) · 가신장 → 원로 · 스승 → 새 가신장
-   ⑦ 자택 메뉴 「가문의 가신」 · 가족 창의 「스승을 정한다」 · 콘솔 오류 0 */
+   ⑦ 자택 메뉴 「가문의 가신」 · 가족 창의 「스승을 정한다」
+   ⑧ 노후 귀향 — 일반·헬·세대 교체·부부·옛 일지 · 콘솔 오류 0 */
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -23,7 +24,7 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|Failed to load|net::|ERR_FILE/.test(m.text())) errors.push('console: ' + m.text()); });
   try {
-    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
+    await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.G && G.Game && G.Retainer && G.OldGuard && G.Family && G.World, null, { timeout: 120000 });
     const r = await page.evaluate(async () => {
       await G.Game.ensureGeo();
@@ -135,6 +136,51 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
       await RT.atSucceed(p, k, false);
       out.succ = { stayB, roleB: row(B.id) && row(B.id).role, rB: row(B.id) && row(B.id).vas && row(B.id).vas.r, rA: row(A.id) && row(A.id).vas && row(A.id).vas.r,
         said: said.join('\n'), book: JSON.stringify(s.retainer.book.find(b => b.id === B.id)) };
+      // ⑧ 52년을 함께한 가신 세 직급과 가신의 짝. 귀향만 막고 사망 위기는 남긴다.
+      const ML = G.MateLeave, bal = G.BALANCE.mateLeave;
+      const crew = plain.filter(d => !d.minor && !d.wed && !ML.eventMate(d) && !ML.storyMate(d.id));
+      const veteran = (d, r) => ({ id: d.id, role: 'none', joined: 14950101, loyal: 90, vas: r ? { r } : undefined });
+      const [v, c, elder, ordinary] = crew.filter(d => d.g === 'm').slice(0, 4).map((d, i) => veteran(d, ['v', 'c', 'e'][i]));
+      const spouse = veteran(crew.find(d => d.g === 'f'));
+      G.Romance.st().pairs.test = { stage: 'wed', m: v.id, f: spouse.id };
+      s.mates = [v, c, elder, spouse];
+      s.mateLeave = { y: s.date.y, n: 0, pend: [] };
+      const check = out.retire = {};
+      check.stay = s.mates.every(m => !ML.canRetire(m) && ML.weight(m) > 0 && !G.OldGuard.tags(m, G.MATE[m.id]).includes('선대와 함께 내린다'));
+      check.event = ML.weight({ ...elder, ev: true }) === 0;
+      G.BALANCE.oldGuard.kinChance = 0;
+      await G.OldGuard.atSucceed(p, k, false);
+      check.couple = !!row(v.id) && !!row(spouse.id);
+      const rng = G.U.rng;
+      G.U.rng = () => 0.01;
+      bal.monthly = 1;
+      function month(diff, kind) {
+        s.settings.diff = diff;
+        s.mateLeave = { y: s.date.y, n: 0, pend: [], life: { gen: p.generation || 1, n: 0 } };
+        bal.kinds = { death: 0, health: 0, other: 0, [kind]: 1 };
+        ML.newMonth();
+        return s.mateLeave.pend.map(e => e.id + '/' + e.kind);
+      }
+      check.noHome = !month('normal', 'other').length && !month('normal', 'health').length &&
+        !s.mateLeave.n && !s.mateLeave.life.n && s.mateLeave.last == null;
+      check.death = month('normal', 'death').join() === v.id + '/death';
+      check.hell = !month('hell', 'health').length && !G.Hell.retiree() && month('hell', 'death').length === 4;
+      s.mates.push(ordinary);
+      check.normal = G.Hell.retiree() === ordinary && month('hell', 'health').join() === ordinary.id + '/health' &&
+        month('normal', 'health').join() === ordinary.id + '/health' && month('normal', 'other').join() === ordinary.id + '/other';
+      // 귀향이 정해진 뒤 맹세하고 일지를 다시 읽었다. 이미 잡힌 귀향도 창 없이 취소한다.
+      ordinary.vas = { r: 'v' };
+      s.mateLeave = JSON.parse(JSON.stringify(s.mateLeave));
+      G.Game.sceneName = 'land'; UI.busy = () => false;
+      const before = said.length;
+      ML.tick();
+      await Promise.resolve();
+      check.pending = !s.mateLeave.pend.length && !s.mateLeave.n && !s.mateLeave.life.n && s.mateLeave.last == null &&
+        said.length === before && !!row(ordinary.id);
+      delete ordinary.vas;
+      ML.newMonth();
+      check.released = s.mateLeave.pend.length === 1 && s.mateLeave.pend[0].id === ordinary.id;
+      G.U.rng = rng;
       return out;
     });
     console.log(JSON.stringify(r, (k, v) => k === 'said' || k === 'html' ? (v || '').slice(0, 1200) : v, 1));
@@ -159,6 +205,11 @@ function ok(v, msg) { if (!v) throw new Error(msg); console.log('  ✓ ' + msg);
     ok(/스승을 정한다/.test(r.talk), '가족 창에서 배에 탄 아이의 스승을 정한다');
     ok(r.succ.stayB && r.succ.roleB === 'first' && /처음 키를 잡던 날부터 제가 곁에 있었습니다/.test(r.succ.said), '세대 교체: 노장 스승은 내리지 않고 새 제독의 부관 — 「처음 키를 잡던 날부터」');
     ok(r.succ.rA === 'e' && r.succ.rB === 'c' && /원로/.test(r.succ.said) && /"gens":\[1,2\]/.test(r.succ.book), '가신장은 원로 · 스승은 새 가신장 · 두 대를 섬긴 기록');
+    ok(r.retire.stay && r.retire.event && r.retire.noHome && r.win.html.includes('나이가 들어도 귀향하지 않고'), '가신·가신장·원로와 배우자는 노후 귀향 없이 남는다 · 수첩과 자택 안내');
+    ok(r.retire.couple, '세대가 바뀌어도 배우자를 따라 가신이 내리지 않는다');
+    ok(r.retire.death && r.retire.hell, '헬 30년 하선·건강 귀향 없음 · 일반과 헬의 사망 위기는 유지');
+    ok(r.retire.normal && r.retire.released, '일반 노장과 맹세를 거둔 동료의 귀향은 유지');
+    ok(r.retire.pending, '일지에 남은 귀향은 맹세 뒤 창과 이별 횟수 차감 없이 취소');
     ok(!errors.length, '콘솔 오류 0' + (errors.length ? ' — ' + errors.join(' | ') : ''));
     console.log('retainer_smoke 통과');
   } catch (e) { console.error('✗', e); console.error(errors.join('\n')); process.exitCode = 1; }

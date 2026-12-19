@@ -294,7 +294,7 @@
     // 아직 못 찾았으면 먼 끝의 자국 몇 개만 · 찾았으면 읽은 자국 + 앞의 몇 개
     var to=st.hit<0?F.lookAhead:Math.min(pts.length-1,st.hit+F.lookAhead);
     marks(ctx,d,pts,toScreen,t,0,to,st.hit<0?-1:st.hit,mode,kind?toScreen(lon,lat):null);
-    if(mode==='sea'&&d.id==='dragon'&&G.AnimalEncounter){
+    if(mode==='sea'&&d.id==='dragon'&&G.AnimalEncounter&&!(G.MythEncounter&&G.MythEncounter.has(d.id))){
       G.AnimalEncounter.drawSeaDragon(ctx,toScreen,d,pos,lon,lat,t);
       return;
     }
@@ -309,6 +309,13 @@
       return;
     }
     var p=A.progress(d),show=(st.hit>=0&&p>0)||distance<=c.silhouetteRadius;if(!show)return;
+    // 이동하는 해상 괴물은 현재 위치에서만 솟는다. 발견한 뒤에는 원래 해전 그림을 쓴다.
+    if(G.SeaMonsters&&G.SeaMonsters.is(d.id)&&G.MythEncounter&&G.MythEncounter.has(d.id)){
+      var boat=toScreen(lon,lat),east=toScreen(G.Geo.wrapLon(lon+.1),lat);
+      G.MythEncounter.draw(ctx,d.id,q,boat,t,Math.abs(east[0]-boat[0])*10,false,true);
+      if(st.hit>=0)progressRing(ctx,q,G.FX.mythEncounter.bodies[d.id][1],p);
+      return;
+    }
     if(mode==='land'&&view&&G.AnimalEncounter&&G.AnimalMotion.originalFlight(d)){
       G.AnimalEncounter.flyBy(ctx,view,d,pos,t,p);
       if(st.hit>=0)progressRing(ctx,q,c.followAnimal||84,p);

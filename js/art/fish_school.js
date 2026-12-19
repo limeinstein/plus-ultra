@@ -42,7 +42,7 @@
       });
     }
     var shape = coastalFish[d.id] || shapes[d.id] || 'shoal';
-    cached = { angle: angle, offset: offset, swimmers: swimmers, form: forms[shape],
+    cached = { d: d, angle: angle, offset: offset, swimmers: swimmers, form: forms[shape],
       shape: shape, stroke: G.FX.animalMotion.school[shape] };
     schools.set(d, cached);
     return cached;
@@ -234,12 +234,32 @@
 
   function swimmer(ctx, toScreen, data, s, lon, lat, angle, size, zoom, time, alpha, finScale) {
     if (alpha <= 0) return;
-    var p = toScreen(lon, lat), length = size * s.size;
+    var p = toScreen(lon, lat), length = size * s.size, c = F.surface;
+    // 무리의 앞줄은 종류별 원화와 꼬리를, 깊은 곳에는 작은 실루엣을 쓴다.
+    var guide = finScale != null, art = data.art && s.depth > (guide ? c.deep : c.near) && data.art;
+    if (art) length *= guide ? c.guideScale : c.scale;
     if (p[0] < -length || p[0] > G.Viewport.width + length || p[1] < -length || p[1] > G.Viewport.height + length) return;
     var margin = F.shore + length / (2 * zoom) * (4096 / 360);
     var water = 1 - U.smooth(-margin * 3, -margin, G.Geo.sdf(lon, lat));
     if (water <= 0 || G.Geo.seaIce(lon, lat)) return;
     var phase = time * s.rate * data.stroke[2] * TAU + s.phase;
+    if (art) {
+      var t = (time/c.cycle + s.phase/TAU)%1, z = Math.sin(Math.PI*t);
+      var lift = data.shape==='wing' ? Math.max(0,Math.sin((t-c.start)*Math.PI/(c.end-c.start))) : 0;
+      var dir = Math.cos(angle)<0 ? -1 : 1;
+      var bank = Math.atan2(Math.sin(angle)*dir,Math.abs(Math.cos(angle)));
+      ctx.save();
+      ctx.globalAlpha = Math.min(1,alpha*water*c.bright);
+      ctx.translate(p[0],p[1]);
+      if (lift>0 && G.WaterSplash) G.WaterSplash.ripple(ctx,0,0,length*c.ring,lift*.6,s.phase);
+      ctx.translate(0,-length*c.leap*lift);
+      ctx.rotate(bank+c.angle*Math.sin(phase)*z);
+      ctx.scale(dir*length,length);
+      ctx.translate(0,art.bottom-.5);
+      G.AnimalStride.draw(ctx,data.d,art,time+s.phase/TAU,{motion:'swim',size:length});
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.translate(p[0], p[1]);
     ctx.rotate(angle + Math.sin(phase) * .085 * data.stroke[0]);
@@ -292,6 +312,7 @@
       var branch = g.branches[i % g.branches.length];
       var enter = branch[0] * TAU / 360, leave = branch[1] * TAU / 360;
       var center = g.center * U.lerp(.36, 1, s.depth);
+      if (s.depth > F.surface.near) center += F.surface.spacing;
       var mx = Math.sin(s.phase) * center, my = Math.cos(s.phase) * center;
       var vx = (Math.cos(leave) - Math.cos(enter)) * g.ease;
       var vy = (Math.sin(leave) - Math.sin(enter)) * g.ease;
@@ -326,6 +347,7 @@
     var proximity = 1 - U.smooth(F.near, F.far, distance);
     var size = U.clamp(zoom * F.size[0], F.size[1], F.size[2]);
     var alpha = ctx.globalAlpha * (opacity == null ? 1 : opacity);
+    data.art = G.WildlifeMap && G.AnimalTracking.profile(d) && G.WildlifeMap.swimmer(d);
     drawGuide(ctx, toScreen, data, route, progress, size, zoom, time, alpha * F.alpha[1]);
     if (proximity > 0) drawGathering(ctx, toScreen, data, channel, proximity, size, zoom, time,
       alpha * U.lerp(F.alpha[0], F.alpha[1], proximity) * proximity);

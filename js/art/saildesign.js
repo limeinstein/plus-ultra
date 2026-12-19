@@ -57,9 +57,7 @@
       shade.addColorStop((j+.97)/6,'rgba(55,27,9,.035)');
     }
     g.fillStyle=shade;g.fillRect(0,0,n,n);
-    g.strokeStyle='rgba(58,33,9,.55)';g.lineWidth=n*c.border;g.strokeRect(0,0,n,n);
-    g.setLineDash([n*.016,n*.011]);g.strokeStyle='rgba(255,233,173,.78)';g.lineWidth=n*.005;
-    g.strokeRect(n*.025,n*.025,n*.95,n*.95);g.restore();
+    g.restore();
   };
   function rgb(h){h=(h||'#ffffff').slice(1);return [0,2,4].map(function(i){return parseInt(h.slice(i,i+2),16);});}
   function path(g,p,fill,stroke,w){g.beginPath();p.forEach(function(v,i){if(i)g.lineTo(v[0],v[1]);else g.moveTo(v[0],v[1]);});g.closePath();if(fill){g.fillStyle=fill;g.fill();}if(stroke){g.strokeStyle=stroke;g.lineWidth=w||.025;g.stroke();}}
@@ -203,7 +201,6 @@
     if(key==='joseon'){
       // 조선 팔괘의 선은 바깥쪽부터 세는 대신 아래의 회전 전 좌표에서 위부터 읽는다.
       g.save();g.translate(.5,.5);g.scale(.97/574,.97/574);g.translate(-287,-189);
-      g.strokeStyle=ink;g.lineWidth=9;g.strokeRect(4.5,4.5,565,369);
       [[287,48,0,'010'],[287,328,0,'101'],[107,188,90,'011'],[467,188,90,'100'],
        [163,78,-30,'111'],[411,78,30,'001'],[163,298,30,'000'],[411,298,-30,'110']].forEach(function(b){
         g.save();g.translate(b[0],b[1]);g.rotate(b[2]*PI/180);g.fillStyle=ink;
@@ -263,27 +260,27 @@
   };
   // 삼각돛의 원래 UV는 활대에서 한 점으로 모인다. 솔기와 주름에만 쓰고
   // 그림에는 돛을 평평하게 펼쳤을 때의 실제 가로·세로 거리를 쓴다.
-  function triangleStyle(d){
+  function printStyle(d){
     if(['nl','fr','aragon'].includes(d.plate))return 'bands';
-    if(['gwc','navalSpain','gb'].includes(d.plate))return 'flag';
+    if(['gb','union1606','andrew','spain'].includes(d.plate))return 'diagonal';
+    if(['gwc','navalSpain'].includes(d.plate))return 'flag';
+    var h=d.history;
+    if(h&&!d.plate){
+      if(['banner','frame','center','hyderabad','aragon','checker'].includes(h[2])||
+         (h[2]==='-'&&/^[hvt]/.test(h[0])))return 'bands';
+      if(h[0].length>1||['usa','crete','wallachia','cartagena','cross','nordic'].includes(h[2]))return 'flag';
+    }
     if(d.pattern==='bands'||d.pattern==='fourbars'||d.pattern==='tricolor'||
-       (d.pattern==='stripes'&&!d.motif)||(d.history&&d.history[2]==='-'&&/^[hvt]/.test(d.history[0])))return 'bands';
-    if(d.pattern==='stripes'||(d.history&&d.history[4]==='깃발'&&
-       (d.history[0].length>1||['usa','dual','eic','checker','confederate','salvador','yucatan','wallachia'].includes(d.history[2]))))return 'flag';
+       (d.pattern==='stripes'&&!d.motif))return 'bands';
+    if(d.pattern==='stripes')return 'flag';
     return 'mark';
   }
   // 문양이 차지하는 범위만 잰다. 왕관이 달린 방패처럼 위아래 여백이 달라도 중심에 놓인다.
   var inkBounds={};
-  function printBounds(canvas,d,tri){
-    var n=canvas.width,style=triangleStyle(d),g=canvas.getContext('2d');
-    if(tri&&style==='flag'){
-      var hem=G.FX.sailDecor.triangleHem*n;
-      g.save();g.lineWidth=hem;g.strokeStyle='rgba(65,36,13,.75)';
-      g.strokeRect(hem/2,hem/2,n-hem,n-hem);g.lineWidth=hem*.55;g.strokeStyle='rgba(255,235,186,.8)';
-      g.setLineDash([hem*1.5,hem]);g.strokeRect(hem*1.6,hem*1.6,n-hem*3.2,n-hem*3.2);g.restore();
-    }
+  function printBounds(canvas,d){
     if(inkBounds[d.id])return inkBounds[d.id];
-    var box={x:0,y:0,w:1,h:1,bands:style==='bands'};
+    var n=canvas.width,style=printStyle(d),g=canvas.getContext('2d');
+    var box={x:0,y:0,w:1,h:1,bands:style==='bands',extend:style==='flag',diagonal:style==='diagonal'};
     if(style==='mark'){
       var data=g.getImageData(0,0,n,n).data,l=n,r=0,t=n,b=0;
       for(var j=0;j<n;j++)for(var i=0;i<n;i++)if(data[(j*n+i)*4+3]){
@@ -297,6 +294,12 @@
   function panel(a,b,c,box){
     var l=Math.min(a[0],b[0],c[0]),t=Math.min(a[1],b[1],c[1]);
     if(box.bands)return {x:l,y:t,w:Math.max(a[0],b[0],c[0])-l,h:Math.max(a[1],b[1],c[1])-t};
+    if(box.diagonal){
+      // 사선 십자는 교차점을 돛의 무게중심에 두고 세 꼭짓점까지 한 번에 펼쳐야 끝이 꺾이지 않는다.
+      var x=(a[0]+b[0]+c[0])/3,y=(a[1]+b[1]+c[1])/3;
+      var rx=Math.max(x-l,Math.max(a[0],b[0],c[0])-x),ry=Math.max(y-t,Math.max(a[1],b[1],c[1])-y);
+      return {x:x-rx,y:y-ry,w:2*rx,h:2*ry};
+    }
     function weight(p,q){return Math.abs(p[1]-q[1])*box.w+Math.abs(p[0]-q[0])*box.h;}
     var u=weight(b,c),v=weight(c,a),w=weight(a,b),sum=u+v+w;
     var area=Math.abs((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]));
@@ -329,8 +332,8 @@
       radius=Math.min(radius,area/(Math.abs(dx)*box.h+Math.abs(dy)*box.w));
     }
     var span=2*radius*G.FX.sailDecor.markSize;
-    var bleed=box.bands||['spain','gb','se','dk','george','andrew','union1606','navalSpain','gwc'].includes(d.plate)||
-      d.pattern==='stripes'||d.pattern==='saltire'||(d.history&&triangleStyle(d)==='flag');
+    var bleed=box.bands||box.extend||box.diagonal||['se','dk','george'].includes(d.plate)||
+      d.pattern==='cross'||d.pattern==='saltire';
     for(var i=0;i<uv.count;i++){
       var u=uv.getX(i),v=uv.getY(i);
       if(bleed){out.setXY(i,u,s.kind==='batten'?1-v:v);continue;}
@@ -347,7 +350,7 @@
   function printShader(m,T,base){
     m.sailUniforms={
       naturalCloth:{value:new T.Color(base).convertSRGBToLinear()},
-      dyedCloth:{value:new T.Color()},printAxis:{value:1}
+      dyedCloth:{value:new T.Color()},printAxis:{value:1},extendFlag:{value:false}
     };
     m.customProgramCacheKey=function(){return m.map===m.sailBaseMap?'sail-plain':'sail-print';};
     m.onBeforeCompile=function(shader){
@@ -355,13 +358,14 @@
       Object.assign(shader.uniforms,m.sailUniforms);
       shader.vertexShader='attribute vec2 sailPrintUV;\nvarying vec2 vPrint;\n'+
         shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvPrint=sailPrintUV;');
-      shader.fragmentShader='varying vec2 vPrint;\nuniform vec3 naturalCloth,dyedCloth;\nuniform float printAxis;\n'+
+      shader.fragmentShader='varying vec2 vPrint;\nuniform vec3 naturalCloth,dyedCloth;\nuniform float printAxis;\nuniform bool extendFlag;\n'+
         shader.fragmentShader.replace('#include <map_fragment>',[
           'vec2 pInk=vPrint, dxInk=dFdx(vPrint), dyInk=dFdy(vPrint);',
           'if(dxInk.x*dyInk.y-dxInk.y*dyInk.x > 0.0) pInk.x=printAxis-pInk.x;',
           'vec3 pigment=texture2D(map,clamp(pInk,0.0,1.0)).rgb;',
           'vec3 linen=texture2D(bumpMap,vUv).rgb/max(naturalCloth,vec3(0.001));',
-          'if(any(lessThan(pInk,vec2(0.0)))||any(greaterThan(pInk,vec2(1.0))))pigment=dyedCloth;',
+          // 삼각돛에 국기 한 장을 덧대지 않고 가운데 문양을 살린 채 바깥 띠를 돛 끝까지 잇는다.
+          'if(!extendFlag && (any(lessThan(pInk,vec2(0.0)))||any(greaterThan(pInk,vec2(1.0)))))pigment=dyedCloth;',
           'diffuseColor.rgb*=pigment*linen;'
         ].join('\n'));
     };
@@ -375,10 +379,11 @@
     if(m.userData.sailDecorKey!==key){
       var cv=m.sailDecorCanvas,g=cv.getContext('2d'),field=SA.field(opt,base);
       SA.paint(g,opt,n,true);
-      var box=printBounds(cv,d,s.kind==='triangle');
+      var box=printBounds(cv,d);
       g.save();g.globalCompositeOperation='destination-over';g.fillStyle=field;g.fillRect(0,0,n,n);g.restore();
       m.sailUniforms.dyedCloth.value.set(field).convertSRGBToLinear();
       m.sailUniforms.printAxis.value=2*box.x+box.w;
+      m.sailUniforms.extendFlag.value=box.extend;
       if(m.map===m.sailBaseMap)m.needsUpdate=true;
       m.map=m.sailDecorMap;m.map.needsUpdate=true;m.userData.sailDecorKey=key;
     }
@@ -406,14 +411,23 @@
     var key=[spec.sailDesign,spec.sailInk,spec.sailColor,!!tri].join('|'),d=G.SailDesign.design(spec.sailDesign);
     if(key!==decalKey){
       SA.paint(decalCanvas.getContext('2d'),spec,decalCanvas.width,true);
-      if(tri)printBounds(decalCanvas,d,true);
+      if(tri)printBounds(decalCanvas,d);
       decalKey=key;
     }
     ctx.save();ctx.clip();
     if(tri){
       var box=inkBounds[d.id],p=panel(tri[0],tri[1],tri[2],box),m=ctx.getTransform();
       if(m.a*m.d-m.b*m.c<0){ctx.translate(2*p.x+p.w*(box.x*2+box.w),0);ctx.scale(-1,1);}
-      ctx.drawImage(decalCanvas,p.x,p.y,p.w,p.h);
+      if(box.extend){
+        // 3D의 clamp와 같이 가장자리 한 줄을 늘린다. 실제 삼각돛 바깥은 위의 clip이 자른다.
+        // 소수점 위치에서 잘라 붙인 조각 사이로 천이 비치지 않게 화면 한 픽셀씩 겹친다.
+        var n=decalCanvas.width,pad=Math.min(p.w/2,1/Math.max(Math.hypot(m.a,m.b),.001));
+        var edge=Math.max.apply(null,tri.map(function(v){return Math.max(Math.abs(v[0]-p.x),Math.abs(v[1]-p.y));}));
+        var src=[0,n-1,0],size=[1,1,n],dst=[-edge,p.w-pad,0],span=[edge+pad,edge+pad,p.w];
+        ctx.translate(p.x,p.y);
+        for(var i=0;i<3;i++)for(var j=0;j<3;j++)
+          ctx.drawImage(decalCanvas,src[i],src[j],size[i],size[j],dst[i],dst[j],span[i],span[j]);
+      }else ctx.drawImage(decalCanvas,p.x,p.y,p.w,p.h);
     }else ctx.drawImage(decalCanvas,x,y,w,h);
     ctx.restore();
   };

@@ -662,6 +662,8 @@ def valid_keys(d):
         for suffix in ('', '_half'):
             k['portraits/mates/' + person + suffix] = '바닷길 노래 · 동료 초상'
     k['terrain/nature-slopes'] = '탐험 지도 · 자연 발견물의 골짜기·기슭·사구 56종'
+    k['terrain/ruin-grounds'] = '탐험 지도 · 건축물 기단의 흙과 바위 비탈 48종'
+    k['terrain/ruin-details'] = '탐험 지도 · 가까이 보는 유적 8곳'
     k['terrain/grassland'] = '탐험 지도 · 초원과 사막, 아카시아와 소나무 40종'
     k['terrain/exploration-regions'] = '탐험 지도 · 지역별 산과 나무 각 40종'
     k['terrain/exploration-alpine'] = '탐험 지도 · 고산의 지맥과 만년설 25종'
@@ -670,6 +672,8 @@ def valid_keys(d):
     for terrain, label in (('grass', '초원'), ('steppe', '스텝'), ('desert', '사막'), ('forest', '숲'), ('jungle', '밀림'),
                            ('mountain', '산악'), ('snow', '설원'), ('tundra', '툰드라'), ('ice', '빙원')):
         k['landwar/backgrounds/' + terrain] = '육상전 지형 배경 · ' + label
+    for part in ('marine', 'fish', 'cover'):
+        k['animal-tracking/reel-' + part] = '탐험·항해 지도 · ' + part
     for field in ('dunes', 'frost', 'jungle', 'meadow', 'steppe', 'stone'):
         k['landwar/backgrounds/hf_' + field] = '육상전 지역 전장 바탕 · ' + field
     # 거리 앞길 바닥 — tools/street_ground.py 가 Codex 기준 그림에서 만든 지역별 띠 (js/scenes/town.js GROUND_STYLE)
@@ -826,6 +830,9 @@ def write_manifest(found):
 
 
 def is_valid(key, keys):
+    if key.startswith('animal-tracking/myth/'):
+        name = key.rsplit('/', 1)[-1]
+        return name in ('mist', 'flame') or 'discoveries/' + name in keys
     if key.startswith('discoveries/shipwrecks/'):
         return True
     if key.startswith(('portraits/player-child/', 'portraits/player-teen/')):

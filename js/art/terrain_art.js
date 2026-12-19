@@ -86,8 +86,11 @@
       var zone=it.slope,mask=zone?leaves.createLinearGradient(0,zone[0],0,zone[0]+zone[1]):leaves.createLinearGradient(0,t,0,t+h);
       if(it.landmark){
         var slopes=G.FX.natureLandmark;
-        mask.addColorStop(0,'rgba(0,0,0,'+slopes.foliageSummit+')');
-        mask.addColorStop(.55,'rgba(0,0,0,'+slopes.foliageSlope+')');mask.addColorStop(1,'#000');
+        // 건물은 지붕과 출입구가 읽히게 하고 앞쪽 수풀만 기단을 덮는다.
+        var cover=zone&&zone[2];
+        mask.addColorStop(0,'rgba(0,0,0,'+(cover?cover[0]:slopes.foliageSummit)+')');
+        mask.addColorStop(.55,'rgba(0,0,0,'+(cover?cover[1]:slopes.foliageSlope)+')');
+        mask.addColorStop(1,cover?'rgba(0,0,0,'+cover[2]+')':'#000');
       }else{
         mask.addColorStop(0,'rgba(0,0,0,'+look.upperAlpha+')');mask.addColorStop(.42,'rgba(0,0,0,'+look.upperAlpha+')');mask.addColorStop(.85,'#000');
       }
@@ -237,7 +240,7 @@
     });
     return cv;
   }
-  [G.NATURE_SLOPES,G.GRASSLAND,G.EXPLORATION_REGIONS,G.AMAZON_FOLIAGE,G.SAVANNA_FOLIAGE,G.LANDSCAPE_FROST,
+  [G.RUIN_GROUNDS,G.RUIN_DETAILS,G.NATURE_SLOPES,G.GRASSLAND,G.EXPLORATION_REGIONS,G.AMAZON_FOLIAGE,G.SAVANNA_FOLIAGE,G.LANDSCAPE_FROST,
     G.EXPLORATION_TREES,G.EXPLORATION_CANOPY,G.EXPLORATION_ALPINE,G.EXPLORATION_RELIEF,G.EXPLORATION_PLANTS,G.EXPLORATION_RIVER].forEach(function(atlas){
     if(!data||!atlas||!G.Img||!G.Img.has(atlas.key))return;
     sheets.push(G.Img.load(atlas.key).then(function(im){
@@ -252,7 +255,13 @@
     }));
   });
   A.ready=Promise.all(sheets);
-  A.ready.then(function(){treeForms.clear();treeShadows.clear();if(regions)regions.clear();if(G.NatureSetting)G.NatureSetting.clear();A.invalidate();});
+  A.ready.then(function(){
+    treeForms.clear();treeShadows.clear();
+    if(regions)regions.clear();
+    if(G.NatureSetting)G.NatureSetting.clear();
+    if(G.RuinSetting)G.RuinSetting.clear();
+    A.invalidate();
+  });
   A.has=function(id){return !!(data&&data.sprites['wonder-'+id]);};
   A.sprite=function(ctx,id,x,y,w,h,shape,tint,group){
     if(nativePart.test(id)){

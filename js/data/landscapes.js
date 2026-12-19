@@ -43,6 +43,16 @@
  G.NATURE_SLOPES={key:'terrain/nature-slopes',width:1792,height:1344,parts:[]};
  for(var s=0;s<7;s++)for(var v=0;v<8;v++)
    G.NATURE_SLOPES.parts.push(['slope-'+s+'-'+v,v*224,s*192,224,192]);
+ // 기단은 줄마다 완만한 터 네 곳과 곁에 놓을 비탈 두 곳. 모형은 투명 여백만 제외한다.
+ G.RUIN_GROUNDS={key:'terrain/ruin-grounds',width:1344,height:1536,parts:[]};
+ for(var g=0;g<8;g++)for(var u=0;u<6;u++)
+   G.RUIN_GROUNDS.parts.push(['ruin-ground-'+g+'-'+u,u*224,g*192,224,192]);
+ G.RUIN_DETAILS={key:'terrain/ruin-details',width:1280,height:640,parts:[]};
+ [['angkor',304,258],['machupicchu',304,262],['giza',304,240],['petra',292,304],
+  ['seokguram',304,227],['borobudur',304,189],['tikal',275,304],['chichen',304,224]].forEach(function(a,i){
+   var w=a[1]+6,h=a[2]+6;
+   G.RUIN_DETAILS.parts.push(['ruin-detail-'+a[0],320*(i%4)+Math.floor((320-w)/2),320*(i>>2)+Math.floor((320-h)/2),w,h]);
+ });
  G.GRASSLAND={key:'terrain/grassland',width:1792,height:960,parts:[]};
  ['tree-flat','detail-grass-plume','kopje','shelf','tree-cliff'].forEach(function(type,row){
    for(var col=0;col<8;col++)G.GRASSLAND.parts.push([type+'-'+col,col*224,row*192,224,192]);

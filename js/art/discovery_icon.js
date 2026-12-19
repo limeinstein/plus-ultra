@@ -246,7 +246,11 @@
   DI.metrics = function (d, scale, zoom) {
     scale = scale || 1;
     var r = model(d);
-    if (r) return modelMetrics(r,modelWidth(r,scale,zoom,nature(d)?G.FX.natureLandmark:G.FX.mapRuins,d));
+    if (r) {
+      var m=modelMetrics(r,modelWidth(r,scale,zoom,nature(d)?G.FX.natureLandmark:G.FX.mapRuins,d));
+      if(zoom&&G.RuinSetting&&G.RuinSetting.applies(d))return G.RuinSetting.metrics(d,r,m,zoom);
+      return m;
+    }
     if(zoom&&G.Terrain){
       if(d.id==='siwa'&&G.Terrain.microSites().length)return{width:24,height:24,radius:14,top:-12,base:12};
       var formation=G.Terrain.formationFor(d.id);
@@ -371,12 +375,15 @@
     }
     var surrounding=r&&zoom&&G.NatureSetting&&G.NatureSetting.group(d);
     if(surrounding)pad+=G.FX.natureSetting.margin*(view?view.metrics:extent).width;
+    var ruin=zoom&&G.RuinSetting&&G.RuinSetting.applies(d);
+    if(ruin)pad+=zoom*G.RuinSetting.reach();
     if(p[0]<box[0]-pad||p[0]>box[2]+pad||p[1]<box[1]-pad||p[1]>box[3]+pad)return null;
     view=view||modelLayout(d,scale,zoom,chartZoom);
     if(view.hidden)return null;
     if(!fixed&&!view.ground&&!view.volcano&&!view.formationSprite)p=toScreen(view.point[0],view.point[1]);
     var size=view.metrics, left=size.left==null?-size.width/2:size.left, right=size.right==null?size.width/2:size.right;
     var gap=12+(surrounding?size.width*G.FX.natureSetting.margin:0);
+    if(ruin)gap+=size.width*G.FX.ruinSetting.margin;
     if(p[0]+right<box[0]-gap||p[0]+left>box[2]+gap||p[1]+size.base<box[1]-gap||p[1]+size.top>box[3]+gap)return null;
     view.x=p[0];view.y=p[1];return view;
   };
@@ -495,6 +502,11 @@
     }
     var r = model(d), art = r && G.Img && G.Img.get(r[0]);
     if (art) {
+      if(opts.zoom&&met.site){
+        G.RuinSetting.draw(ctx,d,r,art,met,x,y,opts);
+        if(opts.selected)selection(ctx,x+met.left+met.width*.5,y+met.site.dy,met,scale);
+        return met;
+      }
       if(opts.zoom&&!opts.selected&&!nature(d)&&d.how==='land')return drawBuilding(ctx,d,r,art,met,x,y,opts,scale);
       if(opts.zoom&&nature(d)&&d.how==='land'&&G.TerrainArt){
         G.TerrainArt.withForeground(ctx,[x+met.left,y+met.top,met.width,met.height],y+met.base,function(target){

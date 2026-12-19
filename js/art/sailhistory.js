@@ -98,13 +98,14 @@
     case 'savoy':shield(50,48,ink,b);rect(47,36,6,26,w);rect(38,44,24,6,w);break;
     case 'venice':rect(0,0,45,45,w);seal('winglion',ink,22,22,31);break;
     case 'milan':under(0,0,40,40,function(){rect(0,0,100,100,w);cross(ink,18,50);});break;
-    case 'center':rect(17,23,66,54,ink);break;
-    case 'banner':rect(6,12,88,76,ink);break;
+    // 단색기는 천 전체를 물들인다. 여러 겹의 테는 같은 색 순서로 위아래에만 남긴다.
+    case 'center':rect(0,23,100,54,ink);break;
+    case 'banner':g.globalAlpha*=G.FX.sailDecor.bannerOpacity;rect(0,0,100,100,ink);break;
     case 'fork':path('M6 14H96L62 50L96 86H6Z',ink);break;
-    case 'frame':rect(8,8,84,84,k);rect(15,15,70,70,ink);break;
+    case 'frame':rect(0,8,100,84,k);rect(0,15,100,70,ink);break;
     case 'aragon':for(var j=0;j<4;j++)rect((1+2*j)*100/9,0,100/9,100,ink);break;
     case 'cartagena':var inset=d.id==='nation:카르타헤나 공화국'?13:9;
-      rect(inset,inset,100-2*inset,100-2*inset,a);rect(inset*1.8,inset*1.8,100-3.6*inset,100-3.6*inset,ink);star(50,50,17,8,w);break;
+      rect(0,inset,100,100-2*inset,a);rect(0,inset*1.8,100,100-3.6*inset,ink);star(50,50,17,8,w);break;
     case 'star3':case 'star7':
       var n=symbol==='star3'?3:7;
       for(var j=0;j<n;j++)star(50+(j-(n-1)/2)*(n===3?24:11),50,n===3?9:5.7,5,ink);break;
@@ -149,7 +150,7 @@
       var n=symbol==='rays'?8:12;turn(n,50,50,9,function(){petal(ink);});
       disk(50,50,17,palette[field]);if(symbol==='zodiac')path('M50 32L42 57H58ZM39 59H61V63H39Z',ink);
       else star(50,50,13,n,ink,.72);break;
-    case 'lionSun':case 'persia':if(symbol==='persia')path('M3 3H97V97H3Z',green,6);
+    case 'lionSun':case 'persia':
       star(62,37,24,16,ink,.63);seal('lion',ink,46,57,49);break;
     case 'brazil':poly([[5,50],[50,10],[95,50],[50,90]],ink);shield(50,52,green,a);seal('crown',red,50,30,15);break;
     case 'peacock':turn(14,50,48,27,function(){disk(0,0,9,ink);disk(0,0,5,a);disk(0,0,3,b);});

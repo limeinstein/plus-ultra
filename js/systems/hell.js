@@ -296,7 +296,7 @@
     if (!H.on() || tut()) return null;
     var s = S(), MLV = G.MateLeave; if (!MLV || !MLV.years || s.regency) return null;
     var Y = K().retireYears || 30;
-    return s.mates.filter(function (m) { return mortal(m) && MLV.years(m) >= Y && !(G.HeirPlan && G.HeirPlan.pledged && G.HeirPlan.pledged(m)); })
+    return s.mates.filter(function (m) { return mortal(m) && MLV.years(m) >= Y && MLV.canRetire(m) && !(G.HeirPlan && G.HeirPlan.pledged && G.HeirPlan.pledged(m)); })
       .sort(function (a, b) { return MLV.years(b) - MLV.years(a); })[0] || null;
   };
   async function retire(m) {

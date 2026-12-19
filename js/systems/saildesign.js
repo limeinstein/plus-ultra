@@ -6,7 +6,18 @@
   D.design=function(id){
     // 삭제된 옛 도안은 일지를 읽을 때만 현재의 연합국 도안으로 연결한다.
     if(id==='nation:8개국 연합군'||id==='nation:8개국 연합국')id='nation_allies';
-    return G.SAIL_DESIGN[id]||G.SAIL_DESIGN.plain;
+    return Object.prototype.hasOwnProperty.call(G.SAIL_DESIGN,id)?G.SAIL_DESIGN[id]:G.SAIL_DESIGN.plain;
+  };
+  function priceGroup(d){return d.group==='plain'&&d.id!=='plain'?'stripe':d.group;}
+  // 일지에 배율을 따로 저장하지 않는다. 예전 도안과 새로 개조한 도안에 같은 기준을 쓴다.
+  D.grade=function(id){
+    var d=D.design(id);
+    return d.unavailable?0:G.BALANCE.sailRefit.grade[priceGroup(d)]||0;
+  };
+  D.speedK=function(id){return id?1+D.grade(id)*G.BALANCE.sailRefit.speedPerGrade:1;};
+  D.gradeLabel=function(id){
+    var grade=D.grade(id);
+    return grade?grade+'등급 · 속력 +'+Math.round((D.speedK(id)-1)*100)+'%':'기본 · 속력 보너스 없음';
   };
   D.shape=function(id){return G.SAIL_SHAPES.filter(function(s){return s.id===id;})[0]||G.SAIL_SHAPES[0];};
   D.clean=function(sh){var design=D.design(sh.sailDesign).id;return {shape:D.shape(sh.sailShape).id,design:design,ink:design!=='plain'&&design!=='nation_dutch'&&/^#[0-9a-f]{6}$/i.test(sh.sailInk||'')?sh.sailInk.toLowerCase():null,color:/^#[0-9a-f]{6}$/i.test(sh.sailColor||'')?sh.sailColor.toLowerCase():null};};
@@ -23,7 +34,7 @@
     if(!D.canShape(sh.type,next.shape))return {blocked:'거북선은 덮개와 돛 접기 구조 때문에 선종 고유 범장을 유지합니다.',lines:[],total:0};
     if(D.design(next.design).unavailable&&cur.design!==next.design)return {blocked:'여러 공동체에 공통으로 쓰인 표장을 확인할 수 없습니다.',lines:[],total:0};
     if(cur.shape!==next.shape||(picked.sailReset&&next.shape==='native'&&D.rigKey(sh.type,sh)!==''))add('돛 모양·삭구 교체',Math.max(b.shapeMin,t.price*b.shapeRate)+n*b.shapeMast);
-    if(cur.design!==next.design||cur.ink!==next.ink){var d=D.design(next.design),k=d.group==='plain'?(d.id==='plain'?'plain':'stripe'):d.group;add('도안 제작·문양 작업',Math.max(b.designMin[k],t.price*b.designRate[k])+n*b.patternMast);}
+    if(cur.design!==next.design||cur.ink!==next.ink){var k=priceGroup(D.design(next.design));add('도안 제작·문양 작업',Math.max(b.designMin[k],t.price*b.designRate[k])+n*b.patternMast);}
     if(cur.color!==next.color)add('바탕 천 염색',Math.max(b.clothMin,t.price*b.clothRate)+n*b.clothMast);
     return {lines:lines,total:lines.reduce(function(n,l){return n+l.cost;},0),next:next};
   };
@@ -41,5 +52,5 @@
     return {ok:true,cost:q.total};
   };
   D.legacyCost=function(c,sh){var b=G.BALANCE.sailRefit;return Math.ceil(Math.max(b.legacyMastMin,G.SHIP[sh.type].price*b.legacyMastRate)*G.R.priceLevel(c,'ship')*yk(c)/10)*10;};
-  D.label=function(sh){var p=D.clean(sh);return D.shape(p.shape).name+' · '+D.design(p.design).name;};
+  D.label=function(sh){var p=D.clean(sh);return D.shape(p.shape).name+' · '+D.design(p.design).name+(D.grade(p.design)?' · '+D.gradeLabel(p.design):'');};
 })(window.G=window.G||{});

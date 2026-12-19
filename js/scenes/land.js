@@ -1516,7 +1516,7 @@
       var layout=G.DiscoveryIcon.screen(d,toScreen,1.15,st.cam.zoom,0,[0,0,viewport.width,viewport.height]);
       if(!layout)return;
       visibleLandmarks.push(d);
-      G.DiscoveryIcon.draw(ctx, d, layout.x, layout.y, { scale: 1.15, zoom: st.cam.zoom, layout:layout, time:st.t });
+      G.DiscoveryIcon.draw(ctx, d, layout.x, layout.y, { scale: 1.15, zoom: st.cam.zoom, zooming:!!st.cam.zoomT, layout:layout, time:st.t });
     });
     if(G.TerrainArt)G.TerrainArt.drawMountainMist(ctx,st.cam,toScreen,st.t);
     var unit = partyView(l, trailAt, weather, cover), opacity = buildingOpacity(unit);

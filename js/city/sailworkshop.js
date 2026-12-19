@@ -12,8 +12,9 @@
       '<div class="work-dyes"><canvas class="work-cloth" width="320" height="320" aria-label="선택한 돛감과 문양"></canvas><div class="work-colors"><label>바탕 <input type="color" class="work-base" value="'+(draft.sailColor||natural)+'"></label><button class="btn work-natural" type="button">원래 천</button><label>문양색 <input type="color" class="work-ink" value="'+(draft.sailInk||D.design(draft.sailDesign).ink)+'"></label><button class="btn work-original-ink" type="button">도안 원색</button></div></div><div class="work-cost"></div></div><div>'+
       '<label>돛 모양<select class="work-shape">'+opts(G.SAIL_SHAPES,function(x){return x.name+(D.canShape(sh.type,x.id)?'':' (이 배에서 사용 불가)');})+'</select></label><button type="button" class="btn work-reset-shape">원래 범장 복원</button><div class="work-shape-note muted small"></div>'+
       '<div class="work-tabs">'+Object.keys(G.SAIL_DESIGN_GROUPS).map(function(k){return '<button class="btn" type="button" data-sail-group="'+k+'">'+G.SAIL_DESIGN_GROUPS[k]+'</button>';}).join('')+'</div>'+
-      '<label>문양 찾기<input type="search" class="work-search" placeholder="나라·왕가·가문 이름"></label><select class="work-list" size="6" aria-label="돛 문양 목록"></select><div class="work-note muted"></div>'+
-      '<p class="muted small">깃발과 문장은 돛에 맞게 간추렸습니다. 유물·문화, 지역, 재구성은 자료에서 착안한 장식입니다. 문양을 바꿔도 소속은 그대로입니다.</p></div></div></div>';
+      '<label>문양 찾기<input type="search" class="work-search" placeholder="나라·왕가·가문 이름"></label><select class="work-list" size="6" aria-label="돛 문양 목록"></select>'+
+      '<div class="work-grade" aria-live="polite"></div><div class="work-note muted"></div>'+
+      '<p class="muted small">깃발 등급에 따라 이 배의 항해·해전 속력이 오릅니다. 돛이 여러 장이어도 한 번만 적용되며 소속은 그대로입니다. 유물·문화, 지역, 재구성은 자료에서 착안한 장식입니다.</p></div></div></div>';
     return UI.window({title:sh.name+'호 — 돛 모양·문양',icon:'sail',width:1000,html:html,onClose:function(){if(viewer)viewer.dispose();},
       buttons:[{label:'개조한다',value:'apply',cls:'primary',onClick:function(){var result=D.apply(c,sh,draft);if(!result.ok){UI.toast(result.reason,'coin');return false;}UI.toast(result.cost?'돛 개조 완료 · '+U.num(result.cost)+'닢':'이미 같은 돛입니다.','sail');}},{label:'그만둔다',value:null,cls:'navy'}],
       onBuild:function(el){
@@ -36,6 +37,8 @@
           G.SailArt.sample(swatch.getContext('2d'),spec,swatch.width,natural);
           base.value=G.SailArt.field(spec,natural);
           var q=D.quote(c,sh,draft),d=D.design(draft.sailDesign);ink.disabled=d.id==='plain'||d.pattern==='tricolor';el.querySelector('.work-cost').innerHTML=q.blocked?'<span class="warn-text">'+U.esc(q.blocked)+'</span>':q.lines.map(function(l){return '<div>'+l.name+' <span style="float:right">'+U.num(l.cost)+'닢</span></div>';}).join('')+'<div style="margin-top:5px">총 비용 <b>'+U.num(q.total)+'닢</b> · 소지금 '+U.num(s.player.gold)+'닢</div>';
+          var current=D.gradeLabel(sh.sailDesign),next=D.gradeLabel(d.id);
+          el.querySelector('.work-grade').innerHTML=(current===next?'깃발 ':'현재 '+current+' → ')+'<b>'+next+'</b>';
           el.querySelector('.work-note').textContent=d.name+' — '+d.note;el.querySelector('.work-shape-note').textContent=form.desc;
           U.$$('[data-sail-group]',el).forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.sailGroup===group));b.style.outline=b.dataset.sailGroup===group?'2px solid currentColor':'';});
         }
@@ -49,8 +52,9 @@
           var home=G.SAIL_HOME[s.player.nation]||[],local=home.map(function(id){
             return rows.find(function(d){return d.id===id;});
           }).filter(Boolean);
-          select.innerHTML=(local.length?'<optgroup label="출신국 · '+U.esc(G.NATIONS[s.player.nation].name)+'">'+opts(local,function(d){return d.name;})+'</optgroup>':'')+
-            opts(rows.filter(function(d){return home.indexOf(d.id)<0;}),function(d){return d.name;});
+          function choice(d){var grade=D.grade(d.id);return (grade?grade+'등급':'기본')+' · '+d.name;}
+          select.innerHTML=(local.length?'<optgroup label="출신국 · '+U.esc(G.NATIONS[s.player.nation].name)+'">'+opts(local,choice)+'</optgroup>':'')+
+            opts(rows.filter(function(d){return home.indexOf(d.id)<0;}),choice);
           select.value=draft.sailDesign;preview();
         }
         U.$$('[data-sail-group]',el).forEach(function(b){b.onclick=function(){group=b.dataset.sailGroup;find.value='';list();};});

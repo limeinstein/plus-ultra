@@ -25,7 +25,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
    const box=new T.Box3().setFromObject(mesh),center=box.getCenter(new T.Vector3()),range=box.getSize(new T.Vector3()),half=Math.max(range.x,range.y)*.53;
    view.left=view.bottom=-half;view.right=view.top=half;view.updateProjectionMatrix();
    const atlas=document.createElement('canvas'),g=atlas.getContext('2d'),kinds=['nation_qing','nation:네덜란드 동인도 회사','royal_habsburg','pirate_skull','nation:대한제국','nation_portugal','stripes','nation_joseon'];
-   atlas.width=4*cell;atlas.height=(cell+38)*4;g.fillStyle='#122932';g.fillRect(0,0,atlas.width,atlas.height);
+   atlas.width=4*cell;atlas.height=(cell+38)*4;
    const panel=document.createElement('canvas');panel.width=panel.height=size;const q=panel.getContext('2d',{willReadFrequently:true});
    function render(side){
     view.position.copy(center);view.position.z+=side*800;view.lookAt(center);renderer.render(scene,view);
@@ -33,17 +33,32 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
    }
    let tested=0;
    try{
-    kinds.forEach((id,i)=>{
-     model.repaint({...spec,sailDesign:id});const x=i%4*cell,y=Math.floor(i/4)*2*(cell+38);
-     [1,-1].forEach((s,j)=>{
-      render(s);const top=y+j*(cell+38);g.drawImage(panel,x,top,cell,cell);
-      g.fillStyle=j?'#bbd7dc':'#ffd58b';g.font='bold 17px Malgun Gothic';g.textAlign='center';
-      g.fillText((j?'뒷면':'앞면')+' · '+G.SailDesign.design(id).name.split(' — ')[0],x+cell/2,top+cell+19);
+    function sheet(designs){
+     g.fillStyle='#122932';g.fillRect(0,0,atlas.width,atlas.height);
+     designs.forEach((id,i)=>{
+      if(!G.SAIL_DESIGN[id])throw Error(id+' 도안 없음');
+      model.repaint({...spec,sailDesign:id});const x=i%4*cell,y=Math.floor(i/4)*2*(cell+38);
+      [1,-1].forEach((s,j)=>{
+       render(s);const top=y+j*(cell+38);g.drawImage(panel,x,top,cell,cell);
+       g.fillStyle=j?'#bbd7dc':'#ffd58b';g.font='bold 17px Malgun Gothic';g.textAlign='center';
+       g.fillText((j?'뒷면':'앞면')+' · '+G.SailDesign.design(id).name.split(' — ')[0],x+cell/2,top+cell+19);
+      });
      });
-    });
+     return atlas.toDataURL();
+    }
+    const main=sheet(kinds),flags=before?null:sheet(['nation_union_1801','nation:미국','nation_spain_navy','nation:카자르 왕조',
+      'nation:마흐디국','nation:카르타헤나 공화국','nation:멕시코','pirate_red']);
     if(!before){
      for(const d of G.SAIL_DESIGNS.filter(d=>!d.unavailable)){
       model.repaint({...spec,sailDesign:d.id});
+      q.clearRect(0,0,size,size);
+      q.beginPath();q.moveTo(0,0);q.lineTo(0,size);q.lineTo(size,size);q.closePath();
+      G.Art.sailTriangle(q,{sailDesign:d.id},[0,0],[0,size],[size,size]);
+      if(q.getImageData(size-5,4,1,1).data[3])throw Error(d.id+' 2D 삼각돛 바깥에 물감');
+      if(d.id==='nation:네덜란드 동인도 회사'){
+       const data=q.getImageData(8,size-18,size-40,1).data;
+       for(let i=3;i<data.length;i+=4)if(data[i]<250)throw Error('2D 삼각돛의 파란 띠가 끊김 '+i+' '+data[i]);
+      }
       for(const s of sails){
        if(d.id==='plain'){if(s.mesh.material.map!==s.mesh.material.sailBaseMap)throw Error('원상복구');continue;}
        if(!s.mesh.material.userData.sailDecorKey.startsWith(d.id+'|'))throw Error(d.id+' 재질');
@@ -52,11 +67,13 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
       tested++;
      }
     }
-    return {atlas:atlas.toDataURL(),tested,triangles:sails.length};
+    return {atlas:main,flags,tested,triangles:sails.length};
    }finally{model.dispose();renderer.dispose();renderer.forceContextLoss();}
   },before);
   const file=before?'triangle-before.png':'triangle-after.png';
   fs.writeFileSync(path.join(out,file),Buffer.from(result.atlas.split(',')[1],'base64'));delete result.atlas;
+  if(result.flags)fs.writeFileSync(path.join(out,'triangle-flags.png'),Buffer.from(result.flags.split(',')[1],'base64'));
+  delete result.flags;
   assert.deepEqual(errors,[]);if(!before)assert.equal(result.tested,351);console.log(result);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

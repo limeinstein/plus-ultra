@@ -786,6 +786,8 @@
   };
   /** 맞바람 성능 한 낱말: 강함 · 보통 · 약함 */
   R.upwindWord = function (u) { return !u ? '' : u.up >= 0.45 ? '강함' : u.up >= 0.32 ? '보통' : '약함'; };
+  // 깃발 등급은 개조한 배에만 적용한다. 돛과 노 중 더 빠른 쪽을 정한 뒤 한 번 곱한다.
+  R.flagSpeedK = function (s) { return s && s.sailDesign && G.SailDesign ? G.SailDesign.speedK(s.sailDesign) : 1; };
   /** ship speed in degrees/day for heading ang (radians, 0=east ccw) and wind {dir (toward, radians), spd 0..1, calm}
       env: {off: 해안에서 떨어진 거리(°), mon: 계절풍 바다} — 없으면 지금 함대가 있는 바다 */
   R.shipSpeed = function (s, ang, wind, env) {
@@ -808,7 +810,7 @@
       if (env.off < G.Ships.NEAR && tr.indexOf('shallow') >= 0) v *= 1.08;    // 얕은 배는 뭍 가까이에서 빠르다
       if (env.mon && tr.indexOf('monsoon') >= 0) v *= 1.12;                   // 계절풍 항해
     }
-    return Math.max(0.12, v) * G.BALANCE.sailingSpeedK;
+    return Math.max(0.12, v) * G.BALANCE.sailingSpeedK * R.flagSpeedK(s);
   };
   // ---------------------------------------------------------------- 선장: 배마다 지휘하는 사람
   /** 이 배의 선장: 기함은 제독('admiral'), 다른 배는 선장으로 임명한 동료(상태 객체), 없으면 null(갑판장이 몬다) */
@@ -893,7 +895,7 @@
                짐 배분: 함대의 짐은 빠른 배부터 싣는다 — 느린 배일수록 가벼워진다
      4) 맞바람이면 지그재그(태킹)로 가장 잘 나아가는 방향을 고르고, 선원 수·피로를 곱한다 */
   R.FORM = { assist: 0.15, assistOps: 0.08, assistMax: 0.4, drag: 0.012, dragOps: 0.2, noCaptain: 0.96, handle: 0.035, load: 0.18 };
-  function baseSpd(s) { var t = G.SHIP[s.type]; return Math.max(t.spd, (t.oar || 0) * ((G.BALANCE && G.BALANCE.oarK) || 1)) * (1 + (s.spdMod || 0)); }
+  function baseSpd(s) { var t = G.SHIP[s.type]; return Math.max(t.spd, (t.oar || 0) * ((G.BALANCE && G.BALANCE.oarK) || 1)) * (1 + (s.spdMod || 0)) * R.flagSpeedK(s); }
   /** 짐 배분: 빠른 배부터 채운다. 배마다 짐 비율(0~1) */
   R.loadShares = function () {
     var f = R.S().fleet, left = R.used(), out = {};

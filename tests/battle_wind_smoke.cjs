@@ -58,6 +58,14 @@ const { chromium } = require('../tools/procedural_art/node_modules/playwright-co
         }
       } finally { ctl.speed=speed; ctl.windBoost=boost; }
       check(ratios[1]>ratios[5] && ratios[5]>ratios[4],'풍향·풍속 반영');
+      const baseDistance=run(0,.5,false);
+      try {
+        ['stripes','pirate_skull','nation_joseon','noble_tokugawa','royal_habsburg'].forEach((id,i)=>{
+          a.src.sailDesign=id;
+          const k=run(0,.5,false)/baseDistance;
+          check(Math.abs(k-1-(i+1)/100)<1e-7,id+' 해전 이동 거리 배율 '+k);
+        });
+      } finally { delete a.src.sailDesign; }
       for(const g of G.CANNONS) check(G.R.navalGunRange(g)===(90+55*g.range)*2.4,g.id+' 사거리');
       reset(500); st.wind={dir:0,spd:.5}; a.crew=120; d.crew=30;
       st.simT=30; st.firstFireT=2; order('focus'); tick();

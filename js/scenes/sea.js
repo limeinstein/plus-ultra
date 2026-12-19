@@ -2967,7 +2967,7 @@
     // 도시 밖 유적·자연 경관은 제독이 직접 발견한 뒤부터 작은 투명 모형으로 남는다.
     if (G.DiscoveryIcon) G.DiscoveryIcon.visible().forEach(function (d) {
       var layout=G.DiscoveryIcon.screen(d,toScreen,1,st.cam.zoom,0,[0,0,viewport.width,viewport.height]);
-      if(layout)G.DiscoveryIcon.draw(ctx,d,layout.x,layout.y,{zoom:st.cam.zoom,layout:layout,time:st.t});
+      if(layout)G.DiscoveryIcon.draw(ctx,d,layout.x,layout.y,{zoom:st.cam.zoom,zooming:!!st.cam.zoomT,layout:layout,time:st.t});
     });
     if(G.TerrainArt)G.TerrainArt.drawMountainMist(ctx,st.cam,toScreen,st.t);
     knownCities().forEach(function (c) {

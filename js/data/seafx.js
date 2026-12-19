@@ -170,6 +170,14 @@
         compact:[.60,.48,.36,.27],compactRings:[0,2,4,6,9,13],foot:[.45,.21],margin:.08} },
     mapRuins: { width:[32,43,57], close:[43,56,69], chart:[24,30,35], zoomStart:165, zoomEnd:480,
       shoreStep:.025, shoreBands:8, shadowOpacity:.19, iconCache:48, coverCache:16, coverPixels:262144, stonehengeClearing:[.22,.15] },
+    // 탐험에서 건물 한 채의 폭을 단위로 삼는다. 해도와 도시의 크기·발견 위치는 그대로 둔다.
+    ruinSetting: {width:[.138,.181,.234],far:104,near:310,pixels:180,cache:24,zoomReuse:.14,margin:.71,above:.33,below:.71,
+      bank:{radius:.61,step:.023,rings:7,directions:16,grid:34,lip:.008,edge:.019},
+      ground:[1.36,1.36,1.42,1.56,1.48,1.56,1.56,1.56],shade:.26,contact:.53,reflected:.24,
+      low:[.022,.041],tree:[.062,.102],groves:[7,9,3,0,0,1,5,0],edge:.34,foot:.89,
+      terrace:[.27,.72],rim:[.4,.84],wash:.38,rock:[.14,.25],softness:.018,
+      foliage:[.035,.13,.71],snow:.50,high:2850,hill:1350,wood:3050,
+      path:{length:.58,width:.062,opacity:.54,steps:24}},
     // 단서 안개의 크기와 농도. 색마다 그늘진 연기와 빛을 받은 연기를 한 쌍으로 둔다.
     discoverySign: { world:53, plant:40, chartScale:2.35, chartMin:23, chartMax:31, tile:96,
       frames:20, seconds:4.6, worldAlpha:.83, chartAlpha:.9, paperTone:.34, blinkSeconds:2.4, blinkMin:.4,
@@ -631,26 +639,56 @@
         sea: ['#143b3e', '#285658'], land: [235, 208, 154] },
       art: { navy: [2172, 724, 44, 174, 2084, 366], paper: [2172, 724, 0, 180, 2172, 356], panel: [1086, 1448, 0, 15, 1086, 1419] }
     },
-    // 식물 단서의 잎과 꽃잎이 바람을 타고 가는 폭·높이.
-    plantSwirl: { cell: 128, columns: 8, rows: 4, seconds: 12, cache: 16,
-      leaves: 11, life: [.73, .94], fade: .16, travel: 2.04, spread: .50, rise: .19, sway: .052,
-      tilt: .42, fold: .40, size: [.11, .18], leafMax: 21, alpha: .86, canopy: .74,
-      color: { saturation: 49, light: 55, regionalHue: .33, hueVariation: 25, lightVariation: 21 },
-      petals: { count: 15, size: [.09, .17], rise: -.22, sway: .08, tilt: .67, fold: .59, alpha: .94,
-        // 꽃잎의 색상·채도·밝기, 폭과 길이, 끝의 파임.
+    // 식물 단서. 한 줄기 바람이 물음표 뒤로 솟았다가 앞으로 감겨 나간다.
+    plantSwirl: { cell: 128, columns: 8, rows: 4, seconds: 8, cache: 16,
+      leaves: 26, fade: .115, travel: 2.04, spread: .115, sway: .043,
+      tilt: .64, fold: .74, size: [.108, .187], leafMax: 34, alpha: .96, canopy: .62,
+      // Blender에서 잡은 베지에 곡선. 시작점 뒤 세 점씩 두 손잡이와 끝점. 가로·세로·앞뒤 순.
+      path: [[-1,.27,-.56],
+        [-.856,.163,-.44],[-.804,.018,-.50],[-.63,-.005,-.25],
+        [-.386,-.038,.10],[-.311,.275,.87],[-.06,.235,.89],
+        [.113,.207,.90],[.256,.097,.73],[.264,-.045,.17],
+        [.271,-.161,-.29],[.165,-.245,-.78],[.025,-.238,-.93],
+        [-.096,-.232,-1.05],[-.208,-.141,-.91],[-.212,-.05,-.44],
+        [-.217,.058,.10],[-.086,.101,.60],[.054,.085,.81],
+        [.28,.059,1.14],[.337,-.158,.50],[.55,-.238,.17],
+        [.719,-.302,-.10],[.824,-.276,-.34],[1,-.30,-.67]],
+      wind: { gusts: 2, surge: .47, bunch: .54, lift: .052, depth: .24, turns: 2.4,
+        trail: .175, steps: 24, shine: .65, width: .009, pollen: 32, tint: '#fff3b0', reducedSpeed: .18 },
+      color: { saturation: 61, light: 58, regionalHue: .33, hueVariation: 25, lightVariation: 21 },
+      // 특징이 뚜렷한 잎은 발견물 그림을 따른다. 나머지는 주위의 나무와 풀에서 고른다.
+      forms: {
+        ginkgo:'goldFan', sugarmaple:'maple', bamboo:'bamboo', ds_521:'bamboo',
+        redpine:'pine', stonepine:'pine', siberianpine:'pine', ds_820:'pine', cedar:'cedar',
+        siberianlarch:'larch', sequoia:'fir', araucaria:'fir', corkoak:'oak', majoroak:'oak',
+        coconut:'palm', datepalm:'palm', ds_600:'palm', ceiba:'kapok', papyrus:'reed',
+        populus:'poplar', gumarabic:'acacia', mangrove:'mangrove', ds_819:'willow',
+        sakura:'sakura', maehwa:'sakura', almond:'willow', rose:'beech', bluerose:'beech',
+        whiterose:'beech', orchid:'bamboo', tulip:'willow', agave:'bamboo', sunflower:'poplar'
+      },
+      petals: { count: 30, leafEvery: 5, bloomEvery: 7, bloomScale: 1.34,
+        size: [.094, .163], tilt: .97, fold: .71, alpha: .99,
+        // 꽃잎의 색상·채도·밝기, 폭과 길이, 끝의 파임, 한 송이의 꽃잎 수.
         styles: {
-          generic: [342, 63, 82, .39, .48, .05], sakura: [343, 66, 85, .37, .48, .13],
-          maehwa: [352, 59, 86, .42, .45, 0], almond: [7, 38, 92, .37, .45, 0],
-          azalea: [326, 71, 72, .33, .49, .04], rose: [344, 70, 75, .44, .45, .04],
-          whiterose: [45, 35, 93, .44, .45, .03], bluerose: [225, 70, 77, .44, .45, .04],
-          orchid: [285, 54, 80, .38, .53, .07], chrysanthemum: [43, 81, 76, .18, .50, 0],
-          tulip: [354, 76, 70, .30, .57, 0], lotus: [334, 63, 84, .28, .55, 0],
-          rafflesia: [8, 67, 63, .49, .43, .04]
+          generic: [342, 63, 82, .39, .48, .05, 5], sakura: [343, 78, 81, .37, .48, .13, 5],
+          maehwa: [352, 59, 86, .42, .45, 0, 5], almond: [7, 38, 92, .37, .45, 0, 5],
+          azalea: [326, 76, 68, .33, .49, .04, 5], rose: [344, 75, 71, .44, .45, .04, 8],
+          whiterose: [45, 35, 93, .44, .45, .03, 8], bluerose: [222, 82, 72, .44, .45, .04, 8],
+          orchid: [285, 54, 80, .38, .53, .07, 5], chrysanthemum: [43, 89, 67, .18, .50, 0, 16],
+          tulip: [354, 80, 64, .30, .57, 0, 6], lotus: [334, 63, 84, .28, .55, 0, 9],
+          rafflesia: [8, 67, 63, .49, .43, .04, 5], poppy: [303, 51, 78, .47, .48, .03, 4],
+          sunflower: [44, 98, 60, .18, .57, 0, 13], passionflower: [268, 63, 78, .23, .54, 0, 10],
+          rhodiola: [51, 90, 68, .32, .45, 0, 5], agave: [52, 78, 76, .13, .53, 0, 6],
+          ds_297: [335, 77, 74, .27, .55, 0, 9], ds_593: [274, 68, 72, .28, .53, 0, 6],
+          ds_594: [55, 55, 87, .23, .54, 0, 5]
         } },
       floraRadius: .46, floraKinds: 4,
-      radiusMin: 34, radiusMax: 160, coast: 2.2, contractAlpha: .8 },
+      radiusMin: 48, radiusMax: 160, coast: 2.2, contractAlpha: .8 },
     // 발견 지점으로 이어지는 앞선 물고기와, 물길 끝에서 모였다 흩어지는 떼.
     fishSchool: { near: .75, far: 2.35, count: [5, 42], seconds: 10.8, depthAlpha: .62,
+      // 수면 가까이 올라온 개체만 몸의 무늬가 보인다. 뒤쪽 무리는 물빛 실루엣이다.
+      surface: { scale: 2.07, guideScale: 1.69, near: .83, deep: .58, bright: 1.29, cycle: 3.7,
+        spacing: .18, angle: .18, leap: .55, ring: .52, start: .12, end: .72 },
       reach: [.94, 54, 151], edgeFade: .12,
       guide: { range: 4.7, ahead: 2.05, behind: .31, spacing: .64, speed: .26,
         fade: .43, curve: .28, drift: .17, turnLook: .10, size: .79, opacity: .76, reanchor: .18,
@@ -672,7 +710,89 @@
       aquatic: { size: 15, cycle: 2.8, spread: 1.8, rise: 12,
         dark: '#417e92', mid: '#85c6d6', light: '#f0fbef' }
     }, // 새는 떨어지는 깃털, 물속 동물은 거품·물결·물보라로 추적한다.
+    // 발견 전 지도에서만 쓰는 전설 생물. 시간은 초, 원화 좌표는 가로 120 기준이다.
+    mythEncounter: {
+      lead: .78, reach: 260, cover: 65, minCover: 22, zoom: [ .78, 1.22 ],
+      fadeIn: .75, show: 1.28, rise: 1.04, retreat: 4.47, fadeOut: .92,
+      shadow: .61, mask: .9, breath: .44, breathLength: 1.28, eyeLight: .9,
+      inhalation: 1.04, eyeRadius: 5.8, condensation: .84,
+      gust: .89, gustWidth: .54, wingEdge: .15, impact: .63,
+      attack: 2.05, sweep: 2.58, recovery: 3.56, settle: 4.34, step: .087,
+      flameLength: .91, flameHeight: .50, sparks: 23, volumeFps: 17,
+      soulCount: 5, soulRise: .85, soulRadius: .43, orbit: 2.37,
+      wingRate: .87, flight: .34, spray: 21, surge: .14,
+      foam: { height: .48, width: 136, start: .88, duration: 2.74, ebb: 3.48, rings: 3 },
+      // 종류, 기본 너비, 발밑 높이, 처음 두 자세의 눈 중심 x·y, 양 눈 사이 반폭, 빛깔
+      bodies: {
+        troll:      ['ambush', 164,115, 66,51,66,43,3.7,'#ff802a'],
+        yeti:       ['ambush', 148,109, 71,59,70,48,4,'#7fdcff'],
+        minotaur:   ['ambush', 153,115, 67,37,67,28,6,'#ff8927'],
+        cyclops:    ['ambush', 175,115, 70,43,69,35,0,'#ff9c32'],
+        oni:        ['ambush', 143,114, 70,47,69,41,3.7,'#ff4b1b'],
+        dokkaebi:   ['ambush', 133,114, 64,38,66,35,4,'#67ffe1'],
+        titan:      ['giant', 216,114],
+        elf:        ['ambush', 108,114, 78,42,75,33,2,'#a3f6fb'],
+        gwisin:     ['spirit', 144,114],
+        whitetiger: ['hunt', 133,102, 82,72,81,65,6,'#66d9ff'],
+        fenrir:     ['hunt', 161,109, 97,69,98,69,6,'#ff7025'],
+        gumiho:     ['hunt', 125,107, 84,76,87,80,5,'#ff355a'],
+        reddragon:  ['fire', 225,80],
+        blackdragon:['storm', 208,103],
+        chimera:    ['fire', 167,102],
+        yelbegen:   ['hydra', 205,105],
+        xiangliu:   ['hydra', 194,106],
+        apophis:    ['snake', 179,111],
+        yakumama:   ['snake', 179,106],
+        unicorn:    ['rear', 141,111],
+        hyeonmu:    ['giant', 169,105],
+        mokele:     ['giant', 204,105],
+        nessie:     ['lake', 191,84],
+        roc:        ['wing', 199,92],
+        phoenix:    ['wing', 166,101],
+        phoenixw:   ['wing', 183,103],
+        dragon:     ['tide', 208,93],
+        mermaid:    ['tide', 114,79],
+        'sea-dragon': ['tide', 177,89],
+        'ghost-ship': ['ship', 155,108],
+        'giant-octopus': ['tide', 150,92],
+        'sea-serpent': ['tide', 163,96],
+        'man-eating-shark': ['tide', 146,82],
+        isonade:    ['tide', 161,89],
+        bakunawa:   ['tide', 178,96],
+        zaratan:    ['tide', 194,85],
+        leviathan:  ['fire', 191,97],
+        jormungandr:['tide', 182,96],
+        cipactli:   ['tide', 154,83]
+      },
+      // 분사 시작 컷과 매 컷의 입 위치. 고개가 돌아가는 동안 분사구도 따라 움직인다.
+      mouths: {
+        reddragon: [4, [102,28],[105,31],[106,32],[108,31],[110,34],[110,37]],
+        chimera: [4, [106,47],[103,43],[102,39],[101,35],[103,39],[105,46]],
+        blackdragon: [4, [96,27],[95,23],[94,23],[96,28],[99,36],[99,42]],
+        leviathan: [3, [77,30],[77,29],[78,32],[80,39],[83,43]]
+      }
+    },
     animalEncounter: {
+      // 뒤따르는 새와 나비는 앞선 개체와 속도는 같고, 날개와 선회에 시차를 둔다.
+      flyGroup: { butterflies: 3, stagger: .17, spacing: .71, scale: .81, phase: .23,
+        travel: 1.45, flutter: 1.96, bank: .28, swoop: .65, hover: .39, depth: .23,
+        birds: { flamingo: 3, crane: 3, stork: 2, parrot: 2, budgie: 3, bncrane: 2, sacredibis: 3,
+          vinousbird: 3, siberiancrane: 2, ds_487: 2, ds_788: 3, ds_789: 3, ds_793: 2 } },
+      hideAtEnd: { ids: ['panda','redpanda','koala','prairiedog','squirrel','chameleon','armadillo','tarantula',
+        'manul','fennec','meerkat','tarsier','kiwi','raccoon','opossum','ds_783','ds_815',
+        'hercules','goliath','titanus','silverscarab','rainbowstag','giraffestag','chalcosoma','sacredscarab'],
+        search: 65, base: .24, max: 33, reach: .43, tree: .85, cover: 1.52, insect: 1.18,
+        foot: .18, seconds: 5.7, travel: 2.12, peek: 2.83, peekTime: 1.74,
+        peekWidth: .54, fade: .46, lead: .93, approach: .25, peekRise: .12 },
+      // 야외에서 동물이 실제로 디딘 자리와 무리의 간격을 맞춘다.
+      approach: { scale: .72, nearby: 1.09, spread: 1.19, slow: 1.52, cubLag: .24,
+        leap: .16, flock: .57, dust: .52, trail: .34, drift: .23, lift: .22, particles: 3,
+        powder: '#e0bb81', size: .082, antGap: .65, antScale: .90, antTime: 2.08, beeSwing: .37, beeHz: 3.8 },
+      // 육상 탐험으로 찾는 담수 동물. 마릿수와 몸길이, 지도에 보일 물길 길이.
+      freshwater: { seconds: 5.7, count: {shiri:4, piranha:4, boto:1, baikalseal:2, electriceel:1},
+        size: {shiri:.49, piranha:.54, boto:1.12, baikalseal:.94, electriceel:.86},
+        reach: 126, radius: .84, step: .09, directions: 12, follow: .64, duration: 3.48, fade: .53,
+        young: .81, tint: .36, rise: .24, sway: .04, pitch: .08, ring: .53 },
       visibleGroups: 2, leadPx: 235, leadRange: [.45, 1.65], restartDistance: .28,
       coverSearch: 76, coverWidth: 22, mapSize: [38, 90], largePixels: 252,
       solitary: { seconds: 4.6, linger: 1.25, advance: .31 },
@@ -845,9 +965,14 @@
       frog: [.94, .56, .104], canopy: [1.36, .135, 41],
       snake: [1.41, .071],
       // 수면 아래의 깊이와 생물 본체의 지도상 크기.
-      sea: { size: 67, depth: 14, tint: '#226b8a', tintStrength: .57, podSpacing: .21,
-        pods: { ds_202: 3, ds_803: 5, ds_806: 4 }, scale: { humpback: 2.08, whale: 2.12, narwhal: 1.36, f_giantsquid: 1.46,
-        dolphin: .93, boto: .84, jellyfish: .72, lobster: .59, shiri: .52, piranha: .57,
+      sea: { size: 67, depth: 14, tint: '#226b8a', tintStrength: .57,
+        pods: { ds_202: 3, ds_803: 5, ds_806: 4, dolphin: 3, narwhal: 2, manatee: 2, dugong: 2,
+          sealion: 3, humpback: 2, whale: 2, ds_801: 2 }, calf: .59, delay: .42,
+        surface: { duration: 4.25, start: .17, end: .79, leap: .66, roll: .43, dive: .38, crest: .23,
+          gap: .49, lane: .68, delay: .27, ring: .55, foam: .83, spray: .62, plume: .37,
+          narrow: .76, minGap: .065, shore: 1.6, sprayTime: .91, droplets: 32, breath: '#d6f9ff', shadow: '#062f4b', shade: .41 },
+        scale: { humpback: 2.08, whale: 2.12, narwhal: 1.36, f_giantsquid: 1.46,
+        dolphin: 1.52, boto: 1.18, ds_803: 1.26, jellyfish: .72, lobster: .59, shiri: .52, piranha: .57,
         ds_201: 1.41, ds_202: 1.49, ds_204: 1.57, ds_501: .56, ds_504: .75, ds_506: 1.27, ds_511: .64,
         ds_512: .67, ds_801: 2.63, ds_802: 2.20, ds_805: .54, ds_807: .67, ds_808: .77, ds_809: .54 } }
     },
@@ -2394,9 +2519,9 @@
   };
   // 섬유와 나뭇결의 농도 및 돛감 견본의 가장자리.
   G.FX.sailDecor = {
-    textureSize: 512, linen: .38, grain: .44, woven: .48, border: .018, clothShade: .13,
+    textureSize: 512, linen: .38, grain: .44, woven: .48, clothShade: .13, bannerOpacity: .94,
     // 삼각돛에서 실제 문양의 바깥선과 솔기 사이에 남길 여백
-    triangleMargin: .09, triangleHem: .012, markSize: .8
+    triangleMargin: .09, markSize: .8
   };
   // 돛 염색 팔레트. null은 선종 고유의 원래 천 색이다.
   G.FX.sailColors = [

@@ -293,7 +293,9 @@
       '<table class="tbl speedtbl"><tr><th>선명</th><th>선장</th><th class="num">조함</th><th class="num">짐</th><th class="num">평균 선속</th><th></th></tr>' +
       rp.each.map(function (e) {
         var slow = e.sh === rp.slow && rp.each.length > 1;
-        return '<tr' + (slow ? ' class="sel"' : '') + '><td><b>' + U.esc(e.sh.name) + '</b></td><td>' + U.esc(e.cap) + '</td><td class="num">' + pct(e.hand - 1) + '</td><td class="num">' + Math.round(e.share * 100) + '%</td><td class="num">' + e.v.toFixed(2) + '°/일</td><td>' + (slow ? '<span class="tag">가장 느림</span>' : '') + '</td></tr>';
+        var flag = R.flagSpeedK(e.sh) - 1;
+        return '<tr' + (slow ? ' class="sel"' : '') + '><td><b>' + U.esc(e.sh.name) + '</b>' +
+          (flag ? '<br><small>깃발 ' + pct(flag) + '</small>' : '') + '</td><td>' + U.esc(e.cap) + '</td><td class="num">' + pct(e.hand - 1) + '</td><td class="num">' + Math.round(e.share * 100) + '%</td><td class="num">' + e.v.toFixed(2) + '°/일</td><td>' + (slow ? '<span class="tag">가장 느림</span>' : '') + '</td></tr>';
       }).join('') + '</table>';
     if (rp.each.length > 1) {
       h += '<div class="plan-note" style="margin-top:6px">함대는 편대를 지켜 가장 느린 ' + U.esc(rp.slow.name) + '호(' + rp.vmin.toFixed(2) + ')에 맞춥니다. ' +

@@ -445,6 +445,9 @@
     shipPrices: {},
     // 돛 모양·문양·염색: 기본 선가 비율/최저 제작비 + 돛대별 공임, 항구의 배 물가 적용.
     sailRefit: {
+      // 제작비가 높은 갈래일수록 한 등급씩 높다. 한 배에 한 번만 적용한다.
+      grade: { plain: 0, stripe: 1, pirate: 2, nation: 3, noble: 4, royal: 5 },
+      speedPerGrade: .01,
       shapeMin: 6000, shapeRate: .22, shapeMast: 1800,
       clothMin: 1500, clothRate: .04, clothMast: 600, patternMast: 450,
       legacyMastMin: 2500, legacyMastRate: .08,
